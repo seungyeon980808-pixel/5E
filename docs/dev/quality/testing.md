@@ -44,7 +44,7 @@
 | `APP_ENTRY=/` | 브라우저 검사는 저장소 루트를 입구로 돌림(기본값 `/preview/`는 옛 사본이라 틀림) |
 | `EVIDENCE_DIR=<빈 폴더>` | 증거 파일 위치. 없으면 그래프 검사 10개가 추가로 실패함(환경 문제) |
 | `BROWSER_SUITE_TIMEOUT_MS` | 검사 파일마다 제한(전체 회귀는 600000) |
-| `BROWSER_SUITE_RETRIES` | 목록 밖 실패 재실행 횟수(0~3, 전체 회귀는 1) |
+| `BROWSER_SUITE_RETRIES` | 목록 밖 실패 재실행 횟수(0~3, 전체 회귀는 2) |
 | `TASK2_ENGINE=chromium\|webkit` | 필수 묶음의 엔진 |
 
 전체 회귀 재현:
