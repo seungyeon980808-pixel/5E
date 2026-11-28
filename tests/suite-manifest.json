@@ -1040,6 +1040,12 @@
       ]
     },
     {
+      "path": "tests/test-ai-graph-native.mjs",
+      "findingIds": [
+        "AI-GRAPH-PICTURE-ENGINE"
+      ]
+    },
+    {
       "path": "tests/test-ai-engines-connect.mjs",
       "findingIds": [
         "E180-AI-ENGINES-CONNECT"

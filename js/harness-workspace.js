@@ -82,7 +82,10 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
         if(graph){const text=E.ENGINE_TEXT_MODEL,ai=E.createDesktopEngineAi(desk,raster,{textModels:[text,...E.imageModelOrder(text)]});
           const r=await E.runGraphPicture({ai,request,models:{text}});if(!r?.png||r.fallback){console.warn('[harness] 새 그림 엔진 실패 — 그래프 설계를 못 받음',r?.fallback||'',(r?.warnings||[]).join(' / '));return null;}
           // 설계값(meta.graphPlan)을 함께 돌려준다 — AI 없이 다시 그릴 수 있게(redrawGraphPicture).
-          return {data:r.png,...await size(r.png),engine:'ai-graph',ms:Date.now()-t0,graphPlan:r.meta?.graphPlan?r.meta:null};}
+          // 11-29: 설계값을 5E 객체 그래프로 옮겨 「정확하면서 고칠 수 있는 그래프」로 넣는다(AI 없음). 못 옮기면(역방향·로그 가로축 등) 그림 그대로.
+          const meta=r.meta?.graphPlan?r.meta:null,obj=meta?await E.graphPictureToNative(meta.graphPlan,{request}).catch(e=>{console.warn('[harness] 객체 그래프로 못 옮김 — 그림으로 넣음',e?.message||e);return null;}):null;
+          if(obj)return {data:obj.data,width:obj.width,height:obj.height,engine:'ai-graph-native',ms:Date.now()-t0,graph:obj.graph,graphPlan:meta};
+          return {data:r.png,...await size(r.png),engine:'ai-graph',ms:Date.now()-t0,graphPlan:meta};}
         let catalog=null;try{catalog=await desk.models();}catch{}
         const models=E.engineModels({selected:null,catalog}),ai=E.createDesktopEngineAi(desk,raster,{imageModels:E.imageModelOrder(models.image)});
         const o=await E.runFigureEngine({ai,request,models});const fresh=(o?.fresh||[]).filter(x=>x?.image);if(!fresh.length)return null;

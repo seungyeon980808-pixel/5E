@@ -1,0 +1,58 @@
+{
+ "xMin": 0,
+ "xMax": 2.25,
+ "yMin": 0,
+ "yMax": 4.5,
+ "labelX": "시간(s)",
+ "labelY": "위치(m)",
+ "xTicks": [
+  {
+   "value": 1,
+   "label": "t_0"
+  },
+  {
+   "value": 2,
+   "label": "2t_0"
+  }
+ ],
+ "yTicks": [
+  {
+   "value": 3,
+   "label": "3d"
+  },
+  {
+   "value": 4,
+   "label": "4d"
+  }
+ ],
+ "series": [
+  {
+   "expr": "4-(x-2)^2",
+   "points": null,
+   "domain": [
+    0,
+    2
+   ],
+   "dashed": false,
+   "thin": false,
+   "smooth": false,
+   "label": "",
+   "labelAt": null
+  }
+ ],
+ "xReverse": false,
+ "yReverse": false,
+ "xLog": false,
+ "yLog": false,
+ "marks": [],
+ "lineLabels": [],
+ "guides": [
+  {
+   "x": 1,
+   "y": 3
+  }
+ ],
+ "notes": "t_0=1, d=1로 정규화함.",
+ "request": "물체의 위치-시간 그래프. 가로축 시간(s), 세로축 위치(m). 0~2t_0 동안 위치는 x=4d-(d)(t/t_0-2)^2 꼴의 포물선으로 0에서 4d까지 증가한다. 가로축 눈금 t_0, 2t_0, 세로축 눈금 3d, 4d. t_0에서 두 축으로 점선.",
+ "keyText": ""
+}

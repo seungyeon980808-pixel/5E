@@ -199,7 +199,7 @@ const AGENT_TOOLS_VERSION='a5-1128';
 const PERM_KEY='5e.harness.permission';
 const permission=()=>{const v=work?.ui?.permission||(()=>{try{return localStorage.getItem(PERM_KEY);}catch{return null;}})();return PERMISSIONS.includes(v)?v:'ask';};
 function setPermission(v){if(!PERMISSIONS.includes(v))return;work.ui={...(work.ui||{}),permission:v};try{localStorage.setItem(PERM_KEY,v);}catch{}save();note('permission',{v});}
-// 그래프 두 경로(11-28): picture = 정확한 그림(새 그래프 엔진, PNG·설계값 저장, 못 그리면 객체 그래프로) · object = 고칠 수 있는 그래프(옛 객체 그래프, 5E 그래프 편집기로 고침).
+// 그래프 두 경로(11-28): picture = 정확한 그림(새 그래프 엔진, 설계값 저장, 11-29부터 객체 그래프로 옮겨 편집 가능·못 옮기면 PNG, 못 그리면 옛 객체 그래프로) · object = 고칠 수 있는 그래프(옛 객체 그래프, 5E 그래프 편집기로 고침).
 // 「편집 가능하면서 정확한 그래프」는 나중에 따로 만든다. 기본은 picture. 하네스 안에서만 쓰고 1.7.2 본체의 그래프 깃발은 건드리지 않는다.
 const GRAPH_KEY='5e.harness.graphMode',GRAPH_MODES=['picture','object'],GRAPH_MODE_LABEL={picture:'정확한 그림',object:'고칠 수 있는 그래프'};
 const graphMode=()=>{const v=work?.ui?.graphMode||(()=>{try{return localStorage.getItem(GRAPH_KEY);}catch{return null;}})();return GRAPH_MODES.includes(v)?v:'picture';};
@@ -209,7 +209,7 @@ function setGraphMode(v){if(!GRAPH_MODES.includes(v)||!work)return;work.ui={...(
 function linkFigure(q,slot,spec,r){const a=ensureAuthoring(q),graph=spec.kind==='graph';
   const link={blockId:slot.id,kind:graph?'graph':'image',description:String(spec.description||'').slice(0,4000),mustNot:spec.mustNot||[],resultHash:null,editable:!!r.graph,engine:r.engine||null,ms:r.ms||null,revision:Number.isInteger(a.revision)?a.revision:0,at:nowIso(),...(r.graph?{graph:r.graph}:{}),...(r.graphPlan?{graphPlan:r.graphPlan}:{})};
   a.figures=(a.figures||[]).filter(f=>f.blockId!==slot.id);a.figures.push(link);
-  spec.blockId=slot.id;spec.mode=graph?(r.graph?'object':'picture'):null;spec.engine=r.engine||null;
+  spec.blockId=slot.id;spec.mode=graph?(/^ai-graph/.test(r.engine||'')?'picture':r.edited&&spec.mode?spec.mode:'object'):null;spec.editable=graph?!!r.graph:false;spec.engine=r.engine||null;
   if(graph&&r.fellBack)toast(`${q.number}번 그래프는 새 그래프 엔진이 못 그려 「고칠 수 있는 그래프」로 그렸어요`,3200);}
 const AGENT_RULES=`너는 5E(과학 교사용 출제·수업 프로그램) 안에서 일하는 일꾼이다. 한국어로 짧고 정확하게 답한다.
 - 쓸 수 있는 것은 주어진 5E 도구뿐이다. 파일·명령·인터넷은 없다. 없는 것은 없다고 말한다.
@@ -678,7 +678,7 @@ function renderReview(){if(compare&&renderCompare())return;const qs=X.orderedQue
 <div class="qpane" data-p="ev" hidden>${X.cellKeys(q).map(k=>{const st=X.cellEvidence(q,k.key),list=(q.authoring?.evidence||[]).filter(e=>e.target===k.key);return `<div class="ev${st!=='ok'?' ev-x':''}"><b>${E(k.label)}</b><span>${list.length?list.map(e=>E((e.source?.title||'')+(e.source?.page?` ${e.source.page}쪽`:'')+' · '+e.claim)).join('<br>'):st==='waived'?'근거 없음 — 예외로 진행':'근거 없음'}</span></div>`;}).join('')}</div>
 <div class="qpane" data-p="sol" hidden>${ex.parts.map(p=>`<p><b>${E(p.key)}</b> ${tex(p.text)}${p.ox?` → ${p.ox==='o'?'옳다':'옳지 않다'}`:''}</p>`).join('')||'(해설 없음)'}</div>
 <div class="qpane" data-p="chk" hidden>${ck?`${ck.runs.map(r=>`<div class="chk-row"><b>${E(r.model)}</b><span>${r.answer?CIRCLED[r.answer-1]:'—'} · ${E(r.note)}</span></div>`).join('')}<p><b>결론</b> ${E(({pass:'두 모델 일치 · 정답과 같음',doubt:'두 모델 답이 갈림',fail:'두 모델 모두 정답과 다름',single:'한 모델만 풂',skipped:'풀지 못함'})[ck.verdict]||ck.verdict)} (${E(ck.version)} · 한 회사 두 모델)</p>`:'아직 풀이 검사 전이에요.'}</div>
-${(q.figureSpecs||[]).length?`<div class="qpane" data-p="fig" hidden>${q.figureSpecs.map((f,i)=>`<p>${f.done?'✓ ':''}${E(f.kind==='graph'?'그래프':'그림')}${f.done&&f.kind==='graph'&&f.mode?` (${E(GRAPH_MODE_LABEL[f.mode])})`:''} · ${E(f.description).slice(0,220)} ${!f.done?`<button class="btn sm" data-draw="${E(q.id)}|${i}">그리기</button>`:f.kind==='graph'&&f.blockId?(f.mode==='object'?`<button class="btn sm" data-gedit="${E(q.id)}|${i}">그래프 편집</button> <button class="btn sm" data-regraph="${E(q.id)}|${i}|picture">정확한 그림으로 다시 그리기</button>`:`<button class="btn sm" data-regraph="${E(q.id)}|${i}|object">고칠 수 있는 그래프로 다시 그리기</button>`):''}</p>`).join('')}</div>`:''}
+${(q.figureSpecs||[]).length?`<div class="qpane" data-p="fig" hidden>${q.figureSpecs.map((f,i)=>`<p>${f.done?'✓ ':''}${E(f.kind==='graph'?'그래프':'그림')}${f.done&&f.kind==='graph'&&f.mode?` (${E(GRAPH_MODE_LABEL[f.mode])})`:''} · ${E(f.description).slice(0,220)} ${!f.done?`<button class="btn sm" data-draw="${E(q.id)}|${i}">그리기</button>`:f.kind==='graph'&&f.blockId?`${(f.editable??f.mode==='object')?`<button class="btn sm" data-gedit="${E(q.id)}|${i}">그래프 편집</button> `:''}${f.mode==='object'?`<button class="btn sm" data-regraph="${E(q.id)}|${i}|picture">정확한 그림으로 다시 그리기</button>`:`<button class="btn sm" data-regraph="${E(q.id)}|${i}|object">고칠 수 있는 그래프로 다시 그리기</button>`}`:''}</p>`).join('')}</div>`:''}
 <div class="cbox2"><div class="ch">문항 전체${cs.length?` · 코멘트 ${cs.length}`:''}<span class="sp"></span></div>
 <div class="clist">${cs.map(c=>`<div class="ci"><div class="ctext">${E(c.text)} <span class="cst ${SC[c.status]}">${ST[c.status]}</span></div>${c.answer?`<div class="cans">${E(c.answer).slice(0,600)}</div>`:''}</div>`).join('')}</div>
 ${props.map(p=>`<div class="prop"><b>지금 → 바꿀 안</b> · ${E(p.summary)}${p.changes.slice(0,6).map((c,i)=>`<div><span class="pb">${E(String(p.before?.[i]??'').slice(0,120))}</span> → <span class="pa">${E(String(c.value??'').slice(0,160))}</span></div>`).join('')}</div>`).join('')}
