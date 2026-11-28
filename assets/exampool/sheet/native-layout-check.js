@@ -1,3 +1,4 @@
+import {notBodyTable} from './header-tables.js';
 const parse=value=>typeof value==='string'?JSON.parse(value):value;
 const EPS=.8;
 const intersects=(a,b)=>Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>EPS&&Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)>EPS;
@@ -14,6 +15,8 @@ export function nativeLayoutIssues(document){
     const key=JSON.stringify([page,text,reason,cell?.row,cell?.col]);if(seen.has(key))return;seen.add(key);
     issues.push({page:page+1,text:snippet(text),reason,...cell?{row:cell.row+1,col:cell.col+1}:{},...Number.isInteger(para)?{para}:{},...extra});
   };
+  // 11-28: 본문 표가 아닌 칸(머리말 안 표)의 글은 칸 넘침을 재지 않는다(header-tables.js — 본문 번호로 찾으면 엔진이 「표가 아닙니다」를 던졌다).
+  const inHeader=notBodyTable(document);
   for(let page=0;page<document.pageCount();page++){
     // 폭 없는 글자(U+2060·U+200B·U+FEFF)만 든 조각은 그려지는 것이 없어 겹침·넘침을 보지 않는다(11-02: 수식 뒤 U+2060이 칸 줄 끝 테두리 밖 자리로 잡혀 「넘침」).
     const runs=parse(document.getPageTextLayout(page)).runs.filter(run=>run.text.replace(/[\u2060\u200b\ufeff]/g,'').trim());
@@ -22,6 +25,7 @@ export function nativeLayoutIssues(document){
     const cellBounds=(run,depth)=>{
       const path=run.cellPath.slice(0,depth),key=JSON.stringify([run.secIdx,run.parentParaIdx,path.map(v=>[v.controlIndex,v.cellIndex,v.cellParaIndex])]);
       if(cache.has(key))return cache.get(key);
+      if(inHeader(run)){cache.set(key,null);return null;}
       const json=JSON.stringify(path),index=path.at(-1).cellIndex;
       const boxes=parse(document.getTableCellBboxesByPath(run.secIdx,run.parentParaIdx,json)),box=boxes.find(cell=>cell.cellIdx===index&&cell.pageIndex===page);
       // 엔진이 그 쪽의 칸 자리를 주지 않는 표(11-01 밤샘 가짜 양식 f10·f14·f16: 학교 양식의 배경색 한 칸 떠 있는 제목 표)는 칸 넘침 검사만 건너뛴다 —

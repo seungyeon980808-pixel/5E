@@ -106,7 +106,7 @@ export function realignAnchoredTables(doc){
   for(let page=0;page<doc.pageCount();page++){
     const runs=(parse(doc.getPageTextLayout(page)).runs||[]).filter(r=>!(r.cellPath||[]).length);
     for(const c of parse(doc.getPageControlLayout(page)).controls||[]){
-      if(c.type!=='table'||(c.cellPath||[]).length||Number.isInteger(c.cellIdx))continue;
+      if(c.type!=='table'||c.headerFooter||(c.cellPath||[]).length||Number.isInteger(c.cellIdx))continue;
       if(doc.getParagraphLength(c.secIdx,c.paraIdx))continue;
       let t;try{t=parse(doc.getTableProperties(c.secIdx,c.paraIdx,c.controlIdx));}catch{continue;}
       if(t.treatAsChar||t.vertRelTo!=='Para'||t.textWrap!=='InFrontOfText')continue;
@@ -173,11 +173,11 @@ export function pinFormHead(doc,structure){
     try{const t=parse(doc.getTableProperties(0,part.para,part.ctrl));
       // 글자처럼 놓인 머리 표가 단보다 넓으면(11-01 밤샘 가짜 양식 f01: 2단 양식에 쪽 너비 제목 표를 글 속에 넣음) 옆 단 글과 겹친다 —
       // 대왕중처럼 단 위에 떠서 글을 위아래로 밀어내는 표로 바꾼다(모양·크기는 그대로).
-      if(t.treatAsChar){const cols=parse(doc.getPageInfo(0)).columns||[];if(cols.length>1&&t.tableWidth/75>cols[0].width+2)doc.setTableProperties(0,part.para,part.ctrl,JSON.stringify({treatAsChar:false,textWrap:'TopAndBottom',vertRelTo:'Para',vertAlign:'Top',vertOffset:0,horzRelTo:'Column',horzAlign:'Left',horzOffset:0}));}}catch{}}
+      if(t.treatAsChar){const cols=parse(doc.getPageInfo(0)).columns||[];if(cols.length>1&&t.tableWidth/75>cols[0].width+2)doc.setTableProperties(0,part.para,part.ctrl,JSON.stringify({treatAsChar:false,textWrap:'TopAndBottom',vertRelTo:'Para',vertAlign:'Top',vertOffset:0,horzRelTo:'Column',horzAlign:'Left',horzOffset:0}));}}catch(e){console.warn('[5E_exam] 머리 표를 고치지 못함',part,e);}}
   // 단보다 넓은 떠 있는 양식 표(머리 표 · 제목 상자 · 결재란)는 쪽에 고정한다 — 문단에 붙어 있으면 엔진이 옆 단 글을 밀어내지 않아
   // 오른쪽 단 첫 문항이 제목 상자 위에 그려졌다(11-01 밤샘 대왕중 원안지 양식). 지금 그려진 자리 그대로 두도록 쪽 기준 위치를 재서 맞춘다.
   const bodyStart=structure.firstQuestion>=0?structure.firstQuestion:1,cols=parse(doc.getPageInfo(0)).columns||[],colW=cols[0]?.width||Infinity;
-  const look=()=>(parse(doc.getPageControlLayout(0)).controls||[]).filter(c=>c.type==='table'&&!(c.cellPath||[]).length&&c.paraIdx<bodyStart);
+  const look=()=>(parse(doc.getPageControlLayout(0)).controls||[]).filter(c=>c.type==='table'&&!c.headerFooter&&!(c.cellPath||[]).length&&c.paraIdx<bodyStart);
   const want=look().filter(c=>c.w>colW*1.5).map(c=>{let t;try{t=parse(doc.getTableProperties(0,c.paraIdx,c.controlIdx));}catch{return null;}return t.treatAsChar?null:{p:c.paraIdx,ci:c.controlIdx,y:c.y,off:Math.round(c.y*75)};}).filter(Boolean);
   // 1단 양식은 예전 규칙 그대로(머리 표를 쪽 맨 위에 고정) — 재서 맞춘 자리로 고정하면 엔진이 1단 글을 표 아래로 밀지 않아 겹쳤다(11-01 밤샘 f14).
   if(cols.length<2){for(const part of structure.parts||[]){if(part.kind!=='head'||part.para!==0)continue;try{const t=parse(doc.getTableProperties(0,part.para,part.ctrl));if(!t.treatAsChar&&t.vertRelTo==='Para'&&!t.vertOffset)doc.setTableProperties(0,part.para,part.ctrl,JSON.stringify({vertRelTo:'Page',vertOffset:0}));}catch{}}return;}
@@ -287,7 +287,7 @@ export function dropRaisedPictures(doc){
   for(let p=0;p<doc.pageCount();p++){
     const runs=(parse(doc.getPageTextLayout(p)).runs||[]).filter(r=>!(r.cellPath||[]).length&&String(r.text||'').replace(/\u2060/g,'').trim());
     for(const c of parse(doc.getPageControlLayout(p)).controls||[]){
-      if(c.type!=='image'||(c.cellPath||[]).length)continue;
+      if(c.type!=='image'||c.headerFooter||(c.cellPath||[]).length)continue;
       let props;try{props=parse(doc.getPictureProperties(c.secIdx,c.paraIdx,c.controlIdx));}catch{continue;}
       if(props.treatAsChar||props.vertRelTo!=='Para')continue;
       const own=runs.filter(r=>r.paraIdx===c.paraIdx);if(!own.length)continue;
@@ -305,7 +305,7 @@ export function spaceBelowTableEquations(doc){
   const need=new Map();
   for(let p=0;p<doc.pageCount();p++){
     const runs=(parse(doc.getPageTextLayout(p)).runs||[]).filter(r=>!(r.cellPath||[]).length&&String(r.text||'').replace(/\u2060/g,'').trim());
-    const controls=parse(doc.getPageControlLayout(p)).controls||[];
+    const controls=(parse(doc.getPageControlLayout(p)).controls||[]).filter(c=>!c.headerFooter);
     for(const t of controls.filter(c=>c.type==='table'&&!(c.cellPath||[]).length&&!Number.isInteger(c.cellIdx))){
       const eqs=controls.filter(c=>c.type==='equation'&&Number.isInteger(c.cellIdx)&&c.secIdx===t.secIdx&&c.paraIdx===t.paraIdx&&c.controlIdx===t.controlIdx);
       if(!eqs.length)continue;const bottom=Math.max(...eqs.map(c=>c.y+c.h));if(bottom<=t.y+t.h+.8)continue;
@@ -323,7 +323,7 @@ export function fixTableGaps(doc,ranges,{gap=8}={}){
   const spans=[...ranges].map(([,r])=>r);let fixed=0;
   for(let page=0;page<doc.pageCount();page++){
     const runs=(parse(doc.getPageTextLayout(page)).runs||[]).filter(r=>!(r.cellPath||[]).length&&String(r.text||'').replace(/\u2060/g,'').trim());
-    for(const t of (parse(doc.getPageControlLayout(page)).controls||[]).filter(c=>c.type==='table'&&!(c.cellPath||[]).length)){
+    for(const t of (parse(doc.getPageControlLayout(page)).controls||[]).filter(c=>c.type==='table'&&!c.headerFooter&&!(c.cellPath||[]).length)){
       if(!spans.some(([a,b])=>t.paraIdx>a&&t.paraIdx<b))continue;
       let props;try{props=parse(doc.getTableProperties(0,t.paraIdx,t.controlIdx));}catch{continue;}if(!props.treatAsChar)continue;
       const prev=runs.filter(r=>r.paraIdx===t.paraIdx-1&&Math.abs(r.x-t.x)<(t.w||400)&&r.y<t.y+t.h);if(!prev.length)continue;
@@ -373,6 +373,13 @@ export function alignFormTop(doc,{bodyStart,columns,gap=8}){
   }
   // 줄 자리를 다시 계산한다 — 안 하면 저장한 뒤 다시 열 때 뒤 문단들이 옛 자리에 그려져 띄운 문단과 겹쳤다(11-01 밤샘 대왕중 원안지 양식 오른쪽 단).
   if(moved)doc.reflowLinesegs?.();
+  // 11-28: 「어울림」으로 떠 있는 머리 표를 엔진이 피하지 못해 단 나눔 뒤 첫 문항 글이 머리 표 위에 그대로 남는 양식이 있다
+  // (문단 위 간격도 그 자리에서는 먹지 않음). 그때만 그 표를 「위아래」 배치로 바꿔 글을 표 아래로 밀어낸다 — 잘 되는 양식은 그대로.
+  const covered=()=>{const now=(parse(doc.getPageTextLayout(0)).runs||[]).filter(r=>!(r.cellPath||[]).length&&(r.secIdx??0)===0&&Number.isInteger(r.paraIdx)&&r.paraIdx>=bodyStart&&String(r.text||'').replace(/⁠/g,'').trim());
+    return wide.filter(c=>!c.headerFooter&&now.some(r=>r.x<c.x+c.w&&r.x+r.w>c.x&&r.y<c.y+c.h-.5&&r.y+(r.fontSize||r.h)>c.y+.5));};
+  for(const c of covered()){let t;try{t=parse(doc.getTableProperties(0,c.paraIdx,c.controlIdx));}catch{continue;}
+    if(t.treatAsChar||t.textWrap==='TopAndBottom')continue;
+    doc.setTableProperties(0,c.paraIdx,c.controlIdx,JSON.stringify({textWrap:'TopAndBottom'}));doc.reflowLinesegs?.();moved++;}
   return moved;
 }
 // 단 나누기 계획(10-31): 그린 결과로 문항마다 높이와 문항 사이 간격을 재고, 차례대로 단을 채워 새 단에서 시작할 문항을 한꺼번에 정한다.
@@ -447,7 +454,7 @@ export async function assembleFormChecked(Document,{items,openTemplate,bodyStart
       // 1pt 폭 없는 글자를 두면 저장기가 표 문단의 줄 정보를 비우지 않는다. 표 간격과 뒤 문항 배치는 아래에서 다시 계산한다.
       const anchored=[...ranges].filter(([id])=>tableAnchors.has(id)).map(([,range])=>range);
       if(anchored.length)for(let page=0;page<doc.pageCount();page++)for(const c of parse(doc.getPageControlLayout(page)).controls||[]){
-        if(c.type!=='table'||c.stableIndex?.length!==3||!anchored.some(([a,b])=>c.paraIdx>=a&&c.paraIdx<b)||doc.getParagraphLength(0,c.paraIdx))continue;
+        if(c.type!=='table'||c.headerFooter||c.stableIndex?.length!==3||!anchored.some(([a,b])=>c.paraIdx>=a&&c.paraIdx<b)||doc.getParagraphLength(0,c.paraIdx))continue;
         if(!parse(doc.getTableProperties(0,c.paraIdx,c.controlIdx)).treatAsChar)continue;
         doc.insertText(0,c.paraIdx,0,'\u2060');doc.applyCharFormat(0,c.paraIdx,0,1,JSON.stringify({fontSize:100}));
       }

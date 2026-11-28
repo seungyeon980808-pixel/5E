@@ -1,4 +1,5 @@
 import {saveOut,savedText} from './save-out.js';
+import {guardErrors} from './engine-error.js';
 import {renumberDocument} from '../../../js/rhwp-exam-layout-tools.js?v=1.7.0-four-session-integration';
 import {attachGapView,questionElements} from './typeset-gaps.js';
 import {attachTypesetSettings} from './typeset-settings.js';
@@ -189,6 +190,10 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
   const BLANK='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
   async function planOwners(value){const plan=await buildQuestionHtml(value,async f=>({...f,data:BLANK,width:f.width||100,height:f.height||100}),questionPageProfile(profileFor(value),1200,std(value)).width,{...SKELETON,standard:std(value)});return {images:plan.imageOwners,tables:plan.tableOwners,shapes:plan.tables,texts:plan.textSegments,places:plan.placeSegments};}
   // standard: 조판 설정 미리보기(10-23)처럼 저장하지 않은 초안 틀로 그릴 때.
+  // 11-28: 문항 문서는 늘 한 쪽이어야 시험지에 제자리로 묶인다. 쪽 높이를 맞춘 뒤 학교 틀 마무리(그림 아래 줄 넓히기·수식 끌어올리기)나
+  // 칸 늘리기로 글이 길어지면 〈보기〉·선지가 둘째 쪽으로 넘어가, 묶은 시험지에서 그 줄들이 앞 표 위에 겹쳐 그려졌다(학교 원안지 1번 문항).
+  // 두 쪽 이상이면 쪽 높이를 다시 맞춘다. 이미 한 쪽이면 바이트를 그대로 둔다.
+  function onePage(Document,bytes,prof){const d=new Document(bytes);try{if(d.pageCount()<=1)return bytes;fitQuestionPage(d,prof);return exportLayoutHwpx(d,XLSX.CFB);}finally{d.free();}}
   async function generate(value,prof=profileFor(value),{quiet=false,standard=null}={}){
     // 용지 맞춤: B4 문항은 A4 기준 간격을 단 폭 비율만큼 되돌린다(standardForPaper).
     const stdv=standardForPaper(standard||std(value),prof.paper);
@@ -210,6 +215,7 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
       if(stdv.source?.kind==='hwp')bytes=widenForForm(Document,bytes,stdv);
       // 학교 틀: 키 큰 수식 줄을 끌어올린다(수식이 줄 맨 위에, 다음 줄은 그대로 — applyLiftTallEquations).
       if(stdv.source?.kind==='hwp')bytes=await applyLiftTallEquations(bytes,JSZip,Document);
+      if(stdv.source?.kind==='hwp')bytes=onePage(Document,bytes,prof);
       // 수능 틀: 〈보기〉 분수 줄 사이를 원본처럼(잉크 기준) — 11-06 applyTightBogi.
       // 수능 틀: 본문·선지 키 큰 수식 줄 위 빈틈을 원본처럼 — 11-07 applyKiceTallLines.
       else bytes=await applyTightBogi(await applyKiceTallLines(bytes,JSZip,Document),JSZip);
@@ -450,7 +456,7 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
       try{structure=formStructure(template);}catch{structure=form.structure||{};}
       const fstd=formStandardOf(form);
       if(fstd){rewidth=new Map();
-        for(const x of examPlan(data,examSet).items){if(std(x.q).id===fstd.id&&x.q.typeset?.verified&&x.q.typeset?.profile?.paper===fstd.paper.size)continue;
+        for(const x of examPlan(data,examSet).items){if(std(x.q).id===fstd.id&&x.q.typeset?.verified&&x.q.typeset?.profile?.paper===fstd.paper.size){const saved=fromBase64(x.q.typeset.bytes),one=onePage(Document,saved,x.q.typeset.profile);if(one!==saved)rewidth.set(x.id,{bytes:one,height:Number.isFinite(x.q.typeset.metrics?.usedHeightMm)?x.q.typeset.metrics.usedHeightMm:60});continue;}
           await pause();let e=await sheetEntry(Document,x.q,fstd.paper.size,fstd);
           // 보낼 때는 저장 조판과 같은 기준으로 검사한다(10-30): 학교 틀로 새로 조판한 문항이 넘치면 그 문항을 학교 틀로 열어 고치게 한다.
           // 그 전에 스스로 고쳐 본다(11-01 밤샘 「조판 스트레스 0」): 좁은 단(B5·3단·1단 학습지)에서 표 칸 글이 넘치면 표를 단 폭 가득 넓혀 다시 조판한다.
@@ -463,7 +469,7 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
               for(const s of x.q.blocks.some(b=>b.kind==='table')?[fstd,tight]:[tight]){const e2=await sheetEntry(Document,wide,fstd.paper.size,s);if(!layoutError(e2.bytes)){e=e2;err=null;break;}}}
             if(err){const failed=Error(`${x.q.number}번 문항이 학교 양식 단에서 ${err.message}`);failed.questionId=x.id;failed.frameId=fstd.id;throw failed;}}
           // 그림 아래로 내려간 줄은 단 폭으로(widenBelowPictures, 11-02). 문항이 짧아지기만 해서 쪽 나눔 계획은 그대로 안전하다.
-          rewidth.set(x.id,{bytes:widenForForm(Document,e.bytes,fstd),height:Number.isFinite(e.height)?e.height:60});}}
+          rewidth.set(x.id,{bytes:onePage(Document,widenForForm(Document,e.bytes,fstd),{paper:fstd.paper.size,columns:2,...frameProfile(fstd)}),height:Number.isFinite(e.height)?e.height:60});}}
     }
     // 학교 양식은 묶을 때마다 새로 연다(걸친 문항을 넘겨 다시 묶기). 처음 연 문서는 구조를 읽는 데만 쓴다.
     template?.free();    const skey='form|'+(examSet?.id||'')+'|'+(form?.id||'');const {document:exam}=await buildExamDocument(Document,data,examSet,{fill,seed:form&&!order?planSeed.get(skey):null,between:pause,openTemplate:form?()=>openForm(form.bytes,password):null,columns:structure?.columns||2,bodyStart:structure?.firstQuestion??form?.structure?.firstQuestion??-1,tailStart:structure?.tailStart??-1,rewidth,structure,keep:form?.keep||{},settleOpen:d=>anchorRaisedTablesOpen(exportLayoutHwpx(d,XLSX.CFB),XLSX.CFB,Document)});
@@ -488,7 +494,7 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
   // 11-15(사용자 승인 2): 조판 결과를 이 기기에 저장 — 문항 조판(틀·용지·조판 기준별)과 묶은 시험지 문서. 껐다 켜도 다시 조판하지 않는다.
   // 열쇠 = 문항 지면 내용(contentKey)·용지·조판 기준 전체 + 저장 판(TYPESET_CACHE_VERSION). 하나라도 다르면 새로 조판한다(옛 결과를 쓰지 않게).
   // ※ 조판 엔진·조판 규칙(handoff·exam-build 등)을 고치면 TYPESET_CACHE_VERSION을 올려 저장한 결과를 모두 버린다.
-  const TYPESET_CACHE_VERSION='1.7.0-1115b|'+LAYOUT_VERSION;
+  const TYPESET_CACHE_VERSION='1.7.3-1128|'+LAYOUT_VERSION;// 11-28: 학교 틀 칸 안 수식 끌어올리기·두 쪽 문항을 고쳐 옛 기억 칸을 버린다
   const tcache=(()=>{let dbp=null;const open=()=>dbp||=new Promise(res=>{try{const r=indexedDB.open('5e-typeset-cache',1);r.onupgradeneeded=()=>{for(const n of ['q','a'])if(!r.result.objectStoreNames.contains(n))r.result.createObjectStore(n);};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);}catch{res(null);}});
     const tx=async(store,mode,fn)=>{const db=await open();if(!db)return null;return new Promise(res=>{try{const t=db.transaction(store,mode),st=t.objectStore(store),r=fn(st);t.oncomplete=()=>res(r?.result??null);t.onerror=t.onabort=()=>res(null);}catch{res(null);}});};
     const LIMIT={q:600,a:8};let writes=0;
@@ -501,19 +507,19 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
   const cancelled=()=>Object.assign(Error('쪽 전체 그리기를 멈췄습니다.'),{cancelled:true});
   // standardOverride(10-29): 학교 양식 시험지처럼 문항의 틀과 다른 틀로 그릴 때.
   async function sheetEntry(Document,value,paperOverride='',standardOverride=null){
-    const own={paper:paperOverride||value.paper||value.typeset?.profile?.paper||'B4',columns:2,...frameProfile(standardOverride||std(value))};
+    const own={paper:paperOverride||value.paper||value.typeset?.profile?.paper||'B4',columns:2,...frameProfile(standardOverride||std(value))},school=(standardOverride||std(value))?.source?.kind==='hwp';
     if(!paperOverride&&ready&&!loading&&q?.id===value.id&&contentKey(q)===contentKey(value))
       return {bytes:exportLayoutHwpx(document(),XLSX.CFB),profile:profile(),height:questionPageMetrics(document(),profile()).usedHeightMm,saved:!dirty&&!!value.typeset?.verified&&await typesetMatches(value.typeset,value)};
     // 보기 전용이라 저장한 조판이 지금 문항과 맞는지만 가볍게 본다(문서를 미리 열어 검사하지 않음). 시험지 HWPX를 만들 때는 openApprovedQuestion으로 엄격히 검사한다.
     const t=value.typeset;
-    if((!standardOverride||std(value).id===standardOverride.id)&&t?.verified&&t.layoutVersion===LAYOUT_VERSION&&t.pageMode===QUESTION_PAGE_MODE&&t.profile?.paper===own.paper&&await typesetMatches(t,value))return {bytes:fromBase64(t.bytes),profile:t.profile,height:t.metrics?.usedHeightMm,saved:true};
+    if((!standardOverride||std(value).id===standardOverride.id)&&t?.verified&&t.layoutVersion===LAYOUT_VERSION&&t.pageMode===QUESTION_PAGE_MODE&&t.profile?.paper===own.paper&&await typesetMatches(t,value)){const saved=fromBase64(t.bytes);return {bytes:school?onePage(Document,saved,t.profile):saved,profile:t.profile,height:t.metrics?.usedHeightMm,saved:true};}
     // 기억 칸은 문항·용지·틀마다 따로(11-02): 한 칸을 기본 틀과 학교 양식 틀이 번갈아 덮어써 쪽을 그릴 때마다 모든 문항을 두 번씩 새로 조판했다(20문항 21.6초→12.9초).
     const slot=value.id+'|'+own.paper+'|'+(standardOverride?.id||''),key=contentKey(value)+'|'+own.paper+(standardOverride?'|'+JSON.stringify(standardOverride):''),hit=fresh.get(slot);
     if(hit?.key!==key){const stored=await tcache.get('q',slot,key);
       if(stored?.bytes)fresh.set(slot,{key,bytes:stored.bytes,height:stored.height});
       else{const {bytes}=await generate(structuredClone(value),own,{quiet:true,standard:standardOverride}),doc=new Document(bytes);
         try{fresh.set(slot,{key,bytes,height:questionPageMetrics(doc,own).usedHeightMm});}finally{doc.free();}const e=fresh.get(slot);tcache.put('q',slot,key,{bytes:e.bytes,height:e.height});}}
-    const entry=fresh.get(slot);return {bytes:entry.bytes,profile:own,height:entry.height,saved:false};
+    const entry=fresh.get(slot);return {bytes:school?onePage(Document,entry.bytes,own):entry.bytes,profile:own,height:entry.height,saved:false};
   }
   // 문항 하나를 한글 엔진이 그린 그림(SVG)으로(10-24 지적 10): 시험지 화면의 문항 카드·미리보기가 가운데 조판 쪽과 똑같아 보이게.
   // 쪽 그리기와 같은 문항 문서(sheetEntry 캐시)를 쓰고, 여백을 뺀 글 자리(본문 폭 × 쓴 높이)만 보이게 viewBox를 자른다.
@@ -693,7 +699,7 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
       const again=new (d.constructor)(exportLayoutHwpx(d,XLSX.CFB));
       try{
         const pd=parse(again.getPageDef(0)),W=pd.width/75,H=pd.height/75,rel=r=>({x:r.x/W,y:r.y/H,w:r.w/W,h:r.h/H});
-        const parts=(structure.parts||[]),ctl=(parse(again.getPageControlLayout(0)).controls||[]).filter(c=>!(c.cellPath||[]).length&&c.type==='table');
+        const parts=(structure.parts||[]),ctl=(parse(again.getPageControlLayout(0)).controls||[]).filter(c=>!(c.cellPath||[]).length&&!c.headerFooter&&c.type==='table');
         const mask={head:[],score:[]};for(const part of parts){const c=ctl.find(c=>c.paraIdx===part.para);if(c)(part.kind==='head'?mask.head:mask.score).push(rel(c));}
         const footTop=(pd.height-pd.marginBottom)/75,cols=structure.columns||1,left=pd.marginLeft/75,right=(pd.width-pd.marginRight)/75,gap=8,colW=(right-left-gap*(cols-1))/cols;
         const pages=[];
@@ -747,5 +753,5 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
       if(pr?.width>0&&Math.abs(a.h/a.w-n.h/n.w)>.002)bridge.setProperties(item.ref,{width:pr.width,height:Math.round(pr.width*n.h/n.w)});return true;});
     b.figure=JSON.parse(JSON.stringify(figure));dirty=true;userDirty=true;requestAnimationFrame(()=>placer?.refresh());return true;
   }catch{return false;}}
-  return {slimForm,tableDoc,swapFigure,retypesForForm,questionSvg,previewSheet,autoTypeset,examPagesSvg,readSchoolForm,open,update,commit,buildExam,pageSheets,discard,skeletonOnly,get questionId(){return q?.id;},takeSkipped(){const v=skipped;skipped=null;return v;},matches:value=>ready&&!!q&&contentKey(q)===contentKey(value)&&qStd===stdKey(value),get dirty(){return dirty;},refreshView:()=>view?.fit()};
+  return guardErrors({slimForm,tableDoc,swapFigure,retypesForForm,questionSvg,previewSheet,autoTypeset,examPagesSvg,readSchoolForm,open,update,commit,buildExam,pageSheets,discard,skeletonOnly,get questionId(){return q?.id;},takeSkipped(){const v=skipped;skipped=null;return v;},matches:value=>ready&&!!q&&contentKey(q)===contentKey(value)&&qStd===stdKey(value),get dirty(){return dirty;},refreshView:()=>view?.fit()});
 }

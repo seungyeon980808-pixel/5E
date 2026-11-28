@@ -87,7 +87,7 @@ export function formStructure(doc) {
   // 꼬리: 마지막 문항 뒤 첫 「끝」 문단(없으면 -1 — 끝까지 문항 자리).
   if (out.lastQuestion >= 0) for (let p = out.lastQuestion + 1; p < out.paragraphs; p++) { const len = doc.getParagraphLength(0, p); if (len && len <= 16 && TAIL.test(doc.getTextRange(0, p, 0, len))) { out.tailStart = p; break; } }
   // 머리 쪽 표(10-29 「남길 것」): 첫 표는 머리 표, 그 밖(1칸 상자)은 글과 함께 — 「[배점 현황]」 상자는 시험지에 맞춰 숫자를 바꾼다.
-  if (out.pages) for (const c of J(doc.getPageControlLayout(0)).controls || []) if (!c.cellPath?.length && c.type === 'table' && (out.firstQuestion < 0 || c.paraIdx < out.firstQuestion)) {
+  if (out.pages) for (const c of J(doc.getPageControlLayout(0)).controls || []) if (!c.cellPath?.length && !c.headerFooter && c.type === 'table' && (out.firstQuestion < 0 || c.paraIdx < out.firstQuestion)) {
     out.headTables++;
     const lines = []; if (c.rowCount === 1 && c.colCount === 1) { try { for (let k = 0, n = doc.getCellParagraphCount(0, c.paraIdx, c.controlIdx, 0); k < n; k++) lines.push(String(doc.getTextInCell(0, c.paraIdx, c.controlIdx, 0, k, 0, 400)).trim()); } catch {} }
     out.parts.push({ para: c.paraIdx, ctrl: c.controlIdx, kind: out.parts.length ? 'box' : 'head', lines, score: lines.some(t => /배점|문항\s*[×xX*]\s*\d/.test(t)) });

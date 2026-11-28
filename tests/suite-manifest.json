@@ -824,6 +824,12 @@
       ]
     },
     {
+      "path": "tests/test-form-header-controls.mjs",
+      "findingIds": [
+        "SCHOOL-FORM-HEADER-CONTROLS"
+      ]
+    },
+    {
       "path": "tests/test-typeset-standard.mjs",
       "findingIds": [
         "TYPESET-STANDARD-KICE-BYTES"

@@ -6,6 +6,7 @@ export const LAYOUT_VERSION=13;
 import {nativeRuns} from './live-patch.js';
 import {fitQuestionParagraph} from './line-fit.js';
 import {KICE_STANDARD,layoutValues,standardForPaper} from './typeset-standard.js';
+import {notBodyTable} from './header-tables.js';
 // 본문 글자 장평·자간 기본값은 조판 기준(「수능 틀」)에서 읽는다.
 export const TEXT_RATIO=KICE_STANDARD.text.ratio,TEXT_SPACING=KICE_STANDARD.text.spacing,TEXT_WIDTH=(TEXT_RATIO+TEXT_SPACING)/100;
 const HU=7200/25.4;
@@ -355,7 +356,9 @@ export function liftTallEquations(xml,dropOf,roomOf=()=>Infinity){
     for(const [i,m] of segs.entries()){
       const v=heights[i],near=eqs.filter(e=>Math.abs(e.h-v)<=40);
       let tag=m[0].replace(/\bvertpos="-?\d+"/,`vertpos="${num(m[0],'vertpos')-shift}"`);
-      if(near.length){
+      // 11-28: 표 칸 안 문단의 마지막 줄은 줄이지 않는다 — 칸 높이는 마지막 줄 아래 여백을 세지 않아, 줄인 만큼 칸이 낮아지고
+      // 분수 아래쪽이 다음 칸 글과 겹쳤다(학교 원안지 틀의 실제 3번 문항 「승연·정태」 칸).
+      if(near.length&&!(p.depth&&i===segs.length-1)){
         const drop=Math.min(...near.map(e=>dropOf(e.script,e.unit))),next=drop>40?Math.max(floor,Math.round(v-drop/0.85)):v;
         const gap=num(m[0],'spacing')||0;
         // OmO 11-02: 본문 둘째 줄부터 분수 뒤 추가 여백만 0.15em로. 첫 줄은 엔진이 문단 모양으로 다시 계산하며,
@@ -412,7 +415,9 @@ function anchorRaised(bytes,CFB,Document,keep){
     for(let p=0;p<d.pageCount();p++){const runs=JSON.parse(d.getPageTextLayout(p)).runs.filter(r=>!(r.cellPath||[]).length&&String(r.text||'').trim());
       const controls=JSON.parse(d.getPageControlLayout(p)).controls;
       for(const t of controls){
-        if(t.type!=='table'||(t.cellPath||[]).length||runs.some(r=>r.secIdx===t.secIdx&&r.paraIdx===t.paraIdx))continue;
+        // 11-28: 칸 안 표를 엔진이 칸 경로 없이(stableIndex가 3보다 긴 것) 알려 줄 때가 있다 — 그 문단 번호는 칸 안 번호라 본문 문단으로 보면
+        // 엉뚱한 문단을 「올라간 표」로 잡고, 고쳐도 끝까지 남아 고친 것을 통째로 버렸다(학교 원안지 1번 〈보기〉가 표 위에 겹친 채 남음). 본문 표만 본다.
+        if(t.type!=='table'||(t.cellPath||[]).length||(t.stableIndex&&t.stableIndex.length!==3)||runs.some(r=>r.secIdx===t.secIdx&&r.paraIdx===t.paraIdx))continue;
         const prev=runs.filter(r=>r.secIdx===t.secIdx&&r.paraIdx===t.paraIdx-1&&r.x<t.x+t.w&&r.x+r.w>t.x);
         // 11-03 OmO: 앞 문단이 글 없는 inline 표(〈보기〉 표)면 비교할 글줄이 없어 그 뒤 선지 표가 위로 올라간 것을 놓쳤다 — 같은 단의 직전 inline 표도 비교 대상에.
         for(const before of controls.filter(c=>c.type==='table'&&c.stableIndex?.length===3&&c.secIdx===t.secIdx&&c.paraIdx===t.paraIdx-1&&c.x<t.x+t.w&&c.x+c.w>t.x)){
@@ -494,11 +499,11 @@ export function applyCellFloatingPictures(document,floats){
 // 칸 높이를 글에 맞춰 늘린다(10-31 학교 양식 24번): 엔진은 칸 안 글이 늘어도 저장된 칸 높이를 그대로 써서 마지막 줄이 상자 밖으로 잘렸다.
 // 맨 바깥 표의 칸만 본다. 글 아래 끝 + 칸 아래 여백이 칸 바닥을 넘는 만큼 그 칸(줄)을 늘린다.
 export function growCellsToContent(document){
-  const J=JSON.stringify,need=new Map();
+  const J=JSON.stringify,need=new Map(),inHeader=notBodyTable(document);
   for(let page=0;page<document.pageCount();page++){
     const cells=new Map();
     for(const r of JSON.parse(document.getPageTextLayout(page)).runs){
-      if(!r.text.trim()||(r.cellPath||[]).length!==1)continue;
+      if(!r.text.trim()||(r.cellPath||[]).length!==1||inHeader(r))continue;
       const path=r.cellPath.slice(0,1),json=J(path),cell=path[0].cellIndex,k=J([r.secIdx,r.parentParaIdx,path[0].controlIndex,cell]);
       if(!cells.has(k)){const box=JSON.parse(document.getTableCellBboxesByPath(r.secIdx,r.parentParaIdx,json)).find(c=>c.cellIdx===cell&&c.pageIndex===page);if(!box)continue;
         const props=JSON.parse(document.getCellPropertiesByPath(r.secIdx,r.parentParaIdx,json,cell));cells.set(k,{box,pad:props.applyInnerMargin?props.paddingBottom/75:0});}

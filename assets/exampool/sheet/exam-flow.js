@@ -3,6 +3,7 @@
 // 틀이 곧 시험 종류다 — 틀을 고르면 문항 수 · 총점 · 시간 · 배점 규칙 기본값이 같이 채워진다(exam.goal).
 import { PARTS, fieldHtml, groupsHtml, partChanged, fieldValue, setStandardPath } from './typeset-settings.js';
 import { KICE_STANDARD } from './typeset-standard.js';
+import { errorText } from './engine-error.js';
 const getPath = (o, path) => path.split('.').reduce((v, k) => v?.[k], o);
 const E = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -192,7 +193,7 @@ export function openRegister(api) {
     clearTimeout(st.pv.timer); const my = ++st.pv.seq; st.pv.busy = true; paintSample();
     st.pv.timer = setTimeout(async () => {
       try { const r = await api.previewForm({ draft: st.draft, standard: structuredClone(st.std), keep: { ...st.keep } }); if (my !== st.pv.seq) return; st.pv = { ...st.pv, pages: r.pages.slice(0, 2), err: '', busy: false }; }
-      catch (e) { if (my !== st.pv.seq) return; st.pv = { ...st.pv, err: e.message, busy: false }; }
+      catch (e) { if (my !== st.pv.seq) return; st.pv = { ...st.pv, err: errorText(e), busy: false }; }
       if (back.isConnected) paintSample();
     }, delay);
   }
@@ -201,6 +202,7 @@ export function openRegister(api) {
     state.textContent = st.pv.busy ? '견본 다시 묶는 중…' : st.pv.err ? '' : '5E 견본 문항 6개를 이 양식으로 실제 내보내기와 똑같이 묶은 모양';
     box.classList.toggle('busy', st.pv.busy && !!st.pv.pages);
     if (st.pv.err) { box.innerHTML = `<p class="ef-hint sfx-err">견본을 묶지 못했습니다: ${E(st.pv.err)}</p>`; return; }
+    if (!st.pv.pages && !st.pv.busy) { box.innerHTML = '<p class="ef-hint sfx-err">견본을 묶지 못했습니다. 「← 다른 파일」로 다시 올리거나 문제 신고로 이 양식을 보내 주세요.</p>'; return; }
     if (!st.pv.pages) { box.innerHTML = '<p class="ef-hint">견본 시험지를 묶는 중입니다…</p>'; return; }
     box.innerHTML = st.pv.pages.map((svg, i) => `<figure><div class="sfx-page">${svg.replace('<svg ', '<svg style="display:block;width:100%;height:auto" ')}</div><figcaption>${i + 1}쪽${i === 0 ? ' — 머리 표 · 배점 현황 · 「다음 면에 계속」' : ' — 머리 표 없는 쪽'}</figcaption></figure>`).join('');
   }
@@ -208,7 +210,7 @@ export function openRegister(api) {
     if (!file || st.busy) return;
     st.busy = true; render();
     try { const d = await api.readForm(file); if (!d) return; st.draft = d; st.name = String(d.read?.standard?.name || file.name.replace(/\.[^.]+$/, '')).slice(0, 40); st.step = 2; st.std = structuredClone(d.read.standard || {}); st.part = 'keep'; st.tab = 0; st.pv = { seq: 0, pages: null, err: '', busy: true }; schedulePreview(0); }
-    catch (e) { api.status(`한글 파일을 읽지 못했습니다: ${e.message}`, true); }
+    catch (e) { api.status(`한글 파일을 읽지 못했습니다: ${errorText(e)}`, true); }
     finally { st.busy = false; if (back.isConnected) render(); }
   }
   input.addEventListener('change', () => read(input.files?.[0]));
@@ -231,7 +233,7 @@ export function openRegister(api) {
     if (t.closest('[data-reg-revert]')) { st.std = structuredClone(st.draft.read.standard || {}); st.keep = { head: true, score: true, foot: true, next: true }; render(); return schedulePreview(0); }
     if (t.closest('[data-reg-done]')) {
       const name = st.name.trim(); if (!name) { dlg.querySelector('[data-reg-name]')?.focus(); return; }
-      try { await api.saveForm({ name, kind: st.kind, draft: st.draft, keep: { ...st.keep }, standard: st.std }); close(); } catch (err) { api.status(err.message, true); }
+      try { await api.saveForm({ name, kind: st.kind, draft: st.draft, keep: { ...st.keep }, standard: st.std }); close(); } catch (err) { api.status(errorText(err), true); }
     }
   });
   render();
