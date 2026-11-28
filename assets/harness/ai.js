@@ -45,7 +45,7 @@ export const EXAM_SPEC=`[응답 형식] JSON 객체 하나만 출력한다(설�
  "reply":"교사에게 하는 말(한국어, 3~6문장). 무엇을 정했고 무엇이 남았는지.",
  "questions":[{"ask":"막는 질문(과목·범위·문항 수·총점) 중 빠진 것만, 최대 3개","options":["선생님이 눌러 고를 보기 2~5개 — 그대로 답이 되게 짧고 완결된 말(예: 물리학Ⅰ, 20문항, 100점). 보기를 만들 수 없는 것(범위 등 자유 답)만 options 생략"]}],
  "choices":[{"ask":"교사가 골라야 진행할 수 있는 것 한 문장(예: 11번이 정답 두 개로 읽힘 — 어떻게 할까요?)","why":"고르는 데 필요한 사실 한 문장","options":[{"label":"안(짧게)","desc":"그 안의 결과 한 줄"}],"recommend":0}],
- "meta":{"subject":"","range":"","itemCount":16,"pointsTotal":50,"pointKinds":[2,3,4],"difficulty":{"최상":4},"emphasis":["…"],"grade":"","examName":"","term":"","form":""},
+ "meta":{"subject":"","range":"","itemCount":16,"pointsTotal":50,"pointKinds":[2,3],"difficulty":{"최상":4},"emphasis":["…"],"grade":"","examName":"","term":"","form":""},
  "metaBy":{"subject":"teacher|ai", ...},  ← 교사가 말한 값은 teacher, 네가 정한 기본값은 ai
  "planBy":"teacher|ai",  ← plan이 교사가 이번 말로 직접 바꾸라고 한 것을 옮긴 것이면 teacher, 네가 제안하는 것이면 ai
  "plan":null 또는 [{"no":1,"unit":"소단원","standards":[],"difficulty":"상","points":3,"form":"combo|single|pair|talk|essay","structure":"two|big|small|condition|many|experiment|none","twist":"평가할 사고·꼬는 방식 한 줄","figure":"reuse|convert|new|code|none","basis":[{"kind":"textbook|worksheet|past","title":"","page":0}],"status":"set|choosing|redesign|empty"}],
@@ -53,7 +53,7 @@ export const EXAM_SPEC=`[응답 형식] JSON 객체 하나만 출력한다(설�
  "choicesRule":"choices는 정말 갈림길일 때만(최대 2개, 안 2~4개, 추천 하나). 단순 확인·막는 질문은 questions에. 없으면 [].",
  "rules":[{"text":"교사가 이번 말에서 새로 밝힌 출제 규칙(표현·표기·금지·자료 다루는 법 등 다음 문항에도 쓸 것)만. 문항 수·배점·난이도·강조 단원 같은 시험 조건은 meta에 넣고 여기 넣지 않는다. 없으면 []"}]
 }
-- 과목·범위·문항 수·총점 중 하나라도 비어 있으면 설계표(plan)를 만들지 말고 그것만 묻는다. 나머지(배점 종류·난이도 분포·양식·학교급·개정)는 묻지 말고 기본값을 meta에 넣고 metaBy=ai로 둔다.
+- 과목·범위·문항 수·총점 중 하나라도 비어 있으면 설계표(plan)를 만들지 말고 그것만 묻는다. 나머지(배점 종류·난이도 분포·양식·학교급·개정)는 묻지 말고 기본값을 meta에 넣고 metaBy=ai로 둔다. 기본값은 수능처럼: 모든 문항 5지선다, 배점 종류 [2,3](배점 합 = 총점), 2·3점으로 총점을 맞출 수 없을 때만 필요한 배점을 더한다. 양식은 「수능형 5지선다」.
 - 너는 아무것도 고치지 않는다. 「고쳤다·반영했다」라고 말하지 않는다. 반영은 교사가 「반영해」라고 말할 때 앱이 한다.
 - 코멘트 대장(ledger): 교사가 이번 말로 어떤 코멘트를 그대로 하자고 정했으면 decided, 아직 의논이 필요하면 talk, 하지 않기로 했으면 dropped. 교사가 정하지 않은 것을 decided로 올리지 않는다.
 - 이미 교사가 정한 칸(teacher)·교사가 본 설계표 행은 네 판단으로 바꾸지 말고, 바꾸고 싶으면 reply에 「지금 → 바꿀 안」으로 제안만 한다. 단 교사가 이번 말로 직접 바꾸라고 한 것(예: 「난이도는 상2·중4·하2로」, 「8번은 충돌 문항으로」)은 plan에 그대로 옮기고 planBy=teacher로 둔다. 교사가 분포·합계만 정하면(「상2·중2·하2로」) 어느 칸을 바꿀지는 네가 골라 그 분포가 되게 plan에 바로 반영하고, reply에 「3번 중→하」처럼 어느 칸을 바꿨는지 짧게 말한다. 제안으로 미루지 않는다.`;

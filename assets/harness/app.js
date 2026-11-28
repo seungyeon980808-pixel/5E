@@ -224,6 +224,7 @@ const AGENT_RULES=`너는 5E(과학 교사용 출제·수업 프로그램) 안�
 - 그 밖의 근거는 find_material로 등록된 자료를 찾고, 없으면 「근거 없음」이라고 말한다. 지어내지 않는다.
 [시험지 만드는 흐름 — 선생님이 정한 순서]
 1. 먼저 묻기: 막는 칸은 과목·범위·문항 수·총점 넷뿐이다. 이 넷 중 비어 있는 것만 ask_teacher로 묻는다(보기 포함). 학년·학기·시험 이름·배점 종류·난이도 분포·양식은 묻지 말고 알아서 정한다.
+   기본값은 수능처럼: 선생님이 따로 말하지 않으면 모든 문항 5지선다, 배점 종류 [2,3](2점·3점 섞어 배점 합 = 총점). 문항 수×2 ≤ 총점 ≤ 문항 수×3이 아니어서 2·3점으로 총점을 맞출 수 없을 때만 필요한 배점(예: 4점)을 더하고 그 까닭을 「알아서 정한 것」에 적는다. 양식은 「수능형 5지선다」.
 2. set_info: 선생님이 말한 값은 by:"teacher", 네가 정한 값은 by:"ai"로 따로 부른다. 정한 값은 답에 「알아서 정한 것」으로 짧게 알린다.
 3. set_plan: 넷이 다 차면 설계표를 잡는다(행 수 = 문항 수, 배점 합 = 총점, 성취기준은 find_standard로 확인한 코드만). 잡았으면 「설계표를 보시고 초안 써 달라고 하시면 써요」로 마무리한다. 이 차례에 초안을 쓰지 않는다.
 4. 선생님이 「초안 써 줘」라고 하면 write_questions. 바로 돌아오니 「쓰기 시작했어요」만 짧게 말하고 끝낸다. 문항 글을 답에 쓰지 않는다.
@@ -620,6 +621,8 @@ async function sendToExam(){if(pendingCount()||work.dirty)bumpVersion('exam으�
 // ── 그리기 ──
 const tex=s=>String(s??'').split(/(\$[^$]+\$)/g).map(part=>{if(/^\$[^$]+\$$/.test(part)){try{return window.katex?katex.renderToString(part.slice(1,-1),{throwOnError:false}):E(part.slice(1,-1));}catch{return E(part);}}return E(part).replace(/\n/g,'<br>');}).join('');
 function dot(q,key){const s=X.cellEvidence(q,key);if(s==='ok')return '';return `<span class="edot ${s}" data-ev="${E(q.id)}|${E(key)}" title="${s==='waived'?'근거 없음 — 예외로 진행':s==='problem'?'근거와 맞지 않는 곳이 있어요':'근거가 아직 없어요 · 누르면 보기'}"></span>`;}
+// 11-29: 배점 꼬리는 exam 조판과 같게 — 평가원처럼 2점은 쓰지 않고 3점 등만 [N점].
+const ptMark=q=>{const n=Number(q.points);return n>0&&n!==2?` <span class="pt">[${E(q.points)}점]</span>`:'';};
 function paperHtml(q,opt={}){const LK=key=>opt.locks&&(q.locks||[]).some(l=>l.key===key)?'<span class="lockx" title="직접 고친 칸 — AI가 덮어쓰지 않아요"><svg class="i s"><use href="#i-lock"/></svg>직접 고침</span>':'';const T=(key,txt)=>{const x=opt.ins?.get(key);return (x?`<span class="del">${tex(txt)}</span> <span class="ins">${tex(x)}</span>`:tex(txt))+LK(key);};let h=`<p class="q" data-cell="${E(q.id)}|ask"><b>${E(q.number)}.</b> `;const blocks=q.blocks.filter(b=>!b.parent);const first=blocks.find(b=>b.kind==='text'&&b.text);
   if(first)h+=`<span data-cell="${E(q.id)}|block:${E(first.id)}">${T('block:'+first.id,first.text)}${dot(q,'block:'+first.id)}</span></p>`;else h+='</p>';
   for(const b of q.blocks){if(b===first||b.kind==='bogi')continue;
@@ -627,7 +630,7 @@ function paperHtml(q,opt={}){const LK=key=>opt.locks&&(q.locks||[]).some(l=>l.ke
     else if(b.kind==='figure')h+=b.figure?.data?`<img class="fig" src="${b.figure.data}" alt="${E(b.label)}" data-cell="${E(q.id)}|block:${E(b.id)}">`:drawingQ.has(q.id)?`<div class="drawing" data-figslot="${E(q.id)}|${E(b.id)}">${E(b.label||'그림')} 그리는 중…</div>`:`<span class="figslot" data-figslot="${E(q.id)}|${E(b.id)}">${E(b.label||'그림')} · 아직 그림 없음</span>`;
     else if(b.kind==='table')h+=`<table class="dt" data-cell="${E(q.id)}|block:${E(b.id)}">${b.table.cells.map((r,ri)=>`<tr>${r.map((c,ci)=>`<td data-tcell="${E(q.id)}|block:${E(b.id)}|${ri}|${ci}">${tex(c.value)}</td>`).join('')}</tr>`).join('')}</table>`;
     else if(b.lines)h+=`<div class="box">${b.lines.map(l=>`<p data-cell="${E(q.id)}|line:${E(l.id)}">${E(l.label)} ${T('line:'+l.id,l.text)}${dot(q,'line:'+l.id)}</p>`).join('')}</div>`;}
-  h+=`<p data-cell="${E(q.id)}|ask">${T('ask',q.ask)} <span class="pt">[${E(q.points)}점]</span>${dot(q,'ask')}</p>`;
+  h+=`<p data-cell="${E(q.id)}|ask">${T('ask',q.ask)}${ptMark(q)}${dot(q,'ask')}</p>`;
   const bogi=q.blocks.find(b=>b.kind==='bogi'&&b.lines?.some(l=>String(l.text||'').trim()));if(bogi)h+=`<div class="bogi">${bogi.lines.map(l=>`<p data-cell="${E(q.id)}|line:${E(l.id)}">${E(l.label)}. ${T('line:'+l.id,l.text)}${dot(q,'line:'+l.id)}</p>`).join('')}</div>`;
   if(q.type!=='서술형')h+=`<div class="choices${q.choices.some(c=>String(c.text).length>14)?' v':''}">${q.choices.map((c,i)=>`<p data-cell="${E(q.id)}|choice:${E(c.id)}">${CIRCLED[i]} ${T('choice:'+c.id,c.text)}</p>`).join('')}</div>`;
   return h;}
@@ -867,7 +870,7 @@ const EQV='?v=1.7.0-four-session-integration';// exam이 쓰는 것과 같은 �
 let editing=null,eqF=null,eqI=null;
 const eqMods=async()=>{eqF||=import('../../js/eq/eq-fields.js'+EQV);eqI||=import('../../js/eq/eq-input.js'+EQV);return [await eqF,await eqI];};
 function cellField(q,key,r,c){
-  if(key==='ask')return {get:()=>q.ask||'',set:v=>{q.ask=v;},prefix:'',suffix:` <span class="pt">[${E(q.points)}점]</span>`,lock:'ask',label:'발문'};
+  if(key==='ask')return {get:()=>q.ask||'',set:v=>{q.ask=v;},prefix:'',suffix:ptMark(q),lock:'ask',label:'발문'};
   if(key.startsWith('block:')){const b=q.blocks.find(x=>x.id===key.slice(6));if(!b)return null;
     if(b.kind==='table'){if(r==null)return null;const cell=b.table?.cells?.[+r]?.[+c];if(!cell)return null;return {get:()=>String(cell.value??''),set:v=>{cell.value=v;},prefix:'',suffix:'',lock:key,label:'표 칸'};}
     if(b.kind!=='text')return null;return {get:()=>b.text||'',set:v=>{b.text=v;},prefix:'',suffix:'',lock:key,label:b.label||'자료 글'};}
