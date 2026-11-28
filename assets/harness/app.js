@@ -192,8 +192,9 @@ async function examTurn(text){
     if(!parsed.ok)throw Error('AI 응답 형식이 맞지 않아요: '+parsed.errors.join(' / '));note('exam-turn',{ms:r.ms,model:r.model});return {...parsed.value,_ms:r.ms,_model:r.model};}
   finally{a.done();}
 }
-// ── 새 엔진(실험, 깃발 5e.harness.engine=agent): AI가 5E 도구를 직접 부른다(계획-엔진전환). 도구는 tools.js, 권한·안전망은 guard.js. ──
-const agentOn=()=>{try{return localStorage.getItem('5e.harness.engine')==='agent';}catch{return false;}};
+// ── 새 엔진(11-29 기본값): AI가 5E 도구를 직접 부른다(계획-엔진전환). 도구는 tools.js, 권한·안전망은 guard.js.
+//    옛 엔진으로 돌아가려면 localStorage 5e.harness.engine=legacy. ──
+const agentOn=()=>{try{return localStorage.getItem('5e.harness.engine')!=='legacy';}catch{return true;}};
 const AGENT_TOOLS_VERSION='a5-1128';
 // 권한(11-27): ask = 제안 후 받기(기본), direct = 바로 고침. 대화마다 고르고, 기본값은 앱 설정에.
 const PERM_KEY='5e.harness.permission';
