@@ -342,3 +342,37 @@ test('자료 폴더 검색: 띄어쓰기 무시·나눠 읽은 글·근거 후�
   const h=searchFolder(idx,'허블 법칙 후퇴 속도');assert.equal(h.length,1);assert.match(h[0].title,/학습지6\.txt \(1번째 부분\)/);assert.equal(h[0].page,null);assert.ok(h[0].quote.length>0);
   assert.match(folderPrompt(h),/학습지·수업 자료/);assert.deepEqual(searchFolder(idx,'광합성 엽록체'),[]);
 });
+
+// 11-29 20문항 조판 결함: 동시에 쓴 문항이 끝난 순서대로 들어감 · 「|」 글줄 표가 한글에 그대로 찍힘
+test('문항 순서는 설계표 번호 순(동시에 써서 끝난 순서와 무관)', () => {
+  const w=M.newExamset({title:'순서'});
+  for(const no of [2,3,1,5,4]){const q=newQuestion(String(no));M.addQuestion(w,q,{planNo:no});}
+  assert.deepEqual(M.orderedQuestions(w).map(q=>q.number),['1','2','3','4','5']);
+  assert.deepEqual(M.toSheetBundle(w).questions.map(q=>q.number),['1','2','3','4','5']);
+  assert.equal(M.sortItems(w),true);assert.deepEqual(w.items.map(id=>M.questionById(w,id).number),['1','2','3','4','5']);
+  assert.equal(M.sortItems(w),false);
+  // 설계표 번호 없는 문항(가져온 문항)이 있으면 넣은 순서 그대로
+  const v=M.newExamset({title:'가져옴'});for(const no of ['3','1','2']){M.addQuestion(v,newQuestion(no),{by:'import'});}
+  assert.deepEqual(M.orderedQuestions(v).map(q=>q.number),['3','1','2']);
+});
+
+test('「|」로 쓴 표 글줄은 표 칸으로 바뀌고 앞뒤 글은 나뉜다', () => {
+  const q=newQuestion('3');const t=block('text');t.label='자료 설명';
+  t.text='다음은 주기율표의 일부이다.\n\n[주기율표의 일부]\n주기 | 1족 | 2족\n2주기 | A | B\n3주기 | C | D\n\n[전자 수]\n| 원소 | 첫째 | 둘째 |\n|---|---|---|\n| A | 2 | 1 |\n\n끝 문장이다.';
+  q.blocks=[t];
+  assert.equal(M.pipeTablesToBlocks(q),2);
+  assert.deepEqual(q.blocks.map(b=>b.kind),['text','table','text','table','text']);
+  assert.equal(q.blocks[0].id,t.id);assert.equal(q.blocks[0].text,'다음은 주기율표의 일부이다.\n\n[주기율표의 일부]');
+  assert.deepEqual(q.blocks[1].table.cells.map(r=>r.map(c=>c.value)),[['주기','1족','2족'],['2주기','A','B'],['3주기','C','D']]);
+  assert.equal(q.blocks[1].table.rows,3);assert.equal(q.blocks[1].table.cols,3);
+  assert.deepEqual(q.blocks[3].table.cells.map(r=>r.map(c=>c.value)),[['원소','첫째','둘째'],['A','2','1']]);   // 구분 줄(---)은 뺌
+  assert.equal(q.blocks[4].text,'끝 문장이다.');
+  assert.equal(M.pipeTablesToBlocks(q),0);
+  const w=M.newExamset({title:'표'});M.addQuestion(w,q,{planNo:1});
+  assert.doesNotThrow(()=>M.toSheetBundle(w));
+});
+
+test('표가 아닌 「|」(한 줄·칸 수 다름)는 그대로 둔다', () => {
+  const q=newQuestion('1');const t=block('text');t.text='절댓값 |x| 를 구한다.\nA | B\nC | D | E';q.blocks=[t];
+  assert.equal(M.pipeTablesToBlocks(q),0);assert.equal(q.blocks.length,1);
+});

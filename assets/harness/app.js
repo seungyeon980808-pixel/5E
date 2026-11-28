@@ -77,7 +77,7 @@ async function noteOriginChanges(name,w){try{const list=(await idbGet('list'))||
     for(const row of list){if(row.id===w.projectId)continue;const old=await idbGet('work:'+row.id);if(!old)continue;const changed=old.questions.filter(q=>q.origin?.source?.file===name&&fresh.has(q.origin.source.id)&&fresh.get(q.origin.source.id)!==q.origin.source.hash);
       if(!changed.length)continue;old.originNotices=[...(old.originNotices||[]),{file:name,at:nowIso(),nos:changed.map(q=>q.number),shown:false}];await idbSet('work:'+row.id,old);note('origin-changed',{exam:row.title,n:changed.length});}}catch(e){note('origin-check-fail',{error:e.message});}}
 async function openFile(file){const bytes=new Uint8Array(await file.arrayBuffer());if(peekKind(bytes)!=='examset'){try{work=await importSheet(file.name,bytes);void noteOriginChanges(file.name,work);sub=null;work.ui={tab:'review',manual:false};tab='review';showView('work');save();render();note('import-sheet',{n:work.items.length});toast('기존 시험지를 복사해 왔어요');}catch(e){toast('가져오지 못했어요: '+e.message);note('import-sheet-fail',{error:e.message});}return;}
-  try{const w=await parseExamsetFile(bytes);work=w;sub=null;tab=initialTab(work);showView('work');save();render();toast('시험지를 열었어요 · '+(work.head||'v0.0'));note('file-open',{head:work.head});}catch(e){toast('열지 못했어요: '+e.message);note('file-open-fail',{error:e.message});}}
+  try{const w=tidyWork(await parseExamsetFile(bytes));work=w;sub=null;tab=initialTab(work);showView('work');save();render();toast('시험지를 열었어요 · '+(work.head||'v0.0'));note('file-open',{head:work.head});}catch(e){toast('열지 못했어요: '+e.message);note('file-open-fail',{error:e.message});}}
 
 // ── 대화 ──
 function say(role,text,extra={}){const m={role,text,at:nowIso(),...extra};if(role==='ai'&&!extra.error&&!extra.noStream&&String(text||'').length>1)streamAt.set(m,performance.now());if(extra.model){try{localStorage.setItem('5e.harness.lastModel',String(extra.model));}catch{}}if(role==='ai'&&doneLogs.length)m.logs=doneLogs.splice(0);(sub?subThread(sub):work.chat).push(m);save();renderThread();return m;}
@@ -273,7 +273,7 @@ async function absorbSay(fn,mine){const list=sub?subThread(sub):work.chat,n0=lis
 async function agentDrawInto(qid,{kind,description}){const q=work.questions.find(x=>x.id===qid);if(!q)return {ok:false,error:'문항이 없어요'};
   const pick=pickFigureSlot(q.blocks,kind),slot=pick.slot;if(!slot)return {ok:false,refused:true,error:pick.why};
   q.figureSpecs ||= [];const spec={kind,description,mustNot:[],slot:slot.label||'그림',by:'agent'};q.figureSpecs.push(spec);drawingQ.add(qid);render();
-  try{const r=await call('figure',{qid,kind,description,mustNot:[],graphMode:graphMode()},{group:'figure'});
+  try{const r=await call('figure',{qid,kind,...figureRequest(work.questions.find(x=>x.id===qid),kind,description,[]),graphMode:graphMode()},{group:'figure'});
     if(slot.figure?.data||!q.blocks.includes(slot))return {ok:false,error:'그리는 동안 그 칸이 바뀌었어요(선생님이 넣었거나 지움)'};
     slot.figure={name:`${kind==='graph'?'그래프':'그림'}.png`,data:r.data,...(r.width?{width:r.width,height:r.height}:{})};spec.done=true;linkFigure(q,slot,spec,r);work.dirty=true;
     work.pendingEdits=[...(work.pendingEdits||[]),{qid,key:'figure',label:(kind==='graph'?'그래프':'그림')+' 넣음',at:nowIso()}];note('figure',{no:q.number,ms:r.ms,agent:true,engine:r.engine||null,fellBack:r.fellBack||false});
@@ -566,8 +566,18 @@ async function subSend(text){if(agentOn()){await agentSend(text);return;}const q
 
 // ── 그림(제작 명세 → 기존 그림 엔진). 빈 그림 칸에 넣는 것은 빈 칸 채우기 ──
 const drawingQ=new Set();
+// 11-29: 옛 시험지를 열 때 문항 순서(설계표 번호)와 「|」 글줄 표를 바로잡는다(바뀐 게 있으면 저장).
+function tidyWork(w){if(!w?.questions)return w;let n=X.sortItems(w)?1:0;for(const q of w.questions)n+=X.pipeTablesToBlocks(q);if(n)w.dirty=true;return w;}
+// 그림 요청: 문항 본문에 표가 있으면 그림 안에 표를 다시 그리지 않게 한다(13번처럼 표가 두 번 나옴). 그림(image)만, 그래프는 그대로.
+const TABLE_LINE=/(\d+\s*열\s*표|표\s*의?\s*(첫|둘|셋|넷|다섯|여섯|마지막)\s*째?\s*(행|줄|열)|표로\s*(그린|나타낸|제작)|표를\s*(그린|그려|넣)|(가로|세로)\s*행.*표)/;
+function figureRequest(q,kind,description,mustNot=[]){if(kind!=='image'||!q?.blocks?.some(b=>b.kind==='table'))return {description,mustNot};
+  const lines=String(description||'').split('\n'),kept=lines.filter(l=>!TABLE_LINE.test(l));if(kept.length===lines.length)return {description,mustNot:[...new Set([...(mustNot||[]),'본문에 따로 있는 표(그림 안에 표를 그리지 않음)'])]};
+  // 표 줄을 뺐으면 표 자리를 비워 둔 「좌우로 배치」 지시도 뺀다(13번: 왼쪽 절반이 빈 그림).
+  const rest=kept.filter(l=>!/(좌우|나란히|양옆|왼쪽.*오른쪽).{0,12}배치/.test(l)).map(l=>l.replace(/^\s*(오른쪽|왼쪽)\s*/,''));
+  rest.push('표는 본문에 따로 있으니 그리지 말고, 나머지 장면만 그림 칸을 꽉 채워 그린다.');
+  return {description:rest.join('\n'),mustNot:[...new Set([...(mustNot||[]),'본문에 따로 있는 표(그림 안에 표를 그리지 않음)','표가 있던 빈 자리'])]};}
 async function drawFigure(qid,i,{bg=false}={}){const q=work.questions.find(x=>x.id===qid),spec=q?.figureSpecs?.[i];if(!spec)return false;drawingQ.add(qid);render();if(!bg)busy++;const a=bg?{set(){},done(){}}:act(`${q.number}번 그림 그리는 중…`);
-  try{const r=await call('figure',{qid,kind:spec.kind,description:spec.description,mustNot:spec.mustNot||[],graphMode:graphMode()},{group:'figure'});
+  try{const r=await call('figure',{qid,kind:spec.kind,...figureRequest(q,spec.kind,spec.description,spec.mustNot),graphMode:graphMode()},{group:'figure'});
     let slot=q.blocks.find(b=>b.kind==='figure'&&!b.figure?.data);
     if(!slot){toast('빈 그림 칸이 없어 새 그림 칸을 만들었어요');slot={id:crypto.randomUUID(),parent:null,kind:'figure',label:spec.kind==='graph'?'그래프':'그림',text:'',layout:'세로',figure:null};q.blocks.push(slot);}
     slot.figure={name:`${spec.kind==='graph'?'그래프':'그림'}.png`,data:r.data,...(r.width?{width:r.width,height:r.height}:{})};spec.done=true;linkFigure(q,slot,spec,r);work.dirty=true;save();render();note('figure',{no:q.number,ms:r.ms,bg,engine:r.engine||null,warning:r.warning||null,fellBack:r.fellBack||false});if(!bg)toast(`${q.number}번 그림을 넣었어요`);return true;}
@@ -811,7 +821,7 @@ document.addEventListener('click',async e=>{const t=e.target;if(t.closest?.('.hx
   const nav=t.closest('.side [data-tool]');if(nav){const tl=nav.dataset.tool;if(tl==='lib'){post({action:'library'});return;}curTool=tl;$$('.side .nav').forEach(n=>n.classList.toggle('on',n===nav));post({action:'tool',tool:tl});note('tool',{tool:tl});return;}
   if(t.closest('[data-go="home"]')){post({action:'home'});closeAll();showView('home');return;}
   if(t.closest('[data-go="new"]')){post({action:'home'});closeAll();if(!pristine(work))newWork();showView('home');return;}
-  const op=t.closest('[data-open]');if(op){closeAll();const w=await idbGet('work:'+op.dataset.open);if(w){work=w;work.proposals ||= [];sub=null;compare=null;tab=initialTab(work);post({action:'home'});showView('work');render();if(['img','lesson','chat'].includes(workMode()))setPanel(false);else setPanel(true);}return;}
+  const op=t.closest('[data-open]');if(op){closeAll();const w=tidyWork(await idbGet('work:'+op.dataset.open));if(w){work=w;work.proposals ||= [];sub=null;compare=null;tab=initialTab(work);post({action:'home'});showView('work');render();if(['img','lesson','chat'].includes(workMode()))setPanel(false);else setPanel(true);}return;}
   if(t.closest('#bOpen')){$('#fOpen').click();return;}if(t.closest('#bFolder')){$('#fFolder').click();return;}
   if(t.closest('#bClip')){toggleClip();return;}
   if(t.closest('#bPane')||t.closest('#bClose')){setPanel();$('#work').classList.remove('panel-full');return;}
@@ -887,7 +897,7 @@ async function finishEdit(){const e=editing;if(!e)return;editing=null;const [,mi
 document.addEventListener('dblclick',e=>{if(!['review','sheet'].includes(tab)||!work)return;clearTimeout(clickT);const el=e.target.closest('#t-review .kq td[data-tcell],#t-review .kq [data-cell],#t-sheet .kq td[data-tcell],#t-sheet .kq [data-cell]');if(el?.tagName==='IMG'){e.preventDefault();void figToImage(el);return;}if(!el||el.tagName==='IMG'||el.classList.contains('q')||el.tagName==='TABLE'||el.closest('.hx-edit'))return;e.preventDefault();void startEdit(el);});
 
 // ── 시작 ──
-(async()=>{post({action:'ready'});try{const last=await idbGet('last');if(last)work=await idbGet('work:'+last);renderSide((await idbGet('list'))||[]);}catch{}
+(async()=>{post({action:'ready'});try{const last=await idbGet('last');if(last)work=tidyWork(await idbGet('work:'+last));renderSide((await idbGet('list'))||[]);}catch{}
   if(!work){work=X.newExamset({title:''});X.setMeta(work,'stage','design');work.chat.push({role:'ai',text:'어떤 시험지를 만들까요? 과목·범위·문항 수·총점을 알려 주시면 설계표부터 잡아요. 교과서·학습지가 있으면 「자료 폴더」로 등록해 주세요.',at:nowIso()});}
   work.proposals ||= [];tab=initialTab(work);showView(pristine(work)?'home':'work');render();note('boot',{head:work.head});})();
 window.__harness={bumpVersion,get permission(){return permission();},setPermission,get graphMode(){return graphMode();},regraph,undoAgentTurn,get compare(){return compare;},setCompare:c=>{compare=c;render();},get drafting(){return drafting;},get editing(){return editing;},startEdit,finishEdit,get work(){return work;},get sub(){return sub;},openSub:id=>{sub=id;render();},closeSub:()=>{sub=null;render();},get busy(){return busy;},log,render,send:t=>{$('#input').value=t;return send();},applyNow,triageComments,draftAll,declareFinal,sendToExam,importHwpx,saveFile,openFile,X};
@@ -1071,7 +1081,7 @@ async function openFind(){closeAll();let list=[];try{list=((await idbGet('list')
     ...list.map(x=>({kind:'시험지',label:x.title,sub:`${x.head||'v0.0'} · ${STAGE[x.stage]||''}`,run:()=>$(`#examList [data-open="${CSS.escape(x.id)}"]`)?.click()||openById(x.id)})),
     ...X.orderedQuestions(work).map(q=>({kind:'문항',label:`${q.number}번 ${String(q.ask||q.blocks.find(b=>b.text)?.text||'').replace(/\$[^$]*\$/g,'').slice(0,60)}`,sub:work.meta.title||'',run:()=>{showView('work');tab='review';work.ui={...(work.ui||{}),tab,manual:true};render();$(`#t-review .qrow[data-q="${CSS.escape(q.id)}"]`)?.scrollIntoView({block:'start'});}}))];
   $('#findPop').hidden=false;$('#scrim').hidden=false;$('#findIn').value='';findSel=0;drawFind();setTimeout(()=>$('#findIn').focus(),10);note('find');}
-async function openById(id){const w=await idbGet('work:'+id);if(w){work=w;work.proposals ||= [];sub=null;compare=null;tab=initialTab(work);showView('work');render();}}
+async function openById(id){const w=tidyWork(await idbGet('work:'+id));if(w){work=w;work.proposals ||= [];sub=null;compare=null;tab=initialTab(work);showView('work');render();}}
 const findShown=()=>{const v=$('#findIn').value.trim().toLowerCase();return findItems.filter(x=>!v||(x.label+' '+(x.sub||'')+' '+x.kind).toLowerCase().includes(v)).slice(0,14);};
 function drawFind(){const L=findShown();findSel=Math.min(findSel,Math.max(0,L.length-1));$('#findList').innerHTML=L.map((x,i)=>`<button class="fi${i===findSel?' on':''}" data-fi="${i}"><span class="fk">${E(x.kind)}</span><span class="fl">${E(x.label)}</span>${x.sub?`<small>${E(x.sub)}</small>`:''}${x.kbd?`<kbd>${E(x.kbd)}</kbd>`:''}</button>`).join('')||'<p class="empty-note">찾는 것이 없어요</p>';}
 function runFind(i){const x=findShown()[i];if(!x)return;closeAll();x.run();note('find-run',{kind:x.kind});}

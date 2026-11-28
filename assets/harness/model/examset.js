@@ -1,6 +1,6 @@
 // 1.8.0 출제 하네스 — 시험지 한 벌(examset)의 작업 상태(work). 화면 없는 순수 모듈(브라우저·node 둘 다).
 // 명세: ~/Work/2026-11-24_1.8.0-하네스/명세-시험지파일.md 3·4절. 문항 카드는 5e-question-sheet-v2 그대로 쓴다.
-import {FORMAT,newQuestion,validate,copyTree,uid} from '../../exampool/sheet/model.js';
+import {FORMAT,newQuestion,validate,copyTree,uid,block,makeTable} from '../../exampool/sheet/model.js';
 import {newExam} from '../../exampool/sheet/exams.js';
 import {explanationParts} from '../../exampool/sheet/explanation.js';
 import {fieldValue} from '../../exampool/sheet/vertical.js';
@@ -86,13 +86,54 @@ export function linkItem(work,no,qid){
 export function addQuestion(work,q=newQuestion(String(work.items.length+1)),{planNo=null,by='ai'}={}){
   if(work.questions.some(x=>x.id===q.id))throw Error('이미 시험지에 있는 문항입니다.');
   q.origin={by,planNo:planNo??null};q.seen=false;q.locks=[];
-  ensureExplanationIds(q);
+  ensureExplanationIds(q);pipeTablesToBlocks(q);
   work.questions.push(q);work.items.push(q.id);
   if(planNo!=null)linkItem(work,planNo,q.id);
   work.dirty=true;return q.id;
 }
 export const questionById=(work,qid)=>work.questions.find(q=>q.id===qid)||null;
-export const orderedQuestions=work=>work.items.map(id=>questionById(work,id)).filter(Boolean);
+// 11-29: 문항은 여럿을 동시에 써서 끝난 순서대로 items에 붙었다(2·3·1·4…). 모든 문항이 설계표 번호(origin.planNo)를 가지면 그 번호 순으로 세운다
+// (같으면 넣은 순서). 가져온 문항처럼 번호 없는 문항이 섞이면 넣은 순서 그대로.
+const planNoOf=q=>q?.origin?.planNo==null?NaN:Number(q.origin.planNo);
+export const orderedQuestions=work=>{const qs=work.items.map(id=>questionById(work,id)).filter(Boolean);
+  if(!qs.length||!qs.every(q=>Number.isFinite(planNoOf(q))))return qs;
+  return qs.map((q,i)=>({q,i})).sort((a,b)=>planNoOf(a.q)-planNoOf(b.q)||a.i-b.i).map(x=>x.q);};
+// items 자체도 같은 순서로 맞춘다(옛 파일·동시 쓰기 뒤). 바뀌었으면 true.
+export function sortItems(work){const next=orderedQuestions(work).map(q=>q.id);const rest=work.items.filter(id=>!next.includes(id));const all=[...next,...rest];
+  if(all.every((id,i)=>id===work.items[i]))return false;work.items=all;work.dirty=true;return true;}
+
+/* ---------- 「|」로 쓴 표 → 표 칸 ---------- */
+// 11-29: AI가 지문에 표를 「주기 | 1족 | 2족」 글줄로 써 한글에 「|」가 그대로 찍혔다. 2줄 이상 이어지고 칸 수가 같은 「|」 줄 묶음을 표 칸으로 바꾼다.
+// 앞뒤 글은 원래 글 칸(같은 id)과 새 글 칸으로 나눈다. 표 크기 제한(30행·12열)을 넘거나 칸 수가 들쭉날쭉하면 그대로 둔다.
+const pipeCells=line=>{const t=line.trim();if(!t.includes('|'))return null;const c=t.replace(/^\|/,'').replace(/\|$/,'').split('|').map(x=>x.trim());return c.length>=2?c:null;};
+const isRule=cells=>cells.every(c=>/^:?-{2,}:?$/.test(c));
+export function pipeTableRuns(text){
+  const lines=String(text??'').split('\n'),runs=[];let i=0;
+  while(i<lines.length){const c=pipeCells(lines[i]);if(!c){i++;continue;}
+    let j=i,rows=[];while(j<lines.length){const r=pipeCells(lines[j]);if(!r||r.length!==c.length)break;if(!isRule(r))rows.push(r);j++;}
+    if(rows.length>=2&&rows.length<=30&&c.length<=12)runs.push({from:i,to:j,rows});i=Math.max(j,i+1);}
+  return {lines,runs};
+}
+export function pipeTablesToBlocks(q){
+  let changed=0;const out=[];
+  for(const b of q.blocks||[]){
+    if(b.kind!=='text'||!b.text||!b.text.includes('|')){out.push(b);continue;}
+    const {lines,runs}=pipeTableRuns(b.text);if(!runs.length){out.push(b);continue;}
+    const parts=[];let at=0;
+    for(const r of runs){parts.push({text:lines.slice(at,r.from).join('\n')});parts.push({rows:r.rows});at=r.to;}
+    parts.push({text:lines.slice(at).join('\n')});
+    let first=true;
+    for(const part of parts){
+      if(part.rows){const t=block('table',b.parent,'표');const cols=part.rows[0].length;t.table=makeTable(part.rows.length,cols,'자료표');
+        t.table.cells=part.rows.map(r=>r.map(v=>({value:v})));t.layout=b.layout||'세로';out.push(t);changed++;continue;}
+      const txt=part.text.replace(/^\s*\n+|\n+\s*$/g,'').trim();
+      if(first){b.text=txt;out.push(b);first=false;}
+      else if(txt){const n=block('text',b.parent,b.label||'설명');n.text=txt;n.layout=b.layout||'세로';out.push(n);}
+    }
+  }
+  if(changed)q.blocks=out;
+  return changed;
+}
 // 선생님이 직접 고친 칸. AI는 읽기만 한다(바꾸려면 먼저 묻는다).
 export function lockCell(q,key){q.locks=q.locks||[];if(!q.locks.some(l=>l.key===key))q.locks.push({key,at:now()});}
 export function unlockCell(q,key){q.locks=(q.locks||[]).filter(l=>l.key!==key);}
@@ -343,6 +384,7 @@ export function recordCheck(work,{qid,version=work.head,contentHash=null,runs=[]
 export function stripHarness(q){const n=copyTree(q);for(const k of HARNESS_KEYS)delete n[k];return n;}
 export function toSheetBundle(work){
   const qs=orderedQuestions(work).map(stripHarness),layout=work.meta.layout||{};
+  for(const q of qs)pipeTablesToBlocks(q);
   const exam={...newExam(work.meta.title||'새 시험지'),items:qs.map(q=>q.id)};
   for(const k of ['frame','goal','formId','after','breaks'])if(layout[k]!==undefined)exam[k]=copyTree(layout[k]);
   return validate({format:FORMAT,scope:'exam',questions:qs,documents:[],exams:[exam]});
