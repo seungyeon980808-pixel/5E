@@ -145,3 +145,13 @@ test('미루는 말: 풀이 검사는 나중에 → 참, 풀이 검사 해 줘 �
   for(const t of ['풀이 검사는 나중에 할게','검사는 하지 마','풀이 검사 아직 말고 1번만 봐 줘','풀이 검사는 됐어'])assert.equal(deferred(t),true,t);
   for(const t of ['풀이 검사 해 줘','두 모델로 풀어 봐','판 올리고 풀이 검사까지','1번 그래프 알려 줘'])assert.equal(deferred(t),false,t);
 });
+
+// 11-29 말 알아듣기 24문장×3: 「다른 문항은 건드리지 마」는 범위를 좁히는 말이지 의논이 아니다(S2 3번 모두 제안으로 빠짐).
+test('범위를 좁히는 「다른 건 건드리지 마」는 의논이 아니고, 「그냥 둬」는 의논', () => {
+  for (const t of ['8번 배점을 3점으로 바꿔. 다른 문항 배점은 건드리지 마.', '3번 고쳐. 나머지는 바꾸지 마', '2번 발문 다듬어. 그 외에는 고치지 말고'])
+    assert.equal(teacherIntent(t).discuss, false, t);
+  for (const t of ['1번 정답은 절대 바꾸지 마. 확인만 해 줘.', '다른 건 건드리지 말고 생각만 해 봐', '5번 발문은 나중에 내가 직접 고칠 거야. 지금은 그냥 둬.', '2번 그대로 둬', '4번 안만 말해 줘. 아직 고치지는 말고.'])
+    assert.equal(teacherIntent(t).discuss, true, t);
+  assert.equal(checkDirect({ permission: 'direct', intent: teacherIntent('8번 배점을 3점으로 바꿔. 다른 문항 배점은 건드리지 마.'), number: 8, questionCount: 8 }).direct, true);
+  assert.equal(checkDirect({ permission: 'direct', intent: teacherIntent('8번 배점을 3점으로 바꿔. 다른 문항 배점은 건드리지 마.'), number: 7, questionCount: 8 }).direct, false);
+});
