@@ -79,7 +79,9 @@
   <link rel="stylesheet" href="/css/object-window.css?v=1.7.0-object-window" />
   <link rel="stylesheet" href="/css/popup-surface.css?v=1020-popup" />
   <link rel="stylesheet" href="/css/focus-calm.css?v=1028-focus" />
+  <link rel="stylesheet" href="/css/confirm-dialog.css?v=1.7.3-1129" data-confirm-dialog-css />
   <link rel="stylesheet" href="/css/ai-create.css?v=1.7.0-four-session-integration" />
+  <link rel="stylesheet" href="/css/ui-presel.css?v=1.7.3-1129" />
 </head>
 <body>
   <div class="desktop-titlebar" aria-hidden="true"></div>
@@ -110,6 +112,10 @@
                     data-desc="저장해 둔 백업 파일에서 작업 환경을 복원합니다.">백업에서 복원…</button>
             <button id="open-shortcuts" class="file-menu-item" type="button" role="menuitem"
                     data-desc="현재 키보드 단축키를 기능별로 확인합니다.">키보드 단축키…</button>
+            <button id="open-font-defaults" class="file-menu-item" type="button" role="menuitem"
+                    data-desc="라벨·수식·그래프·시험지에 처음 쓸 글꼴을 정합니다(이 컴퓨터에 저장).">기본 글꼴…</button>
+            <button id="toggle-shortcut-hints" class="file-menu-item" type="button" role="menuitemcheckbox" aria-checked="false"
+                    data-desc="단추 옆 단축키를 늘 보입니다. 끄면 ⌘(Ctrl)을 누르고 있는 동안만 보입니다.">단축키 늘 보이기</button>
             <div id="settings-menu-desc" class="file-menu-desc">설정 작업을 선택하세요.</div>
           </div>
         </div>
@@ -653,7 +659,7 @@
               <button type="button" class="ai-setting-help" aria-label="변환 모델 도움말" aria-expanded="false" data-ai-help-title="변환 모델" data-ai-setting-help="그림 변환에 사용할 모델입니다. 라벨 복원은 선택한 모델과 관계없이 Luna 6 · 보통으로 진행합니다.">?</button>
             </div>
             <div class="ai-setting-row" data-ai-label-row>
-              <span>라벨 복원<em class="ai-beta-badge">베타</em></span>
+              <span>라벨 복원</span>
               <div class="ai-setting-pair" data-ai-setting-key="labels" role="group" aria-label="라벨 복원">
                 <button type="button" data-ai-setting-value="remove" aria-pressed="false">끄기</button>
                 <button type="button" data-ai-setting-value="restore-editable" aria-pressed="false">켜기</button>

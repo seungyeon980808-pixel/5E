@@ -176,8 +176,8 @@ export async function deletePage(state, id) {
   if ((s0.pages || []).length <= 1) return;
   const p0 = findPage(s0, id);
   if (!p0) return;
-  const ok = await showConfirm(`'${p0.name}' 페이지를 삭제할까요?\n실행 취소로 복구할 수 있습니다.`, {
-    title: "페이지 삭제", okText: "삭제", cancelText: "취소",
+  const ok = await showConfirm("⌘Z로 되살릴 수 있습니다.", {
+    title: `'${p0.name}' 페이지를 삭제할까요?`, okText: "삭제", cancelText: "취소", icon: "page",
   });
   if (!ok) return;
 

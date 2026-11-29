@@ -101,7 +101,7 @@ export async function chooseTaskExportDestination({
   desktopBatchOutput,
   directorySupported = FS_DIR_SUPPORTED,
   pickBrowserDirectory = pickDir,
-  confirmDownloads = message => import('./ui-dialogs.js?v=1.7.0-four-session-integration').then(m => m.showConfirm(message, { title: 'ZIP으로 받기', okText: '받기', cancelText: '취소' })),
+  confirmDownloads = message => import('./ui-dialogs.js?v=1.7.0-four-session-integration').then(m => m.showConfirm(message, { title: 'ZIP으로 받을까요?', okText: '받기', cancelText: '취소', icon: 'download' })),
 } = {}) {
   if (desktopBatchOutput?.pickFolder && desktopBatchOutput?.save) {
     const result = await desktopBatchOutput.pickFolder();

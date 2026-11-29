@@ -1,0 +1,108 @@
+/* 11-29: 라벨 수식 입력기(js/label-formula-input.js)·글꼴 고르기·기본 글꼴(js/font-defaults.js).
+   DESIGN 13-3: 쨍한 색 금지 — 틀 단추·고치기 단추는 물 빠진 남색, 알림은 물 빠진 주황, 형광펜은 연한 색. */
+
+/* ── 읽음 표시 줄 ── */
+.lfi-hint { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-secondary); }
+.lfi-hint .lfi-dot { opacity: .6; }
+.lfi-hint .lfi-ok { color: #8fbf95; }
+.lfi-hint .lfi-bad { color: #d8a46a; }
+.lfi-q { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.lfi-q i { font-style: normal; width: 15px; height: 15px; border: 1px solid var(--border); border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: var(--text-primary); }
+.lfi-q:hover { color: var(--text-primary); }
+.lfi-keys { margin-left: auto; color: var(--text-secondary); }
+
+/* ── 입력칸 뒤 거울 층(형광펜·빈칸) ── */
+.lfi-field-wrap { position: relative; }
+.lfi-mirror { position: absolute; z-index: 0; box-sizing: border-box; overflow: hidden; white-space: pre; pointer-events: none; }
+.lfi-mirror[hidden] { display: none; }
+.lfi-mirror-inner { white-space: pre; }
+.lfi-mirror mark { color: #111; border-radius: 2px; }
+.lfi-mirror .lfi-slot { color: transparent; background: #33465f; border-radius: 3px; box-shadow: 0 0 0 1.5px #6f8cb5; }
+.lfi-field-wrap > textarea.lfi-marking, .lfi-field-wrap > input.lfi-marking { position: relative; z-index: 1; background: transparent !important; color: transparent !important; caret-color: var(--text-primary, #e6edf3); }
+.lfi-field-wrap > .lfi-marking::selection { background: rgba(111, 140, 181, .45); }
+
+/* ── 알림 ── */
+.lfi-warns { display: flex; flex-direction: column; gap: 5px; }
+.lfi-warns[hidden] { display: none; }
+.lfi-warn { display: flex; align-items: center; gap: 8px; padding: 5px 7px 5px 8px; border-radius: 7px; background: rgba(216, 164, 106, .08); border: 1px solid rgba(216, 164, 106, .34); color: #dcc0a0; font-size: 12px; line-height: 1.4; }
+.lfi-warn b { color: #f0dcc4; font-weight: 600; }
+.lfi-sw { flex: none; width: 19px; height: 19px; border-radius: 5px; display: grid; place-items: center; color: #111; font-size: 12px; font-weight: 700; }
+.lfi-msg { min-width: 0; }
+.lfi-acts { margin-left: auto; flex: none; display: flex; gap: 5px; }
+.lfi-fix, .lfi-keep { height: 26px; padding: 0 10px; border-radius: 6px; font: 600 12px/1 "IBM Plex Sans KR", sans-serif; white-space: nowrap; cursor: pointer; }
+.lfi-fix { border: 1px solid #4d6c96; background: #24344d; color: #e3ebf6; }
+.lfi-fix:hover { background: #2b3e5b; }
+.lfi-keep { border: 1px solid var(--border); background: var(--btn-tool-bg, #21262d); color: var(--text-secondary); font-weight: 500; }
+
+/* ── 기호 단추 ── */
+.lfi-palette { display: flex; flex-direction: column; gap: 7px; }
+.lfi-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lfi-btn.lfi-tpl { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 10px; background: #1c2738; border: 1px solid #3d5677; color: #d6e1f0; border-radius: 5px; cursor: pointer; }
+.lfi-btn.lfi-tpl b { font: 500 13.5px/1 "IBM Plex Sans KR", sans-serif; color: #e3ebf6; }
+.lfi-btn.lfi-tpl small { font-size: 11.5px; color: #a6b8d0; }
+.lfi-btn.lfi-tpl:hover { background: #24344d; border-color: #4d6c96; }
+.lfi-btn.lfi-sym { min-width: 30px; height: 30px; display: inline-grid; place-items: center; padding: 0 6px; font: 14px/1 "IBM Plex Sans KR", sans-serif; color: var(--text-primary); background: var(--btn-tool-bg); border: 1px solid var(--border); border-radius: 5px; cursor: pointer; }
+.lfi-btn.lfi-sym:hover { background: var(--btn-tool-hover); }
+.lfi-more { position: fixed; z-index: 100002; display: grid; grid-template-columns: repeat(8, 30px); gap: 4px; padding: 6px; background: var(--bg-panel, #161b22); border: 1px solid var(--border, #30363d); border-radius: 8px; box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
+.lfi-more .lfi-more-full { grid-column: 1 / -1; height: 28px; font: 12px "IBM Plex Sans KR", sans-serif; color: var(--text-secondary); background: none; border: 1px solid var(--border); border-radius: 5px; cursor: pointer; }
+
+/* ── 도움말 ── */
+.lfi-help { position: fixed; z-index: 100003; max-width: 360px; padding: 10px 12px; background: var(--bg-panel, #161b22); color: var(--text-primary, #e6edf3); border: 1px solid var(--border, #30363d); border-radius: 8px; box-shadow: 0 10px 28px rgba(0, 0, 0, .45); font: 12px/1.5 "IBM Plex Sans KR", sans-serif; }
+.lfi-help-title { font-weight: 700; margin-bottom: 6px; }
+.lfi-help table { border-collapse: collapse; }
+.lfi-help td { padding: 2px 12px 2px 0; vertical-align: top; }
+.lfi-help td:first-child { white-space: nowrap; }
+.lfi-help code { font-family: "IBM Plex Mono", ui-monospace, monospace; color: #cbd8ea; }
+.lfi-help-foot { margin-top: 6px; color: var(--text-secondary, #8b949e); }
+
+/* ── 그림 위 작은 입력기 ── */
+.lfi-inline { position: absolute; z-index: 230; width: 372px; box-sizing: border-box; padding: 8px; background: var(--bg-panel, #161b22); border: 1px solid var(--border, #30363d); border-radius: 8px; box-shadow: 0 14px 34px rgba(0, 0, 0, .5); font-family: "IBM Plex Sans KR", sans-serif; color: var(--text-primary, #e6edf3); display: flex; flex-direction: column; gap: 6px; }
+.lfi-inline-pv { position: relative; background: #fff; border-radius: 6px; min-height: 44px; display: flex; align-items: center; padding: 3px 10px; }
+.lfi-inline-pv-body { display: flex; align-items: center; min-height: 38px; }
+.lfi-inline-pv-body svg { height: 36px; width: auto; max-width: 300px; }
+.lfi-inline-plain { color: #111; font-size: 18px; white-space: pre; }
+.lfi-inline-tag { position: absolute; right: 7px; top: 5px; font: 500 10px "IBM Plex Sans KR", sans-serif; color: #3f7a4a; }
+.lfi-inline-tag.bad { color: #9a6420; }
+.lfi-quick { display: flex; gap: 4px; }
+.lfi-quick .lfi-btn { flex: 1; height: 26px; min-width: 0; }
+.lfi-quick .lfi-btn.lfi-tpl { padding: 0 4px; font: 13px/1 "IBM Plex Sans KR", sans-serif; }
+.lfi-quick .lfi-more-btn { flex: .8; }
+.lfi-inline-foot { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-secondary, #8b949e); }
+.lfi-link { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+.lfi-link:hover { color: var(--text-primary); }
+.lfi-hl { border-radius: 2px; color: #111; }
+
+/* ── 글꼴 고르기(js/font-defaults.js) ── */
+.fx-pop { position: fixed; z-index: 100004; width: 300px; max-height: min(560px, calc(100vh - 24px)); overflow: auto; box-sizing: border-box; padding: 6px; background: var(--bg-panel, #161b22); border: 1px solid var(--border, #30363d); border-radius: 10px; box-shadow: 0 16px 40px rgba(0, 0, 0, .5); font: 12.5px "IBM Plex Sans KR", sans-serif; color: var(--text-primary, #e6edf3); }
+.fx-search { display: block; width: calc(100% - 4px); box-sizing: border-box; height: 30px; margin: 2px 2px 6px; padding: 0 9px; border: 1px solid var(--border, #30363d); border-radius: 7px; background: var(--bg-canvas, #0d1117); color: var(--text-primary); font: 12.5px "IBM Plex Sans KR", sans-serif; outline: none; }
+.fx-search:focus { border-color: #6f8cb5; }
+.fx-cap { color: var(--text-secondary, #7d8590); font-size: 11px; padding: 7px 9px 3px; }
+.fx-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 6px 9px; border: 0; border-radius: 6px; background: none; color: inherit; text-align: left; cursor: pointer; }
+.fx-item:hover, .fx-item.is-active { background: rgba(111, 140, 181, .16); }
+.fx-item.is-current { background: rgba(111, 140, 181, .22); }
+.fx-item .fx-name { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-item small { color: var(--text-secondary, #7d8590); font-size: 11px; white-space: nowrap; }
+.fx-item.is-missing .fx-name { color: var(--text-secondary, #7d8590); }
+.fx-tag { font-size: 10.5px; border: 1px solid #6f8cb5; border-radius: 5px; padding: 0 5px; color: #b7c8de; white-space: nowrap; }
+.fx-pop hr { border: 0; border-top: 1px solid var(--border, #30363d); margin: 5px 4px; }
+.fx-all small { margin-left: auto; }
+.fx-empty { padding: 8px 9px; color: var(--text-secondary); }
+
+/* ── 기본 글꼴 창 ── */
+.fx-set-back { position: fixed; inset: 0; z-index: 100005; background: rgba(1, 4, 9, .55); display: grid; place-items: center; }
+.fx-set { width: min(560px, calc(100vw - 32px)); background: var(--bg-panel, #161b22); border: 1px solid var(--border, #30363d); border-radius: 16px; box-shadow: 0 24px 60px rgba(0, 0, 0, .6); font: 13px "IBM Plex Sans KR", sans-serif; color: var(--text-primary, #e6edf3); overflow: hidden; }
+.fx-set-h { display: flex; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--border, #30363d); }
+.fx-set-h b { font-size: 15px; }
+.fx-set-h span { margin-left: auto; color: var(--text-secondary, #7d8590); }
+.fx-set-b { padding: 8px 18px 16px; }
+.fx-row { display: grid; grid-template-columns: 150px 1fr 110px; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(127, 127, 127, .14); }
+.fx-row small { display: block; color: var(--text-secondary, #7d8590); font-size: 11.5px; }
+.fx-row select { height: 32px; min-width: 0; padding: 0 8px; border: 1px solid var(--border, #30363d); border-radius: 7px; background: var(--bg-canvas, #0d1117); color: var(--text-primary); font: 13px "IBM Plex Sans KR", sans-serif; }
+.fx-row select:focus { outline: none; border-color: #6f8cb5; }
+.fx-pv { font-size: 15px; color: var(--text-primary); text-align: right; white-space: nowrap; overflow: hidden; }
+.fx-note { color: var(--text-secondary, #7d8590); font-size: 12px; margin-top: 10px; line-height: 1.55; }
+.fx-set-f { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border, #30363d); }
+.fx-btn { height: 32px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--border, #30363d); background: var(--btn-tool-bg, #21262d); color: var(--text-primary); font: 500 13px "IBM Plex Sans KR", sans-serif; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.fx-btn.primary { background: #24344d; border-color: #4d6c96; color: #e3ebf6; font-weight: 600; }
+.fx-btn kbd { font: 500 11px "IBM Plex Sans KR", sans-serif; color: #9aa4b2; border: 1px solid rgba(255, 255, 255, .14); border-radius: 4px; padding: 1px 5px; background: rgba(255, 255, 255, .05); }
+.fx-item > span:last-child { display: inline-flex; align-items: center; gap: 6px; }

@@ -65,14 +65,32 @@ h.withServer(async origin => {
       assert.match(await page.locator('#exam-status').textContent(), /다른 그림에 연결/);
       await page.getByRole('button', { name:'확인', exact:true }).filter({ visible:true }).click().catch(() => {});
 
+      // 1.7.3(11-29 시안 3장, 사용자 결정): 「exam/hwp로 보내기」는 5E_exam 문항이나 5E_hwp 그림에서 연(연결된) 작업만 보낸다.
+      // 연결되지 않은 작업에서는 흐린 단추(aria-disabled)이고, 누르면 말풍선으로 이유를 알릴 뿐 아무것도 보내지 않는다.
       await choose('task-1');
       const direct = ai.locator('[data-ai-exam-send]');
+      assert.equal(await direct.count(), 1, 'The output row keeps one exam/hwp send action');
+      assert.equal(await direct.isVisible(), true);
+      assert.equal((await direct.textContent()).trim(), 'exam/hwp로 보내기');
+      assert.equal(await direct.getAttribute('aria-disabled'), 'true', 'An unlinked task cannot send back to exam/hwp');
+      await direct.click({ force:true });
+      const bubble = ai.locator('.ai-output-bubble');
+      await bubble.waitFor({ state:'visible' });
+      assert.match(await bubble.textContent(), /되돌려 보낼 곳이 없습니다/);
+      await page.waitForTimeout(400);
+      assert.equal(await page.locator('.capture-overlay').count(), 0, 'Clicking the dim send button starts no crop');
+      assert.equal(await ai.isVisible(), true, 'The AI panel stays open');
+      assert.equal((await h.pictures(page)).length, 1, 'An unlinked task adds no document picture');
+      await bubble.waitFor({ state:'detached', timeout:6000 });
       fs.writeFileSync(path.join(evidence, engineName + '-ownership.json'), JSON.stringify({
-        unrelatedOwnerProtected:true, directButtonCount:await direct.count(), retainedCanvasImages:2, nativeSafari:false,
+        unrelatedOwnerProtected:true, unlinkedSendBlocked:true, retainedCanvasImages:2, nativeSafari:false,
       }, null, 2));
-      assert.equal(await direct.count(), 1, 'A separate AI task needs its advertised independent document-send action');
-      assert.equal(await direct.isVisible(), true); assert.equal(await direct.isEnabled(), true);
-      // 2026-10-13(4dbdd0b8)부터 '한글로 보내기'는 노란 테두리 단추가 아니라 출력 단추 줄의 다른 단추와 같은 모양이다.
+
+      // 연결된 작업(task-0, 문서 그림과 연결됨)은 같은 단추로 보낸다 — 라벨 끔을 지키고 자기 그림 자리를 바꾼다.
+      await choose('task-0');
+      assert.equal(await direct.getAttribute('aria-disabled'), 'false', 'A linked task can send back to its document figure');
+      assert.equal(await direct.isEnabled(), true);
+      // 2026-10-13(4dbdd0b8)부터 보내기 단추는 출력 단추 줄의 다른 단추와 같은 모양이다.
       assert.equal(await direct.evaluate(node => getComputedStyle(node).borderTopColor),
         await ai.locator('[data-ai-insert-selected]').evaluate(node => getComputedStyle(node).borderTopColor), 'HWP send matches its output row');
       for (const width of [1440, 1024, 800] /* 760px 이하는 모바일 버전 때(I5) — 1단계 결정 */) {
@@ -86,36 +104,30 @@ h.withServer(async origin => {
         assert.ok(placement.right <= placement.closeLeft || placement.bottom <= placement.closeTop || placement.top >= placement.closeBottom, 'Send and close never overlap');
       }
       await page.setViewportSize({width:1440,height:1000});
-      await ai.locator('[data-ai-label-toggle]').click();
-      const before = await page.evaluate(async () => (await __directManager.sharingSnapshot()).workspaces.flatMap(w => w.tabs).find(t => t.id === 'task-1'));
+      const before = await page.evaluate(async () => (await __directManager.sharingSnapshot()).workspaces.flatMap(w => w.tabs).find(t => t.id === 'task-0'));
       await h.crop(page, '#ai-image-panel [data-ai-exam-send]'); await h.place(page);
       const pictures = await h.pictures(page);
-      assert.equal(pictures.length, 2);
-      assert.deepEqual(pictures[0].figure, firstPicture.figure, 'The first linked figure and its source stay exact');
-      const second = pictures.find(p => p.figure.context.ai?.taskId === 'task-1');
-      assert.ok(second); assert.notDeepEqual(second.figure.link, firstPicture.figure.link);
-      assert.equal(second.figure.source.pages[0].objects.filter(o => o.type === 'image').length, 1);
-      assert.equal(second.figure.source.pages[0].objects.filter(o => o.aiAutoLabel).length, 0, 'Direct output honors labels OFF');
-      assert.equal(second.figure.source.pages[0].objects.find(o => o.type === 'image').src, before.generated[0].data);
-      assert.equal(second.figure.context.ai.snapshot.tabs[0].labelPreviewIncluded['candidate-1'], false);
-      const after = await page.evaluate(async () => (await __directManager.sharingSnapshot()).workspaces.flatMap(w => w.tabs).find(t => t.id === 'task-1'));
+      assert.equal(pictures.length, 1, 'Sending the linked task replaces its own figure');
+      const sent = pictures.find(p => p.figure.context.ai?.taskId === 'task-0');
+      assert.ok(sent, 'The replaced figure stays owned by its AI task');
+      // 연결된 작업은 자기 문서 그림(연결된 캔버스 장면)을 바꾼다 — 그 장면에 결과 그림이 그대로 들어 있어야 한다.
+      assert.ok(sent.figure.source.pages[0].objects.some(o => o.type === 'image' && o.src === before.generated[0].data), 'The sent figure carries the retained candidate unchanged');
+      const after = await page.evaluate(async () => (await __directManager.sharingSnapshot()).workspaces.flatMap(w => w.tabs).find(t => t.id === 'task-0'));
       assert.deepEqual(after.generated, before.generated, 'Document output never edits the retained candidates');
-      const composedPage = await page.evaluate(() => __directState.get().pages.find(p => p.objects.filter(o => o.type === 'image').length === 2));
-      assert.deepEqual(composedPage.objects, originalDrawing, 'Independent sending preserves the composed canvas');
 
-      await h.action(page, 'close'); await choose('task-1');
+      await h.action(page, 'close'); await choose('task-0');
       await h.crop(page, '#ai-image-panel [data-ai-exam-send]'); await h.place(page);
-      assert.equal((await h.pictures(page)).length, 2, 'Sending the same task replaces its own figure');
-      await h.action(page, 'close'); await choose('task-2'); await direct.click();
-      await page.locator('.capture-overlay').waitFor(); await page.keyboard.press('Escape');
-      await ai.waitFor({ state:'visible' });
+      assert.equal((await h.pictures(page)).length, 1, 'Sending the same task again still replaces its own figure');
+      await h.action(page, 'close'); await choose('task-2');
+      assert.equal(await direct.getAttribute('aria-disabled'), 'true');
+      await direct.click({ force:true }); await bubble.waitFor({ state:'visible' });
+      assert.equal(await page.locator('.capture-overlay').count(), 0);
       assert.equal(await ai.locator('.ai-task-tab.is-on').getAttribute('data-tab-id'), 'task-2');
-      assert.equal(await ai.locator('[data-tab-id="task-2"]').evaluate(node => node.classList.contains('is-exam-linked')), false, 'Cancel before document confirmation never presents a live AI link');
-      for (const id of ['task-0','task-1']) assert.equal(await ai.locator(`[data-tab-id="${id}"]`).evaluate(node => node.classList.contains('is-exam-linked')), true, 'Cancel preserves both confirmed link markers');
-      assert.equal((await h.pictures(page)).length, 2, 'Canceled task adds no document picture');
+      assert.equal(await ai.locator('[data-tab-id="task-2"]').evaluate(node => node.classList.contains('is-exam-linked')), false, 'A blocked send never presents a live AI link');
+      assert.equal(await ai.locator('[data-tab-id="task-0"]').evaluate(node => node.classList.contains('is-exam-linked')), true, 'The confirmed link marker is preserved');
+      assert.equal((await h.pictures(page)).length, 1, 'Blocked task adds no document picture');
       const linkState = await page.evaluate(() => __directState.get().pages.map(p => ({id:p.id,link:p.meta?.examLink,pending:p.meta?.examPendingLink})));
-      assert.equal(linkState.filter(p => p.link).length, 2);
-      assert.equal(linkState.filter(p => p.pending).length, 1, 'Pending independent canvas is kept as an uncommitted draft');
+      assert.equal(linkState.filter(p => p.link).length, 1);
       await ai.locator('[data-ai-close]').click(); await ai.waitFor({state:'hidden'});
       await page.locator('.app-switch-image [data-app-switch=\"hwp\"]').evaluate(b=>b.click()); await h.idle(page);
       const waiting=page.waitForEvent('download'); await h.action(page,'save');
@@ -129,24 +141,24 @@ h.withServer(async origin => {
         await reopened.addInitScript(()=>localStorage.setItem('5e.tutorial.bannerSeen','true'));
         await h.navigate(reopened,origin+'/?mode=pro&mobile=0&exam=1'); await h.ready(reopened);
         await reopened.locator('#exam-project-file').setInputFiles(file); await h.idle(reopened);
-        assert.equal((await h.pictures(reopened)).length,2);
-        await h.action(reopened,'close'); await reopened.locator('#ai-image-install-open').click();
+        assert.equal((await h.pictures(reopened)).length,1);
+        await h.action(reopened,'close'); if(!await reopened.locator('#ai-image-panel').isVisible()) await reopened.locator('#ai-image-install-open').click();
         const restored=reopened.locator('#ai-image-panel [data-tab-id="task-2"]'); await restored.waitFor({state:'visible'});
-        assert.equal(await restored.evaluate(node=>node.classList.contains('is-exam-linked')),false,'Portable reopen must distinguish pending identity from confirmed document connection');
-        for(const id of ['task-0','task-1']) assert.equal(await reopened.locator(`#ai-image-panel [data-tab-id="${id}"].is-exam-linked`).count(),1,'Confirmed AI connections survive portable reopen without marking an unrelated same-ID task');
+        assert.equal(await restored.evaluate(node=>node.classList.contains('is-exam-linked')),false,'Portable reopen keeps an unlinked task unlinked');
+        assert.equal(await reopened.locator('#ai-image-panel [data-tab-id="task-0"].is-exam-linked').count(),1,'The confirmed AI connection survives portable reopen');
+        assert.equal(await reopened.locator('#ai-image-panel [data-tab-id="task-1"].is-exam-linked').count(),0,'An unlinked task is not marked after reopen');
         await reopened.locator('#ai-image-panel [data-ai-close]').click();
         const pageId=await reopened.evaluate(link=>__directState.get().pages.find(p=>p.meta?.examLink?.tabId===link.tabId&&p.meta.examLink.assetId===link.assetId).id,firstPicture.figure.link);
         const sourcePage=reopened.locator(`.page-tab[data-id="${pageId}"]`);
         await sourcePage.click(); await sourcePage.click({button:'right'});
         await reopened.getByText('문서 그림 연결 해제',{exact:true}).click();
-        await reopened.locator('#ai-image-install-open').click();
+        if(!await reopened.locator('#ai-image-panel').isVisible()) await reopened.locator('#ai-image-install-open').click();
         assert.equal(await reopened.locator('#ai-image-panel [data-tab-id="task-0"].is-exam-linked').count(),0,'Explicit unlink also clears retained AI navigation rows');
-        assert.equal(await reopened.locator('#ai-image-panel [data-tab-id="task-1"].is-exam-linked').count(),1,'Unlinking one task preserves the other link');
       } finally {await portable.close();}
       assert.deepEqual(errors, []);
       assert.equal(await page.evaluate(() => __task2.sends.length), 0);
       await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {}))));
-      console.log(engineName + ': independent task send, label OFF, owner preservation, replacement and cancellation passed');
+      console.log(engineName + ': unlinked send blocked with notice, linked send, owner preservation and replacement passed');
     } finally {
       await page.screenshot({ path:path.join(evidence, engineName + '.png') }).catch(() => {});
       await browser.close();

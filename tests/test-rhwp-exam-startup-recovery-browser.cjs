@@ -14,10 +14,11 @@ async function scenario(type,origin,surface){const browser=await type.launch();t
   await new Promise((resolve,reject)=>{const req=indexedDB.open('5e-preview-autosave',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('snapshots','readwrite');tx.objectStore('snapshots').add({ts:Date.now(),data});tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>reject(tx.error)};req.onerror=()=>reject(req.error)});
  });
  await h.navigate(page,new URL(surface+'?mode=pro&mobile=0&exam=1',origin).href);
- const dialog=page.getByRole('alertdialog',{name:'작업 복구',exact:true});await dialog.waitFor({state:'visible'});
+ const dialog=page.getByRole('alertdialog',{name:'이전 작업을 복구할까요?',exact:true});await dialog.waitFor({state:'visible'});
  assert.equal(await page.locator('#rhwp-exam-workspace').isVisible(),false,'the exam must not claim the modal surface before recovery is answered');
  assert.equal(await dialog.getByRole('button',{name:'복구',exact:true}).evaluate(b=>document.activeElement===b&&!b.closest('[inert]')),true,'the recovery choice owns keyboard focus');
  await page.screenshot({path:path.join(evidence,type.name()+'-'+(surface==='/'?'root':'preview')+'-recovery.png')});
+ await page.waitForTimeout(200);// 1.7.3: 열린 직후 150ms 안의 Enter는 공용 확인 창이 무시한다.
  await page.keyboard.press('Enter');await dialog.waitFor({state:'hidden'});await page.locator('#rhwp-exam-workspace').waitFor({state:'visible'});await h.ready(page);
  assert.equal(await page.evaluate(async()=>{const {state}=await import('/js/state.js?v=1.7.0-four-session-integration');return state.get().objects.some(o=>o.id==='recovery-line')}),true,'keyboard recovery preserves the saved drawing');
  await h.action(page,'demo');await h.idle(page);assert.equal((await h.pictures(page)).length,1,'document commands work after recovery');assert.deepEqual(errors,[]);

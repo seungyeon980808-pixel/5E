@@ -56,7 +56,8 @@ h.withServer(async origin => {
       v = await look();
       // 11-11(7992a89c, 시안 v7): 빈 칸 불러오기 select는 「라이브러리에서 불러오기」 단추 + 옆 ＋ 메뉴(파일·클립보드)로 바뀌었다.
       assert.equal(await page.locator(`${panel} [data-ai-reference-empty] [data-ai-empty-library]`).count(), 1, `${name}: the empty slot keeps its library import button`);
-      assert.equal(await page.locator(`${panel} [data-ai-reference-empty] .ai-stage-import-menu [role="menuitem"]`).count(), 2, `${name}: the empty slot keeps its file/clipboard import menu`);
+      // 1.7.3(11-29 시안 3장): ＋ 메뉴 대신 같은 크기 세 단추 「라이브러리 · 파일 · 클립보드」.
+      assert.equal(await page.locator(`${panel} [data-ai-reference-empty] .ai-stage-import :is([data-ai-empty-file],[data-ai-empty-paste])`).count(), 2, `${name}: the empty slot keeps its file/clipboard import buttons`);
       assert.ok(v.original.visible && v.result.visible && v.controls.visible, `${name}: both panes and the view group show on a creation tab`);
       assert.ok(v.original.x < v.result.x && Math.abs(v.original.w - v.result.w) <= 2, `${name}: reference left, result right, same width`);
 

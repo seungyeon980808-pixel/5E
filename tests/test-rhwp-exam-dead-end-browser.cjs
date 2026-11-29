@@ -51,9 +51,9 @@ for (const [name, engine] of Object.entries({ chromium, webkit }).filter(([k]) =
     await startContentEdit(page);
     assert.equal(await editing(page), true);
     await fileAction(page, 'new');
-    const dialog = page.locator('dialog.exam-content-edit-dialog');
+    const dialog = page.locator('.exam-content-edit-dialog');
     await dialog.waitFor();
-    assert.deepEqual(await dialog.locator('button').allTextContents(), ['수정 저장하고 계속', '저장하지 않고 계속', '취소']);
+    assert.deepEqual(await dialog.locator('button').allTextContents(), ['취소', '저장하지 않고 계속', '수정 저장하고 계속']);
     await dialog.getByRole('button', { name: '취소', exact: true }).click();
     await dialog.waitFor({ state: 'detached' });
     assert.equal(await editing(page), true);

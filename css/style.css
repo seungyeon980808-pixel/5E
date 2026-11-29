@@ -1298,14 +1298,55 @@ body { zoom: var(--ui-zoom, 1); }
   gap: 8px;
   margin-top: 4px;
 }
-#export-overlay .export-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* 11-29 시안 4: 아래 단추는 오른쪽에 취소·클립보드에 복사·내보내기 셋만. 드문 일은 그 위 작은 글자 줄. */
+#export-overlay .export-links {
+  display: flex; flex-wrap: wrap; gap: 4px 14px;
+  margin-top: 2px; padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
+#export-overlay .export-link {
+  padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 12px; color: var(--text-secondary);
+  text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+}
+#export-overlay .export-link:hover { color: var(--text-primary); }
+#export-overlay .export-link:focus-visible { outline: 1px solid var(--ui-presel-ring, #6f8cb5); outline-offset: 2px; border-radius: 2px; }
+#export-overlay .export-actions { display: flex; justify-content: flex-end; gap: 8px; }
 #export-overlay .export-actions .modal-btn {
-  min-width: 0;
-  padding-inline: 6px;
-  white-space: nowrap;
+  min-width: 0; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+#export-overlay .export-actions kbd {
+  font: inherit; font-size: 10.5px; line-height: 1; padding: 2px 4px;
+  border: 1px solid currentColor; border-radius: 4px; opacity: .6;
+}
+:root:not([data-show-shortcuts]) #export-overlay .ui-kbd-hint { display: none; }
+/* 주 단추: 물 빠진 남색(DESIGN 13-3) + 가선택(도는 빛) */
+#export-overlay #export-confirm,
+#export-overlay #export-confirm:not(:disabled):hover {
+  position: relative;
+  background: var(--ui-primary-bg, #24344d);
+  border-color: var(--ui-primary-border, #4d6c96);
+  color: var(--ui-primary-ink, #e3ebf6);
+}
+:root[data-theme="light"] #export-overlay #export-confirm,
+:root[data-theme="light"] #export-overlay #export-confirm:not(:disabled):hover {
+  background: var(--ui-primary-bg, #e8eef7); border-color: var(--ui-primary-border, #8aa3c5); color: var(--ui-primary-ink, #1d2b40);
+}
+#export-overlay #export-confirm[data-space-next]:not(:disabled) { border-color: var(--ui-presel-ring, #6f8cb5); }
+@property --export-presel-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+#export-overlay #export-confirm[data-space-next]:not(:disabled)::after {
+  content: ''; position: absolute; inset: -1px; padding: 1.5px; border-radius: inherit; pointer-events: none;
+  background: conic-gradient(from var(--export-presel-angle), transparent 0deg 292deg, rgb(255 255 255 / .55) 316deg, transparent 338deg 360deg);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: export-presel-orbit 2.4s linear infinite;
+}
+@keyframes export-presel-orbit { to { --export-presel-angle: 360deg; } }
+@media (prefers-reduced-motion: reduce) {
+  #export-overlay #export-confirm[data-space-next]::after { animation: none; background: none; }
+  #export-overlay #export-confirm[data-space-next]:not(:disabled) { box-shadow: 0 0 0 1px var(--ui-presel-ring, #6f8cb5); }
 }
 .modal-btn {
   font-family: inherit;
@@ -1630,6 +1671,12 @@ body { zoom: var(--ui-zoom, 1); }
   fill: none; stroke: currentColor; stroke-width: 1.8;
   stroke-linecap: round; stroke-linejoin: round;
 }
+
+/* 축 이름 방향(11-29 시안 3): 이름 칸 아래 가로·세로·돌림. 모양은 위 모양 세그먼트와 같고 높이만 작게. */
+.gm-ax-name-cell { flex-direction: column; align-items: stretch; gap: 5px; }
+.gm-ax-name-cell .gm-ta { width: 100%; box-sizing: border-box; }
+.gm-orient-seg { flex: none; }
+.gm-orient-seg button { height: 28px; font-size: 12px; }
 
 /* 원점 표기 0 / O 세그먼트 */
 .gm-origin-seg {

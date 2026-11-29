@@ -2,6 +2,9 @@ import { renderLabeler } from './render/annotations.js?v=1.7.0-four-session-inte
 import { DEFAULT_TEXT_FONT, DEFAULT_TEXT_SIZE_MM, TEXT_FONTS } from './state.js?v=1.7.0-four-session-integration';
 import { syncDraftRunsToText, setDraftWholeTextStyle } from './text-run-editing.js?v=1.7.0-four-session-integration';
 import { hasLabelTypography, reconcileLabelTypography } from './ai-label-typography.js?v=1.7.0-four-session-integration';
+// 11-29: 라벨 수식 입력기(작은 입력기)·저장한 기본 글꼴
+import { attachFormulaInput, isFormulaInput } from './label-formula-input.js?v=1.7.3-1129';
+import { getSavedLabelFont } from './font-defaults.js?v=1.7.3-1129';
 
 import { keyLabel, snapKey } from './platform.js?v=1.7.0-four-session-integration';
 import { snapAngle } from './geometry.js?v=1.7.0-four-session-integration';
@@ -72,6 +75,12 @@ export class ExamInlineEditor {
       if (action) void this.action(action);
     });
     for (const field of this.root.querySelectorAll('[data-inline-field]')) field.addEventListener('change', () => this.changeField(field));
+    // 11-29: 내용 칸에 들어가 있는 동안만 그 아래에 작은 수식 입력기(미리보기·자주 쓰는 단추). 단추로 바꾸면 바로 반영.
+    { const text=this.field('text');
+      text.addEventListener('focus',()=>{ if(this.formulaInput)return;
+        this.formulaInput=attachFormulaInput(text,{mode:'compact',mirror:false,host:this.window,anchor:()=>text.getBoundingClientRect(),
+          preview:()=>({fontFamily:this.selectedLabel()?.fontFamily || DEFAULT_TEXT_FONT}),onChange:()=>this.changeField(text)}); });
+      text.addEventListener('blur',()=>{ this.formulaInput?.destroy();this.formulaInput=null; }); }
     // 11-14 3차 39: 5E_image처럼 점을 찍거나 끝점을 끌 때 확대경(그림+라벨만 확대, 손잡이는 빼고).
     this.sceneId=`exam-inline-scene-${crypto.randomUUID()}`;
     this.magnifier=createPointerMagnifier({surface:this.svg,id:'exam-inline-magnifier',
@@ -261,7 +270,9 @@ export class ExamInlineEditor {
         if(label.labelScriptStyles===undefined)delete label.labelScriptStyles;
         label.labelStyleText=field.value;
       }
-      if(label.contentMode==='formula') {label.source=field.value;label.rawSource=field.value;}
+      // 11-29: 한글 수식·LaTeX으로 치면 수식으로 그린다(formula.js가 섞인 문법을 읽는다).
+      if(label.contentMode!=='formula' && !hasLabelTypography(label) && isFormulaInput(field.value)) {label.contentMode='formula';delete label.textRuns;}
+      if(label.contentMode==='formula') {label.source=field.value;label.rawSource=field.value;label.text=field.value;}
       else {
         if(label.textRuns?.length){const draft={...label,fontSize:label.labelSize || DEFAULT_TEXT_SIZE_MM};syncDraftRunsToText(draft,field.value);label.textRuns=draft.textRuns;}
         label.text=field.value;
@@ -306,7 +317,7 @@ export class ExamInlineEditor {
     const pts=this.mode==='leader'?[...(this.draftPts||[])]:[last];if(!pts.length||!pts.at(-1))return;
     this.remember();
     const p1=copy(pts[0]),p2=copy(pts.at(-1)),elbow=pts.length>=3?copy(pts[1]):null;
-    const label={id:`label_${crypto.randomUUID()}`,type:'labeler',p1:this.mode==='leader'?p1:copy(p2),p2,...(elbow?{elbow}:{}),text:'',labelType:'label',fontFamily:DEFAULT_TEXT_FONT,labelSize:DEFAULT_TEXT_SIZE_MM,strokeWidth:.2,strokeLevel:0,layerId:this.session.layerId || 1,order:Math.max(0,...this.labels.map(l=>l.order || 0))+1,locked:false};
+    const label={id:`label_${crypto.randomUUID()}`,type:'labeler',p1:this.mode==='leader'?p1:copy(p2),p2,...(elbow?{elbow}:{}),text:'',labelType:'label',fontFamily:getSavedLabelFont() || DEFAULT_TEXT_FONT,labelSize:DEFAULT_TEXT_SIZE_MM,strokeWidth:.2,strokeLevel:0,layerId:this.session.layerId || 1,order:Math.max(0,...this.labels.map(l=>l.order || 0))+1,locked:false};
     this.labels.push(label);this.selected=label.id;this.mode=null;this.anchor=null;this.draftPts=[];this.hover=null;this.render();this.openInPlace(label);
   }
   // 그림 위 그 자리에서 글자 쓰기(5E_image 라벨 편집과 같은 느낌). Enter 끝, ⇧Enter 줄바꿈, Esc 그만두기 — 비어 있으면 그 라벨을 지운다.

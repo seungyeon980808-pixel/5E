@@ -192,3 +192,4 @@ export function hancomScript(src, unknown = null) {
   return detectSyntax(s) === 'latex' ? latexToHwp(s, { hancom: true, unknown }) : s;
 }
 export function toLatex(src) { return detectSyntax(src) === 'hwp' ? hwpToLatex(src) : String(src || '').trim(); }
+export { GREEK };

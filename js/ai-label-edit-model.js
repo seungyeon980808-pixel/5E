@@ -70,9 +70,12 @@ export function changeLabelText(label, text) {
   if (styles.labelScriptStyles) label.typography.scriptStyles = styles.labelScriptStyles; else delete label.typography.scriptStyles;
 }
 
+// 1.7.3(11-29 시안 3장): 라벨 글자는 그림 밖으로도 끌 수 있다 — 판(결과 종이)이 그만큼 늘어난다(labelPaperBounds).
+// 지시선이 가리키는 끝점(anchor·target·elbow)은 그림 안에 둔다.
+const OUTSIDE = .5;
 export function moveLabel(label, dx, dy, part = 'position') {
   if (part === 'anchor') { moveLeaderHandle(label,part,dx,dy); return; }
-  const clamp = n => Math.max(0, Math.min(1, n));
+  const clamp = n => Math.max(-OUTSIDE, Math.min(1 + OUTSIDE, n));
   const start = label[part];
   const x = clamp(start.x+dx), y = clamp(start.y+dy);
   dx = x-start.x; dy = y-start.y;
@@ -138,6 +141,49 @@ export function moveLeaderHandle(label, part, dx, dy) {
     ? [label.elbow, ...(label.leaderRoutes || []).flatMap(r => r.controls || [])]
     : [label.anchor, ...(label.extraAnchors || []), ...(label.leaderRoutes || []).map(r => r.target)];
   for (const linked of points) if (linked && Math.hypot(linked.x-old.x,linked.y-old.y) < 1e-6) Object.assign(linked,next);
+}
+
+// 1.7.3(11-29 시안 3장) 라벨을 끌어 그림 밖으로 내면 판이 「그림 ∪ 모든 라벨 + 여백 2mm」로 늘어난다.
+// 판은 라벨 위치에서 매번 계산한다(따로 저장하지 않음) — 라벨 위치를 ⌘Z로 되돌리면 판 크기도 함께 돌아온다.
+// 원래 그림보다 작아지지 않고, 그림 배율은 그대로다. plan.paperGrow는 직접 편집에서 라벨을 밖으로 옮겼을 때만 켠다
+// (AI가 그림 가장자리에 걸쳐 놓은 옛 라벨 때문에 저장 크기가 저절로 바뀌지 않게).
+export const PAPER_MARGIN_MM = 2;
+function paperObjectBounds(object) {
+  if (object.type === 'line' && object.p1 && object.p2) {
+    const pad = (object.strokeWidth || .2) * 4;
+    const x = Math.min(object.p1.x, object.p2.x) - pad, y = Math.min(object.p1.y, object.p2.y) - pad;
+    return { x, y, w:Math.abs(object.p2.x - object.p1.x) + pad * 2, h:Math.abs(object.p2.y - object.p1.y) + pad * 2 };
+  }
+  return labelEditBounds(object);
+}
+export function labelsOutsideFrame(objects, frame) {
+  const eps = 1e-6;
+  return objects.some(object => {
+    let b; try { b = paperObjectBounds(object); } catch { return false; }
+    return [b.x,b.y,b.w,b.h].every(Number.isFinite) && (b.x < -eps || b.y < -eps || b.x + b.w > frame.w + eps || b.y + b.h > frame.h + eps);
+  });
+}
+export function labelPaperBounds(plan, frame, objects = null) {
+  const base = { x:0, y:0, w:frame.w, h:frame.h, grown:false };
+  if (!plan?.paperGrow || !plan.labels?.length) return base;
+  objects ||= labelEditObjects(plan, frame);
+  let x1 = 0, y1 = 0, x2 = frame.w, y2 = frame.h;
+  for (const object of objects) {
+    let b; try { b = paperObjectBounds(object); } catch { continue; }
+    if (![b.x,b.y,b.w,b.h].every(Number.isFinite)) continue;
+    x1 = Math.min(x1, b.x); y1 = Math.min(y1, b.y); x2 = Math.max(x2, b.x + b.w); y2 = Math.max(y2, b.y + b.h);
+  }
+  const eps = 1e-6, m = PAPER_MARGIN_MM;
+  const left = x1 < -eps ? x1 - m : 0, top = y1 < -eps ? y1 - m : 0;
+  const right = x2 > frame.w + eps ? x2 + m : frame.w, bottom = y2 > frame.h + eps ? y2 + m : frame.h;
+  return { x:left, y:top, w:right - left, h:bottom - top, grown: left < 0 || top < 0 || right > frame.w || bottom > frame.h };
+}
+// 라벨이 그림 밖에 있으면 판을 늘리는 표시를 켜고, 모두 안으로 돌아오면 끈다. allowSet이 거짓이면 켜지는 않는다.
+export function syncPaperGrow(plan, objects, frame, allowSet = true) {
+  const out = labelsOutsideFrame(objects, frame);
+  if (out && (allowSet || plan.paperGrow)) plan.paperGrow = true;
+  else if (!out) delete plan.paperGrow;
+  return plan.paperGrow === true;
 }
 
 export function userOutputLabelPlan(candidate) {

@@ -595,13 +595,6 @@
 .unified-library-overlay .unilib-source-actions { display: flex; align-items: center; gap: var(--unilib-space-1); }
 .unified-library-overlay .unilib-source-actions button { padding: var(--unilib-space-1) var(--unilib-space-3); border: 0; background: transparent; color: var(--unilib-accent-hover); font-size: var(--unilib-type-caption); cursor: pointer; }
 .unified-library-overlay .unilib-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--unilib-space-3); position: relative; }
-/* 「보내기」 메뉴: 단추 바로 위로 단추 폭만큼 뜬다(한글 시험지로 / ExamPool 문항 카드로). */
-.unified-library-overlay .unilib-send-menu { position: absolute; z-index: 20; right: 0; bottom: calc(100% + 6px); width: calc(50% - var(--unilib-space-3) / 2); display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 8px; background: var(--ds-raise, var(--unilib-surface)); box-shadow: 0 0 0 1px var(--ds-line, var(--unilib-border)), 0 8px 24px rgba(0, 0, 0, .35); }
-.unified-library-overlay .unilib-send-menu[hidden] { display: none; }
-.unified-library-overlay .unilib-send-menu button { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--ds-ink-2, var(--unilib-text)); font: inherit; font-size: 13px; text-align: left; cursor: pointer; white-space: nowrap; }
-.unified-library-overlay .unilib-send-menu button:hover, .unified-library-overlay .unilib-send-menu button:focus-visible { background: var(--ds-hover); color: var(--ds-ink, var(--unilib-text)); outline: none; }
-.unified-library-overlay .unilib-send-menu small { margin-left: auto; color: var(--ds-ink-3, var(--unilib-muted)); font-size: 11px; }
-.unified-library-overlay .unilib-send-menu svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .unified-library-overlay .unilib-actions > button { min-height: var(--unilib-control-height); }
 .unified-library-overlay .unilib-primary { padding: 0 var(--unilib-space-4); border-color: var(--unilib-accent); background: var(--control-selected-bg); color: var(--control-selected-text); font-weight: var(--unilib-font-weight-strong); }
 .unified-library-overlay .unilib-primary:hover { border-color: var(--unilib-accent-hover); background: var(--control-selected-bg); }
@@ -768,7 +761,6 @@
   .unified-library-overlay .unilib-match-context { margin-inline: var(--unilib-space-4); }
   .unified-library-overlay .unilib-part-options { margin: 0 var(--unilib-space-4) var(--unilib-space-4); }
   .unified-library-overlay .unilib-actions { grid-template-columns: 1fr; }
-  .unified-library-overlay .unilib-send-menu { width: 100%; }
   .unified-library-overlay .unilib-actions > button { min-height: var(--unilib-mobile-control-height); }
   .unified-library-overlay .unilib-source { grid-template-columns: var(--unilib-icon-size) minmax(0, 1fr); }
   .unified-library-overlay .unilib-source-actions { grid-column: 2; min-width: 0; flex-wrap: wrap; }
@@ -811,8 +803,6 @@
 .unified-library-overlay .unilib-exam-filters select { min-height: var(--unilib-control-height); color: var(--unilib-text); background: var(--unilib-input); border: var(--unilib-border-width) solid var(--unilib-border); border-radius: var(--unilib-control-radius); padding: 0 var(--unilib-space-2); }
 .unified-library-overlay .unilib-year-range { display: inline-flex; align-items: center; gap: var(--unilib-space-1); }
 .unified-library-overlay .unilib.consumer-mode [data-unilib-insert],
-.unified-library-overlay .unilib.consumer-mode [data-unilib-send],
-.unified-library-overlay .unilib.consumer-mode .unilib-send-menu,
 .unified-library-overlay .unilib.consumer-mode [data-unilib-crop-insert],
 .unified-library-overlay .unilib.consumer-mode [data-unilib-crop-objectify],
 .unified-library-overlay .unilib.consumer-mode [data-unilib-crop-save-png] { display: none; }
@@ -1723,3 +1713,72 @@
 .unified-library-overlay .unilib-whole-text small { overflow: hidden; color: var(--ds-ink-3, var(--unilib-muted)); font-size: 12px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .unified-library-overlay .unilib-whole-confirm button { flex: none; height: 30px; min-height: 30px; padding: 0 12px; border-radius: 6px; font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
 .unified-library-overlay .unilib-whole-cancel { border: 0; background: transparent; color: var(--ds-ink-2, var(--unilib-text)); }
+
+/* ───── 1.7.3 시안 4장(라이브러리) ───── */
+/* 아래 단추: [PDF에서 자르기][클립보드에 복사] / [AI 이미지/그래프(한 줄 전체)] — 5E_exam·5E_hwp에서 열면 [AI][이 문항에 넣기 ↩] */
+.unified-library-overlay .unilib[data-ai-wide="true"] .unilib-actions > [data-unilib-ai] { grid-column: 1 / -1; }
+.unified-library-overlay .unilib-actions > [data-unilib-here][hidden] { display: none !important; }
+:root:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-actions > button[data-unilib-clip][data-unilib-clip] { --lib-act-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='4.5' width='14' height='16.5' rx='2.5'/%3E%3Cpath d='M9 3h6v3.2H9z'/%3E%3C/svg%3E"); }
+:root:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-actions > button[data-unilib-here][data-unilib-here] { --lib-act-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12h11M11 7l5 5-5 5'/%3E%3Cpath d='M19 4v16'/%3E%3C/svg%3E"); }
+:root:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-actions > button:is([data-unilib-clip], [data-unilib-here]):is([data-unilib-clip], [data-unilib-here])::before { content: ""; }
+/* 「AI 이미지/그래프」는 다른 단추와 같은 바탕(파란 것은 가선택만 — 사용자 결정 11-29) */
+:root:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-actions > button[data-unilib-ai][data-unilib-ai]:not([data-space-next]) {
+  border-color: var(--ds-line-strong, var(--unilib-border)) !important; background: transparent !important; color: var(--ds-ink-2, var(--unilib-text)) !important;
+}
+:root:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-actions > button[data-unilib-ai][data-unilib-ai]:not([data-space-next]):not(:disabled):hover { background: var(--ds-hover) !important; color: var(--ds-ink) !important; }
+/* 단추 옆 키 칩: ui-kbd-hint는 ⌘를 누르는 동안만(ui-presel.css), 가선택의 ↩는 늘 */
+.unified-library-overlay .unilib-kbd { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4px; background: var(--ds-hover, #21262d); color: var(--ds-ink-3, #9aa4b2); box-shadow: inset 0 0 0 1px var(--ds-line-strong, #30363d); font: 500 11px/18px var(--ds-font, inherit); }
+.unified-library-overlay .unilib-kbd[hidden] { display: none; }
+.unified-library-overlay button[data-space-next] .unilib-kbd { background: rgb(255 255 255 / .07); color: var(--ui-presel-ink, #b8c4d6); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); }
+:root[data-theme="light"] .unified-library-overlay button[data-space-next] .unilib-kbd { background: rgb(0 0 0 / .05); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
+.unified-library-overlay .unilib-actions > button:not([data-space-next]) > .unilib-kbd:not(.ui-kbd-hint) { display: none; }
+
+/* 자르기 창: 닫기는 오른쪽 위 ✕(Esc) · 아래 줄 왼쪽 「N개 고름」 */
+.unified-library-overlay .unilib-crop > header .unilib-crop-close { width: 30px; min-width: 30px; height: 30px; margin-inline-start: var(--unilib-space-1); padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--ds-radius, 8px); background: transparent; color: var(--ds-ink-2, var(--unilib-muted)); cursor: pointer; }
+.unified-library-overlay .unilib-crop > header .unilib-crop-close:hover { background: var(--ds-hover); color: var(--ds-ink, var(--unilib-text)); }
+.unified-library-overlay .unilib-crop > header .unilib-crop-close svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.unified-library-overlay .unilib-crop-footer .unilib-crop-picked { margin-inline-end: auto; color: var(--ds-ink-3, var(--unilib-muted)); font-size: 12.5px; }
+/* 그래픽 셸의 「버튼 테두리 없앰」(#아이디 묶음 규칙)보다 앞서도록 :is(html,#…)로 우선순위를 올린다. 가선택은 ui-presel.css가 칠한다. */
+:is(html,#x5e-c4a):is(html,#x5e-c4b) .unified-library-overlay .unilib .unilib-crop-footer > button.unilib-button:not([data-space-next]) { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 34px; min-height: 34px; padding: 0 14px; border: 1px solid var(--ds-line-strong, var(--unilib-border)) !important; border-radius: var(--ds-radius, 8px); background: transparent !important; color: var(--ds-ink-2, var(--unilib-text)) !important; font-size: 13px; }
+.unified-library-overlay .unilib .unilib-crop-footer > button.unilib-button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 34px; min-height: 34px; padding: 0 14px; border-radius: var(--ds-radius, 8px); font-size: 13px; }
+.unified-library-overlay .unilib .unilib-crop-footer > button.unilib-button:disabled { opacity: .5; }
+.unified-library-overlay .unilib-crop-footer > button[hidden] { display: none; }
+.unified-library-overlay .unilib-crop-footer > button[data-space-next] { font-weight: 600; }
+
+/* 체크 상자: 다른 화면과 같은 회색 체크(파랗게 꽉 찬 체크 대신) */
+.unified-library-overlay :is(.unilib-tree-item input, .unilib-result-check, .unilib-part-options input[type="checkbox"], .unilib-cond-check input) { accent-color: #dcdcdc !important; }
+:root[data-theme="light"] .unified-library-overlay :is(.unilib-tree-item input, .unilib-result-check, .unilib-part-options input[type="checkbox"], .unilib-cond-check input) { accent-color: #2b2f35 !important; }
+
+/* 켬/끔 스위치(DESIGN 13-3): 켬 = 어두운 바탕 + 파란 테두리 + 흰 손잡이 오른쪽, 끔 = 어두운 바탕 + 회색 테두리 + 회색 손잡이 왼쪽 */
+.unified-library-overlay .unilib .unilib-switch.unilib-switch { box-sizing: border-box; width: 30px; height: 17px; min-height: 0; padding: 0; border: 1.5px solid #6e7681 !important; border-radius: 9px; background: #0d1117 !important; }
+.unified-library-overlay .unilib .unilib-switch.unilib-switch i { top: 2px; left: 2px; width: 10px; height: 10px; background: #7d8590; }
+.unified-library-overlay .unilib .unilib-switch.unilib-switch[aria-checked="true"] { border-color: #2f81f7 !important; background: #0d1730 !important; }
+.unified-library-overlay .unilib .unilib-switch.unilib-switch[aria-checked="true"] i { left: 15px; background: #fff; }
+:root[data-theme="light"] .unified-library-overlay .unilib .unilib-switch.unilib-switch { border-color: #8c959f !important; background: #fff !important; }
+:root[data-theme="light"] .unified-library-overlay .unilib .unilib-switch.unilib-switch[aria-checked="true"] { border-color: var(--ds-accent, #1769d2) !important; background: #eef3fb !important; }
+:root[data-theme="light"] .unified-library-overlay .unilib .unilib-switch.unilib-switch[aria-checked="true"] i { background: var(--ds-accent, #1769d2); }
+.unified-library-overlay .unilib .unilib-switch.unilib-switch:disabled { opacity: .6; cursor: default; }
+/* 그래픽 셸의 「버튼 테두리 없앰」(#아이디 묶음 규칙)에 스위치 테두리가 지워지지 않게 */
+:is(html,#x5e-c4a):is(html,#x5e-c4b) .unified-library-overlay .unilib .unilib-switch.unilib-switch { border-color: #6e7681 !important; background: #0d1117 !important; }
+:is(html,#x5e-c4a):is(html,#x5e-c4b) .unified-library-overlay .unilib .unilib-switch.unilib-switch[aria-checked="true"] { border-color: #2f81f7 !important; background: #0d1730 !important; }
+:is(html,#x5e-c4a):is(html,#x5e-c4b):root[data-theme="light"] .unified-library-overlay .unilib .unilib-switch.unilib-switch { border-color: #8c959f !important; background: #fff !important; }
+:is(html,#x5e-c4a):is(html,#x5e-c4b):root[data-theme="light"] .unified-library-overlay .unilib .unilib-switch.unilib-switch[aria-checked="true"] { border-color: var(--ds-accent, #1769d2) !important; background: #eef3fb !important; }
+
+/* 「파일 위치」 → 「5E 제공」·「로컬 폴더」 두 줄. 제목 줄은 없애고 「＋ 폴더 연결」은 로컬 폴더를 펼친 안으로 */
+.unified-library-overlay .unilib .unilib-loc-box .unilib-location-head { display: none; }
+.unified-library-overlay .unilib .unilib-loc-box .unilib-tree > .unilib-tree-group:first-child { border-top: 0; }
+.unified-library-overlay .unilib .unilib-local-folder { list-style: none; }
+.unified-library-overlay .unilib .unilib-local-folder.is-group-collapsed { display: none; }
+.unified-library-overlay .unilib-local-folder-row { box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 0 0 30px; color: var(--ds-ink, var(--unilib-text)); font-size: 12.5px; }
+.unified-library-overlay .unilib-local-folder-row > svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; color: var(--ds-ink-3, var(--unilib-muted)); }
+.unified-library-overlay .unilib-local-folder-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unified-library-overlay .unilib-local-folder-row small { margin-right: 6px; color: var(--ds-ink-3, var(--unilib-muted)); font-size: 11px; white-space: nowrap; }
+.unified-library-overlay .unilib-local-folder-row.is-off .unilib-local-folder-name { color: var(--ds-ink-3, var(--unilib-muted)); }
+.unified-library-overlay .unilib-local-add { display: flex; align-items: center; min-height: 32px; padding-left: 30px; }
+.unified-library-overlay .unilib-local-add .unilib-location-add { position: relative; }
+.unified-library-overlay .unilib .unilib-loc-box .unilib-local-add .unilib-location-add > summary { display: inline-flex; align-items: center; width: auto; height: 26px; min-height: 26px; padding: 0; border: 0; background: none; color: var(--ds-accent, var(--unilib-accent)); font-size: 12px; font-weight: 500; list-style: none; cursor: pointer; }
+.unified-library-overlay .unilib-local-add .unilib-location-add > summary::-webkit-details-marker { display: none; }
+.unified-library-overlay .unilib-local-add .unilib-location-add-menu { left: 0; }
+/* 별표 줄: 꺼 둔 로컬 폴더에 있는 별표 */
+.unified-library-overlay .unilib .unilib-bm-off { flex: none; margin-left: 6px; color: var(--ds-ink-3, #7d8590); font-size: 11px; white-space: nowrap; }
+

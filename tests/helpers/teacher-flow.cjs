@@ -270,20 +270,6 @@ async function cropTextbookFigure(page) {
   return ui;
 }
 
-// 크롭 모음 → AI 이미지 변환 → 예비 작업대에서 "이미지"로 분류 → 작업대로 배치 → AI 작업실이 열린다.
-async function sendTrayToWorkbench(page, ui) {
-  await ui.locator('[data-unilib-ai]:not([disabled])').click();
-  const assignment = page.locator('.workbench-assignment-overlay');
-  await assignment.waitFor();
-  const choices = assignment.locator('[data-classify-reference][data-conversion-kind="image"]');
-  while (await choices.count()) await choices.first().click();
-  await assignment.locator('[data-action="continue"]').click();
-  const panel = page.locator('#ai-image-panel');
-  await panel.waitFor({ state: 'visible', timeout: T(20_000) });
-  await ui.waitFor({ state: 'hidden' });
-  return panel;
-}
-
 async function runEngines(name, scenario) {
   const evidence = evidenceDir(name);
   return withServer(async origin => {
@@ -309,4 +295,4 @@ async function runEngines(name, scenario) {
   });
 }
 
-module.exports = { T, textbookPack, textbookPdf, recordedAiConversion, openApp, assertNavy, drawing, runEngines, evidenceDir, inkStats, download, captureSave, cropTextbookFigure, sendTrayToWorkbench, TEXTBOOK_PATH };
+module.exports = { T, textbookPack, textbookPdf, recordedAiConversion, openApp, assertNavy, drawing, runEngines, evidenceDir, inkStats, download, captureSave, cropTextbookFigure, TEXTBOOK_PATH };

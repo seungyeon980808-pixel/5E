@@ -40,6 +40,7 @@ import { applyElementGuide, seriesGuideColor, annotationGuideColor } from './ele
 import { createTraceEditor } from './trace-overlay.js?v=1.7.0-four-session-integration';
 import { showConfirm } from '../ui-dialogs.js?v=1.7.0-four-session-integration';
 import { getContentBounds } from '../svg-export.js?v=1.7.0-four-session-integration';
+import { axisTitleOrientation, setAxisTitleOrientation, AXIS_TITLE_ORIENTATIONS } from './axis-title-orientation.js?v=1.7.0-four-session-integration';
 
 let _engineControls = null;
 let _editBaseline = null;
@@ -129,6 +130,7 @@ let _areaMode = false;            // 좌우 드래그로 '면적 채움 구간'�
 let _selPts = null;               // 선택 계열의 baked world points(배치 고스트 스냅·클릭 가드용)
 let _selBreaks = null;            // 선택 계열의 끊긴 구간 경계(worldYAtX가 빈 구간 건너뛰게)
 let _allSeriesPts = [];           // 모든 계열의 baked world points [{pts,breaks}] — '표시' 탭 스냅용
+let gmClipCopy = null;            // js/clip-copy.js(있으면)
 let _activeDraw = -1;             // 클릭으로 '그리는 중'인 점 계열 index(-1=없음). 빈 클릭 선택해제 판정용
 
 /* ---------- 기본값 ---------- */
@@ -141,6 +143,7 @@ function defaultCfg() {
     variant: "quadrant", xNeg: 0, xPos: 5, yNeg: 0, yPos: 5,
     tickStepX: 1, tickStepY: 1,    // 한 칸이 나타내는 값(숫자 눈금 라벨 전용; 물리 칸은 불변)
     labelX: "x", labelY: "y", showX: true, showY: true,
+    labelXOrient: "horizontal", labelYOrient: "horizontal", // 축 이름 방향: 가로·세로·돌림(11-29)
     // 오른쪽 세로축(y2) — 생명과학 자료해석 문항의 좌우 이중 y축. 끄면(기본) 평면에
     // y2 필드 자체를 안 넣으므로, 옛 그래프는 물론 새로 만든 보통 그래프도 종전과 동일하다.
     y2On: false, labelY2: "", y2Pos: null,   // y2Pos = 오른쪽 축 마지막 눈금 값(null=왼쪽과 같음)
@@ -260,6 +263,7 @@ function applyLegacyCfg(plane, cfg) {
     for (const [key, dest] of Object.entries(fields)) if (JSON.stringify(cfg[key]) !== JSON.stringify(base[key])) plane[dest] = structuredClone(cfg[key]);
     if (cfg.labelX !== base.labelX) { plane.showAxisLabelX = !!cfg.labelX; plane.showAxisLabels = true; }
     if (cfg.labelY !== base.labelY) { plane.showAxisLabelY = !!cfg.labelY; plane.showAxisLabels = true; }
+    for (const w of ['x', 'y']) { const k = w === 'x' ? 'labelXOrient' : 'labelYOrient'; if (cfg[k] !== base[k]) setAxisTitleOrientation(plane, w, cfg[k]); }
     if (cfg.axisLabelScale !== base.axisLabelScale) plane.axisLabelSize = base.exactLabelSizes.axis * cfg.axisLabelScale / (base.axisLabelScale || 1);
     if (cfg.tickLabelScale !== base.tickLabelScale) plane.tickLabelSize = base.exactLabelSizes.tick * cfg.tickLabelScale / (base.tickLabelScale || 1);
     if (cfg.originLabelSize !== base.originLabelSize) plane.originLabelSize = cfg.originLabelSize;
@@ -363,6 +367,8 @@ function applyLegacyCfg(plane, cfg) {
   plane.showAxisLabelY = cfg.showY;
   plane.labelX = cfg.labelX;
   plane.labelY = cfg.labelY;
+  setAxisTitleOrientation(plane, 'x', cfg.labelXOrient);
+  setAxisTitleOrientation(plane, 'y', cfg.labelYOrient);
   plane.showOrigin = cfg.showOrigin;
   plane.labelOrigin = cfg.origin;
   plane.labelType = "quantity";
@@ -3107,6 +3113,10 @@ function syncCfgControls() {
   const negNote = _els.overlay.querySelector("#gm-neg-note");
   if (negNote) negNote.style.display = (showNegRow && !directBounds() && (!xNegOn || !yNegOn)) ? "" : "none";
   _els.labelX.value = c.labelX; _els.labelY.value = c.labelY;
+  _els.overlay.querySelectorAll('.gm-orient-seg').forEach((seg) => {
+    const cur = seg.dataset.orientAxis === 'x' ? c.labelXOrient : c.labelYOrient;
+    seg.querySelectorAll('button[data-orient]').forEach((b) => { const on = b.dataset.orient === (cur || 'horizontal'); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+  });
   // 오른쪽 세로축(y2)
   _els.y2On.checked = !!c.y2On;
   _els.y2Rows.style.display = c.y2On ? "" : "none";
@@ -3414,13 +3424,16 @@ function build() {
               </div>
 
               <div class="gm-ax-lbl">축 이름</div>
-              <div class="gm-ax-cell">
+              <!-- 수식 입력기 자리: js/label-formula-input.js(다른 작업)가 붙으면 아래 두 textarea에 연결한다. id(gm-labelx·gm-labely)와 input 이벤트는 그대로 둔다. -->
+              <div class="gm-ax-cell gm-ax-name-cell">
                 <textarea id="gm-labelx" class="gm-ta" rows="1" spellcheck="false" placeholder="예: 시간(s)"
                   style="flex:1;min-width:0;resize:none;field-sizing:content;min-height:36px;">x</textarea>
+                <div class="gm-variant-seg gm-orient-seg" data-orient-axis="x" role="radiogroup" aria-label="x축 이름 방향"><button type="button" role="radio" data-orient="horizontal">가로</button><button type="button" role="radio" data-orient="vertical">세로</button><button type="button" role="radio" data-orient="rotate">돌림</button></div>
               </div>
-              <div class="gm-ax-cell">
+              <div class="gm-ax-cell gm-ax-name-cell">
                 <textarea id="gm-labely" class="gm-ta" rows="1" spellcheck="false" placeholder="예: 속도(m/s)"
                   style="flex:1;min-width:0;resize:none;field-sizing:content;min-height:36px;">y</textarea>
+                <div class="gm-variant-seg gm-orient-seg" data-orient-axis="y" role="radiogroup" aria-label="y축 이름 방향"><button type="button" role="radio" data-orient="horizontal">가로</button><button type="button" role="radio" data-orient="vertical">세로</button><button type="button" role="radio" data-orient="rotate">돌림</button></div>
               </div>
 
               <div class="gm-ax-note" id="gm-neg-note">ㅏ자는 x축에 음의 방향이 없습니다 — 십자로 바꾸면 열립니다.</div>
@@ -3970,6 +3983,12 @@ function build() {
     preview: overlay.querySelector("#gm-preview"), error: overlay.querySelector("#gm-error"),
     confirm: overlay.querySelector("#gm-confirm"), cancel: overlay.querySelector("#gm-cancel"),
   };
+  // 11-29 시안 7-7: 축 이름 칸도 라벨과 같은 수식 입력기(한글 수식·LaTeX, 형광펜 알림). 실패해도 그래프 창은 그대로 쓴다.
+  void import("../label-formula-input.js?v=1.7.3-1129").then(({ attachFormulaInput }) => {
+    for (const field of [_els.labelX, _els.labelY, _els.labelY2]) {
+      if (field && !field.dataset.lfiAttached) { field.dataset.lfiAttached = "1"; attachFormulaInput(field, { mode: "full" }); }
+    }
+  }).catch((error) => console.warn("[5E] 축 이름 수식 입력기를 붙이지 못했습니다", error));
 
   /* --- 탭 전환 배선 --- */
   _els.tabCoordBtn.addEventListener("click", () => setTab("coord"));
@@ -4064,6 +4083,13 @@ function build() {
   });
   _els.labelX.addEventListener("input", () => { _cfg.labelX = _els.labelX.value; refreshPreview(); });
   _els.labelY.addEventListener("input", () => { _cfg.labelY = _els.labelY.value; refreshPreview(); });
+  // 축 이름 방향(가로·세로·돌림): 고른 값은 그래프 데이터에 저장된다
+  overlay.querySelectorAll('.gm-orient-seg').forEach((seg) => seg.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-orient]');
+    if (!b || !AXIS_TITLE_ORIENTATIONS.includes(b.dataset.orient)) return;
+    _cfg[seg.dataset.orientAxis === 'x' ? 'labelXOrient' : 'labelYOrient'] = b.dataset.orient;
+    syncCfgControls(); refreshPreview();
+  }));
   // 축 이름 칸에 포커스가 오면(탭 이동 포함) 기존 글자를 통째로 선택 → 바로 덮어쓸 수 있게(요구 1).
   // 일부 브라우저가 focus 직후 선택을 지우므로 setTimeout(0)으로 한 틱 뒤에 선택한다.
   [_els.labelX, _els.labelY].forEach((el) => el.addEventListener("focus", () => {
@@ -4492,8 +4518,11 @@ function build() {
   };
   _els.confirm.addEventListener("click", commitValidated);
   // 11-14: 클립보드에 넣기 — 캔버스는 건드리지 않고 임시 판에 그래프를 만든 뒤 그 객체만 클립보드에(⌘C와 같은 길).
+  // 공용 복사 모듈은 창을 만들 때 미리 받아 둔다(누른 순간 받아 오면 Safari가 복사를 막는다).
+  import('../clip-copy.js?v=1.7.0-four-session-integration').then(m => { gmClipCopy = m; }, () => {});
   overlay.querySelector('#gm-send-exam').addEventListener('click', async () => {
     if (_overlay.hidden) return;
+    const srcBox = _overlay.querySelector('.gm-preview')?.getBoundingClientRect?.();// 창이 닫히기 전에 잰다(쏙 장면 출발점)
     const saved = _editingContext, main = editorState().get(), copyOf = v => JSON.parse(JSON.stringify(v ?? null));
     const draft = { objects: _mode === 'edit' ? copyOf(main.objects) : [], groups: copyOf(main.groups || []), layers: copyOf(main.layers || []), artboard: copyOf(main.artboard), viewBox: { ...main.viewBox },
       activeLayerId: main.activeLayerId, activePageId: main.activePageId, undoStack: [], redoStack: [], selectedIds: [], targetedId: null, activeTool: 'V' };
@@ -4503,6 +4532,20 @@ function build() {
     if (!_overlay.hidden) { _editingContext = saved; return; }// 입력 확인에 걸려 창이 그대로면 원래대로
     saved?.onClose?.();
     const objects = _mode === 'edit' && planeId ? draft.objects.filter(o => o.id === planeId || o.planeId === planeId) : draft.objects.filter(o => !before.has(o.id));
+    // 11-29: 공용 복사(js/clip-copy.js)가 있으면 그것으로 — 맥 클립보드(600dpi 흰 바탕 PNG)·5E 클립보드(고칠 수 있는 객체)·쏙 장면을 그 모듈이 맡는다.
+    // 누른 그 자리에서 부르고 PNG는 Promise로 넘긴다(Safari). 모듈이 없으면 예전 길.
+    if (typeof gmClipCopy?.copyToClipboard === 'function' && objects.length) {
+      const scene = { ...draft, objects };
+      const blob = (async () => {
+        const { rasterizeExportCanvas, ensureEmbeddedFonts } = await import('../svg-export.js?v=1.7.0-four-session-integration');
+        await ensureEmbeddedFonts();
+        const { canvas } = await rasterizeExportCanvas(scene, { dpi: 600, bounds: getContentBounds(scene, {}, 0) });
+        return new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error('PNG encoding failed')), 'image/png'));
+      })();
+      blob.catch(() => {});
+      gmClipCopy.copyToClipboard({ blob, dpi: 600, objects: JSON.parse(JSON.stringify(objects)), sourceRect: srcBox?.width ? srcBox : null, label: '복사됨', from: '그래프' });
+      return;
+    }
     const { copyObjectsToClip } = await import('../editor-clipboard.js?v=1.7.0-four-session-integration');
     if (!copyObjectsToClip(objects, { ...main, objects: draft.objects })) window.dispatchEvent(new CustomEvent('5e:toast', { detail: { text: '클립보드가 아직 준비되지 않았습니다.' } }));
   });
@@ -4514,7 +4557,7 @@ function build() {
     if (!button || _overlay.hidden) return;
     const dirty = !_overlay.querySelector('#gm-undo').disabled;
     if (dirty) {
-      const answer = showConfirm('적용하지 않은 편집은 사라집니다. AI 창으로 갈까요?', { title: '그래프', okText: 'AI 창으로', cancelText: '계속 편집' });
+      const answer = showConfirm('적용하지 않은 그래프 편집은 사라집니다.', { title: 'AI 창으로 갈까요?', okText: 'AI 창으로', cancelText: '계속 편집', tone: 'danger', icon: 'warn' });
       // 확인 창(z 10000)이 그래프 편집기(z 10030) 아래로 깔리지 않게 그 위로 올린다.
       const layer = document.body.lastElementChild;
       if (layer?.classList.contains('modal-overlay') && layer !== _overlay) layer.classList.add('gm-above-graph');
@@ -4767,6 +4810,7 @@ function loadFromPlane(plane) {
   cfg.tickStepX = Number.isFinite(gc.tickStepX) ? gc.tickStepX : (Number.isFinite(plane.tickStepX) ? plane.tickStepX : 1);
   cfg.tickStepY = Number.isFinite(gc.tickStepY) ? gc.tickStepY : (Number.isFinite(plane.tickStepY) ? plane.tickStepY : 1);
   cfg.labelX = plane.labelX ?? "x"; cfg.labelY = plane.labelY ?? "y";
+  cfg.labelXOrient = axisTitleOrientation(plane, 'x'); cfg.labelYOrient = axisTitleOrientation(plane, 'y');
   // 오른쪽 세로축(y2) 복원. 필드가 없는 옛 파일 = 꺼짐(종전과 동일하게 그려진다).
   const y2 = plane.y2 || null;
   cfg.y2On = !!(y2 && y2.enabled);

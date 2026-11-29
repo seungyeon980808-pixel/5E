@@ -52,7 +52,7 @@ export function initProjectLaunch({ state, ready, prepare, apply, mark, needsCon
         if (payload.error) throw new Error(payload.error);
         if(payload.bytes) {await openFile?.(payload);return;}
         const project = prepare(JSON.parse(payload.json));
-        if (needsConfirm() && !await showConfirm('현재 작업을 저장한 프로젝트로 대체할까요?\n저장하지 않은 현재 작업은 사라집니다.', { title: '프로젝트 열기', okText: '열기', cancelText: '취소' })) return;
+        if (needsConfirm() && !await showConfirm('지금 작업이 이 프로젝트로 바뀝니다. 저장하지 않은 지금 작업은 사라집니다.', { title: '저장한 프로젝트를 열까요?', okText: '열기', cancelText: '취소', tone: 'danger', icon: 'folder' })) return;
         apply(state, project); mark();
         window.dispatchEvent(new CustomEvent('5e:project-opened'));
       } catch (error) { alert('프로젝트를 열지 못했습니다. 원본 파일은 그대로 유지됩니다.\n' + error.message); }

@@ -1,16 +1,22 @@
 import { escapeHtml } from "./html-escape.js?v=1.7.0-four-session-integration";
 import { registerEscapeLayer } from "./escape-layers.js?v=1.7.0-four-session-integration";
-import { consumeConfirmationPress } from './ui-confirm-key.js?v=1.7.0-four-session-integration';
+import { attachConfirmKeys, confirmContentHtml, ensureConfirmCss } from './confirm-dialog.js?v=1.7.3-1129';
 
 /* ===== 공용 다이얼로그: 프로그램 양식의 알림/확인 창 =====
- * 브라우저 기본 alert()/confirm() 대신 앱 모달과 같은 모양을 쓴다.
- *   showAlert(message, { title })            → Promise<void>
- *   showConfirm(message, { title, okText })  → Promise<boolean>
+ * 브라우저 기본 alert()/confirm() 대신 앱 모달과 같은 모양을 쓴다(1.7.3 확인 창 모양, css/confirm-dialog.css).
+ *   showAlert(message, { title, icon })   → Promise<void>
+ *   showConfirm(message, { title, okText, cancelText, tone, icon, extra, preselect }) → Promise<boolean|값>
+ *     tone: 'primary'(되돌릴 수 있음, 남색) | 'danger'(되돌릴 수 없음, 벽돌색)
+ *     extra: [{ label, value, role:'discard'|'secondary' }] — 취소와 실행 단추 사이에 놓는 단추
+ *     preselect: 처음 가선택할 단추의 value(기본은 실행 단추)
+ *     okValue·cancelValue: 단추가 돌려줄 값(기본 true·false), dismissValue: Esc·바깥 누르기 값(기본 cancelValue)
  */
 
 // title/message에는 페이지·오브젝트·배경 이름 등 사용자가 자유 입력한 문자열이 그대로
 // 섞여 들어온다(예: pages.js의 삭제 확인 "'{이름}' 페이지를 삭제할까요?"). innerHTML에
 // 이스케이프 없이 꽂으면 그 이름에 담긴 HTML/스크립트가 그대로 실행된다 — 반드시 이스케이프.
+
+if (typeof document !== "undefined") ensureConfirmCss(document);
 
 let dialogSequence = 0;
 
@@ -19,61 +25,52 @@ function dialogIdentity() {
   return { titleId: `${id}-title`, descriptionId: `${id}-description` };
 }
 
-function buildDialog({ title, message, buttons, wide = false, dismissValue = buttons[0].value, purpose }) {
+// buttons: [{ label, value, role:'cancel'|'confirm'|'discard'|'secondary', primary }]
+// role이 없으면 primary → confirm, 첫 단추 → cancel로 본다(예전 호출 모양 그대로 둠).
+function buildDialog({ title, message, buttons, wide = false, dismissValue = buttons[0].value, purpose, tone = "primary", icon, iconTone, preselect, className = "" }) {
+  ensureConfirmCss(document);
   return new Promise((resolve) => {
     const { titleId, descriptionId } = dialogIdentity();
+    const roles = buttons.map((b, i) => ({ ...b, role: b.role || (b.primary ? "confirm" : i === 0 && buttons.length > 1 ? "cancel" : "secondary") }));
     const overlay = document.createElement("div");
-    overlay.className = wide ? "modal-overlay mode-switch-dialog" : "modal-overlay";
+    overlay.className = wide ? "modal-overlay cd-overlay mode-switch-dialog" : "modal-overlay cd-overlay";
     if (purpose === 'hwp') overlay.dataset.dialogPurpose = 'hwp';
-    const btnHtml = buttons.map((b, i) =>
-      `<button type="button" class="modal-btn${b.primary ? " modal-btn-primary" : ""}" data-i="${i}">${escapeHtml(b.label)}</button>`
-    ).join("");
     overlay.innerHTML = `
-      <div class="modal" role="${buttons.length > 1 ? "alertdialog" : "dialog"}" aria-modal="true"
-           aria-labelledby="${titleId}" aria-describedby="${descriptionId}"${wide ? ' tabindex="-1"' : ''}
-           style="width:min(${wide ? 520 : 320}px, calc(100vw - 32px))">
-        <h2 class="modal-title"><span id="${titleId}">${escapeHtml(title)}</span></h2>
-        <p class="objectify-description" id="${descriptionId}" style="margin:0 0 4px;white-space:pre-line;">${escapeHtml(message)}</p>
-        <div class="modal-actions">${btnHtml}</div>
+      <div class="modal cd-dialog${wide ? " cd-wide" : ""}${className ? ` ${className}` : ""}" role="${buttons.length > 1 ? "alertdialog" : "dialog"}" aria-modal="true"
+           aria-labelledby="${titleId}" aria-describedby="${descriptionId}" tabindex="-1">
+        ${confirmContentHtml({ tone, icon, iconTone, title, message, buttons: roles, titleId, descriptionId, titleClass: "modal-title", messageClass: "objectify-description" })}
       </div>`;
+    // 예전 이름(.modal-btn, .modal-btn-primary)도 남겨 둔다 — 다른 화면·검사가 이 이름으로 찾는다.
+    const btns = [...overlay.querySelectorAll(".cd-btn")];
+    btns.forEach((b) => { b.classList.add("modal-btn"); if (b.dataset.role === "confirm") b.classList.add("modal-btn-primary"); });
     document.body.appendChild(overlay);
     const previousFocus = document.activeElement;
-    let settled = false, unregisterEscape;
-    const done = (value) => { if (settled) return; settled = true; unregisterEscape?.(); overlay.remove(); previousFocus?.focus({preventScroll:true}); resolve(value); };
+    let settled = false, unregisterEscape, keys;
+    const done = (value) => {
+      if (settled) return; settled = true; unregisterEscape?.(); keys?.dispose(); overlay.remove();
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+      resolve(value);
+    };
     const dialog = overlay.querySelector('[role="dialog"], [role="alertdialog"]');
     unregisterEscape = registerEscapeLayer(dialog, () => done(dismissValue));
-    overlay.querySelectorAll(".modal-btn").forEach((b) => {
-      b.addEventListener("click", () => done(buttons[Number(b.dataset.i)].value));
-    });
+    btns.forEach((b) => b.addEventListener("click", () => done(roles[Number(b.dataset.i)].value)));
     overlay.addEventListener("mousedown", (e) => { if (e.target === overlay) done(dismissValue); });
-    overlay.addEventListener("keydown", (e) => {
-      if (e.key === 'Tab') {
-        const controls = [...overlay.querySelectorAll('.modal-btn')];
-        const index = controls.indexOf(document.activeElement);
-        e.preventDefault();
-        controls[index < 0 ? (e.shiftKey ? controls.length - 1 : 0) : (index + (e.shiftKey ? -1 : 1) + controls.length) % controls.length].focus();
-      }
-      if (e.key === "Escape") { e.stopPropagation(); done(dismissValue); }
-      if (!e.isComposing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && ['Enter', ' '].includes(e.key)) {
-        const button = e.target.closest('button.modal-btn') || (purpose === 'hwp' && e.target === dialog ? overlay.querySelector('.modal-btn-primary') : null);
-        if (button) { if (purpose === 'hwp') consumeConfirmationPress(e); else { e.preventDefault(); e.stopImmediatePropagation(); } button.click(); }
-      }
-    });
-    if (wide) dialog.focus({ preventScroll: true });
-    else overlay.querySelector(".modal-btn:last-child")?.focus();
+    const preferred = preselect === undefined ? null : btns.find((b) => roles[Number(b.dataset.i)].value === preselect);
+    keys = attachConfirmKeys(dialog, { buttons: btns, preselected: preferred, onCancel: () => done(dismissValue) });
   });
 }
 
-export function showAlert(message, { title = "안내" } = {}) {
-  return buildDialog({ title, message, buttons: [{ label: "확인", value: undefined, primary: true }] });
+export function showAlert(message, { title = "안내", icon = "info", okText = "확인" } = {}) {
+  return buildDialog({ title, message, icon, buttons: [{ label: okText, value: undefined, role: "confirm" }] });
 }
 
-export function showConfirm(message, { title = "확인", okText = "예", cancelText = "아니오", dismissValue = false } = {}) {
+export function showConfirm(message, { title = "확인", okText = "확인", cancelText = "취소", okValue = true, cancelValue = false, dismissValue = cancelValue, tone = "primary", icon, iconTone, extra = [], preselect, wide = false, className = "" } = {}) {
   return buildDialog({
-    title, message, dismissValue,
+    title, message, dismissValue, tone, icon, iconTone, preselect, wide, className,
     buttons: [
-      { label: cancelText, value: false },
-      { label: okText, value: true, primary: true },
+      { label: cancelText, value: cancelValue, role: "cancel" },
+      ...extra.map((b) => ({ role: "secondary", ...b })),
+      { label: okText, value: okValue, role: "confirm" },
     ],
   });
 }
@@ -119,13 +116,14 @@ export function showPrompt(message, { title = "입력", value = "", placeholder 
 
 export function showModeSwitch(target) {
   return buildDialog({
-    title: `${target}로 전환`,
-    message: '현재 작업을 이어서 사용할까요, 새 작업으로 시작할까요?\n새 작업을 선택해도 이전 도면은 복구용으로 보관됩니다. AI 작업은 작업 목록에 남습니다.',
+    title: `${target}로 바꿀까요?`,
+    message: '지금 작업을 그대로 이어 쓰거나, 새 작업으로 시작할 수 있습니다.\n새 작업을 골라도 이전 도면은 복구용으로 보관되고, AI 작업은 작업 목록에 남습니다.',
     wide: true,
+    icon: 'swap',
     buttons: [
-      { label: '취소', value: 'cancel' },
-      { label: '새 작업으로 전환', value: 'new' },
-      { label: '유지하고 전환', value: 'keep', primary: true },
+      { label: '취소', value: 'cancel', role: 'cancel' },
+      { label: '새 작업으로 전환', value: 'new', role: 'secondary' },
+      { label: '유지하고 전환', value: 'keep', role: 'confirm' },
     ],
   });
 }
@@ -133,13 +131,14 @@ export function showModeSwitch(target) {
 export function showExamDocumentChoice() {
   return buildDialog({
     purpose:'hwp',
-    title:'한글 문서 선택',
-    message:'이미지를 넣을 한글 문서를 먼저 열어주세요. 선택한 이미지 영역은 유지됩니다.',
+    title:'그림을 넣을 한글 문서를 열까요?',
+    message:'이미지를 넣을 한글 문서를 먼저 열어 주세요. 고른 이미지 영역은 그대로 남습니다.',
     wide:true,
+    icon:'page',
     buttons:[
-      {label:'취소',value:'cancel'},
-      {label:'기존 문서 열기',value:'open'},
-      {label:'새 문서 만들기',value:'new',primary:true},
+      {label:'취소',value:'cancel',role:'cancel'},
+      {label:'기존 문서 열기',value:'open',role:'secondary'},
+      {label:'새 문서 만들기',value:'new',role:'confirm'},
     ],
   });
 }

@@ -20,8 +20,9 @@ import {MONTH,norm,splitWords,pastScore} from './past-search.js';
 import {EXAM_SOURCES,loadPastQuestions} from './past-data.js';
 import {loadAnswerBook,acceptedAnswers,answersShown,setAnswersShown,onAnswersShown} from '../answers/answers.js?v=1107';
 import {busyHtml,pastBusyHtml,E,NUM,COMMON,COMBO_STATS,ICON,TABS,slotsOf,STRUCT_SHORT,shapeIco,CHEV,CHECK,bogiOf,isCombo,CHANNEL,store} from './card-shared.js';
-import {ask} from './ask-dialog.js';
+import {ask,askChoice} from './ask-dialog.js';
 import {isDrawerDrag,drawerFromDrop,clipConsume} from '../../../js/drawer.js?v=1.7.0-four-session-integration';
+import {copyToClipboard} from '../../../js/clip-copy.js?v=1.7.0-four-session-integration';
 import {attachMathFields} from '../../../js/eq/eq-fields.js?v=1.7.0-four-session-integration';
 import {mathToHtml} from '../../../js/eq/eq-input.js?v=1.7.0-four-session-integration';
 
@@ -452,10 +453,10 @@ export function createCardEditor(root,api){
   // 닫을 때: 연 뒤 고친 것이 있으면 묻는다(저장하고 닫기 · 저장 안 함 = 연 때로 되돌림 · 취소).
   // 11-15: 「고친 내용」 비교에서 조판 저장(typeset)·고친 시각·출처 기록은 뺀다 — 카드를 열면 미리보기가 조판을 자동 저장해, 시험지 순서대로 넘길 때마다 저장 창이 떴다.
   const snapJson=x=>JSON.stringify({...x,typeset:undefined,updatedAt:undefined});
-  function askSave(name){return new Promise(resolve=>{const d=document.createElement('dialog');d.className='ask-dialog cv-save-ask';
-    d.innerHTML=`<div class="dialog-head"><h2>고친 내용을 저장할까요?</h2></div><p class="ask-message">${E(name)}에 고친 내용이 있습니다.</p><div class="dialog-actions"><button type="button" data-a="cancel">취소</button><button type="button" data-a="discard">저장 안 함</button><button type="button" class="primary ask-ok" data-a="save">저장하고 닫기</button></div>`;
-    let ans='cancel';d.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;ans=b.dataset.a;d.close();});
-    d.addEventListener('close',()=>{d.remove();resolve(ans);},{once:true});document.body.append(d);d.showModal();d.querySelector('.ask-ok').focus();});}
+  // 1.7.3: 공용 확인 창 — 취소 Esc · 저장 안 함(흐린 빨간 글자) · 저장하고 닫기 ↩(가선택, 안전한 쪽).
+  function askSave(name){const card=!/^아이디어/.test(name);
+    return askChoice(`${name}에 고친 내용이 있습니다. 저장하지 않으면 이번에 고친 내용이 사라집니다.`,{title:card?'고친 카드를 저장할까요?':'고친 판을 저장할까요?',icon:'pen',className:'cv-save-ask',
+      buttons:[{label:'취소',value:'cancel',role:'cancel'},{label:'저장 안 함',value:'discard',role:'discard'},{label:'저장하고 닫기',value:'save',role:'confirm'}]});}
   async function closeCard(){const x=q();
     if(x&&cardSnap?.id===x.id&&snapJson(x)!==cardSnap.json){const a=await askSave(`「${questionTitle(x)}」`);if(a==='cancel')return;if(a==='discard')api.restoreQuestion?.(JSON.parse(cardSnap.full||cardSnap.json));}
     bench.card=false;bench.fold=false;bench.bfold=false;cardSnap=null;lastClose='card';render();if(x)api.dropIfBlank?.(x.id);}
@@ -904,7 +905,7 @@ export function createCardEditor(root,api){
     if(d.cv==='shape'){setShape(!shapeOpen);if(shapeOpen)root.querySelector('.cv-shape-menu [aria-checked="true"]')?.focus();return;}
     if(d.cvform){const k=d.cvform;setShape(false);if(k===formOf(x))return;
       const change=()=>{if(api.edit(()=>applyForm(x,k)))api.status?.(`${FORMS[k].name}(으)로 바꿨습니다.`);};
-      const lost=formLosses(x,k);if(lost.length){const n=lost.reduce((s,b)=>s+b.lines.filter(l=>l.text.trim()).length,0);void ask(`${FORMS[k].name}(으)로 바꾸면 ${lost[0].kind==='bogi'?'보기':'대화'} ${n}줄을 지웁니다. 바꿀까요?`,{title:'양식 바꾸기',ok:'바꾸기',doc:root.ownerDocument}).then(yes=>{if(yes)change();});return;}
+      const lost=formLosses(x,k);if(lost.length){const n=lost.reduce((s,b)=>s+b.lines.filter(l=>l.text.trim()).length,0);void ask(`${FORMS[k].name}(으)로 바꾸면 ${lost[0].kind==='bogi'?'보기':'대화'} ${n}줄을 지웁니다. ⌘Z로 되돌릴 수 있습니다.`,{title:`${FORMS[k].name}(으)로 바꿀까요?`,ok:'바꾸기',icon:'warn',doc:root.ownerDocument}).then(yes=>{if(yes)change();});return;}
       change();return;}
     if(d.cvstage){api.edit(()=>{x.workflow=d.cvstage;});return;}
     if(d.cvslotAct==='add-pic'||d.cvslotAct==='swap'){tileMenu(b,x,d.cvslot);return;}
@@ -1151,7 +1152,10 @@ export function createCardEditor(root,api){
     const btn=root.querySelector(`.cv-tile[data-cvtile="${CSS.escape(id)}"] [data-cvslot-act="add-pic"]`);if(btn)tileMenu(btn,x,id);},true);
   document.addEventListener('keydown',e=>{if(!tileSel||e.isComposing||e.target.closest?.('input,textarea,select,[contenteditable="true"],dialog[open]'))return;
     if(e.key==='Escape'&&!window.fiveEClipboard?.isOpen?.()){e.preventDefault();setTileSel(null);return;}
-    if((e.key==='Delete'||e.key==='Backspace')&&!e.metaKey&&!e.ctrlKey&&!e.altKey){const x=q(),id=tileSel;if(!x)return;e.preventDefault();e.stopPropagation();api.slot('clear-figure',x,id);}});
+    if((e.key==='Delete'||e.key==='Backspace')&&!e.metaKey&&!e.ctrlKey&&!e.altKey){const x=q(),id=tileSel;if(!x)return;e.preventDefault();e.stopPropagation();api.slot('clear-figure',x,id);}
+    // 1.7.3: 고른 그림 칸 ⌘C — 5E 복사 하나로(600 dpi 흰 바탕·실제 크기, 5E 클립보드에도, 머리줄 단추로 날아감).
+    if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='c'){const b=q()?.blocks.find(v=>v.id===tileSel);if(b?.kind!=='figure'||!b.figure?.data)return;e.preventDefault();e.stopPropagation();
+      const img=root.querySelector(`.cv-tile[data-cvtile="${CSS.escape(tileSel)}"] img`);void copyToClipboard({dataUrl:b.figure.data,sourceRect:img?.getBoundingClientRect()||null,from:'5E_exam',name:b.label||'문항 그림'});}});
   // 끌기: 잡는 순간 칸들을 켜고, 가까운 칸을 밝힌다.
   const liveTiles=()=>[...root.querySelectorAll('.cv-tile[data-cvtile]')].filter(t=>q()?.blocks.find(v=>v.id===t.dataset.cvtile)?.kind==='figure');
   function nearTile(e){const tiles=liveTiles();if(!tiles.length)return null;const box=tiles.map(t=>t.getBoundingClientRect()),M=90;

@@ -285,6 +285,29 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
     return workflowSelections.get(kind);
   };
   const selectedTasks = {values:()=>selectionFor().values(),select:(...args)=>selectionFor().select(...args),clear:()=>selectionFor().clear()};
+  // 1.7.3(11-29 시안 3장) 작업 목록 고르기: 누르기 = 하나, ⌘(Ctrl)-누르기 = 더하기·빼기, ⇧-누르기 = 마지막으로 고른 것부터 여기까지.
+  let selectionAnchor = null;
+  // 목록을 마지막으로 누른 뒤에는(초점이 다시 그려진 카드에서 빠져도) ⌘A·Delete·⌫가 작업 목록에 간다.
+  let taskListArmed = false;
+  document.addEventListener('pointerdown', event => { taskListArmed = Boolean(event.target.closest?.('[data-ai-tab-list]')); }, true);
+  document.addEventListener('keydown', event => {
+    const panel = active?.panel;
+    if (!taskListArmed || !panel || panel.hidden || panel.inert || event.isComposing || event.defaultPrevented) return;
+    const t = event.target;
+    if (t?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),dialog')) return;
+    if (!(t === document.body || t === document.documentElement || t?.closest?.('[data-ai-tab-list]'))) return;
+    if (panel.querySelector('dialog[open]')) return;
+    const mod = event.metaKey || event.ctrlKey;
+    if (mod && !event.altKey && !event.shiftKey && event.key?.toLowerCase() === 'a') { event.preventDefault(); event.stopPropagation(); void selectCollection(); return; }
+    if (['Delete','Backspace'].includes(event.key) && !mod && !event.altKey) {
+      event.preventDefault(); event.stopPropagation();
+      if (event.repeat || clearing) return;
+      if (!selectedTasks.values().length) return;
+      renderBatchControls();
+      const clear = panel.querySelector('[data-ai-tab-clear]');
+      if (clear && !clear.disabled) clear.click();
+    }
+  }, true);
   const setAttributeIfChanged = (node, name, value) => {
     if (node.getAttribute(name) !== value) node.setAttribute(name, value);
   };
@@ -364,7 +387,7 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
       if (!count) throw new Error('저장할 생성 결과가 없습니다.');
       const destination = await chooseTaskExportDestination({
         desktopBatchOutput: window.fiveEDesktop?.batchOutput,
-        confirmDownloads: message => import('./ui-dialogs.js?v=1.7.0-four-session-integration').then(m => m.showConfirm(message, { title: 'ZIP으로 받기', okText: '받기', cancelText: '취소' })),
+        confirmDownloads: message => import('./ui-dialogs.js?v=1.7.0-four-session-integration').then(m => m.showConfirm(message, { title: 'ZIP으로 받기', okText: '받기', cancelText: '취소', tone: 'primary', icon: 'download' })),
       });
       if (!destination) return { status: 'cancelled', count: 0, files: [] };
       const groups = await Promise.all(entries.map(entry => entry.controller.exportResults(normalizedMode,kind)));
@@ -697,6 +720,16 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
           const chooseTask = event => {
             if (select.disabled) return;
             const toggle=event.metaKey || event.ctrlKey;
+            if (event.shiftKey && selectionAnchor) {
+              const rows = workflowRows(), keys = rows.map(({entry:e,row:r}) => ownerKey(ownerFor(e,r.dataset.tabId)));
+              const from = keys.indexOf(selectionAnchor), to = keys.indexOf(ownerKey(batchOwner));
+              if (from >= 0 && to >= 0) {
+                selectedTasks.clear();
+                for (const {entry:e,row:r} of rows.slice(Math.min(from,to), Math.max(from,to) + 1)) selectedTasks.select(ownerFor(e,r.dataset.tabId),{toggle:true});
+                preparedLaunch=null; renderNavigation(); renderBatchControls(); return;
+              }
+            }
+            selectionAnchor = ownerKey(batchOwner);
             selectedTasks.select(batchOwner,{toggle}); preparedLaunch=null;
             if (toggle) renderNavigation();
             else void selectWorkspaceTask(entry,taskId).then(target => {
@@ -714,6 +747,8 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
           select.oncontextmenu = null;
           select.onkeydown = event => {
             if (event.key===' ' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); selectedTasks.select(batchOwner,{toggle:true});preparedLaunch=null;renderNavigation();return; }
+            // ⌘A(Ctrl+A): 목록에 초점이 있으면 작업을 모두 고른다.
+            if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key?.toLowerCase() === 'a') { event.preventDefault(); event.stopPropagation(); void selectCollection(); return; }
             if (!['Home', 'End', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(event.key)) return;
             const controls = [...list.querySelectorAll(':scope > .ai-task-tab .ai-task-tab-select:not(:disabled)')];
             const index = controls.indexOf(select);
@@ -730,7 +765,15 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
         row.oncontextmenu = openTaskMenu;
         row.onkeydown = event => {
           if (event.key==='ContextMenu' || (event.shiftKey&&event.key==='F10')) openTaskMenu(event);
-          if (event.key==='Delete' && event.target===select) {event.preventDefault();event.stopPropagation();void taskMenuDelete();}
+          // 1.7.3: Delete·⌫ = 고른 작업 삭제 확인 창(Enter로 삭제, Esc로 취소). 창이 열린 뒤 ⌫를 한 번 더 눌러도 지우지 않는다.
+          if (['Delete','Backspace'].includes(event.key) && event.target===select && !event.metaKey && !event.ctrlKey && !event.altKey) {
+            event.preventDefault(); event.stopPropagation();
+            if (event.repeat || clearing) return;
+            if (!selectedTasks.values().some(owner => ownerKey(owner) === ownerKey(batchOwner))) { selectedTasks.select(batchOwner); selectionAnchor = ownerKey(batchOwner); renderNavigation(); }
+            renderBatchControls();
+            const clear = active?.panel.querySelector('[data-ai-tab-clear]');
+            if (clear && !clear.disabled) clear.click(); else void taskMenuDelete();
+          }
         };
         const taskMenuDelete=async()=>{if(!job || !['running','queued'].includes(job.state))await removeTask(entry,taskId);};
         let jobAction = row.querySelector('.ai-task-job-action');

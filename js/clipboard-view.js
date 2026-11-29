@@ -1,23 +1,31 @@
-// 층: 라이브러리 창(10050) 위·공용 작업대(10140) 아래 — 작업대에서 고를 때는 작업대를 잠시 숨긴다.
-// 5E 클립보드 화면(11-14, 시안 clipboard-hub-1114 v4): 오른쪽 서랍 + 가운데 「크게 보기」 + 고르기(가져오기 자리에서 「클립보드에서」).
-// 원칙: AI로 처리할 것은 작업대, 그 밖에 옮기는 모든 것은 클립보드. 넣는 자리는 지금 화면이 정한다(hosts).
-// ⇧⌘V(윈도우 Ctrl+Shift+V) 열기·한 번 더 = 크게 보기, Enter·두 번 누르기 = 넣기, Space = 한 장 크게, Delete = 빼기, Esc = 닫기.
+// 5E 클립보드 띠(1.7.3 사용성 2묶음, 시안 1.7.3-시안4 1~2장 — 실제 화면 c1-*.png·c2-*.png, proto-clip.js가 명세).
+// 옛 오른쪽 서랍(11-14)을 머리줄 단추 + 머리줄 바로 아래로 내려오는 띠로 바꿨다. 저장소는 그대로 drawer.js(IndexedDB 하나).
+// 열기: 머리줄 클립보드 단추 · ⌥V(윈도우 Alt+V). 옛 ⇧⌘V는 없앴다. 닫기: Esc · ⌥V · 띠 바깥 누르기.
+// 띠: 검색 · 날짜 묶음 · 새것부터 · 맥 클립보드에도 있는 것은 초록 점. 카드에 마우스를 올리면 「넣기」와 ⧉(맥 클립보드로).
+// 키: ←→ 고르기, ↩ 넣기, ⌘C 맥 클립보드로, ⌫ 빼기, Space 크게 한 장, ⌘A 모두.
+// 손잡이를 끌어 내리거나 「크게」 → 크게 보기(누르면 하나, ⌘누르면 더하기, ⇧누르면 이어서, ⌘A 모두) + 아래 단추 줄.
+// 넣는 자리는 지금 화면이 정한다(hosts). 넣기 말은 화면마다: 캔버스에 넣기 / 카드에 넣기 / 커서 자리에 넣기 / 원본으로 쓰기 / 맥 클립보드로 복사.
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
-import { clipList, clipAdd, clipRemove, clipRemoveMany, clipPin, clipConsume, onClipChange, clipThumbSrc, clipEnsureThumbs, CLIP_MIME } from './drawer.js?v=1.7.0-four-session-integration';
+import { clipList, clipAdd, clipRemove, clipRemoveMany, clipPin, clipConsume, onClipChange, clipThumbSrc, clipEnsureThumbs, clipOsId, CLIP_MIME } from './drawer.js?v=1.7.0-four-session-integration';
 
-export const CLIP_ICON = '<svg class="clip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.6 4.6H6.6a2.1 2.1 0 0 0-2.1 2.1v12.2a2.1 2.1 0 0 0 2.1 2.1h10.8a2.1 2.1 0 0 0 2.1-2.1V6.7a2.1 2.1 0 0 0-2.1-2.1h-2"/><rect x="8.6" y="2.8" width="6.8" height="3.6" rx="1.2"/><path d="M10.4 10.4v-.3c0-.5.4-.9.9-.9h4.4c.5 0 .9.4.9.9v3.6c0 .5-.4.9-.9.9h-.4"/><rect x="7.8" y="11.4" width="6.8" height="5.6" rx=".9"/><circle cx="9.9" cy="13.4" r=".75" fill="currentColor" stroke="none"/></svg>';
+export const CLIP_ICON = '<svg class="clip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.6 4.6H6.6a2.1 2.1 0 0 0-2.1 2.1v12.2a2.1 2.1 0 0 0 2.1 2.1h10.8a2.1 2.1 0 0 0 2.1-2.1V6.7a2.1 2.1 0 0 0-2.1-2.1h-2"/><rect x="8.6" y="2.8" width="6.8" height="3.6" rx="1.2"/></svg>';
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
-export const clipKey = mac => IS_MAC ? mac : mac.replace('⇧⌘', 'Ctrl+Shift+').replace('⌘', 'Ctrl+');
+export const clipKey = mac => IS_MAC ? mac : mac.replace('⇧⌘', 'Ctrl+Shift+').replace('⌥', 'Alt+').replace('⌘', 'Ctrl+');
 const OS_NAME = IS_MAC ? '맥' : '윈도우';
-const PIN = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg>';
-const CHECK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>';
-const KIND = { img: '그림', graph: '그래프', eq: '수식', text: '글', obj: '5E 그림' };
-const FOLLOW_KEY = 'fivee-clip-follow', SIG_KEY = 'fivee-clip-os-sig';
+const FOLLOW_KEY = 'fivee-clip-follow', SIG_KEY = 'fivee-clip-os-sig', BUTTON_KEY = 'fivee-clip-hbtn';
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
 export const clipFollowOn = () => store.get(FOLLOW_KEY, '1') !== '0';
+// 설정 「머리줄 단추 보이기」(기본 켬). 끄면 단추만 감추고 ⌥V는 그대로 된다.
+export const clipHeaderButtonOn = () => store.get(BUTTON_KEY, '1') !== '0';
 const E = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const ago = t => { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return '방금'; if (m < 60) return `${m}분 전`; const h = Math.round(m / 60); if (h < 24) return `${h}시간 전`; if (h < 48) return '어제'; const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
-export const isOpenClipKey = e => (IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && e.shiftKey && !e.altKey && (e.code === 'KeyV' || e.key === 'V' || e.key === 'v');
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return '방금'; if (m < 60) return `${m}분 전`; const h = Math.round(m / 60); if (h < 24 && sameDay(t, Date.now())) return `${h}시간 전`; if (dayDiff(t) === 1) return '어제'; const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+const dayDiff = t => { const a = new Date(t); a.setHours(0, 0, 0, 0); const b = new Date(); b.setHours(0, 0, 0, 0); return Math.round((b - a) / 86400000); };
+const dayLabel = t => { const d = dayDiff(t); return d <= 0 ? '오늘' : d === 1 ? '어제' : d < 7 ? '이번 주' : '이전'; };
+const FROM = { '5E_image': '5E 그림', '밖에서': '밖에서 · 캡처' };
+const fromLabel = it => it.source === '5E_image' && it.kind === 'graph' ? '5E 그래프' : FROM[it.source] || it.source;
+// ⌥V(윈도우 Alt+V) — 맥에서 ⌥V는 「√」 글자를 내므로 key 대신 code로 본다.
+export const isOpenClipKey = e => Boolean(e && e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && (e.code === 'KeyV' || e.key === 'v' || e.key === 'V' || e.key === '√'));
 const readAsDataUrl = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(f); });
 const sizeOf = src => new Promise(res => { const i = new Image(); i.onload = () => res([i.naturalWidth, i.naturalHeight]); i.onerror = () => res([0, 0]); i.src = src; });
 export async function clipAddFiles(files, source = '밖에서') {
@@ -25,283 +33,384 @@ export async function clipAddFiles(files, source = '밖에서') {
   for (const f of [...files || []]) { if (!/^image\//.test(f.type)) continue; const src = await readAsDataUrl(f); const [w, h] = await sizeOf(src); await clipAdd({ src, name: (f.name || '그림').replace(/\.[a-z0-9]+$/i, ''), w, h, source }); n++; }
   return n;
 }
+// 띠 CSS는 같은 폴더의 css/clipboard-strip.css(5E_exam iframe에서도 같은 파일).
+function ensureCss(doc) {
+  if (doc.getElementById('cbs-css')) return;
+  const l = doc.createElement('link'); l.id = 'cbs-css'; l.rel = 'stylesheet';
+  try { l.href = new URL('../css/clipboard-strip.css?v=1.7.3-1129', import.meta.url).href; } catch { l.href = '/css/clipboard-strip.css?v=1.7.3-1129'; }
+  doc.head.appendChild(l);
+}
 
-const CSS = `
-/* 11-14 사용자: 색·곡률·단추를 프로그램 값(design-tokens)에 맞춤 — 곡률 4·6·10, 꽉 찬 파랑 단추 대신 투명 바탕 + 옅은 파랑 섞인 테두리 */
-.clp,.clpb-p{--c-bg:var(--ds-raise,#161b22);--c-line:var(--ds-line,#21262d);--c-line2:var(--ds-line-strong,#30363d);--c-ink:var(--ds-ink,#e6edf3);--c-ink2:var(--ds-ink-2,#b1bac4);--c-ink3:var(--ds-ink-3,#7d8590);
-  --c-sel:var(--ds-selected,rgba(47,129,247,.15));--c-acc:var(--ds-accent,#2f81f7);--c-acc-ink:var(--ds-accent-ink,#fff);--c-soft:var(--ds-selected-icon,#58a6ff);--c-r-sm:var(--ds-radius-sm,4px);--c-r:var(--ds-radius,6px);--c-r-lg:var(--ds-radius-lg,10px);
-  color:var(--c-ink);font:13px/1.4 -apple-system,'Apple SD Gothic Neo','Pretendard',sans-serif;-webkit-user-select:none;user-select:none}
-.clp input,.clpb-p input{-webkit-user-select:text;user-select:text}
-.clp :focus,.clpb :focus{outline:none}
-.clp button:focus-visible,.clpb button:focus-visible{outline:2px solid var(--ds-focus,rgba(88,166,255,.7));outline-offset:-2px}
-.clp .clip-ico{width:16px;height:16px;flex:none;color:var(--c-ink2)}
-.clp{position:fixed;z-index:10100;top:var(--clp-top,56px);right:12px;bottom:12px;width:340px;max-width:calc(100vw - 24px);display:flex;flex-direction:column;border-radius:var(--c-r-lg);background:var(--c-bg);box-shadow:var(--ds-shadow-float,0 0 0 1px #30363d,0 12px 32px rgba(0,0,0,.55));
-  opacity:0;visibility:hidden;transform:translateX(24px);pointer-events:none;transition:opacity .26s cubic-bezier(.32,.72,0,1),transform .32s cubic-bezier(.32,.72,0,1),visibility 0s linear .32s}
-.clp.show{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition-delay:0s}
-.clp-h{display:flex;align-items:center;gap:4px;height:44px;padding:0 6px 0 12px;border-bottom:1px solid var(--c-line);flex:none}
-.clp-h b{font-weight:600;margin-left:4px}.clp-h .clp-n{color:var(--c-ink3);font-size:12px;margin:0 auto 0 4px}
-.clp-ib{height:28px;min-width:28px;padding:0 8px;border:0;border-radius:var(--c-r);background:none;color:var(--c-ink3);cursor:pointer;font:inherit;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;gap:4px}
-.clp-ib:hover{background:var(--c-sel);color:var(--c-ink)}.clp-ib[aria-pressed=true]{background:var(--c-sel);color:var(--c-ink)}
-.clp-menu{position:absolute;top:40px;right:8px;z-index:2;min-width:230px;padding:4px;border-radius:var(--c-r);background:var(--c-bg);box-shadow:var(--ds-shadow-float,0 0 0 1px #30363d,0 12px 32px rgba(0,0,0,.55))}
-.clp-menu label{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:var(--c-r-sm);cursor:pointer}.clp-menu label:hover{background:var(--c-sel)}
-.clp-menu small{display:block;padding:2px 8px 6px;color:var(--c-ink3);font-size:11.5px}
-.clp-b{flex:1;min-height:0;overflow:auto;padding:6px 8px 8px}
-.clp-g{padding:8px 6px 4px;color:var(--c-ink3);font-size:11.5px}
-.clp-i{position:relative;display:flex;gap:10px;align-items:center;padding:6px;border-radius:var(--c-r);cursor:pointer}
-.clp-i:hover{background:var(--c-sel)}.clp-i[aria-selected=true]{background:var(--c-sel);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c-soft) 55%,transparent)}
-.clp-t{flex:none;width:64px;height:48px;border-radius:var(--c-r-sm);background:#fff;display:grid;place-items:center;overflow:hidden;box-shadow:0 0 0 1px var(--c-line)}
-.clp-t img{max-width:100%;max-height:100%;pointer-events:none}
-.clp-m{flex:1;min-width:0}.clp-m b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.clp-m span{display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--c-ink3);font-size:11.5px;white-space:nowrap;overflow:hidden}
-.clp-k{padding:0 5px;border-radius:var(--c-r-sm);background:var(--c-sel);color:var(--c-ink2);font-size:11px;line-height:18px}
-.clp-mv{padding:0 5px;border-radius:var(--c-r-sm);background:rgba(210,153,34,.16);color:#d29922;font-size:11px;line-height:18px}
-.clp-a{display:flex;flex-direction:column;gap:2px;opacity:0;transition:opacity .12s}.clp-i:hover .clp-a,.clp-i[aria-selected=true] .clp-a,.clp-a .on{opacity:1}
-.clp-a button{display:grid;place-items:center;width:24px;height:22px;border:0;border-radius:var(--c-r-sm);background:none;color:var(--c-ink3);cursor:pointer;font-size:12px}.clp-a button:hover{background:var(--c-sel);color:var(--c-ink)}
-.clp-a button.on{color:var(--c-soft)}
-.clp-e{padding:28px 14px;color:var(--c-ink3);font-size:12.5px;line-height:1.7;text-align:center}
-.clp-f{flex:none;border-top:1px solid var(--c-line);padding:10px}
-.clp-go,.clpb-go{height:32px;border:1px solid color-mix(in srgb,var(--c-acc) 42%,var(--c-line2));border-radius:var(--c-r);background:transparent;color:var(--c-ink);font:inherit;font-weight:600;cursor:pointer;transition:background .12s,border-color .12s}
-.clp-go{width:100%}.clpb-go{padding:0 16px}
-.clp-go:hover:not(:disabled),.clpb-go:hover:not(:disabled){background:var(--c-sel);border-color:color-mix(in srgb,var(--c-acc) 65%,var(--c-line2))}
-.clp-go:disabled,.clpb-go:disabled{border-color:var(--c-line);color:var(--c-ink3);font-weight:500;cursor:default}
-.clp-f p{margin:7px 2px 0;color:var(--c-ink3);font-size:11.5px;line-height:1.5}
-.clp.drop,.clpb.drop .clpb-p{box-shadow:0 0 0 2px var(--c-soft),0 12px 32px rgba(0,0,0,.55)}
-.clpb{position:fixed;inset:0;z-index:10120;display:grid;place-items:center;background:rgba(1,4,9,.42);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s cubic-bezier(.32,.72,0,1),visibility 0s linear .22s}
-.clpb.show{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
-.clpb-p{position:relative;width:min(1240px,94vw);height:min(860px,88vh);display:flex;flex-direction:column;border-radius:var(--c-r-lg);background:var(--c-bg);box-shadow:var(--ds-shadow-float,0 0 0 1px #30363d,0 12px 32px rgba(0,0,0,.55));transform:scale(.97);transition:transform .32s cubic-bezier(.32,.72,0,1)}
-.clpb.show .clpb-p{transform:none}
-.clpb-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 10px 10px 16px;border-bottom:1px solid var(--c-line)}
-.clpb-h b{font-weight:600;font-size:14px;margin-right:8px}
-.clpb-q{height:30px;width:200px;padding:0 10px;border-radius:var(--c-r);border:1px solid var(--c-line2);background:transparent;color:var(--c-ink);font:inherit}
-.clpb-q:focus{border-color:color-mix(in srgb,var(--c-acc) 55%,var(--c-line2))}
-.clpb-c{height:28px;padding:0 10px;border-radius:var(--c-r);border:0;background:none;color:var(--c-ink3);cursor:pointer;font:inherit;font-size:12.5px}
-.clpb-c:hover{color:var(--c-ink);background:var(--c-sel)}.clpb-c[aria-pressed=true]{background:var(--c-sel);color:var(--c-ink)}
-.clpb-kinds,.clpb-srcs{display:inline-flex;gap:2px}.clpb-srcs{padding-left:8px;margin-left:4px;border-left:1px solid var(--c-line)}.clpb-srcs:empty{display:none}
-.clpb-sp{flex:1}
-.clpb-g{flex:1;min-height:0;overflow:auto;padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));grid-auto-rows:max-content;gap:14px}
-.clpb-i{position:relative;border-radius:var(--c-r-lg);padding:8px;cursor:pointer}
-.clpb-i:hover{background:var(--c-sel)}.clpb-i[aria-selected=true]{background:var(--c-sel);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c-soft) 60%,transparent)}
-.clpb-i .clpb-t{height:150px;border-radius:var(--c-r);background:#fff;display:grid;place-items:center;overflow:hidden;box-shadow:0 0 0 1px var(--c-line)}
-.clpb-i .clpb-t img{max-width:100%;max-height:100%;pointer-events:none}
-.clpb-i b{display:block;margin-top:7px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.clpb-i span{display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--c-ink3);font-size:11.5px;white-space:nowrap;overflow:hidden}
-.clpb-x{position:absolute;top:14px;left:14px;width:18px;height:18px;border-radius:var(--c-r-sm);border:1.5px solid color-mix(in srgb,var(--c-ink3) 80%,transparent);background:color-mix(in srgb,var(--c-bg) 70%,transparent);display:grid;place-items:center;color:var(--c-acc-ink);opacity:0;transition:opacity .12s}
-.clpb-x svg{width:12px;height:12px}
-.clpb-i:hover .clpb-x,.clpb-i[aria-selected=true] .clpb-x,.clpb-g.multi .clpb-x{opacity:1}
-.clpb-i[aria-selected=true] .clpb-x{background:var(--c-acc);border-color:var(--c-acc)}
-.clpb-pin{position:absolute;top:14px;right:14px;color:var(--c-soft)}
-.clpb-e{grid-column:1/-1;padding:60px 0;text-align:center;color:var(--c-ink3)}
-.clpb-f{display:flex;align-items:center;gap:6px;min-height:52px;padding:8px 12px 8px 16px;border-top:1px solid var(--c-line)}
-.clpb-f .clpb-n{color:var(--c-ink2);font-weight:500;margin-right:6px}
-.clpb-acts{display:inline-flex;gap:2px}.clpb-acts[hidden]{display:none}
-.clpb-acts .clpb-c{display:inline-flex;align-items:center;gap:5px}
-.clpb-acts .clpb-c svg{width:13px;height:13px}
-.clpb-hint{margin-left:auto;margin-right:10px;color:var(--c-ink3);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.clpb-one{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(1,4,9,.82);border-radius:var(--c-r-lg);z-index:2}
-.clpb-one.show{display:flex}.clpb-one img{max-width:86%;max-height:76%;background:#fff;border-radius:var(--c-r);box-shadow:0 20px 60px rgba(0,0,0,.5)}
-.clpb-one p{color:#e6edf3;margin:0}
-.clp-toast{position:fixed;z-index:10200;left:50%;bottom:28px;transform:translate(-50%,8px);opacity:0;padding:9px 14px;border-radius:var(--ds-radius,6px);background:var(--ds-raise,#161b22);color:var(--ds-ink,#e6edf3);box-shadow:var(--ds-shadow-float,0 0 0 1px #30363d,0 12px 32px rgba(0,0,0,.55));font:13px -apple-system,'Apple SD Gothic Neo',sans-serif;transition:opacity .2s,transform .28s cubic-bezier(.32,.72,0,1);pointer-events:none}
-.clp-toast.show{opacity:1;transform:translate(-50%,0)}
-:root[data-mode="lite"] .clp,:root[data-mode="lite"] .clpb-p{--c-bg:#fff;--c-line:#e2e3e6;--c-line2:#d5d8dd;--c-ink:#1b1e23;--c-ink2:#2f343a;--c-ink3:#666b73;--c-sel:rgba(9,105,218,.08);--c-acc:#0969da;--c-soft:#0969da}
-.clp.detached{top:var(--clp-y,120px);left:var(--clp-x,auto);right:auto;bottom:auto;width:280px;height:min(440px,calc(100vh - 40px));z-index:10150;transform:translateY(6px)}
-.clp.detached.show{transform:none}
-.clp.detached .clp-h{cursor:grab}.clp.detached.dragging .clp-h{cursor:grabbing}
-.clp.detached .clp-f p{display:none}
-.clp .clp-grip{display:none;color:var(--c-ink3);font-size:11px;letter-spacing:-2px;margin-right:2px}.clp.detached .clp-grip{display:inline}
-@keyframes clp-flash{0%,100%{box-shadow:var(--ds-shadow-float,0 0 0 1px #30363d)}35%{box-shadow:0 0 0 2px var(--c-acc),0 0 0 8px rgba(47,129,247,.22)}}
-.clp.detached.flash{animation:clp-flash .9s ease 1}
-@media (prefers-reduced-motion:reduce){.clp,.clpb,.clpb-p,.clp-toast{transition:none}.clp.detached.flash{animation:none}}
-`;
+// 화면별 「넣기」 말(시안 1-2): 고른 화면에 넣을 자리가 있으면 그 자리의 말.
+export const PUT_LABEL = { image: '캔버스에 넣기', exam: '카드에 넣기', hwp: '커서 자리에 넣기', ai: '원본으로 쓰기', library: '맥 클립보드로 복사' };
+const SEND_REASON = '5E_exam이나 5E_hwp에서 클립보드를 열었을 때 그 문서로 보냅니다.';
 
-// 지금 화면이 받는 자리. hosts는 [{active(), label, accepts?(item), insert(item)}] — 앞의 것부터 active()인 것 하나를 쓴다.
-export function mountClipboard(doc = document, { hosts = [], top, onToggle, followOS = null, title = '클립보드' } = {}) {
-  if (!doc.getElementById('clp-style')) { const st = doc.createElement('style'); st.id = 'clp-style'; st.textContent = CSS; doc.head.appendChild(st); }
-  const el = doc.createElement('aside'); el.className = 'clp'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title); el.tabIndex = -1;
-  if (top != null) el.style.setProperty('--clp-top', typeof top === 'number' ? `${top}px` : top);
-  el.innerHTML = `<div class="clp-h"><span class="clp-grip" aria-hidden="true">⋮⋮</span>${CLIP_ICON}<b>${E(title)}</b><span class="clp-n"></span>
-    <button type="button" class="clp-ib" data-clp="detach" title="떼어 쓰기 — 화면 위에 작은 창으로 띄워 둡니다(머리를 끌어 옮김)" aria-label="떼어 쓰기">⇱</button>
-    <button type="button" class="clp-ib" data-clp="big" title="크게 보기 (${clipKey('⇧⌘V')} 한 번 더)">크게 보기</button>
-    ${followOS ? `<button type="button" class="clp-ib" data-clp="menu" aria-haspopup="true" aria-expanded="false" title="클립보드 설정" aria-label="클립보드 설정">⋯</button>` : ''}
-    <button type="button" class="clp-ib" data-clp="close" title="닫기 (Esc)" aria-label="닫기">×</button></div>
-    ${followOS ? `<div class="clp-menu" hidden><label><input type="checkbox" data-clp="follow"> ${OS_NAME} 클립보드 따라 넣기</label><small>밖에서 캡처·복사한 그림을 5E로 돌아올 때 맨 위에 「밖에서 · 캡처」로 넣습니다.</small></div>` : ''}
-    <div class="clp-b" role="listbox" aria-label="클립보드 항목" tabindex="0"></div>
-    <div class="clp-f"><button type="button" class="clp-go" data-clp="go" disabled>넣기</button><p>끌어서 놓아도 됩니다 · 그림 파일을 여기로 끌어 오면 넣어 둡니다 · 고정하지 않은 것은 50개를 넘으면 오래된 것부터 빠집니다</p></div>`;
+// 머리줄 단추. host 안 before 앞(없으면 맨 앞)에 붙인다. 이웃 단추와 같은 class를 받는다.
+export function mountClipHeaderButton(host, { before = null, className = 'topbar-btn icon-btn', sep = false } = {}) {
+  if (!host) return null;
+  const doc = host.ownerDocument; ensureCss(doc);
+  const b = doc.createElement('button'); b.type = 'button'; b.className = `${className} clip-hbtn`; b.dataset.clipHbtn = '';
+  b.setAttribute('aria-label', '클립보드'); b.setAttribute('aria-pressed', 'false'); b.title = `클립보드 (${clipKey('⌥V')})`;
+  b.innerHTML = `${CLIP_ICON}<b class="clip-hbtn-n"></b>`;
+  b.hidden = !clipHeaderButtonOn();
+  host.insertBefore(b, before && before.parentNode === host ? before : host.firstChild);
+  if (sep) { const s = doc.createElement('span'); s.className = 'clip-hsep'; s.setAttribute('aria-hidden', 'true'); b.after(s); }
+  return b;
+}
+
+// 지금 화면이 받는 자리. hosts는 [{active(), label, accepts?(item), insert(item), context?}] — 앞의 것부터 active()인 것 하나를 쓴다.
+// context(): 띠를 연 화면('image'·'library'·'ai'·'exam'·'hwp'). onAi(items, kind, placement): 「✦ AI로」. copyItem(item): ⧉ 맥 클립보드로.
+export function mountClipboard(doc = document, { hosts = [], top, onToggle, followOS = null, title = '클립보드', context = () => 'image', onAi = null, copyItem = null } = {}) {
+  // 5E_exam(iframe) 안에서는 띠를 따로 만들지 않고 위 문서의 띠를 쓴다 — 넣을 자리(문항 카드)만 위 띠에 알린다.
+  const win = doc.defaultView;
+  try {
+    const parentClip = win.parent !== win ? win.parent.fiveEClipboard : null;
+    if (parentClip?.addHosts) { parentClip.addHosts(hosts, 'exam'); return proxyClipboard(parentClip); }
+  } catch { }
+  ensureCss(doc);
+  const el = doc.createElement('section'); el.className = 'cbs'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title); el.tabIndex = -1;
+  el.innerHTML = `<div class="cbs-head">${CLIP_ICON}<span class="cbs-t">${E(title)}</span><span class="cbs-n"></span>
+      <label class="cbs-search">⌕ <input type="search" placeholder="검색" aria-label="클립보드 검색" spellcheck="false"></label><span class="cbs-sp"></span>
+      <button type="button" class="cbs-ib" data-cbs="big"></button>
+      <button type="button" class="cbs-ib" data-cbs="gear" aria-haspopup="menu" aria-expanded="false" aria-label="클립보드 설정" title="클립보드 설정">⚙</button>
+      <button type="button" class="cbs-ib" data-cbs="close" aria-label="닫기" title="닫기 (Esc)">✕</button></div>
+    <div class="cbs-body" role="listbox" aria-multiselectable="true" aria-label="클립보드 항목" tabindex="0"></div>
+    <div class="cbs-grip" data-cbs="grip" title="끌어 내리면 크게 보기" aria-hidden="true"><i></i></div>
+    <div class="cbs-bar"><span class="cbs-cnt"></span>
+      <button type="button" class="cbs-btn cbs-presel" data-cbs="put"></button>
+      <button type="button" class="cbs-btn" data-cbs="send">exam/hwp로 보내기</button>
+      <button type="button" class="cbs-btn" data-cbs="ai" aria-haspopup="menu" aria-expanded="false">✦ AI로 ▾</button>
+      <button type="button" class="cbs-btn" data-cbs="copy">⧉ ${OS_NAME} 클립보드에 복사</button><span class="cbs-sp"></span>
+      <button type="button" class="cbs-btn" data-cbs="del">지우기</button></div>
+    <div class="cbs-one" aria-hidden="true"><img alt=""><p></p></div>`;
   doc.body.appendChild(el);
-  const big = doc.createElement('div'); big.className = 'clpb'; big.setAttribute('role', 'dialog'); big.setAttribute('aria-label', `${title} 크게 보기`);
-  big.innerHTML = `<section class="clpb-p"><div class="clpb-h"><b>${E(title)} · 크게 보기</b><input class="clpb-q" type="search" placeholder="이름·출처 찾기" aria-label="이름·출처 찾기">
-    <span class="clpb-kinds"></span><span class="clpb-srcs"></span><span class="clpb-sp"></span>
-    <button type="button" class="clpb-c" data-clpb="side" title="옆 서랍으로 (Esc)">옆 서랍으로</button><button type="button" class="clpb-c" data-clpb="close" aria-label="닫기">×</button></div>
-    <div class="clpb-g" role="listbox" aria-multiselectable="true" tabindex="0"></div>
-    <div class="clpb-f"><span class="clpb-n"></span><span class="clpb-acts" hidden><button type="button" class="clpb-c" data-clpb="pin" title="고른 것을 계속 둡니다 — 50개가 넘어도 지워지지 않음">${PIN}<span>계속 두기</span></button><button type="button" class="clpb-c" data-clpb="del" title="고른 것을 클립보드에서 지웁니다 (Delete)">클립보드에서 지우기</button><button type="button" class="clpb-c" data-clpb="clear" title="고른 것을 모두 풉니다">선택 해제</button></span>
-      <span class="clpb-hint">${clipKey('⌘')}·⇧ 누르며 고르면 여러 개 · Space 한 장 크게 · 두 번 누르면 바로 넣기</span><button type="button" class="clpb-go" data-clpb="go" disabled>넣기</button></div>
-    <div class="clpb-one" aria-hidden="true"><img alt=""><p></p></div></section>`;
-  doc.body.appendChild(big);
-  // WebKit(Safari): 시작할 때 다른 스타일 파일을 기다리는 동안 두 판이 한때 보이는 상태로 계산됐다가 숨김으로 0.3초 사라지는 효과가
-  // 돌았다 — 그동안 이 보이지 않는 판이 맨 위 Esc 층으로 잡혀 페이지 메뉴 등의 Esc를 가로챘다. 처음 열 때까지는 효과 없이 숨겨 둔다.
-  el.style.transition = big.style.transition = 'none';
-  const toast = doc.createElement('div'); toast.className = 'clp-toast'; toast.setAttribute('role', 'status'); doc.body.appendChild(toast);
-  const body = el.querySelector('.clp-b'), grid = big.querySelector('.clpb-g'), one = big.querySelector('.clpb-one');
-  let pickOnce = null, open = false, bigOn = false, items = [], sel = null, multi = new Set(), filters = { kind: '', src: '', q: '' }, picking = null, oneIdx = -1;
-  const host = () => hosts.find(h => { try { return h.active(); } catch { return false; } }) || null;
-  // 11-14(시안 review-1114 6번): 떼어 쓰기 — 떠 있는 작은 창. 머리를 끌어 옮기고 ⇲로 다시 서랍에. 위치·상태를 기억한다.
-  // 떼어 둔 동안 ⇧⌘V는 창을 앞으로 불러 반짝인다(크게 보기로 넘어가지 않음). Esc로는 닫히지 않는다(× 로 닫음).
-  let detached = store.get('5e.clp.detached', '0') === '1';
-  const place = () => { let pos = {}; try { pos = JSON.parse(store.get('5e.clp.pos', '{}')) || {}; } catch {} const w = 280, x = Math.max(8, Math.min((doc.defaultView.innerWidth || 1200) - w - 8, Number.isFinite(pos.x) ? pos.x : (doc.defaultView.innerWidth || 1200) - w - 24)), y = Math.max(8, Math.min((doc.defaultView.innerHeight || 800) - 160, Number.isFinite(pos.y) ? pos.y : 120)); el.style.setProperty('--clp-x', `${x}px`); el.style.setProperty('--clp-y', `${y}px`); };
-  function setDetached(v) { detached = !!v; store.set('5e.clp.detached', detached ? '1' : '0'); el.classList.toggle('detached', detached); el.setAttribute('role', detached ? 'complementary' : 'dialog');
-    const b = el.querySelector('[data-clp="detach"]'); if (b) { b.textContent = detached ? '⇲' : '⇱'; b.title = detached ? '서랍으로 붙이기' : '떼어 쓰기 — 화면 위에 작은 창으로 띄워 둡니다(머리를 끌어 옮김)'; b.setAttribute('aria-label', detached ? '서랍으로 붙이기' : '떼어 쓰기'); }
-    if (detached) place(); }
-  function flash() { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 950); }
-  setDetached(detached);
-  el.querySelector('.clp-h').addEventListener('pointerdown', e => { if (!detached || e.button !== 0 || e.target.closest('button')) return; e.preventDefault();
-    const r = el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; el.classList.add('dragging'); el.setPointerCapture?.(e.pointerId);
-    const move = ev => { el.style.setProperty('--clp-x', `${Math.round(Math.max(0, Math.min(doc.defaultView.innerWidth - 80, ev.clientX - dx)))}px`); el.style.setProperty('--clp-y', `${Math.round(Math.max(0, Math.min(doc.defaultView.innerHeight - 44, ev.clientY - dy)))}px`); };
-    const up = () => { el.classList.remove('dragging'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); const nr = el.getBoundingClientRect(); store.set('5e.clp.pos', JSON.stringify({ x: Math.round(nr.left), y: Math.round(nr.top) })); };
-    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); });
-  const say = (msg, ms = 2400) => { toast.textContent = msg; toast.classList.add('show'); clearTimeout(say.t); say.t = setTimeout(() => toast.classList.remove('show'), ms); };
-  const meta = it => `<span class="clp-k">${E(KIND[it.kind] || '그림')}</span>${it.moving ? '<span class="clp-mv" title="잘라 낸 것 — 한 번 넣으면 클립보드에서 빠집니다">옮기는 중</span>' : ''}<span>${E(it.source === '밖에서' ? '밖에서' : it.source)} · ${ago(it.at)}</span>`;
-  const row = it => `<div class="clp-i" role="option" draggable="true" tabindex="-1" data-clp-id="${E(it.id)}" aria-selected="${sel === it.id}" title="${E(it.name)} — 두 번 누르면 넣기, 끌어서 놓기"><div class="clp-t"><img src="${E(clipThumbSrc(it))}" alt=""></div><div class="clp-m"><b>${E(it.name)}</b><span>${meta(it)}</span></div><div class="clp-a"><button type="button" data-clp-pin class="${it.pinned ? 'on' : ''}" title="${it.pinned ? '고정 풀기' : '고정 — 50개 규칙에서 빠지지 않음'}" aria-label="고정">${PIN}</button><button type="button" data-clp-del title="빼기 (Delete)" aria-label="빼기">×</button></div></div>`;
-  async function load() { try { items = await clipList(); } catch { items = []; } if (sel && !items.some(i => i.id === sel)) sel = null; for (const id of [...multi]) if (!items.some(i => i.id === id)) multi.delete(id); fillThumbs(); }
-  // 11-29: 작은 그림이 없는 옛 항목은 처음 볼 때 한 번 만들어 둔다(다 만들면 클립보드 바뀜 알림으로 다시 그린다).
-  let thumbing = false;
-  function fillThumbs() { if (thumbing || !items.some(i => typeof i.thumb !== 'string')) return; thumbing = true; void clipEnsureThumbs(items).catch(() => {}).finally(() => { thumbing = false; }); }
-  function drawSide() {
-    el.querySelector('.clp-n').textContent = `${items.length}개${items.some(i => i.pinned) ? ` · 고정 ${items.filter(i => i.pinned).length}` : ''}`;
-    const pinned = items.filter(i => i.pinned), rest = items.filter(i => !i.pinned);
-    body.innerHTML = items.length ? `${pinned.length ? `<div class="clp-g">고정</div>${pinned.map(row).join('')}` : ''}${rest.length ? `<div class="clp-g">최근 · ${clipKey('⌘V')}는 맨 위 것</div>${rest.map(row).join('')}` : ''}`
-      : `<div class="clp-e">비어 있음<br>객체를 고르고 ${clipKey('⌘C')}(복사)·${clipKey('⌘X')}(잘라내기)로 넣거나,<br>라이브러리에서 「클립보드에 넣기」, 그림 파일을 여기로 끌어 오세요.</div>`;
-    syncSide();
-  }
-  // 고른 표시·넣기 단추만 고친다 — 누를 때마다 목록을 다시 그리면 두 번째 클릭이 다른 요소에 닿아 더블클릭이 일어나지 않았다(11-14).
-  function syncSide() {
-    body.querySelectorAll('.clp-i').forEach(n => n.setAttribute('aria-selected', String(n.dataset.clpId === sel)));
-    const h = host(), it = items.find(i => i.id === sel), go = el.querySelector('[data-clp="go"]');
-    go.disabled = !!pickOnce || !h || !it || (h.accepts && !h.accepts(it));
-    go.textContent = pickOnce ? `${pickOnce.label}에 넣을 그림을 누르세요` : picking ? '고르기' : h ? labelOf(h) : '넣기';// 「넣기 · 캔버스에 넣기」처럼 겹치던 말을 하나로
-    go.title = !h ? '지금 화면에는 넣을 자리가 없습니다 — 끌어서 원하는 칸에 놓거나, 넣을 화면을 연 뒤 넣기' : 'Enter · 두 번 누르기';
-  }
-  const visible = () => items.filter(i => (!filters.kind || i.kind === filters.kind) && (!filters.src || i.source === filters.src) && (!filters.q || `${i.name} ${i.source}`.toLowerCase().includes(filters.q.toLowerCase())) && (!picking?.kinds || picking.kinds.includes(i.kind)));
-  function drawBig() {
-    const kinds = [...new Set(items.map(i => i.kind))], srcs = [...new Set(items.map(i => i.source))];
-    big.querySelector('.clpb-kinds').innerHTML = `<button type="button" class="clpb-c" data-clpb-kind="" aria-pressed="${!filters.kind}">전체</button>${kinds.map(k => `<button type="button" class="clpb-c" data-clpb-kind="${k}" aria-pressed="${filters.kind === k}">${E(KIND[k] || k)}</button>`).join('')}`;
-    big.querySelector('.clpb-srcs').innerHTML = srcs.length > 1 ? `<button type="button" class="clpb-c" data-clpb-src="" aria-pressed="${!filters.src}">모든 출처</button>${srcs.map(s => `<button type="button" class="clpb-c" data-clpb-src="${E(s)}" aria-pressed="${filters.src === s}">${E(s)}</button>`).join('')}` : '';
-    const list = visible();
-    grid.innerHTML = list.length ? list.map(it => `<div class="clpb-i" role="option" draggable="true" tabindex="-1" data-clp-id="${E(it.id)}" aria-selected="${multi.has(it.id)}" title="${E(it.name)}"><div class="clpb-t"><img src="${E(clipThumbSrc(it))}" alt=""></div><span class="clpb-x">${multi.has(it.id) ? CHECK : ''}</span>${it.pinned ? `<span class="clpb-pin">${PIN}</span>` : ''}<b>${E(it.name)}</b><span>${meta(it)}</span></div>`).join('')
-      : `<div class="clpb-e">${items.length ? '조건에 맞는 항목이 없습니다' : '비어 있음 — 그림 파일을 여기로 끌어 오면 넣어 둡니다'}</div>`;
-    syncBig(list);
-  }
-  function syncBig(list = visible()) {
-    grid.querySelectorAll('.clpb-i').forEach(n => { const on = multi.has(n.dataset.clpId); n.setAttribute('aria-selected', String(on)); const x = n.querySelector('.clpb-x'); if (x) x.innerHTML = on ? CHECK : ''; });
-    const h = host(), chosen = items.filter(i => multi.has(i.id)), go = big.querySelector('[data-clpb="go"]');
-    big.querySelector('.clpb-n').textContent = chosen.length ? `${chosen.length}개 고름` : `${list.length}개`;
-    grid.classList.toggle('multi', chosen.length > 0);
-    big.querySelector('.clpb-acts').hidden = !chosen.length;// 아무것도 안 골랐을 때는 계속 두기·지우기·선택 해제를 숨긴다(11-14: 무슨 단추인지 가늠 안 됨)
-    big.querySelector('[data-clpb="pin"] span').textContent = chosen.length && chosen.every(i => i.pinned) ? '계속 두기 풀기' : '계속 두기';
-    go.textContent = picking ? (picking.label || '고르기') : h ? labelOf(h) : '넣기';
-    go.disabled = !chosen.length || (!picking && (!h || (h.accepts && chosen.some(i => !h.accepts(i)))));
-  }
-  // 넣을 자리 이름이 상황에 따라 바뀌는 곳(문항 카드에서 고른 칸 등)은 label을 함수로 준다(11-14).
+  el.style.transition = 'none';// 처음 열 때까지 효과 없이 숨겨 둔다(WebKit에서 시작할 때 잠깐 보이는 계산이 Esc 층을 가로챘다).
+  const gear = doc.createElement('div'); gear.className = 'cbs-menu'; gear.hidden = true; gear.setAttribute('role', 'menu'); doc.body.appendChild(gear);
+  const aiMenu = doc.createElement('div'); aiMenu.className = 'cbs-menu'; aiMenu.hidden = true; aiMenu.setAttribute('role', 'menu'); doc.body.appendChild(aiMenu);
+  const toast = doc.createElement('div'); toast.className = 'cbs-toast'; toast.setAttribute('role', 'status'); doc.body.appendChild(toast);
+  const body = el.querySelector('.cbs-body'), search = el.querySelector('.cbs-search input'), one = el.querySelector('.cbs-one');
+  const allHosts = hosts.map(h => ({ ...h }));
+  let open = false, big = false, ctx = 'image', items = [], sel = new Set(), focusId = null, anchorId = null, q = '', picking = null, pickOnce = null, oneIdx = -1;
+  const counters = new Set();
+  // iframe(5E_exam)이 알려 준 자리는 그 화면에서 열었을 때만 쓴다.
+  const host = () => allHosts.find(h => { if (h.context && h.context !== ctx) return false; try { return h.active(); } catch { return false; } }) || null;
   const labelOf = h => typeof h.label === 'function' ? h.label() : h.label;
-  async function refresh() { await load(); if (open) drawSide(); if (bigOn) drawBig(); onCount?.(items.length); }
-  let onCount = null;
-  onClipChange(() => void refresh());
-  async function insert(list) {
-    if (picking) { const p = picking; picking = null; closeBig(); p.resolve(list); return; }
-    const h = host(); if (!h) { say('지금 화면에는 넣을 자리가 없습니다 — 원하는 칸으로 끌어 놓으세요'); return; }
-    let done = 0; const name = labelOf(h);
-    for (const it of list) { if (h.accepts && !h.accepts(it)) continue; try { await h.insert(it); done++; await clipConsume(it.id); } catch (e) { say(e?.message || '넣지 못했습니다'); return; } }
-    if (done) say(`${name.replace(/에 넣기$/, '')}에 넣었습니다 · ${clipKey('⌘Z')}로 되돌리기`);
-    // 11-14(지적 7): 넣으면 클립보드는 닫힌다(넣기 단추·두 번 누르기·크게 보기 넣기). 떼어 둔 창은 계속 쓰려고 띄운 것이라 그대로.
-    if (done && !detached) { if (bigOn) closeBig(); if (open) set(false); }
+  const visible = () => items.filter(i => (!q || `${i.name} ${fromLabel(i)} ${i.text || ''}`.toLowerCase().includes(q.toLowerCase())) && (!picking?.kinds || picking.kinds.includes(i.kind)));
+  const putLabel = () => pickOnce ? `${pickOnce.label}에 넣기` : picking ? (picking.label || '고르기') : ctx === 'library' ? PUT_LABEL.library : ctx === 'exam' ? (host() && labelOf(host()) === '판에 넣기' ? '판에 넣기' : PUT_LABEL.exam) : host() ? labelOf(host()) : PUT_LABEL[ctx] || '넣기';
+
+  // ── 머리줄 단추들(5E_image·라이브러리 비춤·AI 창) ──
+  const buttons = () => [...doc.querySelectorAll('[data-clip-hbtn], .unilib-global-mirror')].filter(b => b.querySelector('.clip-hbtn-n'));
+  const shownButton = () => buttons().filter(b => !b.hidden && b.getClientRects().length && b.closest('[hidden],[inert]') == null)
+    .sort((a, b) => zOf(b) - zOf(a))[0] || null;
+  const zOf = b => { for (let n = b; n && n !== doc.body; n = n.parentElement) { const z = parseInt(getComputedStyle(n).zIndex, 10); if (z > 0) return z; } return 0; };
+  function syncButtons() {
+    const on = clipHeaderButtonOn(), n = items.length ? String(items.length) : '';
+    for (const b of buttons()) { const badge = b.querySelector('.clip-hbtn-n'); if (badge.textContent !== n) badge.textContent = n; b.hidden = !on; if (b.matches('[data-clip-hbtn]')) b.setAttribute('aria-pressed', String(open)); b.title = `클립보드 (${clipKey('⌥V')})`; }
   }
-  function set(v) { if (!v && pickOnce) { const p = pickOnce; pickOnce = null; p.cancel?.(); } if (v) { const d = store.get('5e.clp.detached', '0') === '1'; if (d !== detached) setDetached(d); else if (detached) place(); } open = v; if (v) el.style.transition = ''; el.classList.toggle('show', v); if (v) { void refresh(); requestAnimationFrame(() => body.focus({ preventScroll: true })); void followOS?.(); } onToggle?.(v); }
-  function openBig({ pick = null } = {}) { picking = pick; multi.clear(); if (pick) filters = { kind: '', src: '', q: '' }; bigOn = true; big.style.transition = ''; big.classList.add('show'); void refresh(); requestAnimationFrame(() => grid.focus({ preventScroll: true })); if (!pick) void followOS?.(); }
-  function closeBig() { bigOn = false; big.classList.remove('show'); one.classList.remove('show'); oneIdx = -1; if (picking) { const p = picking; picking = null; p.resolve([]); } }
-  function showOne(i) { const list = visible(); if (!list.length) return; oneIdx = (i + list.length) % list.length; const it = list[oneIdx]; one.querySelector('img').src = it.src; one.querySelector('p').textContent = `${it.name} · ${KIND[it.kind] || '그림'} · ${it.source} — ← → 넘기기 · Esc 돌아가기`; one.classList.add('show'); }
-  // 서랍: 고르기·넣기·고정·빼기·끌기
-  body.addEventListener('click', e => { const r = e.target.closest('.clp-i'); if (!r) return; const id = r.dataset.clpId;
-    if (e.target.closest('[data-clp-pin]')) { void clipPin(id); return; } if (e.target.closest('[data-clp-del]')) { void clipRemove(id); return; }
-    // 11-14(지적 4): 자료 칸에서 「클립보드에서」로 연 고르기 — 누르는 즉시 그 칸에 넣고 닫는다.
-    if (pickOnce) { const it = items.find(i => i.id === id), p = pickOnce; if (!it || (p.accepts && !p.accepts(it))) return; pickOnce = null; set(false); void Promise.resolve(p.fn(it)).then(() => { say(`${p.label}에 넣었습니다 · ${clipKey('⌘Z')}로 되돌리기`); return clipConsume(it.id); }).catch(e => say(e?.message || '넣지 못했습니다')); return; }
-    sel = id; syncSide(); });
-  body.addEventListener('dblclick', e => { const r = e.target.closest('.clp-i'); if (!r || e.target.closest('button')) return; const it = items.find(i => i.id === r.dataset.clpId); if (it) void insert([it]); });
-  const dragStart = e => { const r = e.target.closest?.('[data-clp-id]'); if (!r) return; e.dataTransfer.setData(CLIP_MIME, r.dataset.clpId); e.dataTransfer.effectAllowed = 'copy'; const img = r.querySelector('img'); if (img) e.dataTransfer.setDragImage(img, 20, 20); };
-  body.addEventListener('dragstart', dragStart); grid.addEventListener('dragstart', dragStart);
-  // 11-14: 끌어서 어딘가에 놓아 넣었으면(놓은 곳이 받아 줌) 넣기 단추와 같이 클립보드를 닫는다. 떼어 둔 창은 그대로.
-  const dragEnd = e => { if (detached || e.dataTransfer?.dropEffect === 'none') return; if (bigOn) closeBig(); if (open) set(false); };
-  body.addEventListener('dragend', dragEnd); grid.addEventListener('dragend', dragEnd);
-  el.addEventListener('click', e => { const b = e.target.closest('[data-clp]'); if (!b) return; const k = b.dataset.clp;
-    if (k === 'close') set(false); else if (k === 'detach') { setDetached(!detached); if (open) body.focus({ preventScroll: true }); } else if (k === 'big') openBig(); else if (k === 'go') { const it = items.find(i => i.id === sel); if (it) void insert([it]); }
-    else if (k === 'menu') { const m = el.querySelector('.clp-menu'); m.hidden = !m.hidden; b.setAttribute('aria-expanded', String(!m.hidden)); m.querySelector('[data-clp="follow"]').checked = clipFollowOn(); } });
-  el.querySelector('[data-clp="follow"]')?.addEventListener('change', e => { store.set(FOLLOW_KEY, e.target.checked ? '1' : '0'); say(e.target.checked ? `${OS_NAME} 클립보드 그림을 따라 넣습니다` : `${OS_NAME} 클립보드는 따라 넣지 않습니다`); if (e.target.checked) void followOS?.(); });
-  // 파일 끌어 놓기(서랍·크게 보기)
-  const dropZone = (zone, mark) => { zone.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); mark.classList.add('drop'); } });
-    zone.addEventListener('dragleave', e => { if (!zone.contains(e.relatedTarget)) mark.classList.remove('drop'); });
-    zone.addEventListener('drop', async e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); mark.classList.remove('drop'); const n = await clipAddFiles(e.dataTransfer.files); say(n ? `그림 ${n}개를 클립보드에 넣었습니다` : '그림 파일만 넣을 수 있습니다'); }); };
-  dropZone(el, el); dropZone(big.querySelector('.clpb-p'), big);
-  // 크게 보기
-  big.addEventListener('click', e => { if (e.target === big) { closeBig(); return; }
-    const kb = e.target.closest('[data-clpb-kind]'); if (kb) { filters.kind = kb.dataset.clpbKind; drawBig(); return; }
-    const sb = e.target.closest('[data-clpb-src]'); if (sb) { filters.src = sb.dataset.clpbSrc; drawBig(); return; }
-    const b = e.target.closest('[data-clpb]'); if (b) { const k = b.dataset.clpb, chosen = items.filter(i => multi.has(i.id));
-      if (k === 'close') { closeBig(); set(false); } else if (k === 'side') { closeBig(); set(true); } else if (k === 'go') void insert(chosen);
-      else if (k === 'pin') { chosen.forEach(i => void clipPin(i.id, !chosen.every(x => x.pinned))); } else if (k === 'del') { void clipRemoveMany(chosen.map(i => i.id)); multi.clear(); } else if (k === 'clear') { multi.clear(); drawBig(); } return; }
-    if (e.target.closest('.clpb-one')) { one.classList.remove('show'); return; }
-    const card = e.target.closest('.clpb-i'); if (!card) return; const id = card.dataset.clpId;
-    if (picking && !picking.multiple) { multi.clear(); multi.add(id); }
-    else if (e.metaKey || e.ctrlKey || e.shiftKey || e.target.closest('.clpb-x')) { multi.has(id) ? multi.delete(id) : multi.add(id); }
-    else { const only = multi.size === 1 && multi.has(id); multi.clear(); if (!only) multi.add(id); }
-    syncBig(); });
-  big.addEventListener('dblclick', e => { const card = e.target.closest('.clpb-i'); if (!card) return; const it = items.find(i => i.id === card.dataset.clpId); if (it) void insert([it]); });
-  big.querySelector('.clpb-q').addEventListener('input', e => { filters.q = e.target.value.trim(); drawBig(); });
-  // 열쇠: ⇧⌘V 열기·한 번 더 = 크게 보기, 서랍·크게 보기 안 움직임
-  doc.addEventListener('keydown', e => {
-    // 11-14 사용자: 그림을 붙일 수 있는 곳이면 어디서든(글 입력칸에 커서가 있어도) ⇧⌘V로 연다 — 5E 입력칸은 글자만 받아 「서식 없이 붙이기」가 필요 없다.
-    if (isOpenClipKey(e)) { e.preventDefault(); e.stopPropagation();
-      if (detached && !bigOn) { if (!open) set(true); else { body.focus({ preventScroll: true }); } flash(); return; }
-      if (bigOn) { closeBig(); set(true); } else if (open) { set(false); openBig(); } else set(true); return; }
-    if (bigOn) {
-      if (e.target.closest?.('.clpb-q')) { if (e.key === 'Escape') { e.preventDefault(); e.target.blur(); } return; }
-      if (one.classList.contains('show')) { if (e.key === 'Escape' || e.key === ' ') { e.preventDefault(); one.classList.remove('show'); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); showOne(oneIdx + (e.key === 'ArrowRight' ? 1 : -1)); } return; }
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const p = picking; closeBig(); if (!p) set(true); return; }
-      const list = visible(), first = [...multi][0], i = Math.max(0, list.findIndex(x => x.id === first));
-      if (e.key === ' ') { e.preventDefault(); showOne(i); return; }
-      if (e.key === 'Enter') { e.preventDefault(); const chosen = items.filter(x => multi.has(x.id)); if (chosen.length) void insert(chosen); return; }
-      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); if (multi.size) { void clipRemoveMany([...multi]); multi.clear(); } return; }
-      if (/^Arrow/.test(e.key) && list.length) { e.preventDefault(); const cols = Math.max(1, Math.floor(grid.clientWidth / 214)); const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key]; const n = list[Math.min(list.length - 1, Math.max(0, i + d))]; multi.clear(); multi.add(n.id); drawBig(); grid.querySelector(`[data-clp-id="${CSS.escape(n.id)}"]`)?.scrollIntoView({ block: 'nearest' }); }
-      return; }
-    // 11-14(지적 5): 서랍(붙인 클립보드)은 초점이 어디 있든 Esc 한 번이면 닫힌다 — 카드 칸을 누른 뒤 초점이 카드에 있으면 안 닫혔다.
-    // 떼어 둔 창은 Esc로 닫지 않는다. 글을 쓰는 중(입력칸)이면 그 칸의 Esc가 먼저.
-    if (open && !detached && e.key === 'Escape' && !el.contains(e.target) && !e.target.closest?.('input,textarea,select,[contenteditable="true"],dialog[open]')) { e.preventDefault(); e.stopPropagation(); set(false); return; }
-    if (!open || !(el.contains(e.target) || e.target === doc.body)) return;
-    if (e.key === 'Escape') { if (detached) { e.preventDefault(); body.blur(); return; } e.preventDefault(); set(false); return; }
-    const i = items.findIndex(x => x.id === sel);
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const pinned = items.filter(x => x.pinned), order = [...pinned, ...items.filter(x => !x.pinned)]; const j = order.findIndex(x => x.id === sel); const n = order[Math.min(order.length - 1, Math.max(0, j + (e.key === 'ArrowDown' ? 1 : -1)))]; if (n) { sel = n.id; drawSide(); body.querySelector(`[data-clp-id="${CSS.escape(n.id)}"]`)?.scrollIntoView({ block: 'nearest' }); } return; }
-    if (i < 0) return; const it = items[i];
-    if (e.key === 'Enter') { e.preventDefault(); void insert([it]); } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); void clipRemove(it.id); } else if (e.key === ' ') { e.preventDefault(); openBig(); multi.add(it.id); showOne(visible().findIndex(x => x.id === it.id)); }
+  // 라이브러리는 5E_image 머리줄 단추를 비춰 그린다 — 다시 그린 뒤 배지·감춤을 맞춘다.
+  new MutationObserver(() => requestAnimationFrame(syncButtons)).observe(doc.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  // 시작 화면·끌기 중에는 단추를 감춘다.
+  const root = doc.documentElement;
+  const syncHide = () => { const hide = !!doc.getElementById('start-screen') || dragging; if (root.hasAttribute('data-clip-hide') !== hide) root.toggleAttribute('data-clip-hide', hide); };
+  let dragging = false, downAt = null;
+  doc.addEventListener('pointerdown', e => { if (e.button === 0 && e.target.closest?.('#canvas, .canvas-wrap, svg#canvas')) downAt = [e.clientX, e.clientY]; }, true);
+  doc.addEventListener('pointermove', e => { if (downAt && !dragging && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4) { dragging = true; syncHide(); } }, true);
+  const up = () => { downAt = null; if (dragging) { dragging = false; syncHide(); } };
+  doc.addEventListener('pointerup', up, true); doc.addEventListener('pointercancel', up, true);
+  new MutationObserver(syncHide).observe(doc.body, { childList: true });
+  syncHide();
+
+  // ── 그리기 ──
+  const meta = it => `${it.id === clipOsId() ? `<span class="cbs-dot" title="${OS_NAME} 클립보드에도 있음 — ${clipKey('⌘V')}로 붙음"></span>` : ''}<b>${E(ago(it.at))}</b><span>· ${E(fromLabel(it))}</span>${it.moving ? '<span class="cbs-mv">· 옮기는 중</span>' : ''}`;
+  const card = it => `<div class="cbs-card${focusId === it.id ? ' focus' : ''}" role="option" draggable="true" tabindex="-1" data-clp-id="${E(it.id)}" aria-selected="${sel.has(it.id)}" aria-label="${E(it.name)}">
+      <div class="cbs-im"><img src="${E(clipThumbSrc(it))}" alt="" loading="lazy"><div class="cbs-hover"><button type="button" data-cbs-put>${E(putLabel())}</button><button type="button" data-cbs-oscopy title="${OS_NAME} 클립보드로 복사" aria-label="${OS_NAME} 클립보드로 복사">⧉</button></div></div>
+      <div class="cbs-meta">${meta(it)}</div></div>`;
+  function draw() {
+    const list = visible();
+    el.querySelector('.cbs-n').textContent = `${items.length}개 · ${clipKey('⌘V')}는 맨 앞 것`;
+    el.querySelector('[data-cbs="big"]').textContent = big ? '⇱ 작게' : '⇲ 크게';
+    el.querySelector('[data-cbs="big"]').title = big ? '띠로 줄이기' : '크게 보기 (손잡이를 끌어 내려도 됨)';
+    if (!list.length) { body.innerHTML = `<div class="cbs-empty">${items.length ? '찾는 것이 없습니다' : `비어 있음 — 객체를 고르고 ${clipKey('⌘C')}로 복사하거나, 라이브러리에서 「클립보드에 넣기」, 그림 파일을 여기로 끌어 오세요.`}</div>`; syncBar(); return; }
+    const groups = []; for (const it of list) { const d = dayLabel(it.at); if (groups.at(-1)?.d !== d) groups.push({ d, list: [] }); groups.at(-1).list.push(it); }
+    body.innerHTML = groups.map(g => `<div class="cbs-g"><div class="cbs-day">${E(g.d)}</div><div class="cbs-cards">${g.list.map(card).join('')}</div></div>`).join('');
+    syncBar();
+  }
+  function syncSel() {
+    body.querySelectorAll('.cbs-card').forEach(n => { n.setAttribute('aria-selected', String(sel.has(n.dataset.clpId))); n.classList.toggle('focus', n.dataset.clpId === focusId); });
+    syncBar();
+  }
+  const chosen = () => items.filter(i => sel.has(i.id));
+  function syncBar() {
+    const n = chosen().length, put = el.querySelector('[data-cbs="put"]'), h = host();
+    el.querySelector('.cbs-cnt').innerHTML = `${n ? `${n}개 고름` : `${visible().length}개`} <small>클릭 · ${clipKey('⌘')}클릭 더하기 · ⇧클릭 이어서 · ${clipKey('⌘A')} 모두</small>`;
+    put.textContent = putLabel();
+    put.disabled = !n || (!picking && ctx !== 'library' && (!h || (h.accepts && chosen().some(i => !h.accepts(i)))));
+    const sendOn = ctx === 'exam' || ctx === 'hwp';
+    const send = el.querySelector('[data-cbs="send"]'); send.setAttribute('aria-disabled', String(!sendOn || !n)); send.title = sendOn ? '' : SEND_REASON;
+    el.querySelector('[data-cbs="ai"]').disabled = !n || typeof onAi !== 'function' || !!picking;
+    el.querySelector('[data-cbs="copy"]').disabled = !n;
+    el.querySelector('[data-cbs="del"]').disabled = !n || !!picking;
+    body.querySelectorAll('[data-cbs-put]').forEach(b => { b.textContent = putLabel(); });
+  }
+  async function load() {
+    try { items = await clipList(); } catch { items = []; }
+    for (const id of [...sel]) if (!items.some(i => i.id === id)) sel.delete(id);
+    if (focusId && !items.some(i => i.id === focusId)) focusId = null;
+    if (!thumbing && items.some(i => typeof i.thumb !== 'string')) { thumbing = true; void clipEnsureThumbs(items).catch(() => {}).finally(() => { thumbing = false; }); }
+  }
+  let thumbing = false;
+  async function refresh() { await load(); if (open) draw(); syncButtons(); counters.forEach(fn => { try { fn(items.length); } catch { } }); }
+  onClipChange(() => void refresh());
+
+  // ── 열고 닫기 ──
+  function place() {
+    // 띠는 누른 단추가 있는 머리줄 바로 아래로 — 5E_image·라이브러리·AI 창의 머리줄 높이가 다르다.
+    const b = shownButton(), head = b?.closest('header, .app-shell-header, .unilib-header, .ai-head');
+    const t = top != null && !head ? top : Math.round(head?.getBoundingClientRect().bottom ?? (typeof top === 'number' ? top : 57));
+    el.style.setProperty('--cbs-top', `${t}px`);
+  }
+  function setOpen(v, { context: c, asBig = false } = {}) {
+    if (!v && pickOnce) { const p = pickOnce; pickOnce = null; p.cancel?.(); }
+    if (!v && picking) { const p = picking; picking = null; p.resolve([]); }
+    const wasOpen = open;
+    if (v) { ctx = c || (typeof context === 'function' ? context() : context) || 'image'; big = !!asBig; place(); el.style.transition = ''; }
+    else { closeMenus(); one.classList.remove('show'); q = ''; search.value = ''; }
+    open = v; el.classList.toggle('show', v); el.classList.toggle('big', v && big);
+    // 새로 열면 고른 것 없이 시작한다(시안 c1-open). 고르기 모드(pick)는 openBig이 따로 정한다.
+    if (v) { if (!wasOpen && !picking) { sel = new Set(); focusId = null; anchorId = null; } draw(); void refresh(); requestAnimationFrame(() => body.focus({ preventScroll: true })); void followOS?.(); }
+    syncButtons(); onToggle?.(v);
+  }
+  function setBig(v) { big = !!v; el.classList.toggle('big', big); if (!big) closeMenus(); draw(); body.focus({ preventScroll: true }); }
+  const say = (msg, ms = 2400, { err = false } = {}) => toastAt({ html: E(msg), err, ms });
+  function toastAt({ html, err = false, ms = 2000, anchor = null, bubble = false }) {
+    toast.innerHTML = html; toast.classList.toggle('err', err); toast.classList.toggle('bubble', bubble);
+    const b = anchor || shownButton(); const r = b?.getBoundingClientRect();
+    const vw = doc.documentElement.clientWidth || 1200;
+    toast.classList.add('show'); const w = toast.offsetWidth || 300;
+    const cx = r ? r.left + r.width / 2 : vw - 220, x = Math.max(w / 2 + 8, Math.min(vw - w / 2 - 8, cx));
+    // 알림은 머리줄 바로 아래(시안 c1-flyend: 머리줄 아래 10px), 말풍선은 누른 단추 위.
+    const headBottom = b?.closest('header, .app-shell-header, .unilib-header, .ai-head')?.getBoundingClientRect().bottom;
+    const y = anchor ? (bubble ? r.top - toast.offsetHeight - 8 : r.bottom + 8) : (headBottom ?? (r ? r.bottom : 57)) + 10;
+    toast.style.setProperty('--cbs-tx', `${Math.round(x)}px`); toast.style.setProperty('--cbs-tt', `${Math.round(y)}px`);
+    clearTimeout(toastAt.t); toastAt.t = setTimeout(() => toast.classList.remove('show'), ms);
+  }
+  const copiedHtml = label => `<b>✓ ${E(label || '복사됨')}</b><span class="sub">한글·PPT에서</span><kbd>${E(clipKey('⌘V'))}</kbd><span class="sub">· 클립보드</span><kbd>${E(clipKey('⌥V'))}</kbd>`;
+  // clip-copy.js가 쓰는 날아가기·알림(window.fiveEClipUi).
+  const reduced = () => !!win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const ui = {
+    toast: ({ ok, label, message }) => ok ? toastAt({ html: copiedHtml(label), ms: 2000 }) : toastAt({ html: `<b>복사하지 못했습니다</b><span>${E(message || '')}</span>`, err: true, ms: 5000 }),
+    fly(rect, pngPromise) {
+      const b = shownButton(); const bump = () => { if (!b || reduced()) return; b.classList.remove('clip-bump'); void b.offsetWidth; b.classList.add('clip-bump'); setTimeout(() => b.classList.remove('clip-bump'), 500); };
+      if (!rect || !b || reduced() || !(rect.width > 0)) { return; }
+      const g = doc.createElement('div'); g.className = 'cbs-ghost'; const img = doc.createElement('img'); g.appendChild(img); doc.body.appendChild(g);
+      const w = Math.min(rect.width, 160), h = Math.min(rect.height, 120) || 80;
+      Object.assign(g.style, { left: `${rect.left + (rect.width - w) / 2}px`, top: `${rect.top + (rect.height - h) / 2}px`, width: `${w}px`, height: `${h}px` });
+      Promise.resolve(pngPromise).then(r => { if (r?.bytes) img.src = URL.createObjectURL(new Blob([r.bytes], { type: 'image/png' })); }).catch(() => {});
+      const br = b.getBoundingClientRect(), dx = br.left + br.width / 2 - (rect.left + rect.width / 2), dy = br.top + br.height / 2 - (rect.top + rect.height / 2);
+      const anim = g.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx * .55}px,${dy * .7}px) scale(.6)`, opacity: 1, offset: .55 }, { transform: `translate(${dx + w * .4}px,${dy + h * .4}px) scale(.18)`, opacity: .2 }], { duration: 600, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+      anim.onfinish = () => { g.remove(); if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src); bump(); };
+    },
+  };
+  win.fiveEClipUi = ui;
+
+  // ── 넣기·복사·빼기 ──
+  async function insert(list) {
+    if (!list.length) return;
+    if (picking) { const p = picking; picking = null; setOpen(false); p.resolve(list); return; }
+    if (pickOnce) { const p = pickOnce, it = list[0]; if (p.accepts && !p.accepts(it)) return; pickOnce = null; setOpen(false);
+      try { await p.fn(it); say(`${p.label}에 넣었습니다 · ${clipKey('⌘Z')}로 되돌리기`); await clipConsume(it.id); } catch (e) { say(e?.message || '넣지 못했습니다', 4000, { err: true }); } return; }
+    if (ctx === 'library') { await copyOut(list[0]); return; }
+    const h = host(); if (!h) { say('지금 화면에는 넣을 자리가 없습니다 — 원하는 칸으로 끌어 놓으세요', 3200, { err: true }); return; }
+    let done = 0;
+    for (const it of list) { if (h.accepts && !h.accepts(it)) continue; try { await h.insert(it); done++; await clipConsume(it.id); } catch (e) { say(e?.message || '넣지 못했습니다', 4000, { err: true }); return; } }
+    if (done) { setOpen(false); say(`${String(labelOf(h)).replace(/에 넣기$|로 쓰기$/, '')}에 넣었습니다 · ${clipKey('⌘Z')}로 되돌리기`); }
+  }
+  async function copyOut(it) {
+    if (!it) return;
+    if (typeof copyItem === 'function') { await copyItem(it); return; }
+    const { copyToClipboard } = await import('./clip-copy.js?v=1.7.0-four-session-integration');
+    await copyToClipboard({ dataUrl: it.src, widthMm: it.mm?.w, heightMm: it.mm?.h, objects: it.objects || null, from: it.source, name: it.name, kind: it.kind, addToClip: false });
+  }
+  // ⧉: 동작 안에서 바로 쓴다(Safari). 이미 맥 클립보드에 있는 것도 다시 쓴다.
+  const copyNow = it => { const p = copyOut(it); void Promise.resolve(p).then(() => void import('./drawer.js?v=1.7.0-four-session-integration').then(m => m.setClipOsId(it.id))).catch(() => {}); };
+  async function removeChosen() { const ids = chosen().map(i => i.id); const list = visible(), at = list.findIndex(i => i.id === (focusId || ids[0]));
+    if (!ids.length) return; await clipRemoveMany(ids); sel.clear(); const next = list.filter(i => !ids.includes(i.id))[Math.max(0, Math.min(at, list.length - ids.length - 1))]; focusId = next?.id || null; if (next) sel.add(next.id); draw(); }
+  async function sendTo(kind) {
+    const list = chosen(); if (!list.length || typeof onAi !== 'function') return;
+    let placement = 'separate';
+    if (list.length > 1) {
+      const { showConfirm } = await import('./ui-dialogs.js?v=1.7.0-four-session-integration');
+      const v = await showConfirm('한 작업에 함께 넣으면 두 장을 참고해 그림 하나를 만듭니다. 따로 보내면 장마다 작업이 하나씩 생깁니다.'.replace('두 장', `${list.length}장`),
+        { title: `${list.length}장을 어떻게 보낼까요?`, okText: '한 작업에 함께', okValue: 'together', cancelText: '취소', cancelValue: null, extra: [{ label: '장마다 따로', value: 'separate' }], icon: 'image', tone: 'primary' });
+      if (!v) return; placement = v;
+    }
+    setOpen(false);
+    try { await onAi(list, kind, placement); } catch (e) { say(e?.message || 'AI 작업으로 보내지 못했습니다', 4000, { err: true }); }
+  }
+
+  // ── 메뉴 ──
+  function closeMenus() { gear.hidden = aiMenu.hidden = true; el.querySelector('[data-cbs="gear"]').setAttribute('aria-expanded', 'false'); el.querySelector('[data-cbs="ai"]').setAttribute('aria-expanded', 'false'); }
+  const sw = on => `<span class="cbs-sw" data-on="${on}" aria-hidden="true"></span>`;
+  function openGear(btn) {
+    const r = btn.getBoundingClientRect();
+    gear.innerHTML = `<div class="c">클립보드 설정</div>
+      <button type="button" role="menuitemcheckbox" aria-checked="${clipHeaderButtonOn()}" data-cbs-set="button" class="on"><span>머리줄 단추 보이기<small>끄면 ${E(clipKey('⌥V'))}로만 엽니다</small></span>${sw(clipHeaderButtonOn())}</button>
+      ${followOS ? `<button type="button" role="menuitemcheckbox" aria-checked="${clipFollowOn()}" data-cbs-set="follow"><span>${OS_NAME} 클립보드 그림도 받기</span>${sw(clipFollowOn())}</button>` : ''}
+      <button type="button" role="menuitem" data-cbs-set="clear" class="danger"><span>모두 지우기…</span></button>`;
+    gear.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    gear.style.top = `${Math.round(r.bottom + 6)}px`; const stripRight = el.getBoundingClientRect().right; gear.style.left = `${Math.round(Math.min(r.right + 64, stripRight - 28, (doc.documentElement.clientWidth || 1200) - 8) - gear.offsetWidth)}px`;
+    gear.querySelector('button')?.focus({ preventScroll: true });
+  }
+  function openAi(btn) {
+    const r = btn.getBoundingClientRect(), n = chosen().length;
+    aiMenu.innerHTML = `<div class="c">${n}장을 AI로</div><button type="button" role="menuitem" data-cbs-ai="image" class="on">AI 이미지 — 그림으로 다시 그리기</button><button type="button" role="menuitem" data-cbs-ai="graph">AI 그래프 — 그래프로 복원</button>`;
+    aiMenu.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    aiMenu.style.left = `${Math.round(Math.max(8, r.left + r.width / 2 - aiMenu.offsetWidth / 2))}px`; aiMenu.style.top = `${Math.round(r.top - aiMenu.offsetHeight - 6)}px`;
+    aiMenu.querySelector('button')?.focus({ preventScroll: true });
+  }
+  gear.addEventListener('click', async e => { const b = e.target.closest('[data-cbs-set]'); if (!b) return; const k = b.dataset.cbsSet;
+    if (k === 'button') { const on = !clipHeaderButtonOn(); store.set(BUTTON_KEY, on ? '1' : '0'); b.setAttribute('aria-checked', String(on)); b.querySelector('.cbs-sw').dataset.on = String(on); syncButtons(); say(on ? '머리줄에 클립보드 단추를 보입니다' : `머리줄 단추를 감춥니다 · ${clipKey('⌥V')}로 엽니다`); }
+    else if (k === 'follow') { const on = !clipFollowOn(); store.set(FOLLOW_KEY, on ? '1' : '0'); b.setAttribute('aria-checked', String(on)); b.querySelector('.cbs-sw').dataset.on = String(on); if (on) void followOS?.(); }
+    else if (k === 'clear') { closeMenus(); const { showConfirm } = await import('./ui-dialogs.js?v=1.7.0-four-session-integration');
+      const n = items.length; if (!n) return;
+      if (await showConfirm(`클립보드의 ${n}개를 모두 지웁니다. 되돌릴 수 없습니다.`, { title: '클립보드를 모두 지울까요?', okText: '모두 지우기', tone: 'danger', icon: 'trash' })) { await clipRemoveMany(items.map(i => i.id)); sel.clear(); focusId = null; } } });
+  aiMenu.addEventListener('click', e => { const b = e.target.closest('[data-cbs-ai]'); if (!b) return; closeMenus(); void sendTo(b.dataset.cbsAi); });
+  for (const m of [gear, aiMenu]) m.addEventListener('keydown', e => { const list = [...m.querySelectorAll('button')], i = list.indexOf(doc.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenus(); body.focus({ preventScroll: true }); } });
+
+  // ── 고르기 ──
+  function pickCard(id, e) {
+    const list = visible().map(i => i.id);
+    if (picking && !picking.multiple) { sel = new Set([id]); }
+    else if (e?.shiftKey && anchorId && list.includes(anchorId)) { const a = list.indexOf(anchorId), b = list.indexOf(id); sel = new Set(list.slice(Math.min(a, b), Math.max(a, b) + 1)); }
+    else if (e && (IS_MAC ? e.metaKey : e.ctrlKey)) { sel.has(id) ? sel.delete(id) : sel.add(id); anchorId = id; }
+    else { sel = new Set([id]); anchorId = id; }
+    focusId = id; syncSel();
+  }
+  function moveFocus(d) {
+    const list = visible(); if (!list.length) return;
+    let i = list.findIndex(x => x.id === focusId);
+    if (big && (d === 'up' || d === 'down')) { const c = body.querySelector('.cbs-card'); const per = c ? Math.max(1, Math.floor((body.clientWidth - 28 + 14) / (c.offsetWidth + 14))) : 1; i = i < 0 ? 0 : i + (d === 'down' ? per : -per); }
+    else i = i < 0 ? 0 : i + (d === 'right' ? 1 : d === 'left' ? -1 : 0);
+    const n = list[Math.max(0, Math.min(list.length - 1, i))]; focusId = n.id; sel = new Set([n.id]); anchorId = n.id; syncSel();
+    body.querySelector(`[data-clp-id="${CSS.escape(n.id)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  function showOne(i) { const list = visible(); if (!list.length) return; oneIdx = (i + list.length) % list.length; const it = list[oneIdx];
+    one.querySelector('img').src = it.src; one.querySelector('p').textContent = `${it.name} · ${fromLabel(it)} · ${ago(it.at)} — ← → 넘기기 · Space·Esc 돌아가기`; one.classList.add('show'); }
+
+  body.addEventListener('click', e => {
+    const c = e.target.closest('.cbs-card'); if (!c) return; const id = c.dataset.clpId, it = items.find(i => i.id === id); if (!it) return;
+    if (e.target.closest('[data-cbs-oscopy]')) { copyNow(it); return; }
+    if (e.target.closest('[data-cbs-put]')) { sel = new Set([id]); focusId = id; void insert([it]); return; }
+    if (pickOnce) { void insert([it]); return; }
+    pickCard(id, e);
+  });
+  body.addEventListener('dblclick', e => { const c = e.target.closest('.cbs-card'); if (!c || e.target.closest('button')) return; const it = items.find(i => i.id === c.dataset.clpId); if (it) void insert([it]); });
+  body.addEventListener('dragstart', e => { const c = e.target.closest?.('.cbs-card'); if (!c) return; e.dataTransfer.setData(CLIP_MIME, c.dataset.clpId); e.dataTransfer.effectAllowed = 'copy'; const img = c.querySelector('img'); if (img) e.dataTransfer.setDragImage(img, 20, 20); });
+  body.addEventListener('dragend', e => { if (e.dataTransfer?.dropEffect !== 'none') setOpen(false); });
+  body.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+  body.addEventListener('drop', async e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); const n = await clipAddFiles(e.dataTransfer.files); say(n ? `그림 ${n}개를 클립보드에 넣었습니다` : '그림 파일만 넣을 수 있습니다', 2400, { err: !n }); });
+  search.addEventListener('input', () => { q = search.value.trim(); draw(); });
+  el.addEventListener('click', e => { const b = e.target.closest('[data-cbs]'); if (!b) return; const k = b.dataset.cbs;
+    if (k === 'close') setOpen(false);
+    else if (k === 'big' || k === 'grip') setBig(!big);
+    else if (k === 'gear') { if (gear.hidden) { closeMenus(); openGear(b); } else closeMenus(); }
+    else if (k === 'ai') { if (b.disabled) return; if (aiMenu.hidden) { closeMenus(); openAi(b); } else closeMenus(); }
+    else if (k === 'put') void insert(chosen());
+    else if (k === 'send') { if (b.getAttribute('aria-disabled') === 'true') { toastAt({ html: E(chosen().length ? SEND_REASON : '보낼 그림을 먼저 고르세요.'), anchor: b, bubble: true, ms: 3200 }); return; } void insert(chosen()); }
+    else if (k === 'copy') copyNow(chosen()[0]);
+    else if (k === 'del') void removeChosen(); });
+  // 손잡이를 끌어 내리면 크게 보기
+  el.querySelector('.cbs-grip').addEventListener('pointerdown', e => { if (e.button !== 0) return; e.preventDefault(); const y0 = e.clientY; let done = false;
+    const mv = ev => { if (!done && ev.clientY - y0 > 36) { done = true; setBig(true); } };
+    const end = () => { doc.removeEventListener('pointermove', mv, true); doc.removeEventListener('pointerup', end, true); };
+    doc.addEventListener('pointermove', mv, true); doc.addEventListener('pointerup', end, true); });
+  // 띠 바깥을 누르면 닫는다(머리줄 단추·메뉴·확인 창은 빼고).
+  doc.addEventListener('pointerdown', e => {
+    if (!open) return; const t = e.target;
+    if (el.contains(t) || gear.contains(t) || aiMenu.contains(t) || t.closest?.('[data-clip-hbtn], .unilib-global-mirror, .cd-overlay, .modal-overlay.cd-overlay, dialog[open]')) { if (!gear.contains(t) && !aiMenu.contains(t) && !t.closest?.('[data-cbs="gear"],[data-cbs="ai"]')) closeMenus(); return; }
+    setOpen(false);
   }, true);
-  // 공통 Esc 처리기(escape-layers)가 「닫기」 단추를 대신 누르지 않게 직접 등록: 크게 보기 Esc = 옆 서랍으로(고르기 중이면 그냥 닫기), 서랍 Esc = 닫기.
-  registerEscapeLayer(big, () => { if (!bigOn) { if (open) set(false); return; } if (one.classList.contains('show')) { one.classList.remove('show'); return; } const p = picking; closeBig(); if (!p) set(true); });
-  registerEscapeLayer(el, () => { if (bigOn) { closeBig(); if (!picking) set(true); return; } if (detached) return; set(false); });// 사라지는 중(0.2초)에 또 누른 Esc도 지금 상태대로
+
+  // ── 키 ──
+  const typing = t => !!t?.closest?.('input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea,select,[contenteditable="true"],[contenteditable=""]');
+  function onKey(e) {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (isOpenClipKey(e)) {
+      // 캔버스 글 상자에서 글을 쓰는 중이면 ⌥V는 글자(√)로 둔다.
+      if (e.target?.closest?.('.text-editor-overlay')) return;
+      e.preventDefault(); e.stopImmediatePropagation(); if (open) setOpen(false); else setOpen(true); return;
+    }
+    if (!open || doc.querySelector('.cd-overlay:not([hidden])')) return;
+    if (!gear.hidden || !aiMenu.hidden) { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeMenus(); body.focus({ preventScroll: true }); } return; }
+    const mod = IS_MAC ? e.metaKey : e.ctrlKey;
+    if (one.classList.contains('show')) { e.preventDefault(); e.stopImmediatePropagation();
+      if (e.key === 'Escape' || e.key === ' ') one.classList.remove('show'); else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') showOne(oneIdx + (e.key === 'ArrowRight' ? 1 : -1)); return; }
+    if (e.target === search) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (search.value) { search.value = ''; q = ''; draw(); } else body.focus({ preventScroll: true }); }
+      else if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); body.focus({ preventScroll: true }); if (!focusId) moveFocus('right'); }
+      return; }
+    // 띠 밖 입력칸(예: AI 창 글칸)에 있을 때는 Esc만 받는다.
+    const inside = el.contains(e.target) || e.target === doc.body || e.target === doc.documentElement;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setOpen(false); return; }
+    if (!inside && typing(e.target)) return;
+    if (!inside && !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', ' ', 'Backspace', 'Delete'].includes(e.key) && !(mod && /^[ac]$/i.test(e.key))) return;
+    const k = e.key;
+    const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (k === 'ArrowRight' || k === 'ArrowLeft' || k === 'ArrowUp' || k === 'ArrowDown') { stop(); moveFocus({ ArrowRight: 'right', ArrowLeft: 'left', ArrowUp: 'up', ArrowDown: 'down' }[k]); return; }
+    if (k === 'Enter') { stop(); const list = chosen().length ? chosen() : items.filter(i => i.id === focusId); void insert(list); return; }
+    if (k === ' ') { stop(); const list = visible(); showOne(Math.max(0, list.findIndex(i => i.id === focusId))); return; }
+    if (k === 'Backspace' || k === 'Delete') { stop(); if (!picking) void removeChosen(); return; }
+    if (mod && /^a$/i.test(k)) { stop(); sel = new Set(visible().map(i => i.id)); syncSel(); return; }
+    if (mod && /^c$/i.test(k)) { stop(); copyNow(chosen()[0] || items.find(i => i.id === focusId)); return; }
+    if (/^[^\s]$/.test(k) && !mod && !e.altKey && inside) { search.focus(); }// 글자를 치면 검색칸으로
+  }
+  win.addEventListener('keydown', onKey, true);
+  // 편집기 iframe(5E_hwp·5E_exam)의 ⌥V도 받는다 — iframe의 키는 위 문서로 올라오지 않는다.
+  const watchFrame = f => { try { const d = f.contentDocument; if (!d || d.__fiveEClipKeys) return; d.__fiveEClipKeys = true; d.addEventListener('keydown', e => { if (isOpenClipKey(e) && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); setOpen(!open); } else if (open && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setOpen(false); } }, true); } catch { } };
+  const watchFrames = () => doc.querySelectorAll('iframe').forEach(f => { watchFrame(f); if (!f.__fiveEClipLoad) { f.__fiveEClipLoad = true; f.addEventListener('load', () => { watchFrame(f); f.contentDocument?.querySelectorAll('iframe').forEach(g => { watchFrame(g); g.addEventListener('load', () => watchFrame(g)); }); }); } f.contentDocument?.querySelectorAll?.('iframe').forEach(watchFrame); });
+  new MutationObserver(() => watchFrames()).observe(doc.body, { childList: true, subtree: true });
+  watchFrames();
+  // 공통 Esc 처리기가 닫기 단추를 대신 누르지 않게 직접 등록.
+  registerEscapeLayer(el, () => { if (one.classList.contains('show')) { one.classList.remove('show'); return; } setOpen(false); });
   void refresh();
-  return {
-    open: () => set(true), close: () => set(false), toggle: () => set(!open), isOpen: () => open, openBig, el, say,
+
+  const api = {
+    open: (o = {}) => setOpen(true, o), close: () => setOpen(false), toggle: (o = {}) => setOpen(!open, o), isOpen: () => open,
+    openBig: ({ pick = null, context: c } = {}) => { picking = pick; if (pick) { sel.clear(); q = ''; search.value = ''; } setOpen(true, { context: c, asBig: true }); },
+    el, say, hosts: allHosts, activeHost: host,
+    addHosts: (list, context) => { for (const h of list || []) allHosts.unshift({ ...h, context }); },
     // 가져오기 자리의 「클립보드에서」: 크게 보기를 고르기 모드로 열어 고른 항목을 돌려준다.
-    pick: ({ kinds = ['img', 'graph', 'obj'], multiple = false, label = '고르기' } = {}) => new Promise(resolve => { if (open) set(false); openBig({ pick: { kinds, multiple, label, resolve } }); }),
-    onCount: fn => { onCount = fn; fn(items.length); }, refresh,
-    sync: () => { if (open) syncSide(); if (bigOn) syncBig(); },
-    // 한 번 누르면 바로 넣는 고르기(서랍): label = 「자료 칸 (나)」, fn(item) 넣기, cancel() 닫히면.
-    pickInto: (label, fn, { cancel = null, accepts = null } = {}) => { if (bigOn) closeBig(); if (pickOnce) { const p = pickOnce; pickOnce = null; p.cancel?.(); } pickOnce = { label, fn, cancel, accepts }; if (open) syncSide(); else set(true); },
+    pick: ({ kinds = ['img', 'graph', 'obj'], multiple = false, label = '고르기' } = {}) => new Promise(resolve => { api.openBig({ pick: { kinds, multiple, label, resolve } }); }),
+    onCount: fn => { counters.add(fn); fn(items.length); }, refresh,
+    sync: () => { if (open) syncBar(); },
+    // 한 번 누르면 바로 넣는 고르기: label = 「자료 칸 (나)」, fn(item) 넣기, cancel() 닫히면.
+    pickInto: (label, fn, { cancel = null, accepts = null } = {}) => { if (pickOnce) { const p = pickOnce; pickOnce = null; p.cancel?.(); } pickOnce = { label, fn, cancel, accepts }; if (open) draw(); else setOpen(true); },
+    syncButtons, toastAt, copiedHtml,
+  };
+  return api;
+}
+
+// 5E_exam(iframe)에서 받은 띠: 위 문서의 띠를 「exam」 화면으로 연다.
+function proxyClipboard(parent) {
+  return {
+    open: () => parent.open({ context: 'exam' }), close: () => parent.close(), toggle: () => parent.toggle({ context: 'exam' }), isOpen: () => parent.isOpen(),
+    openBig: (o = {}) => parent.openBig({ ...o, context: 'exam' }), el: parent.el, say: parent.say, pick: o => parent.pick(o),
+    onCount: fn => parent.onCount(fn),
+    refresh: () => parent.refresh(), sync: () => parent.sync(), pickInto: (...a) => parent.pickInto(...a), hosts: parent.hosts,
   };
 }
 
 // 설치판: 5E로 돌아올 때 맥·윈도우 클립보드의 그림을 「밖에서 · 캡처」로 넣는다(켜고 끄기). 같은 그림은 한 번만.
+// 5E가 쓴 그림(5E 전용 형식이 함께 있거나 서명이 같음)은 다시 넣지 않는다.
 export function makeOSFollower(readImage) {
   if (typeof readImage !== 'function') return null;
   let busy = false;
   return async ({ force = false } = {}) => {
     if (busy || (!force && !clipFollowOn())) return; busy = true;
     try { const r = await readImage(); if (!r?.dataUrl || !r.sig) return; const seen = store.get(SIG_KEY, ''); if (r.sig === seen) return; store.set(SIG_KEY, r.sig);
-      if (r.own) return; await clipAdd({ src: r.dataUrl, name: '밖에서 · 캡처', w: r.width || 0, h: r.height || 0, source: '밖에서' }); }
+      if (r.own) return; await clipAdd({ src: r.dataUrl, name: '밖에서 · 캡처', w: r.width || 0, h: r.height || 0, source: '밖에서', onOS: true }); }
     catch { } finally { busy = false; }
   };
 }

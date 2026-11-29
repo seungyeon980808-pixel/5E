@@ -530,10 +530,13 @@ export function initExamLibrary(state, { openAi, openIndependentReferences } = {
     const provider = await getUnifiedProvider();
     await provider.searchAsync?.({ query: "물체", kinds: ["crop"], filters, limit: 8 });
   })().catch((error) => { warming = null; console.warn("라이브러리 미리 준비 실패", error); });
-  registerPdfReferencePicker(async ({ kind, onAdd, onAddMany, onStatus, onClose, bindClose, trigger } = {}) => {
+  // 1.7.3 시안 4장: 5E_exam 문항 그림 칸에서 연 라이브러리는 「이 문항에 넣기 ↩」를 가선택으로 둔다.
+  // 부르는 쪽이 opener를 알려 주면 그대로, 아니면 5E_exam의 「5E_exam으로 돌아가기」 단추(.exampool-library-back)로 알아본다.
+  registerPdfReferencePicker(async ({ kind, opener, onAdd, onAddMany, onStatus, onClose, bindClose, trigger } = {}) => {
     void mountPackManagement().catch((error) => onStatus?.(error instanceof Error ? error.message : String(error), "error"));
     bindClose?.(() => unifiedUi.close());
-    await unifiedUi.beginReferenceSelection({ kind, onAdd, onAddMany, onStatus, onClose, onComplete: unifiedUi.close }, trigger || openButton);
+    const from = opener || (!kind && trigger?.classList?.contains?.("exampool-library-back") ? "exam" : undefined);
+    await unifiedUi.beginReferenceSelection({ kind, ...(from ? { opener: from } : {}), onAdd, onAddMany, onStatus, onClose, onComplete: unifiedUi.close }, trigger || openButton);
   });
   return Object.freeze({
     openLibrary,

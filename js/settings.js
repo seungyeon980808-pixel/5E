@@ -462,8 +462,8 @@ function openPreferencesDialog({ focusShortcut = false } = {}) {
   countEl.textContent = `${readMemoCount()}개`;
   overlay.querySelector("#pref-memo-clear").addEventListener("click", async () => {
     if (readMemoCount() === 0) return;
-    const ok = await showConfirm("문항별 메모를 모두 지울까요? 되돌릴 수 없습니다.",
-      { title: "메모 전체 삭제", okText: "지우기", cancelText: "취소" });
+    const ok = await showConfirm(`메모 ${readMemoCount()}개가 모두 지워지고 되살릴 수 없습니다.`,
+      { title: "문항별 메모를 모두 지울까요?", okText: "모두 지우기", cancelText: "취소", tone: "danger", icon: "trash" });
     if (!ok) return;
     try { localStorage.removeItem(REF_MEMO_KEY); } catch (_) { /* ignore */ }
     countEl.textContent = "0개";
@@ -618,8 +618,8 @@ async function applyImportedSettings(data) {
         : !isEmptyListValue(localStorage.getItem(key));
       if (hasExisting) {
         const ok = await showConfirm(
-          `이 파일의 ${CONFIRM_REPLACE_KEYS[key]}로 기존 항목을 대체할까요?\n(기존 항목은 사라집니다.)`,
-          { title: "설정 불러오기", okText: "교체", cancelText: "건너뛰기" }
+          `기존 항목은 사라지고 되살릴 수 없습니다. 「건너뛰기」를 고르면 기존 항목을 그대로 둡니다.`,
+          { title: `기존 ${CONFIRM_REPLACE_KEYS[key]}을(를) 이 파일 것으로 바꿀까요?`, okText: "교체", cancelText: "건너뛰기", tone: "danger", icon: "settings" }
         );
         if (!ok) { skipped.push(key); continue; }
       }
@@ -688,8 +688,8 @@ function importSettingsFile(file) {
       (Array.isArray(proj.pages) || Array.isArray(proj.objects));
     if (looksProject && _state) {
       const ok = await showConfirm(
-        "이 파일에는 프로젝트(그림)도 들어 있습니다.\n현재 작업을 이 프로젝트로 대체할까요?\n(저장하지 않은 현재 작업은 사라집니다.)",
-        { title: "전체 백업 복원", okText: "프로젝트도 복원", cancelText: "설정만" }
+        "이 파일에는 프로젝트(그림)도 들어 있습니다. 복원하면 지금 작업이 이 프로젝트로 바뀌고, 저장하지 않은 지금 작업은 사라집니다.\n「설정만」을 고르면 설정만 복원합니다.",
+        { title: "프로젝트(그림)도 복원할까요?", okText: "프로젝트도 복원", cancelText: "설정만", tone: "danger", icon: "restore" }
       );
       if (ok) {
         try {
@@ -820,7 +820,7 @@ export function openPrintComparisonSettings() {
       const meta = document.createElement("span"); meta.textContent = image.name + " · " + image.widthMm + "×" + image.heightMm + " mm";
       const remove = document.createElement("button"); remove.type = "button"; remove.className = "modal-btn"; remove.textContent = "삭제"; remove.setAttribute("aria-label", image.name + " 삭제");
       remove.addEventListener("click", async () => {
-        if (!await showConfirm("'" + image.name + "' 이미지를 삭제할까요?", { title: "이미지 삭제", okText: "삭제", cancelText: "취소" })) return;
+        if (!await showConfirm("삭제한 기본 이미지는 되살릴 수 없습니다.", { title: "'" + image.name + "' 이미지를 삭제할까요?", okText: "삭제", cancelText: "취소", tone: "danger", icon: "trash" })) return;
         removePreviewBackground(image.id);
         if (loadPreviewBackgrounds().some(item => item.id === image.id)) { notify("저장 공간에 접근하지 못해 삭제하지 못했습니다."); return; }
         renderList();

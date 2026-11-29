@@ -2059,7 +2059,15 @@ handleTrustedIpc("clipboard:read-image", async () => {
   if (!png || !png.length || png.length > 40 * 1024 * 1024) return null;
   const size = nativeImage.createFromBuffer(png).getSize();
   const sig = require("node:crypto").createHash("sha1").update(png).digest("hex");
-  return { dataUrl: `data:image/png;base64,${png.toString("base64")}`, width: size.width, height: size.height, sig };
+  // 1.7.3: 5E가 쓴 그림이면(5E 전용 형식이 함께 있음) own — 「밖에서」로 다시 넣지 않는다.
+  const data = typeof clipboard.read === "function" ? await require("./clipboard-write.cjs").readClipData(clipboard) : null;
+  return { dataUrl: `data:image/png;base64,${png.toString("base64")}`, width: size.width, height: size.height, sig, own: !!data, data };
+});
+// 1.7.3 5E 복사: 600 dpi 흰 바탕 PNG(pHYs로 실제 크기) + 5E 전용 형식(객체 원본)을 한 번에 쓴다 → {ok, sig}.
+handleTrustedIpc("clipboard:write-image", async (_event, request) => {
+  const { clipboard, ClipboardItem } = require("electron");
+  try { return await require("./clipboard-write.cjs").writeClipboardImage({ clipboard, ClipboardItem }, request); }
+  catch (error) { return { ok: false, message: error?.message || "클립보드에 쓰지 못했습니다." }; }
 });
 handleTrustedIpc("exampool:evidence", async (_event, request) => require("./exampool-evidence.cjs").search(request && typeof request === "object" ? request : {}));
 handleTrustedIpc("codex:status", async () => { const login = await loginStatus(); return { server: !!server, installed: login.installed !== false, login }; });

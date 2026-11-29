@@ -83,7 +83,7 @@ h.withServer(async origin => {
           state.update(s => { s.objects = [{ id: 'fresh-line', type: 'line', p1: { x: -10, y: -10 }, p2: { x: 10, y: 10 }, strokeWidth: .3, strokeLevel: 0, layerId: 1, order: 0 }]; });
         }, stateUrl);
         await h.crop(fresh);
-        const choice = fresh.getByRole('alertdialog', { name: '한글 문서 선택', exact: true });
+        const choice = fresh.getByRole('alertdialog', { name: '그림을 넣을 한글 문서를 열까요?', exact: true });
         await choice.waitFor({ state: 'visible' });
         await choice.getByRole('button', { name: '취소', exact: true }).click();
         assert.equal(await fresh.locator('#rhwp-exam-workspace').isVisible(), false, 'cancel does not open a document');

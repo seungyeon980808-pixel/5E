@@ -1,4 +1,3 @@
-const { classifyAll } = require('./helpers/workbench-assignment.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -7,6 +6,7 @@ const {chromium,webkit} = require('playwright');
 const h = require('./helpers/rhwp-exam.cjs');
 const {installCropFixture,pointerOnImage} = require('./helpers/crop-loading-fixture.cjs');
 
+// 1.7.3 시안 4장: 작업대가 없어졌다 — 자르기 창의 가선택은 「클립보드에 넣기 ↩」, AI는 지금 보는 그림을 바로 보낸다.
 test('Space advances one ready action per press, while other pages always open a fresh crop', {timeout:120000}, async () => h.withServer(async origin => {
   for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.name()===process.env.BROWSER_ENGINE)) {
     const browser = await engine.launch();
@@ -34,37 +34,32 @@ test('Space advances one ready action per press, while other pages always open a
       }
       await page.keyboard.press('Space');
       await ui.locator('[data-unilib-crop-count]').filter({hasText:'1개'}).waitFor();
-      assert.equal(await ui.locator('[data-unilib-crop-workbench]').getAttribute('aria-keyshortcuts'),'Space');
+      assert.equal(await ui.locator('[data-unilib-crop-picked]').textContent(),'1개 고름');
+      assert.equal(await ui.locator('[data-unilib-crop-drawer]').getAttribute('aria-keyshortcuts'),'Space','자르기를 다 하면 「클립보드에 넣기」가 가선택');
+      assert.equal(await ui.locator('[data-unilib-crop-workbench]').count(),0,'「작업대에 넣기」는 없다');
       await page.keyboard.press('Space');
       await ui.locator('[data-unilib-crop]').waitFor({state:'hidden'});
-      assert.equal(await page.evaluate(()=>window.__acceptedAssets.size),1);
+      assert.equal(await page.evaluate(()=>window.__acceptedAssets.size),0,'클립보드로 넘긴 영역은 크롭 모음에 남지 않는다');
+      await page.waitForFunction(()=>document.querySelector('.unified-library-overlay [data-unilib-status]')?.textContent.includes('클립보드에 1개'));
       await ui.locator('[data-result-id="geometry-book:page:2"]').dblclick();
       await ui.locator('[data-unilib-crop-load-state]').waitFor({state:'hidden'});
       assert.equal(await ui.locator('[data-unilib-crop]').getAttribute('data-pdf-page'),'2');
       assert.equal(await ui.locator('[data-unilib-crop-box]').isVisible(),false);
-      assert.equal(await page.locator('.workbench-assignment').count(),0,'a different source must not be intercepted by old workbench images');
-      assert.equal(await page.evaluate(()=>window.__acceptedAssets.size),1);
+      assert.equal(await page.locator('.workbench-assignment').count(),0,'작업 나누기 창은 열리지 않는다');
       await page.keyboard.press('Escape');
-      await ui.locator('[data-result-id="geometry-book:page:1"]').click();
-      await page.keyboard.press('Space');
-      await ui.locator('[data-unilib-crop-load-state]').waitFor({state:'hidden'});
-      await page.keyboard.press('Space');
       await ui.locator('[data-unilib-crop]').waitFor({state:'hidden'});
-      await page.keyboard.press('Space');
-      const assignment = page.locator('.workbench-assignment');await assignment.waitFor();
-      assert.equal(await assignment.locator('[data-default-kind="image"]').count(),1);
-      assert.equal(await assignment.locator('[data-action="continue"]').isEnabled(),true);
-      await classifyAll(assignment);
-      assert.equal(await assignment.locator('[data-action="continue"]').getAttribute('aria-keyshortcuts'),'Space');
-      if (process.env.EVIDENCE_DIR && engine === chromium) await page.screenshot({path:path.join(process.env.EVIDENCE_DIR,'assignment-ready-1440.png')});
-      await page.keyboard.down('Space');await page.keyboard.down('Space');await page.keyboard.up('Space');
+      // AI: 지금 보는 쪽을 바로 보낸다(작업 나누기 창 없이 한 번).
+      await ui.locator('[data-result-id="geometry-book:page:1"]').click();
+      await ui.locator('[data-unilib-ai]:not([disabled])').waitFor();
+      await ui.locator('[data-unilib-ai]').click();
       await ui.waitFor({state:'hidden'});
+      assert.equal(await page.locator('.workbench-assignment').count(),0);
       assert.equal(await page.evaluate(()=>window.__spaceTransfers),1);
-      assert.equal(await page.evaluate(()=>window.__acceptedAssets.size),0);
+      assert.equal(await page.evaluate(()=>window.__spaceTransfer[0].references.length),1);
       assert.deepEqual(errors,[]);
       if (process.env.EVIDENCE_DIR) {
         fs.mkdirSync(process.env.EVIDENCE_DIR,{recursive:true});
-        fs.writeFileSync(path.join(process.env.EVIDENCE_DIR,`${engine.name()}-space.json`),JSON.stringify({oneTransfer:true,newPageDraftEmpty:true,errors},null,2));
+        fs.writeFileSync(path.join(process.env.EVIDENCE_DIR,`${engine.name()}-space.json`),JSON.stringify({oneTransfer:true,newPageDraftEmpty:true,clipboardPreselected:true,errors},null,2));
       }
     } finally { await browser.close(); }
   }

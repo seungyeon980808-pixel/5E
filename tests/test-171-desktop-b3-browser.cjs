@@ -14,7 +14,7 @@ const evidence = process.env.EVIDENCE_DIR ? path.resolve(process.env.EVIDENCE_DI
 if (evidence) fs.mkdirSync(evidence, { recursive: true });
 const fixture = name => [...fs.readFileSync(path.join(root, 'tests/fixtures/project-launch', name))];
 const shot = (page, name) => evidence ? page.screenshot({ path: path.join(evidence, name) }).catch(() => {}) : null;
-const notice = p => p.locator('.modal-overlay', { hasText: '정식판에서 됩니다' });
+const notice = p => p.locator('.modal-overlay', { hasText: '정식판(Pro)에서 됩니다' });
 const shown = (p, id) => p.evaluate(id => { const el = document.getElementById(id); return !!el && !el.hidden && el.getBoundingClientRect().width > 0; }, id);
 
 async function startWithScreen(browser, origin) {

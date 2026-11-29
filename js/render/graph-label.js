@@ -255,12 +255,16 @@ export function renderGraphLabel(source, opts = {}) {
     // Korean syllables stack upright; a formula run stays intact (fractions/scripts
     // must not be split into individual braces or operators).
     // 11-11: 수식이 없는 글은 영어·숫자도 한 자씩 세워 쓰고, 괄호는 세로쓰기 괄호(︵ ︶)로 바꾼다(평가원 세로 축 이름).
+    const vmap = { '(': '︵', ')': '︶', '[': '﹇', ']': '﹈', '{': '︷', '}': '︸', '〈': '︿', '〉': '﹀', '<': '︿', '>': '﹀' };
     if (!/[\\_^{}]/.test(text)) {
-      const vmap = { '(': '︵', ')': '︶', '[': '﹇', ']': '﹈', '{': '︷', '}': '︸', '〈': '︿', '〉': '﹀', '<': '︿', '>': '﹀' };
       const chars = [...text].filter(ch => ch.trim()).map(ch => vmap[ch] ?? ch);
       return renderGraphLabel(chars.join('\n'), { ...opts, orientation: 'horizontal', upright: true });
     }
-    const tokens = text.split(/([가-힣ᄀ-ᇿ㄰-㆏])/u).map(t => t.trim()).filter(Boolean);
+    // 11-29: 수식을 감싼 괄호 한 쌍((v_0)·[P])은 세로 괄호로 떼고, 안의 수식은 한 덩어리로 둔다.
+    const tokens = text.split(/([가-힣ᄀ-ᇿ㄰-㆏])/u).map(t => t.trim()).filter(Boolean).flatMap(t => {
+      const m = /^([([])([^()[\]]+)([)\]])$/.exec(t);
+      return m && vmap[m[1]] && ((m[1] === '(') === (m[3] === ')')) ? [vmap[m[1]], m[2].trim(), vmap[m[3]]] : [t];
+    });
     return renderGraphLabel(tokens.join('\n'), { ...opts, orientation: 'horizontal' });
   }
   const { x = 0, y = 0, size = 3.5, color = "#000", anchor = "start", vAlign = "baseline", halo = true, upright = false, haloRatio } = opts;

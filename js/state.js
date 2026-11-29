@@ -257,6 +257,16 @@ export function textRunsToText(runs = []) {
 /* ===== TEXT FONT OPTIONS (single source for inspector + font modal) =====
  * `css` is used verbatim as both the SVG <text> font-family AND the editor
  * caret font, so draft and committed text always resolve the same font. */
+// 11-29: 한글 문서에서 자주 쓰는 글꼴. 맨 앞이 원래 이름(저장·한글 파일에 그대로 남음), 뒤는 이 컴퓨터에 없을 때 비슷한 글꼴.
+const HWP_SANS = '"Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+const HWP_SERIF = '"AppleMyungjo", "Noto Serif KR", serif';
+export const HWP_KOREAN_FONTS = [
+  ["굴림", ["Gulim"], HWP_SANS], ["함초롬바탕", ["HCR Batang", "HCRBatang"], HWP_SERIF], ["함초롬돋움", ["HCR Dotum", "HCRDotum"], HWP_SANS],
+  ["한컴바탕", ["Hancom Batang", "HancomBatang"], HWP_SERIF], ["HY신명조", ["HYSinMyeongJo-Medium", "HYSinMyeongJo"], HWP_SERIF],
+  ["맑은 고딕", ["Malgun Gothic"], HWP_SANS], ["바탕", ["Batang"], HWP_SERIF], ["돋움", ["Dotum"], HWP_SANS],
+  ["나눔명조", ["NanumMyeongjo", "Nanum Myeongjo"], HWP_SERIF], ["나눔고딕", ["NanumGothic", "Nanum Gothic"], HWP_SANS],
+].map(([name, aliases, sub]) => ({ name, names: [name, ...aliases], css: [name, ...aliases].map(n => `"${n}"`).join(", ") + ", " + sub }));
+
 export const TEXT_FONTS = [
   // Default: system gothic stack by NAME (no @font-face / no embedding).
   // Windows resolves 돋움; macOS falls back to Apple SD Gothic Neo. Export
@@ -272,6 +282,8 @@ export const TEXT_FONTS = [
   { label: "명조 (serif)",      css: "serif" },
   { label: "sans-serif",       css: "sans-serif" },
   { label: "고정폭 (monospace)", css: "monospace" },
+  // 11-29: 한글 글꼴(굴림·함초롬…) — 인스펙터·5E_hwp 라벨 글꼴 칸에서도 고른다.
+  ...HWP_KOREAN_FONTS.filter(f => f.name !== "맑은 고딕").map(f => ({ label: f.name, css: f.css })),
 ];
 export const DEFAULT_TEXT_FONT = TEXT_FONT_FAMILY;
 // On-screen px the new-text caret/glyph targets; converted to world units at

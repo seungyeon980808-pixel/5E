@@ -738,7 +738,7 @@ function openProject(state, file, { askReplace = true } = {}) {
       // 1.7.1: 문항·시험지(.5e kind 'sheet')는 5E_exam으로 넘긴다 — 5E_exam의 「불러올 내용 확인」 창이 확인을 맡는다.
       if (portable?.kind === 'sheet') {
         if (document.documentElement.dataset.mode === 'lite') {
-          const toPro = await showConfirm("Lite에서는 그림 파일만 열 수 있습니다.\n이 시험지는 Pro에서 열립니다. Pro로 바꾼 뒤 다시 열어 주세요.", { title: "시험지 프로젝트", okText: "Pro로 바꾸기", cancelText: "닫기" });
+          const toPro = await showConfirm("Lite에서는 그림 파일만 열 수 있습니다. 이 시험지는 Pro에서 열립니다.\nPro로 바꾼 뒤 다시 열어 주세요. 지금 작업은 그대로 남습니다.", { title: "Pro로 바꿀까요?", okText: "Pro로 바꾸기", cancelText: "닫기", icon: "swap" });
           if (toPro) document.getElementById('mode-toggle-btn')?.click();
           return;
         }
@@ -748,15 +748,15 @@ function openProject(state, file, { askReplace = true } = {}) {
       if (!png && !executable && (!portable || portable.kind === 'exam')) {
         // Lite는 그림(image)만 연다 — 시험지는 막다른 경고 대신 Pro로 바꾸는 길로 이어 준다(11-14).
         if (document.documentElement.dataset.mode === 'lite') {
-          const toPro = await showConfirm("Lite에서는 그림 파일만 열 수 있습니다.\n이 시험지는 Pro에서 열립니다. Pro로 바꾼 뒤 다시 열어 주세요.", { title: "시험지 프로젝트", okText: "Pro로 바꾸기", cancelText: "닫기" });
+          const toPro = await showConfirm("Lite에서는 그림 파일만 열 수 있습니다. 이 시험지는 Pro에서 열립니다.\nPro로 바꾼 뒤 다시 열어 주세요. 지금 작업은 그대로 남습니다.", { title: "Pro로 바꿀까요?", okText: "Pro로 바꾸기", cancelText: "닫기", icon: "swap" });
           if (toPro) document.getElementById('mode-toggle-btn')?.click();
           return;
         }
         if (!portableProjectIO.openExam) throw new Error('시험지 작업 공간을 준비해주세요.');
         // 시험지 종류 .5e도 그림 프로젝트 열기와 같이 먼저 묻는다 — 묻지 않고 그림 페이지·되돌리기 기록이 통째로 바뀌던 것(H4).
         const okExam = await showConfirm(
-          "이 시험지 프로젝트를 열까요?\n지금 작업은 먼저 자동 저장한 뒤 바꿉니다.",
-          { title: "시험지 프로젝트 열기", okText: "열기", cancelText: "취소" },
+          "지금 작업은 먼저 자동 저장한 뒤 바꿉니다.",
+          { title: "이 시험지 프로젝트를 열까요?", okText: "열기", cancelText: "취소", icon: "folder" },
         );
         if (!okExam) return;
         await portableProjectIO.openExam(new Uint8Array(reader.result));return;
@@ -770,8 +770,8 @@ function openProject(state, file, { askReplace = true } = {}) {
       // 현재 작업 전체가 사라지던 것을 막는다.
       // 11-17 B3: .5e를 두 번 눌러 열 때(설치판 open-file·argv)는 잃을 작업이 없으면 묻지 않는다 — 웹 열기 줄(project-launch.js)과 같게.
       const ok = !askReplace || await showConfirm(
-        "현재 작업을 이 프로젝트 파일로 대체할까요?\n저장하지 않은 현재 작업은 사라집니다.",
-        { title: "프로젝트 열기", okText: "열기", cancelText: "취소" },
+        "지금 작업이 이 파일 내용으로 바뀝니다. 저장하지 않은 지금 작업은 사라집니다.",
+        { title: "이 프로젝트 파일을 열까요?", okText: "열기", cancelText: "취소", tone: "danger", icon: "folder" },
       );
       if (!ok) return;
 

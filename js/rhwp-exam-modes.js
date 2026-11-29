@@ -525,7 +525,7 @@ export function installExamModes(panel, services) {
     if (del) {
       const i = Number(del.dataset.examQdel), q = allQuestionBlocks(bridgeOrThrow().wasm.borrowDocumentHandle())[i];
       void (async () => {
-        if (!q || !await showConfirm(`${q.label} 문항을 통째로 지울까요?\n되돌리기(⌘Z)로 되살릴 수 있습니다.`, { title: '문항 지우기', okText: '지우기', cancelText: '그대로 두기' })) return;
+        if (!q || !await showConfirm('⌘Z로 되살릴 수 있습니다.', { title: `${q.label} 문항을 통째로 지울까요?`, okText: '지우기', cancelText: '그대로 두기', icon: 'trash' })) return;
         await run(async () => { deleteQuestion(bridgeOrThrow(), i); renderOutline(); message(`${q.label} 문항을 지우고 번호를 다시 매겼습니다.`); });
       })();
       return;

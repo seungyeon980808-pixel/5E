@@ -144,13 +144,13 @@ async function run() {
     const modeDialog = page.locator('.mode-switch-dialog [role="alertdialog"]');
     await modeDialog.waitFor();
     report.accessibility.modeDialog = await modeDialog.ariaSnapshot();
-    assert.match(report.accessibility.modeDialog, /^- alertdialog "Lite로 전환":/);
-    assert.match(report.accessibility.modeDialog, /현재 작업을 이어서 사용할까요/);
+    assert.match(report.accessibility.modeDialog, /^- alertdialog "Lite로 바꿀까요\?":/);
+    assert.match(report.accessibility.modeDialog, /지금 작업을 그대로 이어 쓰거나/);
     assert.equal(await modeDialog.getAttribute('aria-labelledby') !== null, true);
     assert.equal(await modeDialog.getAttribute('aria-describedby') !== null, true);
-    assert.equal(await modeDialog.locator('button:focus').count(), 0);
-    await page.keyboard.press('Enter');
-    assert.equal(await modeDialog.isVisible(), true);
+    // 1.7.3 공용 확인 창: 가선택된 「유지하고 전환」에 처음 초점이 있다(Enter로 바로 눌림).
+    assert.equal(await modeDialog.locator('button:focus').textContent(), '유지하고 전환');
+    await page.waitForTimeout(200); // 열린 직후 150ms 안의 Enter·Space는 공용 확인 창이 무시한다.
     await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), '취소');
     await page.keyboard.press('Enter');
@@ -234,12 +234,13 @@ async function run() {
     const keepDialog = page.locator('.mode-switch-dialog [role="alertdialog"]');
     await keepDialog.waitFor();
     const keepSnapshot = await keepDialog.ariaSnapshot();
-    assert.match(keepSnapshot, /^- alertdialog "Pro로 전환":/);
+    assert.match(keepSnapshot, /^- alertdialog "Pro로 바꿀까요\?":/);
     const keepButton = page.getByRole('button', { name: '유지하고 전환', exact: true });
     await page.keyboard.press('Tab');
     await keepButton.focus();
     assert.equal(await keepButton.evaluate(element => element.matches(':focus-visible')), true);
-    assert.equal(await keepButton.evaluate(element => getComputedStyle(element).outlineStyle), 'solid',
+    // 1.7.3 공용 확인 창: 초점·가선택은 외곽선 대신 돌지 않는 얇은 고리(box-shadow) 하나로 보인다.
+    assert.match(await keepButton.evaluate(element => getComputedStyle(element).boxShadow), /rgb\(111, 140, 181\)/,
       'keyboard focus must remain visible before pointer input');
     await page.waitForTimeout(350);
     const keepBox = await keepButton.boundingBox();
@@ -248,8 +249,8 @@ async function run() {
     assert.deepEqual(await keepButton.evaluate(element => ({
       outline: getComputedStyle(element).outlineStyle,
       shadow: getComputedStyle(element).boxShadow,
-    })), { outline: 'none', shadow: 'none' },
-    'pointer pressing a modal action must not retain a keyboard focus ring');
+    })).then(v => ({ outline: v.outline, ring: /0px 0px 0px 2px, rgb\(111, 140, 181\) 0px 0px 0px 3px$/.test(v.shadow) })), { outline: 'none', ring: true },
+    'pointer pressing keeps only the one static preselection ring (no outline)');
     await page.screenshot({ path: path.join(evidenceDir, 'modal-pointer-no-ring.png') });
     await page.mouse.up();
     await page.waitForFunction(() => document.documentElement.dataset.mode === 'pro');

@@ -360,13 +360,19 @@ export function createEditableImageLabelObjects({ labels, placement, candidateSh
 
 // 11-26 길이 표시(시안 v6): 양 끝 점 사이에 캔버스의 「길이 화살표」 선을 긋고, 글자는 가운데에 둔다.
 // 선이 글자보다 넉넉히 길면 글자를 선 가운데에 두고 글자 자리만큼 선을 끊고(dimensionGap), 짧으면 선 바깥 옆으로 비켜 놓는다.
+// 1.7.3(11-29 시안 3장): 길이 표시 칸에서 고른 선 굵기(0.05~1mm)·화살표 머리(작게·보통·크게 = 선 굵기의 4·6·8배)를 따른다.
+export const DIMENSION_HEAD_MULTIPLIERS = Object.freeze({ small: 4, medium: 6, large: 8 });
+export function dimensionDefaultStroke(imageHeight) { return Math.round(Math.min(.2, Math.max(.1, imageHeight * .0012)) * 1000) / 1000; }
 function dimensionObjects(text, label, image, idFactory) {
-  const leaderWidth = Math.round(Math.min(.2, Math.max(.1, image.h * .0012)) * 1000) / 1000;
+  const chosen = Number(label.dimension.stroke);
+  const leaderWidth = Number.isFinite(chosen) && chosen >= .05 && chosen <= 1 ? chosen : dimensionDefaultStroke(image.h);
+  const headMul = DIMENSION_HEAD_MULTIPLIERS[label.dimension.head];
   const a = worldPoint(image, label.dimension.a), b = worldPoint(image, label.dimension.b);
   const line = { id: idFactory(), type: 'line', p1: a, p2: b, rotation: 0, strokeLevel: 0, strokeWidth: leaderWidth,
     lineMode: 'lengthArrow', lineStyle: 'solid', arrowVariant: 'right', dimensionVariant: 'basic', arrowHead: 'none',
     dashLength: 0, dashGap: 0, locked: false, positionLocked: false, groupId: text.groupId || null,
     aiAutoLabel: true, aiDimensionLine: true, aiParentImageId: text.aiParentImageId,
+    ...(headMul ? { arrowLenMul: headMul } : {}),
     ...(text.aiSourceLabelId ? { aiSourceLabelId: text.aiSourceLabelId } : {}),
     ...(text.aiTaskId ? { aiTaskId: text.aiTaskId, aiCandidateId: text.aiCandidateId } : {}) };
   const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1, ux = dx / length, uy = dy / length;

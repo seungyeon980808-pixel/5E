@@ -17,7 +17,12 @@ function cssRule(source, selector) {
 
 function renderTwoModeDialogs() {
   // 1.7.1: 루트 ui-dialogs.js는 import 줄이 여러 개라 전부 걷어낸다.
-  const source = read('js/ui-dialogs.js')
+  // 1.7.3: 창 안쪽은 공용 확인 창(js/confirm-dialog.js)이 만든다 — 같이 읽는다.
+  const confirmSource = read('js/confirm-dialog.js')
+    .replace(/^import[^\n]*\n/gm, '')
+    .replace(/export (function|const) /g, '$1 ')
+    .replace(/import\.meta\.url/g, "'http://127.0.0.1/js/confirm-dialog.js'");
+  const source = confirmSource + '\n' + read('js/ui-dialogs.js')
     .replace(/^import[^\n]*\n/gm, '')
     .replace(/export function /g, 'function ')
     .concat('\n;globalThis.__task10Api = { showModeSwitch };');
@@ -26,10 +31,13 @@ function renderTwoModeDialogs() {
     activeElement: { focus() {} },
     createElement() {
       const buttons = [0, 1, 2].map(index => ({
-        dataset: { i: String(index) },
+        dataset: { i: String(index), role: index === 2 ? 'confirm' : 'secondary' },
+        classList: { add() {}, toggle() {} },
+        isConnected: true,
+        focus() {},
         addEventListener() {},
       }));
-      const dialog = { focus() {} };
+      const dialog = { focus() {}, addEventListener() {}, ownerDocument: null };
       return {
         className: '',
         innerHTML: '',
@@ -40,14 +48,14 @@ function renderTwoModeDialogs() {
           return null;
         },
         querySelectorAll(selector) {
-          return selector === '.modal-btn' ? buttons : [];
+          return selector === '.modal-btn' || selector === '.cd-btn' ? buttons : [];
         },
       };
     },
     body: { appendChild(overlay) { overlays.push(overlay); } },
   };
   // 1.7.1: 루트 ui-dialogs.js가 가져다 쓰는 이스케이프·확인키 함수를 흉내 낸다(동작 검사와 무관).
-  const context = { crypto: globalThis.crypto, document, registerEscapeLayer() {}, console,
+  const context = { crypto: globalThis.crypto, document, registerEscapeLayer() {}, console, URL, performance,
     escapeHtml: value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]),
     consumeConfirmationPress() {} };
   vm.runInNewContext(source, context, { filename: 'js/ui-dialogs.js' });

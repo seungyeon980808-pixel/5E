@@ -204,8 +204,8 @@ function openWindow(entry) {
     // 확인 창은 5E 본 창에 띄운다 — 자식 창에 모달 인프라를 복제하지 않기 위해.
     w.blur(); window.focus();
     // 메모는 문항에 딸려 있으므로 창을 지워도 남는다 — 문구를 그에 맞게 고쳤다.
-    const ok = await showConfirm("이 참고 창을 삭제할까요? 문항별 메모는 그대로 남습니다.",
-      { title: "참고 창 삭제", okText: "삭제", cancelText: "취소" });
+    const ok = await showConfirm("문항별 메모는 그대로 남습니다. 지운 참고 창은 되살릴 수 없습니다.",
+      { title: "이 참고 창을 삭제할까요?", okText: "삭제", cancelText: "취소", tone: "danger", icon: "trash" });
     if (!ok) { w.focus(); return; }
     removeEntry(entry);
   });

@@ -22,7 +22,7 @@ async function origin() {
 }
 
 const visible = (p, id) => p.evaluate(id => { const el = document.getElementById(id); return !!el && !el.hidden && el.getBoundingClientRect().width > 0; }, id);
-const notice = p => p.locator('.modal-overlay', { hasText: '정식판에서 됩니다' });
+const notice = p => p.locator('.modal-overlay', { hasText: '정식판(Pro)에서 됩니다' });
 
 async function liteCase(p, name, dispatch) {
   const accepted = await p.evaluate(dispatch);

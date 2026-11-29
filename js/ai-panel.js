@@ -141,6 +141,7 @@ import {
   resolveImageOutput,
 } from "./ai-output-processing.js?v=1.7.0-four-session-integration";
 import { inspectPngDataUrl, enforcePngAcceptance } from "./ai-png-inspection.js?v=1.7.0-four-session-integration";
+import { attachConfirmKeys, confirmIconHtml, ensureConfirmCss } from './confirm-dialog.js?v=1.7.3-1129';
 import { installCodex, codexInstallState, onCodexInstall, canAutoInstallCodex, INSTALL_STEPS, elapsedText } from "./codex-auto-install.js?v=1.7.0-four-session-integration";
 import {
   enforceKiceImageRunInput,
@@ -168,10 +169,24 @@ const AI_IMPORT_ICONS = {
   file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>',
   clip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4.5" width="12" height="16" rx="2"/><path d="M9.5 4.5V3h5v1.5"/></svg>',
 };
+// 1.7.3(11-29 시안 3장) 출력 줄: 「저장 ⚙ · 클립보드에 복사 · 캔버스에 삽입 · exam/hwp로 보내기」(그래프는 끝에 「편집기로 가져오기」).
+const AI_GEAR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+function setCopyLabel(button) {
+  if (button.dataset.aiCopyLabel === 'clipboard') return;
+  button.dataset.aiCopyLabel = 'clipboard';
+  button.innerHTML = `${AI_IMPORT_ICONS.clip.replace('<svg ', '<svg class="ai-output-icon" ')}<span>클립보드에 복사</span>`;
+}
+// 1.7.3: 공용 클립보드 모듈(js/clip-copy.js)은 쓸 때만 불러온다. 없으면(옛 판) 원래 방식으로 복사한다.
+let aiClipCopyModule = null, aiClipCopyLoading = null;
+function loadAiClipCopy() {
+  if (aiClipCopyModule) return Promise.resolve(aiClipCopyModule);
+  aiClipCopyLoading ||= import('./clip-copy.js?v=1.7.0-four-session-integration').then(module => (aiClipCopyModule = module)).catch(() => { aiClipCopyLoading = null; return null; });
+  return aiClipCopyLoading;
+}
 const AI_IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
 const aiKey = mac => AI_IS_MAC ? mac : mac.replace('⇧⌘', 'Ctrl+Shift+').replace('⌘', 'Ctrl+');
-// 11-11: 빈 칸 불러오기 — 큰 단추는 바로 라이브러리, 옆 ＋는 파일·클립보드
-const aiEmptyImportHtml = () => `<div class="ai-stage-import"><button type="button" class="ai-stage-import-main" data-ai-empty-library title="라이브러리에서 불러오기 (${aiKey('⇧⌘L')})">${AI_IMPORT_ICONS.library}<span>라이브러리에서 불러오기</span></button><button type="button" class="ai-stage-import-more" data-ai-empty-more aria-haspopup="menu" aria-expanded="false" title="다른 곳에서 불러오기" aria-label="다른 곳에서 불러오기">＋</button><div class="ai-stage-import-menu" role="menu" hidden><button type="button" role="menuitem" data-ai-empty-file>${AI_IMPORT_ICONS.file}<span>파일에서 불러오기</span><kbd>${aiKey('⌘O')}</kbd></button><button type="button" role="menuitem" data-ai-empty-paste>${AI_IMPORT_ICONS.clip}<span>클립보드에서</span><kbd>${aiKey('⌘V')}</kbd></button></div></div>`;
+// 1.7.3(11-29 시안 3장): 빈 칸 불러오기 — 같은 크기 세 단추 「라이브러리 · 파일 · 클립보드」(＋ 메뉴 없음). 단축키는 ⌘를 누를 때만 보인다.
+const aiEmptyImportHtml = () => `<div class="ai-stage-import ai-stage-import-three"><button type="button" data-ai-empty-library title="라이브러리에서 불러오기 (${aiKey('⇧⌘L')})">${AI_IMPORT_ICONS.library}<span>라이브러리</span><kbd class="ui-kbd-hint">${aiKey('⇧⌘L')}</kbd></button><button type="button" data-ai-empty-file title="파일에서 불러오기 (${aiKey('⌘O')})">${AI_IMPORT_ICONS.file}<span>파일</span><kbd class="ui-kbd-hint">${aiKey('⌘O')}</kbd></button><button type="button" data-ai-empty-paste title="클립보드에서 붙여 넣기 (${aiKey('⌘V')})">${AI_IMPORT_ICONS.clip}<span>클립보드</span><kbd class="ui-kbd-hint">${aiKey('⌘V')}</kbd></button></div>`;
 export function scopedPngBytes(data) {
   if (!/^data:image\/png;base64,/i.test(data)) throw new Error('원본 PNG만 지원합니다. PNG 형식을 확인하세요.');
   return Uint8Array.from(atob(data.slice(data.indexOf(',') + 1)), c => c.charCodeAt(0));
@@ -631,7 +646,7 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
   };
   const renderEmptySource = (empty) => {
     empty.classList.add('ai-stage-empty');
-    empty.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m5 17 4.5-4.5 3.2 3.2 2-2L19 18"/></svg><strong>작업할 이미지를 추가하세요</strong><span>라이브러리에서 고르거나, 이미지를 끌어놓으세요.</span>' + aiEmptyImportHtml();
+    empty.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m5 17 4.5-4.5 3.2 3.2 2-2L19 18"/></svg><strong>작업할 이미지를 넣으세요</strong><span>끌어다 놓아도 됩니다</span>' + aiEmptyImportHtml();
   };
   renderEmptyResult(previews?.querySelector("[data-ai-empty]"));
   const initialEmptySource = panel.querySelector('[data-ai-reference-empty]');
@@ -2216,8 +2231,10 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     try {
       const source = localEraseController?.getDraft(item)?.data || resolvedSource || await resolveOutputVariant(item);
       if (!current()) return;
-      if (inlineLabelEditor?.activeFor(item) || !display.included || !hasPreviewLabels(item)) {
-        if (inlineLabelEditor?.activeFor(item)) {
+      // 1.7.3: 라벨을 그림 밖으로 옮겨 판이 늘어난 결과는 합성 그림(그림 크기로 잘림) 대신 라벨 편집기의 겹친 그림으로 보인다.
+      const paperGrown = display.included && hasPreviewLabels(item) && plan?.paperGrow === true;
+      if (inlineLabelEditor?.activeFor(item) || !display.included || !hasPreviewLabels(item) || paperGrown) {
+        if (inlineLabelEditor?.activeFor(item) || paperGrown) {
           // Keep the composed preview until its live replacement has both fonts
           // and bitmap ready. The first painted editor frame uses final metrics.
           await inlineLabelEditor.prepare(item);
@@ -2309,7 +2326,7 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     remove.onclick = async () => {
       if (busy) return;
       // 11-11 사용자: 맥 기본 확인창 대신 5E 확인창.
-      if (!await showConfirm(`‘${item.name}’ 이미지를 작업에서 뺄까요? 원본 파일은 지우지 않습니다.`, { title: '이미지 빼기', okText: '빼기', cancelText: '취소' })) return;
+      if (!await showConfirm(`‘${item.name}’ 이미지를 작업에서 뺄까요? 원본 파일은 지우지 않습니다.`, { title: '이미지 빼기', okText: '빼기', cancelText: '취소', tone: 'danger', icon: 'image' })) return;
       if (item.kind === "reference") {
         attachments = attachments.filter((candidate) => candidate !== item);
         referenceComposition = normalizeReferenceComposition(referenceComposition, attachments);
@@ -2399,7 +2416,7 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
         const target=state.get().selectedIds?.length === 1 ? state.get().objects.find(o=>state.get().selectedIds?.includes(o.id)&&o.type==="image"&&!o.editableAssetRegionId&&o.aiTaskId===activeTaskTabId) : null;
         // 11-11: 5E 확인창(비동기) — 예를 누르면 같은 단추 동작을 「확인됨」으로 다시 부른다(검사가 이 본문을 떼어 쓰므로 async로 바꾸지 않음).
         const replaceConfirmed = output.dataset?.replaceConfirmed === 'true'; if (output.dataset) delete output.dataset.replaceConfirmed;
-        if (target && !replaceConfirmed) { void showConfirm(`선택한 페이지 이미지를 이 버전으로 교체할까요? 위치와 크기는 유지하고 기존 자동 라벨은 ${labelCount ? `새 라벨 ${labelCount}개로 교체` : "제거"}합니다. 취소하면 아무것도 변경하지 않습니다.`, { title: '이미지 교체', okText: '교체', cancelText: '취소' }).then(ok => { if (ok) { output.dataset.replaceConfirmed = 'true'; output.onclick(); } }); return; }
+        if (target && !replaceConfirmed) { void showConfirm(`선택한 페이지 이미지를 이 버전으로 교체할까요? 위치와 크기는 유지하고 기존 자동 라벨은 ${labelCount ? `새 라벨 ${labelCount}개로 교체` : "제거"}합니다. 취소하면 아무것도 변경하지 않습니다.`, { title: '이미지 교체', okText: '교체', cancelText: '취소', icon: 'swap' }).then(ok => { if (ok) { output.dataset.replaceConfirmed = 'true'; output.onclick(); } }); return; }
         const replace = Boolean(target);
         const taskId = activeTaskTabId;
         const candidateId = item.id;
@@ -2751,16 +2768,23 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     if (examSend) {
       examSend.disabled = outputBusy || !item;
       const inPlace = hwpInPlaceTargets.has(activeTaskTabId);
+      // 1.7.3(11-29 시안 3장): 「exam/hwp로 보내기」는 5E_exam 문항이나 5E_hwp 그림에서 연 작업일 때만 쓴다.
+      // 아니면 흐리게(aria-disabled) 두고, 누르면 왜 못 쓰는지 말풍선으로 알린다(13-3 「감출 수 없으면 이유를 쓴다」).
+      // 연결은 문서에 실제로 들어간(확정된) 것만 친다 — 보내다 취소한 작업도 examLink를 먼저 받기 때문(작업 목록의 연결 표시와 같은 기준).
+      const examLink = taskTabs.get(activeTaskTabId)?.examLink;
+      const returnable = inPlace || Boolean(examLink && (state.get().pages || []).some(page => page.meta?.examRevisionId
+        && page.meta.examLink?.tabId === examLink.tabId && page.meta.examLink?.assetId === examLink.assetId));
+      if (examSend.getAttribute('aria-disabled') !== String(!returnable)) examSend.setAttribute('aria-disabled',String(!returnable));
       // 11-06: 한글 그림 편집에서 연 작업은 고친 뒤 바로 한글로 — 보내기 단추는 「클립보드로 복사」「한글 파일에 넣기」 두 개만.
       panel.dataset.aiHwpInPlace = String(inPlace);
       // D1: 한글에서 연 AI 창은 전환 줄 없이 제목만 — 「AI 이미지 / AI 그래프 · 한글 n번 그림에서 엶」.
       syncSurfaceTitle();
-      if (copy) copy.textContent = inPlace || conversionKind === 'image-create' ? '클립보드로 복사' : '이미지 복사';
+      if (copy) setCopyLabel(copy);
       const examCardTarget = Boolean(hwpInPlaceTargets.get(activeTaskTabId)?.examCard);
-      examSend.textContent = inPlace ? (examCardTarget ? '문항 카드에 넣기' : '한글 파일에 넣기') : '한글로 보내기';
+      examSend.textContent = inPlace ? (examCardTarget ? '문항 카드에 넣기' : '한글 파일에 넣기') : 'exam/hwp로 보내기';
       // 11-11 사용자: 결과는 저절로 넣지 않고 확인 뒤 직접 누른다 — 그래서 눌러야 할 단추를 눈에 띄게.
       examSend.classList.toggle('is-suggested', inPlace && !!item && !outputBusy);
-      examSend.title = inPlace ? '고른 결과를 한글 시험지의 원래 그림 자리에 같은 폭으로 넣습니다(원래 그림은 「그림으로 되돌리기」로 돌아갈 수 있음).' : '현재 선택한 결과의 영역을 확인해 한글 문서에 넣습니다. 작업별 연결을 보존합니다.';
+      examSend.title = inPlace ? '고른 결과를 한글 시험지의 원래 그림 자리에 같은 폭으로 넣습니다(원래 그림은 「그림으로 되돌리기」로 돌아갈 수 있음).' : returnable ? '현재 선택한 결과를 연결된 5E_exam 문항으로 보냅니다. 작업별 연결을 보존합니다.' : '5E_exam 문항이나 5E_hwp 그림에서 연 작업만 되돌려 보낼 수 있습니다.';
     }
     const scoped = panel.querySelector('[data-ai-scoped-edit-selected]');
     const groups = panel.querySelector('[data-ai-editable-groups]');
@@ -2811,7 +2835,7 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     if (isGraphWorkflow(conversionKind)) {
       if (groups) groups.hidden = true;
       if (scoped) scoped.hidden = true;
-      if (save) { save.hidden = false; save.textContent = 'PNG 저장'; }
+      if (save) { save.hidden = false; save.textContent = '저장'; }
       if (outputNote) {
         outputNote.hidden = true;
         outputNote.textContent = item?.graphResult ? [...summarizeAnalyticGraph(item.graphResult.plan).lines,'더블클릭 또는 「편집기로 가져오기」로 축·곡선·표기를 조정할 수 있습니다.'].join('\n') : '';
@@ -2819,7 +2843,7 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
       }
     } else {
       if (scoped) scoped.hidden = false;
-      if (save) {save.hidden = false;save.textContent = 'PNG 저장';}
+      if (save) {save.hidden = false;save.textContent = '저장';}
     }
     const details=panel.querySelector('[data-ai-output-details]');
     if(details) details.hidden=!isGraphWorkflow(conversionKind) || !item?.graphResult;
@@ -2863,42 +2887,42 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     }
   }
 
-  function scopedDialog(title, detail, { image, content, accept = '확인', defaultAccept = false } = {}) {
+  // 1.7.3(DESIGN 13-3): AI 창 안의 확인 창도 공용 확인 창 모양(css/confirm-dialog.css의 .cd-*)과 키 규칙(attachConfirmKeys)을 쓴다.
+  // 취소 Esc · 실행은 가선택 단추를 Enter로. Delete·⌫를 한 번 더 눌러도 실행하지 않는다. tone:'danger'면 되돌릴 수 없는 일(벽돌색).
+  function scopedDialog(title, detail, { image, content, accept = '확인', defaultAccept = false, tone = 'primary', icon } = {}) {
+    ensureConfirmCss(document);
     return new Promise(resolve => {
+      const danger = tone === 'danger';
       const dialog = document.createElement('dialog');
-      dialog.className = image || content ? 'ai-confirm-dialog ai-confirm-dialog-wide' : 'ai-confirm-dialog';
+      dialog.className = `${image || content ? 'ai-confirm-dialog ai-confirm-dialog-wide cd-wide' : 'ai-confirm-dialog'} cd-dialog`;
       dialog.setAttribute('aria-label', title);
-      const heading = document.createElement('h3'); heading.textContent = title;
-      const text = document.createElement('pre'); text.textContent = detail; text.style.whiteSpace = 'pre-wrap';
-      dialog.style.maxWidth = 'min(900px, 90vw)'; dialog.style.maxHeight = '90vh'; dialog.style.overflow = 'auto';
+      dialog.insertAdjacentHTML('afterbegin', confirmIconHtml(icon || (danger ? 'trash' : 'info'), danger ? 'danger' : 'primary'));
+      const heading = document.createElement('h3'); heading.className = 'cd-title'; heading.textContent = title;
+      const text = document.createElement('p'); text.className = 'cd-message'; text.textContent = detail;
+      if (image || content) { dialog.style.maxWidth = 'min(900px, 90vw)'; dialog.style.maxHeight = '90vh'; dialog.style.overflow = 'auto'; }
       dialog.append(heading, text);
       if (content) dialog.append(content);
       if (image) { const img = document.createElement('img'); img.src = image; img.alt = '미적용 선택 영역 수정 후보'; img.style.maxWidth = '100%'; img.style.maxHeight = '60vh'; dialog.append(img); }
       const cancel = document.createElement('button'); cancel.textContent = '취소'; cancel.type = 'button';
+      cancel.className = 'cd-btn'; cancel.dataset.role = 'cancel'; cancel.setAttribute('aria-keyshortcuts', 'Escape');
       const ok = document.createElement('button'); ok.textContent = accept; ok.type = 'button';
-      let settled = false;
-      const finish = value => { if (settled) return; settled = true; window.removeEventListener('5e:ai-workspace-activate', show); lifecycle.signal.removeEventListener('abort', aborted); batchSignal?.removeEventListener('abort', aborted); content?.dispose?.(); dialog.close(); dialog.remove(); resolve(value); };
+      let settled = false, keys = null;
+      const finish = value => { if (settled) return; settled = true; keys?.dispose(); window.removeEventListener('5e:ai-workspace-activate', show); lifecycle.signal.removeEventListener('abort', aborted); batchSignal?.removeEventListener('abort', aborted); content?.dispose?.(); dialog.close(); dialog.remove(); resolve(value); };
       const batchSignal=batchRun?.context.signal;
       const aborted = () => finish(false);
       const show = () => {
         if (settled || panel.hidden || dialog.open) return;
         dialog.showModal();
-        (defaultAccept ? ok : cancel).focus();
+        keys ||= attachConfirmKeys(dialog, { buttons: () => content ? [...dialog.querySelectorAll('button,input,select,textarea')].filter(control => !control.disabled && control.getClientRects().length) : [cancel, ok], onCancel: () => finish(false), preselected: defaultAccept ? ok : cancel, focusFirst: false });
+        const first = defaultAccept ? ok : cancel;
+        keys.preselect(first); first.focus();
       };
       cancel.onclick = () => finish(false); ok.onclick = () => finish(true);
       dialog.addEventListener('cancel', event => { event.preventDefault(); finish(false); });
-      const actions = document.createElement('div'); actions.className = 'ai-confirm-actions';
-      ok.className = 'ai-confirm-accept'; actions.append(cancel, ok);
+      const actions = document.createElement('div'); actions.className = 'ai-confirm-actions cd-actions';
+      ok.className = `ai-confirm-accept cd-btn ${danger ? 'cd-btn-danger' : 'cd-btn-primary'}`; ok.dataset.role = 'confirm';
+      actions.append(cancel, ok);
       dialog.append(actions);
-      dialog.addEventListener('keydown', event => {
-        if (event.key !== 'Tab') return;
-        const controls=Array.from(dialog.querySelectorAll('button,input,select,textarea,[tabindex]'))
-          .filter(control=>!control.disabled&&control.tabIndex>=0&&control.getClientRects().length);
-        const target = dialogFocusTarget(document.activeElement, controls, event.shiftKey);
-        if (!target) return;
-        event.preventDefault();
-        target.focus();
-      });
       panel.append(dialog);
       window.addEventListener('5e:ai-workspace-activate', show);
       lifecycle.signal.addEventListener('abort', aborted, { once: true });
@@ -2957,8 +2981,8 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     setText('.ai-compare-controls [data-ai-layout-mode="source"]', creation ? refName : '원본');
     setText('.ai-compare-controls [data-ai-layout-mode="result"]', creation ? '결과' : '수정본');
     // 빈 칸 안내는 제목·설명 글만 바꾼다(안의 「이미지 불러오기」 선택 메뉴는 그대로 — 통째로 글을 바꾸면 메뉴가 지워졌다).
-    setText('[data-ai-reference-empty] > strong', creation ? `${refName}(선택 사항 · 최대 ${CREATION_REFERENCE_LIMIT}개)` : '작업할 이미지를 추가하세요');
-    setText('[data-ai-reference-empty] > span', creation ? '모양·배치·화풍을 참고합니다. 그대로 베끼지 않고, 오른쪽 설명이 우선합니다.' : '라이브러리에서 고르거나, 이미지를 끌어놓으세요.');
+    setText('[data-ai-reference-empty] > strong', creation ? `${refName}(선택 사항 · 최대 ${CREATION_REFERENCE_LIMIT}개)` : '작업할 이미지를 넣으세요');
+    setText('[data-ai-reference-empty] > span', creation ? '모양·배치·화풍을 참고합니다. 그대로 베끼지 않고, 오른쪽 설명이 우선합니다.' : '끌어다 놓아도 됩니다');
     const refSummary = panel.querySelector('.ai-reference-section > summary')?.firstChild; if (refSummary?.nodeType === 3) refSummary.nodeValue = creation ? `${refName} ` : '원본 이미지 ';
     const addLabel = panel.querySelector('[data-ai-source-menu-trigger] .ds-glyph-plus')?.nextSibling; if (addLabel?.nodeType === 3) addLabel.nodeValue = creation ? ` ${refName} 추가 ` : ' 소스 추가 ';
     const processing = panel.querySelector('[data-ai-output-processing]'); if (processing) processing.hidden = graph || conversionKind === 'image-create';
@@ -3644,7 +3668,7 @@ ${chatText}` : ''}`;
           }).join('\n');
           return scopedDialog('수치 검증 미달',
             measurements+'\n이 후보는 적용할 수 없습니다. 측정 오차를 해당 박스 코멘트에 추가해 같은 깨끗한 원본에서 한 번만 교정합니다.',
-            {content:comparison,accept:'오차로 한 번 교정'});
+            {content:comparison,accept:'오차로 한 번 교정',icon:'warn'});
         } : undefined,
         review: async proposal => {
           requestPhase('confirmation-wait');
@@ -3703,7 +3727,7 @@ ${chatText}` : ''}`;
         const comparison=last?.finalPng?await createScopedEditComparison(originalPng,scopedPngBytes(last.finalPng)):null;
         await scopedDialog('수치 검증 미통과 · 적용 차단',
           '대상 전체를 확실하게 측정하지 못했거나 수치 기준을 충족하지 않았습니다. 원본과 실패 기록을 유지하며 추가 자동 요청은 하지 않습니다.',
-          {content:comparison,accept:'닫기'});
+          {content:comparison,accept:'닫기',icon:'warn'});
       }
       if (epoch === currentRequestEpoch) {
         requestPhase(cancelled ? 'cancelled' : 'failed');
@@ -7919,7 +7943,7 @@ ${chatText}` : ''}`;
   newButton.onclick = async () => {
     if (busy) { setStatus('작업 취소가 완료된 뒤 초기화해 주세요.', 'warn'); return; }
     const taskId = activeTaskTabId;
-    if (!await scopedDialog('현재 작업 초기화', '이 작업의 이미지와 대화를 비웁니다. 다른 작업과 원본 파일은 유지됩니다.', {accept: '초기화'})) return;
+    if (!await scopedDialog('현재 작업 초기화', '이 작업의 이미지와 대화를 비웁니다. 다른 작업과 원본 파일은 유지됩니다.', {accept: '초기화', tone: 'danger', icon: 'restore'})) return;
     if (busy || activeTaskTabId !== taskId) return;
     const tab = taskTabs.get(taskId);
     Object.assign(tab, {workState:"idle", attachments:[], generated:[], conversationMessages:[], uiMessages:[], input:'', conversationId:null, selectedCandidateId:null, generationTiming:null});
@@ -8117,7 +8141,7 @@ ${chatText}` : ''}`;
     if (busy) return;
     if (target.matches('[data-ai-empty-library]')) openLibraryImport(target);
     else if (target.matches('[data-ai-empty-file]')) { if (!file.disabled) file.click(); }
-    else if (target.matches('[data-ai-empty-paste]')) void pickFromClipboard();
+    else if (target.matches('[data-ai-empty-paste]')) void importFromClipboardButton();
   });
   document.addEventListener('keydown', event => {
     if (panel.hidden || busy || !(event.metaKey || event.ctrlKey) || event.altKey) return;
@@ -8214,7 +8238,7 @@ ${chatText}` : ''}`;
     if (panel.dataset.aiSharingMode !== 'view') void selectCollection?.();
   }, { signal: lifecycle.signal });
   tabClearButton?.addEventListener('click', async () => {
-    const confirm = count => scopedDialog('선택 작업 삭제', `선택한 ${count}개 작업을 삭제할까요? 원본 파일은 삭제하지 않습니다.`, { accept: `${count}개 삭제`, defaultAccept: true });
+    const confirm = count => scopedDialog(`작업 ${count}개를 삭제할까요?`, '원본 파일은 지우지 않습니다. 지운 작업은 되돌릴 수 없습니다.', { accept: '삭제', defaultAccept: true, tone: 'danger', icon: 'trash' });
     const result = await (clearCollection ? clearCollection(confirm) : clearTasks(confirm, []));
     if (!result?.confirmed) return;
     setStatus(result.retainedIds.length
@@ -8790,6 +8814,25 @@ ${chatText}` : ''}`;
   panel.querySelector("[data-ai-close]").addEventListener("click", close);
   panel.addEventListener("mousedown", (event) => { if (event.target === panel) close(); });
   // 11-14 5E 클립보드: 「클립보드에서」는 5E 클립보드를 고르기 모드로 연다(밖에서 캡처한 그림도 거기 맨 위에 있음). 고른 그림들이 원본이 된다.
+  // 1.7.3 빈 칸 「클립보드」: 맥(OS) 클립보드에 그림이 있으면 바로 넣고, 없으면 5E 클립보드 띠를 연다.
+  const importFromClipboardButton = async () => {
+    if (disposed || busy || preflightRun || panel.dataset.aiSharingMode === 'view') return;
+    const owner = captureSourceRead();
+    let result = null;
+    try { result = await readAiClipboardImage(null, {readNative: desktop?.readClipboardImage}); } catch { result = null; }
+    if (!sourceReadCurrent(owner)) return;
+    if (result?.blob || result?.dataUrl) {
+      const data = result.dataUrl || await blobToDataUrl(result.blob);
+      if (!sourceReadCurrent(owner)) return;
+      addReferencesAsTasks([{ data, name: result.blob?.name || '클립보드 이미지', sourceKind: 'clipboard' }]);
+      setStatus('클립보드의 그림으로 작업을 준비했습니다.', 'ok');
+      return;
+    }
+    const clip = await loadAiClipCopy();
+    if (typeof clip?.openClipboardStrip === 'function' && clip.openClipboardStrip({ context:'ai' }) !== false) return;
+    if (window.fiveEClipboard?.pick) { void pickFromClipboard(); return; }
+    setStatus('클립보드에 그림이 없습니다. 그림을 복사한 뒤 다시 누르세요.', 'warn');
+  };
   const pickFromClipboard = async () => {
     if (disposed || busy || preflightRun || panel.dataset.aiSharingMode === 'view') return;
     const clip = window.fiveEClipboard;
@@ -9002,7 +9045,7 @@ ${chatText}` : ''}`;
       panel.dispatchEvent(new CustomEvent('5e:ai-candidate-select', { detail: { candidateId: copy.id } }));
       captureActiveTaskTab(); persistTasks(); setStatus(`「${copy.name}」을 새 판으로 만들었습니다.`, 'ok');
     } else if (action === 'delete') {
-      if (!await showConfirm(`‘${item.name}’ 판을 지울까요? 되돌릴 수 없습니다.`, { title:'판 지우기', okText:'지우기', cancelText:'취소' })) return;
+      if (!await showConfirm(`‘${item.name}’ 판을 지울까요? 되돌릴 수 없습니다.`, { title:'판 지우기', okText:'지우기', cancelText:'취소', tone:'danger', icon:'trash' })) return;
       if (busy || !generatedImages.includes(item)) return;
       if (automaticSeparationRun?.item === item) abortAutomaticSeparation('result-removed');
       const parentId = item.scopedEditHistory?.[0]?.parentCandidateId;
@@ -9092,34 +9135,72 @@ ${chatText}` : ''}`;
   syncSelectedOutputActions();
   const outputActions = panel.querySelector('.ai-output-actions');
   const copySelected = document.createElement('button'); copySelected.type = 'button';
-  copySelected.dataset.aiCopySelected = ''; copySelected.textContent = '이미지 복사'; copySelected.disabled = true;
+  copySelected.dataset.aiCopySelected = ''; setCopyLabel(copySelected); copySelected.disabled = true;
   const hwpSelected = panel.querySelector('[data-ai-exam-send]') || document.createElement('button');
   hwpSelected.type = 'button'; hwpSelected.dataset.aiExamSend = '';
-  hwpSelected.textContent = '한글로 보내기'; hwpSelected.className = '';
-  hwpSelected.title = '현재 이미지와 라벨을 한글 문서의 조판 작업으로 보냅니다.';
-  // 11-26 시안 v6: PNG 저장 옆 ▾ — 저장 위치(폴더) 연결·해제. 폴더 연결을 못 하는 브라우저에서는 숨긴다.
-  // 버튼 목록(.ai-output-actions > button)은 바꾸지 않게 ▾는 span 역할 단추로 둔다.
-  const saveWhere = document.createElement('span'); saveWhere.setAttribute('role','button'); saveWhere.tabIndex = 0; saveWhere.className = 'ai-save-where';
-  saveWhere.dataset.aiSaveWhere = ''; saveWhere.setAttribute('aria-haspopup','menu'); saveWhere.setAttribute('aria-label','PNG 저장 위치');
-  saveWhere.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
-  saveWhere.hidden = !FS_DIR_SUPPORTED;
+  hwpSelected.textContent = 'exam/hwp로 보내기'; hwpSelected.className = '';
+  hwpSelected.title = '5E_exam 문항이나 5E_hwp 그림에서 연 작업만 되돌려 보낼 수 있습니다.';
+  // 1.7.3(11-29 시안 3장): 「저장」 글자 바로 옆 작은 ⚙ — 저장 위치(폴더) 연결·해제. 폴더 연결을 못 하는 브라우저(Safari 웹)에서는
+  // 메뉴에 「내려받기 폴더」만 보이고 이유를 한 줄 적는다(단추가 있다 없다 하지 않게).
+  // 버튼 목록(.ai-output-actions > button)은 바꾸지 않게 ⚙는 span 역할 단추로 둔다.
+  const saveWhere = document.createElement('span'); saveWhere.setAttribute('role','button'); saveWhere.tabIndex = 0; saveWhere.className = 'ai-save-where ai-save-where-gear';
+  saveWhere.dataset.aiSaveWhere = ''; saveWhere.setAttribute('aria-haspopup','menu'); saveWhere.setAttribute('aria-expanded','false'); saveWhere.setAttribute('aria-label','저장 위치');
+  saveWhere.innerHTML = AI_GEAR_ICON;
   const saveWhereMenu = document.createElement('div'); saveWhereMenu.className = 'ai-save-where-menu'; saveWhereMenu.setAttribute('role','menu'); saveWhereMenu.hidden = true;
   const syncSaveWhere = () => {
     const name = currentDirName();
-    saveWhere.dataset.tip = name ? `PNG 저장 위치: ${name}` : 'PNG 저장 위치: 내려받기 폴더';
-    saveWhereMenu.innerHTML = `<p>${name ? `저장 위치: <b></b>` : '저장 위치: 내려받기 폴더'}</p><button type="button" role="menuitem" data-ai-save-where-pick>${name ? '다른 폴더 고르기…' : '저장 폴더 연결…'}</button>${name ? '<button type="button" role="menuitem" data-ai-save-where-clear>연결 해제(내려받기로)</button>' : ''}`;
+    saveWhere.dataset.tip = name ? `저장 위치: ${name}` : '저장 위치: 내려받기 폴더';
+    saveWhereMenu.innerHTML = `<p>저장 위치</p><button type="button" role="menuitemradio" aria-checked="${!name}" data-ai-save-where-${name ? 'clear' : 'current'}><i aria-hidden="true">${name ? '' : '✓'}</i>내려받기 폴더</button>${name ? `<button type="button" role="menuitemradio" aria-checked="true" data-ai-save-where-current><i aria-hidden="true">✓</i><b></b></button>` : ''}<hr>${FS_DIR_SUPPORTED ? `<button type="button" role="menuitem" data-ai-save-where-pick><i aria-hidden="true"></i>${name ? '다른 폴더 고르기…' : '저장 폴더 연결…'}</button>` : '<p class="ai-save-where-note">이 브라우저에서는 내려받기 폴더에만 저장합니다.</p>'}`;
     if (name) saveWhereMenu.querySelector('b').textContent = name;
   };
-  saveWhere.addEventListener('click', event => { event.stopPropagation(); syncSaveWhere(); saveWhereMenu.hidden = !saveWhereMenu.hidden; }, { signal:lifecycle.signal });
+  const toggleSaveWhere = open => { saveWhereMenu.hidden = !open; saveWhere.classList.toggle('is-open',open); saveWhere.setAttribute('aria-expanded',String(open)); if (open) placeSaveWhereMenu(); };
+  saveWhere.addEventListener('click', event => { event.stopPropagation(); syncSaveWhere(); toggleSaveWhere(saveWhereMenu.hidden); }, { signal:lifecycle.signal });
   saveWhere.addEventListener('keydown', event => { if (['Enter',' '].includes(event.key)) { event.preventDefault(); saveWhere.click(); } }, { signal:lifecycle.signal });
   saveWhereMenu.addEventListener('click', async event => {
-    if (event.target.closest('[data-ai-save-where-pick]')) { saveWhereMenu.hidden = true; if (await pickDir()) setStatus(`이제 PNG를 「${currentDirName()}」 폴더에 저장합니다.`, 'ok'); syncSaveWhere(); }
-    else if (event.target.closest('[data-ai-save-where-clear]')) { saveWhereMenu.hidden = true; await clearDir(); setStatus('PNG를 내려받기 폴더로 저장합니다.', 'ok'); syncSaveWhere(); }
+    if (event.target.closest('[data-ai-save-where-pick]')) { toggleSaveWhere(false); if (await pickDir()) setStatus(`이제 PNG를 「${currentDirName()}」 폴더에 저장합니다.`, 'ok'); syncSaveWhere(); }
+    else if (event.target.closest('[data-ai-save-where-clear]')) { toggleSaveWhere(false); await clearDir(); setStatus('PNG를 내려받기 폴더로 저장합니다.', 'ok'); syncSaveWhere(); }
+    else if (event.target.closest('[data-ai-save-where-current]')) toggleSaveWhere(false);
   }, { signal:lifecycle.signal });
-  document.addEventListener('pointerdown', event => { if (!saveWhereMenu.hidden && !saveWhereMenu.contains(event.target) && event.target !== saveWhere) saveWhereMenu.hidden = true; }, { capture:true, signal:lifecycle.signal });
-  if (FS_DIR_SUPPORTED) void loadSavedDir().then(syncSaveWhere);
+  document.addEventListener('pointerdown', event => { if (!saveWhereMenu.hidden && !saveWhereMenu.contains(event.target) && !saveWhere.contains(event.target)) toggleSaveWhere(false); }, { capture:true, signal:lifecycle.signal });
+  if (FS_DIR_SUPPORTED) void loadSavedDir().then(syncSaveWhere); else syncSaveWhere();
   outputActions?.replaceChildren(panel.querySelector('[data-ai-save-selected]'),saveWhere,saveWhereMenu,copySelected,
     panel.querySelector('[data-ai-insert-selected]'),hwpSelected);
+  // ⚙는 「저장」 글자 바로 오른쪽에 둔다(단추 칸은 넓고 글자는 가운데라 글자 폭을 재어 놓는다). 크기가 바뀔 때만 다시 잰다.
+  function placeSaveWhere() {
+    const save = panel.querySelector('[data-ai-save-selected]');
+    if (!outputActions || !save || saveWhere.hidden || !save.isConnected || save.hidden) return;
+    const range = document.createRange(); range.selectNodeContents(save);
+    const text = range.getBoundingClientRect(), box = outputActions.getBoundingClientRect();
+    if (!text.width || !box.width) return;
+    const left = `${Math.round(text.right - box.left + 6)}px`;
+    if (saveWhere.style.left !== left) saveWhere.style.left = left;
+  }
+  function placeSaveWhereMenu() {
+    const box = outputActions?.getBoundingClientRect(), gear = saveWhere.getBoundingClientRect();
+    if (box?.width) saveWhereMenu.style.left = `${Math.max(0, Math.round(gear.left - box.left - 8))}px`;
+  }
+  if (typeof ResizeObserver === 'function' && outputActions) {
+    const observer = new ResizeObserver(() => placeSaveWhere()); observer.observe(outputActions);
+    lifecycle.signal.addEventListener('abort', () => observer.disconnect(), { once:true });
+  }
+  // 「exam/hwp로 보내기」를 쓸 수 없을 때 누르면 앱 판 모양 말풍선으로 이유를 4초 보인다.
+  let examBubble = null, examBubbleTimer = 0;
+  const hideExamBubble = () => { clearTimeout(examBubbleTimer); examBubble?.remove(); examBubble = null; };
+  const showExamBubble = anchor => {
+    hideExamBubble();
+    examBubble = document.createElement('div'); examBubble.className = 'ai-output-bubble'; examBubble.setAttribute('role','status');
+    examBubble.innerHTML = `이 결과는 5E_exam 문항이나 5E_hwp 그림에서 AI를 연 것이 아니라 되돌려 보낼 곳이 없습니다. 클립보드에 복사(<kbd>${aiKey('⌘C')}</kbd>)해서 원하는 곳에 붙여 넣으세요.`;
+    panel.append(examBubble);
+    const r = anchor.getBoundingClientRect(), width = examBubble.offsetWidth, cx = r.left + r.width/2;
+    const left = Math.max(8, Math.min(cx - width/2, window.innerWidth - width - 12));
+    examBubble.style.left = `${left}px`; examBubble.style.top = `${Math.max(8, r.top - examBubble.offsetHeight - 10)}px`;
+    examBubble.style.setProperty('--tail', `${cx - left}px`);
+    examBubbleTimer = setTimeout(hideExamBubble, 4000);
+  };
+  lifecycle.signal.addEventListener('abort', hideExamBubble, { once:true });
+  // 공용 클립보드 모듈은 단추에 손이 갈 때 미리 불러 둔다 — Safari는 누르는 순간 안에 복사를 시작해야 한다.
+  copySelected.addEventListener('pointerenter', () => void loadAiClipCopy(), { signal:lifecycle.signal });
+  copySelected.addEventListener('focus', () => void loadAiClipCopy(), { signal:lifecycle.signal });
   const moreOutputs = document.createElement('details'); moreOutputs.className = 'ai-output-more';
   moreOutputs.innerHTML = '<summary>결과 다듬기</summary>';// 11-14(시안 review-1114 2-5): 출력이 아니라 결과를 다듬는 도구들
   moreOutputs.append(editableGroups,separatedRecovery,outputDetails,selectedOutputNote);
@@ -9177,6 +9258,28 @@ ${chatText}` : ''}`;
       return value;
     });
     blob.catch(() => {});
+    // 1.7.3: 공용 클립보드(js/clip-copy.js copyToClipboard)가 있으면 그것으로 — 맥 클립보드·5E 클립보드에 한 번에 넣는다.
+    // 그래프 결과는 그래프 객체도 같이 넣는다(캔버스에 꺼내면 고칠 수 있는 그래프). 모듈이 없으면 아래 원래 방식.
+    // (typeof로 먼저 묻는 것은 이 처리만 떼어 검사하는 단위 검사에서도 이름이 없다고 멈추지 않게 하려는 것이다.)
+    const shared = typeof aiClipCopyModule !== 'undefined' && typeof aiClipCopyModule?.copyToClipboard === 'function' ? aiClipCopyModule.copyToClipboard : null;
+    if (shared) {
+      const objects = item.graphResult?.objects?.length ? structuredClone(item.graphResult.objects) : undefined;
+      const sourceRect = item.card?.querySelector('.ai-preview-stage > img')?.getBoundingClientRect?.();
+      void (async () => {
+        try {
+          const result = await shared({ blob, ...(objects ? { objects } : {}), ...(sourceRect?.width ? { sourceRect } : {}),
+            name: item.name || 'AI 결과', kind: objects ? 'graph' : 'img', from: isGraphWorkflow(conversionKind) ? 'AI 그래프' : 'AI 이미지' });
+          if (result && (result.ok === false || result.error)) throw new Error(result.error?.message || result.error || result.message || '복사하지 못했습니다.');
+          if (output.isCurrent()) setStatus('현재 보이는 이미지와 라벨을 복사했습니다 · 5E 클립보드에도 넣었습니다.','ok');
+        } catch (error) {
+          if (output.isCurrent()) setStatus(`이미지 복사 실패: ${error?.message || error} 저장을 사용할 수 있습니다.`,'error');
+        } finally {
+          delete copySelected.dataset.copyPending;
+          if (!disposed) syncSelectedOutputActions();
+        }
+      })();
+      return;
+    }
     void (async () => {
       try {
         await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
@@ -9249,7 +9352,7 @@ ${chatText}` : ''}`;
   });
   // 11-11: 그래프 결과도 편집기를 거치지 않고 바로 캔버스에 넣는 단추(사용자 「그래프에 캔버스로 내보내기가 없다」).
   const graphCanvasButton = (panel.ownerDocument || globalThis.document)?.createElement?.('button') || { dataset: {}, addEventListener() {}, set hidden(v) {}, set disabled(v) {} };
-  graphCanvasButton.type = 'button'; graphCanvasButton.dataset.aiGraphCanvas = ''; graphCanvasButton.textContent = '캔버스에 넣기';
+  graphCanvasButton.type = 'button'; graphCanvasButton.dataset.aiGraphCanvas = ''; graphCanvasButton.textContent = '캔버스에 삽입';
   graphCanvasButton.title = '그래프를 편집 가능한 그래프 객체로 캔버스에 바로 넣습니다.';
   try { panel.querySelector('[data-ai-insert-selected]')?.after?.(graphCanvasButton); } catch {}
   const syncGraphCanvasButton = () => { const item = selectedOutputItem(); const hide = !isGraphWorkflow(conversionKind), off = busy || !item?.graphResult; if (graphCanvasButton.hidden !== hide) graphCanvasButton.hidden = hide; if (graphCanvasButton.disabled !== off) graphCanvasButton.disabled = off; };
@@ -9265,9 +9368,10 @@ ${chatText}` : ''}`;
   try { syncGraphCanvasButton(); } catch {}
   // 11-11: 라이브러리에서 그래프로 바로 보낼 때처럼 다른 길로 작업 종류가 바뀌어도 제목(AI 이미지/AI 그래프)을 늘 다시 맞춘다.
   if (typeof MutationObserver === 'function' && panel?.nodeType === 1) new MutationObserver(() => { try { syncSurfaceTitle(); } catch {} }).observe(panel, { attributes: true, attributeFilter: ['data-ai-workflow', 'hidden'] });
-  panel.querySelector('[data-ai-exam-send]')?.addEventListener('click', () => {
+  panel.querySelector('[data-ai-exam-send]')?.addEventListener('click', event => {
     const item = selectedOutputItem();
     if (busy || !item) return;
+    if (event.currentTarget.getAttribute('aria-disabled') === 'true') { showExamBubble(event.currentTarget); return; }
     const target = hwpInPlaceTargets.get(activeTaskTabId);
     if (target) {
       // 한글 그림 편집 창에서 연 작업: 5E_image를 거치지 않고 그 그림 자리로 바로 바꿔 넣는다.
@@ -9570,8 +9674,8 @@ ${chatText}` : ''}`;
     // 먹통 고침(11-21): 지금 보고 있는 작업은 돌고 있어도 멈추고 지울 수 있게 한다(막다른 「취소된 뒤 삭제」 안내 대신).
     const stopFirst = running() && id === activeTaskTabId;
     if (running() && !stopFirst) { setStatus('변환이 끝나거나 취소된 뒤 삭제해 주세요.', 'warn'); return; }
-    const message = stopFirst ? `‘${tab.title}’ 작업이 아직 진행 중입니다. 멈추고 삭제할까요? 원본 파일은 삭제하지 않습니다.` : `‘${tab.title}’ 작업을 삭제할까요? 원본 파일은 삭제하지 않습니다.`;
-    if (!await scopedDialog('작업 삭제', message, {accept: stopFirst ? '멈추고 삭제' : '작업 삭제', defaultAccept: true})) return;
+    const message = stopFirst ? '아직 진행 중입니다. 멈추고 삭제합니다. 원본 파일은 지우지 않습니다. 지운 작업은 되돌릴 수 없습니다.' : '원본 파일은 지우지 않습니다. 지운 작업은 되돌릴 수 없습니다.';
+    if (!await scopedDialog(`‘${tab.title}’ 작업을 삭제할까요?`, message, {accept: stopFirst ? '멈추고 삭제' : '삭제', defaultAccept: true, tone: 'danger', icon: 'trash'})) return;
     if (taskTabs.get(id) !== tab) return;
     if (stopFirst && running()) await interruptCurrentTask();
     if (running()) { setStatus('작업을 멈추지 못해 삭제하지 않았습니다. 잠시 뒤 다시 눌러 주세요.', 'warn'); return; }

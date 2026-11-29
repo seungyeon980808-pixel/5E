@@ -56,8 +56,8 @@ export function requirePro(what = "이 기능") {
   if (_proNotice) return _proNotice;
   _proNotice = (async () => {
     try {
-      const go = await showConfirm(`${what}은(는) 정식판(Pro)에서 됩니다.\nLite는 그림 그리기와 라이브러리만 씁니다. Pro로 바꾸면 하던 일을 이어서 합니다.`,
-        { title: "정식판에서 됩니다", okText: "Pro로 바꾸기", cancelText: "닫기" });
+      const go = await showConfirm(`${what}은(는) 정식판(Pro)에서 됩니다. Lite는 그림 그리기와 라이브러리만 씁니다.\nPro로 바꾸면 하던 일을 그대로 이어서 합니다.`,
+        { title: "Pro로 바꿀까요?", okText: "Pro로 바꾸기", cancelText: "닫기", icon: "swap" });
       if (!go || !_switchMode) return false;
       return (await _switchMode()) === "pro";
     } finally { _proNotice = null; }

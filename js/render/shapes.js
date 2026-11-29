@@ -463,8 +463,11 @@ function renderLine(obj) {
       g.appendChild(label);
     }
   } else if (lineStyle === "lengthArrow") {
-    g.appendChild(makeArrowHead(obj.p2.x, obj.p2.y, nx, ny, sw, color, LINE_ARROW_OPTS));
-    g.appendChild(makeArrowHead(obj.p1.x, obj.p1.y, -nx, -ny, sw, color, LINE_ARROW_OPTS));
+    // 1.7.3: AI 창 길이 표시의 화살표 머리 크기(선 굵기의 배수, arrowLenMul). 없으면 예전 그대로.
+    const headOpts = Number.isFinite(obj.arrowLenMul) && obj.arrowLenMul > 0
+      ? { ...LINE_ARROW_OPTS, lenMul: obj.arrowLenMul, widthMul: obj.arrowLenMul * 0.4 } : LINE_ARROW_OPTS;
+    g.appendChild(makeArrowHead(obj.p2.x, obj.p2.y, nx, ny, sw, color, headOpts));
+    g.appendChild(makeArrowHead(obj.p1.x, obj.p1.y, -nx, -ny, sw, color, headOpts));
 
     const dimensionVariant = ["basic", "rightBar", "leftBar", "bothBars"].includes(obj.dimensionVariant)
       ? obj.dimensionVariant

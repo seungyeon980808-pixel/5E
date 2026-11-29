@@ -239,7 +239,7 @@ test('inline labels and erasing share draft history; visible PNG and native outp
   const change=async(key,value)=>{await field(key).fill(value);await field(key).blur();await ready();};
   const select=async(key,value)=>{await field(key).selectOption(value);await ready();};
   assert.equal(await panel.locator('[data-ai-insert-selected]').isEnabled(),true,'automatic QA does not prevent the user from adopting a result');
-  assert.deepEqual(await panel.locator('.ai-output-actions :is([data-ai-save-selected],[data-ai-copy-selected],[data-ai-insert-selected],[data-ai-exam-send]):not([hidden])').allTextContents(),['PNG 저장','이미지 복사','캔버스에 삽입','한글로 보내기']);
+  assert.deepEqual(await panel.locator('.ai-output-actions :is([data-ai-save-selected],[data-ai-copy-selected],[data-ai-insert-selected],[data-ai-exam-send]):not([hidden])').allTextContents(),['저장','클립보드에 복사','캔버스에 삽입','exam/hwp로 보내기']);
   assert.equal(await panel.locator('.ai-generated-card [data-action="canvas-output"]').first().isVisible(),false);
   assert.equal(await panel.locator('.ai-output-more .ai-task-export-controls').isVisible(),false);
   await toolClick(panel,'[data-ai-label-edit]');await ready();

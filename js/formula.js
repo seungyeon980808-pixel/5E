@@ -29,6 +29,12 @@ import {
   resolveTextLetterSpacing,
   isEquationFontFamily,
 } from "./state.js?v=1.7.0-four-session-integration";
+import { needsGrammar, toFormulaSource, SLOT } from "./eq/label-grammar.js?v=1.7.3-1129";
+
+// 11-29: 못 읽은 낱말 형광펜 색(물 빠진 색). 입력칸·미리보기·알림 줄이 같은 순서로 쓴다.
+export const MARK_COLORS = ["#ecd68f", "#e9b7cb", "#b9d4a6", "#b3c8e3", "#d0c0e6"];
+// 11-29: 한글 수식 낱말(over·root·sup·deg…)이 섞인 원문은 그리기 전에 묶음 문법으로 바꾼다.
+function prepSource(source) { const s = String(source ?? ""); return needsGrammar(s) ? toFormulaSource(s).source : s; }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 // Glyph + rule ink. Mirrors renderText(), which always paints #0d1117 (text has
@@ -74,13 +80,15 @@ const SYMBOLS = {
   approx: "≈", equiv: "≡", propto: "∝", sim: "∼",
   infty: "∞", partial: "∂", nabla: "∇", cdots: "⋯", ldots: "…",
   angle: "∠", perp: "⊥", parallel: "∥", circ: "∘", pm2: "±",
+  // 11-29: 가역 반응·각도·짝 없는 괄호 글자
+  rightleftharpoons: "⇌", degree: "°", therefore: "∴", because: "∵", hbar: "ħ", prime: "′", lbrace: "{", rbrace: "}",
 };
 
 // 11-14: 수식 간격은 친 띄어쓰기가 아니라 수식 규칙으로 — 함수 이름(sin…) 뒤는 좁게(0.17em),
 // 이항 기호(+ − × = ± · → < > ≤ ≥ ÷) 둘레는 같은 너비(0.22em, 등호·화살표 0.28em). 기호 옆 띄어쓰기는 지운다.
 // 맨 앞이나 여는 괄호·다른 기호 바로 뒤의 + −는 부호라 띄우지 않는다. 그 밖의 띄어쓰기(0.5 m 같은 단위 앞)는 그대로.
 const BIN_OPS = new Set(["+", "−", "-", "×", "±", "∓", "·", "÷"]);
-const REL_OPS = new Set(["=", "≠", "≈", "<", ">", "≤", "≥", "→", "←", "⇒", "∝"]);
+const REL_OPS = new Set(["=", "≠", "≈", "<", ">", "≤", "≥", "→", "←", "⇒", "∝", "⇌", "⇔", "↔", "≡"]);
 function tidySpacing(items) {
   const isSpace = n => n && n.type === "text" && /^\s+$/.test(n.value);
   const opOf = n => n && n.type === "text" && (BIN_OPS.has(n.value) || REL_OPS.has(n.value)) ? n.value : null;
@@ -186,6 +194,21 @@ function parseFormula(src) {
 
   // 명령/단어 하나를 원자로 변환. isCommand = 백슬래시로 시작했는지.
   function commandAtom(w, depth, isCommand) {
+    // 11-29: n제곱근 sqrt[3]{x}(전에는 글자로 나왔다)
+    if (depth < MAX_DEPTH && w === "sqrt" && s[i] === "[") {
+      const close = s.indexOf("]", i);
+      if (close > i && s[close + 1] === "{") {
+        const index = parseFormula(s.slice(i + 1, close)); i = close + 1;
+        return { type: "sqrt", index, body: parseGroup(depth) };
+      }
+    }
+    // 11-29: 평균 막대(bar·overline)·바로 선 글씨(rm)·형광펜(\mark{k}{…}, 미리보기 전용)
+    if (depth < MAX_DEPTH && s[i] === "{" && (w === "bar" || w === "overline")) return { type: "bar", body: parseGroup(depth) };
+    if (depth < MAX_DEPTH && s[i] === "{" && (w === "rm" || w === "mathrm" || (isCommand && (w === "text" || w === "textrm")))) return { type: "rm", body: parseGroup(depth) };
+    if (isCommand && w === "mark" && s[i] === "{") {
+      const k = parseGroup(depth); const body = s[i] === "{" ? parseGroup(depth) : { type: "row", items: [] };
+      return { type: "mark", k: Number(k.items?.[0]?.value) || 0, body };
+    }
     // 구조 명령(분수·벡터·루트) — bare·백슬래시 모두 허용(하위호환)
     if (depth < MAX_DEPTH && s[i] === "{" && (w === "frac" || w === "vec" || w === "sqrt")) {
       if (w === "frac") {
@@ -240,7 +263,7 @@ function visitScripts(node, visit) {
     visitScripts(node.sup, visit);
   } else if (node.type === "row") node.items.forEach(child => visitScripts(child, visit));
   else if (node.type === "frac") { visitScripts(node.num, visit); visitScripts(node.den, visit); }
-  else if (node.type === "vec" || node.type === "sqrt") visitScripts(node.body, visit);
+  else if (["vec", "sqrt", "bar", "rm", "mark"].includes(node.type)) visitScripts(node.body, visit);
 }
 
 function scriptSpans(tree) {
@@ -513,6 +536,7 @@ function layoutVec(node, F, font) {
 }
 
 function layoutSqrt(node, F, font) {
+  if (node.index) return layoutRoot(node, F, font);
   const body = layout(node.body, F, font);
   const lead = F * 0.55;       // width of the radical "√" zone before the content
   const topGap = F * 0.12;     // clearance between content top and the vinculum
@@ -544,10 +568,67 @@ function layoutSqrt(node, F, font) {
   };
 }
 
+// 11-29: n제곱근 — 작은 지수를 루트 기호 왼쪽 위에 얹는다.
+function layoutRoot(node, F, font) {
+  const plain = layoutSqrt({ type: "sqrt", body: node.body }, F, font);
+  const idx = layout(node.index, F * 0.55, font);
+  const shift = Math.max(0, idx.w - F * 0.3);
+  return {
+    w: plain.w + shift, ascent: Math.max(plain.ascent, F * 0.3 + idx.ascent + idx.descent), descent: plain.descent,
+    draw(g, x, baseY) { idx.draw(g, x, baseY - F * 0.3 - idx.descent); plain.draw(g, x + shift, baseY); },
+  };
+}
+
+// 11-29: 위 막대(평균 x̄)
+function layoutBar(node, F, font) {
+  const body = layout(node.body, F, font);
+  const gap = F * 0.1, w = Math.max(body.w, F * 0.3);
+  return {
+    w, ascent: body.ascent + gap + F * 0.06, descent: body.descent,
+    draw(g, x, baseY) {
+      body.draw(g, x + (w - body.w) / 2, baseY);
+      const lean = font.style === "italic" && !font.forceUpright ? F * 0.08 : 0;
+      rule(g, x + F * 0.02 + lean, baseY - body.ascent - gap, x + w - F * 0.02 + lean, baseY - body.ascent - gap, F);
+    },
+  };
+}
+
+// 11-29: 빈칸 틀(▢) — 파란 점선 네모. 형광펜 — 글자 뒤에 물 빠진 색 네모.
+function layoutSlot(F) {
+  const w = F * 0.62, h = F * 0.72;
+  return {
+    w: w + F * 0.08, ascent: F * ASC, descent: F * DESC,
+    draw(g, x, baseY) {
+      const r = el("rect");
+      r.setAttribute("x", x + F * 0.04); r.setAttribute("y", baseY - h * 0.92); r.setAttribute("width", w); r.setAttribute("height", h);
+      r.setAttribute("rx", F * 0.06); r.setAttribute("fill", "rgba(77,108,150,0.08)"); r.setAttribute("stroke", "#4d6c96");
+      r.setAttribute("stroke-width", F * 0.04); r.setAttribute("stroke-dasharray", `${F * 0.1} ${F * 0.07}`); r.setAttribute("data-formula-slot", "");
+      g.appendChild(r);
+    },
+  };
+}
+function layoutMark(node, F, font) {
+  const body = layout(node.body, F, font);
+  const pad = F * 0.06;
+  return {
+    w: body.w + pad * 2, ascent: body.ascent, descent: body.descent,
+    draw(g, x, baseY) {
+      const r = el("rect");
+      r.setAttribute("x", x); r.setAttribute("y", baseY - body.ascent); r.setAttribute("width", body.w + pad * 2); r.setAttribute("height", body.ascent + body.descent);
+      r.setAttribute("rx", F * 0.06); r.setAttribute("fill", MARK_COLORS[node.k % MARK_COLORS.length]); r.setAttribute("data-formula-mark", String(node.k));
+      g.appendChild(r);
+      body.draw(g, x + pad, baseY);
+    },
+  };
+}
+
 function layout(node, F, font) {
   switch (node && node.type) {
     case "row": return layoutRow(node, F, font);
-    case "text": return layoutText(node.value, F, font);
+    case "text": return node.value === SLOT ? layoutSlot(F) : layoutText(node.value, F, font);
+    case "bar": return layoutBar(node, F, font);
+    case "rm": return layout(node.body, F, { ...font, style: "normal", forceUpright: true });
+    case "mark": return layoutMark(node, F, font);
     case "space": return { w: F * node.em, ascent: 0, descent: 0, draw() {} };
     case "func": return layoutFunc(node.value, F, font);
     case "script": return layoutScript(node, F, font);
@@ -572,7 +653,7 @@ export function measureFormula(source, fontSize, fontHint) {
   const F = fontSize || DEFAULT_TEXT_SIZE_MM;
   const font = fontHint || { family: DEFAULT_TEXT_FONT, weight: "normal", style: "normal" };
   let L;
-  try { L = layout(styledFormulaTree(source, fontHint?.scriptStyles), F, font); }
+  try { L = layout(styledFormulaTree(prepSource(source), fontHint?.scriptStyles), F, font); }
   catch (_) { L = layoutText(String(source || ""), F, font); }
   return { w: L.w, ascent: L.ascent, descent: L.descent, h: L.ascent + L.descent };
 }
@@ -585,7 +666,7 @@ export function renderFormula(obj) {
   if (obj.id) g.dataset.id = obj.id;
 
   let L;
-  try { L = layout(styledFormulaTree(obj.source || "", obj.scriptStyles), F, font); }
+  try { L = layout(styledFormulaTree(prepSource(obj.source || ""), obj.scriptStyles), F, font); }
   catch (_) { L = layoutText(String(obj.source || ""), F, font); }
 
   const left = obj.x;
@@ -608,7 +689,7 @@ export function renderFormula(obj) {
 
   // 흰 테두리(halo) — 텍스트 객체와 동일한 기본 켜짐 정책(renderText 참조). 수식도
   // 선 위에 얹히는 라벨로 쓰이므로 글리프(<text>)에만 적용한다(분수선 등 선은 제외).
-  if (obj.halo !== false) {
+  if (obj.halo !== false && !obj.noHalo) {
     const hw = F * 0.16;
     g.querySelectorAll("text").forEach((t) => {
       t.setAttribute("paint-order", "stroke");

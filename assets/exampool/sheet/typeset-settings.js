@@ -211,7 +211,7 @@ export function attachTypesetSettings({panel,context,preview,onApply,onStandard}
   }
   function close(force=false){
     if(back.hidden)return;
-    if(!force&&dirty()){void ask('적용하지 않은 값이 있습니다. 적용하지 않고 닫을까요?',{title:'조판 설정 닫기',ok:'버리고 닫기',doc}).then(yes=>{if(yes)close(true);});return;}
+    if(!force&&dirty()){void ask('적용하지 않은 값은 사라집니다.',{title:'적용하지 않고 닫을까요?',ok:'버리고 닫기',tone:'danger',icon:'settings',doc}).then(yes=>{if(yes)close(true);});return;}
     back.hidden=true;back.innerHTML='';opener.setAttribute('aria-expanded','false');draft=null;sheet=null;
   }
   function commit(p,v){
@@ -242,7 +242,7 @@ export function attachTypesetSettings({panel,context,preview,onApply,onStandard}
   });
   back.addEventListener('change',e=>{
     const t=e.target;
-    if(t.matches('[data-std-pick]')){const pick=()=>{close(true);onStandard?.({pick:t.value});};if(dirty()){void ask('적용하지 않은 값은 버리고 다른 틀로 바꿀까요?',{title:'다른 틀로 바꾸기',ok:'버리고 바꾸기',doc}).then(yes=>yes?pick():render());return;}pick();return;}
+    if(t.matches('[data-std-pick]')){const pick=()=>{close(true);onStandard?.({pick:t.value});};if(dirty()){void ask('적용하지 않은 값은 사라집니다.',{title:'다른 틀로 바꿀까요?',ok:'버리고 바꾸기',tone:'danger',icon:'settings',doc}).then(yes=>yes?pick():render());return;}pick();return;}
     if(t.matches('[data-zoom]')){view.zoom=t.value;return render();}
     if(t.matches('[data-exception]')){exception=t.checked;return render();}
     if(t.matches('[data-std-file]')){const file=t.files?.[0];if(file){close(true);onStandard?.({importFile:file});}t.value='';return;}

@@ -79,6 +79,8 @@ contextBridge.exposeInMainWorld("fiveEDesktop", {
   // 5E 클립보드(11-14): 맥·윈도우 클립보드 그림 읽기 — {dataUrl,width,height,sig} 또는 null. readClipboardImage는 AI 붙여넣기용(data:URL).
   readClipboardImageInfo: () => ipcRenderer.invoke("clipboard:read-image"),
   readClipboardImage: () => ipcRenderer.invoke("clipboard:read-image").then(r => r?.dataUrl || null),
+  // 1.7.3 5E 복사: {png(Uint8Array, pHYs 포함), data(5E 전용 형식 글)} → {ok, sig}. 붙였을 때 물리 크기가 그대로다.
+  writeClipboardImage: ({ png, data } = {}) => ipcRenderer.invoke("clipboard:write-image", { png, data: typeof data === "string" ? data : null }),
   exam: {
     annotationsReply:payload=>ipcRenderer.invoke('exam:annotations-reply',payload),
     onAnnotationsRequest:callback=>{const listener=(_event,payload)=>callback(payload);ipcRenderer.on('exam:annotations-request',listener);return()=>ipcRenderer.removeListener('exam:annotations-request',listener);},

@@ -5,6 +5,7 @@
 // 설치에 실패했을 때만 이유·「다시 시도」·설치 페이지를 보인다. 맨 아래에 5E 버전 줄(새 버전이면 「업데이트」).
 import { installCodex, cancelCodexInstall, codexInstallState, onCodexInstall, canAutoInstallCodex, INSTALL_STEPS, elapsedText, installFailureText } from './codex-auto-install.js?v=1.7.0-four-session-integration';
 import { createUpdateRow } from './app-update-ui.js?v=1.7.0-four-session-integration';
+import { showConfirm } from './ui-dialogs.js?v=1.7.0-four-session-integration';
 export const CODEX_INSTALL_URL = 'https://github.com/openai/codex#readme';
 
 const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text != null) node.textContent = text; return node; };
@@ -219,18 +220,11 @@ export function createDesktopAccountCard({ desktop, badge, onAuthChanged = () =>
     if (!quiet) card.dataset.message = '로그아웃하지 못했어요. 잠시 뒤 다시 눌러 주세요.', render();
     return false;
   }
-  function confirmLogout() {
-    const back = el('div', 'dac-confirm');
-    const box = el('div', 'dac-confirm-box'); box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-label', '로그아웃 확인');
-    box.append(el('h3', '', '로그아웃할까요?'), el('p', '', '이 컴퓨터의 Codex 로그인이 풀립니다. Codex를 쓰는 다른 프로그램도 다시 로그인해야 합니다. 진행 중인 AI 작업은 멈춥니다.'));
-    const two = el('div', 'dac-confirm-acts');
-    const close = () => back.remove();
-    two.append(button('취소', '', close), button('로그아웃', 'is-red', () => { close(); void logout(); }));
-    box.append(two); back.append(box);
-    back.addEventListener('pointerdown', event => { if (event.target === back) close(); });
-    back.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); close(); } });
-    document.body.append(back);
-    two.firstChild?.focus();
+  // 1.7.3: 공용 확인 창으로 묻는다. 다시 로그인하면 되므로 되돌릴 수 있는 일(남색).
+  async function confirmLogout() {
+    const ok = await showConfirm('이 컴퓨터의 Codex 로그인이 풀립니다. Codex를 쓰는 다른 프로그램도 다시 로그인해야 하고, 진행 중인 AI 작업은 멈춥니다.',
+      { title: '로그아웃할까요?', okText: '로그아웃', cancelText: '취소', icon: 'logout', className: 'dac-logout-confirm' });
+    if (ok) void logout();
   }
   async function locate() {
     setState('checking');
@@ -238,8 +232,8 @@ export function createDesktopAccountCard({ desktop, badge, onAuthChanged = () =>
     await check();
   }
 
-  const onOutside = event => { if (!open) return; if (card.contains(event.target) || badge.contains(event.target) || event.target.closest?.('.dac-confirm')) return; hide(); };
-  const onKey = event => { if (open && event.key === 'Escape' && !document.querySelector('.dac-confirm')) { event.preventDefault(); hide(); badge.focus(); } };
+  const onOutside = event => { if (!open) return; if (card.contains(event.target) || badge.contains(event.target) || event.target.closest?.('.cd-overlay')) return; hide(); };
+  const onKey = event => { if (open && event.key === 'Escape' && !document.querySelector('.cd-overlay')) { event.preventDefault(); hide(); badge.focus(); } };
   function show() {
     if (open) return;
     open = true; card.hidden = false; place();

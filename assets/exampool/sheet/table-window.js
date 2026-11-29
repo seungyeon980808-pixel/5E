@@ -4,6 +4,7 @@
 // 「완료」(⌘Enter)면 표를 읽어(table-read.js) 카드 표 자료로 바꾼다 — 카드 ⌘Z 한 번으로 되돌림. 「취소」는 고친 것을 버린다.
 import {RhwpExamBridge} from '../../../js/rhwp-exam-bridge.js?v=1.7.0-four-session-integration';
 import {snapshotTable,tableFromSnapshot} from './table-read.js';
+import {ask} from './ask-dialog.js';
 
 const CSS=`
 .tw-ov{position:fixed;inset:0;z-index:1400;background:rgba(13,17,23,.38);display:grid;place-items:center;opacity:0;transition:opacity .16s ease}
@@ -43,7 +44,8 @@ export async function openTableWindow({title,load,base,apply,status}){
   const finish=()=>{if(!bridge||!before)return;let next;
     try{next=tableFromSnapshot(base,before,snapshotTable(bridge.wasm.borrowDocumentHandle()));}catch(e){fail(e.message);return;}
     if(apply(next)!==false)close();};
-  const cancel=()=>{if(changed&&!confirm('표에서 고친 것을 버리고 닫을까요?'))return;close();};
+  // 1.7.3: 브라우저 기본 confirm() 대신 공용 확인 창(되돌릴 수 없음).
+  const cancel=async()=>{if(changed&&!await ask('표에서 고친 내용은 사라지고 되살릴 수 없습니다.',{title:'고친 표를 버리고 닫을까요?',ok:'버리고 닫기',tone:'danger',icon:'table'}))return;close();};
   function key(e){if(closed)return;if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();e.stopPropagation();finish();}}
   addEventListener('keydown',key,true);
   ov.addEventListener('click',e=>{const k=e.target.closest('[data-tw]')?.dataset.tw;if(k==='done')finish();else if(k==='cancel')cancel();});

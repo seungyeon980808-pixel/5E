@@ -63,11 +63,16 @@ function loadImageSize(src) {
   });
 }
 
-function fitToArtboard(natural, artboard) {
+// room: 그림 둘레에 남길 자리(그림 크기 대비 비율 {left,right,top,bottom}). 11-29 시안 3: 축 이름 같은 라벨이
+// 그림 밖으로 나가는 만큼을 남기고 「그림+라벨」 덩어리를 대지 90%에 맞춘다. dx·dy = 덩어리 가운데에서 그림 가운데까지.
+function fitToArtboard(natural, artboard, room = null) {
+  const r = { left: 0, right: 0, top: 0, bottom: 0 };
+  for (const k of Object.keys(r)) if (Number.isFinite(room?.[k]) && room[k] > 0) r[k] = room[k];
   // 왜: Math.min만 쓰면 작은 이미지가 아트보드의 90%까지 강제 확대돼 화질이
   // 열화된다 — 1을 상한으로 둬 축소만 하고 확대는 하지 않는다.
-  const scale = Math.min((artboard.w * 0.9) / natural.w, (artboard.h * 0.9) / natural.h, 1);
-  return { w: natural.w * scale, h: natural.h * scale };
+  const scale = Math.min((artboard.w * 0.9) / (natural.w * (1 + r.left + r.right)), (artboard.h * 0.9) / (natural.h * (1 + r.top + r.bottom)), 1);
+  const w = natural.w * scale, h = natural.h * scale;
+  return { w, h, dx: (r.left - r.right) / 2 * w, dy: (r.top - r.bottom) / 2 * h };
 }
 
 function targetStateFingerprint(target) {
@@ -282,15 +287,15 @@ export async function prepareImageCandidateRevision(image, src, options) {
 
 function insertImageObject(state, src, size, place) {
   const s0 = state.get();
-  const fitted = fitToArtboard(size, s0.artboard);
+  let fitted = fitToArtboard(size, s0.artboard, place?.axisTitleRoom);
   // place.at 지정 시 그 지점(예: 아트보드 원점)을 기준으로, 아니면 마지막 마우스/뷰포트 중앙.
   const target = place?.centerArtboard
     ? { x: 0, y: 0 }
     : (place && place.at) ? place.at : (getLastMouseWorld() ||
       { x: s0.viewBox.x + s0.viewBox.w / 2, y: s0.viewBox.y + s0.viewBox.h / 2 });
   const off = (place && place.offset) || { dx: 0, dy: 0 };
-  const x = target.x - fitted.w / 2 + off.dx;
-  const y = target.y - fitted.h / 2 + off.dy;
+  const x = target.x - fitted.w / 2 + off.dx + (fitted.dx || 0);
+  const y = target.y - fitted.h / 2 + off.dy + (fitted.dy || 0);
   const id = `obj_${Date.now().toString(36)}_img${++_idCounter}`;
 
   const image = {
@@ -316,7 +321,17 @@ function insertImageObject(state, src, size, place) {
     ...(place?.editableLabelPlan ? {aiEditableLabelPlan: structuredClone(place.editableLabelPlan)} : {}),
   };
   applyLabelPlacementReview(image);
-  const labels = autoLabelsForImage(image, place, s0.artboard);
+  let labels = autoLabelsForImage(image, place, s0.artboard);
+  // 11-29 시안 3: 라벨(축 이름 등)이 그림 밖으로 나가면 그 자리까지 셈해 다시 맞춘다(대지 90%를 그림만으로 꽉 채우지 않음).
+  if (labels.length && s0.artboard && place?.editableLabelPlan?.reviewDraft?.presentation !== 'external-list') {
+    const over = labelOverflowRoom(image, labels.map(labelObjectBox).filter(Boolean));
+    const room = Object.fromEntries(Object.keys(over).map(k => [k, Math.max(over[k], place?.axisTitleRoom?.[k] || 0)]));
+    if (Object.values(over).some(v => v > 0.005)) {
+      fitted = fitToArtboard(size, s0.artboard, room);
+      Object.assign(image, { x: target.x - fitted.w / 2 + off.dx + (fitted.dx || 0), y: target.y - fitted.h / 2 + off.dy + (fitted.dy || 0), w: fitted.w, h: fitted.h });
+      labels = autoLabelsForImage(image, place, s0.artboard);
+    }
+  }
   // AI diagrams remain exportable artwork; only selection is locked for label editing.
   if (labels.length && place?.editableLabelPlan?.frozen) {
     image.imageSelectionLocked = true;
@@ -337,6 +352,30 @@ function insertImageObject(state, src, size, place) {
     s.activeTool = "V";
   });
   return id;
+}
+
+// 라벨 상자들이 그림 밖으로 나간 만큼(그림 크기 대비 비율).
+function labelOverflowRoom(image, boxes) {
+  const room = { left: 0, right: 0, top: 0, bottom: 0 };
+  if (!(image?.w > 0 && image?.h > 0)) return room;
+  for (const b of boxes || []) {
+    if (![b?.x, b?.y, b?.w, b?.h].every(Number.isFinite)) continue;
+    room.left = Math.max(room.left, (image.x - b.x) / image.w);
+    room.right = Math.max(room.right, (b.x + b.w - image.x - image.w) / image.w);
+    room.top = Math.max(room.top, (image.y - b.y) / image.h);
+    room.bottom = Math.max(room.bottom, (b.y + b.h - image.y - image.h) / image.h);
+  }
+  return room;
+}
+
+function labelObjectBox(object) {
+  try {
+    if (object.type === 'labeler' && object.p2) {
+      const m = measureLabelTypography(object);
+      return { x: object.p2.x - m.rotatedW / 2, y: object.p2.y - m.rotatedH / 2, w: m.rotatedW, h: m.rotatedH };
+    }
+    return nativeLabelBounds(object);
+  } catch { return null; }
 }
 
 /* 외부 모듈용(기출 라이브러리·이미지 불러오기 등): dataURL을 즉시 이미지 객체로 삽입.

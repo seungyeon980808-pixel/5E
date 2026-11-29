@@ -46,9 +46,9 @@ for (const engine of ['chromium','webkit']) test(engine+' CS links and selected 
  await page.locator(`#ai-image-panel .ai-task-tab[data-tab-id="${independent}"] .ai-task-tab-select`).click({modifiers:['Meta']});
  assert.equal(await page.locator('#ai-image-panel [data-ai-selection-count]').textContent(),'2개 선택');
  await page.locator('#ai-image-panel [data-ai-tab-clear]').click();
- const dialog=page.getByRole('dialog',{name:'선택 작업 삭제'});await dialog.getByRole('button',{name:'취소',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:/^작업 \d+개를 삭제할까요\?$/});await dialog.getByRole('button',{name:'취소',exact:true}).click();
  assert.equal(await page.locator('#ai-image-panel .ai-task-tab[data-tab-id]').count(),4,'cancelling deletion keeps every task');
- await page.locator('#ai-image-panel [data-ai-tab-clear]').click();await dialog.getByRole('button',{name:'2개 삭제',exact:true}).click();
+ await page.locator('#ai-image-panel [data-ai-tab-clear]').click();await dialog.getByRole('button',{name:'삭제',exact:true}).click();
  await page.waitForFunction(()=>document.querySelectorAll('#ai-image-panel .ai-task-tab[data-tab-id]').length===2);
  const afterStorage=await savedRecords(page,[scopes[0],...scopes.slice(1).filter((scope,i)=>beforeStorage[i+1].tabs.every(tab=>tab.id!==independent))]);
  assert.equal(afterStorage[0].tabs.length,1);assertSavedContent(afterStorage[0].tabs[0],beforeStorage[0].tabs.find(tab=>tab.id==='task-1'));

@@ -78,7 +78,7 @@ h.withServer(async origin=>{
       assert.equal(await page.locator(current).evaluate(row=>`${row.dataset.aiWorkspaceLink}:${row.dataset.tabId}`),graphCopy,'cancel preserves the active task');
       await openAiWorkflow(page,'image');await selected(page,2,null,duplicate);
       await openAiWorkflow(page,'graph');await selectionSet(page,'graph',2,[graph,graphCopy]);
-      await menu(page,'delete');await page.getByRole('button',{name:'작업 삭제',exact:true}).click();
+      await menu(page,'delete');await page.locator('dialog.ai-confirm-dialog[open]').getByRole('button',{name:'삭제',exact:true}).click();
       await selected(page,1,null,graph);
       await page.locator(`${panel} [data-ai-close]`).click();await page.reload({waitUntil:'domcontentloaded'});
       // 11-07 G2: 「AI 이미지」는 이미지 작업으로 연다 — 마지막 그래프 작업은 아래 「그래프」에서 다시 연다.
@@ -89,7 +89,7 @@ h.withServer(async origin=>{
       await openAiWorkflow(page,'image');await selectionSet(page,'image',2,[initial,duplicate]);
       await task(page,initial).click({modifiers:['Meta']});await selected(page,2,null,duplicate);
       await task(page,duplicate).focus();await page.keyboard.press('Delete');
-      await page.getByRole('button',{name:'작업 삭제',exact:true}).click();
+      await page.locator('dialog.ai-confirm-dialog[open]').getByRole('button',{name:'삭제',exact:true}).click();
       await selected(page,1,null,initial);assert.equal(await original(page),source);
       await openAiWorkflow(page,'graph');await selected(page,1,null,graph);assert.equal(await original(page),source);
       const evidence=path.join(__dirname,'../_work/overnight-qa',`omo-nqa017-${name}${surface?'-preview':''}`);
@@ -97,7 +97,7 @@ h.withServer(async origin=>{
       await page.setViewportSize({width:390,height:844});
       await original(page);await page.screenshot({path:`${evidence}-narrow.png`});
       await page.setViewportSize({width:1440,height:950});
-      await menu(page,'delete');await page.getByRole('button',{name:'작업 삭제',exact:true}).click();
+      await menu(page,'delete');await page.locator('dialog.ai-confirm-dialog[open]').getByRole('button',{name:'삭제',exact:true}).click();
       await selectionSet(page,'graph',0,[]);
       await openAiWorkflow(page,'image');await selected(page,1,null,initial);assert.equal(await original(page),source);
       await openAiWorkflow(page,'graph');await selectionSet(page,'graph',0,[]);

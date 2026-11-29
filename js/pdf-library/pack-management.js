@@ -178,8 +178,12 @@ export function mountPackManagement({
       remove.type = "button";
       remove.className = "modal-btn";
       remove.textContent = "삭제";
-      remove.addEventListener("click", () => {
-        if (globalThis.confirm?.(`‘${pack.title}’ 자료팩을 삭제할까요? 프로젝트와 사용자 폴더의 파일은 삭제되지 않습니다.`)) controller.remove(pack.id);
+      remove.addEventListener("click", async () => {
+        // 1.7.3: 브라우저 기본 confirm() 대신 공용 확인 창.
+        const { showConfirm } = await import("../ui-dialogs.js?v=1.7.0-four-session-integration");
+        const ok = await showConfirm("프로젝트와 사용자 폴더의 파일은 지우지 않습니다. 지운 자료팩은 다시 설치해야 합니다.",
+          { title: `‘${pack.title}’ 자료팩을 삭제할까요?`, okText: "삭제", cancelText: "취소", tone: "danger", icon: "trash" });
+        if (ok) controller.remove(pack.id);
       });
       row.append(label, toggle, remove);
       return row;

@@ -1,0 +1,81 @@
+/* 11-29 DESIGN 13-3 「가선택」·「쨍한 색 금지」를 한 곳에서.
+   - 도는 테두리는 가선택(지금 ↩·Space로 눌릴 단추)에만: 늘 보이는 흐린 남색 테두리 위로 짧은 빛만 돈다.
+   - 마우스를 올렸을 때 도는 꾸밈, 쉬는 AI 단추의 도는 테두리는 없앤다.
+   이 파일은 다른 CSS 뒤에 읽혀 앞의 규칙을 덮는다. */
+@property --ui-presel-angle { syntax:'<angle>'; initial-value:0deg; inherits:false; }
+:root {
+  --ui-presel-ring: #6f8cb5;
+  --ui-presel-bg: #24344d;
+  --ui-presel-ink: #e3ebf6;
+  --ui-primary-bg: #24344d;
+  --ui-primary-border: #4d6c96;
+  --ui-primary-ink: #e3ebf6;
+  --ui-danger-bg: #3b2427;
+  --ui-danger-border: #8a4b46;
+  --ui-danger-ink: #f2c3bd;
+  --ui-danger-text: #e0a29b;
+}
+:root[data-theme="light"] {
+  --ui-presel-ring: #5b7aa6;
+  --ui-presel-bg: #e8eef7;
+  --ui-presel-ink: #1d2b40;
+  --ui-primary-bg: #e8eef7;
+  --ui-primary-border: #8aa3c5;
+  --ui-primary-ink: #1d2b40;
+  --ui-danger-bg: #f6e7e5;
+  --ui-danger-border: #c99791;
+  --ui-danger-ink: #6b2a24;
+  --ui-danger-text: #a2463d;
+}
+
+/* 가선택 공통 모양 — 그래픽 셸 규칙이 #아이디 묶음이라 우선순위를 두 단계 올린다(:is(html,#…)) */
+:is(html,#x5e-b1):is(html,#x5e-b2) :is(.unified-library-overlay, .workbench-assignment) button[data-space-next]:not(:disabled),
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-manual-actions > [data-ai-edit-save]:not(:disabled),
+:is(html,#x5e-b1):is(html,#x5e-b2) .web-login-actions [data-login-start],
+:is(html,#x5e-b1):is(html,#x5e-b2) .web-login-code-row [data-copy-code]:not([data-copied]),
+:is(html,#x5e-b1):is(html,#x5e-b2) .web-login-download,
+:is(html,#x5e-b1):is(html,#x5e-b2) .ai-sharing-dialog [data-copy]:not(:disabled):not([data-copied]) {
+  position: relative;
+  border: 1px solid var(--ui-presel-ring) !important;
+  background: var(--ui-presel-bg) !important;
+  color: var(--ui-presel-ink) !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+:is(html,#x5e-b1):is(html,#x5e-b2) :is(.unified-library-overlay, .workbench-assignment) button[data-space-next]:not(:disabled)::after,
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-manual-actions > [data-ai-edit-save]:not(:disabled)::after,
+:is(html,#x5e-b1):is(html,#x5e-b2) .web-login-actions [data-login-start]::after,
+:is(html,#x5e-b1):is(html,#x5e-b2) .web-login-code-row [data-copy-code]:not([data-copied])::after,
+:is(html,#x5e-b1):is(html,#x5e-b2) .web-login-download::after,
+:is(html,#x5e-b1):is(html,#x5e-b2) .ai-sharing-dialog [data-copy]:not(:disabled):not([data-copied])::after {
+  content: '' !important; position: absolute !important; inset: -1px !important; width: auto !important; z-index: 2 !important;
+  padding: 1.5px; border-radius: inherit; pointer-events: none; opacity: 1 !important; transform: none !important;
+  background: conic-gradient(from var(--ui-presel-angle), transparent 0deg 292deg, rgb(255 255 255 / .55) 316deg, transparent 338deg 360deg) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: ui-presel-orbit 2.4s linear infinite !important;
+}
+@keyframes ui-presel-orbit { to { --ui-presel-angle: 360deg; } }
+
+/* 마우스 올림·쉬는 상태의 도는 꾸밈은 없앤다 */
+:is(html,#x5e-b1):is(html,#x5e-b2) .ui-core-action:hover::before { opacity: 0 !important; animation: none !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2) .sparkle-button.sparkle-button[data-sparkle-state="idle"] {
+  animation: none !important;
+  border-color: var(--border, #30363d) !important;
+  background: var(--bg-input, #0d1117) !important;
+}
+:is(html,#x5e-b1):is(html,#x5e-b2) .ai-action-motion[data-ai-orbit="true"]:not(.web-login-download) { animation: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(html,#x5e-b1):is(html,#x5e-b2) :is(.unified-library-overlay, .workbench-assignment) button[data-space-next]::after,
+  :is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-manual-actions > [data-ai-edit-save]::after,
+  :is(html,#x5e-b1):is(html,#x5e-b2) .web-login-actions [data-login-start]::after,
+  :is(html,#x5e-b1):is(html,#x5e-b2) .web-login-code-row [data-copy-code]::after,
+  :is(html,#x5e-b1):is(html,#x5e-b2) .web-login-download::after,
+  :is(html,#x5e-b1):is(html,#x5e-b2) .ai-sharing-dialog [data-copy]::after { animation: none !important; background: none !important; }
+  :is(html,#x5e-b1):is(html,#x5e-b2) :is(.unified-library-overlay, .workbench-assignment) button[data-space-next]:not(:disabled),
+  :is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-manual-actions > [data-ai-edit-save]:not(:disabled) { box-shadow: 0 0 0 1px var(--ui-presel-ring) !important; }
+}
+
+/* 단축키 표시: 평소 숨김, ⌘(Ctrl)을 누르고 있는 동안·설정 「단축키 늘 보이기」면 보임 */
+:root:not([data-show-shortcuts]) .ui-kbd-hint { display: none !important; }

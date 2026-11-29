@@ -182,7 +182,8 @@ test('twenty closed dialogs retain no global drag listeners', async t => {
     window.dialogs=await import(window.__runtime.base + "ui-dialogs.js" + window.__runtime.query);
   });
   // When repeated transient dialogs open and close.
-  for(let i=0;i<20;i++) { await page.evaluate(()=>{void window.dialogs.showAlert('test');}); await page.locator('.modal-drag-handle').waitFor(); await page.locator('.modal-drag-handle').dispatchEvent('mousedown',{button:0,clientX:10,clientY:10}); await page.getByRole('button',{name:'확인',exact:true}).dispatchEvent('click'); }
+  // 1.7.3: 확인·알림 창(공용 확인 창)은 손잡이를 감춘다 — 손잡이가 있는 입력 창(showPrompt)으로 잰다.
+  for(let i=0;i<20;i++) { await page.evaluate(()=>{void window.dialogs.showPrompt('test');}); await page.locator('.modal-drag-handle').waitFor(); await page.locator('.modal-drag-handle').dispatchEvent('mousedown',{button:0,clientX:10,clientY:10}); await page.getByRole('button',{name:'취소',exact:true}).dispatchEvent('click'); }
   const retained=await page.evaluate(()=>({listeners:window.dragListeners.size,callbacks:[...window.dragListeners].map(fn=>String(fn)),overlays:document.querySelectorAll('.modal-overlay').length}));record('modal-retention',retained);
   assert.equal(retained.listeners,0);assert.equal(retained.overlays,0);
 });

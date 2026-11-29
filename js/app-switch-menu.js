@@ -7,6 +7,9 @@ import { IS_MAC } from './platform.js?v=1.7.0-four-session-integration';
 // 세 프로그램 목록 맨 아래 「기능 안내 페이지 열기」(11-04: image 목록 기준으로 셋 다 같게).
 export const GUIDE_URL = 'https://seungyeon980808-pixel.github.io/personal_site/projects/physics-draw.html';
 const ORDER = [['image', '그림·도식 만들기'], ['exam', '문항 만들기·시험지'], ['hwp', '인쇄 전 조판']];
+// 11-29 시안 6: 아직 다듬는 프로그램(exam·hwp)은 설명 끝과 창 제목 옆에 「베타」. image에는 붙이지 않는다.
+export const BETA_APPS = new Set(['exam', 'hwp']);
+const betaChip = key => BETA_APPS.has(key) ? '<em class="app-beta-chip">베타</em>' : '';
 export const appKeyLabel = n => IS_MAC ? `⌥⌘${n}` : `Ctrl+Alt+${n}`;
 // 프로그램 전환 단축키: 눌린 키가 맞으면 'image'·'exam'·'hwp', 아니면 null.
 export function appSwitchKey(event) {
@@ -28,7 +31,7 @@ nav.app-switch.has-app-menu{display:none!important}
 /* hwp 로고(글자 칸)도 image·exam처럼 열린 동안 둥근 바탕이 보이게 — 자리를 밀지 않도록 그림자로 넓힌다 */
 .exam-brand.app-menu-trigger{border-radius:6px}
 .exam-brand.app-menu-trigger:hover,.exam-brand.app-menu-trigger.is-open{background:var(--ds-hover,#1d2633);box-shadow:0 0 0 6px var(--ds-hover,#1d2633)}
-.app-menu{position:fixed;z-index:3000;width:280px;box-sizing:border-box;font:400 16px/normal "IBM Plex Sans KR",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;letter-spacing:normal;text-align:left;background:#141a23;border:1px solid #2b3442;border-radius:12px;padding:6px;box-shadow:0 14px 34px rgba(0,0,0,.5);
+.app-menu{position:fixed;z-index:3000;width:316px;box-sizing:border-box;font:400 16px/normal "IBM Plex Sans KR",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;letter-spacing:normal;text-align:left;background:#141a23;border:1px solid #2b3442;border-radius:12px;padding:6px;box-shadow:0 14px 34px rgba(0,0,0,.5);
   opacity:0;transform:translateY(-6px);pointer-events:none;visibility:hidden;transition:opacity .18s ease,transform .18s ease,visibility 0s linear .18s}
 .app-menu.is-open{opacity:1;transform:none;pointer-events:auto;visibility:visible;transition-delay:0s}
 /* 1.7.1: 닫힌 목록은 visibility도 숨긴다 — 투명하기만 하면 Esc 층(escape-layers.js)이 보이는 메뉴로 보고 맨 위 층으로 골라
@@ -38,7 +41,10 @@ nav.app-switch.has-app-menu{display:none!important}
 .app-menu button:hover,.app-menu button:focus-visible,.app-menu a:hover{background:#1d2633;outline:none}
 .app-menu button[aria-current="true"]{background:#1a2230;box-shadow:inset 0 0 0 1px #2f3b4d}
 .app-menu b{font:italic 700 17px Georgia,"Times New Roman",serif;width:86px;flex:none}
-.app-menu span{font-size:12.5px;color:#8b95a5}
+.app-menu span{font-size:12.5px;color:#8b95a5;white-space:nowrap}
+/* 베타 꼬리표 — 라벨 복원 옆에 있던 것과 같은 모양(물 빠진 황토) */
+.app-beta-chip{display:inline-block;font-style:normal;font-size:11px;line-height:17px;color:#c9a227;border:1px solid #57491a;border-radius:4px;padding:0 5px;margin-left:6px;vertical-align:1px;font-weight:500;letter-spacing:0}
+.app-brand-beta{align-self:center;margin-left:8px;flex:none}
 .app-menu kbd{margin-left:auto;font:inherit;font-size:11px;color:#6e7681}
 .app-menu .app-menu-guide{margin-top:4px;border-top:1px solid #232a35;border-radius:0 0 8px 8px;font-size:12px;color:#8b95a5}
 @media (prefers-reduced-motion:reduce){.app-menu{transition:none}}
@@ -59,9 +65,11 @@ export function attachAppMenu(brand, current, { guide = GUIDE_URL, toggleOnClick
   if (!brand.querySelector('.app-menu-caret')) brand.insertAdjacentHTML('beforeend', '<i class="app-menu-caret" aria-hidden="true"><svg viewBox="0 0 14 14"><path d="M3.5 5.5 7 9l3.5-3.5"/></svg></i>');
   const menu = doc.createElement('div');
   menu.className = 'app-menu'; menu.setAttribute('role', 'menu'); menu.setAttribute('data-shortcut-label-fixed', '');// platform.js가 ⌥⌘를 「Alt+⌘」로 다시 쓰지 않게 menu.setAttribute('aria-label', '5E 프로그램');
-  menu.innerHTML = ORDER.map(([key, what], i) => `<button type="button" role="menuitem" data-app-switch="${key}" aria-current="${key === current}"><b>${key}</b><span>${what}</span><kbd>${appKeyLabel(i + 1)}</kbd></button>`).join('')
+  menu.innerHTML = ORDER.map(([key, what], i) => `<button type="button" role="menuitem" data-app-switch="${key}" aria-current="${key === current}"><b>${key}</b><span>${what}${betaChip(key)}</span><kbd>${appKeyLabel(i + 1)}</kbd></button>`).join('')
     + (guide ? `<a class="app-menu-guide" role="menuitem" href="${guide}" target="_blank" rel="noopener">기능 안내 페이지 열기</a>` : '');
   doc.body.append(menu);
+  // 창 제목(로고) 옆 베타 꼬리표 — exam·hwp만
+  if (BETA_APPS.has(current) && !brand.parentElement?.querySelector(':scope > .app-brand-beta')) brand.insertAdjacentHTML('afterend', '<em class="app-beta-chip app-brand-beta" aria-label="베타 기능">베타</em>');
   let timer = 0;
   const inset = brand.classList.contains('exam-brand') ? 6 : 0;// hwp 로고 바탕은 그림자로 6px 넓혔으니 목록도 그 바탕 왼쪽에 맞춘다
   const place = () => { const r = brand.getBoundingClientRect(); menu.style.left = `${Math.max(6, r.left - inset)}px`; menu.style.top = `${r.bottom + 6}px`; };

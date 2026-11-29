@@ -33,6 +33,10 @@ const cases = [
         const actionRect = rect(actions);
         return {
           picker: Function.prototype.toString.call(window.showDirectoryPicker),
+          links: [...modal.querySelectorAll('.export-links .export-link')].map(link => ({ id: link.id, insideModal: rect(link).right <= modalRect.right + 0.5 })),
+          dpis: [...modal.querySelectorAll('#export-dpi .seg-btn')].map(b => [b.dataset.dpi, b.classList.contains('is-active')]),
+          presel: modal.querySelector('[data-space-next]')?.id || null,
+          kbdShown: [...modal.querySelectorAll('.ui-kbd-hint')].some(k => getComputedStyle(k).display !== 'none'),
           buttons: [...actions.querySelectorAll('button')].map(button => {
             const buttonRect = rect(button);
             return {
@@ -46,7 +50,13 @@ const cases = [
         };
       });
       assert.match(metrics.picker, /\[native code\]/, `${testCase.scale}/${testCase.width} must use the browser directory capability`);
-      assert.equal(metrics.buttons.length, 6, `${testCase.scale}/${testCase.width} must render every export action`);
+      // 11-29 시안 4: 아래 단추는 취소·클립보드에 복사·내보내기 셋, 나머지는 글자 줄
+      assert.deepEqual(metrics.buttons.map(b => b.text.replace(/\s+/g, '')), ['취소Esc', '클립보드에복사', '내보내기↩'], `${testCase.scale}/${testCase.width} bottom actions`);
+      assert.deepEqual(metrics.links.map(l => l.id), ['export-preview', 'export-area', 'export-all-pages', 'export-comparison-settings']);
+      assert.ok(metrics.links.every(l => l.insideModal), 'text links stay in the dialog');
+      assert.deepEqual(metrics.dpis, [['300', false], ['600', true]], '300·600, 처음 값 600');
+      assert.equal(metrics.presel, 'export-confirm', '내보내기가 가선택');
+      assert.equal(metrics.kbdShown, false, '단축키 표시는 평소 숨김');
       for (const button of metrics.buttons) {
         assert.equal(button.wraps, false, `${testCase.scale}/${testCase.width} ${button.text} must stay single-line`);
         assert.equal(button.insideActions, true, `${testCase.scale}/${testCase.width} ${button.text} must stay in the action grid`);

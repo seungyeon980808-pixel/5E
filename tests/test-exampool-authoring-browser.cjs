@@ -65,7 +65,7 @@ h.withServer(async origin=>{
       await sheet.fill('#cv-ask + .eq-ce','교사가 방금 고친 발문');await sheet.click('#card-view .proposal [data-act="apply"]');
       await sheet.waitForSelector('.ask-dialog[open]');
       assert.equal(await sheet.locator('.ask-dialog[open]').count(),1,'applying right after a teacher edit asks first');assert.match(await sheet.locator('.ask-dialog .ask-message').textContent(),/지난 버전/);
-      await sheet.click('.ask-dialog [data-ask="no"] >> nth=1');await sheet.waitForFunction(()=>!document.querySelector('.ask-dialog'));await sheet.waitForTimeout(400);
+      await sheet.click('.ask-dialog [data-ask="no"]');await sheet.waitForFunction(()=>!document.querySelector('.ask-dialog'));await sheet.waitForTimeout(400);
       assert.equal(await sheet.locator('#cv-ask').inputValue(),'교사가 방금 고친 발문','declining keeps the teacher text');
       // 4-2) M18: 탭을 바꿔 카드를 다시 그려도 AI 입력창에 쓰던 초안은 남는다.
       await sheet.fill('#cv-ai-input','쓰다 만 요청');await sheet.click('#card-view [data-cvright="paper"]');await sheet.click('#card-view [data-cvright="ai"]');await sheet.waitForSelector('#cv-ai-input');

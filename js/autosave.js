@@ -250,8 +250,9 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
       const latest = await getLatest(db);
       if (latest && latest.data && snapshotHasWork(latest.data)) {
         const ok = await showConfirm(
-          `이전에 작업하던 도해가 남아 있습니다.\n(${formatTime(latest.ts)})\n\n이전 작업을 복구할까요?`,
-          { title: "작업 복구", okText: "복구", cancelText: "새로 시작", dismissValue: "deferred" }
+          `이전에 작업하던 도해가 남아 있습니다(${formatTime(latest.ts)}).\n「새로 시작」을 고르면 이 작업은 복구하지 않습니다.`,
+          { title: "이전 작업을 복구할까요?", okText: "복구", cancelText: "나중에", cancelValue: "deferred", icon: "restore",
+            extra: [{ label: "새로 시작", value: false, role: "discard" }] }
         );
         recoveryChoice = ok === "deferred" ? "deferred" : ok ? "restore" : "fresh";
         if (ok === true) {

@@ -1,6 +1,7 @@
 import { initFigureStudio } from './figure-studio.js?v=1.7.0-four-session-integration';
-import { clipAdd, clipConsumeRef } from "./drawer.js?v=1.7.0-four-session-integration";
-import { mountClipboard, makeOSFollower, isOpenClipKey, clipKey, CLIP_ICON } from "./clipboard-view.js?v=1.7.0-four-session-integration";
+import { clipConsumeRef } from "./drawer.js?v=1.7.0-four-session-integration";
+import { mountClipboard, mountClipHeaderButton, makeOSFollower, clipKey } from "./clipboard-view.js?v=1.7.0-four-session-integration";
+import { copyToClipboard, clipRasterSize } from "./clip-copy.js?v=1.7.0-four-session-integration";
 import { setClipboardHook, insertClipObjects } from "./editor-clipboard.js?v=1.7.0-four-session-integration";
 import './ai-label-background.js?v=1.7.0-four-session-integration';
 import { initVisitorStats } from './visitor-stats.js?v=1.7.0-four-session-integration';
@@ -103,6 +104,7 @@ import { initAiInstallGuide } from "./ai-install-guide.js?v=1.7.0-four-session-i
 import { initAiPanel } from "./ai-panel.js?v=1.7.0-four-session-integration";
 import { initRhwpExamWorkspace } from "./rhwp-exam-workspace.js?v=1.7.0-four-session-integration";
 import { initExamPoolWorkspace } from "./exampool-workspace.js?v=1.7.0-four-session-integration";
+import { initSettingsExtra } from "./settings-extra.js?v=1.7.3-1129";
 import { commitActiveText } from "./text-editor.js?v=1.7.0-four-session-integration";
 
 const svg = document.getElementById("canvas");
@@ -383,6 +385,7 @@ initProjectIO(state, svg);
 /* ----- 다중 페이지: 하단 탭 바(추가/복제/이름변경/순서/삭제) + 스왑 전환 ----- */
 initPages(state);
 const materializeCandidate = createCandidateMaterializer(state,{insertImageFromSrc,prepareImageCandidateRevision,validateWorkbenchGraph,insertWorkbenchGraph,rebuildGroups,objectsBBox,translateObject});
+initSettingsExtra(document);
 const examWorkspace = initRhwpExamWorkspace(state, { configurePortableProjectIO,
   serialize, applyLoaded, prepareLoadedProject, ensureEmbeddedFonts, rasterizeExportCanvas, insertPngPhys, commitActiveText,
   runAreaCapture, switchPage, resetPageHistory, insertImageFromSrc, materializeCandidate, centerView:() => centerView(state),
@@ -839,13 +842,17 @@ if (_APP_DEBUG_ENABLED) {
   );
 }
 
-/* ----- 5E 클립보드(11-14, 옛 서랍): 「작업 도구」 맨 위 줄·⇧⌘V로 여는 오른쪽 서랍. 5E_image·5E_hwp는 이 문서의 것을, 5E_exam은 iframe 안의 것을 쓴다. ----- */
+/* ----- 5E 클립보드(1.7.3, 시안 1.7.3-시안4 1~2장): 머리줄 클립보드 단추·⌥V로 여는 띠. 띠는 이 문서 하나 — 5E_exam(iframe)은 넣을 자리만 알린다. ----- */
 {
   const hosts = [];
   const appNow = () => document.getElementById("exampool-sheet-workspace")?.hidden === false ? "exam" : document.getElementById("rhwp-exam-workspace")?.hidden === false ? "hwp" : "image";
   const viewCenter = () => { const v = state.get().viewBox; return { x: v.x + v.w / 2, y: v.y + v.h / 2 }; };
+  const aiOpen = () => document.getElementById("ai-image-panel")?.hidden === false;
+  const libraryOpen = () => !!document.querySelector(".unified-library-overlay:not([hidden])");
+  // 띠를 연 화면 — 넣기 말과 「exam/hwp로 보내기」가 이것을 따른다.
+  const clipContext = () => libraryOpen() ? "library" : aiOpen() ? "ai" : appNow();
   // AI 이미지·AI 그래프 창이 열려 있으면 그 창의 원본으로(캔버스는 그 뒤에 가려 있다).
-  hosts.push({ active: () => document.getElementById("ai-image-panel")?.hidden === false && typeof window.fiveEAiAddSource === "function", label: "원본으로 쓰기", accepts: item => !!item.src, insert: item => window.fiveEAiAddSource(item) });
+  hosts.push({ active: () => aiOpen() && typeof window.fiveEAiAddSource === "function", label: "원본으로 쓰기", accepts: item => !!item.src, insert: item => window.fiveEAiAddSource(item) });
   hosts.push({ active: () => appNow() === "image" && !!window.fiveEObjectifyClip?.open(), label: "원본으로 쓰기", accepts: item => !!item.src, insert: item => window.fiveEObjectifyClip.load(item) });
   // 캔버스: 다른 창(라이브러리·그래프·내보내기 등 .modal-overlay)이 캔버스를 덮고 있으면 넣지 않는다 — 넣으면 보이지 않는 뒤쪽에 들어갔다(11-14).
   const canvasCovered = () => [...document.querySelectorAll(".modal-overlay:not([hidden]):not([inert])")].length > 0 || !!document.getElementById("start-screen");
@@ -854,41 +861,54 @@ if (_APP_DEBUG_ENABLED) {
   hosts.push({ active: () => appNow() === "hwp" && !!window.fiveEClipHostHwp?.ready(), label: "커서 자리에 넣기", accepts: item => !!item.src, insert: item => window.fiveEClipHostHwp.insert(item) });
   const desktop = window.fiveEDesktop;
   const follow = makeOSFollower(desktop?.readClipboardImageInfo);
-  const clip = mountClipboard(document, { hosts, followOS: follow, top: 60,
+  // 「✦ AI로」: 고른 그림을 AI 이미지(변환)·AI 그래프(복원) 작업으로. 여러 장이면 한 작업에 함께 / 장마다 따로.
+  const onAi = (items, kind, placement) => aiPanel?.open({ references: items.map(it => ({ dataUrl: it.src, name: it.name || "클립보드 그림", sourceKind: "clipboard" })),
+    placement, conversionKind: kind === "graph" ? "graph" : "image", acknowledge: true, surface: kind === "graph" ? "graph" : "image" });
+  const clip = mountClipboard(document, { hosts, followOS: follow, top: 57, context: clipContext, onAi,
     onToggle: on => document.getElementById("clipboard-open")?.setAttribute("aria-pressed", String(on)) });
-  window.fiveEClipboard = { ...clip, hosts };
+  window.fiveEClipboard = clip;
+  // 머리줄 단추: 5E_image(5E_exam·5E_hwp도 같은 머리줄) — 배율 오른쪽, 계정 단추 왼쪽. 라이브러리는 이 단추를 비춰 그린다.
+  const topHost = document.querySelector(".app-shell-header .canvas-global-controls");
+  const topBtn = mountClipHeaderButton(topHost, { className: "topbar-btn icon-btn", sep: true });
+  topBtn?.addEventListener("click", () => clip.toggle());
+  // 계정 단추(web-login-ui)가 맨 앞에 끼어들면 클립보드 단추를 다시 맨 앞으로.
+  if (topHost && topBtn) new MutationObserver(() => { if (topHost.firstElementChild !== topBtn) { const sep = topBtn.nextElementSibling?.classList.contains("clip-hsep") ? topBtn.nextElementSibling : null; topHost.prepend(topBtn); if (sep) topBtn.after(sep); } }).observe(topHost, { childList: true });
+  // AI 창 머리줄: 「결과 확인 사항」 왼쪽.
+  { const aiHead = document.querySelector("#ai-image-panel .ai-head-status");
+    const aiBtn = mountClipHeaderButton(aiHead, { before: aiHead?.querySelector("[data-ai-review-open]"), className: "ai-header-tool" });
+    aiBtn?.addEventListener("click", () => clip.toggle()); }
+  clip.syncButtons();
   const row = document.getElementById("clipboard-open");
-  if (row) { row.title = `클립보드 — 넣어 둔 그림·객체를 꺼내 쓰기 (${clipKey("⇧⌘V")})`; row.addEventListener("click", () => clip.toggle());
+  if (row) { row.title = `클립보드 — 넣어 둔 그림·객체를 꺼내 쓰기 (${clipKey("⌥V")})`; row.addEventListener("click", () => clip.toggle());
     clip.onCount(n => { const b = row.querySelector("b"); if (b) b.textContent = n ? String(n) : ""; }); }
-  // 5E_exam이 보일 때는 그 안의 클립보드가 받는다(넣을 자리가 그쪽에 있음).
-  const examClip = () => document.querySelector("#exampool-sheet-workspace iframe")?.contentWindow?.fiveEClipboard || null;
-  document.addEventListener("keydown", e => { if (!isOpenClipKey(e) || appNow() !== "exam") return; const other = examClip(); if (!other) return; e.preventDefault(); e.stopImmediatePropagation(); other.toggle(); }, true);
   // 5E로 돌아올 때 맥·윈도우 클립보드의 그림을 「밖에서 · 캡처」로(설치판, 켜고 끄기).
   if (follow) { window.addEventListener("focus", () => void follow()); window.addEventListener("5e:clip-os-sync", () => void follow({ force: true })); }
-  // ⌘C·⌘X: 고른 객체를 작은 그림 + 원본으로 넣는다. ⌘X 것은 「옮기는 중」 — 한 번 넣으면 빠진다.
+  // ⌘C·⌘X: 고른 객체를 600 dpi 흰 바탕 그림 + 5E 객체 원본으로 맥 클립보드와 5E 클립보드에 넣는다(copyToClipboard 하나로).
+  // ⌘X 것은 「옮기는 중」 — 한 번 넣으면 빠진다. copy 이벤트 안에서 바로 부른다(Safari는 동작 밖 쓰기를 막음).
+  const TYPE_NAME = { rect: "사각형", ellipse: "원", line: "직선", polyline: "꺾은선", curve: "곡선", freehand: "자유선", text: "글", image: "그림", funcgraph: "그래프", coordplane: "좌표평면", axes: "좌표축",
+    arrow: "화살표", spring: "용수철", circuit: "회로", optics: "광학 기구", solid3d: "입체", labeler: "라벨", brace: "묶음 괄호", anglearc: "각", rightangle: "직각 표시", parabola: "포물선",
+    chargefield: "전기장", fieldlines: "자기력선", standingwave: "정상파", groundarc: "지면", triangle: "삼각형", formula: "수식", svgAsset: "그림", apparatus: "실험 기구", pendulum: "진자",
+    gauge: "계기", chromosome: "염색체", bilayer: "막", neuron: "뉴런", legend: "범례", pedigree: "가계도", vessel: "용기", chemmodel: "분자 모형", particlebox: "입자 모형", orbital: "오비탈",
+    bondgroup: "결합", chemchart: "도표", axisbreak: "축 생략", chemgraph: "화학 그래프", electrode: "전극", periodic: "주기율표", bubble: "말풍선" };
+  // 항목 이름 = 객체 종류(11-14): 하나면 「사각형」, 같은 것 여럿이면 「사각형 3개」, 섞이면 「사각형 외 2개」. 글 객체는 그 글을 앞에 보인다.
+  const itemNameOf = (objects, graph) => {
+    const main = objects.filter(o => !(graph && o.type === "coordplane" && objects.some(x => x.type === "funcgraph")));
+    const nameOf = o => (o.type === "text" || o.type === "formula") && typeof o.text === "string" && o.text.trim() ? `${o.type === "formula" ? "수식" : "글"} 「${o.text.trim().slice(0, 14)}」` : TYPE_NAME[o.type] || "5E 객체";
+    const first = nameOf(main[0] || objects[0]), same = main.every(o => o.type === (main[0] || objects[0]).type);
+    return graph && !main.some(o => o.type !== "funcgraph" && o.type !== "coordplane") ? "그래프" : main.length <= 1 ? first : same ? `${TYPE_NAME[main[0].type] || "5E 객체"} ${main.length}개` : `${first} 외 ${main.length - 1}개`;
+  };
+  // 고른 객체의 화면 자리(날아가는 그림의 출발점).
+  const screenRectOf = bounds => { const m = svg?.getScreenCTM?.(); if (!m || !bounds) return null; return { left: m.a * bounds.x + m.e, top: m.d * bounds.y + m.f, width: m.a * bounds.w, height: m.d * bounds.h }; };
   setClipboardHook({
-    copied: (objects, { cutting, clipRef, state: s }) => { void (async () => {
+    copied: (objects, { cutting, clipRef, state: s }) => {
       const snap = { ...s, objects }, bounds = getContentBounds(snap, {}, 2);
-      if (!bounds || !(bounds.w > 0) || !(bounds.h > 0)) throw new Error("no bounds");
-      await ensureEmbeddedFonts().catch(() => {});
-      const { canvas } = await rasterizeExportCanvas(snap, { dpi: 150, bounds });
+      if (!bounds || !(bounds.w > 0) || !(bounds.h > 0)) { clip.say("고른 객체의 크기를 알 수 없어 그림으로는 복사하지 못했습니다", 3200, { err: true }); return; }
       const graph = objects.some(o => o.type === "funcgraph" || o.type === "coordplane");
-      // 항목 이름 = 객체 종류(11-14): 하나면 「사각형」, 같은 것 여럿이면 「사각형 3개」, 섞이면 「사각형 외 2개」. 글 객체는 그 글을 앞에 보인다.
-      const TYPE_NAME = { rect: "사각형", ellipse: "원", line: "직선", polyline: "꺾은선", curve: "곡선", freehand: "자유선", text: "글", image: "그림", funcgraph: "그래프", coordplane: "좌표평면", axes: "좌표축",
-        arrow: "화살표", spring: "용수철", circuit: "회로", optics: "광학 기구", solid3d: "입체", labeler: "라벨", brace: "묶음 괄호", anglearc: "각", rightangle: "직각 표시", parabola: "포물선",
-        chargefield: "전기장", fieldlines: "자기력선", standingwave: "정상파", groundarc: "지면", triangle: "삼각형", formula: "수식", svgAsset: "그림", apparatus: "실험 기구", pendulum: "진자",
-        gauge: "계기", chromosome: "염색체", bilayer: "막", neuron: "뉴런", legend: "범례", pedigree: "가계도", vessel: "용기", chemmodel: "분자 모형", particlebox: "입자 모형", orbital: "오비탈",
-        bondgroup: "결합", chemchart: "도표", axisbreak: "축 생략", chemgraph: "화학 그래프", electrode: "전극", periodic: "주기율표", bubble: "말풍선" };
-      const main = objects.filter(o => !(graph && o.type === "coordplane" && objects.some(x => x.type === "funcgraph")));
-      const nameOf = o => (o.type === "text" || o.type === "formula") && typeof o.text === "string" && o.text.trim() ? `${o.type === "formula" ? "수식" : "글"} 「${o.text.trim().slice(0, 14)}」` : TYPE_NAME[o.type] || "5E 객체";
-      const first = nameOf(main[0] || objects[0]), same = main.every(o => o.type === (main[0] || objects[0]).type);
-      const itemName = graph && !main.some(o => o.type !== "funcgraph" && o.type !== "coordplane") ? "그래프" : main.length <= 1 ? first : same ? `${TYPE_NAME[main[0].type] || "5E 객체"} ${main.length}개` : `${first} 외 ${main.length - 1}개`;
-      await clipAdd({ src: canvas.toDataURL("image/png"), w: canvas.width, h: canvas.height, kind: graph ? "graph" : "obj", source: "5E_image",
-        name: itemName, objects, moving: cutting, ref: clipRef });
-      clip.say(cutting ? `잘라 내어 클립보드에 넣었습니다 · ${clipKey("⌘V")} 붙이기 · ${clipKey("⌘Z")} 제자리로` : `클립보드에 넣었습니다 · ${clipKey("⇧⌘V")} 열기`, 1800);
-    // 11-29: 미리보기 그림을 못 만들면 조용히 넘어갔다 — 캔버스 붙이기는 되지만 5E 클립보드에는 안 들어갔음을 알린다.
-    // ⌘C·⌘X(clipRef 있음)는 맥 클립보드에 객체가 들어가 붙이기는 된다. 그래프 편집기 「클립보드에 넣기」는 그것도 없다.
-    })().catch(() => clip.say(clipRef ? `미리보기 그림을 만들지 못해 5E 클립보드에는 넣지 못했습니다 · ${clipKey("⌘V")} 붙이기는 됩니다` : "미리보기 그림을 만들지 못해 클립보드에 넣지 못했습니다", 3200)); },
+      const size = clipRasterSize({ widthMm: bounds.w, heightMm: bounds.h });
+      const canvas = (async () => { await ensureEmbeddedFonts().catch(() => {}); return (await rasterizeExportCanvas(snap, { dpi: size.dpi, bounds })).canvas; })();
+      void copyToClipboard({ canvas, widthMm: bounds.w, heightMm: bounds.h, objects, sourceRect: screenRectOf(bounds), from: "5E_image", kind: graph ? "graph" : "obj",
+        name: itemNameOf(objects, graph), moving: cutting, ref: clipRef, label: cutting ? "잘라 냄" : "복사됨" });
+    },
     pasted: ref => void clipConsumeRef(ref),
   });
 }

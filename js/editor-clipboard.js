@@ -1,6 +1,7 @@
 import { OBJECT_TYPE_IDS, SIZE_TYPES, TEXT_MEASURED_TYPES, ENDPOINT_HANDLE_TYPES } from "./object-types.js?v=1.7.0-four-session-integration";
 import { blocksCanvasShortcut } from "./platform.js?v=1.7.0-four-session-integration";
 import { showAlert } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
+import { ownObjectsForPaste } from "./clip-copy.js?v=1.7.0-four-session-integration";
 
 const MIME = "application/x-5e-objects+json";
 const FORMAT = "5e-clipboard";
@@ -35,8 +36,9 @@ export function cloneClipboardObjects(objects) {
 }
 
 function blocked(event) {
+  // 1.7.3: 클립보드 띠에 초점이 있으면 ⌘C·⌘V는 띠의 것(고른 카드 복사)이다.
   return blocksCanvasShortcut(event) || !!event.target?.closest?.(
-    "#inspector, .text-editor-overlay, .font-modal-overlay, .text-ctx-menu");
+    "#inspector, .text-editor-overlay, .font-modal-overlay, .text-ctx-menu, .cbs, .cbs-menu");
 }
 
 function validGeometry(obj) {
@@ -107,6 +109,19 @@ export function initObjectClipboard(state, insert, rebuildGroups) {
   };
   document.addEventListener("copy", event => copy(event, false));
   document.addEventListener("cut", event => copy(event, true));
+  // 1.7.3: ⌘C는 맥 클립보드에 그림(+5E 전용 형식)을 쓴다 — 5E가 방금 쓴 그림이면 그림 붙이기(image-paste)보다 먼저 받아
+  // 고칠 수 있는 객체로 붙인다. 글 자료(5E 형식 글)가 함께 있으면 아래 보통 길로.
+  document.addEventListener("paste", event => {
+    if (blocked(event) || !event.clipboardData || event.target?.closest?.("input,textarea,[contenteditable='true']")) return;
+    let text = null; try { text = readObjects(event.clipboardData); } catch { }
+    if (text) return;
+    const own = ownObjectsForPaste(event.clipboardData);
+    if (!own) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    insert(JSON.parse(JSON.stringify(own.objects)));
+    if (own.clipRef) try { clipHook?.pasted?.(own.clipRef); } catch { }
+  }, true);
   document.addEventListener("paste", event => {
     if (blocked(event) || !event.clipboardData) return;
     try {

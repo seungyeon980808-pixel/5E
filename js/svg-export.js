@@ -19,6 +19,7 @@
 // filename, format, and resolution and calls exportSvg() / exportPng().
 
 import { renderObject, makeFillPattern } from "./render.js?v=1.7.0-four-session-integration";
+import { copyToClipboard, clipRasterSize, CLIP_DPI } from "./clip-copy.js?v=1.7.0-four-session-integration";
 import { getLineDecorationBounds } from "./render/shapes.js?v=1.7.0-four-session-integration";
 import {
   FS_DIR_SUPPORTED, loadSavedDir, ensureDirPermission, writeToDir,
@@ -452,28 +453,22 @@ export function rasterizeExportCanvas(s, { dpi = 300, bounds = null, options = {
 
 /* ----- exportPng: rasterize the export SVG at a DPI onto a white canvas ----- */
 // `bounds` (optional): world {x,y,w,h} rectangle for selected-area capture.
-/* 현재 아트보드를 PNG로 래스터라이즈해 클립보드에 복사한다.
- * 한글(HWP)·PPT 등에서 바로 Ctrl+V 가능. localhost/HTTPS + 사용자 제스처 필요.
- * 성공 시 true. (SVG는 클립보드 규격상 지원되지 않아 PNG만) */
+/* 현재 아트보드(또는 bounds 영역)를 PNG로 클립보드에 복사한다 — 1.7.3부터 5E 복사 하나로(clip-copy.js copyToClipboard):
+ * 600 dpi(이상 요청이면 그 dpi, 약 24MP까지) 흰 바탕 + 실제 크기(pHYs), 5E 클립보드에도 넣고 머리줄 단추로 날아간다.
+ * 한글(HWP)·PPT 등에서 바로 ⌘V. 사용자 동작(클릭) 안에서 바로 부른다(Safari). 성공 시 true.
+ * options.sourceRect(화면 좌표)를 주면 거기서 날아간다. options.from·name은 클립보드 항목 출처·이름. */
 export async function copyPngToClipboard(state, dpi = 300, bounds = null, options = {}) {
-  if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") return false;
+  if (!window.fiveEDesktop?.writeClipboardImage && (!navigator.clipboard?.write || typeof ClipboardItem === "undefined")) return false;
   // 그림 그리기에 쓰지 않는 되돌리기 기록은 복사하지 않는다. 함께 깊은 복사하면 3MB 그림·60단계에서 한 번에 약 186MB를 잡았다(M45).
   const { undoStack, redoStack, ...drawable } = state.get();
   const snapshot = structuredClone(drawable);
-  // Safari requires write() inside the original gesture. Give ClipboardItem
-  // the pending PNG, then embed fonts/rasterize without losing that gesture.
-  const png = (async () => {
-    await ensureEmbeddedFonts();
-    const result = await rasterizeExportCanvas(snapshot, { dpi, bounds, options });
-    const rawBlob = await new Promise((res) => result.canvas.toBlob(res, "image/png"));
-    if (!rawBlob) throw new Error("PNG encoding failed");
-    return pngBlobWithDpi(rawBlob, dpi);
-  })();
-  png.catch(() => {}); // write() may reject before consuming the PNG promise.
-  await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
-  return true;
+  const { w, h } = exportRegion(snapshot, bounds);
+  const size = clipRasterSize({ widthMm: w, heightMm: h, dpi: Math.max(CLIP_DPI, Number(dpi) || 0) });
+  const { sourceRect = null, from = "5E_image", name = "내보내기", ...renderOptions } = options || {};
+  const canvas = (async () => { await ensureEmbeddedFonts(); return (await rasterizeExportCanvas(snapshot, { dpi: size.dpi, bounds, options: renderOptions })).canvas; })();
+  const result = await copyToClipboard({ canvas, widthMm: w, heightMm: h, sourceRect, from, name });
+  return result.ok;
 }
-
 export async function exportPng(state, filename, dpi, bounds = null, options = {}) {
   const name = filename || getDefaultExportFilename("png");
   // Ask for the save location first, while still inside the user gesture (before

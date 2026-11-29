@@ -176,14 +176,14 @@ h.withServer(async origin => {
       s = await state(page);
       assert.equal(await outputButtons.count(),1,'결과가 생기면 그림 아래에 내보내기를 표시한다');
       const footer = page.locator(`${PANEL} .ai-result-pane .ai-create-result-footer`);
-      assert.ok(await footer.getByRole('button',{name:'클립보드로 복사'}).isVisible());
+      assert.ok(await footer.getByRole('button',{name:'클립보드에 복사'}).isVisible());
       const rows = await footer.locator('button:visible').evaluateAll(buttons => buttons.map(b => b.getBoundingClientRect().top)); const dims = await footer.locator('button:visible').evaluateAll(bs => bs.map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), getComputedStyle(b).height, b.className]; }));
       assert.ok(rows.every(y => Math.abs(y-rows[0])<1),'데스크톱 출력 도구는 그림 아래 한 줄 '+JSON.stringify(dims));
       const manual = page.locator(`${PANEL} [data-result-mode="manual"]`);
       await manual.click();
-      // 11-26 시안 v6 도구 격자: 선택·텍스트·지시선 라벨·길이 표시 / 지우개·자르기·가로 정렬·세로 정렬(예전 탭 단추는 숨김)
+      // 1.7.3(11-29 시안 3장) 도구 격자: 선택·지우개·자르기·길이 표시 / 텍스트·지시선 라벨·좌우 정렬·상하 정렬(예전 탭 단추는 숨김)
       const toolGrid = page.locator(`${PANEL} .ai-manual-tools .ai-edit-tools`);
-      assert.deepEqual(await toolGrid.locator('button span').allTextContents(),['선택','텍스트','지시선 라벨','길이 표시','지우개','자르기','가로 정렬','세로 정렬']);
+      assert.deepEqual(await toolGrid.locator('button span').allTextContents(),['선택','지우개','자르기','길이 표시','텍스트','지시선 라벨','좌우 정렬','상하 정렬']);
       assert.equal(await page.locator(`${PANEL} .ai-manual-tools [data-ai-local-erase]`).isVisible(),false,'예전 지우개 단추는 격자가 맡는다');
       assert.equal(await page.locator(`${PANEL} [data-ai-chat-input]`).isVisible(),false);
       const tool = id => toolGrid.locator(`[data-ai-edit-tool="${id}"]`);

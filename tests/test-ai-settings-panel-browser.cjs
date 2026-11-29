@@ -331,9 +331,9 @@ test('task rail selects every workspace idempotently and confirms full deletion 
   await page.screenshot({path:path.join(evidence,'selected-all.png')});
   const clear=page.locator('#ai-image-panel [data-ai-tab-clear]'); // index.html:532 — 글자가 「삭제」로 줄었다(title이 「선택한 작업만 삭제합니다」)
   await clear.click();
-  const confirm=page.getByRole('dialog',{name:'선택 작업 삭제',exact:true});assert.match(await confirm.innerText(),/4개 작업/);
+  const confirm=page.getByRole('dialog',{name:'작업 4개를 삭제할까요?',exact:true});assert.match(await confirm.innerText(),/원본 파일은 지우지 않습니다/);
   await confirm.getByRole('button',{name:'취소',exact:true}).click();assert.deepEqual((await snapshot(page)).map(row=>row.id),ids);
-  await clear.click();await confirm.getByRole('button',{name:'4개 삭제',exact:true}).click();
+  await clear.click();await confirm.getByRole('button',{name:'삭제',exact:true}).click();
   await page.waitForFunction(()=>!document.querySelector('#ai-image-panel .ai-task-tab[data-tab-id="task-0"]'));
   const after=await snapshot(page);assert.ok(after.every(row=>!ids.includes(row.id)));assert.equal((await sends(page)).length,0);assert.deepEqual(errors,[]);
   fs.writeFileSync(path.join(evidence,'result.json'),JSON.stringify({paidAiCalls:0,beforeIds:ids,afterIds:after.map(row=>row.id),errors},null,2));

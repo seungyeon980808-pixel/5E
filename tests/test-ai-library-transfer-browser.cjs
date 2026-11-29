@@ -6,7 +6,6 @@ const http = require('node:http');
 const test = require('node:test');
 const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const { installCropFixture, pointerOnImage } = require('./helpers/crop-loading-fixture.cjs');
-const { classifyAll } = require('./helpers/workbench-assignment.cjs');
 const root = path.resolve(__dirname, '..');
 process.env.APP_ENTRY ??= '/';
 const { fixtureContext, installAiMain } = require('./helpers/canonical-fixture-adapter.cjs');
@@ -52,34 +51,29 @@ async function library(t, count = 1, engine = 'chromium') {
     window.__transfers = (window.__transfers || 0) + 1;
   }; });
   for (let index = 0; index < count; index++) await crop(page, ui, .2 + index * .2);
-  await ui.locator('[data-unilib-crop-workbench]').click();
   return { page, ui };
 }
-test('successful transfer clears the accepted crop tray on reopen and preserves the PDF source', async t => {
-  const { page, ui } = await library(t);
-  await ui.locator('[data-unilib-ai]').click();
-  await classifyAll(page.locator('.workbench-assignment'));
-  await page.locator('.workbench-assignment [data-action="continue"]').click();
+// 1.7.3 시안 4장: 작업대(크롭 모음 → 작업 나누기 창)가 없어졌다. 「AI 이미지/그래프」는 지금 보는 그림 하나를 바로 보낸다.
+async function closeCropDialog(page, ui) {
+  await page.keyboard.press('Escape');
+  await ui.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
+}
+test('AI sends the shown page directly, without the workbench assignment dialog', async t => {
+  const { page, ui } = await library(t, 0);
+  await closeCropDialog(page, ui);
+  await ui.locator('[data-unilib-ai]:not([disabled])').click();
   await ui.waitFor({state:'hidden'});
+  assert.equal(await page.locator('.workbench-assignment').count(), 0);
+  assert.equal(await page.evaluate(() => window.__transfers), 1);
   await page.evaluate(() => window.cropFixture.open());
-  assert.equal(await page.evaluate(() => window.__acceptedAssets.size), 0);
   assert.equal(await ui.locator('[data-result-id="geometry-book:page:1"]').count(), 1);
 });
-test('failed transfer keeps crops and the library open', async t => {
-  const { page, ui } = await library(t);
+test('failed AI transfer keeps the library open', async t => {
+  const { page, ui } = await library(t, 0);
+  await closeCropDialog(page, ui);
   await page.evaluate(() => window.__failTransfer = true);
-  await ui.locator('[data-unilib-ai]').click();
-  await classifyAll(page.locator('.workbench-assignment'));
-  await page.locator('.workbench-assignment [data-action="continue"]').click();
+  await ui.locator('[data-unilib-ai]:not([disabled])').click();
   await page.waitForFunction(() => document.querySelector('[data-unilib-status]').textContent.includes('failed'));
-  assert.equal(await ui.isVisible(), true);
-  assert.equal(await page.evaluate(() => window.__acceptedAssets.size), 1);
-});
-test('cancelled multi-crop assignment retains every crop', async t => {
-  const { page, ui } = await library(t, 2);
-  await ui.locator('[data-unilib-ai]').click();
-  await page.locator('.workbench-assignment [data-action="cancel"]').last().click();
-  assert.equal(await page.evaluate(() => window.__acceptedAssets.size), 2);
   assert.equal(await ui.isVisible(), true);
 });
 async function manager(t, engine = 'chromium') {
@@ -138,24 +132,14 @@ async function liveHandoffLibrary(t, engine) {
   const ui = page.locator('.unified-library-overlay').last();
   await ui.locator('[data-unilib-type="pdf"]').click();
   await ui.locator('[data-result-id="handoff-book:page:1"]').click();
-  await ui.locator('[data-unilib-adjust]').click();
-  await ui.locator('[data-unilib-crop-load-state]').waitFor({state:'hidden'});
-  await crop(page, ui);
-  await ui.locator('[data-unilib-crop-workbench]').click();
+  await ui.locator('[data-unilib-ai]:not([disabled])').waitFor();
   return {page, ui};
 }
 
 for (const engine of ['chromium', 'webkit']) test(`${engine}: prepared library handoff slides into the real AI workbench and survives reopening`, async t => {
   const {page, ui} = await liveHandoffLibrary(t, engine);
   await page.emulateMedia({reducedMotion:'no-preference'});
-  await page.keyboard.press('Space');
-  const next=page.locator('.workbench-assignment [data-action="continue"]');await next.waitFor();
-  // Pending crops default to the image workbench; Space is available but only places them.
-  assert.equal(await page.locator('.workbench-assignment [data-default-kind="image"]').count(),1);
-  assert.equal(await next.isEnabled(),true);
-  await classifyAll(page.locator('.workbench-assignment'));
-  assert.equal(await next.getAttribute('aria-keyshortcuts'),'Space');
-  await page.keyboard.press('Space');
+  await ui.locator('[data-unilib-ai]').click();
   await page.waitForFunction(() => window.__lateral.length === 2);
   const opening = await page.evaluate(() => window.__lateral.map(({frames, source, libraryVisible, targetVisible, targetReady}) => ({frames, source, libraryVisible, targetVisible, targetReady})));
   assert.deepEqual(opening.map(item => item.source), [true, false]);
@@ -187,8 +171,6 @@ for (const engine of ['chromium', 'webkit']) test(`${engine}: prepared library h
 for (const engine of ['chromium', 'webkit']) test(`${engine}: reduced motion library handoff keeps the real workbench stationary`, async t => {
   const {page, ui} = await liveHandoffLibrary(t, engine);
   await ui.locator('[data-unilib-ai]').click();
-  await classifyAll(page.locator('.workbench-assignment'));
-  await page.locator('.workbench-assignment [data-action="continue"]').click();
   await ui.waitFor({state:'hidden'});
   assert.equal(await page.locator('#ai-image-panel').isVisible(), true);
   assert.equal(await page.evaluate(() => window.__lateral.length), 0);
@@ -207,36 +189,6 @@ test('initial empty workspace is reused for a single reference and persists with
   await page.reload({waitUntil:'networkidle'});
   await page.waitForFunction(() => window.__manager);
   assert.equal(await page.evaluate(async () => (await window.__manager.sharingSnapshot()).workspaces.length), 1);
-});
-
-test('multi-crop success removes only the transferred snapshot and retains a concurrently added crop', async t => {
-  const { page, ui } = await library(t, 2);
-  await page.evaluate(() => { window.__transferGate = new Promise(resolve => window.__releaseTransfer = resolve); });
-  await ui.locator('[data-unilib-ai]').click();
-  await classifyAll(page.locator('.workbench-assignment'));
-  await page.locator('.workbench-assignment [data-action="continue"]').click();
-  await page.waitForFunction(() => window.__transferStarted);
-  await page.evaluate(() => {
-    const entry = structuredClone([...window.__acceptedAssets.values()][0]);
-    entry.result.id = 'concurrent-crop';
-    window.__acceptedAssets.set(entry.result.id, entry);
-    window.__releaseTransfer();
-  });
-  await page.waitForFunction(() => window.__acceptedAssets.size === 1);
-  assert.deepEqual(await page.evaluate(() => [...window.__acceptedAssets.keys()]), ['concurrent-crop']);
-  assert.equal(await ui.isVisible(), true);
-});
-
-test('partial multi-crop failure retains only unsent crops and keeps the library open', async t => {
-  const { page, ui } = await library(t, 2);
-  const ids = await page.evaluate(() => [...window.__acceptedAssets.keys()]);
-  await page.evaluate(() => { window.__failTransfer = true; window.__partial = [0]; });
-  await ui.locator('[data-unilib-ai]').click();
-  await classifyAll(page.locator('.workbench-assignment'));
-  await page.locator('.workbench-assignment [data-action="continue"]').click();
-  await page.waitForFunction(() => document.querySelector('[data-unilib-status]').textContent.includes('failed'));
-  assert.deepEqual(await page.evaluate(() => [...window.__acceptedAssets.keys()]), [ids[1]]);
-  assert.equal(await ui.isVisible(), true);
 });
 
 test('multiple independent references preserve a prompt-only workspace', async t => {
@@ -278,69 +230,6 @@ test('a busy reference consumer rejects the handoff instead of acknowledging a d
   assert.match(result, /받지 못했습니다/);
 });
 
-for (const engine of ['chromium', 'webkit']) test(`${engine}: prepared library crops open AI with Space while text fields retain input`, async t => {
-  const { page, ui } = await library(t, 2, engine);
-  await page.evaluate(() => { window.__transfer = async ({references, conversionKind, placement, groups}) => { window.__handoff = {count:references.length, conversionKind, placement, groups}; }; });
-  const search=ui.locator('input[type="search"]');
-  await search.focus();await page.keyboard.press('Space');
-  assert.equal(await page.locator('.workbench-assignment').count(),0,'typing Space in search cannot send images');
-  const beforeSearch=await page.evaluate(()=>window.cropFixtureLog.length);
-  await search.fill('');
-  await ui.locator('[data-result-id="geometry-book:page:1"]').focus();
-  await page.keyboard.down('Space');await page.keyboard.down('Space');await page.keyboard.up('Space');
-  await page.locator('.workbench-assignment').waitFor();
-  assert.equal(await page.locator('.workbench-assignment').count(),1,'a held key opens one assignment');
-  assert.equal(await page.locator('.workbench-assignment [data-references] [data-reference]').count(),2);
-  assert.equal(await page.locator('.workbench-assignment [data-default-kind="image"]').count(),2);
-  assert.equal(await page.locator('.workbench-assignment [data-action="continue"]').isEnabled(),true);
-  await page.keyboard.press('Space');
-  assert.equal(await page.locator('.workbench-assignment').isVisible(),true,'first Space only places pending crops');
-  assert.equal((await page.locator('.workbench-assignment [data-pending-count]').textContent()).trim(),'0개');
-  assert.equal(await page.locator('.workbench-assignment [data-benches] [data-reference]').count(),2);
-  assert.equal(await page.evaluate(()=>window.__handoff),undefined,'placing crops never sends them');
-  await page.keyboard.press('Escape');
-  assert.equal(await page.evaluate(()=>window.__acceptedAssets.size),2,'cancel preserves both crops');
-  await ui.locator('[data-result-id="geometry-book:page:1"]').focus();await page.keyboard.press('Space');
-  await page.locator('.workbench-assignment').waitFor();
-  // Let the pending search finish while assignment is open: the same selected
-  // source must keep this transaction valid regardless of machine speed.
-  await page.evaluate(after=>window.waitCropEvent({phase:'search-files'},after),beforeSearch);
-  await ui.locator('[data-unilib-result-state]').waitFor({state:'hidden'});
-  await classifyAll(page.locator('.workbench-assignment'));
-  await page.locator('.workbench-assignment [data-action="continue"]').click();
-  await ui.waitFor({state:'hidden'});
-  const handoff=await page.evaluate(()=>window.__handoff);
-  assert.equal(handoff.count,2);assert.equal(handoff.conversionKind,'image');assert.equal(handoff.placement,'separate');assert.deepEqual(handoff.groups,[[0],[1]]);
-});
-
-for (const engine of ['chromium','webkit']) test(`${engine}: pending assignment uses border-only selection and preserves the draft after cancel`, async t => {
-  const {page,ui}=await library(t,2,engine);
-  await page.evaluate(()=>{window.__transfer=async({references,conversionKind,placement,groups})=>{window.__handoff={count:references.length,conversionKind,placement,groups};};});
-  await ui.locator('[data-unilib-ai]').click();
-  const dialog=page.locator('.workbench-assignment');await dialog.waitFor();
-  assert.equal(await dialog.locator('[data-benches] [data-reference], [data-graphs] [data-reference]').count(),0);
-  assert.equal(await dialog.locator('[data-placement], [data-action="select-all"]').count(),0);
-  const style=()=>dialog.locator('[data-select-reference="0"]').evaluate(async n=>{
-    await Promise.all(n.getAnimations().filter(a=>Number.isFinite(a.effect.getTiming().iterations)).map(a=>a.finished));
-    const s=getComputedStyle(n), parent=getComputedStyle(n.parentElement);
-    return {background:s.backgroundColor,font:s.font,color:s.color,shadow:s.boxShadow,before:getComputedStyle(n,'::before').content,after:getComputedStyle(n,'::after').content,border:parent.borderColor};
-  });
-  const before=await style();await dialog.locator('[data-select-reference="0"]').click();
-  const selected=await style();assert.notEqual(selected.border,before.border);
-  delete selected.border;delete before.border;assert.deepEqual(selected,before,'selection changes only the border');
-  assert.ok(!JSON.stringify(selected).includes('✓'));assert.equal(selected.shadow,'none');
-  await dialog.locator('[data-classify-reference="0"][data-conversion-kind="graph"]').click();
-  assert.equal(await dialog.locator('[data-references] [data-reference]').count(),1);
-  assert.equal(await dialog.locator('[data-graphs] [data-reference]').count(),1);
-  await page.keyboard.press('Escape');
-  await ui.locator('[data-unilib-ai]').click();await dialog.waitFor();
-  assert.equal(await dialog.locator('[data-graphs] [data-reference="0"]').count(),1,'same crop batch restores classification');
-  await dialog.locator('[data-classify-reference="1"][data-conversion-kind="graph"]').click();
-  assert.equal(await dialog.locator('[data-graph-destination] .workbench-assignment-bench').count(),0);
-  await page.keyboard.press('Space');await ui.waitFor({state:'hidden'});
-  assert.deepEqual(await page.evaluate(()=>window.__handoff),{count:2,conversionKind:'graph',placement:'separate',groups:[[0],[1]]});
-});
-
 for(const engine of ['chromium','webkit']) test(`${engine}: a selected PDF crop inserts exact bytes into the canvas without an AI handoff`,async t=>{
   const {page}=await fixture(t,engine);
   const ui=await installCropFixture(page,{libraryTransfer:true});
@@ -355,7 +244,7 @@ for(const engine of ['chromium','webkit']) test(`${engine}: a selected PDF crop 
     };
   });
   await crop(page,ui,.2);await crop(page,ui,.4);
-  const send=ui.locator('[data-unilib-crop-insert]');assert.ok(await send.isVisible());assert.ok(await send.isDisabled(),'multiple crops require an explicit single selection');
+  const send=ui.locator('[data-unilib-crop-insert]');assert.ok(await send.isVisible());assert.equal(await send.isDisabled(),false,'1.7.3: 여럿이면 모두 넣고, 하나를 고르면 그것만 넣는다');
   await ui.locator('[data-unilib-graph-crop]').first().click();assert.equal(await send.isDisabled(),false);
   const expected=await ui.locator('[data-unilib-graph-crop]').first().locator('img').getAttribute('src');
   await send.click();await ui.waitFor({state:'hidden'});
@@ -376,7 +265,7 @@ for(const engine of ['chromium','webkit']) test(`${engine}: crop insertion failu
   await ui.locator('[data-unilib-crop-insert]').click();await page.waitForFunction(()=>window.__insertStarted);
   await page.keyboard.press('Escape');await page.evaluate(()=>window.__releaseInsert());
   await page.waitForFunction(()=>window.__mayInsert===false);
-  assert.equal(await page.evaluate(()=>window.__acceptedAssets.size),1,'cancelled delivery keeps the source crop');
+  assert.equal(await page.evaluate(()=>window.__acceptedAssets.size),0,'1.7.3: 작업대가 없어 ✕·Esc로 닫으면 넘기지 않은 영역은 버린다');
 });
 
 for(const engine of ['chromium','webkit']) test(`${engine}: the real canvas AI button sends one composed image with its layout intact`,async t=>{
@@ -418,28 +307,6 @@ async function classifyMixed(page) {
   assert.equal(await dialog.locator('[data-graph-destination] [data-placement], [data-graph-destination] [data-conversion-kind], [data-graph-destination] .workbench-assignment-bench').count(),0);
   return dialog;
 }
-for (const engine of ['chromium', 'webkit']) test(`${engine}: common workbench classifies mixed crops and Space forwards both destinations once`, async t => {
-  const {page, ui} = await library(t, 4, engine);
-  await page.evaluate(() => {window.__transfer = async options => { window.__mixedTransferCount = (window.__mixedTransferCount || 0) + 1; window.__mixedPlan = {groups:options.groups,groupKinds:options.groupKinds}; };});
-  await ui.locator('[data-unilib-ai]').click();
-  const dialog = await classifyMixed(page);
-  if (process.env.EVIDENCE_DIR) {
-    for (const [width,height] of [[1440,1000],[1080,800],[390,844]]) {
-      await page.setViewportSize({width,height});
-      const overflow = await dialog.evaluate(el => el.scrollWidth > el.clientWidth + 1);
-      assert.equal(overflow,false,`no dialog overflow at ${width}`);
-      await page.screenshot({path:path.join(process.env.EVIDENCE_DIR,`${engine}-classification-${width}.png`)});
-    }
-    await page.setViewportSize({width:1440,height:1000});
-  }
-  await dialog.locator('h2').click();
-  await page.keyboard.down('Space');await page.keyboard.down('Space');await page.keyboard.up('Space');
-  await ui.waitFor({state:'hidden'});
-  assert.deepEqual(await page.evaluate(() => window.__mixedPlan), {groups:[[0,1],[2],[3]],groupKinds:['image','graph','graph']});
-  assert.equal(await page.evaluate(() => window.__mixedTransferCount),1);
-  assert.equal(await page.evaluate(() => window.__acceptedAssets.size),0);
-});
-
 for (const engine of ['chromium','webkit']) test(`${engine}: mixed destinations preserve pixels, image groups and graph list through mode switches and reload`, async t => {
   const page = await manager(t,engine);
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
@@ -505,25 +372,3 @@ for (const engine of ['chromium','webkit']) test(`${engine}: a failed mixed impo
   assert.deepEqual(result,{transferred:[0,1],receipt:[0,1,2,3],tabs:[['image',['first','second']],['graph',['fail']],['graph',['last']]]});
 });
 
-for (const engine of ['chromium','webkit']) test(`${engine}: drag assigns, merges and moves crops without duplicates or implicit graph benches`,async t=>{
-  const {page,ui}=await library(t,4,engine);
-  await ui.locator('[data-unilib-ai]').click();const d=page.locator('.workbench-assignment');await d.waitFor();
-  const drag=async(index,target)=>d.locator(`[data-reference="${index}"]`).dragTo(d.locator(target));
-  await drag(0,'[data-drop-target="image"]:not([data-bench])');
-  await drag(1,'[data-bench="0"]');
-  assert.equal(await d.locator('[data-bench="0"] [data-reference]').count(),2);
-  await drag(2,'[data-graph-destination]');
-  await drag(1,'[data-graph-destination]');
-  assert.equal(await d.locator('[data-bench="0"] [data-reference]').count(),1);
-  assert.equal(await d.locator('[data-graphs] [data-reference]').count(),2);
-  await drag(2,'[data-drop-target="pending"]');
-  assert.equal(await d.locator('[data-references] [data-reference]').count(),2);
-  assert.equal(await d.locator('[data-reference]').count(),4,'each original exists exactly once');
-  await drag(3,'[data-bench="0"]');
-  await d.locator('[data-classify-reference="2"][data-conversion-kind="graph"]').click();
-  assert.equal(await d.locator('[data-action="continue"]').isEnabled(),true);
-  await page.keyboard.press('Escape');await ui.locator('[data-unilib-ai]').click();await d.waitFor();
-  assert.equal(await d.locator('[data-bench="0"] [data-reference]').count(),2);
-  assert.equal(await d.locator('[data-graphs] [data-reference]').count(),2);
-  assert.equal(await d.locator('[data-reference]').count(),4);
-});

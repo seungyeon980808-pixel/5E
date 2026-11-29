@@ -1,0 +1,176 @@
+/* ===== 공용 확인 창 (1.7.3, DESIGN 13-3 「쨍한 색 금지」·「가선택」·「확인 창 키」) =====
+ * 5E_image(showConfirm)·5E_exam(ask, 휴지통·불러오기 창)·5E_hwp가 같이 쓴다.
+ * 쓰는 법: 창 판에 .cd-dialog, 아이콘 칸 .cd-icon[data-tone], 제목 .cd-title, 설명 .cd-message,
+ * 단추 줄 .cd-actions, 단추 .cd-btn + 역할 data-role="cancel|confirm|discard|secondary",
+ * 색 .cd-btn-primary(되돌릴 수 있음) / .cd-btn-danger(되돌릴 수 없음) / .cd-btn-discard(저장 안 함),
+ * 가선택 .is-preselected. 키 칩(Esc·↩)은 단추 이름을 건드리지 않게 ::after로 붙인다(읽기 글자는 "").
+ * :root:not(#cd-scope)는 id 세기로 다른 .modal·dialog·단추 규칙을 이기려는 것이다. */
+
+:root:not(#cd-scope) .cd-overlay,
+:root:not(#cd-scope) .cd-dialog {
+  --cd-panel: var(--bg-panel, #161b22);
+  --cd-line: #30363d;
+  --cd-ink: #e6edf3;
+  --cd-ink-2: #8b949e;
+  --cd-btn-bg: #21262d;
+  --cd-kbd-bg: #0d1117;
+  --cd-kbd-line: #3d444d;
+  --cd-kbd-ink: #9aa4b2;
+  --cd-navy-bg: #24344d; --cd-navy-line: #4d6c96; --cd-navy-ink: #e3ebf6; --cd-navy-ring: #6f8cb5;
+  --cd-brick-bg: #3b2427; --cd-brick-line: #8a4b46; --cd-brick-ink: #f2c3bd; --cd-brick-ring: #a0625c;
+  --cd-discard-ink: #e0a29b;
+  /* 아이콘 칸은 승인 시안(c5)의 옅은 파랑·옅은 빨강 */
+  --cd-tile-navy-bg: rgb(47 129 247 / .14); --cd-tile-navy-line: rgb(47 129 247 / .35); --cd-tile-navy-ink: #79b8ff;
+  --cd-tile-brick-bg: rgb(248 81 73 / .13); --cd-tile-brick-line: rgb(248 81 73 / .35); --cd-tile-brick-ink: #ff7b72;
+  --cd-chip-on-color-bg: rgb(255 255 255 / .07); --cd-chip-on-color-line: rgb(255 255 255 / .14); --cd-chip-on-color-ink: #b8c4d6;
+}
+:root[data-theme="light"]:not(#cd-scope) .cd-overlay,
+:root[data-theme="light"]:not(#cd-scope) .cd-dialog {
+  --cd-panel: #ffffff;
+  --cd-line: #d4d9e1;
+  --cd-ink: #202630;
+  --cd-ink-2: #5d6878;
+  --cd-btn-bg: #f4f5f7;
+  --cd-kbd-bg: #ffffff;
+  --cd-kbd-line: #d4d9e1;
+  --cd-kbd-ink: #5d6878;
+  --cd-navy-bg: #e6edf6; --cd-navy-line: #6f8cb5; --cd-navy-ink: #1f3556;
+  --cd-brick-bg: #f6e8e6; --cd-brick-line: #b07069; --cd-brick-ink: #7a2e27; --cd-brick-ring: #b07069;
+  --cd-discard-ink: #a4453c;
+  --cd-tile-navy-bg: #e6edf6; --cd-tile-navy-line: #b9c8dc; --cd-tile-navy-ink: #3d5d88;
+  --cd-tile-brick-bg: #f6e8e6; --cd-tile-brick-line: #e0c0bb; --cd-tile-brick-ink: #a4453c;
+  --cd-chip-on-color-bg: rgb(255 255 255 / .6); --cd-chip-on-color-line: rgb(0 0 0 / .12); --cd-chip-on-color-ink: #3d4652;
+}
+
+/* 뒤 화면: 앱의 다른 창과 같은 어둡기·흐림 */
+:root:not(#cd-scope) .modal-overlay.cd-overlay {
+  background: var(--popup-scrim, #10141a66);
+  -webkit-backdrop-filter: blur(var(--popup-blur, 8px));
+  backdrop-filter: blur(var(--popup-blur, 8px));
+  z-index: 100100;
+}
+:root:not(#cd-scope) dialog.cd-dialog::backdrop {
+  background: #10141a66;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+/* 판 */
+:root:not(#cd-scope) .cd-dialog {
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  margin: auto;
+  display: block;
+  gap: 0;
+  padding: 20px 22px 18px;
+  background: var(--cd-panel);
+  color: var(--cd-ink);
+  border: 1px solid var(--cd-line);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgb(0 0 0 / .6);
+  font-family: "IBM Plex Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+  text-align: left;
+  overflow: visible;
+}
+:root[data-theme="light"]:not(#cd-scope) .cd-dialog { box-shadow: 0 24px 60px rgb(20 22 26 / .18); }
+:root:not(#cd-scope) dialog.cd-dialog:not([open]) { display: none; }
+:root:not(#cd-scope) .cd-dialog.cd-wide { width: min(560px, calc(100vw - 32px)); }
+:root:not(#cd-scope) .cd-dialog:focus { outline: none; }
+:root:not(#cd-scope) .cd-dialog .modal-drag-handle { display: none; }
+
+/* 아이콘 칸 40px */
+:root:not(#cd-scope) .cd-icon {
+  width: 40px; height: 40px; box-sizing: border-box;
+  display: grid; place-items: center;
+  margin: 0 0 13px;
+  border-radius: 11px;
+  border: 1px solid var(--cd-line);
+  background: var(--cd-btn-bg);
+  color: var(--cd-ink);
+}
+:root:not(#cd-scope) .cd-icon svg { width: 21px; height: 21px; display: block; }
+:root:not(#cd-scope) .cd-icon[data-tone="primary"] { background: var(--cd-tile-navy-bg); border-color: var(--cd-tile-navy-line); color: var(--cd-tile-navy-ink); }
+:root:not(#cd-scope) .cd-icon[data-tone="danger"] { background: var(--cd-tile-brick-bg); border-color: var(--cd-tile-brick-line); color: var(--cd-tile-brick-ink); }
+
+/* 제목(물음)·설명 */
+:root:not(#cd-scope) .cd-dialog .cd-title {
+  display: block;
+  margin: 0 0 6px; padding: 0; border: 0;
+  font: 700 16px/1.4 "IBM Plex Sans KR", -apple-system, sans-serif;
+  letter-spacing: 0;
+  color: var(--cd-ink);
+  word-break: keep-all;
+}
+:root:not(#cd-scope) .cd-dialog .cd-message {
+  margin: 0; padding: 0;
+  font-size: 13px; line-height: 1.6;
+  color: var(--cd-ink-2);
+  white-space: pre-line;
+  word-break: keep-all;
+}
+:root:not(#cd-scope) .cd-dialog .cd-message b { color: var(--cd-ink); font-weight: 600; }
+
+/* 단추 줄: 오른쪽 정렬 */
+:root:not(#cd-scope) .cd-dialog .cd-actions {
+  display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center;
+  gap: 8px;
+  margin: 20px 0 0; padding: 0; border: 0;
+}
+:root:not(#cd-scope) .cd-dialog .cd-btn {
+  box-sizing: border-box;
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 34px; min-height: 34px; min-width: 0;
+  margin: 0; padding: 0 12px;
+  border: 1px solid var(--cd-line);
+  border-radius: 8px;
+  background: var(--cd-btn-bg);
+  color: var(--cd-ink);
+  font: 500 13px/1 "IBM Plex Sans KR", -apple-system, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none !important;
+  box-shadow: none !important;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+:root:not(#cd-scope) .cd-dialog .cd-btn:hover { background: color-mix(in srgb, var(--cd-btn-bg) 82%, var(--cd-ink)); }
+:root:not(#cd-scope) .cd-dialog .cd-btn:disabled { opacity: .45; cursor: default; }
+:root:not(#cd-scope) .cd-dialog .cd-btn-discard { color: var(--cd-discard-ink); }
+:root:not(#cd-scope) .cd-dialog .cd-btn-primary { background: var(--cd-navy-bg); border-color: var(--cd-navy-line); color: var(--cd-navy-ink); font-weight: 600; }
+:root:not(#cd-scope) .cd-dialog .cd-btn-primary:hover { background: color-mix(in srgb, var(--cd-navy-bg) 85%, var(--cd-navy-line)); }
+:root:not(#cd-scope) .cd-dialog .cd-btn-danger { background: var(--cd-brick-bg); border-color: var(--cd-brick-line); color: var(--cd-brick-ink); font-weight: 600; }
+:root:not(#cd-scope) .cd-dialog .cd-btn-danger:hover { background: color-mix(in srgb, var(--cd-brick-bg) 85%, var(--cd-brick-line)); }
+
+/* 키 칩: 취소는 늘 Esc, 가선택된 단추는 ↩ */
+:root:not(#cd-scope) .cd-dialog .cd-btn[data-role="cancel"]::after,
+:root:not(#cd-scope) .cd-dialog .cd-btn.is-preselected:not([data-role="cancel"])::after {
+  content: "Esc";
+  content: "Esc" / "";
+  display: inline-block;
+  padding: 2px 5px;
+  border: 1px solid var(--cd-kbd-line);
+  border-radius: 4px;
+  background: var(--cd-kbd-bg);
+  color: var(--cd-kbd-ink);
+  font: 500 11px/1 "IBM Plex Sans KR", -apple-system, sans-serif;
+}
+:root:not(#cd-scope) .cd-dialog .cd-btn.is-preselected:not([data-role="cancel"])::after { content: "↩"; content: "↩" / ""; padding: 2px 6px; }
+:root:not(#cd-scope) .cd-dialog .cd-btn:is(.cd-btn-primary, .cd-btn-danger).is-preselected:not([data-role="cancel"])::after {
+  background: var(--cd-chip-on-color-bg);
+  border-color: var(--cd-chip-on-color-line);
+  color: var(--cd-chip-on-color-ink);
+}
+
+/* 가선택: 돌지 않는 얇은 고리 한 겹(흰빛·원색 없음) */
+:root:not(#cd-scope) .cd-dialog .cd-btn.is-preselected { box-shadow: 0 0 0 2px var(--cd-panel), 0 0 0 3px var(--cd-navy-ring) !important; }
+:root:not(#cd-scope) .cd-dialog .cd-btn-danger.is-preselected { box-shadow: 0 0 0 2px var(--cd-panel), 0 0 0 3px var(--cd-brick-ring) !important; }
+
+/* 불러오기처럼 내용이 있는 창: 표·고르기 칸도 같은 판 위에 */
+:root:not(#cd-scope) .cd-dialog .cd-body { margin-top: 12px; font-size: 13px; color: var(--cd-ink); }
+:root:not(#cd-scope) .cd-dialog .cd-body fieldset { border: 0; padding: 8px 0 0; margin: 0; }
+:root:not(#cd-scope) .cd-dialog .cd-body legend { padding: 0; font-weight: 600; color: var(--cd-ink-2); font-size: 12px; }
+:root:not(#cd-scope) .cd-dialog .cd-body label { color: var(--cd-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not(#cd-scope) .cd-dialog .cd-btn { transition: none; }
+}

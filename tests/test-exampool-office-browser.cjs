@@ -114,7 +114,7 @@ h.withServer(async origin => {
       await sheet.click('#card-view .cv-shape');await sheet.click('#card-view [data-cvform="single"]');
       await sheet.waitForSelector('.ask-dialog[open]');
       assert.match(await sheet.locator('.ask-dialog .ask-message').textContent(),/보기 1줄을 지웁니다/);
-      await sheet.click('.ask-dialog [data-ask="no"] >> nth=1');await sheet.waitForFunction(()=>!document.querySelector('.ask-dialog'));assert.match(await sheet.locator('#card-view .cv-shape').textContent(),/^합답형/);
+      await sheet.click('.ask-dialog [data-ask="no"]');await sheet.waitForFunction(()=>!document.querySelector('.ask-dialog'));assert.match(await sheet.locator('#card-view .cv-shape').textContent(),/^합답형/);
       await sheet.fill('#card-view [data-cvline="bogi"][data-i="0"] + .eq-ce','');
       await sheet.click('#card-view .cv-shape');await sheet.click('#card-view [data-cvform="single"]');
       await sheet.waitForFunction(()=>/^일반 정답형/.test(document.querySelector('#card-view .cv-shape').textContent));
@@ -280,7 +280,7 @@ h.withServer(async origin => {
       // 시트 칸이 아닌 곳(문항 번호 앞)을 고치면 반영하지 않고, '한글 창 수정 버리기'로 빠져나온다.
       await page.mouse.click(frameBox.x+fb.x+fb.width*.55,frameBox.y+fb.y+92);await page.keyboard.press('Home');await page.keyboard.type('Z');
       await sheet.waitForFunction(()=>!document.querySelector('#typeset-discard').hidden,null,{timeout:15000});
-      await redraw(sheet,async()=>{await sheet.click('#typeset-discard');await sheet.click('#typeset-discard');});
+      await redraw(sheet,async()=>{await sheet.click('#typeset-discard');await sheet.click('.ask-dialog [data-ask="yes"]');});
       assert.equal(await sheet.locator('#typeset-discard').isHidden(),true);
       assert.match(await passageCard(),/ OK/,'the synced text survives discarding');
       // 틀의 '실험 장치' 그림 칸은 아직 비어 있다. 빈 칸은 한글 창에 틀(회색 자리)로만 보이고 조판 저장을 막는다.

@@ -130,7 +130,7 @@ export function insertPersonalItem(id) {
 }
 
 async function deleteItem(it) {
-  const yes = await showConfirm(`'${it.name}'\n정말로 삭제하시겠습니까?`, { title: "오브젝트 삭제", okText: "예", cancelText: "아니오" });
+  const yes = await showConfirm("내 오브젝트 라이브러리에서 지워지고 되살릴 수 없습니다.", { title: `'${it.name}' 오브젝트를 삭제할까요?`, okText: "삭제", cancelText: "취소", tone: "danger", icon: "trash" });
   if (!yes) return false;
   const saved = await removeItem(it.id);
   if (!saved) {

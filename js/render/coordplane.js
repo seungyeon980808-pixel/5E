@@ -25,6 +25,7 @@ import { renderPolyline } from "./shapes.js?v=1.7.0-four-session-integration";
 import { resolveFill, makeFillPattern } from "./fill.js?v=1.7.0-four-session-integration";
 import { EXAM_STYLE, isExamStyle, examPlaneStyle, examSeriesStyle } from '../graph/exam-style.js?v=1.7.0-four-session-integration';
 import { descriptionTitleLayout, descriptionTickLabelLanes } from '../graph/description-layout.js?v=1.7.0-four-session-integration';
+import { axisTitleOrientation, axisTitleBox } from '../graph/axis-title-orientation.js?v=1.7.0-four-session-integration';
 
 // Source restoration retains its legacy lettering. Newly described graphs use
 // italic quantities; the label renderer keeps units and numerals upright.
@@ -606,17 +607,21 @@ function renderCoordplane(obj) {
         {parenthesesAreUnits:false,unit:obj.reconstruction?.axes?.[which]?.unit});
       auto = descriptionTitleLayout({ which, left, right:tipRight, top:tipTop, axisX:worldX0, axisY:worldY0,
         viewport:{left:obj.x-b.x*scale,right:obj.x+(source.width-b.x)*scale,top:obj.y-b.y*scale,bottom:obj.y+(source.height-b.y)*scale},
-        width:metric.w*nameSize*koTitle/EXAM_STYLE.label,height:metric.h*nameSize*koTitle/EXAM_STYLE.label,gap:nameSize*.55,
+        ...(({w,h})=>({width:w,height:h}))(axisTitleBox({w:metric.w*nameSize*koTitle/EXAM_STYLE.label,h:metric.h*nameSize*koTitle/EXAM_STYLE.label}, axisTitleOrientation(obj, which), nameSize*koTitle, [...String(text).replace(/\s/g, '')].length)),gap:nameSize*.55,
         tickClearance:obj.showTickLabels || obj.tickLabelMode === 'text' ? Math.max(numSize + tickGap,descriptionXTickDepth) + nameSize*.55 : 0 });
     }
     let px = pos ? obj.x + pos.fx * obj.w : (auto?.x ?? lx) + (off.dx || 0);
     let py = pos ? obj.y + pos.fy * obj.h : (auto?.y ?? ly) + (off.dy || 0);
+    // 돌림(11-29): 세로축 이름의 괄호 꼬리가 축선에 닿지 않게 조금 더 왼쪽으로
+    if (!pos && !auto && which === 'y' && axisTitleOrientation(obj, which) === 'rotate') px -= nameSize * 0.35;
     // 11-14 지적 21: 원본에서 잰 자리(분율)에 둔 복원 그래프 축 이름이 여기 그린 눈금 숫자와 겹치면 숫자 바깥으로 비켜 놓는다(크기·글자는 그대로).
     // 11-20 GRAPHFIX: 사용자가 손으로 옮긴 축 이름(pos.manual)은 비키지 않는다 — 끄는 동안 「금지 구역」에 막혀 튀던 원인.
     if (pos && !pos.manual && obj.reconstruction && text) {
-      const vertical = obj.reconstruction?.axes?.[which]?.orientation === 'vertical', s0 = nameSize * koTitle;
+      const orient = axisTitleOrientation(obj, which), vertical = orient === 'vertical', s0 = nameSize * koTitle;
       const m = measureGraphLabel(text, EXAM_STYLE.label, true, obj.labelWeight ?? 400, true, {parenthesesAreUnits:false});
-      const w = vertical ? s0 * 1.05 : m.w * s0 / EXAM_STYLE.label, h = vertical ? s0 * 1.05 * [...String(text).replace(/\s/g, '')].length : m.h * s0 / EXAM_STYLE.label, gap = s0 * 0.35;
+      const mw = m.w * s0 / EXAM_STYLE.label, mh = m.h * s0 / EXAM_STYLE.label;
+      // 돌림이면 가로·세로 크기가 바뀐다
+      const w = vertical ? s0 * 1.05 : orient === 'rotate' ? mh : mw, h = vertical ? s0 * 1.05 * [...String(text).replace(/\s/g, '')].length : orient === 'rotate' ? mw : mh, gap = s0 * 0.35;
       if (which === 'y' && Number.isFinite(yTickLeft) && px < worldX0 && px + w / 2 > yTickLeft - gap) px = yTickLeft - gap - w / 2;
       if (which === 'x' && Number.isFinite(xTickBottom) && py > worldY0 && py - h / 2 < xTickBottom + gap) py = xTickBottom + gap + h / 2;
     }
@@ -627,7 +632,7 @@ function renderCoordplane(obj) {
     // 11-11: 한글 축 이름은 같은 크기여도 수식 글자보다 작아 보여 1.3배로(설명·복원 그래프, 사용자 「축 라벨 더 키워야」).
     const titleSize = nameSize * koTitle * (auto?.sizeScale ?? 1);
     let el = null;
-    if (rich) el = renderGraphLabel(text, { x: px, y: py, size: titleSize, color, anchor: anc, vAlign: baselineToVAlign(bl), unit:obj.graphStyle?.descriptionLayout ? obj.reconstruction?.axes?.[which]?.unit : undefined, orientation: obj.reconstruction?.axes?.[which]?.orientation, halo: true, haloRatio: obj.haloRatio, weight: obj.labelWeight });
+    if (rich) el = renderGraphLabel(text, { x: px, y: py, size: titleSize, color, anchor: anc, vAlign: baselineToVAlign(bl), unit:obj.graphStyle?.descriptionLayout ? obj.reconstruction?.axes?.[which]?.unit : undefined, orientation: axisTitleOrientation(obj, which), halo: true, haloRatio: obj.haloRatio, weight: obj.labelWeight });
     else {
       el = document.createElementNS(SVG_NS, "text");
       el.setAttribute("x", px); el.setAttribute("y", py); el.setAttribute("font-size", titleSize);

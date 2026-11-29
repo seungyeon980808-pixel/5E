@@ -116,7 +116,7 @@ const tabs = page => page.evaluate(async () => (await (new (await import('/js/ai
           throw error;
         }
         await menu.getByRole('menuitem',{name:'작업대에서 삭제',exact:true}).click();
-        await page.getByRole('dialog',{name:'작업 삭제',exact:true}).getByRole('button',{name:'작업 삭제',exact:true}).click();
+        await page.getByRole('dialog',{name:/작업을 삭제할까요\?$/}).getByRole('button',{name:'삭제',exact:true}).click();
         await page.waitForGraphSignal(({kind,sourceTaskId})=>document.querySelectorAll('#ai-image-panel .ai-task-tab:not(.ai-task-add)').length===(kind==='image'?0:1)
           && (kind==='image' || document.querySelector('#ai-image-panel .ai-task-tab.is-on')?.dataset.tabId===sourceTaskId),{kind,sourceTaskId});
         // The DOM switches owners before the asynchronous workspace save.
@@ -135,7 +135,7 @@ const tabs = page => page.evaluate(async () => (await (new (await import('/js/ai
         && document.querySelector('#ai-image-panel .ai-task-tab.is-on')?.dataset.tabId!==sourceId,duplicatedSourceId);
       await page.locator(ui+'.ai-task-tab.is-on .ai-task-tab-select').click({button:'right'});
       await menu.getByRole('menuitem',{name:'작업대에서 삭제',exact:true}).click();
-      await page.getByRole('dialog',{name:'작업 삭제',exact:true}).getByRole('button',{name:'작업 삭제',exact:true}).click();
+      await page.getByRole('dialog',{name:/작업을 삭제할까요\?$/}).getByRole('button',{name:'삭제',exact:true}).click();
       await page.waitForGraphSignal(sourceId=>document.querySelectorAll('#ai-image-panel .ai-task-tab:not(.ai-task-add)').length===1
         && document.querySelector('#ai-image-panel .ai-task-tab.is-on')?.dataset.tabId===sourceId,duplicatedSourceId);
       await page.evaluate(() => { window.__stability.hold = true; });
@@ -150,7 +150,7 @@ const tabs = page => page.evaluate(async () => (await (new (await import('/js/ai
       await page.locator('#ai-image-panel[data-ai-workflow="graph"]').waitFor();await complete(page, 1);
       assert.equal(await page.locator(ui+'[data-ai-comments-apply]:not([data-ai-send])').isVisible(),false,'graph restore uses one action');
       assert.deepEqual(await page.locator(ui+'.ai-output-actions > button').allTextContents(),
-        ['PNG 저장','이미지 복사','편집기로 가져오기','캔버스에 넣기','한글로 보내기'],'The approved output actions are retained for graph results (11-07 G9: 캔버스에 삽입 → 편집기로 가져오기; 11-11 552279a9: 「캔버스에 넣기」 추가)');
+        ['저장','클립보드에 복사','편집기로 가져오기','캔버스에 삽입','exam/hwp로 보내기'],'The approved output actions are retained for graph results (1.7.3 시안 3장: 이름만 바뀜, 「편집기로 가져오기」는 화면에서 맨 끝 칸)');
       assert.equal(await page.locator(ui+'[data-ai-save-selected]').isVisible(),true,'The common graph output action saves a PNG');
       const beforePng = await tabs(page), requestsBeforePng = await page.evaluate(() => __stability.requests.length);
       fs.writeFileSync(path.join(output,name+'-png-action.json'), JSON.stringify({
@@ -305,7 +305,7 @@ const tabs = page => page.evaluate(async () => (await (new (await import('/js/ai
       await page.locator(ui+'[data-ai-tab-select-all]').click();
       assert.equal(await page.locator(ui+'.ai-task-tab.is-batch-selected').count(),imageTaskCount,'select all is scoped to image tasks');
       await page.locator(ui+'[data-ai-tab-clear]').click();
-      await page.getByRole('dialog',{name:'선택 작업 삭제',exact:true}).getByRole('button',{name:`${imageTaskCount}개 삭제`,exact:true}).click();
+      await page.getByRole('dialog',{name:`작업 ${imageTaskCount}개를 삭제할까요?`,exact:true}).getByRole('button',{name:'삭제',exact:true}).click();
       await page.waitForGraphSignal(()=>document.querySelectorAll('#ai-image-panel .ai-task-tab:not(.ai-task-add)').length===0);
       await openAiWorkflow(page,'graph');
       await page.locator('#ai-image-panel[data-ai-workflow="graph"]').waitFor();

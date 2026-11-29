@@ -2,7 +2,8 @@
 
 // 11-10: 라벨 복원(기본, 글자 읽기 통로)으로 만든 AI 결과를 한글로 보낼 때 그림과 라벨(지시선 라벨 labeler + 글자 라벨 text)이
 // 함께, 그림 기준 위치를 지키며, 검정 잉크·역할 글꼴로, 실패 없이 들어가는지 확인한다.
-// 두 길을 본다: (A) 캔버스에 넣은 뒤 캔버스 → 5E_hwp, (B) AI 패널 「한글로 보내기」. AI 호출은 없다(합성 응답·글자 읽기 스텁).
+// 두 길을 본다: (A) 캔버스에 넣은 뒤 캔버스 → 5E_hwp, (B) 그렇게 문서와 연결된 작업을 AI 패널 「exam/hwp로 보내기」로 다시 보내 같은 자리를 바꾼다.
+// 1.7.3(시안 3장): 연결되지 않은 작업의 「exam/hwp로 보내기」는 흐린 단추이고, 누르면 말풍선만 뜨고 아무것도 보내지 않는다. AI 호출은 없다(합성 응답·글자 읽기 스텁).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -89,45 +90,59 @@ h.withServer(async origin => {
     const browser = await engine.launch({ headless: true });
     const results = {};
     try {
-      // (B) AI 패널 「한글로 보내기」: 라벨 켜짐(기본) 상태의 작업을 바로 보낸다.
-      for (const route of ['canvas', 'panel']) {
-        const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-        const errors = [];
-        page.on('pageerror', error => errors.push(error.message));
-        try {
-          await page.addInitScript({ content: seed + '\nseedRequestWorkspaces(1);' });
-          const observed = instrumentAiMain(root, { manager: '__directManager', state: '__directState' });
-          await page.route('**/js/main.js?*', route => route.fulfill({ contentType: 'text/javascript', body: observed.body }));
-          await h.navigate(page, origin + '/?mode=pro&mobile=0&exam=0'); await h.ready(page);
-          const ai = page.locator('#ai-image-panel');
+      const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      try {
+        await page.addInitScript({ content: seed + '\nseedRequestWorkspaces(1);' });
+        const observed = instrumentAiMain(root, { manager: '__directManager', state: '__directState' });
+        await page.route('**/js/main.js?*', route => route.fulfill({ contentType: 'text/javascript', body: observed.body }));
+        await h.navigate(page, origin + '/?mode=pro&mobile=0&exam=0'); await h.ready(page);
+        const ai = page.locator('#ai-image-panel');
+        const chooseTask = async () => {
           if (!await ai.isVisible()) await page.locator('#ai-image-install-open').click();
           await ai.locator('[data-tab-id="task-0"] .ai-task-tab-select').click();
           await page.waitForFunction(() => document.querySelector('#ai-image-panel .ai-task-tab.is-on')?.dataset.tabId === 'task-0');
-          const toggle = ai.locator('[data-ai-label-toggle-state]');
-          results[route + 'LabelToggle'] = await toggle.count() ? (await toggle.textContent()).trim() : null;
-          const newDoc = page.locator('[data-dialog-purpose="hwp"]').getByRole('button', { name: '새 문서 만들기', exact: true });
-          if (route === 'canvas') {
-            await ai.locator('[data-ai-insert-selected]').click(); await ai.waitFor({ state: 'hidden' });
-            await h.crop(page);
-          } else {
+        };
+        await chooseTask();
+        const toggle = ai.locator('[data-ai-label-toggle-state]');
+        results.labelToggle = await toggle.count() ? (await toggle.textContent()).trim() : null;
+        // 연결 전: 흐린 단추, 누르면 말풍선만.
+        const send = ai.locator('[data-ai-exam-send]');
+        assert.equal(await send.getAttribute('aria-disabled'), 'true', `${engineName}: an unlinked task cannot send to exam/hwp`);
+        await send.click({ force: true });
+        await ai.locator('.ai-output-bubble').waitFor({ state: 'visible' });
+        await page.waitForTimeout(300);
+        assert.equal(await page.locator('.capture-overlay').count(), 0, `${engineName}: the blocked send starts no crop`);
+        results.unlinkedBlocked = true;
+        // (A) 캔버스에 넣은 뒤 캔버스 → 5E_hwp
+        const newDoc = page.locator('[data-dialog-purpose="hwp"]').getByRole('button', { name: '새 문서 만들기', exact: true });
+        await ai.locator('[data-ai-insert-selected]').click(); await ai.waitFor({ state: 'hidden' });
+        await h.crop(page);
+        if (await newDoc.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) await newDoc.click();
+        await h.place(page);
+        for (const route of ['canvas', 'panel']) {
+          if (route === 'panel') {
+            // (B) 이제 문서와 연결된 작업: 「exam/hwp로 보내기」가 살아 있고, 보내면 같은 그림 자리를 바꾼다(라벨 유지).
+            await h.action(page, 'close'); await chooseTask();
+            assert.equal(await send.getAttribute('aria-disabled'), 'false', `${engineName}: a linked task can send to exam/hwp`);
             await h.crop(page, '#ai-image-panel [data-ai-exam-send]');
+            await h.place(page);
           }
-          if (await newDoc.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) await newDoc.click();
-          await h.place(page);
           const pictures = await h.pictures(page);
-          assert.equal(pictures.length, 1, `${engineName}/${route}: one picture is placed`);
+          assert.equal(pictures.length, 1, `${engineName}/${route}: one picture is placed (the linked send replaces it)`);
           const objects = pictures[0].figure.source.pages[0].objects;
           const dump = { engine: engineName, route, objects: objects.map(o => ({ ...o, data: o.data ? '[data]' : undefined, labelPlan: undefined })) };
           fs.writeFileSync(path.join(evidence, `${engineName}-${route}-objects.json`), JSON.stringify(dump, null, 2));
           assertLabels(objects, `${engineName}/${route}`);
-          assert.deepEqual(errors, [], `${engineName}/${route}: no page errors`);
           results[route] = { labels: labelsOf(objects).length, pictures: pictures.length, errors: errors.length };
-        } finally {
-          await page.screenshot({ path: path.join(evidence, `${engineName}-${route}.png`) }).catch(() => {});
-          await page.close();
         }
+        assert.deepEqual(errors, [], `${engineName}: no page errors`);
+      } finally {
+        await page.screenshot({ path: path.join(evidence, `${engineName}.png`) }).catch(() => {});
+        await page.close();
       }
-      console.log(engineName + ': label-read labels sent with the picture from both routes', JSON.stringify(results));
+      console.log(engineName + ': unlinked send blocked; label-read labels sent with the picture by canvas and by the linked panel send', JSON.stringify(results));
     } finally {
       await browser.close();
     }

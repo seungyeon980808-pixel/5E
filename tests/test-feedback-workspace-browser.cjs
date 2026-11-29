@@ -253,7 +253,8 @@ for (const engine of ['chromium','webkit']) test(`${engine}: restored side panel
  await page.evaluate(()=>document.documentElement.style.removeProperty('--ui-zoom'));
  assert.equal((await snapshot(page)).length,count,'no source-reuse side effect');
  // 11-11 시안 v7(7992a89c): 불러오기 select → 「라이브러리에서 불러오기」 단추 + ＋ 메뉴(js/ai-panel.js aiEmptyImportHtml)
- assert.deepEqual(await panel.locator('.ai-stage-import-main span').allTextContents(),['라이브러리에서 불러오기']);assert.deepEqual(await panel.locator('.ai-stage-import-menu [role="menuitem"] span').allTextContents(),['파일에서 불러오기','클립보드에서']);
+ // 1.7.3(11-29 시안 3장): ＋ 메뉴 없이 같은 크기 세 단추.
+ assert.deepEqual(await panel.locator('.ai-stage-import > button span').allTextContents(),['라이브러리','파일','클립보드']);
  const tabs=await snapshot(page);assert.ok(tabs.some(t=>t.generated?.some(c=>c.id==='candidate-0')),'existing result remains available');
  await page.setViewportSize({width:740,height:900});await page.screenshot({path:path.join(evidence,engine,'restored-mobile.png')});
  assert.deepEqual(errors,[]);

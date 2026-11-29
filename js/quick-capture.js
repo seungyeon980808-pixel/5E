@@ -1,4 +1,5 @@
-import { copyPngToClipboard } from './svg-export.js?v=1.7.0-four-session-integration';
+import { ensureEmbeddedFonts, rasterizeExportCanvas } from './svg-export.js?v=1.7.0-four-session-integration';
+import { copyToClipboard, clipRasterSize } from './clip-copy.js?v=1.7.0-four-session-integration';
 import { screenToWorld } from './viewport.js?v=1.7.0-four-session-integration';
 import { blocksCanvasShortcut, hasBlockingModal, keyLabel, shortcutKey } from './platform.js?v=1.7.0-four-session-integration';
 
@@ -28,7 +29,7 @@ export function initQuickCapture(state, svg) {
     if (copying) return;
     if (cancelCapture) { cancelCapture(); return; }
     if (hasBlockingModal()) return;
-    if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+    if (!window.fiveEDesktop?.writeClipboardImage && (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined')) {
       notify('클립보드 복사를 지원하지 않습니다. 파일 → 이미지로 내보내기를 이용하세요.', true);
       return;
     }
@@ -101,14 +102,16 @@ export function initQuickCapture(state, svg) {
       copying = true;
       button.disabled = true;
       button.setAttribute('aria-busy', 'true');
-      // Invoked synchronously from pointerup: Safari's clipboard gesture survives.
-      const copied = copyPngToClipboard(state, 300, {
-        x: Math.min(first.x, last.x), y: Math.min(first.y, last.y),
-        w: Math.abs(last.x - first.x), h: Math.abs(last.y - first.y),
-      }, { includeReferenceImages: true });
-      notify('클립보드에 복사 중…');
-      copied.then(ok => {
-        notify(ok ? '클립보드에 복사됨' : '클립보드 복사를 지원하지 않습니다.', !ok);
+      // 1.7.3: 5E 복사 하나로(clip-copy.js) — 600 dpi 흰 바탕 + 실제 크기, 5E 클립보드에도 넣고 머리줄 단추로 날아간다.
+      // pointerup 안에서 바로 부른다(Safari는 동작 밖 쓰기를 막음). 알림은 단추 아래 「✓ 복사됨」이 맡는다.
+      const region = { x: Math.min(first.x, last.x), y: Math.min(first.y, last.y), w: Math.abs(last.x - first.x), h: Math.abs(last.y - first.y) };
+      const { undoStack, redoStack, ...drawable } = state.get();
+      const snapshot = structuredClone(drawable);
+      const size = clipRasterSize({ widthMm: region.w, heightMm: region.h });
+      const canvas = (async () => { await ensureEmbeddedFonts(); return (await rasterizeExportCanvas(snapshot, { dpi: size.dpi, bounds: region, options: { includeReferenceImages: true } })).canvas; })();
+      const copied = copyToClipboard({ canvas, widthMm: region.w, heightMm: region.h, sourceRect: { left: bounds.x, top: bounds.y, width: bounds.w, height: bounds.h }, from: '5E_image', name: '빠른 캡처', label: '캡처 복사됨' });
+      copied.then(result => {
+        if (!result.ok && !window.fiveEClipUi) notify('복사하지 못했습니다. 빠른 캡처를 다시 시도하거나 파일 → 이미지로 내보내기를 이용하세요.', true);
       }).catch(() => {
         notify('복사하지 못했습니다. 빠른 캡처를 다시 시도하거나 파일 → 이미지로 내보내기를 이용하세요.', true);
       }).finally(() => {

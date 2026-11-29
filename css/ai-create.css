@@ -535,3 +535,94 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 #ai-image-panel .ai-create-result-footer > .ai-output-more > summary { white-space:nowrap; padding:4px 6px; }
 #ai-image-panel .ai-create-result-footer > .ai-output-more[open] { flex-basis:100%; padding-bottom:4px; }
 #ai-image-panel .ai-create-result-footer > .ai-output-more:not(:has(> :not(summary):not([hidden]))) { display:none !important; }
+
+/* ===== 1.7.3(11-29 시안 3장) AI 이미지·그래프 결과 화면 =====
+   물 빠진 색만(DESIGN 13-3): 남색 #24344d·#4d6c96·#6f8cb5, 벽돌 #3b2427·#8a4b46. 알림·말풍선은 앱 판 모양(모서리 8px). */
+
+/* 1. 직접 편집 도구 격자: 단축키 글자는 ⌘를 누르고 있을 때만(ui-kbd-hint, css/ui-presel.css) */
+#ai-image-panel .ai-edit-tools button { position:relative; }
+#ai-image-panel .ai-edit-tools .ai-edit-key { position:absolute; top:3px; right:5px; padding:0; border:0; background:none; font:500 9.5px/1 "IBM Plex Sans KR",sans-serif; letter-spacing:.02em; color:var(--text-secondary); pointer-events:none; }
+#ai-image-panel .ai-edit-tools .ai-edit-keynote { grid-column:1/-1; margin:2px 2px 0; color:var(--text-secondary); font-size:10.5px; line-height:1.5; }
+#ai-image-panel .ai-edit-tools .ai-edit-keynote b { color:var(--text-primary); font-weight:500; }
+#ai-image-panel .ai-edit-tools .ai-edit-keynote kbd { font:inherit; border:1px solid var(--border); border-radius:3px; padding:0 3px; background:var(--bg-input); }
+
+/* 2. 길이 표시 칸 */
+#ai-image-panel .ai-label-edit-panel.is-dimension > .ai-label-edit-tools,
+#ai-image-panel .ai-label-edit-panel.is-dimension > .ai-label-edit-hint,
+#ai-image-panel .ai-label-edit-panel.is-dimension [data-label-fields] > :not([data-label-count]):not([data-label-dim]):not(.ai-label-edit-removal) { display:none !important; }
+#ai-image-panel .ai-label-dim-fields[hidden] { display:none !important; }
+#ai-image-panel .ai-label-dim-fields { display:grid; gap:10px; }
+#ai-image-panel .ai-label-dim-row { display:flex; flex-direction:column; gap:4px; color:var(--text-secondary); font-size:11px; }
+#ai-image-panel .ai-label-dim-step { height:28px; max-width:190px; }
+#ai-image-panel .ai-label-edit-panel .ai-label-dim-step button { flex:0 0 30px; border:0; background:transparent; color:var(--text-secondary); font-size:14px; cursor:pointer; }
+#ai-image-panel .ai-label-edit-panel .ai-label-dim-step button:first-child { border-right:1px solid var(--border); border-left:0; border-radius:5px 0 0 5px; }
+#ai-image-panel .ai-label-edit-panel .ai-label-dim-step button:last-child { border-left:1px solid var(--border); border-radius:0 5px 5px 0; }
+#ai-image-panel .ai-label-dim-step output { flex:1; display:grid; place-items:center; color:var(--text-primary); font-size:12px; }
+#ai-image-panel .ai-label-dim-heads { max-width:250px; margin:0; }
+#ai-image-panel .ai-label-edit-panel .ai-label-dim-heads button { border-color:transparent; background:transparent; color:var(--text-primary); }
+#ai-image-panel .ai-label-edit-panel .ai-label-dim-heads button[aria-pressed="true"] { background:var(--ui-primary-bg,#24344d); border-color:var(--ui-primary-border,#4d6c96); color:var(--ui-primary-ink,#e3ebf6); }
+#ai-image-panel .ai-label-dim-text { display:flex; gap:8px; align-items:center; }
+#ai-image-panel .ai-label-edit-panel .ai-label-dim-text input { flex:0 0 64px; width:64px; height:28px; box-sizing:border-box; padding:0 9px; border:1px solid var(--border); border-radius:6px; background:var(--bg-input); color:var(--text-primary); font:italic 14px "Times New Roman","Latin Modern Roman",serif; }
+#ai-image-panel .ai-label-dim-text small { color:var(--text-secondary); font-size:11px; }
+#ai-image-panel .ai-label-dim-help { margin:2px 0 0; color:var(--text-secondary); font-size:11px; line-height:1.55; }
+#ai-image-panel .ai-label-edit-panel.is-dimension .ai-label-edit-count { display:block; }
+
+/* 3. 결과 칸 아래 출력 줄 */
+#ai-image-panel .ai-create-result-footer .ai-output-actions > button .ai-output-icon { width:14px; height:14px; vertical-align:-2.5px; margin-right:6px; opacity:.85; }
+#ai-image-panel .ai-create-result-footer .ai-output-actions > [data-ai-copy-selected] { display:inline-flex; align-items:center; justify-content:center; }
+#ai-image-panel .ai-create-result-footer .ai-save-where.ai-save-where-gear { position:absolute; top:50%; transform:translateY(-50%); width:24px; height:24px; margin:0; left:calc(12.5% + 22px); }
+#ai-image-panel .ai-create-result-footer .ai-save-where-gear svg { width:14px; height:14px; }
+#ai-image-panel .ai-save-where-gear.is-open { color:var(--text-primary); background:var(--bg-panel-hover, rgba(127,127,127,.12)); }
+#ai-image-panel .ai-save-where-menu { min-width:200px; padding:6px; gap:1px; }
+#ai-image-panel .ai-save-where-menu p { padding:3px 8px 4px; font-size:11px; }
+#ai-image-panel .ai-save-where-menu button { display:flex; align-items:center; gap:8px; padding:0 8px; height:28px; min-height:0; }
+#ai-image-panel .ai-save-where-menu button i { width:12px; font-style:normal; color:var(--ui-presel-ring,#6f8cb5); }
+#ai-image-panel .ai-save-where-menu button b { font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#ai-image-panel .ai-save-where-menu hr { border:0; border-top:1px solid var(--border); margin:4px 2px; }
+/* exam/hwp로 보내기: 되돌려 보낼 곳이 없으면 흐리게(누르면 이유 말풍선) */
+#ai-image-panel .ai-output-actions > [data-ai-exam-send][aria-disabled="true"] { opacity:.45; }
+#ai-image-panel .ai-output-actions > [data-ai-exam-send][aria-disabled="true"]:hover { background:transparent; }
+/* 그래프: 「편집기로 가져오기」는 다섯째 칸(맨 끝) */
+#ai-image-panel:is([data-ai-workflow="graph"],[data-ai-workflow="graph-create"]) .ai-create-result-footer .ai-output-actions > [data-ai-insert-selected] { order:10; }
+.ai-output-bubble { position:fixed; z-index:2147482002; width:300px; box-sizing:border-box; padding:10px 13px; border-radius:8px; background:var(--bg-panel,#161b22); border:1px solid var(--border,#30363d); color:var(--text-primary,#e6edf3); font:12.5px/1.6 "IBM Plex Sans KR",sans-serif; box-shadow:0 10px 28px rgb(0 0 0/.5); word-break:keep-all; pointer-events:none; }
+.ai-output-bubble::after { content:""; position:absolute; bottom:-7px; left:var(--tail,50%); width:12px; height:12px; margin-left:-6px; background:var(--bg-panel,#161b22); border-right:1px solid var(--border,#30363d); border-bottom:1px solid var(--border,#30363d); transform:rotate(45deg); border-radius:0 0 2px 0; }
+.ai-output-bubble kbd { font:inherit; font-size:11.5px; border:1px solid var(--border,#30363d); border-radius:4px; padding:0 4px; background:var(--bg-input,#0d1117); color:var(--text-secondary,#9aa4b2); }
+
+/* 4. 빈 화면: 같은 크기 세 단추 */
+#ai-image-panel .ai-stage-import.ai-stage-import-three { display:flex; justify-content:center; gap:8px; margin-top:16px; border:0; border-radius:0; background:none; }
+/* 그래픽 셸의 #아이디 묶음 단추 규칙(!important)을 이기려고 우선순위를 올린다(ui-presel.css와 같은 방법) */
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-stage-import.ai-stage-import-three > button { position:relative; justify-content:center; gap:8px; width:124px; height:38px; padding:0; border:1px solid var(--border) !important; border-radius:7px; background:var(--bg-input) !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-stage-import.ai-stage-import-three > button:hover:not(:disabled) { background:var(--bg-panel-hover) !important; }
+#ai-image-panel .ai-stage-import.ai-stage-import-three > button:focus-visible { outline:1px solid var(--ui-presel-ring,#6f8cb5) !important; outline-offset:1px; }
+#ai-image-panel .ai-stage-import.ai-stage-import-three kbd { position:absolute; top:calc(100% + 4px); left:0; right:0; text-align:center; padding:0; border:0; background:none; font:500 10.5px/1 "IBM Plex Sans KR",sans-serif; color:var(--text-secondary); }
+
+/* 5. 라벨을 그림 밖으로 끌면 판이 늘어난다: 늘어난 자리 흰 종이, 원래 판 점선, 크기 표 */
+#ai-image-panel :is(.ai-label-edit-overlay,.ai-label-click-overlay).is-paper-grown { overflow:visible; }
+#ai-image-panel .ai-label-paper { fill:#fff; stroke:none; pointer-events:none; }
+#ai-image-panel .ai-label-paper-origin { fill:none; stroke:#6f8cb5; stroke-width:1.3px; stroke-dasharray:5 4; pointer-events:none; }
+#ai-image-panel .ai-label-paper-chip { position:absolute; z-index:9; height:20px; padding:0 7px; border-radius:5px; border:1px solid var(--ui-primary-border,#4d6c96); background:var(--ui-primary-bg,#24344d); color:var(--ui-primary-ink,#e3ebf6); font:600 11px/18px "IBM Plex Sans KR",sans-serif; white-space:nowrap; pointer-events:none; box-shadow:0 3px 10px rgb(0 0 0/.35); }
+#ai-image-panel[data-ai-result-mode="chat"] .ai-label-click-overlay.is-paper-grown { display:block !important; }
+#ai-image-panel[data-ai-result-mode="chat"] .ai-label-click-overlay.is-paper-grown [data-ai-label-id] { pointer-events:none; }
+
+/* 6. 작업 목록: 손톱 막대 없음 · 고른 것은 흐린 남색 · 지금 연 것은 1.5px #6f8cb5 테두리 */
+#ai-image-panel .ai-task-tab-list > .ai-task-tab { border-color:transparent !important; border-left-color:transparent !important; outline:0; border-radius:6px; }
+#ai-image-panel .ai-task-tab-list > .ai-task-tab:not([data-work-state="busy"]):not([data-ai-generation-active="true"]) { box-shadow:none !important; }
+#ai-image-panel .ai-task-tab-list > .ai-task-tab.is-batch-selected { background:rgb(77 108 150 / .26) !important; }
+#ai-image-panel .ai-task-tab-list > .ai-task-tab.is-on { outline:1.5px solid #6f8cb5; outline-offset:-1.5px; }
+#ai-image-panel .ai-task-tab-list > .ai-task-tab::before,
+#ai-image-panel .ai-task-tab-list > .ai-task-tab::after { display:none !important; }
+#ai-image-panel .ai-task-tab-list > .ai-task-tab .ai-task-tab-select { box-shadow:none !important; border-color:transparent !important; background:transparent !important; outline:0 !important; }
+#ai-image-panel .ai-task-tab-list > .ai-task-tab .ai-task-tab-select:focus-visible { outline:1px solid #6f8cb5 !important; outline-offset:1px; }
+:root[data-theme="light"] #ai-image-panel .ai-task-tab-list > .ai-task-tab.is-batch-selected { background:#e6edf6 !important; }
+:root[data-theme="light"] #ai-image-panel .ai-task-tab-list > .ai-task-tab.is-on { outline-color:#5b7aa6; }
+#ai-image-panel .ai-save-where-menu p.ai-save-where-note { margin:0; padding:3px 8px; white-space:normal; line-height:1.5; }
+#ai-image-panel .ai-preview-stage:has(> .is-paper-grown) { overflow:visible; }
+/* AI 창 확인 창(scopedDialog)도 공용 확인 창 단추 모양 — 예전 .ai-confirm-actions 단추 규칙을 덮는다 */
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel dialog.ai-confirm-dialog.cd-dialog .cd-actions > .cd-btn[data-role="cancel"] { border:1px solid var(--cd-line,#30363d) !important; background:var(--cd-btn-bg,#21262d) !important; color:var(--cd-ink,#e6edf3) !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-save-where-menu button { border:0 !important; box-shadow:none !important; outline:none !important; background:transparent !important; color:var(--text-primary) !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-save-where-menu button:hover,
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-save-where-menu button:focus-visible { background:var(--bg-panel-hover, rgba(127,127,127,.12)) !important; }
+/* 좁은 칸(좌우 비교의 결과 칸)에서 다섯 단추가 겹치지 않게: 줄어들면 글자를 말줄임으로(전체 이름은 title·aria) */
+#ai-image-panel .ai-create-result-footer .ai-output-actions > button { min-width:0; overflow:hidden; text-overflow:ellipsis; padding-inline:6px; }
+#ai-image-panel .ai-create-result-footer .ai-output-actions > [data-ai-copy-selected] > span { overflow:hidden; text-overflow:ellipsis; }
+#ai-image-panel .ai-create-result-footer .ai-output-actions > [data-ai-copy-selected] .ai-output-icon { flex:none; }

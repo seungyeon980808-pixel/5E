@@ -148,12 +148,12 @@ export function initAiInstallGuide(options = {}) {
     ...options,
     isDesktop: options.isDesktop || (() => Boolean(window.fiveEDesktop)),
     confirmDownload: options.confirmDownload || (() => showConfirm(
-      "다운로드한 5E 프로젝트 파일이 기기에 저장된 것을 확인했나요? 파일이 보이지 않으면 취소하고 편집기로 돌아가 다운로드 상태를 확인해 주세요.",
-      { title: "프로젝트 파일 확인", okText: "파일 확인 후 설치 계속", cancelText: "편집기로 돌아가기" },
+      "다운로드한 5E 프로젝트 파일이 기기에 있는지 확인해 주세요. 파일이 보이지 않으면 편집기로 돌아가 다운로드 상태를 확인해 주세요.",
+      { title: "프로젝트 파일이 저장됐나요?", okText: "파일 확인 후 설치 계속", cancelText: "편집기로 돌아가기", icon: "download" },
     )),
     openExternal: options.openExternal || ((url) => Boolean(window.open(url, "_blank", "noopener,noreferrer"))),
     onPrompt: options.onPrompt || ((prompt) => {
-      void showConfirm(prompt.message, { title: prompt.title, okText: "프로젝트 저장 후 설치", cancelText: "나중에" })
+      void showConfirm(prompt.message, { title: prompt.title, okText: "프로젝트 저장 후 설치", cancelText: "나중에", icon: "download" })
         .then((accepted) => accepted ? prompt.install() : prompt.remindLater());
     }),
   });

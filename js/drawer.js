@@ -94,7 +94,11 @@ export async function srcToDataUrl(src, { fetchImpl = globalThis.fetch } = {}) {
 
 export async function clipList() { const all = await tx('readonly', s => s.getAll()); return (all || []).map(norm).sort((a, b) => b.at - a.at); }
 export async function clipGet(id) { return norm(await tx('readonly', s => s.get(id))); }
-export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img', source = '5E', objects = null, text = null, moving = false, ref = null } = {}) {
+// 1.7.3: 맥·윈도우 클립보드에도 들어 있는 항목(띠의 초록 점) — 마지막으로 5E가 쓰거나 밖에서 받아 온 것 하나.
+const OS_ID_KEY = 'fivee-clip-os-id';
+export function clipOsId() { try { return globalThis.localStorage?.getItem(OS_ID_KEY) || ''; } catch { return ''; } }
+export function setClipOsId(id) { try { if (id) globalThis.localStorage?.setItem(OS_ID_KEY, id); else globalThis.localStorage?.removeItem(OS_ID_KEY); } catch { } changed(); }
+export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img', source = '5E', objects = null, text = null, moving = false, ref = null, mm = null, onOS = false } = {}) {
   src = await srcToDataUrl(src);
   // 크기를 알고 이미 작으면 그림을 다시 읽지 않는다(⌘C 직후 바로 들어가게).
   const thumb = w > 0 && h > 0 && !thumbSize(w, h) ? '' : await makeThumb(src);
@@ -104,6 +108,9 @@ export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img'
   if (Array.isArray(objects) && objects.length) item.objects = objects;
   if (typeof text === 'string' && text) item.text = text.slice(0, 20000);
   if (typeof ref === 'string' && ref) item.ref = ref.slice(0, 40);
+  // 물리 크기(mm) — 띠에서 맥 클립보드로 다시 복사할 때 같은 크기로(1.7.3).
+  if (mm && mm.w > 0 && mm.h > 0) item.mm = { w: +mm.w, h: +mm.h };
+  if (onOS) { try { globalThis.localStorage?.setItem(OS_ID_KEY, item.id); } catch { } }
   // ⌘X는 하나만 「옮기는 중」으로 둔다 — 새로 잘라 내면 앞의 옮기는 중 표시는 보통 항목이 된다(원래 자리는 ⌘Z로 되돌린다).
   await tx('readwrite', s => s.put(item));
   const all = await clipList(), extra = all.filter(x => !x.pinned).slice(LIMIT);

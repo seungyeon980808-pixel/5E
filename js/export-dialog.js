@@ -11,7 +11,7 @@
 //      with 취소 / 내보내기. On 내보내기 it delegates to svg-export.js's
 //      exportPng() or exportSvg(); the extension is appended from the format.
 
-import { exportPng, exportSvg, copyPngToClipboard, formatExportTimestamp, getContentBounds } from "./svg-export.js?v=1.7.0-four-session-integration";
+import { exportPng, exportSvg, copyPngToClipboard, formatExportTimestamp, getContentBounds, rasterizeExportCanvas, ensureEmbeddedFonts } from "./svg-export.js?v=1.7.0-four-session-integration";
 import { openBatchExport } from "./export-batch.js?v=1.7.0-four-session-integration";
 import {
   FS_DIR_SUPPORTED, loadSavedDir, currentDirName, pickDir, clearDir,
@@ -21,6 +21,10 @@ import { consumeConfirmationPress } from './ui-confirm-key.js?v=1.7.0-four-sessi
 import { registerTopMenu } from "./top-menu.js?v=1.7.0-four-session-integration";
 import { screenToWorld, worldToScreen } from "./viewport.js?v=1.7.0-four-session-integration";
 import { openExamPreview } from "./exam-preview.js?v=1.7.0-four-session-integration";
+import { installShortcutHints } from "./shortcut-hints.js?v=1.7.3-1129";
+import { markSpaceAction } from "./library/space-action.js?v=1.7.0-four-session-integration";
+
+import { DEFAULT_EXPORT_DPI, loadExportDpi, saveExportDpi } from "./export-dpi.js?v=1.7.0-four-session-integration";
 
 // Default export filename base = local date/time to the minute (YYYYMMDD_HHmm),
 // recomputed each time the modal opens so it reflects the actual export time.
@@ -90,9 +94,8 @@ function buildModal() {
       <div class="modal-field" id="export-dpi-field">
         <span class="modal-label">해상도</span>
         <div class="seg" id="export-dpi">
-          <button type="button" class="seg-btn" data-dpi="200">200 dpi</button>
-          <button type="button" class="seg-btn is-active" data-dpi="300">300 dpi</button>
-          <button type="button" class="seg-btn" data-dpi="400">400 dpi</button>
+          <button type="button" class="seg-btn" data-dpi="300">300 dpi</button>
+          <button type="button" class="seg-btn is-active" data-dpi="600">600 dpi</button>
         </div>
       </div>
 
@@ -100,7 +103,6 @@ function buildModal() {
         <input type="checkbox" id="export-include-reference-images" checked />
         <span class="modal-label">배경/참고 이미지 포함</span>
       </label>
-      <button type="button" class="modal-btn" id="export-comparison-settings">인쇄 비교 이미지 관리…</button>
 
       <label class="modal-field modal-field-row" for="export-fit-content"
              title="아트보드 전체가 아니라 그려진 것에 딱 맞춰 내보냅니다.&#10;[영역 지정]으로 손수 잡지 않아도 여백이 사라집니다.">
@@ -123,15 +125,19 @@ function buildModal() {
         </div>
       </div>
 
-      <div class="modal-actions export-actions">
-        <button type="button" class="modal-btn" id="export-cancel">취소</button>
-        <button type="button" class="modal-btn" id="export-preview">미리보기</button>
-        <button type="button" class="modal-btn" id="export-area">영역 지정</button>
-        <button type="button" class="modal-btn" id="export-all-pages"
+      <!-- 11-29 시안 4: 드물게 쓰는 일은 작은 글자 줄로, 아래 단추는 취소·클립보드에 복사·내보내기 셋만 -->
+      <div class="export-links">
+        <button type="button" class="export-link" id="export-preview">미리보기</button>
+        <button type="button" class="export-link" id="export-area">영역 지정</button>
+        <button type="button" class="export-link" id="export-all-pages"
                 title="저장 폴더를 지정하고 내보낼 페이지를 골라 PNG로 저장합니다.">페이지 선택…</button>
+        <button type="button" class="export-link" id="export-comparison-settings">인쇄 비교 이미지 관리…</button>
+      </div>
+      <div class="modal-actions export-actions">
+        <button type="button" class="modal-btn" id="export-cancel">취소<kbd class="ui-kbd-hint">Esc</kbd></button>
         <button type="button" class="modal-btn" id="export-copy"
-                title="PNG를 클립보드에 복사 — 한글(HWP)·PPT에 바로 붙여넣기(Ctrl+V)">복사</button>
-        <button type="button" class="modal-btn modal-btn-primary" id="export-confirm">내보내기</button>
+                title="PNG를 클립보드에 복사 — 한글(HWP)·PPT에 바로 붙여넣기(⌘V)"><span class="export-btn-text">클립보드에 복사</span></button>
+        <button type="button" class="modal-btn modal-btn-primary" id="export-confirm">내보내기<kbd class="ui-kbd-hint">↩</kbd></button>
       </div>
     </div>
   `;
@@ -486,6 +492,9 @@ export function initExportDialog(state, svg) {
   function showModal(isReopen = false) {
     overlay.hidden = false;
     syncDirRow();
+    if (!isReopen) syncDpi();
+    loadClipCopy();
+    markSpaceAction(overlay, overlay.querySelector("#export-confirm"));// 가선택은 내보내기 하나
     if (!isReopen) {
       // Refresh the default name to the current minute each time the dialog opens
       // fresh (unless the user has typed a custom name this session is fine to
@@ -503,7 +512,12 @@ export function initExportDialog(state, svg) {
   wireSegment(formatGroup, "data-format", (fmt) => {
     dpiField.style.display = fmt === "svg" ? "none" : "";
   });
-  wireSegment(dpiGroup, "data-dpi", null);
+  wireSegment(dpiGroup, "data-dpi", saveExportDpi);
+  const syncDpi = () => {
+    const dpi = String(loadExportDpi());
+    dpiGroup.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("is-active", b.getAttribute("data-dpi") === dpi));
+  };
+  syncDpi();
 
   // Open from the dropdown item.
   const openBtn = document.getElementById("image-export");
@@ -517,6 +531,18 @@ export function initExportDialog(state, svg) {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !overlay.hidden) hideModal();
   });
+  // 가선택(DESIGN 13-3): Enter는 늘, Space는 글자 칸 밖에서만 가선택 단추를 누른다. 다른 단추에 초점이 있으면 그 단추가 받는다.
+  overlay.addEventListener("keydown", (e) => {
+    if (overlay.hidden || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target, typing = t && (t.tagName === "INPUT" && !["checkbox", "radio"].includes(t.type) || t.tagName === "TEXTAREA" || t.isContentEditable);
+    if (t && t.tagName === "BUTTON") return;
+    if (e.key === "Enter" || (e.key === " " && !typing)) {
+      const next = overlay.querySelector("[data-space-next]");
+      if (!next || next.disabled || next.hidden) return;
+      e.preventDefault(); next.click();
+    }
+  });
+  installShortcutHints(document);
 
   // Alt+P → open the image export dialog (P = print/picture; mirrors the text
   // tool's single-key feel). preventDefault only inside the app so it never
@@ -540,7 +566,7 @@ export function initExportDialog(state, svg) {
     if (format === "svg") {
       exportSvg(state, `${name}.svg`, region, options);
     } else {
-      const dpi = parseInt(segValue(dpiGroup, "data-dpi"), 10) || 300;
+      const dpi = parseInt(segValue(dpiGroup, "data-dpi"), 10) || DEFAULT_EXPORT_DPI;
       exportPng(state, `${name}.png`, dpi, region, options);
     }
   }
@@ -553,16 +579,35 @@ export function initExportDialog(state, svg) {
 
   // [복사]: 현재 설정(dpi·참고이미지)으로 PNG를 클립보드에 — 한글/PPT에 바로 Ctrl+V.
   const copyBtn = overlay.querySelector("#export-copy");
+  // 공용 복사 모듈은 창을 열 때 미리 받아 둔다(누른 순간 받아 오면 Safari가 복사를 막는다).
+  let clipCopy = null;
+  const loadClipCopy = () => { if (!clipCopy) import("./clip-copy.js?v=1.7.0-four-session-integration").then(m => { clipCopy = m; }, () => {}); };
   copyBtn.addEventListener("click", async () => {
     const options = { includeReferenceImages: includeReferenceImagesInput?.checked !== false };
-    const dpi = parseInt(segValue(dpiGroup, "data-dpi"), 10) || 300;
+    const dpi = parseInt(segValue(dpiGroup, "data-dpi"), 10) || DEFAULT_EXPORT_DPI;
+    // 11-29: 공용 복사(js/clip-copy.js)가 있으면 그것으로 — 600dpi·흰 바탕·쏙 들어가는 장면은 그 모듈이 맡는다.
+    // Safari는 누른 그 자리에서 불러야 해서 기다리지 않고 PNG는 Promise로 넘긴다. 모듈이 없으면 예전 길.
+    if (typeof clipCopy?.copyToClipboard === "function") {
+      const box = overlay.querySelector(".modal")?.getBoundingClientRect();
+      const { undoStack, redoStack, ...drawable } = state.get();
+      const scene = structuredClone(drawable), bounds = fitBounds(options);
+      const blob = (async () => {
+        await ensureEmbeddedFonts();
+        const { canvas } = await rasterizeExportCanvas(scene, { dpi: 600, bounds, options });
+        return new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error("PNG encoding failed")), "image/png"));
+      })();
+      blob.catch(() => {});
+      hideModal();
+      clipCopy.copyToClipboard({ blob, dpi: 600, sourceRect: box?.width ? box : null, label: "복사됨", from: "5E 그림" });
+      return;
+    }
     copyBtn.disabled = true;
     try {
       const ok = await copyPngToClipboard(state, dpi, fitBounds(options), options);
       if (ok) {
-        const orig = copyBtn.textContent;
-        copyBtn.textContent = "복사됨!";
-        setTimeout(() => { copyBtn.textContent = orig; copyBtn.disabled = false; }, 1200);
+        const label = copyBtn.querySelector(".export-btn-text") || copyBtn, orig = label.textContent;
+        label.textContent = "복사됨!";
+        setTimeout(() => { label.textContent = orig; copyBtn.disabled = false; }, 1200);
         return;
       }
       showAlert("이 브라우저 환경에서는 클립보드 복사를 지원하지 않습니다.\n(내보내기로 파일 저장을 이용하세요)", { title: "복사" });
@@ -581,7 +626,7 @@ export function initExportDialog(state, svg) {
       hideModal();
       runAreaCapture(svg, state, (bounds) => {
         if (!bounds) { showModal(true); return; }
-        const dpi = parseInt(segValue(dpiGroup, "data-dpi"), 10) || 300;
+        const dpi = parseInt(segValue(dpiGroup, "data-dpi"), 10) || DEFAULT_EXPORT_DPI;
         const options = { includeReferenceImages: includeReferenceImagesInput?.checked !== false };
         openExamPreview({ state, dpi, options, bounds });
       }, "미리볼 영역을 드래그하십시오");
@@ -596,7 +641,7 @@ export function initExportDialog(state, svg) {
   if (allBtn) {
     allBtn.addEventListener("click", () => {
       const base = sanitizeFilename(filenameInput.value) || defaultNameBase();
-      const dpi = parseInt(segValue(dpiGroup, "data-dpi"), 10) || 300;
+      const dpi = parseInt(segValue(dpiGroup, "data-dpi"), 10) || DEFAULT_EXPORT_DPI;
       const options = { includeReferenceImages: includeReferenceImagesInput?.checked !== false };
       hideModal();
       openBatchExport({ state, dpi, options, baseName: base });

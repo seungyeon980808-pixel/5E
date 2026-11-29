@@ -1063,7 +1063,7 @@ export function initImageObjectify(state) {
   // 11-14 5E 클립보드: 원본을 「클립보드에서」 고를 수 있다(크게 보기 고르기 모드). 클립보드 항목을 끌어 놓아도 된다.
   const updatePasteHint = () => {
     dropzone.innerHTML = `<span>${keyLabel("PNG/JPG/WEBP 파일을 여기에 끌어 놓기 · 클릭해 선택 · Ctrl+V 붙여넣기")}</span>`
-      + `<button type="button" class="modal-btn objectify-clip" data-objectify-clip title="5E 클립보드에서 원본 고르기 (${/Mac|iPhone|iPad/.test(navigator.platform || "") ? "⇧⌘V" : "Ctrl+Shift+V"})">클립보드에서</button>`;
+      + `<button type="button" class="modal-btn objectify-clip" data-objectify-clip title="5E 클립보드에서 원본 고르기 (${/Mac|iPhone|iPad/.test(navigator.platform || "") ? "⌥V" : "Alt+V"})">클립보드에서</button>`;
   };
   const loadClipItem = async item => {
     if (!item?.src) return;

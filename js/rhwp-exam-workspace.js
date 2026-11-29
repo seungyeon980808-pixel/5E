@@ -24,7 +24,7 @@ import { ExamInlineEditor, chooseInlineCrop } from './rhwp-exam-inline-editor.js
 const hwpInSeparateWindow = () => location.protocol === 'file:' && !!window.__fiveEHwpSeparateWindow;
 import { getContentBounds } from './svg-export.js?v=1.7.0-four-session-integration';
 import { registerTopMenu } from './top-menu.js?v=1.7.0-four-session-integration';
-import { showExamDocumentChoice } from './ui-dialogs.js?v=1.7.0-four-session-integration';
+import { showConfirm, showExamDocumentChoice } from './ui-dialogs.js?v=1.7.0-four-session-integration';
 import { consumeConfirmationPress } from './ui-confirm-key.js?v=1.7.0-four-session-integration';
 import { syncAppLock } from './app-lock.js?v=1.7.0-four-session-integration';
 import { installGapCaret } from './rhwp-exam-gap-caret.js?v=1.7.0-four-session-integration';
@@ -203,15 +203,11 @@ export function initRhwpExamWorkspace(state, services) {
   // 조각 편집 중에 다른 문서로 바꾸려 할 때: 막지 않고 묻는다(기존 「자동 저장한 프로젝트」 창 모양).
   const contentEditingError=retry=>Object.assign(new Error('조각 편집을 마친 뒤 이어서 합니다.'),{code:'content-editing',retry});
   function askContentEdit() {
-    return new Promise(resolve=>{
-      const box=document.createElement('dialog');box.className='exam-draft-dialog exam-content-edit-dialog';
-      const heading=document.createElement('h3');heading.textContent='조각을 편집하는 중입니다';
-      const note=document.createElement('p');note.textContent='이어서 하려면 지금 편집한 조각을 어떻게 할지 고르세요.';
-      box.append(heading,note);
-      const finish=value=>{if(box.open)box.close();box.remove();resolve(value);};
-      for(const [value,label] of [['save','수정 저장하고 계속'],['discard','저장하지 않고 계속'],[null,'취소']]){const button=document.createElement('button');button.type='button';button.textContent=label;button.onclick=()=>finish(value);box.append(button);}
-      box.addEventListener('cancel',event=>{event.preventDefault();finish(null);});
-      document.body.append(box);box.showModal();box.querySelector('button')?.focus();
+    // 1.7.3: 공용 확인 창(취소 Esc · 저장 안 함 · 저장 ↩). 저장 쪽이 가선택이다.
+    return showConfirm('이어서 하려면 지금 편집한 조각을 어떻게 할지 고르세요. 저장하지 않으면 이번에 고친 내용이 사라집니다.', {
+      title:'편집한 조각을 저장할까요?', icon:'pen', className:'exam-content-edit-dialog',
+      cancelText:'취소', cancelValue:null, okText:'수정 저장하고 계속', okValue:'save',
+      extra:[{label:'저장하지 않고 계속', value:'discard', role:'discard'}],
     });
   }
   const until=async(test,ms=60000)=>{const end=Date.now()+ms;while(!test()&&Date.now()<end)await new Promise(r=>setTimeout(r,30));return test();};
@@ -1328,8 +1324,8 @@ export function initRhwpExamWorkspace(state, services) {
     bridge.editor.element.contentDocument.addEventListener('keydown', saveShortcut, true);
     // 11-15: 문항 사이 빈칸을 누르면 그 자리에 커서, 엔터면 빈 줄(rhwp-exam-gap-caret.js).
     installGapCaret(bridge);
-    // 5E 클립보드(11-14): 한글 편집기 안에서도 ⇧⌘V로 클립보드를 연다(편집기 iframe의 열쇠는 위 문서로 올라오지 않음).
-    bridge.editor.element.contentDocument.addEventListener('keydown', event => { if (!(/Mac|iPhone|iPad/.test(navigator.platform || '') ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) || !event.shiftKey || event.altKey || event.code !== 'KeyV') return; event.preventDefault(); event.stopPropagation(); window.fiveEClipboard?.toggle(); }, true);
+    // 5E 클립보드(11-29): 한글 편집기 안에서도 ⌥V(윈도우 Alt+V)로 클립보드 띠를 연다(편집기 iframe의 열쇠는 위 문서로 올라오지 않음). ⇧⌘V는 없앴다.
+    bridge.editor.element.contentDocument.addEventListener('keydown', event => { if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.code !== 'KeyV') return; event.preventDefault(); event.stopPropagation(); window.fiveEClipboard?.toggle(); }, true);
     bridge.editor.element.contentDocument.addEventListener('keydown', closeOpenMenu, true);
     bridge.editor.element.contentDocument.addEventListener('keydown', confirmPlacementWithKey, true);
     // 편집기 안에 글쇠가 있어도 프로그램 전환 ⌥⌘1~3(윈도우 Ctrl+Alt+1~3)이 되게 — 전환은 app-switch.js가 받는다.

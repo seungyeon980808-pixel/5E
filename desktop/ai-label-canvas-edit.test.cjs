@@ -2,6 +2,9 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+// 11-29: 잘라 읽는 text-editor 함수가 부르는 수식 입력기 이름들(label-formula-input.js·label-grammar.js)
+const fxStubs = (g = {}) => ({ isFormulaInput: g.isFormulaInput || (() => false), toFormulaSource: g.toFormulaSource || (s => ({ source: s, issues: [] })), SLOT: '▢',
+  attachFormulaInput: () => ({ el: {}, refresh() {}, place() {}, destroy() {}, issues: [] }), _fxInput: null, _fxInline: null });
 test('a selected leader endpoint over its glyph edits on release; endpoint drags and off-glyph handles remain transforms', async () => {
   const { isLabelerTextPoint } = await import('../js/pick.js?v=1.7.0-four-session-integration');
   const source = slice('../js/text-editor.js', 'let _editClickId =', '\n/* ----- F2 / Enter');
@@ -51,7 +54,7 @@ test('semantic label no-op and size-only edits retain imported formula mode and 
       labelSourceAtOpen: raw, labelContentModeAtOpen: mode, labelFontFamilyAtOpen: 'Arial' };
     const data = { objects: [object], undoStack: [], redoStack: [{ retained: true }] };
     const before = structuredClone(data);
-    const context = vm.createContext({ ...typography, resolveTextFontStyle,
+    const context = vm.createContext({ ...typography, resolveTextFontStyle, ...fxStubs(await import('../js/eq/label-grammar.js')),
       structuredClone, DEFAULT_TEXT_FONT: 'Arial', _textPlainOnly: false, _textFormulaMode: false, _state: null, EQUATION_FONT_FAMILY: 'HancomEQN' });
     vm.runInContext(detection + '\n' + contentMode + '\n' + commit, context);
     assert.equal(context._labelAwareContentMode(raw, draft), mode);
@@ -98,7 +101,7 @@ test('the full inline commit preserves stored semantic modes and only promotes a
     if (resized) draft.fontSize = 4.5;
     const redo = [{ retained: true }];
     const data = { objects: [object], draftText: draft, activeTool: 'V', undoStack: [], redoStack: structuredClone(redo) };
-    const context = vm.createContext({ ...typography, ...state, structuredClone,
+    const context = vm.createContext({ ...typography, ...state, structuredClone, ...fxStubs(await import('../js/eq/label-grammar.js')),
       _textEditor: { value: next }, _textPlainOnly: false, _textFormulaMode: false,
       _state: { get: () => data, update: fn => fn(data) }, _refreshUnifiedPreview() {},
       _removeTextEditor: () => { context._textEditor = null; } });
@@ -166,7 +169,7 @@ test('inline Enter/Escape cannot finalize an active IME composition; Shift+Enter
   const ta={style:{},className:'',value:'',setAttribute(){},focus(){},setSelectionRange(){},addEventListener:(name,fn)=>{events[name]=fn;}};
   const wrap={getBoundingClientRect:()=>({left:0,top:0}),appendChild(){}};
   const st={draftText:null};
-  const ctx=vm.createContext({ _state:{get:()=>st, update:fn=>fn(st)},_svg:{closest:()=>wrap},
+  const ctx=vm.createContext({ ...fxStubs(), _state:{get:()=>st, update:fn=>fn(st)},_svg:{closest:()=>wrap},
     document:{createElement:()=>ta}, _openUnifiedTextEditor:()=>detailed++, getRenderScale:()=>1,
     _syncEditorFont(){}, _syncEditorWidth(){}, _commitText:()=>committed++, _cancelText:()=>cancelled++,
     _elInTextUI:()=>false, _rightMouseDown:false, setTimeout:()=>{}, _lastInlineClick:null, EDIT_CLICK_TOL_PX:4 });
@@ -186,7 +189,7 @@ test('deferred clicked-caret initialization preserves subsequent native selectio
       setSelectionRange(start,end){this.selectionStart=start;this.selectionEnd=end;},
       addEventListener:(name,fn)=>{events[name]=fn;}};
     const wrap={getBoundingClientRect:()=>({left:0,top:0}),appendChild(){}};
-    const ctx=vm.createContext({_state:{get:()=>st,update:fn=>fn(st)},_svg:{closest:()=>wrap},
+    const ctx=vm.createContext({...fxStubs(),_state:{get:()=>st,update:fn=>fn(st)},_svg:{closest:()=>wrap},
       document:{createElement:()=>ta},getRenderScale:()=>1,_syncEditorFont(){},_syncEditorWidth(){},
       _caretIndexFromPoint:()=>0,requestAnimationFrame:fn=>frames.push(fn),setTimeout(){},
       _lastInlineClick:null,EDIT_CLICK_TOL_PX:4});
@@ -214,7 +217,7 @@ function editClickHarness(object) {
   svg.setPointerCapture=()=>captures++;
   target.closest=()=>null;
   const data={activeTool:'V',objects:[object],selectedIds:[]};
-  const ctx=vm.createContext({ _svg:svg, window:win, _textEditor:null,
+  const ctx=vm.createContext({ ...fxStubs(), _svg:svg, window:win, _textEditor:null,
     _editClickId:null,_editClickStart:null,EDIT_CLICK_TOL_PX:4, _lastInlineClick:null,
     _state:{get:()=>data,update:fn=>fn(data),capturePageContext:()=>page,isPageContextCurrent:p=>p===page},
     isSpaceHeld:()=>false,screenToWorld:(_svg,_vb,x,y)=>({x,y}),

@@ -68,9 +68,15 @@ export function isBookmarked(result, storage = globalThis.localStorage, list = l
 }
 
 // 켜기/끄기. 돌려줌: { on, ok }. 바뀌면 창에 알린다(카드·미리보기·별표 상자가 함께 바뀌게).
-export function toggleBookmark(result, { storage = globalThis.localStorage, on = null, now = Date.now(), folder = undefined } = {}) {
+// origin: 자료가 어디서 왔는지("provided" | "local" …) — 「로컬 폴더」를 꺼 두면 별표 줄에 「꺼 둔 로컬 폴더에 있음」을 보인다(1.7.3).
+export function toggleBookmark(result, { storage = globalThis.localStorage, on = null, now = Date.now(), folder = undefined, origin = undefined } = {}) {
   const bookmark = bookmarkFor(result, now);
-  if (bookmark) { const prev = loadBookmarks(storage).find((item) => item.key === bookmark.key); bookmark.folder = folder !== undefined ? (folder || null) : (prev?.folder ?? (lastFolder(storage) || null)); }
+  if (bookmark) {
+    const prev = loadBookmarks(storage).find((item) => item.key === bookmark.key);
+    bookmark.folder = folder !== undefined ? (folder || null) : (prev?.folder ?? (lastFolder(storage) || null));
+    const from = origin ?? prev?.origin;
+    if (from) bookmark.origin = String(from);
+  }
   if (!bookmark) return { on: false, ok: false };
   const list = loadBookmarks(storage);
   const exists = list.some((item) => item.key === bookmark.key);

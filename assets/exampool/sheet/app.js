@@ -26,7 +26,7 @@ import {questionFromShape,relabelMaterials,adoptBoxMaterial} from './templates.j
 import {createNewQuestionDialog} from './new-question.js';
 import {validateStandard,standardFor,copyStandard,KICE_STANDARD,KICE_ID,exportStandard as exportStandardText,importStandard} from './typeset-standard.js';
 import {createTypesetter} from './typeset.js?v=1018-card';
-import {ask} from './ask-dialog.js';
+import {ask,openStaticConfirm} from './ask-dialog.js';
 import {createIdeaBoard,renderIdeasList,newBoard,nextBoardTitle,boardMeta,ideaIcon} from './idea-board.js';
 import {qIcon,questionState,progressOf} from './status-icons.js';
 import {renderParts,applyPartChange,movePart} from './parts-view.js';
@@ -682,27 +682,28 @@ let pendingDelete=null;
 function askDelete(arg){const ids=[].concat(arg).filter(id=>data.questions.some(q=>q.id===id));if(!ids.length||grid?.finish()===false)return;
   // 여러 문항(11-02 시안 select-delete-1102 ④): 지울 문항 이름, 시험지에 담긴 문항은 시험지에서도 빠진다는 것, ⌘Z 한 번에 되살림.
   const qs=ids.map(id=>data.questions.find(q=>q.id===id)),name=q=>q.managementId||q.number+'번 문항',held=qs.filter(q=>examOf(data,q.id)).length,msg=$('#delete-message');
-  $('#delete-dialog h2').textContent='문항 삭제';
-  if(ids.length===1&&!held)msg.textContent=`${name(qs[0])}을 휴지통으로 옮깁니다. ${TRASH_DAYS}일 동안 휴지통에서 되살릴 수 있습니다.`;
-  else msg.innerHTML=`<b>${ids.length===1?E(name(qs[0])):`문항 ${ids.length}개`}를 삭제할까요?</b>${ids.length>1?`<br><span class="muted">${qs.slice(0,6).map(q=>E(name(q))).join(' · ')}${ids.length>6?` 외 ${ids.length-6}개`:''}</span>`:''}${held?`<br>시험지에 담긴 문항 ${held}개는 시험지에서도 빠집니다.`:''}<br>휴지통으로 옮깁니다 · ${TRASH_DAYS}일 동안 되살릴 수 있고, 그 뒤 자동으로 지워집니다.`;
+  // 1.7.3: 제목은 물음, 설명은 남는 것·잃는 것(공용 확인 창 모양).
+  $('#delete-title').textContent=`${ids.length===1?name(qs[0]):`문항 ${ids.length}개`}를 휴지통으로 옮길까요?`;
+  if(ids.length===1&&!held)msg.textContent=`${TRASH_DAYS}일 동안 휴지통에서 되살릴 수 있고, ⌘Z로 바로 되돌릴 수 있습니다.`;
+  else msg.innerHTML=`${ids.length>1?`${qs.slice(0,6).map(q=>E(name(q))).join(' · ')}${ids.length>6?` 외 ${ids.length-6}개`:''}<br>`:''}${held?`시험지에 담긴 문항 ${held}개는 시험지에서도 빠집니다.<br>`:''}${TRASH_DAYS}일 동안 휴지통에서 되살릴 수 있고, 그 뒤 자동으로 지워집니다.`;
   pendingDelete=()=>{const gone=new Set(ids),at=data.questions.findIndex(q=>gone.has(q.id));
     if(!mutate(()=>{const at2=new Date().toISOString();for(const q of qs)data.trash.questions.unshift({q,at:at2,examId:examOf(data,q.id)?.id||null});data.questions=data.questions.filter(q=>!gone.has(q.id));for(const id of ids)removeFromExam(data,id);for(const e of data.exams)renumberExam(data,e.id);if(current&&gone.has(current.id))current=data.questions[Math.min(at,data.questions.length-1)]||null;}))return;
     if(current&&gone.has(current.id))cardEditor.closeCardQuiet?.();status(`${ids.length>1?`문항 ${ids.length}개를`:'문항을'} 휴지통으로 옮겼습니다 · 왼쪽 「휴지통」에서 ${TRASH_DAYS}일 동안 되살릴 수 있습니다.`);};
-  $('#delete-dialog').showModal();}
+  openDeleteDialog();}
 // 11-15(시안 문항목록-시험지 9): 묶음 통째로 휴지통 — 시험지와 거기 든 문항(또는 한 파일에서 불러온 문항)을 함께. ⌘Z·휴지통에서 되살림.
 function askDeleteGroup(examId,ids){const exam=examId?examById(data,examId):null;ids=ids.filter(id=>data.questions.some(q=>q.id===id));if(!exam&&!ids.length)return;
-  $('#delete-dialog h2').textContent='묶음 통째로 휴지통';
-  $('#delete-message').innerHTML=`<b>${exam?`시험지 「${E(exam.title)}」와 문항 ${ids.length}개`:`문항 ${ids.length}개`}를 휴지통으로 옮길까요?</b><br>${TRASH_DAYS}일 동안 휴지통에서 되살릴 수 있고, ⌘Z로 바로 되돌릴 수 있습니다.`;
+  $('#delete-title').textContent=`${exam?`시험지 「${exam.title}」와 문항 ${ids.length}개`:`문항 ${ids.length}개`}를 휴지통으로 옮길까요?`;
+  $('#delete-message').textContent=`${TRASH_DAYS}일 동안 휴지통에서 되살릴 수 있고, ⌘Z로 바로 되돌릴 수 있습니다.`;
   pendingDelete=()=>{const gone=new Set(ids);if(!mutate(()=>{const at=new Date().toISOString();for(const q of data.questions.filter(q=>gone.has(q.id)))data.trash.questions.unshift({q,at,examId:exam?.id||examOf(data,q.id)?.id||null});data.questions=data.questions.filter(q=>!gone.has(q.id));for(const id of ids)removeFromExam(data,id);
       if(exam){data.trash.exams.unshift({e:exam,at});data.exams=data.exams.filter(e=>e.id!==exam.id);}if(current&&gone.has(current.id))current=data.questions[0]||null;}))return;
     if(exam&&view.examId===exam.id)view.examId=null;status(`${exam?`시험지 「${exam.title}」와 `:''}문항 ${ids.length}개를 휴지통으로 옮겼습니다 · ⌘Z로 되돌립니다`);};
-  $('#delete-dialog').showModal();}
+  openDeleteDialog();}
 // 시험지 삭제(11-02 시안 ⑥): 담긴 문항은 지우지 않고 보관함(출제 중·출제 완료)으로 돌려보낸다. ⌘Z로 되살림.
 function askDeleteExam(id){const exam=examById(data,id);if(!exam)return;
-  $('#delete-dialog h2').textContent='시험지 삭제';
-  $('#delete-message').innerHTML=`<b>「${E(exam.title)}」 시험지를 휴지통으로 옮길까요?</b><br>${exam.items.length?`담긴 문항 ${exam.items.length}개는 지우지 않고 「출제 중인 문항」(완성한 문항은 「출제 완료」)으로 돌아갑니다.<br>`:''}${TRASH_DAYS}일 동안 휴지통에서 되살릴 수 있습니다.`;
+  $('#delete-title').textContent=`「${exam.title}」 시험지를 휴지통으로 옮길까요?`;
+  $('#delete-message').innerHTML=`${exam.items.length?`담긴 문항 ${exam.items.length}개는 지우지 않고 「출제 중인 문항」(완성한 문항은 「출제 완료」)으로 돌아갑니다.<br>`:''}${TRASH_DAYS}일 동안 휴지통에서 되살릴 수 있습니다.`;
   pendingDelete=()=>{if(!mutate(()=>{data.trash.exams.unshift({e:exam,at:new Date().toISOString()});data.exams=data.exams.filter(e=>e.id!==id);}))return;if(view.examId===id){view.examId=null;show('exams',{status:exam.status});}status(`「${exam.title}」 시험지를 휴지통으로 옮겼습니다 · 담긴 문항은 보관함으로 돌아갔습니다.`);};
-  $('#delete-dialog').showModal();}
+  openDeleteDialog();}
 // 시험지 복제(11-02 시안 ⑤): 문항은 한 시험지에만 담기므로 담긴 문항도 함께 복제한다(번호·여백·단 나누기 그대로).
 function duplicateExam(id){const exam=examById(data,id);if(!exam)return;let copy=null;
   if(!mutate(()=>{if(data.questions.length+exam.items.length>500)throw Error('문항은 500개까지 만들 수 있어 시험지를 복제하지 못했습니다.');if(data.exams.length>=200)throw Error('시험지는 200개까지 만들 수 있습니다.');
@@ -716,6 +717,8 @@ function renameExamInline(id,row){const exam=examById(data,id),b=row?.querySelec
   let done=false;const finish=save=>{if(done)return;done=true;const v=input.value.trim();if(save&&v&&v!==exam.title)mutate(()=>{exam.title=v;exam.updatedAt=new Date().toISOString();});else show(view.name);};
   input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();finish(true);}else if(e.key==='Escape'){e.preventDefault();finish(false);}};input.onblur=()=>finish(true);}
 $('#delete-question').onclick=()=>{if(current)askDelete(current.id);};
+// 1.7.3: 공용 확인 창 키(Enter 실행·Esc 취소·⌫ 다시 눌러도 실행 안 함).
+function openDeleteDialog(){const d=$('#delete-dialog');openStaticConfirm(d,{confirm:$('#delete-confirm'),cancel:()=>{pendingDelete=null;d.close();}});}
 $('#delete-confirm').onclick=()=>{const run=pendingDelete;pendingDelete=null;$('#delete-dialog').close();run?.();};
 $('#filter').oninput=()=>{renderRows();grid?.refresh();};
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();if(grid?.finish()!==false)$('#save-project').click();return;}if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&e.key.toLowerCase()==='o'){e.preventDefault();$('#import').click();return;}if((e.metaKey||e.ctrlKey)&&['z','y'].includes(e.key.toLowerCase())&&!e.target.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea,select,[contenteditable]')){e.preventDefault();replay(e.shiftKey||e.key.toLowerCase()==='y'?'redo':'undo');return;}if(e.key==='Escape'&&!document.querySelector('dialog[open]'))closeSources();});
@@ -744,7 +747,7 @@ async function openSheetFile(name,bytes){try{
   if(read.kind==='project'){if(!embedded)throw Error('이 파일은 5E에서 여는 프로젝트입니다.');pending=null;window.parent.dispatchEvent(new window.parent.CustomEvent('5e:project-open',{detail:{name,bytes}}));status('');return;}
   pending=read.pending;
   $('#import-exam-opt').hidden=!pending.exams?.length;$('#import-no-exam').checked=false;
-  const matches=pending.questions.filter(q=>data.questions.some(x=>x.id===q.id)).length;$('#import-count').textContent=`${pending.questions.length}문항 · ${pending.documents.length}자료${pending.exams?.length?` · 시험지 ${pending.exams.length}개(시험지로 등록 — 문항은 그 시험지 안에)`:''}${pending.forms?.length?` · 학교 양식 ${pending.forms.length}개`:''} · 기존 문항과 일치 ${matches}개${pending.warnings?.length?' · '+pending.warnings.join(' '):''}`;$('#import-preview').innerHTML='<table><thead><tr><th>번호</th><th>답안형</th><th>구성</th><th>발문</th></tr></thead><tbody>'+pending.questions.slice(0,20).map(q=>`<tr><td>${E(q.number)}</td><td>${E(q.type)}</td><td>${q.blocks.length}개</td><td>${E(q.ask)}</td></tr>`).join('')+'</tbody></table>';$('#import-dialog').showModal();status('불러올 내용을 확인하세요. 적용 전에는 기존 입력이 바뀌지 않습니다.');
+  const matches=pending.questions.filter(q=>data.questions.some(x=>x.id===q.id)).length;$('#import-count').textContent=`${pending.questions.length}문항 · ${pending.documents.length}자료${pending.exams?.length?` · 시험지 ${pending.exams.length}개(시험지로 등록 — 문항은 그 시험지 안에)`:''}${pending.forms?.length?` · 학교 양식 ${pending.forms.length}개`:''} · 기존 문항과 일치 ${matches}개${pending.warnings?.length?' · '+pending.warnings.join(' '):''}`;$('#import-preview').innerHTML='<table><thead><tr><th>번호</th><th>답안형</th><th>구성</th><th>발문</th></tr></thead><tbody>'+pending.questions.slice(0,20).map(q=>`<tr><td>${E(q.number)}</td><td>${E(q.type)}</td><td>${q.blocks.length}개</td><td>${E(q.ask)}</td></tr>`).join('')+'</tbody></table>';openStaticConfirm($('#import-dialog'),{confirm:$('#apply-import')});status('불러올 내용을 확인하세요. 적용 전에는 기존 입력이 바뀌지 않습니다.');
 }catch(e){pending=null;status(e.message,true);}}
 // 1.7.1: 5E가 넘겨 준 .5e(문항·시험지) — 그림 화면에서 열었거나 설치판에서 파일을 두 번 눌렀을 때. 같은 「불러올 내용 확인」 창으로.
 window.addEventListener('message',e=>{if(!fromOwn(e)||e.source!==window.parent||e.data?.channel!=='5e-question-sheet'||e.data.action!=='open-project-file')return;const m=e.data;if(m.bytes instanceof Uint8Array||m.bytes instanceof ArrayBuffer)void openSheetFile(String(m.name||'프로젝트.5e'),new Uint8Array(m.bytes));});
@@ -1026,12 +1029,11 @@ async function openTypeset(){if(!current||grid?.finish()===false)return;if(view.
 $('#preview').onclick=()=>void openTypeset();
 $('#typeset-close').onclick=()=>{if($('#preview-dialog').classList.contains('docked')){cardEditor.setView?.('card');return;}void requestTypeset(null);};
 $('#typeset-refresh').onclick=()=>void openTypeset();
-// 막힌 상태 빠져나가기: 두 번 눌러 확인한 뒤 한글 창 수정을 버리고 시트 내용으로 다시 그린다.
-let discardArmed=0;
-$('#typeset-discard').onclick=()=>{
+// 막힌 상태 빠져나가기: 확인 창(1.7.3, 되돌릴 수 없음)에서 고른 뒤 한글 창 수정을 버리고 시트 내용으로 다시 그린다.
+$('#typeset-discard').onclick=async()=>{
   const b=$('#typeset-discard');
-  if(!discardArmed){discardArmed=setTimeout(()=>{discardArmed=0;b.textContent='한글 창 수정 버리기';},4000);b.textContent='한 번 더 누르면 버립니다';return;}
-  clearTimeout(discardArmed);discardArmed=0;b.textContent='한글 창 수정 버리기';b.hidden=true;
+  if(!await ask('한글 창에서 고친 내용은 사라지고 되살릴 수 없습니다. 시트에 적힌 내용으로 조판을 다시 그립니다.',{title:'한글 창 수정을 버릴까요?',ok:'버리기',tone:'danger',icon:'trash'}))return;
+  b.hidden=true;
   typesetter?.discard();status('한글 창 수정을 버리고 시트 내용으로 다시 그립니다.');void requestTypeset(current);
 };
 grid=createSheetGrid({formula:$('#formula-value'),nameBox:$('#cell-address'),onStatus:status,onHistory:replay,onDraft:previewDraft,
@@ -1585,8 +1587,8 @@ $('#trash-view').addEventListener('click',async e=>{const b=e.target.closest('[d
   if(b.dataset.tv==='restore'&&t){if(k==='questions'){if(data.questions.length>=500){status('문항은 500개까지 둘 수 있습니다.',true);return;}
       if(mutate(()=>{data.trash.questions.splice(i,1);data.questions.push(t.q);const ex=t.examId&&examById(data,t.examId);if(ex&&!examOf(data,t.q.id)){addToExam(data,ex.id,t.q.id);renumberExam(data,ex.id);}}))status(`「${questionTitle(t.q)}」을(를) 되살렸습니다.`);}
     else if(mutate(()=>{data.trash.exams.splice(i,1);const ids=new Set(data.questions.map(q=>q.id));t.e.items=t.e.items.filter(id=>ids.has(id)&&!examOf(data,id));data.exams.push(t.e);}))status(`「${t.e.title}」 시험지를 되살렸습니다.`);return;}
-  if(b.dataset.tv==='purge'&&t){if(!await ask(`「${k==='questions'?questionTitle(t.q):t.e.title}」을(를) 영구 삭제할까요? 되살릴 수 없습니다.`,{title:'영구 삭제',ok:'영구 삭제'}))return;mutate(()=>{data.trash[k].splice(i,1);});status('영구 삭제했습니다.');return;}
-  if(b.dataset.tv==='empty'){if(!await ask(`휴지통의 ${data.trash[k].length}개를 모두 영구 삭제할까요? 되살릴 수 없습니다.`,{title:'휴지통 비우기',ok:'모두 지우기'}))return;mutate(()=>{data.trash[k]=[];});status('휴지통을 비웠습니다.');}});
+  if(b.dataset.tv==='purge'&&t){if(!await ask('영구 삭제라 되살릴 수 없습니다.',{title:`「${k==='questions'?questionTitle(t.q):t.e.title}」을(를) 영구 삭제할까요?`,ok:'영구 삭제',tone:'danger',icon:'trash'}))return;mutate(()=>{data.trash[k].splice(i,1);});status('영구 삭제했습니다.');return;}
+  if(b.dataset.tv==='empty'){if(!await ask('영구 삭제라 되살릴 수 없습니다.',{title:`휴지통의 ${data.trash[k].length}개를 모두 지울까요?`,ok:'모두 지우기',tone:'danger',icon:'trash'}))return;mutate(()=>{data.trash[k]=[];});status('휴지통을 비웠습니다.');}});
 // 판 열기(11-12): 작업 칸에 판을 올린다. 문항 카드가 열려 있으면 그 옆에(판 2 : 카드 1), 아니면 판만.
 function openBoardOnBench(id){void cardEditor.confirmBoardSwitch(id).then(ok=>{if(!ok)return;cardEditor.openBoard(id);show('card');});}
 var ideaQuery='',ideaPop=null,ideaListMode=cardStore.get('ideaList','grid');
@@ -1613,7 +1615,7 @@ $('#ideas-view').addEventListener('contextmenu',e=>{const c=e.target.closest('[d
     if(a==='rename'){const n=c.querySelector('[data-iv-name]');n.contentEditable='true';n.focus();const r=document.createRange();r.selectNodeContents(n);getSelection().removeAllRanges();getSelection().addRange(r);
       const done=ok=>{n.onblur=null;n.removeAttribute('contenteditable');const t=n.textContent.trim().slice(0,80);if(ok&&t&&t!==b.title)mutate(()=>{b.title=t;b.updatedAt=new Date().toISOString();});else renderIdeasView();};
       n.onkeydown=k=>{if(k.key==='Enter'){k.preventDefault();done(true);}if(k.key==='Escape'){k.preventDefault();done(false);}};n.onblur=()=>done(true);}
-    if(a==='del'&&await ask(`「${b.title}」 판을 지울까요? 판 안의 메모·그림도 함께 지워집니다. 문항 카드는 그대로입니다. (⌘Z로 되돌릴 수 있습니다)`,{title:'판 지우기',ok:'지우기'})){mutate(()=>{data.ideas=data.ideas.filter(x=>x.id!==b.id);});status(`「${b.title}」 판을 지웠습니다 · ⌘Z로 되돌리기`);}});});
+    if(a==='del'&&await ask('판 안의 메모·그림도 함께 지워집니다. 문항 카드는 그대로 남고, ⌘Z로 되돌릴 수 있습니다.',{title:`「${b.title}」 판을 지울까요?`,ok:'지우기',icon:'trash'})){mutate(()=>{data.ideas=data.ideas.filter(x=>x.id!==b.id);});status(`「${b.title}」 판을 지웠습니다 · ⌘Z로 되돌리기`);}});});
 // 11-05 칸 분리: 참고 자료·문항 카드·조건 창을 별도 창으로 떼어 쓴다(pane-detach.js).
 window.fiveEPaneDetach=initPaneDetach($('#card-view'),{render:()=>cardEditor.render(),refreshLibrary:()=>cardEditor.refreshLibrary()});
 // ── 출제 대화(대화형 출제·검토) ──
@@ -1755,7 +1757,7 @@ async function decideProposal(q,id,action,{force=false}={}){
   // 기록했다(M26). 적용 직전에 지금 내용의 버전을 직접 계산해 비교한다.
   let stale=p.state!=='current';
   if(!stale){const {version}=await reviewVersion(q);stale=version!==q.authoring?.contentHash;}
-  if(stale&&!force&&!await ask('이 변경안은 지난 버전을 기준으로 만들어졌습니다. 지금 내용 위에 적용할까요?',{title:'AI 변경안 적용',ok:'적용'}))return;
+  if(stale&&!force&&!await ask('이 변경안은 지난 버전을 기준으로 만들어졌습니다. 적용해도 지금 내용은 이력에 남습니다.',{title:'지금 내용 위에 AI 변경안을 적용할까요?',ok:'적용',icon:'warn'}))return;
   q=data.questions.find(x=>x.id===q.id);p=q?.authoring?.proposals.find(x=>x.id===id);if(!p)return;
   let applied=null;const ok=mutate(()=>{applied=applyProposal(q,id,{force:true});});
   if(ok){status(`AI 변경안을 적용했습니다${applied.errors.length?` · 적용 못 한 변경 ${applied.errors.length}개: ${applied.errors[0].message}`:''} · 되돌리기(⌘Z)로 취소할 수 있습니다.`);
@@ -1765,7 +1767,7 @@ async function decideProposal(q,id,action,{force=false}={}){
       mutate(()=>{recordReview(live,{review:p.review.review,solve:p.review.solve,evidenceUsed:p.review.evidenceUsed},{evidence:new Map(p.review.evidence||[])});},{render:false});cardEditor.refreshAi?.();});}
 }
 async function revertAuthoring(q,revision){
-  if(!await ask(`버전 ${revision}의 내용으로 되돌릴까요? 지금 내용은 이력에 남습니다.`,{title:'버전 되돌리기',ok:'되돌리기'}))return;
+  if(!await ask('지금 내용은 이력에 남습니다.',{title:`버전 ${revision}의 내용으로 되돌릴까요?`,ok:'되돌리기',icon:'restore'}))return;
   if(mutate(()=>{restoreRevision(q,revision);}))void syncAuthoring(q.id,{by:'revert',summary:`버전 ${revision}으로 되돌림`});
 }
 // 출제 답은 같은 원점 + 이 창이 만든 요청 ID일 때만 받는다(WebKit은 비동기 응답의 e.source가 부모 창이 아닐 수 있다).

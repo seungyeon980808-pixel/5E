@@ -41,7 +41,8 @@ async function confirm(page, name) {
         const modal = page.locator('.mode-switch-dialog .modal');
         const box = await modal.boundingBox();
         assert.ok(box.x >= 0 && box.x + box.width <= width + 1);
-        assert.equal(await modal.evaluate(element => document.activeElement === element), true);
+        // 1.7.3 공용 확인 창: 처음 초점은 가선택된 「유지하고 전환」(Enter로 바로 눌림).
+        assert.equal(await modal.evaluate(() => document.activeElement?.textContent?.trim()), '유지하고 전환');
         assert.equal(await modal.evaluate(element => getComputedStyle(element).outlineStyle), 'none');
         for (const b of await modal.locator('button').all()) {
           const r = await b.boundingBox(); assert.ok(r.x >= box.x && r.x+r.width <= box.x+box.width+1);

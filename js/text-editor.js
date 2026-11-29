@@ -29,6 +29,9 @@ import { pickSelectableObjectAtPoint, isLabelerTextPoint } from "./pick.js?v=1.7
 // than duplicate the tracker (which would silently diverge).
 import { isSpaceHeld } from "./tools.js?v=1.7.0-four-session-integration";
 import { hasBlockingModal } from "./platform.js?v=1.7.0-four-session-integration";
+// 11-29: 라벨 수식 입력기(한글 수식·LaTeX 섞어 쓰기, 틀·형광펜)와 글꼴 고르기·기본 글꼴
+import { attachFormulaInput, toggleFormulaHelp, isFormulaInput, toFormulaSource, fillMarkedPlain, SLOT } from "./label-formula-input.js?v=1.7.3-1129";
+import { attachFontPicker, getSavedLabelFont } from "./font-defaults.js?v=1.7.3-1129";
 
 // On-screen px of the text editor (matches .text-editor-overlay font-size). Used by
 // _syncEditorWidth's fallback font string; replicated here since the constant lives
@@ -130,7 +133,7 @@ export function openLabelerTextEditor(objId, pendingLabeler = null, options = {}
     source: o.rawSource || o.source || o.text || "",
     contentMode: isFormula ? "formula" : "plain",
     fontSize: size,
-    fontFamily: o.fontFamily || DEFAULT_TEXT_FONT,
+    fontFamily: (pendingLabeler && (!o.fontFamily || o.fontFamily === DEFAULT_TEXT_FONT) && getSavedLabelFont()) || o.fontFamily || DEFAULT_TEXT_FONT,
     fontWeight: o.fontWeight || "normal",
     fontStyle: o.italic === true ? "italic" : "normal",
     italic: o.italic === true,
@@ -410,6 +413,9 @@ let _textSizeInput = null;
 let _textItalicInput = null;
 let _textBoldInput = null;
 let _textFormulaMode = false;
+// 11-29: 수식 입력기(큰 창 = full, 그림 위 = compact)
+let _fxInput = null;
+let _fxInline = null;
 // 11-14: 한글 조합 중인지(기호 단추를 조합 중에 누르면 마지막 음절이 사라지거나 두 번 들어가던 것 — 조합을 먼저 끝낸 뒤 넣는다).
 let _textComposing = false;
 function _afterComposition(run) {
@@ -442,6 +448,9 @@ function setupTextTool() {
     const _sc = worldToScreen(_svg, _state.get().viewBox, anchor.x, anchor.y);
     // WYSIWYG: desired on-screen px → WORLD units via the TRUE render scale.
     const defaults = getToolTextDefaults();
+    // 11-29: 설정 「기본 글꼴」을 저장했으면 새 글자는 그 글꼴로(이미 만든 글자는 그대로).
+    const savedLabelFont = getSavedLabelFont();
+    if (savedLabelFont) defaults.fontFamily = savedLabelFont;
     _openTextEditor({
       x: anchor.x, y: anchor.y, text: "",
       source: "", contentMode: "plain",
@@ -565,16 +574,6 @@ function _caretIndexFromPoint(clientX, clientY) {
   return index == null ? null : Math.max(0, Math.min(_textEditor.value.length, index));
 }
 
-// Greek/operators/scripts inserted literally into the formula source. Roman
-// numerals are intentionally NOT here: they belong to the styled symbol palette
-// (_buildSymbolPalette) which inserts ASCII I/II/III as Times-serif runs, not
-// plain Unicode Ⅰ/Ⅱ/Ⅲ characters.
-// [보이는 글리프, 입력칸에 넣을 LaTeX] — 입력칸은 항상 LaTeX 소스를 유지한다.
-const FORMULA_SYMBOLS = [
-  ["θ", "\\theta"], ["λ", "\\lambda"], ["Δ", "\\Delta"], ["μ", "\\mu"], ["π", "\\pi"],
-  ["→", "\\to"], ["←", "\\leftarrow"], ["±", "\\pm"], ["×", "\\times"],
-  ["₀", "_0"], ["₁", "_1"], ["₂", "_2"], ["₃", "_3"], ["²", "^2"], ["³", "^3"],
-];
 const EDITOR_FONT_OPTIONS = [
   { label: "한글 텍스트(돋움)", css: TEXT_FONTS[0]?.css || DEFAULT_TEXT_FONT },
   { label: "수식", css: EQUATION_FONT_FAMILY },
@@ -586,50 +585,10 @@ const EDITOR_FONT_OPTIONS = [
   { label: "고딕", css: "'Malgun Gothic', sans-serif" },
 ];
 
+// 11-29: 한글 수식·LaTeX을 섞어 쓴 원문을 formula.js 묶음 문법으로(js/eq/label-grammar.js).
 function normalizeFormulaSource(src) {
-  // 1.7.1 B10: 제곱근 뒤 묶음 하나 — {…} 또는 띄어쓰기 없는 낱말·숫자(「sqrt 2gh」).
-  const ROOT_BODY = String.raw`(\{[^{}]*\}|[A-Za-z0-9.αβγδεθλμπρσφωΔΩ]+)`;
-  const braced = (body) => body.startsWith("{") ? body : `{${body}}`;
-  return String(src || "")
-    // 11-14: 한글(HWP) 수식 말도 받는다 — sin·cos·tan은 정체 함수, times·+-·->·over·cdot·deg.
-    .replace(/\{([^{}]*)\}\s*over\s*\{([^{}]*)\}/g, "frac{$1}{$2}")
-    .replace(/(^|[\s(=])([A-Za-z0-9.]+)\s+over\s+([A-Za-z0-9.]+)(?=$|[\s)=])/g, "$1frac{$2}{$3}")
-    // 1.7.1 B10: 제곱근 — 「root 2 of x」(2제곱근만, formula.js는 n제곱근 첨자가 없음)·「sqrt x」·「SQRT {x}」.
-    .replace(new RegExp(String.raw`\broot\s*\{?\s*2\s*\}?\s*of\s*` + ROOT_BODY, "g"), (_m, body) => `sqrt${braced(body)}`)
-    .replace(new RegExp(String.raw`(^|[^\\A-Za-z])(?:sqrt|SQRT)\s+` + ROOT_BODY, "g"), (_m, pre, body) => `${pre}sqrt${braced(body)}`)
-    .replace(/(^|[^\\A-Za-z])SQRT(?=\{)/g, "$1sqrt")
-    .replace(/(^|[^\\A-Za-z])(sin|cos|tan|log|ln|exp)(?![A-Za-z])/g, "$1\\$2")
-    .replace(/\b(?:times|TIMES)\b/g, "×")
-    .replace(/\bcdot\b/g, "·")
-    .replace(/\b(?:deg|DEG)\b/g, "°")
-    // 1.7.1 B10: 비교·근사·무한대 — 한글 수식 말(LEQ GEQ NEQ approx inf)과 글자 기호(<= >= != <=> =>).
-    .replace(/\b(?:LEQ|leq)\b/g, "≤")
-    .replace(/\b(?:GEQ|geq)\b/g, "≥")
-    .replace(/\b(?:NEQ|neq)\b/g, "≠")
-    .replace(/\b(?:approx|APPROX)\b/g, "≈")
-    .replace(/\b(?:inf|INF|infty)\b/g, "∞")
-    .replace(/<=>/g, "⇔")
-    .replace(/<->/g, "↔")
-    .replace(/<=/g, "≤")
-    .replace(/>=/g, "≥")
-    .replace(/!=/g, "≠")
-    .replace(/=>/g, "⇒")
-    .replace(/\+-/g, "±")
-    .replace(/->/g, "→")
-    .replace(/<-/g, "←")
-    .replace(/(?<![-<])-(?![->])/g, "−")
-    .replace(/\btheta\b/g, "θ")
-    .replace(/\blambda\b/g, "λ")
-    .replace(/\bDelta\b/g, "Δ")
-    .replace(/\bmu\b/g, "μ")
-    .replace(/\bpi\b/g, "π")
-    .replace(/\broman1\b/g, "Ⅰ")
-    .replace(/\broman2\b/g, "Ⅱ")
-    .replace(/\broman3\b/g, "Ⅲ")
-    .replace(/\broman4\b/g, "Ⅳ")
-    .replace(/\^(-?\d+)/g, (_m, n) => `^{${n}}`);
+  return toFormulaSource(src).source;
 }
-
 function looksLikeFormula(src) {
   // 라벨러(plainOnly) 세션은 절대 수식으로 승격하지 않는다 → 미리보기·커밋이 항상
   // 일반 텍스트(+styled run) 경로를 타서 라벨의 "mgh" 같은 문자열이 수식이 되지 않는다.
@@ -638,7 +597,7 @@ function looksLikeFormula(src) {
   // 여러 줄 입력은 수식으로 승격하지 않는다 — 수식 렌더는 줄바꿈을 한 줄로 뭉개
   // 문자·줄이 소실되므로, 일반 문장("실험_1\n온도" 등)이 수식으로 오판되지 않게 한다.
   if (/\n/.test(value)) return false;
-  const hasSyntax = /\\[a-zA-Z]/.test(value) || /\b(frac|vec|sqrt)\s*\{/.test(value) || /[_^]/.test(value);
+  const hasSyntax = /\\[a-zA-Z]/.test(value) || /\b(frac|vec|sqrt)\s*\{/.test(value) || /[_^]/.test(value) || isFormulaInput(value);
   // 11-14: 글꼴을 「수식」으로 고르면 수식으로 쓴다는 뜻 — 문법 기호가 없어도(sin theta) 수식으로 그린다.
   if (_state?.get?.().draftText?.fontFamily === EQUATION_FONT_FAMILY && value.trim()) return true;
   // 수식 문법이 전혀 없으면 팔레트 클릭으로 켜졌던 수식 모드 플래그를 자동 해제한다
@@ -826,7 +785,8 @@ function _syncDraftFromUnifiedEditor() {
     s.draftText.text = raw;
     s.draftText.source = raw;
     s.draftText.rawSource = raw;
-    s.draftText.contentMode = s.draftText.aiInlinePlain ? "plain" : _labelAwareContentMode(raw, s.draftText);
+    // 11-29: 그림 위에서 고칠 때도 수식을 읽는다(전에는 늘 보통 글자).
+    s.draftText.contentMode = s.draftText.aiInlinePlain ? (isFormulaInput(raw) ? "formula" : "plain") : _labelAwareContentMode(raw, s.draftText);
     _syncDraftRunsToText(s.draftText, raw);
   }, "native-text-input");
   _refreshUnifiedPreview();
@@ -874,11 +834,6 @@ function _insertPlainCharIntoUnifiedText(value) {
   _textEditor.setSelectionRange(pos, pos);
   _syncDraftFromUnifiedEditor();
   _textEditor.focus();
-}
-
-function _insertFormulaTemplate(template) {
-  const firstEmpty = template.indexOf("{}");
-  _insertIntoUnifiedText(template, firstEmpty >= 0 ? firstEmpty + 1 : null);
 }
 
 /* ----- symbol palette: insert a STYLED run at the caret -----
@@ -992,38 +947,7 @@ function _buildSymbolPalette() {
   return panel;
 }
 
-function _buildUnifiedFormulaPanel() {
-  const panel = document.createElement("div");
-  panel.className = "unified-formula-panel";
-  const structure = document.createElement("div");
-  structure.className = "formula-palette-row";
-  [
-    ["분수", () => _insertFormulaTemplate("\\frac{}{}")],
-    ["벡터", () => _insertFormulaTemplate("\\vec{}")],
-    ["루트", () => _insertFormulaTemplate("\\sqrt{}")],
-    ["아래첨자", () => _insertFormulaTemplate("_{}")],
-    ["위첨자", () => _insertFormulaTemplate("^{}")],
-  ].forEach(([label, fn]) => structure.appendChild(_fxPaletteButton(label, fn)));
-
-  const symbols = document.createElement("div");
-  symbols.className = "formula-palette-row";
-  FORMULA_SYMBOLS.forEach(([glyph, ins]) => symbols.appendChild(_fxPaletteButton(glyph, () => _insertIntoUnifiedText(ins))));
-  panel.append(structure, symbols);
-  return panel;
-}
-
 /* ----- 수식 입력 도움말(LaTeX 문법) 버튼 + 팝오버 ----- */
-let _formulaHelpPopover = null;
-function _closeFormulaHelp() {
-  if (_formulaHelpPopover) { _formulaHelpPopover.remove(); _formulaHelpPopover = null; }
-  document.removeEventListener("pointerdown", _formulaHelpOutside, true);
-}
-function _formulaHelpOutside(e) {
-  if (!_formulaHelpPopover) { _closeFormulaHelp(); return; }
-  if (!_formulaHelpPopover.contains(e.target) && !(e.target.closest && e.target.closest(".unified-editor-help"))) {
-    _closeFormulaHelp();
-  }
-}
 function _buildFormulaHelpButton() {
   const btn = document.createElement("button");
   btn.type = "button";
@@ -1036,42 +960,11 @@ function _buildFormulaHelpButton() {
     "font-weight:700;font-size: 13px;line-height:1;cursor:pointer;";
   btn.addEventListener("pointerdown", (e) => e.stopPropagation());
   btn.addEventListener("mousedown", (e) => e.stopPropagation());
-  btn.addEventListener("click", (e) => { e.stopPropagation(); _toggleFormulaHelp(btn); });
+  btn.setAttribute("data-lfi-help", "");
+  btn.title = "치는 법 — 한글 수식 · LaTeX 둘 다 됩니다";
+  btn.addEventListener("click", (e) => { e.stopPropagation(); toggleFormulaHelp(btn); });
   return btn;
 }
-function _toggleFormulaHelp(anchorBtn) {
-  if (_formulaHelpPopover) { _closeFormulaHelp(); return; }
-  const rows = [
-    ["분수", "\\frac{1}{2}"],
-    ["위/아래첨자", "x^2   v_0   x^{10}"],
-    ["루트 · 벡터", "\\sqrt{2}   \\vec{F}"],
-    ["그리스", "\\theta \\pi \\lambda \\mu \\Delta \\omega"],
-    ["함수", "\\sin \\cos \\tan \\log \\ln \\exp \\lim"],
-    ["기호", "\\pm \\times \\cdot \\to \\leq \\geq \\neq \\infty"],
-  ];
-  const pop = document.createElement("div");
-  pop.className = "unified-formula-help-popover";
-  pop.style.cssText = "position:fixed;z-index:100001;max-width:340px;padding:12px 14px;" +
-    "background:var(--bg-panel,#2c2c2c);color:var(--text-primary,#e8e8e8);" +
-    "border:1px solid var(--border,#555);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.45);" +
-    "font-family:'IBM Plex Sans KR','Noto Sans KR',sans-serif;font-size: 12px;line-height:1.5;";
-  let html = "<div style='font-weight:700;margin-bottom:8px'>수식 입력은 LaTeX 문법을 따릅니다</div>" +
-    "<table style='border-collapse:collapse'>";
-  for (const [k, v] of rows) {
-    html += "<tr><td style='padding:2px 12px 2px 0;color:var(--text-secondary,#999);white-space:nowrap;vertical-align:top'>" +
-      k + "</td><td style='padding:2px 0;font-family:\"IBM Plex Mono\",monospace'>" +
-      v.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</td></tr>";
-  }
-  html += "</table>";
-  pop.innerHTML = html;
-  document.body.appendChild(pop);
-  const r = anchorBtn.getBoundingClientRect();
-  pop.style.top = (r.bottom + 6) + "px";
-  pop.style.right = Math.max(8, window.innerWidth - r.right) + "px";
-  _formulaHelpPopover = pop;
-  setTimeout(() => document.addEventListener("pointerdown", _formulaHelpOutside, true), 0);
-}
-
 function _buildUnifiedStyleControls() {
   const controls = document.createElement("div");
   controls.className = "unified-style-controls";
@@ -1087,6 +980,8 @@ function _buildUnifiedStyleControls() {
     _textFontSelect.appendChild(opt);
   });
   fontLabel.appendChild(_textFontSelect);
+  // 11-29: 누르면 찾기 칸·자주 쓰는 한글 글꼴·수식 묶음이 있는 목록(f1). <select>는 키보드·값 보관용으로 그대로.
+  attachFontPicker(_textFontSelect);
 
   const sizeLabel = document.createElement("label");
   sizeLabel.textContent = "크기";
@@ -1229,6 +1124,8 @@ function _refreshUnifiedPreview() {
     // 일반 텍스트 경로로 "구간 I/II/III" 세리프 처리를 적용한다.
     if (hasStyledTextRuns(dt)) {
       appendHtmlStyledTextRuns(plain, dt);
+    } else if (_fxInput?.issues.length) {
+      fillMarkedPlain(plain, raw, _fxInput.issues);
     } else {
       fillHtmlWithRomanRuns(plain, raw);
     }
@@ -1236,7 +1133,8 @@ function _refreshUnifiedPreview() {
     return;
   }
   try {
-    const src = normalizeFormulaSource(raw);
+    // 11-29: 못 읽은 낱말은 형광펜으로(\mark) — 미리보기에서도 빼지 않는다.
+    const src = _fxInput ? _fxInput.previewSource(raw) : normalizeFormulaSource(raw);
     const font = {
       family: dt.fontFamily || DEFAULT_TEXT_FONT,
       weight: dt.fontWeight || "normal",
@@ -1253,6 +1151,7 @@ function _refreshUnifiedPreview() {
       fontWeight: dt.fontWeight || "normal",
       italic: resolveTextFontStyle(dt) === "italic",
       letterSpacing: resolveTextLetterSpacing(dt),
+      noHalo: true,
     }));
     _textPreview.appendChild(svg);
   } catch (err) {
@@ -1355,14 +1254,23 @@ function _openUnifiedTextEditor(draft, clientX, clientY, prefill, opts = {}) {
   });
   row.append(_textEditor);
 
-  // Discoverability: state the commit/newline keys (same wording as the labeler).
-  const hint = document.createElement("div");
-  hint.className = "unified-editor-hint";
-  hint.textContent = "Enter 확인 · Esc 취소 · Tab 글꼴 변경";
-
-  // 라벨은 수식이 될 수 없으므로 수식 패널을 만들지 않는다. 심볼 팔레트(구간/물리량)는
-  // 텍스트 도구와 동일하게 항상 포함한다.
-  _textFormulaPanel = _textPlainOnly ? null : _buildUnifiedFormulaPanel();
+  // 11-29: 읽음 표시 줄 + 못 읽은 낱말 알림 + 틀·기호 단추(c7). 단축키 글자는 ⌘을 누르고 있을 때만 보인다.
+  let hint, warns = null;
+  if (_textPlainOnly) {
+    hint = document.createElement("div");
+    hint.className = "unified-editor-hint";
+    hint.innerHTML = '<span class="ui-kbd-hint">Enter 확인 · Esc 취소 · Tab 글꼴 변경</span>';
+    _textFormulaPanel = null;
+  } else {
+    _fxInput = attachFormulaInput(_textEditor, {
+      mode: "full",
+      keys: "↩ 확인 · Esc 취소 · Tab 글꼴",
+      onRefresh: () => _refreshUnifiedPreview(),
+    });
+    hint = _fxInput.el.hint;
+    warns = _fxInput.el.warns;
+    _textFormulaPanel = _fxInput.el.palette;
+  }
   const symbolPanel = _buildSymbolPalette();
 
   const actions = document.createElement("div");
@@ -1375,7 +1283,9 @@ function _openUnifiedTextEditor(draft, clientX, clientY, prefill, opts = {}) {
   ok.addEventListener("click", () => _commitText());
   actions.append(cancel, ok);
 
-  _textBox.append(title, previewLabel, _textPreview, styleControls, row, hint, symbolPanel);
+  _textBox.append(title, previewLabel, _textPreview, styleControls, row, hint);
+  if (warns) _textBox.append(warns);
+  _textBox.append(symbolPanel);
   if (_textFormulaPanel) _textBox.append(_textFormulaPanel);
   _textBox.append(actions);
   _textBox.addEventListener("keydown", (ke) => {
@@ -1388,6 +1298,7 @@ function _openUnifiedTextEditor(draft, clientX, clientY, prefill, opts = {}) {
   });
   wrap.appendChild(_textBox);
   _centerUnifiedEditor(wrap);
+  _fxInput?.refresh();
   _syncUnifiedStyleControls();
   _syncEditorFont();
   _textEditor.focus();
@@ -1492,6 +1403,17 @@ function _openTextEditor(draft, clientX, clientY, prefill, caretClick = null) {
   _textEditor.style.transformOrigin = `0 ${_halfLeading}px`;
   _textEditor.style.transform = draft.rotation ? `rotate(${draft.rotation}deg)` : "none";
   wrap.appendChild(_textEditor);
+  // 11-29: 그림 위 작은 입력기(c7-inline) — 입력칸은 그림 위 그 자리(글자와 커서가 맞게) 그대로 두고,
+  // 바로 아래에 미리보기·자주 쓰는 단추(a/b √ x² x₁ θ ° → ⋯)·바닥 줄을 붙인다.
+  {
+    const inlineDraftId = draft.editingId;
+    _fxInline = attachFormulaInput(_textEditor, {
+      mode: "compact", mirror: false, host: wrap,
+      anchor: () => _textEditor?.getBoundingClientRect(),
+      preview: () => { const d = _state.get().draftText || {}; return { fontFamily: d.fontFamily || DEFAULT_TEXT_FONT, italic: resolveTextFontStyle(d) === "italic", fontWeight: d.fontWeight || "normal" }; },
+      onOpenFull: () => { _lastInlineClick = null; openDetailedLabelEditor(inlineDraftId); },
+    });
+  }
   _textEditor.focus({ preventScroll: true });
   // Caret at end (not select-all) so editing existing text doesn't wipe it on
   // the first keystroke. F2 / context-menu keep this end caret.
@@ -1540,6 +1462,7 @@ function _openTextEditor(draft, clientX, clientY, prefill, caretClick = null) {
     _syncEditorWidth(); // fit the new text while retaining room for its end caret
     const val = _textEditor.value;
     _state.update((s) => { if (s.draftText) s.draftText.text = val; }, "native-text-input");
+    _fxInline?.place();
   });
 
   _textEditor.addEventListener("keydown", (ke) => {
@@ -1569,7 +1492,7 @@ function _openTextEditor(draft, clientX, clientY, prefill, caretClick = null) {
 
 // True when an element lives inside the unified text/label editor or its menu.
 function _elInTextUI(el) {
-  return (_textBox && _textBox.contains(el)) ||
+  return (_textBox && _textBox.contains(el)) || (_fxInline?.el.box && _fxInline.el.box.contains(el)) ||
     (_ctxMenu && _ctxMenu.contains(el));
 }
 
@@ -1646,6 +1569,8 @@ function _removeTextEditor() {
   // 쌓이던 window mousemove/mouseup 리스너 누수 수정.
   if (_dragMoveHandler) { window.removeEventListener("mousemove", _dragMoveHandler); _dragMoveHandler = null; }
   if (_dragUpHandler) { window.removeEventListener("mouseup", _dragUpHandler); _dragUpHandler = null; }
+  _fxInput?.destroy(); _fxInput = null;
+  _fxInline?.destroy(); _fxInline = null;
   if (_textBox) {
     const box = _textBox;
     _textBox = null;
@@ -1722,6 +1647,8 @@ function _commitSemanticLabel(s, draft, raw, formulaMode) {
 
 function _commitText() {
   if (!_textEditor) return;
+  // 11-29: 채우지 않은 틀 빈칸(▢)은 넣지 않는다.
+  if (_textEditor.value.includes(SLOT)) _textEditor.value = _textEditor.value.split(SLOT).join("");
   _syncDraftFromUnifiedEditor();
   const dt = _state.get().draftText;
   const val = _textEditor.value;
@@ -1730,7 +1657,7 @@ function _commitText() {
   // 라벨러도 텍스트 도구와 동일하게 수식으로 승격될 수 있다(확정 항목 ①):
   // 수식이면 라벨러 객체에 contentMode/source/rawSource로 저장되고
   // renderLabeler가 renderFormula로 그린다.
-  const formulaMode = dt && !dt.aiInlinePlain && (dt.contentMode === "formula" || (!hasLabelTypography(dt) && looksLikeFormula(rawSource)));
+  const formulaMode = dt && (dt.aiInlinePlain ? dt.contentMode === "formula" : (dt.contentMode === "formula" || (!hasLabelTypography(dt) && looksLikeFormula(rawSource))));
   const normalizedSource = normalizeFormulaSource(rawSource);
   const fromTool = _state.get().activeTool === "T"; // new-text path
   _removeTextEditor();

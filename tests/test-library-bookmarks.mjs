@@ -36,3 +36,14 @@ test('path shows the hierarchy with readable names', () => {
   assert.equal(byLevel.page, 'p1_2026_09 › 3쪽');
   assert.equal(byLevel.file, 'p1_2026_09');
 });
+
+// 1.7.3 시안 4장: 별표에 자료 출처(origin)를 남긴다 — 「로컬 폴더」를 끄면 「꺼 둔 로컬 폴더에 있음」으로 알리려고.
+test('별표는 출처(origin)를 남기고, 다시 별표해도 앞의 출처를 지킨다', () => {
+  const data = new Map();
+  const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)), removeItem: (k) => data.delete(k) };
+  const result = { id: 'pdf:local-doc:page:2', kind: 'pdf', title: '수업자료 · 2쪽', provenance: { documentId: 'local-doc', pageNumber: 2 } };
+  toggleBookmark(result, { storage, on: true, origin: 'local' });
+  assert.equal(loadBookmarks(storage)[0].origin, 'local');
+  toggleBookmark(result, { storage, on: true });
+  assert.equal(loadBookmarks(storage)[0].origin, 'local');
+});

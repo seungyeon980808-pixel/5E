@@ -54,3 +54,39 @@ test("short Space and Enter activate a selected result but leave search fields a
   for (const key of [" ", "Enter"]) assert.equal(shouldHandleLibrarySpace({ key, target: card }), true);
   assert.equal(shouldHandleLibrarySpace({ key: "Enter", target: { tagName: "INPUT" } }), false);
 });
+
+// ───── 1.7.3 시안 4장(라이브러리) ─────
+import { libraryOpener, usableActionRepresentation, copyLibraryImage, readLocalGroup } from "../js/unified-library-ui.js";
+
+test("라이브러리를 연 곳: 5E_exam 그림 칸·5E_hwp·그림 고르기 손님·그림", () => {
+  const doc = (hwpShown) => ({ getElementById: (id) => id === "rhwp-exam-workspace" ? { hidden: !hwpShown } : null });
+  assert.equal(libraryOpener({ opener: "exam" }, doc(false)), "exam");
+  assert.equal(libraryOpener({ onAdd() {} }, doc(true)), "consumer");
+  assert.equal(libraryOpener(null, doc(true)), "hwp");
+  assert.equal(libraryOpener(null, doc(false)), "image");
+});
+
+test("그림이 없는 문항은 「클립보드에 복사」·AI가 문항 전체를 쓴다", () => {
+  const noFigure = { kind: "crop", cropType: "question", variants: { full: { source: {} } } };
+  const withFigure = { kind: "crop", cropType: "question", variants: { full: { source: {} }, figures: [{ source: { rect: [0, 0, 1, 1] } }] } };
+  assert.equal(usableActionRepresentation(noFigure, "full"), "full");
+  assert.equal(usableActionRepresentation(withFigure, "full"), "figure:0");
+  assert.equal(usableActionRepresentation({ kind: "pdf" }, "full"), "full");
+  assert.equal(usableActionRepresentation(noFigure, "image"), null);
+});
+
+test("clip-copy.js가 있으면 맥+5E 클립보드로, 없으면 5E 클립보드(서랍)에만 넣는다", async () => {
+  const calls = [];
+  const via = await copyLibraryImage({ dataUrl: "data:image/png;base64,AA", label: "그림" }, { load: async () => ({ copyToClipboard: async (o) => calls.push(["copy", o.label, o.from]) }), fallback: async () => calls.push(["drawer"]) });
+  assert.equal(via, "clip-copy");
+  const fallbackVia = await copyLibraryImage({ dataUrl: "data:image/png;base64,AA", label: "그림" }, { load: async () => null, fallback: async (o) => calls.push(["drawer", o.name, o.source]) });
+  assert.equal(fallbackVia, "drawer");
+  assert.deepEqual(calls, [["copy", "그림", "library"], ["drawer", "그림", "라이브러리"]]);
+});
+
+test("「로컬 폴더」 묶음 스위치 상태는 기본 켬, 저장값이 깨져도 켬", () => {
+  const store = (value) => ({ getItem: () => value });
+  assert.deepEqual(readLocalGroup(store(null)), { on: true, remembered: {} });
+  assert.deepEqual(readLocalGroup(store("{broken")), { on: true, remembered: {} });
+  assert.deepEqual(readLocalGroup(store(JSON.stringify({ on: false, remembered: { "desktop:f1": true } }))), { on: false, remembered: { "desktop:f1": true } });
+});
