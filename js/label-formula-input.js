@@ -412,9 +412,19 @@ export function attachFormulaInput(field, opts = {}) {
     const a = opts.anchor(), host = box.offsetParent || box.parentElement;
     if (!a || !host) return;
     const hr = host.getBoundingClientRect();
+    // anchor는 입력 칸과 (있으면) 고치는 라벨을 함께 감싼 상자다 — 아래에 자리가 없으면 그 위로, 위에도 없으면 옆으로.
+    // 1.7.3(사용자 11-29): 아래가 모자라 위로 올릴 때 라벨을 덮었다.
+    const right = (a.right ?? a.left) - hr.left, W = box.offsetWidth, H = box.offsetHeight;
     let left = a.left - hr.left, top = a.bottom - hr.top + 10;
-    left = Math.max(4, Math.min(host.clientWidth - box.offsetWidth - 4, left));
-    if (top + box.offsetHeight > host.clientHeight - 4) top = Math.max(4, a.top - hr.top - box.offsetHeight - 10);
+    if (top + H > host.clientHeight - 4) {
+      const above = a.top - hr.top - H - 10;
+      if (above >= 4) top = above;
+      else {
+        top = Math.max(4, Math.min(host.clientHeight - H - 4, a.top - hr.top));
+        left = right + 10 + W <= host.clientWidth - 4 ? right + 10 : a.left - hr.left - W - 10;
+      }
+    }
+    left = Math.max(4, Math.min(host.clientWidth - W - 4, left));
     box.style.left = left + 'px'; box.style.top = top + 'px';
   }
 

@@ -470,7 +470,11 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     input.addEventListener('blur',() => closeInPlace(true));
     // 1.7.3(시안 7) 간단 편집기: 입력 · 가/A/f(x) · 글자 크기 · ⤢ 확대 편집기(⌘↩).
     const current = inPlace;
-    inPlace.formula = attachFormulaInput(input, { mode: 'compact', mirror: false, host: stage, anchor: () => input.getBoundingClientRect(),
+    // 간단 편집기 막대가 라벨을 덮지 않게 입력 칸과 라벨을 함께 감싼 상자를 기준으로 놓는다.
+    const anchorBox = () => { const i = input.getBoundingClientRect(); const live = svg && [...svg.querySelectorAll('[data-ai-label-id]')].find(node => node.dataset.aiLabelId === current.id);
+      const l = (live?.querySelector('.ai-label-edit-hit') || live)?.getBoundingClientRect(); if (!l) return i;
+      return { left: Math.min(i.left, l.left), right: Math.max(i.right, l.right), top: Math.min(i.top, l.top), bottom: Math.max(i.bottom, l.bottom) }; };
+    inPlace.formula = attachFormulaInput(input, { mode: 'compact', mirror: false, host: stage, anchor: anchorBox,
       simple: {
         getKind: () => current.kind,
         setKind: kind => { current.kind = kind; current.kindSet = true; input.dispatchEvent(new Event('input')); },
