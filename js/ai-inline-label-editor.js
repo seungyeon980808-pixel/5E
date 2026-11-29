@@ -8,7 +8,8 @@ import { createPointerMagnifier, svgMagnifierSample, rasterMagnifierSample, crop
 import { changeLabelText, labelEditFrame, labelEditObjects, labelEditBounds, moveLabel, moveLeaderHandle, snappedLeaderDelta, preserveLabelPresentation, labelPaperBounds, syncPaperGrow } from './ai-label-edit-model.js?v=1.7.0-four-session-integration';
 import { dimensionDefaultStroke } from './ai-editable-image-labels.js?v=1.7.0-four-session-integration';
 // 11-29: 라벨 수식 입력기(한글 수식·LaTeX, 틀·형광펜) — 캔버스 글자 입력 창과 같은 것
-import { attachFormulaInput, isFormulaInput } from './label-formula-input.js?v=1.7.3-1129';
+import { attachFormulaInput, isFormulaInput, buildFormulaPreviewSvg } from './label-formula-input.js?v=1.7.3-1129';
+import { getFontDefaults } from './font-defaults.js?v=1.7.3-1129';
 
 const NS = 'http://www.w3.org/2000/svg';
 const roles = [['text','일반 글자'],['name','물체·점 이름'],['quantity','물리량'],['chemical','화학식'],['unit','단위'],['number','숫자'],['symbol','기호']];
@@ -89,6 +90,8 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
         <label>연결 가로(%)<input type="number" min="0" max="100" step="0.1" data-label-anchor-x aria-label="지시선 연결 가로 위치"></label>
         <label>연결 세로(%)<input type="number" min="0" max="100" step="0.1" data-label-anchor-y aria-label="지시선 연결 세로 위치"></label>
       </div></details>
+      <div class="ai-label-dim-row ai-label-leader-row" data-label-leader hidden><span>지시선 굵기</span><span class="ai-label-edit-step ai-label-dim-step"><button type="button" data-label-leader-stroke="-1" aria-label="지시선 가늘게">−</button><output data-label-leader-value aria-live="polite">0.20 mm</output><button type="button" data-label-leader-stroke="1" aria-label="지시선 굵게">＋</button></span></div>
+      <p class="ai-label-edit-howto">글자는 라벨을 두 번 눌러 바로 고칩니다 · <button type="button" data-label-open-big>⤢ 확대 편집기</button></p>
       <div class="ai-label-edit-tools ai-label-edit-removal"><button type="button" data-label-duplicate>복제</button><button type="button" data-label-delete>라벨 삭제</button></div>
     </div>`;
   // 11-15: 오른쪽 칸이 「그림 설정」으로 바뀌며 옛 탭 줄(.ai-side-tabs)이 없어져 편집 칸이 붙지 않았다(「라벨 편집」을 누르면 오른쪽이 텅 빔) — 칸 제목 아래에 붙인다.
@@ -100,7 +103,8 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
   // 크기는 pt — 카드·한글에 넣을 때와 같은 기준(그림 폭 100mm)으로 바꿔 보인다. 저장은 지금처럼 그림 높이에 대한 비율.
   const ptOf = r => +(r * 100 * image.naturalHeight / image.naturalWidth * 72 / 25.4).toFixed(1);
   const ratioOf = pt => pt * 25.4 / 72 / (100 * image.naturalHeight / image.naturalWidth);
-  const q = name => section.querySelector(`[data-label-${name}]`);
+  // 1.7.3: 확대 편집기가 열린 동안에는 칸들이 그 창으로 옮겨 가 있다 — 거기서도 찾는다.
+  const q = name => section.querySelector(`[data-label-${name}]`) || doc.querySelector(`.ai-label-big [data-label-${name}]`);
   for (const [value,label] of roles) for (const name of ['role','script-role']) {
     const option = doc.createElement('option'); option.value = value; option.textContent = label; q(name).append(option);
   }
@@ -310,6 +314,11 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
   }
   function syncFields(plan) {
     const labels = selectedLabels(plan), single = labels.length === 1;
+    // 1.7.3(시안 7): 오른쪽 칸은 선만 — 글자는 간단 편집기(그림 위)·확대 편집기에서. 여러 개면 글자 크기도 여기서.
+    section.dataset.kind = !labels.length ? '' : labels.every(label => label.dimension) ? 'dim' : labels.length > 1 ? 'multi' : labels[0].mode === 'leader' ? 'leader' : 'text';
+    { const leaders = labels.filter(label => label.mode === 'leader' && !label.dimension), row = q('leader');
+      row.hidden = !leaders.length;
+      if (leaders.length) { const v = leaders.map(l => Number.isFinite(Number(l.leaderStroke)) && l.leaderStroke >= .05 ? Number(l.leaderStroke) : .2); q('leader-value').textContent = v.every(x => x === v[0]) ? `${v[0].toFixed(2)} mm` : '혼합'; } }
     q('fields').hidden = !labels.length;
     syncAlign(labels.length);
     if (!labels.length) { syncDimension(labels); return; }
@@ -430,7 +439,10 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     };
     const startObject = objectOf(id);
     // 글자가 늘거나 줄어도 왼쪽 끝은 그 자리에 둔다(가운데 기준으로 좌우로 퍼지지 않게).
-    inPlace = { id, input, fresh, original:label.text, originalMode:label.contentMode || 'plain', left: startObject ? labelEditBounds(startObject).x : null, shift: 0 };
+    // 1.7.3(시안 7): 종류(가·A·f(x))는 사람이 고른다 — 고르기 전에는 예전처럼 친 글로 짐작, 고른 뒤에는 고른 대로.
+    const startKind = label.contentMode === 'formula' ? 'formula' : label.typography?.role === 'name' ? 'latin' : 'ko';
+    inPlace = { id, input, fresh, original:label.text, originalMode:label.contentMode || 'plain', left: startObject ? labelEditBounds(startObject).x : null, shift: 0,
+      kind:startKind, kindSet:false, size:null, startSize:fieldValues(label).values.size };
     place();
     input.addEventListener('input',() => {
       if (doc.activeElement !== q('text')) q('text').value = input.value;
@@ -441,8 +453,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       if (!target) return;
       try {
         preserveLabelPresentation(next,objects,frame); changeLabelText(target,input.value || BLANK);
-        target.contentMode = inPlaceMode(input.value,inPlace.originalMode,input.selectionEnd);
-        formulaTypography(target,inPlace.originalMode);
+        applyInPlaceKind(target,inPlace,input.value,input.selectionEnd);
         const grown = labelEditObjects(next,frame).find(object => object.aiSourceLabelId === id);
         inPlace.shift = inPlace.left == null || !grown ? 0 : (inPlace.left - labelEditBounds(grown).x) / frame.w;
         if (inPlace.shift) moveLabel(target,inPlace.shift,0);
@@ -457,10 +468,23 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       else if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); closeInPlace(false); }
     });
     input.addEventListener('blur',() => closeInPlace(true));
-    // 11-29: 그림 위 작은 입력기(미리보기·자주 쓰는 단추) — 「⋯ 전체 입력기」는 오른쪽 문구 칸으로.
+    // 1.7.3(시안 7) 간단 편집기: 입력 · 가/A/f(x) · 글자 크기 · ⤢ 확대 편집기(⌘↩).
+    const current = inPlace;
     inPlace.formula = attachFormulaInput(input, { mode: 'compact', mirror: false, host: stage, anchor: () => input.getBoundingClientRect(),
-      onOpenFull: () => { const text = q('text'); closeInPlace(true); text?.focus(); } });
+      simple: {
+        getKind: () => current.kind,
+        setKind: kind => { current.kind = kind; current.kindSet = true; input.dispatchEvent(new Event('input')); },
+        getSize: () => current.size ?? current.startSize,
+        stepSize: delta => { current.size = Math.min(72, Math.max(3, Math.round(((current.size ?? current.startSize) + delta * .5) * 2) / 2)); input.dispatchEvent(new Event('input')); },
+      },
+      onOpenFull: () => { const id = current.id; closeInPlace(true); openBigEditor(id); } });
     input.focus(); input.select();
+  }
+  function applyInPlaceKind(target,state,value,caret) {
+    target.contentMode = state.kindSet ? (state.kind === 'formula' ? 'formula' : 'plain') : inPlaceMode(value,state.originalMode,caret);
+    if (state.kindSet && state.kind !== 'formula') { target.typography.role = state.kind === 'latin' ? 'name' : 'text'; delete target.typography.runs; }
+    formulaTypography(target,state.originalMode);
+    if (state.size != null) { target.manualStyle = target.manualStyle || {}; target.manualStyle.size = ratioOf(state.size); }
   }
   // 캔버스 글자 도구와 같은 규칙: \theta·v_0·x^2·frac{…} 같은 문법이 있으면 수식으로 그린다.
   // 다만 \the… 처럼 명령을 치는 중이면(커서 바로 앞이 \글자) 친 그대로 보이다가, 다음 글자에서 θ로 바뀐다.
@@ -485,11 +509,10 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     const text = current.input.value.trim();
     // 새로 만든 라벨을 비운 채 끝내거나 Esc로 나오면 만들기를 되돌린다(빈 라벨을 남기지 않는다).
     if (current.fresh && (!accept || !text)) { selection = []; panel.querySelector('[data-ai-edit-undo]')?.click(); return; }
-    if (accept && text && text !== current.original) {
+    if (accept && text && (text !== current.original || current.kindSet || current.size != null)) {
       selection = [current.id];
       void changeSelected(label => {
-        changeLabelText(label,text); label.contentMode = inPlaceMode(text,current.originalMode);
-        formulaTypography(label,current.originalMode);
+        changeLabelText(label,text); applyInPlaceKind(label,current,text,null);
         if (current.shift) moveLabel(label,current.shift,0);
       });
     }
@@ -683,6 +706,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
         ...spans.map(span => ({start:span.start,end:span.end,kind:span.kind,role:q('script-role').value}))];
     });
   });
+  listen(q('open-big'),'click',() => { if (selection.length === 1) openBigEditor(selection[0]); });
   listen(q('duplicate'),'click',() => void change(plan => {
     const sources = selectedLabels(plan); if (!sources.length) return;
     if (plan.labels.length + sources.length > 128) throw new Error('라벨은 128개까지 추가할 수 있습니다.');
@@ -707,6 +731,86 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     const bars = button.dataset.labelDimBars;
     void changeSelected(label => { if (label.dimension) label.dimension.bars = bars; }).then(() => rememberDim({ bars }));
   });
+  for (const button of section.querySelectorAll('[data-label-leader-stroke]')) listen(button,'click',() => {
+    const delta = Number(button.dataset.labelLeaderStroke);
+    void changeSelected(label => {
+      if (label.mode !== 'leader' || label.dimension) return;
+      const now = Number.isFinite(Number(label.leaderStroke)) && label.leaderStroke >= .05 ? Number(label.leaderStroke) : .2;
+      label.leaderStroke = Math.round(Math.min(1,Math.max(.05,now + delta*.05))*1000)/1000;
+    });
+  });
+  // 1.7.3(시안 7) 확대 편집기(⤢·⌘↩): 미리보기 → 입력 · 가/A/f(x) · 글자 크기 → 글꼴 한 줄 → 틀·기호 → ▸ 서식.
+  // 오른쪽 칸에 있던 칸들을 열려 있는 동안만 빌려 온다(값·동작은 그대로). 취소하면 연 때의 라벨로 되돌린다.
+  let big = null;
+  function openBigEditor(id) {
+    if (big || !editable()) return;
+    const plan = getPlan(getTarget()), label = plan.labels.find(item => item.id === id);
+    if (!label) return;
+    selection = [id]; refresh();
+    const snapshot = structuredClone(plan.labels);
+    const overlay = doc.createElement('div'); overlay.className = 'ai-label-big'; overlay.setAttribute('role','dialog'); overlay.setAttribute('aria-modal','true'); overlay.setAttribute('aria-label','수식 편집기');
+    const d = getFontDefaults(), latin = d.labelLatin && d.labelLatin !== 'same' ? d.labelLatin : 'Times New Roman';
+    overlay.innerHTML = `<div class="ai-label-big-dlg"><header><b>수식 편집기</b><small></small><button type="button" data-big-close aria-label="닫기">✕</button></header>
+      <div class="ai-label-big-pv"></div><div data-slot="text"></div>
+      <div class="ai-label-big-row"><div class="ai-label-big-kind" role="group" aria-label="글자 종류"><button type="button" data-kind="ko"><b>가</b> 한글</button><button type="button" data-kind="latin"><b>A</b> 영어</button><button type="button" data-kind="formula"><b><i>f</i>(<i>x</i>)</b> 수식</button></div><div data-slot="size"></div></div>
+      <div class="ai-label-big-font">글꼴: ${d.labelKo} · ${latin} · 한글 수식 <button type="button" data-big-font-settings>설정에서 바꾸기</button><button type="button" data-big-font-toggle aria-expanded="false">▸ 이 라벨만 다르게</button></div>
+      <div data-slot="font" hidden></div><div data-slot="hint"></div><div data-slot="palette"></div>
+      <details class="ai-label-big-more"><summary>서식 — 굵게·기울임·할로·자간·회전·위치·지시선 모양</summary><div data-slot="style"></div><div data-slot="grid"></div><div data-slot="detail"></div></details>
+      <footer><button type="button" data-big-cancel>취소 <kbd>Esc</kbd></button><button type="button" data-big-apply class="primary">적용 <kbd>↩</kbd></button></footer></div>`;
+    doc.body.append(overlay);
+    const slot = name => overlay.querySelector(`[data-slot="${name}"]`);
+    const borrowed = [];
+    const borrow = (node,name) => { if (!node) return; const home = doc.createComment('ai-label-big'); node.before(home); borrowed.push({node,home}); slot(name).append(node); };
+    borrow(q('text').closest('label'),'text');
+    borrow(q('size').closest('.ai-label-edit-stepped'),'size');
+    borrow(q('font').closest('label'),'font');
+    borrow(formulaInput.el.hint,'hint'); borrow(formulaInput.el.warns,'hint'); borrow(formulaInput.el.palette,'palette');
+    borrow(q('bold').closest('.ai-label-edit-tools'),'style');
+    borrow(section.querySelector('.ai-label-edit-grid'),'grid');
+    borrow(section.querySelector('.ai-label-edit-detail'),'detail');
+    overlay.querySelector('small').textContent = `라벨 「${label.text}」`;
+    const pv = overlay.querySelector('.ai-label-big-pv');
+    const kindOf = l => l.contentMode === 'formula' ? 'formula' : l.typography?.role === 'name' ? 'latin' : 'ko';
+    const paint = () => {
+      const now = getPlan(getTarget()).labels.find(item => item.id === id); if (!now) return;
+      overlay.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.kind === kindOf(now))));
+      pv.replaceChildren();
+      const text = q('text').value;
+      const svg = kindOf(now) === 'formula' ? buildFormulaPreviewSvg(text,{ fontSize:3.7 }) : null;
+      if (svg) pv.append(svg); else { const span = doc.createElement('span'); span.textContent = text; span.style.fontFamily = kindOf(now) === 'latin' ? `'${latin}', serif` : `'${d.labelKo}', sans-serif`; pv.append(span); }
+    };
+    overlay.querySelectorAll('[data-kind]').forEach(button => button.addEventListener('click',() => {
+      const kind = button.dataset.kind;
+      q('content').value = kind === 'formula' ? 'formula' : 'plain'; q('content').dispatchEvent(new Event('change',{bubbles:true}));
+      if (kind !== 'formula') { q('role').value = kind === 'latin' ? 'name' : 'text'; q('role').dispatchEvent(new Event('change',{bubbles:true})); }
+      setTimeout(paint,60);
+    }));
+    overlay.querySelector('[data-big-font-toggle]').addEventListener('click',event => { const open = slot('font').hidden; slot('font').hidden = !open; event.currentTarget.setAttribute('aria-expanded',String(open)); event.currentTarget.textContent = open ? '▾ 이 라벨만 다르게' : '▸ 이 라벨만 다르게'; });
+    overlay.querySelector('[data-big-font-settings]').addEventListener('click',async () => { try { (await import('./font-defaults.js?v=1.7.3-1129')).openFontDefaults?.(); } catch {} });
+    const onInput = () => paint();
+    q('text').addEventListener('input',onInput);
+    const close = async cancel => {
+      if (!big) return;
+      q('text').removeEventListener('input',onInput);
+      if (!cancel) q('text').dispatchEvent(new Event('change',{bubbles:true}));
+      for (const {node,home} of borrowed) { home.replaceWith(node); }
+      overlay.remove(); big = null;
+      if (cancel) await change(next => { next.labels = structuredClone(snapshot); });
+      refresh();
+    };
+    overlay.querySelector('[data-big-close]').addEventListener('click',() => void close(false));
+    overlay.querySelector('[data-big-cancel]').addEventListener('click',() => void close(true));
+    overlay.querySelector('[data-big-apply]').addEventListener('click',() => void close(false));
+    overlay.addEventListener('keydown',event => {
+      event.stopPropagation();
+      if (event.isComposing) return;
+      if (event.key === 'Escape') { event.preventDefault(); void close(true); }
+      else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey || !event.target.closest('textarea'))) { event.preventDefault(); void close(false); }
+    });
+    overlay.addEventListener('mousedown',event => { if (event.target === overlay) void close(false); });
+    big = { close };
+    paint(); q('text').focus(); q('text').select?.();
+  }
   listen(q('dim-text'),'change',() => {
     const value = q('dim-text').value.trim(); if (!value) return;
     void changeSelected(label => { changeLabelText(label,value); label.contentMode = 'formula'; delete label.typography.letterSpacing; });

@@ -191,7 +191,7 @@ async function exerciseNative(page, project, label, artifactDir, index) {
     const options = await opened.editor.locator('.unified-style-select option').evaluateAll(options => options.map(o => ({ label: o.textContent, value: o.value })));
     const desired = options.find(o => o.label === '한글 텍스트(돋움)' && o.value !== currentFamily) || options.find(o => o.label === '라벨' && o.value !== currentFamily);
     assert.ok(desired, 'A different existing product font must be available');
-    await opened.editor.locator('.unified-style-select').selectOption(desired.value);
+    await (await (async e=>{const t=e.locator('[data-font-override]');if(await t.count()&&await t.getAttribute('aria-expanded')!=='true')await t.click();return e.locator('.unified-style-select');})(opened.editor)).selectOption(desired.value);
     await confirm(opened.editor);
     row.fontEdited = await object(page, label.id);
     assert.notEqual(row.fontEdited.fontFamily, currentFamily);

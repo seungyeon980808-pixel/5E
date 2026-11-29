@@ -245,6 +245,36 @@ export function attachFormulaInput(field, opts = {}) {
     showTab(current);
     palette.append(r1, tabs, r2);
     el.palette = palette;
+  } else if (opts.simple) {
+    // 1.7.3(시안 7) 간단 편집기: 입력 칸 바로 아래 한 줄 — 가·A·f(x)(한글·영어·수식) · 글자 크기 · ⤢(확대 편집기, ⌘↩).
+    // 미리보기는 그림 위 글자가 바로 바뀌는 것으로 대신한다.
+    const simple = opts.simple;
+    box = document.createElement('div');
+    box.className = 'lfi-inline lfi-simple';
+    box.addEventListener('mousedown', (e) => { if (e.target !== field) { e.preventDefault(); e.stopPropagation(); } });
+    box.addEventListener('pointerdown', (e) => e.stopPropagation());
+    const bar = document.createElement('div'); bar.className = 'lfi-simple-bar';
+    const seg = document.createElement('div'); seg.className = 'lfi-simple-seg'; seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', '글자 종류');
+    const kinds = [['ko', '가', '한글'], ['latin', 'A', '영어'], ['formula', '<i>f</i>(<i>x</i>)', '수식']];
+    const paintKind = () => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === simple.getKind?.())));
+    for (const [kind, glyph, name] of kinds) {
+      const b = button('lfi-simple-kind', glyph, `${name}`, () => { simple.setKind?.(kind); paintKind(); field.focus(); });
+      b.dataset.kind = kind; seg.append(b);
+    }
+    const size = document.createElement('span'); size.className = 'lfi-simple-size';
+    const out = document.createElement('output');
+    const paintSize = () => { const v = simple.getSize?.(); out.textContent = v ? `${v} pt` : '— pt'; };
+    size.append(button('lfi-simple-step', '−', '글자 작게', () => { simple.stepSize?.(-1); paintSize(); field.focus(); }), out,
+      button('lfi-simple-step', '＋', '글자 크게', () => { simple.stepSize?.(1); paintSize(); field.focus(); }));
+    const open = button('lfi-simple-open', '⤢', '확대 편집기 (⌘↩)', () => opts.onOpenFull?.());
+    bar.append(seg, size, open);
+    const foot = document.createElement('div'); foot.className = 'lfi-inline-foot';
+    foot.innerHTML = '<span>↩ 적용 · Esc 취소 · ⌘↩ 확대 편집기</span>';
+    box.append(bar, warns, foot);
+    field.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && opts.onOpenFull) { e.preventDefault(); e.stopPropagation(); opts.onOpenFull(); } }, true);
+    paintKind(); paintSize();
+    el.box = box; el.paintSimple = () => { paintKind(); paintSize(); };
+    (opts.host || field.parentElement).appendChild(box);
   } else {
     // 그림 위 작은 입력기: [미리보기] [빠른 단추] [바닥 줄]
     box = document.createElement('div');

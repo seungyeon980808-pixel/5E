@@ -74,7 +74,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]) test(`labe
  await page.locator('.unified-text-editor').getByRole('button',{name:'취소',exact:true}).click();
  // Detailed editing retains the same object while changing its registered font.
  const beforeFont=await get('manual');await detail('manual');
- const font=page.locator('.unified-text-editor select.unified-style-select');
+ const font=await (async e=>{const t=e.locator('[data-font-override]');if(await t.count()&&await t.getAttribute('aria-expanded')!=='true')await t.click();return e.locator('.unified-style-select');})(page.locator('.unified-text-editor'));
  const alternate=await font.evaluate(el=>[...el.options].find(o=>o.value!==el.value).value);
  await font.selectOption(alternate);await page.locator('.unified-text-editor').getByRole('button',{name:'확인',exact:true}).click();
  const styled=await get('manual');assert.equal(styled.fontFamily,alternate);assert.equal(styled.text,beforeFont.text);assert.deepEqual(styled.elbow,beforeFont.elbow);assert.deepEqual(styled.p1,beforeFont.p1);assert.deepEqual(styled.p2,beforeFont.p2);

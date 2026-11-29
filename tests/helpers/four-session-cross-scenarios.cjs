@@ -2448,7 +2448,7 @@ async function nativeTextMatrix(ctx) {
     }
     const point = await labelPoint(page, label.id); await page.mouse.click(point.x, point.y, { button: 'right' });
     await page.locator('.text-ctx-menu').getByRole('button', { name: '텍스트 상세 편집', exact: true }).click();
-    const editor = page.locator('.unified-text-editor'); await editor.waitFor(); const font = editor.locator('select.unified-style-select');
+    const editor = page.locator('.unified-text-editor'); await editor.waitFor(); const font = await (async e=>{const t=e.locator('[data-font-override]');if(await t.count()&&await t.getAttribute('aria-expanded')!=='true')await t.click();return e.locator('.unified-style-select');})(editor);
     const choices = await font.evaluate(el => ({ value: el.value, values: [...el.options].map(o => o.value) }));
     const alternate = choices.values.find(value => value && value !== choices.value); assert.ok(alternate, 'At least two registered font choices required');
     const priorStyle = (await objects(page)).find(o => o.id === label.id); await font.selectOption(alternate); await editor.getByRole('button', { name: '확인', exact: true }).click();

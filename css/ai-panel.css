@@ -3536,3 +3536,43 @@ body:has(> #ai-image-panel:not([hidden])) .app-shell-header { visibility: hidden
 /* 번호 단추를 눌러 내용이 펼쳐져 있을 때만 그 영역을 보인다 */
 #ai-image-panel:has([data-ai-comment-popover]:not([hidden])) .ai-comment-region.is-active { display:block; border:1.5px dashed #e8590c !important; background:rgba(232,89,12,.07) !important; border-radius:3px; }
 #ai-image-panel .ai-comment-drag-preview { border-color:#e8590c !important; background:rgba(232,89,12,.1) !important; }
+
+/* 1.7.3(시안 7): 오른쪽 라벨 칸은 선만 — 글자(문구·종류·글꼴·크기·서식)는 간단 편집기(그림 위)·확대 편집기(⤢)에서. 여러 개면 글자 크기만 여기서. */
+#ai-image-panel .ai-label-edit-panel .ai-label-edit-hint { display: none; }
+#ai-image-panel .ai-label-edit-panel:is([data-kind="text"],[data-kind="leader"],[data-kind="multi"],[data-kind="dim"]) :is(.ai-label-edit-text, .lfi-hint, .lfi-warns, .lfi-palette, .ai-label-edit-detail),
+#ai-image-panel .ai-label-edit-panel:is([data-kind="text"],[data-kind="leader"],[data-kind="multi"],[data-kind="dim"]) .ai-label-edit-tools:has([data-label-bold]),
+#ai-image-panel .ai-label-edit-panel:is([data-kind="text"],[data-kind="leader"],[data-kind="dim"]) .ai-label-edit-grid,
+#ai-image-panel .ai-label-edit-panel[data-kind="multi"] .ai-label-edit-grid > :not(.ai-label-edit-stepped:has([data-label-size])),
+#ai-image-panel .ai-label-edit-panel[data-kind="dim"] :is(.ai-label-dim-row:has([data-label-dim-text]), .ai-label-dim-help) { display: none !important; }
+#ai-image-panel .ai-label-edit-panel[data-kind="multi"] .ai-label-edit-grid { display: block; }
+#ai-image-panel .ai-label-leader-row[hidden] { display: none !important; }
+
+/* 확대 편집기 */
+.ai-label-big { position: fixed; inset: 0; z-index: 2147482500; background: rgba(5,8,12,.55); display: grid; place-items: center; font-family: var(--font-ui, "IBM Plex Sans KR", system-ui, sans-serif); color: var(--text-primary, #e6edf3); }
+.ai-label-big-dlg { width: min(680px, calc(100vw - 32px)); max-height: calc(100vh - 40px); overflow: auto; border-radius: 12px; background: var(--bg-panel, #161b22); border: 1px solid var(--border, #30363d); box-shadow: 0 20px 50px rgba(0,0,0,.55); padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.ai-label-big-dlg header { display: flex; align-items: center; gap: 8px; }
+.ai-label-big-dlg header small { color: var(--text-secondary, #8b949e); }
+.ai-label-big-dlg header button { margin-left: auto; border: 0; background: none; color: var(--text-secondary, #8b949e); font-size: 16px; cursor: pointer; }
+.ai-label-big-pv { min-height: 84px; border-radius: 7px; background: #fff; color: #111; display: flex; align-items: center; padding: 8px 20px; font-size: 40px; overflow: hidden; }
+.ai-label-big-pv svg { height: 56px; width: auto; max-width: 100%; }
+.ai-label-big-dlg [data-slot="text"] label { display: block; font-size: 0; }
+.ai-label-big-dlg [data-slot="text"] textarea { width: 100%; min-height: 40px; font-size: 14px; border-radius: 6px; border: 1px solid #6f8cb5; background: var(--bg-input, #0d1117); color: inherit; padding: 8px 10px; box-sizing: border-box; }
+.ai-label-big-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ai-label-big-kind { display: flex; border: 1px solid var(--border, #30363d); border-radius: 7px; overflow: hidden; }
+.ai-label-big-kind button { height: 32px; padding: 0 12px; border: 0; border-left: 1px solid var(--border, #30363d); background: none; color: var(--text-secondary, #8b949e); font: inherit; font-size: 12.5px; cursor: pointer; }
+.ai-label-big-kind button:first-child { border-left: 0; }
+.ai-label-big-kind button i { font-family: "Times New Roman", serif; }
+.ai-label-big-kind button[aria-pressed="true"] { background: #1f2a3a; color: var(--text-primary, #e6edf3); box-shadow: inset 0 0 0 1px #6f8cb5; }
+.ai-label-big-font { font-size: 12px; color: var(--text-secondary, #8b949e); }
+.ai-label-big-font button { border: 0; background: none; color: #9fb3cf; text-decoration: underline; text-underline-offset: 3px; font: inherit; margin-left: 8px; cursor: pointer; }
+.ai-label-big-more summary { cursor: pointer; color: var(--text-secondary, #8b949e); font-size: 12px; }
+.ai-label-big-dlg footer { display: flex; justify-content: flex-end; gap: 6px; }
+.ai-label-big-dlg footer button { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--border, #30363d); background: var(--bg-input, #0d1117); color: inherit; font: inherit; cursor: pointer; }
+.ai-label-big-dlg footer button.primary { background: #2f4a6e; border-color: #3d5a80; }
+.ai-label-big-dlg footer kbd { font-size: 10px; opacity: .6; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; margin-left: 4px; }
+
+/* 1.7.3(시안 7): 오른쪽 칸은 선만 — 글자는 그림 위에서 고친다는 안내 한 줄 */
+#ai-image-panel .ai-label-edit-howto { display: none; margin: 2px 0 10px; font-size: 12px; color: var(--ds-text-muted, #8b949e); }
+#ai-image-panel .ai-label-edit-panel:is([data-kind="text"],[data-kind="leader"]) .ai-label-edit-howto { display: block; }
+#ai-image-panel .ai-label-edit-howto button { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: inherit; }
+#ai-image-panel .ai-label-edit-howto button:hover { color: var(--ds-text, #e6edf3); }

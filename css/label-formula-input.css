@@ -143,3 +143,15 @@
 .unified-style-block[hidden], .unified-style-controls[hidden] { display: none !important; }
 .unified-type-row select { height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border, #30363d); background: var(--bg-input, #0d1117); color: var(--text-primary, #e6edf3); font: inherit; font-size: 12.5px; }
 .unified-type-row .unified-style-toggle { height: 32px; }
+/* 1.7.3(시안 7) 간단 편집기 한 줄 */
+.lfi-simple { padding: 5px; }
+.lfi-simple-bar { display: flex; align-items: center; gap: 6px; }
+.lfi-simple-seg { display: flex; border: 1px solid var(--border, #30363d); border-radius: 6px; overflow: hidden; }
+.lfi-simple-kind { min-width: 32px; height: 28px; padding: 0 7px; border: 0; border-left: 1px solid var(--border, #30363d); background: transparent; color: var(--text-secondary, #8b949e); font: inherit; font-size: 13px; cursor: pointer; }
+.lfi-simple-kind:first-child { border-left: 0; }
+.lfi-simple-kind i { font-family: "Times New Roman", serif; }
+.lfi-simple-kind[aria-pressed="true"] { background: #1f2a3a; color: var(--text-primary, #e6edf3); box-shadow: inset 0 0 0 1px #6f8cb5; }
+.lfi-simple-size { display: flex; align-items: center; height: 30px; border: 1px solid var(--border, #30363d); border-radius: 6px; background: var(--bg-input, #0d1117); }
+.lfi-simple-size output { min-width: 48px; text-align: center; font-size: 12.5px; color: var(--text-primary, #e6edf3); }
+.lfi-simple-step { width: 24px; height: 28px; border: 0; background: none; color: var(--text-secondary, #8b949e); cursor: pointer; }
+.lfi-simple-open { width: 30px; height: 30px; border: 1px solid var(--border, #30363d); border-radius: 6px; background: none; color: var(--text-primary, #e6edf3); cursor: pointer; }

@@ -108,7 +108,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
         closePoint(pending.p2, labelPosition, 'second click sets the label position');
         assert.equal(pending.elbow, undefined, 'two committed points produce a straight leader');
         assert.equal(await page.evaluate(() => window.creationQA.state.get().activeTool), 'V');
-        assert.equal(await editor.locator('select.unified-style-select').isVisible(), true, 'creation retains detailed text controls');
+        assert.equal(await (await (async e=>{const t=e.locator('[data-font-override]');if(await t.count()&&await t.getAttribute('aria-expanded')!=='true')await t.click();return e.locator('.unified-style-select');})(editor)).isVisible(), true, 'creation retains detailed text controls (behind 이 글자만 다르게)');
         await editor.locator('textarea').fill('온도 센서');
         await editor.getByRole('button', { name: '확인', exact: true }).click();
         const created = await page.evaluate(() => structuredClone(window.creationQA.state.get().objects[0]));
