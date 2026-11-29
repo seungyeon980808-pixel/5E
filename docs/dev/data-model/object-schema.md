@@ -36,7 +36,7 @@
 | 5 | `polyline` | 점열 | points[] | tools.js `makePolyline` (P 클릭-클릭), image-import-mock.js `basePolyline` |
 | 6 | `curve` | 점열(Catmull-Rom) | points[] | tools.js `makeCurve` (C), tools.js `setupFreeDraw` (F 자유곡선 → closed) |
 | 7 | `text` | 텍스트 | x/y (앵커) | tools.js `_commitText` (T), image-import-mock.js `baseText` |
-| 8 | `formula` | 수식 | x/y + w/h(측정값) | tools.js `_commitText`(수식 모드), tools.js `commitFormulaEditor` (FX) |
+| 8 | `formula` | 수식 | x/y + w/h(측정값) | tools.js `_commitText`(수식 모드) — 옛 FX 수식 도구는 1.7.3에서 뺐다 |
 | 9 | `image` | 래스터 | x/y/w/h | image-paste.js `insertImageObject` (Ctrl+V), image-cutout.js, project-io.js(이미지 삽입) |
 | 10 | `svgAsset` | 내장 SVG 심볼 | x/y/w/h | tools.js `makeShape` (SVGASSET 도구; 도르래/수레, svg-assets.js 레지스트리) |
 | 11 | `axes` | 좌표축(atomic) | x/y/w/h | templates.js `TEMPLATES.axes.make` (뷰 중앙에 즉시 생성) |
@@ -200,12 +200,12 @@ strokeLevel/strokeWidth/fill **없음**. 색은 렌더에서 `#0d1117` 고정.
 | `underline` / `strikeout` | 밑줄/취소선 | `false` | render.js:renderText |
 | `rotation` | 좌상단 앵커 기준 회전 | 0 | render.js:renderText:1534 |
 
-### 3-8. formula (tools.js:_commitText 수식 분기 / commitFormulaEditor)
+### 3-8. formula (tools.js:_commitText 수식 분기)
 
 | 속성 | 의미 | 기본값 | 해석 위치 |
 |---|---|---|---|
 | `source` | 한 줄 brace-문법 수식 문자열 | 입력값(정규화) | formula.js:renderFormula |
-| `rawSource` | 편집기 원본 문자열 (텍스트 편집기 경유 생성 시) | 입력값. FX 편집기 생성 경로엔 **없음** | tools.js:startEditingTextObject |
+| `rawSource` | 편집기 원본 문자열 (텍스트 편집기 경유 생성 시) | 입력값. 옛 FX 편집기로 만든 객체엔 **없음** | tools.js:startEditingTextObject |
 | `x,y` | 좌상단 앵커 | 클릭 점 | formula.js:renderFormula |
 | `w,h` | `measureFormula` 측정값 (재편집 시 갱신) | 측정값 | tools.js:3267-3268 |
 | `fontSize,fontFamily,fontWeight,italic` | 서체 | 3.7 / `DEFAULT_TEXT_FONT` / normal / false | formula.js:fontOf |

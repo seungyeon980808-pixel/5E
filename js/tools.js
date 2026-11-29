@@ -62,7 +62,7 @@ export { pickTolerances, pickSelectableObjectAtPoint, pickSelectableObjectFromEv
 import {
   initTextEditing, isTextEditorOpen, isInlineLabelClickPending,
   startEditingTextObject, openLabelerTextEditor, openAngleArcLabelEditor, insertLabelerChar,
-  cancelActiveTextEditor, cancelActiveFormulaEditor,
+  cancelActiveTextEditor,
 } from "./text-editor.js?v=1.7.0-four-session-integration";
 // Re-export the editor entry points at their historical home so existing importers of
 // tools.js keep working unchanged (inspector/section-geometry.js imports
@@ -174,7 +174,6 @@ export function setActiveTool(tool) {
   _symbolProps = null;
   clearClickLocals(); // arming another tool discards any in-progress click draft
   cancelActiveTextEditor(); // discard any in-progress text edit
-  cancelActiveFormulaEditor(); // discard any in-progress formula edit
   _state.update((s) => {
     s.activeTool = tool;
     s.draft = null; // arming another tool discards any unfinished draft
