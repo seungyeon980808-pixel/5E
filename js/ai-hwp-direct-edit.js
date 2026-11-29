@@ -1,0 +1,107 @@
+// 1.7.3(시안 3의 10장 ②): 한글(5E_hwp) 그림 「고치기」·두 번 누르기 = 생성·변환과 같은 「직접 편집」 화면.
+// 한글에서 꺼낸 그림을 그대로 결과로 두고 직접 편집을 연다. 아래 줄에 「✦ AI 이미지로」「⌇ AI 그래프로」「5E_image에서 자세히 ↗」,
+// 오른쪽에 「취소 Esc」「한글에 넣기 ↩」. 한글에 넣기 = 같은 자리·같은 크기로 바꿔 넣고 닫기(고친 것은 먼저 저장).
+// ai-panel.js가 install을 부르고, 그 작업이 한글 직접 편집인지(getTarget().direct)·고른 결과·닫기·수정 저장을 넘겨준다.
+
+const AI_ICON = '✦', GRAPH_ICON = '⌇';
+
+export function installHwpDirectEdit({ panel, getTarget, selectedItem, close, saveDraft, signal }) {
+  const doc = panel.ownerDocument;
+  let row = null, cancel = null;
+
+  const ensureDom = () => {
+    const footer = panel.querySelector('.ai-create-result-footer');
+    if (!footer) return false;
+    if (!row) {
+      row = doc.createElement('div');
+      row.className = 'ai-hwp-direct-row';
+      row.hidden = true;
+      row.innerHTML = `<button type="button" data-ai-hwp-to="image" title="고치던 그림(직접 고친 것 포함)을 AI 이미지 작업으로 넘깁니다. 결과는 같은 한글 그림 자리에 넣을 수 있습니다.">${AI_ICON} AI 이미지로</button>`
+        + `<button type="button" data-ai-hwp-to="graph" title="고치던 그림을 AI 그래프 작업으로 넘깁니다. 결과는 같은 한글 그림 자리에 넣을 수 있습니다.">${GRAPH_ICON} AI 그래프로</button>`
+        + `<button type="button" class="ai-hwp-direct-original" data-ai-hwp-original title="5E_image 화면에서 자세히 고칩니다(「문서에 반영」으로 이 자리에 돌아옵니다).">5E_image에서 자세히 ↗</button>`;
+      footer.prepend(row);
+      row.addEventListener('click', event => {
+        const to = event.target.closest('[data-ai-hwp-to]')?.dataset.aiHwpTo;
+        if (to) { void handOff(to); return; }
+        if (event.target.closest('[data-ai-hwp-original]')) void openOriginal();
+      }, { signal });
+    }
+    if (!cancel) {
+      const send = panel.querySelector('[data-ai-exam-send]');
+      if (!send) return false;
+      cancel = doc.createElement('button');
+      cancel.type = 'button';
+      cancel.dataset.aiHwpCancel = '';
+      cancel.hidden = true;
+      cancel.innerHTML = '취소 <kbd class="ui-kbd-hint">Esc</kbd>';
+      cancel.title = '한글 그림을 바꾸지 않고 닫습니다 (Esc)';
+      send.before(cancel);
+      cancel.addEventListener('click', () => close(), { signal });
+    }
+    return true;
+  };
+
+  // 지금 고른 결과(고친 것이 있으면 먼저 저장한 것)를 한 장의 그림으로.
+  const currentImage = async () => {
+    if (!(await saveDraft())) return null;
+    const item = selectedItem();
+    return item && String(item.data || '').startsWith('data:image/') ? item : null;
+  };
+
+  async function handOff(kind) {
+    const target = getTarget();
+    if (!target?.direct) return;
+    const item = await currentImage();
+    if (!item) return;
+    const { kind: _kind, direct: _direct, ...hwpTarget } = target;
+    close();
+    window.dispatchEvent(new CustomEvent('5e:ai-open-reference', { detail: {
+      reference: { dataUrl: item.data, name: hwpTarget.label || '한글 그림', sourceKind: 'exam-figure' },
+      conversionKind: kind === 'graph' ? 'graph' : 'image', hwpTarget: structuredClone(hwpTarget) } }));
+  }
+
+  async function openOriginal() {
+    const target = getTarget();
+    if (!target?.direct) return;
+    close();
+    window.dispatchEvent(new CustomEvent('5e:hwp-open-original', { detail: { figureId: target.figureId } }));
+  }
+
+  const sync = () => {
+    if (!ensureDom()) return;
+    const target = getTarget(), on = Boolean(target?.direct) && !panel.hidden;
+    panel.dataset.aiHwpDirect = String(on);
+    if (row.hidden === on) row.hidden = !on;
+    if (cancel.hidden === on) cancel.hidden = !on;
+  };
+
+  // 「한글 직접 편집」으로 연 작업은 열리자마자 직접 편집으로 — 결과 칸이 그려진 뒤 「직접 편집」을 누른다.
+  const enterManual = async () => {
+    for (let i = 0; i < 40; i += 1) {
+      const button = panel.querySelector('.ai-result-modes:not([hidden]) [data-result-mode="manual"]');
+      if (button) {
+        if (panel.dataset.aiResultMode !== 'manual') button.click();
+        // 처음에는 원본과 결과가 같은 그림이라 좌우 비교 대신 수정본 한 칸으로(시안: 그림 한 장 + 도구).
+        const single = panel.querySelector('[data-ai-layout-mode="result"]');
+        if (single && single.getAttribute('aria-pressed') !== 'true') single.click();
+        return true;
+      }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    return false;
+  };
+
+  // 직접 편집 중 Enter = 한글에 넣기(입력칸·단추에 초점이 있으면 그쪽이 먼저).
+  doc.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (panel.hidden || panel.dataset.aiHwpDirect !== 'true') return;
+    if (event.target.closest?.('input,textarea,select,button,[contenteditable]:not([contenteditable="false"]),[role="dialog"],[role="alertdialog"]')) return;
+    if (doc.querySelector('.cd-overlay, .modal-overlay:not([hidden])')) return;
+    const send = panel.querySelector('[data-ai-exam-send]');
+    if (!send || send.disabled || send.getAttribute('aria-disabled') === 'true') return;
+    event.preventDefault();
+    send.click();
+  }, { signal });
+
+  return { sync, enterManual };
+}

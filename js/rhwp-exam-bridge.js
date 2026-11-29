@@ -93,7 +93,9 @@ export class RhwpExamBridge {
     };
     this.doubleClick = event => {
       const ref = this.pictureAtEvent(event);
-      if (!ref || !this.onEdit) return;
+      // 1.7.3(시안 3의 10장): 그림이 아닌 한글 개체(그리기 개체·묶음)는 여기서 고칠 수 없다고 알린다(예전엔 아무 반응 없음).
+      if (!ref) { if (this.onNotPicture && this.nonPictureObjectAt(event)) this.onNotPicture(); return; }
+      if (!this.onEdit) return;
       const id = this.figureId(ref);
       event.preventDefault(); event.stopImmediatePropagation();
       this.onEdit?.(id, ref);
@@ -857,6 +859,18 @@ export class RhwpExamBridge {
     const quarterTurn = (rotation % 180 + 180) % 180 === 90;
     const width = quarterTurn ? h : w, height = quarterTurn ? w : h;
     return {x:x+(w-width)/2,y:y+(h-height)/2,w:width,h:height};
+  }
+
+  // 두 번 누른 자리에 그림이 아닌 한글 개체(그리기 개체·글상자·묶음)가 있으면 그 종류, 없으면 null.
+  nonPictureObjectAt(event) {
+    try {
+      const input = this.input, content = input?.container.querySelector('#scroll-content');
+      if (event.button !== 0 || !content?.contains(event.target)) return null;
+      const point = input.pagePointFromClientPoint(event.clientX,event.clientY);
+      if (!point) return null;
+      const native = input.findPictureAtClick(point.pageIdx,point.pageX,point.pageY);
+      return native && native.type !== 'image' ? String(native.type || 'shape') : null;
+    } catch { return null; }
   }
 
   pictureAtEvent(event) {

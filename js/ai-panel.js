@@ -142,6 +142,7 @@ import {
 } from "./ai-output-processing.js?v=1.7.0-four-session-integration";
 import { inspectPngDataUrl, enforcePngAcceptance } from "./ai-png-inspection.js?v=1.7.0-four-session-integration";
 import { attachConfirmKeys, confirmIconHtml, ensureConfirmCss } from './confirm-dialog.js?v=1.7.3-1129';
+import { installHwpDirectEdit } from "./ai-hwp-direct-edit.js?v=1.7.3-1129";
 import { installCodex, codexInstallState, onCodexInstall, canAutoInstallCodex, INSTALL_STEPS, elapsedText } from "./codex-auto-install.js?v=1.7.0-four-session-integration";
 import {
   enforceKiceImageRunInput,
@@ -824,6 +825,7 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
   let conversionKind = 'image';
   // 11-11: 한글 그림 ↔ AI 작업 연결은 작업 탭 안(tab.hwpTarget)에 둔다 — 작업 저장과 함께 남아 앱을 다시 열어도 이어진다
   // (예전엔 메모리 표라 다시 열면 모든 연결이 사라지고 「한글 파일에 넣기」·끝 알림이 없어졌다).
+  let hwpDirectEdit = null, saveDirectDraft = async () => true;
   const hwpInPlaceTargets = {
     get: id => taskTabs.get(id)?.hwpTarget || undefined,
     has: id => Boolean(taskTabs.get(id)?.hwpTarget),
@@ -2781,7 +2783,13 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
       syncSurfaceTitle();
       if (copy) setCopyLabel(copy);
       const examCardTarget = Boolean(hwpInPlaceTargets.get(activeTaskTabId)?.examCard);
-      examSend.textContent = inPlace ? (examCardTarget ? '문항 카드에 넣기' : '한글 파일에 넣기') : 'exam/hwp로 보내기';
+      // 1.7.3(시안 3의 10장): 한글 그림 「고치기」로 연 직접 편집은 「한글에 넣기 ↩」(Enter로도 넣는다).
+      const directTarget = Boolean(hwpInPlaceTargets.get(activeTaskTabId)?.direct);
+      const sendLabel = inPlace ? (examCardTarget ? '문항 카드에 넣기' : directTarget ? '한글에 넣기' : '한글 파일에 넣기') : 'exam/hwp로 보내기';
+      if (directTarget) { if (examSend.textContent !== sendLabel + ' ↩') examSend.innerHTML = `${sendLabel} <kbd class="ui-kbd-hint">↩</kbd>`; }
+      else if (examSend.textContent !== sendLabel) examSend.textContent = sendLabel;
+      examSend.classList.toggle('modal-btn-primary', directTarget);
+      hwpDirectEdit?.sync();
       // 11-11 사용자: 결과는 저절로 넣지 않고 확인 뒤 직접 누른다 — 그래서 눌러야 할 단추를 눈에 띄게.
       examSend.classList.toggle('is-suggested', inPlace && !!item && !outputBusy);
       examSend.title = inPlace ? '고른 결과를 한글 시험지의 원래 그림 자리에 같은 폭으로 넣습니다(원래 그림은 「그림으로 되돌리기」로 돌아갈 수 있음).' : returnable ? '현재 선택한 결과를 연결된 5E_exam 문항으로 보냅니다. 작업별 연결을 보존합니다.' : '5E_exam 문항이나 5E_hwp 그림에서 연 작업만 되돌려 보낼 수 있습니다.';
@@ -5380,7 +5388,7 @@ ${chatText}` : ''}`;
     if (!target) return;
     window.dispatchEvent(new CustomEvent('5e:hwp-ai-task', { detail: { taskId, workState, target: structuredClone(target) } }));
   }
-  const open = async ({ reference, references = [], prompt, examBriefProfile, startGeneration = false, placement = "separate", groups = null, reveal = true, taskId = null, candidateId = null, conversionKind:kind, acknowledge = false, hwpTarget = null } = {}) => {
+  const open = async ({ reference, references = [], prompt, examBriefProfile, startGeneration = false, placement = "separate", groups = null, reveal = true, taskId = null, candidateId = null, conversionKind:kind, acknowledge = false, hwpTarget = null, directEdit = false } = {}) => {
     await workspaceReady;
     if (!activeTaskTabId && isCreationWorkflow(conversionKind)) createTaskTab();
     syncLiteModeUi();
@@ -5438,6 +5446,20 @@ ${chatText}` : ''}`;
         // 11-07: 한글 그림(라벨 있는 기출)에서 연 이미지 작업은 라벨 복원을 켠 채로 시작한다(끄면 AI가 글자를 제 글씨로 그려 넣음).
         if (kind !== 'graph' && labelResultSelect && [...labelResultSelect.options].some(o => o.value === 'restore-editable' && !o.disabled)
           && labelResultSelect.value !== 'restore-editable') { labelResultSelect.value = 'restore-editable'; labelResultSelect.dispatchEvent(new Event('change', { bubbles: true })); } notifyHwpTask(activeTaskTabId, taskTabs.get(activeTaskTabId)?.workState || 'idle'); }
+      // 1.7.3(시안 3의 10장 ②): 한글 그림 「고치기」 — 꺼낸 그림을 그대로 결과로 두고 「직접 편집」으로 연다(AI를 돌리지 않음).
+      if (directEdit && hwpTarget && activeTaskTabId && readyReferences.length) {
+        const directTaskId = activeTaskTabId, directTab = taskTabs.get(directTaskId);
+        hwpInPlaceTargets.set(directTaskId, { ...structuredClone(hwpTarget), kind: 'image', direct: true });
+        if (directTab) directTab.title = hwpTarget.label ? `${hwpTarget.label} 고치기` : directTab.title;
+        const candidate = await addPreview(readyReferences[0].data, { alreadyEditable: true, name: '한글에서 꺼낸 그림', reviewState: 'scoped-applied', reviewReport: scopedAppliedReviewReport(), selectCandidate: true });
+        if (candidate && activeTaskTabId === directTaskId) {
+          setTaskState('completed'); renderTaskTabs(); syncSelectedOutputActions();
+          captureActiveTaskTab(); persistTasks(); void taskPersistence.checkpoint().catch(() => {});
+          if (reveal) void hwpDirectEdit?.enterManual();
+          setStatus('한글에서 꺼낸 그림입니다 · 고친 뒤 「한글에 넣기」(↩)를 누르면 같은 자리·같은 크기로 바뀝니다.', 'ok');
+        }
+        return;
+      }
       const loadedCount = readyReferences.length;
       if (!referenceLimitStatus()) setStatus(loadedCount ? `이미지 ${loadedCount}개 · 작업 ${placement === "together" ? 1 : loadedCount}개 준비됨` : "이미지를 불러오지 못했습니다.", loadedCount ? "ok" : "error");
     }
@@ -9090,6 +9112,13 @@ ${chatText}` : ''}`;
   panel.addEventListener('click', event => {
     const saving = isLocalSavePending(selectedOutputItem());
     if (!saving && !localEraseController.getDraft(selectedOutputItem())) return;
+    // 1.7.3(시안 3의 10장): 한글 직접 편집의 「한글에 넣기」는 고친 것을 먼저 저장하고 이어서 넣는다(묻지 않음).
+    const directSend = event.target.closest?.('[data-ai-exam-send]');
+    if (directSend && hwpInPlaceTargets.get(activeTaskTabId)?.direct) {
+      event.preventDefault(); event.stopImmediatePropagation();
+      void saveDirectDraft().then(ok => { if (ok) directSend.click(); });
+      return;
+    }
     if (!event.target.closest?.('[data-ai-insert-selected], [data-ai-canvas-output], [data-ai-exam-send], [data-ai-save-selected], [data-ai-copy-selected], [data-ai-scoped-edit-selected], [data-ai-editable-groups], [data-ai-send], [data-ai-comments-apply]')) return;
     event.preventDefault(); event.stopImmediatePropagation();
     setStatus(saving ? '수정본을 저장하고 있습니다. 저장 완료 후 다시 시도하세요.' : '편집한 그림을 사용하려면 먼저 수정 저장을 누르세요.', 'warn');
@@ -9219,6 +9248,18 @@ ${chatText}` : ''}`;
   const cropPieces = createCropPieces({ panel, getTarget:selectedOutputItem, eraser:localEraseController, status:setStatus, signal:lifecycle.signal,
     getPlan:item => localEraseController.getDraft(item)?.labelPlan || manualLabelPlan(item), afterSplit:() => editTools?.choose('select') });
   editTools = createEditTools({ panel, labelEditor:inlineLabelEditor, eraser:localEraseController, crop:cropPieces, signal:lifecycle.signal });
+  // 1.7.3(시안 3의 10장): 고친 것이 있으면 「수정 저장」을 누르고 저장이 끝날 때까지 기다린다(한글에 넣기·AI로 넘기기 앞).
+  saveDirectDraft = async () => {
+    const pending = () => localEraseController.getDraft(selectedOutputItem()) || isLocalSavePending(selectedOutputItem());
+    if (!pending()) return true;
+    if (localEraseController.getDraft(selectedOutputItem())) panel.querySelector('[data-ai-edit-save]')?.click();
+    for (let i = 0; i < 200 && pending(); i += 1) await new Promise(resolve => setTimeout(resolve, 50));
+    if (pending()) { setStatus('고친 그림을 저장하지 못했습니다. 「수정 저장」을 누른 뒤 다시 시도하세요.', 'warn'); return false; }
+    return true;
+  };
+  hwpDirectEdit = installHwpDirectEdit({ panel, getTarget: () => hwpInPlaceTargets.get(activeTaskTabId), selectedItem: () => selectedOutputItem(),
+    close: () => close(), saveDraft: () => saveDirectDraft(), signal: lifecycle.signal });
+  hwpDirectEdit.sync();
   syncSelectedOutputActions();
 
   function prepareVisibleOutput(item) {
@@ -9701,7 +9742,7 @@ ${chatText}` : ''}`;
     // 11-11: 다른 작업대로 보내거나 복제할 때 한글 그림 연결을 함께 넘긴다.
     hwpTargetOf: taskId => { const target = hwpInPlaceTargets.get(taskId); return target ? structuredClone(target) : null; },
     // 한글 그림 id로 그 그림의 작업을 찾는다(작업 id가 바뀌었거나 연결이 옮겨 갔을 때).
-    hwpTaskForFigure: (figureId, kind = null) => [...taskTabs.values()].filter(tab => tab.hwpTarget?.figureId === figureId && (!kind || tab.hwpTarget.kind === kind)).at(-1)?.id || null,
+    hwpTaskForFigure: (figureId, kind = null) => [...taskTabs.values()].filter(tab => tab.hwpTarget?.figureId === figureId && (kind === 'direct' ? tab.hwpTarget.direct : !kind || (tab.hwpTarget.kind === kind && !tab.hwpTarget.direct))).at(-1)?.id || null,
     // 11-11: 이 작업대가 지금 AI를 돌리는 중인지(한글에서 다른 그림을 열면 바쁜 작업대 대신 새 작업대로).
     isBusy: () => Boolean(busy || preflightRun || graphSubmitting),
     taskVisibleImage: async id => {

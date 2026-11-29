@@ -537,6 +537,8 @@ const openAiWithReference = async options => {
   const prepared=await prepareLibraryAiDestination(options);if(!prepared)return;
   // 11-12: 한글 그림·문항 카드 그림에서 연 요청(hwpTarget)은 웹에서도 로그인만 확인하고 설치판과 같은 길로 연다.
   // 로그인 대기 경로는 연결 정보를 버리고 그림마다 새 작업대를 만들어 「한글 파일에 넣기」·진행 표시·같은 그림 다시 열기가 빠졌다.
+  // 1.7.3(시안 3의 10장): 한글 그림 「고치기」(직접 편집)는 AI를 돌리지 않으므로 로그인을 묻지 않고 바로 연다.
+  if (prepared.directEdit) return aiPanel?.open(prepared);
   if (prepared.hwpTarget && webLogin) return webLogin.requireAi(()=>aiPanel?.open(prepared));
   return aiLoginHandoff ? aiLoginHandoff.open(prepared) : (prepared.groupKinds ? aiPanel?.openIndependentReferences(prepared) : aiPanel?.open(prepared));
 };
@@ -546,7 +548,7 @@ const openIndependentAiReferences = async options => {
 };
 // examLibrary는 시작 고르기 대기 앞에서 만든다(위 「11-14 라이브러리」) — 로딩 동안 자료·검색 색인을 미리 준비하게.
 // 11-06 결정 11-05e: 한글 그림 편집 창 「AI 변환」「복원」 — 그 그림을 원본으로 AI 작업대(이미지 변환 / 그래프 복원)를 한글 위에 연다. 결과는 「이 자리에 넣기」로 그 자리에(rhwp-exam-workspace.js inlineAi).
-window.addEventListener('5e:ai-open-reference', (event) => { const detail = event.detail || {}; if (detail.reference) void Promise.resolve(openAiWithReference({ reference: detail.reference, conversionKind: detail.conversionKind || 'image', ...(detail.hwpTarget ? { hwpTarget: detail.hwpTarget } : {}) })).catch(error => { if (!/로그인이 취소/.test(String(error?.message || error))) console.warn(error); }); });
+window.addEventListener('5e:ai-open-reference', (event) => { const detail = event.detail || {}; if (detail.reference) void Promise.resolve(openAiWithReference({ reference: detail.reference, conversionKind: detail.conversionKind || 'image', ...(detail.hwpTarget ? { hwpTarget: detail.hwpTarget } : {}), ...(detail.directEdit && detail.hwpTarget ? { directEdit: true } : {}) })).catch(error => { if (!/로그인이 취소/.test(String(error?.message || error))) console.warn(error); }); });
 
 /* ----- image cutout editing: edit-mode image 오려내기 (사각형/자유 영역 지우기) ----- */
 initImageCutout(state, svg);

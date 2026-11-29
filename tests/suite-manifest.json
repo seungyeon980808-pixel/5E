@@ -2718,6 +2718,13 @@
         "EXAMPOOL-VARIANT-IMAGE-FALLBACK"
       ],
       "reason": "한 문항 변형이 한글로 못 바뀌어 원본 그림 한 장으로 들어갈 때(2008 6월 물리Ⅱ 20번): 원본 번호 지움·아래 확인 사항 상자 조각 없음·카드 이름은 출처. 원본 PDF를 실제 공유 자료에서 받는다(인터넷 필요)."
+    },
+    {
+      "path": "tests/test-rhwp-direct-edit-browser.cjs",
+      "findingIds": [
+        "DECISION-11-29-HWP-DIRECT-EDIT"
+      ],
+      "reason": "1.7.3 시안 3의 10장: 한글 그림 「고치기」·두 번 누르기 = 직접 편집, 한글에 넣기·취소·5E_image에서 자세히."
     }
   ],
   "deferred": [

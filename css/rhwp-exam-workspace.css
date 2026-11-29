@@ -270,12 +270,15 @@ body.exam-editing #ai-image-panel .modal-ai.ai-workbench {
 /* 11-06 시안 A1: 그림 아이콘 다섯 칸 한 줄(칸 24×26, 모서리 3px, 짙은 남색 90%, 칸 사이 가는 선). 이름은 마우스를 올리면(title). */
 #exam-picture-controls .exam-picture-tools-row {width:auto;min-height:0;gap:0;}
 #exam-picture-controls .exam-picture-tools-row .exam-edit-badge {display:none;}
-#exam-picture-controls .exam-picture-tools {display:inline-flex;height:36px;border-radius:8px;background:rgba(22,27,34,.96);border:1px solid #3d4652;box-shadow:0 4px 14px rgba(0,0,0,.35);overflow:hidden;color:#e6edf3;pointer-events:auto;}
-#exam-picture-controls .exam-region-actions .exam-picture-tools button {all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:38px;height:100%;cursor:pointer;color:inherit;}
+#exam-picture-controls .exam-picture-tools {display:inline-flex;height:46px;border-radius:8px;background:rgba(22,27,34,.96);border:1px solid #3d4652;box-shadow:0 4px 14px rgba(0,0,0,.35);overflow:hidden;color:#e6edf3;pointer-events:auto;}
+#exam-picture-controls .exam-region-actions .exam-picture-tools button {all:unset;box-sizing:border-box;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:44px;padding:0 6px;height:100%;cursor:pointer;color:inherit;}
 #exam-picture-controls .exam-picture-tools button + button {border-left:1px solid #313945;}
 #exam-picture-controls .exam-picture-tools button:hover {background:#283342;}
 #exam-picture-controls .exam-picture-tools button:focus-visible {outline:2px solid var(--ds-soft-line,#6ba4f8);outline-offset:-2px;}
-#exam-picture-controls .exam-picture-tools svg {width:20px;height:20px;}
+#exam-picture-controls .exam-picture-tools svg {width:18px;height:18px;}
+/* 1.7.3(시안 3의 10장 ①): 아이콘 아래 짧은 이름. 「고치기」를 앞에, 조금 진하게. */
+#exam-picture-controls .exam-picture-tool-label {font-size:10.5px;line-height:12px;color:#aeb7c2;white-space:nowrap;}
+#exam-picture-controls .exam-picture-tool-label.is-main {color:#e6edf3;font-weight:600;}
 #exam-picture-controls .exam-region-actions {margin-left:0;}
 
 /* 11-06 사용자: 한글에서 그림을 고칠 때 5E_image로 넘어가지 않는다 — image와 똑같은 편집 화면을 한글 위에 뜨는 창으로.

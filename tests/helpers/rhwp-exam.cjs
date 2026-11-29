@@ -140,11 +140,14 @@ async function action(page,name) {
     // 그래프로 복원된 그림만 그 자리 편집기 + 그래프 창이 열린다 — 그래프 창을 닫고 「5E_image에서 자세히」로 같은 편집 화면을 연다.
     if (await page.evaluate(() => document.body.classList.contains('exam-editing'))) return;
     await page.locator('[data-picture-modify]').click();
-    await page.waitForFunction(() => document.body.classList.contains('exam-editing') || !document.querySelector('#exam-inline-editor')?.hidden || !!document.querySelector('#graph-modal-overlay')?.getClientRects().length, null, {timeout:30000});
+    // 1.7.3(시안 3의 10장): 「고치기」 = AI 창 「직접 편집」(그래프 그림만 예전 그 자리 편집기). 5E_image 편집은 그 화면의 「5E_image에서 자세히 ↗」.
+    await page.waitForFunction(() => document.body.classList.contains('exam-editing') || !document.querySelector('#exam-inline-editor')?.hidden || !!document.querySelector('#graph-modal-overlay')?.getClientRects().length
+      || document.querySelector('#ai-image-panel:not([hidden])')?.dataset.aiHwpDirect === 'true', null, {timeout:30000});
     const graph = page.locator('#graph-modal-overlay');
     await page.waitForTimeout(50);
     if (await graph.isVisible()) { await page.locator('#gm-cancel').click(); await graph.waitFor({state:'hidden'}); }
     if (await page.locator('#exam-inline-editor').isVisible()) await page.locator('#exam-inline-editor [data-inline-action="original"]').click();
+    else if (await page.evaluate(() => document.querySelector('#ai-image-panel:not([hidden])')?.dataset.aiHwpDirect === 'true')) await page.locator('#ai-image-panel [data-ai-hwp-original]').click();
     return;
   }
   const button = page.locator(`[data-exam-action="${name}"]`);

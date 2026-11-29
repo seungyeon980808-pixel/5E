@@ -40,15 +40,17 @@ export class PictureSettings {
 }
 
 // 11-06 시안 A1(hwp-picture-controls-1106 v7): 그림을 고르면 아이콘 다섯 칸 한 줄 — 간단한 수정 · 이미지 변환 · 그래프 복원 · 맞춤 · 설정.
+// 1.7.3(시안 3의 10장 ①): 아이콘 아래 짧은 이름 — 고치기(앞, 조금 진하게) · AI 변환 · 그래프 · 맞춤 · 설정.
+const toolLabel=(text,main=false)=>`<span class="exam-picture-tool-label${main?' is-main':''}">${text}</span>`;
 const pictureIcon=path=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
 const FIT_ICONS={width:pictureIcon('<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>'),height:pictureIcon('<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>'),free:pictureIcon('<path d="M4 4h16v16H4z" stroke-dasharray="2 2.5"/><path d="M9 15l6-6M11 9h4v4"/>')};
 const FIT_TITLES={width:'맞춤: 좌우 맞춤 (누르면 상하 맞춤)',height:'맞춤: 상하 맞춤 (누르면 자유)',free:'맞춤: 자유 (누르면 좌우 맞춤)'};
 const PICTURE_TOOLS=`<span class="exam-picture-tools" role="toolbar" aria-label="그림 도구">`
-  +`<button type="button" data-picture-modify data-exam-action="labels" title="간단한 수정 — 5E_image와 같은 편집 화면이 이 위에 창으로 뜹니다 (두 번 누르기와 같음)" aria-label="간단한 수정">${pictureIcon('<path d="M15.5 4.5l4 4L9 19H5v-4z M13.5 6.5l4 4"/>')}</button>`
-  +`<button type="button" data-exam-action="picture-ai-image" title="이미지 변환 — AI 이미지 창" aria-label="이미지 변환">${pictureIcon('<path d="M12 3l1.6 4.6L18 9l-4.4 1.4L12 15l-1.6-4.6L6 9l4.4-1.4zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/>')}</button>`
-  +`<button type="button" data-exam-action="picture-ai-graph" title="그래프 복원 — AI 그래프 창" aria-label="그래프 복원">${pictureIcon('<path d="M4 4v16h16M7 15c3-1 4-8 6-8s3 5 7 5"/>')}</button>`
-  +`<button type="button" data-picture-fit data-fit-mode="width" title="${FIT_TITLES.width}" aria-label="${FIT_TITLES.width}">${FIT_ICONS.width}</button>`
-  +`<button type="button" data-picture-settings title="그림 설정" aria-label="설정">${pictureIcon('<path d="M3 6h10M17 6h4M3 18h4M11 18h10"/><circle cx="15" cy="6" r="2.2"/><circle cx="9" cy="18" r="2.2"/>')}</button></span>`;
+  +`<button type="button" data-picture-modify data-exam-action="labels" title="고치기 — 생성·변환과 같은 「직접 편집」 화면에서 고칩니다 (두 번 누르기와 같음)" aria-label="고치기">${pictureIcon('<path d="M15.5 4.5l4 4L9 19H5v-4z M13.5 6.5l4 4"/>')}${toolLabel('고치기',true)}</button>`
+  +`<button type="button" data-exam-action="picture-ai-image" title="이미지 변환 — AI 이미지 창" aria-label="AI 변환">${pictureIcon('<path d="M12 3l1.6 4.6L18 9l-4.4 1.4L12 15l-1.6-4.6L6 9l4.4-1.4zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/>')}${toolLabel('AI 변환')}</button>`
+  +`<button type="button" data-exam-action="picture-ai-graph" title="그래프 복원 — AI 그래프 창" aria-label="그래프">${pictureIcon('<path d="M4 4v16h16M7 15c3-1 4-8 6-8s3 5 7 5"/>')}${toolLabel('그래프')}</button>`
+  +`<button type="button" data-picture-fit data-fit-mode="width" title="${FIT_TITLES.width}" aria-label="${FIT_TITLES.width}">${FIT_ICONS.width}${toolLabel('맞춤')}</button>`
+  +`<button type="button" data-picture-settings title="그림 설정" aria-label="설정">${pictureIcon('<path d="M3 6h10M17 6h4M3 18h4M11 18h10"/><circle cx="15" cy="6" r="2.2"/><circle cx="9" cy="18" r="2.2"/>')}${toolLabel('설정')}</button></span>`;
 
 // Source mode owns the crop frame; document mode only positions the toolbar
 // above RHWP's native selection and aspect-preserving resize handles.
@@ -99,7 +101,7 @@ export class ExamRegionSurface {
     this.positionMenu();
   }
   // 맞춤 단추: 지금 모드(좌우·상하·자유)를 아이콘과 이름으로 보여 준다.
-  setFitMode(mode){const b=this.root.querySelector('[data-picture-fit]');if(!b)return;b.dataset.fitMode=mode;b.innerHTML=FIT_ICONS[mode]||FIT_ICONS.width;const label=FIT_TITLES[mode]||FIT_TITLES.width;b.title=label;b.setAttribute('aria-label',label);}
+  setFitMode(mode){const b=this.root.querySelector('[data-picture-fit]');if(!b)return;b.dataset.fitMode=mode;b.innerHTML=(FIT_ICONS[mode]||FIT_ICONS.width)+toolLabel('맞춤');const label=FIT_TITLES[mode]||FIT_TITLES.width;b.title=label;b.setAttribute('aria-label',label);}
   toggleMenu(){const menu=this.root.querySelector('.exam-picture-edit-menu');menu.hidden=!menu.hidden;this.root.querySelector('[data-picture-modify]').setAttribute('aria-expanded',String(!menu.hidden));this.positionMenu();}
   closeMenu(){const menu=this.root.querySelector('.exam-picture-edit-menu');if(menu){menu.hidden=true;this.root.querySelector('[data-picture-modify]').setAttribute('aria-expanded','false');}}
   positionMenu(){const menu=this.root.querySelector('.exam-picture-edit-menu');if(!menu||menu.hidden)return;const r=this.root.querySelector('[data-picture-modify]').getBoundingClientRect();menu.style.left=`${Math.max(8,Math.min(r.right-menu.offsetWidth,innerWidth-menu.offsetWidth-8))}px`;menu.style.top=`${Math.max(8,Math.min(r.bottom+6,innerHeight-menu.offsetHeight-8))}px`;}

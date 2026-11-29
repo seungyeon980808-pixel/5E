@@ -626,3 +626,17 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 #ai-image-panel .ai-create-result-footer .ai-output-actions > button { min-width:0; overflow:hidden; text-overflow:ellipsis; padding-inline:6px; }
 #ai-image-panel .ai-create-result-footer .ai-output-actions > [data-ai-copy-selected] > span { overflow:hidden; text-overflow:ellipsis; }
 #ai-image-panel .ai-create-result-footer .ai-output-actions > [data-ai-copy-selected] .ai-output-icon { flex:none; }
+
+/* 1.7.3(시안 3의 10장 ②): 한글 그림 「고치기」로 연 직접 편집 — 아래 줄 = 「✦ AI 이미지로」「⌇ AI 그래프로」「5E_image에서 자세히 ↗」 … 「취소」「한글에 넣기」.
+   다른 내보내기 단추(저장·복사·캔버스 삽입·더보기)는 이 화면에서 숨긴다. 단추 면은 앱 공통 규칙(graphite-shell: 평평한 단추, 주 단추 = .modal-btn-primary)을 따른다. */
+#ai-image-panel .ai-hwp-direct-row { display:flex; align-items:center; gap:2px; flex:none; }
+#ai-image-panel .ai-hwp-direct-row[hidden] { display:none !important; }
+#ai-image-panel .ai-hwp-direct-row button { min-height:28px; padding:4px 10px; white-space:nowrap; color:var(--text-primary); }
+#ai-image-panel .ai-hwp-direct-row .ai-hwp-direct-original { color:var(--text-secondary); text-decoration:underline; text-underline-offset:3px; }
+#ai-image-panel[data-ai-hwp-direct="true"] .ai-create-result-footer > .ai-output-more,
+#ai-image-panel[data-ai-hwp-direct="true"] .ai-create-result-footer .ai-output-actions > :not([data-ai-exam-send]):not([data-ai-hwp-cancel]) { display:none !important; }
+#ai-image-panel[data-ai-hwp-in-place="true"][data-ai-hwp-direct="true"] .ai-create-result-footer .ai-output-actions > [data-ai-hwp-cancel]:not([hidden]) { display:inline-flex !important; align-items:center; }
+#ai-image-panel[data-ai-hwp-direct="true"] .ai-create-result-footer .ai-output-actions { justify-content:flex-end; gap:6px; }
+#ai-image-panel[data-ai-hwp-direct="true"] .ai-create-result-footer .ai-output-actions > button { flex:0 0 auto; padding-inline:12px; border-radius:6px; }
+#ai-image-panel[data-ai-hwp-direct="true"] .ai-create-result-footer .ai-output-actions > button::before { display:none !important; }
+#ai-image-panel .ai-create-result-footer kbd.ui-kbd-hint { margin-left:4px; padding:0 4px; border:1px solid currentColor; border-radius:3px; font-size:10px; line-height:14px; opacity:.6; }

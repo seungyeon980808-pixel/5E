@@ -1142,9 +1142,31 @@ export function initRhwpExamWorkspace(state, services) {
   // 한글 위에 뜨는 창으로 연다(한글은 뒤에 어둡게). 그래프로 복원된 그림은 그래프 창이 바로 열린다(beginInline).
   // 11-11 사용자 「예전에 만들어 놓은 편집기가 어디 갔냐」: 연필·두 번 누르기는 11-06에 만든 「그림 편집 중」 창
   // (다섯 도구: AI 변환·복원·텍스트·라벨러·자르기, 적용/닫기)을 연다. 5E_image 전체 화면은 그 창의 「5E_image에서 자세히」로만.
+  // 1.7.3(시안 3의 10장 ②): 「고치기」·두 번 누르기 = 생성·변환과 같은 「직접 편집」 화면(AI 창). 지금의 「그림 편집 중」 창을 대신한다.
+  // 그래프로 복원된 그림(좌표평면)은 직접 편집이 그래프를 고치지 못하므로 예전처럼 그래프 편집 창(beginInline)을 연다.
   async function editPicture(id, ref = null) {
-    return beginInline(id, ref);
+    const figure=id&&figures.get(id);
+    if(figure){try{if(getAnnotationPage(normalizeExamFigure(figure).source).objects.some(object=>object.type==='coordplane'))return beginInline(id,ref);}catch{}}
+    return pictureDirectEdit(id,ref);
   }
+  async function pictureDirectEdit(id,ref=null){
+    if(editing)return;
+    const target=ref || (id&&bridge.findFigure(id)) || bridge.input.cursor.getSelectedPictureRef();
+    if(target?.type!=='image')throw new Error('시험지에서 그림을 선택해주세요.');
+    if(!id||!figures.get(id))id=(await registerPicture(target,'register')).id;
+    await flushInline(true);await closeInline();pictureSettings.close();
+    // 이 그림을 고치던 직접 편집 작업이 남아 있으면 새로 만들지 않고 그 작업을 연다(같은 그림을 두 번 눌러 작업이 겹치지 않게).
+    const existing=connectedAi?.hwpTaskForFigure?.(id,'direct');
+    if(existing){nativeRegion.hide();await connectedAi.openHwpTask(existing);return;}
+    const figure=figures.get(id),prepared=normalizeExamFigure(figure);
+    const session={id,figure:prepared,ref:target,generation:bridge.generation,render:{...figure.render,bounds:figureBounds(figure,target),options:figure.render?.options || {includeReferenceImages:true,excludeAllImages:false}}};
+    const reference=await figureRaster(session,clone(prepared.source));
+    nativeRegion.hide();
+    window.dispatchEvent(new CustomEvent('5e:ai-open-reference',{detail:{reference:{dataUrl:reference.data,name:reference.name,sourceKind:'exam-figure'},conversionKind:'image',directEdit:true,hwpTarget:{figureId:id,generation:bridge.generation,label:tabs.pageForLink(figure.link)?.name || figure.name || '그림'}}}));
+    message('그림을 직접 편집으로 열었습니다 · 고친 뒤 「한글에 넣기」(↩)를 누르면 같은 자리·같은 크기로 바뀝니다.');
+  }
+  // 직접 편집의 「5E_image에서 자세히 ↗」: 한글 위에 뜨는 5E_image 창(「문서에 반영」으로 이 자리에 돌아옴).
+  window.addEventListener('5e:hwp-open-original',event=>{const id=event.detail?.figureId;if(!id||busy)return;void run(async()=>{const target=bridge.findFigure(id);if(!target||!figures.get(id))throw new Error('이 그림을 문서에서 찾지 못했습니다. 그림을 다시 선택해주세요.');await beginEdit(id,target,{float:true});});});
   async function beginEdit(id, ref = null, {float = false} = {}) {
     if (editing) return;
     await flushInline(true);await closeInline();
@@ -1322,6 +1344,7 @@ export function initRhwpExamWorkspace(state, services) {
       onEdit:(id, ref) => { if (!busy) void run(() => editPicture(id, ref)); },
     });
     bridge.editor.element.contentDocument.addEventListener('focusin',preserveMenuFocus,true);
+    bridge.onNotPicture=()=>message('그림이 아닌 한글 개체라 여기서 고칠 수 없습니다 · 그림(사진·그림 파일)을 두 번 누르면 직접 편집으로 엽니다.');
     bridge.editor.element.contentDocument.addEventListener('keydown', saveShortcut, true);
     // 11-15: 문항 사이 빈칸을 누르면 그 자리에 커서, 엔터면 빈 줄(rhwp-exam-gap-caret.js).
     installGapCaret(bridge);
