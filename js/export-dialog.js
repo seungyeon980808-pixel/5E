@@ -471,7 +471,14 @@ export function initExportDialog(state, svg) {
   const dirPick = overlay.querySelector("#export-dir-pick");
   const dirClear = overlay.querySelector("#export-dir-clear");
   async function syncDirRow() {
-    if (!FS_DIR_SUPPORTED) { dirField.hidden = true; return; }
+    if (!FS_DIR_SUPPORTED) {
+      // 11-29: 숨기지 않고 알린다 — 이 브라우저는 폴더 연결을 못 해 내려받기 폴더에 저장한다.
+      dirField.hidden = false;
+      dirPath.textContent = "내려받기 폴더 — 이 브라우저는 저장 폴더를 고를 수 없습니다(크롬·엣지·설치형에서 가능)";
+      dirPath.classList.add("is-empty");
+      dirPick.hidden = true; if (dirClear) dirClear.hidden = true;
+      return;
+    }
     dirField.hidden = false;
     await loadSavedDir();
     const name = currentDirName();

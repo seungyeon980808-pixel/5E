@@ -11,7 +11,9 @@ function createAiBridgeLog(){
   const dir=process.env.FIVEE_AI_LOG_DIR||path.join(os.homedir(),...(process.platform==='darwin'?['Library','Logs','5E']:['.5e-logs'])),file=path.join(dir,'ai-bridge.log');
   return entry=>{try{fs.mkdirSync(dir,{recursive:true});try{if(fs.statSync(file).size>5e6)fs.renameSync(file,file+'.1');}catch{}fs.appendFileSync(file,JSON.stringify({at:new Date().toISOString(),...entry})+'\n');}catch{}};
 }
-function createLocalCodexBridge({binary,spawnProcess=spawn,takeoverWaitMs=8000,log=spawnProcess===spawn?createAiBridgeLog():()=>{},directImageClient=createDirectImageClient({log,timeoutMs:100000,retries:1})}={}) {
+// 11-29 웹·설치판 같게: 원격 서버(experiments/web-codex-auth)와 같은 기능 목록을 알린다. 화면은 이것으로 기능을 켠다.
+const LOCAL_CAPABILITIES=Object.freeze({chat:true,scene:true,image:true,vector:true,readText:true,conversation:false,progress:true,logout:true,maxAttachments:16,maxRequestBytes:30000000});
+function createLocalCodexBridge({binary,spawnProcess=spawn,takeoverWaitMs=8000,log=spawnProcess===spawn?createAiBridgeLog():()=>{},directImageClient=createDirectImageClient({log,timeoutMs:100000,retries:1}),evidence=(()=>{try{return require('../desktop/exampool-evidence.cjs');}catch{return null;}})(),progressMs=10000}={}) {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'5e-local-ai-'));
   let child,ready,serial=0,closed=false;
   const pending=new Map(),scopes=new Map(),threads=new Map();
@@ -43,9 +45,12 @@ function createLocalCodexBridge({binary,spawnProcess=spawn,takeoverWaitMs=8000,l
     try{directImageClient.precheck({model,text:payload.text,attachments:images,image:true});}
     catch(error){log({event:'direct-fallback',scope:id,code:error?.code||'DIRECT_UNKNOWN',status:error?.status??null});return null;}
     const turnId=`direct-${randomUUID()}`,controller=new AbortController(),startedAt=Date.now();
+    // 직접 호출은 끝날 때까지 소식이 없으므로 10초마다 진행 신호를 쌓는다(화면의 「응답 없음」 시계가 일하는 요청을 끊지 않게).
+    const ticker=setInterval(()=>{if(scope.turnId===turnId&&scope.active)scope.events.push({method:'5e/progress',params:{turnId,elapsedMs:Date.now()-startedAt},clientScope:id});},progressMs);ticker.unref?.();
     scope.directAbort=controller;scope.turnId=turnId;scope.startedAt=startedAt;scope.purpose='image';scope.model=selection.model||null;scope.active=true;
     const finish=(result,error)=>{
       // 새 요청이 이미 같은 칸을 차지했으면 끊긴 요청의 소식은 버린다.
+      clearInterval(ticker);
       if(scope.turnId!==turnId)return;
       scope.directAbort=null;
       const cancelled=!result&&(error?.code==='DIRECT_ABORTED'||controller.signal.aborted);
@@ -53,6 +58,8 @@ function createLocalCodexBridge({binary,spawnProcess=spawn,takeoverWaitMs=8000,l
       const turn={id:turnId,status};
       if(status==='failed'){turn.error={message:'그림 생성에 실패했습니다. 다른 모델로 다시 시도합니다.'};log({event:'direct-failed',scope:id,turnId,code:error?.code||'DIRECT_UNKNOWN',status:error?.status??null});}
       if(result)scope.events.push({method:'item/completed',params:{turnId,item:{type:'imageGeneration',status:'completed',imageDataUrl:result.imageDataUrl}},clientScope:id});
+      // 11-29: 설치판·원격 서버와 같게 그림 확정 소식을 보낸다(차례 끝 소식보다 먼저 — 웹 화면은 끝 소식에서 받기를 멈춘다).
+      if(result)scope.events.push({method:'5e/image-finalization',params:{turnId,state:'confirmed',status:'completed'},clientScope:id});
       scope.events.push({method:'turn/completed',params:{turn},clientScope:id});
       log({event:'turn-completed',scope:id,turnId,status,ms:Date.now()-startedAt,purpose:'image',model:scope.model});
       scope.active=false;
@@ -69,7 +76,10 @@ function createLocalCodexBridge({binary,spawnProcess=spawn,takeoverWaitMs=8000,l
       const attachments=images.map(a=>typeof a==='string'?a:a?.data);
       const r=await directImageClient.readText({model:payload.model||'gpt-6.1-sol',text:payload.text,attachments});return {text:r.text};
     }
-    if(action==='bridge-status'){const r=await rpc('account/read');return {server:true,login:{loggedIn:Boolean(r.account)},local:true};}
+    if(action==='bridge-status'){const r=await rpc('account/read');let examEvidence=false;try{examEvidence=Boolean(evidence?.locate?.().available);}catch{}return {server:true,login:{loggedIn:Boolean(r.account)},local:true,capabilities:{...LOCAL_CAPABILITIES,examEvidence}};}
+    // 이 맥의 Codex 로그인은 설치판과 함께 쓰므로 웹 화면의 로그아웃이 지우지 않는다.
+    if(action==='bridge-logout')return {ok:true,local:true};
+    if(action==='bridge-exam-evidence'){const {clientScope,...request}=payload||{};if(!evidence?.search)return {available:false,results:[],warning:'이 실행 환경에는 근거 검색이 연결되어 있지 않습니다. 근거는 미확보로 남습니다.'};try{return await evidence.search(request);}catch(error){return {available:false,results:[],warning:'근거 검색 실패: '+String(error?.message||error).slice(0,200)};}}
     if(action==='bridge-models')return rpc('model/list',{limit:100,includeHidden:false});
     if(action==='bridge-account'){const [a,l]=await Promise.all([rpc('account/read'),rpc('account/rateLimits/read')]);return {...a,...l};}
     const id=typeof payload.clientScope==='string'?payload.clientScope:'';
@@ -92,7 +102,10 @@ function createLocalCodexBridge({binary,spawnProcess=spawn,takeoverWaitMs=8000,l
       if(scope.active){threads.delete(scope.threadId);scope.active=false;for(const f of scope.files||[])fs.rmSync(f,{force:true});scope.files=[];}
     }
     if(typeof payload.text!=='string'||payload.text.length>1000000)throw Error('잘못된 AI 요청입니다.');
-    const catalog=await rpc('model/list',{limit:100,includeHidden:false});const {resolveAIModelSelection}=await import('../js/ai-model-capabilities.js');const selection=resolveAIModelSelection(payload,catalog);
+    const catalog=await rpc('model/list',{limit:100,includeHidden:false});const {resolveAIModelSelection}=await import('../js/ai-model-capabilities.js');
+    // 11-29: 설치판은 추론 설정이 비면 모델 기본값을 쓴다(그림 엔진은 모델만 보낸다) — 같게 맞춘다. 목록에 없는 값은 여전히 거절.
+    const entry=(catalog?.data||[]).find(item=>(item.model||item.id)===payload.model);
+    const selection=resolveAIModelSelection(payload.effort==null&&entry?{...payload,effort:entry.defaultReasoningEffort??undefined}:payload,catalog);
     // 그래프 복원은 Sol 6.1 / medium. 응답이 없을 때 화면이 다시 보내는 마지막 시도만 Luna / medium을 허용한다(11-09, 사용자 승인).
     if(payload.purpose==='scene'&&payload.sceneKind==='graph'&&(!['gpt-6.1-sol','gpt-6-luna'].includes(selection.model)||selection.effort!=='medium'))throw Error('그래프 복원은 Sol 6.1 / medium을 사용합니다.');
     let outputSchema;

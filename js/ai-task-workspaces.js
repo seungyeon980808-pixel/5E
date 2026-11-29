@@ -131,6 +131,8 @@ export function sharedBridgeSubscribe(base, method, callback) {
 export function createTaskBridge(base, clientScope) {
   if (!base) return undefined;
   const bridge = { ...base };
+  // 11-29: 웹 연결의 기능 목록은 서버 상태를 받을 때마다 바뀐다 — 복사본이 아니라 원래 다리의 값을 읽는다.
+  if ('capabilities' in base) Object.defineProperty(bridge, 'capabilities', { get: () => base.capabilities, enumerable: true });
   for (const method of ['status', 'start', 'stop', 'models', 'account', 'login', 'send', 'interrupt', 'readImageText']) {
     if (typeof base[method] === 'function') bridge[method] = (payload = {}) => base[method]({ ...payload, clientScope });
   }

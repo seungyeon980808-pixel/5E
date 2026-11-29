@@ -33,7 +33,9 @@ export function authoringError(error,{online=globalThis.navigator?.onLine}={}){
 }
 export async function fetchEvidence(request){
   // 데스크톱 앱은 IPC로, 로컬 서버는 같은 원점 API로 검색한다.
-  if(typeof window.fiveEDesktop?.examEvidence==='function'){try{return await window.fiveEDesktop.examEvidence(request);}catch(error){return {available:false,results:[],warning:'근거 검색 실패: '+aiErrorText(error)};}}
+  // 11-29: 웹 연결(fiveEWebAI)도 설치판과 같은 근거 검색 약속을 쓴다. 이 맥 로컬 서버는 아래 같은 원점 API가 실제 DB를 읽는다.
+  const viaBridge=window.fiveEDesktop||(location.hostname==='127.0.0.1'?null:window.fiveEWebAI);
+  if(typeof viaBridge?.examEvidence==='function'){try{return await viaBridge.examEvidence(request);}catch(error){return {available:false,results:[],warning:'근거 검색 실패: '+aiErrorText(error)};}}
   // 공개 웹(정적 사이트·/preview/)에는 근거 검색 서버가 없다: 404·405·네트워크 오류는 '연결 안 됨'으로 조용히 넘긴다.
   const offline={available:false,results:[],warning:'이 실행 환경에는 근거 검색이 연결되어 있지 않습니다. 근거는 미확보로 남습니다.'};
   let r;try{r=await fetch('/api/exampool-evidence',{method:'POST',headers:{'content-type':'application/json','x-5e-request':'1'},body:JSON.stringify(request)});}catch{return offline;}

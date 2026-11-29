@@ -60,9 +60,9 @@ test('direct image send returns before the image is finished and pushes the succ
   assert.equal((await bridge.handle('bridge-events',{clientScope:'img',cursor:0})).events.length,0);
   finishImage({imageDataUrl:'data:image/png;base64,aW1hZ2U='});await tick();
   const events=(await bridge.handle('bridge-events',{clientScope:'img',cursor:0})).events;
-  assert.deepEqual(events.map(e=>e.method),['item/completed','turn/completed']);
+  assert.deepEqual(events.map(e=>e.method),['item/completed','5e/image-finalization','turn/completed']);
   assert.equal(events[0].params.turnId,sent.turnId);assert.equal(events[0].params.item.imageDataUrl,'data:image/png;base64,aW1hZ2U=');
-  assert.equal(events[1].params.turn.id,sent.turnId);assert.equal(events[1].params.turn.status,'completed');
+  assert.equal(events[2].params.turn.id,sent.turnId);assert.equal(events[2].params.turn.status,'completed');
   assert.equal(events.every(e=>e.clientScope==='img'),true);
  }finally{bridge.close();}
 });

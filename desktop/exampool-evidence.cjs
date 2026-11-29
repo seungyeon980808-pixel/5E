@@ -41,12 +41,57 @@ function compact(kind,raw){
   }
   return out;
 }
-function search(request,{env=process.env,run=execFile}={}){
+// 11-29 웹·설치판 같게: 근거 DB는 이 기기가 아니라 5E AI 서버에 둔다(비공개 — DB 파일은 서버만 받는다).
+// 이 기기에 DB가 없으면 서버에 검색을 묻고 결과 조각만 받는다. 설치판·이 맥 로컬 서버·웹이 같은 근거를 쓴다.
+const REMOTE_EVIDENCE_URL='https://five-e-ai-runtime-probe.onrender.com/api/evidence-search';
+async function searchRemote(request,{url=process.env.FIVE_E_EVIDENCE_REMOTE_URL||REMOTE_EVIDENCE_URL,fetchImpl=globalThis.fetch,timeoutMs=60000}={}){
+  const fail=warning=>({available:false,kind:request.kind,results:[],warning});
+  if(typeof fetchImpl!=='function')return fail('근거 검색 서버에 연결하지 못했습니다. 근거는 미확보로 남습니다.');
+  const body={kind:request.kind,terms:request.terms,query:request.query,sentence:request.sentence,limit:request.limit,edition:request.edition};
+  try{
+    const response=await fetchImpl(url,{method:'POST',headers:{'Content-Type':'application/json','X-5E-Request':'1'},body:JSON.stringify(body),signal:AbortSignal.timeout(timeoutMs)});
+    const result=await response.json().catch(()=>null);
+    if(!response.ok||!result||typeof result!=='object')return fail(result?.error||`근거 검색 서버가 답하지 않았습니다(${response.status}). 근거는 미확보로 남습니다.`);
+    return {...result,results:Array.isArray(result.results)?result.results:[],via:'server'};
+  }catch(error){return fail(error?.name==='TimeoutError'?'근거 검색 서버가 늦게 답해 기다리지 않았습니다(서버가 잠에서 깨는 중일 수 있습니다). 잠시 뒤 다시 물어 주세요. 근거는 미확보로 남습니다.':'근거 검색 서버에 연결하지 못했습니다. 근거는 미확보로 남습니다.');}
+}
+// 서버 시작 때: 비공개 주소에서 근거 묶음(DB + 검색 도구)을 받아 SHA-256을 맞춰 본 뒤 풀고, 이 프로세스의 근거 설정으로 쓴다.
+// 묶음 안의 파이썬 도구를 실행하므로 SHA-256이 맞지 않으면 절대 풀지 않는다.
+async function ensureArchive({url,sha256,dir=path.join(os.tmpdir(),'5e-evidence'),fetchImpl=globalThis.fetch,run=execFile,env=process.env,log=()=>{}}={}){
+  if(!url||!/^[a-f0-9]{64}$/.test(String(sha256||'')))return {available:false,reason:'근거 묶음 주소·SHA-256이 설정되지 않았습니다.'};
+  const target=path.join(dir,sha256),db=path.join(target,'evidence-db.sqlite'),tool=path.join(target,'scripts','search_evidence.py');
+  const exec=(cmd,args,opts={})=>new Promise((resolve,reject)=>run(cmd,args,{timeout:180000,maxBuffer:4*1024*1024,...opts},(error,stdout)=>error?reject(error):resolve(String(stdout||''))));
+  if(!(fs.existsSync(db)&&fs.existsSync(tool))){
+    fs.mkdirSync(dir,{recursive:true,mode:0o700});
+    const started=Date.now();
+    const response=await fetchImpl(url,{redirect:'follow',signal:AbortSignal.timeout(300000)});
+    if(!response.ok)throw Error(`근거 묶음을 받지 못했습니다(${response.status}).`);
+    const bytes=Buffer.from(await response.arrayBuffer());
+    const got=crypto.createHash('sha256').update(bytes).digest('hex');
+    if(got!==sha256)throw Error('근거 묶음의 SHA-256이 맞지 않아 풀지 않았습니다.');
+    const tmp=fs.mkdtempSync(path.join(dir,'unpack-')),file=path.join(tmp,'bundle.tar.gz');
+    fs.writeFileSync(file,bytes);
+    await exec('tar',['-xzf',file,'-C',tmp]);
+    fs.rmSync(file,{force:true});
+    if(!fs.existsSync(path.join(tmp,'evidence-db.sqlite'))||!fs.existsSync(path.join(tmp,'scripts','search_evidence.py')))throw Error('근거 묶음 안에 DB나 검색 도구가 없습니다.');
+    fs.rmSync(target,{recursive:true,force:true});fs.renameSync(tmp,target);
+    log({event:'evidence-archive-ready',ms:Date.now()-started,bytes:bytes.length});
+  }
+  const python=env.FIVE_E_EVIDENCE_PYTHON||'python3';
+  // 검색 도구가 불러오는 pymupdf는 PDF 처리용이라 검색에는 쓰지 않는다. 서버에 없으면 빈 대역을 둔다(검색만 하는 서버라서).
+  try{await exec(python,['-c','import pymupdf'],{cwd:os.tmpdir()});}
+  catch{const stub=path.join(target,'scripts','pymupdf.py');if(!fs.existsSync(stub))fs.writeFileSync(stub,'# 5E 서버: 근거 검색에는 PDF 처리가 필요 없다.\ndef open(*args, **kwargs):\n    raise RuntimeError("pymupdf unavailable on the 5E evidence server")\n');}
+  await exec(python,['-E','-s',tool,'--db',db,'--sentence','확인','--term','광합성','--kind','items','--limit','1'],{cwd:os.tmpdir()});
+  env.FIVE_E_EVIDENCE_DB=db;env.FIVE_E_EVIDENCE_TOOL=tool;env.FIVE_E_EVIDENCE_PYTHON=python;
+  return {available:true,db,tool};
+}
+function search(request,{env=process.env,run=execFile,remote=env===process.env&&env.FIVE_E_EVIDENCE_REMOTE!=='0',fetchImpl}={}){
   const kind=KINDS[request?.kind];if(!kind)return Promise.reject(Error('근거 검색 종류는 curriculum·past·claim·textbook입니다.'));
   const terms=(Array.isArray(request.terms)?request.terms:[request.query]).map(t=>String(t??'').normalize('NFC').trim()).filter(Boolean).slice(0,5);
   if(!terms.length||terms.some(t=>t.length>80||/[\0\r\n]/.test(t)))return Promise.reject(Error('검색어는 80자 이하 1~5개입니다.'));
   const limit=Math.max(1,Math.min(8,Number(request.limit)||5)),edition=['2015','2022'].includes(request.edition)?request.edition:null;
   const where=locate(env);
+  if(!where.available&&remote)return searchRemote({...request,terms,limit,edition},fetchImpl?{fetchImpl}:{});
   if(!where.available)return Promise.resolve({available:false,kind:request.kind,results:[],warning:'근거 DB를 찾지 못했습니다. 검색 결과 없음은 거짓의 증거가 아니며, 근거는 미확보로 남습니다.'});
   const args=['-E','-s',where.tool,'--db',where.db,'--sentence',clip(request.sentence||terms.join(' '),300),...terms.flatMap(t=>['--term',t]),'--kind',kind,'--limit',String(limit),...(edition&&kind==='curriculum'?['--curriculum-edition',edition]:[])];
   return new Promise(resolve=>{
@@ -57,4 +102,4 @@ function search(request,{env=process.env,run=execFile}={}){
     });
   });
 }
-module.exports={search,locate,compact};
+module.exports={search,locate,compact,searchRemote,ensureArchive,REMOTE_EVIDENCE_URL};

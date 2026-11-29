@@ -144,9 +144,9 @@ test('the label read channel is wired through preload, the preview bridge, the w
   const root = path.join(__dirname, '..');
   const read = file => fs.readFileSync(path.join(root, file), 'utf8');
   assert.match(read('desktop/preload.cjs'), /readImageText:\s*\(payload\)\s*=>\s*ipcRenderer\.invoke\("codex:read-image-text", payload\)/);
-  assert.match(read('scripts/preview-local-server.cjs'), /bridge-\(status\|models\|account\|send\|events\|interrupt\|read-text\)/);
+  assert.match(read('scripts/preview-local-server.cjs'), /bridge-\(status\|models\|account\|send\|events\|interrupt\|read-text\|exam-evidence\|logout\)/);
   assert.match(read('scripts/local-codex-bridge.cjs'), /action==='bridge-read-text'/);
-  assert.match(read('js/web-ai-connection.js'), /'bridge-read-text'\]\.includes\(action\)/);
+  assert.match(read('js/web-ai-connection.js'), /\['bridge-read-text', 'bridge-exam-evidence'\]\.includes\(action\)/);
   assert.match(read('js/web-ai-bridge.js'), /readImageText:\s*payload\s*=>\s*request\('bridge-read-text', payload\)/);
   assert.match(read('js/ai-task-workspaces.js'), /'interrupt', 'readImageText'\]/);
   assert.match(read('desktop/main.cjs'), /createDirectImageClient\(\{ log: entry => appendAiTurnLog\(entry\), timeoutMs: 100_000, retries: 1, refreshAuth: refreshCodexAuth \}\)/);
