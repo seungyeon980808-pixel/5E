@@ -142,3 +142,92 @@ test('lifting tall equations leaves the last line of a table cell paragraph alon
   assert.ok(!/vertsize="2400"/.test(bodyOut.match(/<hp:linesegarray>[\s\S]*?<\/hp:linesegarray>/)[0].split('<hp:lineseg ')[1]), 'body lines with a tall equation are still lifted');
   assert.match(cellOut.match(/<hp:linesegarray>[\s\S]*?<\/hp:linesegarray>/)[0], /vertsize="2400"/, 'the last line in a cell keeps its height');
 });
+
+// 1.7.3: 다른 묶기 단계도 머리말·꼬리말 개체와 칸 경로 없이 온 중첩 표를 본문 번호로 쓰지 않는다.
+// 실제 엔진(기본 양식 high-b4-2.hwp)에서 머리말 표는 headerFooter가 붙고, 머리말 맨 바깥 글 줄은 문단 번호가 4294967295로 온다.
+const HF = { kind: 'header', outerParaIdx: 0, outerControlIdx: 2 };
+const NO_PARA = 4294967295;
+
+test('aligning the form top ignores header text, header controls and nested tables without a cell path', async () => {
+  const { alignFormTop } = await import('../assets/exampool/sheet/exam-build.js');
+  const touched = [];
+  const doc = {
+    getPageDef: () => JSON.stringify({ width: 72852, height: 103180, marginLeft: 4820, marginRight: 4820 }),
+    getParagraphCount: () => 40,
+    getPageControlLayout: () => JSON.stringify({ controls: [
+      { ...headerTitle, stableIndex: [0, 0, 0] },
+      { type: 'table', secIdx: 0, paraIdx: 0, controlIdx: 0, x: 120, y: 87, w: 19, h: 10, headerFooter: HF, stableIndex: [0, 0, 0, 0, 0, 0, 0, 0, 0] },
+      { ...headTable, stableIndex: [0, 0, 3] },
+      { type: 'table', secIdx: 0, paraIdx: 1, controlIdx: 0, x: 100, y: 140, w: 20, h: 10, stableIndex: [0, 0, 3, 0, 0, 0, 1, 0, 0] },
+    ] }),
+    getPageTextLayout: () => JSON.stringify({ runs: [
+      { text: '머리말 글자', x: 100, y: 76, w: 80, h: 13, fontSize: 13, secIdx: 0, paraIdx: NO_PARA },
+      { text: '1. 그림은', x: 80, y: 260, w: 300, h: 15, fontSize: 13, secIdx: 0, paraIdx: 2 },
+    ] }),
+    getParaPropertiesAt: (s, p) => { touched.push(['para', p]); return JSON.stringify({ spacingBefore: 0 }); },
+    applyParaFormat: (s, p) => touched.push(['apply', p]),
+    getPictureProperties: () => { throw NOT_TABLE; },
+    getTableProperties: tableProps,
+    setTableProperties: (s, p, c) => touched.push(['table', p, c]),
+    reflowLinesegs: () => {},
+  };
+  alignFormTop(doc, { bodyStart: 2, columns: 2 });
+  assert.deepEqual(touched, [], 'nothing in the header or inside the head table is moved');
+});
+
+test('raised-table repair leaves header tables alone', async () => {
+  const { anchorRaisedTables } = await import('../assets/exampool/sheet/typeset-model.js');
+  // 본문 문단 2·4에는 글자처럼 놓인 표가 있다. 머리말 표는 문단 3·4(머리말 안 번호)로 온다 — 본문 문단 3에는 표가 없어 엔진이 「표가 아닙니다」를 던진다.
+  class Doc {
+    pageCount() { return 1; }
+    getPageTextLayout() { return JSON.stringify({ runs: [{ text: '앞 글', x: 80, y: 300, w: 300, h: 15, secIdx: 0, paraIdx: 2 }] }); }
+    getPageControlLayout() { return JSON.stringify({ controls: [
+      { type: 'table', secIdx: 0, paraIdx: 3, controlIdx: 0, x: 68, y: 90, w: 800, h: 30, stableIndex: [0, 0, 0], headerFooter: HF },
+      { type: 'table', secIdx: 0, paraIdx: 4, controlIdx: 0, x: 68, y: 60, w: 800, h: 20, stableIndex: [0, 0, 0], headerFooter: HF },
+      { type: 'table', secIdx: 0, paraIdx: 2, controlIdx: 0, x: 80, y: 330, w: 300, h: 40, stableIndex: [0, 2, 0] },
+    ] }); }
+    getTableProperties(s, p, c) { if (c !== 0 || ![2, 4].includes(p)) throw NOT_TABLE; return JSON.stringify({ treatAsChar: true }); }
+    free() {}
+  }
+  const bytes = new Uint8Array([1, 2, 3]);
+  const CFB = { read() { throw new Error('should not rewrite the file'); } };
+  assert.equal(anchorRaisedTables(bytes, CFB, Doc), bytes);
+});
+
+test('table overlap spacing skips header tables', async () => {
+  const { spaceTableOverlaps } = await import('../assets/exampool/sheet/typeset-model.js');
+  const applied = [];
+  const doc = {
+    pageCount: () => 1,
+    getPageTextLayout: () => JSON.stringify({ runs: [{ text: '본문 첫 줄', x: 80, y: 85, w: 300, h: 15, fontSize: 13, secIdx: 0, paraIdx: 0 }] }),
+    getPageControlLayout: () => JSON.stringify({ controls: [{ type: 'table', secIdx: 0, paraIdx: 1, controlIdx: 0, x: 68, y: 90, w: 800, h: 30, headerFooter: HF }] }),
+    getTableProperties: () => JSON.stringify({ treatAsChar: true }),
+    getParaPropertiesAt: () => JSON.stringify({ spacingBefore: 0 }),
+    applyParaFormat: (...a) => applied.push(a),
+    reflowLinesegs: () => {},
+  };
+  assert.equal(spaceTableOverlaps(doc), 0);
+  assert.deepEqual(applied, []);
+});
+
+test('question boxes and next-page marks do not count header controls', async () => {
+  const { itemBoxes, stripHits, placeNextMarks } = await import('../assets/exampool/sheet/exam-build.js');
+  const header = { type: 'table', secIdx: 0, paraIdx: 3, controlIdx: 0, x: 500, y: 60, w: 300, h: 30, headerFooter: HF };
+  const footer = { type: 'table', secIdx: 0, paraIdx: 3, controlIdx: 0, x: 700, y: 1320, w: 39, h: 20, headerFooter: { kind: 'footer', outerParaIdx: 0, outerControlIdx: 4 } };
+  const doc = {
+    pageCount: () => 2,
+    getPageDef: () => JSON.stringify({ width: 72852, height: 103180, marginLeft: 4820, marginRight: 4820 }),
+    getParagraphCount: () => 10,
+    getPageTextLayout: p => JSON.stringify({ runs: p ? [] : [{ text: '1. 문항', x: 80, y: 300, w: 300, h: 15, secIdx: 0, paraIdx: 3 }] }),
+    getPageControlLayout: () => JSON.stringify({ controls: [header, footer] }),
+  };
+  const ranges = new Map([['q1', [3, 5]]]);
+  const boxes = itemBoxes(doc, ranges, 2);
+  assert.deepEqual([...boxes.get('q1').keys()], [0], 'only the body text line makes a piece (no header piece on page 2 or in the right column)');
+  assert.equal(boxes.get('q1').get(0).top, 300);
+  assert.equal(stripHits(doc, ranges, 1200, 486).size, 0, 'a footer table is not a question reaching the mark strip');
+  const imported = [];
+  const markDoc = { ...doc, getParagraphCount: () => 10, importParagraphBlock: (_s, json) => { imported.push(JSON.parse(json).request.insertBefore); return JSON.stringify({ ok: false }); } };
+  placeNextMarks(markDoc, { source: {}, para: 0 }, 2, ranges);
+  assert.deepEqual(imported, [4], 'the mark goes after the body paragraph, not after a header control on the next page');
+});

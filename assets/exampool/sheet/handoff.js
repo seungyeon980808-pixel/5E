@@ -179,7 +179,7 @@ export function wrapHangingText(value,width,prefix,measure,condense=null){
   }
   return lines.join('\n');
 }
-// 좁은 단의 글 옆 그림(11-01 대왕중 A4 11pt, 사용자: 「실제 기출이랑 비슷하게」): 그림은 원본처럼 글 옆에 두되, 옆에 남는 글이 한 줄
+// 좁은 단의 글 옆 그림(11-01 중학교 원안지 A4 11pt, 사용자: 「실제 기출이랑 비슷하게」): 그림은 원본처럼 글 옆에 두되, 옆에 남는 글이 한 줄
 // BESIDE_MIN_CHARS 글자보다 좁으면 그림을 BESIDE_SHRINK배까지 줄여 글 자리를 만든다. 그래도 안 되면 그때만 글 아래 가운데로 쌓는다.
 // (옆 글이 한 줄 10자 남짓이면 글자 사이가 벌어지고 글이 그림보다 한참 길게 내려갔다.) 표·그림 묶음은 옆에 띄우면 번호 위로 올라가 쌓는다. 수능 틀은 원본 그대로.
 const BESIDE_MIN_CHARS=12,BESIDE_SHRINK=.7,WIDE_FIGURE=.5;
@@ -199,7 +199,7 @@ export async function buildQuestionHtml(value,prepareFigure=async f=>f,width=540
   // 본문 글자 크기(pt): 틀 값. 수능 B4 틀은 원본 PDF 그대로 11.5pt(10-25 실측 — 11pt로 찍어 글자가 원본보다 6% 좁았다).
   const FS=L.textSize||11;
   // 글자 폭 재기(장평 + 자간)도 틀 값으로.
-  // 학교 양식은 2% 넉넉히 잰다(11-01 밤샘 대왕중 화학Ⅰ 24-9월 16번: 긴 수식 뒤 「이다.」가 칸 오른쪽 여백을 6px 넘음 — 잰 폭과 엔진 폭 차이). 수능 틀은 그대로.
+  // 학교 양식은 2% 넉넉히 잰다(11-01 밤샘 중학교 원안지 화학Ⅰ 24-9월 16번: 긴 수식 뒤 「이다.」가 칸 오른쪽 여백을 6px 넘음 — 잰 폭과 엔진 폭 차이). 수능 틀은 그대로.
   const SCHOOL_TEXT_PAD=1.02;
   if(measureText)measureText.factor=(L.ratio+L.spacing)/100*(String(standard.id).split('@')[0]===KICE_STANDARD.id?1:SCHOOL_TEXT_PAD);
   const kiceFrame=String(standard.id).split('@')[0]===KICE_STANDARD.id,besideNeed=BESIDE_MIN_CHARS*FS*4/3*(L.ratio+L.spacing)/100;

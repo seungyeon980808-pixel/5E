@@ -54,6 +54,8 @@ const SKELETON={skeleton:true,ghostFigure};
 // 문서 첫 문단은 구역 정보를 품는 자리라 시험지로 옮길 때 빠진다(native-transfer sourceStart:1). 높이가 거의 없는 빈 문단으로 둔다.
 const LEAD='<p style="margin:0;font-size:1pt;line-height:100%"> </p>';
 const normalized=text=>String(text).replace(/\s+/g,' ').trim();
+// 빈 칸(발문·글·그림 자리)이 남은 문항은 조판하지 않는다 — 기본 틀·학교 양식이 같은 말로 막는다.
+export const blankSlotError=value=>Error(`${value.number}번 문항에 비어 있는 칸이 있어 조판을 만들 수 없습니다. 채우거나 구성에서 지우세요.`);
 export function createTypesetter({host,status,paper,columns,save,download,onSave,onPlacement,onTextEdit,onDiverge,onSlot,standardOf=()=>KICE_STANDARD,standardsOf=()=>[],onGap,onStandard,onSetting}){
   let autoTimer=0,autoTries=0;
   // 조판 자동 저장(10-23 A2): 고친 뒤 1.5초 쉬면 저장하고, 새로 만든 조판은 바로 저장한다. 「조판 저장」 단추는 없앴다. 실패할 때만 알린다.
@@ -457,6 +459,8 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
       const fstd=formStandardOf(form);
       if(fstd){rewidth=new Map();
         for(const x of examPlan(data,examSet).items){if(std(x.q).id===fstd.id&&x.q.typeset?.verified&&x.q.typeset?.profile?.paper===fstd.paper.size){const saved=fromBase64(x.q.typeset.bytes),one=onePage(Document,saved,x.q.typeset.profile);if(one!==saved)rewidth.set(x.id,{bytes:one,height:Number.isFinite(x.q.typeset.metrics?.usedHeightMm)?x.q.typeset.metrics.usedHeightMm:60});continue;}
+          // 1.7.3: 빈 칸 문항은 학교 양식에서도 막는다(기본 틀의 autoTypeset과 같은 말). 안 막으면 회색 틀 글이 시험지에 그대로 묶였다.
+          if(skeletonKey(x.q))throw blankSlotError(x.q);
           await pause();let e=await sheetEntry(Document,x.q,fstd.paper.size,fstd);
           // 보낼 때는 저장 조판과 같은 기준으로 검사한다(10-30): 학교 틀로 새로 조판한 문항이 넘치면 그 문항을 학교 틀로 열어 고치게 한다.
           // 그 전에 스스로 고쳐 본다(11-01 밤샘 「조판 스트레스 0」): 좁은 단(B5·3단·1단 학습지)에서 표 칸 글이 넘치면 표를 단 폭 가득 넓혀 다시 조판한다.
@@ -478,7 +482,7 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
       if(form)bytes=await applyLiftTallEquations(bytes,JSZip,Document);
       if(form)bytes=anchorRaisedTables(bytes,XLSX.CFB,Document);
       // 학교 양식 최종 검사(10-31): 보낼 파일을 다시 열어 글 겹침·칸 넘침이 있으면 깨진 시험지를 내보내지 않는다(양식 머리 표처럼 쪽 너비인 양식 자체 표는 빼고).
-      if(form){const check=new Document(bytes);try{const head=structure?.firstQuestion??form.structure?.firstQuestion??0,issue=nativeLayoutIssues(check).find(i=>!/단 너비나 인쇄 영역/.test(i.reason)&&!(Number.isInteger(i.para)&&i.para<head)&&!i.withinBorder&&!i.graze);/*학교 양식 자체 머리 부분(배점·안내 상자 글)은 우리가 만든 글이 아니라 검사에서 뺀다(11-01 대왕중 원안지 양식).*/
+      if(form){const check=new Document(bytes);try{const head=structure?.firstQuestion??form.structure?.firstQuestion??0,issue=nativeLayoutIssues(check).find(i=>!/단 너비나 인쇄 영역/.test(i.reason)&&!(Number.isInteger(i.para)&&i.para<head)&&!i.withinBorder&&!i.graze);/*학교 양식 자체 머리 부분(배점·안내 상자 글)은 우리가 만든 글이 아니라 검사에서 뺀다(11-01 중학교 원안지 양식).*/
         if(issue)throw Error(`시험지 ${issue.page}쪽에서 ${issue.reason}${issue.text?` (「${issue.text}」)`:''}. 배치·점검 화면에서 그 쪽을 확인하세요.`);}finally{check.free();}}
       return bytes;}finally{exam.free();}
   }
@@ -620,7 +624,7 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
         // 칸 안 글 줄의 paraIdx는 칸 안쪽 번호라 문항 범위와 맞지 않는다 — 맨 바깥 글 줄만.
         for(const r of parse(target.getPageTextLayout(i)).runs)if(!(r.cellPath||[]).length&&ok(r)&&filled(r))grow(owner(r),r);
         // 그림·표는 같은 문항이 그 단에 글 줄로 이미 자리를 잡았을 때만 넓힌다. 다른 표 안에 완전히 든 것은 엉뚱한 문단 번호일 수 있어 뺀다.
-        const ctl=parse(target.getPageControlLayout(i)).controls.filter(r=>ok(r)&&!(r.cellPath||[]).length),inside=(c,o)=>o!==c&&o.x<=c.x+.5&&o.y<=c.y+.5&&o.x+o.w>=c.x+c.w-.5&&o.y+o.h>=c.y+c.h-.5&&o.w*o.h>c.w*c.h;
+        const ctl=parse(target.getPageControlLayout(i)).controls.filter(r=>ok(r)&&!r.headerFooter&&!(r.cellPath||[]).length),inside=(c,o)=>o!==c&&o.x<=c.x+.5&&o.y<=c.y+.5&&o.x+o.w>=c.x+c.w-.5&&o.y+o.h>=c.y+c.h-.5&&o.w*o.h>c.w*c.h;
         for(const r of ctl){if(ctl.some(o=>inside(r,o)))continue;const box=found.get(owner(r)+'|'+colOf(r.x)),cx=r.x+r.w/2;if(!box||cx<box.x-4||cx>box.r+4)continue;grow(owner(r),r);}
         if(i)await step();
         const boxes=[...found].map(([key,b])=>({id:key.split('|')[0],...rel(b)})),focus=boxes.find(b=>b.id===focusId);
@@ -677,7 +681,7 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
   // 견본은 그림 없는 짧은 문항(한 쪽 한 단 안, 다른 문단과 겹치지 않음) 가운데 첫 것 — 없으면 첫 문항.
   function questionSample(d,structure){
     const starts=structure.questionParas||[],end=structure.tailStart>0?structure.tailStart:d.getParagraphCount(0),pd=parse(d.getPageDef(0)),pageH=pd.height/75;
-    const layouts=Array.from({length:d.pageCount()},(_,page)=>({page,marks:[...(parse(d.getPageTextLayout(page)).runs||[]),...(parse(d.getPageControlLayout(page)).controls||[])].filter(r=>!(r.cellPath||[]).length&&[r.x,r.y,r.w,r.h].every(Number.isFinite))}));
+    const layouts=Array.from({length:d.pageCount()},(_,page)=>({page,marks:[...(parse(d.getPageTextLayout(page)).runs||[]),...(parse(d.getPageControlLayout(page)).controls||[])].filter(r=>!r.headerFooter&&!(r.cellPath||[]).length&&[r.x,r.y,r.w,r.h].every(Number.isFinite))}));
     const region=(a,b)=>{const hit=layouts.map(l=>({page:l.page,mine:l.marks.filter(r=>r.paraIdx>=a&&r.paraIdx<b),others:l.marks.filter(r=>!(r.paraIdx>=a&&r.paraIdx<b))})).filter(l=>l.mine.length);if(hit.length!==1)return null;
       // 한글 「문단 번호」(1.)는 글 줄로 오지 않는다 — 왼쪽을 번호 자리(약 5mm)만큼 더 연다.
       const {page,mine,others}=hit[0],x=Math.min(...mine.map(r=>r.x))-22,y=Math.min(...mine.map(r=>r.y))-4,w=Math.max(...mine.map(r=>r.x+r.w))-x+4,h=Math.max(...mine.map(r=>r.y+r.h))-y+4;
@@ -716,7 +720,7 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
   // 지금 열린 문항이면 열린 한글 창 모양(교사가 다듬은 것)을 그대로 저장한다.
   async function autoTypeset(value){
     await ensure();
-    if(skeletonKey(value))throw Error(`${value.number}번 문항에 비어 있는 칸이 있어 조판을 만들 수 없습니다. 채우거나 구성에서 지우세요.`);
+    if(skeletonKey(value))throw blankSlotError(value);
     if(ready&&!loading&&q?.id===value.id&&contentKey(q)===contentKey(value)){const s=await snapshot()||await snapshot();if(s){dirty=false;userDirty=false;patchDirty=false;return s;}}
     const own={paper:value.paper||value.typeset?.profile?.paper||'B4',columns:2,...frameProfile(std(value))},Document=document().constructor;
     const {bytes:raw}=await generate(structuredClone(value),own,{quiet:true}),d=new Document(raw);

@@ -4,6 +4,7 @@
 import { PARTS, fieldHtml, groupsHtml, partChanged, fieldValue, setStandardPath } from './typeset-settings.js';
 import { KICE_STANDARD } from './typeset-standard.js';
 import { errorText } from './engine-error.js';
+import { currentId } from './builtin-ids.js';
 const getPath = (o, path) => path.split('.').reduce((v, k) => v?.[k], o);
 const E = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -30,7 +31,8 @@ export function frameList(forms = []) {
   return [['basic', BASE_FRAMES.basic], ['kice', BASE_FRAMES.kice], ...mine, ['sheet', BASE_FRAMES.sheet]];
 }
 // 시험지의 틀: exam.frame이 없으면 예전 시험지 — 학교 양식을 골랐으면 그 양식, 아니면 기본.
-export function frameKey(exam) { return exam?.frame === 'form' ? (exam.formId ? 'form:' + exam.formId : 'basic') : exam?.frame || (exam?.formId ? 'form:' + exam.formId : 'basic'); }
+// 옛 기본 양식 id(1.7.3 전)도 새 id 열쇠로.
+export function frameKey(exam) { const id = currentId(exam?.formId); return exam?.frame === 'form' ? (id ? 'form:' + id : 'basic') : exam?.frame || (id ? 'form:' + id : 'basic'); }
 export function frameOf(exam, forms) { const key = frameKey(exam), list = new Map(frameList(forms)); return { key, ...(list.get(key) || BASE_FRAMES.basic) }; }
 // 시험지 속성(목표): 없으면 틀 기본값. total·time이 null이면 「점검 안 함」.
 export function goalOf(exam, forms) {

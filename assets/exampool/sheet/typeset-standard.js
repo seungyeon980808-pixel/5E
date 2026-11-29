@@ -2,6 +2,7 @@
 // 문항 카드(내용)와 조판 모양을 나눈다. 내장 「수능 틀」은 고칠 수 없고 복제해서 쓴다. 학교 양식에서 만든 기준은 저장·내보내기·가져오기.
 // 단위: 간격·여백 mm, 글자 pt, 장평·자간·줄 간격 %. 비운 값은 수능 틀 값을 따른다(base).
 // 이 단계(8)는 조판 코드에 박혀 있던 값을 그대로 옮긴 것이라, 수능 틀로 만든 문서는 예전과 바이트까지 같다(tests/test-typeset-standard.mjs).
+import { findById } from './builtin-ids.js';
 export const STANDARD_FORMAT = '5e-typeset-standard';
 export const KICE_ID = 'kice';
 // px ↔ mm: 조판 HTML은 96dpi px로 쓴다. 0.01px로 맞춰 예전 정수 px 값이 그대로 나오게 한다.
@@ -93,7 +94,7 @@ export function importStandard(text) {
 // 문항에 쓸 기준: 문항 → 시험지 → 수능 틀 순서.
 export function standardFor(question, { exam = null, standards = [] } = {}) {
   const id = question?.standardId || exam?.standardId || KICE_ID;
-  return id === KICE_ID ? KICE_STANDARD : resolveStandard(standards.find(s => s.id === id) || null);
+  return id === KICE_ID ? KICE_STANDARD : resolveStandard(findById(standards, id) || null);
 }
 
 // 용지 맞춤(10-24 용지 원칙): A4 2단에 맞춘 기준(간격은 평가원 원본 × 0.768)을 B4·A3 문항에 쓸 때는

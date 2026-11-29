@@ -9,7 +9,7 @@ import { BlurReveal } from '../../../js/loading/blur-reveal.js?v=1.7.0-four-sess
 const NAMES = { items: '문항 조판', form: '학교 양식에 맞추기', place: '쪽에 배치하는 중', check: '걸친 문항 확인', fill: '단 아래 채우기', draw: '쪽 그리기' };
 const SHORT = { items: '문항 조판', form: '양식 맞추기', place: '1차 배치', check: '걸친 문항 확인', fill: '단 아래 채우기', draw: '쪽 그리기' };
 const ORDER = { form: ['items', 'form', 'place', 'check', 'fill', 'draw'], plain: ['items', 'place', 'draw'] };
-// 기록이 없을 때 단계별 어림(ms) — 대왕중 양식 32문항 실측 기준.
+// 기록이 없을 때 단계별 어림(ms) — 중학교 원안지 양식 32문항 실측 기준.
 const GUESS = { form: { items: 500, form: 500, place: 1700, check: 1600, fill: 450, draw: 500 }, plain: { items: 500, place: 900, draw: 400 } };
 const TIME_KEY = kind => `5e.sheet.stageMs.${kind}`;
 const SNAP_KEY = id => `5e.sheet.snap2.${id}`, SNAP_LIST = '5e.sheet.snap2.list', SNAP_KEEP = 6; // 쪽 칸 크기 사진은 커서(시험지마다 ~180KB) 최근 6개만

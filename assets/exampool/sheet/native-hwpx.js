@@ -42,7 +42,7 @@ export function exportLayoutHwpx(document,CFB){
       else{const p={start:match.index,body:match.index+match[0].length,depth:stack.length};paragraphs.push(p);stack.push(p);}
     }
     if(stack.length)throw Error('수식 문단의 저장 배치를 확인하지 못했습니다. 문항 조판을 다시 여세요.');
-    // 학교 양식에 한글 문단 수가 XML과 바이너리에서 다른 개체(11-01 대왕중 원안지 양식 — 글상자·머리말 등)가 있으면 짝을 맞출 수 없다 —
+    // 학교 양식에 한글 문단 수가 XML과 바이너리에서 다른 개체(11-01 중학교 원안지 양식 — 글상자·머리말 등)가 있으면 짝을 맞출 수 없다 —
     // 이 구역은 줄 배치 손질을 건너뛰고 엔진 배치 그대로 둔다(내보내기를 통째로 멈추지 않는다). 마지막 겹침 검사는 그대로 거친다.
     // 그때는 맨 바깥 본문 문단끼리만 차례로 짝지어 손질한다(수가 같을 때) — 다 건너뛰면 어울림 그림 문단의 줄 배치가 빠져 그림 옆 글이 찌그러졌다(11-02 밤샘).
     let pick=null;

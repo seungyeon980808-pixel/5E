@@ -676,6 +676,12 @@
       "path": "tests/test-ai-clipboard-ownership.cjs"
     },
     {
+      "path": "tests/test-clipboard-thumb-url.mjs",
+      "findingIds": [
+        "CLIPBOARD-THUMB-URL-1129"
+      ]
+    },
+    {
       "path": "tests/test-smoke-gate-contract.cjs",
       "findingIds": [
         "TPK-005"
@@ -827,6 +833,12 @@
       "path": "tests/test-form-header-controls.mjs",
       "findingIds": [
         "SCHOOL-FORM-HEADER-CONTROLS"
+      ]
+    },
+    {
+      "path": "tests/test-builtin-form-ids.mjs",
+      "findingIds": [
+        "BUILTIN-FORM-NEUTRAL-IDS"
       ]
     },
     {

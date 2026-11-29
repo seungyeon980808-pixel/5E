@@ -18,7 +18,9 @@ for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!proc
   await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b=>b.click());const frame=await page.waitForSelector('#exampool-sheet-workspace iframe'),sheet=await frame.contentFrame();
   await sheet.waitForSelector('.side [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중');
   const qs=[question(1),question(2)];
-  await sheet.setInputFiles('#excel-file',{name:'form.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:examples.format,questions:qs,documents:[]}))});
+  // 1.7.3: 발문이 빈 문항(빈 칸) — 학교 양식으로 묶을 때도 기본 틀처럼 막는지 마지막에 본다.
+  const gap=question(3);gap.ask='';
+  await sheet.setInputFiles('#excel-file',{name:'form.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:examples.format,questions:[...qs,gap],documents:[]}))});
   await sheet.waitForSelector('#import-dialog[open]');await sheet.evaluate(()=>{const u=document.querySelector('input[name="import-mode"][value="update"]');if(u)u.checked=true;});await sheet.click('#apply-import');
   const open=async q=>{await sheet.evaluate(()=>{if(document.querySelector('.shell-body.nav-off'))document.querySelector('#toggle-nav')?.click();});await sheet.evaluate(()=>document.querySelector('.side [data-pool="drafting"]')?.click()); /* 11-15: 카드는 「작업 중」 문항 목록에서 연다 — 열린 카드 위 번호 탭은 없어짐 */ await sheet.waitForFunction(id=>[...document.querySelectorAll(`[data-cv-open="${id}"],[data-open-card="${id}"]`)].some(n=>n.getClientRects().length),q.id);
     await sheet.evaluate(id=>[...document.querySelectorAll(`[data-cv-open="${id}"],[data-open-card="${id}"]`)].find(n=>n.getClientRects().length).click(),q.id);
@@ -59,6 +61,12 @@ for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!proc
   assert.doesNotMatch(check.all,/예시 문항입니다|둘째 예시 문항/,'the sample questions are cleared');
   assert.match(check.all,new RegExp(qs[0].ask.slice(0,8).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')),'our questions are inserted');
   assert.ok(Math.abs(check.width-Math.round(257*7200/25.4))<5,'the school paper (B4) stays');
+  // 빈 칸 문항을 넣고 다시 내려받으면 기본 틀과 같은 말로 막고 파일을 만들지 않는다.
+  await h.pickIntoExam(sheet,[gap.id]);let again=false;page.on('download',()=>{again=true;});
+  await sheet.click('[data-exam-more]');await sheet.click('.pv-more [data-exam-act="download"]');
+  await sheet.waitForFunction(()=>/3번 문항에 비어 있는 칸이 있어 조판을 만들 수 없습니다/.test(document.querySelector('#status').textContent),null,{timeout:90000});
+  assert.match(await sheet.locator('#status').textContent(),/3번 문항을 조판하지 못해 시험지를 만들지 않았습니다/,'the blank slot blocks the school-form build');
+  assert.equal(again,false,'no file is made with a blank slot');
   assert.deepEqual(errors,[]);
  });
 });

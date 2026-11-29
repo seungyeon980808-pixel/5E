@@ -405,7 +405,7 @@ export async function applyLiftTallEquations(bytes,JSZip,Document){
   return changed?zip.generateAsync({type:'uint8array',compression:'DEFLATE'}):bytes;
 }
 // 학교 양식(11-02, OmO): 표만 든 문단(선지 표 등)에 줄 정보가 없으면 rhwp가 어떤 양식(원안지 r01)에서 그 표를 앞 글보다 위에 놓아 본문과 겹쳤다
-// (진단 _work/eqfix/r01dbg-diagnosis.md — 그 문단에 줄 정보 하나를 주면 제자리로 간다). 모든 표 문단에 주면 대왕중 양식이 깨지므로(겹침 36건),
+// (진단 _work/eqfix/r01dbg-diagnosis.md — 그 문단에 줄 정보 하나를 주면 제자리로 간다). 모든 표 문단에 주면 중학교 원안지 양식이 깨지므로(겹침 36건),
 // 앞 문단 글보다 위로 올라간 글자처럼 취급한 표의 문단에만 준다. exportLayoutHwpx가 표 문단 줄 정보를 지우므로 그 뒤에 건다. 끝까지 안 고쳐지면 원래 파일 그대로.
 export function anchorRaisedTables(bytes,CFB,Document){return anchorRaised(bytes,CFB,Document,false).bytes;}
 // 11-03: 고칠 표가 없으면(대부분) 확인하느라 연 문서를 그대로 돌려준다 — 부르는 쪽이 같은 바이트를 또 열지 않게(settle마다 한 번씩 줄어듦).
@@ -417,10 +417,11 @@ function anchorRaised(bytes,CFB,Document,keep){
       for(const t of controls){
         // 11-28: 칸 안 표를 엔진이 칸 경로 없이(stableIndex가 3보다 긴 것) 알려 줄 때가 있다 — 그 문단 번호는 칸 안 번호라 본문 문단으로 보면
         // 엉뚱한 문단을 「올라간 표」로 잡고, 고쳐도 끝까지 남아 고친 것을 통째로 버렸다(학교 원안지 1번 〈보기〉가 표 위에 겹친 채 남음). 본문 표만 본다.
-        if(t.type!=='table'||(t.cellPath||[]).length||(t.stableIndex&&t.stableIndex.length!==3)||runs.some(r=>r.secIdx===t.secIdx&&r.paraIdx===t.paraIdx))continue;
+        // 1.7.3: 머리말·꼬리말 표도 뺀다(문단 번호가 머리말 안 번호 — 본문 같은 번호 표를 고쳤다).
+        if(t.type!=='table'||t.headerFooter||(t.cellPath||[]).length||(t.stableIndex&&t.stableIndex.length!==3)||runs.some(r=>r.secIdx===t.secIdx&&r.paraIdx===t.paraIdx))continue;
         const prev=runs.filter(r=>r.secIdx===t.secIdx&&r.paraIdx===t.paraIdx-1&&r.x<t.x+t.w&&r.x+r.w>t.x);
         // 11-03 OmO: 앞 문단이 글 없는 inline 표(〈보기〉 표)면 비교할 글줄이 없어 그 뒤 선지 표가 위로 올라간 것을 놓쳤다 — 같은 단의 직전 inline 표도 비교 대상에.
-        for(const before of controls.filter(c=>c.type==='table'&&c.stableIndex?.length===3&&c.secIdx===t.secIdx&&c.paraIdx===t.paraIdx-1&&c.x<t.x+t.w&&c.x+c.w>t.x)){
+        for(const before of controls.filter(c=>c.type==='table'&&!c.headerFooter&&c.stableIndex?.length===3&&c.secIdx===t.secIdx&&c.paraIdx===t.paraIdx-1&&c.x<t.x+t.w&&c.x+c.w>t.x)){
           if(JSON.parse(d.getTableProperties(before.secIdx,before.paraIdx,before.controlIdx)).treatAsChar===true)prev.push(before);
         }
         if(!prev.length)continue;
@@ -514,7 +515,7 @@ export function growCellsToContent(document){
   if(need.size)document.reflowLinesegs();
   return need.size;
 }
-// 글자처럼 놓인 본문 표·그림이 앞 문단 마지막 줄에 올라탄 것(11-01 대왕중 2번 표: 앞 줄 낡은 줄 자리로 4px 겹침)을 그 표·그림 문단 위 간격으로 띄운다.
+// 글자처럼 놓인 본문 표·그림이 앞 문단 마지막 줄에 올라탄 것(11-01 중학교 원안지 2번 표: 앞 줄 낡은 줄 자리로 4px 겹침)을 그 표·그림 문단 위 간격으로 띄운다.
 // 다시 열어 줄 자리가 새로 잡힌 문서(시험지 묶기)에서만 부른다 — 문항 조판 중에는 표 자리가 옛 자리라 잘못 잡았다. 떠 있는 표·그림(글 옆 자료)은 글과 겹쳐 놓는 것이 정상이라 뺀다.
 // 예전(10-31~11-01)에는 수식이 아랫줄·윗줄과 겹치면 문단 간격·줄 간격도 넓혔으나, 원인(수식 바로 뒤에서 줄이 바뀌면 엔진이 줄 높이에 수식을 넣지 않음)을
 // handoff의 수식 뒤 1pt 연결 문자로 고친 뒤 뺐다(11-02): 611문항 중 93문항을 띄워 문항 높이가 모두 655mm 늘었고, 같은 띄우기가 쌓여 한 문항이 55mm → 231mm가 되기도 했다.
@@ -522,7 +523,7 @@ export function spaceTableOverlaps(document){
   const J=JSON.stringify,need=new Map();
   for(let page=0;page<document.pageCount();page++){
     const runs=(JSON.parse(document.getPageTextLayout(page)).runs||[]).filter(r=>r.text.trim());
-    for(const c of (JSON.parse(document.getPageControlLayout(page)).controls||[]).filter(c=>(c.type==='table'||c.type==='image')&&!(c.cellPath||[]).length)){
+    for(const c of (JSON.parse(document.getPageControlLayout(page)).controls||[]).filter(c=>(c.type==='table'||c.type==='image')&&!c.headerFooter&&!(c.cellPath||[]).length)){
       let tac=false;try{tac=!!JSON.parse(c.type==='table'?document.getTableProperties(c.secIdx,c.paraIdx,c.controlIdx):document.getPictureProperties(c.secIdx,c.paraIdx,c.controlIdx)).treatAsChar;}catch{}
       if(!tac)continue;
       for(const r of runs){

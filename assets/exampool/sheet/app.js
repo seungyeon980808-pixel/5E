@@ -14,7 +14,7 @@ import {newExam,examById,examOf,libraryQuestions,addToExam,removeFromExam,moveIn
 import {applyTextEdit} from './text-sync.js';
 import {loadImage} from './image-load.js';
 import {exportExcel,importExcel,keepAppOnly} from './excel.js';
-import {handoffQuestion} from './handoff.js';
+import {handoffQuestion,skeletonKey} from './handoff.js';
 import {forHancom} from './hancom-file.js';
 import {createSheetGrid} from './grid.js';
 import {applyGridValues,columnName} from './grid-model.js';
@@ -31,6 +31,7 @@ import {createIdeaBoard,renderIdeasList,newBoard,nextBoardTitle,boardMeta,ideaIc
 import {qIcon,questionState,progressOf} from './status-icons.js';
 import {renderParts,applyPartChange,movePart} from './parts-view.js';
 import {loadStandards} from './standards-data.js';
+import {findById,migrateForms,migrateStandards} from './builtin-ids.js';
 let grid=null,future=[];
 let handoffRequest=null;
 import {createPdfRuntimeLoader} from '../../../js/pdf-library/runtime-loader.js?v=1.7.0-four-session-integration';
@@ -152,10 +153,10 @@ async function saveTypesetStandards(list){typesetStandards=list.filter(s=>s.id!=
 async function boot(){try{
   database=await new Promise((resolve,reject)=>{const r=indexedDB.open(CHANNEL+(demo?'5e-exampool-structure-demo':'5e-exampool-structure'),2);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('state'))r.result.createObjectStore('state');if(!r.result.objectStoreNames.contains('backups'))r.result.createObjectStore('backups');};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('다른 문항 창을 닫고 다시 열어주세요.'));});
   // 조판 기준 목록(10-22): 새 저장소를 만들면 DB 판을 올려야 하고 열린 다른 창이 막히므로, 같은 state 저장소의 'typesetStandards' 칸에 둔다.
-  try{typesetStandards=(await new Promise((resolve,reject)=>{const r=database.transaction('state').objectStore('state').get('typesetStandards');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);})||[]).filter(s=>{try{return validateStandard(s);}catch{return false;}});}catch{typesetStandards=[];}
+  try{typesetStandards=(await new Promise((resolve,reject)=>{const r=database.transaction('state').objectStore('state').get('typesetStandards');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);})||[]).filter(s=>{try{return validateStandard(s);}catch{return false;}});typesetStandards=migrateStandards(typesetStandards);}catch{typesetStandards=[];}
   // 저장소 계속 보관 요청(10-22): 브라우저가 오래 안 쓴 사이트 자료(문항·양식)를 지우지 않게. 거절돼도 그대로 쓴다.
   try{navigator.storage?.persist?.().catch(()=>{});}catch{}
-  try{typesetForms=(await new Promise((resolve,reject)=>{const r=database.transaction('state').objectStore('state').get('typesetForms');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);})||[]).filter(f=>f&&f.id&&f.bytes);}catch{typesetForms=[];}
+  try{typesetForms=(await new Promise((resolve,reject)=>{const r=database.transaction('state').objectStore('state').get('typesetForms');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);})||[]).filter(f=>f&&f.id&&f.bytes);typesetForms=migrateForms(typesetForms);}catch{typesetForms=[];}
   let raw=await new Promise((resolve,reject)=>{const r=database.transaction('state').objectStore('state').get('draft');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);}),copied=false;
   if(!raw&&!demo){
     const available=await indexedDB.databases?.()||[];
@@ -974,7 +975,7 @@ function makeTypesetter(){return createTypesetter({standardOf:typesetStandardOf,
 // 시험지 HWPX: 문항 조판 문서를 모은다. 한글 엔진은 조판 창과 같은 것을 쓴다.
 // fill 거짓: 5E_hwp·한글에서 고칠 파일 — 단 아래 채우기 간격을 넣지 않는다(고치면 뒤 단이 무너지던 문제, 11-15). 인쇄는 채움.
 async function buildExamBytes(exam,{order=null,fill=false}={}){typesetter ||= makeTypesetter();
-  const form=exam.formId?typesetForms.find(f=>f.id===exam.formId):null;if(exam.formId&&!form)throw Error('이 시험지에 고른 양식을 찾지 못했습니다. 시험지 화면에서 양식을 다시 고르세요.');
+  const form=exam.formId?findById(typesetForms,exam.formId):null;if(exam.formId&&!form)throw Error('이 시험지에 고른 양식을 찾지 못했습니다. 시험지 화면에서 양식을 다시 고르세요.');
   if(!form)return typesetter.buildExam(data,exam,{order,fill});
   let password='';for(;;){try{return await typesetter.buildExam(data,exam,{form,password,order,fill});}catch(error){if(!error.needsPassword)throw error;password=await askPassword(error.message);if(password===null)throw Error('양식 암호를 넣지 않아 시험지를 만들지 않았습니다.');}finally{password='';}}}
 // Serialize loads and saves. Fast column clicks keep the last request without
@@ -1148,8 +1149,9 @@ async function previewFormSample({draft,standard,keep}){typesetter||=makeTypeset
   return typesetter.examPagesSvg(bytes);}
 // 11-15(사용자): 기본 학교 원안지 양식 3개 — 처음 쓸 때 한 번 앱 안 파일(assets/exampool/forms)을 읽어 이 기기 양식 목록에 등록한다(같은 ID면 그대로).
 const BUILTIN_VER=2;// 11-15: 양식 읽는 규칙이 바뀌면 올린다 — 이미 등록한 기본 양식을 다시 읽는다(고등학교 원안지 2: 개요 번호 문항).
-// 1.7.1: 공개 저장소라 양식 속 학교 이름은 ○로 바꿨다(글자 수·모양 그대로). id는 이미 등록한 기기와 맞추려고 그대로 둔다.
-const BUILTIN_FORMS=[{id:'form_builtin_daewang',std:'std_builtin_daewang',name:'중학교 원안지(A4)',file:'middle-a4.hwpx'},{id:'form_builtin_haesong',std:'std_builtin_haesong',name:'고등학교 원안지(B4)',file:'high-b4.hwpx'},{id:'form_builtin_yukmingwan',std:'std_builtin_yukmingwan',name:'고등학교 원안지 2(B4)',file:'high-b4-2.hwp'}];
+// 1.7.1: 공개 저장소라 양식 속 학교 이름은 ○로 바꿨다(글자 수·모양 그대로).
+// 1.7.3: id에서도 학교 이름을 뺐다 — 옛 id는 builtin-ids.js가 읽을 때 새 id로 바꾼다.
+const BUILTIN_FORMS=[{id:'form_builtin_middle_a4',std:'std_builtin_middle_a4',name:'중학교 원안지(A4)',file:'middle-a4.hwpx'},{id:'form_builtin_high_b4',std:'std_builtin_high_b4',name:'고등학교 원안지(B4)',file:'high-b4.hwpx'},{id:'form_builtin_high_b4_2',std:'std_builtin_high_b4_2',name:'고등학교 원안지 2(B4)',file:'high-b4-2.hwp'}];
 let builtinForms=null;
 function ensureBuiltinForms(){return builtinForms||=(async()=>{let added=0;
   for(const b of BUILTIN_FORMS){if(typesetForms.some(f=>f.id===b.id&&f.builtinVer===BUILTIN_VER))continue;
@@ -1173,7 +1175,7 @@ function registerForm(onSaved,kind){openRegister({kind,status:(m,err)=>status(m,
   onSaved(id);}});}
 // 「틀 바꾸기」(10-24 결정 2): 틀만 바꾸고 핵심 목표(문항 수 · 총점 · 시간 · 과목 · 범위 · 규칙)는 그대로 둔다.
 function changeFrame(exam,key){const g=goalOf(exam,typesetForms);applyFrame(exam,key,typesetForms);exam.goal={...exam.goal,subject:g.subject,range:g.range,nObj:g.nObj,nEssay:g.nEssay,total:g.total,time:g.time,points:g.points,diff:g.diff,rule:g.rule,edited:g.edited};exam.updatedAt=new Date().toISOString();}
-async function framePicker(exam){if(BUILTIN_FORMS.some(b=>!typesetForms.some(f=>f.id===b.id&&f.builtinVer===BUILTIN_VER))){status('기본 학교 양식을 준비하는 중…');await ensureBuiltinForms();status('기본 학교 양식(대왕중·해송고·육민관고)을 쓸 수 있습니다.');}openFramePicker({forms:()=>typesetForms,current:frameKey(exam),
+async function framePicker(exam){if(BUILTIN_FORMS.some(b=>!typesetForms.some(f=>f.id===b.id&&f.builtinVer===BUILTIN_VER))){status('기본 학교 양식을 준비하는 중…');await ensureBuiltinForms();status('기본 학교 양식(중학교 A4 · 고등학교 B4 2개)을 쓸 수 있습니다.');}openFramePicker({forms:()=>typesetForms,current:frameKey(exam),
   pick:key=>{mutate(()=>changeFrame(exam,key));status(`틀을 「${frameOf(exam,typesetForms).name}」(으)로 바꿨습니다 — 핵심 목표는 그대로입니다.`);},
   register:()=>registerForm(id=>{mutate(()=>changeFrame(exam,'form:'+id));status('내 틀을 등록하고 이 시험지에 썼습니다 — 이 브라우저에 저장했습니다.');})});}
 // 「새 시험지」 창(10-24 시안 17 안 A): 이름 · 틀 · 핵심 목표 → 「만들기」 → 바로 문항 고르기.
@@ -1336,7 +1338,7 @@ async function fillExamSheet(exam){const n=document.querySelector('#exam-sheet')
   const seq=++examSheetSeq;
   typesetter||=makeTypesetter();let view;
   // 학교 양식을 고른 시험지(10-29): 쪽을 그 양식 위에 묶은 모양 그대로 그린다(암호 걸린 양식은 보낼 때만 열 수 있어 5E 기본 쪽으로).
-  const form=exam.formId?typesetForms.find(f=>f.id===exam.formId&&!f.encrypted):null;
+  const form=exam.formId?findById(typesetForms.filter(f=>!f.encrypted),exam.formId):null;
   const busy=sheetBusy(n,{fromPage,kind:form?'form':'plain',examId:exam.id});
   try{view=await typesetter.pageSheets(data,exam,examPick||exam.items[0],{form,alive:()=>seq===examSheetSeq&&n.isConnected,progress:p=>{if(seq===examSheetSeq)busy.update(p);}});}catch(e){busy.done(false);if(e.cancelled)return;if(seq===examSheetSeq&&n.isConnected)n.innerHTML=`<p class="pv-empty">쪽을 그리지 못했습니다: ${E(e?.message||String(e))}</p>`;return;}
   busy.done();if(seq!==examSheetSeq||!n.isConnected)return;rememberSheet(exam.id,view.pages);
@@ -1442,8 +1444,9 @@ async function sendExam(exam,options={}){
 async function sendExamNow(exam,{download:asFile=false,variant=false,print=false}={}){
   if(!exam.items.length){status('시험지에 문항을 넣은 뒤 보내세요.',true);return;}
   // 조판 자동 저장(10-23 A2): 조판이 없거나 낡은 문항은 여기서 새로 조판해 저장한다(교사가 「조판 저장」을 누를 일 없음).
-  {const {typesetMatches}=await import('./typeset-model.js?v=1014-compact-panel'),need=[],form=exam.formId?typesetForms.find(f=>f.id===exam.formId):null;typesetter||=makeTypesetter();
-    for(const id of exam.items){const q=data.questions.find(x=>x.id===id);if(q&&!(form&&typesetter.retypesForForm(q,form))&&!(q.typeset?.verified&&await typesetMatches(q.typeset,q)))need.push(q);}
+  {const {typesetMatches}=await import('./typeset-model.js?v=1014-compact-panel'),need=[],form=exam.formId?findById(typesetForms,exam.formId):null;typesetter||=makeTypesetter();
+    // 1.7.3: 빈 칸 문항은 학교 양식이어도 여기서 막는다(autoTypeset이 기본 틀과 같은 말로 알리고 카드를 연다).
+    for(const id of exam.items){const q=data.questions.find(x=>x.id===id);if(q&&(skeletonKey(q)||!(form&&typesetter.retypesForForm(q,form))&&!(q.typeset?.verified&&await typesetMatches(q.typeset,q))))need.push(q);}
     if(need.length){typesetter||=makeTypesetter();
       for(const [i,q] of need.entries()){status(`조판 만드는 중 ${i+1}/${need.length} · ${q.number}번`);sendProgress.step('typeset',`${q.number}번 조판 만드는 중 · ${i+1}/${need.length}`,i/need.length);
         await new Promise(r=>setTimeout(r,0));// 문항 사이 숨 쉴 틈 — 시간 숫자·안내가 문항마다 바뀐다

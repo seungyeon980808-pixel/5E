@@ -3,6 +3,7 @@
 // 열기: 확장자가 아니라 안쪽 바이트로 가른다 — .5e(sheet), 1.7.0 .exampool(시험지 파일·옛 ExamPool), 엑셀(.xlsx).
 //   그림(drawing)·한글 시험지(exam) .5e나 1.6.x 그림 JSON이면 {kind:'project'}를 돌려주어 맞는 프로그램으로 넘기게 한다.
 import {FORMAT,validate,fromLegacy,STORE_LIMIT_MB} from './model.js';
+import {findById,migrateRefs,migrateForms,migrateStandards} from './builtin-ids.js';
 import {buildFiveEProject,parseFiveEProject} from '../../../js/fivee-project.js?v=1.7.0-four-session-integration';
 import {isZip,unzipStore} from '../../../js/backup-zip.js?v=1.7.0-four-session-integration';
 import {MAX_PROJECT_FILE_BYTES} from '../../../js/project-file-policy.js?v=1.7.0-four-session-integration';
@@ -15,7 +16,7 @@ export const projectFileName=title=>`${String(title||'5E_exam').replace(/[\\/:*?
 // 시험지 하나(scope 'exam')를 담을 묶음: 그 시험지의 문항·참고 자료·학교 양식·조판 기준.
 export function examBundle(data,exam,{forms=[],standards=[]}={}){
   const qs=exam.items.map(id=>data.questions.find(q=>q.id===id)).filter(Boolean),docIds=new Set(qs.flatMap(q=>(q.references||[]).map(r=>r.documentId)));
-  const form=exam.formId?forms.find(f=>f.id===exam.formId):null,std=form?.standardId?standards.find(s=>s.id===form.standardId):null;
+  const form=exam.formId?findById(forms,exam.formId):null,std=form?.standardId?findById(standards,form.standardId):null;
   return {format:FORMAT,scope:'exam',questions:qs,documents:data.documents.filter(d=>docIds.has(d.id)),exams:[exam],...(form?{forms:[form]}:{}),...(std?{standards:[std]}:{})};
 }
 // 묶음 → .5e(Blob). forms의 bytes는 Uint8Array여야 한다(1.7.0 .exampool처럼 base64로 JSON 안에 넣지 않음).
@@ -32,9 +33,10 @@ function peekKind(bytes){
 }
 // 불러올 내용(pending): {questions,documents,exams,backedIds,warnings,forms:[{…,bytes}],standards,fileName}
 function fromSheetBundle(v){
+  migrateRefs(v);// 1.7.3: 옛 기본 양식 id → 새 id
   const pending={...validate(v),exams:Array.isArray(v.exams)?v.exams.map(e=>({...e,items:(e.items||[]).filter(id=>v.questions.some(q=>q.id===id))})):[],backedIds:v.questions.map(q=>q.id),warnings:[]};
-  pending.forms=Array.isArray(v.forms)?v.forms.filter(f=>f&&typeof f.id==='string'&&(f.bytes instanceof Uint8Array||typeof f.base64==='string')).map(({base64,...f})=>({...f,bytes:f.bytes instanceof Uint8Array?f.bytes:fromBase64(base64)})):[];
-  pending.standards=Array.isArray(v.standards)?v.standards.filter(x=>x&&typeof x.id==='string'):[];
+  pending.forms=Array.isArray(v.forms)?migrateForms(v.forms.filter(f=>f&&typeof f.id==='string'&&(f.bytes instanceof Uint8Array||typeof f.base64==='string')).map(({base64,...f})=>({...f,bytes:f.bytes instanceof Uint8Array?f.bytes:fromBase64(base64)}))):[];
+  pending.standards=Array.isArray(v.standards)?migrateStandards(v.standards.filter(x=>x&&typeof x.id==='string')):[];
   return pending;
 }
 async function fromLegacyPool(v){

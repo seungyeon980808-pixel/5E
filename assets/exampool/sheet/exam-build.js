@@ -1,6 +1,7 @@
 // 저장한 문항 조판(한 단 폭 문항 용지)을 2단 시험지 한 문서로 모은다(문항들이 모두 B4로 조판됐으면 B4, 아니면 A4).
 // 문항 용지의 본문 폭은 시험지 한 단과 같아서, 문단을 그대로 옮기면 줄바꿈이 유지된다. HTML로 다시 만들지 않는다.
 import {pageProfile,spaceTableOverlaps} from './typeset-model.js?v=1014-compact-panel';
+import {bodyControl,bodyPara} from './header-tables.js';
 import {openApprovedQuestion,nativeInsertOptions} from './native-transfer.js?v=1014-compact-panel';
 import {examPlan,paperMixMessage,paginateQuestions} from './exam-layout.js';
 
@@ -130,7 +131,8 @@ export function itemBoxes(doc,ranges,columns,skip=null,{blank=true}={}){
   const colOf=x=>Math.max(0,Math.min(columns-1,Math.floor((x+1-mL)/colW))),spans=[...ranges].map(([id,[a,b]])=>({id,a,b})),out=new Map();
   for(let page=0;page<doc.pageCount();page++){
     // 표 안에 든 표·그림이 칸 경로 없이 엉뚱한 문단 번호로 보고될 때가 있다(rhwp 0.8.7) → 다른 맨 바깥 표·그림 안에 완전히 들어가면 뺀다.
-    const ctl=(parse(doc.getPageControlLayout(page)).controls||[]).filter(c=>!(c.cellPath||[]).length&&[c.x,c.y,c.w,c.h].every(Number.isFinite)&&!skip?.(c));
+    // 1.7.3: 머리말·꼬리말 개체는 문항 자리가 아니다(문단 번호가 머리말 안 번호).
+    const ctl=(parse(doc.getPageControlLayout(page)).controls||[]).filter(c=>!c.headerFooter&&!(c.cellPath||[]).length&&[c.x,c.y,c.w,c.h].every(Number.isFinite)&&!skip?.(c));
     const inside=(c,o)=>o!==c&&o.x<=c.x+.5&&o.y<=c.y+.5&&o.x+o.w>=c.x+c.w-.5&&o.y+o.h>=c.y+c.h-.5&&o.w*o.h>c.w*c.h;
     // 빈 줄(문항 끝 빈 문단 등)도 센다(10-31): 빼고 재면 빈 줄만 다음 단으로 넘어가 그 뒤 단 나누기가 단 하나를 통째로 비웠다(5쪽).
     // blank 거짓(빈 시험지 걸침 검사, 예전 그대로): 보이는 글만 센다.
@@ -172,10 +174,10 @@ export function pinFormHead(doc,structure){
   for(const part of structure.parts||[]){if(part.kind!=='head'||part.para!==0)continue;
     try{const t=parse(doc.getTableProperties(0,part.para,part.ctrl));
       // 글자처럼 놓인 머리 표가 단보다 넓으면(11-01 밤샘 가짜 양식 f01: 2단 양식에 쪽 너비 제목 표를 글 속에 넣음) 옆 단 글과 겹친다 —
-      // 대왕중처럼 단 위에 떠서 글을 위아래로 밀어내는 표로 바꾼다(모양·크기는 그대로).
+      // 중학교 원안지처럼 단 위에 떠서 글을 위아래로 밀어내는 표로 바꾼다(모양·크기는 그대로).
       if(t.treatAsChar){const cols=parse(doc.getPageInfo(0)).columns||[];if(cols.length>1&&t.tableWidth/75>cols[0].width+2)doc.setTableProperties(0,part.para,part.ctrl,JSON.stringify({treatAsChar:false,textWrap:'TopAndBottom',vertRelTo:'Para',vertAlign:'Top',vertOffset:0,horzRelTo:'Column',horzAlign:'Left',horzOffset:0}));}}catch(e){console.warn('[5E_exam] 머리 표를 고치지 못함',part,e);}}
   // 단보다 넓은 떠 있는 양식 표(머리 표 · 제목 상자 · 결재란)는 쪽에 고정한다 — 문단에 붙어 있으면 엔진이 옆 단 글을 밀어내지 않아
-  // 오른쪽 단 첫 문항이 제목 상자 위에 그려졌다(11-01 밤샘 대왕중 원안지 양식). 지금 그려진 자리 그대로 두도록 쪽 기준 위치를 재서 맞춘다.
+  // 오른쪽 단 첫 문항이 제목 상자 위에 그려졌다(11-01 밤샘 중학교 원안지 양식). 지금 그려진 자리 그대로 두도록 쪽 기준 위치를 재서 맞춘다.
   const bodyStart=structure.firstQuestion>=0?structure.firstQuestion:1,cols=parse(doc.getPageInfo(0)).columns||[],colW=cols[0]?.width||Infinity;
   const look=()=>(parse(doc.getPageControlLayout(0)).controls||[]).filter(c=>c.type==='table'&&!c.headerFooter&&!(c.cellPath||[]).length&&c.paraIdx<bodyStart);
   const want=look().filter(c=>c.w>colW*1.5).map(c=>{let t;try{t=parse(doc.getTableProperties(0,c.paraIdx,c.controlIdx));}catch{return null;}return t.treatAsChar?null:{p:c.paraIdx,ci:c.controlIdx,y:c.y,off:Math.round(c.y*75)};}).filter(Boolean);
@@ -214,7 +216,7 @@ export function fillFormScore(doc,structure,questions){
     else if(/\d+\s*문항\s*[×xX*]\s*\d/.test(text)&&/=\s*\d/.test(text))next=formula(/서술/.test(text)?essay:objective.length?objective:questions);
     // 「= 합계」 없이 「4문항×4점 + 16문항×5.25점」만 적은 줄은 합계 없이 다시 쓴다(11-02 밤샘 가짜 양식).
     else if(/^\s*\d+\s*문항\s*[×xX*]\s*\d/.test(text))next=formula(/서술/.test(text)?essay:objective.length?objective:questions).replace(/\s*=\s*[\d.]+점$/,'');
-    // 다른 학교 표현(11-02 밤샘): 「선택형 20문항」「논술형 00문항」「(총100점 만점)」도 담은 문항으로 고친다(대왕중 원안지 양식 · 가짜 양식).
+    // 다른 학교 표현(11-02 밤샘): 「선택형 20문항」「논술형 00문항」「(총100점 만점)」도 담은 문항으로 고친다(중학교 원안지 양식 · 가짜 양식).
     else{const total=Math.round(questions.reduce((a,q)=>a+(Number(q.points)||0),0)*100)/100;
       next=next.replace(/((?:선택형|객관식)\s*:?\s*)\d+(\s*문항)/g,(m,a,b)=>a+objective.length+b).replace(/((?:서술형|논술형)\s*:?\s*)\d+(\s*문항)/g,(m,a,b)=>a+essay.length+b);
       if(!/=\s*\d/.test(text))next=next.replace(/(총\s*)\d+(?:\.\d+)?(\s*점)/,`$1${total}$2`);}
@@ -251,7 +253,7 @@ export function reserveNextMark(doc,source,markPara,columns=2){
 }
 // 쪽마다 그 쪽에서 끝나는 마지막 문단 뒤에 표시 문단을 붙인다(뒤 쪽부터 — 앞 쪽 문단 번호는 그대로). 늘어난 문단만큼 문항 범위를 민다.
 export function placeNextMarks(doc,mark,bodyStart,ranges){
-  const marks=(page,count)=>[...(parse(doc.getPageTextLayout(page)).runs||[]),...(parse(doc.getPageControlLayout(page)).controls||[])].filter(r=>!(r.cellPath||[]).length&&(r.secIdx??0)===0&&Number.isInteger(r.paraIdx)&&r.paraIdx>=bodyStart&&r.paraIdx<count);
+  const marks=(page,count)=>[...(parse(doc.getPageTextLayout(page)).runs||[]),...(parse(doc.getPageControlLayout(page)).controls||[])].filter(r=>!r.headerFooter&&!(r.cellPath||[]).length&&(r.secIdx??0)===0&&Number.isInteger(r.paraIdx)&&r.paraIdx>=bodyStart&&r.paraIdx<count);
   const pd=parse(doc.getPageDef(0)),mid=pd.width/75/2,count=doc.getParagraphCount(0),anchors=[],missing=[];
   // 표시 문단(1pt)은 그 쪽 왼쪽 단의 마지막 문단 뒤에 붙인다(10-31): 오른쪽 단 끝에 붙이면 단이 꽉 찼을 때 다음 쪽으로 밀려
   // 표시가 다음 쪽에 그려지고 그 뒤 문항이 꼬리말 위로 밀렸다(31번). 왼쪽 단에서 넘치면 같은 쪽 오른쪽 단으로 갈 뿐이다.
@@ -338,7 +340,7 @@ export function fixTableGaps(doc,ranges,{gap=8}={}){
 export function stripHits(doc,ranges,stripTop,mid){
   const spans=[...ranges].map(([id,[a,b]])=>({id,a,b})),out=new Set(),last=doc.pageCount()-1;
   for(let page=0;page<last;page++){
-    const items=[...(parse(doc.getPageTextLayout(page)).runs||[]).filter(r=>String(r.text||'').replace(/\u2060/g,'').trim()),...(parse(doc.getPageControlLayout(page)).controls||[])];
+    const items=[...(parse(doc.getPageTextLayout(page)).runs||[]).filter(r=>String(r.text||'').replace(/\u2060/g,'').trim()),...(parse(doc.getPageControlLayout(page)).controls||[]).filter(c=>!c.headerFooter)];
     for(const r of items){if((r.cellPath||[]).length||!Number.isFinite(r.y)||r.x<mid)continue;
       const bottom=r.y+(r.type?r.h:(r.fontSize||r.h));if(bottom<=stripTop)continue;
       const span=spans.find(x=>r.paraIdx>=x.a&&r.paraIdx<x.b);if(span&&!(r.type==='table'&&r.h<=40&&r.y>=stripTop))out.add(span.id);}
@@ -355,11 +357,12 @@ export function nextMarkPages(doc,text){
 // 머리 표 바로 아래(gap+40px 안)에서 시작하는 단 첫 글·개체의 문단에 모자란 만큼 「문단 위」 간격을 더한다(배점 상자 단, 문항이 바로 오는 단 모두).
 export function alignFormTop(doc,{bodyStart,columns,gap=8}){
   const pd=parse(doc.getPageDef(0)),mL=pd.marginLeft/75,colW=(pd.width-pd.marginLeft-pd.marginRight)/75/columns,colOf=x=>Math.max(0,Math.min(columns-1,Math.floor((x+1-mL)/colW)));
-  const ctl=(parse(doc.getPageControlLayout(0)).controls||[]).filter(c=>!(c.cellPath||[]).length&&[c.x,c.y,c.w,c.h].every(Number.isFinite)&&(c.secIdx??0)===0);
-  // 머리 표는 쪽 위쪽 절반에 있는 넓은 표만 — 쪽 맨 아래 꼬리 표(11-15 육민관고 원안지: 맨 앞 문단에 딸린 쪽 기준 표)를 머리로 보면
+  // 1.7.3: 머리말·꼬리말 개체와 칸 경로 없이 온 중첩 개체는 뺀다 — 그 문단 번호로 간격을 붙이면 본문 엉뚱한 문단이 밀렸다.
+  const ctl=(parse(doc.getPageControlLayout(0)).controls||[]).filter(c=>bodyControl(c)&&[c.x,c.y,c.w,c.h].every(Number.isFinite)&&(c.secIdx??0)===0);
+  // 머리 표는 쪽 위쪽 절반에 있는 넓은 표만 — 쪽 맨 아래 꼬리 표(11-15 고등학교 원안지 2: 맨 앞 문단에 딸린 쪽 기준 표)를 머리로 보면
   // 첫 문단 위에 쪽 높이만큼 간격을 붙여 1쪽 본문이 통째로 비었다.
   const half=pd.height/75/2,wide=ctl.filter(c=>c.paraIdx<bodyStart&&c.w>colW*1.5&&c.y+c.h<half);if(!wide.length)return 0;
-  const head=Math.max(...wide.map(c=>c.y+c.h)),runs=(parse(doc.getPageTextLayout(0)).runs||[]).filter(r=>!(r.cellPath||[]).length&&(r.secIdx??0)===0&&String(r.text||'').replace(/\u2060/g,'').trim());
+  const inBody=bodyPara(doc),head=Math.max(...wide.map(c=>c.y+c.h)),runs=(parse(doc.getPageTextLayout(0)).runs||[]).filter(r=>!(r.cellPath||[]).length&&(r.secIdx??0)===0&&inBody(r)&&String(r.text||'').replace(/\u2060/g,'').trim());
   let moved=0;
   for(let col=0;col<columns;col++){
     let els=[...runs,...ctl.filter(c=>!wide.includes(c))].filter(r=>Number.isInteger(r.paraIdx)&&colOf(r.x)===col&&r.y<head+gap+40);if(!els.length)continue;
@@ -371,7 +374,7 @@ export function alignFormTop(doc,{bodyStart,columns,gap=8}){
     const first=els.reduce((a,b)=>b.y<a.y?b:a),need=head+gap-first.y;if(need<=.5)continue;
     const pp=parse(doc.getParaPropertiesAt(0,first.paraIdx,0));doc.applyParaFormat(0,first.paraIdx,JSON.stringify({spacingBefore:Math.round(((pp.spacingBefore||0)+need)*150)}));moved++;
   }
-  // 줄 자리를 다시 계산한다 — 안 하면 저장한 뒤 다시 열 때 뒤 문단들이 옛 자리에 그려져 띄운 문단과 겹쳤다(11-01 밤샘 대왕중 원안지 양식 오른쪽 단).
+  // 줄 자리를 다시 계산한다 — 안 하면 저장한 뒤 다시 열 때 뒤 문단들이 옛 자리에 그려져 띄운 문단과 겹쳤다(11-01 밤샘 중학교 원안지 양식 오른쪽 단).
   if(moved)doc.reflowLinesegs?.();
   // 11-28: 「어울림」으로 떠 있는 머리 표를 엔진이 피하지 못해 단 나눔 뒤 첫 문항 글이 머리 표 위에 그대로 남는 양식이 있다
   // (문단 위 간격도 그 자리에서는 먹지 않음). 그때만 그 표를 「위아래」 배치로 바꿔 글을 표 아래로 밀어낸다 — 잘 되는 양식은 그대로.
@@ -435,7 +438,7 @@ export function fillColumns(doc,items,ranges,boxes,{columns,pad=16,only=null}){
 // 양식 문서는 묶을 때마다 새로 연다(openTemplate). 한 단보다 긴 문항은 단 맨 위에서 흘러가게 두고 tall로 알린다.
 // settle(10-30): 양식 위에 넣은 직후 문서는 엔진이 옛 자리로 그린다 — 저장했다 다시 연 문서(화면·보낸 파일과 같은 모양)로 잰다.
 // seed(11-15 사용자 「쪽에 배치」가 답답함): 지난번 같은 시험지·양식에서 찾은 단 나눔 {breaks,forced,firstStart,anchors}로 시작한다 —
-// 맞으면 한 번 묶고 끝나고(대왕중 32문항 5.1초 → 2.1초), 틀리면 아래 확인 고리가 예전처럼 고친다. 결과의 plan을 다음 seed로 기억한다.
+// 맞으면 한 번 묶고 끝나고(중학교 원안지 32문항 5.1초 → 2.1초), 틀리면 아래 확인 고리가 예전처럼 고친다. 결과의 plan을 다음 seed로 기억한다.
 // onPhase(name): 'place'(첫 묶기) · 'check'(걸친 문항 보고 다시 묶기) · 'fill'(단 아래 채우기) — 진행 표시용.
 export async function assembleFormChecked(Document,{items,openTemplate,bodyStart,tailStart,columns,open,between,structure=null,keep={},settle=null,settleOpen=null,seed=null,onPhase=null,fill=true}){
   // settleOpen(11-03): 저장했다 다시 연 결과를 {바이트, 이미 연 문서(없으면 null)}로 돌려주는 settle — 같은 바이트를 두 번 열지 않고,

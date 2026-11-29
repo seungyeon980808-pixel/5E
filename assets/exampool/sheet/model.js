@@ -1,5 +1,6 @@
 import {validPlacement,validChoiceLayout} from './placement.js';
 import {normalizeExams,validateExams} from './exams.js';
+import {migrateRefs} from './builtin-ids.js';
 import {validateAuthoring,remapAuthoring} from '../authoring/schema.js';
 // The visible sheets are projections of this ordered, nested question document.
 export const FORMAT='5e-question-sheet-v2';
@@ -108,7 +109,8 @@ export function mergeCells(t,range) {
   t.merges.push({r,c,rs:er-r+1,cs:ec-c+1});
 }
 export function migrate(old) {
-  if(old?.format===FORMAT)return validate(old);
+  // 1.7.3: 옛 기본 양식 id(학교 이름)를 새 id로.
+  if(old?.format===FORMAT)return validate(migrateRefs(old));
   const docs=old.documents||[];
   const questions=(old.questions||[]).map(v=>{
     if(v.blocks)return clone(v);
