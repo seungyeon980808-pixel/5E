@@ -1,5 +1,5 @@
 import { initFigureStudio } from './figure-studio.js?v=1.7.0-four-session-integration';
-import { clipConsumeRef } from "./drawer.js?v=1.7.0-four-session-integration";
+import { clipConsumeRef, clipKindFor } from "./drawer.js?v=1.7.0-four-session-integration";
 import { mountClipboard, mountClipHeaderButton, makeOSFollower, clipKey, clipOpenKey } from "./clipboard-view.js?v=1.7.0-four-session-integration";
 import { copyToClipboard, clipRasterSize } from "./clip-copy.js?v=1.7.0-four-session-integration";
 import { setClipboardHook, insertClipObjects } from "./editor-clipboard.js?v=1.7.0-four-session-integration";
@@ -911,7 +911,7 @@ if (_APP_DEBUG_ENABLED) {
       const graph = objects.some(o => o.type === "funcgraph" || o.type === "coordplane");
       const size = clipRasterSize({ widthMm: bounds.w, heightMm: bounds.h });
       const canvas = (async () => { await ensureEmbeddedFonts().catch(() => {}); return (await rasterizeExportCanvas(snap, { dpi: size.dpi, bounds })).canvas; })();
-      void copyToClipboard({ canvas, widthMm: bounds.w, heightMm: bounds.h, objects, sourceRect: screenRectOf(bounds), from: "5E_image", kind: graph ? "graph" : "obj",
+      void copyToClipboard({ canvas, widthMm: bounds.w, heightMm: bounds.h, objects, sourceRect: screenRectOf(bounds), from: "5E_image", kind: clipKindFor(objects, graph ? "graph" : "obj"),
         name: itemNameOf(objects, graph), moving: cutting, ref: clipRef, label: cutting ? "잘라 냄" : "복사됨" });
     },
     pasted: ref => void clipConsumeRef(ref),

@@ -1137,6 +1137,12 @@
       "findingIds": [
         "DECISION-11-29-HWP-PASTE-SIZE"
       ]
+    },
+    {
+      "path": "tests/test-clip-kind-173.mjs",
+      "findingIds": [
+        "DECISION-11-29-CLIP-KIND"
+      ]
     }
   ],
   "browser": [

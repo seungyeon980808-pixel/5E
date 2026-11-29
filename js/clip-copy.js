@@ -17,7 +17,7 @@
 // openClipboardStrip({ big?, context? }) — 클립보드 띠를 연다. big이면 크게 보기, context는 연 화면
 //   ('image'·'library'·'ai'·'exam'·'hwp'; 생략하면 지금 화면에서 정한다).
 // ──────────────────────────────────────────────────────────────────────────────
-import { clipAdd } from './drawer.js?v=1.7.0-four-session-integration';
+import { clipAdd, clipKindFor } from './drawer.js?v=1.7.0-four-session-integration';
 import { markOSClipboardOwn } from './clipboard-view.js?v=1.7.0-four-session-integration';
 
 export const CLIP_DPI = 600;
@@ -185,7 +185,7 @@ export function copyToClipboard(opts = {}) {
     try {
       if (addToClip) {
         const r = await pngPromise;
-        item = await clipAdd({ src: bytesToDataUrl(r.bytes), w: r.width, h: r.height, name: name || label || from || '그림', kind: kind || (objects?.length ? 'obj' : 'img'), source: from, objects, moving, ref, mm: { w: r.widthMm, h: r.heightMm }, onOS: !!osResult });
+        item = await clipAdd({ src: bytesToDataUrl(r.bytes), w: r.width, h: r.height, name: name || label || from || '그림', kind: clipKindFor(objects, kind || 'img'), source: from, objects, moving, ref, mm: { w: r.widthMm, h: r.heightMm }, onOS: !!osResult });
       }
     } catch (e) { error ||= e; }
     if (!osResult) ui.toast({ ok: false, message: error?.message || '복사하지 못했습니다' });

@@ -23,8 +23,22 @@ try { channel?.unref?.(); } catch {}
 channel?.addEventListener('message', () => listeners.forEach(f => f()));
 const changed = () => { listeners.forEach(f => f()); channel?.postMessage('change'); };
 const KINDS = new Set(['img', 'graph', 'eq', 'text', 'obj']);
-// 옛 서랍 항목(kind·source 없음)도 그대로 읽는다.
-const norm = it => it && ({ ...it, kind: KINDS.has(it.kind) ? it.kind : 'img', source: it.source || '옛 서랍', pinned: !!it.pinned, moving: !!it.moving });
+// 1.7.3(사용자 11-29 「완전 같은 그림인데 하나는 편집 가능 그림」): 속성은 들어 있는 객체로 정한다.
+// 그래프(좌표평면·함수) → graph, 그림 객체 하나뿐(사진·캡처) → img(다시 붙여도 그림 한 장), 수식만 → eq, 글만 → text, 그 밖(라벨·도형·화살표…) → obj.
+const GRAPH_TYPES = new Set(['funcgraph', 'coordplane', 'chemgraph']);
+export function clipKindFor(objects, fallback = 'img') {
+  const list = Array.isArray(objects) ? objects.filter(o => o && typeof o === 'object') : [];
+  if (!list.length) return KINDS.has(fallback) ? fallback : 'img';
+  if (list.some(o => GRAPH_TYPES.has(o.type))) return 'graph';
+  if (list.every(o => o.type === 'image')) return 'img';
+  if (list.every(o => o.type === 'formula')) return 'eq';
+  if (list.every(o => o.type === 'text')) return 'text';
+  return 'obj';
+}
+// 옛 서랍 항목(kind·source 없음)도 그대로 읽는다. 객체가 있으면 속성은 객체로 다시 정한다(예전에 「편집 가능」으로 잘못 적힌 것도 바로잡힘).
+const norm = it => it && ({ ...it, kind: it.objects?.length ? clipKindFor(it.objects, it.kind) : KINDS.has(it.kind) ? it.kind : 'img', source: it.source || '옛 서랍', pinned: !!it.pinned, moving: !!it.moving });
+// 같은 그림인지: 그림 객체 하나만 든 항목은 그 그림의 원본으로, 아니면 항목 그림으로 견준다.
+const pictureKey = it => { const o = Array.isArray(it?.objects) && it.objects.length === 1 && it.objects[0]?.type === 'image' ? it.objects[0] : null; return typeof o?.src === 'string' && o.src ? o.src : it?.src || ''; };
 
 // 11-29: 목록·크게 보기는 작은 그림(thumb, 긴 변 THUMB_EDGE 이하)을 그린다 — 50개 원본을 다 그리면 무거웠다. 넣기·붙이기는 원본 src 그대로.
 // thumb: 없음(undefined) = 아직 안 만듦(옛 항목, 열 때 만든다), '' = 원본이 이미 작아서 원본을 쓴다.
@@ -110,7 +124,14 @@ export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img'
   if (typeof ref === 'string' && ref) item.ref = ref.slice(0, 40);
   // 물리 크기(mm) — 띠에서 맥 클립보드로 다시 복사할 때 같은 크기로(1.7.3).
   if (mm && mm.w > 0 && mm.h > 0) item.mm = { w: +mm.w, h: +mm.h };
+  // 같은 그림이 이미 있으면 새 카드를 하나 더 만들지 않는다 — 옛 카드를 빼고 새 것을 맨 앞에(고정·맥 클립보드 표시는 이어받음).
+  // 옮기는 중(⌘X) 항목은 견주지 않는다.
+  const key = pictureKey(item), before = moving ? [] : (await clipList()).filter(x => !x.moving && key && pictureKey(x) === key);
+  if (before.length) { if (before.some(x => x.pinned)) item.pinned = true; if (before.some(x => x.id === clipOsId())) onOS = true;
+    // 새 이름이 「그림」처럼 뭉뚱그린 것이면 앞 카드의 이름(라이브러리 제목 등)을 이어받는다.
+    if (/^(그림|5E 객체|한글 그림|클립보드 그림)$/.test(item.name) && before[0].name && !/^(그림|5E 객체)$/.test(before[0].name)) item.name = before[0].name; }
   if (onOS) { try { globalThis.localStorage?.setItem(OS_ID_KEY, item.id); } catch { } }
+  if (before.length) await tx('readwrite', s => before.forEach(x => s.delete(x.id)));
   // ⌘X는 하나만 「옮기는 중」으로 둔다 — 새로 잘라 내면 앞의 옮기는 중 표시는 보통 항목이 된다(원래 자리는 ⌘Z로 되돌린다).
   await tx('readwrite', s => s.put(item));
   const all = await clipList(), extra = all.filter(x => !x.pinned).slice(LIMIT);

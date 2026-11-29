@@ -53,7 +53,7 @@ const KIND_ICON = {
   text: '<path d="M3.5 4h9M8 4v9"/>',
 };
 const KIND_NAME = { img: '그림', obj: '편집 가능 그림', graph: '편집 가능 그래프', eq: '수식', text: '글자' };
-const kindOf = it => it.kind === 'img' && it.objects?.length ? 'obj' : (KIND_NAME[it.kind] ? it.kind : 'img');
+const kindOf = it => KIND_NAME[it.kind] ? it.kind : 'img';// 속성은 drawer.js clipKindFor가 객체로 정한다
 const kindHtml = it => `<svg class="cbs-k" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${KIND_ICON[kindOf(it)]}</svg>${KIND_NAME[kindOf(it)]}`;
 const readAsDataUrl = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(f); });
 const sizeOf = src => new Promise(res => { const i = new Image(); i.onload = () => res([i.naturalWidth, i.naturalHeight]); i.onerror = () => res([0, 0]); i.src = src; });
