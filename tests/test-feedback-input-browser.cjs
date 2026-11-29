@@ -15,6 +15,8 @@ h.withServer(async origin => {
         });
         await page.getByRole('button',{name:'삭제',exact:true}).waitFor();
         assert.equal(await page.evaluate(()=>document.activeElement.textContent),'삭제');
+        // 확인 창은 열린 직후 0.15초 동안 Enter·Space를 받지 않는다(연 키가 바로 실행되지 않게, confirm-dialog.js OPEN_GUARD_MS).
+        await page.waitForTimeout(250);
         await page.keyboard.press(key);await page.evaluate(()=>window.deletion);
         assert.equal(await page.evaluate(async()=>{const {state}=await import('/js/state.js?v=1.7.0-four-session-integration');return state.get().pages.some(p=>p.id==='keyboard-delete');}),false);
       }
