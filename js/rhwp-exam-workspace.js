@@ -29,6 +29,7 @@ import { showConfirm, showExamDocumentChoice } from './ui-dialogs.js?v=1.7.0-fou
 import { consumeConfirmationPress } from './ui-confirm-key.js?v=1.7.0-four-session-integration';
 import { syncAppLock } from './app-lock.js?v=1.7.0-four-session-integration';
 import { installGapCaret } from './rhwp-exam-gap-caret.js?v=1.7.0-four-session-integration';
+import { clipPhysicalSize } from './clip-physical-size.js?v=1.7.3-1129';
 
 const clone = value => JSON.parse(JSON.stringify(value));
 const safeName = name => (name.trim() || '새 시험지').replace(/[\\/:*?"<>|]/g, '_').slice(0, 120);
@@ -454,17 +455,57 @@ export function initRhwpExamWorkspace(state, services) {
     message('그림을 넣었습니다. 더블클릭해서 수정해보세요.');
   }
   // 5E 클립보드(11-14): 「넣기」 = 지금 커서 자리에 그림으로. 화면 그림(약 200dpi로 보고 한 단 폭 80mm까지)으로 넣는다.
+  // 1.7.3(사용자 11-29 「한글에 붙이면 크기가 어마어마」): 클립보드 그림을 실제 크기로 넣는다.
+  // 크기는 항목의 실제 크기(mm) → PNG에 적힌 dpi(pHYs) → 둘 다 없으면 fallbackDpi(화면 그림) 순서. 한 단 폭 80mm까지.
+  const insertClipPicture = (png, w, h, own, fallbackDpi) => {
+    const wMm0 = own?.widthMm ?? w / fallbackDpi * 25.4, hMm0 = own?.heightMm ?? h / fallbackDpi * 25.4;
+    const dpi = Math.max(72, Math.min(1200, w / (wMm0 / 25.4))), raw = new Uint8Array(insertPngPhys(png.buffer, dpi)), scale = Math.min(1, 80 / wMm0);
+    bridge.insertFigure({ id: crypto.randomUUID(), bytes: raw, pixelWidth: w, pixelHeight: h, widthMm: wMm0 * scale, heightMm: hMm0 * scale });
+    changed();
+  };
+  const imageSize = async src => { const img = new Image(); img.src = src; await img.decode(); return [img.naturalWidth, img.naturalHeight]; };
   window.fiveEClipHostHwp = {
     ready: () => !!bridge && !busy && !placement && !editing,
     insert: async item => {
       if (!bridge || busy || placement || editing) throw new Error('한글 편집기가 준비된 뒤 다시 넣으세요.');
       const png = new Uint8Array(await (await fetch(item.src)).arrayBuffer());
-      let w = item.w, h = item.h; if (!(w > 0 && h > 0)) { const img = new Image(); img.src = item.src; await img.decode(); w = img.naturalWidth; h = img.naturalHeight; }
-      const dpi = 200, raw = new Uint8Array(insertPngPhys(png.buffer, dpi)), wMm = w / dpi * 25.4, scale = Math.min(1, 80 / wMm);
-      bridge.insertFigure({ id: crypto.randomUUID(), bytes: raw, pixelWidth: w, pixelHeight: h, widthMm: wMm * scale, heightMm: h / dpi * 25.4 * scale });
-      changed(); message('클립보드 그림을 커서 자리에 넣었습니다.');
+      let w = item.w, h = item.h; if (!(w > 0 && h > 0)) [w, h] = await imageSize(item.src);
+      insertClipPicture(png, w, h, clipPhysicalSize(item, png, w, h), 200);
+      message('클립보드 그림을 한글 커서 자리에 넣었습니다.');
     },
   };
+  // 편집기 안 ⌘V로 그림을 붙일 때: rhwp는 모든 그림을 96 dpi로 보아 5E의 600 dpi 그림이 6배로 들어갔다.
+  // 붙는 그림이 PNG이고 실제 크기를 알 수 있으면(pHYs, 또는 5E 클립보드 맨 앞 항목과 화소 수가 같음) 여기서 실제 크기로 넣는다.
+  // 크기를 모르는 그림(화면 캡처 등)은 rhwp에 그대로 맡긴다.
+  async function pasteRealSize(file) {
+    const png = new Uint8Array(await file.arrayBuffer()), url = URL.createObjectURL(file);
+    let w = 0, h = 0; try { [w, h] = await imageSize(url); } finally { URL.revokeObjectURL(url); }
+    let own = clipPhysicalSize(null, png, w, h);
+    if (!own) {
+      try { const { clipList, clipOsId } = await import('./drawer.js?v=1.7.0-four-session-integration'); const top = (await clipList()).find(it => it.id === clipOsId());
+        if (top && top.w === w && top.h === h) own = clipPhysicalSize(top, new Uint8Array(), w, h); } catch { }
+    }
+    if (!own) return false;
+    insertClipPicture(png, w, h, own, 96);
+    message('그림을 실제 크기로 붙였습니다.');
+    return true;
+  }
+  function watchPicturePaste(doc) {
+    if (!doc || doc.__fiveEPastePicture) return; doc.__fiveEPastePicture = true;
+    const handedBack = new WeakSet();// 크기를 몰라 rhwp에 다시 넘긴 붙여넣기 — 다시 잡지 않는다
+    doc.addEventListener('paste', event => {
+      if (handedBack.has(event) || !window.fiveEClipHostHwp.ready()) return;
+      const types = [...(event.clipboardData?.types || [])];
+      if (types.some(t => /hwp|x-5e-clip/i.test(t))) return;// 한글 조각·5E 객체는 원래 길로
+      const entry = [...(event.clipboardData?.items || [])].find(i => i.kind === 'file' && i.type === 'image/png');
+      const file = entry?.getAsFile(); if (!file) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      const target = event.target;
+      void pasteRealSize(file).then(done => { if (!done) { const dt = new DataTransfer(); dt.items.add(file);
+        const again = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }); handedBack.add(again); target?.dispatchEvent(again); } })
+        .catch(error => message(error?.message || '그림을 붙이지 못했습니다.', true));
+    }, true);
+  }
   function cancelPlacement() {
     if (placement?.url) URL.revokeObjectURL(placement.url);
     placement = null; panel.querySelector('.exam-placement').hidden = true; delete panel.dataset.placing;
@@ -1348,6 +1389,7 @@ export function initRhwpExamWorkspace(state, services) {
     bridge.editor.element.contentDocument.addEventListener('focusin',preserveMenuFocus,true);
     bridge.onNotPicture=()=>message('그림이 아닌 한글 개체라 여기서 고칠 수 없습니다 · 그림(사진·그림 파일)을 두 번 누르면 직접 편집으로 엽니다.');
     bridge.editor.element.contentDocument.addEventListener('keydown', saveShortcut, true);
+    watchPicturePaste(bridge.editor.element.contentDocument);
     // 11-15: 문항 사이 빈칸을 누르면 그 자리에 커서, 엔터면 빈 줄(rhwp-exam-gap-caret.js).
     installGapCaret(bridge);
     // 5E 클립보드(11-29): 한글 편집기 안에서도 ⌥V(윈도우 Alt+V)로 클립보드 띠를 연다(편집기 iframe의 열쇠는 위 문서로 올라오지 않음). ⇧⌘V는 없앴다.

@@ -1131,6 +1131,12 @@
       "findingIds": [
         "DECISION-11-29-SHORTCUT-BADGES"
       ]
+    },
+    {
+      "path": "tests/test-clip-physical-size-173.mjs",
+      "findingIds": [
+        "DECISION-11-29-HWP-PASTE-SIZE"
+      ]
     }
   ],
   "browser": [
