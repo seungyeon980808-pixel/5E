@@ -207,6 +207,8 @@ function parseFormula(src) {
     }
     // 11-29: 평균 막대(bar·overline)·바로 선 글씨(rm)·형광펜(\mark{k}{…}, 미리보기 전용)
     if (depth < MAX_DEPTH && s[i] === "{" && (w === "bar" || w === "overline")) return { type: "bar", body: parseGroup(depth) };
+    // 1.7.3: 모자(단위 벡터 x̂)·점(시간 미분 ẋ, ẍ)
+    if (depth < MAX_DEPTH && s[i] === "{" && (w === "hat" || w === "dot" || w === "ddot")) return { type: "accent", kind: w, body: parseGroup(depth) };
     if (depth < MAX_DEPTH && s[i] === "{" && (w === "rm" || w === "mathrm" || (isCommand && (w === "text" || w === "textrm")))) return { type: "rm", body: parseGroup(depth) };
     if (isCommand && w === "mark" && s[i] === "{") {
       const k = parseGroup(depth); const body = s[i] === "{" ? parseGroup(depth) : { type: "row", items: [] };
@@ -268,7 +270,7 @@ function visitScripts(node, visit) {
     visitScripts(node.sup, visit);
   } else if (node.type === "row") node.items.forEach(child => visitScripts(child, visit));
   else if (node.type === "frac") { visitScripts(node.num, visit); visitScripts(node.den, visit); }
-  else if (["vec", "sqrt", "bar", "rm", "mark"].includes(node.type)) visitScripts(node.body, visit);
+  else if (["vec", "sqrt", "bar", "accent", "rm", "mark"].includes(node.type)) visitScripts(node.body, visit);
 }
 
 function scriptSpans(tree) {
@@ -456,7 +458,8 @@ function layoutScript(node, F, font) {
   const leans = /[A-Za-zα-ω]/.test(last) && font.style === "italic" && !font.forceUpright;
   const supShift = sup && leans ? F * italicCorrection(last) : 0;
   const scriptW = Math.max(sub ? sub.w : 0, sup ? sup.w + supShift : 0);
-  const w = base.w + scriptW + F * 0.04;
+  const pre = node.base?.type === "row" && !node.base.items?.length;
+  const w = base.w + scriptW + F * (pre ? 0.02 : 0.04);
   const supDrop = F * 0.42; // sup baseline raised this far above the main baseline
   const subDrop = F * 0.20; // sub baseline lowered this far below it
   let ascent = base.ascent, descent = base.descent;
@@ -467,6 +470,8 @@ function layoutScript(node, F, font) {
     draw(g, x, baseY) {
       base.draw(g, x, baseY);
       const sx = x + base.w + F * 0.02;
+      // 1.7.3: 빈 밑글자 첨자({}^{235}_{92}U) = 좌측 첨자(질량수·원자 번호) — 원소 기호 쪽(오른쪽)으로 맞춘다.
+      if (pre) { if (sup) sup.draw(g, sx + scriptW - sup.w, baseY - supDrop); if (sub) sub.draw(g, sx + scriptW - sub.w, baseY + subDrop); return; }
       if (sup) sup.draw(g, sx + supShift, baseY - supDrop);
       if (sub) sub.draw(g, sx, baseY + subDrop);
     },
@@ -584,6 +589,23 @@ function layoutRoot(node, F, font) {
   };
 }
 
+// 1.7.3: 모자 x̂ · 점 ẋ · 두 점 ẍ — 글자 위 가운데(기울임이면 그만큼 오른쪽).
+function layoutAccent(node, F, font) {
+  const body = layout(node.body, F, font);
+  const gap = F * 0.08, h = F * 0.14, w = Math.max(body.w, F * 0.3);
+  return {
+    w, ascent: body.ascent + gap + h, descent: body.descent,
+    draw(g, x, baseY) {
+      body.draw(g, x + (w - body.w) / 2, baseY);
+      const lean = font.style === "italic" && !font.forceUpright ? F * 0.1 : 0;
+      const cx = x + w / 2 + lean, top = baseY - body.ascent - gap;
+      if (node.kind === "hat") { rule(g, cx - F * 0.13, top, cx, top - h, F); rule(g, cx, top - h, cx + F * 0.13, top, F); return; }
+      const dots = node.kind === "ddot" ? [cx - F * 0.09, cx + F * 0.09] : [cx];
+      for (const dx of dots) { const c = el("circle"); c.setAttribute("cx", dx); c.setAttribute("cy", top - h * 0.45); c.setAttribute("r", Math.max(F * 0.045, 0.1)); c.setAttribute("fill", INK); g.appendChild(c); }
+    },
+  };
+}
+
 // 11-29: 위 막대(평균 x̄)
 function layoutBar(node, F, font) {
   const body = layout(node.body, F, font);
@@ -632,6 +654,7 @@ function layout(node, F, font) {
     case "row": return layoutRow(node, F, font);
     case "text": return node.value === SLOT ? layoutSlot(F) : layoutText(node.value, F, font);
     case "bar": return layoutBar(node, F, font);
+    case "accent": return layoutAccent(node, F, font);
     case "rm": return layout(node.body, F, { ...font, style: "normal", forceUpright: true });
     case "mark": return layoutMark(node, F, font);
     case "space": return { w: F * node.em, ascent: 0, descent: 0, draw() {} };

@@ -32,7 +32,7 @@ const CMD_SYMBOL = {
 };
 const FUNCS = new Set(['sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'sinh', 'cosh', 'tanh', 'arcsin', 'arccos', 'arctan',
   'log', 'ln', 'exp', 'lim', 'max', 'min', 'det']);
-const ACCENT = { vec: 'vec', bar: 'bar', overline: 'bar' };
+const ACCENT = { vec: 'vec', bar: 'bar', overline: 'bar', hat: 'hat', dot: 'dot', ddot: 'ddot' }; // 1.7.3: 모자·점 더함
 const UPRIGHT = new Set(['rm', 'RM', 'mathrm', 'text', 'textrm', 'mbox', 'operatorname']);
 const DROP = new Set(['left', 'right', 'LEFT', 'RIGHT', 'displaystyle', 'textstyle', 'it', 'IT', 'mathit', 'limits', 'big', 'Big']);
 const OPS = [['<=>', '⇌'], ['<->', '↔'], ['+-', '±'], ['-+', '∓'], ['<=', '≤'], ['>=', '≥'], ['!=', '≠'], ['->', '→'], ['<-', '←'], ['=>', '⇒'], ['==', '≡']];
@@ -328,5 +328,5 @@ export function isFormulaInput(raw) {
 }
 
 // 이미 묶음 문법인지(다시 바꿀 필요 없는지). formula.js가 그리기 전에 한글 수식 낱말이 있으면 바꾼다.
-const HWP_ONLY = /(^|[^A-Za-z\\])(over|OVER|sup|SUP|sub|SUB|root|ROOT|of|deg|DEG|RM|LEFT|RIGHT|rightleftharpoons|circ|overline|mathrm|text|dfrac|tfrac)(?![A-Za-z])|(^|[^A-Za-z\\])(rm|bar|vec)\s+\S|sqrt\s+[^\s{[]|<=>|<=|>=|!=|\+-|->|<-|"/;
+const HWP_ONLY = /(^|[^A-Za-z\\])(over|OVER|sup|SUP|sub|SUB|root|ROOT|of|deg|DEG|RM|LEFT|RIGHT|rightleftharpoons|circ|overline|mathrm|text|dfrac|tfrac)(?![A-Za-z])|(^|[^A-Za-z\\])(rm|bar|vec|hat|dot|ddot)\s+\S|sqrt\s+[^\s{[]|<=>|<=|>=|!=|\+-|->|<-|"/;
 export function needsGrammar(source) { return HWP_ONLY.test(String(source ?? '')); }

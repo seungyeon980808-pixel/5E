@@ -1119,6 +1119,12 @@
       "findingIds": [
         "LABEL-UPRIGHT-ITALIC-RULES"
       ]
+    },
+    {
+      "path": "tests/test-formula-spacing-173.mjs",
+      "findingIds": [
+        "DECISION-11-29-FORMULA-SPACING"
+      ]
     }
   ],
   "browser": [
