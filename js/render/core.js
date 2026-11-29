@@ -54,7 +54,22 @@ function applyDash(el, obj) {
  * 등 opts 없이 부르는 다른 모든 곳은 전혀 바뀌지 않는다). 직선/폴리라인 끝 화살표(shapes.js)만
  * 요구에 따라 더 크고, 아래쪽(홈) 각도가 더 넓은 값을 명시적으로 넘긴다 — 위쪽(끝) 각도는
  * lenMul:widthMul 비율(1.8/4.5)을 그대로 유지해 안 변한다. */
+// 1.7.3(11-29 사용자 기준 그림): 기출 길이 표시 화살촉 — 바깥 변이 안으로 휜 곡선, 끝은 바늘처럼 가늘게, 뒤 파임은 촉 길이의 13%.
+// 기준 그림(선 굵기 7px)에서 날개 끝(d=0)→촉 끝(d=88)까지 잰 반폭. 크기는 촉 길이(lenMul × 선 굵기)에 비례.
+const EXAM_HEAD_PROFILE = [[0,25.5],[6,23.5],[12,21.5],[18,19],[24,16.5],[30,14.5],[36,12.5],[42,10.5],[48,9],[54,7],[60,5.5],[66,4.5],[72,3],[78,2.5],[84,2],[88,0]];
+export const EXAM_HEAD_LEN_MUL = 88 / 7;
+function examArrowHead(tipX, tipY, dirX, dirY, strokeWidth, color, lenMul) {
+  const L = strokeWidth * lenMul, k = L / 88, perpX = -dirY, perpY = dirX;
+  const at = (d, side) => { const back = L - d * k; return `${tipX - dirX * back + perpX * side},${tipY - dirY * back + perpY * side}`; };
+  const top = EXAM_HEAD_PROFILE.map(([d, h]) => at(d, h * k)), bottom = EXAM_HEAD_PROFILE.slice().reverse().map(([d, h]) => at(d, -h * k));
+  const poly = document.createElementNS(SVG_NS, "polygon");
+  poly.setAttribute("points", [at(11.5, 0), ...top, ...bottom].join(" "));
+  poly.setAttribute("fill", color);
+  poly.setAttribute("stroke", "none");
+  return poly;
+}
 function makeArrowHead(tipX, tipY, dirX, dirY, strokeWidth, color, opts = {}) {
+  if (opts.shape === "exam") return examArrowHead(tipX, tipY, dirX, dirY, strokeWidth, color, opts.lenMul ?? EXAM_HEAD_LEN_MUL);
   const lenMul = opts.lenMul ?? 4.5;
   const widthMul = opts.widthMul ?? 1.8;
   const notchRatio = opts.notchRatio ?? 0.3;

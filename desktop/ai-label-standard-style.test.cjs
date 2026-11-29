@@ -36,8 +36,8 @@ test('AI labels use the actual labeler tool size and font regardless of source b
         })[0];
         assert.equal(object.fontSize, manual.labelSize);
         assert.equal(object.fontFamily, manual.fontFamily);
-        // 11-27 사용자: 그림 라벨 지시선은 그림 크기에 맞춰 0.1~0.2mm(캔버스 라벨 도구 0.2mm가 최대).
-        assert.equal(object.strokeWidth, Math.min(manual.strokeWidth, Math.max(.1, Math.round(size * .0012 * 1000) / 1000)));
+        // 11-29 사용자: 지시선이 너무 얇았다 — 그림 크기와 관계없이 기본 0.20mm(캔버스 라벨 도구와 같음), 라벨마다 바꿀 수 있다.
+        assert.equal(object.strokeWidth, .2);
         assert.deepEqual(object.aiLabelSourceBounds, input.typography.bounds);
       }
     }

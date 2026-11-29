@@ -29,7 +29,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
   let presentedItem = null, lastClick = null;
   // 1.7.3 길이 표시: 마지막에 쓴 선 굵기·화살표 머리를 다음 길이 표시의 처음 값으로(앱을 다시 열어도).
   const DIM_KEY = '5e.ai.dimensionStyle.v1';
-  const readDimDefaults = () => { try { const v = JSON.parse(globalThis.localStorage?.getItem(DIM_KEY) || '{}'); return { stroke:Number.isFinite(v.stroke) && v.stroke >= .05 && v.stroke <= 1 ? v.stroke : null, head:['small','medium','large'].includes(v.head) ? v.head : null }; } catch { return { stroke:null, head:null }; } };
+  const readDimDefaults = () => { try { const v = JSON.parse(globalThis.localStorage?.getItem(DIM_KEY) || '{}'); return { stroke:Number.isFinite(v.stroke) && v.stroke >= .05 && v.stroke <= 1 ? v.stroke : null, head:['small','medium','large','xlarge'].includes(v.head) ? v.head : null, bars:v.bars === 'none' || v.bars === 'both' ? v.bars : null }; } catch { return { stroke:null, head:null }; } };
   let dimDefaults = readDimDefaults();
   const rememberDim = patch => { dimDefaults = { ...dimDefaults, ...patch }; try { globalThis.localStorage?.setItem(DIM_KEY,JSON.stringify(dimDefaults)); } catch {} };
   // 1.7.3 판 늘리기: 「판이 많이 커졌습니다」는 결과마다 한 번만.
@@ -63,7 +63,8 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       <p class="ai-label-edit-count" data-label-count hidden></p>
       <div class="ai-label-dim-fields" data-label-dim hidden>
         <div class="ai-label-dim-row"><span>선 굵기</span><span class="ai-label-edit-step ai-label-dim-step"><button type="button" data-label-dim-stroke="-1" aria-label="선 가늘게">−</button><output data-label-dim-stroke-value aria-live="polite">0.15 mm</output><button type="button" data-label-dim-stroke="1" aria-label="선 굵게">＋</button></span></div>
-        <div class="ai-label-dim-row"><span>화살표 머리</span><div class="ai-erase-modes ai-label-dim-heads" role="group" aria-label="화살표 머리 크기"><button type="button" data-label-dim-head="small" aria-pressed="false">작게</button><button type="button" data-label-dim-head="medium" aria-pressed="true">보통</button><button type="button" data-label-dim-head="large" aria-pressed="false">크게</button></div></div>
+        <div class="ai-label-dim-row"><span>화살표 머리</span><div class="ai-erase-modes ai-label-dim-heads" role="group" aria-label="화살표 머리 크기"><button type="button" data-label-dim-head="small" aria-pressed="false">작게</button><button type="button" data-label-dim-head="medium" aria-pressed="false">보통</button><button type="button" data-label-dim-head="large" aria-pressed="true">크게</button><button type="button" data-label-dim-head="xlarge" aria-pressed="false">더 크게</button></div></div>
+        <div class="ai-label-dim-row"><span>끝 세로선</span><div class="ai-erase-modes ai-label-dim-bars" role="group" aria-label="길이 표시 끝 세로선"><button type="button" data-label-dim-bars="both" aria-pressed="true">있음</button><button type="button" data-label-dim-bars="none" aria-pressed="false">없음</button></div></div>
         <div class="ai-label-dim-row"><span>글자</span><span class="ai-label-dim-text"><input type="text" data-label-dim-text maxlength="200" aria-label="길이 표시 글자" spellcheck="false"><small>수식 입력기와 같은 칸</small></span></div>
         <p class="ai-label-dim-help">처음 값은 그림 크기에 맞춥니다. 마지막에 쓴 값으로 다음 길이 표시를 그립니다.</p>
       </div>
@@ -289,7 +290,8 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
   function haloOn(label) { return (label.haloRatio ?? .13) > 0; }
   // 1.7.3 길이 표시만 골랐으면 오른쪽 칸은 「길이 표시」 칸(선 굵기·화살표 머리·글자)이 된다.
   const dimStroke = label => { const v = Number(label.dimension?.stroke); return Number.isFinite(v) && v >= .05 && v <= 1 ? v : dimensionDefaultStroke(frame?.h || 100); };
-  const dimHead = label => ['small','medium','large'].includes(label.dimension?.head) ? label.dimension.head : 'medium';
+  const dimHead = label => ['small','medium','large','xlarge'].includes(label.dimension?.head) ? label.dimension.head : 'large';
+  const dimBars = label => label.dimension?.bars === 'none' ? 'none' : 'both';
   function syncDimension(labels) {
     const on = labels.length > 0 && labels.every(label => label.dimension);
     section.classList.toggle('is-dimension',on);
@@ -302,6 +304,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     const strokes = labels.map(dimStroke), heads = labels.map(dimHead), texts = labels.map(label => label.text);
     q('dim-stroke-value').textContent = strokes.every(v => v === strokes[0]) ? `${strokes[0].toFixed(2)} mm` : '혼합';
     for (const button of section.querySelectorAll('[data-label-dim-head]')) button.setAttribute('aria-pressed',String(heads.every(h => h === button.dataset.labelDimHead)));
+    { const bars = labels.map(dimBars); for (const button of section.querySelectorAll('[data-label-dim-bars]')) button.setAttribute('aria-pressed',String(bars.every(v => v === button.dataset.labelDimBars))); }
     if (doc.activeElement !== q('dim-text')) { q('dim-text').value = texts.every(t => t === texts[0]) ? texts[0] : ''; q('dim-text').placeholder = texts.every(t => t === texts[0]) ? '' : '혼합'; }
     return true;
   }
@@ -577,7 +580,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       else {
         const mid = { x:(a.x+b.x)/2, y:(a.y+b.y)/2 };
         plan.labels.push({ ...base, text:'L', contentMode:'formula', typography:{role:'quantity'}, mode:'text', anchor:{...mid}, position:{...mid}, dimension:{ a:{...a}, b:{...b},
-          ...(dimDefaults.stroke ? { stroke:dimDefaults.stroke } : {}), ...(dimDefaults.head ? { head:dimDefaults.head } : {}) } });
+          ...(dimDefaults.stroke ? { stroke:dimDefaults.stroke } : {}), ...(dimDefaults.head ? { head:dimDefaults.head } : {}), ...(dimDefaults.bars ? { bars:dimDefaults.bars } : {}) } });
       }
     }).then(() => {
       setTool('select');
@@ -699,6 +702,10 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
   for (const button of section.querySelectorAll('[data-label-dim-head]')) listen(button,'click',() => {
     const head = button.dataset.labelDimHead;
     void changeSelected(label => { if (label.dimension) label.dimension.head = head; }).then(() => rememberDim({ head }));
+  });
+  for (const button of section.querySelectorAll('[data-label-dim-bars]')) listen(button,'click',() => {
+    const bars = button.dataset.labelDimBars;
+    void changeSelected(label => { if (label.dimension) label.dimension.bars = bars; }).then(() => rememberDim({ bars }));
   });
   listen(q('dim-text'),'change',() => {
     const value = q('dim-text').value.trim(); if (!value) return;

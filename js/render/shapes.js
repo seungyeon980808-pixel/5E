@@ -464,7 +464,9 @@ function renderLine(obj) {
     }
   } else if (lineStyle === "lengthArrow") {
     // 1.7.3: AI 창 길이 표시의 화살표 머리 크기(선 굵기의 배수, arrowLenMul). 없으면 예전 그대로.
-    const headOpts = Number.isFinite(obj.arrowLenMul) && obj.arrowLenMul > 0
+    // 1.7.3(시안 7): arrowShape 'exam' = 기출 화살촉(뒤 오목·끝 가늘게), arrowLenMul = 촉 길이 ÷ 선 굵기.
+    const headOpts = obj.arrowShape === "exam" ? { shape: "exam", lenMul: Number.isFinite(obj.arrowLenMul) && obj.arrowLenMul > 0 ? obj.arrowLenMul : undefined }
+      : Number.isFinite(obj.arrowLenMul) && obj.arrowLenMul > 0
       ? { ...LINE_ARROW_OPTS, lenMul: obj.arrowLenMul, widthMul: obj.arrowLenMul * 0.4 } : LINE_ARROW_OPTS;
     g.appendChild(makeArrowHead(obj.p2.x, obj.p2.y, nx, ny, sw, color, headOpts));
     g.appendChild(makeArrowHead(obj.p1.x, obj.p1.y, -nx, -ny, sw, color, headOpts));
@@ -472,7 +474,8 @@ function renderLine(obj) {
     const dimensionVariant = ["basic", "rightBar", "leftBar", "bothBars"].includes(obj.dimensionVariant)
       ? obj.dimensionVariant
       : "basic";
-    const capHalf = Math.max(sw * 4, 1.2);
+    // 1.7.3: 끝 세로선 반 길이 — 글자 크기를 아는 AI 길이 표시는 기출처럼 글자 높이의 0.85배(capHalf).
+    const capHalf = Number.isFinite(obj.capHalf) && obj.capHalf > 0 ? obj.capHalf : Math.max(sw * 4, 1.2);
     const addCap = (point) => {
       const cap = document.createElementNS(SVG_NS, "line");
       cap.setAttribute("x1", point.x - ny * capHalf);

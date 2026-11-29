@@ -256,7 +256,9 @@ export function createEditableImageLabelObjects({ labels, placement, candidateSh
     || image.w <= 0 || image.h <= 0) throw new TypeError('자동 라벨을 배치할 이미지를 확인할 수 없습니다.');
   if (typeof idFactory !== 'function') throw new TypeError('자동 라벨 식별자 생성기가 필요합니다.');
   // 11-27 사용자: 지시선이 너무 굵다 — 그림 크기에 맞춰 0.1~0.2mm(그림 높이의 0.12%). 캔버스 기본 0.2mm는 큰 그림에서만.
-  const leaderWidth = Math.round(Math.min(.2, Math.max(.1, image.h * .0012)) * 1000) / 1000;
+  // 1.7.3(11-29 사용자): 지시선이 너무 얇았다 — 기본 0.20mm, 라벨마다 leaderStroke(0.05~1mm)로 바꿀 수 있다.
+  const leaderWidth = .2;
+  const leaderOf = label => { const v = Number(label.leaderStroke); return Number.isFinite(v) && v >= .05 && v <= 1 ? v : leaderWidth; };
 
   const sourceGroups = new Map(), nativeGroups = new Map();
   for (const group of relationGroups) {
@@ -306,7 +308,7 @@ export function createEditableImageLabelObjects({ labels, placement, candidateSh
       textRotation: typography.rotation || 0,
       ...(typography.bounds ? { aiLabelSourceBounds: typography.bounds } : {}),
       strokeLevel: 0,
-      strokeWidth: leaderWidth,
+      strokeWidth: leaderOf(label),
       ...([0, .34].includes(label.haloRatio) ? { haloRatio: label.haloRatio } : {}),
       locked: false,
       positionLocked: false,
@@ -361,18 +363,21 @@ export function createEditableImageLabelObjects({ labels, placement, candidateSh
 // 11-26 길이 표시(시안 v6): 양 끝 점 사이에 캔버스의 「길이 화살표」 선을 긋고, 글자는 가운데에 둔다.
 // 선이 글자보다 넉넉히 길면 글자를 선 가운데에 두고 글자 자리만큼 선을 끊고(dimensionGap), 짧으면 선 바깥 옆으로 비켜 놓는다.
 // 1.7.3(11-29 시안 3장): 길이 표시 칸에서 고른 선 굵기(0.05~1mm)·화살표 머리(작게·보통·크게 = 선 굵기의 4·6·8배)를 따른다.
-export const DIMENSION_HEAD_MULTIPLIERS = Object.freeze({ small: 4, medium: 6, large: 8 });
-export function dimensionDefaultStroke(imageHeight) { return Math.round(Math.min(.2, Math.max(.1, imageHeight * .0012)) * 1000) / 1000; }
+// 1.7.3(시안 7): 촉은 기출 모양, 크기는 기출(크게 = 촉 길이가 선 굵기의 88/7배)에 대한 비율. 기본 선 0.15mm · 크게 · 끝 세로선 있음.
+export const DIMENSION_HEAD_SCALES = Object.freeze({ small: .7, medium: .85, large: 1, xlarge: 1.25 });
+export const DIMENSION_HEAD_MULTIPLIERS = Object.freeze(Object.fromEntries(Object.entries(DIMENSION_HEAD_SCALES).map(([k, v]) => [k, Math.round(v * 88 / 7 * 100) / 100])));
+export function dimensionDefaultStroke() { return .15; }
 function dimensionObjects(text, label, image, idFactory) {
   const chosen = Number(label.dimension.stroke);
   const leaderWidth = Number.isFinite(chosen) && chosen >= .05 && chosen <= 1 ? chosen : dimensionDefaultStroke(image.h);
-  const headMul = DIMENSION_HEAD_MULTIPLIERS[label.dimension.head];
+  const headMul = DIMENSION_HEAD_MULTIPLIERS[label.dimension.head] || DIMENSION_HEAD_MULTIPLIERS.large;
+  const bars = label.dimension.bars === 'none' ? 'basic' : 'bothBars';
   const a = worldPoint(image, label.dimension.a), b = worldPoint(image, label.dimension.b);
   const line = { id: idFactory(), type: 'line', p1: a, p2: b, rotation: 0, strokeLevel: 0, strokeWidth: leaderWidth,
-    lineMode: 'lengthArrow', lineStyle: 'solid', arrowVariant: 'right', dimensionVariant: 'basic', arrowHead: 'none',
+    lineMode: 'lengthArrow', lineStyle: 'solid', arrowVariant: 'right', dimensionVariant: bars, arrowShape: 'exam', arrowHead: 'none',
     dashLength: 0, dashGap: 0, locked: false, positionLocked: false, groupId: text.groupId || null,
     aiAutoLabel: true, aiDimensionLine: true, aiParentImageId: text.aiParentImageId,
-    ...(headMul ? { arrowLenMul: headMul } : {}),
+    arrowLenMul: headMul, capHalf: (text.fontSize || 3.7) * .85,
     ...(text.aiSourceLabelId ? { aiSourceLabelId: text.aiSourceLabelId } : {}),
     ...(text.aiTaskId ? { aiTaskId: text.aiTaskId, aiCandidateId: text.aiCandidateId } : {}) };
   const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1, ux = dx / length, uy = dy / length;
@@ -381,7 +386,7 @@ function dimensionObjects(text, label, image, idFactory) {
   const projected = box ? Math.abs(ux) * box.w + Math.abs(uy) * box.h : size;
   if (length >= projected + 2 * head + size * .8) {
     // 11-26 사용자: 할로 대신 글자 자리만큼 선을 끊는다(바탕이 흰색이 아닐 수 있다). 캔버스 길이 화살표와 같은 그림.
-    line.dimensionGap = projected + size * .5;
+    line.dimensionGap = projected + size * .84; // 1.7.3: 글자 양옆 빈틈 = 글자 높이의 0.42(기출)
     if (label.haloRatio === undefined) text.haloRatio = 0;
   } else if (box) {
     let nx = -uy, ny = ux;
