@@ -72,6 +72,9 @@ export function installHwpDirectEdit({ panel, getTarget, selectedItem, close, sa
     const target = getTarget(), on = Boolean(target?.direct) && !panel.hidden;
     panel.dataset.aiHwpDirect = String(on);
     if (row.hidden === on) row.hidden = !on;
+    // 문항 카드(5E_exam)에서 연 직접 편집에는 「5E_image에서 자세히」가 돌아갈 한글 그림이 없다 — 감춘다.
+    const original = row.querySelector('[data-ai-hwp-original]'), card = Boolean(target?.examCard);
+    if (original && original.hidden !== card) original.hidden = card;
     if (cancel.hidden === on) cancel.hidden = !on;
   };
 
@@ -84,6 +87,11 @@ export function installHwpDirectEdit({ panel, getTarget, selectedItem, close, sa
         // 처음에는 원본과 결과가 같은 그림이라 좌우 비교 대신 수정본 한 칸으로(시안: 그림 한 장 + 도구).
         const single = panel.querySelector('[data-ai-layout-mode="result"]');
         if (single && single.getAttribute('aria-pressed') !== 'true') single.click();
+        // 1.7.3(사용자 11-29 「Esc를 눌러도 안 나온다」): 한글 그림을 두 번 눌러 열면 키보드 초점이 한글 편집기 틀 안에 남아
+        // Esc가 이 화면에 닿지 않았다 — 초점을 이 화면으로 옮긴다.
+        const active = doc.activeElement;
+        if (active?.tagName === 'IFRAME' || !panel.contains(active)) { try { active?.blur?.(); } catch { } try { doc.defaultView.focus(); } catch { }
+          if (!panel.hasAttribute('tabindex')) panel.tabIndex = -1; panel.focus({ preventScroll: true }); }
         return true;
       }
       await new Promise(resolve => setTimeout(resolve, 50));

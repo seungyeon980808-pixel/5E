@@ -468,12 +468,30 @@ export function initRhwpExamWorkspace(state, services) {
     ready: () => !!bridge && !busy && !placement && !editing,
     insert: async item => {
       if (!bridge || busy || placement || editing) throw new Error('한글 편집기가 준비된 뒤 다시 넣으세요.');
+      // 1.7.3(사용자 11-29): 5E 객체(라벨·길이 표시·AI 라벨 계획을 품은 그림)가 든 항목은 원본째 넣는다 — 「고치기」로 객체를 그대로 고친다.
+      const { clipItemEditable } = await import('./drawer.js?v=1.7.0-four-session-integration');
+      if (clipItemEditable(item)) { await insertClipObjects(item); return; }
       const png = new Uint8Array(await (await fetch(item.src)).arrayBuffer());
       let w = item.w, h = item.h; if (!(w > 0 && h > 0)) [w, h] = await imageSize(item.src);
       insertClipPicture(png, w, h, clipPhysicalSize(item, png, w, h), 200);
       message('클립보드 그림을 한글 커서 자리에 넣었습니다.');
     },
   };
+  async function insertClipObjects(item) {
+    if (figures.size >= 500) throw new Error('이 실험에서는 그림과 수정 이력을 500개까지 보관합니다.');
+    const source = activeSource(), page = source.pages[0], layerId = page.layers?.find(l => l.visible !== false)?.id || page.layers?.[0]?.id || 1;
+    page.objects = clone(item.objects).map(o => ({ ...o, layerId })); page.groups = []; page.guides = [];
+    const options = { includeReferenceImages: true, excludeAllImages: false };
+    const bounds = getContentBounds({ ...state.get(), ...page, objects: page.objects }, options, 1);
+    if (!bounds) throw new Error('그림 영역을 잡지 못했습니다.');
+    const id = crypto.randomUUID(), name = String(item.name || '5E 그림').slice(0, 200);
+    page.name = name; page.artboard = { w: bounds.w, h: bounds.h };
+    const figure = normalizeExamFigure({ id, name, version: 1, source, render: { bounds, options } }), image = await imageFor(source, figure);
+    const scale = Math.min(1, 80 / image.widthMm);
+    bridge.insertFigure({ id, ...image, widthMm: image.widthMm * scale, heightMm: image.heightMm * scale });
+    figures.set(id, figure); changed();
+    message('고칠 수 있는 5E 그림으로 넣었습니다 · 「고치기」로 라벨·객체를 그대로 고칩니다.');
+  }
   // 편집기 안 ⌘V로 그림을 붙일 때: rhwp는 모든 그림을 96 dpi로 보아 5E의 600 dpi 그림이 6배로 들어갔다.
   // 붙는 그림이 PNG이고 실제 크기를 알 수 있으면(pHYs, 또는 5E 클립보드 맨 앞 항목과 화소 수가 같음) 여기서 실제 크기로 넣는다.
   // 크기를 모르는 그림(화면 캡처 등)은 rhwp에 그대로 맡긴다.
@@ -1096,6 +1114,9 @@ export function initRhwpExamWorkspace(state, services) {
   window.addEventListener('5e:hwp-ai-task',event=>{
     const {taskId,workState,target}=event.detail || {},id=target?.figureId;if(!id||!taskId)return;
     const previous=aiJobs.get(id);
+    // 1.7.3(사용자 11-29): 직접 편집(고치기)으로 연 작업은 열자마자 「끝」으로 알려 와 변환하지 않았는데도 「변환 끝」이 떴다 —
+    // 그 작업에서 실제로 AI를 돌린 때(busy를 거친 때)만 표시한다.
+    if(target?.direct&&workState!=='busy'&&!(previous?.taskId===taskId&&previous.state==='busy'))return;
     if(workState==='busy')aiJobs.set(id,{taskId,kind:target.kind,label:target.label,state:'busy',startedAt:previous?.taskId===taskId&&previous.state==='busy'?previous.startedAt:Date.now()});
     else if(workState==='completed'||workState==='failed'){
       if(previous?.taskId!==taskId && workState==='failed')return;
@@ -1188,7 +1209,7 @@ export function initRhwpExamWorkspace(state, services) {
   // 1.7.3(사용자 11-29 「5E 편집 가능한 그림인데 고치기로 들어가면 수정이 안 된다 · 왜 이미지 변환으로 가냐」):
   // 5E 객체(라벨·길이 표시·도형 등)가 든 그림은 AI 직접 편집(한 장 그림으로 굳음)이 아니라 한글 위 5E 편집기로 연다.
   // AI 직접 편집은 5E 객체가 없는 보통 그림(붙여 넣은 그림·스캔)에만.
-  const editableFigure = figure => { try { return getAnnotationPage(normalizeExamFigure(figure).source).objects.some(object => object.type !== 'image'); } catch { return false; } };
+  const editableFigure = figure => { try { return getAnnotationPage(normalizeExamFigure(figure).source).objects.some(o => (o.type !== 'image' || o.aiEditableLabelPlan?.labels?.length || o.aiLabelEditingBackground)); } catch { return false; } };
   async function editPicture(id, ref = null) {
     let figure=id&&figures.get(id);
     const target=ref || (id&&bridge.findFigure(id)) || bridge.input.cursor.getSelectedPictureRef();
@@ -1401,6 +1422,15 @@ export function initRhwpExamWorkspace(state, services) {
     bridge.onNotPicture=()=>message('그림이 아닌 한글 개체라 여기서 고칠 수 없습니다 · 그림(사진·그림 파일)을 두 번 누르면 직접 편집으로 엽니다.');
     bridge.editor.element.contentDocument.addEventListener('keydown', saveShortcut, true);
     watchPicturePaste(bridge.editor.element.contentDocument);
+    // 1.7.3: AI 화면(직접 편집 등)이 떠 있는데 초점이 한글 편집기 틀 안에 남아 있으면 Esc를 AI 화면으로 넘긴다.
+    bridge.editor.element.contentDocument.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      const ai = document.getElementById('ai-image-panel'); if (!ai || ai.hidden || ai.inert) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      try { bridge.editor.element.blur(); window.focus(); } catch { }
+      if (!ai.hasAttribute('tabindex')) ai.tabIndex = -1; ai.focus({ preventScroll: true });
+      ai.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+    }, true);
     // 11-15: 문항 사이 빈칸을 누르면 그 자리에 커서, 엔터면 빈 줄(rhwp-exam-gap-caret.js).
     installGapCaret(bridge);
     // 5E 클립보드(11-29): 한글 편집기 안에서도 ⌥V(윈도우 Alt+V)로 클립보드 띠를 연다(편집기 iframe의 열쇠는 위 문서로 올라오지 않음). ⇧⌘V는 없앴다.

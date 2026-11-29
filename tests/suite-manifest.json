@@ -2745,6 +2745,13 @@
         "DECISION-11-29-HWP-EDIT-5E-FIGURE"
       ],
       "reason": "1.7.3 사용자 11-29: 5E 객체가 든 한글 그림의 「고치기」는 한글 위 5E 편집기로(객체 그대로), AI 직접 편집으로 가지 않는다."
+    },
+    {
+      "path": "tests/test-edit-unify-173-browser.cjs",
+      "findingIds": [
+        "DECISION-11-29-EDIT-UNIFY"
+      ],
+      "reason": "1.7.3 사용자 11-29: 편집 가능한 클립보드 항목은 5E_hwp·5E_exam에 원본째 들어가고, 고치기는 두 곳에서 같은 길(5E 객체 → 5E 편집기, 보통 그림 → 직접 편집)."
     }
   ],
   "deferred": [

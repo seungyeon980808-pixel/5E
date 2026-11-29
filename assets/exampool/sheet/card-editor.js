@@ -1180,6 +1180,9 @@ export function createCardEditor(root,api){
     // 11-14 지적 22: 그래프 객체가 든 클립보드 항목은 그림을 먼저 넣고, 5E가 그래프 원본을 품은 그림으로 바꿔 준다(칸을 열면 그래프 편집 창).
     if(placed&&Array.isArray(it.objects)&&it.objects.some(o=>o?.type==='coordplane')&&window.parent!==window){const own=location.protocol==='file:'?'*':location.origin;
       window.parent.postMessage({channel:'5e-question-sheet',action:'graph-figure',qid:x.id,key:'block:'+placed,name:it.name||'그래프',graph:{objects:it.objects,groups:[]}},own);}
+    // 1.7.3: 그래프가 아니어도 5E 객체(라벨·길이 표시·글·도형)가 들어 있으면 그 원본을 품은 그림으로 바꿔 준다 — 칸에서 「고치기」로 객체를 그대로 고친다.
+    else if(placed&&Array.isArray(it.objects)&&it.objects.some(o=>o&&(o.type!=='image'||o.aiEditableLabelPlan?.labels?.length||o.aiLabelEditingBackground))&&window.parent!==window){const own=location.protocol==='file:'?'*':location.origin;
+      window.parent.postMessage({channel:'5e-question-sheet',action:'objects-figure',qid:x.id,key:'block:'+placed,name:it.name||'5E 그림',objects:it.objects},own);}
     tileSel=null;window.fiveEClipboard?.sync?.();}
   // 11-14 시안 review-1114b 2번(A·A·A): 칸에서 연 AI 작업 표시. 도는 동안 = 그림 흐림 + 파란 숨쉬는 테두리 + 아래 띠(작업·시간·4칸 단계),
   // 끝 = 초록 테두리 + 「결과 보기 · 이 칸에 넣기」, 실패 = 빨간 테두리 + 「다시 하기」. 저절로 넣지 않는다(11-11). 단계 칸은 AI 창 로딩과 같은 시간 기준.

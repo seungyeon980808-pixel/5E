@@ -65,6 +65,23 @@ export async function graphFigure(graph, name, { state, services }) {
   return figureFrom(source, bounds, page.name, services, state);
 }
 
+// 1.7.3(사용자 11-29 「편집 가능한 그림을 넣었는데 고칠 수가 없다」): 클립보드의 5E 객체(라벨·길이 표시·도형·글…)가 든 항목 → 카드 칸 그림.
+// 예전에는 그래프만 원본을 붙이고 나머지는 그림 한 장으로 넣어 라벨이 그림에 박혔다.
+export async function objectsFigure(objectsIn, name, { state, services }) {
+  const objects = copy(objectsIn || []).filter(o => o && typeof o === 'object');
+  if (!objects.some(o => (o.type !== 'image' || o.aiEditableLabelPlan?.labels?.length || o.aiLabelEditingBackground))) throw new Error('고칠 수 있는 5E 객체가 없습니다.');
+  const source = copy(services.serialize(state.get()));
+  source.pages = source.pages.filter(p => p.id === source.activePageId);
+  services.prepareLoadedProject(source);
+  const page = source.pages[0], id = crypto.randomUUID(), layerId = page.layers?.find(l => l.visible !== false)?.id || page.layers?.[0]?.id || 1;
+  page.id = `card_${id}`; source.activePageId = page.id; page.name = String(name || '5E 그림').replace(/\.png$/i, '');
+  page.guides = []; page.meta = { number: '', points: '' };
+  page.objects = objects.map(o => ({ ...o, layerId })); page.groups = [];
+  const bounds = getContentBounds({ ...state.get(), ...page, objects: page.objects }, OPTIONS, 1);
+  if (!bounds) throw new Error('그림 영역을 잡지 못했습니다.');
+  return figureFrom(source, bounds, page.name, services, state);
+}
+
 // 11-15(시안 flow-1115 C): AI 이미지 결과 + 라벨 계획 → 카드 칸 그림. 한글에 넣을 때(rhwp-exam-workspace applyAiInPlace)와 같은 함수로
 // 그림(바탕) + 편집할 수 있는 5E 라벨 객체를 만들고, 그 원본을 품은 PNG로 넣는다 — 간이 편집기에서 라벨을 골라 바로 고칠 수 있다.
 // (예전에는 결과 그림 한 장만 넣어 라벨이 그림에 박혔다.)
@@ -144,6 +161,15 @@ export async function editCardFigure(m, { send, state, services, frame, onDetail
   if (!render.bounds) render.bounds = getContentBounds({ ...state.get(), ...page }, OPTIONS, 2) || { x: -page.artboard.w / 2, y: -page.artboard.h / 2, w: page.artboard.w, h: page.artboard.h };
   const plane = page.objects.find(o => o.type === 'coordplane');
   if (plane) return editGraph({ source, render, name, plane, send, services, state });
+  // 1.7.3(사용자 11-29 「한글에서 고치기로 들어가면 보이는 것처럼」): 5E_hwp 「고치기」와 같은 길.
+  // · 5E 객체(라벨·길이 표시·글·도형)가 든 그림 → 5E 편집기(「5E_exam에 반영」으로 이 칸에 돌아옴) — 객체 그대로 고친다.
+  // · 보통 그림 → AI 직접 편집(생성·변환과 같은 화면) — 「문항 카드에 넣기」로 이 칸에 돌아온다.
+  if (!m.inline) {
+    if (figure.editable?.source && page.objects.some(o => (o.type !== 'image' || o.aiEditableLabelPlan?.labels?.length || o.aiLabelEditingBackground))) { onDetail?.({ ...m, figure }); return; }
+    dispatchEvent(new CustomEvent('5e:ai-open-reference', { detail: { reference: { dataUrl: figure.data, name, sourceKind: 'exam-figure' }, conversionKind: 'image', directEdit: true,
+      hwpTarget: { examCard: { qid: m.qid, key: m.key }, label: name } } }));
+    return;
+  }
 
   // 그림 편집 창: 카드 칸 자리(rect, 출제 칸 iframe 안 좌표)에서 떠오른다.
   const tileRect = () => {
