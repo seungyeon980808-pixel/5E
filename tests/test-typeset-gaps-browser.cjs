@@ -17,7 +17,10 @@ process.env.APP_ENTRY = '/';
 
 h.withServer(async origin => {
   fs.mkdirSync(evidence, { recursive: true });
-  for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!process.env.BROWSER_ENGINE||k===process.env.BROWSER_ENGINE)) {
+  for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!process.env.BROWSER_ENGINE||k===process.env.BROWSER_ENGINE)
+    // 11-29: GitHub macOS 실행기의 화면 없는 WebKit에서만 한글 편집기(rhwp-studio canvas2d) 그리기가 멈춘다 — 타이머는 계속 돌고 rAF·Playwright 응답만 끊김(stall-probe 11-28 두 번).
+    // 앱 무한 반복이 아니라 실행기 WebKit 문제라, GitHub에서는 크롬만 돌리고 WebKit은 이 맥에서 돈다(출시 전 로컬 검사·사파리 확인). 알려진 실패 목록 대신 범위를 여기 적는다.
+    .filter(([k])=>!(k==='webkit'&&process.env.GITHUB_ACTIONS==='true'&&process.env.FIVE_E_CI_WEBKIT_RHWP!=='1'))) {
     const browser = await engine.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1600, height: 1100 } });
     await installStallProbe(page.context()); // CI 전용 멈춤 진단(helpers/stall-probe.cjs) — 실패할 때만 보고
