@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# 11-29: 같은 PR에 새 커밋을 올리면 앞 커밋 검사는 멈춘다 — 맥 5대 자리를 앞뒤 검사가 나눠 먹지 않게. main 푸시 검사는 멈추지 않는다.
+concurrency:
+  group: test-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # 11-29 나눠 돌리기: 브라우저 검사(약 2시간 40분)를 GitHub 맥 5대에 걸린 시간 기준으로 고르게 나눠 동시에 돈다(대당 약 35분).
   # 1번 몫은 단위 검사·필수 묶음(약 13분)도 맡으므로 브라우저 묶음을 그만큼 덜 받는다(BROWSER_SHARD1_EXTRA_SECONDS).
