@@ -148,7 +148,7 @@ test('private proxy requires invitation, rejects cross-origin posts, and secures
   try {
     const health = await request('/healthz');
     assert.equal(health.status, 200);
-    assert.deepEqual(await health.json(), { status: 'ready', mode: 'private-device-code-trial', modelCallsFromHealthCheck: 0, revision: process.env.RENDER_GIT_COMMIT || null, modelSelection: 'runtime-catalog-v1' });
+    assert.deepEqual(await health.json(), { status: 'ready', mode: 'private-device-code-trial', modelCallsFromHealthCheck: 0, revision: process.env.RENDER_GIT_COMMIT || null, modelSelection: 'runtime-catalog-v1', bridge: 'desktop-parity-v1', evidence: 'off' });
     assert.equal((await request('/api/session', { method: 'POST', headers: { Origin: 'https://trial.example' } })).status, 401);
     assert.equal(hits, 0);
     assert.equal((await request('/trial/' + 'b'.repeat(64))).status, 401);
