@@ -3,7 +3,7 @@
 // 원칙: AI로 처리할 것은 작업대, 그 밖에 옮기는 모든 것은 클립보드. 넣는 자리는 지금 화면이 정한다(hosts).
 // ⇧⌘V(윈도우 Ctrl+Shift+V) 열기·한 번 더 = 크게 보기, Enter·두 번 누르기 = 넣기, Space = 한 장 크게, Delete = 빼기, Esc = 닫기.
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
-import { clipList, clipAdd, clipRemove, clipRemoveMany, clipPin, clipConsume, onClipChange, CLIP_MIME } from './drawer.js?v=1.7.0-four-session-integration';
+import { clipList, clipAdd, clipRemove, clipRemoveMany, clipPin, clipConsume, onClipChange, clipThumbSrc, clipEnsureThumbs, CLIP_MIME } from './drawer.js?v=1.7.0-four-session-integration';
 
 export const CLIP_ICON = '<svg class="clip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.6 4.6H6.6a2.1 2.1 0 0 0-2.1 2.1v12.2a2.1 2.1 0 0 0 2.1 2.1h10.8a2.1 2.1 0 0 0 2.1-2.1V6.7a2.1 2.1 0 0 0-2.1-2.1h-2"/><rect x="8.6" y="2.8" width="6.8" height="3.6" rx="1.2"/><path d="M10.4 10.4v-.3c0-.5.4-.9.9-.9h4.4c.5 0 .9.4.9.9v3.6c0 .5-.4.9-.9.9h-.4"/><rect x="7.8" y="11.4" width="6.8" height="5.6" rx=".9"/><circle cx="9.9" cy="13.4" r=".75" fill="currentColor" stroke="none"/></svg>';
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
@@ -159,8 +159,11 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); });
   const say = (msg, ms = 2400) => { toast.textContent = msg; toast.classList.add('show'); clearTimeout(say.t); say.t = setTimeout(() => toast.classList.remove('show'), ms); };
   const meta = it => `<span class="clp-k">${E(KIND[it.kind] || '그림')}</span>${it.moving ? '<span class="clp-mv" title="잘라 낸 것 — 한 번 넣으면 클립보드에서 빠집니다">옮기는 중</span>' : ''}<span>${E(it.source === '밖에서' ? '밖에서' : it.source)} · ${ago(it.at)}</span>`;
-  const row = it => `<div class="clp-i" role="option" draggable="true" tabindex="-1" data-clp-id="${E(it.id)}" aria-selected="${sel === it.id}" title="${E(it.name)} — 두 번 누르면 넣기, 끌어서 놓기"><div class="clp-t"><img src="${E(it.src)}" alt=""></div><div class="clp-m"><b>${E(it.name)}</b><span>${meta(it)}</span></div><div class="clp-a"><button type="button" data-clp-pin class="${it.pinned ? 'on' : ''}" title="${it.pinned ? '고정 풀기' : '고정 — 50개 규칙에서 빠지지 않음'}" aria-label="고정">${PIN}</button><button type="button" data-clp-del title="빼기 (Delete)" aria-label="빼기">×</button></div></div>`;
-  async function load() { try { items = await clipList(); } catch { items = []; } if (sel && !items.some(i => i.id === sel)) sel = null; for (const id of [...multi]) if (!items.some(i => i.id === id)) multi.delete(id); }
+  const row = it => `<div class="clp-i" role="option" draggable="true" tabindex="-1" data-clp-id="${E(it.id)}" aria-selected="${sel === it.id}" title="${E(it.name)} — 두 번 누르면 넣기, 끌어서 놓기"><div class="clp-t"><img src="${E(clipThumbSrc(it))}" alt=""></div><div class="clp-m"><b>${E(it.name)}</b><span>${meta(it)}</span></div><div class="clp-a"><button type="button" data-clp-pin class="${it.pinned ? 'on' : ''}" title="${it.pinned ? '고정 풀기' : '고정 — 50개 규칙에서 빠지지 않음'}" aria-label="고정">${PIN}</button><button type="button" data-clp-del title="빼기 (Delete)" aria-label="빼기">×</button></div></div>`;
+  async function load() { try { items = await clipList(); } catch { items = []; } if (sel && !items.some(i => i.id === sel)) sel = null; for (const id of [...multi]) if (!items.some(i => i.id === id)) multi.delete(id); fillThumbs(); }
+  // 11-29: 작은 그림이 없는 옛 항목은 처음 볼 때 한 번 만들어 둔다(다 만들면 클립보드 바뀜 알림으로 다시 그린다).
+  let thumbing = false;
+  function fillThumbs() { if (thumbing || !items.some(i => typeof i.thumb !== 'string')) return; thumbing = true; void clipEnsureThumbs(items).catch(() => {}).finally(() => { thumbing = false; }); }
   function drawSide() {
     el.querySelector('.clp-n').textContent = `${items.length}개${items.some(i => i.pinned) ? ` · 고정 ${items.filter(i => i.pinned).length}` : ''}`;
     const pinned = items.filter(i => i.pinned), rest = items.filter(i => !i.pinned);
@@ -182,7 +185,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     big.querySelector('.clpb-kinds').innerHTML = `<button type="button" class="clpb-c" data-clpb-kind="" aria-pressed="${!filters.kind}">전체</button>${kinds.map(k => `<button type="button" class="clpb-c" data-clpb-kind="${k}" aria-pressed="${filters.kind === k}">${E(KIND[k] || k)}</button>`).join('')}`;
     big.querySelector('.clpb-srcs').innerHTML = srcs.length > 1 ? `<button type="button" class="clpb-c" data-clpb-src="" aria-pressed="${!filters.src}">모든 출처</button>${srcs.map(s => `<button type="button" class="clpb-c" data-clpb-src="${E(s)}" aria-pressed="${filters.src === s}">${E(s)}</button>`).join('')}` : '';
     const list = visible();
-    grid.innerHTML = list.length ? list.map(it => `<div class="clpb-i" role="option" draggable="true" tabindex="-1" data-clp-id="${E(it.id)}" aria-selected="${multi.has(it.id)}" title="${E(it.name)}"><div class="clpb-t"><img src="${E(it.src)}" alt=""></div><span class="clpb-x">${multi.has(it.id) ? CHECK : ''}</span>${it.pinned ? `<span class="clpb-pin">${PIN}</span>` : ''}<b>${E(it.name)}</b><span>${meta(it)}</span></div>`).join('')
+    grid.innerHTML = list.length ? list.map(it => `<div class="clpb-i" role="option" draggable="true" tabindex="-1" data-clp-id="${E(it.id)}" aria-selected="${multi.has(it.id)}" title="${E(it.name)}"><div class="clpb-t"><img src="${E(clipThumbSrc(it))}" alt=""></div><span class="clpb-x">${multi.has(it.id) ? CHECK : ''}</span>${it.pinned ? `<span class="clpb-pin">${PIN}</span>` : ''}<b>${E(it.name)}</b><span>${meta(it)}</span></div>`).join('')
       : `<div class="clpb-e">${items.length ? '조건에 맞는 항목이 없습니다' : '비어 있음 — 그림 파일을 여기로 끌어 오면 넣어 둡니다'}</div>`;
     syncBig(list);
   }

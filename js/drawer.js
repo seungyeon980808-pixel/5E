@@ -1,7 +1,7 @@
 // 5E 클립보드(11-14, 시안 clipboard-hub-1114 v4) — 옛 「서랍」(11-13)을 키운 것. 세 프로그램 어디서나 넣고 꺼내 쓰는 작업 중 보관함.
 // 저장은 같은 출처의 IndexedDB 하나(옛 서랍과 같은 곳)라서, 서랍에 담아 둔 그림은 그대로 클립보드 항목이 된다(출처 「옛 서랍」).
 // 바뀌면 BroadcastChannel로 알려 5E_image·5E_exam(iframe)·5E_hwp의 클립보드가 모두 다시 그린다.
-// 항목: {id, src(그림 data:URL), name, w, h, at, kind(img·graph·eq·text·obj), source(5E_image·5E_exam·5E_hwp·라이브러리·밖에서), pinned, moving, objects?(5E 객체 원본), text?}
+// 항목: {id, src(그림 data:URL), thumb?(작은 그림, 11-29), name, w, h, at, kind(img·graph·eq·text·obj), source(5E_image·5E_exam·5E_hwp·라이브러리·밖에서), pinned, moving, objects?(5E 객체 원본), text?}
 // moving = ⌘X로 넣은 것: 한 번 넣으면 클립보드에서 빠진다(옮기기). 고정하지 않은 것은 50개를 넘으면 오래된 것부터 빠진다.
 export const DRAWER_MIME = 'application/x-5e-drawer';
 export const CLIP_MIME = DRAWER_MIME;
@@ -26,12 +26,81 @@ const KINDS = new Set(['img', 'graph', 'eq', 'text', 'obj']);
 // 옛 서랍 항목(kind·source 없음)도 그대로 읽는다.
 const norm = it => it && ({ ...it, kind: KINDS.has(it.kind) ? it.kind : 'img', source: it.source || '옛 서랍', pinned: !!it.pinned, moving: !!it.moving });
 
+// 11-29: 목록·크게 보기는 작은 그림(thumb, 긴 변 THUMB_EDGE 이하)을 그린다 — 50개 원본을 다 그리면 무거웠다. 넣기·붙이기는 원본 src 그대로.
+// thumb: 없음(undefined) = 아직 안 만듦(옛 항목, 열 때 만든다), '' = 원본이 이미 작아서 원본을 쓴다.
+export const THUMB_EDGE = 480;
+export function thumbSize(w, h, edge = THUMB_EDGE) {
+  if (!(w > 0) || !(h > 0)) return null;
+  const k = Math.min(1, edge / Math.max(w, h));
+  return k >= 1 ? null : { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
+}
+export const clipThumbSrc = it => (it && typeof it.thumb === 'string' && it.thumb.startsWith('data:image/') ? it.thumb : it?.src || '');
+// 작은 그림을 만든다(브라우저). 만들 수 없으면(그림을 못 읽음) null — 그때는 원본을 그대로 보인다.
+export async function makeThumb(src, edge = THUMB_EDGE) {
+  if (typeof document === 'undefined' || typeof Image !== 'function') return null;
+  const img = new Image(); img.decoding = 'async';
+  try { await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('그림을 읽지 못했습니다.')); img.src = src; }); } catch { return null; }
+  const size = thumbSize(img.naturalWidth, img.naturalHeight, edge);
+  if (!size) return '';
+  try { const c = document.createElement('canvas'); c.width = size.w; c.height = size.h; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, size.w, size.h); return c.toDataURL('image/png'); } catch { return null; }
+}
+// 옛 항목(thumb 없음)의 작은 그림을 만들어 둔다. 바뀐 것이 있으면 한 번만 알린다.
+export async function clipEnsureThumbs(list) {
+  let n = 0;
+  for (const it of list || []) {
+    if (!it || typeof it.thumb === 'string') continue;
+    const thumb = await makeThumb(it.src); if (thumb == null) continue;
+    const cur = await tx('readonly', s => s.get(it.id)); if (!cur || typeof cur.thumb === 'string') continue;
+    await tx('readwrite', s => s.put({ ...cur, thumb })); n++;
+  }
+  if (n) changed();
+  return n;
+}
+
+// 11-29: 라이브러리 그림이 주소(http·상대 경로·blob)로만 오면 「클립보드에 넣기」가 「넣을 그림이 없습니다」로 실패했다 — 그림 자료(data:)로 바꿔 넣는다.
+const toBase64 = bytes => { if (typeof Buffer === 'function') return Buffer.from(bytes).toString('base64'); let out = ''; for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(out); };
+export async function blobToDataUrl(blob) { const type = blob.type || 'application/octet-stream'; return `data:${type};base64,${toBase64(new Uint8Array(await blob.arrayBuffer()))}`; }
+const baseHref = () => { try { return globalThis.location?.href || undefined; } catch { return undefined; } };
+const crossOrigin = url => { try { const here = globalThis.location?.origin; return !!here && here !== 'null' && /^https?:$/.test(url.protocol) && url.origin !== here; } catch { return false; } };
+export const CORS_MESSAGE = '다른 사이트의 그림이라 가져오지 못했습니다 — 그림을 내려받아 클립보드로 끌어 넣어 주세요.';
+const NOT_IMAGE = '받은 파일이 그림이 아닙니다.';
+// 브라우저가 읽을 수 있는 그림이면 캔버스로 다시 그려 PNG로 — fetch가 막힌 곳(설치판 file:// 등)이나 형식이 이상한 응답.
+async function drawToDataUrl(href) {
+  if (typeof document === 'undefined' || typeof Image !== 'function') throw new Error('그림을 읽지 못했습니다.');
+  const img = new Image(); img.crossOrigin = 'anonymous';
+  await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('그림을 읽지 못했습니다.')); img.src = href; });
+  const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0);
+  return c.toDataURL('image/png');// 다른 출처 그림이면 SecurityError
+}
+export async function srcToDataUrl(src, { fetchImpl = globalThis.fetch } = {}) {
+  if (typeof src !== 'string' || !src.trim()) throw new Error('클립보드에 넣을 그림이 없습니다.');
+  if (src.startsWith('data:image/')) return src;
+  if (src.startsWith('data:')) throw new Error('그림 파일이 아니라 클립보드에 넣을 수 없습니다.');
+  let url; try { url = new URL(src, baseHref()); } catch { throw new Error('그림 주소가 올바르지 않습니다.'); }
+  const foreign = crossOrigin(url);
+  let fetchError = null;
+  if (typeof fetchImpl === 'function') {
+    try {
+      const r = await fetchImpl(url.href, { credentials: 'same-origin' });
+      if (!r.ok) throw Object.assign(new Error(`그림을 불러오지 못했습니다 (HTTP ${r.status}).`), { http: true });
+      const blob = await r.blob();
+      if (/^image\//.test(blob.type)) return await blobToDataUrl(blob);
+      fetchError = new Error(NOT_IMAGE);
+    } catch (e) { if (e?.http) throw e; fetchError = e; }
+  }
+  try { return await drawToDataUrl(url.href); }
+  catch (e) { if (foreign || e?.name === 'SecurityError') throw new Error(CORS_MESSAGE); throw new Error(fetchError?.message === NOT_IMAGE ? NOT_IMAGE : '그림을 불러오지 못했습니다.'); }
+}
+
 export async function clipList() { const all = await tx('readonly', s => s.getAll()); return (all || []).map(norm).sort((a, b) => b.at - a.at); }
 export async function clipGet(id) { return norm(await tx('readonly', s => s.get(id))); }
 export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img', source = '5E', objects = null, text = null, moving = false, ref = null } = {}) {
-  if (typeof src !== 'string' || !src.startsWith('data:image/')) throw new Error('클립보드에 넣을 그림이 없습니다.');
+  src = await srcToDataUrl(src);
+  // 크기를 알고 이미 작으면 그림을 다시 읽지 않는다(⌘C 직후 바로 들어가게).
+  const thumb = w > 0 && h > 0 && !thumbSize(w, h) ? '' : await makeThumb(src);
   const item = { id: `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, src, name: String(name || '그림').slice(0, 80), w: Math.round(w) || 0, h: Math.round(h) || 0,
     at: Date.now(), kind: KINDS.has(kind) ? kind : 'img', source: String(source).slice(0, 40), pinned: false, moving: !!moving };
+  if (thumb != null) item.thumb = thumb;
   if (Array.isArray(objects) && objects.length) item.objects = objects;
   if (typeof text === 'string' && text) item.text = text.slice(0, 20000);
   if (typeof ref === 'string' && ref) item.ref = ref.slice(0, 40);

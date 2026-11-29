@@ -10,6 +10,8 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     const browser=await chromium.launch();t.after(()=>browser.close());
     const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];page.setDefaultTimeout(60000);page.on('pageerror',e=>errors.push(e.message));
     await h.navigate(page,origin+'/?mode=pro&mobile=0');await h.ready(page);
+    // waitForFunction은 async 조건의 Promise를 참으로 보고 바로 끝난다(11-29) — 저장소를 읽는 조건은 직접 되풀이해 기다린다.
+    const until=async f=>{for(let i=0;i<300;i++){if(await page.evaluate(f))return;await page.waitForTimeout(50);}throw new Error('clipboard store wait timed out');};
     const list=f=>(f||page).evaluate(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');return (await m.clipList()).map(i=>({name:i.name,kind:i.kind,source:i.source,moving:i.moving,objects:!!i.objects}));});
     const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=300;c.height=180;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,300,180);x.strokeStyle='#123';x.lineWidth=5;x.strokeRect(20,20,260,140);return c.toDataURL('image/png');});
     // 옛 서랍 단추는 없고 「작업 도구 › 클립보드」가 있다.
@@ -23,10 +25,10 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     // ⌘C: 사각형을 그리고 복사하면 객체 원본과 함께 들어간다. ⌘X는 옮기는 중, ⌘V로 붙이면 빠진다.
     await page.mouse.click(154,196);await page.mouse.move(600,350);await page.mouse.down();await page.mouse.move(760,470,{steps:6});await page.mouse.up();
     await page.mouse.click(35,160);await page.mouse.click(600,350);
-    await page.keyboard.press(MOD+'+KeyC');await page.waitForFunction(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');return (await m.clipList()).length===2;});
+    await page.keyboard.press(MOD+'+KeyC');await until(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');return (await m.clipList()).length===2;});
     { const all=await list(); assert.deepEqual(all.find(i=>i.source==='5E_image'),{name:'사각형',kind:'obj',source:'5E_image',moving:false,objects:true},JSON.stringify(all)); }
-    await page.keyboard.press(MOD+'+KeyX');await page.waitForFunction(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');return (await m.clipList()).some(i=>i.moving);});
-    await page.keyboard.press(MOD+'+KeyV');await page.waitForFunction(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');return !(await m.clipList()).some(i=>i.moving);});
+    await page.keyboard.press(MOD+'+KeyX');await until(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');return (await m.clipList()).some(i=>i.moving);});
+    await page.keyboard.press(MOD+'+KeyV');await until(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');return !(await m.clipList()).some(i=>i.moving);});
     // 글 입력칸에 커서가 있어도 ⇧⌘V로 열린다(11-14: AI 그래프 창은 열자마자 입력칸에 커서가 있어 안 열렸다).
     await page.evaluate(()=>{const i=document.createElement('input');i.id='clip-probe';i.style.cssText='position:fixed;left:300px;top:300px;z-index:5';document.body.append(i);i.focus();});
     await page.keyboard.press(MOD+'+Shift+KeyV');await page.waitForSelector('.clp.show');await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.clp').classList.contains('show'));
@@ -106,6 +108,46 @@ test('5E clipboard: every image-accepting window takes insert and drag (AI image
     const len=()=>page.evaluate(()=>window.fiveEHwpPalette.native.bridge().wasm.borrowDocumentHandle().renderPageSvg(0).length);const l0=await len();
     const editor=page.frames().find(f=>f!==page.mainFrame()&&/rhwp|studio/i.test(f.url()));assert.ok(editor,'hwp editor frame');
     assert.equal(await dropOn(editor,null,{x:400,y:300}),true);await page.waitForFunction(n=>window.fiveEHwpPalette.native.bridge().wasm.borrowDocumentHandle().renderPageSvg(0).length>n+300,l0);
+    assert.deepEqual(errors,[]);
+  });
+});
+
+// 11-29: 목록은 작은 그림으로(원본은 넣기용으로 그대로), 주소로만 온 라이브러리 그림도 넣기, 조용하던 복사 실패를 알리기.
+test('5E clipboard: thumbnails, URL-only library images, copy failures are reported',{timeout:600000},async t=>{
+  await h.withServer(async origin=>{
+    const browser=await chromium.launch();t.after(()=>browser.close());
+    const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];page.setDefaultTimeout(60000);page.on('pageerror',e=>errors.push(e.message));
+    await h.navigate(page,origin+'/?mode=pro&mobile=0');await h.ready(page);
+    const until=async(f,a)=>{for(let i=0;i<300;i++){if(await page.evaluate(f,a))return;await page.waitForTimeout(50);}throw new Error('wait timed out');};
+    // 큰 옛 항목(작은 그림 없음): 서랍을 열면 작은 그림을 한 번 만들어 두고, 목록·크게 보기는 그것을, 원본 src는 그대로.
+    const big=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=1600;c.height=900;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1600,900);x.strokeStyle='#123';x.lineWidth=12;x.strokeRect(40,40,1520,820);return c.toDataURL('image/png');});
+    await page.evaluate(async src=>{const d=await new Promise(r=>{const q=indexedDB.open('fivee-drawer',1);q.onupgradeneeded=()=>q.result.createObjectStore('items',{keyPath:'id'});q.onsuccess=()=>r(q.result);});
+      await new Promise(r=>{const t=d.transaction('items','readwrite');t.objectStore('items').put({id:'oldbig',src,name:'큰 옛 그림',w:1600,h:900,at:Date.now()-60000});t.oncomplete=r;});},big);
+    await page.evaluate(()=>window.fiveEClipboard.open());
+    await until(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');return typeof (await m.clipGet('oldbig')).thumb==='string';});
+    const saved=await page.evaluate(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');const it=await m.clipGet('oldbig');return {src:it.src.length,thumb:it.thumb.length};});
+    assert.ok(saved.thumb>0&&saved.thumb<saved.src,JSON.stringify(saved));assert.equal(saved.src,big.length,'원본은 그대로');
+    await until(()=>/^data:image\//.test(document.querySelector('.clp-i[data-clp-id="oldbig"] img')?.getAttribute('src')||'')&&document.querySelector('.clp-i[data-clp-id="oldbig"] img').getAttribute('src').length<200000&&document.querySelector('.clp-i[data-clp-id="oldbig"] img').naturalWidth<=480);
+    assert.equal(await page.locator('.clp-i[data-clp-id="oldbig"] img').evaluate(i=>i.naturalWidth),480);
+    await page.evaluate(()=>{window.fiveEClipboard.close();window.fiveEClipboard.openBig();});
+    await until(()=>document.querySelector('.clpb-i[data-clp-id="oldbig"] img')?.naturalWidth===480);
+    await page.keyboard.press('Escape');await page.keyboard.press('Escape');
+    // 주소로만 온 라이브러리 그림: 받아서 그림 자료로 넣는다. 다른 사이트 그림은 분명한 말로 실패.
+    const added=await page.evaluate(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');const it=await m.drawerAdd({src:'assets/apple-touch-icon.png',name:'주소 그림'});return {src:it.src.slice(0,22),thumb:typeof it.thumb};});
+    assert.deepEqual(added,{src:'data:image/png;base64,',thumb:'string'});
+    const blocked=await page.evaluate(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');try{await m.drawerAdd({src:'http://127.0.0.1:9/nowhere.png'});return 'added';}catch(e){return e.message;}});
+    assert.match(blocked,/다른 사이트의 그림이라 가져오지 못했습니다/);
+    // 캔버스 ⌘C 경로: 미리보기 그림을 만들지 못하면 클립보드 알림으로 알린다.
+    await page.evaluate(async()=>{const m=await import('/js/editor-clipboard.js?v=1.7.0-four-session-integration');m.copyObjectsToClip([{id:'bad',type:'rect',x:NaN,y:NaN,w:NaN,h:NaN}],{objects:[],viewBox:{x:0,y:0,w:100,h:100}});});
+    await page.waitForFunction(()=>/미리보기 그림을 만들지 못해/.test(document.querySelector('.clp-toast')?.textContent||''));
+    // 5E_hwp: 그림 복사에서 그림 쓰기가 실패하면 상태 줄로 알린다(rhwp는 「[그림]」 글자만 남김).
+    await page.locator('.app-switch-image [data-app-switch="hwp"]').evaluate(b=>b.click());await page.waitForFunction(()=>window.fiveEClipHostHwp?.ready?.(),null,{timeout:120000});
+    const editor=page.frames().find(f=>f!==page.mainFrame()&&/rhwp|studio/i.test(f.url()));assert.ok(editor,'hwp editor frame');
+    assert.equal(await editor.evaluate(()=>!!navigator.clipboard?.write?.fiveEPictureWatch),true,'편집기 클립보드 쓰기를 지켜본다');
+    await page.evaluate(()=>window.fiveEHwpPalette.native.bridge().pictureCopyWatch.start());
+    // 그림 항목이 아니라 거절되는 쓰기 — 맥 클립보드는 건드리지 않는다.
+    await editor.evaluate(()=>navigator.clipboard.write([{types:['image/png']}]).catch(()=>{}));
+    await page.waitForFunction(()=>/그림을 이미지로 복사하지 못해/.test(document.querySelector('#exam-status')?.textContent||''));
     assert.deepEqual(errors,[]);
   });
 });

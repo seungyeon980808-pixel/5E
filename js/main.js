@@ -869,7 +869,7 @@ if (_APP_DEBUG_ENABLED) {
   setClipboardHook({
     copied: (objects, { cutting, clipRef, state: s }) => { void (async () => {
       const snap = { ...s, objects }, bounds = getContentBounds(snap, {}, 2);
-      if (!bounds || !(bounds.w > 0) || !(bounds.h > 0)) return;
+      if (!bounds || !(bounds.w > 0) || !(bounds.h > 0)) throw new Error("no bounds");
       await ensureEmbeddedFonts().catch(() => {});
       const { canvas } = await rasterizeExportCanvas(snap, { dpi: 150, bounds });
       const graph = objects.some(o => o.type === "funcgraph" || o.type === "coordplane");
@@ -886,7 +886,9 @@ if (_APP_DEBUG_ENABLED) {
       await clipAdd({ src: canvas.toDataURL("image/png"), w: canvas.width, h: canvas.height, kind: graph ? "graph" : "obj", source: "5E_image",
         name: itemName, objects, moving: cutting, ref: clipRef });
       clip.say(cutting ? `잘라 내어 클립보드에 넣었습니다 · ${clipKey("⌘V")} 붙이기 · ${clipKey("⌘Z")} 제자리로` : `클립보드에 넣었습니다 · ${clipKey("⇧⌘V")} 열기`, 1800);
-    })().catch(() => {}); },
+    // 11-29: 미리보기 그림을 못 만들면 조용히 넘어갔다 — 캔버스 붙이기는 되지만 5E 클립보드에는 안 들어갔음을 알린다.
+    // ⌘C·⌘X(clipRef 있음)는 맥 클립보드에 객체가 들어가 붙이기는 된다. 그래프 편집기 「클립보드에 넣기」는 그것도 없다.
+    })().catch(() => clip.say(clipRef ? `미리보기 그림을 만들지 못해 5E 클립보드에는 넣지 못했습니다 · ${clipKey("⌘V")} 붙이기는 됩니다` : "미리보기 그림을 만들지 못해 클립보드에 넣지 못했습니다", 3200)); },
     pasted: ref => void clipConsumeRef(ref),
   });
 }

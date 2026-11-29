@@ -5,6 +5,7 @@ import { installPictureResize } from './rhwp-exam-picture-resize.js?v=1.7.0-four
 import { installTableShortcuts } from './rhwp-exam-table-controls.js?v=1.7.0-four-session-integration';
 import { installDocumentShortcuts } from './rhwp-exam-shortcuts.js?v=1.7.0-four-session-integration';
 import { setTableLayoutLocked } from './rhwp-exam-layout-lock.js?v=1.7.0-four-session-integration';
+import { installPictureCopyReport, wrapPerformCopy } from './rhwp-exam-picture-copy.js?v=1.7.0-four-session-integration';
 import {exportCompatibleHwp,exportVerifiedHwpx} from '../assets/exampool/sheet/native-transfer.js?v=1014-compact-panel';
 import { installDocumentHistory, nativePictureBytes, withHeaderFooterPicture, nativePicturePaint } from './hwp-palette/subdocuments.js?v=1.7.0-four-session-integration';
 
@@ -69,6 +70,8 @@ export class RhwpExamBridge {
     }
     installDocumentShortcuts(this);
     installTableShortcuts(this);
+    // 11-29: 그림을 이미지로 복사하지 못하면 상태 줄로 알린다(rhwp는 조용히 「[그림]」 글자만 남김).
+    installPictureCopyReport(this);
     this.revision = 0;
     this.documentHistory = typeof this.deps.wasm.borrowDocumentHandle === 'function' ? installDocumentHistory(this.deps.wasm) : null;
     this.onDocumentChanged = () => { this.revision++; this.onChange?.(); };
@@ -108,7 +111,7 @@ export class RhwpExamBridge {
 
   get input() {
     const input=this.deps.getInputHandler();this.resizeInputs ||= new WeakSet();
-    if(input && !this.resizeInputs.has(input)){this.resizeInputs.add(input);installPictureResize(input,this);input.examStructureNotice=message=>this.onChange?.(new Error(message));input.examLayoutRules=!!this.layoutRules;input.examPictureResizeAllowed=!!this.pictureResizeAllowed;setTableLayoutLocked(input,this.tableLayoutLocked);}
+    if(input && !this.resizeInputs.has(input)){this.resizeInputs.add(input);installPictureResize(input,this);wrapPerformCopy(input,this);input.examStructureNotice=message=>this.onChange?.(new Error(message));input.examLayoutRules=!!this.layoutRules;input.examPictureResizeAllowed=!!this.pictureResizeAllowed;setTableLayoutLocked(input,this.tableLayoutLocked);}
     return input;
   }
   // layoutRules: ExamPool 문항 조판만 켠다 — 잠금 중 줄 간격·글꼴·크기·장평·쪽 설정·단도 막는다(10-22 조판 기준). 5E_hwp는 예전 규칙 그대로.
