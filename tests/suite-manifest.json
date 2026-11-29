@@ -1464,17 +1464,6 @@
       ]
     },
     {
-      "path": "tests/test-rhwp-exam-inline-browser.cjs",
-      "findingIds": [
-        "RHWP-CUMULATIVE-SOURCE",
-        "RHWP-EXAM-INLINE-ANNOTATIONS",
-        "RHWP-EXAM-INLINE-GEOMETRY",
-        "RHWP-UNAPPLIED-DRAFT-RESTORE",
-        "UX-U44",
-        "UX-U45"
-      ]
-    },
-    {
       "path": "tests/test-rhwp-exam-inplace-editor-browser.cjs",
       "findingIds": [
         "DECISION-11-05E-INPLACE-EDITOR"
@@ -2891,7 +2880,7 @@
       "findingIds": [
         "RHWP-EXAM-DESKTOP"
       ],
-      "reason": "Native integration gate requires an Electron runtime (ELECTRON_EXE) and an isolated desktop profile."
+      "reason": "Native integration gate requires an Electron runtime (ELECTRON_EXE) and an isolated desktop profile. 1.7.3: 이미지 두 번 누르기가 직접 편집을 열게 바뀌어, 이 검사의 「그림 편집 중」 창 단계(라벨 추가·다시 열기)는 다시 쓸 것(1.8 통합 때)."
     },
     {
       "path": "tests/test-textbook-label-live-browser.cjs",
@@ -2943,6 +2932,18 @@
         "PATHFIX-CODEX-MINIMAL-PATH"
       ],
       "reason": "실제 Electron을 최소 PATH(/usr/bin:/bin:/usr/sbin:/sbin)·임시 프로필로 띄워 codex 찾기를 본다. 첫 검사는 이 맥의 Codex 로그인이 필요(모델 목록만, 그림·글 요청 0). 없는 codex 경우는 로그인 없이 됨. 설치판으로는 FIVE_E_APP_EXECUTABLE."
+    },
+    {
+      "path": "tests/test-rhwp-exam-inline-browser.cjs",
+      "findingIds": [
+        "RHWP-CUMULATIVE-SOURCE",
+        "RHWP-EXAM-INLINE-ANNOTATIONS",
+        "RHWP-EXAM-INLINE-GEOMETRY",
+        "RHWP-UNAPPLIED-DRAFT-RESTORE",
+        "UX-U44",
+        "UX-U45"
+      ],
+      "reason": "1.7.3(시안 3의 10장)부터 5E_hwp에서 그림(이미지)을 두 번 누르거나 「고치기」를 누르면 옛 「그림 편집 중」 창 대신 직접 편집 화면이 열려, 이 검사가 쓰는 입구(이미지 → 그림 편집 중 창)가 없어졌다. 그 창 자체는 그래프 그림(test-rhwp-inline-routes·graph-zoom)과 5E_exam 문항 카드에서 계속 쓰인다. 1.8 통합 때 라벨 초안·복구 항목을 직접 편집 기준으로 다시 쓸 것."
     }
   ]
 }
