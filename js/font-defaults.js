@@ -5,7 +5,8 @@ import { EQUATION_FONT_FAMILY, HWP_KOREAN_FONTS } from './state.js?v=1.7.0-four-
 import { loadSpaceActionStyle, markSpaceAction } from './library/space-action.js?v=1.7.0-four-session-integration';
 
 export const FONT_DEFAULTS_KEY = '5e.fontDefaults';
-export const FACTORY_FONT_DEFAULTS = { labelKo: '굴림', labelLatin: 'same', formula: 'hwp-eq', graph: '굴림', examBody: 'form' };
+// 5E 한글 기본 글꼴은 돋움(TEXT_FONT_FAMILY·사용 설명서). 1.7.3 시안 4 인수인계 때 굴림으로 잘못 들어갔던 것을 바로잡음(사용자 11-29).
+export const FACTORY_FONT_DEFAULTS = { labelKo: '돋움', labelLatin: 'same', formula: 'hwp-eq', graph: '돋움', examBody: 'form' };
 const SANS_SUB = '"Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
 const SERIF_SUB = '"AppleMyungjo", "Noto Serif KR", "Batang", serif';
 
@@ -66,7 +67,7 @@ export function getFontDefaults() {
 export function hasSavedFontDefaults() { try { return !!localStorage.getItem(FONT_DEFAULTS_KEY); } catch { return false; } }
 function saveFontDefaults(value) { try { localStorage.setItem(FONT_DEFAULTS_KEY, JSON.stringify(value)); } catch {} }
 // 새 라벨·글자의 글꼴 줄. 저장한 기본 글꼴이 없으면 null(지금까지의 기본을 그대로 쓴다).
-// 11-29 사용자 결정: 저장하지 않아도 처음 기본은 굴림(FACTORY_FONT_DEFAULTS) — 사람마다 설정에서 바꾼다.
+// 저장하지 않아도 처음 기본은 돋움(FACTORY_FONT_DEFAULTS) — 사람마다 설정에서 바꾼다.
 export function getSavedLabelFont() { return fontStackFor(getFontDefaults().labelKo); }
 export function getSavedGraphFont() { return hasSavedFontDefaults() ? fontStackFor(getFontDefaults().graph) : null; }
 
