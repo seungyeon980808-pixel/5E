@@ -31,7 +31,7 @@ import { isSpaceHeld } from "./tools.js?v=1.7.0-four-session-integration";
 import { hasBlockingModal } from "./platform.js?v=1.7.0-four-session-integration";
 // 11-29: 라벨 수식 입력기(한글 수식·LaTeX 섞어 쓰기, 틀·형광펜)와 글꼴 고르기·기본 글꼴
 import { attachFormulaInput, toggleFormulaHelp, isFormulaInput, toFormulaSource, fillMarkedPlain, SLOT } from "./label-formula-input.js?v=1.7.3-1129";
-import { attachFontPicker, getSavedLabelFont } from "./font-defaults.js?v=1.7.3-1129";
+import { attachFontPicker, getSavedLabelFont, getFontDefaults, fontStackFor, primaryFontName } from "./font-defaults.js?v=1.7.3-1129";
 
 // On-screen px of the text editor (matches .text-editor-overlay font-size). Used by
 // _syncEditorWidth's fallback font string; replicated here since the constant lives
@@ -965,6 +965,57 @@ function _buildFormulaHelpButton() {
   btn.addEventListener("click", (e) => { e.stopPropagation(); toggleFormulaHelp(btn); });
   return btn;
 }
+// 1.7.3(시안 7): 종류 단추 — 가(한글)·A(영어)·f(x)(수식). 글꼴은 설정 「기본 글꼴」을 따른다.
+function _typeFonts() {
+  const d = getFontDefaults();
+  const ko = fontStackFor(d.labelKo), latin = d.labelLatin && d.labelLatin !== "same" ? fontStackFor(d.labelLatin) : fontStackFor("Times New Roman");
+  return { ko, latin, formula: EQUATION_FONT_FAMILY };
+}
+function _setSelectFont(css) {
+  if (![..._textFontSelect.options].some(o => o.value === css)) { const opt = document.createElement("option"); opt.value = css; opt.textContent = primaryFontName(css); _textFontSelect.appendChild(opt); }
+  _textFontSelect.value = css;
+  _textFontSelect.dispatchEvent(new Event("change", { bubbles: true }));
+}
+function _buildUnifiedTypeRow(styleControls) {
+  const rowEl = document.createElement("div");
+  rowEl.className = "unified-type-row";
+  const seg = document.createElement("div");
+  seg.className = "unified-type-seg"; seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "글자 종류");
+  const fonts = _typeFonts();
+  const kinds = [["ko", "가", "한글"], ["latin", "A", "영어"], ["formula", "<i>f</i>(<i>x</i>)", "수식"]];
+  const current = () => _textFontSelect.value === EQUATION_FONT_FAMILY ? "formula" : primaryFontName(_textFontSelect.value) === primaryFontName(fonts.latin) && fonts.latin !== fonts.ko ? "latin" : "ko";
+  const paint = () => seg.querySelectorAll("button").forEach(btn => btn.setAttribute("aria-pressed", String(btn.dataset.kind === current())));
+  for (const [kind, glyph, name] of kinds) {
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.dataset.kind = kind; btn.className = "unified-type-btn";
+    btn.innerHTML = `<b>${glyph}</b> ${name}`; btn.title = `${name} (${name === "수식" ? "기울임 변수·바로 선 숫자" : "설정의 기본 글꼴"})`;
+    btn.addEventListener("pointerdown", e => { _cacheTextSelection(); e.preventDefault(); e.stopPropagation(); });
+    btn.addEventListener("click", () => { _setSelectFont(fonts[kind]); paint(); _textEditor?.focus(); });
+    seg.append(btn);
+  }
+  _textFontSelect.addEventListener("change", paint);
+  queueMicrotask(paint);
+  // 크기·굵게는 이 줄로 옮긴다(편집기의 기본).
+  const size = styleControls.querySelector(".unified-style-size")?.closest("label");
+  const bold = styleControls.querySelector(".unified-style-toggle");
+  rowEl.append(seg);
+  if (size) rowEl.append(size);
+  if (bold) rowEl.append(bold);
+  return rowEl;
+}
+function _buildUnifiedFontLine(styleControls) {
+  const line = document.createElement("div");
+  line.className = "unified-font-line";
+  const d = getFontDefaults();
+  const latin = d.labelLatin && d.labelLatin !== "same" ? d.labelLatin : "Times New Roman";
+  line.innerHTML = `글꼴: ${d.labelKo} · ${latin} · 한글 수식 <button type="button" class="unified-font-link" data-open-font-defaults>설정에서 바꾸기</button><button type="button" class="unified-font-link" data-font-override aria-expanded="false">▸ 이 글자만 다르게</button>`;
+  styleControls.hidden = true;
+  line.querySelector("[data-open-font-defaults]").addEventListener("click", async () => { try { (await import("./font-defaults.js?v=1.7.3-1129")).openFontDefaults?.(); } catch {} });
+  const toggle = line.querySelector("[data-font-override]");
+  toggle.addEventListener("click", () => { const open = styleControls.hidden; styleControls.hidden = !open; toggle.setAttribute("aria-expanded", String(open)); toggle.textContent = open ? "▾ 이 글자만 다르게" : "▸ 이 글자만 다르게"; });
+  return line;
+}
+
 function _buildUnifiedStyleControls() {
   const controls = document.createElement("div");
   controls.className = "unified-style-controls";
@@ -1283,9 +1334,13 @@ function _openUnifiedTextEditor(draft, clientX, clientY, prefill, opts = {}) {
   ok.addEventListener("click", () => _commitText());
   actions.append(cancel, ok);
 
-  _textBox.append(title, previewLabel, _textPreview, styleControls, row, hint);
-  if (warns) _textBox.append(warns);
-  _textBox.append(symbolPanel);
+  // 1.7.3(시안 7): 미리보기 → 바로 아래 입력 칸 → 종류(가·A·f(x))·크기·굵게 → 글꼴은 한 줄(설정에서 바꾸기) → 틀·기호.
+  // 종류는 사람이 고른다(프로그램이 짐작해 「수식으로 읽음」이라 알리지 않음). 글꼴 칸(<select>)은 값 보관용으로 남기고 「이 글자만 다르게」에서만 보인다.
+  const typeRow = _textPlainOnly ? null : _buildUnifiedTypeRow(styleControls);
+  const fontLine = _textPlainOnly ? null : _buildUnifiedFontLine(styleControls);
+  if (_textPlainOnly) _textBox.append(title, previewLabel, _textPreview, styleControls, row, hint);
+  else { previewLabel.hidden = true; _textBox.append(title, _textPreview, row, typeRow, fontLine, styleControls, warns || document.createTextNode(""), hint); }
+  if (_textPlainOnly) { if (warns) _textBox.append(warns); _textBox.append(symbolPanel); }
   if (_textFormulaPanel) _textBox.append(_textFormulaPanel);
   _textBox.append(actions);
   _textBox.addEventListener("keydown", (ke) => {

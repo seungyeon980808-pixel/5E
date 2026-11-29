@@ -106,3 +106,40 @@
 .fx-btn.primary { background: #24344d; border-color: #4d6c96; color: #e3ebf6; font-weight: 600; }
 .fx-btn kbd { font: 500 11px "IBM Plex Sans KR", sans-serif; color: #9aa4b2; border: 1px solid rgba(255, 255, 255, .14); border-radius: 4px; padding: 1px 5px; background: rgba(255, 255, 255, .05); }
 .fx-item > span:last-child { display: inline-flex; align-items: center; gap: 6px; }
+
+/* 1.7.3(시안 7): 틀 22개를 들어갈 모양으로(□ = 채울 칸), 기호는 탭 6개 */
+.lfi-frames { display: flex; flex-wrap: wrap; gap: 5px; }
+.lfi-frame { min-width: 42px; height: 38px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; font: 17px "Times New Roman", serif; }
+.lfi-mi { display: inline-flex; align-items: center; gap: 1px; line-height: 1; }
+.lfi-bx { display: inline-block; width: 9px; height: 11px; border: 1.2px solid currentColor; border-radius: 1px; opacity: .75; vertical-align: middle; }
+.lfi-bx.s { width: 6px; height: 7px; }
+.lfi-mi sup, .lfi-mi sub { font-size: 10px; line-height: 1; position: relative; }
+.lfi-mi > sup { top: -7px; } .lfi-mi > sub { top: 6px; }
+.lfi-ss { display: inline-flex; flex-direction: column; line-height: .9; margin-left: 1px; }
+.lfi-ss.r { align-items: flex-end; margin: 0 1px 0 0; }
+.lfi-ss sup, .lfi-ss sub { top: 0 !important; }
+.lfi-fr { display: inline-flex; flex-direction: column; align-items: center; line-height: 1; }
+.lfi-fr > span:first-child { border-bottom: 1.2px solid currentColor; padding: 0 2px 1px; }
+.lfi-ov { border-top: 1.2px solid currentColor; padding-top: 1px; }
+.lfi-ovw { border-top: 1.4px solid currentColor; padding-top: 2px; display: inline-flex; gap: 2px; }
+.lfi-n { font-size: 9px !important; margin-right: -3px; top: -6px !important; }
+.lfi-acc { display: inline-block; width: 0; position: relative; left: 5px; top: -9px; font-size: 11px; }
+.lfi-rm { font-style: normal; }
+.lfi-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border, #30363d); margin: 6px 0 4px; }
+.lfi-tab { padding: 5px 10px; border: 0; background: none; font: inherit; font-size: 12px; color: var(--text-secondary, #8b949e); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.lfi-tab.on { color: var(--text-primary, #e6edf3); border-bottom-color: #6f8cb5; }
+.lfi-symbols { display: flex; flex-wrap: wrap; gap: 4px; }
+.lfi-symbols .lfi-sym { min-width: 30px; height: 30px; font: 16px "Times New Roman", serif; }
+/* 1.7.3(시안 7): 텍스트 입력 창 — 종류(가·A·f(x))·크기·굵게 한 줄, 글꼴은 한 줄 */
+.unified-type-row { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; }
+.unified-type-seg { display: flex; border: 1px solid var(--border, #30363d); border-radius: 7px; overflow: hidden; }
+.unified-type-btn { height: 32px; padding: 0 12px; border: 0; border-left: 1px solid var(--border, #30363d); background: transparent; color: var(--text-secondary, #8b949e); font: inherit; font-size: 12.5px; cursor: pointer; }
+.unified-type-btn:first-child { border-left: 0; }
+.unified-type-btn b { font-weight: 600; } .unified-type-btn i { font-family: "Times New Roman", serif; }
+.unified-type-btn[aria-pressed="true"] { background: #1f2a3a; color: var(--text-primary, #e6edf3); box-shadow: inset 0 0 0 1px #6f8cb5; }
+.unified-type-row label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary, #8b949e); }
+.unified-font-line { font-size: 12px; color: var(--text-secondary, #8b949e); margin: 2px 0 4px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.unified-font-link { border: 0; background: none; padding: 0 0 0 8px; font: inherit; color: #9fb3cf; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.unified-style-block[hidden], .unified-style-controls[hidden] { display: none !important; }
+.unified-type-row select { height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border, #30363d); background: var(--bg-input, #0d1117); color: var(--text-primary, #e6edf3); font: inherit; font-size: 12.5px; }
+.unified-type-row .unified-style-toggle { height: 32px; }

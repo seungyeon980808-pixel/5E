@@ -18,15 +18,41 @@ function ensureStyle(doc = document) {
   doc.head.appendChild(link);
 }
 
+// 1.7.3(시안 7): 틀 22개 — 한글 이름 대신 들어갈 모양(□ = 채울 칸)으로 보이고, 이름은 마우스를 올리면.
+const B = '<i class="lfi-bx"></i>', b = '<i class="lfi-bx s"></i>';
 const TEMPLATES = [
-  { id: 'frac', glyph: 'a/b', label: '분수', name: '분수 틀', title: '분수 (a over b)' },
-  { id: 'sqrt', glyph: '√', label: '루트', name: '루트 틀', title: '루트 (sqrt x)' },
-  { id: 'nroot', glyph: 'ⁿ√', label: 'n제곱근', name: 'n제곱근 틀', title: 'n제곱근 (root n of x)' },
-  { id: 'sup', glyph: 'x²', label: '위', name: '위첨자 틀', title: '위첨자 (x^2)' },
-  { id: 'sub', glyph: 'x₁', label: '아래', name: '아래첨자 틀', title: '아래첨자 (v_0)' },
-  { id: 'vec', glyph: 'v→', label: '벡터', name: '벡터 틀', title: '벡터 (vec F)' },
-  { id: 'bar', glyph: 'x‾', label: '평균', name: '평균 틀', title: '평균 막대 (bar v)' },
+  { id: 'frac', glyph: 'a/b', label: '분수', name: '분수 틀', title: '분수 (a over b)', icon: `<span class="lfi-fr"><span>${b}</span><span>${b}</span></span>` },
+  { id: 'sqrt', glyph: '√', label: '루트', name: '루트 틀', title: '루트 (sqrt x)', icon: `√<span class="lfi-ov">${B}</span>` },
+  { id: 'nroot', glyph: 'ⁿ√', label: 'n제곱근', name: 'n제곱근 틀', title: 'n제곱근 (root n of x)', icon: `<sup class="lfi-n">n</sup>√<span class="lfi-ov">${B}</span>` },
+  { id: 'sup', glyph: 'x²', label: '위', name: '위첨자 틀', title: '위첨자 (x^2)', icon: `${B}<sup>${b}</sup>` },
+  { id: 'sub', glyph: 'x₁', label: '아래', name: '아래첨자 틀', title: '아래첨자 (v_0)', icon: `${B}<sub>${b}</sub>` },
+  { id: 'subsup', glyph: 'x₁²', label: '위·아래', name: '위·아래 첨자 틀', title: '위·아래 첨자 (x_1^2)', icon: `${B}<span class="lfi-ss"><sup>${b}</sup><sub>${b}</sub></span>` },
+  { id: 'pre', glyph: '²³⁵₉₂U', label: '좌측 첨자', name: '좌측 첨자 틀', title: '좌측 첨자 — 질량수·원자 번호 ({}^{235}_{92}U)', icon: `<span class="lfi-ss r"><sup>${b}</sup><sub>${b}</sub></span>${B}` },
+  { id: 'vec', glyph: 'v→', label: '벡터', name: '벡터 틀', title: '벡터 (vec F)', icon: `<span class="lfi-acc">→</span>${B}` },
+  { id: 'bar', glyph: 'x‾', label: '평균', name: '평균 틀', title: '평균 막대 (bar v)', icon: `<span class="lfi-acc">‾</span>${B}` },
+  { id: 'overline', glyph: 'AB‾', label: '선분', name: '선분 틀', title: '선분 (overline AB)', icon: `<span class="lfi-ovw">${B}${B}</span>` },
+  { id: 'hat', glyph: 'x̂', label: '모자', name: '모자 틀', title: '모자 — 단위 벡터 (hat x)', icon: `<span class="lfi-acc">^</span>${B}` },
+  { id: 'dot', glyph: 'ẋ', label: '점', name: '점 틀', title: '점 — 시간 미분 (dot x)', icon: `<span class="lfi-acc">˙</span>${B}` },
+  { id: 'abs', glyph: '|x|', label: '절댓값', name: '절댓값 틀', title: '절댓값·크기 (|F|)', icon: `|${B}|` },
+  { id: 'delta', glyph: 'Δx', label: '변화량', name: '변화량 틀', title: '변화량 (Delta t)', icon: `Δ${B}` },
+  { id: 'func', glyph: 'sin', label: '함수', name: '함수 틀', title: '함수 이름 — 바로 선 글씨 (sin x)', icon: `<span class="lfi-rm">sin</span>${B}` },
+  { id: 'rm', glyph: 'Ab', label: '바로 선 글씨', name: '바로 선 글씨 틀', title: '바로 선 글씨 — 단위·이름 (rm {m/s})', icon: `<span class="lfi-rm">Ab</span>` },
+  { id: 'sum', glyph: 'Σ', label: '합', name: '합 틀', title: '합 (Σ_i^n)', icon: `Σ<span class="lfi-ss"><sup>${b}</sup><sub>${b}</sub></span>` },
+  { id: 'int', glyph: '∫', label: '적분', name: '적분 틀', title: '적분 (∫_a^b)', icon: `∫<span class="lfi-ss"><sup>${b}</sup><sub>${b}</sub></span>` },
+  { id: 'lim', glyph: 'lim', label: '극한', name: '극한 틀', title: '극한 (lim_{x→a})', icon: `<span class="lfi-rm">lim</span><sub>${b}</sub>` },
+  { id: 'chem', glyph: 'H₂O', label: '화학식', name: '화학식 틀', title: '화학식 (rm {H_2 O})', icon: `<span class="lfi-rm">H<sub>2</sub>O</span>` },
+  { id: 'ion', glyph: 'Na⁺', label: '이온', name: '이온 틀', title: '이온 (rm {Na}^+ · SO_4^{2-})', icon: `<span class="lfi-rm">Na<sup>+</sup></span>` },
 ];
+// 기호 탭 6개(마지막에 본 탭을 기억).
+const SYMBOL_TABS = [
+  ['그리스', 'α β γ δ ε ζ η θ ι κ λ μ ν ξ π ρ σ τ υ φ χ ψ ω Γ Δ Θ Λ Ξ Π Σ Φ Ψ Ω'],
+  ['연산·관계', '+ − × ÷ ± ∓ · ∗ = ≠ ≈ ≒ ≡ ∝ ∼ < > ≤ ≥ ≪ ≫ ∞ ∂ ∇ √ ∑ ∫ ∏'],
+  ['화살표', '→ ← ↔ ↑ ↓ ↗ ↘ ↖ ↙ ⇒ ⇐ ⇔ ⇌ ⇄ ⟶ ⟵ ↻ ↺'],
+  ['기하·집합', '∠ ⊥ ∥ ∘ △ ▲ □ ■ ○ ● ◇ ∴ ∵ ′ ″ ∈ ∉ ⊂ ⊃ ∪ ∩ ∅'],
+  ['단위·과학', '° ℃ ℉ Å Ω μ ‰ % ħ e⁻ ⁺ ⁻ ² ³ ½ ¼ ¾ ㎎ ㎏ ㎖ ㎜ ㎝ ㎞ ㎾ ㎐'],
+  ['번호', 'Ⅰ Ⅱ Ⅲ Ⅳ Ⅴ Ⅵ ㉠ ㉡ ㉢ ㉣ ㉤ ㉥ ① ② ③ ④ ⑤ ⑥ Ⓐ Ⓑ Ⓒ (가) (나) (다) (라) (A) (B) (C)'],
+].map(([name, list]) => ({ name, list: list.split(' ') }));
+const SYMBOL_TAB_KEY = '5e.formula.symbolTab';
 const SYMBOLS = ['θ', 'λ', 'Δ', 'μ', 'π', 'ω', '°', '±', '×', '·', '→', '⇌', '≤', '≥'];
 const MORE_SYMBOLS = ['α', 'β', 'γ', 'δ', 'ε', 'η', 'κ', 'ρ', 'σ', 'τ', 'φ', 'ψ', 'Γ', 'Λ', 'Σ', 'Φ', 'Ω', '∞', '≈', '∝', '≠', '←', '↔', '⇒', '∴', '′', '∠', '⊥', '∥', 'ħ', '⋯'];
 const QUICK = [['frac', 'a/b'], ['sqrt', '√'], ['sup', 'x²'], ['sub', 'x₁'], ['θ'], ['°'], ['→']];
@@ -162,7 +188,17 @@ export function attachFormulaInput(field, opts = {}) {
     else if (id === 'sup' || id === 'sub') {
       const mark = id === 'sup' ? '^' : '_';
       text = sel ? `{${sel}}${mark}{${SLOT}}` : (before && !/\s$/.test(before) ? `${mark}{${SLOT}}` : `${SLOT}${mark}{${SLOT}}`);
-    } else text = `${glue}${id} ${fill}`;
+    } else if (id === 'subsup') text = sel ? `{${sel}}_{${SLOT}}^{${SLOT}}` : (before && !/\s$/.test(before) ? `_{${SLOT}}^{${SLOT}}` : `${SLOT}_{${SLOT}}^{${SLOT}}`);
+    else if (id === 'pre') text = `${glue}{}^{${SLOT}}_{${SLOT}}${sel ? `{${sel}}` : SLOT}`;
+    else if (id === 'abs') text = `${glue}|${sel || SLOT}|`;
+    else if (id === 'delta') text = `${glue}Delta ${sel ? `{${sel}}` : SLOT}`;
+    else if (id === 'func') text = `${glue}\\sin ${sel ? `{${sel}}` : SLOT}`;
+    else if (id === 'rm' || id === 'chem') text = `${glue}rm ${fill}`;
+    else if (id === 'ion') text = `${glue}rm {${sel || SLOT}}^{${SLOT}}`;
+    else if (id === 'sum') text = `${glue}∑_{${SLOT}}^{${SLOT}} `;
+    else if (id === 'int') text = `${glue}∫_{${SLOT}}^{${SLOT}} `;
+    else if (id === 'lim') text = `${glue}\\lim_{${SLOT}} `;
+    else text = `${glue}${id} ${fill}`;
     const total = (text.match(new RegExp(SLOT, 'g')) || []).length;
     field.focus();
     field.setRangeText(text, start, end, 'end');
@@ -194,12 +230,20 @@ export function attachFormulaInput(field, opts = {}) {
     palette = document.createElement('div');
     palette.className = 'unified-formula-panel lfi-palette';
     const r1 = document.createElement('div'); r1.className = 'formula-palette-row lfi-row';
-    TEMPLATES.forEach(t => r1.append(button('formula-palette-btn lfi-btn lfi-tpl', t.id === 'frac' ? `<small>${t.label}</small><b>${t.glyph}</b>` : `<b>${t.glyph}</b><small>${t.label}</small>`, t.title, () => insertTemplate(t.id))));
-    const r2 = document.createElement('div'); r2.className = 'formula-palette-row lfi-row';
-    SYMBOLS.forEach(sym => r2.append(button('formula-palette-btn lfi-btn lfi-sym', esc(sym), `${sym} 넣기`, () => insertSymbol(sym))));
-    const more = button('formula-palette-btn lfi-btn lfi-sym lfi-more-btn', '⋯', '그리스 문자 전체·화살표 더 보기', () => moreSymbols(more));
-    r2.append(more);
-    palette.append(r1, r2);
+    r1.classList.add('lfi-frames');
+    TEMPLATES.forEach(t => r1.append(button('formula-palette-btn lfi-btn lfi-tpl lfi-frame', `<span class="lfi-mi">${t.icon}</span>`, t.title, () => insertTemplate(t.id))));
+    // 기호: 탭 6개(그리스·연산·화살표·기하·단위·번호). 마지막에 본 탭을 기억한다.
+    const tabs = document.createElement('div'); tabs.className = 'lfi-tabs'; tabs.setAttribute('role', 'tablist');
+    const r2 = document.createElement('div'); r2.className = 'formula-palette-row lfi-row lfi-symbols';
+    let current = 0; try { current = Math.max(0, Math.min(SYMBOL_TABS.length - 1, Number(localStorage.getItem(SYMBOL_TAB_KEY)) || 0)); } catch {}
+    const showTab = k => {
+      current = k; try { localStorage.setItem(SYMBOL_TAB_KEY, String(k)); } catch {}
+      [...tabs.children].forEach((t, n) => { t.setAttribute('aria-selected', String(n === k)); t.classList.toggle('on', n === k); });
+      r2.replaceChildren(...SYMBOL_TABS[k].list.map(sym => button('formula-palette-btn lfi-btn lfi-sym', esc(sym), `${sym} 넣기`, () => insertSymbol(sym))));
+    };
+    SYMBOL_TABS.forEach((t, k) => { const tb = button('lfi-tab', esc(t.name), `${t.name} 기호`, () => showTab(k)); tb.setAttribute('role', 'tab'); tabs.append(tb); });
+    showTab(current);
+    palette.append(r1, tabs, r2);
     el.palette = palette;
   } else {
     // 그림 위 작은 입력기: [미리보기] [빠른 단추] [바닥 줄]
@@ -276,11 +320,10 @@ export function attachFormulaInput(field, opts = {}) {
     if (session) {
       parts.push(`<span>${esc(session.name)} · ${session.total}칸 중 ${Math.min(session.index, session.total)}번째</span>`, '<span class="lfi-dot">·</span>',
         '<span>Tab 다음 칸 · ⇧Tab 앞 칸</span>');
-      if (formula) parts.push('<span class="lfi-dot">·</span>', '<span class="lfi-ok">✓ 수식으로 읽음</span>');
     } else {
       parts.push('<span>한글 수식 · LaTeX 둘 다 됩니다</span>');
       if (issues.length) parts.push('<span class="lfi-dot">·</span>', `<span class="lfi-bad">⚠ ${issues.length}곳</span>`);
-      else if (formula) parts.push('<span class="lfi-dot">·</span>', '<span class="lfi-ok">✓ 수식으로 읽음</span>');
+      // 1.7.3(11-29 사용자): 「수식으로 읽음」처럼 프로그램이 짐작해 알리지 않는다 — 종류는 가·A·f(x)로 사람이 고른다.
       parts.push('<span class="lfi-dot">·</span>', '<button type="button" class="lfi-q" data-lfi-help><i>?</i>치는 법</button>');
     }
     if (opts.keys) parts.push(`<span class="lfi-keys ui-kbd-hint">${esc(opts.keys)}</span>`);
