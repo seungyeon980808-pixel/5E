@@ -89,15 +89,15 @@ flow.runEngines('label-export', {
     assert.match(svg, /<(line|path|polyline)\b/, 'SVG에 지시선');
     assert.match(svg, /<image\b[^>]*href="data:image\/png/, 'SVG에 원본 그림');
 
-    // PNG: 300dpi 아트보드 크기, 흰 배경 위 선과 글자. 라벨 자리(회로 안쪽 빈 곳)에 먹이 있다.
+    // PNG: 600dpi(1.7.3 내보내기 기본) 아트보드 크기, 흰 배경 위 선과 글자. 라벨 자리(회로 안쪽 빈 곳)에 먹이 있다.
     const png = await exportFile(page, 'png', evidence, engine);
     const stats = flow.inkStats(png);
     const artboard = await page.evaluate(async () => {
       const stateUrl = performance.getEntriesByType('resource').map(entry => entry.name).find(name => /\/state\.js(\?|$)/.test(name));
       const { state } = await import(stateUrl); return state.get().artboard;
     });
-    assert.equal(stats.width, Math.round(artboard.w / 25.4 * 300));
-    assert.equal(stats.height, Math.round(artboard.h / 25.4 * 300));
+    assert.equal(stats.width, Math.round(artboard.w / 25.4 * 600));
+    assert.equal(stats.height, Math.round(artboard.h / 25.4 * 600));
     assert.ok(stats.inkRatio > .01 && stats.inkRatio < .3, `선·글자가 보인다(먹 비율 ${stats.inkRatio.toFixed(3)})`);
     const { PNG } = require('pngjs'), decoded = PNG.sync.read(png);
     const labelInk = (() => {
