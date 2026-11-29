@@ -136,7 +136,7 @@ async function workflow(origin,browser,name,surface){
  ref={sec:after.control.secIdx,ppi:after.control.paraIdx,ci:after.control.controlIdx,type:'image'};await shown(p,ref,name+'/'+surface+'recrop',{pixels:false});
  // 11-06: 두 번 누르기 = 5E_image 편집 화면이 한글 위 창으로 — 라벨을 고쳐 반영해도 그림의 실제 크기는 그대로.
  await h.seedSourceLabel(p);
- await h.doubleClick(p);/* 11-11(18f26565): 두 번 누르기는 먼저 「그림 편집 중」 창 → 「5E_image에서 자세히」로 넘어감 */await p.locator('[data-inline-action="original"]').click();await p.waitForFunction(()=>document.body.classList.contains('exam-float-edit')&&!!document.querySelector('#exam-edit-bar:not([hidden])')?.getClientRects().length);await h.idle(p);
+ await h.doubleClick(p);/* 1.7.3(시안 3의 10장): 두 번 누르기 = 「직접 편집」 화면 → 「5E_image에서 자세히 ↗」 */await p.locator('#ai-image-panel [data-ai-hwp-original]').click();await p.waitForFunction(()=>document.body.classList.contains('exam-float-edit')&&!!document.querySelector('#exam-edit-bar:not([hidden])')?.getClientRects().length);await h.idle(p);
  await p.evaluate(async stateUrl=>{const {state}=await import(stateUrl);state.update(s=>{const label=s.objects.find(o=>o.type==='labeler');label.text='scale check';});},h.runtime(p).stateUrl);
  await p.locator('[data-source-apply]').click();await h.recrop(p);
  const labelled=(await h.pictures(p))[0];assert.equal(labelled.props.width,after.props.width);assert.equal(labelled.props.height,after.props.height);assert.deepEqual(labelled.figure.link,link);await shown(p,ref,name+'/'+surface+'labels',{pixels:false});
