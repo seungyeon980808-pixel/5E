@@ -26,6 +26,8 @@ function loadClipCopy() {
   clipCopyModule ||= import("./clip-copy.js?v=1.7.0-four-session-integration").then((module) => { clipCopyReady = module; return module; }, () => { clipCopyModule = null; return null; });
   return clipCopyModule;
 }
+// 1.7.3: 클립보드 여는 단축키는 사용자가 바꿀 수 있다(⚙) — 알림 말도 그것을 따른다.
+const clipOpenHint = () => { const key = window.fiveEClipboard?.openKey?.(); return key ? `${key}로 열어 꺼내 쓰세요` : '머리줄 클립보드 단추로 꺼내 쓰세요'; };
 export async function copyLibraryImage({ dataUrl, label = "라이브러리 그림", sourceRect = null, width = 0, height = 0, mac = true } = {}, { load = loadClipCopy, fallback = drawerAdd } = {}) {
   if (!dataUrl) throw new Error("클립보드에 넣을 그림을 만들지 못했습니다.");
   const module = mac ? await load() : null;
@@ -1864,12 +1866,12 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     overlay.querySelector("[data-unilib-ai]").title = "지금 보는 그림을 AI 이미지/그래프 작업으로 보냅니다";
     syncSpaceAction();
   };
-  // 5E_exam·5E_hwp에서 열었을 때만 보이는 「이 문항에 넣기 ↩」(5E_hwp는 「커서 자리에 넣기」).
+  // 5E_exam·5E_hwp에서 열었을 때만 보이는 「이 문항에 넣기 ↩」(5E_hwp는 「한글에 넣기」).
   function syncHereButton(allowed = currentActionAllowed()) {
     const here = overlay.querySelector("[data-unilib-here]");
     const shown = opener === "exam" || opener === "hwp";
     here.hidden = !shown;
-    here.querySelector("[data-unilib-here-label]").textContent = opener === "hwp" ? "커서 자리에 넣기" : "이 문항에 넣기";
+    here.querySelector("[data-unilib-here-label]").textContent = opener === "hwp" ? "한글에 넣기" : "이 문항에 넣기";
     here.title = opener === "hwp" ? "고른 그림을 5E_hwp 커서 자리에 넣습니다 (↩)" : "고른 그림을 이 문항의 그림 칸에 넣습니다 (↩)";
     here.disabled = actionBusy || !allowed || (opener === "hwp" ? typeof sendTo !== "function" : !referenceConsumer);
     root.dataset.libraryOpener = opener;
@@ -3782,15 +3784,15 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         giveSrc(src);
         const outcome = await copying;
         if (extra) setStatus(`${extra + 1}개를 5E 클립보드에 넣었습니다 · 맨 위 그림은 맥 클립보드에도 있습니다`);
-        else if (!outcome?.ok && outcome?.item) setStatus("맥 클립보드에는 넣지 못했고 5E 클립보드에는 넣었습니다 · ⌥V로 열어 꺼내 쓰세요", true);
+        else if (!outcome?.ok && outcome?.item) setStatus(`맥 클립보드에는 넣지 못했고 5E 클립보드에는 넣었습니다 · ${clipOpenHint()}`, true);
         return;
       }
       await copyLibraryImage({ dataUrl: src, label, width: asset?.width || 0, height: asset?.height || 0, mac: false });
-      setStatus(extra ? `${extra + 1}개를 5E 클립보드에 넣었습니다` : "5E 클립보드에 넣었습니다 · ⌥V로 열어 꺼내 쓰세요");
+      setStatus(extra ? `${extra + 1}개를 5E 클립보드에 넣었습니다` : `5E 클립보드에 넣었습니다 · ${clipOpenHint()}`);
     });
     if (!handed) failSrc(new Error("클립보드에 넣을 그림을 만들지 못했습니다."));
   });
-  // 5E_exam·5E_hwp에서 연 라이브러리: 「이 문항에 넣기 ↩」(5E_hwp는 「커서 자리에 넣기」) — 원래 있던 보내기 길을 그대로 쓴다.
+  // 5E_exam·5E_hwp에서 연 라이브러리: 「이 문항에 넣기 ↩」(5E_hwp는 「한글에 넣기」) — 원래 있던 보내기 길을 그대로 쓴다.
   // 5E_exam 문항 그림 칸 = 고르기 손님(onAdd), 5E_hwp = sendTo("hwp")(그림을 넣고 「한글로 보내기」로 이어짐).
   async function sendSelectedTo(target) {
     await runLibraryAction(async (snapshot, isCurrent) => {
@@ -3881,6 +3883,15 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         if (referenceConsumer && opener === "consumer") {
           const consumer = referenceConsumer;
           await deliverToConsumer(consumer, [reference], { aiHandoff: true });
+        } else if (opener === "image" && typeof window.fiveEClipboard?.openBig === "function") {
+          // 1.7.3 A안: 바로 AI 창을 열지 않고 클립보드에 넣어 크게 연다 — 오른쪽 「AI 이미지 · AI 그래프」 칸에서 갈 곳을 고른다.
+          const { clipAdd } = await import("./drawer.js?v=1.7.0-four-session-integration");
+          const item = await clipAdd({ src: reference.dataUrl, name: reference.name || result.title || "라이브러리 그림", w: reference.width || 0, h: reference.height || 0, source: "라이브러리" });
+          if (!isCurrent()) return;
+          close({ restoreFocus: false });
+          window.fiveEClipboard.openBig({ select: item?.id ? [item.id] : [] });
+          window.fiveEClipboard.say?.("고른 그림을 클립보드에 넣었습니다 · 오른쪽 AI 이미지·AI 그래프 칸으로 보내세요", 3200);
+          return;
         } else {
           await openAiDestination([reference], { assignment, isCurrent });
         }
@@ -4120,7 +4131,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     drawer.disabled = !available;
     const here = overlay.querySelector('[data-unilib-crop-here]');
     here.hidden = !intoHere;
-    here.querySelector('[data-unilib-here-label]').textContent = opener === 'hwp' ? '커서 자리에 넣기' : '이 문항에 넣기';
+    here.querySelector('[data-unilib-here-label]').textContent = opener === 'hwp' ? '한글에 넣기' : '이 문항에 넣기';
     // 5E_hwp는 그림 하나씩 넣는다 — 여럿이면 하나를 고르게 한다.
     here.disabled = !available || (opener === 'hwp' && picked > 1 && !activeAcceptedCropId) || (opener === 'hwp' ? typeof sendTo !== 'function' : !referenceConsumer);
     here.title = opener === 'hwp' && picked > 1 && !activeAcceptedCropId ? '커서 자리에 넣을 영역 하나를 고르세요.' : '';
@@ -4759,7 +4770,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       releaseCropEntries(entries);
       cropActionBusy = false;
       closeCrop();
-      setStatus(`클립보드에 ${done}개 넣었습니다 · ⌥V로 열어 꺼내 쓰세요`);
+      setStatus(`클립보드에 ${done}개 넣었습니다 · ${clipOpenHint()}`);
       // 1.7.3(11-29 사용자): 넣을 때마다 띠를 내리지 않는다 — 클립보드 단추 아래 알림만(숫자는 단추 배지로).
       window.fiveEClipUi?.toast?.({ ok: true, label: `클립보드에 ${done}개 넣었습니다` });
     } catch (error) {
@@ -4769,7 +4780,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       if (!cropDialog.hidden) setCropActionAvailability();
     }
   });
-  // 5E_exam·5E_hwp에서 연 자르기 창: 「이 문항에 넣기」(5E_hwp는 「커서 자리에 넣기」).
+  // 5E_exam·5E_hwp에서 연 자르기 창: 「이 문항에 넣기」(5E_hwp는 「한글에 넣기」).
   overlay.querySelector('[data-unilib-crop-here]').addEventListener('click', async () => {
     if (cropActionBusy || !cropReady || !cropSession) return;
     const all = cropDocumentEntries(); if (!all.length) return;

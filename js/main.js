@@ -1,6 +1,6 @@
 import { initFigureStudio } from './figure-studio.js?v=1.7.0-four-session-integration';
 import { clipConsumeRef } from "./drawer.js?v=1.7.0-four-session-integration";
-import { mountClipboard, mountClipHeaderButton, makeOSFollower, clipKey } from "./clipboard-view.js?v=1.7.0-four-session-integration";
+import { mountClipboard, mountClipHeaderButton, makeOSFollower, clipKey, clipOpenKey } from "./clipboard-view.js?v=1.7.0-four-session-integration";
 import { copyToClipboard, clipRasterSize } from "./clip-copy.js?v=1.7.0-four-session-integration";
 import { setClipboardHook, insertClipObjects } from "./editor-clipboard.js?v=1.7.0-four-session-integration";
 import './ai-label-background.js?v=1.7.0-four-session-integration';
@@ -848,23 +848,25 @@ if (_APP_DEBUG_ENABLED) {
 /* ----- 5E 클립보드(1.7.3, 시안 1.7.3-시안4 1~2장): 머리줄 클립보드 단추·⌥V로 여는 띠. 띠는 이 문서 하나 — 5E_exam(iframe)은 넣을 자리만 알린다. ----- */
 {
   const hosts = [];
-  const appNow = () => document.getElementById("exampool-sheet-workspace")?.hidden === false ? "exam" : document.getElementById("rhwp-exam-workspace")?.hidden === false ? "hwp" : "image";
+  // 5E_hwp를 먼저 본다 — 5E_exam에서 5E_hwp로 바꾸면 5E_exam 칸이 감춰지지 않고 뒤에 남아 「이 문항에 넣기」로 잘못 나왔다(1.7.3).
+  const shownApp = id => { const node = document.getElementById(id); return !!node && node.hidden === false && node.getClientRects().length > 0; };
+  const appNow = () => shownApp("rhwp-exam-workspace") ? "hwp" : shownApp("exampool-sheet-workspace") ? "exam" : "image";
   const viewCenter = () => { const v = state.get().viewBox; return { x: v.x + v.w / 2, y: v.y + v.h / 2 }; };
   const aiOpen = () => document.getElementById("ai-image-panel")?.hidden === false;
   const libraryOpen = () => !!document.querySelector(".unified-library-overlay:not([hidden])");
   // 띠를 연 화면 — 넣기 말과 「exam/hwp로 보내기」가 이것을 따른다.
   const clipContext = () => libraryOpen() ? "library" : aiOpen() ? "ai" : appNow();
   // AI 이미지·AI 그래프 창이 열려 있으면 그 창의 원본으로(캔버스는 그 뒤에 가려 있다).
-  hosts.push({ active: () => aiOpen() && typeof window.fiveEAiAddSource === "function", label: "원본으로 쓰기", accepts: item => !!item.src, insert: item => window.fiveEAiAddSource(item) });
-  hosts.push({ active: () => appNow() === "image" && !!window.fiveEObjectifyClip?.open(), label: "원본으로 쓰기", accepts: item => !!item.src, insert: item => window.fiveEObjectifyClip.load(item) });
+  hosts.push({ active: () => aiOpen() && typeof window.fiveEAiAddSource === "function", label: "AI 작업에 넣기", accepts: item => !!item.src, insert: item => window.fiveEAiAddSource(item) });
+  hosts.push({ active: () => appNow() === "image" && !!window.fiveEObjectifyClip?.open(), label: "객체화 창에 넣기", accepts: item => !!item.src, insert: item => window.fiveEObjectifyClip.load(item) });
   // 캔버스: 다른 창(라이브러리·그래프·내보내기 등 .modal-overlay)이 캔버스를 덮고 있으면 넣지 않는다 — 넣으면 보이지 않는 뒤쪽에 들어갔다(11-14).
   const canvasCovered = () => [...document.querySelectorAll(".modal-overlay:not([hidden]):not([inert])")].length > 0 || !!document.getElementById("start-screen");
   hosts.push({ active: () => appNow() === "image" && !canvasCovered(), label: "캔버스에 넣기",
     insert: async item => { if (item.objects?.length) insertClipObjects(item.objects); else await insertImageFromSrc(state, item.src, { at: viewCenter() }); } });
-  hosts.push({ active: () => appNow() === "hwp" && !!window.fiveEClipHostHwp?.ready(), label: "커서 자리에 넣기", accepts: item => !!item.src, insert: item => window.fiveEClipHostHwp.insert(item) });
+  hosts.push({ active: () => appNow() === "hwp" && !!window.fiveEClipHostHwp?.ready(), label: "한글에 넣기", accepts: item => !!item.src, insert: item => window.fiveEClipHostHwp.insert(item) });
   const desktop = window.fiveEDesktop;
   const follow = makeOSFollower(desktop?.readClipboardImageInfo);
-  // 「✦ AI로」: 고른 그림을 AI 이미지(변환)·AI 그래프(복원) 작업으로. 여러 장이면 한 작업에 함께 / 장마다 따로.
+  // 크게 보기 오른쪽 AI 칸(1.7.3 A안): 모은 그림을 AI 이미지(변환)·AI 그래프(복원) 작업으로. 여러 장이면 한 작업에 함께 / 장마다 따로.
   const onAi = (items, kind, placement) => aiPanel?.open({ references: items.map(it => ({ dataUrl: it.src, name: it.name || "클립보드 그림", sourceKind: "clipboard" })),
     placement, conversionKind: kind === "graph" ? "graph" : "image", acknowledge: true, surface: kind === "graph" ? "graph" : "image" });
   const clip = mountClipboard(document, { hosts, followOS: follow, top: 57, context: clipContext, onAi,
@@ -882,7 +884,7 @@ if (_APP_DEBUG_ENABLED) {
     aiBtn?.addEventListener("click", () => clip.toggle()); }
   clip.syncButtons();
   const row = document.getElementById("clipboard-open");
-  if (row) { row.title = `클립보드 — 넣어 둔 그림·객체를 꺼내 쓰기 (${clipKey("⌥V")})`; row.addEventListener("click", () => clip.toggle());
+  if (row) { row.title = `클립보드 — 넣어 둔 그림·객체를 꺼내 쓰기${clipOpenKey() ? ` (${clipOpenKey()})` : ""}`; row.addEventListener("click", () => clip.toggle());
     clip.onCount(n => { const b = row.querySelector("b"); if (b) b.textContent = n ? String(n) : ""; }); }
   // 5E로 돌아올 때 맥·윈도우 클립보드의 그림을 「밖에서 · 캡처」로(설치판, 켜고 끄기).
   if (follow) { window.addEventListener("focus", () => void follow()); window.addEventListener("5e:clip-os-sync", () => void follow({ force: true })); }

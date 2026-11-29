@@ -8872,7 +8872,7 @@ ${chatText}` : ''}`;
     if (disposed || busy || preflightRun || panel.dataset.aiSharingMode === 'view') return;
     const clip = window.fiveEClipboard;
     if (!clip?.pick) { void pasteClipboardImage(); return; }
-    const picked = await clip.pick({ kinds: ['img', 'graph', 'obj'], multiple: true, label: '원본으로 쓰기' });
+    const picked = await clip.pick({ kinds: ['img', 'graph', 'obj'], multiple: true, label: 'AI 작업에 넣기' });
     if (!picked?.length || disposed) return;
     addReferencesAsTasks(picked.map(item => ({ data: item.src, name: item.name || '클립보드 그림', sourceKind: 'clipboard' })));
     setStatus(`클립보드에서 ${picked.length}개를 원본으로 가져왔습니다.`, 'ok');

@@ -1074,7 +1074,7 @@ export function initImageObjectify(state) {
   window.fiveEObjectifyClip = { open: () => !overlay.hidden, load: item => loadClipItem(item) };
   const pickFromClipboard = async () => {
     const clip = window.fiveEClipboard; if (!clip?.pick) return;
-    const [item] = await clip.pick({ kinds: ["img", "graph", "obj"], multiple: false, label: "원본으로 쓰기" });
+    const [item] = await clip.pick({ kinds: ["img", "graph", "obj"], multiple: false, label: "객체화 창에 넣기" });
     await loadClipItem(item).catch(() => {});
   };
   updatePasteHint();

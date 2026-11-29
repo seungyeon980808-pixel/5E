@@ -48,12 +48,14 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     assert.equal(await page.locator('.cbs-card[aria-selected="true"]').count(),2);assert.match(await page.locator('.cbs-cnt').textContent(),/^2개 고름/);
     await page.locator('.cbs-card').nth(0).click();assert.equal(await page.locator('.cbs-card[aria-selected="true"]').count(),1);
     await page.keyboard.press(MOD+'+KeyA');assert.equal(await page.locator('.cbs-card[aria-selected="true"]').count(),2);
-    // exam/hwp로 보내기는 5E_image에서 연 때는 흐리게, 누르면 이유를 말풍선으로.
-    assert.equal(await page.getAttribute('[data-cbs="send"]','aria-disabled'),'true');await page.click('[data-cbs="send"]',{force:true});await page.waitForFunction(()=>/5E_exam이나 5E_hwp/.test(document.querySelector('.cbs-toast.show')?.textContent||''));
+    // 1.7.3 A안: 아래 줄은 넣기·지우기만(맥 클립보드에 복사·exam/hwp로 보내기·✦ AI로는 없앰), 오른쪽 줄은 AI 이미지·AI 그래프 칸.
+    assert.equal(await page.locator('[data-cbs="send"],[data-cbs="copy"],[data-cbs="ai"]').count(),0);
+    await page.locator('[data-lane="image"] [data-lane-add]').click();assert.equal(await page.locator('[data-lane="image"] .th span').count(),2);
+    assert.match(await page.locator('[data-lane="image"] [data-lane-go]').textContent(),/AI 이미지로 시작 · 2장/);
     await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.cbs').classList.contains('show'));
     // 넣기(캔버스): 카드 위 「캔버스에 넣기」
     await page.click('#clipboard-open');await page.waitForSelector('.cbs.show');const card=page.locator('.cbs-card[aria-label="옛 서랍 그림"]');
-    await card.hover();assert.equal((await card.locator('[data-cbs-put]').textContent()).trim(),'캔버스에 넣기');
+    await card.hover();assert.equal((await card.locator('[data-cbs-put]').textContent()).replace('↩','').trim(),'캔버스에 넣기');
     const images=()=>page.evaluate(()=>document.querySelectorAll('#canvas image').length);const n0=await images();
     await card.locator('[data-cbs-put]').click();await page.waitForFunction(n=>document.querySelectorAll('#canvas image').length>n,n0);
     // 더블클릭으로도 넣는다. 넣으면 띠는 닫힌다 — 다시 열고 두 번 누른다. ↩도 넣는다.
@@ -68,10 +70,9 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     await sheet.evaluate(()=>document.querySelector('.side [data-pool="drafting"]').click());await sheet.locator('[data-open-card]').first().click();await sheet.waitForSelector('#card-view [data-pane="card"]');
     assert.match(await sheet.locator('[data-nav="drawer"]').getAttribute('title'),/^클립보드/);
     const figs=()=>sheet.evaluate(()=>document.querySelectorAll('#card-view .cv-tile img').length);const f0=await figs();
-    // 5E_exam의 「클립보드」는 위 문서의 띠를 연다(띠는 하나). 넣는 말은 「카드에 넣기」, 「exam/hwp로 보내기」가 켜진다.
+    // 5E_exam의 「클립보드」는 위 문서의 띠를 연다(띠는 하나). 넣는 말은 「이 문항에 넣기」.
     await sheet.click('[data-nav="drawer"]');await page.waitForSelector('.cbs.show');
-    assert.equal(await page.getAttribute('[data-cbs="send"]','title'),'');
-    const ecard=page.locator('.cbs-card[aria-label="옛 서랍 그림"]');await ecard.hover();assert.equal((await ecard.locator('[data-cbs-put]').textContent()).trim(),'카드에 넣기');
+    const ecard=page.locator('.cbs-card[aria-label="옛 서랍 그림"]');await ecard.hover();assert.equal((await ecard.locator('[data-cbs-put]').textContent()).replace('↩','').trim(),'이 문항에 넣기');
     await ecard.locator('[data-cbs-put]').click();await sheet.waitForFunction(n=>document.querySelectorAll('#card-view .cv-tile img').length>n,f0);
     // 1.7.2(81563d21): 상태 줄은 동작 안내를 2.5초 붙들어, 앞서 연 가져오기 창 안내(「불러올 내용을 확인하세요…」)가 잠깐 남을 수 있다.
     // 넣기가 「확인하세요」 안내를 새로 띄우지 않는지는 붙들기가 끝난 뒤(최대 4초) 본다.
@@ -80,12 +81,12 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     await page.waitForFunction(()=>!document.querySelector('.cbs')?.classList.contains('show'));
     // ⌥V는 5E_exam 안(iframe)에서 눌러도 띠를 연다.
     await sheet.locator('body').press('Alt+KeyV');await page.waitForSelector('.cbs.show');await page.click('[data-cbs="close"]');
-    // 5E_hwp: 「내용 넣기 › 클립보드」, 커서 자리에 넣기
+    // 5E_hwp: 「내용 넣기 › 클립보드」, 한글에 넣기
     await page.locator('.app-switch-image [data-app-switch="hwp"]').evaluate(b=>b.click());
     await page.waitForFunction(()=>window.fiveEClipHostHwp?.ready?.(),null,{timeout:120000});
     const svgLen=()=>page.evaluate(()=>window.fiveEHwpPalette.native.bridge().wasm.borrowDocumentHandle().renderPageSvg(0).length);const s0=await svgLen();
     await page.evaluate(()=>document.querySelector('[data-el-act="clip"]').click());await page.waitForSelector('.cbs.show');
-    const hcard=page.locator('.cbs-card[aria-label="옛 서랍 그림"]');await hcard.hover();assert.equal((await hcard.locator('[data-cbs-put]').textContent()).trim(),'커서 자리에 넣기');
+    const hcard=page.locator('.cbs-card[aria-label="옛 서랍 그림"]');await hcard.hover();assert.equal((await hcard.locator('[data-cbs-put]').textContent()).replace('↩','').trim(),'한글에 넣기');
     await hcard.locator('[data-cbs-put]').click();await page.waitForFunction(n=>window.fiveEHwpPalette.native.bridge().wasm.borrowDocumentHandle().renderPageSvg(0).length>n+500,s0);
     assert.deepEqual(errors,[]);
   });
@@ -102,21 +103,21 @@ test('5E clipboard: every image-accepting window takes insert and drag (AI image
     const dropOn=(frame,selector,pt)=>frame.evaluate(({selector,id,pt})=>{const el=selector?document.querySelector(selector):document.elementFromPoint(pt.x,pt.y);const r=el.getBoundingClientRect();
       const dt=new DataTransfer();dt.setData('application/x-5e-drawer',id);const o={bubbles:true,cancelable:true,composed:true,clientX:pt?pt.x:r.left+r.width/2,clientY:pt?pt.y:r.top+r.height/2,dataTransfer:dt};
       const over=new DragEvent('dragover',o);el.dispatchEvent(over);el.dispatchEvent(new DragEvent('drop',o));return over.defaultPrevented;},{selector,id,pt});
-    const label=async()=>{await page.evaluate(()=>window.fiveEClipboard.open());await page.locator('.cbs-card').first().click();const v=(await page.locator('[data-cbs="put"]').textContent()).trim();await page.evaluate(()=>window.fiveEClipboard.close());return v;};
-    // AI 이미지: 넣기 = 원본으로 쓰기, 끌어 놓기도 원본
+    const label=async()=>{await page.evaluate(()=>window.fiveEClipboard.open());await page.locator('.cbs-card').first().click();const v=(await page.locator('[data-cbs="put"]').textContent()).replace('↩','').trim();await page.evaluate(()=>window.fiveEClipboard.close());return v;};
+    // AI 이미지: 넣기 = AI 작업에 넣기, 끌어 놓기도 원본
     await page.click('#ai-image-install-open');await page.waitForSelector('#ai-image-panel:not([hidden])');
-    assert.equal(await label(),'원본으로 쓰기');assert.equal(await dropOn(page.mainFrame(),'#ai-image-panel'),true);
+    assert.equal(await label(),'AI 작업에 넣기');assert.equal(await dropOn(page.mainFrame(),'#ai-image-panel'),true);
     await page.waitForFunction(()=>/클립보드 그림을 원본으로/.test(document.querySelector('[data-ai-status]')?.textContent||''));
     await page.evaluate(()=>{const x=document.getElementById('ai-image-panel');x.querySelector('[data-ai-close], .ai-close, [aria-label="닫기"]')?.click();});await page.waitForFunction(()=>document.getElementById('ai-image-panel').hidden);
-    // 이미지 객체화: 넣기 = 원본으로 쓰기, 끌어 놓으면 원본이 읽힌다
+    // 이미지 객체화: 넣기 = 객체화 창에 넣기, 끌어 놓으면 원본이 읽힌다
     await page.evaluate(()=>document.getElementById('image-objectify-open').click());await page.waitForFunction(()=>window.fiveEObjectifyClip?.open());
-    assert.equal(await label(),'원본으로 쓰기');assert.equal(await dropOn(page.mainFrame(),'#objectify-stage'),true);
+    assert.equal(await label(),'객체화 창에 넣기');assert.equal(await dropOn(page.mainFrame(),'#objectify-stage'),true);
     await page.waitForFunction(()=>!document.getElementById('objectify-tools').hidden);
     // 창을 열어 둔 채 다른 프로그램으로 가도 그쪽 자리로 넣는다(5E_image일 때만 객체화 창이 받는다).
 
-    // 5E_hwp: 넣기 = 커서 자리에 넣기, 문서로 끌어 놓으면 그림이 들어간다
+    // 5E_hwp: 넣기 = 한글에 넣기, 문서로 끌어 놓으면 그림이 들어간다
     await page.locator('.app-switch-image [data-app-switch="hwp"]').evaluate(b=>b.click());await page.waitForFunction(()=>window.fiveEClipHostHwp?.ready?.(),null,{timeout:120000});
-    assert.equal(await label(),'커서 자리에 넣기');
+    assert.equal(await label(),'한글에 넣기');
     const len=()=>page.evaluate(()=>window.fiveEHwpPalette.native.bridge().wasm.borrowDocumentHandle().renderPageSvg(0).length);const l0=await len();
     const editor=page.frames().find(f=>f!==page.mainFrame()&&/rhwp|studio/i.test(f.url()));assert.ok(editor,'hwp editor frame');
     assert.equal(await dropOn(editor,null,{x:400,y:300}),true);await page.waitForFunction(n=>window.fiveEHwpPalette.native.bridge().wasm.borrowDocumentHandle().renderPageSvg(0).length>n+300,l0);

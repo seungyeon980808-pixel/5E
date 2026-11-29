@@ -82,6 +82,29 @@ test('⌥V(윈도우 Alt+V)로 연다 — ⇧⌘V·⌘V·⌥C는 아니다', () 
   assert.equal(view.isOpenClipKey({ altKey: true, shiftKey: true, code: 'KeyV', key: 'V' }), false);
 });
 
+test('1.7.3: 여는 단축키를 ⚙에서 바꿀 수 있다(⌃V · ⌥⌘V · 끔) — 바꾸면 ⌥V는 열지 않는다', () => {
+  const saved = globalThis.localStorage, mem = new Map();
+  globalThis.localStorage = { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, String(v)) };
+  try {
+    const ids = view.CLIP_OPEN_KEYS.map(([k]) => k);
+    assert.ok(ids.includes('alt') && ids.includes('off'));
+    if (ids.includes('ctrl')) {
+      mem.set('fivee-clip-key', 'ctrl');
+      assert.equal(view.isOpenClipKey({ ctrlKey: true, code: 'KeyV', key: 'v' }), true);
+      assert.equal(view.isOpenClipKey({ altKey: true, code: 'KeyV', key: '√' }), false);
+      assert.equal(view.clipOpenKey(), '⌃V');
+      mem.set('fivee-clip-key', 'altcmd');
+      assert.equal(view.isOpenClipKey({ altKey: true, metaKey: true, code: 'KeyV', key: '√' }), true);
+      assert.equal(view.isOpenClipKey({ metaKey: true, code: 'KeyV', key: 'v' }), false);
+    }
+    mem.set('fivee-clip-key', 'off');
+    assert.equal(view.clipOpenKey(), '');
+    assert.equal(view.isOpenClipKey({ altKey: true, code: 'KeyV', key: '√' }), false);
+    mem.set('fivee-clip-key', '이상한 값');
+    assert.equal(view.clipOpenKeyId(), 'alt');
+  } finally { if (saved === undefined) delete globalThis.localStorage; else globalThis.localStorage = saved; }
+});
+
 test('⇧⌘V는 클립보드 코드에서 없앴다', () => {
   for (const f of ['../js/clipboard-view.js', '../js/main.js', '../js/clip-copy.js', '../js/editor-clipboard.js']) {
     const src = readFileSync(new URL(f, import.meta.url), 'utf8');
