@@ -26,11 +26,14 @@ const KINDS = new Set(['img', 'graph', 'eq', 'text', 'obj']);
 // 1.7.3(사용자 11-29 「완전 같은 그림인데 하나는 편집 가능 그림」): 속성은 들어 있는 객체로 정한다.
 // 그래프(좌표평면·함수) → graph, 그림 객체 하나뿐(사진·캡처) → img(다시 붙여도 그림 한 장), 수식만 → eq, 글만 → text, 그 밖(라벨·도형·화살표…) → obj.
 const GRAPH_TYPES = new Set(['funcgraph', 'coordplane', 'chemgraph']);
+const editableImage = o => Boolean(o?.aiEditableLabelPlan?.labels?.length || o?.aiLabelEditingBackground);
+export const clipItemEditable = it => Array.isArray(it?.objects) && it.objects.some(o => o && (o.type !== 'image' || editableImage(o)));
 export function clipKindFor(objects, fallback = 'img') {
   const list = Array.isArray(objects) ? objects.filter(o => o && typeof o === 'object') : [];
   if (!list.length) return KINDS.has(fallback) ? fallback : 'img';
   if (list.some(o => GRAPH_TYPES.has(o.type))) return 'graph';
-  if (list.every(o => o.type === 'image')) return 'img';
+  // AI 그림을 캔버스에 넣은 것은 그림 객체 안에 고칠 수 있는 라벨 계획(aiEditableLabelPlan)을 품는다 — 그것은 편집 가능 그림.
+  if (list.every(o => o.type === 'image' && !editableImage(o))) return 'img';
   if (list.every(o => o.type === 'formula')) return 'eq';
   if (list.every(o => o.type === 'text')) return 'text';
   return 'obj';
@@ -40,7 +43,7 @@ const norm = it => it && ({ ...it, kind: it.objects?.length ? clipKindFor(it.obj
 // 같은 그림인지: 손대지 않은 그림 객체 하나만 든 항목은 그 그림의 원본으로, 아니면 항목 그림으로 견준다.
 // 자르기(srcRect)·지우개(cutouts)·돌리기·뒤집기·투명도가 있으면 원본과 다른 그림이라 원본으로 견주지 않는다.
 const fullRect = r => !r || (Math.abs((r.x || 0)) < 1e-6 && Math.abs((r.y || 0)) < 1e-6 && Math.abs((r.w ?? 1) - 1) < 1e-6 && Math.abs((r.h ?? 1) - 1) < 1e-6);
-const untouchedImage = o => o?.type === 'image' && typeof o.src === 'string' && o.src && fullRect(o.srcRect) && !(Array.isArray(o.cutouts) && o.cutouts.length)
+const untouchedImage = o => o?.type === 'image' && !editableImage(o) && typeof o.src === 'string' && o.src && fullRect(o.srcRect) && !(Array.isArray(o.cutouts) && o.cutouts.length)
   && !o.rotation && !o.flipX && !o.flipY && (o.opacity == null || o.opacity === 1);
 export const clipPictureKey = it => { const o = Array.isArray(it?.objects) && it.objects.length === 1 ? it.objects[0] : null; return untouchedImage(o) ? o.src : it?.src || ''; };
 const pictureKey = clipPictureKey;
@@ -132,6 +135,9 @@ export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img'
   // 같은 그림이 이미 있으면 새 카드를 하나 더 만들지 않는다 — 옛 카드를 빼고 새 것을 맨 앞에(고정·맥 클립보드 표시는 이어받음).
   // 옮기는 중(⌘X) 항목은 견주지 않는다.
   const key = pictureKey(item), before = moving ? [] : (await clipList()).filter(x => !x.moving && key && pictureKey(x) === key);
+  // 고칠 수 있는 카드를 그림 한 장짜리가 밀어내지 않는다 — 고칠 수 있는 옛 카드를 맨 앞으로 올리고 새 카드는 만들지 않는다.
+  const keep = !clipItemEditable(item) && before.find(clipItemEditable);
+  if (keep) { const next = { ...keep, at: Date.now() }; await tx('readwrite', s => s.put(next)); if (onOS) { try { globalThis.localStorage?.setItem(OS_ID_KEY, next.id); } catch { } } changed(); return next; }
   if (before.length) { if (before.some(x => x.pinned)) item.pinned = true; if (before.some(x => x.id === clipOsId())) onOS = true;
     // 새 이름이 「그림」처럼 뭉뚱그린 것이면 앞 카드의 이름(라이브러리 제목 등)을 이어받는다.
     if (/^(그림|5E 객체|한글 그림|클립보드 그림)$/.test(item.name) && before[0].name && !/^(그림|5E 객체)$/.test(before[0].name)) item.name = before[0].name; }

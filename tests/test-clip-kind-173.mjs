@@ -32,3 +32,12 @@ test('같은 그림 견주기: 손대지 않은 그림 객체만 원본으로, �
   assert.equal(clipPictureKey({ src: 'data:R5', objects: [{ ...img, srcRect: { x: 0, y: 0, w: 1, h: 1 }, opacity: 1 }] }), 'data:A');
   assert.equal(clipPictureKey({ src: 'data:R6', objects: [img, { type: 'labeler' }] }), 'data:R6');
 });
+
+test('AI 라벨 계획을 품은 그림 객체는 편집 가능 그림이고, 원본 그림과 합치지 않는다', async () => {
+  const { clipPictureKey, clipItemEditable } = await import('../js/drawer.js');
+  const ai = { type: 'image', src: 'data:A', aiEditableLabelPlan: { labels: [{ id: 'l1', text: '무선장치' }] } };
+  assert.equal(clipKindFor([ai]), 'obj');
+  assert.equal(clipItemEditable({ objects: [ai] }), true);
+  assert.equal(clipItemEditable({ objects: [{ type: 'image', src: 'data:A' }] }), false);
+  assert.equal(clipPictureKey({ src: 'data:R', objects: [ai] }), 'data:R');
+});
