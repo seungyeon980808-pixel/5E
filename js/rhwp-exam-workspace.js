@@ -1159,6 +1159,8 @@ export function initRhwpExamWorkspace(state, services) {
     const existing=connectedAi?.hwpTaskForFigure?.(id,'direct');
     if(existing){nativeRegion.hide();await connectedAi.openHwpTask(existing);return;}
     const figure=figures.get(id),prepared=normalizeExamFigure(figure);
+    // AI로 만든 그림은 그 그림을 만든 AI 작업(원래 요청·대화·버전)을 연 채로 직접 편집에 들어간다 — 기록이 끊기지 않게.
+    if(figure.context?.ai){await beginEdit(id,target,{float:true});window.dispatchEvent(new CustomEvent('5e:ai-enter-manual'));return;}
     const session={id,figure:prepared,ref:target,generation:bridge.generation,render:{...figure.render,bounds:figureBounds(figure,target),options:figure.render?.options || {includeReferenceImages:true,excludeAllImages:false}}};
     const reference=await figureRaster(session,clone(prepared.source));
     nativeRegion.hide();

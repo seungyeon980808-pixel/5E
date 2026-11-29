@@ -91,6 +91,12 @@ export function installHwpDirectEdit({ panel, getTarget, selectedItem, close, sa
     return false;
   };
 
+  // 한글의 AI 그림 「고치기」: 그 AI 작업이 열린 뒤 직접 편집으로(rhwp-exam-workspace.js가 보낸다).
+  window.addEventListener('5e:ai-enter-manual', () => { void (async () => {
+    for (let i = 0; i < 60 && panel.hidden; i += 1) await new Promise(resolve => setTimeout(resolve, 50));
+    if (!panel.hidden) await enterManual();
+  })(); }, { signal });
+
   // 직접 편집 중 Enter = 한글에 넣기(입력칸·단추에 초점이 있으면 그쪽이 먼저).
   doc.addEventListener('keydown', event => {
     if (event.key !== 'Enter' || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
