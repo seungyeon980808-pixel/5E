@@ -18,8 +18,48 @@ let held = false;
 function sync(doc) {
   const root = doc?.documentElement;
   if (!root) return;
-  const on = held || shortcutsAlwaysShown();
+  const always = shortcutsAlwaysShown(), on = held || always;
+  if (on) decorate(doc);
   if (root.hasAttribute('data-show-shortcuts') !== on) root.toggleAttribute('data-show-shortcuts', on);
+  if (root.hasAttribute('data-shortcuts-always') !== always) root.toggleAttribute('data-shortcuts-always', always);
+}
+
+// 1.7.3(시안 5·7 단축키 보이기): 단축키를 title 「이름 (키)」로만 가진 단추(왼쪽 도구·머리줄)에도 키 표를 붙인다.
+// ⌘를 누르고 있으면 단추 귀퉁이에 작은 키 표, 「단축키 늘 보이기」면 왼쪽 도구는 아이콘 아래 이름 + 키(단추가 커진다).
+const KEY_RE = /\(((?:(?:Ctrl|Cmd|Shift|Alt|Option|⌘|⇧|⌥|⌃)\s*\+?\s*)*(?:[A-Z0-9]|Esc|Enter|Space|Tab|Delete|F\d{1,2}|[\[\]\\/.,;'`=-]))\)\s*$/i;
+export function shortcutLabel(raw, mac = isMac()) {
+  let k = String(raw || '').trim();
+  if (!mac) return k.replace(/Cmd\+/gi, 'Ctrl+');
+  return k.replace(/Ctrl\s*\+\s*/gi, '⌘').replace(/Cmd\s*\+\s*/gi, '⌘').replace(/Shift\s*\+\s*/gi, '⇧').replace(/(Alt|Option)\s*\+\s*/gi, '⌥')
+    .replace(/^Enter$/i, '↩').replace(/\+(?=\S)/g, '');
+}
+export function shortcutFromTitle(title) { const m = String(title || '').match(KEY_RE); return m ? m[1] : ''; }
+const SCOPE = '#tool-list .tool-btn[title], .app-shell-header button[title]';
+function decorate(doc) {
+  for (const button of doc.querySelectorAll(SCOPE)) {
+    if (button.querySelector('.ui-kbd-hint')) continue;
+    // 묶음 도구는 처음 그린 뒤 title이 바뀐다 — title이 같으면 그대로, 바뀌었으면 다시 붙인다.
+    if (button.dataset.kbdFor === button.title) continue;
+    button.dataset.kbdFor = button.title;
+    button.querySelectorAll(':scope > .ui-kbd-auto, :scope > .ui-tool-name').forEach(node => node.remove());
+    // 묶음 도구(「자르기 (E) / 지연 자르기 (⌘E) / 지우개 (⇧E)」)는 맨 앞 것의 키와 이름.
+    const first = String(button.title).split(/\s+\/\s+/)[0];
+    const raw = shortcutFromTitle(first), key = raw ? shortcutLabel(raw) : '';
+    const tool = button.matches('#tool-list .tool-btn');
+    if (!key && !tool) continue;
+    const view = doc.defaultView;
+    if (key) {
+      if (view && view.getComputedStyle(button).position === 'static') button.classList.add('ui-kbd-auto-host');
+      const badge = doc.createElement('span'); badge.className = 'ui-kbd-auto'; badge.setAttribute('aria-hidden', 'true'); badge.textContent = key;
+      button.append(badge);
+    }
+    if (tool) {
+      const name = doc.createElement('span'); name.className = 'ui-tool-name'; name.setAttribute('aria-hidden', 'true');
+      name.textContent = button.dataset.liteLabel || first.replace(KEY_RE, '').trim();
+      if (key) { const k = doc.createElement('span'); k.className = 'ui-tool-key'; k.textContent = key; name.append(k); }
+      button.append(name);
+    }
+  }
 }
 
 export function installShortcutHints(doc = globalThis.document) {
@@ -37,5 +77,9 @@ export function installShortcutHints(doc = globalThis.document) {
   view.addEventListener('keyup', event => { if (modifier(event)) release(); }, true);
   view.addEventListener('blur', release);
   view.addEventListener('storage', event => { if (event.key === SHOW_SHORTCUTS_KEY) sync(doc); });
+  // 키 표가 보이는 동안 도구 단추가 새로 생기거나 title이 바뀌면(묶음 도구) 다시 붙인다.
+  let queued = false;
+  const again = () => { if (queued || !doc.documentElement.hasAttribute('data-show-shortcuts')) return; queued = true; view.requestAnimationFrame(() => { queued = false; decorate(doc); }); };
+  if (view.MutationObserver && doc.body) new view.MutationObserver(again).observe(doc.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
   sync(doc);
 }

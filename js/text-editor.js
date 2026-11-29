@@ -1342,6 +1342,8 @@ function _openUnifiedTextEditor(draft, clientX, clientY, prefill, opts = {}) {
   else { previewLabel.hidden = true; _textBox.append(title, _textPreview, row, typeRow, fontLine, styleControls, warns || document.createTextNode(""), hint); }
   if (_textPlainOnly) { if (warns) _textBox.append(warns); _textBox.append(symbolPanel); }
   if (_textFormulaPanel) _textBox.append(_textFormulaPanel);
+  // 구간 I·II·III(Times 정체)·원문자 줄은 수식 기호 탭과 따로 늘 둔다(1.7.3 재배치 때 빠졌던 것을 되살림).
+  if (!_textPlainOnly) _textBox.append(symbolPanel);
   _textBox.append(actions);
   _textBox.addEventListener("keydown", (ke) => {
     ke.stopPropagation();

@@ -376,7 +376,7 @@ test('22 native UI patterns and 22 existing labeler patterns remain editable acr
         else{await page.mouse.click(cx-120,cy+50);await page.mouse.move(cx-60,cy);await page.mouse.click(cx-60,cy);await page.mouse.move(cx,cy);await page.mouse.click(cx,cy);}
         const editor=page.locator('.unified-text-editor');await editor.waitFor({state:'visible',timeout:3000});
         await (await (async e=>{const t=e.locator('[data-font-override]');if(await t.count()&&await t.getAttribute('aria-expanded')!=='true')await t.click();return e.locator('.unified-style-select');})(editor)).selectOption({label:spec.font});await editor.locator('.unified-style-size').selectOption('12');await editor.locator('textarea').fill(spec.text);
-        if(spec.palette)await editor.getByRole('button',{name:spec.palette,exact:true}).click();await confirm(editor);
+        if(spec.palette){const pb=editor.getByRole('button',{name:spec.palette,exact:true}).first();if(!await pb.isVisible())await editor.locator('.lfi-tab',{hasText:'번호'}).click();await pb.click();}/* 1.7.3: 기호는 갈래별 탭 — 로마 숫자는 「번호」 탭 */await confirm(editor);
         let created=await page.evaluate(()=>structuredClone(window.__editabilityQA.state.get().objects.at(-1)));assert.ok(created);
         if(spec.rotation){row.rotationSetup='stored native rotation; isolated pointer test (rotation interaction is separate graph/transform scope)';await page.evaluate(({id,rotation})=>window.__editabilityQA.state.update(s=>{const o=s.objects.find(x=>x.id===id);if(o.type==='labeler')o.textRotation=rotation;else o.rotation=rotation;}),{id:created.id,rotation:spec.rotation});}
         await exercise(page,created.id,row,['subscript','phase','mixed-comma','multiline','rotated-unit'].includes(spec.id));

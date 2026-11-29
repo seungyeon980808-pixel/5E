@@ -79,3 +79,19 @@
 
 /* 단축키 표시: 평소 숨김, ⌘(Ctrl)을 누르고 있는 동안·설정 「단축키 늘 보이기」면 보임 */
 :root:not([data-show-shortcuts]) .ui-kbd-hint { display: none !important; }
+
+/* 1.7.3(시안 5·7 단축키 보이기): title 「이름 (키)」만 있던 단추에 붙인 키 표(js/shortcut-hints.js decorate).
+   ⌘를 누르고 있는 동안: 단추 오른쪽 아래 귀퉁이에 작은 키 표. 「단축키 늘 보이기」: 왼쪽 도구는 아이콘 아래 이름 + 키(단추가 커짐). */
+.ui-kbd-auto-host { position: relative; }
+.ui-kbd-auto { display: none; position: absolute; right: 2px; bottom: 2px; z-index: 2; pointer-events: none;
+  font: 600 9.5px/1 "IBM Plex Sans KR", -apple-system, "Apple SD Gothic Neo", sans-serif; color: #c9d6e8;
+  background: rgb(31 42 58 / .96); border: 1px solid #3d5a80; border-radius: 3px; padding: 2px 3px; white-space: nowrap; }
+:root[data-show-shortcuts] .ui-kbd-auto { display: block; }
+.ui-tool-name { display: none; }
+:root[data-shortcuts-always]:not([data-mode="lite"]) #tool-list .tool-btn { height: auto !important; min-height: 56px !important; flex-direction: column; gap: 3px; padding: 6px 2px !important; }
+:root[data-shortcuts-always]:not([data-mode="lite"]) #tool-list .tool-btn > .ui-kbd-auto { display: none; }
+:root[data-shortcuts-always]:not([data-mode="lite"]) #tool-list .tool-btn > .ui-tool-name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  font: 500 10.5px/1.15 "IBM Plex Sans KR", -apple-system, "Apple SD Gothic Neo", sans-serif; color: var(--ds-ink-3, #aeb7c2); white-space: nowrap; text-align: center; }
+.ui-tool-name .ui-tool-key { display: inline-block; margin-left: 3px; font: 600 10px/1 "IBM Plex Sans KR", sans-serif; color: #c9d6e8;
+  border: 1px solid #3d5a80; border-radius: 3px; padding: 1px 3px; background: rgb(31 42 58 / .9); }
+:root[data-theme="light"] .ui-kbd-auto, :root[data-theme="light"] .ui-tool-name .ui-tool-key { color: #1d2b40; background: #eef2f8; border-color: #8fa6c6; }

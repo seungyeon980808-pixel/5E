@@ -1125,6 +1125,12 @@
       "findingIds": [
         "DECISION-11-29-FORMULA-SPACING"
       ]
+    },
+    {
+      "path": "tests/test-shortcut-badges-173.mjs",
+      "findingIds": [
+        "DECISION-11-29-SHORTCUT-BADGES"
+      ]
     }
   ],
   "browser": [
