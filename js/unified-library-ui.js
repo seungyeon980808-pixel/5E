@@ -36,12 +36,6 @@ export async function copyLibraryImage({ dataUrl, label = "라이브러리 그�
   await fallback({ src: dataUrl, name: label, w: width, h: height, source: "라이브러리" });
   return "drawer";
 }
-export async function openClipboardStripSoon({ load = loadClipCopy } = {}) {
-  const module = await load();
-  if (typeof module?.openClipboardStrip !== "function") return false;
-  module.openClipboardStrip();
-  return true;
-}
 // 1.7.3 시안 4장: 「로컬 폴더」 묶음 스위치 상태 — { on, remembered: {폴더 열쇠: 켜 두었는지} }.
 const LOCAL_GROUP_KEY = "5e.unified-library.local-group.v1";
 export function readLocalGroup(storage) {
@@ -4766,7 +4760,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       cropActionBusy = false;
       closeCrop();
       setStatus(`클립보드에 ${done}개 넣었습니다 · ⌥V로 열어 꺼내 쓰세요`);
-      void openClipboardStripSoon();
+      // 1.7.3(11-29 사용자): 넣을 때마다 띠를 내리지 않는다 — 클립보드 단추 아래 알림만(숫자는 단추 배지로).
+      window.fiveEClipUi?.toast?.({ ok: true, label: `클립보드에 ${done}개 넣었습니다` });
     } catch (error) {
       overlay.querySelector('[data-unilib-crop-selection]').textContent = `클립보드에 넣지 못했습니다: ${error.message}`;
     } finally {

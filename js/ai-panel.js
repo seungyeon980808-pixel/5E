@@ -8171,6 +8171,19 @@ ${chatText}` : ''}`;
     if (event.shiftKey && (event.code === 'KeyL' || event.key?.toLowerCase() === 'l')) { event.preventDefault(); event.stopPropagation(); openLibraryImport(referenceSearchButton || panel); }
     else if (!event.shiftKey && (event.code === 'KeyO' || event.key?.toLowerCase() === 'o')) { event.preventDefault(); event.stopPropagation(); if (!file.disabled) file.click(); }
   }, { capture: true, signal: lifecycle.signal });
+  // 1.7.3: 결과 화면에서 ⌘C = 고른 결과(직접 고친 것·라벨 포함)를 「클립보드에 복사」와 같이 넣는다(전에는 아무 일도 없었음).
+  // 글자 칸에 초점이 있거나 글자를 고른 중이면 보통 복사에 맡긴다.
+  document.addEventListener('keydown', event => {
+    if (panel.hidden || busy || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+    if (!(event.code === 'KeyC' || event.key?.toLowerCase() === 'c')) return;
+    if (event.target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+    if (String(document.getSelection?.() || '').trim()) return;
+    if (document.querySelector('dialog[open], .cd-overlay')) return;
+    const copy = panel.querySelector('[data-ai-copy-selected]');
+    if (!copy || copy.disabled || !selectedOutputItem()) return;
+    event.preventDefault(); event.stopPropagation();
+    copy.click();
+  }, { capture: true, signal: lifecycle.signal });
   panel.addEventListener('change', event => {
     const control=event.target.closest?.('[data-ai-empty-import]');if(!control || busy)return;
     const selected=control.value;control.value='';

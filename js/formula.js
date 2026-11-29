@@ -71,6 +71,7 @@ const FUNCTION_NAMES = new Set([
   "det", "dim", "ker", "deg", "gcd", "arg", "mod",
 ]);
 
+const BARE_FUNCTIONS = new Set(["sin", "cos", "tan", "log", "ln", "lim"]);
 // 기호 명령(LaTeX \pm 등) — 백슬래시로 입력하면 해당 글리프로. 팔레트 버튼도 이걸 넣는다.
 const SYMBOLS = {
   pm: "±", mp: "∓", times: "×", cdot: "·", div: "÷", ast: "∗",
@@ -84,7 +85,7 @@ const SYMBOLS = {
   rightleftharpoons: "⇌", degree: "°", therefore: "∴", because: "∵", hbar: "ħ", prime: "′", lbrace: "{", rbrace: "}",
 };
 
-// 11-14: 수식 간격은 친 띄어쓰기가 아니라 수식 규칙으로 — 함수 이름(sin…) 뒤는 좁게(0.17em),
+// 11-14: 수식 간격은 친 띄어쓰기가 아니라 수식 규칙으로 — 함수 이름(sin…) 뒤는 붙여 씀(1.7.3),
 // 이항 기호(+ − × = ± · → < > ≤ ≥ ÷) 둘레는 같은 너비(0.22em, 등호·화살표 0.28em). 기호 옆 띄어쓰기는 지운다.
 // 맨 앞이나 여는 괄호·다른 기호 바로 뒤의 + −는 부호라 띄우지 않는다. 그 밖의 띄어쓰기(0.5 m 같은 단위 앞)는 그대로.
 const BIN_OPS = new Set(["+", "−", "-", "×", "±", "∓", "·", "÷"]);
@@ -97,7 +98,7 @@ function tidySpacing(items) {
     const n = items[k];
     if (isSpace(n)) {
       const prev = out[out.length - 1], next = items.slice(k + 1).find(x => !isSpace(x));
-      if (opOf(next) || (prev && (prev.type === "func" || prev.opSpaced))) continue;
+      if (opOf(next) || next?.cmd || (prev && (prev.type === "func" || prev.opSpaced || prev.cmd))) continue; // 1.7.3: \Delta t·theta t 처럼 명령 뒤 띄어쓰기는 낱말 구분일 뿐(「Δ t」로 벌어지던 것)
       if (prev && isSpace(prev)) continue;
       out.push(n); continue;
     }
@@ -105,7 +106,9 @@ function tidySpacing(items) {
     if (op) {
       const prev = [...out].reverse().find(x => !isSpace(x));
       while (out.length && isSpace(out[out.length - 1])) out.pop();
-      const unary = BIN_OPS.has(op) && (op === "+" || op === "−" || op === "-") && (!prev || opOf(prev) || prev.opSpaced || (prev.type === "text" && /^[([{,]$/.test(prev.value)));
+      const last = !items.slice(k + 1).some(x => !isSpace(x));
+      // 1.7.3: 묶음의 맨 끝 + − 는 이온 전하(SO₄²⁻의 「2−」) — 빼기처럼 띄우지 않는다.
+      const unary = BIN_OPS.has(op) && (op === "+" || op === "−" || op === "-") && (last || !prev || opOf(prev) || prev.opSpaced || (prev.type === "text" && /^[([{,]$/.test(prev.value)));
       const node = op === "-" ? { ...n, value: "−" } : n;
       if (unary) { out.push(node); continue; }
       const em = REL_OPS.has(op) ? 0.28 : 0.22;
@@ -115,7 +118,7 @@ function tidySpacing(items) {
       out.push({ type: "space", em: em + lean }, node, { type: "space", em, opSpaced: true });
       continue;
     }
-    if (n.type === "func") { out.push(n); const next = items[k + 1]; if (next && !isSpace(next) && next.type !== "script" && !(next.type === "text" && /^[([{]$/.test(next.value))) out.push({ type: "space", em: 0.12, opSpaced: true }); else if (isSpace(next)) { out.push({ type: "space", em: 0.12, opSpaced: true }); } continue; }
+    if (n.type === "func") { out.push(n); continue; } // 1.7.3(11-29 사용자): sin·cos 뒤는 붙여 쓴다(sinθ) — 전에는 0.12em 띄워 「sin θ」로 보였다
     out.push(n);
   }
   while (out.length && isSpace(out[out.length - 1])) out.pop();
@@ -227,10 +230,12 @@ function parseFormula(src) {
         return { type: "space", em: w === "qquad" ? 2 : 1 };
       }
       if (FUNCTION_NAMES.has(w)) return { type: "func", value: w };        // \sin \cos… → 정자(로만)
-      if (SYMBOLS[w] != null) return { type: "text", value: SYMBOLS[w] };   // \pm \times \to …
+      if (SYMBOLS[w] != null) return { type: "text", value: SYMBOLS[w], cmd: true };   // \pm \times \to …
     }
     // 그리스문자 치환(bare·백슬래시 모두) 또는 리터럴 텍스트
-    return { type: "text", value: GREEK[w] || w };
+    // 1.7.3: 한글 수식처럼 백슬래시 없이 친 sin·cos·tan·log·ln·lim도 함수 이름(정자, 뒤 붙여 씀)으로.
+    if (BARE_FUNCTIONS.has(w)) return { type: "func", value: w };
+    return GREEK[w] ? { type: "text", value: GREEK[w], cmd: true } : { type: "text", value: w };
   }
 
   function parseAtomWithScripts(depth) {
