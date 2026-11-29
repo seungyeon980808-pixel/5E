@@ -2732,6 +2732,13 @@
         "DECISION-11-29-HWP-DIRECT-EDIT"
       ],
       "reason": "1.7.3 시안 3의 10장: 한글 그림 「고치기」·두 번 누르기 = 직접 편집, 한글에 넣기·취소·5E_image에서 자세히."
+    },
+    {
+      "path": "tests/test-rhwp-edit-5e-figure-browser.cjs",
+      "findingIds": [
+        "DECISION-11-29-HWP-EDIT-5E-FIGURE"
+      ],
+      "reason": "1.7.3 사용자 11-29: 5E 객체가 든 한글 그림의 「고치기」는 한글 위 5E 편집기로(객체 그대로), AI 직접 편집으로 가지 않는다."
     }
   ],
   "deferred": [

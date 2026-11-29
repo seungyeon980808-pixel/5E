@@ -1185,10 +1185,21 @@ export function initRhwpExamWorkspace(state, services) {
   // (다섯 도구: AI 변환·복원·텍스트·라벨러·자르기, 적용/닫기)을 연다. 5E_image 전체 화면은 그 창의 「5E_image에서 자세히」로만.
   // 1.7.3(시안 3의 10장 ②): 「고치기」·두 번 누르기 = 생성·변환과 같은 「직접 편집」 화면(AI 창). 지금의 「그림 편집 중」 창을 대신한다.
   // 그래프로 복원된 그림(좌표평면)은 직접 편집이 그래프를 고치지 못하므로 예전처럼 그래프 편집 창(beginInline)을 연다.
+  // 1.7.3(사용자 11-29 「5E 편집 가능한 그림인데 고치기로 들어가면 수정이 안 된다 · 왜 이미지 변환으로 가냐」):
+  // 5E 객체(라벨·길이 표시·도형 등)가 든 그림은 AI 직접 편집(한 장 그림으로 굳음)이 아니라 한글 위 5E 편집기로 연다.
+  // AI 직접 편집은 5E 객체가 없는 보통 그림(붙여 넣은 그림·스캔)에만.
+  const editableFigure = figure => { try { return getAnnotationPage(normalizeExamFigure(figure).source).objects.some(object => object.type !== 'image'); } catch { return false; } };
   async function editPicture(id, ref = null) {
-    const figure=id&&figures.get(id);
-    if(figure){try{if(getAnnotationPage(normalizeExamFigure(figure).source).objects.some(object=>object.type==='coordplane'))return beginInline(id,ref);}catch{}}
-    return pictureDirectEdit(id,ref);
+    let figure=id&&figures.get(id);
+    const target=ref || (id&&bridge.findFigure(id)) || bridge.input.cursor.getSelectedPictureRef();
+    // 아직 등록되지 않았어도 그림 PNG에 5E 원본이 들어 있으면(5E에서 복사해 붙인 그림) 그 원본으로 되살린다.
+    if(!figure && target?.type==='image'){try{const recovered=readEditablePng(bridge.pictureBytes(target),prepareLoadedProject);
+      if(recovered){figure=normalizeExamFigure(recovered);figures.set(figure.id,figure);if(id!==figure.id){const image=await imageFor(figure.source,figure);bridge.writeFigure(target,image,figure.id);}id=figure.id;changed();}}catch{}}
+    if(figure){try{if(getAnnotationPage(normalizeExamFigure(figure).source).objects.some(object=>object.type==='coordplane'))return beginInline(id,target);}catch{}}
+    // 직접 편집으로 고치던 그림(그 작업이 남아 있음)은 같은 작업으로 다시 연다 — 그 안에서 단 라벨도 거기서 고친다.
+    if(figure && connectedAi?.hwpTaskForFigure?.(id,'direct'))return pictureDirectEdit(id,target);
+    if(figure && !figure.context?.ai && editableFigure(figure)){await flushInline(true);await closeInline();pictureSettings.close();return beginEdit(id,target,{float:true});}
+    return pictureDirectEdit(id,target);
   }
   async function pictureDirectEdit(id,ref=null){
     if(editing)return;
