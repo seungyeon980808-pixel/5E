@@ -282,6 +282,12 @@
       ]
     },
     {
+      "path": "tests/test-web-desktop-parity.cjs",
+      "findingIds": [
+        "WEB-DESKTOP-PARITY"
+      ]
+    },
+    {
       "path": "tests/test-modal-surface-motion.mjs",
       "findingIds": [
         "LABEL-CUMULATIVE-SOURCE",

@@ -448,6 +448,7 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 #ai-image-panel .ai-save-where-menu { position:absolute; bottom:calc(100% + 6px); left:0; z-index:30; min-width:220px; padding:8px; display:grid; gap:4px; border:1px solid var(--border); border-radius:8px; background:var(--bg-panel); box-shadow:0 8px 24px #0003; font-size:12px; }
 #ai-image-panel .ai-save-where-menu[hidden] { display:none; }
 #ai-image-panel .ai-save-where-menu p { margin:0 0 4px; color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#ai-image-panel .ai-save-where-menu p.ai-save-where-note { max-width:260px; white-space:normal; line-height:1.45; }
 #ai-image-panel .ai-save-where-menu p b { color:var(--text-primary); font-weight:600; }
 #ai-image-panel .ai-save-where-menu button { text-align:left; padding:5px 8px; border:0; border-radius:5px; background:transparent; color:var(--text-primary); font:inherit; cursor:pointer; }
 #ai-image-panel .ai-save-where-menu button:hover { background:var(--bg-panel-hover, rgba(127,127,127,.12)); }

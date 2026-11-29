@@ -118,10 +118,11 @@ export function createDesktopHandoff({
     }
     promptVisible = true;
     const token = ++promptToken;
+    const queued = reason === "queued";
     const prompt = Object.freeze({
       reason,
-      title: "설치형 5E 안내",
-      message: "웹 편집은 계속 사용할 수 있습니다. 설치형에서는 로컬 폴더와 로컬 저장소를 편리하게 연결할 수 있습니다. 현재 프로젝트는 먼저 파일로 저장한 뒤 설치형에서 열 수 있으며, 자료팩은 설치형에서 다시 연결합니다.",
+      title: queued ? "AI 서버가 붐빕니다" : "설치형 5E 안내",
+      message: queued ? "지금 웹 AI 서버에 요청이 많아 차례를 기다리고 있습니다. 작업은 그대로 이어서 진행됩니다. 자주 기다리게 되면 설치형 5E를 써 보세요 — 이 컴퓨터에서 바로 AI를 불러 기다리지 않습니다. 현재 프로젝트는 먼저 파일로 저장한 뒤 설치형에서 열 수 있습니다." : "웹 편집은 계속 사용할 수 있습니다. 설치형에서는 로컬 폴더와 로컬 저장소를 편리하게 연결할 수 있습니다. 현재 프로젝트는 먼저 파일로 저장한 뒤 설치형에서 열 수 있으며, 자료팩은 설치형에서 다시 연결합니다.",
       dismiss: () => dismiss(token),
       remindLater: () => remindLater(token),
       install: () => install(token),
@@ -133,6 +134,8 @@ export function createDesktopHandoff({
 
   return Object.freeze({
     reportAiSuccess: () => present("ai-success"),
+    // 11-29: 웹 AI 서버가 붐벼 줄을 설 때만 설치형을 권한다(AI 성공 직후에는 권하지 않는다).
+    reportQueued: () => present("queued"),
     reportLocalFolderIntent: () => present("local-folder"),
     requestManual: () => present("manual", true),
     dismiss,

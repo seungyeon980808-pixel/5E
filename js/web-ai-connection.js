@@ -16,26 +16,38 @@
     popup = null;
   };
   const progress = detail => window.dispatchEvent(new CustomEvent('5e:web-login-progress', { detail }));
-  try { token = sessionStorage.getItem(key) || ''; } catch {}
+  // 11-29 웹·설치판 같게: Safari 등은 오래 안 쓴 사이트 저장소(작업·자동 저장)를 지울 수 있다 — 지우지 말라고 한 번 요청한다(조용히, 실패해도 그대로).
+  try { if (navigator.storage?.persisted && navigator.storage?.persist) void navigator.storage.persisted().then(done => done || navigator.storage.persist()).catch(() => {}); } catch {}
+  // 11-29 웹·설치판 같게: 로그인은 탭을 닫아도 남는다(설치판처럼). 서버 세션이 끝나면(30분 동안 요청 없음·서버 재시작) 401로 알아서 지운다.
+  // 값은 5E 서버 세션 표식뿐이다(OpenAI 자격 증명은 서버에만 있다).
+  try { token = localStorage.getItem(key) || sessionStorage.getItem(key) || ''; } catch {}
   if (!/^[a-f0-9]{64}$/.test(token)) token = '';
   const save = value => {
     token = value;
-    try { if (value) sessionStorage.setItem(key, value); else sessionStorage.removeItem(key); } catch {}
+    try { sessionStorage.removeItem(key); if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch {}
     window.dispatchEvent(new Event('5e:web-ai-status'));
   };
+  window.addEventListener('storage', event => {
+    if (event.key !== key) return;
+    const next = /^[a-f0-9]{64}$/.test(event.newValue || '') ? event.newValue : '';
+    if (next !== token) { token = next; window.dispatchEvent(new Event('5e:web-ai-status')); }
+  });
+  const ACTIONS = ['bridge-status', 'bridge-models', 'bridge-account', 'bridge-send', 'bridge-events', 'bridge-interrupt', 'bridge-read-text', 'bridge-exam-evidence', 'bridge-logout'];
+  // 기다리는 시간: 글 읽기·근거 검색은 서버가 답을 다 만든 뒤 돌려주고, 보내기는 큰 첨부(최대 32MB)를 올린다.
+  const timeoutFor = action => ['bridge-read-text', 'bridge-exam-evidence'].includes(action) ? 175000 : action === 'bridge-send' ? 120000 : 40000;
   window.fiveEWebRequest = async (action, payload = {}) => {
     const local=await localReady;
     if (!token && !local) {
       if (action === 'bridge-status') return { login: { loggedIn: false }, server: false };
       throw new Error('ChatGPT 로그인을 눌러 계정을 연결해 주세요.');
     }
-    if (!['bridge-status', 'bridge-models', 'bridge-account', 'bridge-send', 'bridge-events', 'bridge-interrupt', 'bridge-read-text'].includes(action)) throw new Error('허용되지 않은 요청입니다.');
+    if (!ACTIONS.includes(action)) throw new Error('허용되지 않은 요청입니다.');
     const pageScoped = local && scopedActions.has(action);
     const body = pageScoped ? { ...payload, clientScope: `${pageScope}:${payload.clientScope || ''}` } : payload;
     const response = await fetch(`${origin}/api/${action}`, {
       method: 'POST', credentials: 'omit',
       headers: { ...(local ? {} : {Authorization: `Bearer ${token}`}), 'X-5E-Request': '1', 'Content-Type': 'application/json' },
-      body: JSON.stringify(body), signal: AbortSignal.timeout(action === 'bridge-read-text' ? 150000 : 40000), // 11-10: 글 읽기는 15~20초, 여유를 둔다
+      body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutFor(action)),
     });
     if (!local && response.status === 401) {
       save('');
@@ -48,6 +60,15 @@
       for (const event of result.events) if (event && typeof event === 'object') event.clientScope = payload.clientScope || '';
     }
     return result;
+  };
+  // 로그아웃: 서버의 세션(로그인 정보·작업)을 지우고 이 브라우저의 표식도 지운다. 이 맥 로컬 서버는 Codex 로그인을 건드리지 않는다.
+  window.fiveEWebLogout = async () => {
+    const local = await localReady;
+    if (!local && token) {
+      try { await window.fiveEWebRequest('bridge-logout', { clientScope: '' }); } catch {}
+    }
+    if (!local) save('');
+    return { ok: true };
   };
   const loginRequest = async (action, ticket) => {
     const response = await fetch(`${origin}/api/web-login-${action}`, {

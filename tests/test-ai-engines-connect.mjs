@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   engineAvailability, figureRoute, graphRoute, imageModelOrder, engineModels, createDesktopEngineAi, figurePhaseCopy,
-  figureSceneMeta, runFigureEngine, runGraphPicture, redrawGraphPicture, graphPhaseCopy, DESKTOP_ONLY_NOTE,
+  figureSceneMeta, runFigureEngine, runGraphPicture, redrawGraphPicture, graphPhaseCopy, DESKTOP_ONLY_NOTE, WEB_SERVER_OLD_NOTE,
 } from '../js/ai-engines.js';
 import { aiEngineFlags, figureEngineFlag, graphPictureFlag, figureImageModelFlag, AI_ENGINE_FLAG_KEYS } from '../js/ai-engine-flags.js';
 import { snapshotImageItem } from '../js/ai-candidate-snapshot.js';
@@ -29,7 +29,11 @@ test('플래그: 그림 엔진 기본 켜짐·그래프 그림 기본 꺼짐, �
 test('연결 가능 여부: 설치판만, 웹은 연결만 있고 설치판 안내', () => {
   assert.equal(engineAvailability(desktopApp).available, true);
   const web = engineAvailability({ ...desktopApp, web: true });
-  assert.equal(web.available, false); assert.equal(web.reason, DESKTOP_ONLY_NOTE);
+  assert.equal(web.available, false); assert.equal(web.reason, WEB_SERVER_OLD_NOTE, '기능 목록이 없는 옛 서버는 끔');
+  // 11-29: 서버가 글 읽기·분석·그림을 된다고 알리면 웹도 설치판과 같게 켠다.
+  const webReady = { ...desktopApp, web: true, capabilities: { readText: true, scene: true, image: true, chat: true } };
+  assert.equal(engineAvailability(webReady).available, true);
+  assert.equal(engineAvailability({ ...webReady, capabilities: { scene: true, image: true } }).available, false);
   assert.equal(engineAvailability(null).available, false);
   assert.equal(engineAvailability({ send() {} }).available, false, '읽기 길이 없는 오래된 연결');
 });
@@ -53,7 +57,7 @@ test('그래프 길 고르기: 기본 객체, 플래그 켜면 그림, 웹은 �
   assert.equal(graphRoute({ desktop: desktopApp, storage: on, picture: false }).use, false, '옵션에서 기본을 고르면 객체');
   assert.equal(graphRoute({ desktop: desktopApp, storage: store(), picture: true }).use, false, '플래그가 꺼져 있으면 옵션이 있어도 객체');
   const web = graphRoute({ desktop: { ...desktopApp, web: true }, storage: on });
-  assert.equal(web.use, false); assert.match(web.note, /설치판/);
+  assert.equal(web.use, false); assert.match(web.note, /AI 서버/); assert.equal(graphRoute({ desktop: { ...desktopApp, web: true, capabilities: { readText: true, scene: true, image: true } }, storage: on }).use, true);
 });
 
 test('모델: 작업대에서 고른 그림 모델 먼저, 실패하면 반대 모델; 글 모델은 Sol(목록에 없으면 고른 것)', () => {

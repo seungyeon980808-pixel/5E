@@ -35,6 +35,7 @@ export function initWebLoginUi({ openAi }) {
   const label = badge.querySelector('[data-account-label]'), message = dialog.querySelector('[data-login-message]');
   const title = dialog.querySelector('h2'), codeBox = dialog.querySelector('[data-login-code]');
   const start = dialog.querySelector('[data-login-start]'), copy = dialog.querySelector('[data-copy-code]');
+  const later = dialog.querySelector('[data-login-later]');
   let connected = false, userCode = '', phase = 'idle', wasFullscreen = false, toastTimer, preparationTimer, pairFrame, authenticating = false, pendingAiAction = null;
   let connectionObserver = null;
   dialog.addEventListener('close', () => { connectionObserver?.disconnect(); connectionObserver = null; });
@@ -109,7 +110,11 @@ export function initWebLoginUi({ openAi }) {
       aiButton.setAttribute('aria-label', aiButton.title);
     }
     if (text) message.textContent = text;
-    dialog.querySelector('[data-install-guide]').hidden = next !== 'idle';
+    // 11-29 사용자: 웹은 처음에 쉽게 — 로그인 창에서 설치형을 권하지 않는다(서버가 붐벼 기다릴 때만 권한다).
+    dialog.querySelector('[data-install-guide]').hidden = true;
+    // 연결된 뒤에는 「나중에」 자리가 「로그아웃」이다(설치판 연결 카드와 같은 기능).
+    later.textContent = connected && next === 'connected' ? '로그아웃' : '나중에';
+    later.dataset.action = connected && next === 'connected' ? 'logout' : 'later';
     start.disabled = next === 'starting';
     start.querySelector('[data-login-start-label]').textContent = next === 'starting' ? '인증 창 준비 중…' : next === 'waiting' ? authenticating ? '인증 창으로 돌아가기' : '2. OpenAI 인증하기 →' : next === 'connected' ? '닫기' : next === 'error' ? '다시 로그인' : 'ChatGPT로 로그인';
     start.querySelector('[data-login-logo]').hidden = !['idle', 'error'].includes(next);
@@ -169,7 +174,15 @@ export function initWebLoginUi({ openAi }) {
     if (wasFullscreen && !document.fullscreenElement) notify('편집 화면으로 돌아왔습니다.');
   }
   dialog.querySelector('.web-login-close').addEventListener('click', dismiss);
-  dialog.querySelector('[data-login-later]').addEventListener('click', dismiss);
+  later.addEventListener('click', async () => {
+    if (later.dataset.action !== 'logout') { dismiss(); return; }
+    later.disabled = true;
+    try { await window.fiveEWebAI?.logout?.(); } catch { /* 서버가 이미 끊겼어도 이 브라우저의 연결은 지운다 */ }
+    finally { later.disabled = false; }
+    connected = false; userCode = ''; authenticating = false; resetCopyStage();
+    dialog.querySelector('[data-main-connection-summary]')?.remove();
+    render('idle', '로그아웃했습니다. 다시 쓰려면 ChatGPT로 로그인하세요.');
+  });
   dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
   dialog.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
