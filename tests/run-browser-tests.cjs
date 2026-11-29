@@ -53,19 +53,50 @@ function optionValue(name) {
 }
 
 // 알려진 실패 목록: 여기 적힌 검사의 실패는 CI를 막지 않고, 목록에 없는 새 실패만 막는다.
-function loadKnownFailures(file, manifest) {
+function loadKnownFailures(file, manifest, today = new Date().toISOString().slice(0, 10)) {
   const known = new Map();
   if (!file) return known;
-  const list = JSON.parse(fs.readFileSync(path.resolve(root, file), "utf8"));
+  const list = typeof file === "string" ? JSON.parse(fs.readFileSync(path.resolve(root, file), "utf8")) : file;
   if (list.schemaVersion !== 1 || !Array.isArray(list.suites)) throw new Error("Unknown known-failures schema");
   const browserPaths = new Set(manifest.browser.map(entry => entry.path));
   for (const entry of list.suites) {
     if (!entry || !browserPaths.has(entry.path)) throw new Error(`Known failure is not a browser suite: ${entry?.path}`);
     if (typeof entry.reason !== "string" || !entry.reason.trim()) throw new Error(`Missing known-failure reason: ${entry.path}`);
+    // 11-29: 명단에 올린 채 잊히지 않게 고칠 기한(until)을 꼭 적고, 지나면 멈춘다.
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.until || "")) throw new Error(`Missing known-failure until (YYYY-MM-DD): ${entry.path}`);
+    if (entry.until < today) throw new Error(`Known failure past its deadline ${entry.until} — 고치거나 지우세요: ${entry.path}`);
     if (known.has(entry.path)) throw new Error(`Duplicate known failure: ${entry.path}`);
     known.set(entry.path, entry.reason);
   }
   return known;
+}
+
+// 11-29 나눠 돌리기: --shard 2/5면 묶음을 걸린 시간(tests/browser-suite-timings.json) 기준으로 다섯 몫에 고르게 나눠 둘째 몫만 돈다.
+// 긴 것부터 지금 가장 가벼운 몫에 넣는다(결정적 — 같은 목록·같은 시간표면 늘 같은 몫). 시간표에 없는 묶음은 기본 40초로 본다.
+// extraSeconds는 1번 몫이 따로 도는 필수 묶음 시간만큼 덜 받게 할 때 쓴다.
+const DEFAULT_SUITE_SECONDS = 40;
+function parseShard(value) {
+  if (value === null || value === undefined) return null;
+  const match = String(value).match(/^(\d+)\/(\d+)$/);
+  const index = match && Number(match[1]), total = match && Number(match[2]);
+  if (!match || total < 1 || total > 20 || index < 1 || index > total) throw new Error("--shard must look like 2/5");
+  return { index, total };
+}
+function shardSuites(entries, { index, total }, seconds = {}, extraSeconds = 0) {
+  const load = Array.from({ length: total }, (_, i) => (i === 0 ? extraSeconds : 0));
+  const owner = new Map();
+  const cost = entry => Number(seconds[entry.path]) || DEFAULT_SUITE_SECONDS;
+  const ordered = entries.map((entry, order) => ({ entry, order })).sort((a, b) => cost(b.entry) - cost(a.entry) || a.order - b.order);
+  for (const { entry } of ordered) {
+    let lightest = 0;
+    for (let i = 1; i < total; i++) if (load[i] < load[lightest]) lightest = i;
+    load[lightest] += cost(entry); owner.set(entry, lightest);
+  }
+  return { suites: entries.filter(entry => owner.get(entry) === index - 1), seconds: load[index - 1], load };
+}
+function loadSuiteTimings() {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, "browser-suite-timings.json"), "utf8")).seconds || {}; }
+  catch { return {}; }
 }
 
 const SLOW_SUITES = new Set(["tests/test-four-session-integration-browser.cjs"]);
@@ -99,8 +130,15 @@ async function run() {
   const onlyIndex = process.argv.indexOf("--only");
   const only = process.argv[onlyIndex + 1];
   if (onlyIndex >= 0 && (!only || only.startsWith("--"))) throw new Error("--only requires a suite path");
-  const selected = onlyIndex >= 0 ? manifest.browser.filter(entry => entry.path.endsWith(only)) : manifest.browser;
-  if (!selected.length) throw new Error("No browser suite matched --only");
+  const shard = parseShard(optionValue("--shard"));
+  let selected = onlyIndex >= 0 ? manifest.browser.filter(entry => entry.path.endsWith(only)) : manifest.browser;
+  if (shard) {
+    const extra = Number(process.env.BROWSER_SHARD1_EXTRA_SECONDS) || 0;
+    const part = shardSuites(selected, shard, loadSuiteTimings(), extra);
+    console.log(`Browser shard ${shard.index}/${shard.total}: ${part.suites.length} of ${selected.length} suites, about ${Math.round(part.seconds / 60)} min (loads: ${part.load.map(s => Math.round(s / 60)).join("/")} min)`);
+    selected = part.suites;
+  }
+  if (!selected.length) throw new Error(shard ? "This shard has no browser suites" : "No browser suite matched --only");
   const known = loadKnownFailures(optionValue("--known-failures"), manifest);
   const reportPath = optionValue("--report");
   const timeoutMs = suiteTimeout(process.env.BROWSER_SUITE_TIMEOUT_MS);
@@ -209,4 +247,4 @@ if (require.main === module) run().catch((error) => {
   process.exitCode = 1;
 });
 
-module.exports = { startServer, stopServer, run };
+module.exports = { startServer, stopServer, run, parseShard, shardSuites, loadKnownFailures };

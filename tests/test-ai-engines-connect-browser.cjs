@@ -166,6 +166,7 @@ h.withServer(async (origin) => {
       // 다시 열기: 새로 고쳐도 작업·결과·설계가 남고, 그 설계로 AI 없이 다시 그리면 같은 그림
       await page.reload();
       await h.ready(page);
+      await h.settleRecovery(page); // 11-29: 느린 GitHub 맥에서 늦게 뜨던 「작업 복구」 창이 그래프 단추를 가렸다
       await openAiWorkflow(page, 'graph-create');
       await page.waitForFunction((p) => document.querySelectorAll(`${p} .ai-previews .ai-image-card`).length >= 1, PANEL, { timeout: 20000 });
       const graphObject = await insertSelected(page);

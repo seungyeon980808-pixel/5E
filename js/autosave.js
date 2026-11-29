@@ -199,7 +199,11 @@ function formatTime(ts) {
 }
 
 /* ----- initAutosave: 부팅 복구 → 디바운스 자동 저장 구독 ----- */
+// 11-29: 부팅 복구 단계를 화면 속성(html[data-autosave-recovery])에 남긴다 — checking → asking(복구 창을 띄움) → done.
+// 새로 고친 직후 검사가 「복구 창이 뜰지」를 시간으로 짐작하지 않고 이 신호를 기다린다(느린 컴퓨터에서 창이 늦게 떠 단추를 가리던 흔들림).
+const recoveryStage = stage => { try { document.documentElement.dataset.autosaveRecovery = stage; } catch {} };
 export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStart } = {}) {
+  recoveryStage("checking");
   let db;
   try {
     db = await openDB();
@@ -207,6 +211,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
     void showAlert("이 환경에서는 자동 저장을 사용할 수 없습니다. 작업이 끝나면 파일로 저장해 주세요.", {
       title: "자동 저장을 사용할 수 없음",
     });
+    recoveryStage("done");
     return;
   }
 
@@ -223,6 +228,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
         listRecoveryCheckpoints({ includeLegacy: false }), inspectLegacyRecovery(), getLatest(db)]);
       const checkpoints = [...previewCheckpoints, ...legacy.checkpoints].sort((a, b) => (b.ts || 0) - (a.ts || 0));
       const latest = latestRow?.data && snapshotHasWork(latestRow.data) ? { ts: latestRow.ts, ...snapshotSummary(latestRow.data) } : null;
+      recoveryStage("asking");
       const choice = await chooseStart({ checkpoints, latest,
         remove: item => item.kind === "latest" ? clearAutosaveSnapshots() : deleteRecoveryCheckpoint(item.checkpoint) });
       if (choice?.kind === "checkpoint") { await restoreRecoveryCheckpoint(state, choice.checkpoint); recoveryChoice = "restore"; }
@@ -237,6 +243,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
       ]);
       const checkpoints = [...previewCheckpoints, ...legacy.checkpoints]
         .sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      if (checkpoints.length) recoveryStage("asking");
       const selected = await selectRecoveryCheckpoint(checkpoints, { legacyStatus: legacy.status });
       if (selected === "deferred") recoveryChoice = "deferred";
       else if (selected) {
@@ -249,6 +256,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
     if (!checkpointRecovered) {
       const latest = await getLatest(db);
       if (latest && latest.data && snapshotHasWork(latest.data)) {
+        recoveryStage("asking");
         const ok = await showConfirm(
           `이전에 작업하던 도해가 남아 있습니다.\n(${formatTime(latest.ts)})\n\n이전 작업을 복구할까요?`,
           { title: "작업 복구", okText: "복구", cancelText: "새로 시작", dismissValue: "deferred" }
@@ -265,6 +273,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
       title: "자동 저장 복구 실패",
     });
   }
+  recoveryStage("done");
 
   // (2) 디바운스 자동 저장. serialize 결과 JSON이 직전과 같으면(뷰 이동·도구
   //     전환 등 도면 무변화) 저장을 건너뛴다. 빈 도면은 복구 가치가 없으므로

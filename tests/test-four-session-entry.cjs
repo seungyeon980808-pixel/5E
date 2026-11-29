@@ -194,7 +194,7 @@ function knownList(suites) {
 const sampleSuite = "tests/test-project-file-size-browser.cjs";
 
 test("listed known failures do not fail the run, unlisted failures still do", async () => {
-  const listed = runner({ status: 1, args: ["--only", "test-project-file-size-browser.cjs", "--known-failures", knownList([{ path: sampleSuite, reason: "기준 실패" }])] });
+  const listed = runner({ status: 1, args: ["--only", "test-project-file-size-browser.cjs", "--known-failures", knownList([{ path: sampleSuite, reason: "기준 실패", until: "2999-12-31" }])] });
   await listed.run();
   assert.notEqual(listed.process.exitCode, 1);
   const unlisted = runner({ status: 1, args: ["--only", "test-project-file-size-browser.cjs", "--known-failures", knownList([])] });
@@ -211,8 +211,8 @@ test("a timed-out suite counts as a failure instead of crashing the runner", asy
 });
 
 test("invalid known-failure lists are rejected before server or browser launch", async () => {
-  for (const suites of [[{ path: "tests/nope-browser.cjs", reason: "x" }], [{ path: sampleSuite, reason: "" }],
-    [{ path: sampleSuite, reason: "a" }, { path: sampleSuite, reason: "b" }]]) {
+  for (const suites of [[{ path: "tests/nope-browser.cjs", reason: "x", until: "2999-12-31" }], [{ path: sampleSuite, reason: "", until: "2999-12-31" }],
+    [{ path: sampleSuite, reason: "a", until: "2999-12-31" }, { path: sampleSuite, reason: "b", until: "2999-12-31" }]]) {
     const instance = runner({ args: ["--only", "test-project-file-size-browser.cjs", "--known-failures", knownList(suites)] });
     await assert.rejects(instance.run());
     assert.equal(instance.calls.length, 0);

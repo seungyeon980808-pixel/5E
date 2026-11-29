@@ -168,7 +168,12 @@ test('web publication requires successful validation and a separate manual main-
   assert.equal(workflow.jobs.publish.needs, 'validate');
   assert.match(workflow.jobs.publish.if, /inputs\.publish.*refs\/heads\/main/);
   assert.equal(workflow.jobs.publish.environment.name, 'github-pages');
-  assert.equal(workflow.jobs.validate.needs, 'source-test');
+  assert.deepEqual(workflow.jobs.validate.needs, ['prior-test', 'source-test']);
+  // 11-29: 브라우저 회귀를 건너뛰는 길은 「일부러 건너뜀」과 「같은 커밋이 이미 Test 통과」 둘뿐이다.
+  assert.match(workflow.jobs.validate.if, /source-test\.result == 'success'/);
+  assert.match(workflow.jobs.validate.if, /skipped' && \(inputs\.skip_browser_regression \|\| needs\.prior-test\.outputs\.passed == 'true'\)/);
+  assert.match(workflow.jobs['prior-test'].steps[0].run, /check_name=Test/);
+  assert.deepEqual(workflow.jobs['source-test'].strategy.matrix.shard, [1, 2, 3, 4, 5]);
   assert.equal(workflow.jobs['source-test']['runs-on'], 'macos-latest');
   assert.equal(workflow.jobs.validate['runs-on'], 'ubuntu-latest');
   const steps = workflow.jobs.validate.steps;
@@ -178,8 +183,8 @@ test('web publication requires successful validation and a separate manual main-
   const upload = steps.findIndex(step => step.uses === 'actions/upload-pages-artifact@v3');
   assert.ok(build >= 0 && browser > build && verify > browser && upload > verify);
   assert.ok(steps.some(step => step.run === 'npm run test:unit'));
-  assert.ok(workflow.jobs['source-test'].steps.some(step => step.run === 'npm run test:browser -- --known-failures tests/known-failures.json'));
-  const sourceBrowserGate = workflow.jobs['source-test'].steps.find(step => step.run === 'npm run test:browser -- --known-failures tests/known-failures.json');
+  assert.ok(workflow.jobs['source-test'].steps.some(step => step.run === 'npm run test:browser -- --known-failures tests/known-failures.json --shard ${{ matrix.shard }}/5'));
+  const sourceBrowserGate = workflow.jobs['source-test'].steps.find(step => step.run === 'npm run test:browser -- --known-failures tests/known-failures.json --shard ${{ matrix.shard }}/5');
   assert.equal(require('../tests/helpers/four-session-entry.cjs').entryConfiguration(sourceBrowserGate.env).entry, '/',
     'the source gate must validate the shipped root entry rather than inherit the preserved preview default');
   assert.match(steps[browser].env.FIVE_E_SITE_ROOT, /web-release\/site$/);
