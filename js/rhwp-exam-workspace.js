@@ -3,6 +3,7 @@ import { applyPictureFit, detectFitMode, nextFitMode, FIT_LABELS } from './rhwp-
 import { initPaletteWorkspace } from './hwp-palette/ui.js?v=1.7.0-four-session-integration';
 import { installExamModes } from './rhwp-exam-modes.js?v=1.7.0-four-session-integration';
 import { parseFiveEProject } from './fivee-project.js?v=1.7.0-four-session-integration';
+import { registerUnsavedCheck } from './unsaved-work.js?v=1.7.3-1129';
 import { appSwitchHtml } from './app-switch.js?v=1.7.0-four-session-integration';
 import { attachAppMenu, appSwitchKey } from './app-switch-menu.js?v=1.7.0-four-session-integration';
 import {buildQuestionHtml,verifyNativeQuestion} from '../assets/exampool/sheet/handoff.js?v=1014-hwp-sheet';
@@ -1666,6 +1667,7 @@ export function initRhwpExamWorkspace(state, services) {
     if (!figure) throw new Error('이 PNG에는 5E 원본이 없습니다. 원본 포함 PNG나 .5e 파일을 열어주세요.');
     await aiReady; await tabs.activate(figure); actions.close();
   },EDITABLE_PNG_MAX_BYTES));
+  registerUnsavedCheck(() => Boolean(editing || (bridge?.input && savedToken !== token())));
   window.addEventListener('beforeunload', event => {
     if (editing || (bridge?.input && savedToken !== token())) { event.preventDefault(); event.returnValue = ''; }
   });

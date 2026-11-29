@@ -6,6 +6,7 @@ import { getImageStageGeometry } from './ai-image-comments.js?v=1.7.0-four-sessi
 import { flattenPieces } from './ai-image-pieces-core.js?v=1.7.0-four-session-integration';
 import { squareBrushSegments } from './image-erase-mask.js?v=1.7.0-four-session-integration';
 import { createPointerMagnifier, rasterMagnifierSample, cropMagnifierEnabled, mountCropMagnifierToggle } from './tools/pointer-magnifier.js?v=1.7.0-four-session-integration';
+import { registerUnsavedCheck } from './unsaved-work.js?v=1.7.3-1129';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 // 11-25 밤샘 검수: 시안 v6 기본 24px(64px는 한 번에 점선 한 구간이 통째로 지워졌다).
@@ -403,6 +404,7 @@ export function createLocalImageEraseController({ panel, getTarget, isBusy, isSa
   listen(win, '5e:ai-task-change', () => setActive(false));
   listen(win, '5e:ai-workspace-activate', () => setActive(false));
   listen(win, 'blur', () => cancel());
+  cleanup.push(registerUnsavedCheck(() => drafts.size > 0));
   listen(win, 'beforeunload', event => {
     if (!drafts.size) return;
     event.preventDefault(); event.returnValue = '';

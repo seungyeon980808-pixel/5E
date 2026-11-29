@@ -22,6 +22,7 @@ import { chooseWorkbenchAssignment } from './library/workbench-assignment.js?v=1
 import { initQuickCapture } from './quick-capture.js?v=1.7.0-four-session-integration';
 import { initMobileImage } from './mobile-image.js?v=1.7.0-four-session-integration';
 import { showAlert, showRecoveryCheckpointDialog } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
+import "./close-guard.js?v=1.7.3-1129";
 import { initAiSharing } from './ai-sharing-ui.js?v=1.7.0-four-session-integration';
 /* ===== MAIN (wire modules; data-as-truth + viewBox zoom/pan) ===== */
 //

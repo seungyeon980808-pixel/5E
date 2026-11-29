@@ -117,10 +117,12 @@ async function openExamWindow(payload = {}) {
   window.webContents.on('render-process-gone',()=>cancelExamAnnotations('시험지 창의 연결이 끊겼습니다.'));
   window.webContents.on('will-navigate',(event,url)=>{ if (new URL(url).origin !== host.origin || new URL(url).pathname !== '/') event.preventDefault(); });
   window.webContents.setWindowOpenHandler(({url})=>{ if (/^https:\/\//i.test(url)) void shell.openExternal(url); return {action:'deny'}; });
+  const examLeave = {type:'question',buttons:['계속 편집','닫기'],defaultId:0,cancelId:0,
+    title:'시험지 편집 중',message:'저장하지 않은 그림 편집이나 시험지 변경이 있습니다. 창을 닫을까요?'};
+  const examClose = guardWindowClose(window, examLeave);
   window.webContents.on('will-prevent-unload', event => {
-    const answer = confirmLeave(window,{type:'question',buttons:['계속 편집','닫기'],defaultId:0,cancelId:0,
-      title:'시험지 편집 중',message:'저장하지 않은 그림 편집이나 시험지 변경이 있습니다. 창을 닫을까요?'});
-    if (answer === 1) event.preventDefault();
+    // 앱 안 확인 창에서 이미 「닫기」를 골랐으면 다시 묻지 않는다. 다시 불러오기 등 다른 길은 맥 기본 창으로 묻는다.
+    if (examClose.approved || confirmLeave(window, examLeave) === 1) event.preventDefault();
   });
   examWindowReady = (async () => {
     await window.loadURL(target.href);
@@ -1466,10 +1468,11 @@ function createWindow() {
   win.webContents.on('render-process-gone',()=>cancelExamAnnotations('5E 작업 창의 연결이 끊겼습니다.'));
   // 화면이 닫기를 막으면(저장 안 한 지우개·라벨 초안, 출제·조판 변경) Electron은 알림 없이 닫기를 취소한다.
   // 주 창에는 묻는 창이 없어, 작업을 지운 뒤에는 강제 종료밖에 없었다(M40). 시험지 창과 같이 묻는다.
+  const mainLeave = {type:'question',buttons:['계속 편집','닫기'],defaultId:0,cancelId:0,
+    title:'저장하지 않은 편집',message:'저장하지 않은 편집이 있습니다. 창을 닫을까요?'};
+  const mainClose = guardWindowClose(win, mainLeave);
   win.webContents.on('will-prevent-unload', event => {
-    const answer = confirmLeave(win,{type:'question',buttons:['계속 편집','닫기'],defaultId:0,cancelId:0,
-      title:'저장하지 않은 편집',message:'저장하지 않은 편집이 있습니다. 창을 닫을까요?'});
-    if (answer === 1) event.preventDefault();
+    if (mainClose.approved || confirmLeave(win, mainLeave) === 1) event.preventDefault();
   });
   const entryUrl = pathToFileURL(path.join(__dirname, "..", "index.html")).href;
   win.webContents.on("will-navigate", (event, url) => {
@@ -2269,6 +2272,50 @@ function confirmLeave(target, options) {
   try { if (target.isMinimized()) target.restore(); target.show(); target.focus(); if (process.platform === 'darwin') app.focus({ steal: true }); } catch {}
   return dialog.showMessageBoxSync(target, options);
 }
+// 1.7.3(정한 것 4): 저장 안 한 편집이 있을 때의 창 닫기 확인은 앱 안 확인 창(js/close-guard.js)으로 묻는다.
+// 먼저 화면에 저장 안 한 편집이 있는지 짧게 묻고(답이 없으면 화면이 멈춘 것), 있으면 앱 안 창을 띄워 사용자의 답을 기다린다.
+// 화면이 멈췄을 때만 맥 기본 창(confirmLeave)으로 묻는다. 닫기로 정하면 화면의 beforeunload 막음은 will-prevent-unload에서 넘긴다.
+let appQuitting = false;
+app.on('before-quit', () => { appQuitting = true; });
+function guardWindowClose(target, nativeOptions) {
+  const state = { approved: false, asking: false };
+  const finish = quitting => {
+    state.approved = true;
+    if (target.isDestroyed()) return;
+    target.close();
+    if (quitting) setImmediate(() => app.quit());
+  };
+  target.on('close', event => {
+    if (state.approved) return;
+    const contents = target.webContents;
+    if (!contents || contents.isDestroyed() || contents.isCrashed()) return;
+    event.preventDefault();
+    if (state.asking) return;
+    state.asking = true;
+    const quitting = appQuitting;
+    const timeout = ms => new Promise(resolve => setTimeout(() => resolve('timeout'), ms));
+    const probe = contents.executeJavaScript('typeof window.fiveEHasUnsaved === "function" ? Boolean(window.fiveEHasUnsaved()) : null', true).catch(() => 'timeout');
+    void Promise.race([probe, timeout(2000)]).then(async unsaved => {
+      if (unsaved === false) return 'close';
+      if (unsaved === true) return contents.executeJavaScript('window.fiveEAskClose()', true).catch(() => 'native');
+      return 'native';
+    }).then(answer => {
+      state.asking = false;
+      if (target.isDestroyed()) return;
+      if (answer === 'close') return finish(quitting);
+      if (answer === 'native') {
+        // 화면이 멈췄거나 확인 창을 띄울 수 없을 때만 맥 기본 창으로 묻는다.
+        if (confirmLeave(target, nativeOptions) !== 1) { appQuitting = false; return; }
+        state.approved = true;
+        if (!target.isDestroyed()) target.destroy();
+        if (quitting) setImmediate(() => app.quit());
+        return;
+      }
+      appQuitting = false;
+    });
+  });
+  return state;
+}
 app.whenReady().then(() => {
   if (!singleInstance) return;
   installAppMenu();
@@ -2283,7 +2330,8 @@ app.on("activate", () => {
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
-app.on("before-quit", stopServer);
-app.on('before-quit',()=>{ if (examServerPromise) void examServerPromise.then(host=>host.close()).catch(()=>{}); });
+// 서버는 창이 모두 닫힌 뒤(will-quit)에 멈춘다 — 닫기 확인에서 「계속 편집」을 고르면 종료가 취소되므로 before-quit에서 멈추면 안 된다.
+app.on("will-quit", stopServer);
+app.on('will-quit',()=>{ if (examServerPromise) void examServerPromise.then(host=>host.close()).catch(()=>{}); });
 
 module.exports = { createSmokeFixtureTurn, isValidSmokeFixtureRequest, shortcutModifiersForPlatform, resolveDesktopEntryResource, createDesktopEntryProtocolHandler, resolveSmokeStateModuleUrl };
