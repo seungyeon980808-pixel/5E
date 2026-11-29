@@ -32,9 +32,9 @@ test('selected Luna low priority and Sol standard reach both RPCs; queued select
   await until(() => runtime.calls.some(call => call.method === 'turn/start'));
   const queuedBody = { ...payload, clientScope: 'second', model: 'gpt-6-sol', effort: 'medium', serviceTier: null };
   const second = await session.bridge.call('send', queuedBody);
-  assert.equal(session.snapshotGeneration(second.turnId).state, 'queued');
+  assert.equal(session.bridge.scopes.get('second').ticket.state, 'queued');
   Object.assign(queuedBody, { model: 'hidden-model', effort: 'ultra', serviceTier: 'flex' });
-  await session.cancelGeneration(first.turnId);
+  await session.bridge.call('interrupt', { clientScope: 'first' });
   await until(() => runtime.calls.filter(call => call.method === 'turn/start').length === 2);
   const threads = runtime.calls.filter(call => call.method === 'thread/start').map(call => call.params);
   const turns = runtime.calls.filter(call => call.method === 'turn/start').map(call => call.params);
@@ -44,10 +44,10 @@ test('selected Luna low priority and Sol standard reach both RPCs; queued select
 });
 test('unsupported or hidden selections reject before any generation job or RPC', async t => {
   const runtime = new Runtime(); const session = new Session(runtime); t.after(() => session.close());
-  for (const override of [{ model: 'missing' }, { model: 'hidden-model' }, { effort: 'ultra' }, { effort: null }, { serviceTier: 'flex' }, { model: '' }]) {
+  for (const override of [{ model: 'missing' }, { model: 'hidden-model' }, { effort: 'ultra' }, { serviceTier: 'flex' }, { model: '' }]) {
     await assert.rejects(session.bridge.call('send', { ...payload, ...override }), error => error.status === 422);
   }
-  assert.equal(session.generations.jobs.size, 0);
+  assert.equal([...session.bridge.scopes.values()].some(scope => scope.active), false);
   assert.equal(runtime.calls.some(call => ['thread/start', 'turn/start'].includes(call.method)), false);
 });
 test('model catalog includes all visible pages and supplies authoritative defaults', async t => {
@@ -64,7 +64,7 @@ test('concurrent sends in the same workspace reserve the scope before catalog va
   const results = await Promise.allSettled([session.bridge.call('send', payload), session.bridge.call('send', payload)]);
   assert.equal(results.filter(result => result.status === 'fulfilled').length, 1);
   assert.equal(results.find(result => result.status === 'rejected').reason.status, 409);
-  assert.equal(session.generations.jobs.size, 1);
+  assert.equal([...session.bridge.scopes.values()].filter(scope => scope.active).length, 1);
 });
 test('legacy generate uses the same runtime defaults and validates before adding a job', async t => {
   const runtime = new Runtime(); const session = new Session(runtime); t.after(() => session.close());

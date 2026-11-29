@@ -56,7 +56,7 @@ class Runtime extends EventEmitter {
     if (this.dead) return Promise.reject(new Error('Codex runtime unavailable'));
     return new Promise((resolve, reject) => {
       const id = ++this.serial;
-      const timer = setTimeout(() => { this.close(); }, 30000);
+      const timer = setTimeout(() => { this.close(); }, method === 'turn/start' ? 120000 : 30000);
       this.pending.set(id, { resolve, reject, timer });
       this.child.stdin.write(JSON.stringify({ id, method, params }) + '\n');
     });

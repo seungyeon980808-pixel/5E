@@ -82,6 +82,6 @@ class Session {
     this.state = 'signed-out';
     return this.status();
   }
-  close() { this.generations.close(); this.clearLogin(); this.runtime.close(); }
+  close() { this.bridge.close(); this.generations.close(); this.clearLogin(); this.runtime.close(); }
 }
 module.exports = { Session };

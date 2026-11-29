@@ -122,9 +122,10 @@ test('Given five cookies with ten scopes each, when all are accepted, then five 
   }
   const overflow = await Promise.all(cookies.map((cookie, owner) => post('bridge-send', requestBody(`owner-${owner}-scope-10`), cookie)));
   assert.deepEqual(overflow.map(response => response.status), [429, 429, 429, 429, 429]);
-  const snapshots = await Promise.all(jobs.flatMap((ownerJobs, owner) => ownerJobs.map(job => post('generation', { jobId: job.turnId }, cookies[owner]).then(response => response.json()))));
-  assert.equal(snapshots.filter(job => job.state === 'running').length, 5);
-  assert.equal(snapshots.filter(job => job.state === 'queued').length, 45);
+  const snapshots = await Promise.all(cookies.flatMap((cookie, owner) => Array.from({ length: 10 }, (_, scope) => post('bridge-events', { clientScope: `owner-${owner}-scope-${scope}`, cursor: 0 }, cookie).then(response => response.json()))));
+  assert.equal(activity.filter(item => item.event === 'started').length, 5);
+  assert.equal(snapshots.filter(body => body.active && body.events[0]?.method === '5e/generation-queued').length, 45);
   assert.equal(new Set(jobs.flat().map(job => job.turnId)).size, 50);
-  assert.equal((await post('generation', { jobId: jobs[0][0].turnId }, cookies[1])).status, 404);
+  const foreign = await (await post('bridge-events', { clientScope: 'owner-0-scope-0', cursor: 0 }, cookies[1])).json();
+  assert.deepEqual(foreign.events, []);
 });

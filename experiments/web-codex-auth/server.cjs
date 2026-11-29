@@ -7,7 +7,7 @@ const { Runtime } = require('./runtime.cjs');
 const { RequestError } = require('./generation.cjs');
 const { Session } = require('./session.cjs');
 const { GlobalGenerationScheduler } = require('./global-generation-scheduler.cjs');
-const bridgeRoutes = new Set(['status', 'models', 'account', 'send', 'events', 'interrupt'].map(action => '/api/bridge-' + action));
+const bridgeRoutes = new Set(['status', 'models', 'account', 'send', 'events', 'interrupt', 'read-text', 'exam-evidence', 'logout'].map(action => '/api/bridge-' + action));
 function createServer({ runtimeFactory = dir => new Runtime(dir), sessionOptions, maxSessions = 8, generationConcurrency = 10, editorNavigation = true } = {}) {
   const root = mkdtempSync(path.join(os.tmpdir(), '5e-auth-'));
   chmodSync(root, 0o700);
@@ -117,7 +117,7 @@ function createServer({ runtimeFactory = dir => new Runtime(dir), sessionOptions
       if (bridgeRoutes.has(req.url) || ['/api/generate', '/api/generation', '/api/generation-cancel'].includes(req.url)) {
         if (req.url !== '/api/bridge-status' && !(await entry.session.run(() => entry.session.status())).signedIn) throw new RequestError(401, 'Sign in first');
         if (!req.headers['content-type']?.startsWith('application/json')) throw new RequestError(400, 'JSON required');
-        const limit = 12_000_000;
+        const limit = 33_000_000;
         if (Number(req.headers['content-length']) > limit) { req.resume(); throw new RequestError(413, 'Request too large'); }
         let size = 0;
         const chunks = [];
@@ -128,6 +128,11 @@ function createServer({ runtimeFactory = dir => new Runtime(dir), sessionOptions
         if (size > limit) throw new RequestError(413, 'Request too large');
         let body;
         try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new RequestError(400, 'Invalid JSON'); }
+        if (req.url === '/api/bridge-logout') {
+          await entry.session.run(() => entry.session.logout()).catch(() => {});
+          dispose(id, entry);
+          return json(200, { ok: true, login: { loggedIn: false } });
+        }
         if (bridgeRoutes.has(req.url)) return json(200, await entry.session.run(() => entry.session.bridge.call(req.url.slice('/api/bridge-'.length), body)));
         if (req.url !== '/api/generate' && (!body || !(typeof body.jobId === 'string' || (req.url === '/api/generation' && body.jobId === null)) || Object.keys(body).some(key => key !== 'jobId'))) throw new RequestError(400, 'Invalid job request');
         const result = await entry.session.run(() => req.url === '/api/generate' ? entry.session.generate(body) : req.url === '/api/generation' ? entry.session.snapshotGeneration(body.jobId) : entry.session.cancelGeneration(body.jobId));

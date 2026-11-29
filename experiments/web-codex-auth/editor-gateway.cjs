@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const projectRoot = path.resolve(__dirname, '../..');
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.otf': 'font/otf', '.ttf': 'font/ttf', '.wasm': 'application/wasm', '.bcmap': 'application/octet-stream', '.pfb': 'application/octet-stream', '.gz': 'application/gzip', '.ico': 'image/x-icon' };
-const authActions = new Set(['web-login-start', 'web-login-status', 'web-login-cancel', 'web-session', 'session', 'status', 'login', 'cancel', 'logout', 'generate', 'generation', 'generation-cancel', 'bridge-status', 'bridge-models', 'bridge-account', 'bridge-send', 'bridge-events', 'bridge-interrupt']);
+const authActions = new Set(['web-login-start', 'web-login-status', 'web-login-cancel', 'web-session', 'session', 'status', 'login', 'cancel', 'logout', 'generate', 'generation', 'generation-cancel', 'bridge-status', 'bridge-models', 'bridge-account', 'bridge-send', 'bridge-events', 'bridge-interrupt', 'bridge-read-text', 'bridge-exam-evidence', 'bridge-logout']);
 function scriptJson(value) {
   return JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, character => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
@@ -26,12 +26,12 @@ function createGateway({ authPort = 19383, allowAnonymousEditor = false, pdfPack
       const chunks = []; let size = 0;
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > 12_000_000) { const error = new Error('Request too large'); error.status = 413; throw error; }
+        if (size > 33_000_000) { const error = new Error('Request too large'); error.status = 413; throw error; }
         chunks.push(chunk);
       }
       body = Buffer.concat(chunks);
     }
-    return fetch(`${upstream}/api/${action}`, { method: 'POST', headers: { Origin: upstream, 'X-5E-Request': '1', Cookie: cookie, ...(req.headers.authorization ? { Authorization: req.headers.authorization } : {}), 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(35000) });
+    return fetch(`${upstream}/api/${action}`, { method: 'POST', headers: { Origin: upstream, 'X-5E-Request': '1', Cookie: cookie, ...(req.headers.authorization ? { Authorization: req.headers.authorization } : {}), 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(['bridge-read-text', 'bridge-exam-evidence'].includes(action) ? 170000 : 35000) });
   }
   const server = http.createServer(async (req, res) => {
     const origin = `http://127.0.0.1:${req.socket.localPort}`;
