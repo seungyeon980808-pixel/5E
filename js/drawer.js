@@ -37,8 +37,13 @@ export function clipKindFor(objects, fallback = 'img') {
 }
 // 옛 서랍 항목(kind·source 없음)도 그대로 읽는다. 객체가 있으면 속성은 객체로 다시 정한다(예전에 「편집 가능」으로 잘못 적힌 것도 바로잡힘).
 const norm = it => it && ({ ...it, kind: it.objects?.length ? clipKindFor(it.objects, it.kind) : KINDS.has(it.kind) ? it.kind : 'img', source: it.source || '옛 서랍', pinned: !!it.pinned, moving: !!it.moving });
-// 같은 그림인지: 그림 객체 하나만 든 항목은 그 그림의 원본으로, 아니면 항목 그림으로 견준다.
-const pictureKey = it => { const o = Array.isArray(it?.objects) && it.objects.length === 1 && it.objects[0]?.type === 'image' ? it.objects[0] : null; return typeof o?.src === 'string' && o.src ? o.src : it?.src || ''; };
+// 같은 그림인지: 손대지 않은 그림 객체 하나만 든 항목은 그 그림의 원본으로, 아니면 항목 그림으로 견준다.
+// 자르기(srcRect)·지우개(cutouts)·돌리기·뒤집기·투명도가 있으면 원본과 다른 그림이라 원본으로 견주지 않는다.
+const fullRect = r => !r || (Math.abs((r.x || 0)) < 1e-6 && Math.abs((r.y || 0)) < 1e-6 && Math.abs((r.w ?? 1) - 1) < 1e-6 && Math.abs((r.h ?? 1) - 1) < 1e-6);
+const untouchedImage = o => o?.type === 'image' && typeof o.src === 'string' && o.src && fullRect(o.srcRect) && !(Array.isArray(o.cutouts) && o.cutouts.length)
+  && !o.rotation && !o.flipX && !o.flipY && (o.opacity == null || o.opacity === 1);
+export const clipPictureKey = it => { const o = Array.isArray(it?.objects) && it.objects.length === 1 ? it.objects[0] : null; return untouchedImage(o) ? o.src : it?.src || ''; };
+const pictureKey = clipPictureKey;
 
 // 11-29: 목록·크게 보기는 작은 그림(thumb, 긴 변 THUMB_EDGE 이하)을 그린다 — 50개 원본을 다 그리면 무거웠다. 넣기·붙이기는 원본 src 그대로.
 // thumb: 없음(undefined) = 아직 안 만듦(옛 항목, 열 때 만든다), '' = 원본이 이미 작아서 원본을 쓴다.

@@ -21,3 +21,14 @@ test('객체가 없으면 받은 속성 그대로', () => {
   assert.equal(clipKindFor(null, 'graph'), 'graph');
   assert.equal(clipKindFor([], 'nope'), 'img');
 });
+
+test('같은 그림 견주기: 손대지 않은 그림 객체만 원본으로, 자르기·지우개·돌리기가 있으면 항목 그림으로', async () => {
+  const { clipPictureKey } = await import('../js/drawer.js');
+  const img = { type: 'image', src: 'data:A' };
+  assert.equal(clipPictureKey({ src: 'data:R1', objects: [img] }), 'data:A');
+  assert.equal(clipPictureKey({ src: 'data:R2', objects: [{ ...img, srcRect: { x: .1, y: 0, w: .5, h: 1 } }] }), 'data:R2');
+  assert.equal(clipPictureKey({ src: 'data:R3', objects: [{ ...img, cutouts: [{}] }] }), 'data:R3');
+  assert.equal(clipPictureKey({ src: 'data:R4', objects: [{ ...img, rotation: 90 }] }), 'data:R4');
+  assert.equal(clipPictureKey({ src: 'data:R5', objects: [{ ...img, srcRect: { x: 0, y: 0, w: 1, h: 1 }, opacity: 1 }] }), 'data:A');
+  assert.equal(clipPictureKey({ src: 'data:R6', objects: [img, { type: 'labeler' }] }), 'data:R6');
+});
