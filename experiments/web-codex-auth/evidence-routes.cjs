@@ -6,7 +6,7 @@ const evidence = require('../../desktop/exampool-evidence.cjs');
 const MAX_BODY = 8 * 1024;
 const WINDOW_MS = 60_000;
 
-function createEvidenceService({ env = process.env, search = evidence.search, ensureArchive = evidence.ensureArchive, perMinute = 30, now = Date.now, log = () => {} } = {}) {
+function createEvidenceService({ env = process.env, search = evidence.search, ensureArchive = evidence.ensureArchive, perMinute = 120, now = Date.now, log = () => {} } = {}) {
   const state = { status: 'idle', error: null, readyAt: null };
   const hits = new Map();
   async function prepare() {
@@ -39,7 +39,7 @@ function createEvidenceService({ env = process.env, search = evidence.search, en
   return { prepare, query, state, available: () => state.status === 'ready' };
 }
 
-// 프록시에서 바로 받는 공개 창구: 로그인 없이(설치판도 물을 수 있게) 받되, 한 곳에서 1분에 30번까지만.
+// 프록시에서 바로 받는 공개 창구: 로그인 없이(설치판도 물을 수 있게) 받되, 한 곳(주소)에서 1분에 120번까지만. 학교 한 주소를 여러 교사가 함께 쓴다(11-29, 30→120).
 async function handleEvidenceRequest(req, res, service, { allowedOrigins = [] } = {}) {
   const reply = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(body)); };
   const origin = req.headers.origin;

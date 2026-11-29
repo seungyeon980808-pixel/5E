@@ -90,3 +90,13 @@ test('real archive: a past-exam search returns compact results without local fil
   assert.ok(result.body.results.length > 0);
   assert.doesNotMatch(JSON.stringify(result.body), /\/Users\//, '이 맥의 파일 경로가 밖으로 나가지 않는다');
 });
+
+test('by default one address may ask 120 times a minute (a school shares one address), then waits', async () => {
+  let t = 0;
+  const service = createEvidenceService({ env: {}, search: async () => ({ available: true, results: [] }), now: () => t });
+  service.state.status = 'ready';
+  for (let i = 0; i < 120; i++) assert.equal((await service.query({ kind: 'past', terms: ['a'] }, 'school')).status, 200, `${i + 1}번째`);
+  assert.equal((await service.query({ kind: 'past', terms: ['a'] }, 'school')).status, 429);
+  t = 60001;
+  assert.equal((await service.query({ kind: 'past', terms: ['a'] }, 'school')).status, 200, '1분이 지나면 다시');
+});
