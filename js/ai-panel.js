@@ -5944,7 +5944,8 @@ ${chatText}` : ''}`;
     panel.dataset.aiResultOnly = String(resultOnly);
     panel.aiWorkbench?.setResultOnly?.(resultOnly);
     // 11-27 사용자: 변환에서도 결과가 있으면 「AI와 대화 / 직접 편집」을 고르고 생성 화면과 같은 직접 편집 도구를 쓴다.
-    syncResultWorkspace?.((on || conversionKind === 'image') && Boolean(selectedOutputItem()), busy || panel.dataset.aiSharingMode === 'view', on || conversionKind === 'image');
+    // 11-29: 내보내기 줄(결과 칸 아래)은 결과·작업 종류와 따로 — 결과 전에도, 그래프에서도 같은 자리(쓸 수 없는 단추는 흐리게).
+    syncResultWorkspace?.((on || conversionKind === 'image') && Boolean(selectedOutputItem()), busy || panel.dataset.aiSharingMode === 'view', on || conversionKind === 'image', AI_WORKFLOW_KINDS.includes(conversionKind));
     if (!on) { if (!dom.labelOptions.hidden) dom.labelOptions.hidden = true; dom.closeMenus(); setCompareNote(null); return; }
     ensureVersionDescriber();
     const item = selectedOutputItem();
@@ -8175,7 +8176,8 @@ ${chatText}` : ''}`;
     }
     return { ...(outcome && typeof outcome === 'object' ? outcome : {}), ok: true };
   };
-  panel.querySelector("[data-ai-interrupt]").onclick = () => batchRun ? cancelWorkspaceJob(batchRun.context) : interruptCurrentTask();
+  // 11-29: 내보내기 줄이 결과 칸 아래로 가면서 멈추기 단추가 실행 단추 자리에 그대로 뜬다 — 실행을 두 번 누른 둘째 클릭으로 멈추지 않게.
+  panel.querySelector("[data-ai-interrupt]").onclick = event => { if (event?.detail > 1) return; return batchRun ? cancelWorkspaceJob(batchRun.context) : interruptCurrentTask(); };
   async function clearTasks(confirm, ids = null) {
     if (panel.dataset.aiSharingMode === 'view') return {confirmed:false,removedIds:[],retainedIds:[...taskTabs.keys()]};
     await workspaceReady;
@@ -9585,6 +9587,8 @@ ${chatText}` : ''}`;
 
   return {
     deleteTask,
+    // 11-29: 작업 탭 오른쪽 메뉴(클립보드 복사 등)도 결과 칸 아래 상태 줄로 알린다.
+    reportStatus: (text, kind = 'ok') => { if (!disposed) setStatus(text, kind); },
     // 11-06 D5: 한글 그림 위 「끝 · 눌러서 보기」·알림 [결과 보기] — 그 작업 탭을 다시 연다.
     openHwpTask: taskId => taskTabs.has(taskId) ? open({ taskId }) : null,
     // 11-14 시안 review-1114b 2번: 문항 카드 칸 아래 「이 칸에 넣기」 — 그 작업을 열고 고른 결과를 그 칸으로 보낸다(보내면 창은 닫힌다).

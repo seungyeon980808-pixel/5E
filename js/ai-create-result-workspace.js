@@ -38,7 +38,10 @@ export function createResultWorkspace({panel, stopEditing, signal, hasUnsavedEdi
   relocate('[data-ai-edit-discard]',editActions);
   relocate('[data-ai-edit-save]',editActions);
   relocate('[data-ai-local-erase-options]',tools);
-  relocate('.ai-output-more',tools);
+  // 11-29: 「결과 다듬기」는 결과가 있으면 직접 편집 도구 격자, 없으면(또는 그래프) 결과 칸 아래 내보내기 줄 끝.
+  const more = panel.querySelector('.ai-output-more');
+  const moreHome = more && doc.createComment('.ai-output-more');
+  more?.before(moreHome);
   // 11-26 시안(생성 화면 정리 5): 생성 화면은 결과가 있든 없든 도구줄 한 줄 — 결과 이름 줄을 없애고
   // 판 고르기는 도구줄 맨 앞, 「＋ 레퍼런스」는 그 옆, 라벨 켜기는 코멘트 켜기 옆에 늘 둔다(쓸 수 없으면 흐리게).
   const heading = panel.querySelector('.ai-compare-heading');
@@ -134,26 +137,36 @@ export function createResultWorkspace({panel, stopEditing, signal, hasUnsavedEdi
   const footerSize = typeof ResizeObserver === 'function' ? new ResizeObserver(fitSpacer) : null;
   footerSize?.observe(footer);
   signal?.addEventListener('abort',() => footerSize?.disconnect(),{once:true});
-  let footerPlaced = false;
+  let footerPlaced = false, footerOn = false, morePlace = 'home';
+  function placeMore() {
+    const next = enabled ? 'tools' : footerPlaced ? 'footer' : 'home';
+    if (!more || next === morePlace) return;
+    morePlace = next;
+    if (next === 'tools') tools.append(more); else if (next === 'footer') footer.append(more); else moreHome.after(more);
+  }
   function placeFooter() {
-    const want = enabled;
+    // 11-29: 내보내기 줄은 결과가 있든 없든(쓸 수 없으면 흐리게), 그래프에서도 결과 칸 아래 한 줄.
+    const want = enabled || footerOn;
     if (footer.hidden === want) footer.hidden = !want;
     const hideSpacer = !want || panel.dataset.aiCreateUi === 'true';
     if (spacer.hidden !== hideSpacer) spacer.hidden = hideSpacer;
-    if (want === footerPlaced) return;
+    if (want === footerPlaced) { placeMore(); return; }
     footerPlaced = want;
     for (const {control,home,destination,first} of placements) {
       if (destination !== footer) continue;
       if (want) { if (first) destination.prepend(control); else destination.append(control); }
       else home.after(control);
     }
+    placeMore();
     if (!footerSize) fitSpacer();
   }
   const footerObserver = new MutationObserver(placeFooter);
   footerObserver.observe(panel,{attributes:true,attributeFilter:['data-ai-create-ui']});
   signal?.addEventListener('abort',() => footerObserver.disconnect(),{once:true});
   // show: 결과가 없어도 「AI와 대화 / 직접 편집」은 자리에 두고(11-27 사용자: 없다가 생기지 않게), 직접 편집만 흐리게 한다.
-  return function sync(active, locked, show = active) {
+  // inFooter: 결과가 없어도 내보내기 단추를 결과 칸 아래 줄에 둔다(11-29, 「AI와 대화 / 직접 편집」과 따로).
+  return function sync(active, locked, show = active, inFooter = active) {
+    footerOn = Boolean(inFooter);
     // 같은 값은 다시 쓰지 않는다 — 속성을 쓸 때마다 패널을 지켜보는 다른 동기화(설정 단추 등)가 한 번씩 더 돈다(11-28 성능 기준).
     const set = (node, key, value) => { if (node[key] !== value) node[key] = value; };
     set(modes,'hidden',!(show || active));

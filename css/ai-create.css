@@ -526,3 +526,12 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 /* 11-27: 변환 원본 칸 아래 빈 자리 — 수정본 칸 아래 내보내기 줄과 같은 높이라 좌우 비교의 두 그림 높이가 맞는다 */
 #ai-image-panel .ai-result-footer-spacer { flex:none; visibility:hidden; pointer-events:none; }
 #ai-image-panel .ai-result-footer-spacer[hidden] { display:none !important; }
+
+/* 11-29: 결과 전·그래프에서도 내보내기 단추는 결과 칸 아래 한 줄 — 「결과 다듬기」는 그 줄 끝(보일 항목이 없으면 숨김). */
+#ai-image-panel .ai-create-result-footer { display:flex; flex-wrap:wrap; align-items:center; gap:0 6px; }
+#ai-image-panel .ai-create-result-footer[hidden] { display:none !important; }
+#ai-image-panel .ai-create-result-footer > .ai-output-actions { flex:1 1 auto; min-width:0; }
+#ai-image-panel .ai-create-result-footer > .ai-output-more { flex:none; font-size:12px; }
+#ai-image-panel .ai-create-result-footer > .ai-output-more > summary { white-space:nowrap; padding:4px 6px; }
+#ai-image-panel .ai-create-result-footer > .ai-output-more[open] { flex-basis:100%; padding-bottom:4px; }
+#ai-image-panel .ai-create-result-footer > .ai-output-more:not(:has(> :not(summary):not([hidden]))) { display:none !important; }

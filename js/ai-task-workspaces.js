@@ -490,11 +490,18 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
   }
   const taskMenu = createTaskContextMenu({
     copy: ({entry,taskId}) => {
-      return copyTaskImage(async () => {
-        const item = await entry.controller.taskVisibleImage(taskId);
-        if (!item?.data) throw new Error('복사할 이미지가 없습니다.');
-        return item.data;
-      });
+      // 11-29: 「클립보드 복사」도 「이미지 복사」 단추처럼 상태 줄에 알린다(실패는 작업대 알림에도 그대로).
+      const report = (text,kind) => { if (!entry.disposed) entry.controller.reportStatus?.(text,kind); };
+      const failed = error => { report(`이미지 복사 실패: ${error?.message || error}`,'warn'); throw error; };
+      let copying;
+      try {
+        copying = copyTaskImage(async () => {
+          const item = await entry.controller.taskVisibleImage(taskId);
+          if (!item?.data) throw new Error('복사할 이미지가 없습니다.');
+          return item.data;
+        });
+      } catch (error) { failed(error); }
+      return copying.then(() => report('현재 보이는 이미지와 라벨을 클립보드에 복사했습니다.','ok'),failed);
     },
     send: async ({entry,taskId},kind) => {
       if (entry.disposed || !entry.controller.ownsTask(taskId) || entry.panel.dataset.aiSharingMode === 'view') return;

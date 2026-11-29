@@ -126,7 +126,11 @@ h.withServer(async origin => {
       let s = await state(page);
       assert.equal(s.resultOnly, 'true'); assert.equal(s.layout, 'result'); assert.equal(s.send, '이미지 생성');
       const outputButtons = page.locator(`${PANEL} :is(.ai-output-actions,.ai-output-more):visible`);
-      assert.equal(await outputButtons.count(),0,'생성 전에는 출력 작업 줄을 숨긴다');
+      // 11-29: 생성 전에도 내보내기 줄은 결과 칸 아래 그 자리에 두고, 쓸 수 없는 단추는 흐리게(오른쪽 대화 칸에는 두지 않는다).
+      assert.equal(await page.locator(`${PANEL} .ai-dock :is(.ai-output-actions,.ai-output-more)`).count(),0,'생성 전에도 출력 단추는 대화 칸에 없다');
+      assert.ok(await page.locator(`${PANEL} .ai-result-pane > .ai-create-result-footer > .ai-output-actions`).isVisible(),'생성 전에도 내보내기 줄은 결과 칸 아래');
+      assert.equal(await page.locator(`${PANEL} .ai-create-result-footer .ai-output-actions > button:visible:enabled`).count(),0,'생성 전 내보내기 단추는 흐리게');
+      assert.equal(await page.locator(`${PANEL} .ai-output-more:visible`).count(),0,'생성 전에는 빈 「결과 다듬기」를 숨긴다');
       // 11-27 사용자: 생성 화면은 결과 전에도 도구줄 한 줄 — 결과 이름 줄 없음, 「코멘트 점 박스」, 라벨·코멘트 켜기는 늘 자리에(쓸 수 없으면 흐리게)
       assert.equal(await page.locator(PANEL).getAttribute('data-ai-create-one-row'), '');
       assert.equal(await page.locator(`${PANEL} .ai-result-pane > .ai-pane-head`).isVisible(), false, '결과 이름 줄 없음');
