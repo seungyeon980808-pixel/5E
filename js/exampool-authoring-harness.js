@@ -75,6 +75,26 @@ function runTurn(bridge,payload,{signal,timeout=TURN_TIMEOUT,onSent,onRetry,stal
     bridge.send(payload).then(r=>{onSent?.(r);turnId=r?.turnId||null;for(const e of buffered.splice(0))handle(e);}).catch(error=>finish(error));
   });
 }
+// 11-29: AI가 준 검색어(긴 문장일 때가 많다)를 짧은 핵심 낱말(각 80자 이하, 최대 4개)로 다듬는다.
+// 근거 검색은 80자가 넘는 검색어를 거절하고, 긴 문장 하나로는 맞는 조각이 없어 0건이 되었다.
+const TERM_SPLIT=/[,·/;:|()\[\]{}「」『』<>《》"'“”‘’?!。\n\r\t]+|\s+(?:및|그리고|또는|와|과|에서의|에서|에\s*대한|에\s*관한)\s+/;
+const JOSA=/(?:으로서|으로써|에서는|에서의|으로는|에서|에게|으로|부터|까지|처럼|보다|이라|이며|라는|이란|에는|와의|과의|은|는|이|가|을|를|의|에|와|과|만)$/;
+// 서술어·수·학교급은 검색어가 아니다(근거 판본·학교급은 따로 넘긴다). 「온도·밀도」의 「도」, 「회로」의 「로」는 조사로 보지 않는다.
+const NOT_TERM=/(?:다|고|며|요|니다|하는|하여|해서|하게|하면|되어|싶은|싶어|있게)$|^\d+(?:학년|학기|차시|번)?$|^(?:초등|중|고등)?학교$|^중\d|^고\d/;
+const STOP=new Set(['관련','관한','대한','내용','설명','개념','문항','문제','근거','확인','검색','자료','기준','성취기준','교육과정','기출','교과서','관련된','있는','하는','되는','한다','이다','등','및','것','개정','판본','어떤','무엇','어떻게','모든','각각']);
+export function evidenceTerms(query,max=4){
+  const out=[],seen=new Set(),add=t=>{t=t.trim().slice(0,80).trim();const k=t.replace(/\s+/g,'');if(t&&!seen.has(k)&&out.length<max){seen.add(k);out.push(t);}};
+  const word=w=>{w=w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'');const s=w.length>2?w.replace(JOSA,''):w;return s.length>=2&&!STOP.has(s)&&!STOP.has(w)&&!NOT_TERM.test(w)&&!NOT_TERM.test(s)?s:'';};
+  for(const piece of String(query??'').normalize('NFC').split(TERM_SPLIT)){
+    const p=(piece||'').trim();if(!p)continue;const words=p.split(/\s+/);
+    // 짧은 구(낱말 세 개 이하, 20자 이하)는 그대로 둔다. 「속도-시간 그래프」처럼 붙어 다니는 말이 흩어지지 않게.
+    if(words.length<=3&&p.length<=20){const w=words.length===1?word(p):words.map(word).filter(Boolean).join(' ');if(w)add(w);continue;}
+    for(const w of words.map(word).filter(Boolean).sort((a,b)=>b.length-a.length))add(w);
+  }
+  // 모두 걸러졌으면 원래 말의 앞부분이라도 보낸다(빈 검색어는 검색이 거절한다).
+  if(!out.length)add(String(query??'').normalize('NFC').replace(/[\0\r\n\t]+/g,' '));
+  return out;
+}
 export function createAuthoringHarness({base=()=>window.fiveEDesktop||window.fiveEWebAI,evidence=fetchEvidence,turn=runTurn,log=()=>{}}={}){
   const bridges=new Map(),controllers=new Map();
   const bridgeFor=qid=>{const b=base();if(!b?.send)throw Error('AI 연결을 확인해 주세요. 5E 상단의 AI 연결에서 로그인한 뒤 다시 요청하세요.');const scope='exampool:'+String(qid).slice(0,80);if(!bridges.has(scope)||bridges.get(scope).base!==b)bridges.set(scope,{base:b,bridge:createTaskBridge(b,scope)});return bridges.get(scope).bridge;};
@@ -100,7 +120,7 @@ export function createAuthoringHarness({base=()=>window.fiveEDesktop||window.fiv
         const asks=(response.evidenceRequests||[]).filter(r=>!found.some(f=>f.query===r.query&&f.kind===r.kind));
         if(!asks.length||round>MAX_EVIDENCE_ROUNDS)break;
         let added=0;onProgress?.({stage:'evidence',round,count:asks.length});
-        for(const ask of asks){const result=await evidence({kind:ask.kind,terms:String(ask.query).split(/[,·/]/).map(s=>s.trim()).filter(Boolean).slice(0,4),edition:ask.edition,sentence:ask.query,limit:4});
+        for(const ask of asks){const result=await evidence({kind:ask.kind,terms:evidenceTerms(ask.query),edition:ask.edition,sentence:ask.query,limit:4});
           found.push({kind:ask.kind,query:ask.query,marker:true,available:result.available,warning:result.warning});for(const e of result.results||[])if(!found.some(f=>f.ref===e.ref)){found.push(e);added++;}}
         // 검색에서 새 근거가 없으면, 「근거 확인 후 드리겠습니다」 같은 첫 답이 최종 답이 되지 않게 한 번만 다시 묻는다(M25 가).
         // 다시 쓸 때는 찾지 못한 검색이 표시되어 근거 없이 최종 답을 쓴다. 두 번째도 새 근거가 없으면 멈춘다(근거는 미확보로 남는다).

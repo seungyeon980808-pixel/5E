@@ -49,3 +49,13 @@ test('DB가 없으면 서버에 검색을 묻고, 서버가 안 되면 미확보
   const local=await search({kind:'past',terms:['x']},{env:missingEnv,run:()=>assert.fail()});
   assert.equal(local.available,false);
 });
+test('하네스가 다듬은 검색어는 검색이 받아들인다(긴 문장 검색어 거절 회귀)',async()=>{
+  const {evidenceTerms}=await import('../js/exampool-authoring-harness.js');
+  const query='2022 개정 교육과정에서 중학교 1학년 물질의 상태 변화와 입자 운동에 관한 성취기준과 교과서 탐구 활동, 그리고 관련된 기출 문항을 함께 확인하고 싶습니다';
+  await assert.rejects(search({kind:'curriculum',terms:[query]},{env,run:()=>assert.fail('실행하면 안 된다')}),/검색어/,'다듬지 않은 긴 문장은 거절된다');
+  let seen;const run=(cmd,args,opts,cb)=>{seen=args;cb(null,JSON.stringify({results:[],availability:'available'}));};
+  const r=await search({kind:'curriculum',terms:evidenceTerms(query),sentence:query},{env,run});
+  assert.equal(r.available,true);
+  const terms=seen.flatMap((a,i)=>seen[i-1]==='--term'?[a]:[]);
+  assert.ok(terms.length>=1&&terms.length<=4&&terms.every(t=>t.length<=80));
+});
