@@ -1,36 +1,6 @@
 {
   "schemaVersion": 1,
-  "description": "전체 브라우저 검사에서 이미 실패하던 검사 목록(2026-11-15, 1.7.0 출시 기준 측정 — 10-18 목록 + 11-15 전체 검진에서 11-14 끝 코드로도 실패한 검사, 사용자 출시 승인). 여기 있는 검사의 실패는 Test를 막지 않고, 목록에 없는 새 실패만 막는다. 검사를 고치거나 지우면 목록에서 뺀다.",
-  "measuredAt": "2026-11-15",
-  "sourceCommit": "737f80c5",
-  "suites": [
-    {
-      "path": "tests/test-exampool-office-browser.cjs",
-      "reason": "2026-11-17 B1: 낡은 단언 3개는 고침(자료 칸 2×2 아이콘 461c2245·카드 이름표 숨김 104c6990·지문 입력은 .eq-ce 9ca4a5a6). 남은 실패: 243줄 그림을 표 옆으로 끌 때 안내 글이 「…에 놓기 · 가로 묶음」으로 바뀌지 않음(기능은 placement-layer.js:105에 남아 있음) — 끌기가 시작 안 되는 검사 문제인지 제품 결함인지 미판정"
-    },
-    {
-      "path": "tests/test-school-form-browser.cjs",
-      "reason": "2026-11-18 1.7.1: CI(macOS 실행기) WebKit에서만 멈춤 — 1.7.0 때부터 같은 증상, 로컬 크롬·WebKit은 통과. 11-19 E10: 진단 장치가 붙은 뒤 CI 두 번은 모두 통과(84042e3e CI에서 「통과 — 목록에서 빼세요」). 실패하면 stall-probe가 <엔진>-stall.json에 느림/무한 반복 판정을 남김"
-    },
-    {
-      "path": "tests/test-typeset-gaps-browser.cjs",
-      "reason": "2026-11-18 1.7.1: CI(macOS 실행기) WebKit에서만 멈춤, 로컬은 통과. 11-19 E10: stall-probe 두 번(44118686469·44144761470) 모두 세 프레임 evaluate·화면 찍기가 안 돌아옴 = 주 스레드 통째 막힘(조판 설정 팝업 미리보기 다시 그리기 자리). 느림/무한 반복 가르기·막히기 전 tick·글자 재기 0/NaN 기록을 진단에 더함 — 다음 CI의 webkit-stall.json으로 판정"
-    },
-    {
-      "path": "tests/test-library-preview-settle-browser.cjs",
-      "reason": "2026-11-18 1.7.1: CI(macOS 실행기)에서만 가끔 실패 — 1.7.0 때도 같은 이유로 목록에 있었음(c5101205), 로컬 두 엔진 통과"
-    },
-    {
-      "path": "tests/test-rhwp-exam-modes-browser.cjs",
-      "reason": "2026-11-18 1.7.1: CI WebKit에서만 가끔 실패(「modes and focus tools」 42초) — 1.7.0 때도 CI 흔들림으로 목록에 있었음(c5101205), 로컬 두 엔진 통과"
-    },
-    {
-      "path": "tests/test-ai-engines-connect-browser.cjs",
-      "reason": "2026-11-24 1.7.2 출시(사용자 승인 「일단 알려진 실패로 넘기는게 낫겠지?」): GitHub 러너에서만 실패(두 번 연속) — 새로 고침 뒤 #graph-tool-open을 누를 때 modal-overlay가 가로막음(169줄). 이 맥의 작업 사본·얕은 복제 모두 통과. 느린 러너에서 새로 고침 뒤 뜨는 확인 창으로 보임 — 1.7.3에서 어떤 창인지 확인하고 검사가 닫게 고칠 것"
-    },
-    {
-      "path": "tests/test-graph-render-refinement.mjs",
-      "reason": "2026-11-24 1.7.2 출시(사용자 승인 「일단 알려진 실패로 넘기는게 낫겠지?」): GitHub 러너에서만 실패(두 번 연속) — 75줄 글자 폭 값 15.759 대 기대 15.277(약 0.5px), 러너 글꼴 차이로 보임. 이 맥의 작업 사본·얕은 복제 모두 통과. 1.7.3에서 오차를 허용하도록 고칠 것"
-    }
-  ]
+  "description": "전체 브라우저 검사에서 실패해도 Test를 막지 않는 검사 목록(봐주기 명단). 11-29 비움: 7개 중 고친 것 2개(그래프 글자 폭·그래프 단추를 가리던 작업 복구 창), 이미 통과하던 것 3개는 뺐고, GitHub 실행기 WebKit에서만 그리기가 멈추는 한글 편집기 검사 2개는 GitHub에서 크롬만 돌도록 범위를 검사 파일에 적었다. 규칙: 꼭 넣어야 하면 reason과 until(YYYY-MM-DD, 고칠 기한)을 적는다. 기한이 지나면 검사 실행기가 멈춰 알린다.",
+  "measuredAt": "2026-11-29",
+  "suites": []
 }

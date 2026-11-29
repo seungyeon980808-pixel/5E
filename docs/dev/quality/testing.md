@@ -56,26 +56,39 @@ APP_ENTRY=/ EVIDENCE_DIR=<빈 폴더> BROWSER_SUITE_TIMEOUT_MS=600000 BROWSER_SU
 
 ## 4. GitHub 검사 (`test.yml`)
 
+11-29부터 브라우저 검사를 GitHub 맥 5대에 나눠 동시에 돌립니다(한 대 약 35분, 예전 한 대 3시간 반).
+
 | 단계 | 내용 |
 |---|---|
-| 단위 | `npm run test:unit` |
-| 필수 묶음 | 다섯 검사(AI 인라인 라벨 편집·라이브러리 Space 흐름·크롭 확인·부분 편집·AI 라이브러리 전달)를 두 엔진으로, 실패하면 엔진마다 1회 재실행. 이어서 버튼 디자인 검사 |
-| 전체 브라우저 | 알려진 실패를 뺀 새 실패만 막음. 목록의 검사가 통과하면 경고로 알림 |
+| 나누기 | `Browser 1/5`~`5/5`. 묶음을 `tests/browser-suite-timings.json`의 걸린 시간대로 고르게 나눔(`--shard 2/5`) |
+| 단위·필수 묶음 | 1번 몫만 돎: `npm run test:unit`, 다섯 필수 검사(두 엔진, 실패하면 엔진마다 1회 재실행)와 버튼 디자인. 그만큼 1번 몫은 브라우저 묶음을 덜 받음 |
+| 전체 브라우저 | 몫마다 봐주기 명단을 뺀 새 실패만 막음. 흔들리는 검사는 두 번까지 다시 |
+| Test | 다섯 몫이 모두 통과해야 통과하는 모으기 단계. main 보호 규칙의 필수 검사 이름이라 바꾸지 않음 |
 
 - 필수 검사 이름: 「Test」, 「Release Identity」. main은 관리자도 적용되고 PR은 main 최신이어야 합니다.
-- 실제 맥에서 잰 성능 기준값 검사(`check-browser-performance-reference.cjs`)는 코드가 바뀔 때마다 다시 재야 하므로 막는 단계에서 빼고 수동 진단(`browser-performance.yml`)으로 둡니다. 웹·윈도우 릴리스 워크플로에서는 그대로 돕니다.
+- 묶음이 크게 늘거나 느려지면 GitHub 기록에서 다시 재서 `tests/browser-suite-timings.json`을 고칩니다(없는 묶음은 40초로 봄).
+- 실제 맥에서 잰 성능 기준값 검사(`check-browser-performance-reference.cjs`)는 코드가 바뀔 때마다 다시 재야 하므로 막는 단계에서 빼고 수동 진단(`browser-performance.yml`)으로 둡니다.
 - 시간 기준 검사는 GitHub 가상 컴퓨터에서는 참고 경고만 내고(`tests/helpers/performance-reference.cjs`의 `timingCheck`) 실제 맥에서는 막습니다.
-- 소스 검사(`web-release.yml`)는 약 3시간이며 유지합니다.
+- 웹 배포(`web-release.yml`): 같은 커밋이 이미 「Test」를 통과했으면 브라우저 회귀를 다시 돌리지 않습니다. 돌려야 하면 같은 5대 나누기로 돕니다.
+- 한글 편집기를 쓰는 `test-school-form`·`test-typeset-gaps`는 GitHub 실행기의 화면 없는 WebKit에서 그리기가 멈춰(앱은 계속 돎) GitHub에서는 크롬만 돌고, WebKit은 이 맥에서 확인합니다.
 
-## 5. 알려진 실패 (`tests/known-failures.json`)
+## 5. 배포 순서
+
+| 경우 | 순서 | 걸리는 시간 |
+|---|---|---|
+| 새 기능·큰 구조 변경 | PR → Test(5대) 통과 → main 합치기 → `web-release.yml`(같은 커밋 통과라 회귀 생략) | 약 1시간 |
+| 핫픽스·버그·연결 정리(사용자 결정 11-29) | 로컬 단위 검사·화면 확인 → main에 먼저 합쳐 `skip_browser_regression`으로 배포 → main의 Test 결과를 세션이 확인하고 실패하면 고치거나 되돌림 | 약 30분 |
+
+- 웹 게시(publish)는 GitHub 배포 환경 승인이 걸려 있어 사용자가 「Approve and deploy」를 누릅니다.
+- 핫픽스에서 main 보호 규칙을 잠깐 끄는 일은 사용자 승인 뒤에만 하고, 끈 직후 다시 켜고 켜졌는지 확인해 보고합니다.
+
+## 6. 봐주기 명단 (`tests/known-failures.json`)
 
 | 항목 | 내용 |
 |---|---|
-| 형식 | `schemaVersion: 1`, `description`, `measuredAt`, `sourceCommit`, `suites[{path, reason}]` |
-| 현재 | 111묶음(2026-11-15 측정: 10-18 목록 + 11-15 전체 검진에서 이전 끝 코드에서도 실패한 검사) |
-| 이유 분류 | 시간 초과, 기대값이 낡음, 화면이 바뀜, 저장소 밖 자료 필요, 성능, 증거 폴더·환경, 옛 설계 전제 |
-| 규칙 | 목록에 새 항목을 더하지 않음(이미 있던 실패만 인정). 검사를 고치거나 지우면 목록에서 뺌. 통과하기 시작한 검사는 목록에서 뺌 |
-| 1.7.1 | 목록을 줄이는 것이 목표: 고치거나 낡은 검사는 지움 |
+| 형식 | `schemaVersion: 1`, `description`, `measuredAt`, `suites[{path, reason, until}]` |
+| 현재 | 0개(11-29 비움: 고침 2, 이미 통과 3, GitHub WebKit 범위 조정 2) |
+| 규칙 | 되도록 넣지 않음. 꼭 넣으면 `reason`과 고칠 기한 `until`(YYYY-MM-DD)을 적음. 기한이 지나면 검사 실행기가 멈춤. 통과하기 시작하면 바로 뺌 |
 
 알려진 함정:
 
@@ -84,7 +97,7 @@ APP_ENTRY=/ EVIDENCE_DIR=<빈 폴더> BROWSER_SUITE_TIMEOUT_MS=600000 BROWSER_SU
 - 흔들리는 검사: 타이밍에 민감한 몇 개는 재실행하면 통과합니다. 새 실패로 단정하기 전에 단독 재실행합니다.
 - 교사 흐름 검사 중 일부는 시작 단계에서 멈출 수 있습니다. 끝낼 때는 내가 띄운 프로세스만 끕니다(서버를 넓게 끄지 않음).
 
-## 6. 밤샘·무인 점검 규칙
+## 7. 밤샘·무인 점검 규칙
 
 - 사용자가 자는 동안에는 묻지 않고 추천대로 진행하고, 안 되는 일은 기록하고 넘어갑니다.
 - 맡은 영역을 실제 사용자처럼 끝까지 써 봅니다(두 엔진, 세 화면 색, 창 1440×900과 1100×800).
