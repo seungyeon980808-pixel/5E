@@ -524,7 +524,9 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 #ai-image-panel#ai-image-panel#ai-image-panel:is([data-ai-create-one-row],[data-ai-layer-row]) .ai-annotation-toolbar [data-ai-label-toggle] > span { font:inherit !important; color:inherit !important; letter-spacing:inherit !important; }
 
 /* 11-27: 변환 원본 칸 아래 빈 자리 — 수정본 칸 아래 내보내기 줄과 같은 높이라 좌우 비교의 두 그림 높이가 맞는다 */
-#ai-image-panel .ai-result-footer-spacer { flex:none; visibility:hidden; pointer-events:none; }
+/* 1.7.3(사용자 11-29): 원본 칸 아래 빈 띠를 옆 출력 줄과 같은 띠로 채운다 — 두 칸 그림 높이는 그대로 맞춘 채, 아래 줄이 화면 폭으로 이어져 보이게. */
+#ai-image-panel .ai-result-footer-spacer { flex:none; visibility:hidden; pointer-events:none; box-sizing:border-box; }
+#ai-image-panel .mode-side-by-side .ai-result-footer-spacer { visibility:visible; border-top:1px solid var(--border); background:var(--bg-panel); }
 #ai-image-panel .ai-result-footer-spacer[hidden] { display:none !important; }
 
 /* 11-29: 결과 전·그래프에서도 내보내기 단추는 결과 칸 아래 한 줄 — 「결과 다듬기」는 그 줄 끝(보일 항목이 없으면 숨김). */

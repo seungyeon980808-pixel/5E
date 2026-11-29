@@ -248,6 +248,24 @@ export { HALO_RATIO, graphMathNodes };
 // 줄바꿈 간격을 크게 줄인다(요구: 위아래 간격 훨씬 좁게). 첫 baseline=0 기준 상대 baseline 배열.
 const INTERLINE_GAP = 0.12;
 
+// 1.7.3(11-29 사용자): 세로 축 이름 — 한글은 한 자씩 쌓고, 괄호로 묶은 단위·기호((P)·(kPa)·(v_0)·[A])는 한 덩어리로 가로 그대로 둔다.
+// 괄호 밖 영어·숫자는 예전(11-11)처럼 한 자씩 세우고, 수식 조각(\·_·^ 포함)은 쪼개지 않는다.
+export function verticalAxisLines(text) {
+  const lines = [];
+  for (const part of String(text).split(/(\([^()]*\)|\[[^[\]]*\])/u)) {
+    const t = part.trim();
+    if (!t) continue;
+    if (/^[([]/.test(t) && /[)\]]$/.test(t)) { lines.push(t); continue; }
+    for (const run of t.split(/([가-힣ᄀ-ᇿ㄰-㆏])/u)) {
+      const r = run.trim();
+      if (!r) continue;
+      if (/[\\_^{}]/.test(r)) lines.push(r);
+      else lines.push(...[...r].filter(ch => ch.trim()));
+    }
+  }
+  return lines;
+}
+
 export function renderGraphLabel(source, opts = {}) {
   const text = graphLabelUnitSource(source, opts.unit);
   if (text.trim() === "") return null;
@@ -255,17 +273,7 @@ export function renderGraphLabel(source, opts = {}) {
     // Korean syllables stack upright; a formula run stays intact (fractions/scripts
     // must not be split into individual braces or operators).
     // 11-11: 수식이 없는 글은 영어·숫자도 한 자씩 세워 쓰고, 괄호는 세로쓰기 괄호(︵ ︶)로 바꾼다(평가원 세로 축 이름).
-    const vmap = { '(': '︵', ')': '︶', '[': '﹇', ']': '﹈', '{': '︷', '}': '︸', '〈': '︿', '〉': '﹀', '<': '︿', '>': '﹀' };
-    if (!/[\\_^{}]/.test(text)) {
-      const chars = [...text].filter(ch => ch.trim()).map(ch => vmap[ch] ?? ch);
-      return renderGraphLabel(chars.join('\n'), { ...opts, orientation: 'horizontal', upright: true });
-    }
-    // 11-29: 수식을 감싼 괄호 한 쌍((v_0)·[P])은 세로 괄호로 떼고, 안의 수식은 한 덩어리로 둔다.
-    const tokens = text.split(/([가-힣ᄀ-ᇿ㄰-㆏])/u).map(t => t.trim()).filter(Boolean).flatMap(t => {
-      const m = /^([([])([^()[\]]+)([)\]])$/.exec(t);
-      return m && vmap[m[1]] && ((m[1] === '(') === (m[3] === ')')) ? [vmap[m[1]], m[2].trim(), vmap[m[3]]] : [t];
-    });
-    return renderGraphLabel(tokens.join('\n'), { ...opts, orientation: 'horizontal' });
+    return renderGraphLabel(verticalAxisLines(text).join('\n'), { ...opts, orientation: 'horizontal', upright: !/[\\_^{}]/.test(text) });
   }
   const { x = 0, y = 0, size = 3.5, color = "#000", anchor = "start", vAlign = "baseline", halo = true, upright = false, haloRatio } = opts;
 

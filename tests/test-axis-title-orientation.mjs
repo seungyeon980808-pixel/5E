@@ -37,3 +37,14 @@ assert.deepEqual(axisTitleBox({ w: 20, h: 4 }, 'horizontal', 4), { w: 20, h: 4 }
 const v = axisTitleBox({ w: 20, h: 4 }, 'vertical', 4, 5);
 assert.ok(Math.abs(v.w - 4.2) < 1e-9 && Math.abs(v.h - 21) < 1e-9);
 console.log('test-axis-title-orientation: ok');
+
+// 1.7.3(11-29 사용자): 세로 축 이름 — 한글은 한 자씩, 괄호로 묶은 단위·기호는 한 덩어리로 가로.
+{
+  const { verticalAxisLines } = await import('../js/render/graph-label.js');
+  assert.deepEqual(verticalAxisLines('압력(P)'), ['압', '력', '(P)']);
+  assert.deepEqual(verticalAxisLines('압력 (kPa)'), ['압', '력', '(kPa)']);
+  assert.deepEqual(verticalAxisLines('속력(v_0)'), ['속', '력', '(v_0)']);
+  assert.deepEqual(verticalAxisLines('전류[A]'), ['전', '류', '[A]']);
+  assert.deepEqual(verticalAxisLines('온도'), ['온', '도']);
+  assert.deepEqual(verticalAxisLines('pH'), ['p', 'H']);
+}

@@ -20,7 +20,7 @@ import {
   makeArrowHead,
 } from "./core.js?v=1.7.0-four-session-integration";
 import { coordinateTicks, worldXFromMathX, worldYFromMathY, worldYFromMathY2, y2RangeOf, planeAsY2 } from "../function-graph/coords.js?v=1.7.0-four-session-integration";
-import { renderGraphLabel as renderBaseGraphLabel, measureGraphLabel } from "./graph-label.js?v=1.7.0-four-session-integration";
+import { renderGraphLabel as renderBaseGraphLabel, measureGraphLabel, verticalAxisLines } from "./graph-label.js?v=1.7.0-four-session-integration";
 import { renderPolyline } from "./shapes.js?v=1.7.0-four-session-integration";
 import { resolveFill, makeFillPattern } from "./fill.js?v=1.7.0-four-session-integration";
 import { EXAM_STYLE, isExamStyle, examPlaneStyle, examSeriesStyle } from '../graph/exam-style.js?v=1.7.0-four-session-integration';
@@ -607,7 +607,7 @@ function renderCoordplane(obj) {
         {parenthesesAreUnits:false,unit:obj.reconstruction?.axes?.[which]?.unit});
       auto = descriptionTitleLayout({ which, left, right:tipRight, top:tipTop, axisX:worldX0, axisY:worldY0,
         viewport:{left:obj.x-b.x*scale,right:obj.x+(source.width-b.x)*scale,top:obj.y-b.y*scale,bottom:obj.y+(source.height-b.y)*scale},
-        ...(({w,h})=>({width:w,height:h}))(axisTitleBox({w:metric.w*nameSize*koTitle/EXAM_STYLE.label,h:metric.h*nameSize*koTitle/EXAM_STYLE.label}, axisTitleOrientation(obj, which), nameSize*koTitle, [...String(text).replace(/\s/g, '')].length)),gap:nameSize*.55,
+        ...(({w,h})=>({width:w,height:h}))(axisTitleBox({w:metric.w*nameSize*koTitle/EXAM_STYLE.label,h:metric.h*nameSize*koTitle/EXAM_STYLE.label}, axisTitleOrientation(obj, which), nameSize*koTitle, verticalAxisLines(text).length)),gap:nameSize*.55,
         tickClearance:obj.showTickLabels || obj.tickLabelMode === 'text' ? Math.max(numSize + tickGap,descriptionXTickDepth) + nameSize*.55 : 0 });
     }
     let px = pos ? obj.x + pos.fx * obj.w : (auto?.x ?? lx) + (off.dx || 0);
@@ -621,7 +621,7 @@ function renderCoordplane(obj) {
       const m = measureGraphLabel(text, EXAM_STYLE.label, true, obj.labelWeight ?? 400, true, {parenthesesAreUnits:false});
       const mw = m.w * s0 / EXAM_STYLE.label, mh = m.h * s0 / EXAM_STYLE.label;
       // 돌림이면 가로·세로 크기가 바뀐다
-      const w = vertical ? s0 * 1.05 : orient === 'rotate' ? mh : mw, h = vertical ? s0 * 1.05 * [...String(text).replace(/\s/g, '')].length : orient === 'rotate' ? mw : mh, gap = s0 * 0.35;
+      const w = vertical ? s0 * 1.05 : orient === 'rotate' ? mh : mw, h = vertical ? s0 * 1.05 * verticalAxisLines(text).length : orient === 'rotate' ? mw : mh, gap = s0 * 0.35;
       if (which === 'y' && Number.isFinite(yTickLeft) && px < worldX0 && px + w / 2 > yTickLeft - gap) px = yTickLeft - gap - w / 2;
       if (which === 'x' && Number.isFinite(xTickBottom) && py > worldY0 && py - h / 2 < xTickBottom + gap) py = xTickBottom + gap + h / 2;
     }
