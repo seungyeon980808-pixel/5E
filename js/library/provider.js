@@ -1031,6 +1031,24 @@ function createProvider(input, preparedPdf) {
         administrations: Object.freeze([...new Set(metadata.map((item) => item.administration).filter((value) => ADMINISTRATION_LABELS[value]))].sort()),
       });
     },
+    // 11-29: 첫 검색어 전에 결과마다 검색용 글(NFKC 정리)을 만들어 둔다 — 한 번에 하면 화면 스레드가 0.25초 멈춰서, 잘게 나눠 양보한다.
+    async warmSearch(options = {}) {
+      const allowedSources = Array.isArray(options.sourceIds) ? new Set(options.sourceIds) : null;
+      const all = allResults();
+      const probe = ["\u0000"];
+      let sliceStart = performance.now();
+      for (let i = 0; i < all.length; i++) {
+        if (options.signal?.aborted) return false;
+        const result = all[i];
+        if (!allowedSources || allowedSources.has(result.sourceId)) { resultMatches(result, probe, null); scoreTexts(result); }
+        if (performance.now() - sliceStart >= 6 && i < all.length - 1) {
+          if (globalThis.scheduler?.yield) await scheduler.yield();
+          else await new Promise((resolve) => setTimeout(resolve, 0));
+          sliceStart = performance.now();
+        }
+      }
+      return true;
+    },
     async searchAsync(options = {}) {
       const local = search(options);
       const allowedSources = Array.isArray(options.sourceIds) ? new Set(options.sourceIds) : null;

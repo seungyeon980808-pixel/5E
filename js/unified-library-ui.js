@@ -1742,7 +1742,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     const epoch = openEpoch;
     const live = () => epoch === openEpoch && !overlay.hidden;
     await renderSources(live);
-    if (live()) await runSearch({ preservePreview: true, preserveResultOrder: true });
+    if (live()) await runSearch({ preservePreview: true, preserveResultOrder: true, quiet: true });
   };
   let searchController = null;
   let requestSequence = 0;
@@ -1756,6 +1756,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   const clearPreviewLoading = () => { clearTimeout(previewLoadingTimer); previewLoadingTimer = 0; previewLoading?.dispose(); previewLoading = null; };
   let continuousView = null;
   let thumbnailEpoch = 0;
+  let renderedCards = new Map();
   const thumbnailQueue = createThumbnailQueue();
   let thumbnailObserver = null;
   let renderedResultCount = 0;
@@ -1924,7 +1925,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       if (!isCurrent()) return;
       await refreshDesktopSources(false, isCurrent);
       if (!isCurrent()) return;
-      await runSearch();
+      await runSearch({ preservePreview: true, quiet: true });
     }).catch((error) => {
       if (isCurrent()) setStatus(`백그라운드 색인 실패: ${error instanceof Error ? error.message : error}`, true);
     });
@@ -2150,7 +2151,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   let closedResultViewport = null;
   let restoringResultViewport = null;
 
-  async function runSearch({ preservePreview = false, retainedViewport = null, preserveResultOrder = false } = {}) {
+  async function runSearch({ preservePreview = false, retainedViewport = null, preserveResultOrder = false, quiet = false } = {}) {
     const previousViewport = preservePreview ? retainedViewport ?? snapshotResultViewport() : null;
     const previousIdentity = previousViewport?.identity ?? null;
     const previousScroll = previousViewport?.scrollTop ?? 0;
@@ -2163,19 +2164,29 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       if (card) scroller.scrollTop += card.getBoundingClientRect().top - scroller.getBoundingClientRect().top - previousCardOffset;
     };
     if (!preservePreview) invalidateAction();
-    libraryLoading.begin();
+    // 11-29: 뒤에서 자료가 늘어 같은 검색을 다시 돌릴 때(quiet)는 이미 보이는 목록·썸네일·로딩 표시를 처음 상태로 되돌리지 않는다
+    // — 전에는 열고 1~2초 뒤, 창에 다시 돌아올 때마다 「불러오는 중」·빛줄기·썸네일이 한 번 더 켜져 깜박였다.
+    // 받지 못한 썸네일이 있으면 조용히 넘기지 않는다 — 다시 받는 동안 「불러오는 중」을 보여 주는 것이 맞다.
+    const background = quiet && preservePreview && results.length > 0 && Boolean(list.querySelector(".unilib-result-row"))
+      && !list.querySelector('.unilib-thumb[data-thumbnail-state="error"]');
+    if (!background) libraryLoading.begin();
+    const totalBefore = background ? resultTotal : null;
     const ownEpoch = ++searchEpoch;
     searchController?.abort();
     searchController = new AbortController();
     const signal = searchController.signal;
-    thumbnailEpoch += 1;
-    thumbnailQueue.clear();
-    thumbnailObserver?.disconnect();
+    if (!background) {
+      thumbnailEpoch += 1;
+      thumbnailQueue.clear();
+      thumbnailObserver?.disconnect();
+    }
     const requestId = `unilib-${++requestSequence}`;
-    setResultState("loading", "검색 결과를 불러오는 중…");
-    if (!preservePreview) setPreviewLoading();
-    overlay.querySelector("[data-unilib-count]").textContent = "불러오는 중";
-    setStatus("라이브러리를 검색하는 중…");
+    if (!background) {
+      setResultState("loading", "검색 결과를 불러오는 중…");
+      if (!preservePreview) setPreviewLoading();
+      overlay.querySelector("[data-unilib-count]").textContent = "불러오는 중";
+      setStatus("라이브러리를 검색하는 중…");
+    }
     try {
       const queryText = query.value.trim();
       const filters = { ...Object.fromEntries(Object.entries(examFilters).filter(([, value]) => value !== "" && value != null)), ...conditionFilters() };
@@ -2188,7 +2199,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         const quick = await Promise.race([preparing, new Promise((resolve) => setTimeout(() => resolve(PENDING), 150))]);
         if (quick === PENDING) {
           void Promise.resolve(preparing).then((late) => {
-            if (late && searchIsCurrent(ownEpoch, signal)) void runSearch({ preservePreview: true });
+            if (late && searchIsCurrent(ownEpoch, signal)) void runSearch({ preservePreview: true, quiet: true });
           }).catch(() => {});
         } else changed = quick;
       }
@@ -2272,10 +2283,14 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       // 11-05: 첫 검색어만 0.5초쯤 걸렸다(본문 글 정리·캐시를 그때 만듦). 라이브러리를 연 뒤 한가할 때 한 번 미리 데워 둔다.
       if (warmedProvider !== activeProvider && enabledSources?.size) {
         warmedProvider = activeProvider;
-        const warm = () => { try { void (activeProvider.searchAsync ?? activeProvider.search).call(activeProvider, { query: "자기장", kinds: ["crop"], sourceIds: [...enabledSources], filters: {}, limit: 1 }); } catch {}
+        // 11-29: 검색용 글 만들기는 잘게 나눠(warmSearch) 먼저 하고, 그 뒤 실제 검색 한 번은 만들어 둔 글로 가볍게 돈다.
+        const warm = async () => {
+          try { if (typeof activeProvider.warmSearch === "function") await activeProvider.warmSearch({ sourceIds: [...(enabledSources || [])] }); } catch {}
+          if (warmedProvider !== activeProvider) return;
+          try { void (activeProvider.searchAsync ?? activeProvider.search).call(activeProvider, { query: "자기장", kinds: ["crop"], sourceIds: [...(enabledSources || [])], filters: {}, limit: 1 }); } catch {}
           // 11-08: PDF 본문 색인(8천여 쪽)도 첫 검색어 전에 일꾼에 올려 둔다 — 안 그러면 첫 검색이 색인 올리기(1~3초)를 기다린다.
-          try { if (searchReadiness === "ready" && typeof activeProvider.searchPdfFiles === "function") void Promise.resolve(activeProvider.searchPdfFiles({ query: "자기장", sourceIds: [...enabledSources], filters: {}, limit: 1, requestId: "unilib-warm" })).catch(() => {}); } catch {} };
-        typeof requestIdleCallback === "function" ? requestIdleCallback(warm, { timeout: 1500 }) : setTimeout(warm, 300);
+          try { if (searchReadiness === "ready" && typeof activeProvider.searchPdfFiles === "function") void Promise.resolve(activeProvider.searchPdfFiles({ query: "자기장", sourceIds: [...(enabledSources || [])], filters: {}, limit: 1, requestId: "unilib-warm" })).catch(() => {}); } catch {} };
+        typeof requestIdleCallback === "function" ? requestIdleCallback(() => void warm(), { timeout: 1500 }) : setTimeout(() => void warm(), 300);
       }
       if (restoreList) { scroller.scrollTop = previousScroll; restoreSelectionOffset(); }
       else if (!samePreview) { if (preservePreview) invalidateAction(); void renderPreview(); }
@@ -2287,9 +2302,18 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       // content-visibility may replace estimated heights on the first paint.
       if (restoreList) restoreSelectionOffset();
       if (searchReadiness !== "ready") { setStatus(readinessMessage(), searchReadiness === "error"); return; }
-      setStatus(pendingIndexCount ? `내 PDF ${pendingIndexCount}개를 색인하는 중입니다.` : "");
+      const added = Number.isFinite(totalBefore) && Number.isFinite(resultTotal) ? resultTotal - totalBefore : 0;
+      if (!pendingIndexCount && added > 0) {
+        // 11-29: 뒤에서 자료가 늘어 조용히 다시 찾았을 때는 목록을 건드리지 않고 상태 줄에만 3초 알린다.
+        const note = `새 자료 ${added.toLocaleString("ko-KR")}개를 더했습니다.`;
+        setStatus(note);
+        setTimeout(() => { if (overlay.querySelector("[data-unilib-status]")?.textContent === note) setStatus(""); }, 3000);
+      } else setStatus(pendingIndexCount ? `내 PDF ${pendingIndexCount}개를 색인하는 중입니다.` : "");
     } catch (error) {
-      if (error?.name !== "AbortError" && ownEpoch === searchEpoch) {
+      if (error?.name !== "AbortError" && ownEpoch === searchEpoch && background) {
+        // 11-29: 뒤에서 다시 찾다 실패해도 보던 목록·미리보기는 그대로 두고 상태 줄에만 알린다.
+        setStatus(`새 자료를 반영하지 못했습니다: ${error instanceof Error ? error.message : error}`, true);
+      } else if (error?.name !== "AbortError" && ownEpoch === searchEpoch) {
         const message = `검색 실패: ${error instanceof Error ? error.message : error}`;
         libraryLoading.fail();
         setResultState("error", message);
@@ -2344,17 +2368,20 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     const visibleResults = results;
     const scroller = overlay.querySelector(".unilib-result-scroll");
     renderedResultCount = 0;
-    list.replaceChildren();
+    // 11-29: 목록을 통째로 비우지 않는다 — 첫 묶음을 그릴 때 id·보이는 값이 같은 카드는 노드(불러온 썸네일·hover·포커스)째 그대로 두고 바뀐 것만 넣고 뺀다.
+    const previousCards = renderedCards;
+    renderedCards = new Map();
+    let reconcilePending = true;
     scroller.scrollTop = 0;
     root.dataset.activeTab = activeTypes.length === LIBRARY_TYPES.length ? "all" : activeTypes.join("-");
     root.dataset.pdfDisplay = activeTypes.length === 1 && activeTypes[0] === "pdf" ? pdfDisplayMode : "file";
     syncWholeButton();
     const fileListMode = activeTypes.length === 1 && activeTypes[0] === "pdf" && pdfDisplayMode === "file";
+    let fileHead = null;
     if (fileListMode && visibleResults.length) {
-      const head = document.createElement("li");
-      head.className = "unilib-file-head"; head.setAttribute("role", "presentation");
-      head.innerHTML = "<span>파일 이름</span><span>걸린 쪽</span><span>맞은 곳</span>";
-      list.append(head);
+      fileHead = list.querySelector(":scope > .unilib-file-head") || document.createElement("li");
+      fileHead.className = "unilib-file-head"; fileHead.setAttribute("role", "presentation");
+      fileHead.innerHTML = "<span>파일 이름</span><span>걸린 쪽</span><span>맞은 곳</span>";
     }
     overlay.querySelector("[data-unilib-count]").textContent = `${(resultTotal ?? visibleResults.length).toLocaleString("ko-KR")}개`;
     renderCropTray();
@@ -2377,6 +2404,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       libraryLoading.request(media);
       const image = new Image();
       image.loading = "lazy";
+      image.decoding = "async";
       image.alt = "";
       image.onload = () => {
         if (ownThumbnailEpoch !== thumbnailEpoch || !media.isConnected) return;
@@ -2397,7 +2425,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     };
     const loadThumbnail = (result, media, preview = null) => {
       libraryLoading.request(media);
-      thumbnailStatus(media);
+      // 11-29: 이미 「불러오는 중」이면 다시 갈지 않는다(점·빛줄기가 처음부터 다시 돌며 깜박였다).
+      if (media.dataset.thumbnailState !== "loading" || !media.querySelector(":scope > .unilib-thumbnail-status")) thumbnailStatus(media);
       if (preview) { showThumbnail(media, preview, result); return; }
       void thumbnailQueue.enqueue(async () => {
         if (ownThumbnailEpoch !== thumbnailEpoch || !media.isConnected) return;
@@ -2523,6 +2552,54 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       item.append(button);
       return item;
     };
+    const shortSrc = (src) => typeof src === "string" && src.length > 512 ? `${src.slice(0, 128)}…${src.length}…${src.slice(-256)}` : src;
+    const cardContext = JSON.stringify([activeTypes, pdfDisplayMode, fileListMode, Boolean(bookmarkView)]);
+    const cardFingerprint = (result) => JSON.stringify([cardContext, result.id, result.kind, result.cropType ?? null, result.title ?? null,
+      resultSourceText(result), shortSrc(resultImage(result, null)), isExampleLibraryResult(result), result.provenance ?? null,
+      result.pageCount ?? null, result.revision ?? null, (result.matches || []).map((match) => [match.pageNumber, match.highlights?.length || 0]),
+      result.matchContext?.highlights ?? null, result.answerHighlights ?? null, pickedQuestions.has(result.id),
+      isBookmarked(result, undefined, bookmarkCache), pastQuestionId(result) ?? null, bookmarkView ? bookmarkLevel(result) : null, thumbnailModeFor(result)]);
+    const cardFor = (result) => {
+      const fingerprint = cardFingerprint(result);
+      const previous = previousCards.get(result.id);
+      const card = previous?.fingerprint === fingerprint ? previous.item.querySelector(":scope > .unilib-result-card") : null;
+      if (!card) {
+        const item = createResultCard(result);
+        renderedCards.set(result.id, { fingerprint, item });
+        return item;
+      }
+      previousCards.delete(result.id);
+      renderedCards.set(result.id, previous);
+      card.setAttribute("aria-selected", String(result.id === selectedId));
+      const media = card.querySelector(":scope > .unilib-thumb");
+      const preview = resultImage(result, null);
+      if (media?.dataset.thumbnailState === "loading") {
+        // 지난 검색에서 받다 만 썸네일은 이번 묶음 순번으로 다시 받는다(「불러오는 중」 표시는 그대로).
+        media.querySelectorAll(":scope > img").forEach((image) => image.remove());
+        pendingThumbnails.push({ result, media, src: typeof preview === "string" && preview ? preview : undefined });
+      } else if (result.kind === "crop" && result.cropType === "question") {
+        const image = media?.querySelector(":scope > img");
+        const src = image?.getAttribute("src") || "";
+        if (/\/exam-search\/main\/cards\//u.test(src)) void croppedPastImage(src).then((cropped) => {
+          if (cropped !== src && image.isConnected && image.getAttribute("src") === src) image.src = cropped;
+        });
+      }
+      return previous.item;
+    };
+    // 필요 없는 노드를 먼저 빼고, 남은 순서와 다른 것만 옮긴다 — 그대로인 카드는 건드리지 않는다.
+    const reconcileList = (desired) => {
+      reconcilePending = false;
+      const keep = new Set(desired);
+      const focused = list.contains(document.activeElement) ? document.activeElement : null;
+      for (const node of [...list.children]) if (!keep.has(node)) node.remove();
+      let cursor = list.firstElementChild;
+      for (const node of desired) {
+        if (node === cursor) { cursor = cursor.nextElementSibling; continue; }
+        list.insertBefore(node, cursor);
+      }
+      if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
+      libraryLoading.prune();
+    };
     if ("IntersectionObserver" in globalThis) {
       thumbnailObserver = new IntersectionObserver((entries) => {
         for (const entry of entries) {
@@ -2555,13 +2632,14 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       if (ownThumbnailEpoch !== thumbnailEpoch || overlay.hidden) return;
       const end = Math.min(visibleResults.length, Math.max(renderedResultCount + 60, throughIndex + 1));
       if (end <= renderedResultCount) return;
-      const nodes = [];
+      const nodes = reconcilePending && fileHead ? [fileHead] : [];
       visibleResults.slice(renderedResultCount, end).forEach((result, offset) => {
         const section = resultSections?.get(renderedResultCount + offset);
         if (section) nodes.push(createSectionHeader(section));
-        nodes.push(createResultCard(result));
+        nodes.push(cardFor(result));
       });
-      list.append(...nodes);
+      if (reconcilePending) reconcileList(nodes);
+      else list.append(...nodes);
       renderedResultCount = end;
       for (const { result, media, src } of pendingThumbnails.splice(0)) {
         if (thumbnailObserver) { thumbnailLookup.set(media, {result, src}); thumbnailObserver.observe(media); }
@@ -2569,7 +2647,9 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       }
     };
     appendResultBatch(initialCount - 1);
-    prepareVisibleThumbnails();
+    if (reconcilePending) reconcileList(fileHead ? [fileHead] : []);
+    // 11-29: 붙인 바로 뒤 위치를 읽으면 레이아웃을 한 번 더 강제한다 — 다음 프레임(어차피 하는 레이아웃)에 읽는다.
+    requestAnimationFrame(() => { if (ownThumbnailEpoch === thumbnailEpoch) prepareVisibleThumbnails(); });
   }
   const resultScroller = overlay.querySelector(".unilib-result-scroll");
   resultScroller.addEventListener("scroll", () => {
@@ -4824,7 +4904,13 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   const syncOnFocus = () => {
     if (overlay.hidden || !desktopLibrary) return;
     window.clearTimeout(focusSyncTimer);
-    focusSyncTimer = window.setTimeout(() => void refreshDesktopSources(true).then(runSearch).catch((error) => {
+    // 11-29: 창에 돌아올 때마다 목록을 다시 그리던 것 — 자료(revision)·연결 폴더가 실제로 바뀐 때만 다시 찾는다.
+    const sourceState = async () => JSON.stringify([(await provider()).revision, desktopConnections, pendingIndexCount]);
+    focusSyncTimer = window.setTimeout(() => void sourceState().then(async (before) => {
+      await refreshDesktopSources(true);
+      if (overlay.hidden || before === await sourceState()) return;
+      await runSearch({ preservePreview: true, quiet: true });
+    }).catch((error) => {
       setStatus(`폴더 새로고침 실패: ${error instanceof Error ? error.message : error}`, true);
     }), 240);
   };
