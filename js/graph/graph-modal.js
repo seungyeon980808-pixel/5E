@@ -4543,7 +4543,7 @@ function build() {
         return new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error('PNG encoding failed')), 'image/png'));
       })();
       blob.catch(() => {});
-      gmClipCopy.copyToClipboard({ blob, dpi: 600, objects: JSON.parse(JSON.stringify(objects)), sourceRect: srcBox?.width ? srcBox : null, label: '복사됨', from: '그래프' });
+      gmClipCopy.copyToClipboard({ blob, dpi: 600, objects: JSON.parse(JSON.stringify(objects)), sourceRect: srcBox?.width ? srcBox : null, label: '복사됨', from: '그래프', kind: 'graph' });/* 클립보드에서 「그래프」로 분류(객체가 있어도 obj가 아니라 graph) */
       return;
     }
     const { copyObjectsToClip } = await import('../editor-clipboard.js?v=1.7.0-four-session-integration');
