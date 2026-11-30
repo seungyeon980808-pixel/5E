@@ -139,7 +139,9 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     for (const b of buttons()) { const badge = b.querySelector('.clip-hbtn-n'); if (badge.textContent !== n) badge.textContent = n; b.hidden = !on; if (b.matches('[data-clip-hbtn]')) b.setAttribute('aria-pressed', String(open)); b.title = `클립보드${openKeyNote()}`; }
   }
   // 라이브러리는 5E_image 머리줄 단추를 비춰 그린다 — 다시 그린 뒤 배지·감춤을 맞춘다.
-  new MutationObserver(() => requestAnimationFrame(syncButtons)).observe(doc.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  // 12-01: 한 프레임에 한 번만 — hidden이 바뀔 때마다 rAF를 하나씩 걸지 않는다.
+  let syncQueued = false;
+  new MutationObserver(() => { if (syncQueued) return; syncQueued = true; requestAnimationFrame(() => { syncQueued = false; syncButtons(); }); }).observe(doc.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
   // 시작 화면·끌기 중에는 단추를 감춘다.
   const root = doc.documentElement;
   const syncHide = () => { const hide = !!doc.getElementById('start-screen') || dragging; if (root.hasAttribute('data-clip-hide') !== hide) root.toggleAttribute('data-clip-hide', hide); };
@@ -230,7 +232,15 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     if (!thumbing && items.some(i => typeof i.thumb !== 'string')) { thumbing = true; void clipEnsureThumbs(items).catch(() => {}).finally(() => { thumbing = false; }); }
   }
   let thumbing = false;
-  async function refresh() { await load(); if (open) draw(); syncButtons(); counters.forEach(fn => { try { fn(items.length); } catch { } }); }
+  async function refreshNow() { await load(); if (open) draw(); syncButtons(); counters.forEach(fn => { try { fn(items.length); } catch { } }); }
+  // 12-01: 다시 읽기는 한 프레임에 한 번, 한 번에 하나씩 — 알림이 몰리면(여러 장 넣기·다른 창의 알림) 그때마다 원본까지 든 목록을
+  // 통째로 읽고 다시 그렸다. 기다리는 동안 온 요청은 하나로 합치고, 읽는 중에 온 요청은 끝난 뒤 한 번 더 읽는다(낡은 목록이 나중에 덮지 않게).
+  // 숨은 탭은 rAF가 멈추므로 60ms 뒤에는 그냥 한다.
+  const nextFrame = () => new Promise(resolve => { let done = false; const go = () => { if (done) return; done = true; resolve(); }; requestAnimationFrame(go); setTimeout(go, 60); });
+  let refreshQueued = null, refreshRunning = Promise.resolve();
+  function refresh() {
+    return refreshQueued ||= nextFrame().then(() => refreshRunning.catch(() => {})).then(() => { refreshQueued = null; return (refreshRunning = refreshNow()); });
+  }
   onClipChange(() => void refresh());
 
   // ── 열고 닫기 ──
@@ -493,7 +503,13 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   // 편집기 iframe(5E_hwp·5E_exam)의 ⌥V도 받는다 — iframe의 키는 위 문서로 올라오지 않는다.
   const watchFrame = f => { try { const d = f.contentDocument; if (!d || d.__fiveEClipKeys) return; d.__fiveEClipKeys = true; d.addEventListener('keydown', e => { if (isOpenClipKey(e) && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); setOpen(!open); } else if (open && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setOpen(false); } }, true); } catch { } };
   const watchFrames = () => doc.querySelectorAll('iframe').forEach(f => { watchFrame(f); if (!f.__fiveEClipLoad) { f.__fiveEClipLoad = true; f.addEventListener('load', () => { watchFrame(f); f.contentDocument?.querySelectorAll('iframe').forEach(g => { watchFrame(g); g.addEventListener('load', () => watchFrame(g)); }); }); } f.contentDocument?.querySelectorAll?.('iframe').forEach(watchFrame); });
-  new MutationObserver(() => watchFrames()).observe(doc.body, { childList: true, subtree: true });
+  // 12-01: 화면이 바뀔 때마다 문서 전체에서 iframe을 훑지 않는다 — iframe(또는 iframe을 품은 것)이 새로 붙었을 때만, 한 프레임에 한 번.
+  const bringsFrame = node => node.nodeType === 1 && (node.tagName === 'IFRAME' || (node.firstElementChild && node.querySelector('iframe')));
+  let framesQueued = false;
+  new MutationObserver(records => {
+    if (framesQueued || !records.some(r => [...r.addedNodes].some(bringsFrame))) return;
+    framesQueued = true; requestAnimationFrame(() => { framesQueued = false; watchFrames(); });
+  }).observe(doc.body, { childList: true, subtree: true });
   watchFrames();
   // 공통 Esc 처리기가 닫기 단추를 대신 누르지 않게 직접 등록.
   registerEscapeLayer(el, () => { if (one.classList.contains('show')) { one.classList.remove('show'); return; } setOpen(false); });
