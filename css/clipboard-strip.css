@@ -197,12 +197,9 @@
 .cbs.big.is-dragging-out :is(.cbs-head, .cbs-body, .cbs-bar) { opacity: .15; transition: opacity .15s; }
 .cbs.big.is-dragging-out .cbs-lanes { pointer-events: auto; background: var(--cbs-bg-2); box-shadow: -8px 0 24px rgb(0 0 0 / .35); }
 
-/* 1.7.3(시안 9·10): 복사 찰칵 · 넣기 날아가기 */
+/* 1.7.3(시안 9): 복사 찰칵 (넣기 날아가기는 11-30 뺌) */
 .cbs-flash { position: fixed; z-index: 10215; border-radius: 3px; pointer-events: none; opacity: 0; background: rgb(255 255 255 / .45);
   box-shadow: 0 0 0 2px #fff, 0 0 0 6px rgb(143 176 220 / .85), 0 0 28px 8px rgb(143 176 220 / .55); }
-.cbs-ghost-in { border-radius: 6px; box-shadow: 0 14px 30px rgb(0 0 0 / .55), 0 0 0 2px #8fb0dc; }
-.cbs-ghost-in img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: contain; }
-.cbs-land { position: fixed; z-index: 10214; border-radius: 4px; pointer-events: none; opacity: 0; box-shadow: 0 0 0 2px #8fb0dc, 0 0 22px 6px rgb(143 176 220 / .45); }
 
 /* 1.7.3(11-30 사용자): 크게 보기 오른쪽 AI 칸은 위·아래 반반 — 끌어 놓기 쉽게 크게 */
 .cbs-lanes .cbs-lane { flex: 1 1 0; min-height: 0; overflow: auto; }

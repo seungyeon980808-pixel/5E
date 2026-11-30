@@ -307,27 +307,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     b.classList.remove('clip-bump'); void b.offsetWidth; b.classList.add('clip-bump'); setTimeout(() => b.classList.remove('clip-bump'), 500);
     b.querySelector('.clip-hbtn-n')?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.45)', offset: .4 }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
   }
-  // 1.7.3(시안 10 A, 11-30 사용자 「날아가기를 기본으로 두고 써 보고 정한다」): 클립보드에서 넣기 = 카드가 들려 → 띠가 접히고 → 그림이 들어갈 자리로 날아가며 커짐 → 자리 테두리 빛남.
-  // 끌어 놓기는 손으로 옮기는 것이라 쓰지 않는다. 들어갈 자리를 모르면(넣는 쪽이 자리를 알려 주지 않음) 날지 않고 알림만.
-  function flyIn(from, src, to) {
-    if (!from || !to || !(to.width > 0) || reduced()) return;
-    const fit = (() => { const k = Math.min(to.width / from.width, to.height / from.height); const w = from.width * k, h = from.height * k; return { left: to.left + (to.width - w) / 2, top: to.top + (to.height - h) / 2, width: w, height: h }; })();
-    const g = doc.createElement('div'); g.className = 'cbs-ghost cbs-ghost-in'; const img = doc.createElement('img'); img.src = src; g.appendChild(img);
-    Object.assign(g.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`, transformOrigin: '0 0' });
-    doc.body.appendChild(g);
-    const dx = fit.left - from.left, dy = fit.top - from.top, sx = fit.width / from.width, sy = fit.height / from.height;
-    const a = g.animate([{ transform: 'translate(0,0) scale(1)' }, { transform: 'translate(0,-6px) scale(1.05)', offset: .2 }, { transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})` }],
-      { duration: 680, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' });
-    a.onfinish = () => {
-      const land = doc.createElement('div'); land.className = 'cbs-land';
-      Object.assign(land.style, { left: `${fit.left}px`, top: `${fit.top}px`, width: `${fit.width}px`, height: `${fit.height}px` });
-      doc.body.appendChild(land);
-      g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).onfinish = () => g.remove();
-      land.animate([{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: 520 }).onfinish = () => land.remove();
-    };
-  }
-  // 넣는 쪽이 돌려준 자리(DOMRect 꼴 또는 {rect}) → 위 문서 좌표 상자
-  const rectOf = v => { const r = v?.rect || v; return r && r.width > 0 && r.height > 0 ? { left: r.left ?? r.x, top: r.top ?? r.y, width: r.width, height: r.height } : null; };
+  // 1.7.3(11-30 사용자): 클립보드에서 넣을 때의 날아가기(그림이 자리로 날아가며 커짐·자리 빛남)는 뺐다 — 그림이 먼저 생긴 뒤 날아와 겹쳐 보였다. 복사(들어가는) 모션만 남긴다.
   win.fiveEClipUi = ui;
 
   // ── 5E 안 ⌘V: 맨 앞 카드 우선 ──
@@ -370,18 +350,15 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
       try { await p.fn(it); say(`${p.label}에 넣었습니다 · ${clipKey('⌘Z')}로 되돌리기`); await clipConsume(it.id); } catch (e) { say(e?.message || '넣지 못했습니다', 4000, { err: true }); } return; }
     if (ctx === 'library') { await copyOut(list[0]); return; }
     const h = host(); if (!h) { say('지금 화면에는 넣을 자리가 없습니다 — 원하는 칸으로 끌어 놓으세요', 3200, { err: true }); return; }
-    let done = 0, flight = null;
-    // 카드 그림 자리(날아가기 출발점)는 넣기 전에 잰다.
+    let done = 0;
     // 1.7.3(11-30 사용자 「사진을 여러 개 넣을 수도 있는데 하나 넣었다고 닫히는 건 아닌 것 같다」): 띠는 넣어도 열어 둔다 — 이어서 다른 카드를 넣는다.
     // 크게 보기는 화면을 덮어 넣은 자리가 안 보이므로 전처럼 닫는다.
-    const ims = new Map(list.map(it => [it.id, body.querySelector(`[data-clp-id="${CSS.escape(it.id)}"] .cbs-im`)?.getBoundingClientRect()]));
     const keepOpen = !big;
     if (!keepOpen) setOpen(false);
     for (const it of list) { if (h.accepts && !h.accepts(it)) continue;
-      const im = ims.get(it.id);
-      try { const res = await h.insert(it); done++; if (!flight && im && im.width > 0) flight = { from: { left: im.left, top: im.top, width: im.width, height: im.height }, src: clipThumbSrc(it), to: rectOf(res) }; await clipConsume(it.id); }
+      try { await h.insert(it); done++; await clipConsume(it.id); }
       catch (e) { say(e?.message || '넣지 못했습니다', 4000, { err: true }); return; } }
-    if (done) { if (flight?.to) flyIn(flight.from, flight.src, flight.to); if (keepOpen && open) requestAnimationFrame(() => body.focus({ preventScroll: true })); say(`${String(labelOf(h)).replace(/에 넣기$|로 쓰기$/, '')}에 넣었습니다 · ${clipKey('⌘Z')}로 되돌리기`); }
+    if (done) { if (keepOpen && open) requestAnimationFrame(() => body.focus({ preventScroll: true })); say(`${String(labelOf(h)).replace(/에 넣기$|로 쓰기$/, '')}에 넣었습니다 · ${clipKey('⌘Z')}로 되돌리기`); }
   }
   async function copyOut(it) {
     if (!it) return;
