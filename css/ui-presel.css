@@ -58,7 +58,8 @@
 @keyframes ui-presel-orbit { to { --ui-presel-angle: 360deg; } }
 
 /* 마우스 올림·쉬는 상태의 도는 꾸밈은 없앤다 */
-:is(html,#x5e-b1):is(html,#x5e-b2) .ui-core-action:hover::before { opacity: 0 !important; animation: none !important; }
+/* 새 결과 알림 테두리(data-result-attention)는 마우스를 올려도 남긴다(BUTTON-DESIGN · AI-RESULT-ATTENTION) */
+:is(html,#x5e-b1):is(html,#x5e-b2) .ui-core-action:not([data-result-attention="true"]):hover::before { opacity: 0 !important; animation: none !important; }
 :is(html,#x5e-b1):is(html,#x5e-b2) .sparkle-button.sparkle-button[data-sparkle-state="idle"] {
   animation: none !important;
   border-color: var(--border, #30363d) !important;
