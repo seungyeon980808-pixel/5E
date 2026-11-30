@@ -148,6 +148,7 @@ function isCancelError(error) {
 }
 
 // 기본 내려받기: 리디렉션(GitHub → objects.githubusercontent) 따라가며 dest.part에 쓰고 끝나면 이름을 바꾼다.
+const MAC_BUNDLE_ID = "com.5e.editor";
 function defaultDownload(url, dest, { onProgress, signal, redirects = 0 } = {}) {
   return new Promise((resolve, reject) => {
     if (signal && signal.aborted) return reject(new UpdateError(UPDATE_ERROR_CODES.CANCELLED));
@@ -158,6 +159,11 @@ function defaultDownload(url, dest, { onProgress, signal, redirects = 0 } = {}) 
         response.resume();
         if (redirects >= 8) return reject(new UpdateError(UPDATE_ERROR_CODES.DOWNLOAD_FAILED, "too many redirects"));
         const next = new URL(response.headers.location, url).toString();
+        // 1.7.3 보안 점검: 넘기기를 http로도 따라가 내려받기가 암호화 없이 바뀔 수 있었다 — https(또는 이 컴퓨터 안의 시험 서버)만 따른다.
+        const nextUrl = new URL(next);
+        if (nextUrl.protocol !== "https:" && !(nextUrl.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(nextUrl.hostname))) {
+          return reject(new UpdateError(UPDATE_ERROR_CODES.DOWNLOAD_FAILED, "insecure redirect"));
+        }
         defaultDownload(next, dest, { onProgress, signal, redirects: redirects + 1 }).then(resolve, reject);
         return;
       }
@@ -399,6 +405,11 @@ function createAppUpdater({
       version = String((await run("/usr/bin/plutil", ["-extract", "CFBundleShortVersionString", "raw", "-o", "-", plist])).stdout || "").trim();
     } catch (error) { throw new UpdateError(UPDATE_ERROR_CODES.VERIFY_FAILED, `판 번호 읽기 실패: ${error && error.message}`); }
     if (normalizeVersion(version) !== latest) throw new UpdateError(UPDATE_ERROR_CODES.VERIFY_FAILED, `판 번호 다름: ${version} ≠ ${latest}`);
+    // 1.7.3 보안 점검: 판 번호만 보고 다른 앱(묶음 식별자가 다른 것)도 받아들였다 — 5E의 식별자인지 본다.
+    let bundleId = "";
+    try { bundleId = String((await run("/usr/bin/plutil", ["-extract", "CFBundleIdentifier", "raw", "-o", "-", plist])).stdout || "").trim(); }
+    catch (error) { throw new UpdateError(UPDATE_ERROR_CODES.VERIFY_FAILED, `식별자 읽기 실패: ${error && error.message}`); }
+    if (bundleId !== MAC_BUNDLE_ID) throw new UpdateError(UPDATE_ERROR_CODES.VERIFY_FAILED, `앱 식별자 다름: ${bundleId}`);
     try {
       await run("/usr/bin/codesign", ["--verify", "--deep", newApp]);
     } catch (error) { throw new UpdateError(UPDATE_ERROR_CODES.VERIFY_FAILED, `codesign: ${(error && (error.stderr || error.message)) || ""}`); }

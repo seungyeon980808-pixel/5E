@@ -164,7 +164,7 @@ test("FIVE_E_UPDATE_FEED: 개발 실행에서도 시험 서버를 쓴다", async
 });
 
 // ---- 맥 ----
-function macFakes(root, { version = "1.8.0", codesignFails = false } = {}) {
+function macFakes(root, { version = "1.8.0", codesignFails = false, bundleId = "com.5e.editor" } = {}) {
   const calls = [];
   const execFileImpl = async (file, args) => {
     calls.push([path.basename(file), ...args]);
@@ -173,7 +173,7 @@ function macFakes(root, { version = "1.8.0", codesignFails = false } = {}) {
       fs.mkdirSync(out, { recursive: true });
       fs.writeFileSync(path.join(out, "Info.plist"), "<plist/>");
     }
-    if (file.endsWith("plutil")) return { stdout: `${version}\n`, stderr: "" };
+    if (file.endsWith("plutil")) return { stdout: args.includes("CFBundleIdentifier") ? `${bundleId}\n` : `${version}\n`, stderr: "" };
     if (file.endsWith("codesign") && codesignFails) throw Object.assign(new Error("codesign failed"), { stderr: "invalid signature" });
     return { stdout: "", stderr: "" };
   };
@@ -202,10 +202,10 @@ test("맥: 아키텍처에 맞는 zip을 먼저 고르고, 꺼내서 검사 → 
   assert.equal(fakes.downloads[0].url, "https://dl.example/5E-1.8.0-macos-arm64.zip");
   assert.equal(fakes.downloads[0].dest, path.join(root, "5e-update", "1.8.0", "5E-1.8.0-macos-arm64.zip"));
   assert.ok(final.file.endsWith(path.join("5E.app")));
-  assert.deepEqual(fakes.calls.map((c) => c[0]), ["ditto", "plutil", "codesign", "xattr"]);
+  assert.deepEqual(fakes.calls.map((c) => c[0]), ["ditto", "plutil", "plutil", "codesign", "xattr"]);
   assert.deepEqual(fakes.calls[0].slice(0, 3), ["ditto", "-x", "-k"]);
-  assert.deepEqual(fakes.calls[2], ["codesign", "--verify", "--deep", final.file]);
-  assert.deepEqual(fakes.calls[3], ["xattr", "-dr", "com.apple.quarantine", final.file]);
+  assert.deepEqual(fakes.calls[3], ["codesign", "--verify", "--deep", final.file]);
+  assert.deepEqual(fakes.calls[4], ["xattr", "-dr", "com.apple.quarantine", final.file]);
   assert.deepEqual(rec.names(), ["checking", "available", "downloading", "downloading", "downloading", "verifying", "ready"]);
 
   const x64 = macFakes(root);
@@ -218,7 +218,7 @@ test("맥: 아키텍처에 맞는 zip을 먼저 고르고, 꺼내서 검사 → 
 
 test("맥: 판 번호가 다르거나 서명 검사가 실패하면 설치하지 않는다", async (t) => {
   const root = sandbox(t);
-  for (const options of [{ version: "1.7.9" }, { codesignFails: true }]) {
+  for (const options of [{ version: "1.7.9" }, { codesignFails: true }, { bundleId: "com.evil.app" }]) {
     const fakes = macFakes(root, options);
     const up = createAppUpdater({ app: fakeApp(), shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: root,
       fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip"])), ...fakes });
