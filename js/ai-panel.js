@@ -1949,10 +1949,11 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     if (!from || !to || modelFallbackSeen.has(key)) return; modelFallbackSeen.add(key);
     setStatus(`이 컴퓨터의 Codex에는 ${from}이 없어 ${to}로 진행합니다. Codex를 업데이트하면 원래 모델을 씁니다.`);
   }, { signal: lifecycle.signal });
-  const loadModels = async ({ refresh = false } = {}) => {
+  // recent: 창을 열 때의 연결 정보 읽기 — 다른 작업 공간이 방금 읽은 값을 몇 초 같이 쓴다(js/ai-task-workspaces.js).
+  const loadModels = async ({ refresh = false, recent = false } = {}) => {
     if (!desktop?.models || (modelsLoaded && !refresh) || (refresh && busy)) return;
     try {
-      const result = await desktop.models();
+      const result = await desktop.models(recent ? { recent: true } : undefined);
       availableModels = structuredClone(Array.isArray(result) ? result : result?.data || []);
       readAIModelCatalog(availableModels);
       modelsLoaded = true;
@@ -1974,7 +1975,7 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
   const loadAccountOverview = async () => {
     if (!desktop?.account) return;
     try {
-      const overview = await desktop.account();
+      const overview = await desktop.account({ recent: true });
       const account = overview?.account?.account || overview?.account || {};
       const identity = account.email || account.name || (account.type === "apiKey" ? "API 키 계정" : "로그인 계정");
       accountText.textContent = `${identity}${account.planType ? ` · ${account.planType}` : ""}`;
@@ -5345,13 +5346,22 @@ ${chatText}` : ''}`;
     }
   };
 
+  // 12-01: 숨어 있는 작업 공간은 연결 상태를 바로 읽지 않고 표시만 해 두었다가, 보이게 될 때 한 번 읽는다.
+  let connectionStale = false;
+  const refreshOnReveal = () => {
+    if (!connectionStale || disposed) return;
+    // 실행 중에는 refresh가 모델 목록을 건너뛰므로(고른 모델을 바꾸지 않게) 한 번도 못 읽은 목록만 따로 읽는다.
+    if (busy && !modelsLoaded) void loadModels();
+    void refresh();
+  };
   const refresh = async ({ autoConnect = true } = {}) => {
+    connectionStale = false;
     if (!desktop) {
       setStatus("데스크톱 앱에서만 사용 가능", "warn");
       return;
     }
     try {
-      const current = await desktop.status();
+      const current = await desktop.status({ recent: true });
       // PATHFIX(11-20): 설치 안 됨과 로그인 안 됨을 나눈다 — 예전에는 codex를 못 찾아도 「ChatGPT 로그인 필요」였다.
       if (codexMissing(current)) {
         showCodexInstall(true);
@@ -5373,13 +5383,13 @@ ${chatText}` : ''}`;
       } else if (current.server) {
         // E9: 생성 중에 AI 창을 다시 열면(연결 확인) 「준비됨」이 진행 글을 덮어 아직 도는 작업이 끝난 것처럼 보였다.
         if (!busy) setStatus("준비됨", "ok");
-        await Promise.all([loadModels({ refresh: true }), loadAccountOverview()]);
+        await Promise.all([loadModels({ refresh: true, recent: true }), loadAccountOverview()]);
       } else if (autoConnect) {
         setStatus("AI 자동 연결 중…", "busy");
         const result = await desktop.start();
         if (!result.ok && aiErrorCode(result) === 'CODEX_NOT_FOUND') { showCodexInstall(true); setStatus(CODEX_MISSING_STATUS, "warn"); return; }
         setStatus(result.ok ? "준비됨" : `연결 실패: ${aiErrorText(result)}`, result.ok ? "ok" : "error", result.ok ? undefined : result);
-        if (result.ok) await Promise.all([loadModels({ refresh: true }), loadAccountOverview()]);
+        if (result.ok) await Promise.all([loadModels({ refresh: true, recent: true }), loadAccountOverview()]);
       }
     } catch (error) {
       if (aiErrorCode(error) === 'CODEX_NOT_FOUND') { showCodexInstall(true); setStatus(CODEX_MISSING_STATUS, "warn"); reportAiError('codex:status', error); return; }
@@ -6786,7 +6796,11 @@ ${chatText}` : ''}`;
   // detail.resumeAi가 있으면 로그인 뒤 그 일을 이어 한다(웹판 requireAi와 같은 약속).
   if (globalThis.fiveEDesktop && !globalThis.fiveEDesktop.web && typeof window !== 'undefined') {
     // 11-21: 오른쪽 위 연결 카드에서 로그인·로그아웃하면 작업대의 계정·모델 정보도 새로 읽는다.
-    window.addEventListener('5e:desktop-auth-changed', () => { if (!disposed) void refresh({ autoConnect: false }); });
+    window.addEventListener('5e:desktop-auth-changed', () => {
+      if (disposed) return;
+      // 숨은 작업 공간은 보이게 될 때 새로 읽는다(작업 공간 수만큼 한꺼번에 묻지 않게).
+      if (panel.hidden) connectionStale = true; else void refresh({ autoConnect: false });
+    });
     window.addEventListener('5e:desktop-login-request', event => {
       const resume = typeof event.detail?.resumeAi === 'function' ? event.detail.resumeAi : null;
       guideDesktopLogin(resume, { manual: !resume });
@@ -9653,7 +9667,8 @@ ${chatText}` : ''}`;
     canChoose: (key, value) => ['background','objects'].includes(key) ? outputChoiceAllowed(key, value) : true });
   disposalCallbacks.push(() => compactSettings.dispose());
   setBusy(false);
-  refresh();
+  // 12-01: 앱을 켤 때는 처음 창 하나만 연결을 확인한다(AI 서버 미리 켜기는 그대로). 나머지 숨은 작업 공간은 보일 때 읽는다.
+  if (panel.id === 'ai-image-panel' || !panel.hidden) refresh(); else connectionStale = true;
 
   const batchOwner = id => structuredClone(taskTabs.get(id)?.batchOwner || {scope:{sessionId:'5e',workspaceId:clientScope||'main'},taskId:id});
   const sameBatchOwner = (left,right) => left?.taskId===right?.taskId && left?.scope?.workspaceId===right?.scope?.workspaceId && left?.scope?.sessionId===right?.scope?.sessionId;
@@ -9900,6 +9915,7 @@ ${chatText}` : ''}`;
         showWorkbench();
         // Switching tasks keeps the open workbench's hit targets stationary.
         if (!animate) motion.finish();
+        refreshOnReveal();
       }
       else { localVisibilityEpoch += 1; motion.hide(); motion.finish(); }
     },

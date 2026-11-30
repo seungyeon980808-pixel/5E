@@ -108,6 +108,8 @@ export function sharedBridgeSubscribe(base, method, callback) {
     entry = { callbacks, off: null };
     hub.set(method, entry);
     entry.off = base[method](event => {
+      // 연결 상태가 바뀌었다는 알림이면 저장해 둔 연결 확인 값도 버린다.
+      if (method === 'onState') invalidateSharedBridgeReads();
       for (const fn of [...callbacks]) {
         if (!callbacks.has(fn)) continue;
         try { fn(event); } catch (error) { if (typeof globalThis.reportError === 'function') globalThis.reportError(error); else console.error(error); }
@@ -128,11 +130,69 @@ export function sharedBridgeSubscribe(base, method, callback) {
   };
 }
 
+// 12-01: 작업 공간마다 연결 확인(status)·모델 목록(models)·계정(account)을 따로 물어, 앱을 켤 때 작업 공간 수만큼
+// codex 프로세스가 떴다(8개면 status 9·models 8·account 8번). 이 셋은 작업 공간과 상관없는 값이라 진행 중인 요청 하나를
+// 같이 쓴다. 화면에 보이기만 하는 읽기({ recent: true }: 창을 열 때의 연결 정보)는 끝난 값도 몇 초 다시 쓴다.
+// 보내기 직전의 로그인 확인처럼 판단에 쓰는 읽기는 늘 새로 묻는다(진행 중인 요청만 같이 씀).
+// 로그인·시작·멈춤·설치처럼 값이 바뀔 수 있는 일이 있으면 저장한 값을 바로 버린다.
+const SHARED_BRIDGE_READS = new Set(['status', 'models', 'account']);
+const SHARED_BRIDGE_CHANGERS = ['start', 'stop', 'login', 'logout', 'locateCodex', 'installCodex', 'cancelInstallCodex'];
+export const SHARED_BRIDGE_READ_TTL_MS = 3000;
+const sharedBridgeReads = new WeakMap();
+let sharedBridgeReadEpoch = 0;
+let sharedBridgeReadEvents = false;
+export function invalidateSharedBridgeReads() { sharedBridgeReadEpoch += 1; }
+// 로그인이 안 된 상태·설치 안 된 상태는 곧 바뀔 값이라 다시 쓰지 않는다(진행 중 요청만 같이 쓴다).
+const sharedBridgeReadKeeps = (method, value) => method !== 'status'
+  || (value?.login?.loggedIn === true && value.installed !== false && value.login.installed !== false && Boolean(value.server));
+function sharedBridgeRead(base, method, clientScope, recent, now = Date.now) {
+  const fn = base[method];
+  let reads = sharedBridgeReads.get(base);
+  if (!reads) { reads = new Map(); sharedBridgeReads.set(base, reads); }
+  const known = reads.get(method);
+  if (known && known.fn === fn && known.epoch === sharedBridgeReadEpoch) {
+    if (known.pending) return known.pending;
+    if (recent && known.at && now() - known.at < SHARED_BRIDGE_READ_TTL_MS) return Promise.resolve(known.value);
+  }
+  const entry = { fn, epoch: sharedBridgeReadEpoch, pending: null, at: 0, value: undefined };
+  const forget = () => { if (reads.get(method) === entry) reads.delete(method); };
+  entry.pending = Promise.resolve(base[method]({ clientScope })).then(value => {
+    entry.pending = null;
+    if (entry.epoch === sharedBridgeReadEpoch && sharedBridgeReadKeeps(method, value)) { entry.value = value; entry.at = now(); }
+    else forget();
+    return value;
+  }, error => { entry.pending = null; forget(); throw error; });
+  reads.set(method, entry);
+  return entry.pending;
+}
+
 export function createTaskBridge(base, clientScope) {
   if (!base) return undefined;
+  if (!sharedBridgeReadEvents && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    sharedBridgeReadEvents = true;
+    // 패널들이 이 알림을 듣고 새로 읽기 전에 먼저 버려야 하므로 패널보다 먼저(다리를 처음 만들 때) 건다.
+    for (const type of ['5e:desktop-auth-changed', '5e:web-ai-status', 'online']) window.addEventListener(type, invalidateSharedBridgeReads);
+  }
   const bridge = { ...base };
   for (const method of ['status', 'start', 'stop', 'models', 'account', 'login', 'send', 'interrupt', 'readImageText']) {
-    if (typeof base[method] === 'function') bridge[method] = (payload = {}) => base[method]({ ...payload, clientScope });
+    if (typeof base[method] !== 'function') continue;
+    if (SHARED_BRIDGE_READS.has(method)) {
+      bridge[method] = (payload = {}) => {
+        const { recent, ...rest } = payload || {};
+        return Object.keys(rest).length ? base[method]({ ...rest, clientScope }) : sharedBridgeRead(base, method, clientScope, recent === true);
+      };
+    } else bridge[method] = (payload = {}) => base[method]({ ...payload, clientScope });
+  }
+  for (const method of SHARED_BRIDGE_CHANGERS) {
+    if (typeof base[method] !== 'function') continue;
+    const call = bridge[method];
+    bridge[method] = (...args) => {
+      invalidateSharedBridgeReads();
+      let result;
+      try { result = call.apply(bridge, args); } catch (error) { invalidateSharedBridgeReads(); throw error; }
+      if (typeof result?.then === 'function') result.then(invalidateSharedBridgeReads, invalidateSharedBridgeReads);
+      return result;
+    };
   }
   for (const method of ['onEvent', 'onState', 'onLog']) {
     if (typeof base[method] === 'function') bridge[method] = callback => {

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { createTaskBridge } from '../js/ai-task-workspaces.js';
+import { createTaskBridge, invalidateSharedBridgeReads } from '../js/ai-task-workspaces.js';
 
 // preload.cjs와 같은 모양: on 하나 걸고 떼는 함수를 돌려준다.
 function fakePreload() {
@@ -77,4 +77,54 @@ test('여러 base(설치판·웹 브리지)는 따로 묶인다', () => {
   assert.equal(p2.ipc.listenerCount('codex:state'), 1);
   off1(); off2(); p1.stop(); p2.stop();
   assert.equal(p1.ipc.listenerCount('codex:state') + p2.ipc.listenerCount('codex:state'), 0);
+});
+
+// 12-01: 작업 공간마다 따로 묻던 연결 확인·모델 목록·계정 — 같은 base면 진행 중인 요청 하나를 같이 쓰고 몇 초만 다시 쓴다.
+test('작업 공간 8개가 한꺼번에 물어도 status·models·account는 한 번씩만 부르고, 값이 바뀔 일이 있으면 다시 묻는다', async () => {
+  const calls = { status: 0, models: 0, account: 0, login: 0 };
+  const state = { loggedIn: true };
+  const base = {
+    status: async () => { calls.status += 1; return { server: true, installed: true, login: { loggedIn: state.loggedIn } }; },
+    models: async () => { calls.models += 1; return { data: [{ model: 'm' }] }; },
+    account: async payload => { calls.account += 1; return { payload }; },
+    login: async () => { calls.login += 1; state.loggedIn = true; return { ok: true }; },
+  };
+  const bridges = Array.from({ length: 8 }, (_, i) => createTaskBridge(base, `ws-${i}`));
+  const results = await Promise.all(bridges.flatMap(b => [b.status(), b.models(), b.account()]));
+  assert.deepEqual(calls, { status: 1, models: 1, account: 1, login: 0 }, '한꺼번에 물으면 한 번씩');
+  assert.equal(results[0].login.loggedIn, true);
+  assert.equal(results[3], results[0], '같은 응답을 같이 쓴다');
+  await bridges[3].status({ recent: true }); await bridges[5].models({ recent: true });
+  assert.deepEqual(calls, { status: 1, models: 1, account: 1, login: 0 }, '보이기만 하는 읽기(recent)는 몇 초 안에 저장한 값');
+  await bridges[4].status();
+  assert.equal(calls.status, 2, '판단에 쓰는 읽기는 늘 새로 묻는다');
+  // 넘겨 준 값이 있으면(작업 공간마다 다른 요청) 같이 쓰지 않는다.
+  const own = await bridges[2].account({ detail: 1 });
+  assert.deepEqual(own.payload, { detail: 1, clientScope: 'ws-2' });
+  assert.equal(calls.account, 2);
+  // 로그인(값이 바뀌는 일) 뒤에는 다시 묻는다.
+  await bridges[0].login();
+  await Promise.all(bridges.map(b => b.status({ recent: true })));
+  assert.equal(calls.status, 3, '로그인 뒤 한 번 더');
+  // 로그인 안 된 상태는 곧 바뀔 값이라 저장하지 않는다(로그인 기다리며 다시 볼 때 매번 새 값).
+  state.loggedIn = false;
+  invalidateSharedBridgeReads();
+  assert.equal((await bridges[0].status({ recent: true })).login.loggedIn, false);
+  state.loggedIn = true;
+  assert.equal((await bridges[1].status({ recent: true })).login.loggedIn, true, '로그인 안 됨은 다시 쓰지 않음');
+  assert.equal(calls.status, 5);
+});
+
+test('실패한 연결 확인은 저장하지 않고, 함수가 바뀌면(검사용 가짜 교체) 새로 부른다', async () => {
+  let fail = true, n = 0;
+  const base = { status: async () => { n += 1; if (fail) throw new Error('끊김'); return { server: true, login: { loggedIn: true } }; } };
+  const a = createTaskBridge(base, 'A'), b = createTaskBridge(base, 'B');
+  const settled = await Promise.allSettled([a.status(), b.status()]);
+  assert.deepEqual(settled.map(r => r.status), ['rejected', 'rejected']);
+  assert.equal(n, 1, '실패도 진행 중에는 하나로');
+  fail = false;
+  assert.equal((await a.status()).server, true);
+  assert.equal(n, 2, '실패는 저장하지 않음');
+  base.status = async () => ({ server: true, login: { loggedIn: true }, swapped: true });
+  assert.equal((await b.status()).swapped, true);
 });
