@@ -66,7 +66,7 @@ export async function clipAddFiles(files, source = '밖에서') {
 function ensureCss(doc) {
   if (doc.getElementById('cbs-css')) return;
   const l = doc.createElement('link'); l.id = 'cbs-css'; l.rel = 'stylesheet';
-  try { l.href = new URL('../css/clipboard-strip.css?v=1.7.3-1129b', import.meta.url).href; } catch { l.href = '/css/clipboard-strip.css?v=1.7.3-1129b'; }
+  try { l.href = new URL('../css/clipboard-strip.css?v=1.7.3-1130', import.meta.url).href; } catch { l.href = '/css/clipboard-strip.css?v=1.7.3-1130'; }
   doc.head.appendChild(l);
 }
 
@@ -393,9 +393,12 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     pickCard(id, e);
   });
   body.addEventListener('dblclick', e => { const c = e.target.closest('.cbs-card'); if (!c || e.target.closest('button')) return; const it = items.find(i => i.id === c.dataset.clpId); if (it) void insert([it]); });
-  body.addEventListener('dragstart', e => { const c = e.target.closest?.('.cbs-card'); if (!c) return; droppedInLane = false; e.dataTransfer.setData(CLIP_MIME, c.dataset.clpId); e.dataTransfer.effectAllowed = 'copy'; const img = c.querySelector('img'); if (img) e.dataTransfer.setDragImage(img, 20, 20); });
+  body.addEventListener('dragstart', e => { const c = e.target.closest?.('.cbs-card'); if (!c) return; droppedInLane = false;
+    // 1.7.3(사용자 11-30 「클립보드에서 끌기가 안 된다」): 크게 보기는 화면을 덮어 놓을 곳이 없었다 — 끄는 동안 창을 흐리게 하고 끌기를 아래(캔버스·카드·문서)로 통과시킨다(AI 칸은 그대로 받음).
+    if (big) requestAnimationFrame(() => el.classList.add('is-dragging-out'));
+    e.dataTransfer.setData(CLIP_MIME, c.dataset.clpId); e.dataTransfer.effectAllowed = 'copy'; const img = c.querySelector('img'); if (img) e.dataTransfer.setDragImage(img, 20, 20); });
   // 띠 밖(캔버스·문서)에 놓으면 닫고, 오른쪽 AI 칸에 놓았으면 그대로 둔다.
-  body.addEventListener('dragend', e => { hotLane = null; if (droppedInLane) { droppedInLane = false; return; } if (e.dataTransfer?.dropEffect !== 'none') setOpen(false); });
+  body.addEventListener('dragend', e => { hotLane = null; el.classList.remove('is-dragging-out'); if (droppedInLane) { droppedInLane = false; return; } if (e.dataTransfer?.dropEffect !== 'none') setOpen(false); });
   body.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
   body.addEventListener('drop', async e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); const n = await clipAddFiles(e.dataTransfer.files); say(n ? `그림 ${n}개를 클립보드에 넣었습니다` : '그림 파일만 넣을 수 있습니다', 2400, { err: !n }); });
   search.addEventListener('input', () => { q = search.value.trim(); draw(); });

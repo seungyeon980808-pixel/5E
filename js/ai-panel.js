@@ -8179,11 +8179,27 @@ ${chatText}` : ''}`;
     if (event.target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
     if (String(document.getSelection?.() || '').trim()) return;
     if (document.querySelector('dialog[open], .cd-overlay')) return;
+    // 1.7.3(사용자 11-30): 마우스가 원본 칸 그림 위에 있으면 그 원본을 복사한다(전에는 늘 오른쪽 변환본이 들어갔다).
+    const hovered = lastPointer && document.elementFromPoint(lastPointer.x, lastPointer.y);
+    const originalPane = hovered?.closest?.('.ai-original-pane');
+    if (originalPane) {
+      const img = hovered.closest('img') || [...originalPane.querySelectorAll('img')].find(node => { const r = node.getBoundingClientRect(); return r.width > 40 && r.height > 40 && lastPointer.x >= r.left && lastPointer.x <= r.right && lastPointer.y >= r.top && lastPointer.y <= r.bottom; });
+      if (!img?.src) return;
+      event.preventDefault(); event.stopPropagation();
+      const r = img.getBoundingClientRect(), name = panel.querySelector('.ai-original-pane .ai-pane-metadata > strong')?.textContent?.trim() || '원본';
+      const run = module => module?.copyToClipboard?.({ blob: fetch(img.src).then(res => res.blob()), sourceRect: { left: r.left, top: r.top, width: r.width, height: r.height }, name, label: '원본 복사됨', from: 'AI 이미지' });
+      if (aiClipCopyModule) run(aiClipCopyModule); else void loadAiClipCopy().then(run);// Safari는 키를 누른 그 순간에 써야 한다
+      return;
+    }
     const copy = panel.querySelector('[data-ai-copy-selected]');
     if (!copy || copy.disabled || !selectedOutputItem()) return;
     event.preventDefault(); event.stopPropagation();
     copy.click();
   }, { capture: true, signal: lifecycle.signal });
+  let lastPointer = null;
+  // 공용 복사 모듈을 미리 읽어 둔다 — 첫 복사가 옛 길로 가 같은 그림이 카드 두 장(바이트가 조금 다름)으로 들어갔다(11-30).
+  void loadAiClipCopy();
+  panel.addEventListener('pointermove', event => { lastPointer = { x: event.clientX, y: event.clientY }; }, { passive: true, signal: lifecycle.signal });
   panel.addEventListener('change', event => {
     const control=event.target.closest?.('[data-ai-empty-import]');if(!control || busy)return;
     const selected=control.value;control.value='';

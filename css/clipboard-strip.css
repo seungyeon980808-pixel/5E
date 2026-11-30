@@ -191,3 +191,8 @@
   .cbs-btn.cbs-presel::after { animation: none; background: none; }
   .cbs-btn.cbs-presel:not(:disabled) { box-shadow: 0 0 0 1px var(--ui-presel-ring, #6f8cb5); }
 }
+
+/* 크게 보기에서 카드를 끄는 동안: 창은 흐리게 하고 끌기를 아래로 통과시킨다(AI 칸만 받음). */
+.cbs.big.is-dragging-out { background: transparent; border-color: transparent; box-shadow: none; pointer-events: none !important; }
+.cbs.big.is-dragging-out :is(.cbs-head, .cbs-body, .cbs-bar) { opacity: .15; transition: opacity .15s; }
+.cbs.big.is-dragging-out .cbs-lanes { pointer-events: auto; background: var(--cbs-bg-2); box-shadow: -8px 0 24px rgb(0 0 0 / .35); }
