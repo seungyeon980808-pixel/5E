@@ -18,6 +18,23 @@ export function installGapCaret(bridge, { status = () => {} } = {}) {
   doc.head.append(style);
 
   const raw = () => bridge.wasm.borrowDocumentHandle();
+  // 1.7.3 2차 점검: 누를 때마다 그 쪽의 글·개체 배치 JSON을 통째로 풀었다(긴 쪽은 수백 KB). 문서 판·쪽마다 한 번만 풀어 둔다.
+  // 판 번호가 안 바뀌는 쪽 배치 다시 하기·문서 바꾸기 때는 엔진 이벤트로 비운다.
+  let layoutKey = '', layoutCache = new Map();
+  const dropLayouts = () => { layoutKey = ''; layoutCache = new Map(); };
+  const bus = bridge.deps?.eventBus, busOffs = [];
+  for (const name of ['document-layout-refreshed', 'document-swapped', 'page-view-settings-changed']) { const off = bus?.on?.(name, dropLayouts); busOffs.push(() => { if (typeof off === 'function') off(); else bus?.off?.(name, dropLayouts); }); }
+  function pageLayout(d, page) {
+    const key = `${bridge.generation}:${bridge.revision}`;
+    if (key !== layoutKey) { layoutKey = key; layoutCache = new Map(); }
+    let layout = layoutCache.get(page);
+    if (!layout) {
+      const info = parse(d.getPageInfo(page)), sec = Number.isInteger(info?.sectionIndex) ? info.sectionIndex : 0;
+      layout = { info, sec, pd: parse(d.getPageDef(sec)), runs: parse(d.getPageTextLayout(page)).runs || [], controls: parse(d.getPageControlLayout(page)).controls || [] };
+      layoutCache.set(page, layout);
+    }
+    return layout;
+  }
   function clear() { gap = null; caret?.remove(); caret = null; tip?.remove(); tip = null; clearTimeout(tipTimer); }
 
   // 누른 자리가 빈칸인지: 그 쪽의 글줄·표·그림 중 같은 단의 것만 보고, 누른 높이를 덮는 것이 없고 위아래 사이가 MIN_GAP 이상이면 빈칸.
@@ -29,15 +46,15 @@ export function installGapCaret(bridge, { status = () => {} } = {}) {
     if (!point) return null;
     const { pageIdx: page, pageX: x, pageY: y } = point, d = raw();
     // getPageDef는 쪽이 아니라 구역 번호를 받는다(쪽 번호를 넣어 2쪽부터 「구역 N 범위 초과」로 커서가 안 떴다 — 11-15 검진).
-    const info = parse(d.getPageInfo(page)), sec = Number.isInteger(info?.sectionIndex) ? info.sectionIndex : 0;
-    const pd = parse(d.getPageDef(sec)), W = pd.width / 75, mL = pd.marginLeft / 75, mR = pd.marginRight / 75;
+    const { info, sec, pd, runs, controls } = pageLayout(d, page);
+    const W = pd.width / 75, mL = pd.marginLeft / 75, mR = pd.marginRight / 75;
     const top = (pd.marginTop + pd.marginHeader) / 75, bottom = (pd.height - pd.marginBottom - pd.marginFooter) / 75;
     if (x < mL || x > W - mR || y < top || y > bottom) return null;
     const cols = Math.max(1, (info.columns || []).length || 1), colW = (W - mL - mR) / cols, col = Math.min(cols - 1, Math.floor((x - mL) / colW));
     const inCol = b => { const c = b.x + (b.w || 0) / 2; return Math.min(cols - 1, Math.max(0, Math.floor((c - mL) / colW))) === col; };
     const boxes = [];
-    for (const r of parse(d.getPageTextLayout(page)).runs || []) if (!(r.cellPath || []).length && Number.isFinite(r.y) && (r.secIdx ?? 0) === sec) boxes.push({ p: r.paraIdx, x: r.x, w: r.w || 1, top: r.y, bottom: r.y + (r.h || r.fontSize || 12) });
-    for (const c of parse(d.getPageControlLayout(page)).controls || []) if (!(c.cellPath || []).length && Number.isFinite(c.y) && (c.secIdx ?? 0) === sec && c.plane !== 1) boxes.push({ p: c.paraIdx, x: c.x, w: c.w, top: c.y, bottom: c.y + c.h, ctl: true });
+    for (const r of runs) if (!(r.cellPath || []).length && Number.isFinite(r.y) && (r.secIdx ?? 0) === sec) boxes.push({ p: r.paraIdx, x: r.x, w: r.w || 1, top: r.y, bottom: r.y + (r.h || r.fontSize || 12) });
+    for (const c of controls) if (!(c.cellPath || []).length && Number.isFinite(c.y) && (c.secIdx ?? 0) === sec && c.plane !== 1) boxes.push({ p: c.paraIdx, x: c.x, w: c.w, top: c.y, bottom: c.y + c.h, ctl: true });
     const mine = boxes.filter(inCol);
     if (mine.some(b => b.top - 1 <= y && y <= b.bottom + 1)) return null; // 글줄·표·그림 위 — 엔진에 맡긴다
     const above = mine.filter(b => b.bottom < y).sort((a, b) => b.bottom - a.bottom)[0];
@@ -113,5 +130,5 @@ export function installGapCaret(bridge, { status = () => {} } = {}) {
   const scrollOff = () => { if (gap) clear(); };
   win.addEventListener('wheel', scrollOff, { passive: true, capture: true });
   win.addEventListener('blur', () => { tip?.remove(); tip = null; });
-  return () => { clear(); style.remove(); doc.removeEventListener('pointerdown', onDown, true); doc.removeEventListener('mousedown', swallow, true); doc.removeEventListener('mouseup', swallow, true); doc.removeEventListener('click', swallow, true); doc.removeEventListener('keydown', onKey, true); win.removeEventListener('wheel', scrollOff, true); };
+  return () => { clear(); busOffs.forEach(off => { try { off(); } catch {} }); style.remove(); doc.removeEventListener('pointerdown', onDown, true); doc.removeEventListener('mousedown', swallow, true); doc.removeEventListener('mouseup', swallow, true); doc.removeEventListener('click', swallow, true); doc.removeEventListener('keydown', onKey, true); win.removeEventListener('wheel', scrollOff, true); };
 }
