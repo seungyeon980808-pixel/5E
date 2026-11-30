@@ -296,7 +296,9 @@ export function initRhwpExamWorkspace(state, services) {
     const selected = bridge?.selectedFigureId();
     const selectedRef=bridge?.input?.cursor?.getSelectedPictureRef(), selectedKey=pictureKey(selectedRef);
     syncPictureControls();
-    const signature = JSON.stringify([rows.map(({id,name,figure,draft}) => [id,name,figure?.version,draft,aiJobs.get(id)?.state||'',quickQueue.some(q=>q.id===id),confirmedFigures.has(id)]),selectedKey,busy,!!editing]);
+    const signature = JSON.stringify([rows.map(({id,name,figure,draft}) => [id,name,figure?.version,draft,aiJobs.get(id)?.state||'',quickQueue.some(q=>q.id===id),confirmedFigures.has(id)]),selectedKey,!!editing]);
+    // 1.7.3 밤샘 점검: busy는 지문에서 뺐다 — 단추 하나마다 run()이 busy를 켰다 꺼 목록을 두 번 통째로 다시 만들었다.
+    // 바쁠 때 카드 단추 잠금은 setBusy가 칸 안 모든 단추에 직접 건다.
     if (signature === renderedFigures) return;
     renderedFigures = signature;
     // 10-24 결정 9: 묶음 제목 옆에 개수(「n개 · 5E에서 보낸 것」). 제목은 rhwp-exam-modes.js가 왼쪽 칸으로 옮겨 만든다.
@@ -316,10 +318,14 @@ export function initRhwpExamWorkspace(state, services) {
       button.title = `${name} · 선택 / 더블클릭하여 라벨 편집`;
       // 1.7.3(11-30): 썸네일을 자리(문단·몇 번째)로만 기억하면, 앞에 그림이 끼어들어 자리 번호가 밀릴 때 다른 그림의 썸네일이 남았다.
       // 그림 바이트의 지문(길이 + 표본 합)까지 열쇠에 넣어, 내용이 바뀌면 새로 만든다.
-      const bytes = bridge.pictureBytes(ref), print = thumbPrint(bytes), cached = thumbnails.get(id);
-      if (!cached || cached.print !== print) {
-        if (cached) URL.revokeObjectURL(cached.url);
-        thumbnails.set(id,{print,url:URL.createObjectURL(new Blob([bytes],{type:'image/png'}))});
+      // 1.7.3 밤샘 점검: 문서가 그대로(같은 판)면 바이트를 다시 읽지 않는다 — 그림마다 wasm에서 통째로 복사해(20장 × 1MB = 클릭마다 20MB) 버벅였다.
+      const cached = thumbnails.get(id), revisionKey = `${bridge.generation}:${bridge.revision}`;
+      if (!cached || cached.revision !== revisionKey) {
+        const bytes = bridge.pictureBytes(ref), print = thumbPrint(bytes);
+        if (!cached || cached.print !== print) {
+          if (cached) URL.revokeObjectURL(cached.url);
+          thumbnails.set(id,{print,revision:revisionKey,url:URL.createObjectURL(new Blob([bytes],{type:'image/png'}))});
+        } else cached.revision = revisionKey;
       }
       const image = document.createElement('img'); image.src = thumbnails.get(id).url; image.alt = ''; image.className = 'exam-figure-thumbnail';
       const text = document.createElement('div'); text.className = 'exam-figure-text';
@@ -1120,7 +1126,7 @@ export function initRhwpExamWorkspace(state, services) {
   aiLayer.addEventListener('click',event=>{const id=event.target.closest('[data-ai-job]')?.dataset.aiJob;if(id&&aiJobs.get(id)?.state!=='busy')openAiJob(id);});
   let aiFrame=0;
   function paintAiJobs(){
-    cancelAnimationFrame(aiFrame);aiFrame=0;
+    clearTimeout(aiFrame);aiFrame=0;
     const visible=!!bridge && !panel.hidden && aiJobs.size>0;
     for(const node of [...aiLayer.children])if(!visible||!aiJobs.has(node.dataset.aiJob))node.remove();
     if(!visible)return;
@@ -1137,7 +1143,10 @@ export function initRhwpExamWorkspace(state, services) {
       if(label.textContent!==text)label.textContent=text;label.tabIndex=job.state==='busy'?-1:0;
       label.title=job.state==='busy'?'AI 창을 닫아도 작업은 계속됩니다':'AI 창을 열어 결과를 보고 「한글 파일에 넣기」를 누르세요';
     }
-    aiFrame=requestAnimationFrame(paintAiJobs);
+    // 1.7.3 밤샘 점검: 예전에는 작업이 끝나도(사용자가 열어 보기 전까지) 매 프레임 다시 그려, 5E_hwp를 열어 두기만 해도
+    // CPU를 계속 썼다(윈도우 노트북 버벅임). 자리는 watchView가 화면이 움직일 때 다시 잡고, 여기서는 시계(1초)와 반짝임만 돌린다.
+    const now=Date.now(),jobs=[...aiJobs.values()],flashing=jobs.some(job=>job.flash&&now-job.flash<2600),ticking=jobs.some(job=>job.state==='busy');
+    if(flashing||ticking)aiFrame=setTimeout(paintAiJobs,flashing?200:1000);
   }
   window.addEventListener('5e:hwp-ai-task',event=>{
     const {taskId,workState,target}=event.detail || {},id=target?.figureId;if(!id||!taskId)return;
@@ -1558,7 +1567,9 @@ export function initRhwpExamWorkspace(state, services) {
         updatePlacement();
       });
     });
-    bridge.watchView(()=>{if(!inlineSession&&!editing)syncPictureControls();});
+    bridge.watchView(()=>{if(!inlineSession&&!editing)syncPictureControls();})
+    // AI 작업 표시는 화면이 움직일 때(스크롤·확대·문서 변경)만 자리를 다시 잡는다(예전에는 매 프레임).
+    bridge.watchView(()=>{if(aiJobs.size)paintAiJobs();});
     bridge.deps.eventBus.on('picture-object-selection-changed',scheduleFigures);
     await bridge.newDocument();documentGeneration=bridge.generation;
     await palette.attach();
