@@ -1,5 +1,5 @@
 import { initFigureStudio } from './figure-studio.js?v=1.7.0-four-session-integration';
-import { clipConsumeRef, clipKindFor, clipAiReference } from "./drawer.js?v=1.7.0-four-session-integration";
+import { clipConsumeRef, clipKindFor, clipAiReference, clipList, clipThumbSrc } from "./drawer.js?v=1.7.0-four-session-integration";
 import { mountClipboard, mountClipHeaderButton, makeOSFollower, clipKey, clipOpenKey } from "./clipboard-view.js?v=1.7.0-four-session-integration";
 import { copyToClipboard, clipRasterSize } from "./clip-copy.js?v=1.7.0-four-session-integration";
 import { setClipboardHook, insertClipObjects } from "./editor-clipboard.js?v=1.7.0-four-session-integration";
@@ -410,8 +410,9 @@ if (startScreen) {
   step("한글 조판 엔진 띄우는 중…", () => examWorkspace?.prewarm?.(), 1.2);
   step("수식·본문 글꼴 불러오는 중…", () => Promise.all([ensureEmbeddedFonts(), ...['16px "Latin Modern Math"', 'italic 16px "Latin Modern Roman"', '16px "Latin Modern Roman"', '16px "Pretendard Variable"', '16px Pretendard']
     .map(font => document.fonts?.load?.(font).catch(() => {}))]), 0.6);
-  step("클립보드 그림 준비 중…", async () => { const { clipList } = await import("./drawer.js?v=1.7.0-four-session-integration"); const items = await clipList();
-    await Promise.all(items.slice(0, 24).map(item => { const img = new Image(); img.src = item.src; return img.decode().catch(() => {}); })); }, 0.5);
+  // 12-01: 원본(장당 수 MB·수백만 화소)이 아니라 띠가 실제로 그리는 작은 그림(thumb, 긴 변 480)을 미리 푼다 — 원본 24장을 풀면 수백 MB를 잡았다 버렸다.
+  step("클립보드 그림 준비 중…", async () => { const items = await clipList();
+    await Promise.all(items.slice(0, 24).map(item => { if (typeof item.thumb !== "string") return null;/* 옛 항목(작은 그림 없음)은 띠를 열 때 만든다 */ const src = clipThumbSrc(item); if (!src) return null; const img = new Image(); img.src = src; return img.decode().catch(() => {}); })); }, 0.5);
   // 마무리: 위 준비가 끝난 뒤 화면 그리기가 0.6초 동안 끊기지 않을 때까지(최대 4초) 기다린다 — 들어가자마자 남은 일이 몰려 버벅이지 않게.
   // 11-20: 단계는 이제 한 프레임씩 늦게 시작한다(start-screen.js waitFor) — 앞 단계 목록은 지금 잡아 둔다(늦게 읽으면 자기 자신을 기다림).
   const before = [...prep];
