@@ -320,12 +320,14 @@ export function initRhwpExamWorkspace(state, services) {
       // 그림 바이트의 지문(길이 + 표본 합)까지 열쇠에 넣어, 내용이 바뀌면 새로 만든다.
       // 1.7.3 밤샘 점검: 문서가 그대로(같은 판)면 바이트를 다시 읽지 않는다 — 그림마다 wasm에서 통째로 복사해(20장 × 1MB = 클릭마다 20MB) 버벅였다.
       const cached = thumbnails.get(id), revisionKey = `${bridge.generation}:${bridge.revision}`;
-      if (!cached || cached.revision !== revisionKey) {
+      // 5E와 연결된 그림은 그림이 바뀌면 판(version)·id가 바뀐다 — 같은 판이면 문서 판이 바뀌어도(글 고침) 다시 읽지 않는다.
+      if (cached && figure && cached.version === figure.version && cached.generation === bridge.generation) { /* 그대로 */ }
+      else if (!cached || cached.revision !== revisionKey) {
         const bytes = bridge.pictureBytes(ref), print = thumbPrint(bytes);
         if (!cached || cached.print !== print) {
           if (cached) URL.revokeObjectURL(cached.url);
-          thumbnails.set(id,{print,revision:revisionKey,url:URL.createObjectURL(new Blob([bytes],{type:'image/png'}))});
-        } else cached.revision = revisionKey;
+          thumbnails.set(id,{print,revision:revisionKey,version:figure?.version,generation:bridge.generation,url:URL.createObjectURL(new Blob([bytes],{type:'image/png'}))});
+        } else Object.assign(cached,{revision:revisionKey,version:figure?.version,generation:bridge.generation});
       }
       const image = document.createElement('img'); image.src = thumbnails.get(id).url; image.alt = ''; image.className = 'exam-figure-thumbnail';
       const text = document.createElement('div'); text.className = 'exam-figure-text';
@@ -351,16 +353,25 @@ export function initRhwpExamWorkspace(state, services) {
   }
   // Update only the portable title metadata, retaining the exact bitmap and
   // native placement. A rename is not a new image revision or drawing undo step.
+  // 1.7.3 밤샘 점검: 자동 저장마다 연결된 그림 전부의 바이트를 읽어 PNG 속 이름을 확인했다(그림 1MB × n장 복사·풀기).
+  // 이미 맞춰 둔 그림(같은 id·이름·판)은 건너뛴다. 이름을 바꾸면 다시 확인한다.
+  const flushedNames = new Map();
   function flushFigureNames() {
     refreshFigureNames();
+    const live = new Set();
     for (const {id,ref} of bridge.documentPictures()) {
       const figure = figures.get(id); if (!figure) continue;
+      const mark = `${bridge.generation}\u0000${figure.name}\u0000${figure.version}`; live.add(id);
+      if (flushedNames.get(id) === mark) continue;
       const bytes = bridge.pictureBytes(ref);
       const embedded = readEditablePng(bytes,prepareLoadedProject);
-      if (!embedded || (embedded.name === figure.name && embedded.source.pages[0]?.name === figure.name && (!embedded.context?.ai || embedded.context.ai.snapshot.tabs[0].title === figure.name))) continue;
-      const data = new Uint8Array(bytes), view = new DataView(data.buffer,data.byteOffset,data.byteLength);
-      bridge.writeFigure(ref,{bytes:embedEditablePng(data,figure,prepareLoadedProject),pixelWidth:view.getUint32(16),pixelHeight:view.getUint32(20)},id);
+      if (embedded && !(embedded.name === figure.name && embedded.source.pages[0]?.name === figure.name && (!embedded.context?.ai || embedded.context.ai.snapshot.tabs[0].title === figure.name))) {
+        const data = new Uint8Array(bytes), view = new DataView(data.buffer,data.byteOffset,data.byteLength);
+        bridge.writeFigure(ref,{bytes:embedEditablePng(data,figure,prepareLoadedProject),pixelWidth:view.getUint32(16),pixelHeight:view.getUint32(20)},id);
+      }
+      flushedNames.set(id,mark);
     }
+    for (const id of flushedNames.keys()) if (!live.has(id)) flushedNames.delete(id);
   }
   function hasDraft(figure) {
     if (inlineRecoveries.has(figure.id)) return true;
