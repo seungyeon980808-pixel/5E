@@ -309,6 +309,7 @@ export function initRhwpExamWorkspace(state, services) {
     for (const [id,entry] of thumbnails) if (!live.has(id)) {URL.revokeObjectURL(entry.url);thumbnails.delete(id);}
     const list = panel.querySelector('#exam-figures'); list.replaceChildren();
     figureRows = rows;
+    let pictureSeats;
     for (const {figure,ref,id,name,draft} of rows) {
       // 1.7.3 시안 21: 빠른 변환 상태 — 대기·변환 중 / ✦ 확인(끝났지만 문서는 그대로, 반짝임) / ✓ 편집 가능(한글에 넣음)
       const job = aiJobs.get(id), queued = quickQueue.some(q => q.id === id), quick = job?.state === 'busy' || queued ? 'run' : job?.state === 'completed' ? 'check' : confirmedFigures.has(id) ? 'ok' : '';
@@ -325,11 +326,18 @@ export function initRhwpExamWorkspace(state, services) {
       // 5E와 연결된 그림은 그림이 바뀌면 판(version)·id가 바뀐다 — 같은 판이면 문서 판이 바뀌어도(글 고침) 다시 읽지 않는다.
       if (cached && figure && cached.version === figure.version && cached.generation === bridge.generation) { /* 그대로 */ }
       else if (!cached || cached.revision !== revisionKey) {
-        const bytes = bridge.pictureBytes(ref), print = thumbPrint(bytes);
-        if (!cached || cached.print !== print) {
-          if (cached) URL.revokeObjectURL(cached.url);
-          thumbnails.set(id,{print,revision:revisionKey,version:figure?.version,generation:bridge.generation,url:URL.createObjectURL(new Blob([bytes],{type:'image/png'}))});
-        } else Object.assign(cached,{revision:revisionKey,version:figure?.version,generation:bridge.generation});
+        // 5E와 연결 안 된 그림(한글 파일의 사진 등)은 글을 고칠 때마다 바이트를 통째로 다시 읽었다.
+        // 그림 표시(원래 크기·자르기·설명)와 문서 속 그림 자리 전체가 그대로면 같은 그림으로 보고 읽지 않는다.
+        // 자리 전체를 함께 보는 까닭: 그림을 지우거나 끼워 자리가 밀리면 같은 자리에 같은 크기의 다른 그림이 올 수 있다.
+        const mark = figure ? null : noSourceMark(ref), unlinkedKey = mark && `${mark}|${pictureSeats ??= pictures.map(p => pictureKey(p.ref)).join('|')}`;
+        if (cached && unlinkedKey && cached.mark === unlinkedKey) cached.revision = revisionKey;
+        else {
+          const bytes = bridge.pictureBytes(ref), print = thumbPrint(bytes);
+          if (!cached || cached.print !== print) {
+            if (cached) URL.revokeObjectURL(cached.url);
+            thumbnails.set(id,{print,mark:unlinkedKey,revision:revisionKey,version:figure?.version,generation:bridge.generation,url:URL.createObjectURL(new Blob([bytes],{type:'image/png'}))});
+          } else Object.assign(cached,{mark:unlinkedKey,revision:revisionKey,version:figure?.version,generation:bridge.generation});
+        }
       }
       const image = document.createElement('img'); image.src = thumbnails.get(id).url; image.alt = ''; image.className = 'exam-figure-thumbnail';
       const text = document.createElement('div'); text.className = 'exam-figure-text';
@@ -439,12 +447,14 @@ export function initRhwpExamWorkspace(state, services) {
       if (compositionActive()) {scheduleSave();return null;}
       flushFigureNames();
       const start = token();
-      const workspace = await captureWorkspace();latestWorkspace=workspace;renderedFigures="";renderFigures();
-      const sources = clone([...figures.values()]);
+      // 1.7.3 2차 점검: 여기서 목록을 강제로 통째 다시 만들지 않는다 — 「수정」 점(draft)은 목록 지문에 이미 들어 있어 바뀔 때만 다시 그린다.
+      const workspace = await captureWorkspace();latestWorkspace=workspace;renderFigures();
       const title = nameInput.value.trim() || '새 시험지';
       const documentBytes = new Uint8Array(await bridge.exportDraftHwpx());
       if (start !== token()) { scheduleSave(); return null; }
-      const blob = buildExamProject({ projectId, name:title, documentBytes, figures:sources, workspace });
+      // 그림 원본은 복제하지 않고 그대로 넘긴다(저장마다 원본 전체를 JSON으로 한 번 더 돌렸다).
+      // 내보내기를 기다린 뒤 같은 판인 것을 확인하고 바로 묶으며, buildExamProject는 받은 값을 바꾸지 않는다.
+      const blob = buildExamProject({ projectId, name:title, documentBytes, figures:[...figures.values()], workspace });
       await writeExamDraft(blob,projectId,title);
       savedToken = start;panel.querySelector('[data-exam-action="restore"]').hidden=false;
       if (start === token()) {
