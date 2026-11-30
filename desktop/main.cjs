@@ -812,11 +812,26 @@ const codexInstaller = require("./codex-install.cjs").createCodexInstaller({ log
 async function runCodexOnce(args, options = {}) {
   for (let attempt = 0; ; attempt += 1) {
     const launch = await codexInvocation(args);
+    // 1.7.3 밤샘 점검(윈도우): codex.cmd(npm 설치)는 cmd.exe → node → codex로 뜬다. execFile의 timeout·취소는 cmd.exe만 끝내
+    // 로그인 대기 codex(localhost:1455)가 고아로 남았다 — 다시 로그인하면 포트가 막혀 헛돌았다. 윈도우에서는 시간 초과·취소를
+    // 여기서 받아 taskkill /T로 프로세스 나무째 끝낸다(App Server 끝내기와 같은 방법).
+    const ownKill = process.platform === "win32" && (options.timeout > 0 || options.signal);
+    const { timeout: killAfterMs, signal: killSignalSource, ...execOptions } = options;
     const result = await new Promise(resolve => {
+      let child = null, killedByUs = false, timer = null;
+      const killTree = () => { if (killedByUs || !child) return; killedByUs = true; void terminateProcessTreeAndWait(child).catch(() => {}); };
       try {
-        execFile(launch.file, launch.args, { windowsHide: true, ...launch.options, ...options }, (error, stdout, stderr) =>
-          resolve({ error, stdout: String(stdout || ""), stderr: String(stderr || ""), launch }));
-      } catch (error) { resolve({ error, stdout: "", stderr: "", launch }); }
+        if (ownKill && killSignalSource?.aborted) { resolve({ error: Object.assign(new Error("The operation was aborted"), { name: "AbortError", code: "ABORT_ERR" }), stdout: "", stderr: "", launch }); return; }
+        child = execFile(launch.file, launch.args, { windowsHide: true, ...launch.options, ...(ownKill ? execOptions : options) }, (error, stdout, stderr) => {
+          clearTimeout(timer); killSignalSource?.removeEventListener?.("abort", killTree);
+          if (error && killedByUs) error.killed = true;
+          resolve({ error, stdout: String(stdout || ""), stderr: String(stderr || ""), launch });
+        });
+        if (ownKill) {
+          if (killAfterMs > 0) timer = setTimeout(killTree, killAfterMs);
+          killSignalSource?.addEventListener?.("abort", killTree, { once: true });
+        }
+      } catch (error) { clearTimeout(timer); resolve({ error, stdout: "", stderr: "", launch }); }
     });
     const missing = Boolean(result.error) && typeof result.error.code !== "number" && !result.error.killed
       && classifyCodexSpawnError(result.error, result.stderr).code === CODEX_ERROR_CODES.NOT_FOUND;
