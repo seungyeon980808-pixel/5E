@@ -35,5 +35,8 @@ export async function cropPrebuiltPreview(url, rect, thumbnail = false) {
   // toDataURL은 그림 압축을 이 창에서 멈춘 채로 해 목록을 넘길 때마다 스크롤이 끊겼다. toBlob(압축은 따로)로 받아 같은 data: 주소로 돌려준다.
   const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.85));
   const dataUrl = blob ? await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(reader.error); reader.readAsDataURL(blob); }) : canvas.toDataURL('image/webp', 0.85);
-  return { dataUrl, width: canvas.width, height: canvas.height };
+  // 그림을 뽑은 뒤 캔버스 화소 버퍼를 바로 놓는다(크기 0) — 크기는 먼저 적어 둔다.
+  const result = { dataUrl, width: canvas.width, height: canvas.height };
+  canvas.width = 0; canvas.height = 0;
+  return result;
 }

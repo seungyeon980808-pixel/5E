@@ -123,6 +123,12 @@ async function pngBytes(canvas) {
   return new Uint8Array(await blob.arrayBuffer());
 }
 
+// PNG를 뽑은 큰 캔버스는 바로 놓아 준다 — 크기를 0으로 하면 브라우저가 화소 버퍼(가로×세로×4바이트)를 GC를 기다리지 않고 돌려준다.
+// 크기를 못 바꾸는 캔버스(Node 검사용 등)는 그대로 둔다.
+function releaseCanvas(canvas) {
+  try { canvas.width = 0; canvas.height = 0; } catch { }
+}
+
 function copyRenderResult(result) {
   return createRenderResult({ ...result, bytes: result.bytes.slice() });
 }
@@ -320,7 +326,9 @@ export function createPdfRuntime(options = {}) {
     signal?.addEventListener("abort", cancel, { once: true });
     try {
       await task.promise;
-      const result = createRenderResult({ bytes: await pngBytes(canvas), width, height, dpi, source: parsedSource });
+      const bytes = await pngBytes(canvas);
+      releaseCanvas(canvas);
+      const result = createRenderResult({ bytes, width, height, dpi, source: parsedSource });
       if (result.bytes.byteLength <= maxCacheBytes) {
         while (renderCacheBytes + result.bytes.byteLength > maxCacheBytes && renders.size) {
           const oldest = renders.keys().next().value;
@@ -331,6 +339,7 @@ export function createPdfRuntime(options = {}) {
       return result;
     } finally {
       signal?.removeEventListener("abort", cancel); page.cleanup();
+      releaseCanvas(canvas);// 취소·실패로 PNG를 못 뽑은 캔버스도 놓는다(위에서 이미 놓았으면 아무 일 없음)
     }
   }
 

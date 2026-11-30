@@ -77,7 +77,10 @@ export async function makeThumb(src, edge = THUMB_EDGE) {
   try { await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('그림을 읽지 못했습니다.')); img.src = src; }); } catch { return null; }
   const size = thumbSize(img.naturalWidth, img.naturalHeight, edge);
   if (!size) return '';
-  try { const c = document.createElement('canvas'); c.width = size.w; c.height = size.h; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, size.w, size.h); return c.toDataURL('image/png'); } catch { return null; }
+  // 12-01: PNG를 뽑은 뒤 캔버스 화소 버퍼를 바로 놓는다(크기 0).
+  let c = null;
+  try { c = document.createElement('canvas'); c.width = size.w; c.height = size.h; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, size.w, size.h); return c.toDataURL('image/png'); } catch { return null; }
+  finally { if (c) { c.width = 0; c.height = 0; } }
 }
 // 옛 항목(thumb 없음)의 작은 그림을 만들어 둔다. 바뀐 것이 있으면 한 번만 알린다.
 export async function clipEnsureThumbs(list) {
@@ -105,7 +108,8 @@ async function drawToDataUrl(href) {
   const img = new Image(); img.crossOrigin = 'anonymous';
   await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('그림을 읽지 못했습니다.')); img.src = href; });
   const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0);
-  return c.toDataURL('image/png');// 다른 출처 그림이면 SecurityError
+  try { return c.toDataURL('image/png'); }// 다른 출처 그림이면 SecurityError
+  finally { c.width = 0; c.height = 0; }// 원본 크기 캔버스 — PNG를 뽑은 뒤 바로 놓는다
 }
 export async function srcToDataUrl(src, { fetchImpl = globalThis.fetch } = {}) {
   if (typeof src !== 'string' || !src.trim()) throw new Error('클립보드에 넣을 그림이 없습니다.');

@@ -882,7 +882,7 @@ async function rasterizeReference(reference) {
   canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
   canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
   canvas.getContext("2d", { alpha: false }).drawImage(image, 0, 0, canvas.width, canvas.height);
-  const dataUrl = canvas.toDataURL("image/png");
+  let dataUrl; try { dataUrl = canvas.toDataURL("image/png"); } finally { canvas.width = 0; canvas.height = 0; }// PNG를 뽑은 뒤 화소 버퍼를 바로 놓는다
   return { ...reference, dataUrl, src: dataUrl };
 }
 
@@ -4263,7 +4263,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     context.fillStyle = "#ffffff";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(cropImage, x * cropImage.naturalWidth, y * cropImage.naturalHeight, width * cropImage.naturalWidth, height * cropImage.naturalHeight, 0, 0, canvas.width, canvas.height);
-    return { dataUrl: canvas.toDataURL("image/png"), previewOnly: true, source, result: manualResult };
+    let dataUrl; try { dataUrl = canvas.toDataURL("image/png"); } finally { canvas.width = 0; canvas.height = 0; }// PNG를 뽑은 뒤 화소 버퍼를 바로 놓는다
+    return { dataUrl, previewOnly: true, source, result: manualResult };
   };
   const cropCanonicalPage = (session, result, materialized) => {
     const canonicalPage = materialized?.result ?? (["page", "crop"].includes(result.kind) ? result : null);

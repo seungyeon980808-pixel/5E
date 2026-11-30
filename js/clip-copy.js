@@ -140,7 +140,8 @@ export async function renderClipPng({ dataUrl, blob, svg, canvas, widthMm, heigh
   const out = document.createElement('canvas'); out.width = size.width; out.height = size.height;
   const g = out.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, size.width, size.height);
   g.imageSmoothingQuality = 'high'; g.drawImage(source, 0, 0, size.width, size.height);
-  const bytes = writePngDpi(await blobToBytes(await toBlob(out)), size.dpi);
+  // 12-01: PNG를 뽑은 뒤 캔버스 화소 버퍼를 바로 놓는다(크기 0). 받은 canvas(source)는 부른 쪽 것이라 건드리지 않는다.
+  let bytes; try { bytes = writePngDpi(await blobToBytes(await toBlob(out)), size.dpi); } finally { out.width = 0; out.height = 0; }
   return { bytes, width: size.width, height: size.height, dpi: size.dpi, widthMm: size.widthMm, heightMm: size.heightMm };
 }
 const bytesToDataUrl = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return `data:image/png;base64,${btoa(s)}`; };
