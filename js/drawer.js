@@ -7,20 +7,33 @@ export const DRAWER_MIME = 'application/x-5e-drawer';
 export const CLIP_MIME = DRAWER_MIME;
 const DB = 'fivee-drawer', STORE = 'items', LIMIT = 50;
 let dbp = null;
-const db = () => dbp || (dbp = new Promise((resolve, reject) => {
-  const r = indexedDB.open(DB, 1);
-  r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: 'id' });
-  r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
-}));
+// 12-01: 여는 데 실패하면(저장 공간·사생활 보호 모드·막힘) 실패한 약속을 붙들고 있지 않는다 — 다음에 다시 연다.
+// 연결이 닫히거나 다른 판이 구조를 바꾸려 할 때도 놓아 준다.
+function db() {
+  if (dbp) return dbp;
+  let mine = null;
+  const drop = () => { if (dbp === mine) dbp = null; };
+  mine = new Promise((resolve, reject) => {
+    const fail = error => { queueMicrotask(drop); reject(error || new Error('클립보드 저장소를 열지 못했습니다.')); };
+    let r; try { r = indexedDB.open(DB, 1); } catch (error) { fail(error); return; }
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: 'id' });
+    r.onsuccess = () => { const d = r.result; d.onclose = drop; d.onversionchange = () => { drop(); try { d.close(); } catch { } }; resolve(d); };
+    r.onerror = () => fail(r.error);
+  });
+  return (dbp = mine);
+}
+// 거래가 중단되면(저장 공간 초과는 onerror 없이 onabort만 올 수 있다) 끝나지 않는 약속으로 남았다 — onabort에서도 끝낸다.
 const tx = async (mode, fn) => { const d = await db(); return new Promise((resolve, reject) => {
-  const t = d.transaction(STORE, mode), s = t.objectStore(STORE); const out = fn(s);
+  let t; try { t = d.transaction(STORE, mode); } catch (error) { dbp = null; reject(error); return; }// 닫힌 연결 — 다음에 다시 연다
+  const s = t.objectStore(STORE); const out = fn(s);
   t.oncomplete = () => resolve(out?.result ?? out); t.onerror = () => reject(t.error);
+  t.onabort = () => reject(t.error || new DOMException('클립보드 저장이 중단되었습니다.', 'AbortError'));
 }); };
 const listeners = new Set();
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('5e-drawer') : null;
 // Node(검사)에서는 이 채널이 프로세스를 붙잡아 검사가 끝나지 않는다 — 브라우저엔 unref가 없어 그대로.
 try { channel?.unref?.(); } catch {}
-channel?.addEventListener('message', () => listeners.forEach(f => f()));
+channel?.addEventListener('message', () => { forgetLight(); listeners.forEach(f => f()); });
 const changed = () => { listeners.forEach(f => f()); channel?.postMessage('change'); };
 const KINDS = new Set(['img', 'graph', 'eq', 'text', 'obj']);
 // 1.7.3(사용자 11-29 「완전 같은 그림인데 하나는 편집 가능 그림」): 속성은 들어 있는 객체로 정한다.
@@ -118,7 +131,32 @@ export async function srcToDataUrl(src, { fetchImpl = globalThis.fetch } = {}) {
 // (라이브러리 여러 영역 「클립보드에 넣기」는 1번이 맨 앞에 오게 뒤에서부터 넣는다). 넣는 시각을 늘 앞보다 크게 한다.
 let lastClipAt = 0;
 function clipNow() { lastClipAt = Math.max(Date.now(), lastClipAt + 1); return lastClipAt; }
-export async function clipList() { const all = await tx('readonly', s => s.getAll()); return (all || []).map(norm).sort((a, b) => b.at - a.at); }
+// 12-01: 가벼운 목록 — 넣을 때마다 원본 그림까지 든 목록 전체(getAll, 수십~수백 MB)를 두 번 읽던 것을 없앤다.
+// 항목마다 {id, at, pinned, moving, ref, fp(같은 그림 견주기용 지문)}만 기억해 두고, 같은 그림 후보·넘친 항목만 낱개로 읽는다.
+// 다른 창·iframe이 바꾸면(BroadcastChannel) 버리고 다음에 한 번 다시 읽는다. 목록을 읽을 때마다(clipList) 새로 맞춘다.
+let light = null, lightEpoch = 0;
+function forgetLight() { light = null; lightEpoch++; }
+// 지문: 길이 + 앞·뒤 48자 + 고르게 뽑은 48자. 지문이 같을 때만 원본을 읽어 통째로 견준다(달라도 같다고 하지 않는다).
+export function clipFingerprint(key) {
+  if (typeof key !== 'string' || !key) return '';
+  const n = key.length, step = Math.max(1, Math.floor(n / 48)); let mid = '';
+  for (let i = step; i < n; i += step) mid += key[i];
+  return `${n}:${key.slice(0, 48)}:${mid}:${key.slice(-48)}`;
+}
+const lightOf = it => ({ id: it.id, at: +it.at || 0, pinned: !!it.pinned, moving: !!it.moving, ref: typeof it.ref === 'string' ? it.ref : '', fp: clipFingerprint(pictureKey(it)) });
+async function lightList() {
+  if (light) return light;
+  const epoch = lightEpoch, all = await tx('readonly', s => s.getAll());
+  const map = new Map((all || []).filter(Boolean).map(it => [it.id, lightOf(it)]));
+  if (epoch === lightEpoch) light = map;
+  return map;
+}
+const getMany = async ids => ids.length ? (await tx('readonly', s => ids.map(id => s.get(id)))).map(r => norm(r.result)).filter(Boolean) : [];
+export async function clipList() {
+  const epoch = lightEpoch, all = await tx('readonly', s => s.getAll());
+  if (epoch === lightEpoch) light = new Map((all || []).filter(Boolean).map(it => [it.id, lightOf(it)]));
+  return (all || []).map(norm).sort((a, b) => b.at - a.at);
+}
 export async function clipGet(id) { return norm(await tx('readonly', s => s.get(id))); }
 // 1.7.3: 맥·윈도우 클립보드에도 들어 있는 항목(띠의 초록 점) — 마지막으로 5E가 쓰거나 밖에서 받아 온 것 하나.
 const OS_ID_KEY = 'fivee-clip-os-id';
@@ -158,30 +196,48 @@ export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img'
   origin = clipOrigin(origin); if (origin) item.origin = origin;
   // 같은 그림이 이미 있으면 새 카드를 하나 더 만들지 않는다 — 옛 카드를 빼고 새 것을 맨 앞에(고정·맥 클립보드 표시는 이어받음).
   // 옮기는 중(⌘X) 항목은 견주지 않는다.
-  const key = pictureKey(item), before = moving ? [] : (await clipList()).filter(x => !x.moving && key && pictureKey(x) === key);
+  // 12-01: 목록 전체를 읽지 않는다 — 가벼운 목록에서 지문이 같은 것만 낱개로 읽어 통째로 견준다.
+  const key = pictureKey(item), metas = await lightList(), fp = clipFingerprint(key);
+  const before = moving || !key ? [] : (await getMany([...metas.values()].filter(m => !m.moving && m.fp === fp).map(m => m.id)))
+    .filter(x => !x.moving && pictureKey(x) === key).sort((a, b) => b.at - a.at);
   // 고칠 수 있는 카드를 그림 한 장짜리가 밀어내지 않는다 — 고칠 수 있는 옛 카드를 맨 앞으로 올리고 새 카드는 만들지 않는다.
   const keep = !clipItemEditable(item) && before.find(clipItemEditable);
-  if (keep) { const next = { ...keep, at: clipNow() }; if (!next.origin && item.origin) next.origin = item.origin; await tx('readwrite', s => s.put(next)); if (onOS) { try { globalThis.localStorage?.setItem(OS_ID_KEY, next.id); } catch { } } changed(); return next; }
+  if (keep) { const next = { ...keep, at: clipNow() }; if (!next.origin && item.origin) next.origin = item.origin;
+    await tx('readwrite', s => s.put(next)); light?.set(next.id, lightOf(next));
+    if (onOS) { try { globalThis.localStorage?.setItem(OS_ID_KEY, next.id); } catch { } } changed(); return next; }
   if (before.length) { if (before.some(x => x.pinned)) item.pinned = true; if (before.some(x => x.id === clipOsId())) onOS = true;
-    // 새 이름이 「그림」처럼 뭉뚱그린 것이면 앞 카드의 이름(라이브러리 제목 등)을 이어받는다.
     // 같은 그림이면 출처도 이어받는다(새로 넣은 쪽이 출처를 모를 때만).
     if (!item.origin) { const known = before.find(x => x.origin)?.origin; if (known) item.origin = known; }
+    // 새 이름이 「그림」처럼 뭉뚱그린 것이면 앞 카드의 이름(라이브러리 제목 등)을 이어받는다.
     if (/^(그림|5E 객체|한글 그림|클립보드 그림)$/.test(item.name) && before[0].name && !/^(그림|5E 객체)$/.test(before[0].name)) item.name = before[0].name; }
   if (onOS) { try { globalThis.localStorage?.setItem(OS_ID_KEY, item.id); } catch { } }
-  if (before.length) await tx('readwrite', s => before.forEach(x => s.delete(x.id)));
+  // 한 거래로: 같은 그림의 옛 카드 빼기 → 새 카드 넣기 → 고정하지 않은 것이 50개를 넘으면 오래된 것 빼기 → 앞의 「옮기는 중」 풀기.
   // ⌘X는 하나만 「옮기는 중」으로 둔다 — 새로 잘라 내면 앞의 옮기는 중 표시는 보통 항목이 된다(원래 자리는 ⌘Z로 되돌린다).
-  await tx('readwrite', s => s.put(item));
-  const all = await clipList(), extra = all.filter(x => !x.pinned).slice(LIMIT);
-  await tx('readwrite', s => { extra.forEach(x => s.delete(x.id)); if (moving) all.filter(x => x.moving && x.id !== item.id).forEach(x => s.put({ ...x, moving: false })); });
+  const gone = new Set(before.map(x => x.id)), mine = lightOf(item);
+  const rest = [...metas.values()].filter(m => !gone.has(m.id) && m.id !== item.id);
+  const extra = [mine, ...rest].filter(m => !m.pinned).sort((a, b) => b.at - a.at).slice(LIMIT).map(m => m.id);
+  const settle = moving ? rest.filter(m => m.moving).map(m => m.id) : [];
+  const removed = [], settled = [];
+  await tx('readwrite', s => {
+    gone.forEach(id => s.delete(id));
+    s.put(item);
+    // 가벼운 목록이 낡았을 수 있다(다른 창이 방금 고정) — 지우기 전에 그 항목만 다시 읽어 확인한다.
+    extra.forEach(id => { const r = s.get(id); r.onsuccess = () => { if (!r.result) removed.push(id); else if (!r.result.pinned) { s.delete(id); removed.push(id); } }; });
+    settle.forEach(id => { const r = s.get(id); r.onsuccess = () => { if (r.result?.moving) { s.put({ ...r.result, moving: false }); settled.push(id); } }; });
+  });
+  if (light === metas) { gone.forEach(id => metas.delete(id)); removed.forEach(id => metas.delete(id));
+    settle.forEach(id => { const m = metas.get(id); if (m) m.moving = false; });
+    extra.filter(id => !removed.includes(id)).forEach(id => { const m = metas.get(id); if (m) m.pinned = true; });
+    metas.set(item.id, mine); }
   changed(); return item;
 }
-export async function clipRemove(id) { await tx('readwrite', s => s.delete(id)); changed(); }
-export async function clipRemoveMany(ids) { await tx('readwrite', s => ids.forEach(id => s.delete(id))); changed(); }
-export async function clipPin(id, on) { const it = await clipGet(id); if (!it) return; await tx('readwrite', s => s.put({ ...it, pinned: on == null ? !it.pinned : !!on })); changed(); }
+export async function clipRemove(id) { await tx('readwrite', s => s.delete(id)); light?.delete(id); changed(); }
+export async function clipRemoveMany(ids) { await tx('readwrite', s => ids.forEach(id => s.delete(id))); ids.forEach(id => light?.delete(id)); changed(); }
+export async function clipPin(id, on) { const it = await clipGet(id); if (!it) return; const next = { ...it, pinned: on == null ? !it.pinned : !!on }; await tx('readwrite', s => s.put(next)); light?.set(id, lightOf(next)); changed(); }
 // 넣은 뒤 부른다: 잘라 낸(옮기는 중) 항목이면 클립보드에서 뺀다.
 export async function clipConsume(id) { const it = await clipGet(id); if (it?.moving) await clipRemove(id); }
 // ⌘X로 잘라 낸 5E 객체를 ⌘V로 붙였을 때: 같은 복사 표(ref)의 옮기는 중 항목을 뺀다.
-export async function clipConsumeRef(ref) { if (!ref) return; const it = (await clipList()).find(x => x.ref === ref && x.moving); if (it) await clipRemove(it.id); }
+export async function clipConsumeRef(ref) { if (!ref) return; const it = [...(await lightList()).values()].sort((a, b) => b.at - a.at).find(x => x.ref === ref && x.moving); if (it) await clipRemove(it.id); }
 export function onClipChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 export const isClipDrag = dt => !!dt && [...(dt.types || [])].includes(CLIP_MIME);
 export async function clipFromDrop(dt) { const id = dt?.getData(CLIP_MIME); return id ? clipGet(id) : null; }
