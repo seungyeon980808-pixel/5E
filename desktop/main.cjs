@@ -1298,6 +1298,20 @@ function validatedSceneOutputSchema(value, purpose) {
   if (Buffer.byteLength(encoded, "utf8") > 200000) throw new TypeError("outputSchema 크기가 200KB를 초과합니다.");
   return JSON.parse(encoded);
 }
+// 5E가 만든 이어 쓰는 대화 ID(도구 없이 시작한 것) — 앱을 다시 켜도 이어 쓰도록 사용자 데이터 폴더에 적어 둔다(최근 500개).
+let ownedChatThreadIds = null;
+function ownedChatThreadsFile() { return path.join(app.getPath("userData"), "5e-chat-threads.json"); }
+function ownedChatThreads() {
+  if (ownedChatThreadIds) return ownedChatThreadIds;
+  try { const list = JSON.parse(fs.readFileSync(ownedChatThreadsFile(), "utf8")); ownedChatThreadIds = new Set(Array.isArray(list) ? list.filter(id => typeof id === "string" && id.length < 200).slice(-500) : []); }
+  catch { ownedChatThreadIds = new Set(); }
+  return ownedChatThreadIds;
+}
+function rememberChatThread(id) {
+  const owned = ownedChatThreads(); owned.delete(id); owned.add(id);
+  const list = [...owned].slice(-500); ownedChatThreadIds = new Set(list);
+  void fs.promises.writeFile(ownedChatThreadsFile(), JSON.stringify(list)).catch(() => {});
+}
 async function sendWorkspaceTurn(payload, owner) {
   let threadId = workspaceConversations.get(owner.scope) || null;
   const turnId = owner.turnId;
@@ -1336,7 +1350,11 @@ async function sendWorkspaceTurn(payload, owner) {
     }));
     requestThreadId = started?.thread?.id || null;
   } else {
-    if (plan.resumeConversationId && plan.resumeConversationId !== threadId) {
+    // 1.7.3 보안 점검: 렌더러가 준 아무 대화 ID나 이어 썼다(같은 컴퓨터의 다른 Codex 작업 대화도). 5E가 도구 없이 만든 대화만 잇는다.
+    // 이 목록 밖(이 수정 전에 만든 대화 포함)은 새 대화로 시작한다.
+    if (plan.resumeConversationId && plan.resumeConversationId !== threadId && !ownedChatThreads().has(plan.resumeConversationId)) {
+      appendAiTurnLog({ event: "resume-skipped", reason: "not-owned" });
+    } else if (plan.resumeConversationId && plan.resumeConversationId !== threadId) {
       try {
         const resumed = await rpc("thread/resume", { threadId: plan.resumeConversationId, approvalPolicy: "never", sandbox: "read-only" });
         threadId = resumed?.thread?.id || plan.resumeConversationId;
@@ -1345,6 +1363,7 @@ async function sendWorkspaceTurn(payload, owner) {
     if (!threadId) {
       const started = await rpc("thread/start", buildChatThreadStartParams({ model, serviceTier, cwd: app.getPath("userData") }));
       threadId = started?.thread?.id || null;
+      if (threadId) rememberChatThread(threadId);
     }
     requestThreadId = threadId;
   }
@@ -2375,7 +2394,7 @@ app.on("web-contents-created", (_event, contents) => {
 });
 app.whenReady().then(() => {
   if (!singleInstance) return;
-  try { const { session } = require("electron"); lockDownSessionPermissions(session.defaultSession); lockDownSessionPermissions(session.fromPartition("persist:5e-exam-workspace")); } catch (error) { console.error("permission lockdown failed", error); }
+  try { const { session } = require("electron"); if (session) { lockDownSessionPermissions(session.defaultSession); lockDownSessionPermissions(session.fromPartition("persist:5e-exam-workspace")); } } catch (error) { console.error("permission lockdown failed", error); }
   installAppMenu();
   if (process.platform === "darwin" && app.dock) app.dock.setIcon(APP_ICON_PATH);
   createWindow();
