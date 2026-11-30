@@ -8911,11 +8911,31 @@ ${chatText}` : ''}`;
       if (sourceReadCurrent(owner)) setStatus(`클립보드 이미지를 읽지 못했습니다: ${error.message}`, 'error', error);
     }
   };
+  // 1.7.3(11-30 사용자 「심각한 문제」): ⌘V는 원본이 빈 칸(「작업할 이미지를 넣으세요」) 위에서만 그림을 받는다.
+  // 전에는 창 안 어디서 눌러도 새 작업이 생겨, 모르는 사이 작업이 쌓였다. 다른 곳에서는 넣지 않고 안내만.
+  let pastePointer = null;
+  document.addEventListener('pointermove', event => { pastePointer = [event.clientX, event.clientY]; }, { capture: true, passive: true, signal: lifecycle.signal });
+  const emptySourcePasteTarget = () => {
+    if (panel.hidden || !pastePointer) return false;
+    const empty = panel.querySelector('.ai-original-pane [data-ai-reference-empty]');
+    if (!empty || empty.hidden || !(empty.getBoundingClientRect().width > 0)) return false;
+    const r = panel.querySelector('.ai-original-pane')?.getBoundingClientRect();
+    return !!r && pastePointer[0] >= r.left && pastePointer[0] <= r.right && pastePointer[1] >= r.top && pastePointer[1] <= r.bottom;
+  };
+  window.fiveEAiPasteTarget = emptySourcePasteTarget;
   document.addEventListener("paste", (event) => {
     if (panel.hidden || document.querySelector(".modal-overlay:not([hidden]) .modal-objectify")) return;
     const canReadSystemClipboard = typeof navigator.clipboard?.read === 'function'
       || typeof desktop?.readClipboardImage === 'function';
     if (!shouldHandleAiImagePaste(event, canReadSystemClipboard)) return;
+    // 검사용: window.fiveEAiPasteTargetOverride가 있으면 그 판단을 쓴다(붙여넣기 읽기의 순서·실패 처리 검사가 작업이 있는 화면에서 붙인다).
+    const pasteOk = typeof window.fiveEAiPasteTargetOverride === 'function' ? window.fiveEAiPasteTargetOverride() : emptySourcePasteTarget();
+    if (!pasteOk) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setStatus(`그림은 원본이 빈 칸 위에서 ${aiKey('⌘V')}로 넣으세요. 다른 그림은 왼쪽 「이미지 추가」로 더합니다.`);
+      return;
+    }
     event.preventDefault();
     event.stopImmediatePropagation();
     void pasteClipboardImage(event);

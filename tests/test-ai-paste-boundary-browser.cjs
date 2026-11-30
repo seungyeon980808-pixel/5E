@@ -41,7 +41,8 @@ const paint = page => page.evaluate(() => new Promise(resolve => requestAnimatio
 const status = page => page.evaluate(() => ({ owner: __pasteOwner.querySelector('[data-ai-status]').textContent,
   active: document.querySelector('#ai-image-panel [data-ai-status]').textContent }));
 async function settled(page) {
-  await page.evaluate(() => { window.__pasteOwner = document.querySelector('#ai-image-panel'); return __task2Manager.checkpointForClose(); });
+  // 1.7.3(11-30): 실제 앱은 원본이 빈 칸 위에서만 ⌘V를 받는다. 이 검사들은 읽기 순서·실패 처리를 보므로 받는 자리 판단만 열어 둔다.
+  await page.evaluate(() => { window.fiveEAiPasteTargetOverride = () => true; window.__pasteOwner = document.querySelector('#ai-image-panel'); return __task2Manager.checkpointForClose(); });
 }
 async function stored(page) {
   return page.evaluate(() => new Promise((resolve, reject) => {
@@ -160,3 +161,22 @@ for (const newer of ['paste', 'file']) {
     assert.deepEqual(errors, []); assert.equal(await page.evaluate(() => __task2.sends.length), 0);
   });
 }
+
+// 1.7.3(11-30 사용자 「심각한 문제」): ⌘V는 원본이 빈 칸(「작업할 이미지를 넣으세요」) 위에서만 받는다.
+// 원본이 있는 화면에서는 마우스가 원본 칸 위에 있어도 새 작업을 만들지 않고 안내만 한다.
+test('paste: outside an empty source pane, ⌘V adds no task and explains where to paste', { timeout: 90000 }, async t => {
+  const dir = path.join(evidence, 'empty-pane-only'); fs.mkdirSync(dir, { recursive: true });
+  const { page, errors } = await fixture(t, 1, dir, {});
+  await page.evaluate(() => { window.__pasteOwner = document.querySelector('#ai-image-panel'); return __task2Manager.checkpointForClose(); });
+  const tabs = () => page.locator('#ai-image-panel .ai-task-tab-select').count();
+  const before = await tabs();
+  for (const where of ['.ai-original-pane', '.ai-conversation, .ai-side-content, [data-ai-status]']) {
+    const box = await page.locator(`#ai-image-panel ${where}`).first().boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await paste(page, '아무데나.png'); await paint(page); await page.waitForTimeout(300);
+    assert.equal(await tabs(), before, `${where}: no new task`);
+    assert.match((await status(page)).owner, /원본이 빈 칸 위에서/, `${where}: tells where to paste`);
+  }
+  assert.equal(await page.evaluate(() => window.fiveEAiPasteTarget()), false);
+  assert.deepEqual(errors, []);
+});

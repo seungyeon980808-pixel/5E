@@ -353,6 +353,7 @@ async function storedTabs(page) {
       await inputFlows.page.observeGraphSignal(() => document.querySelectorAll('#ai-image-panel .ai-task-tab-select').length === 2, undefined, undefined, async () => { await inputFlows.page.evaluate(() => {
         const binary = atob(window.__graphWorkbench.source.split(',')[1]);
         const bytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
+        window.fiveEAiPasteTargetOverride = () => true; // 1.7.3: 실제로는 원본이 빈 칸 위에서만 받는다 — 여기서는 붙인 그림이 작업이 되는지만 본다
         const data = new DataTransfer(); data.items.add(new File([bytes], 'paste-physics.png', {type:'image/png'}));
         document.querySelector('#ai-image-panel').dispatchEvent(new ClipboardEvent('paste', {bubbles:true,cancelable:true,clipboardData:data}));
       }); });

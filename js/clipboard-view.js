@@ -346,6 +346,8 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     const front = items[0]; if (!front || front.id === clipOsId()) return false;
     const c = typeof context === 'function' ? context() : context;
     if (c === 'library') return false;
+    // AI 창: ⌘V는 원본이 빈 칸 위에서만(ai-panel.js가 판단·안내) — 거기가 아니면 맨 앞 카드를 넣지 않는다.
+    if (c === 'ai' && typeof win.fiveEAiPasteTarget === 'function' && !win.fiveEAiPasteTarget()) return false;
     ctx = c; const h = host(); if (!h) return false;
     event.preventDefault(); event.stopImmediatePropagation();
     void (async () => {
