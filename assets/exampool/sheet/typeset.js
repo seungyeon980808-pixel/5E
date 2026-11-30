@@ -68,7 +68,7 @@ export function createTypesetter({host,status,paper,columns,save,download,onSave
     // 빈 칸(회색 「자료」·「발문」 자리)이 있으면 저장하지 않는다 — 채우면 그때 자동 저장.
     if(skeletonKey(q)){message('비어 있는 칸이 있어 조판은 채운 뒤 자동 저장됩니다.');return;}
     if(bridge&&[...bridge.editor.element.contentDocument.querySelectorAll('.modal-overlay')].some(n=>n.getClientRects().length))return scheduleAuto(3000);
-    try{const s=await snapshot();if(!s){if(++autoTries<3)scheduleAuto(800);return;}autoTries=0;await onSave(s,q.id);dirty=false;userDirty=false;patchDirty=false;message('자동 저장됨');}
+    try{const s=await snapshot();if(!s){if(++autoTries<3)scheduleAuto(800);return;}autoTries=0;const id=q.id;await onSave(s,id);if(settleSaved(s,id))message('자동 저장됨');}
     catch(e){autoTries=0;message(`조판을 자동 저장하지 못했습니다: ${e.message}`,true);}
   }
   let settings=null,gaps=null,lockedFor='',lineFitTimer=0,lineFitting=false;
@@ -381,7 +381,18 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
     placer?.setModel({question:q,owners});scheduleFit();
     return true;
   }
-  async function snapshot(){
+  // 저장할 모습 뜨기(snapshot)는 시트 글 바로 넣기(patchFrom)와 같은 줄(updating)에서 차례로 돈다(12-01 점검 4).
+  // 뜨는 도중(다시 열어 검수하는 await 사이)에 카드 입력이 한글 창 글·q·baselineText·fingerprint를 바꾸면, 옛 바이트를 새 지문으로 저장하거나
+  // 「내용이 달라졌습니다」로 실패하거나, 옛 바이트를 한글 창에 다시 읽혀(최종 저장 모양으로 갱신) 방금 친 글이 옛 글로 되돌아갔다.
+  function snapshot(){const run=updating.then(snapshotNow);updating=run.catch(()=>{});return run;}
+  // 저장이 끝난 뒤: 저장하는 사이(onSave await)에 시트 글이 바로 들어와 지문이 달라졌으면 「저장됨」으로 치지 않고 다시 저장되게 둔다.
+  // 예전에는 그대로 dirty를 꺼서 저장본이 옛 글 기준으로 남았다(다른 문항에 갔다 오면 「내용이 다름」으로 새로 조판 → 서식 조정 사라짐, H14와 같은 결과).
+  function settleSaved(s,id){
+    if(q?.id!==id)return true;
+    if(s.fingerprint===fingerprint){dirty=false;userDirty=false;patchDirty=false;return true;}
+    dirty=true;if(!userDirty)patchDirty=true;scheduleAuto(300);return false;
+  }
+  async function snapshotNow(){
     if(!bridge||!q||loading||!ready)throw Error('조판이 준비된 뒤 다시 시도하세요.');
     if(skeletonKey(q)){const keys=skeletonKey(q).split('|'),count=k=>keys.filter(x=>x===k||x.startsWith(k+':')).length,names=[['ask','발문'],['block','글'],['figure','그림']].filter(([k])=>count(k)).map(([k,n])=>`${n} ${count(k)}곳`).join(', ');
       throw Error(`비어 있는 칸(${names})은 틀로만 보여 주므로 조판을 저장하지 않습니다. 채우거나 구성에서 지운 뒤 저장하세요.`);}
@@ -411,12 +422,15 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
     // 바로 넣기(H14)로만 켜진 저장은 모양 확인이 필요하면 조용히 넘긴다 — 오타 하나 고쳤다고 문항 전환이 막히지 않게.
     // 11-03: 처음 열 때의 자동 저장도 같다(사람이 한글 창에서 고친 것이 아님). 검사(수식·글자 겹침 등)에 걸리면 저장하지 않고 넘어가며,
     // 경고는 문항 탭의 「!」로 남긴다. 예전에는 실패 → 원래 문항으로 되돌려 다시 그림 → 또 저장 시도가 끝없이 되풀이돼 화면이 멈췄다.
-    let s;try{s=await snapshot();}catch(e){if(userDirty)throw e;skipped={id:q.id,message:e.message};dirty=false;patchDirty=false;return;}
-    if(!s){if(!userDirty){dirty=false;patchDirty=false;return;}throw Error('저장될 모양으로 갱신했습니다 · 잠시 뒤 자동 저장됩니다.');}
-    await onSave(s,q.id);dirty=false;userDirty=false;patchDirty=false;
+    // 저장하는 사이 시트 글이 또 들어왔으면(settleSaved가 거짓) 그 글까지 담아 한 번 더 저장한다(많아야 세 번).
+    for(let round=0;round<3;round++){
+      let s;try{s=await snapshot();}catch(e){if(userDirty)throw e;skipped={id:q.id,message:e.message};dirty=false;patchDirty=false;return;}
+      if(!s){if(!userDirty){dirty=false;patchDirty=false;return;}throw Error('저장될 모양으로 갱신했습니다 · 잠시 뒤 자동 저장됩니다.');}
+      const id=q.id;await onSave(s,id);if(settleSaved(s,id))return;
+    }
   }
-  save.onclick=async()=>{save.disabled=true;try{const s=await snapshot();if(!s)return;await onSave(s,q.id);dirty=false;userDirty=false;patchDirty=false;message('조판 저장됨 · HWPX 재열기 후 모양 검수 완료');}catch(e){message(e.message,true);}finally{save.disabled=!ready;}};
-  download.onclick=async()=>{download.disabled=true;try{const s=await snapshot();if(!s)return;await onSave(s,q.id);dirty=false;userDirty=false;patchDirty=false;const saved=await saveOut(fromBase64(s.bytes),`${q.managementId||q.number}번 문항.hwpx`,'application/vnd.hancom.hwpx',{open:true});message(saved.desktop?savedText(saved,'편집 가능한 HWPX'):'편집 가능한 HWPX를 내려받았습니다.');}catch(e){message(e.message,true);}finally{download.disabled=!ready;}};
+  save.onclick=async()=>{save.disabled=true;try{const s=await snapshot();if(!s)return;const id=q.id;await onSave(s,id);settleSaved(s,id);message('조판 저장됨 · HWPX 재열기 후 모양 검수 완료');}catch(e){message(e.message,true);}finally{save.disabled=!ready;}};
+  download.onclick=async()=>{download.disabled=true;try{const s=await snapshot();if(!s)return;const id=q.id;await onSave(s,id);settleSaved(s,id);const saved=await saveOut(fromBase64(s.bytes),`${q.managementId||q.number}번 문항.hwpx`,'application/vnd.hancom.hwpx',{open:true});message(saved.desktop?savedText(saved,'편집 가능한 HWPX'):'편집 가능한 HWPX를 내려받았습니다.');}catch(e){message(e.message,true);}finally{download.disabled=!ready;}};
   const changeProfile=async()=>{
     if(!bridge||loading||!ready)return;loading=true;save.disabled=true;download.disabled=true;paper.disabled=true;columns.disabled=true;guide.hidden=true;
     try{const next=profile(),bytes=resizeQuestionDocument(document(),next,XLSX.CFB),cursor=bridge.input.getCursorPosition();
