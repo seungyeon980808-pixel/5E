@@ -161,6 +161,36 @@ export function createPdfRuntime(options = {}) {
     return pdfjsPromise;
   }
 
+  // 12-01: pdf.js 일꾼(Worker) 하나를 열려 있는 문서들이 함께 쓴다 — 전에는 문서마다 일꾼을 새로 띄웠다(문서 4개 = 일꾼 4개, 띄울 때마다 일꾼 코드를 다시 읽음).
+  // getDocument에 worker를 건네면 pdf.js는 그 일꾼을 문서와 함께 없애지 않는다. 쓰는 문서가 하나도 없게 되면(모두 닫힘·캐시 비우기) 여기서 없앤다.
+  // PDFWorker를 만들 수 없으면(옛 pdf.js 등) 예전처럼 문서마다 pdf.js가 알아서 띄운다.
+  let sharedWorker = null, sharedWorkerUsers = 0;
+  const taskWorkers = new WeakMap();
+  function loadingTask(module, params) {
+    let worker = null;
+    try {
+      if (typeof module.PDFWorker === "function") {
+        if (!sharedWorker || sharedWorker.destroyed) { sharedWorker = new module.PDFWorker(); sharedWorkerUsers = 0; }
+        worker = sharedWorker;
+      }
+    } catch { worker = null; }
+    let task;
+    try { task = module.getDocument(worker ? { ...params, worker } : params); }
+    catch (error) { if (worker && sharedWorkerUsers === 0 && sharedWorker === worker) { sharedWorker = null; try { worker.destroy(); } catch { } } throw error; }
+    if (worker) { sharedWorkerUsers += 1; taskWorkers.set(task, worker); }
+    return task;
+  }
+  async function destroyTask(task) {
+    try { await task.destroy(); }
+    finally {
+      const worker = taskWorkers.get(task);
+      if (worker) {
+        taskWorkers.delete(task);
+        if (sharedWorker === worker && (sharedWorkerUsers -= 1) <= 0) { sharedWorker = null; sharedWorkerUsers = 0; try { worker.destroy(); } catch { } }
+      }
+    }
+  }
+
   function getOpened(documentId) {
     const value = opened.get(documentId);
     if (!value) throw new RangeError(`PDF document is not open: ${documentId}`);
@@ -180,7 +210,7 @@ export function createPdfRuntime(options = {}) {
     const value = opened.get(documentId);
     if (!value) return false;
     opened.delete(documentId); removeCachedDocument(documentId);
-    await value.task.destroy();
+    await destroyTask(value.task);
     return true;
   }
 
@@ -190,14 +220,14 @@ export function createPdfRuntime(options = {}) {
     const generation = (generations.get(input.id) ?? 0) + 1;
     generations.set(input.id, generation);
     const module = await pdfjs();
-    const task = module.getDocument({
+    const task = loadingTask(module, {
       ...(input.data === undefined ? { url: input.url } : { data: inputBytes(input.data) }),
       cMapUrl: options.cMapUrl ?? resourceDirectory("../../vendor/pdfjs/cmaps/"), cMapPacked: true,
       standardFontDataUrl: options.standardFontDataUrl ?? resourceDirectory("../../vendor/pdfjs/standard_fonts/"),
       wasmUrl: options.wasmUrl ?? resourceDirectory("../../vendor/pdfjs/wasm/"),
       isEvalSupported: false, useWorkerFetch: false,
     });
-    const abort = () => task.destroy();
+    const abort = () => void destroyTask(task).catch(() => {});
     let previous;
     input.signal?.addEventListener("abort", abort, { once: true });
     try {
@@ -228,7 +258,7 @@ export function createPdfRuntime(options = {}) {
       if (generations.get(record.id) !== generation) throw new DOMException("PDF open was superseded", "AbortError");
       opened.set(record.id, { pdf, record, task });
       removeCachedDocument(record.id);
-      if (previous && previous.task !== task) await previous.task.destroy();
+      if (previous && previous.task !== task) await destroyTask(previous.task);
       while (opened.size > maxOpenDocuments) await closeDocument(opened.keys().next().value);
       return record;
     } catch (error) {
@@ -237,7 +267,7 @@ export function createPdfRuntime(options = {}) {
         opened.delete(input.id);
         if (previous) opened.set(input.id, previous);
       }
-      await task.destroy();
+      await destroyTask(task);
       throw error;
     } finally {
       input.signal?.removeEventListener("abort", abort);
@@ -251,14 +281,14 @@ export function createPdfRuntime(options = {}) {
     const generation = (generations.get(input.id) ?? 0) + 1;
     generations.set(input.id, generation);
     const module = await pdfjs();
-    const task = module.getDocument({
+    const task = loadingTask(module, {
       ...(input.data === undefined ? { url: input.url } : { data: inputBytes(input.data) }),
       cMapUrl: options.cMapUrl ?? resourceDirectory("../../vendor/pdfjs/cmaps/"), cMapPacked: true,
       standardFontDataUrl: options.standardFontDataUrl ?? resourceDirectory("../../vendor/pdfjs/standard_fonts/"),
       wasmUrl: options.wasmUrl ?? resourceDirectory("../../vendor/pdfjs/wasm/"),
       isEvalSupported: false, useWorkerFetch: false,
     });
-    const abort = () => task.destroy();
+    const abort = () => void destroyTask(task).catch(() => {});
     input.signal?.addEventListener("abort", abort, { once: true });
     try {
       const pdf = await task.promise;
@@ -267,11 +297,11 @@ export function createPdfRuntime(options = {}) {
       const previous = opened.get(record.id);
       opened.set(record.id, { pdf, record, task });
       removeCachedDocument(record.id);
-      if (previous) await previous.task.destroy();
+      if (previous) await destroyTask(previous.task);
       while (opened.size > maxOpenDocuments) await closeDocument(opened.keys().next().value);
       return record;
     } catch (error) {
-      await task.destroy();
+      await destroyTask(task);
       throw error;
     } finally {
       input.signal?.removeEventListener("abort", abort);
@@ -303,6 +333,8 @@ export function createPdfRuntime(options = {}) {
     if (signal?.aborted) throw signal.reason ?? new DOMException("Aborted", "AbortError");
     const { pdf } = getOpened(parsedSource.documentId);
     const page = await pdf.getPage(parsedSource.pageNumber);
+    // 12-01: 쪽을 받아 오는 사이에 취소됐으면 그리지 않는다 — 전에는 취소된 렌더도 캔버스를 만들고 그리기를 시작했다.
+    if (signal?.aborted) { page.cleanup(); throw signal.reason ?? new DOMException("Aborted", "AbortError"); }
     const [x, y, widthRatio, heightRatio] = parsedSource.rect;
     if (Number.isFinite(targetPixelWidth) && targetPixelWidth > 0) {
       const base = page.getViewport({ scale: 1 });
