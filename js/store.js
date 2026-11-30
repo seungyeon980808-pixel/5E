@@ -31,7 +31,20 @@ export function createStore(initialState) {
     if (nextPageId !== activePageId || nextPages !== pages || nextActivePage !== activePage) {
       pageContextRevision += 1;
     }
-    subscribers.forEach((fn) => fn(state, change));
+    // 구독자 하나가 던져도(깨진 객체 하나를 그리다 실패 등) 나머지 구독자 — 자동 저장 포함 — 는 끝까지 돈다.
+    // 오류는 삼키지 않는다: 모두 console.error로 남기고, 다 돈 뒤 첫 오류를 다시 던진다
+    // (불러오기는 이 오류를 받아 이전 문서로 되돌린다 — project-io.js applyLoaded).
+    let failed = false;
+    let firstError;
+    subscribers.forEach((fn) => {
+      try {
+        fn(state, change);
+      } catch (error) {
+        console.error("[store] 구독자 오류:", error);
+        if (!failed) { failed = true; firstError = error; }
+      }
+    });
+    if (failed) throw firstError;
   }
 
   /* ----- get: read-only access to current state ----- */
