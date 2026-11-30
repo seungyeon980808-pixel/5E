@@ -436,6 +436,9 @@ export function createLocalImageEraseController({ panel, getTarget, isBusy, isSa
     const source = existing?.data || image?.src || data;
     if (destroyed || item !== getTarget() || item.data !== data || getDraft(item) !== existing || pending || isBusy()) return false;
     if (!image?.naturalWidth || !image?.naturalHeight) return false;
+    // 1.7.3 밤샘 점검: 확대 편집기 「적용」은 닫으면서 같은 글자를 한 번 더 적용한다 — 바뀐 것 없는 라벨 계획은 되돌리기 단계를
+    // 만들지 않는다(⌘Z를 한 번 눌러도 아무것도 안 바뀌고 두 번 눌러야 돌아가던 것).
+    if (existing?.labelPlan && JSON.stringify(existing.labelPlan) === JSON.stringify(labelPlan)) return true;
     const history = historyFor(item, true);
     history.past.push(existing || null); if (history.past.length > 30) history.past.shift(); history.future = [];
     drafts.set(item.id, { ...existing, baseData: data, data: source, width: image.naturalWidth, height: image.naturalHeight,
