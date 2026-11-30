@@ -407,22 +407,18 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 #ai-image-panel .ai-conversation-caption:has(> .ai-result-modes:not([hidden])) > .ai-create-newchat { order: 1; margin-left: 0; }
 #ai-image-panel .ai-conversation-caption > .ai-result-modes { order: 2; margin-left: auto; }
 #ai-image-panel.ai-panel-heads .ai-conversation-caption:has(> .ai-result-modes:not([hidden])) > .panel-visibility-toggle { order: 3; margin-left: 4px; }
-/* 1.7.3 시안 13 안 6(11-30 승인): 「AI와 대화 · 직접 편집」은 상자 없는 큰 글자 탭 — 고른 쪽 흰 글씨 + 아래 작은 파란 점, 아닌 쪽 흐린 글씨.
-   머리줄 왼쪽에 두고 「새 대화」·접기 단추는 오른쪽. 공용 「고름」 모양(은은한 면 + 1px 선)은 여기서 덮는다(키보드 초점 선은 남김). */
+/* 1.7.3(11-30 사용자 「변환 | 생성 같은 단추로 — 확실하게 모드라는 느낌」): 「AI와 대화 · 직접 편집」은 머리줄 「변환 | 생성」과 같은 모양.
+   머리줄 왼쪽에 두고 「새 대화」·접기 단추는 오른쪽. 공용 「고름」 모양(은은한 면 + 1px 선)은 덮고 키보드 초점 선은 남김. */
 #ai-image-panel#ai-image-panel .ai-conversation-caption:has(> .ai-result-modes:not([hidden])) { min-height: 48px; }
-#ai-image-panel#ai-image-panel .ai-conversation-caption > .ai-result-modes { --seg-off: #5c6672; --seg-hover: #b4bcc6; --seg-on: #f0f3f6; --seg-dot: #7fa8e0;
-  order: 0; margin: 0 auto 0 0; padding: 0; gap: 18px; align-items: center; border: 0 !important; border-radius: 0; background: transparent !important; }
-:root[data-theme="light"] #ai-image-panel#ai-image-panel .ai-conversation-caption > .ai-result-modes { --seg-off: #8a94a0; --seg-hover: #3d4650; --seg-on: #161b22; --seg-dot: #3b6fb6; }
-#ai-image-panel#ai-image-panel .ai-result-modes button { position: relative; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important;
-  font-size: 16.5px; font-weight: 600 !important; letter-spacing: -.2px; color: var(--seg-off) !important; }
+#ai-image-panel#ai-image-panel .ai-conversation-caption > .ai-result-modes { order: 0; margin: 0 auto 0 0; height: 30px; box-sizing: border-box; padding: 3px; gap: 2px; align-items: stretch;
+  border: 1px solid var(--border) !important; border-radius: 8px; background: var(--bg-input) !important; }
+#ai-image-panel#ai-image-panel .ai-result-modes button { height: 100%; padding: 0 14px !important; border: 0 !important; border-radius: 6px !important; box-shadow: none !important;
+  font-size: 13.5px; font-weight: 400 !important; background: transparent !important; color: var(--text-secondary) !important; }
 #ai-image-panel#ai-image-panel .ai-result-modes button:not(:focus-visible) { outline: 0 !important; }
-#ai-image-panel#ai-image-panel .ai-result-modes button:hover:not([aria-pressed="true"]):not(:disabled) { color: var(--seg-hover) !important; }
-#ai-image-panel#ai-image-panel .ai-result-modes button[aria-pressed="true"] { color: var(--seg-on) !important; }
-#ai-image-panel#ai-image-panel .ai-result-modes button[aria-pressed="true"]::before { content: ""; position: absolute; left: 50%; bottom: -9px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--seg-dot); }
+#ai-image-panel#ai-image-panel .ai-result-modes button:hover:not([aria-pressed="true"]):not(:disabled) { color: var(--text-primary) !important; }
+#ai-image-panel#ai-image-panel .ai-result-modes button[aria-pressed="true"] { background: var(--bg-panel-hover) !important; color: var(--text-primary) !important; font-weight: 600 !important; }
 #ai-image-panel#ai-image-panel .ai-conversation-caption:has(> .ai-result-modes:not([hidden])) > .ai-create-newchat { order: 2; margin-left: auto; }
 #ai-image-panel#ai-image-panel .ai-conversation-caption:has(> .ai-result-modes:not([hidden])) > .panel-visibility-toggle { order: 3; }
-/* 고치던 것이 남아 있다는 점(직접 편집 글자 오른쪽 위)은 상자가 없어졌으니 글자 바깥 위로 */
-#ai-image-panel#ai-image-panel[data-ai-edit-draft="true"] .ai-result-modes [data-result-mode="manual"]::after { top: -1px; right: -8px; }
 /* 11-26 시안 S3(승인): 결과 아래 내보내기 4개 사이 구분선(테두리 대신 그린 선, 숨은 단추가 끼어도 이어짐) */
 #ai-image-panel .ai-create-result-footer .ai-output-actions > button:not([hidden]) + button:not([hidden]) { border-inline-start: 0; }
 #ai-image-panel .ai-create-result-footer .ai-output-actions > button { position: relative; }
