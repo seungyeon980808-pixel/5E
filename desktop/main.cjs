@@ -58,7 +58,18 @@ function isDesktopResource(relative, allowEntry) {
   return DESKTOP_RESOURCE_DIRECTORIES.has(parts[0]) || DESKTOP_RESOURCE_FILES.has(portable)
     || (allowEntry && (portable === 'index.html' || portable === 'desktop/splash.html'));
 }
+// 1.7.3 성능 점검(윈도우): 앱 파일 요청마다(시작 때 js만 300여 개) realpathSync 2번 + statSync를 메인에서 했다 —
+// 같은 요청 경로의 결과를 기억한다(앱 파일은 실행 중 바뀌지 않음, 안 되는 경로는 기억하지 않음).
+const desktopEntryCache = new Map();
 function resolveDesktopEntryResource(requestUrl, root = path.join(__dirname, '..')) {
+  const cacheKey = `${root}\u0000${/^file:\/\/[^/]*([^?#]*)/.exec(String(requestUrl))?.[1] || ''}`;
+  const cached = desktopEntryCache.get(cacheKey);
+  if (cached) return cached;
+  const file = resolveDesktopEntryResourceUncached(requestUrl, root);
+  if (file) { if (desktopEntryCache.size > 4000) desktopEntryCache.clear(); desktopEntryCache.set(cacheKey, file); }
+  return file;
+}
+function resolveDesktopEntryResourceUncached(requestUrl, root) {
   try {
     // Inspect the path before URL normalization. Encoded separators and dot
     // segments must not turn a private path into an approved public alias.
@@ -649,20 +660,22 @@ function assertTrustedSender(event) {
   }
 }
 
-function collectLocalImages(root, limit = 5000) {
+// 1.7.3 성능 점검(윈도우): 폴더 훑기를 메인에서 동기(readdirSync·statSync, 최대 5000개)로 해 OneDrive·네트워크 폴더면
+// 몇 초 동안 모든 창이 멈췄다 — 비동기로.
+async function collectLocalImages(root, limit = 5000) {
   const output = [];
   const pending = [path.resolve(root)];
   while (pending.length && output.length < limit) {
     const folder = pending.pop();
     let entries = [];
-    try { entries = fs.readdirSync(folder, { withFileTypes: true }); } catch { continue; }
+    try { entries = await fs.promises.readdir(folder, { withFileTypes: true }); } catch { continue; }
     for (const entry of entries) {
       if (entry.name.startsWith(".")) continue;
       const fullPath = path.join(folder, entry.name);
       if (entry.isDirectory()) pending.push(fullPath);
       else if (entry.isFile() && LOCAL_IMAGE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
         let stat;
-        try { stat = fs.statSync(fullPath); } catch { continue; }
+        try { stat = await fs.promises.stat(fullPath); } catch { continue; }
         output.push({
           path: fullPath,
           name: entry.name,
@@ -2312,7 +2325,7 @@ handleTrustedIpc("local-images:pick-folder", async (event) => {
 });
 handleTrustedIpc("local-images:list", async (event, folder) => {
   const resolved = localImages.requireRoot(folder);
-  return { folder: resolved, items: collectLocalImages(resolved) };
+  return { folder: resolved, items: await collectLocalImages(resolved) };
 });
 handleTrustedIpc("local-images:thumbnail", async (event, filePath) => {
   const image = localImages.read(filePath);
