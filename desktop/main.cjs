@@ -1229,7 +1229,21 @@ function injectedSendFault() {
   injectedFaultCount += 1;
   return injectedFaultCount % 2 === 1 ? new Error("시험용: 일부러 끊은 AI 요청") : null;
 }
+// 1.7.3 밤샘 점검(보안): codex:send만 받는 값의 크기·모양을 보지 않았다(read-image-text는 상한이 있음).
+// 넉넉한 상한(글 4M자·첨부 64개)과 모델·추론·속도 이름의 모양만 본다 — 렌더러 버그·장악 때 메모리·임시 파일 폭주를 막는다.
+const SEND_TEXT_MAX = 4_000_000, SEND_ATTACHMENTS_MAX = 64, SEND_NAME_RE = /^[A-Za-z0-9._:\/-]{1,120}$/;
+function validateSendPayload(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new TypeError("AI 요청 형식이 올바르지 않습니다.");
+  if (payload.text != null && (typeof payload.text !== "string" || payload.text.length > SEND_TEXT_MAX)) throw new TypeError("AI에 보낼 글이 너무 깁니다.");
+  if (payload.attachments != null && (!Array.isArray(payload.attachments) || payload.attachments.length > SEND_ATTACHMENTS_MAX)) throw new TypeError(`AI에 보낼 그림은 ${SEND_ATTACHMENTS_MAX}장까지입니다.`);
+  for (const key of ["model", "effort", "serviceTier"]) {
+    const value = payload[key];
+    if (value != null && value !== "" && (typeof value !== "string" || !SEND_NAME_RE.test(value))) throw new TypeError(`AI 요청의 ${key} 값이 올바르지 않습니다.`);
+  }
+  return payload;
+}
 async function sendTurn(payload = {}) {
+  validateSendPayload(payload);
   const scope = workspaceScope(payload);
   const fault = injectedSendFault();
   if (fault) { appendAiTurnLog({ event: "injected-fault", scope }); throw fault; }

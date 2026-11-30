@@ -95,6 +95,17 @@ function harness(t) {
   return { handlers, window, windows, event, call, effects, events, children, folder, image, requests };
 }
 
+// 1.7.3 밤샘 점검: codex:send는 글·첨부·이름 모양을 보고 앱 서버를 띄우기 전에 거절한다.
+test('codex:send rejects oversized or malformed payloads before starting the app server', async t => {
+  const h = harness(t);
+  const send = payload => h.handlers.get('codex:send')(h.event, payload);
+  await assert.rejects(async () => send({ text: 'x'.repeat(4_000_001), clientScope: 'A' }), /너무 깁니다/);
+  await assert.rejects(async () => send({ text: 'hi', attachments: new Array(65).fill({}), clientScope: 'A' }), /64장/);
+  await assert.rejects(async () => send({ text: 'hi', model: 'gpt\n--x', clientScope: 'A' }), /model/);
+  await assert.rejects(async () => send('hi'), /형식/);
+  assert.deepEqual(h.children, []);
+});
+
 for (const channel of [...channels, ...pdfLibraryChannels]) {
   for (const senderKind of ['external URL', 'subframe', 'other webContents']) {
     test(`${channel} rejects ${senderKind} before privileged effects`, async t => {
