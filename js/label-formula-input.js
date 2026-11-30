@@ -4,9 +4,9 @@
 //   - 틀 단추(분수·루트…)는 빈칸(▢)을 넣고 Tab / ⇧Tab으로 빈칸을 오간다. 글자를 고른 채 누르면 그 글자가 틀에 들어간다.
 //   - 못 읽은 낱말·짝 없는 괄호는 입력칸(뒤 거울 층)과 미리보기 둘 다 같은 형광펜 색으로 칠한다.
 //   - 단축키 글자는 ⌘을 누르고 있거나 설정 「단축키 늘 보이기」(localStorage '5e.ui.showShortcuts' = '1')일 때만 보인다.
-import { toFormulaSource, isFormulaInput, SLOT } from './eq/label-grammar.js?v=1.7.3-1129';
+import { toFormulaSource, isFormulaInput, SLOT } from './eq/label-grammar.js?v=1.7.0-four-session-integration';
 import { measureFormula, renderFormula, MARK_COLORS } from './formula.js?v=1.7.0-four-session-integration';
-import { installShortcutHints } from './shortcut-hints.js?v=1.7.3-1129';
+import { installShortcutHints } from './shortcut-hints.js?v=1.7.0-four-session-integration';
 
 export { toFormulaSource, isFormulaInput, SLOT, MARK_COLORS };
 

@@ -2,7 +2,7 @@
 // 1.7.3: 5E 본 창과 같은 공용 확인 창 모양·키(js/confirm-dialog.js, css/confirm-dialog.css).
 // ask(message,{title,ok,cancel,tone,icon,doc}) → Promise<boolean>. Esc·바깥 누르기·취소는 false.
 // askChoice(message,{title,buttons,tone,icon,doc}) → Promise<value>. buttons: [{label,value,role}], cancel 단추 값이 Esc 값이다.
-import {attachConfirmKeys,confirmContentHtml,ensureConfirmCss,CONFIRM_ICONS} from '../../../js/confirm-dialog.js?v=1.7.3-1129';
+import {attachConfirmKeys,confirmContentHtml,ensureConfirmCss,CONFIRM_ICONS} from '../../../js/confirm-dialog.js?v=1.7.0-four-session-integration';
 
 if(typeof document!=='undefined')ensureConfirmCss(document);
 

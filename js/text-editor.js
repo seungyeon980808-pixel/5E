@@ -30,8 +30,8 @@ import { pickSelectableObjectAtPoint, isLabelerTextPoint } from "./pick.js?v=1.7
 import { isSpaceHeld } from "./tools.js?v=1.7.0-four-session-integration";
 import { hasBlockingModal } from "./platform.js?v=1.7.0-four-session-integration";
 // 11-29: 라벨 수식 입력기(한글 수식·LaTeX 섞어 쓰기, 틀·형광펜)와 글꼴 고르기·기본 글꼴
-import { attachFormulaInput, toggleFormulaHelp, isFormulaInput, toFormulaSource, fillMarkedPlain, SLOT } from "./label-formula-input.js?v=1.7.3-1129";
-import { attachFontPicker, getSavedLabelFont, getFontDefaults, fontStackFor, primaryFontName } from "./font-defaults.js?v=1.7.3-1129";
+import { attachFormulaInput, toggleFormulaHelp, isFormulaInput, toFormulaSource, fillMarkedPlain, SLOT } from "./label-formula-input.js?v=1.7.0-four-session-integration";
+import { attachFontPicker, getSavedLabelFont, hasSavedFontDefaults, getFontDefaults, fontStackFor, primaryFontName } from "./font-defaults.js?v=1.7.0-four-session-integration";
 
 // On-screen px of the text editor (matches .text-editor-overlay font-size). Used by
 // _syncEditorWidth's fallback font string; replicated here since the constant lives
@@ -449,8 +449,8 @@ function setupTextTool() {
     // WYSIWYG: desired on-screen px → WORLD units via the TRUE render scale.
     const defaults = getToolTextDefaults();
     // 11-29: 설정 「기본 글꼴」을 저장했으면 새 글자는 그 글꼴로(이미 만든 글자는 그대로).
-    const savedLabelFont = getSavedLabelFont();
-    if (savedLabelFont) defaults.fontFamily = savedLabelFont;
+    // 저장하지 않았으면 도구 기본값의 글꼴을 쓴다 — getSavedLabelFont()는 늘 공장 기본(돋움)을 돌려주므로 저장 여부를 따로 본다.
+    if (hasSavedFontDefaults()) defaults.fontFamily = getSavedLabelFont();
     _openTextEditor({
       x: anchor.x, y: anchor.y, text: "",
       source: "", contentMode: "plain",
@@ -1010,7 +1010,7 @@ function _buildUnifiedFontLine(styleControls) {
   const latin = d.labelLatin && d.labelLatin !== "same" ? d.labelLatin : "Times New Roman";
   line.innerHTML = `글꼴: ${d.labelKo} · ${latin} · 한글 수식 <button type="button" class="unified-font-link" data-open-font-defaults>설정에서 바꾸기</button><button type="button" class="unified-font-link" data-font-override aria-expanded="false">▸ 이 글자만 다르게</button>`;
   styleControls.hidden = true;
-  line.querySelector("[data-open-font-defaults]").addEventListener("click", async () => { try { (await import("./font-defaults.js?v=1.7.3-1129")).openFontDefaults?.(); } catch {} });
+  line.querySelector("[data-open-font-defaults]").addEventListener("click", async () => { try { (await import("./font-defaults.js?v=1.7.0-four-session-integration")).openFontDefaults?.(); } catch {} });
   const toggle = line.querySelector("[data-font-override]");
   toggle.addEventListener("click", () => { const open = styleControls.hidden; styleControls.hidden = !open; toggle.setAttribute("aria-expanded", String(open)); toggle.textContent = open ? "▾ 이 글자만 다르게" : "▸ 이 글자만 다르게"; });
   return line;

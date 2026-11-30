@@ -3,7 +3,7 @@ import { applyPictureFit, detectFitMode, nextFitMode, FIT_LABELS } from './rhwp-
 import { initPaletteWorkspace } from './hwp-palette/ui.js?v=1.7.0-four-session-integration';
 import { installExamModes } from './rhwp-exam-modes.js?v=1.7.0-four-session-integration';
 import { parseFiveEProject } from './fivee-project.js?v=1.7.0-four-session-integration';
-import { registerUnsavedCheck } from './unsaved-work.js?v=1.7.3-1129';
+import { registerUnsavedCheck } from './unsaved-work.js?v=1.7.0-four-session-integration';
 import { appSwitchHtml } from './app-switch.js?v=1.7.0-four-session-integration';
 import { attachAppMenu, appSwitchKey } from './app-switch-menu.js?v=1.7.0-four-session-integration';
 import {buildQuestionHtml,verifyNativeQuestion} from '../assets/exampool/sheet/handoff.js?v=1014-hwp-sheet';
@@ -29,7 +29,7 @@ import { showConfirm, showExamDocumentChoice } from './ui-dialogs.js?v=1.7.0-fou
 import { consumeConfirmationPress } from './ui-confirm-key.js?v=1.7.0-four-session-integration';
 import { syncAppLock } from './app-lock.js?v=1.7.0-four-session-integration';
 import { installGapCaret } from './rhwp-exam-gap-caret.js?v=1.7.0-four-session-integration';
-import { clipPhysicalSize } from './clip-physical-size.js?v=1.7.3-1129';
+import { clipPhysicalSize } from './clip-physical-size.js?v=1.7.0-four-session-integration';
 
 const clone = value => JSON.parse(JSON.stringify(value));
 const safeName = name => (name.trim() || '새 시험지').replace(/[\\/:*?"<>|]/g, '_').slice(0, 120);

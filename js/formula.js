@@ -29,7 +29,7 @@ import {
   resolveTextLetterSpacing,
   isEquationFontFamily,
 } from "./state.js?v=1.7.0-four-session-integration";
-import { needsGrammar, toFormulaSource, SLOT } from "./eq/label-grammar.js?v=1.7.3-1129";
+import { needsGrammar, toFormulaSource, SLOT } from "./eq/label-grammar.js?v=1.7.0-four-session-integration";
 
 // 11-29: 못 읽은 낱말 형광펜 색(물 빠진 색). 입력칸·미리보기·알림 줄이 같은 순서로 쓴다.
 export const MARK_COLORS = ["#ecd68f", "#e9b7cb", "#b9d4a6", "#b3c8e3", "#d0c0e6"];

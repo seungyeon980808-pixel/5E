@@ -21,7 +21,7 @@ import { consumeConfirmationPress } from './ui-confirm-key.js?v=1.7.0-four-sessi
 import { registerTopMenu } from "./top-menu.js?v=1.7.0-four-session-integration";
 import { screenToWorld, worldToScreen } from "./viewport.js?v=1.7.0-four-session-integration";
 import { openExamPreview } from "./exam-preview.js?v=1.7.0-four-session-integration";
-import { installShortcutHints } from "./shortcut-hints.js?v=1.7.3-1129";
+import { installShortcutHints } from "./shortcut-hints.js?v=1.7.0-four-session-integration";
 import { markSpaceAction } from "./library/space-action.js?v=1.7.0-four-session-integration";
 
 import { DEFAULT_EXPORT_DPI, loadExportDpi, saveExportDpi } from "./export-dpi.js?v=1.7.0-four-session-integration";

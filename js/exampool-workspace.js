@@ -1,7 +1,7 @@
 import { newQuestion, confirmFigure, questionHandoff, encodePool, decodePoolBundle, validateQuestion, POOL_MAX_BYTES } from './exampool-model.js?v=1.7.0-four-session-integration';
 import { listQuestions, saveQuestion, importQuestions, listResources } from './exampool-store.js?v=1.7.0-four-session-integration';
 import { initPoolReferences } from './exampool-references.js?v=1.7.0-four-session-integration';
-import { registerUnsavedCheck } from './unsaved-work.js?v=1.7.3-1129';
+import { registerUnsavedCheck } from './unsaved-work.js?v=1.7.0-four-session-integration';
 import { embedEditablePng, readEditablePng } from './editable-png.js?v=1.7.0-four-session-integration';
 import { getContentBounds } from './svg-export.js?v=1.7.0-four-session-integration';
 import { syncAppLock } from './app-lock.js?v=1.7.0-four-session-integration';

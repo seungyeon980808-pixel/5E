@@ -141,8 +141,8 @@ import {
   resolveImageOutput,
 } from "./ai-output-processing.js?v=1.7.0-four-session-integration";
 import { inspectPngDataUrl, enforcePngAcceptance } from "./ai-png-inspection.js?v=1.7.0-four-session-integration";
-import { attachConfirmKeys, confirmIconHtml, ensureConfirmCss } from './confirm-dialog.js?v=1.7.3-1129';
-import { installHwpDirectEdit } from "./ai-hwp-direct-edit.js?v=1.7.3-1129";
+import { attachConfirmKeys, confirmIconHtml, ensureConfirmCss } from './confirm-dialog.js?v=1.7.0-four-session-integration';
+import { installHwpDirectEdit } from "./ai-hwp-direct-edit.js?v=1.7.0-four-session-integration";
 import { installCodex, codexInstallState, onCodexInstall, canAutoInstallCodex, INSTALL_STEPS, elapsedText } from "./codex-auto-install.js?v=1.7.0-four-session-integration";
 import {
   enforceKiceImageRunInput,

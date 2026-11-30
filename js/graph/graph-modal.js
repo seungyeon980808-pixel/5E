@@ -3984,7 +3984,7 @@ function build() {
     confirm: overlay.querySelector("#gm-confirm"), cancel: overlay.querySelector("#gm-cancel"),
   };
   // 11-29 시안 7-7: 축 이름 칸도 라벨과 같은 수식 입력기(한글 수식·LaTeX, 형광펜 알림). 실패해도 그래프 창은 그대로 쓴다.
-  void import("../label-formula-input.js?v=1.7.3-1129").then(({ attachFormulaInput }) => {
+  void import("../label-formula-input.js?v=1.7.0-four-session-integration").then(({ attachFormulaInput }) => {
     for (const field of [_els.labelX, _els.labelY, _els.labelY2]) {
       if (field && !field.dataset.lfiAttached) { field.dataset.lfiAttached = "1"; attachFormulaInput(field, { mode: "full" }); }
     }

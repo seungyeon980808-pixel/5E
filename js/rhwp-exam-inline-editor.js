@@ -3,8 +3,8 @@ import { DEFAULT_TEXT_FONT, DEFAULT_TEXT_SIZE_MM, TEXT_FONTS } from './state.js?
 import { syncDraftRunsToText, setDraftWholeTextStyle } from './text-run-editing.js?v=1.7.0-four-session-integration';
 import { hasLabelTypography, reconcileLabelTypography } from './ai-label-typography.js?v=1.7.0-four-session-integration';
 // 11-29: 라벨 수식 입력기(작은 입력기)·저장한 기본 글꼴
-import { attachFormulaInput, isFormulaInput } from './label-formula-input.js?v=1.7.3-1129';
-import { getSavedLabelFont } from './font-defaults.js?v=1.7.3-1129';
+import { attachFormulaInput, isFormulaInput } from './label-formula-input.js?v=1.7.0-four-session-integration';
+import { getSavedLabelFont } from './font-defaults.js?v=1.7.0-four-session-integration';
 
 import { keyLabel, snapKey } from './platform.js?v=1.7.0-four-session-integration';
 import { snapAngle } from './geometry.js?v=1.7.0-four-session-integration';

@@ -66,7 +66,7 @@ export function getFontDefaults() {
 }
 export function hasSavedFontDefaults() { try { return !!localStorage.getItem(FONT_DEFAULTS_KEY); } catch { return false; } }
 function saveFontDefaults(value) { try { localStorage.setItem(FONT_DEFAULTS_KEY, JSON.stringify(value)); } catch {} }
-// 새 라벨·글자의 글꼴 줄. 저장한 기본 글꼴이 없으면 null(지금까지의 기본을 그대로 쓴다).
+// 새 라벨·글자의 글꼴 줄. 저장한 기본 글꼴이 없어도 공장 기본을 돌려준다 — 저장 여부는 hasSavedFontDefaults()로 본다.
 // 저장하지 않아도 처음 기본은 돋움(FACTORY_FONT_DEFAULTS) — 사람마다 설정에서 바꾼다.
 export function getSavedLabelFont() { return fontStackFor(getFontDefaults().labelKo); }
 export function getSavedGraphFont() { return hasSavedFontDefaults() ? fontStackFor(getFontDefaults().graph) : null; }

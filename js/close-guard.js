@@ -6,7 +6,7 @@
  * 저장 안 한 편집을 아는 곳은 unsaved-work.js의 registerUnsavedCheck(검사 함수)로 알린다.
  */
 import { showConfirm } from './ui-dialogs.js?v=1.7.0-four-session-integration';
-import { hasUnsavedWork } from './unsaved-work.js?v=1.7.3-1129';
+import { hasUnsavedWork } from './unsaved-work.js?v=1.7.0-four-session-integration';
 
 let asking = null;
 

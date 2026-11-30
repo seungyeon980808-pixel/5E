@@ -22,7 +22,7 @@ import { chooseWorkbenchAssignment } from './library/workbench-assignment.js?v=1
 import { initQuickCapture } from './quick-capture.js?v=1.7.0-four-session-integration';
 import { initMobileImage } from './mobile-image.js?v=1.7.0-four-session-integration';
 import { showAlert, showRecoveryCheckpointDialog } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
-import "./close-guard.js?v=1.7.3-1129";
+import "./close-guard.js?v=1.7.0-four-session-integration";
 import { initAiSharing } from './ai-sharing-ui.js?v=1.7.0-four-session-integration';
 /* ===== MAIN (wire modules; data-as-truth + viewBox zoom/pan) ===== */
 //
@@ -105,7 +105,7 @@ import { initAiInstallGuide } from "./ai-install-guide.js?v=1.7.0-four-session-i
 import { initAiPanel } from "./ai-panel.js?v=1.7.0-four-session-integration";
 import { initRhwpExamWorkspace } from "./rhwp-exam-workspace.js?v=1.7.0-four-session-integration";
 import { initExamPoolWorkspace } from "./exampool-workspace.js?v=1.7.0-four-session-integration";
-import { initSettingsExtra } from "./settings-extra.js?v=1.7.3-1129";
+import { initSettingsExtra } from "./settings-extra.js?v=1.7.0-four-session-integration";
 import { commitActiveText } from "./text-editor.js?v=1.7.0-four-session-integration";
 
 const svg = document.getElementById("canvas");

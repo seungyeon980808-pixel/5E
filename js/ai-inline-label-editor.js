@@ -8,8 +8,8 @@ import { createPointerMagnifier, svgMagnifierSample, rasterMagnifierSample, crop
 import { changeLabelText, labelEditFrame, labelEditObjects, labelEditBounds, moveLabel, moveLeaderHandle, snappedLeaderDelta, preserveLabelPresentation, labelPaperBounds, syncPaperGrow } from './ai-label-edit-model.js?v=1.7.0-four-session-integration';
 import { dimensionDefaultStroke } from './ai-editable-image-labels.js?v=1.7.0-four-session-integration';
 // 11-29: 라벨 수식 입력기(한글 수식·LaTeX, 틀·형광펜) — 캔버스 글자 입력 창과 같은 것
-import { attachFormulaInput, isFormulaInput, buildFormulaPreviewSvg } from './label-formula-input.js?v=1.7.3-1129';
-import { getFontDefaults } from './font-defaults.js?v=1.7.3-1129';
+import { attachFormulaInput, isFormulaInput, buildFormulaPreviewSvg } from './label-formula-input.js?v=1.7.0-four-session-integration';
+import { getFontDefaults } from './font-defaults.js?v=1.7.0-four-session-integration';
 
 const NS = 'http://www.w3.org/2000/svg';
 const roles = [['text','일반 글자'],['name','물체·점 이름'],['quantity','물리량'],['chemical','화학식'],['unit','단위'],['number','숫자'],['symbol','기호']];
@@ -790,7 +790,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       setTimeout(paint,60);
     }));
     overlay.querySelector('[data-big-font-toggle]').addEventListener('click',event => { const open = slot('font').hidden; slot('font').hidden = !open; event.currentTarget.setAttribute('aria-expanded',String(open)); event.currentTarget.textContent = open ? '▾ 이 라벨만 다르게' : '▸ 이 라벨만 다르게'; });
-    overlay.querySelector('[data-big-font-settings]').addEventListener('click',async () => { try { (await import('./font-defaults.js?v=1.7.3-1129')).openFontDefaults?.(); } catch {} });
+    overlay.querySelector('[data-big-font-settings]').addEventListener('click',async () => { try { (await import('./font-defaults.js?v=1.7.0-four-session-integration')).openFontDefaults?.(); } catch {} });
     const onInput = () => paint();
     q('text').addEventListener('input',onInput);
     const close = async cancel => {

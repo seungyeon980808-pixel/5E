@@ -1,6 +1,6 @@
 import { escapeHtml } from "./html-escape.js?v=1.7.0-four-session-integration";
 import { registerEscapeLayer } from "./escape-layers.js?v=1.7.0-four-session-integration";
-import { attachConfirmKeys, confirmContentHtml, ensureConfirmCss } from './confirm-dialog.js?v=1.7.3-1129';
+import { attachConfirmKeys, confirmContentHtml, ensureConfirmCss } from './confirm-dialog.js?v=1.7.0-four-session-integration';
 
 /* ===== 공용 다이얼로그: 프로그램 양식의 알림/확인 창 =====
  * 브라우저 기본 alert()/confirm() 대신 앱 모달과 같은 모양을 쓴다(1.7.3 확인 창 모양, css/confirm-dialog.css).
