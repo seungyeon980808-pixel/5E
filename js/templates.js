@@ -30,6 +30,7 @@ import { applyNewObjectStyleDefaults } from "./style-mode.js?v=1.7.0-four-sessio
 import { getSvgAsset } from "./svg-assets.js?v=1.7.0-four-session-integration";
 import { TOOL_ICONS } from "./tool-icons.js?v=1.7.0-four-session-integration";
 import { openGraphModal } from "./graph/graph-modal.js?v=1.7.0-four-session-integration";
+import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 
 const DEFAULT_STROKE_WIDTH = 0.2; // world units (mm) — matches tools.js shapes
 
@@ -380,7 +381,7 @@ export function instantiate(symbolId, atCanvasPoint) {
 
   state.update((s) => {
     // Snapshot pre-creation objects so a single Ctrl+Z removes this symbol.
-    const snap = JSON.parse(JSON.stringify(s.objects));
+    const snap = jsonClone(s.objects);
     obj.id = `obj_${Date.now().toString(36)}_tpl${++_tplIdCounter}`;
     obj.order = s.objects.length;
     obj.layerId = s.activeLayerId;

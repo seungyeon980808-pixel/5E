@@ -2,6 +2,7 @@ import { OBJECT_TYPE_IDS, SIZE_TYPES, TEXT_MEASURED_TYPES, ENDPOINT_HANDLE_TYPES
 import { blocksCanvasShortcut } from "./platform.js?v=1.7.0-four-session-integration";
 import { showAlert } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
 import { ownObjectsForPaste } from "./clip-copy.js?v=1.7.0-four-session-integration";
+import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 
 const MIME = "application/x-5e-objects+json";
 const FORMAT = "5e-clipboard";
@@ -99,7 +100,7 @@ export function initObjectClipboard(state, insert, rebuildGroups) {
     if (!cutting) return;
     const ids = new Set(objects.map(obj => obj.id));
     state.update(current => {
-      current.undoStack.push(JSON.parse(JSON.stringify(current.objects)));
+      current.undoStack.push(jsonClone(current.objects));
       current.redoStack = [];
       current.objects = current.objects.filter(obj => !ids.has(obj.id));
       current.selectedIds = (current.selectedIds || []).filter(id => !ids.has(id));

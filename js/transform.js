@@ -617,7 +617,7 @@ function objectCenter(obj) {
 export function objectsBBox(objs) { return Array.isArray(objs) && objs.length ? clipboardBBox(objs) : null; }
 
 export function translateObject(obj, dx, dy) {
-  const orig = JSON.parse(JSON.stringify(obj));
+  const orig = jsonClone(obj);
   applyDelta(obj, orig, dx, dy);
 }
 
@@ -1349,7 +1349,7 @@ export function initTransform(svg, state) {
         ids.forEach(id => {
           const obj = s2.objects.find((o) => o.id === id);
           if (!isPositionMovable(obj)) return;
-          const orig = JSON.parse(JSON.stringify(obj));
+          const orig = jsonClone(obj);
           applyDelta(obj, orig, dx, dy);
         });
       });
@@ -1713,11 +1713,11 @@ export function initTransform(svg, state) {
             _groupRotating  = true;
             _groupMemberIds = members.map((o) => o.id);
             _groupOrigObjs  = {};
-            members.forEach((o) => { _groupOrigObjs[o.id] = JSON.parse(JSON.stringify(o)); });
+            members.forEach((o) => { _groupOrigObjs[o.id] = jsonClone(o); });
             _rotPivot       = { x: box0.x + box0.w / 2, y: box0.y + box0.h / 2 };
             const mouse     = screenToWorld(svg, s0.viewBox, e.clientX, e.clientY);
             _rotStartAngle  = Math.atan2(mouse.y - _rotPivot.y, mouse.x - _rotPivot.x);
-            _pendingSnapshot = JSON.parse(JSON.stringify(s0.objects));
+            _pendingSnapshot = jsonClone(s0.objects);
             _didMove        = false;
             e.preventDefault();
           } else {
@@ -1726,9 +1726,9 @@ export function initTransform(svg, state) {
             _groupBox0        = box0;
             _groupMemberIds   = members.map((o) => o.id);
             _groupOrigObjs    = {};
-            members.forEach((o) => { _groupOrigObjs[o.id] = JSON.parse(JSON.stringify(o)); });
+            members.forEach((o) => { _groupOrigObjs[o.id] = jsonClone(o); });
             _handleStartWorld = screenToWorld(svg, s0.viewBox, e.clientX, e.clientY);
-            _pendingSnapshot  = JSON.parse(JSON.stringify(s0.objects));
+            _pendingSnapshot  = jsonClone(s0.objects);
             _didMove          = false;
             e.preventDefault();
           }
@@ -1746,7 +1746,7 @@ export function initTransform(svg, state) {
         if (activeTool === "rotate" && isCorner) {
           _rotating       = true;
           _rotObjId       = obj.id;
-          _rotOrigObj     = JSON.parse(JSON.stringify(obj));
+          _rotOrigObj     = jsonClone(obj);
           // Polyline/curve (open OR closed) rotates about its bbox CENTER (points are
           // baked, there is no rotation field / opposite-corner pivot to track).
           // anglearc rotates about its VERTEX (= objectCenter), spinning startAngle.
@@ -1759,7 +1759,7 @@ export function initTransform(svg, state) {
         } else {
           _handleDragging   = true;
           _handleId         = hLabel;
-          _handleOrigObj    = JSON.parse(JSON.stringify(obj));
+          _handleOrigObj    = jsonClone(obj);
           _handleStartWorld = screenToWorld(svg, s.viewBox, e.clientX, e.clientY);
           _pendingSnapshot  = isTempImageId(obj.id) ? null : jsonClone(s.objects);
           _didMove = false;
@@ -1814,7 +1814,7 @@ export function initTransform(svg, state) {
     _moveOrigObjs = {};
     _moveIds.forEach(id => {
       const o = objectById(s, id);
-      if (o) _moveOrigObjs[id] = JSON.parse(JSON.stringify(o));
+      if (o) _moveOrigObjs[id] = jsonClone(o);
     });
     _pendingSnapshot = _moveIds.some(isTempImageId) ? null : jsonClone(s.objects); // pre-move state for undo
     _didMove = false;

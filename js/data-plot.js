@@ -16,6 +16,7 @@ import { worldFromMath } from "./function-graph/coords.js?v=1.7.0-four-session-i
 import { makeDefaultCoordplane } from "./function-graph/defaults.js?v=1.7.0-four-session-integration";
 import { nextObjectId } from "./tools/id.js?v=1.7.0-four-session-integration";
 import { NODE_DEFAULT_SIZE } from "./tools/node-placement.js?v=1.7.0-four-session-integration";
+import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 
 // 점 객체 기본 크기(bbox mm) — 숫자를 복사해 두면 기본 크기를 바꿀 때 여기만 옛 값으로
 // 남는다(실제로 2.27 이 남아 있었다). node-placement.js 의 값을 그대로 가져다 쓴다.
@@ -173,7 +174,7 @@ export function insertDataPlot(pts, opts) {
   const plan = planDataPlot(pts, opts);
   if (!plan.ok) return plan;
   state.update(st => {
-    st.undoStack.push(JSON.parse(JSON.stringify(st.objects)));
+    st.undoStack.push(jsonClone(st.objects));
     st.redoStack = [];
     for (const obj of plan.objects) { obj.order = st.objects.length; st.objects.push(obj); }
     st.selectedIds = plan.selectedIds;

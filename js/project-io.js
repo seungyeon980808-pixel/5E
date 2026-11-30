@@ -37,6 +37,7 @@ import {
   FS_DIR_SUPPORTED, loadSavedProjectDir, currentProjectDirName, pickProjectDir, writeProjectToDir,
 } from './export-dir.js?v=1.7.0-four-session-integration';
 import { projectFileSizeError } from "./project-file-policy.js?v=1.7.0-four-session-integration";
+import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 let savingProject = false;
 
 // Schema version of the saved file. Distinct from the app UI version.
@@ -852,7 +853,7 @@ function readImageFile(file, dropPos, state) {
       state.update((s) => {
         // 이미지 삽입을 undo 스택에 기록(예전엔 누락돼 Ctrl+Z가 삽입 이전의 다른 작업까지
         // 한꺼번에 되돌렸음 — 클립보드 붙여넣기 경로와 동일하게 스냅샷 push + redo clear).
-        const snap = JSON.parse(JSON.stringify(s.objects));
+        const snap = jsonClone(s.objects);
         const newObj = applyNewObjectStyleDefaults({
           id: `obj_${Date.now().toString(36)}_img${++_imgIdCounter}`,
           type: "image",

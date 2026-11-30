@@ -8,6 +8,7 @@ import { screenToWorld } from "./viewport.js?v=1.7.0-four-session-integration";
 import { getObjectBBox } from "./pick.js?v=1.7.0-four-session-integration";
 import { tightenBoxObject } from "./cut-geometry.js?v=1.7.0-four-session-integration";
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
+import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const ERASE_CURSOR = "crosshair";
@@ -161,7 +162,7 @@ function applyErase(path, diameter) {
 
   const map = new Map(hits.map((h) => [h.id, h.cut]));
   _state.update((s) => {
-    const snapshot = JSON.parse(JSON.stringify(s.objects));
+    const snapshot = jsonClone(s.objects);
     s.objects = s.objects.map((o) => {
       const cut = map.get(o.id);
       if (!cut) return o;
@@ -191,7 +192,7 @@ export function trimSelectedBoxMargins() {
   }
   if (!map.size) return 0;
   _state.update((s2) => {
-    const snapshot = JSON.parse(JSON.stringify(s2.objects));
+    const snapshot = jsonClone(s2.objects);
     s2.objects = s2.objects.map((o) => map.get(o.id) || o);
     s2.undoStack.push(snapshot);
     s2.redoStack = [];

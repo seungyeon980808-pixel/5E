@@ -41,6 +41,7 @@ import { createTraceEditor } from './trace-overlay.js?v=1.7.0-four-session-integ
 import { showConfirm } from '../ui-dialogs.js?v=1.7.0-four-session-integration';
 import { getContentBounds } from '../svg-export.js?v=1.7.0-four-session-integration';
 import { axisTitleOrientation, setAxisTitleOrientation, AXIS_TITLE_ORIENTATIONS } from './axis-title-orientation.js?v=1.7.0-four-session-integration';
+import { jsonClone } from "../json-clone.js?v=1.7.0-four-session-integration";
 
 let _engineControls = null;
 let _editBaseline = null;
@@ -1058,7 +1059,7 @@ function commitCreate() {
   // "위치 고정" = 평면과 그 위 계열을 하나의 그룹으로 묶는다(요구 재정의). 못 움직이게
   // 잠그는 게 아니라, 평면을 끌면 계열이 함께 따라오도록 그룹 이동으로 동작한다.
   editorState().update((st) => {
-    const snap = JSON.parse(JSON.stringify(st.objects));
+    const snap = jsonClone(st.objects);
     plane.id = nextObjectId();
     plane.order = st.objects.length;
     plane.layerId = st.activeLayerId;
@@ -1101,7 +1102,7 @@ function commitEdit() {
   editorState().update((st) => {
     const o = st.objects.find((x) => x.id === _planeId && x.type === "coordplane");
     if (!o) return;
-    const snap = JSON.parse(JSON.stringify(st.objects));
+    const snap = jsonClone(st.objects);
     applyCfg(o, _cfg);
     o.seriesLock=true;
     saveTrace(o);

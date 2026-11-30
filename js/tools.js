@@ -74,6 +74,7 @@ import { guideCursorAt } from "./ruler.js?v=1.7.0-four-session-integration";
 import { SELECTION_COLOR, SELECTION_MARQUEE_FILL } from "./selection-visuals.js?v=1.7.0-four-session-integration";
 
 import { snapKey, modKey, shortcutKey, blocksCanvasShortcut } from "./platform.js?v=1.7.0-four-session-integration";
+import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 // Default look until the inspector exists (DESIGN 짠3-2: border only, hollow).
 export const DEFAULT_STROKE_WIDTH = 0.2; // world units (mm)
 export const MIN_SIZE = 0.3; // world units; ignore stray clicks that draw nothing
@@ -723,7 +724,7 @@ function setupDrawing() {
       // Only commit a real drag; a click with no movement draws nothing.
       if (committable) {
         // Snapshot the pre-creation objects so a single Ctrl+Z removes this shape.
-        const snap = JSON.parse(JSON.stringify(s.objects));
+        const snap = jsonClone(s.objects);
         shape.id = nextObjectId();
         shape.order = s.objects.length;
         shape.layerId = s.activeLayerId;

@@ -276,7 +276,7 @@ function updateDelayedAction() {
 function applyDelayedCuts() {
   if (!_pendingCuts.length) return;
   const pendingIds = new Set(_pendingCuts.map((c) => c.objectId));
-  let working = JSON.parse(JSON.stringify(_state.get().objects)).filter((o) => !pendingIds.has(o.id));
+  let working = jsonClone(_state.get().objects).filter((o) => !pendingIds.has(o.id));
   const applied = new Set();
   const addedIds = [];
   const stamp = Date.now().toString(36);

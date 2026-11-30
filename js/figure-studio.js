@@ -3,6 +3,7 @@ import { planDataPlot } from './data-plot.js?v=1.7.0-four-session-integration';
 import { renderObject } from './render.js?v=1.7.0-four-session-integration';
 import { nextObjectId } from './tools/id.js?v=1.7.0-four-session-integration';
 import { rebuildGroups } from './transform.js?v=1.7.0-four-session-integration';
+import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 
 const NS = 'http://www.w3.org/2000/svg';
 const EXAMPLES = {
@@ -106,7 +107,7 @@ export function initFigureStudio(state, { onInserted } = {}) {
     try {
       const objects = plan(() => nextObjectId()), groupId = nextObjectId();
       state.update(snapshot => {
-        snapshot.undoStack.push(structuredClone(snapshot.objects)); snapshot.redoStack = [];
+        snapshot.undoStack.push(jsonClone(snapshot.objects)); snapshot.redoStack = [];
         for (const object of objects) { object.groupId = groupId; object.order = snapshot.objects.length; snapshot.objects.push(object); }
         snapshot.selectedIds = objects.map(object => object.id); snapshot.targetedId = null; snapshot.activeTool = 'V'; rebuildGroups(snapshot);
       });

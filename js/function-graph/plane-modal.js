@@ -13,6 +13,7 @@ import { openGraphModal } from "../graph/graph-modal.js?v=1.7.0-four-session-int
 import { worldFromMath, mathFromWorld, planeAsY2, originWorld, logRangeValid } from "./coords.js?v=1.7.0-four-session-integration";
 
 import { buildRegionGeometry } from "../graph/graph-features.js?v=1.7.0-four-session-integration";
+import { jsonClone } from "../json-clone.js?v=1.7.0-four-session-integration";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const VARIANTS = [["cross", "십자"], ["quadrant", "L자"], ["single", "직선"], ["box", "박스"]];
@@ -257,7 +258,7 @@ function commit() {
   state.update((st) => {
     const o = st.objects.find((x) => x.id === _planeId && x.type === "coordplane");
     if (!o) return;
-    const snap = JSON.parse(JSON.stringify(st.objects));
+    const snap = jsonClone(st.objects);
     const oldPlane = structuredClone(o);
     let changed = false;
     let rangeChanged = false;

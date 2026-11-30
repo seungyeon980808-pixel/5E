@@ -18,6 +18,7 @@ import { SHAPE_TYPES } from "./object-types.js?v=1.7.0-four-session-integration"
 import { showAlert } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
 import { getObjectBBox } from "./pick.js?v=1.7.0-four-session-integration";
 import { translateObject } from "./transform.js?v=1.7.0-four-session-integration";
+import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 
 let _state = null;
 let _overlay = null;
@@ -463,7 +464,7 @@ function apply() {
   if (gaps.length && objs.length < 2) { showAlert("간격을 맞추려면 오브젝트가 2개 이상이어야 합니다.", { title: "전체 통일/수정" }); return; }
   const idSet = new Set(objs.map((o) => o.id));
   _state.update((s2) => {
-    s2.undoStack.push(JSON.parse(JSON.stringify(s2.objects)));
+    s2.undoStack.push(jsonClone(s2.objects));
     s2.redoStack = [];
     for (const o of s2.objects) {
       if (!idSet.has(o.id)) continue;

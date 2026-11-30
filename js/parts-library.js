@@ -17,6 +17,7 @@ import { toLineArt, LINEART_LEVELS } from "./lineart.js?v=1.7.0-four-session-int
 // 넣는 방식은 둘이다: 선화로 바꿔 넣기(프리셋 세밀/표준/단순)와 원본 그대로 넣기(원본).
 // 세포 그림처럼 색·음영이 뜻을 갖는 그림은 선만 남기면 못 알아보므로 원본 경로가 필요하다.
 import { setOpenOrigin } from "./modal-motion.js?v=1.7.0-four-session-integration";
+import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 
 const LIB_BASE = "assets/parts-library/";
 const MAX_RENDER = 60;      // 그리드에 한 번에 그리는 카드 수 (초과분은 안내문으로 표시)
@@ -153,7 +154,7 @@ export function insertPartsAsset(state, input) {
     layerId: stateBefore.activeLayerId, order: stateBefore.objects.length,
   };
   state.update((current) => {
-    current.undoStack.push(JSON.parse(JSON.stringify(current.objects)));
+    current.undoStack.push(jsonClone(current.objects));
     current.redoStack = [];
     current.objects.push(object);
     current.selectedIds = [object.id];

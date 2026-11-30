@@ -22,6 +22,7 @@
 import { screenToWorld } from "./viewport.js?v=1.7.0-four-session-integration";
 import { tightenBoxObject, normalizeSrcRect } from "./cut-geometry.js?v=1.7.0-four-session-integration";
 import { smartCutoutRgba } from "./smart-cutout.js?v=1.7.0-four-session-integration";
+import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -348,7 +349,7 @@ async function openSmartCutoutDialog(points, targetId, targetSnapshot) {
     const src = crop.toDataURL("image/png");
     const objectSnapshot = targetId === IMAGE_EDIT_SESSION_ID
       ? null
-      : JSON.parse(JSON.stringify(_state.get().objects));
+      : jsonClone(_state.get().objects);
     _state.update((state) => {
       const current = targetId === IMAGE_EDIT_SESSION_ID
         ? sessionObj(state)
@@ -438,7 +439,7 @@ async function commitImageEditSession() {
   try {
     const src = await renderSessionToDataUrl(session);
     const id = `obj_${Date.now().toString(36)}_imgedit${++_idCounter}`;
-    const snap = JSON.parse(JSON.stringify(_state.get().objects));
+    const snap = jsonClone(_state.get().objects);
     _state.update((s) => {
       const cur = sessionObj(s);
       if (!cur) return;

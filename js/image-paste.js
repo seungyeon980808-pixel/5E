@@ -6,6 +6,7 @@ import { getLastMouseWorld, rebuildGroups } from "./transform.js?v=1.7.0-four-se
 import { createEditableImageLabelObjects } from "./ai-editable-image-labels.js?v=1.7.0-four-session-integration";
 import { prepareEditableLabelFonts, nativeLabelBounds, measureLabelTypography } from "./ai-label-typography.js?v=1.7.0-four-session-integration";
 import { validateLabelTargetPlacement } from './ai-label-target-placement.js?v=1.7.0-four-session-integration';
+import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 
 // 왜: png/jpeg만 허용하면 webp/gif/bmp를 클립보드로 붙여넣을 때 조용히 무시된다.
 const ACCEPTED_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp"]);
@@ -338,7 +339,7 @@ function insertImageObject(state, src, size, place) {
     image.aiLabelEditingBackground = true;
   }
   state.update((s) => {
-    s.undoStack.push(JSON.parse(JSON.stringify(s.objects)));
+    s.undoStack.push(jsonClone(s.objects));
     if (s.undoStack.length > MAX_UNDO) s.undoStack.splice(0, s.undoStack.length - MAX_UNDO);
     s.redoStack = [];
     s.objects.push({ ...image, layerId: s.activeLayerId, order: s.objects.length });
@@ -449,7 +450,7 @@ export async function insertImageFromSrc(state, src, opts = {}) {
       assertContext(state.get());
       state.update((s) => {
         const target = assertContext(s);
-        const undo = JSON.parse(JSON.stringify(s.objects));
+        const undo = jsonClone(s.objects);
         s.undoStack.push(undo);
         if (s.undoStack.length > MAX_UNDO) s.undoStack.splice(0, s.undoStack.length - MAX_UNDO);
         s.redoStack = [];

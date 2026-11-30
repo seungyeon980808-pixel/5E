@@ -1674,7 +1674,7 @@ function _commitSemanticLabel(s, draft, raw, formulaMode) {
   if (!changed && !draft.pendingLabeler) return true;
   const previousType = obj.type;
   const previousCenter = previousType !== 'labeler' ? nativeLabelCenter(obj) : null;
-  s.undoStack.push(structuredClone(s.objects));
+  s.undoStack.push(jsonClone(s.objects));
   if (s.undoStack.length > 60) s.undoStack.splice(0, s.undoStack.length - 60);
   s.redoStack = [];
   if (draft.pendingLabeler) s.objects.push(obj);
