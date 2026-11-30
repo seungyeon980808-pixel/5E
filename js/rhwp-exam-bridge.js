@@ -381,7 +381,7 @@ export class RhwpExamBridge {
     });
   }
 
-  insertFigure({ id, bytes, widthMm, heightMm, pixelWidth, pixelHeight }) {
+  insertFigure({ id, bytes, widthMm, heightMm, pixelWidth, pixelHeight, cursorAfter = false }) {
     return this.transaction('insert-figure', input => {
       let pos = input.getCursorPosition();
       let cellPath = structuredClone(pos.cellPath || []);
@@ -419,7 +419,18 @@ export class RhwpExamBridge {
       if (!result?.ok) throw new Error('시험지에 그림을 넣지 못했습니다.');
       const ref = { sec:pos.sectionIndex, ppi:result.paraIdx, ci:result.controlIdx, type:'image' };
       this.wasm.setPictureProperties(ref.sec, ref.ppi, ref.ci, { treatAsChar:true,outerMarginTop:500,outerMarginBottom:500,outerMarginLeft:0,outerMarginRight:0 });
-      if (!cellPath.length) {this.writePictureLayout(ref,{...DEFAULT_PICTURE_LAYOUT});return ref;}
+      if (!cellPath.length) {
+        this.writePictureLayout(ref,{...DEFAULT_PICTURE_LAYOUT});
+        // 1.7.3(11-30): 클립보드에서 이어 넣을 때 커서가 그림 앞(0번째 자리)에 남아 다음 그림이 앞에 끼어들었다(순서 뒤집힘).
+        // 그림 뒤에 새 문단을 만들고 커서를 그리로 — 문항 넣기(rhwp-exam-workspace.js)와 같은 방법, 같은 되돌리기 한 번 안에서.
+        if (cursorAfter) {
+          const listed = this.wasm.getControlTextPositions(ref.sec, ref.ppi), offsets = typeof listed === 'string' ? JSON.parse(listed || '[]') : (listed || []);
+          const after = Math.max(this.wasm.getParagraphLength(ref.sec, ref.ppi), ...offsets.map(offset => offset + 1));
+          const split = decoded(this.wasm.splitParagraph(ref.sec, ref.ppi, after, null));
+          if (split?.ok) input.cursor.moveTo({ sectionIndex: ref.sec, paragraphIndex: split.paraIdx, charOffset: 0 });
+        }
+        return ref;
+      }
       const copied = decoded(this.wasm.copyControl(ref.sec, ref.ppi, ref.ci, '[]'));
       if (!copied?.ok) throw new Error('표에 넣을 그림을 준비하지 못했습니다.');
       const pasted = decoded(this.wasm.pasteInternalInCellByPath(pos.sectionIndex, pos.parentParaIndex, JSON.stringify(cellPath), pos.charOffset));

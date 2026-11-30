@@ -33,6 +33,8 @@ import { clipPhysicalSize } from './clip-physical-size.js?v=1.7.0-four-session-i
 
 const clone = value => JSON.parse(JSON.stringify(value));
 const safeName = name => (name.trim() || '새 시험지').replace(/[\\/:*?"<>|]/g, '_').slice(0, 120);
+// 그림 바이트 지문: 길이 + 고르게 뽑은 4096개 바이트의 FNV 합(썸네일을 다시 만들지 정할 때만 씀).
+const thumbPrint=bytes=>{const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes||[]),n=b.length,step=Math.max(1,Math.floor(n/4096));let h=2166136261;for(let i=0;i<n;i+=step)h=Math.imul(h^b[i],16777619);return `${n}:${h>>>0}`;};
 const pictureKey=ref=>ref ? JSON.stringify([ref.sec,ref.ppi,ref.ci,(ref.cellPath || []).map(step=>[
   step.controlIndex ?? step.controlIdx,step.cellIndex ?? step.cellIdx,step.cellParaIndex ?? step.cellParaIdx,
 ]),ref.headerFooter || null]) : null;
@@ -297,7 +299,7 @@ export function initRhwpExamWorkspace(state, services) {
     // 10-24 결정 9: 묶음 제목 옆에 개수(「n개 · 5E에서 보낸 것」). 제목은 rhwp-exam-modes.js가 왼쪽 칸으로 옮겨 만든다.
     { const em = panel.querySelector('.el-h em'); if (em && em.closest('.el-figs-slot')) em.textContent = rows.length ? `${rows.length}개 · 5E에서 보낸 것` : '5E에서 보낸 것'; }
     const live = new Set(rows.map(({id}) => id));
-    for (const [id,url] of thumbnails) if (!live.has(id)) {URL.revokeObjectURL(url);thumbnails.delete(id);}
+    for (const [id,entry] of thumbnails) if (!live.has(id)) {URL.revokeObjectURL(entry.url);thumbnails.delete(id);}
     const list = panel.querySelector('#exam-figures'); list.replaceChildren();
     for (const {figure,ref,id,name,draft} of rows) {
       const button = document.createElement('button'); button.type = 'button';
@@ -306,11 +308,14 @@ export function initRhwpExamWorkspace(state, services) {
       button.setAttribute('aria-label',`${name}${figure?' · 편집 탭에 연결됨':''}${draft?' · 미반영 수정':''}`);
       button.setAttribute('aria-current',String(figure ? figure.id===selected : selectedKey===pictureKey(ref)));
       button.title = `${name} · 선택 / 더블클릭하여 라벨 편집`;
-      if (!thumbnails.has(id)) {
-        const bytes = bridge.pictureBytes(ref);
-        thumbnails.set(id,URL.createObjectURL(new Blob([bytes],{type:'image/png'})));
+      // 1.7.3(11-30): 썸네일을 자리(문단·몇 번째)로만 기억하면, 앞에 그림이 끼어들어 자리 번호가 밀릴 때 다른 그림의 썸네일이 남았다.
+      // 그림 바이트의 지문(길이 + 표본 합)까지 열쇠에 넣어, 내용이 바뀌면 새로 만든다.
+      const bytes = bridge.pictureBytes(ref), print = thumbPrint(bytes), cached = thumbnails.get(id);
+      if (!cached || cached.print !== print) {
+        if (cached) URL.revokeObjectURL(cached.url);
+        thumbnails.set(id,{print,url:URL.createObjectURL(new Blob([bytes],{type:'image/png'}))});
       }
-      const image = document.createElement('img'); image.src = thumbnails.get(id); image.alt = ''; image.className = 'exam-figure-thumbnail';
+      const image = document.createElement('img'); image.src = thumbnails.get(id).url; image.alt = ''; image.className = 'exam-figure-thumbnail';
       const text = document.createElement('div'); text.className = 'exam-figure-text';
       const title = document.createElement('strong'); title.textContent = name;
       // 2열 카드(10-24 시안 5): 미반영 수정은 이름 줄 오른쪽에 회색 점 + 「수정」(「미반영」은 읽기 프로그램에만).
@@ -461,7 +466,7 @@ export function initRhwpExamWorkspace(state, services) {
     const wMm0 = own?.widthMm ?? w / fallbackDpi * 25.4, hMm0 = own?.heightMm ?? h / fallbackDpi * 25.4;
     const dpi = Math.max(72, Math.min(1200, w / (wMm0 / 25.4))), raw = new Uint8Array(insertPngPhys(png.buffer, dpi)), scale = Math.min(1, 80 / wMm0);
     const id = crypto.randomUUID();
-    bridge.insertFigure({ id, bytes: raw, pixelWidth: w, pixelHeight: h, widthMm: wMm0 * scale, heightMm: hMm0 * scale });
+    bridge.insertFigure({ id, bytes: raw, pixelWidth: w, pixelHeight: h, widthMm: wMm0 * scale, heightMm: hMm0 * scale, cursorAfter: true });
     changed();
     return figureScreenRect(id);
   };
