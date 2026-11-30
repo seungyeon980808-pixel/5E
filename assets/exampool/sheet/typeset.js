@@ -34,11 +34,13 @@ const parse=value=>typeof value==='string'?JSON.parse(value):value;
 let uniqueSeq=0;
 const uniqueSvg=svg=>{const pre='u'+(++uniqueSeq)+'-';return svg.replace(/\bid="([^"]+)"/g,(m,id)=>`id="${pre}${id}"`).replace(/url\(#([^)]+)\)/g,(m,id)=>`url(#${pre}${id})`).replace(/(xlink:href|href)="#([^"]+)"/g,(m,attr,id)=>`${attr}="#${pre}${id}"`);};
 // 글자 폭 재기: 학교 양식 틀(source.kind 'hwp', 10-29)은 양식 글꼴·장평·자간으로, 그 밖(수능 틀·복제 틀)은 예전 그대로.
-const measurers=new Map();
+// 12-01: 재기 함수(폭 기억)는 글꼴마다 하나만 둔다 — 예전에는 장평·자간 값마다 새로 만들어(조판 설정에서 값을 바꿀 때마다) 버리지 않았다.
+// 배율(장평 + 자간)은 조판마다 따로 감싼 함수에 담아 넘긴다. 함께 쓰는 함수에 적으면 겹쳐 도는 다른 틀 조판과 섞인다.
+const DEFAULT_MEASURE_FONT='함초롬바탕',measurers=new Map();
 function measurerFor(Document,standard){
-  const school=standard?.source?.kind==='hwp'&&standard.text?.font,key=school?`${standard.text.font}|${standard.text.ratio}|${standard.text.spacing}`:'';
-  if(!measurers.has(key))measurers.set(key,school?createNativeTextMeasurer(Document,{font:standard.text.font,factor:(standard.text.ratio+standard.text.spacing)/100}):createNativeTextMeasurer(Document));
-  return measurers.get(key);
+  const school=standard?.source?.kind==='hwp'&&standard.text?.font,font=school||DEFAULT_MEASURE_FONT;
+  if(!measurers.has(font))measurers.set(font,createNativeTextMeasurer(Document,{font}));
+  return school?measurers.get(font).scoped((standard.text.ratio+standard.text.spacing)/100):measurers.get(font).scoped();
 }
 // 틀 보기용 빈 그림 자리: 옅은 점선 상자에 이름. PNG라야 한글 엔진이 받는다.
 const ghostFigures=new Map();

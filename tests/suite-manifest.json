@@ -153,6 +153,12 @@
       ]
     },
     {
+      "path": "tests/test-exampool-text-measure.mjs",
+      "findingIds": [
+        "EXAMPOOL-TEXT-MEASURE-SCOPED"
+      ]
+    },
+    {
       "path": "tests/test-exampool-live-patch.mjs",
       "findingIds": [
         "EXAMPOOL-SHEET-TO-HWP-LIVE",
