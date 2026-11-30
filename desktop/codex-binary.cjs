@@ -144,7 +144,8 @@ function createCodexResolver({
   const found = (file, via) => ({ path: file, via, kind: kindOf(file, platform) });
 
   function searchDirs(dirs, via) {
-    for (const dir of dirs) {
+    for (const raw of dirs) {
+      const dir = cleanPathEntry(raw);
       if (!dir || !pathApi.isAbsolute(dir)) continue;
       for (const name of candidateNames(platform, env)) {
         const file = pathApi.join(dir, name);
@@ -155,9 +156,12 @@ function createCodexResolver({
   }
 
   function runQuiet(file, args, options) {
+    // 윈도우의 reg.exe·where.exe는 콘솔 코드 페이지(한국어 윈도우는 CP949)로 찍는다 — UTF-8로 읽으면
+    // 한글 사용자 폴더(C:\Users\홍길동\…)가 깨져 그 경로의 codex를 못 찾았다. 바이트로 받아 풀어 읽는다.
+    const opts = platform === "win32" ? { ...options, encoding: "buffer" } : options;
     return new Promise(resolve => {
       try {
-        execFileImpl(file, args, options, (error, stdout) => resolve({ error, stdout: String(stdout || "") }));
+        execFileImpl(file, args, opts, (error, stdout) => resolve({ error, stdout: decodeConsoleOutput(stdout) }));
       } catch (error) { resolve({ error, stdout: "" }); }
     });
   }
@@ -189,7 +193,7 @@ function createCodexResolver({
       if (!line) continue;
       const value = line.replace(/^\s*Path\s+REG_(EXPAND_)?SZ\s+/i, "");
       for (const part of value.split(";")) {
-        const expanded = part.trim().replace(/%([^%]+)%/g, (all, name) => {
+        const expanded = cleanPathEntry(part).replace(/%([^%]+)%/g, (all, name) => {
           const hit = Object.keys(env).find(k => k.toUpperCase() === String(name).toUpperCase());
           return hit ? env[hit] : all;
         });
@@ -255,7 +259,7 @@ function createCodexResolver({
 
   // 자식 프로세스 env: codex 폴더·알려진 폴더를 앞에 붙인다(겹치는 것은 한 번만).
   function childEnv(resolved = cached) {
-    const current = String(env.PATH || "").split(delimiter).filter(Boolean);
+    const current = String(env.PATH || "").split(delimiter).map(cleanPathEntry).filter(Boolean);
     const extra = [resolved?.path ? pathApi.dirname(resolved.path) : null, ...dirsOf()]
       .filter(dir => dir && (platform === "win32" || fsImpl.existsSync?.(dir) !== false));
     const seen = new Set();
@@ -287,14 +291,30 @@ function createCodexResolver({
   return { resolve, invalidate, invocation, invocationFor, childEnv, knownDirs: dirsOf, get cached() { return cached; } };
 }
 
+// PATH 항목 정리: 앞뒤 공백과 감싼 따옴표("C:\Program Files\nodejs")를 벗긴다 — 그대로면 절대 경로로 보지 않아 건너뛰었다.
+function cleanPathEntry(entry) {
+  return String(entry || "").trim().replace(/^"(.*)"$/, "$1").trim();
+}
+
+// 콘솔 출력 풀기: 올바른 UTF-8이면 그대로, 아니면 한국어 윈도우 코드 페이지(CP949 = euc-kr)로 읽는다.
+function decodeConsoleOutput(output) {
+  if (output == null) return "";
+  if (typeof output === "string") return output;
+  const bytes = output instanceof Uint8Array ? output : Buffer.from(output);
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch {}
+  try { return new TextDecoder("euc-kr").decode(bytes); } catch {}
+  return Buffer.from(bytes).toString("utf8");
+}
+
 // 실행 실패를 코드 붙은 오류로 바꾼다(ENOENT·윈도우 「인식되지 않는 명령」 → CODEX_NOT_FOUND).
 function classifyCodexSpawnError(error, stderr = "") {
   const text = `${error?.message || ""}\n${stderr || ""}`;
-  if (error?.code === "ENOENT" || /is not recognized as an internal or external command|내부 또는 외부 명령|command not found|No such file or directory/i.test(text)) {
+  // 9009 = cmd가 명령을 찾지 못함. 한국어 윈도우의 cmd 안내 글은 CP949라 글자 비교로는 못 잡을 때가 있다.
+  if (error?.code === "ENOENT" || error?.code === 9009 || /is not recognized as an internal or external command|내부 또는 외부 명령|command not found|No such file or directory/i.test(text)) {
     return codexError(CODEX_ERROR_CODES.NOT_FOUND, NOT_FOUND_MESSAGE, { cause: error });
   }
   if (error?.code && String(error.code).startsWith("CODEX_")) return error;
   return codexError(CODEX_ERROR_CODES.SPAWN_FAILED, `Codex 프로그램을 실행하지 못했습니다(${String(error?.code || error?.message || error).slice(0, 120)}).`, { cause: error });
 }
 
-module.exports = { createCodexResolver, codexError, classifyCodexSpawnError, CODEX_ERROR_CODES, NOT_FOUND_MESSAGE, knownDirs, compareVersionsDesc };
+module.exports = { createCodexResolver, codexError, classifyCodexSpawnError, cleanPathEntry, decodeConsoleOutput, CODEX_ERROR_CODES, NOT_FOUND_MESSAGE, knownDirs, compareVersionsDesc };

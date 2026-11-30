@@ -123,3 +123,29 @@ test("윈도우: 켤 때 PATH에 없던 폴더도 레지스트리의 지금 사�
   assert.equal(found?.via, "registry-path");
   assert.ok(calls.some(c => /reg\.exe$/i.test(c.file)));
 });
+
+// 1.7.3 밤샘 점검: 윈도우 콘솔 출력·PATH 항목
+test("윈도우: reg.exe 출력이 CP949여도 한글 사용자 폴더의 codex를 찾는다", async () => {
+  const exe = "C:\\Users\\홍길동\\tools\\codex.exe";
+  const cp949 = Buffer.concat([Buffer.from("\r\nHKEY_CURRENT_USER\\Environment\r\n    Path    REG_SZ    C:\\Users\\"), Buffer.from([0xC8, 0xAB, 0xB1, 0xE6, 0xB5, 0xBF]), Buffer.from("\\tools\r\n\r\n")]);
+  const seen = [];
+  const execFileImpl = (file, args, options, callback) => {
+    seen.push(options?.encoding);
+    if (/reg/i.test(file) && args[1] === "HKCU\\Environment") return callback(null, cp949, Buffer.alloc(0));
+    callback(Object.assign(new Error("none"), { code: 1 }), Buffer.alloc(0), Buffer.alloc(0));
+  };
+  const resolver = createCodexResolver({ platform: "win32", env: { PATH: "C:\\Windows", SystemRoot: "C:\\Windows", PATHEXT: ".EXE" }, homedir: "C:\\Users\\t", fsImpl: winFs([exe]), execFileImpl });
+  const found = await resolver.resolve();
+  assert.equal(found?.path, exe);
+  assert.ok(seen.every(encoding => encoding === "buffer"), "윈도우 콘솔 출력은 바이트로 받는다");
+});
+test("윈도우: 따옴표·공백으로 감싼 PATH 항목도 본다", async () => {
+  const exe = "C:\\Program Files\\nodejs\\codex.cmd";
+  const resolver = createCodexResolver({ platform: "win32", env: { PATH: ' "C:\\Program Files\\nodejs" ;C:\\Windows', PATHEXT: ".EXE;.CMD" }, homedir: "C:\\Users\\t", fsImpl: winFs([exe]), execFileImpl: noShell() });
+  const found = await resolver.resolve();
+  assert.equal(found?.path, exe);
+  assert.equal(found?.via, "path");
+});
+test("cmd 종료 코드 9009(명령 없음)는 글자가 깨져도 CODEX_NOT_FOUND", () => {
+  assert.equal(classifyCodexSpawnError(Object.assign(new Error("Command failed"), { code: 9009 }), "\ufffd\ufffd").code, CODEX_ERROR_CODES.NOT_FOUND);
+});
