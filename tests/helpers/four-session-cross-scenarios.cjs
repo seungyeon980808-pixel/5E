@@ -2750,7 +2750,7 @@ async function rhwpNegatives(ctx){
     await page.evaluate(()=>{
       const d=document.querySelector('#exam-studio iframe').contentWindow.rhwpStudio.plugins.deps,c=d.wasm.getPageControlLayout(0).controls.find(c=>c.type==='image'),input=d.getInputHandler();
       d.wasm.copyControl(c.secIdx,c.paraIdx,c.controlIdx,'[]');input.executeOperation({kind:'snapshot',operationType:'cross-native-copy',operation:()=>{const raw=d.wasm.pasteInternal(c.secIdx,c.paraIdx,1),result=typeof raw==='string'?JSON.parse(raw):raw;if(!result.ok)throw new Error('Actual native paste failed');return input.getCursorPosition();}});d.eventBus.emit('document-changed');
-    });await h.waitForState(page,()=>document.querySelector('#exam-figures').querySelectorAll('button').length===3);
+    });await h.waitForState(page,()=>document.querySelector('#exam-figures').querySelectorAll('button.exam-figure').length===3);
     const copies=await h.pictures(page),copy=copies.find(p=>!before.some(b=>b.figure.link.assetId===p.figure.link.assetId));assert.ok(copy);
     await ctx.check('native copied editable PNG forks figure/tab/asset/task ownership with rich fields retained',()=>{
       assert.equal(copies.length,3);assert.equal(new Set(copies.map(p=>p.figure.link.tabId)).size,3);assert.equal(new Set(copies.map(p=>p.figure.link.assetId)).size,3);
@@ -2761,7 +2761,7 @@ async function rhwpNegatives(ctx){
     });
     await page.evaluate(()=>document.querySelector('#exam-studio iframe').contentWindow.rhwpStudio.plugins.deps.getInputHandler().performUndo());await h.idle(page);
     await ctx.check('one real native Undo removes independently linked copy only',async()=>assert.deepEqual((await h.pictures(page)).map(p=>p.figure),before.map(p=>p.figure)));
-    await page.evaluate(()=>document.querySelector('#exam-studio iframe').contentWindow.rhwpStudio.plugins.deps.getInputHandler().performRedo());await h.waitForState(page,()=>document.querySelector('#exam-figures').querySelectorAll('button').length===3);
+    await page.evaluate(()=>document.querySelector('#exam-studio iframe').contentWindow.rhwpStudio.plugins.deps.getInputHandler().performRedo());await h.waitForState(page,()=>document.querySelector('#exam-figures').querySelectorAll('button.exam-figure').length===3);
     await h.originalEdit(page,0);await closeAI(page);const source=(await objects(page)).find(o=>o.type==='labeler'),link=(await h.pictures(page))[0].figure.link;
     // A foreign source hides Apply; a stale programmatic click must also be
     // rejected by the retained editing session before native document mutation.

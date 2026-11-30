@@ -30,6 +30,7 @@ import { consumeConfirmationPress } from './ui-confirm-key.js?v=1.7.0-four-sessi
 import { syncAppLock } from './app-lock.js?v=1.7.0-four-session-integration';
 import { installGapCaret } from './rhwp-exam-gap-caret.js?v=1.7.0-four-session-integration';
 import { clipPhysicalSize } from './clip-physical-size.js?v=1.7.0-four-session-integration';
+import { openQuickConvert } from './rhwp-exam-quick-convert.js?v=1.7.0-four-session-integration';
 
 const clone = value => JSON.parse(JSON.stringify(value));
 const safeName = name => (name.trim() || '새 시험지').replace(/[\\/:*?"<>|]/g, '_').slice(0, 120);
@@ -240,6 +241,8 @@ export function initRhwpExamWorkspace(state, services) {
     else message('앞 조각 편집을 마쳤습니다. 하려던 일을 다시 눌러 주세요.');
   }
   const thumbnails = new Map(), remoteNames = new Map();
+  // 1.7.3 시안 21: 그림별 AI 작업(aiJobs)과 빠른 변환 줄 — 그림 목록(renderFigures)이 처음 그려질 때부터 쓰므로 위에 둔다.
+  const aiJobs=new Map(),quickQueue=[],quickWaiters=new Map(),confirmedFigures=new Set();let figureRows=[],quickRunning=false;
   const linkKey = link => `${link.tabId}:${link.assetId}`;
   let renderedFigures = '', syncingNames = false, namesSignature = '';
   const aiNames = new Map();
@@ -293,7 +296,7 @@ export function initRhwpExamWorkspace(state, services) {
     const selected = bridge?.selectedFigureId();
     const selectedRef=bridge?.input?.cursor?.getSelectedPictureRef(), selectedKey=pictureKey(selectedRef);
     syncPictureControls();
-    const signature = JSON.stringify([rows.map(({id,name,figure,draft}) => [id,name,figure?.version,draft]),selectedKey,busy,!!editing]);
+    const signature = JSON.stringify([rows.map(({id,name,figure,draft}) => [id,name,figure?.version,draft,aiJobs.get(id)?.state||'',quickQueue.some(q=>q.id===id),confirmedFigures.has(id)]),selectedKey,busy,!!editing]);
     if (signature === renderedFigures) return;
     renderedFigures = signature;
     // 10-24 결정 9: 묶음 제목 옆에 개수(「n개 · 5E에서 보낸 것」). 제목은 rhwp-exam-modes.js가 왼쪽 칸으로 옮겨 만든다.
@@ -301,7 +304,10 @@ export function initRhwpExamWorkspace(state, services) {
     const live = new Set(rows.map(({id}) => id));
     for (const [id,entry] of thumbnails) if (!live.has(id)) {URL.revokeObjectURL(entry.url);thumbnails.delete(id);}
     const list = panel.querySelector('#exam-figures'); list.replaceChildren();
+    figureRows = rows;
     for (const {figure,ref,id,name,draft} of rows) {
+      // 1.7.3 시안 21: 빠른 변환 상태 — 대기·변환 중 / ✦ 확인(끝났지만 문서는 그대로, 반짝임) / ✓ 편집 가능(한글에 넣음)
+      const job = aiJobs.get(id), queued = quickQueue.some(q => q.id === id), quick = job?.state === 'busy' || queued ? 'run' : job?.state === 'completed' ? 'check' : confirmedFigures.has(id) ? 'ok' : '';
       const button = document.createElement('button'); button.type = 'button';
       button.className = 'exam-figure'; button.dataset.figureId = id;
       button.dataset.connection=figure ? 'linked' : 'unlinked';
@@ -321,7 +327,16 @@ export function initRhwpExamWorkspace(state, services) {
       // 2열 카드(10-24 시안 5): 미반영 수정은 이름 줄 오른쪽에 회색 점 + 「수정」(「미반영」은 읽기 프로그램에만).
       const detail = document.createElement('span');detail.className='exam-figure-draft';if(draft){const dot=document.createElement('i');const sr=document.createElement('em');sr.className='exam-sr';sr.textContent='미반영 ';detail.append(dot,sr,'수정');}detail.hidden=!draft;
       text.append(title,detail); button.append(image,text); button.disabled = busy || !!editing;
-      button.addEventListener('click',()=>{if(!busy){bridge.selectPicture(ref,{reveal:true});renderFigures();}});button.addEventListener('dblclick',()=>void run(()=>editPicture(figure?.id,ref)));list.append(button);
+      button.addEventListener('click',()=>{if(!busy){bridge.selectPicture(ref,{reveal:true});renderFigures();}});
+      // 「✦ 확인」 카드는 두 번 누르면 AI 창 작은 창에서 원본과 비교해 고른다. 나머지는 지금처럼 라벨 편집.
+      button.addEventListener('dblclick',()=>{if(quick==='check')openAiJob(id,{compact:true});else void run(()=>editPicture(figure?.id,ref));});
+      const cell=document.createElement('div');cell.className='exam-figure-cell';cell.dataset.quick=quick;
+      if(quick){const badge=document.createElement('span');badge.className='exam-figure-badge';badge.dataset.state=quick;badge.textContent=quick==='run'?(job?.state==='busy'?'… 변환 중':'대기'):quick==='check'?'✦ 확인':'✓ 편집 가능';cell.append(badge);}
+      const convert=document.createElement('button');convert.type='button';convert.className='exam-figure-convert';convert.dataset.quickFor=id;
+      convert.textContent=quick==='check'?'고르기':quick==='ok'?'✦ 다시':'✦ 변환';convert.hidden=quick==='run';convert.disabled=busy||!!editing;
+      convert.title=quick==='check'?'원본과 비교해 고르기 (AI 창 작은 창)':'빠른 변환 (⌥I) — 종류·요청만 정하면 끝까지';
+      convert.addEventListener('click',event=>{event.stopPropagation();if(quick==='check')openAiJob(id,{compact:true});else void quickConvert([id]);});
+      cell.append(button,convert);list.append(cell);
     }
     if (!rows.length) {
       const empty = document.createElement('p'); empty.className = 'exam-empty';
@@ -1084,22 +1099,22 @@ export function initRhwpExamWorkspace(state, services) {
     page.meta={...page.meta,examRestoredFrom:restoredFrom};
     return applyInPlaceSource(session,source,bounds,detail.graph?'ai-restore':'ai-image',detail.graph?'AI로 복원한 그래프를 이 자리에 넣었습니다 · 「그림으로 되돌리기」로 돌아갈 수 있습니다 · 되돌리기 ⌘Z':'AI 결과를 이 자리에 같은 폭으로 넣었습니다 · 「그림으로 되돌리기」로 돌아갈 수 있습니다 · 되돌리기 ⌘Z');
   }
-  window.addEventListener('5e:hwp-inplace-ai',event=>{if(event.detail?.target?.examCard)return;/* 11-11: 문항 카드 그림은 5E_exam 쪽이 받는다 */const id=event.detail?.target?.figureId;void run(async()=>{const result=await applyAiInPlace(event.detail);if(id){aiJobs.delete(id);hideAiToast(id);paintAiJobs();}
+  window.addEventListener('5e:hwp-inplace-ai',event=>{if(event.detail?.target?.examCard)return;/* 11-11: 문항 카드 그림은 5E_exam 쪽이 받는다 */const id=event.detail?.target?.figureId;void run(async()=>{const result=await applyAiInPlace(event.detail);if(id){aiJobs.delete(id);hideAiToast(id);paintAiJobs();confirmedFigures.add(result?.id||id);renderFigures();}
     // 11-12: 넣으면 그림 id가 새로 바뀐다 — AI 작업 쪽 연결도 새 id로 옮겨야 같은 그림 ✦가 그 작업을 열고, 다른 버전을 다시 넣을 수 있다.
     if(id&&result?.id&&result.id!==id)window.dispatchEvent(new CustomEvent('5e:hwp-figure-replaced',{detail:{from:id,to:result.id,generation:bridge.generation}}));
     return result;});});
   // 11-06 D3~D5: 한글 그림에서 연 AI 작업은 AI 창을 닫아도(Esc·×) 뒤에서 계속 돈다.
   // 도는 동안 문서 속 그 그림에 파란 테두리가 숨 쉬고 「● 그래프 복원 중 · 00:14」, 끝나면 초록 테두리 「복원 끝 · 눌러서 보기」와 아래 알림 [결과 보기].
-  const aiJobs=new Map(),aiLayer=document.createElement('div');aiLayer.className='exam-ai-jobs';document.body.append(aiLayer);
+  const aiLayer=document.createElement('div');aiLayer.className='exam-ai-jobs';document.body.append(aiLayer);
   const aiToast=document.createElement('div');aiToast.className='exam-ai-toast';aiToast.hidden=true;aiToast.setAttribute('role','status');
   aiToast.innerHTML='<span data-ai-toast-text></span><button type="button" data-ai-toast-open>결과 보기</button><button type="button" data-ai-toast-close aria-label="알림 닫기" title="닫기">×</button>';document.body.append(aiToast);
   const aiWord=(kind,state)=>kind==='graph'?(state==='busy'?'그래프 복원 중':state==='failed'?'복원 실패':'복원 끝'):(state==='busy'?'이미지 변환 중':state==='failed'?'변환 실패':'변환 끝');
   const clock=ms=>{const t=Math.max(0,Math.floor(ms/1000));return `${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`;};
-  function openAiJob(id){const job=aiJobs.get(id);if(!job)return;hideAiToast(id);
+  function openAiJob(id,{compact=false}={}){const job=aiJobs.get(id);if(!job)return;hideAiToast(id);
     // 11-11: 작업 id로 못 찾으면 이 그림에 이어진 다른 작업(보내기·전환으로 옮겨 간 것)을 찾고, 그것도 없으면 거부하지 않고 이 그림으로 AI 창을 새로 연다.
     const taskId=connectedAi?.hasHwpTask?.(job.taskId)?job.taskId:connectedAi?.hwpTaskForFigure?.(id);
     if(!taskId){aiJobs.delete(id);paintAiJobs();void pictureAiFor(id,job.kind==='graph'?'graph':'image').catch(error=>message(error.message || 'AI 창을 열지 못했습니다.',true));return;}
-    void Promise.resolve(connectedAi.openHwpTask(taskId)).catch(error=>message(error.message || 'AI 창을 열지 못했습니다.',true));}
+    void Promise.resolve(connectedAi.openHwpTask(taskId,{compact})).catch(error=>message(error.message || 'AI 창을 열지 못했습니다.',true));}
   function hideAiToast(id=null){if(id===null||aiToast.dataset.figureId===id){aiToast.hidden=true;delete aiToast.dataset.figureId;}}
   aiToast.addEventListener('click',event=>{const id=aiToast.dataset.figureId;if(event.target.closest('[data-ai-toast-close]'))hideAiToast();else if(event.target.closest('[data-ai-toast-open]')&&id)openAiJob(id);});
   aiLayer.addEventListener('click',event=>{const id=event.target.closest('[data-ai-job]')?.dataset.aiJob;if(id&&aiJobs.get(id)?.state!=='busy')openAiJob(id);});
@@ -1136,11 +1151,12 @@ export function initRhwpExamWorkspace(state, services) {
       // 11-11: 끝나면 문서 속 그 그림이 반짝여(3번) 어디가 끝났는지 바로 보이게 한다.
       const flash=workState==='completed'&&previous?.state!=='completed'?Date.now():previous?.flash||0;
       aiJobs.set(id,{taskId,kind:target.kind,label:target.label,state:workState,startedAt:previous?.startedAt||Date.now(),flash});
+      quickWaiters.get(id)?.(workState);
       // 11-11: AI 창이 열려 있어도 알린다(다른 그림 작업이 끝났을 수 있다).
       {aiToast.dataset.figureId=id;aiToast.dataset.state=workState;
         aiToast.querySelector('[data-ai-toast-text]').textContent=`${target.label || '그림'} — ${target.kind==='graph'?'AI 그래프 복원':'AI 이미지 변환'}${workState==='failed'?'에 실패했습니다':'이 끝났습니다'}`;aiToast.hidden=false;}
     }else return;
-    paintAiJobs();
+    paintAiJobs();renderFigures();
   });
   // 그림 단추 줄 「이미지 변환」「그래프 복원」: 등록 안 된 그림이면 먼저 등록(편집기 없이)하고, 그 그림을 원본으로 AI 창을 연다.
   async function pictureAi(kind){
@@ -1151,6 +1167,56 @@ export function initRhwpExamWorkspace(state, services) {
     if(existing){nativeRegion.hide();await connectedAi.openHwpTask(existing);return;}
     return pictureAiFor(id,kind,ref);
   }
+  // ── 1.7.3 시안 21: 빠른 변환 — 창을 띄우지 않고 기존 「그림 → AI 작업」 길로 차례로(AI 창은 한 번에 한 작업을 돌린다). ──
+  // 끝나면 문서는 그대로 두고 카드가 「✦ 확인」으로 반짝 → 「고르기」·두 번 누르기 = AI 창 작은 창에서 원본과 비교 → 「한글에 넣기」면 ✓ 편집 가능.
+  async function quickConvert(ids){
+    if(!bridge)throw new Error('한글 편집기를 준비하는 중입니다.');
+    const rows=ids.map(id=>figureRows.find(r=>r.id===id)).filter(Boolean);if(!rows.length)return;
+    const picked=await openQuickConvert(rows.map(r=>({id:r.id,name:r.name,src:(thumbnails.get(r.id)||{}).url||''})));
+    if(!picked?.length)return;
+    for(const p of picked){const row=rows.find(r=>r.id===p.id);if(row&&!quickQueue.some(q=>q.id===row.id))quickQueue.push({...p,ref:row.ref,label:row.name});}
+    renderFigures();message(`빠른 변환 ${quickQueue.length}개를 차례로 시작합니다 · 끝나면 카드가 「✦ 확인」으로 바뀝니다`);
+    if(!quickRunning)void drainQuick();
+  }
+  async function drainQuick(){
+    quickRunning=true;document.documentElement.dataset.hwpQuickConvert='running';
+    try{
+      while(quickQueue.length){
+        const job=quickQueue[0];
+        try{await runQuickJob(job);}catch(error){message(`${job.label}: ${error.message || '빠른 변환을 시작하지 못했습니다.'}`,true);}
+        quickQueue.shift();renderFigures();
+      }
+    }finally{quickRunning=false;renderFigures();
+      // 성공 알림(5e:ai-output-success)은 작업 상태 알림보다 조금 늦게 온다 — 그동안 AI 창이 앞으로 열리지 않게 표시를 잠깐 더 둔다.
+      setTimeout(()=>{if(!quickRunning)delete document.documentElement.dataset.hwpQuickConvert;},5000);}
+  }
+  async function runQuickJob(job){
+    if(busy||editing)throw new Error('지금 하던 작업을 마친 뒤 다시 누르세요.');
+    let id=job.id;
+    if(!figures.get(id)){const ref=bridge.findFigure?.(id)||job.ref;if(!ref)throw new Error('그림을 문서에서 찾지 못했습니다.');id=(await registerPicture(ref,'register')).id;}
+    const figure=figures.get(id),target=bridge.findFigure(id)||job.ref,prepared=normalizeExamFigure(figure);
+    const session={id,figure:prepared,ref:target,generation:bridge.generation,render:{...figure.render,bounds:figureBounds(figure,target),options:figure.render?.options || {includeReferenceImages:true,excludeAllImages:false}}};
+    const reference=await figureRaster(session,clone(prepared.source));
+    const finished=new Promise(resolve=>{const timer=setTimeout(()=>{quickWaiters.delete(id);resolve('timeout');},12*60*1000);
+      quickWaiters.set(id,state=>{if(state==='completed'||state==='failed'){clearTimeout(timer);quickWaiters.delete(id);resolve(state);}});});
+    const failed=event=>{if(event.detail?.figureId===id)quickWaiters.get(id)?.('failed');};
+    window.addEventListener('5e:ai-quick-convert-failed',failed);
+    try{
+      window.dispatchEvent(new CustomEvent('5e:ai-quick-convert',{detail:{reference:{dataUrl:reference.data,name:reference.name,sourceKind:'exam-figure'},conversionKind:job.conversionKind,
+        prompt:job.request||(job.labelOnly?'그래프 모양은 그대로 두고 라벨(글자)만 살려 주세요.':''),hwpTarget:{figureId:id,generation:bridge.generation,label:tabs.pageForLink(figure.link)?.name || figure.name || job.label || '그림'}}}));
+      const state=await finished;
+      if(state==='failed')message(`${job.label}: 빠른 변환에 실패했습니다 · 카드의 「변환」으로 다시 하거나 그림을 두 번 눌러 AI 창에서 고치세요.`,true);
+      if(state==='timeout')message(`${job.label}: 빠른 변환이 너무 오래 걸려 다음 그림으로 넘어갑니다(작업은 AI 창에서 계속).`,true);
+    }finally{window.removeEventListener('5e:ai-quick-convert-failed',failed);}
+  }
+  // 작은 창의 「원본 유지」: 이 그림은 바꾸지 않는다 — 반짝임만 끈다(AI 작업은 AI 창에 남는다).
+  window.addEventListener('5e:hwp-quick-keep',event=>{const id=event.detail?.target?.figureId;if(!id)return;aiJobs.delete(id);hideAiToast(id);paintAiJobs();renderFigures();message('원본 그대로 두었습니다 · 결과는 AI 창 작업 목록에 남아 있습니다.');});
+  // ⌥I = 고른 그림(없으면 목록의 첫 그림) 빠른 변환 · ⌥B = 일괄(문서 안에서 누른 것은 rhwp-exam-shortcuts가 같은 알림을 보낸다)
+  const quickOne=()=>{const sel=bridge?.input?.cursor?.getSelectedPictureRef?.(),key=pictureKey(sel),row=figureRows.find(r=>pictureKey(r.ref)===key)||figureRows[0];if(!row){message('문서에 그림이 없습니다.',true);return;}void quickConvert([row.id]).catch(error=>message(error.message,true));};
+  const quickAll=()=>{if(!figureRows.length){message('문서에 그림이 없습니다.',true);return;}void quickConvert(figureRows.map(r=>r.id)).catch(error=>message(error.message,true));};
+  window.addEventListener('5e:hwp-quick-one',quickOne);window.addEventListener('5e:hwp-quick-all',quickAll);
+  document.addEventListener('keydown',event=>{if(panel.hidden||!event.altKey||event.metaKey||event.ctrlKey||event.shiftKey||!['KeyI','KeyB'].includes(event.code))return;if(event.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return;
+    event.preventDefault();event.stopImmediatePropagation();if(event.code==='KeyI')quickOne();else quickAll();},true);
   async function pictureAiFor(id,kind,ref=null){
     if(!figures.get(id))throw new Error('이 그림을 문서에서 찾지 못했습니다. 그림을 다시 선택해주세요.');
     const figure=figures.get(id),target=bridge.findFigure(id)||ref,prepared=normalizeExamFigure(figure);

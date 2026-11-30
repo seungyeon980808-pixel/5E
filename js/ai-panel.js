@@ -5485,7 +5485,7 @@ ${chatText}` : ''}`;
       selectedMode = 'complete'; selectedOutputEngine = 'raster';
       syncWhitePngUi(); captureActiveTaskTab(); persistTasks();
     }
-    if (startGeneration === true && incoming.length >= 1) await submit("image");
+    if (startGeneration === true && incoming.length >= 1) { if (prompt) input.value = prompt; await submit("image"); }
     if (reveal) {
       if (openingCandidateId) acknowledgeVisibleResult(openingCandidateId);
       // 11-12: v6에서 오른쪽 탭(data-ai-side-tab)이 숨겨져, 숨은 탭에 초점을 주느라 초점이 창 밖(여는 단추)에 남았다 → 보이는 단추 중에서 고름.
@@ -5493,7 +5493,32 @@ ${chatText}` : ''}`;
       else { const focusables = typeof panelFocusables === 'function' ? panelFocusables() : []; (focusables.find(el => el.matches('[data-ai-side-tab="comments"]')) || focusables[0] || panel.querySelector('[data-ai-side-tab="comments"]'))?.focus(); }
     }
   };
+  // 1.7.3 시안 21: 작은 창 — 머리에 「원본 유지」(작은 창에서만)와 ⤢(큰 창 ↔ 작은 창). 결과 칸·비교·「한글에 넣기」는 그대로 쓴다.
+  // 단추는 처음 쓸 때 만든다(검사가 이 부분을 문서 없이 떼어 돌린다).
+  let compactBar = null;
+  const ensureCompactBar = () => {
+    if (compactBar) return compactBar;
+    compactBar = document.createElement('div'); compactBar.className = 'ai-compact-bar';
+    compactBar.innerHTML = '<button type="button" class="ai-header-tool ai-keep-original" data-ai-keep-original title="이 그림은 바꾸지 않고 원본 그대로 둡니다">원본 유지</button><button type="button" class="ai-header-tool" data-ai-compact-toggle title="작은 창으로">⤡</button>';
+    panel.querySelector('.ai-head-status')?.prepend(compactBar);
+    compactBar.addEventListener('click', event => {
+      if (event.target.closest('[data-ai-compact-toggle]')) { setCompact(panel.dataset.aiCompact !== 'true'); return; }
+      if (event.target.closest('[data-ai-keep-original]')) {
+        const target = hwpInPlaceTargets.get(activeTaskTabId);
+        if (target) window.dispatchEvent(new CustomEvent('5e:hwp-quick-keep', { detail: { taskId: activeTaskTabId, target: structuredClone(target) } }));
+        close();
+      }
+    }, { signal: lifecycle.signal });
+    return compactBar;
+  };
+  function setCompact(on) {
+    if (!on && !compactBar) { delete panel.dataset.aiCompact; return; }
+    const bar = ensureCompactBar();
+    if (on) panel.dataset.aiCompact = 'true'; else delete panel.dataset.aiCompact;
+    const t = bar.querySelector('[data-ai-compact-toggle]'); t.textContent = on ? '⤢' : '⤡'; t.title = on ? '큰 창으로 — 대화·라벨 편집' : '작은 창으로 — 결과만 비교해 고르기';
+  }
   const close = ({ integratedEdit = false } = {}) => {
+    setCompact(false);
     localEraseController?.cancel();
     localVisibilityEpoch += 1;
     closeComparison(); closeCapture?.();
@@ -6007,8 +6032,11 @@ ${chatText}` : ''}`;
     const running = mode === 'stop', editing = mode === 'edit';
     const refs = attachments.map(item => userReferenceRole(item, chatInput?.value || ''));
     const labelRoute = figureRoute({ desktop, storage:channelStorage, hasUserReferences:refs.length > 0, userRoles:refs });
-    const hideLabelOptions = editing || !labelRoute.use || panel.dataset.aiSharingMode === 'view';
+    // 1.7.3 시안 21 ⑤(11-30 사용자 「라벨을 어떻게 할지 단추가 어디로 갔냐」): 결과가 있어도 라벨 방식을 남긴다 — 이름은 「다음 그림 라벨」(새로 그리기·다음 생성에 쓰임).
+    const hideLabelOptions = !labelRoute.use || panel.dataset.aiSharingMode === 'view';
     if (!running && dom.labelOptions.hidden !== hideLabelOptions) dom.labelOptions.hidden = hideLabelOptions;
+    const labelName = dom.labelOptions.querySelector('.ai-create-label-name'), labelText = editing ? '다음 그림 라벨' : '라벨';
+    if (labelName && labelName.textContent !== labelText) labelName.textContent = labelText;
     if (dom.labelOptions.disabled !== (busy || running)) dom.labelOptions.disabled = busy || running;
     // 입력칸 안 A(11-21): 대화 답을 기다릴 때와 그릴 때 멈추기를 나눠 보인다(대화 중 멈추기를 그리기 멈추기로 알고 누르던 일).
     const stopLabel = currentTurnType === 'chat' ? '대화 멈추기' : '그리기 멈추기';
@@ -9791,7 +9819,8 @@ ${chatText}` : ''}`;
     // 11-29: 작업 탭 오른쪽 메뉴(클립보드 복사 등)도 결과 칸 아래 상태 줄로 알린다.
     reportStatus: (text, kind = 'ok') => { if (!disposed) setStatus(text, kind); },
     // 11-06 D5: 한글 그림 위 「끝 · 눌러서 보기」·알림 [결과 보기] — 그 작업 탭을 다시 연다.
-    openHwpTask: taskId => taskTabs.has(taskId) ? open({ taskId }) : null,
+    // 1.7.3 시안 21: compact = 작은 창(빠른 변환 결과를 원본과 비교해 고르기만, ⤢로 큰 창)
+    openHwpTask: (taskId, { compact = false } = {}) => { if (!taskTabs.has(taskId)) return null; setCompact(compact); return open({ taskId }); },
     // 11-14 시안 review-1114b 2번: 문항 카드 칸 아래 「이 칸에 넣기」 — 그 작업을 열고 고른 결과를 그 칸으로 보낸다(보내면 창은 닫힌다).
     sendHwpTask: async taskId => { if (!taskTabs.has(taskId)) return false; await open({ taskId }); const send = panel.querySelector('[data-ai-exam-send]'); if (!send || send.disabled || send.hidden) return false; send.click(); return true; },
     hasHwpTask: taskId => hwpInPlaceTargets.has(taskId) && taskTabs.has(taskId),

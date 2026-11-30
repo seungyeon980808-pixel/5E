@@ -1042,12 +1042,12 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
       activate(owner);
       return owner.controller.sendHwpTask?.(taskId) ?? false;
     },
-    openHwpTask: async taskId => {
+    openHwpTask: async (taskId, options = {}) => {
       await ready;
       const owner = entries.find(entry => !entry.disposed && entry.controller.ownsTask?.(taskId));
       if (!owner) return null;
       activate(owner);
-      return owner.controller.openHwpTask(taskId);
+      return owner.controller.openHwpTask(taskId, options);
     },
     open: async options => {
       await ready;
@@ -1079,7 +1079,8 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
       const busyForHwp = hasReference && options?.hwpTarget && active.controller.isBusy?.();
       const target = owner || (hasReference && (active.panel.dataset.aiSharingMode === 'view' || busyForHwp) ? add(crypto.randomUUID()) : active);
       if (hasReference) saveRegistry();
-      activate(target);
+      // 1.7.3 시안 21: 창을 띄우지 않는 요청(5E_hwp 빠른 변환 reveal:false)은 보이지 않게 연다(AI 창은 한글 화면을 덮으므로 그때 AI 창은 닫혀 있다).
+      activate(target, { reveal: options?.reveal !== false });
       return active.controller.open(options);
     },
     // 11-07 G0·G3: 「그래프」 세 갈래·편집기의 AI 단추 — 그 작업 탭(graph=사진에서 복원, graph-create=AI와 대화로 만들기)으로 바로 연다.

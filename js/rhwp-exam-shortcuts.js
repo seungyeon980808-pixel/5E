@@ -34,7 +34,7 @@ export const EXAM_SHORTCUTS = [
   ['글자 모양 / 문단 모양','Alt+L / T'], ['줄 간격 줄이기 / 늘리기','Alt+Shift+A / Z'],
   ['자간 줄이기 / 늘리기 (글을 고른 상태)','Alt+← / →'], ['문단 아래 간격 줄이기 / 늘리기 (2pt)','Alt+↓ / ↑'],
   ['첫 줄 내어쓰기 / 보통 / 들여쓰기','Alt+[ / \\ / ]'], ['형광펜 칠하기·지우기 / 문자표','Alt+H / Alt+K'],
-  ['그림 배치: 글자처럼 · 어울림 · 자리 차지 · 글 앞 · 글 뒤','그림 고른 뒤 Alt+1 ~ 5'], ['오른쪽·왼쪽 칸 간단 ↔ 전체','Alt+0'],
+  ['그림 배치: 글자처럼 · 어울림 · 자리 차지 · 글 앞 · 글 뒤','그림 고른 뒤 Alt+1 ~ 5'], ['오른쪽·왼쪽 칸 간단 ↔ 전체','Alt+0'], ['그림 빠른 변환 / 일괄 빠른 변환','Alt+I / Alt+B'],
   ['왼쪽 / 가운데 / 오른쪽 / 양쪽 정렬','Ctrl+Shift+L / C / R / M'],
   ['빠른 내어쓰기','본문 Shift+Tab · 셀 안 Ctrl+Shift+Tab · 맥은 어디서나 ⌥⇧Tab'],
   ['조판 부호 켜기·끄기','맥 ⌥⌘8 · 윈도우 Ctrl+Alt+8 (고정 띄어쓰기 V·내어쓰기 선, 화면에만)'],
@@ -114,7 +114,7 @@ export function documentShortcut(event, { inCell = false, cellSelection = false,
       if (event.key === 'ArrowDown') return 'para:space-after-decrease';
     }
     const coded = { BracketLeft:'para:indent-out', BracketRight:'para:indent-in', Backslash:'para:indent-reset', KeyH:'format:highlight-toggle', KeyK:'insert:symbols',
-      Digit0:'view:simple-toggle', Digit1:'picture:layout-char', Digit2:'picture:layout-square', Digit3:'picture:layout-topbottom', Digit4:'picture:layout-front', Digit5:'picture:layout-behind' }[event.code];
+      KeyI:'figure:quick-one', KeyB:'figure:quick-all', Digit0:'view:simple-toggle', Digit1:'picture:layout-char', Digit2:'picture:layout-square', Digit3:'picture:layout-topbottom', Digit4:'picture:layout-front', Digit5:'picture:layout-behind' }[event.code];
     if (coded) return coded;
     return { c:'edit:format-copy', l:'format:char-shape', t:'format:para-shape' }[key] || null;
   }
@@ -399,6 +399,8 @@ export function runDocumentAction(bridge, action, { notify = (message, code) => 
       const para = input.getParaProperties(), delta = action.endsWith('increase') ? 2 : -2;
       const units = Math.max(0, Math.round((para?.spacingAfter || 0) * 75 / 100) * 100 + delta * 200);
       input.applyParaFormat({ spacingAfter: units });
+    } else if (action === 'figure:quick-one' || action === 'figure:quick-all') {
+      window.dispatchEvent(new CustomEvent(action === 'figure:quick-one' ? '5e:hwp-quick-one' : '5e:hwp-quick-all'));
     } else if (action === 'view:simple-toggle') {
       window.dispatchEvent(new CustomEvent('5e:hwp-simple-toggle'));
     } else if (action === 'para:indent-reset') {

@@ -325,3 +325,20 @@ body.exam-float-edit.exam-edit-checker #canvas #exam-source-crop-fill, body.exam
 .exam-ai-toast button:hover {background:#303b48;}
 .exam-ai-toast [data-ai-toast-close] {padding:4px 8px;background:transparent;border-color:transparent;color:#9aa4b2;}
 body.exam-float-edit .exam-ai-toast, body.exam-editing .exam-ai-jobs {display:none;}
+/* 1.7.3 시안 21: 그림 카드의 빠른 변환 — 카드 오른쪽 아래 「✦ 변환」, 상태 표(… 변환 중 / ✦ 확인 반짝임 / ✓ 편집 가능) */
+#exam-figures .exam-figure-cell { position:relative; min-width:0; display:flex; }
+#exam-figures .exam-figure-cell > .exam-figure { flex:1; }
+#exam-figures .exam-figure-convert { position:absolute; right:5px; bottom:4px; height:20px; min-height:0; padding:0 7px; border-radius:5px; border:1px solid var(--ds-line-strong, #30363d); background:var(--ds-panel, #0f1319); color:var(--ds-ink-2, #d6dde6); font-size:11px; cursor:pointer; }
+#exam-figures .exam-figure-convert:hover:not(:disabled) { border-color:var(--ds-soft-line, #6ba4f8); color:var(--ds-ink, #e6edf3); }
+#exam-figures .exam-figure-convert[hidden] { display:none; }
+#exam-figures .exam-figure-cell[data-quick="check"] .exam-figure-convert { border-color:#3d5578; background:#1c2a40; color:#fff; }
+#exam-figures .exam-figure-badge { position:absolute; left:5px; top:5px; z-index:1; pointer-events:none; font-size:10.5px; font-weight:600; padding:1px 7px; border-radius:8px; border:1px solid var(--ds-line-strong, #2b313b); background:#1f2937; color:#9fb4d2; }
+#exam-figures .exam-figure-badge[data-state="check"] { background:#1c2a40; color:#cfe0f7; border-color:#3d5578; }
+#exam-figures .exam-figure-badge[data-state="ok"] { background:#16301f; color:#8fd1a7; border-color:#2f6a48; }
+#exam-figures .exam-figure-cell[data-quick="check"] > .exam-figure { box-shadow:0 0 0 1.5px #7fa8e0, 0 0 14px 2px rgba(127,168,224,.45); }
+@media (prefers-reduced-motion: no-preference) {
+  #exam-figures .exam-figure-cell[data-quick="check"] > .exam-figure { animation: exam-quick-glow 1.6s ease-in-out infinite alternate; }
+  #exam-figures .exam-figure-cell[data-quick="run"] .exam-figure-badge { animation: exam-quick-pulse 1.2s ease-in-out infinite alternate; }
+}
+@keyframes exam-quick-glow { from { box-shadow:0 0 0 1.5px #7fa8e0, 0 0 4px 0 rgba(127,168,224,.25); } to { box-shadow:0 0 0 1.5px #7fa8e0, 0 0 16px 3px rgba(127,168,224,.55); } }
+@keyframes exam-quick-pulse { from { opacity:.6; } to { opacity:1; } }

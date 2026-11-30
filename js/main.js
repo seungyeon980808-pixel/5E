@@ -506,6 +506,8 @@ if (projectTransferButton && window.fiveEDesktop) {
   projectTransferButton.addEventListener("click", () => desktopHandoff.openProjectChooser());
 }
 window.addEventListener("5e:ai-output-success", () => {
+  // 1.7.3 시안 21: 5E_hwp 빠른 변환이 도는 동안에는 성공해도 AI 창을 앞으로 열지 않는다(카드가 「✦ 확인」으로 알린다).
+  if (document.documentElement.dataset.hwpQuickConvert === "running") return;
   if (!document.documentElement.classList.contains("mobile-image-mode")) desktopHandoff.reportAiSuccess();
 });
 window.addEventListener("5e:local-folder-intent", () => desktopHandoff.reportLocalFolderIntent());
@@ -548,6 +550,10 @@ const openIndependentAiReferences = async options => {
 };
 // examLibrary는 시작 고르기 대기 앞에서 만든다(위 「11-14 라이브러리」) — 로딩 동안 자료·검색 색인을 미리 준비하게.
 // 11-06 결정 11-05e: 한글 그림 편집 창 「AI 변환」「복원」 — 그 그림을 원본으로 AI 작업대(이미지 변환 / 그래프 복원)를 한글 위에 연다. 결과는 「이 자리에 넣기」로 그 자리에(rhwp-exam-workspace.js inlineAi).
+// 1.7.3 시안 21: 5E_hwp 빠른 변환 — 창을 띄우지 않고(reveal:false) 그 그림으로 AI 작업을 만들어 바로 그린다. 로그인이 없으면 AI 창이 늘 하던 대로 로그인을 안내한다.
+window.addEventListener('5e:ai-quick-convert', (event) => { const d = event.detail || {}; if (!d.reference || !d.hwpTarget) return;
+  void Promise.resolve(aiPanel?.open({ reference: d.reference, conversionKind: d.conversionKind === 'graph' ? 'graph' : 'image', hwpTarget: d.hwpTarget, reveal: false, startGeneration: true, prompt: d.prompt || '' }))
+    .catch(error => window.dispatchEvent(new CustomEvent('5e:ai-quick-convert-failed', { detail: { figureId: d.hwpTarget.figureId, message: String(error?.message || error) } }))); });
 window.addEventListener('5e:ai-open-reference', (event) => { const detail = event.detail || {}; if (detail.reference) void Promise.resolve(openAiWithReference({ reference: detail.reference, conversionKind: detail.conversionKind || 'image', ...(detail.hwpTarget ? { hwpTarget: detail.hwpTarget } : {}), ...(detail.directEdit && detail.hwpTarget ? { directEdit: true } : {}) })).catch(error => { if (!/로그인이 취소/.test(String(error?.message || error))) console.warn(error); }); });
 
 /* ----- image cutout editing: edit-mode image 오려내기 (사각형/자유 영역 지우기) ----- */

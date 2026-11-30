@@ -679,3 +679,11 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 #ai-image-panel .ai-crop-bar .ai-crop-bar-cancel > kbd.ui-kbd-hint { color:#eea69c; border-color:#8a4b46; background:rgb(58 31 28 / .96); }
 #ai-image-panel .ai-crop-bar-sep { width:1px; height:18px; background:#30363d; margin:0 3px; }
 #ai-image-panel .ai-crop-bar kbd.ui-kbd-hint { position:absolute; top:-18px; left:50%; transform:translateX(-50%); font:600 9.5px/1 "IBM Plex Sans KR", sans-serif; color:#c9d6e8; background:rgb(31 42 58 / .96); border:1px solid #3d5a80; border-radius:3px; padding:2px 3px; white-space:nowrap; }
+/* 1.7.3 시안 21: AI 창 작은 창 — 빠른 변환 결과를 원본과 비교해 고르기만. 작업 목록·대화 칸·변환|생성을 숨기고 결과 칸과 아래 줄(「한글에 넣기」)만. ⤢로 큰 창. */
+#ai-image-panel .ai-compact-bar { display:inline-flex; align-items:center; gap:4px; margin-right:4px; }
+#ai-image-panel .ai-compact-bar .ai-keep-original { width:auto; padding:0 10px; font-size:12.5px; }
+#ai-image-panel:not([data-ai-compact="true"]) .ai-compact-bar .ai-keep-original { display:none; }
+#ai-image-panel[data-ai-compact="true"] > .modal-ai { width:min(960px, 94vw) !important; height:min(680px, 90vh) !important; max-width:none !important; border-radius:12px; }
+#ai-image-panel[data-ai-compact="true"] :is(.ai-task-rail, .ai-conversation, .ai-workflow-switch, .panel-shell-toggles) { display:none !important; }
+#ai-image-panel[data-ai-compact="true"] .ai-workspace { grid-template-columns:minmax(0, 1fr) !important; }
+#ai-image-panel[data-ai-compact="true"] .ai-results { grid-column:1 / -1 !important; width:auto !important; }
