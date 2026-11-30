@@ -655,10 +655,16 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 #ai-image-panel .ai-crop-bar { position:absolute; z-index:2; display:flex; align-items:center; padding:3px; border-radius:10px; background:#161b22; border:1px solid #30363d; box-shadow:0 8px 22px rgb(0 0 0 / .45); pointer-events:auto; transform:translate(-100%, 8px); }
 #ai-image-panel .ai-crop-bar[data-place="above"] { transform:translate(-100%, calc(-100% - 8px)); }
 #ai-image-panel .ai-crop-bar button { position:relative; display:grid; place-items:center; width:40px; height:30px; padding:0; border-radius:7px; border:1px solid transparent; background:none; cursor:pointer; }
-:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-crop-bar .ai-crop-bar-cancel { color:#9aa4b2 !important; background:none !important; border-color:transparent !important; }
-:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-crop-bar .ai-crop-bar-cancel:hover { color:#e6edf3 !important; background:#21262d !important; }
-:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-crop-bar .ai-crop-bar-apply { color:#e3ebf6 !important; background:#24344d !important; border:1px solid #6f8cb5 !important; }
-:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-crop-bar .ai-crop-bar-apply:hover { background:#2c4060 !important; }
-#ai-image-panel .ai-crop-bar .ai-crop-bar-apply:disabled { opacity:.5; cursor:default; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-crop-bar button { background:none !important; border:1px solid transparent !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-crop-bar .ai-crop-bar-cancel { color:#d9877d !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-crop-bar .ai-crop-bar-cancel:hover { color:#eea69c !important; background:rgb(196 103 90 / .16) !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-crop-bar :is(.ai-crop-bar-copy, .ai-crop-bar-apply) { color:#7fa8e0 !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-crop-bar :is(.ai-crop-bar-copy, .ai-crop-bar-apply):hover { color:#d6e6fb !important; background:rgb(111 140 181 / .22) !important; }
+#ai-image-panel .ai-crop-bar button:disabled { opacity:.5; cursor:default; }
+/* 올리면 단추 아래 말풍선(그림을 가리지 않게 아래로) */
+#ai-image-panel .ai-crop-tip { position:absolute; top:calc(100% + 8px); left:50%; transform:translateX(-50%); display:none; align-items:center; gap:5px; padding:5px 8px; border-radius:6px; background:#161b22; border:1px solid #30363d; color:#c9d1d9; font:500 11.5px/1.2 "IBM Plex Sans KR", -apple-system, sans-serif; white-space:nowrap; box-shadow:0 6px 16px rgb(0 0 0 / .4); pointer-events:none; z-index:3; }
+#ai-image-panel .ai-crop-tip kbd { font:600 10px "IBM Plex Sans KR", sans-serif; border:1px solid #3d5a80; border-radius:3px; padding:1px 4px; color:#c9d6e8; background:rgb(31 42 58 / .96); }
+#ai-image-panel .ai-crop-bar button:is(:hover, :focus-visible) > .ai-crop-tip { display:inline-flex; }
+#ai-image-panel .ai-crop-bar .ai-crop-bar-cancel > kbd.ui-kbd-hint { color:#eea69c; border-color:#8a4b46; background:rgb(58 31 28 / .96); }
 #ai-image-panel .ai-crop-bar-sep { width:1px; height:18px; background:#30363d; margin:0 3px; }
 #ai-image-panel .ai-crop-bar kbd.ui-kbd-hint { position:absolute; top:-18px; left:50%; transform:translateX(-50%); font:600 9.5px/1 "IBM Plex Sans KR", sans-serif; color:#c9d6e8; background:rgb(31 42 58 / .96); border:1px solid #3d5a80; border-radius:3px; padding:2px 3px; white-space:nowrap; }
