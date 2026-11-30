@@ -32,6 +32,9 @@ export const EXAM_SHORTCUTS = [
   ['장평 줄이기 / 늘리기','Alt+Shift+J / K'], ['글씨 크게 / 작게','Alt+Shift+E / R'],
   ['굵게 / 밑줄 / 기울임','Ctrl+B / U / I'], ['위 첨자 / 아래 첨자','Alt+Shift+P / S'],
   ['글자 모양 / 문단 모양','Alt+L / T'], ['줄 간격 줄이기 / 늘리기','Alt+Shift+A / Z'],
+  ['자간 줄이기 / 늘리기 (글을 고른 상태)','Alt+← / →'], ['문단 아래 간격 줄이기 / 늘리기 (2pt)','Alt+↓ / ↑'],
+  ['첫 줄 내어쓰기 / 보통 / 들여쓰기','Alt+[ / \\ / ]'], ['형광펜 칠하기·지우기 / 문자표','Alt+H / Alt+K'],
+  ['그림 배치: 글자처럼 · 어울림 · 자리 차지 · 글 앞 · 글 뒤','그림 고른 뒤 Alt+1 ~ 5'],
   ['왼쪽 / 가운데 / 오른쪽 / 양쪽 정렬','Ctrl+Shift+L / C / R / M'],
   ['빠른 내어쓰기','본문 Shift+Tab · 셀 안 Ctrl+Shift+Tab · 맥은 어디서나 ⌥⇧Tab'],
   ['조판 부호 켜기·끄기','맥 ⌥⌘8 · 윈도우 Ctrl+Alt+8 (고정 띄어쓰기 V·내어쓰기 선, 화면에만)'],
@@ -68,7 +71,7 @@ function keepsLabelSpace(event, input, w) {
   } catch { return false; }
 }
 
-export function documentShortcut(event, { inCell = false, cellSelection = false } = {}) {
+export function documentShortcut(event, { inCell = false, cellSelection = false, hasSelection = false } = {}) {
   const key = letters(event), control = event.ctrlKey || event.metaKey;
   if (event.ctrlKey && !event.metaKey && !event.shiftKey) {
     if (!event.altKey && controlF[key]) return controlF[key];
@@ -101,8 +104,20 @@ export function documentShortcut(event, { inCell = false, cellSelection = false 
     if (cellSelection && key === 'm') return 'table:cell-merge';
     if (cellSelection && key === 's') return 'table:cell-split';
   }
-  if (!control && event.altKey && !event.shiftKey)
+  if (!control && event.altKey && !event.shiftKey) {
+    // 1.7.3(시안 18, 11-30 사용자): 오른쪽 간단 모드의 동작 — ⌥ + 방향키·괄호·글자(키 자리로 봄: 맥 ⌥는 특수 문자를 친다).
+    // ⌥←/→ 자간은 글을 고른 상태에서만(커서만 있으면 맥 기본 「단어 단위 이동」 그대로). 표 칸을 골랐을 때 ⌥방향키는 지금처럼 줄·칸 크기.
+    if (!cellSelection) {
+      if (hasSelection && event.key === 'ArrowLeft') return 'format:char-spacing-decrease';
+      if (hasSelection && event.key === 'ArrowRight') return 'format:char-spacing-increase';
+      if (event.key === 'ArrowUp') return 'para:space-after-increase';
+      if (event.key === 'ArrowDown') return 'para:space-after-decrease';
+    }
+    const coded = { BracketLeft:'para:indent-out', BracketRight:'para:indent-in', Backslash:'para:indent-reset', KeyH:'format:highlight-toggle', KeyK:'insert:symbols',
+      Digit1:'picture:layout-char', Digit2:'picture:layout-square', Digit3:'picture:layout-topbottom', Digit4:'picture:layout-front', Digit5:'picture:layout-behind' }[event.code];
+    if (coded) return coded;
     return { c:'edit:format-copy', l:'format:char-shape', t:'format:para-shape' }[key] || null;
+  }
   if (!control && !event.altKey && event.shiftKey) {
     if (key === 'f5' && inCell) return 'extend-cells';
     if (key === 'escape' && inCell) return 'exit-table';
@@ -275,7 +290,7 @@ export function installDocumentShortcuts(bridge) {
     const input = bridge.input, cursor = input?.cursor;
     if (event.target !== input?.textarea || !cursor || event.defaultPrevented ||
         bridge.editor.element.ownerDocument.querySelector('#rhwp-exam-workspace[aria-busy="true"]')) { clear(); return; }
-    const context = { inCell:cursor.isInCell() && !cursor.isInTextBox(), cellSelection:cursor.isInCellSelectionMode() };
+    const context = { inCell:cursor.isInCell() && !cursor.isInTextBox(), cellSelection:cursor.isInCellSelectionMode(), hasSelection:!!cursor.hasSelection?.() };
     // 칸 블록 상태에는 글자를 넣을 커서가 없다 — 조합 중이어도 M·S·H·W(키 자리)는 단축키다(H2, 10-25).
     // macOS Safari는 한글 입력에서 compositionstart를 keydown보다 먼저 보내 「조합 중이 아님」 조건이면 네 글자가 모두 글자로 들어갔다.
     const blockLetter = context.cellSelection && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey &&
@@ -379,6 +394,23 @@ export function runDocumentAction(bridge, action, { notify = (message, code) => 
       input.caret.hide(); input.selectionRenderer.clear(); input.updateCellSelection();
     } else if (action === 'exit-table') {
       input.exitCellSelectionMode(); cursor.exitTable(1); input.updateCaret(); input.focus();
+    } else if (action === 'para:space-after-increase' || action === 'para:space-after-decrease') {
+      // 문단 아래 간격 2pt씩(오른쪽 칸 「문단 간격」과 같은 계산 — 엔진은 쓴 값(1pt=200)의 1/75로 돌려준다).
+      const para = input.getParaProperties(), delta = action.endsWith('increase') ? 2 : -2;
+      const units = Math.max(0, Math.round((para?.spacingAfter || 0) * 75 / 100) * 100 + delta * 200);
+      input.applyParaFormat({ spacingAfter: units });
+    } else if (action === 'para:indent-reset') {
+      input.applyParaFormat({ indent: 0 });
+    } else if (action === 'format:highlight-toggle') {
+      const c = input.getCharProperties() || {};
+      bridge.deps.eventBus.emit('format-char', { shadeColor: c.shadeColor && c.shadeColor.toLowerCase() !== '#ffffff' ? '#ffffff' : '#fff176' });
+    } else if (action.startsWith('picture:layout-')) {
+      const ref = cursor.getSelectedPictureRef?.();
+      if (!ref) { notify('그림을 고른 뒤 ⌥1~⌥5로 배치를 바꿉니다.'); return; }
+      if (structureLocked()) return;
+      const wrap = { char:null, square:'Square', topbottom:'TopAndBottom', front:'InFrontOfText', behind:'BehindText' }[action.slice('picture:layout-'.length)];
+      const before = bridge.pictureLayout(ref);
+      bridge.applyPictureLayout(ref, wrap ? { ...before, treatAsChar:false, textWrap:wrap } : { ...before, treatAsChar:true });
     } else if (paragraphSteps[action]) {
       if (!stepParagraph(bridge, input, paragraphSteps[action])) notify('여백을 더 줄일 수 없습니다.');
     } else if (action === 'level-increase' || action === 'level-decrease') {
