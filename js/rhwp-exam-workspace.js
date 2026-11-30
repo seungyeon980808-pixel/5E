@@ -357,7 +357,7 @@ export function initRhwpExamWorkspace(state, services) {
       const convert=document.createElement('button');convert.type='button';convert.className='exam-figure-convert';convert.dataset.quickFor=id;
       convert.textContent=quick==='check'?'고르기':quick==='ok'?'✦ 다시':'✦ 변환';convert.hidden=quick==='run';convert.disabled=busy||!!editing;
       convert.title=quick==='check'?'원본과 비교해 고르기 (AI 창 작은 창)':'빠른 변환 (⌥I) — 종류·요청만 정하면 끝까지';
-      convert.addEventListener('click',event=>{event.stopPropagation();if(quick==='check')openAiJob(id,{compact:true});else void quickConvert([id]);});
+      convert.addEventListener('click',event=>{event.stopPropagation();if(quick==='check')openAiJob(id,{compact:true});else void quickConvert([id]).catch(error=>message(error.message,true));});
       cell.append(button,convert);list.append(cell);
     }
     if (!rows.length) {
@@ -1545,7 +1545,7 @@ export function initRhwpExamWorkspace(state, services) {
       onBeforeReplace:stableSave,
       onReplace:()=>{
         if(initializing) return;
-        cancelPlacement();void closeInline();endEdit();figures=new Map();projectId=crypto.randomUUID();documentGeneration=bridge.generation;nameInput.value='불러온 시험지';stamp++;
+        cancelPlacement();void closeInline().catch(error=>message(error.message,true));endEdit();figures=new Map();projectId=crypto.randomUUID();documentGeneration=bridge.generation;nameInput.value='불러온 시험지';stamp++;
       },
       onEdit:(id, ref) => { if (!busy) void run(() => editPicture(id, ref)); },
     });
@@ -1787,7 +1787,7 @@ export function initRhwpExamWorkspace(state, services) {
             return;
           }
           void run(() => actions[action]?.());
-        });
+        }).catch(error=>message(error.message,true));
         return;
       }
       closeMenus();

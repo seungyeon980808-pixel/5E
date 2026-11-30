@@ -543,7 +543,7 @@ export function installExamModes(panel, services) {
       void (async () => {
         if (!q || !await showConfirm('⌘Z로 되살릴 수 있습니다.', { title: `${q.label} 문항을 통째로 지울까요?`, okText: '지우기', cancelText: '그대로 두기', icon: 'trash' })) return;
         await run(async () => { deleteQuestion(bridgeOrThrow(), i); renderOutline(); message(`${q.label} 문항을 지우고 번호를 다시 매겼습니다.`); });
-      })();
+      })().catch(error => message(error.message, true));
       return;
     }
     const go = event.target.closest('[data-exam-q]'), move = event.target.closest('[data-exam-qmove]:not([data-exam-qdup]):not([data-exam-qdel])');
