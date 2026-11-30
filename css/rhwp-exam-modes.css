@@ -246,3 +246,29 @@ body { --hwp-shared-left: var(--ds-panel-left, 160px); }
 #rhwp-exam-workspace .exam-indentpop button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ds-ink, #e6edf3); text-align: left; cursor: pointer; }
 #rhwp-exam-workspace .exam-indentpop button small { color: var(--ds-ink-3, #8b95a5); font-size: 11px; }
 #rhwp-exam-workspace .exam-indentpop button:hover, #rhwp-exam-workspace .exam-indentpop button:focus-visible { background: var(--ds-hover, #1f2630); }
+
+/* 1.7.3 간단 모드(시안 18·20, 11-30 사용자): [간단 | 전체](⌥0) — 오른쪽은 자주 쓰는 것만, 왼쪽은 「문서의 그림」만. */
+#rhwp-exam-workspace .ei-what { align-items: center; }
+#rhwp-exam-workspace .ei-mini-seg { margin-left: auto; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--ds-line-strong, #30363d); border-radius: 7px; background: var(--ds-panel, #0d1117); flex: none; }
+#rhwp-exam-workspace .ei-mini-seg button { height: 24px; min-height: 0; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--ds-ink-3, #7d8590); font-size: 12px; cursor: pointer; }
+#rhwp-exam-workspace .ei-mini-seg button[aria-pressed="true"] { background: var(--ds-hover, #21262d); color: var(--ds-ink, #e6edf3); font-weight: 600; }
+#rhwp-exam-workspace .exam-inspector[data-simple="1"] .ei-top .ei-seg { display: none; }
+#rhwp-exam-workspace .exam-inspector[data-simple="1"] .ei-what { margin-bottom: 0; }
+#rhwp-exam-workspace .ei-simple[hidden] { display: none !important; }
+#rhwp-exam-workspace .ei-srow { display: grid; grid-template-columns: 68px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+#rhwp-exam-workspace .ei-srow .ei-btns { min-width: 0; }
+#rhwp-exam-workspace .ei-kbd { font: 11px -apple-system, "IBM Plex Sans KR", sans-serif; color: var(--ds-ink-3, #7d8590); border: 1px solid var(--ds-line-strong, #30363d); border-radius: 4px; padding: 0 5px; line-height: 18px; white-space: nowrap; }
+#rhwp-exam-workspace .ei-lay { grid-template-columns: minmax(0, 1fr) auto; }
+#rhwp-exam-workspace .ei-lay .ei-b { width: 100%; justify-content: flex-start; padding-left: 12px; }
+#rhwp-exam-workspace .ei-hl { display: flex; align-items: center; gap: 6px; }
+#rhwp-exam-workspace .ei-hl-dot { width: 18px; height: 18px; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid rgb(0 0 0 / .35); background: var(--hl); cursor: pointer; }
+#rhwp-exam-workspace .ei-hl-dot.on { box-shadow: 0 0 0 2px var(--ds-panel, #0d1117), 0 0 0 3.5px var(--ds-soft-line, #6ba4f8); }
+#rhwp-exam-workspace .ei-hl-clear { height: 22px; min-height: 0; padding: 0 6px; border: 0; background: none; color: var(--ds-ink-3, #7d8590); font-size: 11.5px; cursor: pointer; }
+#rhwp-exam-workspace .ei-hl-clear:hover { color: var(--ds-ink, #e6edf3); }
+/* 왼쪽: 머리 오른쪽에 [간단 | 전체] — 간단이면 새 시험지·모드·내용 넣기·다듬기·문항 쓰기·점검을 숨기고 그림 목록만 */
+#rhwp-exam-workspace .el-simple-head { display: flex; align-items: center; justify-content: flex-end; margin-bottom: 10px; }
+#rhwp-exam-workspace .el-simple-head > b { display: none; }
+#rhwp-exam-workspace .exam-left-tools[data-simple="1"] .el-simple-head { margin-bottom: 0; }
+#rhwp-exam-workspace .exam-left-tools[data-simple="1"] :is(.el-new, .el-seg, .el-note) { display: none !important; }
+#rhwp-exam-workspace .exam-left-tools[data-simple="1"] .ei-body > .ei-sec:not(.el-figs-slot) { display: none !important; }
+#rhwp-exam-workspace .exam-left-tools[data-simple="1"] .ei-foot { display: none !important; }

@@ -96,19 +96,42 @@ const PANES = {
     sw('colline', '구분선', '단 설정 창(구분선)'))
     + sec('머리말 · 꼬리말 · 쪽 번호', '', btns(3, [['header', '머리말'], ['footer', '꼬리말'], ['pagenum', '쪽 번호']]) + '<p class="ei-hint">학교 양식을 쓰는 시험지에서는 쪽 설정이 잠김</p>'),
 };
+// 1.7.3 간단 모드(시안 18, 11-30 사용자): 오른쪽은 자주 쓰는 것만 — 자간·문단 간격·들여쓰기·형광펜, 그림이면 배치 다섯. 단축키를 옆에 적는다.
+// 같은 동작 이름(data-ei-step·data-ei-act)을 써서 「전체」 칸과 같은 동작·같은 값 표시를 쓴다. 표·쪽은 간단 칸이 없어 전체 칸을 그대로 보인다.
+const HL_COLORS = [['#fff176', '노랑'], ['#b9f6ca', '연두'], ['#b3e5fc', '하늘'], ['#f8bbd0', '분홍']];
+const BSL = String.fromCharCode(92);
+const kbd = k => `<kbd class="ei-kbd">${k}</kbd>`;
+const srow = (label, control, key) => `<div class="ei-row ei-srow"><label>${label}</label>${control}${key ? kbd(key) : ''}</div>`;
+const SIMPLE = {
+  text: () => sec('글자 · 문단', '',
+    srow('자간', numCtl('spacing', '0 %', '자간 — 글을 고른 뒤 ⌥← / ⌥→'), '⌥←→') +
+    srow('문단 간격', numCtl('after', '0 pt', '문단 아래 간격 2pt씩 — ⌥↓ / ⌥↑'), '⌥↓↑') +
+    srow('들여쓰기', btns(3, [['indout', '내어', '첫 줄 내어쓰기 (⌥[)'], ['indnone', '보통', `첫 줄 보통 (⌥${BSL})`], ['indin', '들여', '첫 줄 들여쓰기 (⌥])']]), `⌥[ ${BSL} ]`) +
+    srow('형광펜', `<div class="ei-hl">${HL_COLORS.map(([c, n]) => `<button type="button" class="ei-hl-dot" data-ei-act="hl" data-color="${c}" style="--hl:${c}" title="형광펜 ${n}" aria-label="형광펜 ${n}"></button>`).join('')}<button type="button" class="ei-hl-clear" data-ei-act="hlclear" title="형광펜 지우기">지우기</button></div>`, '⌥H')),
+  pic: () => sec('배치', '', [['pl1', '글자처럼 취급', '⌥1'], ['pl2', '어울림', '⌥2'], ['pl3', '자리 차지', '⌥3'], ['pl4', '글 앞으로', '⌥4'], ['pl5', '글 뒤로', '⌥5']]
+    .map(([k, l, key]) => `<div class="ei-row ei-srow ei-lay"><button type="button" class="ei-b" data-ei-act="${k}">${l}</button>${kbd(key)}</div>`).join('')),
+};
 const NAMES = { text: ['글자', '문단 안에 커서가 있음'], table: ['표', '표 칸 안에 커서'], pic: ['그림', '그림을 골랐음'], page: ['쪽', '쪽 전체 설정'] };
 
+export const SIMPLE_KEY = '5e.hwp.simpleMode';
+export const simpleOn = () => { try { return localStorage.getItem(SIMPLE_KEY) === '1'; } catch { return false; } };
+const simpleSeg = () => `<div class="ei-mini-seg" role="group" aria-label="간단 · 전체 (⌥0)"><button type="button" data-ei-simple="1" title="간단 — 자주 쓰는 것만 (⌥0)">간단</button><button type="button" data-ei-simple="0" title="전체 — 모든 기능 (⌥0)">전체</button></div>`;
+/** 간단·전체 바꾸기 — 양쪽 칸이 같은 값을 쓴다(「5e:hwp-simple」 알림으로 함께 바뀜). */
+export function setSimpleMode(on) {
+  try { localStorage.setItem(SIMPLE_KEY, on ? '1' : '0'); } catch {}
+  window.dispatchEvent(new CustomEvent('5e:hwp-simple', { detail: { on: !!on } }));
+}
 export function inspectorMarkup() {
-  return `<div class="ei-top"><div class="ei-what"><b data-ei-title>글자</b><span data-ei-sub>문단 안에 커서가 있음</span></div>
+  return `<div class="ei-top"><div class="ei-what"><b data-ei-title>글자</b><span data-ei-sub>문단 안에 커서가 있음</span>${simpleSeg()}</div>
     <div class="ei-seg" role="tablist">${[['text', '글자·문단'], ['table', '표'], ['pic', '그림'], ['page', '쪽']].map(([k, l]) => `<button type="button" role="tab" data-ei-pane="${k}" aria-pressed="false">${l}</button>`).join('')}</div></div>
-    <div class="ei-body">${Object.entries(PANES).map(([k, f]) => `<div class="ei-pane" data-ei-panel="${k}" hidden>${f()}<div class="ei-sec"><button type="button" class="el-more" data-ei-more title="이 칸의 나머지 기능(모양 복사·형광펜 지우기·표 넣기·머리 줄 음영·그림 나란히 등)">⋯ 더 보기</button></div></div>`).join('')}</div>
+    <div class="ei-body">${Object.entries(SIMPLE).map(([k, f]) => `<div class="ei-simple" data-ei-simple-panel="${k}" hidden>${f()}</div>`).join('')}${Object.entries(PANES).map(([k, f]) => `<div class="ei-pane" data-ei-panel="${k}" hidden>${f()}<div class="ei-sec"><button type="button" class="el-more" data-ei-more title="이 칸의 나머지 기능(모양 복사·형광펜 지우기·표 넣기·머리 줄 음영·그림 나란히 등)">⋯ 더 보기</button></div></div>`).join('')}</div>
     <div class="ei-foot"><button type="button" class="ei-ghost" data-exam-fx="symbols" title="특수기호 창: 기출 3년 빈도로 고른 첫 줄 16칸 + 묶음 탭">${icon('omega')} 문자표</button><button type="button" class="ei-ghost exam-marks-toggle" data-exam-marks aria-pressed="false" title="조판 부호 — 고정 띄어쓰기 빨간 V · 내어쓰기·여백 초록 선 (화면에만)">조판 부호 보기</button></div>`;
 }
 
 // 왼쪽 5E 기능 칸
 export function leftToolsMarkup() {
   const tiles = list => `<div class="ei-tiles">${list.map(([key, label, title, ic]) => `<button type="button" class="ei-cb" data-el-act="${key}" title="${esc(title)}">${icon(ic)}<span>${label}</span></button>`).join('')}</div>`;
-  return `<div class="ei-top el-top"><button type="button" class="el-new" data-el-act="new">${icon('plus')}새 시험지</button>
+  return `<div class="ei-top el-top"><div class="el-simple-head"><b>문서의 그림</b>${simpleSeg()}</div><button type="button" class="el-new" data-el-act="new">${icon('plus')}새 시험지</button>
       <div class="ei-seg el-seg" role="tablist">${MODES.map(([k, l]) => `<button type="button" role="tab" data-exam-ltab="${k}" aria-pressed="false">${l}</button>`).join('')}</div>
       <p class="el-note" data-el-note></p></div>
     <div class="ei-body el-body">
@@ -126,13 +149,16 @@ export function leftToolsMarkup() {
 export function installInspector(root, { ctx, getBridge, run, studio, onPane }) {
   let pane = 'text', auto = true, lastKind = '';
   const $ = s => root.querySelector(s), $$ = s => root.querySelectorAll(s);
-  const setText = (key, v) => { const el = root.querySelector(`[data-ei-val="${key}"]`); if (el && el.textContent !== v) el.textContent = v; };
-  const press = (key, on) => root.querySelector(`[data-ei-act="${key}"]`)?.classList.toggle('on', !!on);
+  const setText = (key, v) => { for (const el of root.querySelectorAll(`[data-ei-val="${key}"]`)) if (el.textContent !== v) el.textContent = v; };
+  const press = (key, on) => { for (const el of root.querySelectorAll(`[data-ei-act="${key}"]`)) el.classList.toggle('on', !!on); };
   const swOn = (key, on) => root.querySelector(`[data-ei-act="${key}"]`)?.setAttribute('aria-pressed', String(!!on));
   function show(next, sub) {
     pane = next;
     $$('[data-ei-pane]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.eiPane === pane)));
-    $$('[data-ei-panel]').forEach(p => { p.hidden = p.dataset.eiPanel !== pane; });
+    const simple = simpleOn(); root.dataset.simple = simple ? '1' : '0';
+    $$('[data-ei-simple]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.eiSimple === '1') === simple)));
+    $$('[data-ei-simple-panel]').forEach(p => { p.hidden = !(simple && p.dataset.eiSimplePanel === pane); });
+    $$('[data-ei-panel]').forEach(p => { p.hidden = p.dataset.eiPanel !== pane || (simple && !!SIMPLE[pane]); });
     $('[data-ei-title]').textContent = NAMES[pane][0];
     $('[data-ei-sub]').textContent = sub || NAMES[pane][1];
     onPane?.(pane); sync(true);
@@ -191,6 +217,9 @@ export function installInspector(root, { ctx, getBridge, run, studio, onPane }) 
         const ind = (p.indent || 0) * 150 / 200, first = $('[data-ei-first]');
         if (first && document.activeElement !== first) first.value = ind > 0.05 ? 'indent' : ind < -0.05 ? 'hang' : 'none';
         setText('indent', `${round1(Math.abs(ind))} pt`);
+        press('indout', ind < -0.05); press('indnone', Math.abs(ind) <= 0.05); press('indin', ind > 0.05);
+        const shade = (c.shadeColor || '#ffffff').toLowerCase();
+        for (const el of root.querySelectorAll('[data-ei-act="hl"]')) el.classList.toggle('on', el.dataset.color === shade);
       } else if (pane === 'table' && b.input.cursor.isInCell?.()) {
         const t = tableAt(b), d = doc(b), tp = parse(d.getTableProperties(t.sec, t.para, t.ctrl)), dim = parse(d.getTableDimensions(t.sec, t.para, t.ctrl)), cp = parse(d.getCellProperties(t.sec, t.para, t.ctrl, t.cell));
         const pg = parse(d.getPageDef(t.sec)), cd = parse(d.getColumnDef(t.sec)), colW = (pg.width - pg.marginLeft - pg.marginRight - (cd.columnCount > 1 ? cd.spacing * (cd.columnCount - 1) : 0)) / Math.max(1, cd.columnCount);
@@ -210,6 +239,8 @@ export function installInspector(root, { ctx, getBridge, run, studio, onPane }) 
         swOn('pchar', lay.treatAsChar);
         for (const [k, a] of [['pleft', 'Left'], ['pcenter', 'Center'], ['pright', 'Right']]) press(k, lay.alignment === a);
         setText('pmargin', `${round1(lay.top)} mm`);
+        const wrap = lay.treatAsChar ? 'char' : lay.textWrap;
+        for (const [k, w] of [['pl1', 'char'], ['pl2', 'Square'], ['pl3', 'TopAndBottom'], ['pl4', 'InFrontOfText'], ['pl5', 'BehindText']]) press(k, wrap === w);
         press('capnone', !p.hasCaption); press('capbottom', !!p.hasCaption);
       } else if (pane === 'page') {
         const d = doc(b), at = b.input.getCursorPosition(), s = at.sectionIndex ?? 0, pg = parse(d.getPageDef(s)), cd = parse(d.getColumnDef(s));
@@ -283,6 +314,11 @@ export function installInspector(root, { ctx, getBridge, run, studio, onPane }) 
     pcol: b => { if (b.input.cursor?.getSelectedPictureRef?.()?.cellPath?.length) { if (!fitCellPicture(b)) ctx.message('이미 칸 너비에 맞습니다.'); return; } const ref = pictureRef(b), p = parse(b.properties(ref)), d = doc(b), pg = parse(d.getPageDef(ref.sec || 0)), cd = parse(d.getColumnDef(ref.sec || 0)), colW = (pg.width - pg.marginLeft - pg.marginRight - (cd.columnCount > 1 ? cd.spacing * (cd.columnCount - 1) : 0)) / Math.max(1, cd.columnCount); b.transaction('inspector-picture-fit', () => { b.setProperties(ref, { width: Math.round(colW), height: Math.round(colW * p.height / p.width) }); return true; }); },
     porig: b => { const ref = pictureRef(b), p = parse(b.properties(ref)); if (!(p.originalWidth > 0 && p.originalHeight > 0)) throw new Error('이 그림은 원래 크기 정보가 없습니다.'); b.transaction('inspector-picture-orig', () => { b.setProperties(ref, { width: p.originalWidth, height: p.originalHeight }); return true; }); },
     pchar: b => picture(b, l => { if (l.treatAsChar) { ctx.message('시험지에서는 그림을 글자처럼 취급한 채로 둡니다(겹침 방지).'); return l; } return { ...l, treatAsChar: true }; }),
+    indout: b => { if (!applyHangingIndent(b)) b.input.applyParaFormat({ indent: -2000 }); }, indnone: b => b.input.applyParaFormat({ indent: 0 }), indin: () => ctx.command('para:indent-in'),
+    hl: (b, button) => ctx.highlight(button.dataset.color), hlclear: () => ctx.highlight('#ffffff'),
+    pl1: b => picture(b, l => ({ ...l, treatAsChar: true })), pl2: b => picture(b, l => ({ ...l, treatAsChar: false, textWrap: 'Square' })),
+    pl3: b => picture(b, l => ({ ...l, treatAsChar: false, textWrap: 'TopAndBottom' })), pl4: b => picture(b, l => ({ ...l, treatAsChar: false, textWrap: 'InFrontOfText' })),
+    pl5: b => picture(b, l => ({ ...l, treatAsChar: false, textWrap: 'BehindText' })),
     pleft: b => picture(b, l => ({ ...l, alignment: 'Left' })), pcenter: b => picture(b, l => ({ ...l, alignment: 'Center' })), pright: b => picture(b, l => ({ ...l, alignment: 'Right' })),
     pborder: () => ctx.command('format:object-properties'), pbwidth: () => ctx.command('format:object-properties'),
     pcrop: () => ctx.actions.edit(), puncrop: () => ctx.actions.edit(),
@@ -295,6 +331,7 @@ export function installInspector(root, { ctx, getBridge, run, studio, onPane }) 
   };
   root.addEventListener('mousedown', e => { if (e.target.closest('button') && !e.target.closest('input,select')) e.preventDefault(); }); // 누를 때 문서 커서를 잃지 않게
   root.addEventListener('click', e => {
+    const simpleBtn = e.target.closest('[data-ei-simple]'); if (simpleBtn) { setSimpleMode(simpleBtn.dataset.eiSimple === '1'); return; }
     const tab = e.target.closest('[data-ei-pane]'); if (tab) { auto = tab.dataset.eiPane !== 'page'; const at = cursorAt(); manualAt = at?.key || '?'; if (at) lastKind = at.kind; show(tab.dataset.eiPane, tab.dataset.eiPane === 'page' ? '쪽 전체 설정(누른 곳과 상관없이)' : ''); return; }
     const step = e.target.closest('[data-ei-step]');
     if (step) { const [key, d] = step.dataset.eiStep.split(':'); void run(async () => { const b = getBridge(); await STEP[key](b, Number(d)); ctx.refocus(); setTimeout(() => sync(), 60); }); return; }
@@ -321,6 +358,7 @@ export function installInspector(root, { ctx, getBridge, run, studio, onPane }) 
     const now = parseFloat(v.textContent) || 10, next = window.prompt('글자 크기(pt)', String(now)); if (!next) return;
     void run(async () => { const sdoc = studio(), s = sdoc?.getElementById('font-size'); if (!s) return; s.value = next; s.dispatchEvent(new sdoc.defaultView.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); ctx.refocus(); setTimeout(() => sync(), 60); });
   });
+  window.addEventListener('5e:hwp-simple', () => show(pane));
   show('text');
   return { sync, follow, show, get pane() { return pane; } };
 }
@@ -338,6 +376,17 @@ export function installLeftTools(root, { ctx, run, focusTabs, palette, actions, 
     onMode?.(mode);
   }
   if (figures) root.querySelector('.el-figs-slot').append(...figures);
+  // 간단 모드(시안 20): 왼쪽은 「문서의 그림」만 — 나머지 묶음은 숨긴다(전체·⌘K 기능 검색으로).
+  const syncSimple = () => { const on = simpleOn(); root.dataset.simple = on ? '1' : '0'; root.querySelectorAll('[data-ei-simple]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.eiSimple === '1') === on))); };
+  window.addEventListener('5e:hwp-simple', syncSimple); syncSimple();
+  // ⌥0 = 간단 ↔ 전체(한글 화면이 보일 때만). 문서 안(편집기)에서 누른 ⌥0은 rhwp-exam-shortcuts가 같은 알림을 보낸다.
+  const toggleSimple = () => setSimpleMode(!simpleOn());
+  window.addEventListener('5e:hwp-simple-toggle', toggleSimple);
+  document.addEventListener('keydown', e => {
+    if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.code !== 'Digit0' || root.closest('[hidden]') || !root.isConnected) return;
+    if (e.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    e.preventDefault(); e.stopImmediatePropagation(); toggleSimple();
+  }, true);
   const ACT = {
     new: () => actions.newDocument(),
     md: () => palette?.tool('convert'), excel: () => palette?.tool('exam_excel'), form: () => palette?.tool('form_fill'), photo: () => ctx.command('insert:image') /* 11-22: 팔레트 「사진」 창고는 집중 모드에서 안 보여 눌러도 아무 일이 없었다 — 리본 「그림」과 같은 그림 파일 넣기로 */, clip: () => window.fiveEClipboard?.toggle(), palette: () => {},
@@ -348,6 +397,7 @@ export function installLeftTools(root, { ctx, run, focusTabs, palette, actions, 
   const PALETTE = new Set(['palette']);
   const showPalette = () => requestAnimationFrame(() => root.querySelector('.el-palette-slot')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   root.addEventListener('click', e => {
+    const simpleBtn = e.target.closest('[data-ei-simple]'); if (simpleBtn) { setSimpleMode(simpleBtn.dataset.eiSimple === '1'); return; }
     const t = e.target.closest('[data-exam-ltab]'); if (t) { mode = t.dataset.examLtab; render(); return; }
     const a = e.target.closest('[data-el-act]'); if (a && ACT[a.dataset.elAct]) { if (a.dataset.elAct === 'tour') return ACT.tour(a);
       // 「새 시험지」는 파일 메뉴의 같은 단추를 누르고 그 단추가 스스로 작업 잠금(run)을 건다 — 여기서 run으로 감싸면 안쪽 실행이 「작업 중」으로 무시돼 아무 일도 없었다(10-26).
