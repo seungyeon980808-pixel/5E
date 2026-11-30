@@ -100,3 +100,16 @@ test("chat and unrecognized purposes start without tools or capability roots", (
     });
   }
 });
+
+// 1.7.3 밤샘 점검: 실제로 출제 대화가 타는 이어 쓰는 스레드(main.cjs)도 도구 없이 시작한다.
+test("persistent chat thread starts without tools or capability roots", () => {
+  const { buildChatThreadStartParams } = require("./ai-thread-profile.cjs");
+  const params = buildChatThreadStartParams({ model: "m", cwd: "/x" });
+  assert.deepEqual(params.environments, []);
+  assert.deepEqual(params.selectedCapabilityRoots, []);
+  assert.equal(params.ephemeral, false);
+  assert.equal(params.sandbox, "read-only");
+  assert.equal(params.approvalPolicy, "never");
+  const main = require("node:fs").readFileSync(require("node:path").join(__dirname, "main.cjs"), "utf8");
+  for (const call of main.match(/rpc\("thread\/start",[^\n]*/g) || []) assert.match(call, /build(Ephemeral|Chat)ThreadStartParams\(/, `모든 thread/start는 도구 없는 설정을 쓴다: ${call}`);
+});

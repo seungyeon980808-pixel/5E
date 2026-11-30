@@ -34,7 +34,25 @@ function buildEphemeralThreadStartParams({ purpose = "image", model = null, serv
   };
 }
 
+// 이어 쓰는 대화(출제 대화·그래프 대화 등, ephemeral 아님)도 도구 없이 시작한다.
+// 1.7.3 밤샘 점검: R2 막음이 임시(ephemeral) 스레드에만 들어 있었고, 실제로 출제 대화가 타는 길(main.cjs 이어 쓰는 thread/start)에는
+// environments가 빠져 기본 셸 도구(읽기 전용·묻지 않음)가 켜진 채였다 — 불러온 문항·PDF 글의 숨은 지시로 홈 폴더 파일을 읽을 수 있었다.
+function buildChatThreadStartParams({ model = null, serviceTier = null, cwd = null } = {}) {
+  return {
+    model: model || null,
+    serviceTier: serviceTier || null,
+    cwd,
+    approvalPolicy: "never",
+    sandbox: "read-only",
+    ephemeral: false,
+    serviceName: "5e-chat",
+    environments: [],
+    selectedCapabilityRoots: [],
+  };
+}
+
 module.exports = {
+  buildChatThreadStartParams,
   IMAGE_BASE_INSTRUCTIONS,
   IMAGE_DEVELOPER_INSTRUCTIONS,
   SCENE_BASE_INSTRUCTIONS,

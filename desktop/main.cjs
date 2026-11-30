@@ -17,7 +17,7 @@ const {
   readTurnTerminalStatus,
   TurnPerformanceRegistry,
 } = require("./codex-turn-runtime.cjs");
-const { buildEphemeralThreadStartParams } = require("./ai-thread-profile.cjs");
+const { buildEphemeralThreadStartParams, buildChatThreadStartParams } = require("./ai-thread-profile.cjs");
 // 11-10: 그림·글 읽기를 Codex 로그인으로 직접 부른다(에이전트 경로는 실패 시에만 쓴다).
 const { createDirectImageClient } = require("./ai-direct-image.cjs");
 const { snapshotAttachments } = require("./codex-attachment-audit.cjs");
@@ -1312,7 +1312,7 @@ async function sendWorkspaceTurn(payload, owner) {
       } catch { threadId = null; }
     }
     if (!threadId) {
-      const started = await rpc("thread/start", { model: model || null, serviceTier: serviceTier || null, cwd: app.getPath("userData"), approvalPolicy: "never", sandbox: "read-only", ephemeral: false, serviceName: "5e-chat" });
+      const started = await rpc("thread/start", buildChatThreadStartParams({ model, serviceTier, cwd: app.getPath("userData") }));
       threadId = started?.thread?.id || null;
     }
     requestThreadId = threadId;
