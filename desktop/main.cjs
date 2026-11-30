@@ -1217,14 +1217,29 @@ async function safeAttachment(data, name) {
   return { file, bytes: buffer.length, name: name || path.basename(file) };
 }
 // 11-09: AI 요청 기록(실패 원인 확인용). 설치판 기록 폴더의 ai-turns.log, 5MB가 넘으면 .1로 넘긴다.
+// 1.7.3 성능 점검: 줄마다 mkdirSync·statSync·appendFileSync를 메인에서 동기로 했다(AI 요청 하나에 여러 번) — 윈도우 백신이
+// 파일을 검사하는 동안 모든 창이 멈췄다. 줄을 모아 비동기로 차례대로 쓴다(앱이 끝날 때 남은 줄은 동기로).
+let aiLogQueue = [], aiLogWriting = null, aiLogDirReady = false;
+function aiLogFile() { return path.join(app.getPath("logs"), "ai-turns.log"); }
+async function flushAiTurnLog() {
+  while (aiLogQueue.length) {
+    const lines = aiLogQueue.join(""); aiLogQueue = [];
+    try {
+      const file = aiLogFile();
+      if (!aiLogDirReady) { await fs.promises.mkdir(path.dirname(file), { recursive: true }); aiLogDirReady = true; }
+      try { if ((await fs.promises.stat(file)).size > 5e6) await fs.promises.rename(file, file + ".1"); } catch {}
+      await fs.promises.appendFile(file, lines);
+    } catch {}
+  }
+}
 function appendAiTurnLog(entry) {
   try {
-    const dir = app.getPath("logs"), file = path.join(dir, "ai-turns.log");
-    fs.mkdirSync(dir, { recursive: true });
-    try { if (fs.statSync(file).size > 5e6) fs.renameSync(file, file + ".1"); } catch {}
-    fs.appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n");
+    aiLogQueue.push(JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n");
+    if (!aiLogWriting) aiLogWriting = flushAiTurnLog().finally(() => { aiLogWriting = null; if (aiLogQueue.length) appendAiTurnLog.flushLater?.(); });
   } catch {}
 }
+appendAiTurnLog.flushLater = () => { if (!aiLogWriting) aiLogWriting = flushAiTurnLog().finally(() => { aiLogWriting = null; }); };
+process.on("exit", () => { if (!aiLogQueue.length) return; try { const file = aiLogFile(); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.appendFileSync(file, aiLogQueue.join("")); } catch {} });
 // 11-09 시험 스위치(밤샘 지시 「일부러 끊기」 실패 시험용): FIVEE_AI_FAULT=error-odd로 켠 경우에만 홀수 번째 AI 요청을 일부러 실패시킨다.
 // 평소(환경 변수 없음)에는 아무 일도 하지 않는다.
 let injectedFaultCount = 0;
