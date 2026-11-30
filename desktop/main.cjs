@@ -2053,12 +2053,7 @@ handleTrustedIpc("clipboard:read-image", async () => {
   const { clipboard } = require("electron");
   let png = null;
   if (typeof clipboard.readImage === "function") { const image = clipboard.readImage(); if (image && !image.isEmpty()) png = image.toPNG(); }
-  else if (typeof clipboard.read === "function") {
-    const items = await clipboard.read().catch(() => []);
-    const item = (items || []).find(entry => (entry.types || []).includes("image/png")) || (items || []).find(entry => (entry.types || []).some(type => /^image\//.test(type)));
-    if (item) { const type = item.types.includes("image/png") ? "image/png" : item.types.find(t => /^image\//.test(t)); const blob = await item.getType(type).catch(() => null);
-      if (blob && typeof blob.arrayBuffer === "function") { const buf = Buffer.from(await blob.arrayBuffer()); png = type === "image/png" ? buf : nativeImage.createFromBuffer(buf).toPNG(); } }
-  }
+  else if (typeof clipboard.read === "function") png = await require("./clipboard-read.cjs").readAnyClipboardImage(clipboard, nativeImage);
   if (!png || !png.length || png.length > 40 * 1024 * 1024) return null;
   const size = nativeImage.createFromBuffer(png).getSize();
   const sig = require("node:crypto").createHash("sha1").update(png).digest("hex");
