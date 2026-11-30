@@ -5,6 +5,12 @@ import { splitPiece } from './ai-image-pieces-core.js?v=1.7.0-four-session-integ
 import { shortcutKey } from './platform.js?v=1.7.0-four-session-integration';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const HANDLE_DIRS = ['nw','n','ne','e','se','s','sw','w'];
+const ICON_X = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const ICON_CUT = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg>';
+const boxOf = pts => { const xs = pts.map(p => p.x), ys = pts.map(p => p.y), x = Math.min(...xs), y = Math.min(...ys); return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }; };
+const rectPoints = r => [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x, y: r.y + r.h }];
+const inside = (pts, p) => { let hit = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) hit = !hit; } return hit; };
 
 export function createCropPieces({ panel, getTarget, getPlan, eraser, status, afterSplit = () => {}, signal }) {
   const doc = panel.ownerDocument, win = doc.defaultView;
@@ -12,8 +18,7 @@ export function createCropPieces({ panel, getTarget, getPlan, eraser, status, af
   const options = doc.createElement('section');
   options.className = 'ai-crop-options'; options.dataset.aiCropOptions = ''; options.hidden = true; options.setAttribute('aria-label','자르기 설정');
   options.innerHTML = `<div class="ai-erase-modes" role="group" aria-label="자르기 모양"><button type="button" data-ai-crop-shape="rect" aria-pressed="true">사각형</button><button type="button" data-ai-crop-shape="loop" aria-pressed="false">자유형</button></div>
-    <button type="button" class="ai-crop-apply" data-ai-crop-apply disabled>조각 분리</button>
-    <small>떼어 낼 곳을 둘러싼 뒤 조각 분리(Enter)를 누르세요. 조각은 선택 도구로 끌어 옮깁니다. Esc: 선택 도구</small>`;
+    <small>떼어 낼 곳을 둘러싸세요. 영역은 끌어 옮기고 손잡이로 크기를 바꿉니다. 영역 옆 ✂(Enter)로 조각 분리, ✕(Esc)로 지우기.</small>`;
   panel.querySelector('.ai-manual-tools')?.append(options);
 
   const eligible = item => item?.kind === 'generated' && !item.graphResult && !item.sceneResult && typeof item.data === 'string' && item.data.startsWith('data:image/png;base64,');
@@ -28,8 +33,15 @@ export function createCropPieces({ panel, getTarget, getPlan, eraser, status, af
       layer?.root.remove();
       const root = doc.createElement('div'); root.className = 'ai-crop-layer'; root.dataset.aiCommentDragPreview = '';
       const svg = doc.createElementNS(SVG_NS,'svg'); svg.classList.add('ai-crop-outline'); svg.setAttribute('aria-hidden','true');
-      root.append(svg); stage.append(root);
-      layer = { root, svg, stage, img };
+      // 1.7.3(시안 8, 11-30 사용자): 그린 영역에는 손잡이 8개(사각형)와 바로 옆 ✕ | ✂ 막대 — 오른쪽 칸 「조각 분리」 대신.
+      const handles = doc.createElement('div'); handles.className = 'ai-crop-handles'; handles.hidden = true;
+      handles.innerHTML = HANDLE_DIRS.map(d => `<span class="ai-crop-handle" data-crop-handle="${d}"></span>`).join('');
+      const bar = doc.createElement('div'); bar.className = 'ai-crop-bar'; bar.hidden = true; bar.setAttribute('role','group'); bar.setAttribute('aria-label','자르기 영역');
+      bar.innerHTML = `<button type="button" class="ai-crop-bar-cancel" data-ai-crop-cancel aria-label="영역 지우기 (Esc)">${ICON_X}<kbd class="ui-kbd-hint">Esc</kbd></button><span class="ai-crop-bar-sep"></span>`
+        + `<button type="button" class="ai-crop-bar-apply" data-ai-crop-apply aria-label="조각 분리 (Enter)">${ICON_CUT}<kbd class="ui-kbd-hint">↩</kbd></button>`;
+      root.append(svg, handles, bar); stage.append(root);
+      bar.addEventListener('click', event => { if (event.target.closest('[data-ai-crop-cancel]')) { pending = null; paintOutline(); syncOptions(); } else if (event.target.closest('[data-ai-crop-apply]')) void applySplit(); }, { signal });
+      layer = { root, svg, stage, img, handles, bar };
     }
     const g = getImageStageGeometry(stage, img);
     if (g) Object.assign(layer.root.style,{ left:`${g.left}px`, top:`${g.top}px`, width:`${g.width}px`, height:`${g.height}px` });
@@ -69,13 +81,31 @@ export function createCropPieces({ panel, getTarget, getPlan, eraser, status, af
       const p = doc.createElementNS(SVG_NS,'path'); p.classList.add('ai-crop-region'); p.setAttribute('vector-effect','non-scaling-stroke');
       p.setAttribute('d',points.map((q,i) => `${i ? 'L' : 'M'}${q.x} ${q.y}`).join(' ') + 'Z'); svg.append(p);
     }
+    paintControls();
+  }
+  // 그린 영역(pending)의 손잡이(사각형만)·✕ | ✂ 막대. 그리는 중에는 숨긴다.
+  function paintControls() {
+    if (!layer?.handles) return;
+    const show = active && pending && drag?.kind !== 'region';
+    const W = layer.img.naturalWidth, H = layer.img.naturalHeight;
+    layer.handles.hidden = !(show && shape === 'rect'); layer.bar.hidden = !show;
+    if (!show) return;
+    const b = boxOf(pending), pct = (v, n) => `${v / n * 100}%`;
+    if (shape === 'rect') for (const el of layer.handles.children) {
+      const d = el.dataset.cropHandle, fx = d.includes('w') ? 0 : d.includes('e') ? 1 : .5, fy = d.includes('n') ? 0 : d.includes('s') ? 1 : .5;
+      el.style.left = pct(b.x + b.w * fx, W); el.style.top = pct(b.y + b.h * fy, H);
+    }
+    // 막대: 영역 오른쪽 아래 바로 밑, 그림 아래쪽 끝에 가까우면 영역 위로.
+    const below = (b.y + b.h) / H < .86;
+    layer.bar.style.left = pct(b.x + b.w, W); layer.bar.style.top = pct(below ? b.y + b.h : b.y, H);
+    layer.bar.dataset.place = below ? 'below' : 'above';
+    const apply = layer.bar.querySelector('[data-ai-crop-apply]'); if (apply.disabled !== splitting) apply.disabled = splitting;
   }
   function syncOptions() {
     // 같은 값은 다시 쓰지 않는다(11-28 성능 기준: 작업을 바꿀 때마다 패널 동기화가 더 돌았다).
     if (options.hidden !== !active) options.hidden = !active;
     for (const b of options.querySelectorAll('[data-ai-crop-shape]')) { const v = String(b.dataset.aiCropShape === shape); if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed',v); }
-    const apply = options.querySelector('[data-ai-crop-apply]'), off = !pending || splitting;
-    if (apply.disabled !== off) apply.disabled = off;
+    paintControls();
   }
   function open() {
     const item = getTarget(); if (!eligible(item)) { status('이미지 수정본을 선택하면 자를 수 있습니다.','warn'); return; }
@@ -87,6 +117,8 @@ export function createCropPieces({ panel, getTarget, getPlan, eraser, status, af
     active = false; pending = null; drag = null; delete panel.dataset.aiCropActive;
     panel.dispatchEvent(new CustomEvent('5e:ai-crop-tool-change')); render();
   }
+  // 영역을 그림 밖으로 내보내지 않고 옮긴다.
+  const moveWithin = (pts, dx, dy, W, H) => { const b = boxOf(pts); dx = Math.max(-b.x, Math.min(W - b.x - b.w, dx)); dy = Math.max(-b.y, Math.min(H - b.y - b.h, dy)); return pts.map(q => ({ x: q.x + dx, y: q.y + dy })); };
   const pointOf = (event,img) => { const r = img.getBoundingClientRect(); return { x:(event.clientX-r.left)/r.width*img.naturalWidth, y:(event.clientY-r.top)/r.height*img.naturalHeight }; };
 
   async function applySplit() {
@@ -131,8 +163,17 @@ export function createCropPieces({ panel, getTarget, getPlan, eraser, status, af
       return;
     }
     if (!active) return;
+    if (event.target.closest?.('.ai-crop-bar')) return;// ✕ | ✂ 막대는 누르기를 그대로
     const img = imageOf(item); if (!img || !stageOf(item)?.contains(event.target)) return;
-    const p = pointOf(event,img); if (p.x < 0 || p.y < 0 || p.x > img.naturalWidth || p.y > img.naturalHeight) return;
+    const p = pointOf(event,img);
+    const handle = event.target.closest?.('[data-crop-handle]')?.dataset.cropHandle;
+    if (pending && (handle || inside(pending, p))) {
+      event.preventDefault(); event.stopImmediatePropagation();
+      drag = handle ? { kind:'resize', dir:handle, start:p, box:boxOf(pending), pointerId:event.pointerId } : { kind:'move', start:p, orig:pending.map(q => ({...q})), pointerId:event.pointerId };
+      try { stageOf(item).setPointerCapture(event.pointerId); } catch {}
+      paintControls(); return;
+    }
+    if (p.x < 0 || p.y < 0 || p.x > img.naturalWidth || p.y > img.naturalHeight) return;
     event.preventDefault(); event.stopImmediatePropagation();
     pending = null; drag = { kind:'region', start:p, points:[p], pointerId:event.pointerId };
     try { stageOf(item).setPointerCapture(event.pointerId); } catch {}
@@ -149,6 +190,16 @@ export function createCropPieces({ panel, getTarget, getPlan, eraser, status, af
       const outline = layer.svg.querySelector('.ai-crop-selected'); if (outline) outline.setAttribute('transform',`translate(${drag.dx} ${drag.dy})`);
       return;
     }
+    const W = layer.img.naturalWidth, H = layer.img.naturalHeight;
+    if (drag.kind === 'move') { pending = moveWithin(drag.orig, p.x - drag.start.x, p.y - drag.start.y, W, H); paintOutline(); return; }
+    if (drag.kind === 'resize') {
+      const b = drag.box, d = drag.dir, dx = p.x - drag.start.x, dy = p.y - drag.start.y;
+      let x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h;
+      if (d.includes('w')) x0 += dx; if (d.includes('e')) x1 += dx; if (d.includes('n')) y0 += dy; if (d.includes('s')) y1 += dy;
+      x0 = Math.max(0, Math.min(W, x0)); x1 = Math.max(0, Math.min(W, x1)); y0 = Math.max(0, Math.min(H, y0)); y1 = Math.max(0, Math.min(H, y1));
+      const r = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.max(3, Math.abs(x1 - x0)), h: Math.max(3, Math.abs(y1 - y0)) };
+      pending = rectPoints(r); paintOutline(); return;
+    }
     const clamp = (v,max) => Math.max(0,Math.min(max,v)), q = { x:clamp(p.x,layer.img.naturalWidth), y:clamp(p.y,layer.img.naturalHeight) }, a = drag.start;
     drag.points = shape === 'rect' ? [a,{x:q.x,y:a.y},q,{x:a.x,y:q.y}] : [...drag.points, q];
     paintOutline();
@@ -161,6 +212,7 @@ export function createCropPieces({ panel, getTarget, getPlan, eraser, status, af
       else render();
       return;
     }
+    if (d.kind === 'move' || d.kind === 'resize') { if (!accept) pending = d.orig || rectPoints(d.box); paintOutline(); syncOptions(); return; }
     const xs = d.points.map(p => p.x), ys = d.points.map(p => p.y);
     pending = accept && d.points.length >= 3 && Math.max(...xs)-Math.min(...xs) > 2 && Math.max(...ys)-Math.min(...ys) > 2 ? d.points : null;
     paintOutline(); syncOptions();
@@ -181,6 +233,14 @@ export function createCropPieces({ panel, getTarget, getPlan, eraser, status, af
     const t = event.target;
     if (t.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
     if (active && event.key === 'Enter' && pending) { event.preventDefault(); event.stopImmediatePropagation(); void applySplit(); return; }
+    // 1.7.3(시안 8): 그린 영역 — ⌫ 지우기, 방향키 1px(⇧ 10px) 옮기기(라이브러리 자르기와 같은 손버릇).
+    if (active && pending && ['Delete','Backspace'].includes(event.key) && !event.metaKey && !event.ctrlKey) { event.preventDefault(); event.stopImmediatePropagation(); pending = null; paintOutline(); syncOptions(); return; }
+    const arrow = { ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1] }[event.key];
+    if (active && pending && arrow && layer && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault(); event.stopImmediatePropagation();
+      const r = layer.root.getBoundingClientRect(), W = layer.img.naturalWidth, H = layer.img.naturalHeight, step = event.shiftKey ? 10 : 1;
+      pending = moveWithin(pending, arrow[0] * step * W / Math.max(1, r.width), arrow[1] * step * H / Math.max(1, r.height), W, H); paintOutline(); return;
+    }
     if (active && event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); if (pending) { pending = null; paintOutline(); syncOptions(); } else { close(); afterSplit(); } return; }
     if (!active && selectedPiece && ['Delete','Backspace'].includes(event.key) && !event.metaKey && !event.ctrlKey && shortcutKey(event)) {
       event.preventDefault(); event.stopImmediatePropagation(); void removePiece(getTarget(), selectedPiece);
