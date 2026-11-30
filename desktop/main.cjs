@@ -1527,6 +1527,11 @@ function createWindow() {
     if (/^https:\/\//i.test(String(url))) void shell.openExternal(url);
     return { action: "deny" };
   });
+  // 칸 분리 자식 창(about:blank)은 내용만 옮겨 담는다 — 다른 주소로 이동하거나 새 창을 여는 길을 막는다(1.7.3 보안 점검).
+  win.webContents.on("did-create-window", child => {
+    child.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    child.webContents.on("will-navigate", event => event.preventDefault());
+  });
   win.loadFile(path.join(__dirname, "..", "index.html"));
   if (process.env.FIVE_E_SMOKE_TEST === "1") {
     win.webContents.once("did-finish-load", async () => {
@@ -2352,8 +2357,23 @@ function guardWindowClose(target, nativeOptions) {
   });
   return state;
 }
+// 1.7.3 보안 점검: 권한 처리기가 없어 기본값(모두 허용)이었다 — 화면에 끼어든 내용이 카메라·마이크·위치·바깥 프로그램 열기
+// (openExternal) 등을 묻지 않고 받을 수 있었다. 5E가 쓰지 않는 위험 권한만 막는다(클립보드·전체 화면·글꼴·파일 저장·알림은 그대로).
+const DENIED_PERMISSIONS = new Set(["media", "geolocation", "openExternal", "midi", "midiSysex", "hid", "serial", "usb", "display-capture",
+  "idle-detection", "mediaKeySystem", "pointerLock", "keyboardLock", "speaker-selection", "window-management", "top-level-storage-access", "storage-access"]);
+function lockDownSessionPermissions(target) {
+  if (!target?.setPermissionRequestHandler) return;
+  target.setPermissionRequestHandler((_contents, permission, callback) => callback(!DENIED_PERMISSIONS.has(permission)));
+  target.setPermissionCheckHandler?.((_contents, permission) => !DENIED_PERMISSIONS.has(permission));
+  target.setDevicePermissionHandler?.(() => false);
+}
+app.on("web-contents-created", (_event, contents) => {
+  // 칸 분리 창 등 모든 창: webview 끼우기를 막는다. 칸 분리 자식 창은 아래 did-create-window에서 이동·새 창도 막는다.
+  contents.on("will-attach-webview", event => event.preventDefault());
+});
 app.whenReady().then(() => {
   if (!singleInstance) return;
+  try { const { session } = require("electron"); lockDownSessionPermissions(session.defaultSession); lockDownSessionPermissions(session.fromPartition("persist:5e-exam-workspace")); } catch (error) { console.error("permission lockdown failed", error); }
   installAppMenu();
   if (process.platform === "darwin" && app.dock) app.dock.setIcon(APP_ICON_PATH);
   createWindow();
