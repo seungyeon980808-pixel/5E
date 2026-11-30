@@ -170,7 +170,10 @@ export function installExamMarks(bridge, { onToggle, onIndent } = {}) {
   const resize = () => schedule(); window.addEventListener('resize', resize);
   const tick = setInterval(() => { hookScroll(); if (on && !frame && layoutSig() !== drawnSig) schedule(); }, 1000);
   // 문서를 불러오거나 바꾼 뒤에는 쪽 배치가 끝날 때까지 몇 번 더 그린다(이벤트가 배치 끝보다 먼저 올 때가 있다).
-  const settle = () => { for (const ms of [150, 600, 1500]) setTimeout(schedule, ms); };
+  // 1.7.3 2차 점검: 앞에 건 타이머는 지우고 다시 건다(글자를 칠 때마다 3개씩 쌓여 0.15~1.5초 뒤 줄줄이 다시 그렸다).
+  // 그린 뒤 배치가 그대로면(layoutSig) 다시 그리지 않는다.
+  let settleTimers = [];
+  const settle = () => { settleTimers.forEach(clearTimeout); settleTimers = [150, 600, 1500].map(ms => setTimeout(() => { if (layoutSig() !== drawnSig) schedule(); }, ms)); };
   for (const event of ['document-changed', 'document-swapped', 'document-layout-refreshed']) listen(event, settle);
   hookScroll(); schedule(); settle();
   // 단축키는 편집기 안(글 쓰는 중)과 이 문서 둘 다에서 받는다.
@@ -179,7 +182,7 @@ export function installExamMarks(bridge, { onToggle, onIndent } = {}) {
     redraw: schedule,
     get on() { return on; },
     set(value) { on = !!value; setMarksEnabled(on); onToggle?.(on); schedule(); },
-    dispose() { disposed = true; busOffs.splice(0).forEach(off => { try { off(); } catch {} }); clearInterval(tick); clearInterval(keyTick); window.removeEventListener('5e:typeset-marks', toggle); window.removeEventListener('resize', resize); hooked?.removeEventListener('scroll', schedule); layer?.remove(); },
+    dispose() { disposed = true; settleTimers.forEach(clearTimeout); busOffs.splice(0).forEach(off => { try { off(); } catch {} }); clearInterval(tick); clearInterval(keyTick); window.removeEventListener('5e:typeset-marks', toggle); window.removeEventListener('resize', resize); hooked?.removeEventListener('scroll', schedule); layer?.remove(); },
   };
 }
 
