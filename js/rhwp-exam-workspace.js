@@ -217,6 +217,10 @@ export function initRhwpExamWorkspace(state, services) {
       extra:[{label:'저장하지 않고 계속', value:'discard', role:'discard'}],
     });
   }
+  // 다른 창(5E·메인)이 보낸 요청은 하던 일이 끝나기를 기다렸다 처리한다. 예전엔 끝없이 기다려, 하던 일이 안 끝나면 상대 창이 답을 영영 못 받았다.
+  // 60초 안에 안 끝나면 false — 부른 쪽이 상대 창에 오류로 답한다.
+  const BUSY_TIMEOUT='시험지가 하던 작업을 1분 안에 끝내지 못했습니다. 잠시 뒤 다시 시도하세요.';
+  const idleWithin=()=>until(()=>!busy,60000);
   const until=async(test,ms=60000)=>{const end=Date.now()+ms;while(!test()&&Date.now()<end)await new Promise(r=>setTimeout(r,30));return test();};
   // 조각 편집을 팔레트의 「수정 저장하고 돌아가기 / 돌아가기」로 마치고, 그 뒤 열리는 팔레트 창은 닫는다. 이어서 해도 되면 true.
   async function finishContentEdit() {
@@ -1983,7 +1987,7 @@ export function initRhwpExamWorkspace(state, services) {
   });
   window.fiveEDesktop?.exam?.onEdit(async request => {
     await services.whenReady?.(); await aiReady;
-    while (busy) await new Promise(resolve => setTimeout(resolve,20));
+    if (!await idleWithin()) {message(BUSY_TIMEOUT,true);await window.fiveEDesktop.exam.finish({requestId:request.requestId,error:BUSY_TIMEOUT}).catch(()=>{});return;}
     await run(async () => {
       try {
         if (editing) throw new Error('현재 그림 편집을 마친 뒤 다른 그림을 여세요.');
@@ -2000,7 +2004,7 @@ export function initRhwpExamWorkspace(state, services) {
     });
   });
   window.fiveEExam?.onProjectOpen(async request=>{
-    while(busy) await new Promise(resolve=>setTimeout(resolve,20));
+    if(!await idleWithin()){message(BUSY_TIMEOUT,true);await window.fiveEExam.projectSnapshotReply({requestId:request.requestId,error:BUSY_TIMEOUT}).catch(()=>{});return;}
     await run(async()=>{
       try{endEdit();await stableSave();await loadProject(new Uint8Array(request.bytes));await window.fiveEExam.projectSnapshotReply({requestId:request.requestId});}
       catch(error){await window.fiveEExam.projectSnapshotReply({requestId:request.requestId,error:error.message});throw error;}
@@ -2012,7 +2016,7 @@ export function initRhwpExamWorkspace(state, services) {
   });
   window.fiveEExam?.onSaveWorkspace(()=>void run(actions.save));
   window.fiveEExam?.onResult(async result => {
-    while (busy) await new Promise(resolve => setTimeout(resolve,20));
+    if (!await idleWithin()) {message(BUSY_TIMEOUT,true);await window.fiveEExam.ack({requestId:result.requestId,error:BUSY_TIMEOUT}).catch(()=>{});return;}
     await run(async () => {
       if (!editing?.remote || editing.requestId !== result.requestId) {await window.fiveEExam.ack({requestId:result.requestId,error:'시험지의 편집 연결이 만료되었습니다.'});return;}
       try {
