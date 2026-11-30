@@ -345,13 +345,13 @@ export class RhwpExamBridge {
       operation:() => {
         const before = input.getCursorPosition(), snapshot = this.wasm.saveSnapshot();
         this.pictureMutationDepth = (this.pictureMutationDepth || 0) + 1;
-        this.picturesCache = null;
+        this.picturesCache = null; this.findCache = null;
         try { this.batchMutation = true; result = mutate(input); return input.getCursorPosition(); }
         catch (error) { this.wasm.restoreSnapshot(snapshot); input.cursor.moveTo(before); throw error; }
         finally {
           this.batchMutation = false;
           this.pictureMutationDepth--;
-          this.picturesCache = null;
+          this.picturesCache = null; this.findCache = null;
           this.wasm.discardSnapshot(snapshot);
         }
       } });
@@ -504,6 +504,20 @@ export class RhwpExamBridge {
 
   findFigure(id) {
     // 본문 그림은 목록에서 바로 찾고, 머리말·꼬리말 등 목록에 없는 그림은 팔레트 이식의 깊은 찾기로 찾는다.
+    // 1.7.3 2차 점검: 찾은 결과(없음 포함)를 문서 판(generation:revision)마다 기억한다 — 지워진 그림을 가리키는 연결이 남아 있으면
+    // 화면을 굴리는 프레임마다 모든 쪽을 깊이 훑었다. 그림을 바꾸는 중(pictureMutationDepth)에는 판 번호가 아직 옛 것이라 쓰지 않는다.
+    const key = `${this.generation}:${this.revision}`, cacheable = !this.pictureMutationDepth;
+    if (cacheable) {
+      if (this.findCache?.key !== key) this.findCache = {key,refs:new Map()};
+      if (this.findCache.refs.has(id)) return this.findCache.refs.get(id);
+    }
+    const found = this.findFigureNow(id);
+    // 훑는 사이 문서 판이 바뀌었으면(엔진 이벤트) 적지 않는다.
+    if (cacheable && !this.pictureMutationDepth && this.findCache?.key === `${this.generation}:${this.revision}`) this.findCache.refs.set(id,found);
+    return found;
+  }
+
+  findFigureNow(id) {
     const listed = this.documentPictures().find(picture => picture.id === id)?.ref;
     if (listed) return listed;
     for (let page = 0; page < this.wasm.pageCount; page++) {
@@ -636,7 +650,7 @@ export class RhwpExamBridge {
     return {x:bounds.x+bounds.w*l/w,y:bounds.y+bounds.h*t/h,w:bounds.w*(r-l)/w,h:bounds.h*(b-t)/h};
   }
   writeFigure(ref, image, id, rasterSize = null) {
-    this.picturesCache = null;
+    this.picturesCache = null; this.findCache = null;
     const source=this.pictureSourceRegion(ref,rasterSize);
     // assignPictureImage uses natural pixels ONLY to form crop endpoints
     // (px * 75), retaining originalSizeHu. Preserve that native extent when
