@@ -212,16 +212,20 @@ export function installExamModes(panel, services) {
   const studio = () => getBridge()?.editor?.element?.contentDocument || null;
   const refocus = () => { try { getBridge()?.input?.focus?.(); } catch {} };
   const documentBase = () => (services.documentName?.() || '문항').replace(/[\\/:*?"<>|]/g, '_');
-  // 문항 하나를 그림으로(쪽 그림은 pages에 담아 다시 쓴다). {blob, width, height} 또는 null
-  async function questionShot(b, d, q, pages) {
-    const region = questionRegion(d, q); if (!region) return null;
+  // 문항 하나를 그림으로(쪽 그림은 pages에, 쪽 배치는 layouts에 담아 다시 쓴다). {blob, width, height} 또는 null
+  // 1.7.3 2차 점검: 3배로 그린 쪽 캔버스(A4 한 쪽 약 47MB)를 끝까지 쥐고 있어 30쪽이면 1.4GB였다 — 다른 쪽으로 넘어가면 앞 쪽은 비운다.
+  const dropPages = pages => { for (const [index, canvas] of pages) { canvas.width = canvas.height = 0; pages.delete(index); } };
+  async function questionShot(b, d, q, pages, layouts = null) {
+    const region = questionRegion(d, q, layouts); if (!region) return null;
     const host = b.editor?.element?.contentDocument || document, scale = 3;
-    if (!pages.has(region.page)) { const page = host.createElement('canvas'); b.wasm.renderPageToCanvas(region.page, page, scale); pages.set(region.page, page); }
+    if (!pages.has(region.page)) { dropPages(pages); const page = host.createElement('canvas'); b.wasm.renderPageToCanvas(region.page, page, scale); pages.set(region.page, page); }
     const page = pages.get(region.page), out = document.createElement('canvas'), k = page.width / region.width;
     out.width = Math.round(region.w * k); out.height = Math.round(region.h * k);
     const g = out.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, out.width, out.height);
     g.drawImage(page, Math.round(region.x * k), Math.round(region.y * k), out.width, out.height, 0, 0, out.width, out.height);
-    return { blob: await new Promise(resolve => out.toBlob(resolve, 'image/png')), width: out.width, height: out.height };
+    const shot = { blob: await new Promise(resolve => out.toBlob(resolve, 'image/png')), width: out.width, height: out.height };
+    out.width = out.height = 0;
+    return shot;
   }
   const ctx = {
     palette: services.palette, actions: services.actions, message, refocus,
@@ -249,7 +253,8 @@ export function installExamModes(panel, services) {
       const d = b.wasm.borrowDocumentHandle(), at = b.input.cursor.getPosition(), sec = at.sectionIndex ?? 0, para = at.cellPath?.length ? (at.parentParaIndex ?? at.paragraphIndex) : at.paragraphIndex;
       const q = allQuestionBlocks(d).find(x => x.sec === sec && x.start <= para && para < x.end);
       if (!q) throw new Error('그림으로 만들 문항 안에 커서를 두세요.');
-      const shot = await questionShot(b, d, q, new Map());
+      const pages = new Map(); let shot;
+      try { shot = await questionShot(b, d, q, pages); } finally { dropPages(pages); }
       services.download(shot.blob, `${documentBase()}-${q.label.replace(/\s+/g, '')}.png`);
       message(`${q.label}을 그림(${shot.width}×${shot.height})으로 내려받습니다.`);
     },
@@ -257,9 +262,10 @@ export function installExamModes(panel, services) {
     async allQuestionImages(b) {
       const d = b.wasm.borrowDocumentHandle(), blocks = allQuestionBlocks(d);
       if (!blocks.length) throw new Error('문단 머리에 「1.」처럼 번호가 붙은 문항을 찾지 못했습니다.');
-      const { zipSync } = await import('../vendor/fflate/index.js'), pages = new Map(), files = {};
+      const { zipSync } = await import('../vendor/fflate/index.js'), pages = new Map(), layouts = new Map(), files = {};
       let n = 0;
-      for (const q of blocks) { const shot = await questionShot(b, d, q, pages); if (shot) files[`${String(++n).padStart(2, '0')}-${q.label.replace(/\s+/g, '')}.png`] = new Uint8Array(await shot.blob.arrayBuffer()); }
+      try { for (const q of blocks) { const shot = await questionShot(b, d, q, pages, layouts); if (shot) files[`${String(++n).padStart(2, '0')}-${q.label.replace(/\s+/g, '')}.png`] = new Uint8Array(await shot.blob.arrayBuffer()); } }
+      finally { dropPages(pages); }
       services.download(new Blob([zipSync(files, { level: 0 })], { type: 'application/zip' }), `${documentBase()}-문항그림.zip`);
       message(`문항 ${Object.keys(files).length}개를 그림으로 묶어 내려받습니다.`);
     },
