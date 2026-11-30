@@ -95,3 +95,6 @@
 .ui-tool-name .ui-tool-key { display: inline-block; margin-left: 3px; font: 600 10px/1 "IBM Plex Sans KR", sans-serif; color: #c9d6e8;
   border: 1px solid #3d5a80; border-radius: 3px; padding: 1px 3px; background: rgb(31 42 58 / .9); }
 :root[data-theme="light"] .ui-kbd-auto, :root[data-theme="light"] .ui-tool-name .ui-tool-key { color: #1d2b40; background: #eef2f8; border-color: #8fa6c6; }
+/* 늘 보이기에서 머리줄 단추는 키를 아이콘 옆에 둔다(아이콘을 가리지 않게 단추가 넓어짐, 시안 7). */
+:root[data-shortcuts-always]:not([data-mode="lite"]) .app-shell-header button:has(> .ui-kbd-auto) { width: auto !important; min-width: 32px; padding: 0 7px 0 5px !important; display: inline-flex !important; align-items: center; gap: 4px; }
+:root[data-shortcuts-always]:not([data-mode="lite"]) .app-shell-header button > .ui-kbd-auto { position: static; display: inline-block; }

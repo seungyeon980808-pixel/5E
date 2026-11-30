@@ -4,13 +4,17 @@ import { installShortcutHints, shortcutsAlwaysShown, setShortcutsAlwaysShown } f
 export function initSettingsExtra(doc = document) {
   installShortcutHints(doc);
   const toggle = doc.getElementById('toggle-shortcut-hints');
+  const bar = doc.getElementById('shortcut-hints-btn');// 1.7.3(사용자 11-30): 머리줄 단추
   const paint = () => {
-    if (!toggle) return;
     const on = shortcutsAlwaysShown();
-    toggle.setAttribute('aria-checked', String(on));
-    toggle.textContent = on ? '단축키 늘 보이기 ✓' : '단축키 늘 보이기';
+    if (toggle) { toggle.setAttribute('aria-checked', String(on)); toggle.textContent = on ? '단축키 늘 보이기 ✓' : '단축키 늘 보이기'; }
+    if (bar) { bar.setAttribute('aria-pressed', String(on)); bar.dataset.shellTip = on ? '단축키 늘 보이기 켜짐 · 누르면 끔(⌘를 누를 때만 보임)' : '단축키 늘 보이기 · 켜면 키가 늘 보입니다'; }
   };
-  toggle?.addEventListener('click', () => { setShortcutsAlwaysShown(!shortcutsAlwaysShown()); paint(); });
+  const flip = () => { setShortcutsAlwaysShown(!shortcutsAlwaysShown()); paint(); };
+  toggle?.addEventListener('click', flip);
+  bar?.addEventListener('click', flip);
+  doc.defaultView?.addEventListener('5e:shortcut-hints', paint);
+  doc.defaultView?.addEventListener('storage', event => { if (event.key === '5e.ui.showShortcuts') paint(); });
   paint();
   doc.getElementById('open-font-defaults')?.addEventListener('click', async () => {
     try {
