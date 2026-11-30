@@ -75,9 +75,9 @@ flow.runEngines('graph', {
     await page.locator('#project-open').click();
     await (await chooser).setFiles(saved.path);
     // 지운 뒤 아직 저장하지 않은 상태면 "현재 작업을 이 프로젝트 파일로 대체할까요?"를 묻는다 → 열기.
-    const replace = page.locator('.modal-overlay:not([hidden])').filter({ hasText: '프로젝트 파일로 대체' }).getByRole('button', { name: '열기', exact: true });
+    const replace = page.locator('.modal-overlay:not([hidden])').filter({ hasText: '이 파일 내용으로 바뀝니다' }).getByRole('button', { name: '열기', exact: true });
     await page.waitForFunction(() => document.querySelectorAll('#scene [data-id]').length > 0
-      || [...document.querySelectorAll('.modal-overlay:not([hidden])')].some(overlay => overlay.textContent.includes('프로젝트 파일로 대체')), null, { timeout: 15_000 });
+      || [...document.querySelectorAll('.modal-overlay:not([hidden])')].some(overlay => overlay.textContent.includes('이 파일 내용으로 바뀝니다')), null, { timeout: 15_000 });
     if (await replace.isVisible()) await replace.click();
     await page.waitForFunction(() => document.querySelectorAll('#scene [data-id]').length > 0, null, { timeout: 15_000 });
     ({ objects } = await flow.drawing(page));

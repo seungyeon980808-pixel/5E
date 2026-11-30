@@ -245,7 +245,7 @@ h.withServer(async origin => {
       await page.waitForFunction(() => !!JSON.parse(localStorage.getItem('5e.preview:5e.previewBackgrounds') || '[]').length);
       assert.equal((await backgrounds()).length, 1, 'Explicit registration retains the print comparison feature');
       await page.locator('.settings-print-item').getByRole('button', { name: /삭제/ }).click();
-      const confirm = page.getByRole('alertdialog', { name: /이미지 삭제/ });
+      const confirm = page.getByRole('alertdialog', { name: /이미지를 삭제할까요/ });
       await confirm.getByRole('button', { name: '취소', exact: true }).click();
       assert.equal((await backgrounds()).length, 1, 'Delete cancellation preserves the comparison image');
       await page.locator('[data-print-close]').click();

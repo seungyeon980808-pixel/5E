@@ -248,7 +248,7 @@ test('general native typography preserves roles, bounds, rotation, pointer editi
     const runs = await page.evaluate(() => window.__typographyQA.state.get().objects.find(o => o.id === window.__typographyQA.mixedId).labelRuns);
     assert.equal(runs?.length, 3);
     await openByGlyphCenter('mixedId');
-    await editor.locator('.unified-style-controls select').nth(1).selectOption('12');
+    await editor.locator('select.unified-style-size').selectOption('12');
     await editor.getByRole('button', { name: '확인', exact: true }).click();
     const resized = await page.evaluate(() => window.__typographyQA.state.get().objects.find(o => o.id === window.__typographyQA.mixedId));
     assert.equal(resized.labelRuns?.length, 3);
@@ -268,6 +268,8 @@ test('general native typography preserves roles, bounds, rotation, pointer editi
       { text: ' 농도', role: 'text', contentMode: 'plain' }, { text: '(M)', role: 'unit', contentMode: 'plain' }]);
     // A user-selected font replaces the automatic run/font policy.
     await openByGlyphCenter('quantityId');
+    // 1.7.3(82e014ae 시안 7): 글꼴 고르기는 「▸ 이 글자만 다르게」 안에 접혀 있다.
+    if (await editor.locator('[data-font-override]').getAttribute('aria-expanded') !== 'true') await editor.locator('[data-font-override]').click();
     await editor.locator('.unified-style-controls select').first().selectOption(result.textFont);
     await editor.getByRole('button', { name: '확인', exact: true }).click();
     const fontOverride = await page.evaluate(() => window.__typographyQA.state.get().objects.find(o => o.id === window.__typographyQA.quantityId));
@@ -277,7 +279,7 @@ test('general native typography preserves roles, bounds, rotation, pointer editi
     await openByGlyphCenter('titleId');
     const titlePreview = await editor.locator('.formula-preview-svg text').evaluateAll(nodes => nodes.map(n => ({ weight: n.getAttribute('font-weight'), tracking: n.getAttribute('letter-spacing'), family: n.getAttribute('font-family') })));
     assert.ok(titlePreview.length && titlePreview.every(n => n.weight === 'bold' && Number(n.tracking) > 0 && n.family.includes('Noto Sans KR')));
-    await editor.locator('.unified-style-controls select').nth(1).selectOption('12');
+    await editor.locator('select.unified-style-size').selectOption('12');
     await editor.locator('textarea').fill('설명 제목\n두 번째 줄');
     await editor.screenshot({ path: path.join(evidence, 'styled-title-editor.png') });
     await editor.getByRole('button', { name: '확인', exact: true }).click();

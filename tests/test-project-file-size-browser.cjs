@@ -264,7 +264,7 @@ async function snapshot(page) {
         await choose(page, { name, mimeType: 'image/png', buffer: Buffer.from(pngSource) });
         const confirmation = page.locator('.modal-overlay:not([hidden])').last();
         await confirmation.getByRole('button', { name: '취소', exact: true }).waitFor();
-        assert.match(await confirmation.textContent(), /현재 작업을 이 프로젝트 파일로 대체/);
+        assert.match(await confirmation.textContent(), /지금 작업이 이 파일 내용으로 바뀝니다/);
         assert.equal(await page.evaluate(name => new File([], name).size, name), size);
         pngBoundaryReads.push(name);
         assert.deepEqual(await spy(), { constructors: pngBoundaryReads.length, reads: pngBoundaryReads, arrayBuffers: [], parses: 3 });

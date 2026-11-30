@@ -224,9 +224,9 @@ async function filesUpdate(browser, origin, engine) {
     await page.locator('#project-open').click();
     await (await chooser).setFiles(projectFile);
     // 새로 연 화면도 "현재 작업을 이 프로젝트 파일로 대체할까요?"를 물을 수 있다 → 열기.
-    const replaceCurrent = modal(page, '프로젝트 파일로 대체');
+    const replaceCurrent = modal(page, '이 파일 내용으로 바뀝니다');
     await page.waitForFunction(() => document.querySelectorAll('#scene [data-id]').length > 0
-      || [...document.querySelectorAll('.modal-overlay:not([hidden])')].some(overlay => overlay.textContent.includes('프로젝트 파일로 대체')), null, { timeout: 15_000 });
+      || [...document.querySelectorAll('.modal-overlay:not([hidden])')].some(overlay => overlay.textContent.includes('이 파일 내용으로 바뀝니다')), null, { timeout: 15_000 });
     if (await replaceCurrent.isVisible()) await replaceCurrent.getByRole('button', { name: '열기', exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll('#scene [data-id]').length >= 6, null, { timeout: 15_000 });
     await assertDrawing(page, savedProject, '1.6.3 프로젝트 파일');

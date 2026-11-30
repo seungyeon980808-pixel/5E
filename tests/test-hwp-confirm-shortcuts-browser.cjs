@@ -13,7 +13,7 @@ for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!proc
   await page.locator('.capture-overlay').dispatchEvent('keydown',{key:'Enter',code:'Enter',isComposing:true});assert.equal(await page.locator('.capture-overlay').isVisible(),true);
   await page.keyboard.down(key);await page.locator('[data-dialog-purpose="hwp"]').waitFor();
   await page.locator('[data-dialog-purpose="hwp"] [role="alertdialog"]').dispatchEvent('keydown',{key:key==='Space'?' ':key,code:key,repeat:true});assert.equal(await page.locator('[data-dialog-purpose="hwp"]').isVisible(),true,'held confirmation does not accept the next surface');
-  await page.keyboard.up(key);await page.keyboard.press(key);await page.locator('.exam-placement:not([hidden])').waitFor();await h.idle(page);
+  await page.keyboard.up(key);await page.waitForTimeout(250);/* 확인 창은 뜬 뒤 150ms 동안 Enter·Space를 받지 않는다(confirm-dialog.js) */await page.keyboard.press(key);await page.locator('.exam-placement:not([hidden])').waitFor();await h.idle(page);
   await page.locator('#exam-name').fill('문서');await page.locator('#exam-name').focus();await page.keyboard.press('Space');assert.equal(await page.locator('#exam-name').inputValue(),'문서 ');assert.equal((await h.pictures(page)).length,0);
   await page.evaluate(()=>document.querySelector('#exam-studio iframe').contentWindow.rhwpStudio.plugins.deps.getInputHandler().focus());
   await page.keyboard.press(key);assert.equal((await h.pictures(page)).length,0,'placement requires a selected target');

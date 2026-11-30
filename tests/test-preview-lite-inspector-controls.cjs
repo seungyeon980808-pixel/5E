@@ -173,7 +173,7 @@ async function drawLine(page, from, to) {
       const chooser = page.waitForEvent("filechooser");
       await page.locator("#project-open").click();
       await (await chooser).setFiles(projectFile);
-      const replaceOpen = page.locator(".modal-overlay:not([hidden])").filter({ hasText: "프로젝트 파일로 대체" }).getByRole("button", { name: "열기", exact: true });
+      const replaceOpen = page.locator(".modal-overlay:not([hidden])").filter({ hasText: "이 파일 내용으로 바뀝니다" }).getByRole("button", { name: "열기", exact: true });
       await replaceOpen.waitFor({ timeout: 5000 }).then(() => replaceOpen.click(), () => {});
       await page.waitForFunction(() => document.querySelectorAll('#scene > g:not([data-ui]) circle[data-labeler-target-dot="true"]').length === 1);
       assert.equal(Number(await targetDot.getAttribute("r")), 0.8, "Project reopening preserves the diameter");

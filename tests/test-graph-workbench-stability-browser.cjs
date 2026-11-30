@@ -149,7 +149,7 @@ const tabs = page => page.evaluate(async () => (await (new (await import('/js/ai
       await openAiWorkflow(page,'graph');
       await page.locator('#ai-image-panel[data-ai-workflow="graph"]').waitFor();await complete(page, 1);
       assert.equal(await page.locator(ui+'[data-ai-comments-apply]:not([data-ai-send])').isVisible(),false,'graph restore uses one action');
-      assert.deepEqual(await page.locator(ui+'.ai-output-actions > button').allTextContents(),
+      assert.deepEqual(await page.locator(ui+'.ai-output-actions > button:not([hidden])').allTextContents(),
         ['저장','클립보드에 복사','편집기로 가져오기','캔버스에 삽입','exam/hwp로 보내기'],'The approved output actions are retained for graph results (1.7.3 시안 3장: 이름만 바뀜, 「편집기로 가져오기」는 화면에서 맨 끝 칸)');
       assert.equal(await page.locator(ui+'[data-ai-save-selected]').isVisible(),true,'The common graph output action saves a PNG');
       const beforePng = await tabs(page), requestsBeforePng = await page.evaluate(() => __stability.requests.length);
