@@ -3217,6 +3217,9 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     overlay.querySelector("[data-unilib-preview]").classList.remove("library-reader--expanded");
   }
   let cancelAiHandoff = null;
+  // 1.7.3 밤샘 점검: 라이브러리 위에서 연 클립보드의 「AI 이미지·그래프」 칸이 AI 창을 열 때 라이브러리를 닫게 한다
+  // (닫지 않으면 AI 창이 라이브러리 밑에 열려 가려졌다). main.js가 이 신호를 보낸다 — 열려 있는 라이브러리만 닫힌다.
+  window.addEventListener('5e:library-close-request', () => close({ restoreFocus: false }));
   function close({ restoreFocus = true, keyboard = lastInteractionWasKeyboard, aiHandoff = false } = {}) {
     libraryLoading.reset();
     clearPreviewLoading();

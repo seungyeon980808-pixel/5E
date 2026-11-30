@@ -859,7 +859,9 @@ if (_APP_DEBUG_ENABLED) {
   const appNow = () => shownApp("rhwp-exam-workspace") ? "hwp" : shownApp("exampool-sheet-workspace") ? "exam" : "image";
   const viewCenter = () => { const v = state.get().viewBox; return { x: v.x + v.w / 2, y: v.y + v.h / 2 }; };
   const aiOpen = () => document.getElementById("ai-image-panel")?.hidden === false;
-  const libraryOpen = () => !!document.querySelector(".unified-library-overlay:not([hidden])");
+  // 닫히는 중(모션 상태 closing)인 라이브러리는 닫힌 것으로 본다 — 라이브러리 「AI 이미지·그래프」로 연 클립보드가
+  // 「라이브러리 위에서 열림」으로 잡혀, 모션이 끝나 화면이 바뀐 줄 알고 0.4초 뒤 스스로 닫혔다(1.7.3 밤샘 점검).
+  const libraryOpen = () => !!document.querySelector('.unified-library-overlay:not([hidden]):not([data-modal-motion-state="closing"])');
   // 띠를 연 화면 — 넣기 말과 「exam/hwp로 보내기」가 이것을 따른다.
   const clipContext = () => libraryOpen() ? "library" : aiOpen() ? "ai" : appNow();
   // AI 이미지·AI 그래프 창이 열려 있으면 그 창의 원본으로(캔버스는 그 뒤에 가려 있다).
@@ -880,7 +882,9 @@ if (_APP_DEBUG_ENABLED) {
   const desktop = window.fiveEDesktop;
   const follow = makeOSFollower(desktop?.readClipboardImageInfo);
   // 크게 보기 오른쪽 AI 칸(1.7.3 A안): 모은 그림을 AI 이미지(변환)·AI 그래프(복원) 작업으로. 여러 장이면 한 작업에 함께 / 장마다 따로.
-  const onAi = (items, kind, placement) => aiPanel?.open({ references: items.map(it => ({ dataUrl: it.src, name: it.name || "클립보드 그림", sourceKind: "clipboard" })),
+  // 라이브러리 위에서 연 클립보드의 AI 칸: 라이브러리를 닫고 AI 창을 연다 — 닫지 않으면 AI 창이 라이브러리 밑에 열려 가려졌다(1.7.3 밤샘 점검).
+  const onAi = (items, kind, placement) => { if (libraryOpen()) window.dispatchEvent(new Event('5e:library-close-request')); return openClipAi(items, kind, placement); };
+  const openClipAi = (items, kind, placement) => aiPanel?.open({ references: items.map(it => ({ dataUrl: it.src, name: it.name || "클립보드 그림", sourceKind: "clipboard" })),
     placement, conversionKind: kind === "graph" ? "graph" : "image", acknowledge: true, surface: kind === "graph" ? "graph" : "image" });
   const clip = mountClipboard(document, { hosts, followOS: follow, top: 57, context: clipContext, onAi,
     onToggle: on => document.getElementById("clipboard-open")?.setAttribute("aria-pressed", String(on)) });
