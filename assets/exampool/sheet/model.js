@@ -140,6 +140,7 @@ export function targetDisplay(q,target){if(target==='question'||target==='ask')r
 // 그림 data URL 형식 검사는 그림마다 한 번만(같은 그림 객체·같은 data면 통과로 기억). 키 입력마다 문항 전체를 검사하는데,
 // 그림 15개(약 18MB)면 이 정규식만 키 하나에 100ms 넘게 걸려 카드 입력이 버벅였다.
 const checkedImages=new WeakMap();
+const checkedDocs=new WeakMap();
 // JSON.stringify(data).length와 같은 값을 문자열을 만들지 않고 센다(키마다 18MB 문자열을 새로 만들던 것).
 // 긴 글(4096자 넘음)은 그림·조판 base64라 이스케이프할 글자가 없으므로 길이+2로 센다.
 export function jsonSize(v){
@@ -193,7 +194,11 @@ export function validate(data,{only=null}={}) {
     if(!Array.isArray(q.references)||q.references.length>100||!q.references.every(r=>r&&str(r.target,100)&&str(r.label,300)&&str(r.quote)&&(r.page===undefined||Number.isInteger(r.page)&&r.page>0)))throw Error('근거 연결을 확인하세요.');
     for(const ref of q.references)if(ref.target!=='question'&&!nodeIds.has(ref.target)&&!/^choice-[0-4]$|^bogi-[0-2]$|^passage$|^ask$|^bogi$/.test(ref.target))throw Error('연결된 근거의 구성을 찾지 못했습니다.');
   }
-  const dids=new Set();for(const d of data.documents){if(!d||!id(d.id)||dids.has(d.id)||!str(d.name,240)||!['textbooks','references','past'].includes(d.kind)||!['application/pdf','image/png','image/jpeg','image/webp','text/plain'].includes(d.mime)||!str(d.data,8*1024*1024)||!d.data.startsWith(`data:${d.mime};base64,`)||!/^data:[^;]+;base64,[A-Za-z0-9+/]*={0,2}$/.test(d.data)||!Array.isArray(d.pages)||!d.pages.length||d.pages.length>3000||!d.pages.every(p=>str(p,1000000)))throw Error('참고자료 파일이 올바르지 않습니다.');dids.add(d.id);}
+  // 자료(PDF 등) 내용의 base64 형식 검사는 자료마다 한 번만(같은 자료 객체·같은 data·mime이면 통과로 기억), 한 문항만 볼 때(only)는 건너뛴다(12-01 점검 6).
+  // 키 입력마다 자료 전체(5MB짜리 셋이면 17ms)를 정규식으로 훑었다. 한 문항의 글만 고칠 때 자료는 바뀌지 않는다.
+  const docData=d=>{if(only||checkedDocs.get(d)?.mime===d.mime&&checkedDocs.get(d).data===d.data)return true;
+    const ok=d.data.startsWith(`data:${d.mime};base64,`)&&/^data:[^;]+;base64,[A-Za-z0-9+/]*={0,2}$/.test(d.data);if(ok)checkedDocs.set(d,{mime:d.mime,data:d.data});return ok;};
+  const dids=new Set();for(const d of data.documents){if(!d||!id(d.id)||dids.has(d.id)||!str(d.name,240)||!['textbooks','references','past'].includes(d.kind)||!['application/pdf','image/png','image/jpeg','image/webp','text/plain'].includes(d.mime)||!str(d.data,8*1024*1024)||!docData(d)||!Array.isArray(d.pages)||!d.pages.length||d.pages.length>3000||!d.pages.every(p=>str(p,1000000)))throw Error('참고자료 파일이 올바르지 않습니다.');dids.add(d.id);}
   for(const q of data.questions)for(const ref of q.references)if(ref.documentId){const d=data.documents.find(x=>x.id===ref.documentId);if(!d||!Number.isInteger(ref.page)||ref.page>d.pages.length)throw Error('자료 원문 또는 쪽수 연결이 끊겼습니다.');}
   normalizeExams(data);validateExams(data);
   if(jsonSize(data)>STORE_LIMIT_MB*1024*1024)throw Error(`문항과 자료는 합쳐서 ${STORE_LIMIT_MB} MB까지 저장할 수 있습니다.`);

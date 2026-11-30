@@ -159,6 +159,12 @@
       ]
     },
     {
+      "path": "tests/test-exampool-validate-documents.mjs",
+      "findingIds": [
+        "EXAMPOOL-VALIDATE-DOCUMENTS-ONCE"
+      ]
+    },
+    {
       "path": "tests/test-exampool-live-patch.mjs",
       "findingIds": [
         "EXAMPOOL-SHEET-TO-HWP-LIVE",
