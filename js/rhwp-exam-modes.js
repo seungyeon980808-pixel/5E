@@ -279,7 +279,17 @@ export function installExamModes(panel, services) {
   const left = installLeftTools(leftTools, { ctx, run, focusTabs, palette: services.palette, actions: { newDocument: () => panel.querySelector('[data-exam-action="new"]')?.click() } });
   bar.addEventListener('click', event => { const more = event.target.closest('[data-ei-more]'); if (more) openMore(more); });
   leftTools.addEventListener('click', event => { const more = event.target.closest('[data-el-more]'); if (more) openMore(more, left.mode); });
-  setInterval(() => { if (!panel.hidden && mode === 'focus') { inspector.follow(); inspector.sync(); } }, 500);
+  // 1.7.3 밤샘 점검: 아무것도 안 해도 0.5초마다 글자·문단(표 칸이면 표 5가지) 속성을 엔진에서 읽어 인스펙터를 다시 칠했다.
+  // 문서 판·커서·고른 그림·칸·글꼴 목록이 그대로면 건너뛴다(누른 뒤의 sync는 각 단추가 따로 부른다).
+  let idleSyncKey = '';
+  setInterval(() => {
+    if (panel.hidden || mode !== 'focus') { idleSyncKey = ''; return; }
+    inspector.follow();
+    let key = '';
+    try { const b = getBridge(); key = b?.input ? [b.generation, b.revision, JSON.stringify(b.input.getCursorPosition()), JSON.stringify(b.input.cursor?.getSelectedPictureRef?.() || null), inspector.pane, studio()?.getElementById('font-name')?.options.length ?? -1, document.activeElement?.dataset?.eiFont !== undefined].join('|') : ''; } catch { key = ''; }
+    if (key && key === idleSyncKey) return;
+    idleSyncKey = key; inspector.sync();
+  }, 500);
   // ── 기호 창 ──
   let symbolTab = Object.keys(SYMBOL_TABS)[0];
   function openSymbols(anchor) {

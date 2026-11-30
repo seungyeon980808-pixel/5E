@@ -158,7 +158,10 @@ export function installExamMarks(bridge, { onToggle, onIndent } = {}) {
     return [bridge.generation, bridge.revision, r.left, r.top, c.clientWidth, c.clientHeight, c.scrollLeft, c.scrollTop, manager.getZoom(), virtual.getTotalWidth(), virtual.getTotalHeight?.(), left0, on].join('|');
   }
   const bus = bridge?.deps?.eventBus;
-  for (const event of ['document-changed', 'document-layout-refreshed', 'document-mutated', 'document-swapped', 'zoom-changed', 'zoom-raster-ready', 'viewport-scroll', 'viewport-resize', 'page-view-settings-changed']) bus?.on?.(event, schedule);
+  // 1.7.3 밤샘 점검: 버스 구독을 dispose에서 끄지 않아, 편집기를 새로 띄울 때마다 옛 부호 층의 구독이 남았다 — 끌 방법을 모아 둔다.
+  const busOffs = [];
+  const listen = (event, handler) => { const off = bus?.on?.(event, handler); busOffs.push(() => { if (typeof off === 'function') off(); else bus?.off?.(event, handler); }); };
+  for (const event of ['document-changed', 'document-layout-refreshed', 'document-mutated', 'document-swapped', 'zoom-changed', 'zoom-raster-ready', 'viewport-scroll', 'viewport-resize', 'page-view-settings-changed']) listen(event, schedule);
   const scrollHost = () => input()?.container;
   let hooked = null;
   const hookScroll = () => { const c = scrollHost(); if (c && c !== hooked) { hooked?.removeEventListener('scroll', schedule); c.addEventListener('scroll', schedule, { passive: true }); hooked = c; } };
@@ -168,7 +171,7 @@ export function installExamMarks(bridge, { onToggle, onIndent } = {}) {
   const tick = setInterval(() => { hookScroll(); if (on && !frame && layoutSig() !== drawnSig) schedule(); }, 1000);
   // 문서를 불러오거나 바꾼 뒤에는 쪽 배치가 끝날 때까지 몇 번 더 그린다(이벤트가 배치 끝보다 먼저 올 때가 있다).
   const settle = () => { for (const ms of [150, 600, 1500]) setTimeout(schedule, ms); };
-  for (const event of ['document-changed', 'document-swapped', 'document-layout-refreshed']) bus?.on?.(event, settle);
+  for (const event of ['document-changed', 'document-swapped', 'document-layout-refreshed']) listen(event, settle);
   hookScroll(); schedule(); settle();
   // 단축키는 편집기 안(글 쓰는 중)과 이 문서 둘 다에서 받는다.
   installMarksShortcut(document); const keyTick = setInterval(() => installMarksShortcut(doc()), 1000); installMarksShortcut(doc());
@@ -176,7 +179,7 @@ export function installExamMarks(bridge, { onToggle, onIndent } = {}) {
     redraw: schedule,
     get on() { return on; },
     set(value) { on = !!value; setMarksEnabled(on); onToggle?.(on); schedule(); },
-    dispose() { disposed = true; clearInterval(tick); clearInterval(keyTick); window.removeEventListener('5e:typeset-marks', toggle); window.removeEventListener('resize', resize); hooked?.removeEventListener('scroll', schedule); layer?.remove(); },
+    dispose() { disposed = true; busOffs.splice(0).forEach(off => { try { off(); } catch {} }); clearInterval(tick); clearInterval(keyTick); window.removeEventListener('5e:typeset-marks', toggle); window.removeEventListener('resize', resize); hooked?.removeEventListener('scroll', schedule); layer?.remove(); },
   };
 }
 
