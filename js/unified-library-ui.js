@@ -4761,12 +4761,19 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     try {
       const made = await materializeCropEntries(entries);
       // 맨 앞(1번)이 클립보드 맨 앞에 오게 뒤에서부터 넣는다.
+      const flights = [];
       for (const { entry, asset, src } of [...made].reverse()) {
         const index = entries.indexOf(entry);
         await drawerAdd({ src, name: entries.length > 1 ? `${base} ${index + 1}` : base, w: asset.width || 0, h: asset.height || 0 });
         done++;
+        // 1.7.3(사용자 11-30): 자른 영역이 번쩍이고 클립보드 단추로 날아가는 모습 — 무엇이 어디로 들어갔는지 보이게.
+        const box = overlay.querySelector(`[data-accepted-crop-id="${CSS.escape(String(entry.result?.id || ''))}"]`)?.getBoundingClientRect();
+        if (box && box.width > 0 && typeof src === 'string') flights.push({ rect: { left: box.left, top: box.top, width: box.width, height: box.height }, src });
       }
       if (!done) { overlay.querySelector('[data-unilib-crop-selection]').textContent = '클립보드에 넣을 그림을 만들지 못했습니다.'; return; }
+      const dataBytes = src => { const b64 = src.slice(src.indexOf(',') + 1), bin = atob(b64), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return { bytes: out }; };
+      flights.reverse().slice(0, 4).forEach((f, i) => setTimeout(() => window.fiveEClipUi?.fly?.(f.rect, Promise.resolve(dataBytes(f.src))), i * 120));
+      if (flights.length) await new Promise(r => setTimeout(r, 260));
       releaseCropEntries(entries);
       cropActionBusy = false;
       closeCrop();

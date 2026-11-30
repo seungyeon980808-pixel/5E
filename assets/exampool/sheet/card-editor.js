@@ -1183,7 +1183,11 @@ export function createCardEditor(root,api){
     // 1.7.3: 그래프가 아니어도 5E 객체(라벨·길이 표시·글·도형)가 들어 있으면 그 원본을 품은 그림으로 바꿔 준다 — 칸에서 「고치기」로 객체를 그대로 고친다.
     else if(placed&&Array.isArray(it.objects)&&it.objects.some(o=>o&&(o.type!=='image'||o.aiEditableLabelPlan?.labels?.length||o.aiLabelEditingBackground))&&window.parent!==window){const own=location.protocol==='file:'?'*':location.origin;
       window.parent.postMessage({channel:'5e-question-sheet',action:'objects-figure',qid:x.id,key:'block:'+placed,name:it.name||'5E 그림',objects:it.objects},own);}
-    tileSel=null;window.fiveEClipboard?.sync?.();}
+    tileSel=null;window.fiveEClipboard?.sync?.();
+    // 1.7.3(시안 10): 넣은 칸의 화면 자리(위 문서 좌표)를 돌려준다 — 클립보드가 카드에서 이 칸으로 날아가는 모습을 그린다.
+    const pic=placed&&document.querySelector(`[data-cvtile="${placed}"] .pic, [data-cvtile="${placed}"]`)?.getBoundingClientRect();
+    if(!pic||!(pic.width>0))return null;let ox=0,oy=0;try{const f=window.frameElement?.getBoundingClientRect();if(f){ox=f.left;oy=f.top;}}catch{}
+    return {left:pic.left+ox,top:pic.top+oy,width:pic.width,height:pic.height};}
   // 11-14 시안 review-1114b 2번(A·A·A): 칸에서 연 AI 작업 표시. 도는 동안 = 그림 흐림 + 파란 숨쉬는 테두리 + 아래 띠(작업·시간·4칸 단계),
   // 끝 = 초록 테두리 + 「결과 보기 · 이 칸에 넣기」, 실패 = 빨간 테두리 + 「다시 하기」. 저절로 넣지 않는다(11-11). 단계 칸은 AI 창 로딩과 같은 시간 기준.
   const aiJobs=new Map(),AI_STEPS={graph:[['축·눈금 읽기',12],['곡선·점 찾기',30],['편집 객체로',15],['검증',8]],image:[['원본 읽기',12],['그림 새로 그리기',50],['배경 정리',5],['결과 확인',6]]};

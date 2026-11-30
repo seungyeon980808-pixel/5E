@@ -155,7 +155,7 @@ function writeOS(pngPromise, dataPromise, webDataText, nav = null) {
   const clip = nav?.clipboard || globalThis.navigator?.clipboard, Item = nav?.ClipboardItem || globalThis.ClipboardItem;
   if (!clip?.write || typeof Item !== 'function') return { via: null, done: Promise.reject(new Error('이 브라우저는 그림 복사를 지원하지 않습니다.')) };
   const entries = { 'image/png': pngPromise.then(r => new Blob([r.bytes], { type: 'image/png' })) };
-  try { if (webDataText && Item.supports?.(WEB_CLIP_MIME)) entries[WEB_CLIP_MIME] = new Blob([webDataText], { type: 'text/plain' }); } catch { }
+  try { if (webDataText && Item.supports?.(WEB_CLIP_MIME)) entries[WEB_CLIP_MIME] = new Blob([webDataText], { type: WEB_CLIP_MIME }); } catch { }// 크롬: 「web …」 형식은 Blob의 type이 같은 이름이어야 쓴다(text/plain이면 복사 전체가 실패했다)
   // 사용자 동작 안에서 바로 부른다(Safari는 동작 밖 쓰기를 막는다).
   let done; try { done = clip.write([new Item(entries)]).then(() => ({ ok: true })); } catch (e) { done = Promise.reject(e); }
   return { via: 'web', done };

@@ -857,13 +857,20 @@ if (_APP_DEBUG_ENABLED) {
   // 띠를 연 화면 — 넣기 말과 「exam/hwp로 보내기」가 이것을 따른다.
   const clipContext = () => libraryOpen() ? "library" : aiOpen() ? "ai" : appNow();
   // AI 이미지·AI 그래프 창이 열려 있으면 그 창의 원본으로(캔버스는 그 뒤에 가려 있다).
-  hosts.push({ active: () => aiOpen() && typeof window.fiveEAiAddSource === "function", label: "AI 작업에 넣기", accepts: item => !!item.src, insert: item => window.fiveEAiAddSource(item) });
-  hosts.push({ active: () => appNow() === "image" && !!window.fiveEObjectifyClip?.open(), label: "객체화 창에 넣기", accepts: item => !!item.src, insert: item => window.fiveEObjectifyClip.load(item) });
+  // 1.7.3(시안 10): 넣은 자리(화면 상자)를 돌려주면 클립보드가 카드에서 그 자리로 날아가는 모습을 그린다.
+  const rectOfEl = el => { const r = el?.getBoundingClientRect?.(); return r && r.width > 0 && r.height > 0 ? r : null; };
+  const selectionRect = () => { const ids = state.get().selectedIds || []; const rs = ids.map(id => rectOfEl(document.querySelector(`#canvas [data-id="${CSS.escape(String(id))}"]`))).filter(Boolean);
+    if (!rs.length) return null; const l = Math.min(...rs.map(r => r.left)), t = Math.min(...rs.map(r => r.top)); return { left: l, top: t, width: Math.max(...rs.map(r => r.right)) - l, height: Math.max(...rs.map(r => r.bottom)) - t }; };
+  hosts.push({ active: () => aiOpen() && typeof window.fiveEAiAddSource === "function", label: "AI 작업에 넣기", accepts: item => !!item.src,
+    insert: async item => { await window.fiveEAiAddSource(item); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return rectOfEl([...document.querySelectorAll("#ai-image-panel .ai-original-pane img")].find(i => i.getBoundingClientRect().width > 40)) || rectOfEl(document.querySelector("#ai-image-panel .ai-original-pane")); } });
+  hosts.push({ active: () => appNow() === "image" && !!window.fiveEObjectifyClip?.open(), label: "객체화 창에 넣기", accepts: item => !!item.src, insert: async item => { await window.fiveEObjectifyClip.load(item); return rectOfEl(document.getElementById("objectify-stage")); } });
   // 캔버스: 다른 창(라이브러리·그래프·내보내기 등 .modal-overlay)이 캔버스를 덮고 있으면 넣지 않는다 — 넣으면 보이지 않는 뒤쪽에 들어갔다(11-14).
   const canvasCovered = () => [...document.querySelectorAll(".modal-overlay:not([hidden]):not([inert])")].length > 0 || !!document.getElementById("start-screen");
   hosts.push({ active: () => appNow() === "image" && !canvasCovered(), label: "캔버스에 넣기",
-    insert: async item => { if (item.objects?.length) insertClipObjects(item.objects); else await insertImageFromSrc(state, item.src, { at: viewCenter() }); } });
-  hosts.push({ active: () => appNow() === "hwp" && !!window.fiveEClipHostHwp?.ready(), label: "한글에 넣기", accepts: item => !!item.src, insert: item => window.fiveEClipHostHwp.insert(item) });
+    insert: async item => { if (item.objects?.length) insertClipObjects(item.objects); else await insertImageFromSrc(state, item.src, { at: viewCenter() });
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return selectionRect(); } });
+  hosts.push({ active: () => appNow() === "hwp" && !!window.fiveEClipHostHwp?.ready(), label: "한글에 넣기", accepts: item => !!item.src, insert: item => window.fiveEClipHostHwp.insert(item) });// 넣은 그림 자리를 돌려준다(rhwp-exam-workspace.js)
   const desktop = window.fiveEDesktop;
   const follow = makeOSFollower(desktop?.readClipboardImageInfo);
   // 크게 보기 오른쪽 AI 칸(1.7.3 A안): 모은 그림을 AI 이미지(변환)·AI 그래프(복원) 작업으로. 여러 장이면 한 작업에 함께 / 장마다 따로.

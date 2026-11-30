@@ -152,7 +152,8 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   syncHide();
 
   // ── 그리기 ──
-  const meta = it => `<span class="cbs-kind">${kindHtml(it)}</span>${it.moving ? '<span class="cbs-mv">옮기는 중</span>' : ''}<small>${E(ago(it.at))}</small>`;
+  // 편집 가능 그림·그래프는 속성 글자가 은은하게 빛난다(1.7.3, 11-30 사용자).
+  const meta = it => `<span class="cbs-kind${kindOf(it) === 'obj' || kindOf(it) === 'graph' ? ' is-editable' : ''}">${kindHtml(it)}</span>${it.moving ? '<span class="cbs-mv">옮기는 중</span>' : ''}<small>${E(ago(it.at))}</small>`;
   const card = it => `<div class="cbs-card${focusId === it.id ? ' focus' : ''}" role="option" draggable="true" tabindex="-1" data-clp-id="${E(it.id)}" aria-selected="${sel.has(it.id)}" aria-label="${E(it.name)}" title="${E(it.name)} · ${E(fromLabel(it))}">
       <div class="cbs-im"><img src="${E(clipThumbSrc(it))}" alt="" loading="lazy">${it.id === frontId() ? `<span class="cbs-v" title="5E에서 ${clipKey('⌘V')}를 누르면 붙는 것(가장 나중에 넣은 것)">${clipKey('⌘V')}</span>` : ''}<div class="cbs-hover"><button type="button" data-cbs-put>${E(putLabel())} ↩</button></div></div>
       <div class="cbs-meta">${meta(it)}</div></div>`;
@@ -270,18 +271,59 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   const reduced = () => !!win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const ui = {
     toast: ({ ok, label, message }) => ok ? toastAt({ html: copiedHtml(label), ms: 2000 }) : toastAt({ html: `<b>복사하지 못했습니다</b><span>${E(message || '')}</span>`, err: true, ms: 5000 }),
+    // 1.7.3(시안 9, 11-30 사용자 「무엇이 · 어디로 · 정말 들어갔나」): 복사 = 찰칵(그림 테두리 번쩍) → 그 그림이 머리줄 클립보드 단추로 휘어 날아감 → 단추가 톡·개수 +1.
     fly(rect, pngPromise) {
-      const b = shownButton(); const bump = () => { if (!b || reduced()) return; b.classList.remove('clip-bump'); void b.offsetWidth; b.classList.add('clip-bump'); setTimeout(() => b.classList.remove('clip-bump'), 500); };
-      if (!rect || !b || reduced() || !(rect.width > 0)) { return; }
-      const g = doc.createElement('div'); g.className = 'cbs-ghost'; const img = doc.createElement('img'); g.appendChild(img); doc.body.appendChild(g);
-      const w = Math.min(rect.width, 160), h = Math.min(rect.height, 120) || 80;
-      Object.assign(g.style, { left: `${rect.left + (rect.width - w) / 2}px`, top: `${rect.top + (rect.height - h) / 2}px`, width: `${w}px`, height: `${h}px` });
-      Promise.resolve(pngPromise).then(r => { if (r?.bytes) img.src = URL.createObjectURL(new Blob([r.bytes], { type: 'image/png' })); }).catch(() => {});
-      const br = b.getBoundingClientRect(), dx = br.left + br.width / 2 - (rect.left + rect.width / 2), dy = br.top + br.height / 2 - (rect.top + rect.height / 2);
-      const anim = g.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx * .55}px,${dy * .7}px) scale(.6)`, opacity: 1, offset: .55 }, { transform: `translate(${dx + w * .4}px,${dy + h * .4}px) scale(.18)`, opacity: .2 }], { duration: 600, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
-      anim.onfinish = () => { g.remove(); if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src); bump(); };
+      const b = shownButton();
+      if (!rect || !(rect.width > 0) || reduced()) { pop(b); return; }
+      flash(rect);
+      if (!b) return;
+      const w = Math.min(rect.width, 420), h = Math.min(rect.height, 320);
+      const g = doc.createElement('div'); g.className = 'cbs-ghost'; const img = doc.createElement('img'); g.appendChild(img);
+      Object.assign(g.style, { left: `${rect.left + (rect.width - w) / 2}px`, top: `${rect.top + (rect.height - h) / 2}px`, width: `${w}px`, height: `${h}px`, opacity: '0' });
+      doc.body.appendChild(g);
+      const ready = Promise.resolve(pngPromise).then(r => { if (r?.bytes) img.src = URL.createObjectURL(new Blob([r.bytes], { type: 'image/png' })); }).catch(() => {});
+      void Promise.race([ready, new Promise(res => setTimeout(res, 350))]).then(() => {
+        const br = b.getBoundingClientRect(), cx = br.left + br.width / 2 - (rect.left + rect.width / 2), cy = br.top + br.height / 2 - (rect.top + rect.height / 2), k = Math.max(.06, 28 / Math.max(w, h));
+        const anim = g.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${cx * .45}px,${cy * .45 - 60}px) scale(.55)`, opacity: 1, offset: .45 }, { transform: `translate(${cx}px,${cy}px) scale(${k})`, opacity: .15 }],
+          { duration: 560, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+        anim.onfinish = () => { g.remove(); if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src); pop(b); };
+      });
     },
   };
+  // 찰칵: 복사한 그림 테두리가 흰빛으로 한 번 번쩍.
+  function flash(rect) {
+    const f = doc.createElement('div'); f.className = 'cbs-flash';
+    Object.assign(f.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+    doc.body.appendChild(f);
+    f.animate([{ opacity: 0 }, { opacity: 1, offset: .35 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' }).onfinish = () => f.remove();
+  }
+  // 단추가 톡 튀고 개수가 튄다.
+  function pop(b) {
+    if (!b || reduced()) return;
+    b.classList.remove('clip-bump'); void b.offsetWidth; b.classList.add('clip-bump'); setTimeout(() => b.classList.remove('clip-bump'), 500);
+    b.querySelector('.clip-hbtn-n')?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.45)', offset: .4 }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
+  }
+  // 1.7.3(시안 10 A, 11-30 사용자 「날아가기를 기본으로 두고 써 보고 정한다」): 클립보드에서 넣기 = 카드가 들려 → 띠가 접히고 → 그림이 들어갈 자리로 날아가며 커짐 → 자리 테두리 빛남.
+  // 끌어 놓기는 손으로 옮기는 것이라 쓰지 않는다. 들어갈 자리를 모르면(넣는 쪽이 자리를 알려 주지 않음) 날지 않고 알림만.
+  function flyIn(from, src, to) {
+    if (!from || !to || !(to.width > 0) || reduced()) return;
+    const fit = (() => { const k = Math.min(to.width / from.width, to.height / from.height); const w = from.width * k, h = from.height * k; return { left: to.left + (to.width - w) / 2, top: to.top + (to.height - h) / 2, width: w, height: h }; })();
+    const g = doc.createElement('div'); g.className = 'cbs-ghost cbs-ghost-in'; const img = doc.createElement('img'); img.src = src; g.appendChild(img);
+    Object.assign(g.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`, transformOrigin: '0 0' });
+    doc.body.appendChild(g);
+    const dx = fit.left - from.left, dy = fit.top - from.top, sx = fit.width / from.width, sy = fit.height / from.height;
+    const a = g.animate([{ transform: 'translate(0,0) scale(1)' }, { transform: 'translate(0,-6px) scale(1.05)', offset: .2 }, { transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})` }],
+      { duration: 680, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' });
+    a.onfinish = () => {
+      const land = doc.createElement('div'); land.className = 'cbs-land';
+      Object.assign(land.style, { left: `${fit.left}px`, top: `${fit.top}px`, width: `${fit.width}px`, height: `${fit.height}px` });
+      doc.body.appendChild(land);
+      g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).onfinish = () => g.remove();
+      land.animate([{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: 520 }).onfinish = () => land.remove();
+    };
+  }
+  // 넣는 쪽이 돌려준 자리(DOMRect 꼴 또는 {rect}) → 위 문서 좌표 상자
+  const rectOf = v => { const r = v?.rect || v; return r && r.width > 0 && r.height > 0 ? { left: r.left ?? r.x, top: r.top ?? r.y, width: r.width, height: r.height } : null; };
   win.fiveEClipUi = ui;
 
   // ── 5E 안 ⌘V: 맨 앞 카드 우선 ──
@@ -322,9 +364,16 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
       try { await p.fn(it); say(`${p.label}에 넣었습니다 · ${clipKey('⌘Z')}로 되돌리기`); await clipConsume(it.id); } catch (e) { say(e?.message || '넣지 못했습니다', 4000, { err: true }); } return; }
     if (ctx === 'library') { await copyOut(list[0]); return; }
     const h = host(); if (!h) { say('지금 화면에는 넣을 자리가 없습니다 — 원하는 칸으로 끌어 놓으세요', 3200, { err: true }); return; }
-    let done = 0;
-    for (const it of list) { if (h.accepts && !h.accepts(it)) continue; try { await h.insert(it); done++; await clipConsume(it.id); } catch (e) { say(e?.message || '넣지 못했습니다', 4000, { err: true }); return; } }
-    if (done) { setOpen(false); say(`${String(labelOf(h)).replace(/에 넣기$|로 쓰기$/, '')}에 넣었습니다 · ${clipKey('⌘Z')}로 되돌리기`); }
+    let done = 0, flight = null;
+    // 카드 그림 자리(날아가기 출발점)는 넣기 전에 잰다. 띠는 넣기를 시작하면 바로 접는다(카드가 들려 → 띠가 접히고 → 날아감).
+    // 넣은 뒤에 접으면 그 사이에 누른 ⌥V가 아직 열린 띠를 닫아 버렸다.
+    const ims = new Map(list.map(it => [it.id, body.querySelector(`[data-clp-id="${CSS.escape(it.id)}"] .cbs-im`)?.getBoundingClientRect()]));
+    setOpen(false);
+    for (const it of list) { if (h.accepts && !h.accepts(it)) continue;
+      const im = ims.get(it.id);
+      try { const res = await h.insert(it); done++; if (!flight && im && im.width > 0) flight = { from: { left: im.left, top: im.top, width: im.width, height: im.height }, src: clipThumbSrc(it), to: rectOf(res) }; await clipConsume(it.id); }
+      catch (e) { say(e?.message || '넣지 못했습니다', 4000, { err: true }); return; } }
+    if (done) { if (flight?.to) flyIn(flight.from, flight.src, flight.to); say(`${String(labelOf(h)).replace(/에 넣기$|로 쓰기$/, '')}에 넣었습니다 · ${clipKey('⌘Z')}로 되돌리기`); }
   }
   async function copyOut(it) {
     if (!it) return;

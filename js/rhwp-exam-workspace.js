@@ -460,9 +460,13 @@ export function initRhwpExamWorkspace(state, services) {
   const insertClipPicture = (png, w, h, own, fallbackDpi) => {
     const wMm0 = own?.widthMm ?? w / fallbackDpi * 25.4, hMm0 = own?.heightMm ?? h / fallbackDpi * 25.4;
     const dpi = Math.max(72, Math.min(1200, w / (wMm0 / 25.4))), raw = new Uint8Array(insertPngPhys(png.buffer, dpi)), scale = Math.min(1, 80 / wMm0);
-    bridge.insertFigure({ id: crypto.randomUUID(), bytes: raw, pixelWidth: w, pixelHeight: h, widthMm: wMm0 * scale, heightMm: hMm0 * scale });
+    const id = crypto.randomUUID();
+    bridge.insertFigure({ id, bytes: raw, pixelWidth: w, pixelHeight: h, widthMm: wMm0 * scale, heightMm: hMm0 * scale });
     changed();
+    return figureScreenRect(id);
   };
+  // 넣은 그림의 화면 자리(위 문서 좌표) — 클립보드가 카드에서 이 자리로 날아가는 모습을 그린다(1.7.3 시안 10).
+  const figureScreenRect = id => { try { const ref = bridge.findFigure(id), g = ref && bridge.figureGeometry(ref); return g && g.w > 0 ? { left: g.x, top: g.y, width: g.w, height: g.h } : null; } catch { return null; } };
   const imageSize = async src => { const img = new Image(); img.src = src; await img.decode(); return [img.naturalWidth, img.naturalHeight]; };
   window.fiveEClipHostHwp = {
     ready: () => !!bridge && !busy && !placement && !editing,
@@ -470,11 +474,12 @@ export function initRhwpExamWorkspace(state, services) {
       if (!bridge || busy || placement || editing) throw new Error('한글 편집기가 준비된 뒤 다시 넣으세요.');
       // 1.7.3(사용자 11-29): 5E 객체(라벨·길이 표시·AI 라벨 계획을 품은 그림)가 든 항목은 원본째 넣는다 — 「고치기」로 객체를 그대로 고친다.
       const { clipItemEditable } = await import('./drawer.js?v=1.7.0-four-session-integration');
-      if (clipItemEditable(item)) { await insertClipObjects(item); return; }
+      if (clipItemEditable(item)) return insertClipObjects(item);
       const png = new Uint8Array(await (await fetch(item.src)).arrayBuffer());
       let w = item.w, h = item.h; if (!(w > 0 && h > 0)) [w, h] = await imageSize(item.src);
-      insertClipPicture(png, w, h, clipPhysicalSize(item, png, w, h), 200);
+      const rect = insertClipPicture(png, w, h, clipPhysicalSize(item, png, w, h), 200);
       message('클립보드 그림을 한글 커서 자리에 넣었습니다.');
+      return rect;
     },
   };
   async function insertClipObjects(item) {
@@ -491,6 +496,7 @@ export function initRhwpExamWorkspace(state, services) {
     bridge.insertFigure({ id, ...image, widthMm: image.widthMm * scale, heightMm: image.heightMm * scale });
     figures.set(id, figure); changed();
     message('고칠 수 있는 5E 그림으로 넣었습니다 · 「고치기」로 라벨·객체를 그대로 고칩니다.');
+    return figureScreenRect(id);
   }
   // 편집기 안 ⌘V로 그림을 붙일 때: rhwp는 모든 그림을 96 dpi로 보아 5E의 600 dpi 그림이 6배로 들어갔다.
   // 붙는 그림이 PNG이고 실제 크기를 알 수 있으면(pHYs, 또는 5E 클립보드 맨 앞 항목과 화소 수가 같음) 여기서 실제 크기로 넣는다.
