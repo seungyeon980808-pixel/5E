@@ -1,4 +1,5 @@
 import {saveOut,savedText} from './save-out.js';
+import {safeSvg} from './svg-safe.js';
 import {guardErrors} from './engine-error.js';
 import {renumberDocument} from '../../../js/rhwp-exam-layout-tools.js?v=1.7.0-four-session-integration';
 import {attachGapView,questionElements} from './typeset-gaps.js';
@@ -94,7 +95,8 @@ export function createTypesetter({host,status,paper,columns,save,download,onSave
   const document=()=>bridge.wasm.borrowDocumentHandle();
   // 엔진이 화면용 글자 폭(Canvas2D 보조 측정)을 켜 둔 동안 SVG를 그리면 「Canvas2D supplemental metrics are active; select portable metrics」로
   // 거부해 카드에 「미리보기를 그리지 못했습니다」가 떴다(10-25). SVG는 엔진 다리의 portable 글자 폭으로 그린다.
-  const svgOf=(doc,page)=>typeof bridge?.wasm?.withPortableMetrics==='function'?bridge.wasm.withPortableMetrics(()=>doc.renderPageSvg(page)):doc.renderPageSvg(page);
+  // 엔진 SVG는 모두 이 한 곳을 거쳐 나간다 — 화면(innerHTML)에 넣기 전에 실행되는 것(스크립트·on… 속성·http(s) 아닌 링크)을 뺀다(12-01, svg-safe.js).
+  const svgOf=(doc,page)=>safeSvg(typeof bridge?.wasm?.withPortableMetrics==='function'?bridge.wasm.withPortableMetrics(()=>doc.renderPageSvg(page)):doc.renderPageSvg(page));
   // 문서를 다시 읽으면 한글 편집기가 자기 입력칸으로 초점을 가져간다(빈 문서 만들기·읽기마다, 겹치면 여러 번). 그러면 카드 칸 입력과
   // ⌘Z·⇧⌘Z가 한글 창으로 넘어간다. 한글 창 밖에 초점이 있을 때 읽는 동안만 편집기의 focus()를 막고, 그 사이 한글 창을 누르거나 치면 바로 푼다.
   let quietLoads=0,quietProto=null,quietFocus=null;
