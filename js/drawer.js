@@ -114,6 +114,10 @@ export async function srcToDataUrl(src, { fetchImpl = globalThis.fetch } = {}) {
   catch (e) { if (foreign || e?.name === 'SecurityError') throw new Error(CORS_MESSAGE); throw new Error(fetchError?.message === NOT_IMAGE ? NOT_IMAGE : '그림을 불러오지 못했습니다.'); }
 }
 
+// 1.7.3 밤샘 점검: 여러 장을 한꺼번에 넣으면 같은 밀리초에 들어가 at이 같아져, 목록 순서가 무작위 id 순서로 뒤집혔다
+// (라이브러리 여러 영역 「클립보드에 넣기」는 1번이 맨 앞에 오게 뒤에서부터 넣는다). 넣는 시각을 늘 앞보다 크게 한다.
+let lastClipAt = 0;
+function clipNow() { lastClipAt = Math.max(Date.now(), lastClipAt + 1); return lastClipAt; }
 export async function clipList() { const all = await tx('readonly', s => s.getAll()); return (all || []).map(norm).sort((a, b) => b.at - a.at); }
 export async function clipGet(id) { return norm(await tx('readonly', s => s.get(id))); }
 // 1.7.3: 맥·윈도우 클립보드에도 들어 있는 항목(띠의 초록 점) — 마지막으로 5E가 쓰거나 밖에서 받아 온 것 하나.
@@ -125,7 +129,7 @@ export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img'
   // 크기를 알고 이미 작으면 그림을 다시 읽지 않는다(⌘C 직후 바로 들어가게).
   const thumb = w > 0 && h > 0 && !thumbSize(w, h) ? '' : await makeThumb(src);
   const item = { id: `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, src, name: String(name || '그림').slice(0, 80), w: Math.round(w) || 0, h: Math.round(h) || 0,
-    at: Date.now(), kind: KINDS.has(kind) ? kind : 'img', source: String(source).slice(0, 40), pinned: false, moving: !!moving };
+    at: clipNow(), kind: KINDS.has(kind) ? kind : 'img', source: String(source).slice(0, 40), pinned: false, moving: !!moving };
   if (thumb != null) item.thumb = thumb;
   if (Array.isArray(objects) && objects.length) item.objects = objects;
   if (typeof text === 'string' && text) item.text = text.slice(0, 20000);
@@ -137,7 +141,7 @@ export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img'
   const key = pictureKey(item), before = moving ? [] : (await clipList()).filter(x => !x.moving && key && pictureKey(x) === key);
   // 고칠 수 있는 카드를 그림 한 장짜리가 밀어내지 않는다 — 고칠 수 있는 옛 카드를 맨 앞으로 올리고 새 카드는 만들지 않는다.
   const keep = !clipItemEditable(item) && before.find(clipItemEditable);
-  if (keep) { const next = { ...keep, at: Date.now() }; await tx('readwrite', s => s.put(next)); if (onOS) { try { globalThis.localStorage?.setItem(OS_ID_KEY, next.id); } catch { } } changed(); return next; }
+  if (keep) { const next = { ...keep, at: clipNow() }; await tx('readwrite', s => s.put(next)); if (onOS) { try { globalThis.localStorage?.setItem(OS_ID_KEY, next.id); } catch { } } changed(); return next; }
   if (before.length) { if (before.some(x => x.pinned)) item.pinned = true; if (before.some(x => x.id === clipOsId())) onOS = true;
     // 새 이름이 「그림」처럼 뭉뚱그린 것이면 앞 카드의 이름(라이브러리 제목 등)을 이어받는다.
     if (/^(그림|5E 객체|한글 그림|클립보드 그림)$/.test(item.name) && before[0].name && !/^(그림|5E 객체)$/.test(before[0].name)) item.name = before[0].name; }
