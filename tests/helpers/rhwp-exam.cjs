@@ -216,6 +216,15 @@ async function pictures(page) {
 async function doubleClick(page,index=0) {
   const position=await point(page,'image',index);await page.mouse.dblclick(position.x,position.y);
 }
+// 1.7.3(5725d464 그림 고치기 통일): 두 번 누르기는 5E 객체(라벨·길이 표시 등)가 든 그림이면 곧바로 한글 위 5E 편집기,
+// 보통 그림이면 AI 「직접 편집」 화면 → 「5E_image에서 자세히 ↗」. 어느 쪽이든 5E 편집기가 떠 있을 때까지 연다.
+async function openFloatEditor(page,timeout=30000) {
+  const floatOpen=()=>document.body.classList.contains('exam-float-edit')&&!!document.querySelector('#exam-edit-bar:not([hidden])')?.getClientRects().length;
+  await page.waitForFunction(()=>(document.body.classList.contains('exam-float-edit')&&!!document.querySelector('#exam-edit-bar:not([hidden])')?.getClientRects().length)
+    ||document.querySelector('#ai-image-panel:not([hidden])')?.dataset.aiHwpDirect==='true',null,{timeout});
+  if (!await page.evaluate(floatOpen)) await page.locator('#ai-image-panel [data-ai-hwp-original]').click({timeout});
+  await page.waitForFunction(floatOpen,null,{timeout});await idle(page);
+}
 let originalEditDiagnosticSequence=0;
 // Observation only: retain the original point, real click, menu action and timeout.
 async function originalEditState(page,index,position) {
@@ -310,7 +319,7 @@ async function originalEdit(page,index=0) {
   }
 }
 async function drawing(page,stateUrl) {return page.evaluate(async url=>{const {state}=await import(url);const s=state.get();return{activePageId:s.activePageId,objects:JSON.parse(JSON.stringify(s.objects)),pages:JSON.parse(JSON.stringify(s.pages)),undo:s.undoStack.length,viewBox:s.viewBox};},stateUrl);}
-module.exports={navigate,ready,idle,action,crop,sendCanvas,point,place,pictures,doubleClick,originalEdit,drawing,withServer,waitForState,runtime:page=>runtimes.get(page)};
+module.exports={navigate,ready,idle,action,crop,sendCanvas,point,place,pictures,doubleClick,openFloatEditor,originalEdit,drawing,withServer,waitForState,runtime:page=>runtimes.get(page)};
 
 module.exports.recrop=async function(page){await module.exports.idle(page);assert.equal(await page.locator('.capture-overlay').count(),0,'Apply uses the continuously editable export region');assert.equal(await page.locator('#exam-status').getAttribute('data-error'),'false',await page.locator('#exam-status').textContent());};
 module.exports.openFile=async function(page,action,file){
