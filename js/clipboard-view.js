@@ -154,7 +154,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   // ── 그리기 ──
   const meta = it => `<span class="cbs-kind">${kindHtml(it)}</span>${it.moving ? '<span class="cbs-mv">옮기는 중</span>' : ''}<small>${E(ago(it.at))}</small>`;
   const card = it => `<div class="cbs-card${focusId === it.id ? ' focus' : ''}" role="option" draggable="true" tabindex="-1" data-clp-id="${E(it.id)}" aria-selected="${sel.has(it.id)}" aria-label="${E(it.name)}" title="${E(it.name)} · ${E(fromLabel(it))}">
-      <div class="cbs-im"><img src="${E(clipThumbSrc(it))}" alt="" loading="lazy">${it.id === clipOsId() ? `<span class="cbs-v" title="${OS_NAME} 클립보드에도 있음 — ${clipKey('⌘V')}로 붙음">${clipKey('⌘V')}</span>` : ''}<div class="cbs-hover"><button type="button" data-cbs-put>${E(putLabel())} ↩</button></div></div>
+      <div class="cbs-im"><img src="${E(clipThumbSrc(it))}" alt="" loading="lazy">${it.id === frontId() ? `<span class="cbs-v" title="5E에서 ${clipKey('⌘V')}를 누르면 붙는 것(가장 나중에 넣은 것)">${clipKey('⌘V')}</span>` : ''}<div class="cbs-hover"><button type="button" data-cbs-put>${E(putLabel())} ↩</button></div></div>
       <div class="cbs-meta">${meta(it)}</div></div>`;
   function draw() {
     const list = visible();
@@ -173,6 +173,8 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     syncBar();
   }
   const chosen = () => items.filter(i => sel.has(i.id));
+  // 1.7.3(사용자 11-30): 5E 안의 ⌘V는 클립보드 맨 앞 카드(가장 나중에 넣은 것 — 5E든 밖이든)를 붙인다.
+  const frontId = () => items[0]?.id || '';
   function syncBar() {
     const n = chosen().length, put = el.querySelector('[data-cbs="put"]'), h = host();
     el.querySelector('.cbs-cnt').innerHTML = `${n ? `<b>${n}개 고름</b>` : '카드를 눌러 고르기'} <small>${clipKey('⌘')}클릭 더하기 · ⇧클릭 이어서 · ${clipKey('⌘A')} 모두</small>`;
@@ -281,6 +283,36 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     },
   };
   win.fiveEClipUi = ui;
+
+  // ── 5E 안 ⌘V: 맨 앞 카드 우선 ──
+  // 맨 앞 카드가 맥 클립보드에 있는 것과 같으면 원래 붙이기 길(5E 객체·⌘X 빼기 포함)에 맡긴다.
+  // 다르면(라이브러리 자르기처럼 5E 클립보드에만 넣은 것) 붙이기를 가져와: 맥 클립보드에 더 새 그림이 있으면 먼저 카드로 받고(따라 넣기),
+  // 가장 앞 카드를 지금 화면의 「넣기」로 넣는다(⌘X 것은 넣으면 빠짐). 설치판에서만 — 웹은 맥 클립보드가 더 새 것인지 알 수 없다.
+  function takePaste(event, { editor = false } = {}) {
+    if (!followOS || open || event.defaultPrevented) return false;
+    const t = event.target;
+    if (!editor && t?.closest?.('input,textarea,select,[contenteditable="true"],[contenteditable=""],.text-editor-overlay')) return false;
+    // 맥 클립보드에 글이 있으면(방금 글을 복사함) 글 붙이기가 가장 새것 — 가져오지 않는다.
+    const types = [...(event.clipboardData?.types || [])];
+    let plain = ''; try { plain = event.clipboardData?.getData?.('text/plain') || ''; } catch { }
+    const own5E = plain.startsWith('{"format":"5e-clipboard"');// 5E ⌘C가 함께 적는 객체 자료는 글로 보지 않는다
+    if (!own5E && types.some(t => t === 'text/plain' || t === 'text/html' || t === 'text/rtf')) return false;
+    const front = items[0]; if (!front || front.id === clipOsId()) return false;
+    const c = typeof context === 'function' ? context() : context;
+    if (c === 'library') return false;
+    ctx = c; const h = host(); if (!h) return false;
+    event.preventDefault(); event.stopImmediatePropagation();
+    void (async () => {
+      try { await followOS(); } catch { }
+      await load();
+      const it = items[0]; if (!it) return;
+      ctx = c; const target = host(); if (!target || (target.accepts && !target.accepts(it))) { say('지금 화면에는 이 카드를 넣을 수 없습니다', 2600, { err: true }); return; }
+      try { await target.insert(it); await clipConsume(it.id); say(`${String(labelOf(target)).replace(/에 넣기$|로 쓰기$/, '')}에 넣었습니다 · 클립보드 맨 앞 카드`); }
+      catch (e) { say(e?.message || '넣지 못했습니다', 4000, { err: true }); }
+    })();
+    return true;
+  }
+  win.addEventListener('paste', event => { takePaste(event); }, true);
 
   // ── 넣기·복사·빼기 ──
   async function insert(list) {
@@ -444,6 +476,8 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     // 한 번 누르면 바로 넣는 고르기: label = 「자료 칸 (나)」, fn(item) 넣기, cancel() 닫히면.
     pickInto: (label, fn, { cancel = null, accepts = null } = {}) => { if (pickOnce) { const p = pickOnce; pickOnce = null; p.cancel?.(); } pickOnce = { label, fn, cancel, accepts }; if (open) draw(); else setOpen(true); },
     syncButtons, toastAt, copiedHtml, openKey: clipOpenKey, isOpenKey: isOpenClipKey,
+    // 다른 문서(5E_hwp 편집기 틀)의 붙이기도 같은 규칙으로: 가져왔으면 true.
+    takePaste: (event, opts) => takePaste(event, opts),
   };
   return api;
 }

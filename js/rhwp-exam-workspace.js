@@ -513,6 +513,8 @@ export function initRhwpExamWorkspace(state, services) {
     const handedBack = new WeakSet();// 크기를 몰라 rhwp에 다시 넘긴 붙여넣기 — 다시 잡지 않는다
     doc.addEventListener('paste', event => {
       if (handedBack.has(event) || !window.fiveEClipHostHwp.ready()) return;
+      // 1.7.3(사용자 11-30): 5E 클립보드 맨 앞 카드가 맥 클립보드보다 새것이면 그 카드를 넣는다(clipboard-view.js takePaste).
+      if (window.fiveEClipboard?.takePaste?.(event, { editor: true })) return;
       const types = [...(event.clipboardData?.types || [])];
       if (types.some(t => /hwp|x-5e-clip/i.test(t))) return;// 한글 조각·5E 객체는 원래 길로
       const entry = [...(event.clipboardData?.items || [])].find(i => i.kind === 'file' && i.type === 'image/png');
