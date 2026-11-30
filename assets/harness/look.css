@@ -245,3 +245,17 @@ img.aichg+.aitag,table.aichg+.aitag{display:block;width:max-content;margin:2px 0
 @container hxcomp (max-width:484px){.composer .tools .meta{display:none}}
 @container hxcomp (max-width:414px){.composer .tools #bFolder{font-size:0;gap:0;padding:0 8px}}
 @container hxcomp (max-width:358px){.composer .tools .pill{font-size:0;gap:0;padding:0 8px}}
+
+/* 11-29 근거 칩: [근거:코드]·[기출:id] — 누르면 원문 */
+.cite{font:inherit;font-size:.86em;line-height:1.4;display:inline-block;margin:0 2px;padding:0 7px;border:1px solid var(--ds-line);border-radius:var(--ds-radius-sm,6px);background:transparent;color:var(--ds-selected-ink);cursor:pointer;vertical-align:baseline}
+.cite:hover{background:var(--ds-hover)}
+.cite.kice{border-style:dashed}
+.cite-pop{position:fixed;z-index:9999;max-height:min(560px,80vh);overflow:auto;background:var(--ds-panel);color:var(--ds-ink);border:1px solid var(--ds-line);border-radius:var(--ds-radius,8px);box-shadow:var(--hx-sh-pop);padding:12px 14px;font-size:14px;line-height:1.6}
+.cite-pop .cite-x{float:right;margin:-4px -6px 0 8px}
+.cite-pop .cp-std{font-weight:600}
+.cite-pop .cq{border-top:1px solid var(--ds-line);margin-top:6px;padding-top:8px}
+.cite-pop .cq-fig{display:block;max-width:100%;max-height:260px;margin:6px auto;background:#fff}
+.cite-pop .cq-bogi{border:1px solid var(--ds-line);border-radius:4px;padding:6px 10px;margin:6px 0}
+.cite-pop .cq-tb{border-collapse:collapse;margin:6px 0}.cite-pop .cq-tb td{border:1px solid var(--ds-line);padding:2px 8px}
+.cite-pop .cq-ask{font-weight:600}.cite-pop .cq-ch{display:flex;flex-wrap:wrap;gap:4px 16px}
+.cite-pop .cp-card{border-top:1px solid var(--ds-line);margin-top:8px;padding-top:6px;font-size:13px}

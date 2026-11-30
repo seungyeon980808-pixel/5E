@@ -14,6 +14,7 @@ import {peekKind} from './model/file.js';
 import {readFolder,searchFolder,folderPrompt,ocrImages} from './folder.js';
 import {createAgentClient,createAgentEngine} from './agent.js';
 import {createTools,newTurnState,undoTurn} from './tools.js';
+import {find2015,notes2022,standardStats,findKice,checkPhrases,citeHtml,kiceTitle,originalUrl,cardById,mapEditions,samples2028,sampleById,sampleTitle} from './evidence.js';
 import {PERMISSIONS,PERMISSION_LABEL,relTime,mdLines,eulReul,pickFigureSlot} from './guard.js';
 import {loadCurriculum,findStandards,standardLabel} from './curriculum.js';
 import {parseExamResponse,buildExamPrompt,wantsApply,wantsDiscussOnly,wantsDraft,wantsFinal,wantsSolve,parseSolve,buildSolvePrompt,verdict} from './ai.js';
@@ -122,7 +123,8 @@ const stlText=t=>E(t).replace(STD_CODE,'<code>[$1]</code>');
 const secOf=ms=>!(ms>=500)?'':(ms/1000).toFixed(1)+'초';
 function stlHtml(st,{now=false}={}){return `<div class="hx-stl${now?' now':''}${st.stop?' stopd':''}"><span class="mk">${now?'<span class="dot"></span>':`<svg class="i xs ok"><use href="#i-${st.stop?'stop':'check'}"/></svg>`}</span><span class="tx">${stlText(st.t)}</span><span class="sec">${st.sec||''}</span></div>`;}
 const lateHtml=t=>`<div class="msg u hx-late"><p>${E(t)}</p><span class="late">일하는 중에 받은 말 · 다음 단계 전에 읽어요</span></div>`;
-const mdHtml=text=>mdLines(text).map(l=>`<p class="tx${l.kind==='p'?'':' md-'+l.kind}">${l.html}</p>`).join('');
+// 11-29: 답 글 속 [근거:코드]·[기출:id]는 눌러 원문을 보는 칩으로(evidence.js citeHtml).
+const mdHtml=text=>mdLines(text).map(l=>`<p class="tx${l.kind==='p'?'':' md-'+l.kind}">${citeHtml(l.html)}</p>`).join('');
 let agentRun=null;// 지금 도는 새 엔진 차례의 진행 줄(끼어들기에 씀)
 function stepAct({onStop}={}){const t0=Date.now(),rows=[],late=[];let text='',stopping=false;
   const el=document.createElement('div');el.className='msg a hx-live';
@@ -195,7 +197,7 @@ async function examTurn(text){
 // ── 새 엔진(11-29 기본값): AI가 5E 도구를 직접 부른다(계획-엔진전환). 도구는 tools.js, 권한·안전망은 guard.js.
 //    옛 엔진으로 돌아가려면 localStorage 5e.harness.engine=legacy. ──
 const agentOn=()=>{try{return localStorage.getItem('5e.harness.engine')!=='legacy';}catch{return true;}};
-const AGENT_TOOLS_VERSION='a5-1128';
+const AGENT_TOOLS_VERSION='a5-1128-ev1130b';
 // 권한(11-27): ask = 제안 후 받기(기본), direct = 바로 고침. 대화마다 고르고, 기본값은 앱 설정에.
 const PERM_KEY='5e.harness.permission';
 const permission=()=>{const v=work?.ui?.permission||(()=>{try{return localStorage.getItem(PERM_KEY);}catch{return null;}})();return PERMISSIONS.includes(v)?v:'ask';};
@@ -218,9 +220,24 @@ const AGENT_RULES=`너는 5E(과학 교사용 출제·수업 프로그램) 안�
 - 선생님이 고치라고 분명히 시키면(바꿔·교체해·고쳐·넣어·빼) change_question을 부른다. 묻거나 의논하자는 말이면 고치지 말고 안만 말한다.
 - change_question의 결과가 사실이다. applied:true면 「고쳤어요」, applied:false·proposed:true면 「고치지 않고 시험지 위에 제안으로 띄웠어요, 받기를 누르면 반영돼요」라고 이유(why)와 함께 말한다. 고치지 않았는데 고쳤다고 말하지 않는다.
 - 이미 떠 있는 제안을 「반영해」「받아」라고 하면 accept_proposals를 부른다.
+- 〈보기〉·선지·자료·정답을 고치면 해설(explanation)도 같은 change_question에 함께 고쳐 새 내용과 맞춘다. 정답이 바뀌면 answer도 함께.
 - 선생님이 시킨 문항·칸만 손댄다. 시키지 않은 다른 문항이나 다른 칸은 건드리지 않는다. 정답이 바뀌면 그 사실을 알린다.
 - 꼭 정해야 일을 할 수 있는 것만 ask_teacher로 묻고(보기 포함), 나머지는 알아서 정한 뒤 알린다.
-- 성취기준·교육과정은 find_standard 결과만 인용하고, 인용한 문장 끝에 [근거:코드]를 붙인다. 원문은 글자 그대로 옮긴다.
+- 성취기준·교육과정은 find_standard 결과만 인용하고, 인용한 문장 끝에 [근거:코드]를 붙인다. 원문은 글자 그대로 옮긴다. 해설·범위 제한(limits)이 있으면 함께 근거로 쓴다(「~은 다루지 않는다」 등).
+- 평가원이 어떻게 냈는지·비슷한 기출·출제 아이디어·〈보기〉 거짓 만드는 법은 find_kice로 찾고, 말한 기출마다 [기출:ref]를 붙인다(선생님이 눌러 원문을 본다). 결과에 없는 기출·횟수를 지어내지 않는다.
+- 2022 개정(특히 통합과학)을 물으면 find_standard가 주는 2028 수능 예시문항(평가원 공개)을 [예시:ref]로 근거 삼고, 옛 평가원 기출은 from2015 대응(참고)을 거쳐 쓴다.
+- 발문·조건·〈보기〉·선지 표현을 판단하거나 고치거나 새로 쓸 때는 check_phrase로 평가원 횟수를 먼저 센다. 「평가원 ○회(학평 ○회)」처럼 숫자를 그대로 말하고(평가원 0회면 「평가원에 같은 꼴은 없어요」), 여러 문장은 texts에 모아 한 번만 부르고(과목을 알면 subject도), 가장 비슷한 평가원 문장을 [기출:ref]와 함께 예시로 든다.
+- 같은 도구를 같은 뜻으로 거듭 부르지 않는다. 경향·횟수·분포는 find_kice 한 번의 summary로 답한다. 근거 찾기는 보통 2~3번 안에 끝낸다.
+- 선생님이 말에 문항을 붙여 넣었으면 그 문항이 대상이다. 시험지가 비어 있다고 「무엇을 도와드릴까요」로 끝내지 않는다.
+- 선생님이 말하지 않은 학년·과목·교육과정·용도(예: 「중학교용이라면」)를 가정해 지적하지 않는다. 그 정보가 있어야 판정할 수 있는 항목은 「학년을 알려 주시면 범위도 볼게요」처럼 한 줄로만 말한다.
+- 문항을 검토할 때는 항목마다 「그대로 / 고치면 좋음 / 꼭 고침」으로 단정하고 근거를 하나씩 댄다. 「수업에서 다뤘는지 확인하세요」처럼 판단을 선생님께 넘기지 않는다.
+  · 범위: 「범위 밖」은 그 과목 해설·범위(limits)에 그 내용을 「다루지 않는다」고 적혀 있을 때만 판정한다(꼭 고침, 원문 인용). 다른 과목 성취기준에 더 자세히 나온다는 이유만으로 범위 밖이라 하지 않는다. 같은 과목 평가원 기출(find_kice)에 같은 내용이 나오면 범위 안의 근거로 쓴다. 근거가 어느 쪽에도 없으면 「범위: 그대로(제한 문장 없음)」로 둔다. 학년이 주어지면 그 학년 교육과정으로 판정한다.
+  · 배점·난도: 풀이 단계를 세어 말하고(예: 「개념 확인 1단계」), find_kice summary의 같은 배점 분포·난이도와 비교해 맞지 않으면 「고치면 좋음」(예: 「1단계 회상 문항에 3점 — 2점이 맞음」).
+  · 문체: check_phrase의 ending(끝맺음 횟수)으로 판단 어미(「~을 알 수 있다」 「~라고 볼 수 있다」)가 평가원에 드물면 「고치면 좋음」.
+- 문항을 고친 뒤 「난도가 올랐다」고 말하려면 고치기 전과 후의 풀이 단계를 세어 비교해 말한다(예: 「2단계 → 3단계」). 세지 못했으면 「난도 변화는 확인 필요」라고 한다.
+- check_phrase 결과를 말할 때: 같은 꼴이 없는 문장이 여럿이면 한 줄로 묶어 말하고, 「부적절하다는 뜻은 아니다」 같은 단서는 한 번만 쓴다. 문장마다 같은 말을 되풀이하지 않는다.
+- 근거를 먼저, 짧게: 결론 한 줄 → 근거(원문·기출 예시) → 제안. 근거를 찾지 못했으면 「근거 없음」이라고 말한다.
+- 교과 지식만 묻는 짧은 질문(공식·뜻·계산)은 도구 없이 바로 답한다. 그때는 근거 칩을 붙이지 않는다.
 - 그 밖의 근거는 find_material로 등록된 자료를 찾고, 없으면 「근거 없음」이라고 말한다. 지어내지 않는다.
 [시험지 만드는 흐름 — 선생님이 정한 순서]
 1. 먼저 묻기: 막는 칸은 과목·범위·문항 수·총점 넷뿐이다. 이 넷 중 비어 있는 것만 ask_teacher로 묻는다(보기 포함). 학년·학기·시험 이름·배점 종류·난이도 분포·양식은 묻지 말고 알아서 정한다.
@@ -237,7 +254,7 @@ const AGENT_RULES=`너는 5E(과학 교사용 출제·수업 프로그램) 안�
 const AGENT_MODE_RULES={q:'\n[작업 종류: 문항 하나] 시험지 정보의 문항 수는 1, 설계표는 1행으로 잡는다. 과목·범위만 묻고 나머지(총점은 그 문항 배점)는 알아서 정한다. 설계표가 정해지면 같은 차례에 바로 write_questions를 부른다.',
   lesson:'\n[작업 종류: 수업 구상] 시험지·설계표·문항을 만들지 않는다(그 도구도 없다). 차시 흐름·활동·발문·학습지 문항 안을 교육과정(find_standard)·자료(find_material) 근거와 함께 글로 정리한다.',
   chat:'\n[작업 종류: 그냥 대화] 시험지·설계표·문항을 만들지 않는다(그 도구도 없다). 묻는 말에 근거를 들어 답한다.'};
-const AGENT_TALK_TOOLS=['read_exam','read_question','read_comments','find_standard','find_material','ask_teacher','save_rule'];
+const AGENT_TALK_TOOLS=['read_exam','read_question','read_comments','find_standard','find_kice','check_phrase','find_material','ask_teacher','save_rule'];
 const agentClient=createAgentClient({post});const agentEngines=new Map(),agentTurns=new Map();const agentLive={};
 const plainBlocks=q=>(q.blocks||[]).map(b=>b.kind==='figure'?`[${b.label||'그림'}${b.figure?.data?'':' · 비어 있음'}]`:b.kind==='table'?'[표] '+(b.table?.cells||[]).map(r=>r.map(c=>c.value).join(' | ')).join(' / '):b.kind==='bogi'?'〈보기〉 '+(b.lines||[]).map(l=>`${l.label}. ${l.text}`).join(' / '):String(b.text||'')).filter(Boolean);
 // 제안 하나를 말없이 받는다(도구용): 그 제안에 딸린 코멘트만 「결정됨」으로 두고 반영한다. 판은 올리지 않는다(결정 13).
@@ -250,6 +267,7 @@ function applyProposalQuiet(pid,why){const p=work.proposals.find(x=>x.id===pid);
 const agentApi={work:()=>work,X,CIRCLED,permission,plainBlocks,cellLabel:(q,key)=>cellLabel(q,key),pendingCount:()=>pendingCount(),openProposals:()=>openProposals(),
   openNumber:()=>sub?work.questions.find(q=>q.id===sub)?.number??null:null,folderHits:(q,k)=>folderHits(q,k),applyChanges,checkAnswerStructure,wantsApply,
   applyProposal:applyProposalQuiet,findStandards:async opts=>findStandards(await loadCurriculum(),opts),standardLabel,
+  find2015,notes2022,standardStats,findKice,checkPhrases,mapEditions,samples2028,
   // 고친 칸 표시(선생님이 볼 때까지): 시험지 파일의 문항에는 넣지 않고 화면 상태에만 둔다.
   markChanged:(qid,keys)=>{const at=nowIso();work.ui={...(work.ui||{}),aiMarks:[...(work.ui?.aiMarks||[]).filter(m=>!(m.qid===qid&&keys.includes(m.key))),...keys.map(key=>({qid,key,at}))].slice(-200)};},
   afterChange:({tab:t}={})=>{if(t)autoTab(t);save();render();},
@@ -283,6 +301,7 @@ async function agentDrawInto(qid,{kind,description}){const q=work.questions.find
   catch(e){note('figure-fail',{no:q.number,error:e.message,agent:true});return {ok:false,error:e.message};}
   finally{drawingQ.delete(qid);save();render();}}
 const TOOL_LABEL={read_exam:['시험지 읽는 중','시험지 읽음'],read_question:a=>[`${a.no}번 문항 읽는 중`,`${a.no}번 문항 읽음`],read_comments:['코멘트 대장 읽는 중','코멘트 대장 읽음'],find_standard:(a,r)=>[`교육과정 찾는 중 · ${String(a.code||a.query||'').slice(0,16)}`,`교육과정 ${r?.results?.length?'찾음 · '+r.results.slice(0,2).map(x=>x.code).join(' '):'못 찾음'}`],find_material:a=>[`자료 찾는 중 · ${String(a.query||'').slice(0,16)}`,`자료 찾음 · ${String(a.query||'').slice(0,16)}`],
+  find_kice:(a,r)=>[`평가원 기출 찾는 중 · ${String(a.query||a.code||a.technique||a.subject||'').slice(0,16)}`,`평가원 기출 ${r?.results?.length?r.results.length+'개 찾음':'못 찾음'}`],check_phrase:(a,r)=>['평가원 문장 세는 중',`평가원 문장 셈 · ${(r?.results||[]).length}문장`],
   change_question:(a,r)=>[`${a.no}번 고치는 중`,r?.applied?`${a.no}번 고침`:r?.proposed?`${a.no}번 제안 띄움`:`${a.no}번 고치지 못함`],accept_proposals:['제안 받는 중','제안 받음'],update_comment:['코멘트 대장 고치는 중','코멘트 대장 고침'],ask_teacher:['물을 것 정리 중','선생님께 물음'],
   set_info:(a,r)=>['시험지 정보 정하는 중',r?.set?`시험지 정보 정함 · ${r.set.filter(x=>!x.same).length}칸${r.skipped?.length?` · 그대로 둔 칸 ${r.skipped.length}`:''}`:'시험지 정보 못 정함'],
   set_plan:(a,r)=>['설계표 잡는 중',r?.refused?'설계표 안 받음 · 막는 칸 비어 있음':r?.applied?`설계표 잡음 · ${r.rows}문항${r.storedAsProposal?.length?` · 안 ${r.storedAsProposal.length}칸`:''}`:'설계표 못 잡음'],
@@ -297,7 +316,8 @@ const TOOL_LABEL={read_exam:['시험지 읽는 중','시험지 읽음'],read_que
 const toolLabel=(t,args,done,result)=>{let l=TOOL_LABEL[t];if(typeof l==='function')l=l(args||{},result);return Array.isArray(l)?l[done?1:0]:t;};
 // 작업 종류마다 도구 묶음: 시험지·문항 하나 = 모두 · 수업 구상·대화 = 읽기·근거·묻기·규칙만(그림만은 지금 figureChat 길).
 const agentToolKind=()=>['lesson','chat'].includes(workMode())?workMode():workMode()==='q'?'q':'exam';
-function agentToolsFor(kind){const all=createTools(agentApi);return ['lesson','chat'].includes(kind)?Object.fromEntries(AGENT_TALK_TOOLS.map(n=>[n,all[n]])):all;}
+// 11-29: 자료 폴더가 없으면 find_material을 주지 않는다(빈 결과를 받으러 한 번 더 도는 것을 없앰).
+function agentToolsFor(kind){const all=createTools(agentApi);if(!work.sources?.folder)delete all.find_material;return ['lesson','chat'].includes(kind)?Object.fromEntries(AGENT_TALK_TOOLS.filter(n=>all[n]).map(n=>[n,all[n]])):all;}
 // 엔진은 시험지 × 작업 종류마다 하나(도구 묶음이 바뀌면 본체가 새 스레드를 연다). 시험지 종류는 예전 이름·스레드를 그대로 쓴다.
 function agentEngine(){const id=work.projectId,kind=agentToolKind(),key=id+'|'+kind,slot=kind==='exam'?'agentThread':'agentThread:'+kind;
   if(!agentEngines.has(key))agentEngines.set(key,createAgentEngine({client:agentClient,conversation:kind==='exam'?'exam:'+id:`exam:${id}:${kind}`,tools:agentToolsFor(kind),toolsVersion:`${AGENT_TOOLS_VERSION}-${kind}`,instructions:AGENT_RULES+(AGENT_MODE_RULES[kind]||''),thread:work.ui?.[slot]||null,
@@ -309,7 +329,12 @@ async function agentSend(text){if(!sub&&workMode()==='img'&&!work.questions.leng
   const eng=agentEngine(),turn=newTurnState(text),a=act('생각하는 중…',{onStop:()=>{void eng.interrupt();},stepMode:true});a.sub=sub;agentRun=a;renderComposer();let r=null,err=null;
   const metaBefore=Object.fromEntries(Object.entries(work.meta).map(([k,v])=>[k,JSON.stringify(v?.value??null)]));
   agentLive.onTool=({tool,args})=>a.begin(args,toolLabel(tool,args));agentLive.onToolDone=({tool,args,result,ok,ms,late})=>{if(!late)a.end(args,toolLabel(tool,args,true,result)+(ok||result?.proposed?'':' — 안 됨'),ms);};agentLive.onDelta=(d,all)=>a.delta(all);
-  try{r=await eng.send(text,{context:agentContext(),state:turn});}
+  // 생각 깊이(11-29 시험 40상황): 대화·수업 구상은 medium이 2배 빠르고 근거·정확성은 같았다 → 기본 medium. 시험지·문항 하나는 Codex 기본 그대로.
+  //  시험용으로 localStorage 5e.harness.effort(low·medium·high·default)로 바꿀 수 있다.
+  const effort=(()=>{let v=null;try{v=localStorage.getItem('5e.harness.effort');}catch{}if(v)return v==='default'?null:v;return ['chat','lesson'].includes(workMode())&&!sub?'medium':null;})();
+  // 11-30 평가: 붙여 넣은 문항을 도구로 살펴보고도 「시험지가 비었다」며 일반 안내로 끝낸 적이 있다(60문항 중 1~2회) → 감지해 상태 안내에 적는다.
+  const pasted=/(<보기>|〈보기〉|[ㄱㄴㄷ]\.\s)/.test(text)&&/[①②③④⑤]|고른 것은\?|것은\?/.test(text);
+  try{r=await eng.send(text,{context:agentContext()+(pasted?'\n· 선생님 말 안에 문항(발문·〈보기〉·선지)이 붙어 있음 — 이것이 이번 차례의 대상이다. 시험지가 비어 있어도 이 문항을 그대로 다룬다.':''),state:turn,...(effort?{effort}:{})});}
   catch(e){err=e;}
   // 진행 줄을 먼저 닫아야 작업 기록이 이 답에 붙는다.
   finally{agentLive.onTool=agentLive.onToolDone=agentLive.onDelta=null;a.done({stopped:r?.status==='interrupted',changed:turn.changes.length>0});if(agentRun===a)agentRun=null;renderComposer();}
@@ -447,9 +472,12 @@ async function draftRow(row){
   // 설계표에 그림이 있는 문항은 빈 그림 칸을 먼저 둔다 — AI가 그 칸의 제작 명세(figures)를 쓰게(11-25 밤샘 완주 1: 초안 16문항에 그림 명세 0).
   const needFigure=row.figure&&row.figure!=='none';if(needFigure&&!q.blocks.some(b=>b.kind==='figure'))q.blocks.splice(1,0,block('figure',null,row.figure==='code'?'그래프':'그림'));
   const m=work.meta,rules=rulesFor().map(r=>'- '+r.text).join('\n');
+  // 11-30 시험: 3점을 시켰는데 하~중이 나왔다 → 배점별 난도 기준 + 같은 배점 평가원 기출의 출제 틀을 수준 기준으로 넘긴다.
+  let level='';try{const pts=Number(row.points)||0;const k=await findKice({query:`${row.unit||''} ${row.twist||''}`,subject:m.subject?.value||'',limit:10});const same=(k.results||[]).filter(c=>!pts||Number(c.points)===pts).slice(0,3);
+    level=`\n난도 기준(평가원): ${pts>=3?'3점 = 자료 해석과 계산·추론을 2단계 이상 이어야 풀리고, 〈보기〉 가운데 적어도 하나는 중간 결론(값·대소)을 먼저 구해야 판단된다. 개념 확인만으로 풀리면 안 된다.':'2점 = 개념 확인이나 자료 한 단계 읽기로 풀린다.'}${row.difficulty?` 설계표 난이도 「${row.difficulty}」를 지킨다.`:''}${same.length?`\n같은 배점 평가원 기출의 출제 틀(이 수준으로, 소재·자료는 새로): ${same.map(c=>`${c.title} 「${c.template}」${c.trap?` 함정: ${c.trap}`:''}`).join(' / ')}`:''}`;}catch{}
   const text=`새 문항 초안을 써 줘. 시험: ${[m.subject?.value,m.grade?.value,m.examName?.value].filter(Boolean).join(' ')} · 범위: ${[].concat(m.range?.value||[]).join(', ')}.
 설계표 ${row.no}번: 소단원 ${row.unit||''} · 난이도 ${row.difficulty||''} · 배점 ${row.points||''}점 · 유형 ${row.form||''} · 자료 구조 ${row.structure||''} · 평가할 사고 ${row.twist||''} · 그림 ${row.figure||''}.
-${rules?`출제 규칙:\n${rules}\n`:''}근거(교과서 쪽·학습지·기출)를 evidenceUsed에 대고${needFigure?`, 이 문항은 그림이 있는 문항이니 빈 「${row.figure==='code'?'그래프':'그림'}」 칸의 제작 명세를 figures에 꼭 1개 이상 써 줘(slot은 그 칸 이름, ${row.figure==='convert'?'기출 그림을 바탕으로 바꿔 그리는 명세':row.figure==='code'?'kind=graph, 축·단위·값을 정확히':'kind=image'})`:''}. ${row.answerTarget?`정답은 ${'①②③④⑤'[row.answerTarget-1]}이 되게 써 줘(시험지 전체 정답 분포를 고르게 맞춘 것). 합답형이면 옳은 보기 조합이 ${'①②③④⑤'[row.answerTarget-1]} 자리 선지가 되게.`:''}`;
+${rules?`출제 규칙:\n${rules}\n`:''}근거(교과서 쪽·학습지·기출)를 evidenceUsed에 대고${level}\n${needFigure?`, 이 문항은 그림이 있는 문항이니 빈 「${row.figure==='code'?'그래프':'그림'}」 칸의 제작 명세를 figures에 꼭 1개 이상 써 줘(slot은 그 칸 이름, ${row.figure==='convert'?'기출 그림을 바탕으로 바꿔 그리는 명세':row.figure==='code'?'kind=graph, 축·단위·값을 정확히':'kind=image'})`:''}. ${row.answerTarget?`정답은 ${'①②③④⑤'[row.answerTarget-1]}이 되게 써 줘(시험지 전체 정답 분포를 고르게 맞춘 것). 합답형이면 옳은 보기 조합이 ${'①②③④⑤'[row.answerTarget-1]} 자리 선지가 되게.`:''}`;
   const fh=await folderHits(`${row.unit||''} ${row.twist||''} ${[].concat(m.range?.value||[]).join(' ')}`);
   const r=await call('author',{packet:packetFor(q,{kind:'draft',text:text+(fh.length?'\n\n'+folderPrompt(fh):'')})},{group:'draft'});const resp=r.response;
   const changes=proposalChanges(q,resp.proposal);const {question,errors}=applyChanges(q,changes);
@@ -794,6 +822,27 @@ $('#bSend').onclick=send;$('#input').addEventListener('keydown',e=>{if(e.key==='
 $('#bPerm').onclick=e=>{e.stopPropagation();$('#permBox').classList.toggle('open');};
 for(const b of $$('#permBox .hx-pm[data-perm]'))b.onclick=e=>{e.stopPropagation();pickPermission(b.dataset.perm);};
 document.addEventListener('click',e=>{if(!e.target.closest?.('#permBox'))$('#permBox')?.classList.remove('open');});
+// ── 근거 칩(11-29): [근거:코드] → 성취기준 원문·해설·범위 / [기출:id] → 원문 문항(5e-exam-pdf 정적 주소)·분석 요지 ──
+function citePop(html,at){let el=$('#citePop');if(!el){el=document.createElement('div');el.id='citePop';el.className='cite-pop';document.body.append(el);}
+  el.innerHTML=`<button class="btn sm gh cite-x" title="닫기">닫기</button>${html}`;el.hidden=false;const r=at.getBoundingClientRect(),W=Math.min(620,innerWidth-24);
+  el.style.width=W+'px';el.style.left=Math.max(12,Math.min(r.left,innerWidth-W-12))+'px';const below=innerHeight-r.bottom>320;el.style.top=(below?r.bottom+6:Math.max(12,r.top-6-Math.min(560,el.scrollHeight)))+'px';}
+const kiceQuestionHtml=q=>{const blocks=(q.blocks||[]).map(b=>b.kind==='figure'&&b.figure?.data?`<img class="cq-fig" src="${E(b.figure.data)}" alt="">`:b.kind==='bogi'?`<div class="cq-bogi"><b>〈보기〉</b>${(b.lines||[]).map(l=>`<div>${E(l.label||'')}. ${tex(l.text||'')}</div>`).join('')}</div>`:b.kind==='table'?`<table class="cq-tb">${(b.table?.cells||b.cells||[]).map(r=>`<tr>${r.map(c=>`<td>${tex(typeof c==='object'?c?.value:c)}</td>`).join('')}</tr>`).join('')}</table>`:b.text?`<p>${tex(b.text)}</p>`:'').join('');
+  const ch=(q.choices||[]).map((c,i)=>`<span>${CIRCLED[i]} ${tex(c.text||'')}</span>`).join('');return `${blocks}<p class="cq-ask">${tex(q.ask||'')}</p><div class="cq-ch">${ch}</div>`;};
+document.addEventListener('click',async e=>{const t=e.target;if(!t.closest)return;
+  if(t.closest('.cite-x')||(!t.closest('#citePop')&&!t.closest('.cite')&&$('#citePop'))){const p=$('#citePop');if(p)p.hidden=true;if(!t.closest('.cite'))return;}
+  const c=t.closest('.cite');if(!c)return;e.preventDefault();
+  if(c.dataset.std){const code='['+c.dataset.std.replace(/^\[|\]$/g,'')+']';citePop(`<p class="note2">찾는 중…</p>`,c);
+    let rows=[];try{rows=(await findStandards(await loadCurriculum(),{code,limit:1})).map(x=>({ed:'2022 개정',label:standardLabel(x),text:x.text,code:x.code}));}catch{}
+    if(!rows.length)rows=(await find2015({code,limit:1})).map(x=>({ed:'2015 개정',label:`2015 개정 · ${x.course}${x.unit?' · '+x.unit:''} · ${x.code}`,text:x.text,commentary:x.commentary,limits:x.limits,code:x.code}));
+    else{const n=await notes2022(code);if(n)Object.assign(rows[0],n);}
+    const x=rows[0];citePop(x?`<p class="note2">${E(x.label)}</p><p class="cp-std">${E(x.text)}</p>${(x.commentary||[]).length?`<p class="note2">성취기준 해설</p>${x.commentary.map(t=>`<p>${E(t)}</p>`).join('')}`:''}${(x.limits||[]).length?`<p class="note2">범위·고려 사항</p>${x.limits.map(t=>`<p>${E(t)}</p>`).join('')}`:''}`:`<p>${E(code)} — 앱에 실린 교육과정에서 찾지 못했어요.</p>`,c);return;}
+  if(c.dataset.sample){const x=await sampleById(c.dataset.sample);citePop(x?`<p class="note2"><b>${E(sampleTitle(x.id))}</b>${x.points?` · ${E(x.points)}점`:''}${x.answer?` · 정답 ${E(x.answer)}`:''} · 평가원 공개</p><div class="cq"><p>${E(x.stem)}</p>${x.figure?`<p class="note2">${E(x.figure)}(그림은 책자에서)</p>`:''}${(x.bogi||[]).length?`<div class="cq-bogi"><b>〈보기〉</b>${x.bogi.map(b=>`<div>${E(b)}</div>`).join('')}</div>`:''}<div class="cq-ch">${(x.choices||[]).map(c=>`<span>${E(c)}</span>`).join('')}</div></div><div class="cp-card"><p>${(x.standards||[]).map(s=>E(s.code)).join(' ')} · ${E(x.behavior||'')}</p>${x.intent?`<p>출제 의도: ${E(x.intent)}</p>`:''}${x.teaching?`<p>교수·학습: ${E(x.teaching)}</p>`:''}</div>`:'<p>예시문항을 찾지 못했어요.</p>',c);return;}
+  if(c.dataset.kice){const id=c.dataset.kice;citePop(`<p class="note2">${E(kiceTitle(id))} · 원문 받는 중…</p>`,c);
+    const [orig,card]=await Promise.all([fetch(originalUrl(id),{credentials:'omit'}).then(r=>r.ok?r.json():null).catch(()=>null),cardById(id)]);
+    const q=orig?.question;const sum=card?`<div class="cp-card"><p class="note2">분석 요지(AI 분석 · 참고용)</p>${card.std?`<p>성취기준 ${E(card.std)}${card.diff?` · 난이도 ${E(card.diff)}`:''}${card.template?` · 출제 틀 「${E(card.template)}」`:''}</p>`:''}${card.trap?`<p>함정: ${E(card.trap)}</p>`:''}${(card.statements||[]).length?`<p>${card.statements.map(s=>`${E(s.label)} ${s.truth?'참':'거짓'}${s.truth===false&&s.technique?`(${E(s.technique)})`:''}`).join(' · ')}</p>`:''}</div>`:'';
+    citePop(`<p class="note2"><b>${E(kiceTitle(id))}</b>${card?.points?` · ${E(card.points)}점`:''}${card?.answer?` · 정답 ${(card.answer||[]).map(n=>CIRCLED[n-1]).join(',')}`:''}</p>${q?`<div class="cq">${kiceQuestionHtml(q)}</div>`:'<p>원문을 받지 못했어요(인터넷 연결을 확인해 주세요).</p>'}${sum}`,c);}
+});
+
 document.addEventListener('click',e=>{const u=e.target.closest?.('[data-undo]');if(!u)return;if(!agentTurns.get(u.dataset.undo)?.undo){toast('이 묶음은 이제 되돌릴 수 없어요');render();return;}undoAgentTurn(u.dataset.undo);});
 $('#seg').onclick=e=>{const b=e.target.closest('button[data-tab]');if(!b)return;tab=b.dataset.tab;work.ui={...(work.ui||{}),tab,manual:true};save();render();};
 document.addEventListener('click',async e=>{const t=e.target;if(t.closest?.('.hx-edit,.eq-help,.eq-back'))return;
