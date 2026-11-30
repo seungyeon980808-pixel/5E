@@ -58,12 +58,14 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     await card.hover();assert.equal((await card.locator('[data-cbs-put]').textContent()).replace('↩','').trim(),'캔버스에 넣기');
     const images=()=>page.evaluate(()=>document.querySelectorAll('#canvas image').length);const n0=await images();
     await card.locator('[data-cbs-put]').click();await page.waitForFunction(n=>document.querySelectorAll('#canvas image').length>n,n0);
-    // 더블클릭으로도 넣는다. 넣으면 띠는 닫힌다 — 다시 열고 두 번 누른다. ↩도 넣는다.
-    await page.waitForFunction(()=>!document.querySelector('.cbs').classList.contains('show'));
-    const n1=await images();await page.click('#clipboard-open');await card.locator('.cbs-im').dblclick();await page.waitForFunction(n=>document.querySelectorAll('#canvas image').length>n,n1);
-    const n2=await images();await page.keyboard.press('Alt+KeyV');await page.waitForSelector('.cbs.show');await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');await page.keyboard.press('Enter');await page.waitForFunction(n=>document.querySelectorAll('#canvas image').length>n,n2);
+    // 더블클릭으로도 넣는다. 1.7.3(11-30 사용자): 넣어도 띠는 열려 있다 — 이어서 두 번 누르고, ↩로도 넣는다.
+    await page.waitForTimeout(300);assert.ok(await page.evaluate(()=>document.querySelector('.cbs').classList.contains('show')),'넣은 뒤에도 띠가 열려 있다');
+    const n1=await images();await card.locator('.cbs-im').dblclick();await page.waitForFunction(n=>document.querySelectorAll('#canvas image').length>n,n1);
+    await page.waitForTimeout(300);assert.ok(await page.evaluate(()=>document.querySelector('.cbs').classList.contains('show')),'두 번 눌러 넣은 뒤에도 띠가 열려 있다');
+    const n2=await images();await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');await page.keyboard.press('Enter');await page.waitForFunction(n=>document.querySelectorAll('#canvas image').length>n,n2);
     // 5E_exam: 왼쪽 메뉴 「클립보드」, 문항 카드 자료 칸에 넣기
-    await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b=>b.click());const sheet=await (await page.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();
+    // 띠가 열린 채 다른 프로그램으로 가면 띠는 닫힌다(앞 화면에 넣지 않게).
+    await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b=>b.click());await page.waitForFunction(()=>!document.querySelector('.cbs').classList.contains('show'));const sheet=await (await page.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();
     await sheet.waitForSelector('.side [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중');
     await sheet.setInputFiles('#excel-file',{name:'clip.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'5e-question-sheet-v2',questions:[q],documents:[],exams:[]}))});
     await sheet.waitForSelector('#import-dialog[open]');await sheet.click('#apply-import');await sheet.waitForTimeout(1200);
@@ -77,8 +79,9 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     // 1.7.2(81563d21): 상태 줄은 동작 안내를 2.5초 붙들어, 앞서 연 가져오기 창 안내(「불러올 내용을 확인하세요…」)가 잠깐 남을 수 있다.
     // 넣기가 「확인하세요」 안내를 새로 띄우지 않는지는 붙들기가 끝난 뒤(최대 4초) 본다.
     await sheet.waitForFunction(()=>!/확인하세요/.test(document.querySelector('#status').textContent),null,{timeout:4000});
-    // 11-14(지적 7, 40c785b4): 넣으면 클립보드는 저절로 닫힌다 — 닫힌 것을 확인한다(닫기 단추는 미끄러져 사라지는 중).
-    await page.waitForFunction(()=>!document.querySelector('.cbs')?.classList.contains('show'));
+    // 1.7.3(11-30 사용자): 넣어도 띠는 열려 있다(11-14 지적 7 「저절로 닫힘」을 바꿈). ✕로 닫는다.
+    assert.ok(await page.evaluate(()=>document.querySelector('.cbs').classList.contains('show')),'문항에 넣은 뒤에도 띠가 열려 있다');
+    await page.click('[data-cbs="close"]');await page.waitForFunction(()=>!document.querySelector('.cbs')?.classList.contains('show'));
     // ⌥V는 5E_exam 안(iframe)에서 눌러도 띠를 연다.
     await sheet.locator('body').press('Alt+KeyV');await page.waitForSelector('.cbs.show');await page.click('[data-cbs="close"]');
     // 5E_hwp: 「내용 넣기 › 클립보드」, 한글에 넣기

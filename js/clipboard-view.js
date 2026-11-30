@@ -240,6 +240,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     const t = top != null && !head ? top : Math.round(head?.getBoundingClientRect().bottom ?? (typeof top === 'number' ? top : 57));
     el.style.setProperty('--cbs-top', `${t}px`);
   }
+  let ctxWatch = 0;
   function setOpen(v, { context: c, asBig = false } = {}) {
     if (!v && pickOnce) { const p = pickOnce; pickOnce = null; p.cancel?.(); }
     if (!v && picking) { const p = picking; picking = null; p.resolve([]); }
@@ -248,6 +249,9 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     if (v) { ctx = c || (typeof context === 'function' ? context() : context) || 'image'; big = !!asBig; place(); el.style.transition = ''; }
     else { closeMenus(); one.classList.remove('show'); q = ''; search.value = ''; }
     open = v; el.classList.toggle('show', v); el.classList.toggle('big', v && big);
+    // 넣어도 띠를 열어 두므로(11-30), 열린 채 화면이 바뀌면(그림↔출제↔조판, AI 창·라이브러리 열고 닫기) 닫는다 — 앞 화면에 넣지 않게.
+    clearInterval(ctxWatch); ctxWatch = 0;
+    if (v && typeof context === 'function') { const at = context(); ctxWatch = setInterval(() => { if (open && !picking && !pickOnce && context() !== at) setOpen(false); }, 400); }
     // 새로 열면 고른 것 없이 시작한다(시안 c1-open). 고르기 모드(pick)는 openBig이 따로 정한다.
     if (v) { if (!wasOpen && !picking) { sel = new Set(); focusId = null; anchorId = null; } draw(); void refresh(); requestAnimationFrame(() => body.focus({ preventScroll: true })); void followOS?.(); }
     syncButtons(); onToggle?.(v);
@@ -365,15 +369,17 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     if (ctx === 'library') { await copyOut(list[0]); return; }
     const h = host(); if (!h) { say('지금 화면에는 넣을 자리가 없습니다 — 원하는 칸으로 끌어 놓으세요', 3200, { err: true }); return; }
     let done = 0, flight = null;
-    // 카드 그림 자리(날아가기 출발점)는 넣기 전에 잰다. 띠는 넣기를 시작하면 바로 접는다(카드가 들려 → 띠가 접히고 → 날아감).
-    // 넣은 뒤에 접으면 그 사이에 누른 ⌥V가 아직 열린 띠를 닫아 버렸다.
+    // 카드 그림 자리(날아가기 출발점)는 넣기 전에 잰다.
+    // 1.7.3(11-30 사용자 「사진을 여러 개 넣을 수도 있는데 하나 넣었다고 닫히는 건 아닌 것 같다」): 띠는 넣어도 열어 둔다 — 이어서 다른 카드를 넣는다.
+    // 크게 보기는 화면을 덮어 넣은 자리가 안 보이므로 전처럼 닫는다.
     const ims = new Map(list.map(it => [it.id, body.querySelector(`[data-clp-id="${CSS.escape(it.id)}"] .cbs-im`)?.getBoundingClientRect()]));
-    setOpen(false);
+    const keepOpen = !big;
+    if (!keepOpen) setOpen(false);
     for (const it of list) { if (h.accepts && !h.accepts(it)) continue;
       const im = ims.get(it.id);
       try { const res = await h.insert(it); done++; if (!flight && im && im.width > 0) flight = { from: { left: im.left, top: im.top, width: im.width, height: im.height }, src: clipThumbSrc(it), to: rectOf(res) }; await clipConsume(it.id); }
       catch (e) { say(e?.message || '넣지 못했습니다', 4000, { err: true }); return; } }
-    if (done) { if (flight?.to) flyIn(flight.from, flight.src, flight.to); say(`${String(labelOf(h)).replace(/에 넣기$|로 쓰기$/, '')}에 넣었습니다 · ${clipKey('⌘Z')}로 되돌리기`); }
+    if (done) { if (flight?.to) flyIn(flight.from, flight.src, flight.to); if (keepOpen && open) requestAnimationFrame(() => body.focus({ preventScroll: true })); say(`${String(labelOf(h)).replace(/에 넣기$|로 쓰기$/, '')}에 넣었습니다 · ${clipKey('⌘Z')}로 되돌리기`); }
   }
   async function copyOut(it) {
     if (!it) return;
@@ -447,7 +453,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     if (big) requestAnimationFrame(() => el.classList.add('is-dragging-out'));
     e.dataTransfer.setData(CLIP_MIME, c.dataset.clpId); e.dataTransfer.effectAllowed = 'copy'; const img = c.querySelector('img'); if (img) e.dataTransfer.setDragImage(img, 20, 20); });
   // 띠 밖(캔버스·문서)에 놓으면 닫고, 오른쪽 AI 칸에 놓았으면 그대로 둔다.
-  body.addEventListener('dragend', e => { hotLane = null; el.classList.remove('is-dragging-out'); if (droppedInLane) { droppedInLane = false; return; } if (e.dataTransfer?.dropEffect !== 'none') setOpen(false); });
+  body.addEventListener('dragend', e => { hotLane = null; el.classList.remove('is-dragging-out'); if (droppedInLane) { droppedInLane = false; return; } if (big && e.dataTransfer?.dropEffect !== 'none') setOpen(false); });// 띠는 끌어 놓아도 열어 둔다(여러 장 넣기)
   body.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
   body.addEventListener('drop', async e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); const n = await clipAddFiles(e.dataTransfer.files); say(n ? `그림 ${n}개를 클립보드에 넣었습니다` : '그림 파일만 넣을 수 있습니다', 2400, { err: !n }); });
   search.addEventListener('input', () => { q = search.value.trim(); draw(); });
