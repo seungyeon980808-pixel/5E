@@ -409,7 +409,6 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 #ai-image-panel.ai-panel-heads .ai-conversation-caption:has(> .ai-result-modes:not([hidden])) > .panel-visibility-toggle { order: 3; margin-left: 4px; }
 /* 1.7.3(11-30 사용자 「변환 | 생성 같은 단추로 — 확실하게 모드라는 느낌」): 「AI와 대화 · 직접 편집」은 머리줄 「변환 | 생성」과 같은 모양.
    머리줄 왼쪽에 두고 「새 대화」·접기 단추는 오른쪽. 공용 「고름」 모양(은은한 면 + 1px 선)은 덮고 키보드 초점 선은 남김. */
-#ai-image-panel#ai-image-panel .ai-conversation-caption:has(> .ai-result-modes:not([hidden])) { min-height: 48px; }
 #ai-image-panel#ai-image-panel .ai-conversation-caption > .ai-result-modes { order: 0; margin: 0 auto 0 0; height: 30px; box-sizing: border-box; padding: 3px; gap: 2px; align-items: stretch;
   border: 1px solid var(--border) !important; border-radius: 8px; background: var(--bg-input) !important; }
 #ai-image-panel#ai-image-panel .ai-result-modes button { height: 100%; padding: 0 14px !important; border: 0 !important; border-radius: 6px !important; box-shadow: none !important;
