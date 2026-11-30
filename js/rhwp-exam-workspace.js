@@ -33,6 +33,8 @@ import { clipPhysicalSize } from './clip-physical-size.js?v=1.7.0-four-session-i
 import { openQuickConvert } from './rhwp-exam-quick-convert.js?v=1.7.0-four-session-integration';
 
 const clone = value => JSON.parse(JSON.stringify(value));
+// base64 → 바이트. Uint8Array.from(문자열, 함수)는 8MB에 0.5초쯤 걸려 for 루프로 푼다(약 18배 빠름).
+const base64Bytes=value=>{const s=atob(value),out=new Uint8Array(s.length);for(let i=0;i<s.length;i++)out[i]=s.charCodeAt(i);return out;};
 const safeName = name => (name.trim() || '새 시험지').replace(/[\\/:*?"<>|]/g, '_').slice(0, 120);
 // 그림 바이트 지문: 길이 + 고르게 뽑은 4096개 바이트의 FNV 합(썸네일을 다시 만들지 정할 때만 씀).
 const thumbPrint=bytes=>{const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes||[]),n=b.length,step=Math.max(1,Math.floor(n/4096));let h=2166136261;for(let i=0;i<n;i+=step)h=Math.imul(h^b[i],16777619);return `${n}:${h>>>0}`;};
@@ -2025,7 +2027,7 @@ export function initRhwpExamWorkspace(state, services) {
     let image, figure;
     if (snapshot) {
       if (!snapshot.confirmedAt || !/^data:image\/png;base64,/.test(snapshot.png)) throw new Error('확정한 그림이 아닙니다.');
-      const raw = Uint8Array.from(atob(snapshot.png.split(',')[1]), char => char.charCodeAt(0));
+      const raw = base64Bytes(snapshot.png.split(',')[1]);
       const id = crypto.randomUUID();
       if (snapshot.source) {
         prepareLoadedProject(clone(snapshot.source));
@@ -2123,7 +2125,7 @@ export function initRhwpExamWorkspace(state, services) {
       const plan=await buildQuestionHtml(packet.question,async f=>{
         const image=new Image();image.src=f.data;await image.decode();
         if(image.naturalWidth*image.naturalHeight>40000000)throw Error('한글로 보낼 그림 크기를 줄여주세요.');
-        let bytes=Uint8Array.from(atob(f.data.split(',')[1]),c=>c.charCodeAt(0));
+        let bytes=base64Bytes(f.data.split(',')[1]);
         if(!f.data.startsWith('data:image/png;')){
           const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;canvas.getContext('2d').drawImage(image,0,0);
           bytes=new Uint8Array(await(await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('그림을 PNG로 바꾸지 못했습니다.')),'image/png'))).arrayBuffer());

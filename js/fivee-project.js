@@ -6,7 +6,12 @@ const enc = new TextEncoder(), dec = new TextDecoder('utf-8', {fatal:true});
 const ASSET = '$5eAsset';
 const idPattern = /^[a-zA-Z0-9_-]{1,80}$/;
 export const FIVE_E_PROJECT_MAX_BYTES = MAX_PROJECT_FILE_BYTES;
-function bytesFromBase64(value) { const s = atob(value); return Uint8Array.from(s, c => c.charCodeAt(0)); }
+// Uint8Array.from(문자열, 함수)는 글자마다 반복자를 거쳐 8MB에 0.5초쯤 걸린다. for 루프는 그 1/18.
+function bytesFromBase64(value) {
+  const s = atob(value), out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
 function base64(bytes) {
   let s = ''; for (let i=0;i<bytes.length;i+=32768) s += String.fromCharCode(...bytes.subarray(i,i+32768));
   return btoa(s);

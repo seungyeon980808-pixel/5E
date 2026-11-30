@@ -5,6 +5,8 @@ const SHA = /^[a-f0-9]{64}$/;
 const abortError = () => new DOMException('원본 위치 후보 수집이 취소되었습니다.', 'AbortError');
 const checkAbort = signal => { if (signal?.aborted) throw abortError(); };
 const digest = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), n => n.toString(16).padStart(2, '0')).join('');
+// base64 → 바이트. Uint8Array.from(문자열, 함수)는 8MB에 0.5초쯤 걸려 for 루프로 푼다(약 18배 빠름).
+const base64Bytes=value=>{const s=atob(value),out=new Uint8Array(s.length);for(let i=0;i<s.length;i++)out[i]=s.charCodeAt(i);return out;};
 const validBounds = b => b && ['x','y','w','h'].every(k => Number.isFinite(b[k])) && b.x >= 0 && b.y >= 0 && b.w > 0 && b.h > 0 && b.x+b.w <= 1 && b.y+b.h <= 1;
 const rectBounds = r => Array.isArray(r) && r.length === 4 ? {x:r[0],y:r[1],w:r[2],h:r[3]} : null;
 
@@ -21,7 +23,7 @@ export function sourceBoundsFromPdfRect(rect, cropRect) {
 export async function createPdfSourceTextCandidates({document,page,render,data}={}) {
   const source=render?.source;
   if(!document||!page||!source||document.id!==source.documentId||page.documentId!==document.id||page.pageNumber!==source.pageNumber||!document.pages?.includes(page)||!validBounds(rectBounds(source.rect))||!(render.bytes instanceof Uint8Array)||!Number.isInteger(render.width)||!Number.isInteger(render.height)||render.width<=0||render.height<=0||typeof data!=='string'||!data.startsWith('data:image/png;base64,'))return null;
-  const transmitted=Uint8Array.from(atob(data.slice(data.indexOf(',')+1)),c=>c.charCodeAt(0));
+  const transmitted=base64Bytes(data.slice(data.indexOf(',')+1));
   const sourceBytesSha256=await digest(render.bytes);
   if(await digest(transmitted)!==sourceBytesSha256)throw new Error('PDF render PNG bytes do not match reference');
   const diagnostics=[],words=[];
@@ -77,7 +79,7 @@ export async function collectSourceLabelCandidates(input={},options={}) {
   if(typeof data!=='string'||data.length>70000000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]*={0,2}$/.test(data))throw new TypeError('원본 이미지 data URL이 필요합니다.');
   const actualTransport=await digest(new TextEncoder().encode(data));
   if(actualTransport!==sourceSha256)throw new Error('원본 transport SHA 불일치');
-  const binary=atob(data.slice(data.indexOf(',')+1)),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+  const bytes=base64Bytes(data.slice(data.indexOf(',')+1));
   const sourceBytesSha256=await digest(bytes);checkAbort(signal);
   const bitmap=await createImageBitmap(new Blob([bytes],{type:data.slice(5,data.indexOf(';'))}));
   try {
