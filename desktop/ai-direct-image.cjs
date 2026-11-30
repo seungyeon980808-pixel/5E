@@ -164,6 +164,8 @@ function createDirectImageClient({
     try {
       const res = await fetchImpl(ENDPOINT, {
         method: "POST",
+        // 1.7.3 보안 점검: 다른 곳으로 넘기면 계정 id 머리말과 그림 본문이 따라갔다 — 넘기기는 실패로 본다.
+        redirect: "error",
         headers: {
           Authorization: `Bearer ${auth.accessToken}`,
           "chatgpt-account-id": auth.accountId,

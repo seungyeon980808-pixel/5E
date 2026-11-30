@@ -19,7 +19,7 @@ const {
 } = require("./codex-turn-runtime.cjs");
 const { buildEphemeralThreadStartParams, buildChatThreadStartParams } = require("./ai-thread-profile.cjs");
 // 11-10: 그림·글 읽기를 Codex 로그인으로 직접 부른다(에이전트 경로는 실패 시에만 쓴다).
-const { createDirectImageClient } = require("./ai-direct-image.cjs");
+const { createDirectImageClient, redact: redactSecrets } = require("./ai-direct-image.cjs");
 const { snapshotAttachments } = require("./codex-attachment-audit.cjs");
 const { createProcessFailureFinalization } = require("./codex-process-failure.cjs");
 // PATHFIX(11-20): Finder·Dock 실행(최소 PATH)에서도 codex 절대 경로를 찾는다 — desktop/codex-binary.cjs
@@ -1001,9 +1001,10 @@ function spawnServer(launch) {
       }
       processTurnEvent(msg);
     });
-    child.stdin.on("error", error => handleServerProcessTermination(child, { state: "stopped", error }));
+    child.stdin.on("error", error => { handleServerProcessTermination(child, { state: "stopped", error }); void terminateProcessTreeAndWait(child).catch(() => {}); });
     child.stderr.on("data", (b) => {
-      const text = String(b);
+      // 1.7.3 보안 점검: Codex stderr를 가리지 않고 화면·기록으로 보냈다 — 토큰·긴 값·base64를 가린 뒤 보낸다.
+      const text = redactSecrets(String(b), [], 4000) || "";
       serverStderrTail.set(child, ((serverStderrTail.get(child) || "") + text).slice(-2000));
       send("codex:log", { level: "error", message: text.trim() });
     });
@@ -1078,7 +1079,8 @@ function rpc(method, params) {
         return;
       }
       handleServerProcessTermination(child, { state: "stopped", error });
-      child.kill();
+      // 윈도우에서 codex.cmd로 뜬 서버는 child.kill()이 cmd.exe만 끝내 app-server가 고아로 남았다 — 나무째 끝낸다(1.7.3 점검).
+      void terminateProcessTreeAndWait(child).catch(() => {});
     }, timeoutMs);
     pending.set(id, {
       resolve: value => { clearTimeout(timer); resolve(value); },
