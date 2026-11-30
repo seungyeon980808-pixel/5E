@@ -1,7 +1,7 @@
 // 5E 클립보드(11-14, 시안 clipboard-hub-1114 v4) — 옛 「서랍」(11-13)을 키운 것. 세 프로그램 어디서나 넣고 꺼내 쓰는 작업 중 보관함.
 // 저장은 같은 출처의 IndexedDB 하나(옛 서랍과 같은 곳)라서, 서랍에 담아 둔 그림은 그대로 클립보드 항목이 된다(출처 「옛 서랍」).
 // 바뀌면 BroadcastChannel로 알려 5E_image·5E_exam(iframe)·5E_hwp의 클립보드가 모두 다시 그린다.
-// 항목: {id, src(그림 data:URL), thumb?(작은 그림, 11-29), name, w, h, at, kind(img·graph·eq·text·obj), source(5E_image·5E_exam·5E_hwp·라이브러리·밖에서), pinned, moving, objects?(5E 객체 원본), text?}
+// 항목: {id, src(그림 data:URL), thumb?(작은 그림, 11-29), name, w, h, at, kind(img·graph·eq·text·obj), source(5E_image·5E_exam·5E_hwp·라이브러리·밖에서), pinned, moving, objects?(5E 객체 원본), text?, origin?(문서 출처, 12-01)}
 // moving = ⌘X로 넣은 것: 한 번 넣으면 클립보드에서 빠진다(옮기기). 고정하지 않은 것은 50개를 넘으면 오래된 것부터 빠진다.
 export const DRAWER_MIME = 'application/x-5e-drawer';
 export const CLIP_MIME = DRAWER_MIME;
@@ -124,7 +124,26 @@ export async function clipGet(id) { return norm(await tx('readonly', s => s.get(
 const OS_ID_KEY = 'fivee-clip-os-id';
 export function clipOsId() { try { return globalThis.localStorage?.getItem(OS_ID_KEY) || ''; } catch { return ''; } }
 export function setClipOsId(id) { try { if (id) globalThis.localStorage?.setItem(OS_ID_KEY, id); else globalThis.localStorage?.removeItem(OS_ID_KEY); } catch { } changed(); }
-export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img', source = '5E', objects = null, text = null, moving = false, ref = null, mm = null, onOS = false } = {}) {
+// 1.7.3(사용자 결정 12-01): 라이브러리에서 온 그림은 문서 출처(origin)를 품는다 — 클립보드를 거쳐 AI 칸으로 가도 어느 문서·몇 쪽·어느 영역인지 끊기지 않게.
+// origin = { sourceKind('unified-library' 등), source({documentId, pageNumber, rect, documentTitle …} — 라이브러리 unifiedLibrarySourceMetadata 모양) }.
+// 항목의 source(「라이브러리」 같은 화면 표시 글자)와는 다른 칸이다. 화면에는 그리지 않는다.
+const ORIGIN_LIMIT = 20000;
+export function clipOrigin(value) {
+  if (!value || typeof value !== 'object') return null;
+  try {
+    const sourceKind = typeof value.sourceKind === 'string' ? value.sourceKind.slice(0, 40) : '';
+    const source = value.source && typeof value.source === 'object' ? JSON.parse(JSON.stringify(value.source)) : null;
+    if (!sourceKind && !source) return null;
+    if (source && JSON.stringify(source).length > ORIGIN_LIMIT) return sourceKind ? { sourceKind, source: null } : null;
+    return { sourceKind, source };
+  } catch { return null; }
+}
+// 클립보드 항목 → AI 창 참고 그림(aiPanel.open의 references 한 칸). 출처가 있으면 예전 작업대가 넘기던 모양({sourceKind, source}) 그대로.
+export function clipAiReference(it) {
+  const origin = clipOrigin(it?.origin);
+  return { dataUrl: it?.src, name: it?.name || '클립보드 그림', sourceKind: origin?.sourceKind || 'clipboard', ...(origin?.source ? { source: origin.source } : {}) };
+}
+export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img', source = '5E', objects = null, text = null, moving = false, ref = null, mm = null, onOS = false, origin = null } = {}) {
   src = await srcToDataUrl(src);
   // 크기를 알고 이미 작으면 그림을 다시 읽지 않는다(⌘C 직후 바로 들어가게).
   const thumb = w > 0 && h > 0 && !thumbSize(w, h) ? '' : await makeThumb(src);
@@ -136,14 +155,17 @@ export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img'
   if (typeof ref === 'string' && ref) item.ref = ref.slice(0, 40);
   // 물리 크기(mm) — 띠에서 맥 클립보드로 다시 복사할 때 같은 크기로(1.7.3).
   if (mm && mm.w > 0 && mm.h > 0) item.mm = { w: +mm.w, h: +mm.h };
+  origin = clipOrigin(origin); if (origin) item.origin = origin;
   // 같은 그림이 이미 있으면 새 카드를 하나 더 만들지 않는다 — 옛 카드를 빼고 새 것을 맨 앞에(고정·맥 클립보드 표시는 이어받음).
   // 옮기는 중(⌘X) 항목은 견주지 않는다.
   const key = pictureKey(item), before = moving ? [] : (await clipList()).filter(x => !x.moving && key && pictureKey(x) === key);
   // 고칠 수 있는 카드를 그림 한 장짜리가 밀어내지 않는다 — 고칠 수 있는 옛 카드를 맨 앞으로 올리고 새 카드는 만들지 않는다.
   const keep = !clipItemEditable(item) && before.find(clipItemEditable);
-  if (keep) { const next = { ...keep, at: clipNow() }; await tx('readwrite', s => s.put(next)); if (onOS) { try { globalThis.localStorage?.setItem(OS_ID_KEY, next.id); } catch { } } changed(); return next; }
+  if (keep) { const next = { ...keep, at: clipNow() }; if (!next.origin && item.origin) next.origin = item.origin; await tx('readwrite', s => s.put(next)); if (onOS) { try { globalThis.localStorage?.setItem(OS_ID_KEY, next.id); } catch { } } changed(); return next; }
   if (before.length) { if (before.some(x => x.pinned)) item.pinned = true; if (before.some(x => x.id === clipOsId())) onOS = true;
     // 새 이름이 「그림」처럼 뭉뚱그린 것이면 앞 카드의 이름(라이브러리 제목 등)을 이어받는다.
+    // 같은 그림이면 출처도 이어받는다(새로 넣은 쪽이 출처를 모를 때만).
+    if (!item.origin) { const known = before.find(x => x.origin)?.origin; if (known) item.origin = known; }
     if (/^(그림|5E 객체|한글 그림|클립보드 그림)$/.test(item.name) && before[0].name && !/^(그림|5E 객체)$/.test(before[0].name)) item.name = before[0].name; }
   if (onOS) { try { globalThis.localStorage?.setItem(OS_ID_KEY, item.id); } catch { } }
   if (before.length) await tx('readwrite', s => before.forEach(x => s.delete(x.id)));

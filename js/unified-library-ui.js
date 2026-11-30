@@ -28,14 +28,14 @@ function loadClipCopy() {
 }
 // 1.7.3: 클립보드 여는 단축키는 사용자가 바꿀 수 있다(⚙) — 알림 말도 그것을 따른다.
 const clipOpenHint = () => { const key = window.fiveEClipboard?.openKey?.(); return key ? `${key}로 열어 꺼내 쓰세요` : '머리줄 클립보드 단추로 꺼내 쓰세요'; };
-export async function copyLibraryImage({ dataUrl, label = "라이브러리 그림", sourceRect = null, width = 0, height = 0, mac = true } = {}, { load = loadClipCopy, fallback = drawerAdd } = {}) {
+export async function copyLibraryImage({ dataUrl, label = "라이브러리 그림", sourceRect = null, width = 0, height = 0, mac = true, origin = null } = {}, { load = loadClipCopy, fallback = drawerAdd } = {}) {
   if (!dataUrl) throw new Error("클립보드에 넣을 그림을 만들지 못했습니다.");
   const module = mac ? await load() : null;
   if (typeof module?.copyToClipboard === "function") {
-    await module.copyToClipboard({ dataUrl, label, from: "library", ...(sourceRect ? { sourceRect } : {}) });
+    await module.copyToClipboard({ dataUrl, label, from: "library", ...(sourceRect ? { sourceRect } : {}), ...(origin ? { origin } : {}) });
     return "clip-copy";
   }
-  await fallback({ src: dataUrl, name: label, w: width, h: height, source: "라이브러리" });
+  await fallback({ src: dataUrl, name: label, w: width, h: height, source: "라이브러리", ...(origin ? { origin } : {}) });
   return "drawer";
 }
 // 1.7.3 시안 4장: 「로컬 폴더」 묶음 스위치 상태 — { on, remembered: {폴더 열쇠: 켜 두었는지} }.
@@ -855,6 +855,11 @@ export function unifiedLibraryTransfer(result, materialized) {
     sourceKind: "unified-library",
     source: unifiedLibrarySourceMetadata(result, materialized),
   };
+}
+
+// 1.7.3(사용자 결정 12-01): 5E 클립보드 항목에 담아 둘 문서 출처 — AI 작업으로 넘기던 참고 그림과 같은 모양({sourceKind, source}).
+export function unifiedLibraryClipOrigin(result, materialized) {
+  return { sourceKind: "unified-library", source: unifiedLibrarySourceMetadata(result, materialized) };
 }
 
 function materializedReference(result, materialized) {
@@ -3759,8 +3764,11 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     let giveSrc = () => {}, failSrc = () => {};
     const srcPromise = new Promise((resolve, reject) => { giveSrc = resolve; failSrc = reject; });
     srcPromise.catch(() => {});
+    // 문서 출처는 그림을 다 만든 뒤에 안다 — 그림처럼 약속으로 넘긴다(못 만들면 출처 없이).
+    let giveOrigin = () => {};
+    const originPromise = Promise.race([new Promise((resolve) => { giveOrigin = resolve; }), srcPromise.then(() => null, () => null)]);
     const copying = typeof clipCopyReady?.copyToClipboard === "function"
-      ? clipCopyReady.copyToClipboard({ dataUrl: srcPromise, label, from: "library", ...(previewImageRect() ? { sourceRect: previewImageRect() } : {}) })
+      ? clipCopyReady.copyToClipboard({ dataUrl: srcPromise, label, from: "library", origin: originPromise, ...(previewImageRect() ? { sourceRect: previewImageRect() } : {}) })
       : null;
     let handed = false;
     await runLibraryAction(async (snapshot, isCurrent) => {
@@ -3775,22 +3783,24 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       for (const other of others) {
         const otherRepresentation = usableActionRepresentation(other, "full");
         if (!otherRepresentation) continue;
-        const { src, asset } = await materializeForAction(other, otherRepresentation, snapshot, activeProvider);
+        const { src, asset, effectiveResult: otherEffective } = await materializeForAction(other, otherRepresentation, snapshot, activeProvider);
         if (!src) continue;
-        await drawerAdd({ src, name: other.title || other.label || "라이브러리 그림", w: asset?.width || 0, h: asset?.height || 0, source: "라이브러리" });
+        await drawerAdd({ src, name: other.title || other.label || "라이브러리 그림", w: asset?.width || 0, h: asset?.height || 0, source: "라이브러리", origin: unifiedLibraryClipOrigin(otherEffective, asset) });
         extra += 1;
       }
-      const { src, asset } = await materializeForAction(result, representation, snapshot, activeProvider);
+      const { src, asset, effectiveResult } = await materializeForAction(result, representation, snapshot, activeProvider);
       if (!src) throw new Error("클립보드에 넣을 그림을 만들지 못했습니다.");
       handed = true;
+      const origin = unifiedLibraryClipOrigin(effectiveResult, asset);
       if (copying) {
+        giveOrigin(origin);
         giveSrc(src);
         const outcome = await copying;
         if (extra) setStatus(`${extra + 1}개를 5E 클립보드에 넣었습니다 · 맨 위 그림은 맥 클립보드에도 있습니다`);
         else if (!outcome?.ok && outcome?.item) setStatus(`맥 클립보드에는 넣지 못했고 5E 클립보드에는 넣었습니다 · ${clipOpenHint()}`, true);
         return;
       }
-      await copyLibraryImage({ dataUrl: src, label, width: asset?.width || 0, height: asset?.height || 0, mac: false });
+      await copyLibraryImage({ dataUrl: src, label, width: asset?.width || 0, height: asset?.height || 0, mac: false, origin });
       setStatus(extra ? `${extra + 1}개를 5E 클립보드에 넣었습니다` : `5E 클립보드에 넣었습니다 · ${clipOpenHint()}`);
     });
     if (!handed) failSrc(new Error("클립보드에 넣을 그림을 만들지 못했습니다."));
@@ -3889,7 +3899,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         } else if (opener === "image" && typeof window.fiveEClipboard?.openBig === "function") {
           // 1.7.3 A안: 바로 AI 창을 열지 않고 클립보드에 넣어 크게 연다 — 오른쪽 「AI 이미지 · AI 그래프」 칸에서 갈 곳을 고른다.
           const { clipAdd } = await import("./drawer.js?v=1.7.0-four-session-integration");
-          const item = await clipAdd({ src: reference.dataUrl, name: reference.name || result.title || "라이브러리 그림", w: reference.width || 0, h: reference.height || 0, source: "라이브러리" });
+          const item = await clipAdd({ src: reference.dataUrl, name: reference.name || result.title || "라이브러리 그림", w: reference.width || 0, h: reference.height || 0, source: "라이브러리", origin: { sourceKind: reference.sourceKind, source: reference.source } });
           if (!isCurrent()) return;
           close({ restoreFocus: false });
           window.fiveEClipboard.openBig({ select: item?.id ? [item.id] : [] });
@@ -4767,7 +4777,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       const flights = [];
       for (const { entry, asset, src } of [...made].reverse()) {
         const index = entries.indexOf(entry);
-        await drawerAdd({ src, name: entries.length > 1 ? `${base} ${index + 1}` : base, w: asset.width || 0, h: asset.height || 0 });
+        await drawerAdd({ src, name: entries.length > 1 ? `${base} ${index + 1}` : base, w: asset.width || 0, h: asset.height || 0, origin: unifiedLibraryClipOrigin(entry.result, asset) });
         done++;
         // 1.7.3(사용자 11-30): 자른 영역이 번쩍이고 클립보드 단추로 날아가는 모습 — 무엇이 어디로 들어갔는지 보이게.
         const box = overlay.querySelector(`[data-accepted-crop-id="${CSS.escape(String(entry.result?.id || ''))}"]`)?.getBoundingClientRect();

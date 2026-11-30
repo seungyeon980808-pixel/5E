@@ -1,5 +1,5 @@
 import { initFigureStudio } from './figure-studio.js?v=1.7.0-four-session-integration';
-import { clipConsumeRef, clipKindFor } from "./drawer.js?v=1.7.0-four-session-integration";
+import { clipConsumeRef, clipKindFor, clipAiReference } from "./drawer.js?v=1.7.0-four-session-integration";
 import { mountClipboard, mountClipHeaderButton, makeOSFollower, clipKey, clipOpenKey } from "./clipboard-view.js?v=1.7.0-four-session-integration";
 import { copyToClipboard, clipRasterSize } from "./clip-copy.js?v=1.7.0-four-session-integration";
 import { setClipboardHook, insertClipObjects } from "./editor-clipboard.js?v=1.7.0-four-session-integration";
@@ -884,7 +884,7 @@ if (_APP_DEBUG_ENABLED) {
   // 크게 보기 오른쪽 AI 칸(1.7.3 A안): 모은 그림을 AI 이미지(변환)·AI 그래프(복원) 작업으로. 여러 장이면 한 작업에 함께 / 장마다 따로.
   // 라이브러리 위에서 연 클립보드의 AI 칸: 라이브러리를 닫고 AI 창을 연다 — 닫지 않으면 AI 창이 라이브러리 밑에 열려 가려졌다(1.7.3 밤샘 점검).
   const onAi = (items, kind, placement) => { if (libraryOpen()) window.dispatchEvent(new Event('5e:library-close-request')); return openClipAi(items, kind, placement); };
-  const openClipAi = (items, kind, placement) => aiPanel?.open({ references: items.map(it => ({ dataUrl: it.src, name: it.name || "클립보드 그림", sourceKind: "clipboard" })),
+  const openClipAi = (items, kind, placement) => aiPanel?.open({ references: items.map(clipAiReference),
     placement, conversionKind: kind === "graph" ? "graph" : "image", acknowledge: true, surface: kind === "graph" ? "graph" : "image" });
   const clip = mountClipboard(document, { hosts, followOS: follow, top: 57, context: clipContext, onAi,
     onToggle: on => document.getElementById("clipboard-open")?.setAttribute("aria-pressed", String(on)) });

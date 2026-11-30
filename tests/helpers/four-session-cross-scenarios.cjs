@@ -784,7 +784,7 @@ async function cropToClipboard(page, library, count) {
 }
 // 5E 클립보드 항목(최근 것이 앞). 앱이 쓰는 같은 모듈 주소로 읽는다.
 const clipItems = page => page.evaluate(async version => (await import('/js/drawer.js' + version)).clipList()
-  .then(list => list.map(({ id, src, name, kind, source }) => ({ id, src, name, kind, source }))), version);
+  .then(list => list.map(({ id, src, name, kind, source, origin }) => ({ id, src, name, kind, source, origin }))), version);
 // 클립보드를 열어(라이브러리가 떠 있으면 라이브러리 머리줄의 같은 단추) 크게 보기 → 앞의 count장 고르기 → AI 칸에 넣기 → 함께/따로 → 시작.
 async function clipboardToAi(page, { count, kind = 'image', placement = 'separate', start = true }) {
   const strip = page.locator('.cbs.show');
@@ -2983,9 +2983,9 @@ async function latePdf(ctx){
     const savedCrop=ui.locator('[data-unilib-crop-collection] [data-unilib-graph-crop]');
     assert.equal(await savedCrop.count(),1,'Exactly the current B original crop is available');
     // 1.7.3(786814d3·88b67b99): 작업대가 없어져 자른 그림은 「클립보드에 넣기」로 5E 클립보드에 들어가고, 클립보드 크게 보기
-    // 오른쪽 「AI 이미지」 칸에서 AI 작업이 된다. 클립보드 항목은 그림·이름만 가지므로(drawer.js clipAdd) AI 첨부의 문서 출처
-    // (documentId·pageNumber)는 이 길로 이어지지 않는다 — 그 단언은 뺐고, 대신 현재 B 원본 자르기의 바이트가 그대로 이어지는지
-    // (위 파란 사각 확인과 같은 PNG)와 「라이브러리」에서 왔다는 클립보드 표시를 본다.
+    // 오른쪽 「AI 이미지」 칸에서 AI 작업이 된다. 클립보드 항목이 문서 출처(origin, drawer.js clipAdd)를 품어 AI 첨부의 문서 출처
+    // (documentId·pageNumber)도 이 길로 이어진다(12-01 사용자 결정). 현재 B 원본 자르기의 바이트가 그대로 이어지는지
+    // (위 파란 사각 확인과 같은 PNG)와 「라이브러리」에서 왔다는 클립보드 표시도 본다.
     await ctx.act('select actual saved B crop and put it into the 5E clipboard',async()=>{
       await savedCrop.click();assert.ok((await savedCrop.getAttribute('class')).split(/\s+/).includes('is-selected'));
       await ui.locator('[data-unilib-crop-drawer]:not([disabled])').click();
@@ -2993,14 +2993,15 @@ async function latePdf(ctx){
     },page);
     await ctx.check('real clipboard commit retains exact saved B crop without generation',async()=>{
       const front=(await clipItems(page))[0];assert.equal(front.src,data);assert.equal(front.source,'라이브러리');
+      assert.equal(front.origin.sourceKind,'unified-library');assert.equal(front.origin.source.documentId,documentIds[1]);assert.equal(front.origin.source.pageNumber,1);assert.ok(Array.isArray(front.origin.source.rect));
       assert.equal(await page.evaluate(()=>__task2.sends.length),requestCount);
       assert.deepEqual(await fullState(page),drawing);
     });
     await ctx.act('5E clipboard AI 이미지 lane → AI window',()=>clipboardToAi(page,{count:1,kind:'image'}),page);
     await page.waitForFunction(async data=>(await __task2Manager.sharingSnapshot()).workspaces.some(w=>w.tabs.some(t=>t.attachments.some(a=>a.data===data))),data,{timeout:30000});
-    await ctx.check('actual clipboard AI lane stages current original-resolution crop with zero generation',async()=>{
+    await ctx.check('actual clipboard AI lane stages current original-resolution crop with correct document provenance and zero generation',async()=>{
       const snapshot=await workspace(page),attachment=snapshot.workspaces.flatMap(w=>w.tabs).flatMap(t=>t.attachments).find(a=>a.data===data);assert.ok(attachment);
-      assert.equal(await page.evaluate(()=>__task2.sends.length),requestCount);assert.deepEqual(await objects(page),drawing.objects);
+      assert.equal(attachment.source.documentId,documentIds[1]);assert.equal(attachment.source.pageNumber,1);assert.equal(attachment.sourceKind,'unified-library');assert.equal(await page.evaluate(()=>__task2.sends.length),requestCount);assert.deepEqual(await objects(page),drawing.objects);
     });await unionEqual(ctx,await tabs(page),rich,'late PDF actual unrelated rich union');
     ctx.write('QA7-distinct-pdf-reader.json',{before,requests,syntheticDistinctOriginals:true,historicalQualityClaim:false,holdKind:'actual completed resolver delivery outside serial PDF runtime lock',held:await page.evaluate(()=>__cross.pdfCompletionGate.receipt)});ctx.cover('pdf-late-two-page-preservation');
   },{setupRoutes:async page=>{

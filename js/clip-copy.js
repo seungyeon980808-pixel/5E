@@ -185,7 +185,8 @@ export function copyToClipboard(opts = {}) {
     try {
       if (addToClip) {
         const r = await pngPromise;
-        item = await clipAdd({ src: bytesToDataUrl(r.bytes), w: r.width, h: r.height, name: name || label || from || '그림', kind: clipKindFor(objects, kind || 'img'), source: from, objects, moving, ref, mm: { w: r.widthMm, h: r.heightMm }, onOS: !!osResult });
+        item = await clipAdd({ src: bytesToDataUrl(r.bytes), w: r.width, h: r.height, name: name || label || from || '그림', kind: clipKindFor(objects, kind || 'img'), source: from, objects, moving, ref, mm: { w: r.widthMm, h: r.heightMm }, onOS: !!osResult,
+          origin: await Promise.resolve(opts.origin).catch(() => null) });
       }
     } catch (e) { error ||= e; }
     if (!osResult) ui.toast({ ok: false, message: error?.message || '복사하지 못했습니다' });

@@ -41,3 +41,19 @@ test('AI 라벨 계획을 품은 그림 객체는 편집 가능 그림이고, �
   assert.equal(clipItemEditable({ objects: [{ type: 'image', src: 'data:A' }] }), false);
   assert.equal(clipPictureKey({ src: 'data:R', objects: [ai] }), 'data:R');
 });
+
+// 12-01 사용자 결정: 라이브러리에서 온 그림은 클립보드를 거쳐 AI 칸으로 가도 문서 출처가 끊기지 않는다.
+test('문서 출처(origin): 클립보드 항목 → AI 참고 그림으로 그대로 넘어간다', async () => {
+  const { clipOrigin, clipAiReference } = await import('../js/drawer.js');
+  const source = { documentId: 'book-b', pageNumber: 3, rect: [0.1, 0.2, 0.5, 0.6], documentTitle: '2024학년도 6월 모의평가' };
+  const origin = clipOrigin({ sourceKind: 'unified-library', source, junk: 1 });
+  assert.deepEqual(origin, { sourceKind: 'unified-library', source });
+  assert.notEqual(origin.source, source);
+  assert.deepEqual(clipAiReference({ src: 'data:image/png;base64,AA', name: '자른 그림 1', source: '라이브러리', origin }),
+    { dataUrl: 'data:image/png;base64,AA', name: '자른 그림 1', sourceKind: 'unified-library', source });
+  // 출처를 모르는 항목(밖에서·옛 항목)은 예전 그대로.
+  assert.deepEqual(clipAiReference({ src: 'data:image/png;base64,BB' }), { dataUrl: 'data:image/png;base64,BB', name: '클립보드 그림', sourceKind: 'clipboard' });
+  assert.equal(clipOrigin(null), null); assert.equal(clipOrigin({}), null); assert.equal(clipOrigin('라이브러리'), null);
+  // 너무 큰 출처는 담지 않는다(종류만).
+  assert.deepEqual(clipOrigin({ sourceKind: 'unified-library', source: { blob: 'x'.repeat(30000) } }), { sourceKind: 'unified-library', source: null });
+});
