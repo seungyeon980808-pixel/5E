@@ -1979,10 +1979,11 @@ export class NativePalette {
         n.fitSpacing({ max, context: c }),
       );
     const b = this.bridge(),
-      input = b.input,
-      selection = context.selection;
+      input = b.input;
+    // 1.7.3(11-30 사용자 「자간 맞춤이 제대로 안 된다」): 고른 글이 없으면 오류만 내고 끝났다 → 커서가 있는 문단에 적용한다.
+    const selection = context.selection || (context.position ? { start: context.position, end: context.position } : null);
     this.assertContext(context);
-    if (!selection) throw new Error("자간을 맞출 문단을 선택해주세요.");
+    if (!selection) throw new Error("자간을 맞출 문단에 커서를 두거나 문단을 고르세요.");
     if (!sameContainer(selection.start, selection.end))
       throw new Error("같은 본문 구역 또는 표 셀 안에서 선택해주세요.");
     const d = b.wasm.borrowDocumentHandle(),
@@ -2000,7 +2001,7 @@ export class NativePalette {
       tightened = this.fitRanges(d, ranges, max);
       return input.getCursorPosition();
     });
-    this.notify(`자간 맞춤: ${tightened}개 줄을 다듬었습니다.`);
+    this.notify(tightened ? `자간 맞춤: ${tightened}개 줄을 다듬었습니다.` : `자간 맞춤: 줄 끝에 넘친 글자가 없거나, 자간을 ${max}%까지 줄여도 한 줄에 들어가지 않습니다.`);
     return tightened;
   }
   async convert(text = null, context = this.capture()) {
