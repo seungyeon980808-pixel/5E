@@ -133,6 +133,8 @@ async function openExamWindow(payload = {}) {
       check();
     })`);
   })();
+  // 1.7.3 안정성 점검: 처음 열기가 실패하면(불러오기 실패·30초 초과) 숨은 창과 실패한 약속이 남아 이후 열기가 계속 같은 오류였다 — 치우고 다음에 새로.
+  examWindowReady.catch(() => { if (examWindow === window) { examWindow = null; examWindowReady = null; if (!window.isDestroyed()) window.destroy(); } });
   await examWindowReady; return {ok:true};
 }
 
@@ -1526,8 +1528,9 @@ function createWindow() {
     cancelExamEdit('5E 작업 창을 닫았습니다.');
     cancelExamAnnotations('5E 작업 창을 닫았습니다.');
   });
-  win.webContents.on('did-start-navigation',(_event,_url,inPlace,isMainFrame)=>{if(isMainFrame && !inPlace)cancelExamAnnotations('5E 작업 창을 다시 열었습니다.');});
-  win.webContents.on('render-process-gone',()=>cancelExamAnnotations('5E 작업 창의 연결이 끊겼습니다.'));
+  // 1.7.3 안정성 점검: 주 창을 다시 읽거나 죽어도 그림 편집 연결(examEdit)이 남아 이후 그림 편집이 막혔다 — 같이 끊는다.
+  win.webContents.on('did-start-navigation',(_event,_url,inPlace,isMainFrame)=>{if(isMainFrame && !inPlace){cancelExamAnnotations('5E 작업 창을 다시 열었습니다.');cancelExamEdit('5E 작업 창을 다시 열었습니다.');}});
+  win.webContents.on('render-process-gone',()=>{cancelExamAnnotations('5E 작업 창의 연결이 끊겼습니다.');cancelExamEdit('5E 작업 창의 연결이 끊겼습니다.');});
   // 화면이 닫기를 막으면(저장 안 한 지우개·라벨 초안, 출제·조판 변경) Electron은 알림 없이 닫기를 취소한다.
   // 주 창에는 묻는 창이 없어, 작업을 지운 뒤에는 강제 종료밖에 없었다(M40). 시험지 창과 같이 묻는다.
   const mainLeave = {type:'question',buttons:['계속 편집','닫기'],defaultId:0,cancelId:0,
@@ -2236,7 +2239,13 @@ handleTrustedIpc('exam:finish', (_event,payload) => {
   if (!examEdit || payload.requestId !== examEdit.requestId || !examWindow || examWindow.isDestroyed()) throw new Error('시험지 편집 연결이 만료되었습니다.');
   if (payload.apply && (payload.captured?.link?.tabId !== examEdit.link.tabId || payload.captured?.link?.assetId !== examEdit.link.assetId)) throw new Error('다른 작업 탭의 그림은 반영할 수 없습니다.');
   if (examEdit.resolve) throw new Error('그림을 반영하고 있습니다.');
-  return new Promise((resolve,reject) => {examEdit.resolve = resolve;examEdit.reject = reject;examWindow.webContents.send('exam:result',payload);});
+  // 1.7.3 안정성 점검: 시험지 창이 답(ack)을 안 하면 영원히 기다려, 그동안 「현재 그림 편집을 마친 뒤」로 새 편집이 계속 막혔다 — 2분 제한(큰 시험지 반영도 넉넉히).
+  const pendingEdit = examEdit;
+  return new Promise((resolve,reject) => {
+    const timer = setTimeout(() => { if (examEdit === pendingEdit) cancelExamEdit('시험지 창이 응답하지 않아 그림 반영을 멈췄습니다. 다시 눌러 주세요.'); }, 120_000);
+    examEdit.resolve = value => { clearTimeout(timer); resolve(value); }; examEdit.reject = error => { clearTimeout(timer); reject(error); };
+    examWindow.webContents.send('exam:result',payload);
+  });
 });
 handleTrustedIpc("codex:stop", (_event, payload = {}) => workspaceScope(payload) ? interruptWorkspace(payload) : stopServer());
 handleTrustedIpc("codex:models", () => listModels());
