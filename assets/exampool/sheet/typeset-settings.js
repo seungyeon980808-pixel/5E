@@ -94,7 +94,7 @@ export function attachTypesetSettings({panel,context,preview,onApply,onStandard}
   if(!controls.querySelector('#typeset-settings'))controls.querySelector('.ts-scope')?.insertAdjacentHTML('afterend',settingsButtonHtml());
   const opener=controls.querySelector('#typeset-settings');
   const back=doc.createElement('div');back.className='tsx-back';back.hidden=true;doc.body.append(back);
-  let scrolled='',part='bogi',tab=0,menu=false,draft=null,saved=null,exception=false,hot='',view={gaps:false,marks:true,dim:true,zoom:'fit'},sheet=null,seq=0,timer=0;
+  let scrolled='',part='bogi',tab=0,menu=false,draft=null,saved=null,exception=false,hot='',view={gaps:false,marks:true,dim:true,zoom:'fit'},sheet=null,timer=0,running=false,again=false;
 
   const base=()=>context().standard||KICE_STANDARD;
   const ownException=()=>{const {q}=context(),s=base();return !!q&&s.source?.kind==='exception'&&s.source.qid===q.id;};
@@ -139,17 +139,29 @@ export function attachTypesetSettings({panel,context,preview,onApply,onStandard}
   function render(){
     if(back.hidden)return;
     const scroll=back.querySelector('.tsx-body')?.scrollTop||0,pvScroll=back.querySelector('.tsx-pv')?.scrollTop||0,focusP=doc.activeElement?.dataset?.p;
+    // 쪽 그림(SVG)은 조판 결과(sheet)가 바뀔 때만 새로 만든다(12-01) — 값 하나·단추 하나마다 팝업을 다시 쓰면서 쪽 SVG까지 다시 읽혀 그렸다.
+    const old=back.querySelector('.tsx-paper'),keep=old&&sheet&&old._sheet===sheet?old:null;
     back.innerHTML=`<section class="tsx-pop" role="dialog" aria-modal="true" aria-label="조판 설정">${leftHtml()}${rightHtml()}</section>`;
     const body=back.querySelector('.tsx-body');if(body)body.scrollTop=scroll;
     if(focusP){const n=back.querySelector(`[data-p="${CSS.escape(focusP)}"]`);n?.focus();if(n?.select&&n.matches('input:not([type=checkbox])'))n.select();}
     // 미리보기 스크롤을 먼저 되돌린 뒤 그린다 — paint가 고른 부분으로 옮긴 것을 되돌리기가 덮어써 부분을 눌러도 그대로였다(10-26 U3).
-    const pv=back.querySelector('.tsx-pv');if(pv&&sheet)pv.scrollTop=pvScroll;paint();
+    const pv=back.querySelector('.tsx-pv');if(pv&&sheet)pv.scrollTop=pvScroll;
+    if(keep)back.querySelector('.tsx-paper').replaceWith(keep);
+    paint();
   }
   // ── 미리보기: 초안 틀로 새로 조판(0.3초 쉬면) → 쪽 그림 + 겹쳐 그리기
-  function refresh(delay=300){clearTimeout(timer);timer=setTimeout(async()=>{const my=++seq,{q}=context();if(!q||!draft)return;
+  // 미리보기 조판은 한 번에 하나만 돈다(12-01): 도는 중에 온 요청은 마지막 것 하나만 끝난 뒤 이어서 돌고, 그 사이 끝난 옛 결과는 그리지 않는다.
+  // (예전에는 0.3초마다 겹쳐 돌려 놓고 옛 결과만 버렸다 — 한글 엔진 문서를 동시에 여럿 만들었다.)
+  function refresh(delay=300){clearTimeout(timer);timer=setTimeout(run,delay);}
+  async function run(){
+    if(running){again=true;return;}
+    running=true;
+    try{do{again=false;await previewOnce();}while(again);}finally{running=false;}
+  }
+  async function previewOnce(){const {q}=context();if(!q||!draft)return;
     // 수능 틀 열쇠(kice) 그대로면 조판이 「수능 틀이니 기본값」으로 보고 초안 값을 무시한다 — 미리보기에는 따로 열쇠를 준다(10-24).
-    try{const d=structuredClone(draft);if(d.id===KICE_ID)d.id='draft-preview';const r=await preview(q,d);if(my!==seq||back.hidden)return;sheet=r;paint();}
-    catch(e){console.error('[5E_exam] 조판 틀 미리보기 실패',e);if(my===seq){const p=back.querySelector('.tsx-paper');const why=e?.message||(typeof e==='string'?e:'')||e?.name||'알 수 없는 오류';if(p)p.innerHTML=`<p class="tsx-wait error">미리보기를 그리지 못했습니다: ${E(why)}</p>`;}}},delay);}
+    try{const d=structuredClone(draft);if(d.id===KICE_ID)d.id='draft-preview';const r=await preview(q,d);if(again||back.hidden)return;sheet=r;paint();}
+    catch(e){console.error('[5E_exam] 조판 틀 미리보기 실패',e);if(!again){const p=back.querySelector('.tsx-paper');const why=e?.message||(typeof e==='string'?e:'')||e?.name||'알 수 없는 오류';if(p){p._sheet=null;p.innerHTML=`<p class="tsx-wait error">미리보기를 그리지 못했습니다: ${E(why)}</p>`;}}}}
   function paint(){
     const paper=back.querySelector('.tsx-paper');if(!paper||!sheet)return;
     const W=sheet.width,H=sheet.height,pg=sheet.page,mL=pg.marginLeft/75,mR=pg.marginRight/75,mT=pg.marginTop/75;
@@ -191,8 +203,18 @@ export function attachTypesetSettings({panel,context,preview,onApply,onStandard}
     if(e0){const rs=(sheet.runs||[]).filter(r=>r.y>=e0.top-1&&r.y<=e0.bottom&&String(r.text||'').trim()).sort((a,b)=>a.y-b.y||a.x-b.x);
       if(rs.length){const y0=Math.round(rs[0].y),first=Math.min(...rs.filter(r=>Math.round(r.y)===y0).map(r=>r.x)),rest=rs.filter(r=>Math.round(r.y)!==y0),second=rest.length?Math.min(...rest.map(r=>r.x)):first;
         ruler=`<i class="tsx-mk t" style="left:${pct(first,W)}"></i><i class="tsx-mk b" style="left:${pct(second,W)}"></i>`;}}
-    const zoom=view.zoom==='fit'?'':` style="width:${Math.round(W*Number(view.zoom))}px;max-width:none"`;
-    paper.outerHTML=`<div class="tsx-paper"${zoom}><div class="tsx-ruler" style="margin-left:${pct(mL,W)};margin-right:${pct(mR,W)}">${ruler.replace(/left:([\d.]+)%/g,(m,v)=>`left:${((Number(v)/100*W-mL)/(W-mL-mR)*100).toFixed(3)}%`)}</div><div class="tsx-sheet" style="aspect-ratio:${W}/${H}">${sheet.svg.replace('<svg ','<svg style="display:block;width:100%;height:auto" ')}<div class="tsx-over">${over}</div></div></div>`;
+    const zoomCss=view.zoom==='fit'?'':`width:${Math.round(W*Number(view.zoom))}px;max-width:none`,zoom=zoomCss?` style="${zoomCss}"`:'';
+    const rulerHtml=ruler.replace(/left:([\d.]+)%/g,(m,v)=>`left:${((Number(v)/100*W-mL)/(W-mL-mR)*100).toFixed(3)}%`);
+    // 같은 조판 결과면 쪽 그림은 두고 눈금자·겹쳐 그린 표시·배율만 바꾼다(12-01) — 마우스를 올릴 때마다·값 하나마다 쪽 SVG를 통째로 다시 넣었다.
+    if(paper._sheet===sheet){
+      if(zoomCss)paper.setAttribute('style',zoomCss);else paper.removeAttribute('style');
+      const r=paper.querySelector(':scope > .tsx-ruler'),o=paper.querySelector(':scope > .tsx-sheet > .tsx-over');
+      if(r._html!==rulerHtml){r.innerHTML=rulerHtml;r._html=rulerHtml;}
+      if(o._html!==over){o.innerHTML=over;o._html=over;}
+    }else{
+      paper.outerHTML=`<div class="tsx-paper"${zoom}><div class="tsx-ruler" style="margin-left:${pct(mL,W)};margin-right:${pct(mR,W)}">${rulerHtml}</div><div class="tsx-sheet" style="aspect-ratio:${W}/${H}">${sheet.svg.replace('<svg ','<svg style="display:block;width:100%;height:auto" ')}<div class="tsx-over">${over}</div></div></div>`;
+      const fresh=back.querySelector('.tsx-paper');fresh._sheet=sheet;fresh.querySelector(':scope > .tsx-ruler')._html=rulerHtml;fresh.querySelector(':scope > .tsx-sheet > .tsx-over')._html=over;
+    }
     // 고른 부분이 미리보기 창 안에 보이게(부분을 바꿨을 때만 — 값을 고치거나 마우스를 올릴 때는 그대로)
     const pv=back.querySelector('.tsx-pv'),key=`${q?.id}:${part}:${view.zoom}`;
     // 10-26 U3: 부드럽게 옮기고(움직임 줄이기 설정이면 바로), 문항 전체가 대상인 「간격」「쪽·단」은 맨 위로.
