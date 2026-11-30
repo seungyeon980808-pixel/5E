@@ -651,6 +651,15 @@ export function initRhwpExamWorkspace(state, services) {
     figures.set(figure.id,figure); tabs.markRevision(figure); cancelPlacement(); changed();
     await stableSave(); message(existing ? '연결된 그림을 갱신했습니다. 더블클릭하면 라벨을 수정합니다.' : '선택한 위치에 그림을 넣었습니다. 더블클릭하면 라벨을 수정합니다.');
   }
+  // 5E 원본이 없다고 확인한 그림: 자리 → 표시(문서 판 묶음 · 원래 크기 · 자르기 · 설명). 머리말·꼬리말 그림은 속성 읽기가 비싸 문서 묶음만.
+  const noSourcePictures = new Map();
+  function noSourceMark(ref) {
+    try {
+      if (ref.headerFooter) return `${bridge.generation}:hf`;
+      const p = bridge.properties(ref), q = typeof p === 'string' ? JSON.parse(p) : p;
+      return [bridge.generation,q.originalWidth,q.originalHeight,q.cropLeft,q.cropTop,q.cropRight,q.cropBottom,q.description || ''].join(':');
+    } catch { return null; }
+  }
   async function repairLinks() {
     if (!bridge?.input || repairing) return;
     repairing = true;
@@ -659,8 +668,14 @@ export function initRhwpExamWorkspace(state, services) {
       for (const picture of bridge.documentPictures()) {
         let figure = figures.get(picture.id);
         if (!figure) {
-          const ref = picture.ref, bytes = bridge.pictureBytes(ref);
-          const recovered = readEditablePng(bytes,prepareLoadedProject); if (!recovered) continue;
+          // 1.7.3 밤샘 점검: 5E 원본이 없는 그림(한글 파일의 사진 등)은 글을 고칠 때마다(0.16초 뒤) 바이트를 통째로 복사해
+          // 다시 풀어 봤다(그림 30장이면 멈출 때마다 30장). 「원본 없음」을 그 자리·그림 크기로 기억해 다시 읽지 않는다.
+          const ref = picture.ref, key = pictureKey(ref), mark = noSourceMark(ref);
+          if (mark && noSourcePictures.get(key) === mark) continue;
+          const bytes = bridge.pictureBytes(ref);
+          const recovered = readEditablePng(bytes,prepareLoadedProject);
+          if (!recovered) { if (mark) noSourcePictures.set(key,mark); continue; }
+          noSourcePictures.delete(key);
           figure = normalizeExamFigure(recovered); figures.set(figure.id,figure);
           if (picture.id !== figure.id) {const image = await imageFor(figure.source,figure);bridge.writeFigure(ref,image,figure.id);}
         }
@@ -671,6 +686,7 @@ export function initRhwpExamWorkspace(state, services) {
           bridge.writeFigure(picture.ref,image,independent.id); figures.set(independent.id,independent); copied++;
         } else {seenTabs.add(figure.link.tabId);seenAssets.add(figure.link.assetId);}
       }
+      { const live = new Set(bridge.documentPictures().map(picture => pictureKey(picture.ref))); for (const key of noSourcePictures.keys()) if (!live.has(key)) noSourcePictures.delete(key); }
       if (copied) {stamp++;bridge.deps.eventBus.emit('document-changed');message('복제한 그림을 독립된 5E 작업 탭으로 분리했습니다.');}
       renderFigures();
     } finally {repairing = false;}
