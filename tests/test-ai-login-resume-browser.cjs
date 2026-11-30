@@ -5,7 +5,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { chromium, webkit } = require('playwright');
-const { waitForDom, installApp, openCropLibrary, cropReferences, sendLibrary, workspaces, beginMotionSamples, stopMotionSamples } = require('./helpers/ai-login-resume-fixture.cjs');
+const { waitForDom, installApp, openCropLibrary, cropReferences, clipItems, clipboardToAi, importedTabs, beginMotionSamples, stopMotionSamples } = require('./helpers/ai-login-resume-fixture.cjs');
 const root = path.resolve(__dirname, '..');
 const evidence = path.resolve(process.env.EVIDENCE_DIR || '.omo/evidence/ai-login-resume-20261009');
 fs.mkdirSync(evidence, { recursive: true });
@@ -31,12 +31,22 @@ test.after(async () => {
   await closed;
 });
 
-function assertPreserved(actual, sent, grouping) {
-  const expected = sent.references.map(reference => ({ name: reference.name, data: reference.dataUrl, source: reference.source }));
-  assert.equal(actual.length, grouping.length, 'only the intended workspaces contain sources');
-  assert.deepEqual(actual.map(workspace => workspace.flatMap(tab => tab.attachments)), grouping.map(indices => indices.map(index => expected[index])),
-    'real cropped PNG bytes, name, provenance, group and order survive authentication');
+// 1.7.3(786814d3·88b67b99): 라이브러리 자르기 → 작업대 → AI(로그인 대기 → 이어 하기)가 자르기 → 5E 클립보드 → AI 칸 → AI 창으로 바뀌었다.
+// 클립보드 길은 AI 창을 여는 데 로그인을 묻지 않는다(main.js onAi → aiPanel.open, ai-login-handoff를 거치지 않음). 로그인은 생성을 시작할 때 AI 창이 묻는다.
+// 그래서 이 검사는 같은 뜻을 새 길에서 지킨다: 자른 그림이 바이트·이름·순서·묶음 그대로 AI 작업이 되고, 로그인 전후·취소·새로고침·저장 실패가 끼어도
+// 잃거나 두 번 들어가지 않으며, 로그인 완료나 상태 알림이 생성 요청을 보내거나 닫은 작업 창을 다시 열지 않는다.
+// 클립보드는 PDF 출처(provenance)를 AI 작업까지 넘기지 않으므로(onAi가 dataUrl·name만 넘김) 출처 비교는 뺐다.
+function assertPreserved(actual, wanted, grouping) {
+  assert.deepEqual(actual.map(tab => tab.attachments), grouping.map(indices => indices.map(index => ({ name: wanted[index].name, data: wanted[index].src }))),
+    'real cropped PNG bytes, name, group and order survive the clipboard handoff exactly once');
 }
+async function assertDistinctCrops(page, clipped, count) {
+  assert.equal(clipped.length, count);
+  const original = await page.evaluate(() => loginResumeOriginal);
+  assert.equal(clipped.every(item => item.src !== original && /^data:image\/png;base64,/.test(item.src)), true, 'the clipboard holds cropped pixels rather than the full PDF page');
+  assert.equal(new Set(clipped.map(item => item.src)).size, count, 'different crop regions carry distinguishable PNGs');
+}
+const aiOverlay = page => page.locator('.modal-overlay:not([hidden])').filter({ has: page.locator('[data-ai-tabs]') });
 
 for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]]) {
   if (process.env.LOGIN_RESUME_ENGINE && process.env.LOGIN_RESUME_ENGINE !== engineName) continue;
@@ -77,53 +87,57 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
     };
 
     await scenario('anonymous two crops resume together once', async (page, directory) => {
-      const library = await openCropLibrary(page); await cropReferences(page, library, 2);
-      await beginMotionSamples(page); await sendLibrary(page, library, { count: 2, placement: 'together' });
+      const library = await openCropLibrary(page); const clipped = await cropReferences(page, library, 2);
+      await assertDistinctCrops(page, clipped, 2);
+      await clipboardToAi(page, { count: 2, placement: 'together', start: false, overLibrary: true });
+      await beginMotionSamples(page); await page.locator('.cbs.show [data-lane="image"] [data-lane-go]').click();
+      await aiOverlay(page).first().waitFor({ state: 'visible' });
+      assert.equal(await page.locator('.web-login-dialog').isVisible(), false, 'the clipboard AI lane opens the workbench without a login gate');
+      await page.waitForTimeout(800);
+      assert.equal(await library.isVisible(), false, 'the library closes once the workbench opens (otherwise the AI window opens hidden under the library)');
+      const datas = clipped.map(item => item.src);
+      const snapshot = await importedTabs(page, datas); assertPreserved(snapshot, clipped, [[0, 1]]);
+      await waitForDom(page,() => [...document.querySelectorAll('#ai-image-panel .ai-preview-stage > img, #ai-image-panel .ai-original-pane img')].some(image => image.naturalWidth > 0));
+      await page.screenshot({ path: path.join(directory, 'prepared-workbench.png') });
+      // 작업이 들어간 뒤 로그인해도 같은 작업이 그대로 이어지고(한 번만), 로그인 완료가 생성 요청을 보내지 않는다.
+      // AI 창이 생성 전에 로그인을 물을 때 쓰는 요청(ai-panel.js 5e:web-login-request)으로 로그인 창을 연다.
+      await page.evaluate(() => window.dispatchEvent(new Event('5e:web-login-request')));
       const dialog = page.locator('.web-login-dialog'); await dialog.waitFor({ state: 'visible' });
-      assert.equal(await library.isVisible(), true, 'library stays underneath login while import is pending');
-      const sent = await page.evaluate(() => structuredClone(loginResumeSent[0]));
-      assert.equal(sent.references.length, 2); assert.deepEqual(sent.groups, [[0, 1]]);
-      const original = await page.evaluate(() => loginResumeOriginal);
-      assert.equal(sent.references.every(reference => reference.dataUrl !== original), true, 'the fixture sends cropped pixels rather than the full PDF page');
-      assert.equal(new Set(sent.references.map(reference => reference.dataUrl)).size, 2, 'two different crop regions must carry distinguishable PNGs');
       await dialog.locator('[data-login-start]').click();
       const began = Date.now(); await page.evaluate(() => loginResumeFixture.connect());
-      await page.locator('.modal-overlay:not([hidden])').filter({ has: page.locator('[data-ai-tabs]') }).first().waitFor({ state: 'visible', timeout: 2000 });
       await dialog.waitFor({ state: 'hidden', timeout: 2000 });
       assert.ok(Date.now() - began < 2000, 'no fixed three-second completion countdown');
-      await library.waitFor({ state: 'hidden' });
-      const snapshot = await workspaces(page); assertPreserved(snapshot, sent, [[0, 1]]);
-      await waitForDom(page,() => [...document.querySelectorAll('#ai-image-panel .ai-preview-stage > img')].some(image => image.naturalWidth > 0));
-      await page.screenshot({ path: path.join(directory, 'prepared-workbench.png') });
+      assert.equal(await aiOverlay(page).count() > 0, true, 'login keeps the prepared workbench open');
+      assert.deepEqual(await importedTabs(page, datas), snapshot, 'login completion neither drops nor re-imports the clipboard crops');
       await page.evaluate(() => { for (let i = 0; i < 5; i++) loginResumeFixture.duplicateStatus(); });
-      assert.deepEqual(await workspaces(page), snapshot, 'duplicate status callbacks import exactly once');
+      assert.deepEqual(await importedTabs(page, datas), snapshot, 'duplicate status callbacks import exactly once');
       const samples = await stopMotionSamples(page);
       fs.writeFileSync(path.join(directory, 'motion.json'), JSON.stringify(samples, null, 2));
       assert.ok(samples.length > 2, 'samples include visible transition frames');
-      assert.equal(samples.some(frame => !frame.library && !frame.login && !frame.ai), false, 'no bare main screen frame during library → login → AI');
+      assert.equal(samples.some(frame => !frame.library && !frame.login && !frame.ai && !frame.clip), false, 'no bare main screen frame during library → clipboard → AI → login');
       await page.locator('#ai-image-panel [data-ai-close]').click();
-      await page.locator('.modal-overlay:not([hidden])').filter({ has: page.locator('[data-ai-tabs]') }).waitFor({ state: 'hidden' });
-      assert.equal(await page.evaluate(() => document.activeElement?.id), 'canvas', 'closing restores canvas focus after the exit motion finishes');
+      await aiOverlay(page).waitFor({ state: 'hidden' });
       await page.evaluate(() => { for (let i = 0; i < 5; i++) loginResumeFixture.duplicateStatus(); });
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      assert.equal(await page.locator('.modal-overlay:not([hidden])').filter({ has: page.locator('[data-ai-tabs]') }).count(), 0, 'late status cannot reopen a manually closed workspace');
+      assert.equal(await aiOverlay(page).count(), 0, 'late status cannot reopen a manually closed workspace');
     });
 
     await scenario('cancel keeps crops and retry reuses draft', async page => {
-      const library = await openCropLibrary(page); await cropReferences(page, library, 1);
-      await sendLibrary(page, library);
-      const dialog = page.locator('.web-login-dialog'); await dialog.waitFor({ state: 'visible' });
-      const first = await page.evaluate(() => structuredClone(loginResumeSent[0]));
-      await dialog.locator('[data-login-start]').click();
-      await page.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden' });
+      const library = await openCropLibrary(page); const clipped = await cropReferences(page, library, 1);
+      // 취소 = AI 칸에 넣고 시작하지 않은 채 클립보드를 닫기.
+      await clipboardToAi(page, { count: 1, start: false, overLibrary: true });
+      await page.locator('.cbs.show [data-cbs="close"]').click();
+      await page.waitForFunction(() => !document.querySelector('.cbs')?.classList.contains('show'));
       assert.equal(await library.isVisible(), true, 'cancel returns to selected library context');
-      await library.locator('[data-unilib-ai]:not([disabled])').waitFor();
       await page.evaluate(() => loginResumeFixture.connect());
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      assert.equal(await page.locator('.modal-overlay:not([hidden])').filter({ has: page.locator('[data-ai-tabs]') }).count(), 0, 'stale authentication success cannot reveal a canceled conversion');
-      await sendLibrary(page, library); await library.waitFor({ state: 'hidden' });
-      assertPreserved(await workspaces(page), first, [[0]]);
-      assert.equal(await page.evaluate(() => loginResumeSent.length), 2, 'a new explicit retry is required to resume canceled work');
+      assert.equal(await aiOverlay(page).count(), 0, 'stale authentication success cannot reveal a canceled conversion');
+      const datas = clipped.map(item => item.src);
+      assert.deepEqual(await importedTabs(page, datas), [], 'a canceled lane imports nothing');
+      assert.deepEqual((await clipItems(page)).slice(0, 1).map(item => item.src), datas, 'the canceled crop stays in the 5E clipboard');
+      await clipboardToAi(page, { count: 1 });
+      await aiOverlay(page).first().waitFor({ state: 'visible' });
+      assertPreserved(await importedTabs(page, datas), clipped, [[0]]);
     });
 
     await scenario('R06 connected account badge opens live connection information', async (page, directory) => {
@@ -140,14 +154,17 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
     }, { connected: true });
 
     await scenario('connected transfer retains separate order', async (page, directory) => {
-      const library = await openCropLibrary(page); await cropReferences(page, library, 2);
-      await beginMotionSamples(page); await sendLibrary(page, library, { count: 2 });
-      await library.waitFor({ state: 'hidden' });
+      const library = await openCropLibrary(page); const clipped = await cropReferences(page, library, 2);
+      await assertDistinctCrops(page, clipped, 2);
+      await clipboardToAi(page, { count: 2, placement: 'separate', start: false, overLibrary: true });
+      await beginMotionSamples(page); await page.locator('.cbs.show [data-lane="image"] [data-lane-go]').click();
+      await aiOverlay(page).first().waitFor({ state: 'visible' });
       assert.equal(await page.locator('.web-login-dialog').isVisible(), false);
-      const sent = await page.evaluate(() => structuredClone(loginResumeSent[0]));
-      assertPreserved(await workspaces(page), sent, [[0], [1]]);
+      await page.waitForTimeout(800);
+      assert.equal(await library.isVisible(), false, 'the library closes once the workbench opens (otherwise the AI window opens hidden under the library)');
+      assertPreserved(await importedTabs(page, clipped.map(item => item.src)), clipped, [[0], [1]]);
       const samples = await stopMotionSamples(page); fs.writeFileSync(path.join(directory, 'motion.json'), JSON.stringify(samples, null, 2));
-      assert.equal(samples.some(frame => !frame.library && !frame.login && !frame.ai), false, 'direct transition keeps context visible until the workbench is ready');
+      assert.equal(samples.some(frame => !frame.library && !frame.login && !frame.ai && !frame.clip), false, 'direct transition keeps context visible until the workbench is ready');
     }, { connected: true });
 
     await scenario('generic account login does not open AI', async page => {
@@ -155,79 +172,64 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       const dialog = page.locator('.web-login-dialog'); await dialog.locator('[data-login-start]').click();
       await page.evaluate(() => loginResumeFixture.connect());
       await dialog.waitFor({ state: 'hidden', timeout: 2000 });
-      assert.deepEqual(await workspaces(page), []);
-      assert.equal(await page.locator('.modal-overlay:not([hidden])').filter({ has: page.locator('[data-ai-tabs]') }).count(), 0);
+      assert.deepEqual(await importedTabs(page), []);
+      assert.equal(await aiOverlay(page).count(), 0);
     });
 
     await scenario('pending cropped draft resumes after reload', async page => {
-      const library = await openCropLibrary(page); await cropReferences(page, library, 2);
-      await sendLibrary(page, library, { count: 2, placement: 'together' });
-      await page.locator('.web-login-dialog').waitFor({ state: 'visible' });
-      const sent = await page.evaluate(() => structuredClone(loginResumeSent[0]));
+      const library = await openCropLibrary(page); const clipped = await cropReferences(page, library, 2);
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await waitForDom(page,() => Boolean(window.loginResumeApp));
-      const dialog = page.locator('.web-login-dialog'); await dialog.waitFor({ state: 'visible' });
-      await dialog.locator('[data-login-start]').click(); await page.evaluate(() => loginResumeFixture.connect());
-      await dialog.waitFor({ state: 'hidden', timeout: 2000 });
-      await page.locator('.modal-overlay:not([hidden])').filter({ has: page.locator('[data-ai-tabs]') }).first().waitFor({ state: 'visible' });
-      assertPreserved(await workspaces(page), sent, [[0, 1]]);
+      await waitForDom(page,() => Boolean(window.loginResumeApp && window.fiveEClipboard));
+      assert.deepEqual((await clipItems(page)).slice(0, 2).map(item => ({ name: item.name, src: item.src })), clipped.map(item => ({ name: item.name, src: item.src })), 'the 5E clipboard keeps both crops through reload');
+      await clipboardToAi(page, { count: 2, placement: 'together' });
+      await aiOverlay(page).first().waitFor({ state: 'visible' });
+      assertPreserved(await importedTabs(page, clipped.map(item => item.src)), clipped, [[0, 1]]);
     });
 
     await scenario('reduced motion resume preserves image', async (page, directory) => {
-      const library = await openCropLibrary(page); await cropReferences(page, library);
-      await beginMotionSamples(page); await sendLibrary(page, library);
-      const dialog = page.locator('.web-login-dialog'); await dialog.waitFor({ state: 'visible' });
-      const sent = await page.evaluate(() => structuredClone(loginResumeSent[0]));
-      await dialog.locator('[data-login-start]').click(); await page.evaluate(() => loginResumeFixture.connect());
-      await dialog.waitFor({ state: 'hidden', timeout: 2000 }); await library.waitFor({ state: 'hidden' });
-      assertPreserved(await workspaces(page), sent, [[0]]);
+      const library = await openCropLibrary(page); const clipped = await cropReferences(page, library);
+      // 라이브러리를 닫고 클립보드를 여는 것은 사용자 단계다 — 클립보드 「AI 이미지로 시작」부터 AI 창까지 맨 화면이 비치지 않는지 본다.
+      await clipboardToAi(page, { count: 1, start: false });
+      await beginMotionSamples(page); await page.locator('.cbs.show [data-lane="image"] [data-lane-go]').click();
+      await aiOverlay(page).first().waitFor({ state: 'visible' });
+      assertPreserved(await importedTabs(page, clipped.map(item => item.src)), clipped, [[0]]);
       const samples = await stopMotionSamples(page); fs.writeFileSync(path.join(directory, 'motion.json'), JSON.stringify(samples, null, 2));
-      assert.equal(samples.some(frame => !frame.library && !frame.login && !frame.ai), false, 'reduced-motion path also avoids a bare main-screen flash');
+      assert.equal(samples.some(frame => !frame.library && !frame.login && !frame.ai && !frame.clip), false, 'reduced-motion path also avoids a bare main-screen flash');
       assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true);
     }, { reducedMotion: 'reduce' });
 
     await scenario('partial hidden staging failure preserves all crops', async page => {
-      const library = await openCropLibrary(page); await cropReferences(page, library, 2);
-      await page.evaluate(() => {
-        const nativePut = IDBObjectStore.prototype.put;
-        const populatedDatabases = new Set();
-        window.loginResumeStorageFault = { enabled: true, database: null, writes: 0 };
+      const library = await openCropLibrary(page); const clipped = await cropReferences(page, library, 2);
+      const datas = clipped.map(item => item.src);
+      await page.evaluate(datas => {
+        const nativePut = IDBObjectStore.prototype.put, crops = new Set(datas);
+        window.loginResumeStorageFault = { enabled: true, writes: 0, nativePut };
         IDBObjectStore.prototype.put = function (value, ...args) {
-          const name = this.transaction.db.name;
-          if (this.name === 'tasks' && value?.key === 'workspace' && value.tabs?.some(tab => tab.attachments?.length)) {
-            populatedDatabases.add(name);
-            if (populatedDatabases.size === 2 && !window.loginResumeStorageFault.database) window.loginResumeStorageFault.database = name;
-            if (window.loginResumeStorageFault.enabled && name === window.loginResumeStorageFault.database) {
-              window.loginResumeStorageFault.writes += 1;
-              throw new DOMException('Synthetic storage quota failure for the second staged crop', 'QuotaExceededError');
-            }
+          if (window.loginResumeStorageFault.enabled && this.name === 'tasks' && value?.key === 'workspace'
+            && value.tabs?.some(tab => tab.attachments?.some(item => crops.has(item.data)))) {
+            window.loginResumeStorageFault.writes += 1;
+            throw new DOMException('Synthetic storage quota failure for the staged crops', 'QuotaExceededError');
           }
           return nativePut.call(this, value, ...args);
         };
-      });
-      await sendLibrary(page, library, { count: 2 });
-      await waitForDom(page,() => [...document.querySelectorAll('[data-unilib-status]')].some(el => el.textContent.includes('AI 작업실을 열지 못했습니다')));
-      assert.ok(await page.evaluate(() => loginResumeStorageFault.writes > 0), 'the second distinct workspace checkpoint failed after the first was saved');
-      assert.equal(await library.isVisible(), true);
-      assert.equal(await page.locator('.web-login-dialog').isVisible(), false, 'authentication does not start for an incomplete preparation');
-      assert.equal(await page.locator('.modal-overlay:not([hidden])').filter({ has: page.locator('[data-ai-tabs]') }).count(), 0, 'a partially staged workbench stays hidden');
-      const first = await page.evaluate(() => structuredClone(loginResumeSent[0]));
-      await library.locator('[data-unilib-ai]:not([disabled])').waitFor();
-      await page.evaluate(() => { loginResumeStorageFault.enabled = false; });
-      await sendLibrary(page, library, { count: 2 });
-      const dialog = page.locator('.web-login-dialog'); await dialog.waitFor({ state: 'visible' });
-      const second = await page.evaluate(() => structuredClone(loginResumeSent[1]));
-      assert.deepEqual(second.references, first.references, 'both library crops remain available after a partial hidden staging failure');
-      assert.equal(await page.evaluate(() => loginResumeSent.length), 2, 'one explicit retry prepares the same two crops once');
-      await dialog.locator('[data-login-start]').click(); await page.evaluate(() => loginResumeFixture.connect());
-      await dialog.waitFor({ state: 'hidden', timeout: 2000 }); await library.waitFor({ state: 'hidden' });
-      assertPreserved(await workspaces(page), first, [[0], [1]]);
+      }, datas);
+      await clipboardToAi(page, { count: 2, placement: 'separate' });
+      await aiOverlay(page).first().waitFor({ state: 'visible' });
+      await waitForDom(page,() => window.loginResumeStorageFault.writes > 0 && [...document.querySelectorAll('#ai-image-panel .ai-msg.error')].some(n => n.textContent.includes('작업 임시저장 실패')));
+      assert.equal(await page.locator('.web-login-dialog').isVisible(), false, 'a storage failure does not start authentication');
+      assert.deepEqual((await clipItems(page)).slice(0, 2).map(item => item.src), datas, 'both library crops remain in the 5E clipboard after a failed durable write');
+      await page.evaluate(() => { loginResumeStorageFault.enabled = false; IDBObjectStore.prototype.put = loginResumeStorageFault.nativePut; });
+      await page.evaluate(() => loginResumeApp.aiPanel.checkpointForClose());
+      assertPreserved(await importedTabs(page, datas), clipped, [[0], [1]]);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForDom(page,() => Boolean(window.loginResumeApp));
+      assertPreserved(await importedTabs(page, datas), clipped, [[0], [1]]);
     });
 
     await scenario('close and reopen interrupt the same window motion', async page => {
       const library = await openCropLibrary(page); await cropReferences(page, library);
-      await sendLibrary(page, library); await library.waitFor({ state: 'hidden' });
-      const before = await workspaces(page);
+      await clipboardToAi(page, { count: 1 }); await aiOverlay(page).first().waitFor({ state: 'visible' });
+      const before = await importedTabs(page);
       const closing=waitForDom(page,() => document.querySelector('#ai-image-panel')?.dataset.modalMotionState === 'closing');
       await page.locator('#ai-image-panel [data-ai-close]').click();
       await closing;
@@ -236,7 +238,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       assert.equal(await page.locator('#ai-image-panel').isVisible(), true);
       assert.equal(await page.locator('#ai-image-panel').evaluate(el => el.inert), false);
       assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'canvas', 'an interrupted close must not run a stale canvas-focus callback');
-      assert.deepEqual(await workspaces(page), before, 'interrupting a close creates no new source or task');
+      assert.deepEqual(await importedTabs(page), before, 'interrupting a close creates no new source or task');
     }, { connected: true });
   });
 }

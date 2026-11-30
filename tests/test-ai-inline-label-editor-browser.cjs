@@ -15,6 +15,17 @@ async function toolClick(scope, sel) {
   if (await b.isVisible()) await b.click(); else await b.dispatchEvent('click');
 }
 
+// 1.7.3(cb6db328 라벨 편집기 나누기): 오른쪽 칸은 선만 남고, 한 라벨의 글자·종류·크기·서식·위치는 확대 편집기(⤢ [data-label-open-big])에서
+// 고친다. 칸들은 열린 동안만 그 창(.ai-label-big)으로 옮겨 가고 값·동작은 그대로다 — 숨은 칸의 값은 오른쪽 칸에서 그대로 읽힌다.
+function bigEditor(page,editor,ready){
+  const big=page.locator('.ai-label-big'),field=key=>big.locator(`[data-label-${key}]`);
+  return {big,field,
+    open:async()=>{await editor.locator('[data-label-open-big]').click();await big.waitFor();await big.locator('details').evaluateAll(list=>list.forEach(el=>{el.open=true;}));},
+    apply:async()=>{await big.locator('[data-big-apply]').click();await big.waitFor({state:'detached'});await ready();},
+    change:async(key,value)=>{await field(key).fill(value);await field(key).blur();await ready();},
+    select:async(key,value)=>{await field(key).selectOption(value);await ready();}};
+}
+
 const evidence=path.resolve(process.env.EVIDENCE_DIR || '_work/feedback/parts/inline-labels','inline-editor');
 fs.mkdirSync(evidence,{recursive:true});
 
@@ -236,8 +247,7 @@ test('inline labels and erasing share draft history; visible PNG and native outp
   const editor=panel.locator('[data-ai-inline-label-editor]');
   const ready=()=>page.waitForFunction(()=>{const s=document.querySelector('#ai-image-panel [data-ai-inline-label-editor]');return s&&!s.hidden&&!s.querySelector('[data-label-add]').disabled;});
   const field=key=>editor.locator(`[data-label-${key}]`);
-  const change=async(key,value)=>{await field(key).fill(value);await field(key).blur();await ready();};
-  const select=async(key,value)=>{await field(key).selectOption(value);await ready();};
+  const bigEdit=bigEditor(page,editor,ready),{change,select}=bigEdit;
   assert.equal(await panel.locator('[data-ai-insert-selected]').isEnabled(),true,'automatic QA does not prevent the user from adopting a result');
   assert.deepEqual(await panel.locator('.ai-output-actions :is([data-ai-save-selected],[data-ai-copy-selected],[data-ai-insert-selected],[data-ai-exam-send]):not([hidden])').allTextContents(),['저장','클립보드에 복사','캔버스에 삽입','exam/hwp로 보내기']);
   assert.equal(await panel.locator('.ai-generated-card [data-action="canvas-output"]').first().isVisible(),false);
@@ -246,15 +256,18 @@ test('inline labels and erasing share draft history; visible PNG and native outp
   assert.equal(await panel.locator('[data-ai-label-toggle]').getAttribute('aria-checked'),'true');
   assert.equal(await image().getAttribute('src'),original.data,'editor has the bare bitmap below editable vector labels');
   await panel.locator('.ai-label-edit-overlay [data-ai-label-id=\"source-label\"] .ai-label-edit-hit').click();
+  await bigEdit.open();
   await change('text','속도 v_A');await select('content','formula');await change('size','24');
-  await field('bold').click();await ready();
-  assert.equal(await field('bold').getAttribute('aria-pressed'),'true');
+  await bigEdit.field('bold').click();await ready();
+  assert.equal(await bigEdit.field('bold').getAttribute('aria-pressed'),'true');
+  await bigEdit.apply();
   await panel.locator('[data-ai-edit-undo]').click();await ready();
   assert.equal(await field('bold').getAttribute('aria-pressed'),'false');
   await page.keyboard.press('Meta+Shift+Z');await ready();
   assert.equal(await field('bold').getAttribute('aria-pressed'),'true');
-  await editor.locator('details').evaluate(el=>el.open=true);
+  await bigEdit.open();
   await change('x','70');await change('anchor-x','45');await select('arrow','filled-arrow');
+  await bigEdit.apply();
   const hit=panel.locator('.ai-label-edit-overlay [data-ai-label-id="source-label"] .ai-label-edit-hit');
   const h=await hit.boundingBox(),beforeX=Number(await field('x').inputValue());
   await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();await page.mouse.move(h.x+h.width/2+18,h.y+h.height/2+8,{steps:5});await page.mouse.up();await ready();
@@ -314,7 +327,20 @@ test('inline labels and erasing share draft history; visible PNG and native outp
   assert.equal(png.subarray(1,4).toString(),'PNG');
   await panel.locator('[data-ai-copy-selected]').click();
   await page.waitForFunction(()=>window.__clipboardPng.length===1);
-  assert.deepEqual(Buffer.from(await page.evaluate(()=>window.__clipboardPng[0])),png,'clipboard and PNG contain the same flattened composition');
+  // 1.7.3(786814d3): 「클립보드에 복사」는 공용 복사(js/clip-copy.js renderClipPng)로 한글·PPT에 붙일 PNG를 다시 만든다 —
+  // 흰 바탕에 그려 다시 인코딩하고 실제 크기(pHYs)를 적는다. 그래서 바이트가 아니라 「저장 PNG를 흰 바탕에 놓은 그림」과
+  // 크기·화소가 같은지 본다(같은 합성 결과라는 뜻은 그대로, 투명 영역은 아래 저장 PNG 검사가 따로 본다).
+  const copiedPng=Buffer.from(await page.evaluate(()=>window.__clipboardPng[0]));
+  assert.equal(copiedPng.subarray(1,4).toString(),'PNG');
+  const sameComposition=await page.evaluate(async({copied,saved})=>{
+    const load=data=>new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=data;});
+    const [a,b]=await Promise.all([load(copied),load(saved)]);
+    const read=(image,white)=>{const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;const g=c.getContext('2d');if(white){g.fillStyle='#ffffff';g.fillRect(0,0,c.width,c.height);}g.drawImage(image,0,0);return g.getImageData(0,0,c.width,c.height).data;};
+    if(a.naturalWidth!==b.naturalWidth||a.naturalHeight!==b.naturalHeight)return {size:[a.naturalWidth,a.naturalHeight,b.naturalWidth,b.naturalHeight]};
+    const x=read(a,false),y=read(b,true);let diff=0,max=0;for(let i=0;i<x.length;i++){const d=Math.abs(x[i]-y[i]);if(d){diff++;max=Math.max(max,d);}}
+    return {diff,max};
+  },{copied:'data:image/png;base64,'+copiedPng.toString('base64'),saved:'data:image/png;base64,'+png.toString('base64')});
+  assert.deepEqual(sameComposition,{diff:0,max:0},'clipboard and PNG contain the same flattened composition');
   const pngData='data:image/png;base64,'+png.toString('base64');
   const pixels=await page.evaluate(async({raw,output})=>{
     const load=data=>new Promise(resolve=>{const i=new Image();i.onload=()=>resolve(i);i.src=data;});
@@ -348,12 +374,13 @@ test('adding a formula label leaves the bitmap intact and survives reopening', {
   const ready=()=>page.waitForFunction(()=>{const s=document.querySelector('#ai-image-panel [data-ai-inline-label-editor]');return s&&!s.hidden&&!s.querySelector('[data-label-add]').disabled;});
   await toolClick(panel,'[data-ai-label-edit]');await ready();
   await editor.locator('[data-label-add]').dispatchEvent('click');await ready();
-  const text=editor.locator('[data-label-text]');await text.fill('F_{A}');await text.blur();await ready();
-  await editor.locator('[data-label-content]').selectOption('formula');await ready();
-  await editor.locator('[data-label-role]').selectOption('quantity');await ready();
-  await editor.locator('details').evaluate(el=>el.open=true);
-  await text.evaluate(el=>{el.focus();el.setSelectionRange(3,4);});
-  await editor.locator('[data-label-script-role]').selectOption('name');await ready();
+  const text=editor.locator('[data-label-text]'),bigEdit=bigEditor(page,editor,ready);
+  await bigEdit.open();await bigEdit.change('text','F_{A}');
+  await bigEdit.select('content','formula');
+  await bigEdit.select('role','quantity');
+  await bigEdit.field('text').evaluate(el=>{el.focus();el.setSelectionRange(3,4);});
+  await bigEdit.select('script-role','name');
+  await bigEdit.apply();
   assert.equal((await snapshot(page))[0].generated.length,1);
   await panel.locator('[data-ai-edit-save]').click();
   await page.waitForFunction(()=>document.querySelectorAll('#ai-image-panel .ai-generated-card').length===2);
@@ -415,7 +442,7 @@ for(const success of [false,true])for(const view of ['parent','child'])test(`pen
   const edit=async text=>{
     if(await panel.locator('[data-ai-label-edit]').getAttribute('aria-pressed')!=='true')await toolClick(panel,'[data-ai-label-edit]');
     await ready();await editor.locator('[data-label-add]').dispatchEvent('click');await ready();
-    await editor.locator('[data-label-text]').fill(text);await editor.locator('[data-label-text]').blur();await ready();
+    const bigEdit=bigEditor(page,editor,ready);await bigEdit.open();await bigEdit.change('text',text);await bigEdit.apply();
   };
   const version=async id=>{await panel.locator('[data-ai-version-button]').click();await panel.locator(`[data-ai-candidate-option="${id}"]`).click();};
   const task=async (id,candidateId)=>{

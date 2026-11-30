@@ -757,95 +757,149 @@ async function execute(options) {
 
 const scenarios = {};
 
+// 1.7.3(786814d3 시안 4, 88b67b99 클립보드 A안): 「자르기 → 작업대 → AI」가 「자르기 → 클립보드 → AI」로 바뀌었다.
+// 자르기 창의 「클립보드에 넣기」가 자른 그림을 5E 클립보드에 넣고, 클립보드 크게 보기 오른쪽 「AI 이미지 · AI 그래프」 칸에서
+// 함께/따로를 정해 AI 창을 연다(main.js onAi → aiPanel.open). 이 길에서는 AI 창을 여는 데 로그인을 묻지 않는다 — 로그인은
+// 생성을 시작할 때 묻는다(ai-panel.js submit의 5e:web-login-request). 그래서 QA1은 「로그인 전후로 넘긴 자른 그림이 그대로
+// 이어진다」 대신 같은 뜻을 새 길에서 지킨다: 자른 그림 두 장이 순서·바이트 그대로 클립보드를 거쳐 고른 묶음·종류로 AI 작업이 되고,
+// 취소·새로고침·저장 실패가 끼어도 잃거나 두 번 들어가지 않으며, 생성 요청은 0번, 다른 작업(rich union)은 건드리지 않는다.
+// 공용 ai-login-resume-fixture.cjs의 cropReferences·sendLibrary는 없어진 작업대 단추를 눌러 여기서는 쓰지 않는다(그 파일은
+// test-ai-login-resume-browser.cjs도 쓰므로 이 검사에서 고치지 않음). 라이브러리 여는 openCropLibrary만 그대로 쓴다.
+const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
+async function cropToClipboard(page, library, count) {
+  const image = await library.locator('[data-unilib-crop-image]').boundingBox();
+  const stage = await library.locator('[data-unilib-crop-stage]').boundingBox();
+  const visible = { left: Math.max(image.x, stage.x + 3), top: Math.max(image.y, stage.y + 3),
+    right: Math.min(image.x + image.width, stage.x + stage.width - 3), bottom: Math.min(image.y + image.height, stage.y + stage.height - 3) };
+  for (let index = 0; index < count; index++) {
+    const x = visible.left + (visible.right - visible.left) * .12;
+    const y = visible.top + (visible.bottom - visible.top) * (.08 + index * .28);
+    await page.mouse.move(x, y); await page.mouse.down();
+    await page.mouse.move(x + (visible.right - visible.left) * .65, y + (visible.bottom - visible.top) * .2, { steps: 6 });
+    await page.mouse.up();
+    await library.locator('[data-unilib-crop-save]').click();
+  }
+  await library.locator('[data-unilib-crop-drawer]:not([disabled])').click();
+  await library.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
+}
+// 5E 클립보드 항목(최근 것이 앞). 앱이 쓰는 같은 모듈 주소로 읽는다.
+const clipItems = page => page.evaluate(async version => (await import('/js/drawer.js' + version)).clipList()
+  .then(list => list.map(({ id, src, name, kind, source }) => ({ id, src, name, kind, source }))), version);
+// 클립보드를 열어(라이브러리가 떠 있으면 라이브러리 머리줄의 같은 단추) 크게 보기 → 앞의 count장 고르기 → AI 칸에 넣기 → 함께/따로 → 시작.
+async function clipboardToAi(page, { count, kind = 'image', placement = 'separate', start = true }) {
+  const strip = page.locator('.cbs.show');
+  if (!await strip.count()) {
+    const mirror = page.locator('.unified-library-overlay:not([hidden]) .unilib-global-mirror:has(.clip-hbtn-n)').last();
+    await (await mirror.isVisible().catch(() => false) ? mirror : page.locator('.app-shell-header [data-clip-hbtn]')).click();
+    await strip.waitFor();
+  }
+  if (!await page.locator('.cbs.show.big').count()) await strip.locator('[data-cbs="big"]').click();
+  await page.locator('.cbs.show.big .cbs-lanes:not([hidden])').waitFor();
+  const cards = strip.locator('.cbs-card');
+  await cards.first().click();
+  for (let i = 1; i < count; i++) await cards.nth(i).click({ modifiers: [MOD] });
+  assert.equal(await strip.locator('.cbs-card[aria-selected="true"]').count(), count);
+  const lane = strip.locator(`[data-lane="${kind}"]`);
+  await lane.locator('[data-lane-add]').click();
+  assert.equal(await lane.locator('.th span').count(), count);
+  if (count > 1) await lane.locator(`[data-lane-place="${placement}"]`).click();
+  if (start) await lane.locator('[data-lane-go]').click();
+}
+
 scenarios.QA1 = async ctx => {
   const login = require('./ai-login-resume-fixture.cjs');
   ctx.input('tests/test-ai-login-resume-browser.cjs', 'crop/login UI and failure-boundary reference, not run as combined coverage');
+  ctx.input('js/clipboard-view.js', 'actual 5E clipboard big view AI lanes (1.7.3 crop → clipboard → AI route)');
   for (const variant of ['image', 'graph', 'cancel', 'reload', 'partial']) {
     await app(ctx, `login-${variant}`, async page => {
       const rich = await richUnion(ctx, page); await closeAI(page);
       await page.evaluate(() => loginResumeFixture.connect(false));
-      const library = await login.openCropLibrary(page);
+      let library = await login.openCropLibrary(page);
       await library.locator('[data-unilib-crop-cancel]').click();
-      // Search uses the real control and is asserted before and after auth.
+      // Search uses the real control and is asserted before and after the handoff.
       const search = library.locator('input[type="search"]');
       assert.equal(await search.count(), 1, 'Real library search control missing');
       await search.fill('로그인'); await search.press('Enter');
       await library.locator('[data-unilib-adjust]').click(); await library.locator('[data-unilib-crop-load-state]').waitFor({ state: 'hidden' });
-      await login.cropReferences(page, library, 2);
-      if (variant === 'partial') await page.evaluate(() => {
-        const put = IDBObjectStore.prototype.put, populated = new Set();
-        window.__cross.partialFault = { enabled: true, writes: 0, database: null };
+      await ctx.act('actual two crops → 클립보드에 넣기', () => cropToClipboard(page, library, 2), page);
+      const clipped = (await clipItems(page)).slice(0, 2);
+      await ctx.check('two distinct ordered PNG crops reach the 5E clipboard from the library', () => {
+        assert.equal(clipped.length, 2); assert.notEqual(clipped[0].src, clipped[1].src);
+        for (const item of clipped) { assert.match(item.src, /^data:image\/png;base64,/); assert.equal(item.source, '라이브러리'); }
+        assert.match(clipped[0].name, / 1$/); assert.match(clipped[1].name, / 2$/);
+      });
+      for (let i = 0; i < clipped.length; i++) {
+        const file = path.join(ctx.directory, `login-${variant}-crop-${i}.png`);
+        fs.writeFileSync(file, pngBytes(clipped[i].src)); ctx.file(file, 'actual-library-crop');
+      }
+      const wanted = clipped.map(item => ({ name: item.name, data: item.src }));
+      const imported = async () => (await tabs(page)).filter(t => t.attachments?.some(a => wanted.some(r => a.data === r.data)));
+      const kind = variant === 'graph' ? 'graph' : 'image', placement = variant === 'image' ? 'together' : 'separate';
+      if (variant === 'cancel') {
+        await ctx.act('fill the AI lane, then close the clipboard without starting', async () => {
+          await clipboardToAi(page, { count: 2, kind, placement, start: false });
+          await page.locator('.cbs.show [data-cbs="close"]').click();
+          await page.waitForFunction(() => !document.querySelector('.cbs')?.classList.contains('show'));
+        }, page);
+        await page.evaluate(() => loginResumeFixture.connect());
+        await checkpoint(ctx, page);
+        await ctx.check('canceled handoff opens nothing, imports nothing, and keeps crops in clipboard and library', async () => {
+          assert.equal(await page.locator(panel).isVisible(), false); assert.equal(await library.isVisible(), true);
+          assert.deepEqual(await imported(), []); assert.equal(await page.evaluate(() => loginResumeFixture.calls.send), 0);
+          assert.deepEqual((await clipItems(page)).slice(0, 2).map(i => i.src), wanted.map(r => r.data));
+        });
+      }
+      if (variant === 'reload') {
+        await ctx.act('reload with crops waiting in the 5E clipboard', () => page.reload({ waitUntil: 'domcontentloaded' }), page);
+        await page.waitForFunction(() => Boolean(window.fiveEClipboard && window.__task2Manager));
+        await ctx.check('5E clipboard keeps both crops through reload', async () => assert.deepEqual((await clipItems(page)).slice(0, 2).map(i => ({ name: i.name, data: i.src })), wanted));
+      }
+      if (variant === 'partial') await page.evaluate(datas => {
+        const put = IDBObjectStore.prototype.put, crops = new Set(datas);
+        window.__cross.partialFault = { enabled: true, writes: 0 };
         IDBObjectStore.prototype.put = function (value, ...args) {
-          const fault = window.__cross.partialFault, name = this.transaction.db.name;
-          if (this.name === 'tasks' && value?.key === 'workspace' && value.tabs?.some(t => t.attachments?.length && !t.id.startsWith('cross-'))) {
-            populated.add(name); if (populated.size === 2 && !fault.database) fault.database = name;
-            if (fault.enabled && name === fault.database) { fault.writes++; throw new DOMException('Second prepared crop transaction fault', 'QuotaExceededError'); }
+          const fault = window.__cross.partialFault;
+          if (fault.enabled && this.name === 'tasks' && value?.key === 'workspace' && value.tabs?.some(t => t.attachments?.some(a => crops.has(a.data)))) {
+            fault.writes++; throw new DOMException('Prepared crop transaction fault', 'QuotaExceededError');
           }
           return put.call(this, value, ...args);
         };
         window.__cross.disposers.push(() => { IDBObjectStore.prototype.put = put; });
-      });
-      if (variant === 'partial') await arm(page, 'partial-status', () => [...document.querySelectorAll('[data-unilib-status]')].some(n => n.textContent.includes('AI 작업실을 열지 못했습니다')));
-      await ctx.act('actual saved crop assignment → login', () => login.sendLibrary(page, library,
-        { count: 2, placement: variant === 'image' ? 'together' : 'separate', conversionKind: variant === 'graph' ? 'graph' : 'image' }), page);
-      if (variant === 'partial') {
-        await arrived(page, 'partial-status');
-        await ctx.check('partial preparation failed visibly without showing login/AI', async () => {
-          assert.ok(await page.evaluate(() => __cross.partialFault.writes > 0));
-          assert.equal(await page.locator('.web-login-dialog').isVisible(), false); assert.equal(await page.locator(panel).isVisible(), false);
-        });
-        const first = await page.evaluate(() => loginResumeSent[0].references);
-        await page.evaluate(() => { __cross.partialFault.enabled = false; });
-        await login.sendLibrary(page, library, { count: 2 });
-        await page.locator('.web-login-dialog').waitFor({ state: 'visible' });
-        await ctx.check('explicit partial-save retry preserves both real crops', async () => assert.deepEqual(await page.evaluate(() => loginResumeSent[1].references), first));
-      }
-      const dialog = page.locator('.web-login-dialog'); await dialog.waitFor({ state: 'visible' });
-      const sent = await page.evaluate(() => structuredClone(loginResumeSent.at(-1)));
-      await ctx.check('two distinct ordered PNG crops carry page/region identities', () => {
-        assert.equal(sent.references.length, 2); assert.notEqual(sent.references[0].dataUrl, sent.references[1].dataUrl);
-        for (const item of sent.references) { assert.equal(item.source.documentId, 'resume-book'); assert.ok(Array.isArray(item.source.rect)); }
-      });
-      for (let i = 0; i < sent.references.length; i++) {
-        const file = path.join(ctx.directory, `login-${variant}-crop-${i}.png`);
-        fs.writeFileSync(file, Buffer.from(sent.references[i].dataUrl.split(',')[1], 'base64')); ctx.file(file, 'actual-library-crop');
-      }
-      if (variant === 'cancel') {
-        await dialog.locator('[data-login-start]').click(); await page.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden' });
-        await ctx.act('late mock auth success after cancel', () => page.evaluate(() => loginResumeFixture.connect()), page);
-        await checkpoint(ctx, page);
-        await ctx.check('canceled login stays closed and original crop library survives', async () => { assert.equal(await page.locator(panel).isVisible(), false); assert.equal(await library.isVisible(), true); });
-        await login.sendLibrary(page, library, { count: 2 });
-      } else {
-        if (variant === 'reload') {
-          await ctx.act('reload actual pending intent', () => page.reload({ waitUntil: 'domcontentloaded' }), page);
-          await dialog.waitFor({ state: 'visible' });
-        }
-        await dialog.locator('[data-login-start]').click();
-        await ctx.act('complete transport-only authentication', () => page.evaluate(() => loginResumeFixture.connect()), page);
-        await dialog.waitFor({ state: 'hidden' });
-      }
+      }, wanted.map(r => r.data));
+      await ctx.act('5E clipboard AI lane → AI window', () => clipboardToAi(page, { count: 2, kind, placement }), page);
       await page.locator(panel).waitFor({ state: 'visible' });
-      if (variant !== 'reload') await library.waitFor({ state: 'hidden' });
+      if (variant === 'partial') {
+        await page.waitForFunction(() => window.__cross.partialFault.writes > 0 && [...document.querySelectorAll('#ai-image-panel .ai-msg.error')].some(n => n.textContent.includes('작업 임시저장 실패')));
+        await ctx.check('failed durable write is reported while both crops stay in the open task and the clipboard', async () => {
+          assert.equal(await page.locator('.web-login-dialog').isVisible(), false);
+          assert.deepEqual((await clipItems(page)).slice(0, 2).map(i => i.src), wanted.map(r => r.data));
+        });
+        await page.evaluate(() => { __cross.partialFault.enabled = false; });
+      }
       await checkpoint(ctx, page);
-      const after = await tabs(page), wanted = sent.references.map(r => ({ name: r.name, data: r.dataUrl, source: r.source }));
-      const imported = after.filter(t => t.attachments?.some(a => wanted.some(r => a.data === r.data)));
-      await ctx.check('durable imports preserve exact crop bytes/provenance/order/bundle', () => {
-        const grouping = variant === 'image' ? [[0, 1]] : [[0], [1]];
-        assert.deepEqual(imported.map(t => t.attachments.map(a => ({ name: a.name, data: a.data, source: a.source }))), grouping.map(indices => indices.map(i => wanted[i])));
-        assert.ok(imported.every(t => t.conversionKind === (variant === 'graph' ? 'graph' : 'image')));
+      await ctx.check('anonymous web opens the AI window from the clipboard without a login prompt or generation', async () => {
+        assert.equal(await page.locator('.web-login-dialog').isVisible(), false);
+        assert.equal(await page.evaluate(() => loginResumeFixture.calls.send), 0);
       });
-      await unionEqual(ctx, after, rich, `${variant}: auth sharingSnapshot`);
-      await ctx.check('authentication requests zero generations and duplicate completion imports once', async () => {
+      const grouping = variant === 'image' ? [[0, 1]] : [[0], [1]];
+      const exact = async () => {
+        const after = await imported();
+        assert.deepEqual(after.map(t => t.attachments.map(a => ({ name: a.name, data: a.data }))), grouping.map(indices => indices.map(i => wanted[i])));
+        assert.ok(after.every(t => t.conversionKind === kind));
+      };
+      await ctx.check('durable imports preserve exact crop bytes/name/order/bundle/kind exactly once', exact);
+      await unionEqual(ctx, await tabs(page), rich, `${variant}: clipboard handoff sharingSnapshot`);
+      await ctx.check('handoff requests zero generations and duplicate status events import nothing more', async () => {
         assert.equal(await page.evaluate(() => loginResumeFixture.calls.send), 0);
         const before = await workspace(page); await page.evaluate(() => { for (let i = 0; i < 5; i++) loginResumeFixture.duplicateStatus(); });
         await checkpoint(ctx, page); assert.deepEqual(await workspace(page), before);
       });
-      if (variant !== 'reload') await ctx.check('nonempty library query is retained through handoff', async () => assert.equal(await search.inputValue(), '로그인'));
-      // Rich label+graph fields are checked again after a real durable reload.
+      if (variant !== 'reload') await ctx.check('nonempty library query is retained through the handoff', async () => assert.equal(await search.inputValue(), '로그인'));
+      // Rich label+graph fields and the new imports are checked again after a real durable reload.
       await ctx.act('reload imported rich workspaces', () => page.reload({ waitUntil: 'domcontentloaded' }), page);
       await page.locator('#ai-image-install-open').click();
       await unionEqual(ctx, await tabs(page), rich, `${variant}: reloaded checkpoint`);
+      await ctx.check('reloaded workspaces keep the clipboard crops exactly once', exact);
       ctx.cover({ image: 'crop-login-image', graph: 'crop-login-graph', cancel: 'cancel-late-retry', reload: 'reload-intent', partial: 'partial-save-retry' }[variant]);
     }, { anonymous: true, count: 1 });
   }
@@ -2928,22 +2982,25 @@ async function latePdf(ctx){
     const requestCount=await page.evaluate(()=>__task2.sends.length);
     const savedCrop=ui.locator('[data-unilib-crop-collection] [data-unilib-graph-crop]');
     assert.equal(await savedCrop.count(),1,'Exactly the current B original crop is available');
-    await ctx.act('select actual saved B crop and commit it to library workbench',async()=>{
+    // 1.7.3(786814d3·88b67b99): 작업대가 없어져 자른 그림은 「클립보드에 넣기」로 5E 클립보드에 들어가고, 클립보드 크게 보기
+    // 오른쪽 「AI 이미지」 칸에서 AI 작업이 된다. 클립보드 항목은 그림·이름만 가지므로(drawer.js clipAdd) AI 첨부의 문서 출처
+    // (documentId·pageNumber)는 이 길로 이어지지 않는다 — 그 단언은 뺐고, 대신 현재 B 원본 자르기의 바이트가 그대로 이어지는지
+    // (위 파란 사각 확인과 같은 PNG)와 「라이브러리」에서 왔다는 클립보드 표시를 본다.
+    await ctx.act('select actual saved B crop and put it into the 5E clipboard',async()=>{
       await savedCrop.click();assert.ok((await savedCrop.getAttribute('class')).split(/\s+/).includes('is-selected'));
-      await ui.locator('[data-unilib-crop-workbench]:not([disabled])').click();
+      await ui.locator('[data-unilib-crop-drawer]:not([disabled])').click();
       await ui.locator('[data-unilib-crop]').waitFor({state:'hidden'});
     },page);
-    await ctx.check('real workbench commit retains exact saved B crop and enables its AI route without generation',async()=>{
-      assert.equal(await ui.locator('[data-unilib-crop-tray-miniatures] img').first().getAttribute('src'),data);
-      assert.equal(await ui.locator('[data-unilib-ai]').isEnabled(),true);
+    await ctx.check('real clipboard commit retains exact saved B crop without generation',async()=>{
+      const front=(await clipItems(page))[0];assert.equal(front.src,data);assert.equal(front.source,'라이브러리');
       assert.equal(await page.evaluate(()=>__task2.sends.length),requestCount);
       assert.deepEqual(await fullState(page),drawing);
     });
-    await arm(page,'current-original-crop-staged',async data=>(await __task2Manager.sharingSnapshot()).workspaces.some(w=>w.tabs.some(t=>t.attachments.some(a=>a.data===data))),data);
-    await require('./ai-login-resume-fixture.cjs').sendLibrary(page,ui,{count:1,placement:'separate',conversionKind:'image'});await arrived(page,'current-original-crop-staged');
-    await ctx.check('actual library assignment stages current original-resolution crop with correct document provenance and zero generation',async()=>{
+    await ctx.act('5E clipboard AI 이미지 lane → AI window',()=>clipboardToAi(page,{count:1,kind:'image'}),page);
+    await page.waitForFunction(async data=>(await __task2Manager.sharingSnapshot()).workspaces.some(w=>w.tabs.some(t=>t.attachments.some(a=>a.data===data))),data,{timeout:30000});
+    await ctx.check('actual clipboard AI lane stages current original-resolution crop with zero generation',async()=>{
       const snapshot=await workspace(page),attachment=snapshot.workspaces.flatMap(w=>w.tabs).flatMap(t=>t.attachments).find(a=>a.data===data);assert.ok(attachment);
-      assert.equal(attachment.source.documentId,documentIds[1]);assert.equal(attachment.source.pageNumber,1);assert.equal(await page.evaluate(()=>__task2.sends.length),requestCount);assert.deepEqual(await objects(page),drawing.objects);
+      assert.equal(await page.evaluate(()=>__task2.sends.length),requestCount);assert.deepEqual(await objects(page),drawing.objects);
     });await unionEqual(ctx,await tabs(page),rich,'late PDF actual unrelated rich union');
     ctx.write('QA7-distinct-pdf-reader.json',{before,requests,syntheticDistinctOriginals:true,historicalQualityClaim:false,holdKind:'actual completed resolver delivery outside serial PDF runtime lock',held:await page.evaluate(()=>__cross.pdfCompletionGate.receipt)});ctx.cover('pdf-late-two-page-preservation');
   },{setupRoutes:async page=>{

@@ -59,41 +59,51 @@ async function transferCurrentLibraryReference(page, panel, mode, errors) {
   await page.locator('[data-unilib-crop-draft-review]').waitFor({ state: 'hidden' });
   traceLibrary('current-crop-saved');
   await page.screenshot({ path: path.join(evidenceDir, `${page.context().browser().browserType().name()}-${mode}-library-crop.png`), fullPage: true });
-  await page.locator('[data-unilib-crop-workbench]:not([disabled])').click();
-  traceLibrary('current-crop-added-to-workbench');
-  await page.locator('[data-unilib-ai]:not([disabled])').click();
-  let destination;
+  // 1.7.3(786814d3·88b67b99): 작업대(크롭 모음 → 작업 나누기 창)가 없어졌다. 자른 그림은 「클립보드에 넣기」로 5E 클립보드에 들어가고,
+  // AI로는 클립보드에서 보낸다 — Pro: 머리줄 클립보드 → 크게 보기 → 오른쪽 「AI 이미지」 칸 → 시작 / Lite(AI 창 위에서 연 라이브러리): AI 창 머리줄 클립보드 → 「AI 작업에 넣기」.
+  await page.locator('[data-unilib-crop-drawer]:not([disabled])').click();
+  await page.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
+  traceLibrary('current-crop-added-to-clipboard');
+  await page.locator('[data-unilib-close]').click();
+  await page.locator('[data-unilib-close]').waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => !document.querySelector('.unified-library-overlay:not([hidden])'));
+  const clip = page.locator('.cbs.show');
+  const card = clip.locator('.cbs-card').first();
+  let transferPath;
   try {
-    destination = await page.waitForFunction(() => {
-      const assignment = document.querySelector('.workbench-assignment [data-action="continue"]');
-      if (assignment?.getClientRects().length) return 'assignment';
-      const reference = document.querySelector('#ai-image-panel:not([hidden]) [data-ai-reference-id]');
-      if (reference) return 'consumer';
-      const status = document.querySelector('[data-unilib-status]');
-      if (status?.classList.contains('is-error')) throw new Error('Library transfer failed: ' + status.textContent);
-      return false;
-    });
+    if (mode === 'lite') {
+      transferPath = 'clipboard-put';
+      await page.locator('#ai-image-panel [data-clip-hbtn]').click();
+      await card.waitFor({ state: 'visible' });
+      await card.hover();
+      const put = card.locator('[data-cbs-put]');
+      assert.equal((await put.textContent()).replace('↩', '').trim(), 'AI 작업에 넣기', 'the clipboard opened over the AI window puts into the AI task');
+      await put.click();
+    } else {
+      transferPath = 'clipboard-lane';
+      await page.locator('.app-shell-header [data-clip-hbtn]').click();
+      await clip.locator('[data-cbs="big"]').click();
+      await page.locator('.cbs.show.big').waitFor();
+      await card.click();
+      const lane = clip.locator('[data-lane="image"]');
+      await lane.locator('[data-lane-add]:not([disabled])').click();
+      await lane.locator('[data-lane-go]').click();
+      await page.locator('#ai-image-panel').waitFor({ state: 'visible' });
+    }
+    await panel.locator('[data-ai-reference-id]').first().waitFor({ state: 'attached', timeout: 15_000 });
   } finally {
-    fs.writeFileSync(path.join(evidenceDir, `${page.context().browser().browserType().name()}-${mode}-pre-transfer-diagnostic.json`), JSON.stringify({ errors,
+    fs.writeFileSync(path.join(evidenceDir, `${page.context().browser().browserType().name()}-${mode}-pre-transfer-diagnostic.json`), JSON.stringify({ errors, transferPath,
       ...(await page.evaluate(() => ({
         library: window.__smokeLibrarySnapshot?.() || null,
         status: document.querySelector('[data-unilib-status]')?.textContent,
-        statusClass: document.querySelector('[data-unilib-status]')?.className,
-        assignments: [...document.querySelectorAll('.workbench-assignment')].map(node => ({text:node.innerText,visible:!!node.getClientRects().length})),
+        clipboard: document.querySelector('.cbs')?.className,
+        clipboardCards: document.querySelectorAll('.cbs .cbs-card').length,
         panels: [...document.querySelectorAll('#ai-image-panel,[id^="ai-workspace-"]')].map(node => ({id:node.id,hidden:node.hidden,referenceCount:node.querySelectorAll('[data-ai-reference-id]').length})),
       }))),
     }, null, 2));
   }
-  const transferPath = await destination.jsonValue(); await destination.dispose();
-  assert.ok(['assignment', 'consumer'].includes(transferPath), 'The current library uses either explicit assignment or its existing one-reference consumer');
-  // 배정 창의 「계속」은 두 단계다: 처음은 분류 안 된 그림을 이미지 작업대에 배치만 하고(단추가 「작업대 열기」로 바뀜), 다음에 작업대를 연다
-  // (workbench-assignment.js — 작업대 열기는 따로 하는 동작). 창이 닫힐 때까지 누른다.
-  if (transferPath === 'assignment') {
-    const proceed = page.locator('.workbench-assignment [data-action="continue"]');
-    for (let i = 0; i < 3 && await proceed.isVisible().catch(() => false); i++) { await proceed.click(); await page.waitForTimeout(250); }
-  }
+  if (await clip.count()) { await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('.cbs.show')); }
   const referenceDiagnostic = await page.evaluate(() => ({
-    transferPath: document.querySelector('.workbench-assignment') ? 'assignment' : 'consumer',
     panels: [...document.querySelectorAll('#ai-image-panel,[id^="ai-workspace-"]')].map(node => ({id:node.id,hidden:node.hidden,workflow:node.dataset.aiWorkflow})),
     references: [...document.querySelectorAll('[data-ai-reference-id]')].map(node => ({id:node.dataset.aiReferenceId,html:node.outerHTML.slice(0,2400),visible:Boolean(node.getClientRects().length),style:getComputedStyle(node).display})),
     status: document.querySelector('[data-unilib-status]')?.textContent,

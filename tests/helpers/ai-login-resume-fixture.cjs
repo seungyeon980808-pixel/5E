@@ -1,4 +1,4 @@
-const { classifyAll } = require('./workbench-assignment.cjs');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../..');
@@ -110,7 +110,12 @@ async function openCropLibrary(page) {
   return library;
 }
 
+// 1.7.3(786814d3 시안 4, 88b67b99 클립보드 A안): 「자르기 → 작업대 → AI」가 「자르기 → 클립보드 → AI」로 바뀌었다.
+// 자르기 창의 「클립보드에 넣기」가 자른 그림을 5E 클립보드에 넣고, 클립보드 크게 보기 오른쪽 「AI 이미지 · AI 그래프」 칸에서
+// 함께/따로를 정해 시작하면 AI 창이 열린다(main.js onAi → aiPanel.open). 이 길은 AI 창을 여는 데 로그인을 묻지 않는다.
+const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 async function cropReferences(page, library, count = 1) {
+  const before = (await clipItems(page)).length;
   const image = await library.locator('[data-unilib-crop-image]').boundingBox();
   const stage = await library.locator('[data-unilib-crop-stage]').boundingBox();
   const visible = { left: Math.max(image.x, stage.x + 3), top: Math.max(image.y, stage.y + 3),
@@ -123,26 +128,56 @@ async function cropReferences(page, library, count = 1) {
     await page.mouse.up();
     await library.locator('[data-unilib-crop-save]').click();
   }
-  await library.locator('[data-unilib-crop-workbench]').click();
+  await library.locator('[data-unilib-crop-drawer]:not([disabled])').click();
   await library.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
+  let items = await clipItems(page);
+  for (let i = 0; i < 50 && items.length < before + count; i++) { await page.waitForTimeout(100); items = await clipItems(page); }
+  assert.equal(items.length, before + count, 'every crop reaches the 5E clipboard');
+  return items.slice(0, count);
 }
 
-async function sendLibrary(page, library, { count = 1, placement = 'separate', conversionKind = 'image' } = {}) {
-  await library.locator('[data-unilib-ai]').click();
-  {
-    const assignment = library.locator('.workbench-assignment-overlay');
-    await classifyAll(assignment, conversionKind, placement);
-    await assignment.locator('[data-action="continue"]').click();
+// 5E 클립보드 항목(앞이 크게 보기의 첫 카드). 앱이 쓰는 같은 모듈 주소로 읽는다.
+async function clipItems(page) {
+  return page.evaluate(async () => (await import('/js/drawer.js?v=1.7.0-four-session-integration')).clipList()
+    .then(list => list.map(({ id, src, name, source }) => ({ id, src, name, source }))));
+}
+
+// 클립보드를 열어(라이브러리가 떠 있으면 라이브러리 머리줄의 같은 단추) 크게 보기 → 앞의 count장 고르기 → AI 칸에 넣기 → 함께/따로 → 시작.
+// overLibrary=false면 먼저 라이브러리를 닫고 머리줄 클립보드로 연다. 라이브러리 위에서 AI 칸을 시작하면 AI 창이 라이브러리 아래에 열리는
+// 결함(1.7.3, 라이브러리가 닫히지 않음)이 있어, 그 결함을 보는 시나리오만 overLibrary=true로 라이브러리 위에서 시작한다.
+async function clipboardToAi(page, { count = 1, kind = 'image', placement = 'separate', start = true, overLibrary = false } = {}) {
+  const strip = page.locator('.cbs.show');
+  const library = page.locator('.unified-library-overlay:not([hidden])');
+  if (!overLibrary && !await strip.count() && await library.count()) {
+    await library.last().locator('[data-unilib-close]').click();
+    await page.waitForFunction(() => !document.querySelector('.unified-library-overlay:not([hidden])'));
   }
+  if (!await strip.count()) {
+    const mirror = page.locator('.unified-library-overlay:not([hidden]) .unilib-global-mirror:has(.clip-hbtn-n)').last();
+    await (await mirror.isVisible().catch(() => false) ? mirror : page.locator('.app-shell-header [data-clip-hbtn]')).click();
+    await strip.waitFor();
+  }
+  if (!await page.locator('.cbs.show.big').count()) await strip.locator('[data-cbs="big"]').click();
+  await page.locator('.cbs.show.big .cbs-lanes:not([hidden])').waitFor();
+  const cards = strip.locator('.cbs-card');
+  await cards.first().click();
+  for (let i = 1; i < count; i++) await cards.nth(i).click({ modifiers: [MOD] });
+  assert.equal(await strip.locator('.cbs-card[aria-selected="true"]').count(), count);
+  const lane = strip.locator(`[data-lane="${kind}"]`);
+  await lane.locator('[data-lane-add]').click();
+  assert.equal(await lane.locator('.th span').count(), count);
+  if (count > 1) await lane.locator(`[data-lane-place="${placement}"]`).click();
+  if (start) await lane.locator('[data-lane-go]').click();
 }
 
-async function workspaces(page) {
-  return page.evaluate(async () => {
+// 클립보드 그림이 들어간 AI 작업(탭)들. 클립보드 길은 한 작업 공간 안에 「함께」면 탭 하나, 「따로」면 탭 여러 개를 만든다.
+async function importedTabs(page, datas) {
+  return page.evaluate(async datas => {
     const snapshot = await window.loginResumeApp.aiPanel.sharingSnapshot();
-    return snapshot.workspaces.map(workspace => workspace.tabs.filter(tab => tab.attachments?.length)
-      .map(tab => ({ title: tab.title, attachments: tab.attachments.map(item => ({ name: item.name, data: item.data, source: item.source })) })))
-      .filter(workspace => workspace.length);
-  });
+    return snapshot.workspaces.flatMap(workspace => workspace.tabs)
+      .filter(tab => tab.attachments?.some(item => !datas || datas.includes(item.data)))
+      .map(tab => ({ kind: tab.conversionKind, attachments: tab.attachments.map(item => ({ name: item.name, data: item.data })) }));
+  }, datas || null);
 }
 
 async function beginMotionSamples(page) {
@@ -156,7 +191,7 @@ async function beginMotionSamples(page) {
           && Number(style.opacity) > .01 && box.width > 0 && box.height > 0;
       });
       samples.push({ time: performance.now(), library: shown('.unified-library-overlay'),
-        login: shown('.web-login-dialog[open]'), ai: shown('.modal-overlay:has([data-ai-tabs])') });
+        login: shown('.web-login-dialog[open]'), ai: shown('.modal-overlay:has([data-ai-tabs])'), clip: shown('.cbs.show') });
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
@@ -167,4 +202,4 @@ async function stopMotionSamples(page) {
   return page.evaluate(() => { window.loginResumeMotion.active = false; return window.loginResumeMotion.samples; });
 }
 
-module.exports = { waitForDom, installApp, openCropLibrary, cropReferences, sendLibrary, workspaces, beginMotionSamples, stopMotionSamples };
+module.exports = { waitForDom, installApp, openCropLibrary, cropReferences, clipItems, clipboardToAi, importedTabs, beginMotionSamples, stopMotionSamples };

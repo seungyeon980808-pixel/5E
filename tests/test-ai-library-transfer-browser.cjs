@@ -136,28 +136,51 @@ async function liveHandoffLibrary(t, engine) {
   return {page, ui};
 }
 
-for (const engine of ['chromium', 'webkit']) test(`${engine}: prepared library handoff slides into the real AI workbench and survives reopening`, async t => {
+// 1.7.3 A안(88b67b99): 5E_image에서 연 라이브러리의 「AI 이미지/그래프」는 AI 창을 바로 열지 않는다.
+// 지금 보는 그림을 5E 클립보드에 넣고 크게 보기를 그 그림을 고른 채 연다 → 오른쪽 「AI 이미지」 칸에 넣고 시작하면 진짜 AI 작업대로 간다.
+// 그래서 이 길에는 라이브러리 → AI 창 옆으로 미는 모션이 없다(라이브러리는 그냥 닫히고 클립보드가 열린다).
+// 옆으로 미는 모션(library-ai-motion.js)은 AI 창에서 연 라이브러리·5E_hwp에서 연 라이브러리에서만 쓰이므로, 아래에서 close({aiHandoff}) 약속만 따로 본다.
+async function handLibraryPictureToAi(page, ui) {
+  await ui.locator('[data-unilib-ai]').click();
+  await ui.waitFor({state:'hidden'});
+  const clip = page.locator('.cbs.show.big');
+  // 라이브러리가 닫히는 모션이 끝난 뒤에도 크게 보기가 열려 있어야 사용자가 AI 칸을 고를 수 있다.
+  await page.waitForFunction(() => !document.querySelector('.unified-library-overlay:not([hidden])'));
+  await page.waitForTimeout(900);
+  assert.equal(await clip.isVisible(), true, 'the clipboard big view stays open after the library close motion ends (clipboard context watch must not treat the closing library as the opener)');
+  await page.waitForFunction(() => document.querySelectorAll('.cbs.show.big .cbs-card[aria-selected="true"]').length === 1);
+  assert.equal(await page.locator('#ai-image-panel').isVisible(), false, 'the library picture waits in the clipboard until a lane is chosen');
+  assert.equal(await page.evaluate(() => window.__fixtureProviderCalls.length), 0);
+  const lane = clip.locator('[data-lane="image"]');
+  await lane.locator('[data-lane-add]:not([disabled])').click();
+  await lane.locator('.th span').first().waitFor();
+  assert.equal(await lane.locator('.th span').count(), 1);
+  await lane.locator('[data-lane-go]').click();
+  await page.locator('#ai-image-panel').waitFor({state:'visible'});
+  await page.waitForFunction(async () => (await window.__manager.sharingSnapshot()).workspaces.some(w => w.tabs.some(t => t.attachments.length === 1)));
+}
+const attachedLibraryPictures = page => page.evaluate(async () => (await window.__manager.sharingSnapshot()).workspaces.flatMap(w => w.tabs).filter(t => t.attachments.length).map(t => t.attachments.length));
+
+for (const engine of ['chromium', 'webkit']) test(`${engine}: library picture goes through the clipboard AI lane into the real AI workbench and the handoff motion still releases on reopen`, async t => {
   const {page, ui} = await liveHandoffLibrary(t, engine);
   await page.emulateMedia({reducedMotion:'no-preference'});
-  await ui.locator('[data-unilib-ai]').click();
+  await handLibraryPictureToAi(page, ui);
+  assert.equal(await page.evaluate(() => window.__lateral.length), 0, 'the clipboard route has no library → AI lateral slide');
+  assert.equal(await page.locator('[data-library-ai-handoff]').count(), 0);
+  assert.deepEqual(await attachedLibraryPictures(page), [1]);
+  assert.equal(await page.evaluate(() => window.__fixtureProviderCalls.length), 0);
+  assert.equal(await page.locator('.modal-ai').first().evaluate(el => el.style.translate), '');
+
+  // close({aiHandoff}) still slides library → AI where it is used; reversing the source close must release both translate effects immediately.
+  await page.evaluate(async () => {
+    await window.__liveLibrary.open();
+    window.__liveLibrary.close({restoreFocus:false,aiHandoff:true});
+  });
   await page.waitForFunction(() => window.__lateral.length === 2);
   const opening = await page.evaluate(() => window.__lateral.map(({frames, source, libraryVisible, targetVisible, targetReady}) => ({frames, source, libraryVisible, targetVisible, targetReady})));
   assert.deepEqual(opening.map(item => item.source), [true, false]);
   assert.ok(opening.every(item => item.libraryVisible && item.targetVisible && item.targetReady), 'no blank destination or competing pop entrance');
-  await ui.waitFor({state:'hidden'});
-  assert.equal(await page.locator('#ai-image-panel').isVisible(), true);
-  assert.equal(await page.locator('[data-library-ai-handoff]').count(), 0);
-  assert.deepEqual(await page.evaluate(() => window.__lateral.map(({animation}) => animation.playState)), ['idle','idle']);
-  assert.equal(await page.evaluate(async () => (await window.__manager.sharingSnapshot()).workspaces[0].tabs[0].attachments.length), 1);
-  assert.equal(await page.evaluate(() => window.__fixtureProviderCalls.length), 0);
-  assert.equal(await page.locator('.modal-ai').first().evaluate(el => el.style.translate), '');
-
-  // Reversing the source close must release both translate effects immediately.
-  await page.evaluate(async () => {
-    await window.__liveLibrary.open();
-    window.__liveLibrary.close({restoreFocus:false,aiHandoff:true});
-    window.__liveLibrary.open();
-  });
+  await page.evaluate(() => window.__liveLibrary.open());
   await page.waitForFunction(() => window.__liveLibrary.element.dataset.modalMotionState === 'open');
   assert.equal(await ui.isVisible(), true);
   assert.equal(await page.locator('[data-library-ai-handoff]').count(), 0);
@@ -170,12 +193,11 @@ for (const engine of ['chromium', 'webkit']) test(`${engine}: prepared library h
 
 for (const engine of ['chromium', 'webkit']) test(`${engine}: reduced motion library handoff keeps the real workbench stationary`, async t => {
   const {page, ui} = await liveHandoffLibrary(t, engine);
-  await ui.locator('[data-unilib-ai]').click();
-  await ui.waitFor({state:'hidden'});
+  await handLibraryPictureToAi(page, ui);
   assert.equal(await page.locator('#ai-image-panel').isVisible(), true);
   assert.equal(await page.evaluate(() => window.__lateral.length), 0);
   assert.equal(await page.locator('[data-library-ai-handoff]').count(), 0);
-  assert.equal(await page.evaluate(async () => (await window.__manager.sharingSnapshot()).workspaces[0].tabs[0].attachments.length), 1);
+  assert.deepEqual(await attachedLibraryPictures(page), [1]);
 });
 test('initial empty workspace is reused for a single reference and persists without a blank neighbor', async t => {
   const page = await manager(t);
