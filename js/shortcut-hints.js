@@ -34,7 +34,7 @@ export function shortcutLabel(raw, mac = isMac()) {
     .replace(/^Enter$/i, '↩').replace(/\+(?=\S)/g, '');
 }
 export function shortcutFromTitle(title) { const m = String(title || '').match(KEY_RE); return m ? m[1] : ''; }
-const SCOPE = '#tool-list .tool-btn[title], .app-shell-header button[title]';
+const SCOPE = '#tool-list .tool-btn[title], .app-shell-header button[title], .image-workflow-hub button[title], #clipboard-open[title]';
 function decorate(doc) {
   for (const button of doc.querySelectorAll(SCOPE)) {
     if (button.querySelector('.ui-kbd-hint')) continue;

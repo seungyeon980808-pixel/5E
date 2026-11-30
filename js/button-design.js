@@ -61,12 +61,17 @@ export function initButtonDesign(doc = document) {
     const FEATURES = { o: ['object-window-open', 'object'], l: ['exam-library-open', 'library'], g: ['graph-tool-open', 'graph'], i: ['ai-image-install-open', 'image'] };
     for (const [id, name] of Object.values(FEATURES)) doc.getElementById(id)?.setAttribute('data-bottom-feature', name);
     doc.addEventListener('keydown', event => {
-      if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || event.altKey || event.isComposing) return;
+      if (event.isComposing) return;
+      // 1.7.3(사용자 11-30): ⌥ + 글자(키 두 개). 맥에서 ⌥ 글자는 특수 문자를 치므로 글자 대신 키 자리(code)로 보고, 글 칸 안에서는 받지 않는다.
+      const alt = event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey;
+      const old = (event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey;
+      if (!alt && !old) return;
+      if (alt && event.target?.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable=""], .text-editor-overlay')) return;
       const letter = /^Key[A-Z]$/.test(event.code || '') ? event.code.slice(3).toLowerCase() : event.key?.toLowerCase();
       const feature = FEATURES[letter];
       if (!feature) return;
       const ai = doc.getElementById('ai-image-panel');
-      if (letter === 'l' && ai && !ai.hidden) return;
+      if (ai && !ai.hidden && (alt || letter === 'l')) return;// AI 창이 열려 있으면 그 창이 받는다
       const target = doc.getElementById(feature[0]);
       if (!target || target.disabled || target.offsetParent === null) return;
       event.preventDefault(); target.click();

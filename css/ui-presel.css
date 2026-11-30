@@ -95,6 +95,9 @@
 .ui-tool-name .ui-tool-key { display: inline-block; margin-left: 3px; font: 600 10px/1 "IBM Plex Sans KR", sans-serif; color: #c9d6e8;
   border: 1px solid #3d5a80; border-radius: 3px; padding: 1px 3px; background: rgb(31 42 58 / .9); }
 :root[data-theme="light"] .ui-kbd-auto, :root[data-theme="light"] .ui-tool-name .ui-tool-key { color: #1d2b40; background: #eef2f8; border-color: #8fa6c6; }
-/* 늘 보이기에서 머리줄 단추는 키를 아이콘 옆에 둔다(아이콘을 가리지 않게 단추가 넓어짐, 시안 7). */
-:root[data-shortcuts-always]:not([data-mode="lite"]) .app-shell-header button:has(> .ui-kbd-auto) { width: auto !important; min-width: 32px; padding: 0 7px 0 5px !important; display: inline-flex !important; align-items: center; gap: 4px; }
-:root[data-shortcuts-always]:not([data-mode="lite"]) .app-shell-header button > .ui-kbd-auto { position: static; display: inline-block; }
+/* 늘 보이기에서 머리줄 단추는 키를 아이콘 아래에 둔다(왼쪽 도구와 같은 꼴) — 단추 폭이 그대로라 옆 단추와 겹치지 않는다(11-30 사용자: 「⇧1」이 클립보드 단추와 겹침). */
+:root[data-shortcuts-always]:not([data-mode="lite"]) .app-shell-header button:has(> .ui-kbd-auto) { height: 44px !important; min-height: 44px !important; flex-direction: column !important; justify-content: center; gap: 2px; padding-top: 2px !important; padding-bottom: 2px !important; }
+:root[data-shortcuts-always]:not([data-mode="lite"]) .app-shell-header button > .ui-kbd-auto { position: static; display: block; font-size: 8.5px; padding: 1px 3px; line-height: 1; }
+/* 아래 줄 네 기능·「클립보드」 줄: 글자가 있는 단추라 키 표를 이름 옆에 붙인다(덮지 않게). */
+:is(.image-workflow-hub button, #clipboard-open) > .ui-kbd-auto { position: static; margin-left: 6px; align-self: center; }
+:root[data-show-shortcuts] :is(.image-workflow-hub button, #clipboard-open) > .ui-kbd-auto { display: inline-block; }

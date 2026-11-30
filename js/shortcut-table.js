@@ -9,9 +9,9 @@ export const IMAGE_SHORTCUTS = [
   ['[data-tool="RECT"]', 'S'], ['[data-tool="L"]', 'L'], ['[data-tool="P"]', 'P'], ['[data-tool="C"]', 'C'],
   ['[data-tool="F"]', 'D'], ['[data-tool="T"]', 'T'], ['[data-tool="CUT"]', 'E'], ['[data-tool="DELAYED_CUT"]', 'Mod+E'],
   ['[data-tool="ERASE"]', 'Shift+E'],
-  // 11-11: 아래 줄 네 기능(오브젝트·라이브러리·AI 그래프·AI 이미지) — ⇧⌘ + 첫 글자
-  ['[data-bottom-feature="object"]', 'Mod+Shift+O'], ['[data-bottom-feature="library"]', 'Mod+Shift+L'],
-  ['[data-bottom-feature="graph"]', 'Mod+Shift+G'], ['[data-bottom-feature="image"]', 'Mod+Shift+I'],
+  // 1.7.3(사용자 11-30): 아래 줄 네 기능 — 키 두 개로 ⌥ + 첫 글자(옛 ⇧⌘ + 첫 글자도 그대로 된다)
+  ['[data-bottom-feature="object"]', 'Alt+O'], ['[data-bottom-feature="library"]', 'Alt+L'],
+  ['[data-bottom-feature="graph"]', 'Alt+G'], ['[data-bottom-feature="image"]', 'Alt+I'],
   ['[data-symbol="node"]', 'N'], ['[data-symbol="labeler"]', 'Shift+T'], ['[data-symbol="anglearc"]', 'A'], ['[data-symbol="rightangle"]', 'Shift+A'],
   ['[data-graph-entry="direct"]', 'F'],
   ['#center-view-btn', 'Mod+Space'], ['#fullscreen-toggle', 'Alt+Enter'],
