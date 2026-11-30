@@ -1,5 +1,8 @@
 #rhwp-exam-workspace { position:fixed; inset:0; z-index:800; display:flex; flex-direction:column; background:var(--bg-panel); color:var(--text-primary); font:13px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif; }
 #rhwp-exam-workspace[hidden], #exam-edit-bar[hidden] { display:none; }
+/* 1.7.3 시안 22-1(사용자 12-01 승인): 윈도우 설치판은 맨 위 30px 띠 오른쪽에 운영체제 창 단추(─ ☐ ✕)가 그려진다.
+   5E_hwp가 창 전체(inset:0)를 덮어 맨 윗줄의 구조 잠금·버그 신고·닫기 ×가 창 단추 밑에 깔렸다 — 띠 아래로 내린다(AI 창 11-22와 같은 방법). 맥은 그대로. */
+.desktop-shell:not(.platform-darwin):not(.is-native-fullscreen) #rhwp-exam-workspace { top:30px; }
 #rhwp-exam-workspace button, #exam-edit-bar button { font:inherit; color:inherit; background:var(--bg-panel); border:1px solid var(--border); border-radius:6px; padding:7px 11px; cursor:pointer; white-space:nowrap; }
 #rhwp-exam-workspace button:hover, #exam-edit-bar button:hover { background:var(--bg-app); }
 #rhwp-exam-workspace button:disabled, #exam-edit-bar button:disabled { opacity:.45; cursor:default; }
