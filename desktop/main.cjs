@@ -475,6 +475,14 @@ const RPC_CHECK_TIMEOUT_MS = 1_500;
 const localImages = createLocalImageAccess();
 // 11-10: 직접 호출 전송 방식. FIVE_E_IMAGE_TRANSPORT=agent 이면 예전 에이전트 경로만 쓴다.
 // 11-10: 직접 호출 한 번은 100초 안에 끝내고(렌더러 생성 시도 240초 안에 체인이 끝나도록), 재시도는 1번만 한다.
+// 1.7.3(11-30): 그 컴퓨터의 Codex 모델 목록에 없는 모델은 같은 계열의 있는 모델로 바꿔 보낸다(desktop/model-fallback.cjs).
+const { catalogIds, modelForCatalog } = require("./model-fallback.cjs");
+let codexModelIds = [];
+function modelForThisCodex(model, scope) {
+  const r = modelForCatalog(model, codexModelIds);
+  if (r.from) appendAiTurnLog({ event: "model-fallback", scope: scope || null, from: r.from, to: r.model });
+  return r.model;
+}
 const directImageClient = createDirectImageClient({ log: entry => appendAiTurnLog(entry), timeoutMs: 100_000, retries: 1, refreshAuth: refreshCodexAuth });
 // PATHFIX(11-20): 직접 호출은 auth.json 토큰을 읽기만 한다. codex가 한 번도 안 뜨면(Finder 실행 PATH 문제) 토큰이 만료돼
 // 그림 생성까지 401로 조용히 막혔다 → 401이면 Codex를 띄워 토큰을 새로 받게 하고 한 번 더 보낸다.
@@ -503,7 +511,7 @@ function inlineImageBytes(data) {
 function startDirectImageTurn(payload, owner, startedAt) {
   if (!directImageEnabled()) return null;
   const attachments = (Array.isArray(payload.attachments) ? payload.attachments : []).map(attachment => attachment?.data);
-  const model = typeof payload.model === "string" && payload.model ? payload.model : DIRECT_IMAGE_DEFAULT_MODEL;
+  const model = modelForThisCodex(typeof payload.model === "string" && payload.model ? payload.model : DIRECT_IMAGE_DEFAULT_MODEL, owner.scope);
   try {
     directImageClient.precheck({ model, text: payload.text, attachments, image: true });
   } catch (error) {
@@ -571,7 +579,7 @@ handleTrustedIpc("codex:read-image-text", (_event, payload = {}) => {
   if (!Array.isArray(attachments) || attachments.length > 16) throw new Error("참고 이미지 수가 너무 많습니다.");
   for (const attachment of attachments) inlineImageBytes(attachment);
   return directImageClient.readText({
-    model: typeof model === "string" && model ? model : DIRECT_IMAGE_DEFAULT_MODEL,
+    model: modelForThisCodex(typeof model === "string" && model ? model : DIRECT_IMAGE_DEFAULT_MODEL, "read-image-text"),
     text,
     attachments,
   }).then(result => ({ text: result.text }));
@@ -1158,7 +1166,9 @@ async function runLogout() {
 }
 async function listModels() {
   await requireServer();
-  return rpc("model/list", { limit: 100, includeHidden: false });
+  const result = await rpc("model/list", { limit: 100, includeHidden: false });
+  codexModelIds = catalogIds(result);
+  return result;
 }
 async function accountOverview() {
   await requireServer();
@@ -1265,11 +1275,13 @@ async function sendWorkspaceTurn(payload, owner) {
     attachments = [],
     conversationId,
     resetConversation = false,
-    model = null,
+    model: requestedModel = null,
     effort = null,
     serviceTier = null,
   } = payload;
   if (turnId) throw new Error("이전 AI 작업을 종료하고 있습니다. 잠시 후 다시 시도해 주세요.");
+  const model = modelForThisCodex(requestedModel, owner.scope);
+  if (model !== requestedModel) payload = { ...payload, model };
   const startedAt = Date.now();
   owner.startedAt = startedAt;
   const plan = resolveTurnPlan({ ...payload, conversationId, resetConversation });

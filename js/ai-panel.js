@@ -1942,6 +1942,13 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     syncModelWarning();
     compactSettings?.sync();
   };
+  // 1.7.3(11-30): 고른 모델이 이 컴퓨터의 Codex에 없어 같은 계열로 바꿨으면 한 번만 알린다(js/ai-model-capabilities.js).
+  const modelFallbackSeen = new Set();
+  window.addEventListener('5e:model-fallback', event => {
+    const { from, to } = event.detail || {}; const key = `${from}>${to}`;
+    if (!from || !to || modelFallbackSeen.has(key)) return; modelFallbackSeen.add(key);
+    setStatus(`이 컴퓨터의 Codex에는 ${from}이 없어 ${to}로 진행합니다. Codex를 업데이트하면 원래 모델을 씁니다.`);
+  }, { signal: lifecycle.signal });
   const loadModels = async ({ refresh = false } = {}) => {
     if (!desktop?.models || (modelsLoaded && !refresh) || (refresh && busy)) return;
     try {

@@ -194,3 +194,18 @@ test('explicit null or undefined saved model is invalid; only an absent model de
   assert.deepEqual(defaultAIModelSelection(catalog, { effort: 'medium', serviceTier: null }), { model: 'gpt-6-sol', effort: 'medium', serviceTier: null });
   assert.deepEqual(defaultAIModelSelection(catalog, { model: 'gpt-6-luna', effort: 'low', serviceTier: null }), selections[1]);
 });
+
+// 1.7.3(11-30 제보: 윈도우 PC 「선택 모델 gpt-6.1-sol을 사용할 수 없습니다」): 같은 계열이 있으면 멈추지 않고 그 모델로, 계열 밖으로는 바꾸지 않음.
+test('a missing Sol falls back to another Sol in this Codex catalog, never across families', async () => {
+  const { resolveAIModelSelection, defaultAIModelSelection } = await moduleAt('ai-model-capabilities.js');
+  const winPc = [
+    { model: 'gpt-6-astra', isDefault: true, supportedReasoningEfforts: ['medium'], defaultReasoningEffort: 'medium', serviceTiers: [] },
+    { model: 'gpt-6.2-sol', supportedReasoningEfforts: ['low', 'medium', 'high'], defaultReasoningEffort: 'medium', serviceTiers: ['priority'] },
+  ];
+  const events = []; const on = e => events.push(e.detail); globalThis.addEventListener?.('5e:model-fallback', on);
+  assert.deepEqual(resolveAIModelSelection({ model: 'gpt-6.1-sol', effort: 'medium', serviceTier: 'priority' }, winPc), { model: 'gpt-6.2-sol', effort: 'medium', serviceTier: 'priority' });
+  assert.deepEqual(defaultAIModelSelection(winPc, { model: 'gpt-6.1-sol', effort: 'xhigh', serviceTier: 'flex' }), { model: 'gpt-6.2-sol', effort: 'medium', serviceTier: null });
+  if (globalThis.addEventListener) assert.deepEqual(events[0], { from: 'gpt-6.1-sol', to: 'gpt-6.2-sol' });
+  globalThis.removeEventListener?.('5e:model-fallback', on);
+  assert.throws(() => resolveAIModelSelection({ model: 'gpt-6-luna', effort: 'medium', serviceTier: null }, winPc), /gpt-6-luna/);
+});
