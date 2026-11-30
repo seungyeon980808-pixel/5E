@@ -135,10 +135,18 @@ function createExamFiles({ documentsPath, now = () => new Date(), trash = null }
     return { path: file, name: path.basename(file) };
   }
   // 우리가 만든 출제 폴더 안의 파일만 열거나 보여 준다.
+  // 1.7.3 밤샘 점검: 글자 비교만 하면 폴더 안의 바로 가기(심볼릭 링크)가 폴더 밖(앱·실행 파일)을 가리켜도 열었다 —
+  // 실제 경로(realpath)로 양쪽을 맞춰 비교하고, 우리가 저장하는 종류(KINDS)의 보통 파일만 연다.
   function inside(file) {
     const resolved = path.resolve(String(file || ""));
     const base = path.resolve(root()) + path.sep;
     if (!resolved.startsWith(base)) throw new Error("출제 폴더 밖의 파일은 열 수 없습니다.");
+    let real, realBase;
+    try { real = fs.realpathSync.native(resolved); realBase = fs.realpathSync.native(root()) + path.sep; }
+    catch { throw new Error("파일을 찾을 수 없습니다."); }
+    if (!real.startsWith(realBase)) throw new Error("출제 폴더 밖의 파일은 열 수 없습니다.");
+    const ext = path.extname(real).slice(1).toLowerCase();
+    if (!Object.prototype.hasOwnProperty.call(KINDS, ext) || !fs.statSync(real).isFile()) throw new Error("5E가 저장한 파일만 열 수 있습니다.");
     return resolved;
   }
   return { root, autosave, readLatest, save, inside, pruneBackups };

@@ -101,3 +101,19 @@ test('잠긴 파일 덮어쓰기(윈도우 EPERM·EBUSY·EACCES)는 잠깐 기�
   await assert.rejects(renameWithRetry('a.tmp', 'a', { rename: async () => { n++; throw Object.assign(new Error('locked'), { code: 'EACCES' }); }, wait: async () => {}, delays: [1, 1] }), /locked/);
   assert.equal(n, 3);
 });
+
+// 1.7.3 밤샘 점검: 출제 폴더 안의 바로 가기(심볼릭 링크)가 폴더 밖을 가리키면 열지 않는다.
+test('exam files: inside() follows real paths and opens only saved kinds', { skip: process.platform === 'win32' }, async t => {
+  const docs = fs.mkdtempSync(path.join(os.tmpdir(), '5e-exam-inside-'));
+  t.after(() => fs.rmSync(docs, { recursive: true, force: true }));
+  const files = createExamFiles({ documentsPath: docs });
+  const saved = await files.save({ name: '문항', ext: 'hwpx', bytes: new Uint8Array([1]) });
+  assert.equal(files.inside(saved.path), saved.path);
+  const outside = path.join(docs, 'outside.hwpx'); fs.writeFileSync(outside, 'x');
+  const link = path.join(path.dirname(saved.path), 'link.hwpx'); fs.symlinkSync(outside, link);
+  assert.throws(() => files.inside(link), /밖/);
+  const script = path.join(path.dirname(saved.path), 'run.command'); fs.writeFileSync(script, '#!/bin/sh');
+  assert.throws(() => files.inside(script), /5E가 저장한/);
+  assert.throws(() => files.inside(path.dirname(saved.path) + '.hwpx'), /밖|찾을 수/);
+  assert.throws(() => files.inside(path.join(docs, '..', 'x.hwpx')), /밖/);
+});
