@@ -15,7 +15,8 @@ import { previewStorage as localStorage } from './preview-storage.js?v=1.7.0-fou
 import { serialize, migrate, applyLoaded } from "./project-io.js?v=1.7.0-four-session-integration";
 import { showAlert, showConfirm } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
 
-import { captureProjectStatus, markProjectStatus } from "./project-status.js?v=1.7.0-four-session-integration";
+import { captureProjectStatus, markProjectStatus, snapshotFingerprint, sameFingerprint } from "./project-status.js?v=1.7.0-four-session-integration";
+import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 
 const DB_NAME = "5e-preview-autosave";
 const DB_VERSION = 1;
@@ -267,13 +268,15 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
     });
   }
 
-  // (2) 디바운스 자동 저장. serialize 결과 JSON이 직전과 같으면(뷰 이동·도구
+  // (2) 디바운스 자동 저장. serialize 결과가 직전과 같으면(뷰 이동·도구
   //     전환 등 도면 무변화) 저장을 건너뛴다. 빈 도면은 복구 가치가 없으므로
   //     저장하지 않아, 실수로 좋은 스냅샷을 덮어쓰지 않는다.
+  //     「같은지」는 문서 지문으로 가린다(그림 src는 참조로 비교) — 예전에는 그림 글자열까지
+  //     전체를 JSON.stringify한 뒤 비교해, 바뀐 게 없어도 수십 MB를 매번 문자열로 만들었다.
   let timer = null;
   let dirtySince = null;
-  let lastSavedJson = "";
-  let lastQueuedJson = "";
+  let lastSavedPrint = null;
+  let lastQueuedPrint = null;
   let failureNotified = false;
   let writeQueue = Promise.resolve();
 
@@ -290,22 +293,23 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
   };
 
   const captureAndQueue = () => {
-    const statusToken = captureProjectStatus(state);
     const snap = serialize(state.get());
     if (!snapshotHasWork(snap)) return;
-    const json = JSON.stringify(snap);
-    if (json === lastSavedJson || json === lastQueuedJson) return;
-    const data = JSON.parse(json);
-    lastQueuedJson = json;
+    const print = snapshotFingerprint(snap);
+    if (sameFingerprint(print, lastSavedPrint) || sameFingerprint(print, lastQueuedPrint)) return;
+    const statusToken = captureProjectStatus(state);
+    // 저장할 사본. JSON 왕복(JSON.parse(JSON.stringify))과 같은 값이고, 그림 글자열은 복사하지 않는다.
+    const data = jsonClone(snap);
+    lastQueuedPrint = print;
     const write = async () => {
       try {
         await saveSnapshot(db, data);
-        lastSavedJson = json;
+        lastSavedPrint = print;
         markProjectStatus(state, statusToken, "recovery");
-        if (lastQueuedJson === json) lastQueuedJson = "";
+        if (lastQueuedPrint === print) lastQueuedPrint = null;
         failureNotified = false;
       } catch {
-        if (lastQueuedJson === json) lastQueuedJson = "";
+        if (lastQueuedPrint === print) lastQueuedPrint = null;
         if (!failureNotified) {
           failureNotified = true;
           void showAlert("자동 저장에 실패했습니다. 자동으로 다시 시도하며, 작업이 끝나면 파일로도 저장해 주세요.", {
@@ -326,7 +330,9 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
     captureAndQueue();
   };
 
-  state.subscribe(schedule);
+  // 글자를 치는 동안의 초안(draftText)은 저장 내용에 들어가지 않으므로 예약을 미루지 않는다.
+  // (viewBox·선택·도구만 바뀐 변경은 change 인자로 가릴 수 없어 예약은 그대로 두고, 위 지문 비교가 싸게 걸러 낸다.)
+  state.subscribe((_, change) => { if (change !== "native-text-input") schedule(); });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") flush();
   });
@@ -336,7 +342,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
 
 // Explicit checkpoint before replacing a document; never discard work on failure.
 export async function createRecoveryCheckpoint(state, { reason = "mode-switch" } = {}) {
-  const snapshot = JSON.parse(JSON.stringify(serialize(state.get())));
+  const snapshot = jsonClone(serialize(state.get()));
   if (!snapshotHasWork(snapshot)) return null;
   const db = await openDB();
   try {

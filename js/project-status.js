@@ -1,22 +1,29 @@
 /* File saves and browser recovery copies have deliberately separate receipts. */
 const controllers = new WeakMap();
 
-export function initProjectStatus(state, serialize) {
-  if (controllers.has(state)) return controllers.get(state);
-  const fingerprint = () => {
-    const sources = [];
-    // Keep immutable image strings by reference instead of copying their bytes every tick.
-    const json = JSON.stringify(serialize(state.get()).pages, (key, value) => {
-      if (key !== 'src') return value;
-      if (typeof value !== 'string') return [typeof value, value];
-      sources.push(value);
-      return ['string', sources.length - 1];
-    });
-    return { json, sources };
-  };
-  const matches = (a, b) => !!a && !!b && a.json === b.json
+// 문서 지문: JSON으로 적되 그림 src는 글자를 옮겨 적지 않고 참조로만 든다(수 MB를 매번 복사하지 않게).
+// 두 지문이 같으면(sameFingerprint) JSON.stringify 결과도 같다 — 자동 저장도 이것으로 「바뀐 게 없음」을 가린다.
+export function snapshotFingerprint(value) {
+  const sources = [];
+  const json = JSON.stringify(value, (key, item) => {
+    if (key !== 'src') return item;
+    if (typeof item !== 'string') return [typeof item, item];
+    sources.push(item);
+    return ['string', sources.length - 1];
+  });
+  return { json, sources };
+}
+
+export function sameFingerprint(a, b) {
+  return !!a && !!b && a.json === b.json
     && a.sources.length === b.sources.length
     && a.sources.every((source, index) => source === b.sources[index]);
+}
+
+export function initProjectStatus(state, serialize) {
+  if (controllers.has(state)) return controllers.get(state);
+  const fingerprint = () => snapshotFingerprint(serialize(state.get()).pages);
+  const matches = sameFingerprint;
   const initial = fingerprint();
   let file = null;
   let recovery = null;

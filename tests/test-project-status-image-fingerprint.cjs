@@ -57,3 +57,29 @@ test('captured receipts cannot mark a replaced document saved', () => {
   assert.equal(status.isFileDirty(), true);
   assert.equal(status.text(), '미저장 변경');
 });
+
+test('자동 저장이 쓰는 문서 지문은 전체 JSON 비교와 같은 판정을 낸다', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../js/project-status.js'), 'utf8').replace(/export /g, '');
+  const ctx = vm.createContext({ document: { querySelector: () => null } });
+  vm.runInContext(source, ctx);
+  const src = 'data:image/png;base64,' + 'a'.repeat(200_000);
+  const doc = { version: 3, activePageId: 'p', pages: [{ id: 'p', objects: [{ id: 'i', type: 'image', src, x: 1 }, { id: 'r', type: 'rect', x: 2 }] }] };
+  const objects = doc.pages[0].objects;
+  const edits = [
+    () => {}, () => { objects[1].x = 3; }, () => { objects[0].src = src.slice(0, -1) + 'b'; },
+    () => { objects[0].src = (src.slice(0, -1) + 'b').split('').join(''); }, // 내용이 같은 다른 글자열
+    () => { objects[1].label = undefined; }, () => { objects[1].q = NaN; }, () => { delete objects[1].q; },
+    () => { doc.activePageId = 'q'; }, () => { objects.push({ id: 'n', type: 'line' }); }, () => { objects.pop(); }, () => {},
+  ];
+  let lastJson = JSON.stringify(doc), lastPrint = ctx.snapshotFingerprint(doc), changes = 0;
+  assert.ok(lastPrint.json.length < 1024, '지문에는 그림 글자열이 들어가지 않는다');
+  for (const [index, edit] of edits.entries()) {
+    edit();
+    const json = JSON.stringify(doc), print = ctx.snapshotFingerprint(doc);
+    assert.equal(ctx.sameFingerprint(print, lastPrint), json === lastJson, `변경 ${index}`);
+    if (json !== lastJson) changes += 1;
+    lastJson = json; lastPrint = print;
+  }
+  assert.equal(changes, 7);
+  assert.equal(ctx.sameFingerprint(null, lastPrint), false);
+});
