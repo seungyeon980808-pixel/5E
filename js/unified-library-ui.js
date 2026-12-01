@@ -1647,22 +1647,30 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       return;
     }
     const nonPast = [...pickedQuestions.values()].filter((result) => !pastQuestionId(result));
+    let clipped = 0;
     if (action === "card" && nonPast.length) {
       // 11-14(시안 review-1114 2-2): 학평처럼 exam 기출 목록에 없는 문항은 그림을 클립보드에 넣는다 — 문항 카드에서 ⌘V(또는 자료 칸 「그림 넣기 → 클립보드에서」).
-      for (const result of nonPast) {
-        if (selectedId !== result.id) list.querySelector(`[data-result-id="${CSS.escape(result.id)}"]`)?.click();
+      // 12-01: 문항마다 「고르기 → 복사 단추 누르기 → 0.6초 기다리기」를 되풀이했다 — 복사 한 번이 이미 함께 고른 문항을 모두 넣으므로
+      // N번 누르면 N×N번 넣었고(같은 그림이라 합쳐지긴 함), 0.6초 안에 못 끝나면 빠뜨렸다. 마지막 문항을 보이게 하고 한 번만 실행해 끝날 때까지 기다린다.
+      const shown = nonPast.at(-1);
+      if (selectedId !== shown.id) list.querySelector(`[data-result-id="${CSS.escape(shown.id)}"]`)?.click();
+      const clipButton = overlay.querySelector('[data-unilib-clip]');
+      for (let frame = 0; frame < 60; frame += 1) {
         await new Promise((resolve) => requestAnimationFrame(resolve));
-        overlay.querySelector('[data-unilib-clip]')?.click();
-        await new Promise((resolve) => setTimeout(resolve, 600));
+        if (frame > 0 && selectedId === shown.id && !actionBusy && clipButton && !clipButton.disabled) break;
       }
-      setStatus?.(`그림 ${nonPast.length}개를 클립보드에 넣었습니다 · 문항 카드에서 ⌘V로 넣으세요`);
+      clipped = selectedId === shown.id ? await copyShownToClipboard({ only: new Set(nonPast.map((result) => result.id)) }) : 0;
+      if (clipped) setStatus(`그림 ${clipped}개를 클립보드에 넣었습니다 · 문항 카드에서 ⌘V로 넣으세요`);
+      else setStatus("그림을 클립보드에 넣지 못했습니다.", true);
     }
     const sent = sendPast(action === "sheet");
-    if (sent || (action === "card" && nonPast.length)) {
-      const n = pickedQuestions.size;
+    if (sent || clipped) {
+      const n = pickedQuestions.size, cards = n - nonPast.length;
       pickedQuestions.clear(); paintPicks(); syncQuestionPanel();
       if (sent) close();
-      setStatus(action === "sheet" ? `5E_exam 시험지에 ${n}문항을 담는 중입니다` : `5E_exam 문항 카드 ${n}개를 만드는 중입니다`);
+      // 실제로 한 일대로 알린다: 한글 문항 카드로 가는 것은 평가원 기출뿐이고, 나머지는 클립보드에 넣은 개수.
+      if (action === "sheet") setStatus(`5E_exam 시험지에 ${n}문항을 담는 중입니다`);
+      else if (sent) setStatus(`5E_exam 문항 카드 ${cards}개를 만드는 중입니다${clipped ? ` · 그림 ${clipped}개는 클립보드에 넣었습니다` : ""}`);
     }
   });
   // 문항 검색 조건: 머리줄 한 번으로 통째로 펴고 접는다. 접혀 있으면 지금 값만 한 줄(「물리1 외 2」).
@@ -3796,9 +3804,11 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     return rect && rect.width && rect.height ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null;
   };
   void loadClipCopy();
-  overlay.querySelector("[data-unilib-clip]")?.addEventListener("click", async () => {
+  // 지금 보는 그림(+ 함께 고른 문항)을 클립보드에 넣고 실제로 넣은 개수를 돌려준다. only(Set)를 주면 함께 고른 것 가운데 그 id만 넣는다.
+  async function copyShownToClipboard({ only = null } = {}) {
     const button = overlay.querySelector("[data-unilib-clip]");
-    if (actionBusy || button.disabled) return;
+    if (actionBusy || button.disabled) return 0;
+    let inserted = 0;
     const shown = selectedActiveResult();
     const label = shown?.title || shown?.label || "라이브러리 그림";
     // 누른 그 순간에 복사를 시작한다(그림은 아래에서 다 만들면 넘긴다).
@@ -3819,7 +3829,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       const activeProvider = await provider();
       if (!isCurrent()) return;
       // 함께 고른 다른 문항(○): 5E 클립보드에만. 지금 보는 것은 맨 마지막에 넣어 맨 앞에 온다.
-      const others = [...pickedQuestions.values()].filter((item) => item.id !== result.id);
+      const others = [...pickedQuestions.values()].filter((item) => item.id !== result.id && (!only || only.has(item.id)));
       let extra = 0;
       for (const other of others) {
         const otherRepresentation = usableActionRepresentation(other, "full");
@@ -3827,7 +3837,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         const { src, asset, effectiveResult: otherEffective } = await materializeForAction(other, otherRepresentation, snapshot, activeProvider);
         if (!src) continue;
         await drawerAdd({ src, name: other.title || other.label || "라이브러리 그림", w: asset?.width || 0, h: asset?.height || 0, source: "라이브러리", origin: unifiedLibraryClipOrigin(otherEffective, asset) });
-        extra += 1;
+        extra += 1; inserted += 1;
       }
       const { src, asset, effectiveResult } = await materializeForAction(result, representation, snapshot, activeProvider);
       if (!src) throw new Error("클립보드에 넣을 그림을 만들지 못했습니다.");
@@ -3837,15 +3847,19 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         giveOrigin(origin);
         giveSrc(src);
         const outcome = await copying;
+        if (outcome?.item) inserted += 1;
         if (extra) setStatus(`${extra + 1}개를 5E 클립보드에 넣었습니다 · 맨 위 그림은 맥 클립보드에도 있습니다`);
         else if (!outcome?.ok && outcome?.item) setStatus(`맥 클립보드에는 넣지 못했고 5E 클립보드에는 넣었습니다 · ${clipOpenHint()}`, true);
         return;
       }
       await copyLibraryImage({ dataUrl: src, label, width: asset?.width || 0, height: asset?.height || 0, mac: false, origin });
+      inserted += 1;
       setStatus(extra ? `${extra + 1}개를 5E 클립보드에 넣었습니다` : `5E 클립보드에 넣었습니다 · ${clipOpenHint()}`);
     });
     if (!handed) failSrc(new Error("클립보드에 넣을 그림을 만들지 못했습니다."));
-  });
+    return inserted;
+  }
+  overlay.querySelector("[data-unilib-clip]")?.addEventListener("click", () => void copyShownToClipboard());
   // 5E_exam·5E_hwp에서 연 라이브러리: 「이 문항에 넣기 ↩」(5E_hwp는 「한글에 넣기」) — 원래 있던 보내기 길을 그대로 쓴다.
   // 5E_exam 문항 그림 칸 = 고르기 손님(onAdd), 5E_hwp = sendTo("hwp")(그림을 넣고 「한글로 보내기」로 이어짐).
   async function sendSelectedTo(target) {
