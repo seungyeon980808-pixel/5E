@@ -194,11 +194,41 @@ function cachedImageUrl(src) {
   entry.generation = imageUrlGeneration;
   return entry.url;
 }
-// 장면에서 빠진 그림의 blob URL은 몇 번의 그리기 뒤에 놓아 준다(되돌리기로 금방 다시 쓰일 수 있어 바로 놓지 않음).
-function releaseUnusedImageUrls() {
-  if (imageUrlCache.size <= 24) return;
+// 지금 문서의 어느 페이지에든 놓여 있는 그림 src(다듬는 중인 임시 그림 포함).
+function liveImageSources(state) {
+  const live = new Set();
+  const collect = (objects) => {
+    if (!Array.isArray(objects)) return;
+    for (const obj of objects) if (obj && typeof obj.src === "string") live.add(obj.src);
+  };
+  collect(state.objects);
+  // 지금 페이지는 state.objects가 참이다(pages 안의 사본은 페이지를 바꿀 때에만 맞춰진다).
+  for (const page of Array.isArray(state.pages) ? state.pages : []) if (page?.id !== state.activePageId) collect(page?.objects);
+  if (typeof state.imageEditSession?.src === "string") live.add(state.imageEditSession.src);
+  return live;
+}
+// blob URL 놓아 주기. 이번 그리기에서 쓰는 URL은 건드리지 않는다(놓는 것은 모두 장면을 새로 그리기 직전이다).
+//  - 문서가 통째로 바뀌면(불러오기·새로 만들기 — state.pages 배열이 새것이 된다) 새 문서에 없는 것은 바로 놓는다.
+//  - 어느 페이지에도 없는 그림(지웠거나 바꾼 그림)은 그리기 50번 뒤에 놓는다(되돌리기로 금방 다시 쓰일 수 있어 바로 놓지 않음).
+//    예전에는 캐시가 24개를 넘기 전에는 하나도 놓지 않아, 지운 그림의 사본이 창을 닫을 때까지 남았다.
+//  - 다른 페이지에 있는 그림은 예전처럼 캐시가 24개를 넘을 때만 놓는다.
+let imageUrlPages;
+function releaseUnusedImageUrls(state) {
+  if (imageUrlCache.size === 0) { imageUrlPages = state.pages; return; }
+  const replaced = state.pages !== imageUrlPages;
+  imageUrlPages = state.pages;
+  if (!replaced && imageUrlGeneration % 25 !== 0) return;
+  let live = null;
+  const crowded = imageUrlCache.size > 24;
   for (const [src, entry] of imageUrlCache) {
-    if (imageUrlGeneration - entry.generation > 50) { URL.revokeObjectURL(entry.url); imageUrlCache.delete(src); }
+    const stale = imageUrlGeneration - entry.generation > 50;
+    if (!replaced && !stale) continue;
+    if (!(stale && crowded)) {
+      live ??= liveImageSources(state);
+      if (live.has(src)) continue;
+    }
+    URL.revokeObjectURL(entry.url);
+    imageUrlCache.delete(src);
   }
 }
 
@@ -213,7 +243,7 @@ export function render(state, change) {
   const zoom = getZoom();
 
   imageUrlGeneration += 1;
-  releaseUnusedImageUrls();
+  releaseUnusedImageUrls(state);
   // Simplest correct projection: wipe and rebuild. Fine at this scale; a
   // keyed/diffing pass can replace this once object counts grow.
   scene.replaceChildren();
