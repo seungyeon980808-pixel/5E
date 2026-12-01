@@ -63,7 +63,7 @@ async function waitForState(page,predicate,arg,{timeout=60000}={}) {
 const welcomeSeeded=new WeakSet();
 async function navigate(page,url,options={}) {
   // 다른 검사들처럼 첫 방문 튜토리얼 환영 창을 본 것으로 둔다. 바쁠 때 환영 창이 ready 뒤 늦게 떠 단추를 가리는 흔들림을 막는다.
-  if(!welcomeSeeded.has(page)){welcomeSeeded.add(page);await page.addInitScript(()=>{for(const prefix of ['','5e.preview:'])try{localStorage.setItem(prefix+'5e.tutorial.bannerSeen','true');}catch{}});}
+  if(!welcomeSeeded.has(page)){welcomeSeeded.add(page);await page.addInitScript(()=>{for(const prefix of ['','5e.preview:'])try{localStorage.setItem(prefix+'5e.tutorial.bannerSeen','true');/* 12-01: 5E_hwp는 처음이 간단 모드 — 전체 칸을 쓰는 검사는 「전체」로 시작(간단 검사는 스스로 켠다) */if(localStorage.getItem(prefix+'5e.hwp.simpleMode')===null)localStorage.setItem(prefix+'5e.hwp.simpleMode','0');}catch{}});}
   const entry=new URL(url), root=path.resolve(__dirname,'../..');
   const config=entryConfiguration({...process.env,APP_ENTRY:entry.pathname});
   const html=fs.readFileSync(path.join(root,entry.pathname==='/'?'index.html':'preview/index.html'),'utf8');

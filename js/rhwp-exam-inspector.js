@@ -114,7 +114,8 @@ const SIMPLE = {
 const NAMES = { text: ['글자', '문단 안에 커서가 있음'], table: ['표', '표 칸 안에 커서'], pic: ['그림', '그림을 골랐음'], page: ['쪽', '쪽 전체 설정'] };
 
 export const SIMPLE_KEY = '5e.hwp.simpleMode';
-export const simpleOn = () => { try { return localStorage.getItem(SIMPLE_KEY) === '1'; } catch { return false; } };
+// 12-01(사용자 「한글 쪽 기획이 하나도 반영 안 됐다」): 시안 18 「① 간단 모드 기본」대로 처음은 간단 — 전체를 고르면 기억한다.
+export const simpleOn = () => { try { return localStorage.getItem(SIMPLE_KEY) !== '0'; } catch { return true; } };
 const simpleSeg = () => `<div class="ei-mini-seg" role="group" aria-label="간단 · 전체 (⌥0)"><button type="button" data-ei-simple="1" title="간단 — 자주 쓰는 것만 (⌥0)">간단</button><button type="button" data-ei-simple="0" title="전체 — 모든 기능 (⌥0)">전체</button></div>`;
 /** 간단·전체 바꾸기 — 양쪽 칸이 같은 값을 쓴다(「5e:hwp-simple」 알림으로 함께 바뀜). */
 export function setSimpleMode(on) {
