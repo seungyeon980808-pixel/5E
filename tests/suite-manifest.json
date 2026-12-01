@@ -165,6 +165,12 @@
       ]
     },
     {
+      "path": "tests/test-exampool-content-key.mjs",
+      "findingIds": [
+        "EXAMPOOL-CONTENT-KEY-SHORT-IMAGES"
+      ]
+    },
+    {
       "path": "tests/test-exampool-live-patch.mjs",
       "findingIds": [
         "EXAMPOOL-SHEET-TO-HWP-LIVE",

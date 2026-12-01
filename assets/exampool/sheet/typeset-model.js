@@ -21,9 +21,27 @@ export function pageProfile(profile={paper:'A4',columns:2},standard=KICE_STANDAR
 // 배점은 3점일 때만 [3점]으로 찍힌다. 그때만 지문에 넣어 다른 문항의 저장한 조판 지문은 그대로 둔다.
 export const renderedContent=q=>({standardId:q.standardId,askGap:q.askGap,choicesGap:q.choicesGap,number:q.number,type:q.type,style:q.style,ask:q.ask,blocks:q.blocks,choices:q.choices,choiceTable:q.choiceTable,choiceLayout:q.choiceLayout,...(q.points===3?{pointsMark:3}:{})});
 const sha256=async text=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(v=>v.toString(16).padStart(2,'0')).join('');
-export const questionFingerprint=q=>sha256(JSON.stringify(renderedContent(q)));
+// 그림 data URL을 짧은 표시(길이 + 해시)로 바꿔 쓰는 JSON 열쇠(12-01 점검 7·12). 내용이 같은지 견줄 때·기억 칸 열쇠로만 쓴다.
+// 예전에는 견줄 때마다 그림(3MB면 50ms)까지 통째로 글로 만들었고, 그 글이 기억 칸(IndexedDB) 열쇠로도 들어갔다.
+// 해시는 그림을 든 객체마다 한 번만 센다(같은 객체·같은 data면 기억한 값). 객체를 복사하면 한 번 더 센다.
+const dataMarks=new WeakMap();
+function hashText(s){let a=0x811c9dc5,b=0x9e3779b9;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,0x01000193);b=Math.imul(b+c,0x85ebca6b)^(b>>>13);}return (a>>>0).toString(36)+'.'+(b>>>0).toString(36);}
+function shortData(key,value){
+  if(typeof value!=='string'||value.length<2048||!value.startsWith('data:'))return value;
+  const held=dataMarks.get(this);if(held&&held.key===key&&held.value===value)return held.mark;
+  const mark=`\u0001data:${value.length}:${hashText(value)}`;if(this&&typeof this==='object')dataMarks.set(this,{key,value,mark});return mark;
+}
+export const shortJson=value=>JSON.stringify(value,shortData);
+export const contentKey=q=>shortJson(renderedContent(q));
+// 지문 값은 예전 그대로(지면 내용 전체 JSON의 SHA-256 — 저장해 둔 조판의 지문과 맞아야 한다). 같은 내용을 거듭 물을 때만 짧은 열쇠로 기억해 둔 값을 준다.
+const prints=new Map();
+function rememberedPrint(key,make){
+  let p=prints.get(key);if(p)return p;
+  p=make();prints.set(key,p);p.catch(()=>prints.delete(key));if(prints.size>64)prints.delete(prints.keys().next().value);return p;
+}
+export const questionFingerprint=q=>rememberedPrint('q'+contentKey(q),()=>sha256(JSON.stringify(renderedContent(q))));
 // 이전 판은 조판과 상관없는 칸까지 지문에 넣었다. 그때 저장한 조판도 내용이 같으면 그대로 인정한다.
-const legacyFingerprint=q=>{const {typeset,references,workflow,...rest}=q;return sha256(JSON.stringify(rest));};
+const legacyFingerprint=q=>{const {typeset,references,workflow,...rest}=q;return rememberedPrint('l'+shortJson(rest),()=>sha256(JSON.stringify(rest)));};
 export async function typesetMatches(typeset,q){return !!typeset&&(typeset.fingerprint===await questionFingerprint(q)||typeset.fingerprint===await legacyFingerprint(q));}
 export const toBase64=bytes=>{let raw='';for(let i=0;i<bytes.length;i+=32768)raw+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(raw);};
 export const fromBase64=value=>Uint8Array.from(atob(value),c=>c.charCodeAt(0));
