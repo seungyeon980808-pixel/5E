@@ -37,58 +37,55 @@ test('failed PNG encoding reports failure rather than a copied image', {timeout:
   f.font.resolve(); assert.equal(await result, false);
 });
 
+// 1.7.3(사용자 12-01): 빠른 캡처는 자르기 도구의 상자 「복사」로 합쳤다.
+//   · 머리줄 빠른 캡처 단추는 숨긴다. ⌥C는 「자르기 · 상자」를 켜 달라는 5e:crop-box-request를 보낸다(cut-tool.js가 받는다).
+//   · copyVisibleRegion = 상자 막대 「복사」 — 보이는 그대로 600dpi로, 동작 안에서 바로 클립보드 쓰기를 시작한다.
 class Element {
-  constructor() { this.events = new Map(); this.dataset = {}; this.style = {}; this.attrs = {}; this.hidden = false; this.children = []; this.classList = { toggle() {} }; }
+  constructor() { this.events = new Map(); this.style = {}; this.attrs = {}; this.hidden = false; }
   addEventListener(name, fn) { const list=this.events.get(name)||[]; list.push(fn); this.events.set(name,list); }
-  removeEventListener(name, fn) { this.events.set(name,(this.events.get(name)||[]).filter(x=>x!==fn)); }
   setAttribute(key,value) { this.attrs[key]=value; }
-  removeAttribute(key) { delete this.attrs[key]; }
-  append(...nodes) { this.children.push(...nodes); }
-  appendChild(node) { this.children.push(node); }
-  remove() { this.removed=true; }
-  setPointerCapture() {}
-  releasePointerCapture() {}
-  emit(name, values = {}) { const event={ button:0,pointerId:1,preventDefault(){},stopImmediatePropagation(){}, ...values }; for(const fn of [...(this.events.get(name)||[])])fn(event); }
+  emit(name, values = {}) { const event={ defaultPrevented:false, preventDefault(){ this.defaultPrevented=true; }, ...values }; for(const fn of [...(this.events.get(name)||[])])fn(event); return event; }
 }
-function captureFixture() {
-  const code=fs.readFileSync(require.resolve('../js/quick-capture.js'),'utf8').replace(/^import .*;\n/gm,'').replace('export function','function');
-  const body=new Element(),button=new Element(),win=new Element(),copied=[],rendered=[],result=deferred(),settled=deferred();
-  const removeAttribute=button.removeAttribute.bind(button);
-  button.removeAttribute=key=>{removeAttribute(key);if(key==='aria-busy')settled.resolve();};
-  const ctx=vm.createContext({document:{body,getElementById:()=>button,createElement:()=>new Element()},window:win,navigator:{clipboard:{write(){}}},ClipboardItem:class {},setTimeout:()=>1,clearTimeout(){},
-    hasBlockingModal:()=>false,blocksCanvasShortcut:event=>!!event.blocked,keyLabel:()=> '⌥C',shortcutKey:event=>(event.code||'').replace('Key','').toLowerCase(),
-    screenToWorld:(_svg,_vb,x,y)=>({x:(x-100)/10,y:(y-60)/10}),structuredClone,
-    clipRasterSize:()=>({dpi:600}),ensureEmbeddedFonts:async()=>{},rasterizeExportCanvas:async(_snap,o)=>{rendered.push(o);return {canvas:{}};},
-    copyToClipboard:opts=>{copied.push({widthMm:opts.widthMm,heightMm:opts.heightMm,sourceRect:opts.sourceRect});return result.promise;},
+function captureFixture({ withButton = true } = {}) {
+  const code=fs.readFileSync(require.resolve('../js/quick-capture.js'),'utf8').replace(/^import .*;\n/gm,'').replace(/export function/g,'function');
+  const button=withButton?new Element():null,win=new Element(),copied=[],rendered=[],requests=[];
+  win.dispatchEvent=event=>{requests.push(event.type);};
+  const ctx=vm.createContext({document:{getElementById:id=>id==='quick-capture-btn'?button:null},window:win,structuredClone,
+    CustomEvent:class { constructor(type){ this.type=type; } },
+    blocksCanvasShortcut:event=>!!event.blocked,shortcutKey:event=>(event.code||'').replace('Key','').toLowerCase(),
+    clipRasterSize:({widthMm,heightMm})=>({dpi:600,widthMm,heightMm}),ensureEmbeddedFonts:async()=>{},
+    rasterizeExportCanvas:async(snap,o)=>{rendered.push({snap,o});return {canvas:{}};},
+    copyToClipboard:opts=>{copied.push(opts);return opts.canvas.then(()=>({ok:true}));},
   });
-  vm.runInContext(code,ctx);ctx.initQuickCapture({get:()=>({viewBox:{}})},{getBoundingClientRect:()=>({left:100,top:60,right:500,bottom:360,width:400,height:300})});
-  return {button,win,body,copied,rendered,result,settled:settled.promise,overlay:()=>body.children.find(node=>node.className==='modal-overlay quick-capture-overlay'&&!node.removed)};
+  vm.runInContext(code,ctx);
+  return {ctx,button,win,copied,rendered,requests};
 }
-test('reverse drag clamps to canvas and copies immediately without confirmation', {timeout:5000}, async () => {
-  const f=captureFixture();f.button.emit('click');const overlay=f.overlay();
-  overlay.emit('pointerdown',{clientX:400,clientY:300});overlay.emit('pointerup',{clientX:50,clientY:100});
-  assert.equal(overlay.removed,true);assert.equal(f.button.attrs['aria-pressed'],'false');assert.equal(f.copied.length,1);
-  assert.deepEqual(JSON.parse(JSON.stringify(f.copied[0])),{widthMm:30,heightMm:20,sourceRect:{left:100,top:100,width:300,height:200}});
-  await new Promise(r=>setImmediate(r));assert.deepEqual(JSON.parse(JSON.stringify(f.rendered[0])),{dpi:600,bounds:{x:0,y:4,w:30,h:20},options:{includeReferenceImages:true}});
-  // 성공 알림은 머리줄 단추 아래 「✓ 복사됨」(clip-copy)이 맡는다 — 빠른 캡처 자신의 알림은 띄우지 않는다.
-  f.result.resolve({ok:true});await f.settled;assert.equal(f.body.children[0].hidden,true);assert.equal(f.button.disabled,false);
+test('initQuickCapture hides the old header button (folded into the crop box copy)', () => {
+  const f=captureFixture();f.ctx.initQuickCapture();
+  assert.equal(f.button.hidden,true);assert.equal(f.button.style.display,'none');assert.equal(f.button.attrs['aria-hidden'],'true');
+  assert.doesNotThrow(()=>captureFixture({withButton:false}).ctx.initQuickCapture());
 });
-test('tiny clicks and drags starting outside the canvas do not copy; Escape cancels', () => {
-  const f=captureFixture();f.button.emit('click');const overlay=f.overlay();
-  overlay.emit('pointerdown',{clientX:20,clientY:20});overlay.emit('pointerup',{clientX:350,clientY:220});
-  overlay.emit('pointerdown',{clientX:200,clientY:200});overlay.emit('pointerup',{clientX:201,clientY:201});
-  assert.equal(f.copied.length,0);assert.equal(overlay.removed,undefined);
-  f.win.emit('keydown',{key:'Escape'});assert.equal(overlay.removed,true);assert.equal(f.button.attrs['aria-pressed'],'false');
+test('Option+C uses the physical key even when its character is ç, asks for the crop box and respects blocks', () => {
+  const f=captureFixture();f.ctx.initQuickCapture();const shortcut={altKey:true,code:'KeyC',key:'ç'};
+  f.win.emit('keydown',{...shortcut,blocked:true});assert.deepEqual(f.requests,[]);
+  for (const extra of [{shiftKey:true},{metaKey:true},{ctrlKey:true},{repeat:true}]) f.win.emit('keydown',{...shortcut,...extra});
+  f.win.emit('keydown',{altKey:true,code:'KeyX',key:'≈'});
+  assert.deepEqual(f.requests,[]);
+  const event=f.win.emit('keydown',shortcut);
+  assert.deepEqual(f.requests,['5e:crop-box-request']);assert.equal(event.defaultPrevented,true);
 });
-test('Option+C uses the physical key even when its character is ç and respects typing/modal blocks', () => {
-  const f=captureFixture();const shortcut={altKey:true,code:'KeyC',key:'ç'};
-  f.win.emit('keydown',{...shortcut,blocked:true});assert.equal(f.overlay(),undefined);
-  f.win.emit('keydown',shortcut);assert.ok(f.overlay());assert.equal(f.button.dataset.shellTip,'빠른 캡처 · ⌥C');
-  f.win.emit('keydown',{key:'Escape'});assert.equal(f.copied.length,0);
-});
-test('clipboard rejection produces a failure status and enables retry', {timeout:5000}, async () => {
-  const f=captureFixture();f.button.emit('click');const overlay=f.overlay();
-  overlay.emit('pointerdown',{clientX:200,clientY:150});overlay.emit('pointerup',{clientX:350,clientY:250});
-  f.result.reject(new Error('NotAllowedError'));await f.settled;
-  assert.match(f.body.children[0].textContent,/복사하지 못했습니다/);assert.equal(f.button.disabled,false);
+test('copyVisibleRegion starts the clipboard write in the gesture and rasterizes the visible region at 600dpi', {timeout:5000}, async () => {
+  const f=captureFixture();
+  const doc={objects:[{text:'원래 라벨'}],undoStack:[1],redoStack:[2]};
+  const sourceRect={left:100,top:100,width:300,height:200};
+  const result=f.ctx.copyVisibleRegion({get:()=>doc},{x:0,y:4,w:30,h:20},sourceRect);
+  assert.equal(f.copied.length,1);
+  assert.equal(f.copied[0].widthMm,30);assert.equal(f.copied[0].heightMm,20);assert.equal(f.copied[0].sourceRect,sourceRect);
+  assert.equal(f.copied[0].from,'5E_image');
+  doc.objects[0].text='복사 후 편집';
+  assert.deepEqual(JSON.parse(JSON.stringify(await result)),{ok:true});
+  assert.equal(f.rendered.length,1);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.rendered[0].o)),{dpi:600,bounds:{x:0,y:4,w:30,h:20},options:{includeReferenceImages:true}});
+  assert.equal(f.rendered[0].snap.objects[0].text,'원래 라벨');
+  assert.equal('undoStack' in f.rendered[0].snap,false);assert.equal('redoStack' in f.rendered[0].snap,false);
 });
