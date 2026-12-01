@@ -55,14 +55,18 @@ async function transferCurrentLibraryReference(page, panel, mode, errors) {
   await page.mouse.down();
   await page.mouse.move(visibleCrop.x + visibleCrop.width * 0.45, visibleCrop.y + visibleCrop.height * 0.45, { steps: 5 });
   await page.mouse.up();
-  await page.locator('[data-unilib-crop-save]:not([disabled])').click({ timeout: 15_000 });
-  await page.locator('[data-unilib-crop-draft-review]').waitFor({ state: 'hidden' });
+  // 12-01 시안 23(자르기 통일): 「추가」·「클립보드에 넣기」 줄이 없어졌다 — 영역 아래 막대의 「복사」가 그 영역 하나를 바로 5E 클립보드에 넣는다.
+  const copyButton = page.locator('[data-unilib-crop] .crop-region.has-region .crop-region-bar:not([hidden]) [data-crop-action="copy"]');
+  await copyButton.waitFor({ timeout: 15_000 });
   traceLibrary('current-crop-saved');
   await page.screenshot({ path: path.join(evidenceDir, `${page.context().browser().browserType().name()}-${mode}-library-crop.png`), fullPage: true });
-  // 1.7.3(786814d3·88b67b99): 작업대(크롭 모음 → 작업 나누기 창)가 없어졌다. 자른 그림은 「클립보드에 넣기」로 5E 클립보드에 들어가고,
+  // 1.7.3(786814d3·88b67b99): 작업대(크롭 모음 → 작업 나누기 창)가 없어졌다. 자른 그림은 5E 클립보드에 들어가고,
   // AI로는 클립보드에서 보낸다 — Pro: 머리줄 클립보드 → 크게 보기 → 오른쪽 「AI 이미지」 칸 → 시작 / Lite(AI 창 위에서 연 라이브러리): AI 창 머리줄 클립보드 → 「AI 작업에 넣기」.
-  await page.locator('[data-unilib-crop-drawer]:not([disabled])').click();
-  await page.locator('[data-unilib-crop-selection]').filter({hasText:'넣었습니다'}).waitFor();/* 12-01: 클립보드에 넣어도 자르기 창은 열어 둔다 — 확인한 뒤 ✕로 닫는다 */if(!await page.locator('[data-unilib-crop]').isVisible())throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');await page.locator('[data-unilib-crop-cancel]').click();await page.locator('[data-unilib-crop]').waitFor({state:'hidden'});
+  await copyButton.click();
+  // 넣은 뒤 창은 열린 채 영역만 지워진다 — 확인한 뒤 ✕로 닫는다.
+  await page.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({ state: 'attached' });
+  if (!await page.locator('[data-unilib-crop]').isVisible()) throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');
+  await page.locator('[data-unilib-crop-cancel]').click(); await page.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
   traceLibrary('current-crop-added-to-clipboard');
   await page.locator('[data-unilib-close]').click();
   await page.locator('[data-unilib-close]').waitFor({ state: 'hidden' });
@@ -449,7 +453,9 @@ test('TPK-005: current library and task workspace smoke contract has real contro
         });
         // 11-10: 결과는 원본 판에 맞춰 저장된다(fitCandidateToSource) — 생성 폭(1005)은 두고 가로세로 비율이 원본 그림과 같다(fixture 1005×399가 아님).
         const sourceSize = await panel.locator('.ai-original-pane .ai-reference-card img').first().evaluate(image => ({ width: image.naturalWidth, height: image.naturalHeight }));
-        assert.equal(display.width, 1005, 'generated width is kept');
+        // 12-01 자르기 통일 뒤: 판 폭은 자른 영역 안 먹 자리에 따라 달라진다(옛 자르기 430×445 → 1005, 새 영역 599×360 → 1121).
+        // 그래서 정확한 폭 대신 「생성 해상도(1005)보다 줄이지 않는다」만 본다.
+        assert.ok(display.width >= 1005, `generated resolution is not reduced (${display.width})`);
         assert.ok(Math.abs(display.width / display.height - sourceSize.width / sourceSize.height) < 0.01, `Lite display keeps the source frame ratio (${display.width}x${display.height} vs ${sourceSize.width}x${sourceSize.height})`);
         assert.ok(display.ink > 100, 'the rendered diagram remains visible');
       }
