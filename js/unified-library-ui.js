@@ -6,7 +6,8 @@ import { channelStorage } from './preview-storage.js?v=1.7.0-four-session-integr
 import { createThumbnailQueue } from "./library/thumbnail-queue.js?v=1.7.0-four-session-integration";
 import { createModalSurfaceMotion } from './modal-surface-motion.js?v=1.7.0-four-session-integration';
 import { animateLibraryAiHandoff } from './library-ai-motion.js?v=1.7.0-four-session-integration';
-import { attachCropMagnifier } from "./tools/pointer-magnifier.js?v=1.7.0-four-session-integration";
+import { createPointerMagnifier, rasterMagnifierSample } from "./tools/pointer-magnifier.js?v=1.7.0-four-session-integration";
+import { createCropRegion, cropMagnifierOn } from "./crop-region.js?v=1.7.0-four-session-integration";
 import { targetPageGeometry, fittedPageSize, createPreviewPaper, createLoadingDots } from "./library/page-loading.js?v=1.7.0-four-session-integration";
 import { BOOKMARK_EVENT, BOOKMARK_LEVELS, bookmarkLevel, bookmarkPath, isBookmarked, loadBookmarks, removeBookmark, toggleBookmark, loadFolders, createFolder, renameFolder, setBookmarkFolder, lastFolder, folderCounts } from "./library/bookmarks.js?v=1.7.0-four-session-integration";
 import { createContinuousCropPages } from "./library/continuous-crop-pages.js?v=1.7.0-four-session-integration";
@@ -967,7 +968,7 @@ function buildShell() {
         </aside>
         <button class="unilib-scrim" data-unilib-scrim type="button" aria-label="열린 패널 닫기"></button>
       </div>
-      <div class="unilib-crop library-reader--expanded" data-unilib-crop hidden role="dialog" aria-modal="true" aria-labelledby="unilib-crop-title"><header><strong id="unilib-crop-title">여러 영역 자르기</strong><div class="unilib-crop-view-controls"><span class="unilib-crop-page-controls" data-unilib-crop-page-controls hidden><button type="button" class="unilib-button" data-unilib-crop-page-prev aria-label="이전 쪽">‹</button><output data-unilib-crop-page aria-label="현재 PDF 쪽"></output><button type="button" class="unilib-button" data-unilib-crop-page-next aria-label="다음 쪽">›</button></span><button type="button" class="unilib-button" data-unilib-crop-zoom-out aria-label="축소">−</button><output data-unilib-crop-zoom aria-label="확대 비율">100%</output><button type="button" class="unilib-button" data-unilib-crop-zoom-in aria-label="확대">＋</button><button type="button" class="unilib-button" data-unilib-crop-fit>좌우 맞춤</button></div><button type="button" class="unilib-icon-button unilib-crop-close" data-unilib-crop-cancel aria-label="자르기 창 닫기" title="닫기 (Esc)">${ICONS.close}</button></header><div class="unilib-crop-workspace library-reader-main"><div class="unilib-crop-stage-shell"><div class="unilib-crop-stage library-reader-preview" data-unilib-crop-stage tabindex="0" aria-label="PDF 페이지에서 자를 영역 선택 · Enter로 첫 영역 만들기, 다음 영역은 Shift+Enter, 화살표로 이동, Shift와 화살표로 크기 조절"><div class="unilib-crop-canvas" data-unilib-crop-canvas><img data-unilib-crop-image draggable="false" alt="자를 원문 PDF 페이지"><div class="unilib-crop-accepted-layer" data-unilib-crop-accepted-layer aria-hidden="true"></div><div class="unilib-crop-draft" data-unilib-crop-box aria-hidden="true"></div></div></div><div class="unilib-crop-load-state" data-unilib-crop-load-state role="status" hidden><span class="unilib-crop-spinner" aria-hidden="true"></span><span data-unilib-crop-load-message>PDF 페이지를 불러오는 중입니다…</span><button type="button" class="unilib-button" data-unilib-crop-retry hidden>다시 시도</button></div><div class="unilib-crop-quality" data-unilib-crop-quality role="status" aria-live="polite" hidden><span class="unilib-crop-quality-spinner" aria-hidden="true"></span><span data-unilib-crop-quality-message>고해상도 원본 준비 중…</span><button type="button" class="unilib-button" data-unilib-crop-quality-retry hidden>다시 시도</button></div></div><aside class="unilib-crop-preview library-reader-sidebar"><div class="unilib-crop-collection-heading"><strong data-unilib-crop-count>크롭 이미지 0개</strong></div><div class="unilib-crop-card-grid"><div class="unilib-crop-collection library-crop-collection" data-unilib-crop-collection aria-label="추가한 자르기 영역"></div><section class="unilib-crop-draft-review" data-unilib-crop-draft-review hidden aria-label="추가할 영역 미리보기"><canvas data-unilib-crop-preview aria-label="현재 선택 영역 미리보기"></canvas><div class="unilib-crop-draft-meta"><strong>추가할 영역</strong><div class="unilib-crop-confirm" data-unilib-crop-confirm hidden><strong>이 영역을 추가할까요?</strong><button type="button" class="unilib-button" data-unilib-crop-draft-cancel>취소</button><button type="button" class="unilib-button" data-unilib-crop-save title="Enter / Space" disabled>추가</button></div></div></section></div><p class="unilib-crop-selection" data-unilib-crop-selection role="status" aria-live="polite">추가한 영역이 없습니다.</p></aside></div><footer class="unilib-crop-footer"><span class="unilib-crop-picked" data-unilib-crop-picked aria-live="polite">0개 고름</span><button type="button" class="unilib-button" data-unilib-crop-here hidden disabled><span data-unilib-here-label>이 문항에 넣기</span><kbd class="unilib-kbd">↩</kbd></button><button type="button" class="unilib-button" data-unilib-crop-drawer disabled title="자른 그림을 5E 클립보드에 넣습니다 — 세 프로그램 어디서나 ⌘V로 꺼냅니다">클립보드에 넣기<kbd class="unilib-kbd" data-unilib-drawer-key>↩</kbd></button></footer></div>
+      <div class="unilib-crop library-reader--expanded" data-unilib-crop hidden role="dialog" aria-modal="true" aria-labelledby="unilib-crop-title"><header><strong id="unilib-crop-title">여러 영역 자르기</strong><div class="unilib-crop-view-controls"><span class="unilib-crop-page-controls" data-unilib-crop-page-controls hidden><button type="button" class="unilib-button" data-unilib-crop-page-prev aria-label="이전 쪽">‹</button><output data-unilib-crop-page aria-label="현재 PDF 쪽"></output><button type="button" class="unilib-button" data-unilib-crop-page-next aria-label="다음 쪽">›</button></span><button type="button" class="unilib-button" data-unilib-crop-zoom-out aria-label="축소">−</button><output data-unilib-crop-zoom aria-label="확대 비율">100%</output><button type="button" class="unilib-button" data-unilib-crop-zoom-in aria-label="확대">＋</button><button type="button" class="unilib-button" data-unilib-crop-fit>좌우 맞춤</button></div><button type="button" class="unilib-icon-button unilib-crop-close" data-unilib-crop-cancel aria-label="자르기 창 닫기" title="닫기 (Esc)">${ICONS.close}</button></header><div class="unilib-crop-workspace library-reader-main"><div class="unilib-crop-stage-shell"><div class="unilib-crop-stage library-reader-preview" data-unilib-crop-stage tabindex="0" aria-label="PDF 페이지에서 자를 영역 선택 · 끌어서 영역 만들기(키보드는 Enter), 손잡이·방향키로 고치기, Enter로 넣기, Esc로 영역 버리기"><div class="unilib-crop-canvas" data-unilib-crop-canvas><img data-unilib-crop-image draggable="false" alt="자를 원문 PDF 페이지"></div></div><div class="unilib-crop-load-state" data-unilib-crop-load-state role="status" hidden><span class="unilib-crop-spinner" aria-hidden="true"></span><span data-unilib-crop-load-message>PDF 페이지를 불러오는 중입니다…</span><button type="button" class="unilib-button" data-unilib-crop-retry hidden>다시 시도</button></div><div class="unilib-crop-quality" data-unilib-crop-quality role="status" aria-live="polite" hidden><span class="unilib-crop-quality-spinner" aria-hidden="true"></span><span data-unilib-crop-quality-message>고해상도 원본 준비 중…</span><button type="button" class="unilib-button" data-unilib-crop-quality-retry hidden>다시 시도</button></div></div></div></div>
       <div class="unilib-dialog-backdrop" data-unilib-drive-settings hidden><section class="unilib-dialog" role="dialog" aria-modal="true" aria-labelledby="unilib-drive-settings-title"><header><h3 id="unilib-drive-settings-title">Drive 자료 연결</h3><button type="button" class="unilib-icon-button" data-unilib-drive-settings-close aria-label="Drive 자료 연결 닫기">${ICONS.close}</button></header><div data-unilib-folder-manager><p class="unilib-folder-guidance">공개 읽기 전용 폴더를 연결하면 파일 목록과 검색 색인을 먼저 읽고, PDF 원문은 필요할 때만 가져옵니다.</p><div data-unilib-drive-settings-body></div></div></section></div>
       <div class="unilib-dialog-backdrop" data-unilib-local-install hidden><section class="unilib-dialog unilib-local-install-dialog" role="dialog" aria-modal="true" aria-labelledby="unilib-local-install-title"><header><h3 id="unilib-local-install-title" tabindex="-1">설치형 5E에서 폴더 연결하기</h3><button type="button" class="unilib-icon-button" data-unilib-local-install-close aria-label="설치 안내 닫기">${ICONS.close}</button></header><div class="unilib-local-install-body"><p>내 컴퓨터의 폴더를 연결하려면 설치형 5E가 필요합니다.</p><a class="unilib-local-install-download ai-action-motion" data-ai-orbit="true" href="${DESKTOP_RELEASE_URL}" target="_blank" rel="noopener noreferrer"><span class="ai-action-motion-label">설치형 다운로드</span></a></div></section></div>
       <p class="unilib-status" data-unilib-status role="status" aria-live="polite" hidden></p>
@@ -1093,11 +1094,10 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   const resultDots = createLoadingDots();
   overlay.querySelector('[data-unilib-result-state]').prepend(resultDots);
   const motion = createModalSurfaceMotion({overlay,surface:root,springFrequency:48,animateSurface:false});
-  // 1.7.3 시안 4장: 자르기 창 아래 줄 = 「N개 고름」 · [캔버스에 넣기 / 이 문항에 넣기] · 「클립보드에 넣기 ↩」(가선택). 「작업대에 넣기」는 없앴다.
-  for (const [attribute,anchor] of [['data-unilib-graph','[data-unilib-ai]'],['data-unilib-crop-graph','[data-unilib-crop-here]'],['data-unilib-crop-insert','[data-unilib-crop-here]']]) {
+  {
     const button=document.createElement('button');button.type='button';button.className='unilib-button';
-    button.setAttribute(attribute,'');button.disabled=true;button.textContent=attribute==='data-unilib-crop-insert'?'캔버스에 넣기':'좌표/함수 생성';
-    overlay.querySelector(anchor)[attribute==='data-unilib-graph'?'after':'before'](button);
+    button.setAttribute('data-unilib-graph','');button.disabled=true;button.textContent='좌표/함수 생성';
+    overlay.querySelector('[data-unilib-ai]').after(button);
   }
   const help = overlay.querySelector("[data-unilib-help]");
   const tree = overlay.querySelector("[data-unilib-tree]");
@@ -1811,21 +1811,11 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   let pendingIndexCount = 0;
   let actionBusy = false;
   let actionRevision = 0;
-  let draftCrop = null;
-  // 11-11: 처음 미리 잡아 준 문항 영역(아직 손대지 않음)은 안쪽 아무 곳을 눌러도 새로 그리기로 시작한다.
-  let draftCropIsSuggested = false;
   let providedRetry = null;
-  let cropGesture = null;
   let cropSession = null;
   let cropDocumentFile = null;
   let cropSelectionChanged = false;
-  let cropPreviewEpoch = 0;
-  let pendingCropConfirmation = null;
-  let cropPreviewExact = false;
-  let cropExact = null;
   let cropActionBusy = false;
-  let acceptedCrops = [];
-  let activeAcceptedCropId = null;
   let cropSequence = 0;
   let cropZoom = 1;
   let cropBaseScale = 1;
@@ -1906,9 +1896,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     // 아래 단추 배치: 그림에서 열고 「PDF에서 자르기」가 있으면 AI 단추가 둘째 줄을 다 쓴다(시안 c4-buttons).
     const aiWide = String(!intoHere && !overlay.querySelector("[data-unilib-adjust]").hidden);
     if (root.dataset.aiWide !== aiWide) root.dataset.aiWide = aiWide;
-    const button = !cropDialog.hidden
-      ? overlay.querySelector(draftCrop ? '[data-unilib-crop-save]' : intoHere ? '[data-unilib-crop-here]' : '[data-unilib-crop-drawer]')
-      : mainButton();
+    // 자르기 창이 열려 있으면 가선택은 영역 옆 막대의 주 단추다(공통 자르기 부품) — 아래 단추에는 표시하지 않는다.
+    const button = !cropDialog.hidden ? null : mainButton();
     markSpaceAction(overlay, actionBusy || cropActionBusy || cropSession?.viewOnly && !cropDialog.hidden ? null : button);
   }
   const runLibraryAction = async (work) => {
@@ -3553,9 +3542,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     if (!remove) return;
     const id = remove.dataset.unilibCropTrayRemove;
     acceptedAssets.delete(id);
-    acceptedCrops = acceptedCrops.filter(({ result }) => result.id !== id);
     invalidateAction();
-    renderAcceptedCrops();
     updateResultSelection();
   });
   overlay.querySelector("[data-unilib-representations]").addEventListener("click", (event) => {
@@ -3634,10 +3621,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   }));
   overlay.querySelector("[data-unilib-crop-tray-clear]").addEventListener("click", () => {
     acceptedAssets.clear();
-    acceptedCrops = [];
-    activeAcceptedCropId = null;
     invalidateAction();
-    renderAcceptedCrops();
     updateResultSelection();
   });
   const stepPdfMatch = (delta) => {
@@ -4008,21 +3992,13 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   const cropDialog = overlay.querySelector("[data-unilib-crop]");
   const cropStage = overlay.querySelector("[data-unilib-crop-stage]");
   const cropCanvas = overlay.querySelector("[data-unilib-crop-canvas]");
-  const cropBox = overlay.querySelector("[data-unilib-crop-box]");
   const cropImage = overlay.querySelector("[data-unilib-crop-image]");
-  const cropPreview = overlay.querySelector("[data-unilib-crop-preview]");
-  const cropCollection = overlay.querySelector("[data-unilib-crop-collection]");
-  const cropAcceptedLayer = overlay.querySelector("[data-unilib-crop-accepted-layer]");
-  const cropDraftReview = overlay.querySelector("[data-unilib-crop-draft-review]");
-  const cropConfirm = overlay.querySelector("[data-unilib-crop-confirm]");
-  const cropSave = overlay.querySelector("[data-unilib-crop-save]");
   const cropTitle = overlay.querySelector("#unilib-crop-title");
   const cropZoomOutput = overlay.querySelector("[data-unilib-crop-zoom]");
   const cropPageControls = overlay.querySelector("[data-unilib-crop-page-controls]");
   const cropPageOutput = overlay.querySelector("[data-unilib-crop-page]");
   const cropPagePrev = overlay.querySelector("[data-unilib-crop-page-prev]");
   const cropPageNext = overlay.querySelector("[data-unilib-crop-page-next]");
-  let editingAcceptedId = null;
   let cropReady = false;
   let cropOpenOptions = {};
   const cropLoadState = overlay.querySelector("[data-unilib-crop-load-state]");
@@ -4044,12 +4020,11 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   cropLoadPreview.hidden = true;
   cropLoadPreview.setAttribute("aria-hidden", "true");
   cropCanvas.prepend(cropLoadPaper, cropLoadPreview);
-  const cropMagnifier = attachCropMagnifier({
-    surface: cropStage, image: cropImage,
-    inspector: overlay.querySelector(".unilib-crop-preview"),
-    id: "library-crop-magnifier",
-    context: "library",
-    available: () => cropReady && !cropDialog.hidden && !overlay.hidden && !cropSession?.viewOnly,
+  // 확대경: 공통 부품 막대 끝 단추로 켜고 끈다(고른 것을 기억, 세 곳이 같은 값).
+  const cropMagnifier = createPointerMagnifier({
+    surface: cropStage, id: "library-crop-magnifier",
+    available: () => cropMagnifierOn() && cropReady && !cropDialog.hidden && !overlay.hidden && !cropSession?.viewOnly,
+    sample: (pointer) => rasterMagnifierSample(cropImage, pointer),
   });
   const sizePendingCrop = (geometry) => {
     if (!geometry) return;
@@ -4103,118 +4078,12 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     overlay.querySelector("[data-unilib-crop-fit]").disabled = !cropReady;
     setCropActionAvailability();
   };
-  const addCropHandles = (box) => {
-    for (const edge of ["nw", "n", "ne", "e", "se", "s", "sw", "w"]) {
-      const handle = document.createElement("i");
-      handle.dataset.cropHandle = edge;
-      box.append(handle);
-    }
-  };
-  addCropHandles(cropBox);
-  const cropRectKey = () => draftCrop?.join(",") ?? "";
-  const cropConfirmationIsCurrent = request => Boolean(request
-    && request.session === cropSession && request.epoch === cropPreviewEpoch
-    && request.rectKey === cropRectKey() && request.editingId === editingAcceptedId
-    && !cropDialog.hidden && !overlay.hidden && !cropGesture?.drawing && !cropActionBusy);
-  const cropActionTargets = () => {
-    if (activeAcceptedCropId) return acceptedCrops.filter(({ result }) => result.id === activeAcceptedCropId);
-    return [...acceptedCrops];
-  };
-  const cropActionState = () => ({
-    resultId: cropSession?.resultId,
-    documentId: cropSession?.documentId,
-    pageNumber: cropSession?.pageNumber,
-    resultIdentity: cropSession?.resultIdentity,
-    currentResultIdentity: libraryResultIdentity(selectedActiveResult()),
-    rectKey: cropActionTargets().map(({ result }) => `${result.id}:${result.provenance.rect.join(",")}`).join("|"),
-    open: !cropDialog.hidden,
-    exact: Boolean(cropActionTargets().length && cropSessionIsCurrent(cropSession, selectedActiveResult())),
-  });
-  const cropDocumentEntries = () => [
-    ...[...acceptedAssets.values()].filter(({ result }) => result.provenance.documentId === cropSession?.documentId && result.provenance.pageNumber !== cropSession?.pageNumber),
-    ...acceptedCrops,
-  ];
-  const renderAcceptedCrops = () => {
-    const documentCrops = cropDocumentEntries();
-    cropCollection.replaceChildren(...documentCrops.map(({ result, materialized }, index) => {
-      const item = document.createElement("div");
-      item.className = "unilib-crop-collection-item";
-      item.dataset.unilibGraphCrop=result.id;
-      item.tabIndex=0;item.setAttribute("role","button");item.setAttribute("aria-label",`${index+1}번째 자른 이미지 선택`);
-      const thumbnail = document.createElement("img");
-      thumbnail.className = "unilib-crop-collection-thumb";
-      thumbnail.src = resultImage(result, materialized);
-      thumbnail.alt = `자른 이미지 ${index + 1}`;
-      const rect = result.provenance.rect.map((value) => `${Math.round(value * 100)}%`).join(" · ");
-      item.title = `${result.provenance.pageNumber}쪽 · ${rect}`;
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "unilib-crop-collection-delete";
-      remove.dataset.unilibCropRemove = result.id;
-      remove.setAttribute("aria-label", `${index + 1}번째 자르기 영역 삭제`);
-      remove.textContent = "×";
-      item.classList.toggle("is-selected", !activeAcceptedCropId || activeAcceptedCropId === result.id);
-      item.append(thumbnail, remove);
-      return item;
-    }));
-    cropAcceptedLayer.replaceChildren(...acceptedCrops.map(({ result }, index) => {
-      const marker = document.createElement("div");
-      marker.className = "unilib-crop-accepted-box";
-      marker.dataset.cropNumber = String(index + 1);
-      marker.dataset.acceptedCropId = result.id;
-      marker.classList.toggle("is-active", activeAcceptedCropId === result.id);
-      addCropHandles(marker);
-      marker.setAttribute("aria-hidden", "true");
-      const [x, y, width, height] = result.provenance.rect;
-      Object.assign(marker.style, { left: `${x * 100}%`, top: `${y * 100}%`, width: `${width * 100}%`, height: `${height * 100}%` });
-      const number = document.createElement("span");
-      number.textContent = String(index + 1);
-      marker.append(number);
-      return marker;
-    }));
-    cropCollection.hidden = documentCrops.length === 0;
-    overlay.querySelector("[data-unilib-crop-count]").textContent = `크롭 이미지 ${documentCrops.length}개`;
-    overlay.querySelector("[data-unilib-crop-selection]").textContent = activeAcceptedCropId
-      ? `${documentCrops.findIndex(({ result }) => result.id === activeAcceptedCropId) + 1}번 영역만 선택됨`
-      : documentCrops.length ? `${documentCrops.length}개 영역 모두 선택됨` : "추가한 영역이 없습니다.";
-  };
+  // 공통 자르기 영역(js/crop-region.js)은 창을 열 때마다 새로 붙인다 — 막대의 주 단추가 어디서 열었는지(opener)에 따라 달라서.
+  let cropRegion = null, cropRegionAbort = null, mountCropRegion = () => {};
+  const unmountCropRegion = () => { cropRegionAbort?.abort(); cropRegionAbort = null; cropRegion = null; };
   const setCropActionAvailability = () => {
-    const available = cropReady && cropDocumentEntries().length > 0 && !cropActionBusy;
-    const draftReady = Boolean(cropReady && draftCrop && cropPreviewExact && cropExact?.rectKey === cropRectKey() && !cropActionBusy);
-    cropConfirm.hidden = !draftCrop || Boolean(editingAcceptedId);
-    cropSave.disabled = !draftReady;
-    if (pendingCropConfirmation && !cropConfirmationIsCurrent(pendingCropConfirmation)) pendingCropConfirmation = null;
-    if (draftReady && pendingCropConfirmation) {
-      const request = pendingCropConfirmation;
-      pendingCropConfirmation = null;
-      queueMicrotask(() => {
-        if (cropConfirmationIsCurrent(request) && !cropSave.disabled) cropSave.click();
-      });
-    }
-    // 1.7.3 시안 4장: 왼쪽 「N개 고름」, 오른쪽 「캔버스에 넣기」(그림에서 연 때만) 또는 「이 문항에 넣기」(5E_exam·5E_hwp) · 「클립보드에 넣기 ↩」.
-    const picked = cropDocumentEntries().length;
-    overlay.querySelector('[data-unilib-crop-picked]').textContent = `${picked}개 고름`;
-    const intoHere = opener === 'exam' || opener === 'hwp';
-    const drawer = overlay.querySelector('[data-unilib-crop-drawer]');
-    drawer.disabled = !available;
-    const here = overlay.querySelector('[data-unilib-crop-here]');
-    here.hidden = !intoHere;
-    here.querySelector('[data-unilib-here-label]').textContent = opener === 'hwp' ? '한글에 넣기' : '이 문항에 넣기';
-    // 5E_hwp는 그림 하나씩 넣는다 — 여럿이면 하나를 고르게 한다.
-    here.disabled = !available || (opener === 'hwp' && picked > 1 && !activeAcceptedCropId) || (opener === 'hwp' ? typeof sendTo !== 'function' : !referenceConsumer);
-    here.title = opener === 'hwp' && picked > 1 && !activeAcceptedCropId ? '커서 자리에 넣을 영역 하나를 고르세요.' : '';
-    // ↩ 표시는 가선택 단추에만.
-    drawer.querySelector('[data-unilib-drawer-key]').hidden = intoHere;
-    const canvasButton = overlay.querySelector('[data-unilib-crop-insert]');
-    canvasButton.hidden = opener !== 'image' || typeof insertMaterialized !== 'function';
-    canvasButton.disabled = !available;
-    canvasButton.title = picked > 1 && !activeAcceptedCropId ? `고른 ${picked}개를 모두 캔버스에 넣습니다` : '캔버스에 넣습니다';
+    cropRegion?.setEnabled(cropReady && !cropSession?.viewOnly && !cropPinch);
     syncSpaceAction();
-    const graph = overlay.querySelector('[data-unilib-crop-graph]');
-    graph.hidden = referenceConsumer?.kind !== 'graph';
-    graph.textContent = referenceConsumer?.kind === 'graph' ? '그래프 원본으로 선택' : '좌표/함수 생성';
-    graph.disabled = !available;
-    graph.title = '비교할 크롭 이미지 하나를 선택해 그래프를 만듭니다.';
   };
   const sizeCropCanvas = () => {
     if (!cropImage.naturalWidth || !cropImage.naturalHeight) return;
@@ -4230,7 +4099,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       if (selectedActiveResult()?.kind !== "crop") return;
     }
     const [x, y, width, height] = cropFitBounds;
-    const focusY = draftCrop ? draftCrop[1] + draftCrop[3] / 2 : y + height / 2;
+    const drawn = cropRegion?.region?.rect;
+    const focusY = drawn ? drawn.y + drawn.h / 2 : y + height / 2;
     const stageRect = cropStage.getBoundingClientRect();
     const canvasRect = cropCanvas.getBoundingClientRect();
     const canvasLeft = canvasRect.left - stageRect.left + cropStage.scrollLeft;
@@ -4268,47 +4138,6 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     cropStage.scrollLeft = next.scrollLeft;
     cropStage.scrollTop = next.scrollTop;
   };
-  let cropPreviewFrame = 0;
-  const paintCropPreview = () => {
-    cropPreviewFrame = 0;
-    cropPreview.style.display = cropReady && draftCrop ? "block" : "none";
-    if (!cropReady || !draftCrop || !cropImage.complete || !cropImage.naturalWidth) {
-      cropPreview.width = 1;
-      cropPreview.height = 1;
-      return;
-    }
-    const [x, y, width, height] = draftCrop;
-    const sourceWidth = cropImage.naturalWidth * width;
-    const sourceHeight = cropImage.naturalHeight * height;
-    const previewScale = Math.min(1, 640 / Math.max(sourceWidth, sourceHeight));
-    cropPreview.width = Math.max(1, Math.ceil(sourceWidth * previewScale));
-    cropPreview.height = Math.max(1, Math.ceil(sourceHeight * previewScale));
-    const context = cropPreview.getContext("2d", { alpha: false });
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, cropPreview.width, cropPreview.height);
-    context.drawImage(cropImage, x * cropImage.naturalWidth, y * cropImage.naturalHeight, sourceWidth, sourceHeight, 0, 0, cropPreview.width, cropPreview.height);
-  };
-  const paintCrop = () => {
-    cropBox.hidden = !draftCrop;
-    cropBox.classList.toggle("is-editing", Boolean(editingAcceptedId));
-    cropAcceptedLayer.querySelectorAll("[data-accepted-crop-id]").forEach((marker) => { marker.style.visibility = marker.dataset.acceptedCropId === editingAcceptedId && draftCrop ? "hidden" : ""; });
-    cropDraftReview.hidden = !cropReady || !draftCrop;
-    setCropActionAvailability();
-    if (!cropReady || !draftCrop) {
-      if (cropPreviewFrame) cancelAnimationFrame(cropPreviewFrame);
-      cropPreviewFrame = 0;
-      paintCropPreview(); return;
-    }
-    const [x, y, width, height] = draftCrop;
-    Object.assign(cropBox.style, { left: `${x * 100}%`, top: `${y * 100}%`, width: `${width * 100}%`, height: `${height * 100}%` });
-    if (cropGesture) {
-      if (!cropPreviewFrame) cropPreviewFrame = requestAnimationFrame(paintCropPreview);
-    } else {
-      if (cropPreviewFrame) cancelAnimationFrame(cropPreviewFrame);
-      cropPreviewFrame = 0;
-      paintCropPreview();
-    }
-  };
   const previewCropMaterialized = (rect, source, manualResult) => {
     const [x, y, width, height] = rect;
     const canvas = document.createElement("canvas");
@@ -4335,7 +4164,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   // Entries are updated in place so selections, the tray, and pending actions keep the same objects.
   const upgradePreviewCrops = async (canonicalPage) => {
     const { documentId, pageNumber } = canonicalPage.provenance;
-    const entries = new Set([...acceptedCrops, ...acceptedAssets.values()].filter(({ result, materialized }) => materialized?.previewOnly
+    const entries = new Set([...acceptedAssets.values()].filter(({ result, materialized }) => materialized?.previewOnly
       && result.provenance?.documentId === documentId && result.provenance?.pageNumber === pageNumber));
     if (!entries.size) return;
     for (const entry of entries) {
@@ -4346,78 +4175,17 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         if (entry.materialized?.previewOnly && resultImage(entry.result, materialized)) entry.materialized = materialized;
       } catch { /* The entry stays preview-only; final actions materialize it from the original PDF. */ }
     }
-    renderAcceptedCrops();
     renderCropTray();
   };
-  const paintExactCropPreview = async () => {
-    const result = selectedActiveResult();
-    if (!draftCrop || !cropSessionIsCurrent(cropSession, result)) return;
-    const epoch = ++cropPreviewEpoch;
-    const rect = [...draftCrop];
-    const source = {
-      documentId: result.provenance.documentId,
-      pageNumber: result.provenance.pageNumber,
-      rect,
-      fullPageFallback: false,
-    };
-    cropPreviewExact = false;
-    cropExact = null;
-    setCropActionAvailability();
-    try {
-      const canonicalPage = cropSession.canonicalPage;
-      if (!canonicalPage || !["page", "crop"].includes(canonicalPage.kind)
-        || canonicalPage.provenance?.documentId !== source.documentId
-        || canonicalPage.provenance?.pageNumber !== source.pageNumber) {
-        throw new Error("선택한 PDF 쪽의 원본을 확인하지 못했습니다.");
-      }
-      const manualResult = withManualCropVariant(canonicalPage, source);
-      if (cropSession.quality === "preview") {
-        // The original page is still loading: accept the region from the displayed preview now and replace it later.
-        cropExact = { result: resultForRepresentation(manualResult, "manual"), materialized: previewCropMaterialized(rect, source, manualResult), rectKey: rect.join(",") };
-        cropPreviewExact = true;
-        setCropActionAvailability();
-        return;
-      }
-      const materialized = await (await provider()).materialize(manualResult, { representation: "manual" });
-      const src = resultImage(result, materialized);
-      if (!src) throw new Error("선택한 이미지를 표시할 수 없습니다.");
-      const image = new Image();
-      await new Promise((resolve, reject) => {
-        image.addEventListener("load", resolve, { once: true });
-        image.addEventListener("error", () => reject(new Error("선택한 이미지를 읽지 못했습니다.")), { once: true });
-        image.src = src;
-      });
-      if (epoch !== cropPreviewEpoch || !cropSessionIsCurrent(cropSession, selectedActiveResult())
-        || !draftCrop || draftCrop.some((value, index) => value !== rect[index])) return;
-      cropPreview.width = image.naturalWidth;
-      cropPreview.height = image.naturalHeight;
-      cropPreview.getContext("2d", { alpha: false }).drawImage(image, 0, 0);
-      cropPreviewExact = true;
-      cropExact = { result: resultForRepresentation(manualResult, "manual"), materialized, rectKey: rect.join(",") };
-      setCropActionAvailability();
-    } catch (error) {
-      if (epoch === cropPreviewEpoch && cropSessionIsCurrent(cropSession, selectedActiveResult())) {
-        pendingCropConfirmation = null;
-        setStatus(`선택 미리보기 실패: ${error instanceof Error ? error.message : error}`, true);
-      }
-    }
-  };
   const closeCrop = (restoreFocus = true) => {
-    pendingCropConfirmation = null;
     const refreshSelection = cropSelectionChanged && !overlay.hidden;
     cropMagnifier.hide();
     continuousCrop.reset();
-    cropPreviewEpoch += 1;
     cropReady = false;
-    cropPreviewExact = false;
-    cropExact = null;
     cropActionBusy = false;
-    activeAcceptedCropId = null;
-    editingAcceptedId = null;
     cropDialog.hidden = true;
     setCropQuality(null);
-    draftCrop = null;
-    cropGesture = null;
+    unmountCropRegion();
     cropSession = null;
     cropDocumentFile = null;
     cropSelectionChanged = false;
@@ -4431,9 +4199,6 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     cropDialog.removeAttribute("data-pdf-page");
     cropDialog.classList.remove("is-view-only");
     cropTitle.textContent = "여러 영역 자르기";
-    paintCrop();
-    acceptedCrops = [];
-    renderAcceptedCrops();
     if (restoreFocus && !overlay.hidden) cropReturnFocus?.focus?.({ preventScroll: true });
     cropReturnFocus = null;
     if (refreshSelection) void renderPreview();
@@ -4442,7 +4207,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       void (async () => { for (const update of updates) await update(); await refreshCatalog(); })().catch(error => setStatus(`자료 갱신 실패: ${error.message}`, true));
     }
   };
-  // ✕·Esc로 닫기: 작업대가 없어져 넘기지 않은 자르기 영역(다른 쪽에서 고른 것 포함)은 버린다.
+  // ✕·Esc로 닫기: 넘기는 중이던 영역이 남아 있으면 버린다.
   const dismissCrop = () => {
     const leftovers = [...acceptedAssets.keys()];
     closeCrop();
@@ -4485,8 +4250,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         session.canonicalPage = canonicalPage;
         session.quality = "original";
         setCropQuality(null);
-        paintCrop();
-        if (draftCrop) void paintExactCropPreview();
+        cropRegion?.paint();
         void upgradePreviewCrops(canonicalPage);
       } catch (error) {
         void upgradePreviewCrops(canonicalPage);
@@ -4505,28 +4269,19 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       canonicalPage: null,
     };
     cropSession = session;
-    acceptedCrops = [...acceptedAssets.values()].filter(({ result: accepted }) => accepted.provenance.documentId === session.documentId && accepted.provenance.pageNumber === session.pageNumber);
-    activeAcceptedCropId = null;
-
-    renderAcceptedCrops();
+    mountCropRegion();
     cropDialog.classList.remove("is-view-only");
     cropTitle.textContent = /^여러 영역/u.test(title) ? title : `여러 영역 자르기 · ${title}`;
     cropDialog.dataset.pdfPage = String(session.pageNumber);
-    cropGesture = null;
     const existingCrop = result.variants?.manual?.source?.rect || pdfUi?.cropForResult?.(result)
       || (result.kind === "crop" ? result.variants?.content?.source?.rect || result.provenance.rect : null);
-    // Existing question bounds determine the view, never an unconfirmed crop.
-    draftCrop = null;
-    // 11-05 시안 v13: 문항 카드를 두 번 누르거나 Space로 크게 보면 그 문항 영역을 임시 영역으로 잡아 둔다(Enter·Space로 추가, 끌면 다시 고름).
-    draftCropIsSuggested = false;
+    // 11-05 시안 v13: 문항 카드를 두 번 누르거나 Space로 크게 보면 그 문항 영역을 미리 잡아 둔다(막대의 주 단추·Enter로 넘김, 밖에서 끌면 새로 그림).
     // 11-12 사용자: 보이는 범위는 문항 그대로, 미리 잡아 두는 임시 영역은 문항 전체가 아니라 그림 영역(자르러 들어오는 건 그림이므로).
     // 손으로 잡은 영역 → 같은 쪽의 첫 그림 후보 → (그림이 없으면) 문항 영역 순.
     const samePage = (candidate) => candidate?.source?.rect?.length === 4 && (candidate.source.pageNumber == null || candidate.source.pageNumber === session.pageNumber);
     const suggestedFigure = [result.variants?.manual, ...(result.variants?.figures ?? [])].find(samePage)?.source?.rect;
     const suggested = suggestedFigure || existingCrop;
-    if (draftQuestion && suggested?.length === 4) { draftCrop = [...suggested]; draftCropIsSuggested = true; }
-    cropPreviewExact = false;
-    cropExact = null;
+    const suggestedRect = draftQuestion && suggested?.length === 4 ? clampRect(suggested) : null;
     cropDialog.hidden = false;
     setCropQuality(null);
     setCropLoadState("loading");
@@ -4551,7 +4306,6 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       cropFitBounds = wholePage ? [0, 0, 1, 1] : cropContentBoundsForResult(result, pageResults);
       sizePendingCrop(cropDocumentFile?.getPageGeometry?.(session.pageNumber) || targetPageGeometry(result));
       cropDialog.hidden = false;
-      paintCrop();
       cropStage.focus();
       setStatus("");
       const live = () => cropSessionIsCurrent(session, selectedActiveResult()) && cropSession === session;
@@ -4593,6 +4347,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       session.canonicalPage = cropCanonicalPage(session, result, first.value);
       session.quality = quality;
       setCropLoadState("ready");
+      if (suggestedRect) cropRegion.region = { shape: "rect", rect: { x: suggestedRect[0], y: suggestedRect[1], w: suggestedRect[2], h: suggestedRect[3] } };
       if (quality === "preview") setCropQuality("loading");
       if (pageCount > 1 && !continuousCrop.mounted) continuousCrop.mount(pageCount, session.pageNumber, cropDocumentFile?.getPageGeometry);
       if (continuousCrop.mounted) continuousCrop.activate(session.pageNumber);
@@ -4602,8 +4357,6 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         cropBaseScale = Math.max(1, cropStage.clientWidth - parseFloat(inset.paddingLeft) - parseFloat(inset.paddingRight)) / cropImage.naturalWidth;
         sizeCropCanvas();
       }
-      paintCrop();
-      void paintExactCropPreview();
       if (quality === "preview") void upgradeCropToOriginal(session, result, originalPage);
       return true;
     } catch (error) {
@@ -4634,7 +4387,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       viewOnly: true,
     };
     cropSession = session;
-    draftCrop = null;
+    unmountCropRegion();
     cropDialog.classList.add("is-view-only");
     cropTitle.textContent = "확대 미리보기";
     cropDialog.hidden = false;
@@ -4670,7 +4423,6 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   });
   cropQuality.querySelector("[data-unilib-crop-quality-retry]").addEventListener("click", () => {
     if (!cropSession || cropSession.viewOnly) return;
-    commitAcceptedCropSession({ acceptedAssets, acceptedCrops, documentId: cropSession.documentId, pageNumber: cropSession.pageNumber });
     void openCropEditor({ ...cropOpenOptions, preserveScroll: true });
   });
   overlay.querySelector("[data-unilib-crop-fit]").addEventListener("click", fitCropContent);
@@ -4679,7 +4431,6 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   const changeCropPage = async (page, preserveScroll = false) => {
     const file = cropDocumentFile;
     if (file?.kind !== "pdf" || !cropSession) return;
-    commitAcceptedCropSession({ acceptedAssets, acceptedCrops, documentId: cropSession?.documentId, pageNumber: cropSession?.pageNumber });
     const targetPage = Math.max(1, Math.min(Math.max(1, Number(file.pageCount) || 1), page));
     const selected = selectedResult();
     if (continuousView?.resultId === selected?.id) {
@@ -4735,68 +4486,6 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     setCropZoom(cropZoom * Math.exp(-event.deltaY * unit), event.clientX, event.clientY);
   }, { passive: false });
   overlay.querySelector("[data-unilib-crop-cancel]").addEventListener("click", () => dismissCrop());
-  cropSave.addEventListener("click", async () => {
-    const result = selectedActiveResult();
-    if (!result || !cropSessionIsCurrent(cropSession, result)) return;
-    if (!draftCrop) return;
-    if (!cropExact || !cropPreviewExact || cropExact.rectKey !== cropRectKey()) return;
-    const savedRect = clampRect(draftCrop);
-    const editIndex = acceptedCrops.findIndex(({ result }) => result.id === editingAcceptedId);
-    if (editIndex < 0) cropSequence += 1;
-    const fresh = acceptedCropResult(cropSession.canonicalPage || result, savedRect, cropSequence);
-    const accepted = editIndex < 0 ? fresh : { ...fresh, id: acceptedCrops[editIndex].result.id, title: acceptedCrops[editIndex].result.title };
-    const entry = { result: accepted, materialized: cropExact.materialized };
-    if (editIndex < 0) acceptedCrops.push(entry);
-    else acceptedCrops[editIndex] = entry;
-    activeAcceptedCropId = editIndex < 0 ? null : accepted.id;
-    editingAcceptedId = null;
-    invalidateAction();
-    draftCrop = null;
-    cropPreviewEpoch += 1;
-    cropPreviewExact = false;
-    cropExact = null;
-    paintCrop();
-    renderAcceptedCrops();
-    updateResultSelection();
-    setStatus(`${acceptedCrops.length}개 영역을 추가했습니다. 계속 드래그하거나 Enter 또는 Space로 끝내세요.`);
-  });
-  cropCollection.addEventListener("click", (event) => {
-    const remove = event.target.closest("[data-unilib-crop-remove]");
-    if (!remove) return;
-    acceptedCrops = acceptedCrops.filter(({ result }) => result.id !== remove.dataset.unilibCropRemove);
-    acceptedAssets.delete(remove.dataset.unilibCropRemove);
-    if (activeAcceptedCropId === remove.dataset.unilibCropRemove) activeAcceptedCropId = null;
-    invalidateAction();
-    renderAcceptedCrops();
-    updateResultSelection();
-    setCropActionAvailability();
-  });
-  const selectGraphCrop = event => {
-    if(event.target.closest('[data-unilib-crop-remove]'))return;
-    if(event.type==='keydown' && !['Enter',' '].includes(event.key))return;
-    const item=event.target.closest('[data-unilib-graph-crop]');if(!item)return;
-    if(event.type==='keydown')event.preventDefault();
-    activeAcceptedCropId=item.dataset.unilibGraphCrop;
-    renderAcceptedCrops();setCropActionAvailability();
-    if(event.type==='keydown')cropCollection.querySelector(`[data-unilib-graph-crop="${CSS.escape(activeAcceptedCropId)}"]`)?.focus({preventScroll:true});
-  };
-  cropCollection.addEventListener('click',selectGraphCrop);
-  cropCollection.addEventListener('keydown',selectGraphCrop);
-  overlay.querySelector('[data-unilib-crop-graph]').addEventListener('click', async () => {
-    if(cropActionBusy || !cropReady || !cropSession)return;
-    const entries=cropDocumentEntries();
-    const entry=entries.find(({result})=>result.id===activeAcceptedCropId) || (entries.length===1 ? entries[0] : null);
-    if(!entry){overlay.querySelector('[data-unilib-crop-selection]').textContent='비교할 크롭 이미지 하나를 선택하세요.';return;}
-    const session=cropSession,revision=actionRevision;
-    const isCurrent=()=>!overlay.hidden&&!cropDialog.hidden&&cropSession===session&&actionRevision===revision;
-    cropActionBusy=true;setCropActionAvailability();
-    // 크롭 미리보기(빠른 쪽 그림)를 그대로 보내지 않는다 — 원본 PDF 고해상도로 다시 뜬 뒤 보낸다(코드 점검 10-21 하: 저해상도가 그래프 복원으로 갔음).
-    try{let materialized=entry.materialized;
-      if(materialized?.previewOnly){const activeProvider=await provider();if(!isCurrent())return;materialized=await materializeLibraryAction(entry.result,activeProvider,{acceptedAssets});if(!isCurrent())return;}
-      await deliverGraphReference(entry.result,materialized,isCurrent);}
-    catch(error){if(isCurrent())overlay.querySelector('[data-unilib-crop-selection]').textContent=`원본 연결 실패: ${error.message}`;}
-    finally{cropActionBusy=false;if(!cropDialog.hidden)setCropActionAvailability();}
-  });
   // 자른 영역 꺼내기: 고해상도 원본을 다시 떠서(미리보기 그림이 아니라) 돌려준다. 실패한 것은 건너뛴다.
   const materializeCropEntries = async (entries, isCurrent = () => true) => {
     const activeProvider = await provider();
@@ -4809,258 +4498,163 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     }
     return out;
   };
-  // 클립보드로 넘긴 자르기 영역은 크롭 모음에서 뺀다(작업대가 없어져 모아 둘 곳이 5E 클립보드 하나다).
-  const releaseCropEntries = (entries) => {
-    const ids = new Set(entries.map(({ result }) => result.id));
-    acceptedCrops = acceptedCrops.filter(({ result }) => !ids.has(result.id));
-    for (const id of ids) acceptedAssets.delete(id);
-    if (ids.has(activeAcceptedCropId)) activeAcceptedCropId = null;
-    invalidateAction();
-    renderCropTray();
-    updateResultSelection();
-  };
-  // 1.7.3 시안 4장: 「클립보드에 넣기 ↩」 — 자른 그림을 5E 클립보드에 넣고 창을 닫은 뒤 클립보드 띠를 잠깐 연다.
-  overlay.querySelector('[data-unilib-crop-drawer]').addEventListener('click', async () => {
-    if (cropActionBusy || !cropReady || !cropSession) return;
-    const entries = cropDocumentEntries(); if (!entries.length) return;
-    const base = (cropTitle.textContent || '라이브러리').replace(/^여러 영역 자르기\s*·\s*/, '').replace(/\s*·\s*\d+쪽\s*$/, '') || '라이브러리';
-    cropActionBusy = true; setCropActionAvailability();
-    commitAcceptedCropSession({acceptedAssets, acceptedCrops, documentId:cropSession.documentId, pageNumber:cropSession.pageNumber});
-    let done = 0;
-    try {
-      const made = await materializeCropEntries(entries);
-      // 맨 앞(1번)이 클립보드 맨 앞에 오게 뒤에서부터 넣는다.
-      const flights = [];
-      for (const { entry, asset, src } of [...made].reverse()) {
-        const index = entries.indexOf(entry);
-        await drawerAdd({ src, name: entries.length > 1 ? `${base} ${index + 1}` : base, w: asset.width || 0, h: asset.height || 0, origin: unifiedLibraryClipOrigin(entry.result, asset) });
-        done++;
-        // 1.7.3(사용자 11-30): 자른 영역이 번쩍이고 클립보드 단추로 날아가는 모습 — 무엇이 어디로 들어갔는지 보이게.
-        const box = overlay.querySelector(`[data-accepted-crop-id="${CSS.escape(String(entry.result?.id || ''))}"]`)?.getBoundingClientRect();
-        if (box && box.width > 0 && typeof src === 'string') flights.push({ rect: { left: box.left, top: box.top, width: box.width, height: box.height }, src });
-      }
-      if (!done) { overlay.querySelector('[data-unilib-crop-selection]').textContent = '클립보드에 넣을 그림을 만들지 못했습니다.'; return; }
-      const dataBytes = src => { const b64 = src.slice(src.indexOf(',') + 1), bin = atob(b64), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return { bytes: out }; };
-      flights.reverse().slice(0, 4).forEach((f, i) => setTimeout(() => window.fiveEClipUi?.fly?.(f.rect, Promise.resolve(dataBytes(f.src))), i * 120));
-      if (flights.length) await new Promise(r => setTimeout(r, 260));
-      releaseCropEntries(entries);
-      cropActionBusy = false;
-      // 1.7.3(사용자 12-01 「넣으면 창이 바로 닫힌다 — 기대한 동작이 아님」): 자르기 창은 열어 둔다 — 넣은 영역은 모음에서 빠지고
-      // 같은 쪽에서 다음 영역을 바로 잘라 넣을 수 있다(닫기는 ✕·Esc).
-      overlay.querySelector('[data-unilib-crop-selection]').textContent = `클립보드에 ${done}개 넣었습니다 · 다음 영역을 잘라 넣거나 Esc로 닫으세요.`;
-      setStatus(`클립보드에 ${done}개 넣었습니다 · ${clipOpenHint()}`);
-      // 1.7.3(11-29 사용자): 넣을 때마다 띠를 내리지 않는다 — 클립보드 단추 아래 알림만(숫자는 단추 배지로).
-      window.fiveEClipUi?.toast?.({ ok: true, label: `클립보드에 ${done}개 넣었습니다` });
-    } catch (error) {
-      overlay.querySelector('[data-unilib-crop-selection]').textContent = `클립보드에 넣지 못했습니다: ${error.message}`;
-    } finally {
-      cropActionBusy = false;
-      if (!cropDialog.hidden) setCropActionAvailability();
+  // 1.7.3 시안 23(사용자 12-01 「자르기 통일」): 영역은 공통 부품(js/crop-region.js)이 그리고 고친다. 「모음」은 없다 —
+  // 막대의 단추(복사 / 이 문항에 넣기 / 한글에 넣기 / 그래프 원본으로 선택)가 그 영역 하나를 바로 넘긴다.
+  // 넘기는 길(원본 PDF에서 다시 뜨기 · 출처 담기)은 예전 「클립보드에 넣기」와 같다.
+  const regionEntry = async (session, rect) => {
+    const canonicalPage = session.canonicalPage;
+    if (!canonicalPage || !["page", "crop"].includes(canonicalPage.kind)
+      || canonicalPage.provenance?.documentId !== session.documentId
+      || canonicalPage.provenance?.pageNumber !== session.pageNumber) {
+      throw new Error("선택한 PDF 쪽의 원본을 확인하지 못했습니다.");
     }
-  });
-  // 5E_exam·5E_hwp에서 연 자르기 창: 「이 문항에 넣기」(5E_hwp는 「한글에 넣기」).
-  overlay.querySelector('[data-unilib-crop-here]').addEventListener('click', async () => {
-    if (cropActionBusy || !cropReady || !cropSession) return;
-    const all = cropDocumentEntries(); if (!all.length) return;
-    const active = all.find(({ result }) => result.id === activeAcceptedCropId);
-    const entries = opener === 'hwp' ? [active || (all.length === 1 ? all[0] : null)].filter(Boolean) : (active ? [active] : all);
-    if (!entries.length) return;
+    const source = { documentId: session.documentId, pageNumber: session.pageNumber, rect: [...rect], fullPageFallback: false };
+    const manualResult = withManualCropVariant(canonicalPage, source);
+    // 원본 쪽이 아직 오는 중이면 보이는 미리보기로 자리만 잡아 둔다 — 넘길 때 원본 PDF에서 다시 뜬다(materializeLibraryAction).
+    const materialized = session.quality === "preview"
+      ? previewCropMaterialized(rect, source, manualResult)
+      : await (await provider()).materialize(manualResult, { representation: "manual" });
+    cropSequence += 1;
+    return { result: acceptedCropResult(canonicalPage, rect, cropSequence), materialized };
+  };
+  const runRegionAction = async (id, region) => {
+    if (cropActionBusy || !cropReady || !cropSession || cropSession.viewOnly || region?.shape !== "rect") return false;
     const session = cropSession;
+    if (!cropSessionIsCurrent(session, selectedActiveResult())) return false;
+    const rect = clampRect([region.rect.x, region.rect.y, region.rect.w, region.rect.h]);
     const isCurrent = () => !overlay.hidden && !cropDialog.hidden && cropSession === session;
-    cropActionBusy = true; setCropActionAvailability();
-    commitAcceptedCropSession({acceptedAssets, acceptedCrops, documentId:session.documentId, pageNumber:session.pageNumber});
+    const fail = (message) => {
+      if (isCurrent()) { setStatus(message, true); window.fiveEClipUi?.toast?.({ ok: false, message }); }
+      return false;
+    };
+    const outline = cropRegion?.element.querySelector(".crop-region-outline")?.getBoundingClientRect();
+    cropActionBusy = true; syncSpaceAction();
+    let entry = null;
     try {
-      const made = await materializeCropEntries(entries, isCurrent);
-      if (!made?.length || !isCurrent()) return;
-      if (opener === 'hwp') {
-        if (typeof sendTo !== 'function') return;
-        const { entry, asset } = made[0];
-        const after = await sendTo('hwp', entry.result, asset, getPartOptions(), { isCurrent });
-        releaseCropEntries(entries);
+      entry = await regionEntry(session, rect);
+      if (!isCurrent()) return false;
+      acceptedAssets.set(entry.result.id, entry);
+      if (id === "graph") {
+        // 미리보기(빠른 쪽 그림)를 그대로 보내지 않는다 — 원본 PDF 고해상도로 다시 뜬 뒤 보낸다(코드 점검 10-21 하).
+        const materialized = entry.materialized?.previewOnly
+          ? await materializeLibraryAction(entry.result, await provider(), { acceptedAssets }) : entry.materialized;
+        if (!isCurrent()) return false;
+        await deliverGraphReference(entry.result, materialized, isCurrent);
+        return true;
+      }
+      const made = await materializeCropEntries([entry], isCurrent);
+      if (!made || !isCurrent()) return false;
+      if (!made.length) return fail("자른 그림을 만들지 못했습니다.");
+      const { asset, src } = made[0];
+      if (id === "copy") {
+        const name = (cropTitle.textContent || "라이브러리").replace(/^여러 영역 자르기\s*·\s*/, "").replace(/\s*·\s*\d+쪽\s*$/, "") || "라이브러리";
+        await drawerAdd({ src, name, w: asset.width || 0, h: asset.height || 0, origin: unifiedLibraryClipOrigin(entry.result, asset) });
+        // 1.7.3(사용자 11-30): 자른 영역이 클립보드 단추로 날아가는 모습 — 무엇이 어디로 들어갔는지 보이게.
+        if (outline?.width > 0 && typeof src === "string" && src.startsWith("data:")) {
+          const bin = atob(src.slice(src.indexOf(",") + 1)), bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          window.fiveEClipUi?.fly?.({ left: outline.left, top: outline.top, width: outline.width, height: outline.height }, Promise.resolve({ bytes }));
+        }
+        // 창은 열어 둔다(사용자 12-01) — 영역은 지워지고 같은 쪽에서 다음 영역을 바로 그린다(닫기는 ✕·Esc).
+        setStatus(`클립보드에 넣었습니다 · ${clipOpenHint()}`);
+        window.fiveEClipUi?.toast?.({ ok: true, label: "클립보드에 넣었습니다" });
+        return true;
+      }
+      if (id !== "here") return false;
+      // 5E_exam·5E_hwp에서 연 자르기 창: 「이 문항에 넣기」(5E_hwp는 「한글에 넣기」).
+      if (opener === "hwp") {
+        if (typeof sendTo !== "function") return false;
+        const after = await sendTo("hwp", entry.result, asset, getPartOptions(), { isCurrent });
         cropActionBusy = false;
         close({ restoreFocus: false });
-        if (typeof after === 'function') after();
-        return;
+        if (typeof after === "function") after();
+        return true;
       }
-      const consumer = referenceConsumer; if (!consumer) return;
-      const references = [];
-      for (const { entry, asset } of made) references.push(await rasterizeReference(materializedReference(entry.result, asset)));
-      if (!isCurrent()) return;
-      releaseCropEntries(entries);
+      const consumer = referenceConsumer;
+      if (!consumer) return false;
+      const reference = await rasterizeReference(materializedReference(entry.result, asset));
+      if (!isCurrent()) return false;
       cropActionBusy = false;
-      await deliverToConsumer(consumer, references);
+      await deliverToConsumer(consumer, [reference]);
+      return true;
     } catch (error) {
-      if (isCurrent()) overlay.querySelector('[data-unilib-crop-selection]').textContent = `넣지 못했습니다: ${error.message}`;
+      return fail(`넣지 못했습니다: ${error instanceof Error ? error.message : error}`);
     } finally {
+      if (entry) acceptedAssets.delete(entry.result.id);
       cropActionBusy = false;
-      if (!cropDialog.hidden) setCropActionAvailability();
+      if (!cropDialog.hidden) syncSpaceAction();
     }
-  });
-  overlay.querySelector('[data-unilib-crop-insert]').addEventListener('click', async () => {
-    if (cropActionBusy || !cropReady || !cropSession || typeof insertMaterialized !== 'function') return;
-    const all = cropDocumentEntries();
-    // 1.7.3: 하나를 골랐으면 그것만, 아니면 고른 영역을 모두 캔버스에 넣는다.
-    const chosen = all.find(({result}) => result.id === activeAcceptedCropId);
-    const entries = chosen ? [chosen] : all;
-    if (!entries.length) return;
-    const session = cropSession, revision = actionRevision, selectedCrop = activeAcceptedCropId;
-    const rectKeys = entries.map(entry => entry.result.provenance.rect.join(','));
-    const isCurrent = () => !overlay.hidden && !cropDialog.hidden && cropSession === session
-      && actionRevision === revision && activeAcceptedCropId === selectedCrop
-      && cropSessionIsCurrent(session, selectedActiveResult())
-      && entries.every((entry, index) => cropDocumentEntries().some(value => value === entry && value.result.provenance.rect.join(',') === rectKeys[index]));
-    cropActionBusy = true; setCropActionAvailability();
-    // Keep the selected crop if decoding or insertion fails, and rematerialize
-    // preview-only crops through the same exact-source path as AI handoff.
-    commitAcceptedCropSession({acceptedAssets, acceptedCrops, documentId:session.documentId, pageNumber:session.pageNumber});
-    try {
-      const activeProvider = await provider(); if (!isCurrent()) return;
-      const prepared = [];
-      for (const entry of entries) {
-        const materialized = await materializeLibraryAction(entry.result, activeProvider, {...getPartOptions(), acceptedAssets, representation:'manual'});
-        if (!isCurrent()) return;
-        prepared.push([entry, materialized]);
-      }
-      for (const [entry, materialized] of prepared) { if (!isCurrent()) return; await insertMaterialized(entry.result, materialized, getPartOptions(), {isCurrent}); }
-      if (isCurrent()) close({restoreFocus:false});
-    } catch (error) {
-      if (isCurrent()) overlay.querySelector('[data-unilib-crop-selection]').textContent = `캔버스 삽입 실패: ${error.message}`;
-    } finally {
-      cropActionBusy = false;
-      if (!cropDialog.hidden) setCropActionAvailability();
-    }
-  });
-  cropConfirm.querySelector("[data-unilib-crop-draft-cancel]").addEventListener("click", () => {
-    cropPreviewEpoch += 1;
-    cropPreviewExact = false;
-    cropExact = null;
-    draftCrop = null;
-    editingAcceptedId = null;
-    paintCrop();
-    cropStage.focus();
-  });
-  const finishCropSelection = () => {
-    if (!acceptedCrops.length) return;
-    // 1.7.3: ↩·Space는 가선택 단추(「클립보드에 넣기」 또는 「이 문항에 넣기」)를 누른다.
-    const button = overlay.querySelector(opener === "exam" || opener === "hwp" ? "[data-unilib-crop-here]" : "[data-unilib-crop-drawer]");
-    if (!button.disabled && !button.hidden) button.click();
   };
-  const cropPoint = (event) => {
-    return normalizedCropPoint(event, cropCanvas.getBoundingClientRect());
+  // 막대 단추: 라이브러리는 「복사」가 주 단추다. 5E_exam·5E_hwp·그래프에서 열었으면 그쪽에 넣기가 주 단추, 그 옆 「복사」.
+  const cropRegionActions = () => {
+    const copy = { id: "copy", label: "복사", icon: "copy" };
+    const beside = { ...copy, key: "⌘C" };
+    if (referenceConsumer?.kind === "graph") return [{ id: "graph", label: "그래프 원본으로 선택", key: "↩", icon: "add", primary: true }, beside];
+    if (opener === "hwp" && typeof sendTo === "function") return [{ id: "here", label: "한글에 넣기", key: "↩", icon: "add", primary: true }, beside];
+    if (opener === "exam" && referenceConsumer) return [{ id: "here", label: "이 문항에 넣기", key: "↩", icon: "add", primary: true }, beside];
+    return [{ ...copy, key: "↩", primary: true }];
   };
+  // 영역 위 크기: 쪽 크기(PDF 포인트)를 알면 mm, 모르면 쪽 기준 %.
+  const cropSizeLabel = (w, h) => {
+    const page = cropDocumentFile?.getPageGeometry?.(cropSession?.pageNumber) || targetPageGeometry(selectedActiveResult());
+    return page?.width > 0 && page?.height > 0
+      ? `${(w * page.width * 25.4 / 72).toFixed(1)} × ${(h * page.height * 25.4 / 72).toFixed(1)} mm`
+      : `${Math.round(w * 100)} × ${Math.round(h * 100)} %`;
+  };
+  mountCropRegion = () => {
+    unmountCropRegion();
+    cropRegionAbort = new AbortController();
+    cropRegion = createCropRegion({
+      host: cropCanvas, size: () => ({ w: 1, h: 1 }), shapes: ["rect"], signal: cropRegionAbort.signal,
+      formatSize: cropSizeLabel, actions: cropRegionActions(), onAction: runRegionAction,
+      onExit: () => dismissCrop(), magnifier: (on) => { if (!on) cropMagnifier.hide(); },
+    });
+    cropRegion.setEnabled(false);
+  };
+  // Esc 한 번 = 영역만 버림, 영역이 없을 때 = 창 닫기.
+  const escapeCrop = () => { if (cropRegion?.region) cropRegion.clear(); else dismissCrop(); };
+  // 손가락 둘로 벌려 확대(터치): 공통 부품이 첫 손가락으로 영역을 그리기 시작하므로, 둘째 손가락이 닿으면 그리던 것을 물리고 확대만 한다.
+  let regionBeforeTouch = null;
   cropStage.addEventListener("pointerdown", (event) => {
-    if (!cropReady || cropSession?.viewOnly || !cropCanvas.contains(event.target)) return;
-    if (!cropSessionIsCurrent(cropSession, selectedActiveResult())) return;
-    if (event.target.closest("button")) return;
-    event.preventDefault();
-    cropStage.setPointerCapture(event.pointerId);
-    if (event.pointerType === "touch") {
-      cropPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      if (cropPointers.size === 2) {
-        const [first, second] = [...cropPointers.values()];
-        cropPinch = { distance: Math.hypot(second.x - first.x, second.y - first.y), zoom: cropZoom };
-        cropGesture = null;
-        return;
-      }
-    }
-    const marker = event.target.closest("[data-accepted-crop-id]");
-    const handle = event.target.closest("[data-crop-handle]")?.dataset.cropHandle || "";
-    if (marker) {
-      const entry = acceptedCrops.find(({ result }) => result.id === marker.dataset.acceptedCropId);
-      editingAcceptedId = entry.result.id;
-      activeAcceptedCropId = entry.result.id;
-      draftCrop = [...entry.result.provenance.rect];
-    } else if (!event.target.closest("[data-unilib-crop-box]")) editingAcceptedId = null;
-    const inside = marker || event.target.closest("[data-unilib-crop-box]");
-    const freshDraw = draftCropIsSuggested && !marker && !handle;
-    cropGesture = { pointerId: event.pointerId, start: cropPoint(event), previous: draftCrop, mode: inside && !freshDraw ? (handle ? "resize" : "move") : "draw", handle, drawing: false };
-    paintCrop();
-  });
+    if (event.pointerType !== "touch" || !cropReady || cropSession?.viewOnly) return;
+    if (!cropPointers.size) regionBeforeTouch = cropRegion?.region ?? null;
+    cropPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (cropPointers.size !== 2) return;
+    const [first, second] = [...cropPointers.values()];
+    cropPinch = { distance: Math.hypot(second.x - first.x, second.y - first.y), zoom: cropZoom };
+    if (cropRegion) { cropRegion.setEnabled(false); cropRegion.region = regionBeforeTouch; }
+    event.stopPropagation();
+  }, true);
   cropStage.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "touch" && cropPointers.has(event.pointerId)) {
-      cropPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      if (cropPinch && cropPointers.size >= 2) {
-        event.preventDefault();
-        const [first, second] = [...cropPointers.values()];
-        const distance = Math.hypot(second.x - first.x, second.y - first.y);
-        if (cropPinch.distance > 0) setCropZoom(cropPinch.zoom * distance / cropPinch.distance, (first.x + second.x) / 2, (first.y + second.y) / 2);
-        return;
-      }
-    }
-    if (!cropGesture || event.pointerId !== cropGesture.pointerId) return;
-    if (!cropGesture.drawing) {
-      cropGesture.drawing = true;
-      cropPreviewEpoch += 1;
-      cropPreviewExact = false;
-      cropExact = null;
-    }
-    draftCrop = cropRectFromGesture(cropGesture.previous, cropGesture.start, cropPoint(event), cropGesture.mode, cropGesture.handle);
-    paintCrop();
-  });
-  cropStage.addEventListener("pointerup", (event) => {
-    if (event.pointerType === "touch") {
-      cropPointers.delete(event.pointerId);
-      if (cropPinch) {
-        if (cropPointers.size < 2) cropPinch = null;
-        return;
-      }
-    }
-    if (!cropGesture || event.pointerId !== cropGesture.pointerId) return;
-    if (!cropGesture.drawing) {
-      cropGesture = null;
-      if (editingAcceptedId) { draftCrop = null; editingAcceptedId = null; renderAcceptedCrops(); paintCrop(); }
-      return;
-    }
-    draftCrop = cropRectFromGesture(cropGesture.previous, cropGesture.start, cropPoint(event), cropGesture.mode, cropGesture.handle);
-    draftCropIsSuggested = false; // 실제로 새로 그리거나 옮긴 뒤부터는 보통 영역처럼(안쪽을 끌면 옮기기)
-    cropGesture = null;
-    paintCrop();
-    if (!draftCrop) setStatus("자를 영역은 너비와 높이가 있어야 합니다.", true);
-    else void paintExactCropPreview().then(() => { if (editingAcceptedId && cropPreviewExact) cropSave.click(); });
-  });
-  cropStage.addEventListener("pointercancel", (event) => {
-    if (event.pointerType === "touch") {
-      cropPointers.delete(event.pointerId);
-      if (cropPinch) {
-        if (cropPointers.size < 2) cropPinch = null;
-        return;
-      }
-    }
-    if (!cropGesture || event.pointerId !== cropGesture.pointerId) return;
-    draftCrop = cropGesture.previous;
-    cropGesture = null;
-    paintCrop();
-    if (draftCrop) void paintExactCropPreview();
-  });
-  const startsKeyboardCrop = (event) => event.key === "Enter" && !draftCrop && (event.shiftKey || !acceptedCrops.length);
-  cropStage.addEventListener("keydown", (event) => {
-    if (!cropReady || cropSession?.viewOnly || event.target.closest("button, input, textarea")) return;
-    if (startsKeyboardCrop(event)) {
-      event.preventDefault();
-      event.stopPropagation();
-      const pageBounds = cropCanvas.getBoundingClientRect();
-      const viewport = cropStage.getBoundingClientRect();
-      const left = Math.max(pageBounds.left, viewport.left);
-      const top = Math.max(pageBounds.top, viewport.top);
-      const width = Math.max(0, Math.min(pageBounds.right, viewport.right) - left) / pageBounds.width;
-      const height = Math.max(0, Math.min(pageBounds.bottom, viewport.bottom) - top) / pageBounds.height;
-      if (!width || !height) return;
-      draftCrop = clampRect([(left - pageBounds.left) / pageBounds.width + width / 4,
-        (top - pageBounds.top) / pageBounds.height + height / 4, width / 2, height / 2]);
-      editingAcceptedId = null;
-      overlay.querySelector("[data-unilib-crop-selection]").textContent = "자를 영역을 만들었습니다. 화살표로 이동하고 Shift와 화살표로 크기를 조절하세요.";
-    } else {
-      if (!draftCrop || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      draftCrop = cropRectFromKeyboard(draftCrop, event.key, event.shiftKey);
-      overlay.querySelector("[data-unilib-crop-selection]").textContent = `선택 영역: 가로 ${Math.round(draftCrop[2] * 100)}%, 세로 ${Math.round(draftCrop[3] * 100)}%, 왼쪽 ${Math.round(draftCrop[0] * 100)}%, 위 ${Math.round(draftCrop[1] * 100)}%`;
-    }
-    cropPreviewExact = false;
-    cropExact = null;
-    paintCrop();
-    void paintExactCropPreview();
-  });
+    if (event.pointerType !== "touch" || !cropPointers.has(event.pointerId)) return;
+    cropPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (!cropPinch || cropPointers.size < 2) return;
+    event.preventDefault();
+    const [first, second] = [...cropPointers.values()];
+    const distance = Math.hypot(second.x - first.x, second.y - first.y);
+    if (cropPinch.distance > 0) setCropZoom(cropPinch.zoom * distance / cropPinch.distance, (first.x + second.x) / 2, (first.y + second.y) / 2);
+  }, true);
+  const endCropTouch = (event) => {
+    if (event.pointerType !== "touch") return;
+    cropPointers.delete(event.pointerId);
+    if (cropPinch && cropPointers.size < 2) { cropPinch = null; setCropActionAvailability(); }
+  };
+  cropStage.addEventListener("pointerup", endCropTouch, true);
+  cropStage.addEventListener("pointercancel", endCropTouch, true);
+  // 영역이 없을 때 Enter: 보이는 쪽 가운데에 영역을 만든다(그 뒤 방향키 이동 · ⌘/Ctrl+방향키 크기는 공통 부품).
+  const startKeyboardRegion = () => {
+    if (!cropReady || cropSession?.viewOnly || !cropRegion || cropRegion.region) return;
+    const pageBounds = cropCanvas.getBoundingClientRect();
+    const viewport = cropStage.getBoundingClientRect();
+    const left = Math.max(pageBounds.left, viewport.left);
+    const top = Math.max(pageBounds.top, viewport.top);
+    const width = Math.max(0, Math.min(pageBounds.right, viewport.right) - left) / pageBounds.width;
+    const height = Math.max(0, Math.min(pageBounds.bottom, viewport.bottom) - top) / pageBounds.height;
+    if (!width || !height) return;
+    const [x, y, w, h] = clampRect([(left - pageBounds.left) / pageBounds.width + width / 4,
+      (top - pageBounds.top) / pageBounds.height + height / 4, width / 2, height / 2]);
+    cropRegion.region = { shape: "rect", rect: { x, y, w, h } };
+  };
   let spacePress = null;
   let suppressSpaceKeyup = false;
   const cancelSpacePress = () => {
@@ -5098,7 +4692,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       else if (!driveSettings.hidden) closeDriveSettings();
       else if (root.classList.contains("is-reader-expanded")) closeExpandedReader();
       else if (cancelPlacementChoice) cancelPlacementChoice();
-      else if (!cropDialog.hidden) dismissCrop();
+      else if (!cropDialog.hidden) escapeCrop();
       else if (cropTrayExpanded) collapseCropTray();
       else if (hasOpenDrawer()) closeDrawers();
       else close({ keyboard: true });
@@ -5106,19 +4700,14 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     }
     if (cancelPlacementChoice) return;
     if (!cropDialog.hidden) {
-      if (startsKeyboardCrop(event) && cropStage.contains(event.target)) return;
+      // 시안 23: Enter·Esc·방향키는 공통 자르기 부품(js/crop-region.js)이 먼저 받는다. 여기는 Space(= 막대의 주 단추)와,
+      // 영역이 없을 때의 Enter(보이는 쪽 가운데에 영역 만들기 — 키보드만으로 자르기)만 맡는다.
       if (["Enter", " "].includes(event.key) && !editableTarget(event.target) && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        if (event.repeat) return;
-        if (draftCrop) {
-          // Preserve this confirmation while its exact preview is pending;
-          // session/epoch/rectangle checks discard it after edits or dismissal.
-          pendingCropConfirmation = { session: cropSession, epoch: cropPreviewEpoch, rectKey: cropRectKey(), editingId: editingAcceptedId };
-          if (cropSave.disabled) setStatus("선택 영역을 준비한 뒤 추가합니다.");
-          setCropActionAvailability();
-        }
-        else finishCropSelection();
+        if (event.repeat || !cropReady || cropSession?.viewOnly) return;
+        if (cropRegion?.region) cropRegion.element.querySelector(".crop-region-btn.is-primary")?.click();
+        else if (event.key === "Enter") startKeyboardRegion();
       }
       return;
     }
@@ -5214,7 +4803,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   registerEscapeLayer(root, closeLibraryLayer);
   registerEscapeLayer(driveSettings, closeDriveSettings);
   registerEscapeLayer(localInstall, closeLocalInstall);
-  registerEscapeLayer(cropDialog, () => { lastInteractionWasKeyboard = true; cancelSpacePress(); dismissCrop(); });
+  // Esc 한 번 = 그리던 영역만 버림, 영역이 없을 때 = 자르기 창 닫기(시안 23).
+  registerEscapeLayer(cropDialog, () => { lastInteractionWasKeyboard = true; cancelSpacePress(); escapeCrop(); });
   return Object.freeze({
     setProvidedStatus(message, error = false) { setProvidedStatus(message, error); },
     setProvidedRetry(callback) {
