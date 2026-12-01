@@ -203,8 +203,11 @@
 
 /* 1.7.3(11-30 사용자): 크게 보기 오른쪽 AI 칸은 위·아래 반반 — 끌어 놓기 쉽게 크게 */
 .cbs-lanes .cbs-lane { flex: 1 1 0; min-height: 0; overflow: auto; }
-.cbs-lanes .cbs-lane:not(.has) { justify-content: center; align-items: stretch; }
-.cbs-lanes .cbs-lane:not(.has) .hint { text-align: center; }
+/* 12-01(사용자 「영역이 이상하다」): 칸은 크게 두되 이름·설명·넣기 단추는 위에 붙이고, 빈 칸 남는 자리는 흐린 「여기에 끌어 놓기」 자리로 */
+.cbs-lanes .cbs-lane:not(.has) { justify-content: flex-start; align-items: stretch; }
+.cbs-lanes .cbs-lane:not(.has)::after { content: "여기에 카드를 끌어 놓기"; flex: 1 1 auto; min-height: 48px; display: grid; place-items: center;
+  border-radius: 7px; background: rgb(255 255 255 / .025); color: var(--cbs-ink-4); font-size: 12px; }
+.cbs-lanes .cbs-lane.hot:not(.has)::after { color: var(--cbs-ink-2); background: rgb(143 176 220 / .08); }
 /* 편집 가능 그림·그래프: 속성 글자가 은은하게 빛남(2초 주기) */
 .cbs-kind.is-editable { color: #c3d4ea; }
 .cbs-kind.is-editable .cbs-k { color: #8fb0dc; }
