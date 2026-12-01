@@ -46,6 +46,33 @@ export function mountCropMagnifierToggle(host, context = "canvas", text = "자�
   return () => { window.removeEventListener(preferenceEvent, sync); label.remove(); };
 }
 
+// 12-01: 그림 주소(data URL)는 수 MB 문자열이다. img.src를 읽으면 그때마다 그 문자열을 새로 만들고, 비교하면 통째로 견준다.
+// 포인터가 움직일 때마다 그러지 않게, 주소가 바뀔 수 있는 때(src 속성이 바뀜·load)에만 한 번 읽어 두고 판 번호로 견준다.
+const imageSources = new WeakMap();
+let imageSourceSerial = 0;
+export function trackedImageSource(image) {
+  let entry = imageSources.get(image);
+  if (!entry) {
+    entry = { id: ++imageSourceSerial, src: "", href: "", srcRevision: 0, hrefRevision: 0, dirty: true, observer: null };
+    const mark = () => { entry.dirty = true; };
+    image.addEventListener("load", mark);
+    if (typeof MutationObserver === "function") {
+      entry.observer = new MutationObserver(mark);
+      entry.observer.observe(image, { attributes: true, attributeFilter: ["src", "srcset"] });
+    }
+    imageSources.set(image, entry);
+  }
+  // 같은 차례 안에서 src를 바꾼 직후에 물어도 맞도록, 아직 전달되지 않은 변경 기록을 바로 본다.
+  if (entry.observer?.takeRecords().length) entry.dirty = true;
+  if (entry.dirty || !entry.observer) {
+    entry.dirty = false;
+    const src = image.src, href = image.currentSrc || src;
+    if (src !== entry.src) { entry.src = src; entry.srcRevision += 1; }
+    if (href !== entry.href) { entry.href = href; entry.hrefRevision += 1; }
+  }
+  return entry;
+}
+
 export function rasterMagnifierSample(image, pointer) {
   if (!image?.isConnected || image.hidden || !image.complete || !image.naturalWidth) return null;
   const bounds = image.getBoundingClientRect();
@@ -53,8 +80,9 @@ export function rasterMagnifierSample(image, pointer) {
   const x = (pointer.x - bounds.left) / bounds.width;
   const y = (pointer.y - bounds.top) / bounds.height;
   if (x < 0 || x > 1 || y < 0 || y > 1) return null;
+  const source = trackedImageSource(image);
   return {
-    href: image.currentSrc || image.src, width: image.naturalWidth, height: image.naturalHeight,
+    href: source.href, hrefKey: `${source.id}:${source.hrefRevision}`, width: image.naturalWidth, height: image.naturalHeight,
     x: x * image.naturalWidth, y: y * image.naturalHeight,
     spanX: (SIZE - 2) * image.naturalWidth / (SCALE * bounds.width),
     spanY: (SIZE - 2) * image.naturalHeight / (SCALE * bounds.height),
@@ -107,6 +135,8 @@ function createLens(id) {
 
 export function createPointerMagnifier({ surface, sample, available, id = "crop-magnifier", dragging = true }) {
   let lens = null, viewport = null, content = null, incoming = null, extras = null, frame = null, pointer = null, panning = false;
+  // 지금 보이는 그림·읽는 중인 그림의 열쇠(판 번호). 열쇠가 없는 표본은 주소 문자열 그대로 견준다.
+  let contentKey = null, incomingKey = null;
   const events = new AbortController();
   const hide = () => {
     pointer = null;
@@ -122,22 +152,23 @@ export function createPointerMagnifier({ surface, sample, available, id = "crop-
     if (!lens) ({ lens, viewport } = createLens(id));
     const tag = source.width ? "image" : "use";
     if (content?.localName !== tag) {
-      content = document.createElementNS(SVG_NS, tag); incoming = null;
+      content = document.createElementNS(SVG_NS, tag); incoming = null; contentKey = incomingKey = null;
       viewport.replaceChildren(content);
     }
-    if (content.getAttribute("href") !== source.href && incoming?.getAttribute("href") !== source.href) {
-      if (tag === "image" && content.getAttribute("href")) {
+    const key = source.hrefKey ?? source.href;
+    if (contentKey !== key && incomingKey !== key) {
+      if (tag === "image" && contentKey !== null) {
         // 11-26: 그림이 바뀌면(지우개로 지운 뒤 등) 새 그림을 다 읽은 뒤 바꿔 끼운다 — 읽는 동안 확대경이 하얗게 비어 깜박였다.
         const next = document.createElementNS(SVG_NS, "image");
         next.setAttribute("href", source.href);
         next.setAttribute("width", source.width); next.setAttribute("height", source.height);
         next.style.opacity = "0";
         content.after(next);
-        incoming?.remove(); incoming = next;
-        const swap = () => { if (!next.isConnected) return; next.style.opacity = ""; content?.remove(); content = next; if (incoming === next) incoming = null; };
+        incoming?.remove(); incoming = next; incomingKey = key;
+        const swap = () => { if (!next.isConnected) return; next.style.opacity = ""; content?.remove(); content = next; contentKey = key; if (incoming === next) { incoming = null; incomingKey = null; } };
         next.addEventListener("load", swap, { once: true });
         next.addEventListener("error", swap, { once: true });
-      } else content.setAttribute("href", source.href);
+      } else { content.setAttribute("href", source.href); contentKey = key; }
     }
     if (source.width) {
       content.setAttribute("width", source.width);

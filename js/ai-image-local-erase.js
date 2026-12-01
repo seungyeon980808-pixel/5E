@@ -5,7 +5,7 @@ export { eraseImagePolygon, eraseImageRegion } from './ai-image-erase-core.js?v=
 import { getImageStageGeometry } from './ai-image-comments.js?v=1.7.0-four-session-integration';
 import { flattenPieces } from './ai-image-pieces-core.js?v=1.7.0-four-session-integration';
 import { squareBrushSegments } from './image-erase-mask.js?v=1.7.0-four-session-integration';
-import { createPointerMagnifier, rasterMagnifierSample, cropMagnifierEnabled, mountCropMagnifierToggle } from './tools/pointer-magnifier.js?v=1.7.0-four-session-integration';
+import { createPointerMagnifier, rasterMagnifierSample, trackedImageSource, cropMagnifierEnabled, mountCropMagnifierToggle } from './tools/pointer-magnifier.js?v=1.7.0-four-session-integration';
 import { registerUnsavedCheck } from './unsaved-work.js?v=1.7.0-four-session-integration';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -123,7 +123,7 @@ export function createLocalImageEraseController({ panel, getTarget, isBusy, isSa
   }
   const valid = g => active && !destroyed && !isBusy() && !panel.hidden && panel.dataset.aiSharingMode !== 'view'
     && getTarget() === g.item && g.item.data === g.baseData && getDraft(g.item)?.data === g.draftData
-    && g.img.isConnected && g.img.src === g.displaySource;
+    && g.img.isConnected && trackedImageSource(g.img).srcRevision === g.displayRevision;
   function placeOverlay(overlay, stage, img) {
     const geometry = getImageStageGeometry(stage, img);
     if (!geometry) return;
@@ -263,7 +263,7 @@ export function createLocalImageEraseController({ panel, getTarget, isBusy, isSa
       if (mode === 'loop') path.classList.add('ai-erase-loop');
       if (mode === 'brush' && tip === 'square') path.classList.add('ai-erase-square'); overlay.append(path);
       gesture = { item, stage, img, surface, mode, tip, background, diameter: Number(size?.value || DEFAULT_ERASE_DIAMETER), pointerId: event.pointerId,
-        baseData: item.data, draftData: getDraft(item)?.data, displaySource: img.src,
+        baseData: item.data, draftData: getDraft(item)?.data, displayRevision: trackedImageSource(img).srcRevision,
         points: [point], overlay, path, lastX: event.clientX, lastY: event.clientY };
       draw(gesture); showCursor(event); magnifier.move({ x: event.clientX, y: event.clientY }); try { surface.setPointerCapture(event.pointerId); } catch {}
     });
