@@ -38,3 +38,19 @@ test('바탕 함수는 예전처럼 잰 폭 × 배율',()=>{
   assert.equal(m(''),0);
   m.factor=1;assert.equal(m('가나'),20);
 });
+
+test('보이는 글자를 0·NaN으로 잰 값은 기억하지 않고 다음에 다시 잰다',()=>{
+  const {Document,state}=fakeEngine(),m=createNativeTextMeasurer(Document,{factor:1});
+  state.widths=[0];assert.equal(m('가나다'),0);
+  assert.equal(m('가나다'),30,'다시 재서 제 폭');
+  assert.equal(state.made,2);
+  assert.equal(m('가나다'),30);assert.equal(state.made,2,'제 폭은 기억');
+  state.widths=['x'];assert.ok(!(m('라마')>0),'수가 아닌 폭');
+  assert.equal(m('라마'),20);
+  state.widths=[null];assert.equal(m('바'),0,'조각이 하나도 없을 때');assert.equal(m('바'),10);
+  // 빈 글·폭 없는 글자(낱말 잇기 표시)는 0이 제 값이라 기억한다.
+  const before=state.made;state.widths=[0,0];
+  assert.equal(m('\u2060'),0);assert.equal(m('\u2060'),0);assert.equal(m(' '),0);assert.equal(m(' '),0);
+  assert.equal(state.made,before+2);
+  assert.equal(m(''),0);
+});

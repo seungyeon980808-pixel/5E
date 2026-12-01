@@ -20,7 +20,11 @@ export function createNativeTextMeasurer(Document,{font='함초롬바탕',factor
       // 10-25 엔진 실측: 장평·자간은 기호(㉠ ① Ⅰ ○ ～ ×)·문장 부호·띄어쓰기까지 모든 글자에 걸린다(실제 = 잰 값 × 0.92).
       // 예전처럼 기호를 그대로 재면 기호마다 1.2px씩 넓게 재 원본보다 한 낱말 일찍 넘어갔다. 장평 + 자간 배율은 꺼낼 때 곱한다(measure.factor, 틀 값).
       // 캐시는 한 편집 세션 내내 남는다 — 2만 개를 넘으면 비운다(코드 점검 10-21 하: 끝없이 쌓였음).
-      void plain;const width=text?runs.reduce((sum,run)=>sum+run.w,0):0;if(cache.size>20000)cache.clear();cache.set(key,width);return width;
+      void plain;const width=text?runs.reduce((sum,run)=>sum+run.w,0):0;
+      // 보이는 글자가 있는데 0·NaN으로 잰 값은 기억하지 않는다(12-01 점검 D) — 엔진이 잠깐 못 잰 것(글꼴이 아직 안 올라옴 등)이
+      // 세션 내내 남아 그 낱말이 폭 0으로 줄 나눔에 들어갔다. 돌려주는 값은 예전과 같고, 다음에 다시 잰다.
+      const bad=!(width>0)&&/[^\s\u2060\u200b-\u200d\ufeff\u0332]/.test(String(text||''));
+      if(!bad){if(cache.size>20000)cache.clear();cache.set(key,width);}return width;
     }finally{d.free();}
   };
   const measure=(text,fontSize=11)=>raw(text,fontSize)*measure.factor;
