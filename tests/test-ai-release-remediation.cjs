@@ -1290,7 +1290,7 @@ function fixture() {
       cancel: () => lifecycleEvents.push('erase-cancel'),
       destroy: () => lifecycleEvents.push('erase-destroy'),
     },
-    inlineLabelEditor:null,
+    inlineLabelEditor:null, commentController:null,
     structureAnalysis: { cancel: noop }, abortSourceComposites: noop, sourceLabelControllers: [],
     imageReview: null, generationTimingTimer: null, clearInterval: noop, clearTimeout: noop, requestTimeout: null,
     taskViews: new Map(), taskRows: new Map(), requestStates: { live: () => false, advance: unsupported('request advance') },

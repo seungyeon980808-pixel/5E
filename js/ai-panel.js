@@ -586,6 +586,12 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
   if (!panel) return;
   const lifecycle = new AbortController();
   const disposalCallbacks = [];
+  // 12-01: 작업 공간을 지우면 감시자도 끊는다(처음 창은 지워도 문서에 남아 있어 계속 불렸다).
+  const observeUntilDisposed = (observer, target, options) => {
+    observer.observe(target, options);
+    lifecycle.signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+    return observer;
+  };
   let disposed = false;
   // A staged local revision is visible before its durable checkpoint finishes.
   // Keep the lock outside serialized candidates and retain it across task views.
@@ -839,7 +845,7 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     let moved = false;
     for (const tab of taskTabs.values()) if (tab.hwpTarget?.figureId === from) { tab.hwpTarget = { ...tab.hwpTarget, figureId: to, ...(generation !== undefined ? { generation } : {}) }; moved = true; }
     if (moved) persistTasks();
-  });
+  }, { signal: lifecycle.signal });
   let graphSubmitting = false;
   let graphOwnerEpoch = 0;
   const graphWorkflow = createGraphReconstructionWorkflow({transport:desktop || {send:async()=>{throw new Error('AI 연결을 확인해 주세요.');}}});
@@ -4047,7 +4053,7 @@ ${chatText}` : ''}`;
   let commentController = null;
   let workspaceReady = Promise.resolve();
   const taskStore = typeof indexedDB !== "undefined" ? new IndexedDBOutputCacheBackend({databaseName:clientScope ? `5e-ai-image-tasks-${clientScope}` : "5e-ai-image-tasks",storeName:"tasks"}) : null;
-  restrictSharedWorkspace(panel);
+  restrictSharedWorkspace(panel, { signal: lifecycle.signal });
   const captureActiveTaskTab = () => {
     const tab = taskTabs.get(activeTaskTabId);
     if (!tab) return;
@@ -6413,7 +6419,7 @@ ${chatText}` : ''}`;
   // V5(태그 13): 「새 대화」 뒤 결과 목록·결과 카드에서 결과를 고르면 다시 「이 그림 고치기」
   panel.addEventListener('5e:ai-candidate-select', () => { if (resetIsLast(conversationMessages)) resetPicked = true; scheduleCreateSync(); }, { signal: lifecycle.signal });
   panel.addEventListener('click', event => { if (event.target.closest?.('[data-ai-layout-mode], [data-ai-compare], [data-ai-setting-value]')) setTimeout(scheduleCreateSync, 0); }, { signal: lifecycle.signal });
-  new MutationObserver(scheduleCreateSync).observe(panel.querySelector('.ai-results'), { attributes: true, attributeFilter: ['class'] });
+  observeUntilDisposed(new MutationObserver(scheduleCreateSync), panel.querySelector('.ai-results'), { attributes: true, attributeFilter: ['class'] });
 
   // 11-19(시안 태그 6·10·12·14): 「이 그림 고치기」 — 보는 결과를 바탕으로 말한 곳만 고친다(엔진 editFigure).
   // 고친 그림은 「생성 결과 N+1」로 바로 골라지고, 앞 결과는 지우지 않는다. 엔진에 고치기가 없거나 고치지 못하면
@@ -9523,8 +9529,8 @@ ${chatText}` : ''}`;
   try { panel.querySelector('[data-ai-insert-selected]')?.after?.(graphCanvasButton); } catch {}
   const syncGraphCanvasButton = () => { const item = selectedOutputItem(); const hide = !isGraphWorkflow(conversionKind), off = busy || !item?.graphResult; if (graphCanvasButton.hidden !== hide) graphCanvasButton.hidden = hide; if (graphCanvasButton.disabled !== off) graphCanvasButton.disabled = off; };
   if (typeof MutationObserver === 'function' && panel.nodeType === 1) {
-    new MutationObserver(syncGraphCanvasButton).observe(panel, { attributes: true, attributeFilter: ['data-ai-workflow', 'data-ai-stage'], subtree: false });
-    const insertButton = panel.querySelector('[data-ai-insert-selected]'); if (insertButton?.nodeType === 1) new MutationObserver(syncGraphCanvasButton).observe(insertButton, { attributes: true, attributeFilter: ['disabled'] });
+    observeUntilDisposed(new MutationObserver(syncGraphCanvasButton), panel, { attributes: true, attributeFilter: ['data-ai-workflow', 'data-ai-stage'], subtree: false });
+    const insertButton = panel.querySelector('[data-ai-insert-selected]'); if (insertButton?.nodeType === 1) observeUntilDisposed(new MutationObserver(syncGraphCanvasButton), insertButton, { attributes: true, attributeFilter: ['disabled'] });
   }
   graphCanvasButton.addEventListener('click', () => {
     const output = selectedOutputItem()?.card?.querySelector('.ai-canvas-output');
@@ -9533,7 +9539,7 @@ ${chatText}` : ''}`;
   });
   try { syncGraphCanvasButton(); } catch {}
   // 11-11: 라이브러리에서 그래프로 바로 보낼 때처럼 다른 길로 작업 종류가 바뀌어도 제목(AI 이미지/AI 그래프)을 늘 다시 맞춘다.
-  if (typeof MutationObserver === 'function' && panel?.nodeType === 1) new MutationObserver(() => { try { syncSurfaceTitle(); } catch {} }).observe(panel, { attributes: true, attributeFilter: ['data-ai-workflow', 'hidden'] });
+  if (typeof MutationObserver === 'function' && panel?.nodeType === 1) observeUntilDisposed(new MutationObserver(() => { try { syncSurfaceTitle(); } catch {} }), panel, { attributes: true, attributeFilter: ['data-ai-workflow', 'hidden'] });
   panel.querySelector('[data-ai-exam-send]')?.addEventListener('click', event => {
     const item = selectedOutputItem();
     if (busy || !item) return;
@@ -9960,6 +9966,8 @@ ${chatText}` : ''}`;
       lifecycle.abort();
       localEraseController?.destroy();
       inlineLabelEditor?.destroy();
+      // 12-01: 그림 메모 조종기도 풀어 준다 — 안 풀면 document·window에 건 리스너가 지운 작업 공간(그림 포함)을 붙든다.
+      commentController?.destroy();
       imageLabelRunAbort?.abort();
       closeComparison(); closeCapture?.();
       abortAutomaticSeparation('workspace-disposed');
