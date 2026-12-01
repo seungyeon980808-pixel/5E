@@ -177,7 +177,7 @@ export function insertEditableAssets(state, prepared, { isCurrent, aiTaskId, aiC
   state.update(draft => {
     if (!isCurrent(draft) || draft.activePageId !== current.activePageId) throw new Error('삽입 대상이 변경되었습니다.');
     draft.undoStack.push(structuredClone(draft.objects));
-    if (draft.undoStack.length > 60) draft.undoStack.splice(0, draft.undoStack.length - 60);
+    if (draft.undoStack.length > 50) draft.undoStack.splice(0, draft.undoStack.length - 50);
     draft.redoStack = [];
     for (const object of objects) draft.objects.push({ ...object, layerId: draft.activeLayerId, order: draft.objects.length });
     (draft.groups ??= []).push(...groups);

@@ -11,7 +11,7 @@ import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 // 왜: png/jpeg만 허용하면 webp/gif/bmp를 클립보드로 붙여넣을 때 조용히 무시된다.
 const ACCEPTED_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp"]);
 const MAX_IMG_DIM = 2000; // px — 초고해상도 붙여넣기 이미지는 이 상한으로 다운스케일
-const MAX_UNDO = 60;      // undo 스냅샷 개수 상한(딥클론 누적 메모리 폭증 방지)
+const MAX_UNDO = 50;      // undo 스냅샷 개수 상한(딥클론 누적 메모리 폭증 방지)
 let _idCounter = 0;
 
 // 자연 크기가 상한을 넘으면 canvas로 축소 재인코딩해 저장(=undo 스냅샷에 딥클론되는

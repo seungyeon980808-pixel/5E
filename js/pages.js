@@ -199,7 +199,7 @@ export async function deletePage(state, id) {
     st.undoStack.push({
       kind: "page-presence", page: p, index: idx, present: true, activePageIdBefore,
     });
-    if (st.undoStack.length > 100) st.undoStack.shift();
+    if (st.undoStack.length > 50) st.undoStack.splice(0, st.undoStack.length - 50);
     st.redoStack = [];
     st.pages = st.pages.filter((pg) => pg.id !== id);
     if (!findPage(st, st.activePageId)) st.activePageId = st.pages[0] ? st.pages[0].id : null;

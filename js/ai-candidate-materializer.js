@@ -108,7 +108,7 @@ export function createCandidateMaterializer(state, services) {
       state.update(value => {
         assertCurrent();
         value.undoStack.push(structuredClone(value.objects));
-        if (value.undoStack.length > 60) value.undoStack.splice(0,value.undoStack.length-60);
+        if (value.undoStack.length > 50) value.undoStack.splice(0,value.undoStack.length-50);
         value.redoStack = [];
         const insertion = target ? value.objects.indexOf(target) : value.objects.length;
         const remaining = value.objects.filter(object => !ownedIds.has(object.id));

@@ -17,10 +17,18 @@ export function constrainImageToArtboard(image, artboard) {
 
 const geometry = image => [image.x, image.y, image.w, image.h, image.rotation].join(",");
 
+// 1.7.3(사용자 12-01 결정): 되돌리기·다시 하기 이력은 50개까지 — 오래 작업하면 이력이 끝없이 쌓여 메모리가 불었다.
+// 상태를 바꾸는 모든 길이 이 update를 지나므로 여기서 한 번에 자른다(오래된 것부터).
+export const UNDO_LIMIT = 50;
+function trimHistory(s) {
+  if (Array.isArray(s.undoStack) && s.undoStack.length > UNDO_LIMIT) s.undoStack.splice(0, s.undoStack.length - UNDO_LIMIT);
+  if (Array.isArray(s.redoStack) && s.redoStack.length > UNDO_LIMIT) s.redoStack.splice(0, s.redoStack.length - UNDO_LIMIT);
+}
 export function createCanvasStore(initial) {
   const store = createStore(initial);
   return { ...store, update(updater, change) {
-    store.update(s => {
+    store.update(s => { try { applyUpdate(s); } finally { trimHistory(s); } }, change);
+    function applyUpdate(s) {
       const enabled = s.constrainImagesToArtboard;
       const previous = enabled ? new Map(s.objects.filter(o => o.type === "image").map(o => [o.id, geometry(o)])) : null;
       const undoCount = s.undoStack.length, redoCount = s.redoStack.length;
@@ -32,6 +40,6 @@ export function createCanvasStore(initial) {
       for (const image of s.objects) {
         if (image.type === "image" && previous.get(image.id) !== geometry(image)) constrainImageToArtboard(image, s.artboard);
       }
-    }, change);
+    }
   } };
 }
