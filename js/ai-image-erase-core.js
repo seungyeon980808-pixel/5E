@@ -24,8 +24,11 @@ async function eraseMaskedImage(dataUrl, makeMask, { signal, background = 'trans
   abort(signal);
   if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,')) throw new TypeError('PNG 수정본에서 지우개를 사용할 수 있습니다.');
   if (!['white', 'transparent'].includes(background)) throw new TypeError('지운 자리의 배경을 선택하세요.');
+  // 12-01: Uint8Array.from(글자열, 함수)는 글자마다 반복자·함수를 거쳐 3MB PNG에 200ms 넘게 걸렸다(한 획마다). 같은 바이트를 바로 채운다.
   const encoded = atob(dataUrl.slice(dataUrl.indexOf(',') + 1));
-  const image = await decodeForErase(Uint8Array.from(encoded, c => c.charCodeAt(0)));
+  const bytes = new Uint8Array(encoded.length);
+  for (let i = 0; i < encoded.length; i++) bytes[i] = encoded.charCodeAt(i);
+  const image = await decodeForErase(bytes);
   abort(signal);
   const mask = makeMask(image.width, image.height);
   const pixels = new Uint8Array(image.data);
