@@ -217,6 +217,10 @@ function autosaveContext(indexedDB) {
     migrate: value => value,
     applyLoaded: (state, project) => { state.project = clone(project); },
     captureProjectStatus: () => '', markProjectStatus: () => {},
+    // autosave.js가 가져다 쓰는 것: 문서 지문(project-status.js)과 jsonClone(json-clone.js). 여기서는 JSON으로 대신한다.
+    snapshotFingerprint: value => ({ json: JSON.stringify(value), sources: [] }),
+    sameFingerprint: (a, b) => !!a && !!b && a.json === b.json,
+    jsonClone: value => JSON.parse(JSON.stringify(value)),
     showAlert: async () => {}, showConfirm: async () => false,
     document: { visibilityState: 'visible', addEventListener() {} },
     window: { addEventListener() {} },

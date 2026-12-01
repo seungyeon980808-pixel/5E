@@ -152,6 +152,7 @@ async function resultInsertionScenario(change = () => {}, { duringDecode = false
       }
     },
     getLastMouseWorld: () => null,
+    jsonClone: value => JSON.parse(JSON.stringify(value)), // image-paste.js가 가져다 쓰는 json-clone.js 대신(JSON 왕복과 같은 결과)
   };
   const pasteSource = fs.readFileSync(path.join(root, 'js/image-paste.js'), 'utf8')
     .replace(/^import .*;\n/gm, '')

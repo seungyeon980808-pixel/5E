@@ -177,7 +177,7 @@ test('external native placement stays outside image and preserves formula, group
   const {createEditableImageLabelObjects} = await import('../js/ai-editable-image-labels.js');
   const {nativeLabelBounds,measureLabelTypography} = await import('../js/ai-label-typography.js');
   const source = fs.readFileSync(require.resolve('../js/image-paste.js'),'utf8');
-  const context = vm.createContext({createEditableImageLabelObjects,nativeLabelBounds,measureLabelTypography,structuredClone});
+  const context = vm.createContext({createEditableImageLabelObjects,nativeLabelBounds,measureLabelTypography,structuredClone,jsonClone: value => JSON.parse(JSON.stringify(value))});
   vm.runInContext(source.slice(source.indexOf('function autoLabelsForImage('),source.indexOf('\nexport async function prepareImageCandidateRevision(')),context);
   const c = externalFixture(5), p = c.sourceLabelPlan;
   p.labels[2].mode='leader';p.labels[2].anchor={x:.2,y:.3};

@@ -55,7 +55,7 @@ test('semantic label no-op and size-only edits retain imported formula mode and 
     const data = { objects: [object], undoStack: [], redoStack: [{ retained: true }] };
     const before = structuredClone(data);
     const context = vm.createContext({ ...typography, resolveTextFontStyle, ...fxStubs(await import('../js/eq/label-grammar.js')),
-      structuredClone, DEFAULT_TEXT_FONT: 'Arial', _textPlainOnly: false, _textFormulaMode: false, _state: null, EQUATION_FONT_FAMILY: 'HancomEQN' });
+      structuredClone, jsonClone: value => JSON.parse(JSON.stringify(value)), DEFAULT_TEXT_FONT: 'Arial', _textPlainOnly: false, _textFormulaMode: false, _state: null, EQUATION_FONT_FAMILY: 'HancomEQN' });
     vm.runInContext(detection + '\n' + contentMode + '\n' + commit, context);
     assert.equal(context._labelAwareContentMode(raw, draft), mode);
     assert.equal(context._commitSemanticLabel(data, draft, raw, mode === 'formula'), true);
@@ -101,7 +101,7 @@ test('the full inline commit preserves stored semantic modes and only promotes a
     if (resized) draft.fontSize = 4.5;
     const redo = [{ retained: true }];
     const data = { objects: [object], draftText: draft, activeTool: 'V', undoStack: [], redoStack: structuredClone(redo) };
-    const context = vm.createContext({ ...typography, ...state, structuredClone, ...fxStubs(await import('../js/eq/label-grammar.js')),
+    const context = vm.createContext({ ...typography, ...state, structuredClone, jsonClone: value => JSON.parse(JSON.stringify(value)), ...fxStubs(await import('../js/eq/label-grammar.js')),
       _textEditor: { value: next }, _textPlainOnly: false, _textFormulaMode: false,
       _state: { get: () => data, update: fn => fn(data) }, _refreshUnifiedPreview() {},
       _removeTextEditor: () => { context._textEditor = null; } });
@@ -149,7 +149,7 @@ test('AI label insertion locks only the image, selects labels and retains export
   const code = slice('../js/image-paste.js', 'function insertImageObject(', '\n/* 외부 모듈용');
   for (const enabled of [true, false]) {
     const data = { artboard: { w: 90, h: 60 }, viewBox: { x:0,y:0,w:90,h:60 }, objects:[], undoStack:[], redoStack:[], activeLayerId:1 };
-    const ctx = vm.createContext({ structuredClone, _idCounter:0, MAX_UNDO:60,
+    const ctx = vm.createContext({ structuredClone, jsonClone: value => JSON.parse(JSON.stringify(value)), _idCounter:0, MAX_UNDO:60,
       fitToArtboard: () => ({ w:70,h:50 }), getLastMouseWorld:()=>null,
       applyLabelPlacementReview:()=>{}, autoLabelsForImage:()=>enabled ? [{id:'label', type:'text',text:'광원'}] : [], rebuildGroups:()=>{} });
     vm.runInContext(code,ctx);
@@ -277,7 +277,7 @@ test('replacing AI artwork also locks its image and leaves editable labels selec
   const code=prepare+'\n'+slice('../js/image-paste.js','export async function insertImageFromSrc(', '\nexport function initImagePaste(').replace('export async function','async function');
   const image={id:'image',type:'image',src:'old',aiTaskId:'task',aiCandidateId:'old',layerId:1};
   const data={objects:[image],selectedIds:['image'],undoStack:[],redoStack:[],activeLayerId:1};
-  const ctx=vm.createContext({structuredClone,MAX_UNDO:60,targetStateFingerprint:JSON.stringify,
+  const ctx=vm.createContext({structuredClone,jsonClone: value => JSON.parse(JSON.stringify(value)),MAX_UNDO:60,targetStateFingerprint:JSON.stringify,
     loadImageSize:async()=>({w:100,h:100}),checkLabelCandidateBytes:async()=>{},prepareEditableLabelFonts:async()=>{},
     applyLabelPlacementReview(){},autoLabelsForImage:()=>[{id:'label',type:'text'}],rebuildGroups(){} });
   vm.runInContext(code,ctx);
