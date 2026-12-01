@@ -6,6 +6,8 @@
 export const DRAWER_MIME = 'application/x-5e-drawer';
 export const CLIP_MIME = DRAWER_MIME;
 const DB = 'fivee-drawer', STORE = 'items', LIMIT = 50;
+// 1.7.3(사용자 12-01): 개수(50)만 보면 큰 그림이 쌓여 수백 MB가 됐다 — 고정하지 않은 것의 합이 200MB를 넘으면 오래된 것부터 뺀다(가장 새 것은 남김).
+const BYTE_LIMIT = 200 * 1024 * 1024;
 let dbp = null;
 // 12-01: 여는 데 실패하면(저장 공간·사생활 보호 모드·막힘) 실패한 약속을 붙들고 있지 않는다 — 다음에 다시 연다.
 // 연결이 닫히거나 다른 판이 구조를 바꾸려 할 때도 놓아 준다.
@@ -147,7 +149,10 @@ export function clipFingerprint(key) {
   for (let i = step; i < n; i += step) mid += key[i];
   return `${n}:${key.slice(0, 48)}:${mid}:${key.slice(-48)}`;
 }
-const lightOf = it => ({ id: it.id, at: +it.at || 0, pinned: !!it.pinned, moving: !!it.moving, ref: typeof it.ref === 'string' ? it.ref : '', fp: clipFingerprint(pictureKey(it)) });
+// 항목이 차지하는 대략의 크기(글자 수 ≈ 바이트): 그림·작은 그림·5E 객체 원본.
+const clipBytesOf = it => { let n = (typeof it.src === 'string' ? it.src.length : 0) + (typeof it.thumb === 'string' ? it.thumb.length : 0);
+  if (Array.isArray(it.objects)) for (const o of it.objects) n += typeof o?.src === 'string' ? o.src.length : 200; return n; };
+const lightOf = it => ({ id: it.id, at: +it.at || 0, pinned: !!it.pinned, moving: !!it.moving, ref: typeof it.ref === 'string' ? it.ref : '', fp: clipFingerprint(pictureKey(it)), bytes: clipBytesOf(it) });
 async function lightList() {
   if (light) return light;
   const epoch = lightEpoch, all = await tx('readonly', s => s.getAll());
@@ -219,7 +224,9 @@ export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img'
   // ⌘X는 하나만 「옮기는 중」으로 둔다 — 새로 잘라 내면 앞의 옮기는 중 표시는 보통 항목이 된다(원래 자리는 ⌘Z로 되돌린다).
   const gone = new Set(before.map(x => x.id)), mine = lightOf(item);
   const rest = [...metas.values()].filter(m => !gone.has(m.id) && m.id !== item.id);
-  const extra = [mine, ...rest].filter(m => !m.pinned).sort((a, b) => b.at - a.at).slice(LIMIT).map(m => m.id);
+  const unpinned = [mine, ...rest].filter(m => !m.pinned).sort((a, b) => b.at - a.at);
+  const extra = []; let total = 0;
+  unpinned.forEach((m, i) => { total += m.bytes || 0; if (i > 0 && (i >= LIMIT || total > (globalThis.__fiveEClipByteLimit || BYTE_LIMIT))) extra.push(m.id); });/* __fiveEClipByteLimit: 검사용 */
   const settle = moving ? rest.filter(m => m.moving).map(m => m.id) : [];
   const removed = [], settled = [];
   await tx('readwrite', s => {
