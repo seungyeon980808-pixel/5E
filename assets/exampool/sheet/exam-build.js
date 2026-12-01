@@ -412,7 +412,9 @@ export function planFormBreaks(doc,items,boxes,{columns,stripTop=Infinity,forced
     }
     else if(i>0&&(forced.has(x.id)||!first&&y+g+h>bottomOf(at))){at++;y=topOf(at);breaks.add(x.id);first=true;}
     else y+=first?0:g;
-    let rest=h;if(y+rest>bottomOf(at)){tall.add(x.id);while(y+rest>bottomOf(at)){rest-=bottomOf(at)-y;at++;y=topOf(at);}}
+    // 단 높이가 1px도 안 되면(양식의 여백이 용지보다 크거나 「다음 면에 계속」 자리가 본문 위 끝에 붙은 경우) 남은 높이가 줄지 않아
+    // 끝없이 돌았다(12-01 점검 C) — 그런 단을 만나면 멈추고 남은 높이는 그 단에 둔다. 넘김 횟수에도 상한을 둔다.
+    let rest=h;if(y+rest>bottomOf(at)){tall.add(x.id);let turns=0;while(y+rest>bottomOf(at)){rest-=bottomOf(at)-y;at++;y=topOf(at);if(!(bottomOf(at)-y>1)||++turns>2000)break;}}
     y+=rest;first=false;
   });
   return {breaks,tall,firstStart};

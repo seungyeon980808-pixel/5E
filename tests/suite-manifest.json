@@ -171,6 +171,12 @@
       ]
     },
     {
+      "path": "tests/test-exampool-form-breaks.mjs",
+      "findingIds": [
+        "EXAMPOOL-FORM-BREAKS-ZERO-COLUMN"
+      ]
+    },
+    {
       "path": "tests/test-exampool-live-patch.mjs",
       "findingIds": [
         "EXAMPOOL-SHEET-TO-HWP-LIVE",

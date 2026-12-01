@@ -739,7 +739,10 @@ document.addEventListener('click',e=>{if(!e.target.closest('.top-more')){$('#top
 $('#top-menu').addEventListener('click',()=>{$('#top-menu').hidden=true;});
 $('#top-new-exam').addEventListener('click',()=>newExamDialog({seed:view.name==='card'?current?.id:null}));
 $('#send-hwp').onclick=()=>{const exam=examById(data,$('#send-hwp').dataset.exam);if(exam)void sendExam(exam);};
-$('#import').onclick=()=>$('#excel-file').click();$('#excel-file').accept=SHEET_FILE_ACCEPT;$('#excel-file').onchange=async()=>{const file=$('#excel-file').files[0];$('#excel-file').value='';if(file)await openSheetFile(file.name,new Uint8Array(await file.arrayBuffer()));};
+$('#import').onclick=()=>$('#excel-file').click();$('#excel-file').accept=SHEET_FILE_ACCEPT;$('#excel-file').onchange=async()=>{const file=$('#excel-file').files[0];$('#excel-file').value='';if(!file)return;
+  // 크기는 읽기 전에 본다(12-01 점검 E) — 예전에는 파일을 통째로 메모리에 올린 뒤에야 한도를 넘는지 보았다. 문구는 sheet-file.js와 같다.
+  if(file.size>STORE_LIMIT_MB*1024*1024){status(`${STORE_LIMIT_MB} MB 이하의 문항 파일을 선택하세요.`,true);return;}
+  await openSheetFile(file.name,new Uint8Array(await file.arrayBuffer()));};
 // 1.7.1: 파일은 확장자가 아니라 안쪽 바이트로 가른다(sheet-file.js) — .5e(문항·시험지), 1.7.0 .exampool, 엑셀.
 // 그림·한글 시험지 .5e를 여기서 열면 5E가 맞는 프로그램으로 넘겨 연다(막다른 경고 대신).
 async function openSheetFile(name,bytes){try{
@@ -939,7 +942,7 @@ let schoolDraft=null,schoolFor=null;// schoolFor: 시험지 화면에서 등록�
 function askPassword(message){const dialog=$('#password-dialog'),input=$('#password-input');$('#password-message').textContent=`${message} 암호는 이 파일을 여는 데만 쓰고 저장하지 않습니다.`;input.value='';
   return new Promise(resolve=>{dialog.addEventListener('close',()=>{const value=dialog.returnValue==='ok'&&input.value?input.value:null;input.value='';resolve(value);},{once:true});dialog.showModal();input.focus();});}
 $('#school-file-input').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;
-  try{status('학교 양식을 읽는 중…');typesetter||=makeTypesetter();const buffer=await file.arrayBuffer();let read=null,password='',message='';
+  try{tooBigForm(file);status('학교 양식을 읽는 중…');typesetter||=makeTypesetter();const buffer=await file.arrayBuffer();let read=null,password='',message='';
     for(;;){try{read=await typesetter.readSchoolForm(buffer,file.name,password);break;}catch(error){if(!error.needsPassword)throw error;password=await askPassword(error.message);if(password===null){status('학교 양식 열기를 그만두었습니다.');return;}}}
     schoolDraft={standard:read.standard,structure:read.structure,bytes:new Uint8Array(buffer),fileName:file.name,encrypted:!!password};password='';
     {const st=read.structure;$('#school-structure').textContent=st.firstQuestion>=0?`양식 구조: ${st.pages}쪽 · ${st.columns}단 · 머리 표 ${st.headTables}개${st.header?' · 머리말':''}${st.footer?' · 꼬리말':''} · 문항 자리 ${st.firstQuestion+1}번째 문단부터(예시 문항 ${st.questions}개는 시험지를 묶을 때 비움)`:'양식 구조: 「1.」처럼 번호로 시작하는 문단을 못 찾아, 시험지를 묶으면 양식 끝에 문항을 붙입니다.';}
@@ -1273,7 +1276,9 @@ $('#examd-view').addEventListener('change',e=>{if(!e.target.matches('[data-ex-no
   for(const k of ['dragstart','pointerdown','wheel'])document.addEventListener(k,closeTip,{capture:true,passive:true});
   document.addEventListener('ex-rerender',closeTip);}
 // 내 틀 등록 창이 한글 파일을 읽을 때: 암호는 선생님이 넣고, 여기서만 쓰고 남기지 않는다.
-async function readFormFile(file){typesetter||=makeTypesetter();const buffer=await file.arrayBuffer();let read=null,password='';
+// 양식 한글 파일은 크기 검사가 없었다(12-01 점검 E). 보관함 한도(STORE_LIMIT_MB)보다 큰 파일은 읽기 전에 거절한다.
+function tooBigForm(file){if(file.size>STORE_LIMIT_MB*1024*1024)throw Error(`${STORE_LIMIT_MB} MB 이하의 양식 파일을 선택하세요.`);}
+async function readFormFile(file){tooBigForm(file);typesetter||=makeTypesetter();const buffer=await file.arrayBuffer();let read=null,password='';
   for(;;){try{read=await typesetter.readSchoolForm(buffer,file.name,password);break;}catch(error){if(!error.needsPassword)throw error;password=await askPassword(error.message);if(password===null){status('한글 파일 열기를 그만두었습니다.');return null;}}}
   // 암호는 등록 창이 열려 있는 동안 견본을 묶을 때만 쓴다(저장하지 않음 — saveForm은 이 값을 담지 않는다).
   const encrypted=!!password,d={read,bytes:new Uint8Array(buffer),fileName:file.name,encrypted,password};
