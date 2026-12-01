@@ -867,7 +867,8 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
   let currentRenderThreadId = null;
   let awaitingTurnId = false;
   let queuedTurnEvents = [];
-  let currentImageEventKeys = new Set();
+  // 차례(turn)마다 이미 받은 그림들. 그림 문자열을 이어 붙인 열쇠(수 MB 사본) 대신 받은 문자열 그대로 가리킨다.
+  let currentImageEventKeys = new Map();
   let currentRequestEpoch = 0;
   let serverTurnFinished = false;
   let newEngineRunActive = false; // 1.8.0 새 엔진(그림·그래프 그림)이 도는 중 — 엔진이 단계마다 다시 시도한다
@@ -7370,7 +7371,7 @@ ${chatText}` : ''}`;
     currentRenderThreadId = null;
     awaitingTurnId = true;
     queuedTurnEvents = [];
-    currentImageEventKeys = new Set();
+    currentImageEventKeys = new Map();
     serverTurnFinished = false;
     previewPending = false;
     tokenFooterNode = null;
@@ -8620,9 +8621,12 @@ ${chatText}` : ''}`;
       setStatus("이미지 생성 중…", "busy");
     } else if (event.kind === "image" && event.src) {
       if (currentTurnType !== "image" || currentTurnDone) return;
-      const imageEventKey = `${event.turnId || currentTurnId || "pending"}:${event.src}`;
-      if (currentImageEventKeys.has(imageEventKey)) return;
-      currentImageEventKeys.add(imageEventKey);
+      // 12-01: 같은 차례에 같은 그림이 두 번 오면 버린다. 예전에는 「차례:그림 전체」 문자열을 새로 만들어 Set에 넣어,
+      // 결과마다 그림 크기만큼의 사본이 다음 요청까지 남았다.
+      const imageEventTurn = event.turnId || currentTurnId || "pending";
+      const seenImages = currentImageEventKeys.get(imageEventTurn);
+      if (seenImages?.includes(event.src)) return;
+      if (seenImages) seenImages.push(event.src); else currentImageEventKeys.set(imageEventTurn, [event.src]);
       if (currentRunInput?.approvedFirstPng && imageReceived) return;
       requestPhase("validating");
       const previewStartedAt = performance.now();
