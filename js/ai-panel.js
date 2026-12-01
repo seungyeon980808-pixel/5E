@@ -8262,6 +8262,8 @@ ${chatText}` : ''}`;
     if (event.target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
     if (String(document.getSelection?.() || '').trim()) return;
     if (document.querySelector('dialog[open], .cd-overlay')) return;
+    // 1.7.3 시안 23: 자르기 영역을 그려 둔 동안의 ⌘C는 그 영역만 복사한다(공통 자르기 부품이 받는다).
+    if (panel.dataset.aiCropRegion === 'true') return;
     // 1.7.3(사용자 11-30): 마우스가 원본 칸 그림 위에 있으면 그 원본을 복사한다(전에는 늘 오른쪽 변환본이 들어갔다).
     const hovered = lastPointer && document.elementFromPoint(lastPointer.x, lastPointer.y);
     const originalPane = hovered?.closest?.('.ai-original-pane');
@@ -9384,8 +9386,16 @@ ${chatText}` : ''}`;
     localEraseController.cancel();
   }});
   // 11-26 시안 v6: 직접 편집 도구 격자(선택·텍스트·지시선 라벨·길이 표시·지우개·자르기·정렬).
+  // 1.7.3 시안 23: 자르기 = 영역 안만 남기기(라벨 좌표도 옮김), 복사 = 영역 부분(보이는 라벨 포함)을 5E 클립보드에.
   const cropPieces = createCropPieces({ panel, getTarget:selectedOutputItem, eraser:localEraseController, status:setStatus, signal:lifecycle.signal,
-    getPlan:item => localEraseController.getDraft(item)?.labelPlan || manualLabelPlan(item), afterSplit:() => editTools?.choose('select') });
+    getPlan:item => localEraseController.getDraft(item)?.labelPlan || manualLabelPlan(item), onExit:() => editTools?.choose('select'),
+    artboard:() => ({...state.get().artboard}), labelsShown:item => labelPreviewState(item).included !== false && Boolean(hasPreviewLabels(item)),
+    compose:(data,plan) => visibleImagePng({ data, plan, artboard:{...state.get().artboard} }),
+    copy:async options => {
+      const send = module => module?.copyToClipboard ? module.copyToClipboard({ ...options, kind:'img', label:'영역 복사됨', from:'AI 이미지' }) : Promise.reject(new Error('클립보드를 준비하지 못했습니다.'));
+      const result = await (aiClipCopyModule ? send(aiClipCopyModule) : loadAiClipCopy().then(send));
+      if (result && (result.ok === false || result.error)) throw new Error(result.error?.message || result.error || result.message || '복사하지 못했습니다.');
+    } });
   editTools = createEditTools({ panel, labelEditor:inlineLabelEditor, eraser:localEraseController, crop:cropPieces, signal:lifecycle.signal });
   // 1.7.3(시안 3의 10장): 고친 것이 있으면 「수정 저장」을 누르고 저장이 끝날 때까지 기다린다(한글에 넣기·AI로 넘기기 앞).
   saveDirectDraft = async () => {

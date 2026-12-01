@@ -436,19 +436,11 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 /* 도구 격자가 맡은 예전 단추(라벨 편집·지우개 탭, 라벨 편집 칸의 라벨 추가·지시선 라벨·정렬)는 직접 편집에서 숨긴다 */
 #ai-image-panel .ai-manual-tools:has(.ai-edit-tools) :is([data-ai-label-edit],[data-ai-local-erase]) { display:none !important; }
 #ai-image-panel[data-ai-result-mode="manual"] .ai-label-edit-panel :is([data-label-add],[data-label-add-leader],.ai-label-edit-align) { display:none !important; }
-/* 11-26 시안 v6 자르기·조각 */
-#ai-image-panel .ai-crop-layer { position:absolute; z-index:6; pointer-events:none; }
-#ai-image-panel .ai-crop-layer img[data-ai-piece] { position:absolute; max-width:none; pointer-events:none; user-select:none; }
-#ai-image-panel .ai-crop-layer.is-movable img[data-ai-piece] { pointer-events:auto; cursor:move; }
-#ai-image-panel .ai-crop-layer .ai-crop-outline { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
-#ai-image-panel .ai-crop-selected { fill:none; stroke:#3879d2; stroke-width:1.4px; stroke-dasharray:5 4; }
-#ai-image-panel .ai-crop-region { fill:rgba(67,132,214,.2); stroke:#3479d0; stroke-width:1.8px; stroke-dasharray:6 4; }
+/* 1.7.3 시안 23 「자르기 통일」: 영역·손잡이·막대는 공통 부품(css/crop-region.css)이 그린다. 여기는 그림 위에 덮는 자리와 안내 글만. */
+#ai-image-panel .ai-crop-host { position:absolute; z-index:8; cursor:crosshair; touch-action:none; } /* 라벨 덮개(z 7) 위 — 라벨 위에서도 영역을 그린다 */
 #ai-image-panel[data-ai-crop-active="true"] .ai-preview-stage > img { cursor:crosshair; }
 #ai-image-panel .ai-manual-tools .ai-crop-options { flex-basis:100%; display:grid; gap:8px; font-size:11px; }
 #ai-image-panel .ai-manual-tools .ai-crop-options[hidden] { display:none; }
-#ai-image-panel .ai-crop-options .ai-erase-modes { margin:0; }
-#ai-image-panel .ai-crop-apply { min-height:28px; border:1px solid var(--border); border-radius:5px; background:var(--bg-input); color:var(--text-primary); font:inherit; cursor:pointer; }
-#ai-image-panel .ai-crop-apply:disabled { color:var(--text-secondary); cursor:default; opacity:.7; }
 #ai-image-panel .ai-crop-options small { color:var(--text-secondary); font-size:10px; }
 
 /* 11-26 시안 v6 「PNG 저장 ▾」 저장 위치 메뉴 */
@@ -654,31 +646,6 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 #ai-image-panel[data-ai-hwp-direct="true"] .ai-create-result-footer .ai-output-actions > button::before { display:none !important; }
 #ai-image-panel .ai-create-result-footer kbd.ui-kbd-hint { margin-left:4px; padding:0 4px; border:1px solid currentColor; border-radius:3px; font-size:10px; line-height:14px; opacity:.6; }
 
-/* 1.7.3(시안 8, 11-30 사용자): 자르기 영역 — 손잡이 8개 + 영역 바로 옆 ✕ | ✂ 막대(글자 없이 아이콘만, 단축키는 ⌘를 누를 때만). */
-#ai-image-panel .ai-crop-handles { position:absolute; inset:0; pointer-events:none; }
-#ai-image-panel .ai-crop-handles[hidden], #ai-image-panel .ai-crop-bar[hidden] { display:none !important; }
-#ai-image-panel .ai-crop-handle { position:absolute; width:9px; height:9px; box-sizing:border-box; background:#fff; border:1.5px solid #6f8cb5; border-radius:2px; transform:translate(-50%,-50%); pointer-events:auto; }
-#ai-image-panel .ai-crop-handle[data-crop-handle="nw"], #ai-image-panel .ai-crop-handle[data-crop-handle="se"] { cursor:nwse-resize; }
-#ai-image-panel .ai-crop-handle[data-crop-handle="ne"], #ai-image-panel .ai-crop-handle[data-crop-handle="sw"] { cursor:nesw-resize; }
-#ai-image-panel .ai-crop-handle[data-crop-handle="n"], #ai-image-panel .ai-crop-handle[data-crop-handle="s"] { cursor:ns-resize; }
-#ai-image-panel .ai-crop-handle[data-crop-handle="e"], #ai-image-panel .ai-crop-handle[data-crop-handle="w"] { cursor:ew-resize; }
-#ai-image-panel[data-ai-crop-active="true"] .ai-crop-region { cursor:move; }
-#ai-image-panel .ai-crop-bar { position:absolute; z-index:2; display:flex; align-items:center; padding:3px; border-radius:10px; background:#161b22; border:1px solid #30363d; box-shadow:0 8px 22px rgb(0 0 0 / .45); pointer-events:auto; transform:translate(-100%, 8px); }
-#ai-image-panel .ai-crop-bar[data-place="above"] { transform:translate(-100%, calc(-100% - 8px)); }
-#ai-image-panel .ai-crop-bar button { position:relative; display:grid; place-items:center; width:40px; height:30px; padding:0; border-radius:7px; border:1px solid transparent; background:none; cursor:pointer; }
-:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-crop-bar button { background:none !important; border:1px solid transparent !important; }
-:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-crop-bar .ai-crop-bar-cancel { color:#d9877d !important; }
-:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-crop-bar .ai-crop-bar-cancel:hover { color:#eea69c !important; background:rgb(196 103 90 / .16) !important; }
-:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-crop-bar :is(.ai-crop-bar-copy, .ai-crop-bar-apply) { color:#7fa8e0 !important; }
-:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-crop-bar :is(.ai-crop-bar-copy, .ai-crop-bar-apply):hover { color:#d6e6fb !important; background:rgb(111 140 181 / .22) !important; }
-#ai-image-panel .ai-crop-bar button:disabled { opacity:.5; cursor:default; }
-/* 올리면 단추 아래 말풍선(그림을 가리지 않게 아래로) */
-#ai-image-panel .ai-crop-tip { position:absolute; top:calc(100% + 8px); left:50%; transform:translateX(-50%); display:none; align-items:center; gap:5px; padding:5px 8px; border-radius:6px; background:#161b22; border:1px solid #30363d; color:#c9d1d9; font:500 11.5px/1.2 "IBM Plex Sans KR", -apple-system, sans-serif; white-space:nowrap; box-shadow:0 6px 16px rgb(0 0 0 / .4); pointer-events:none; z-index:3; }
-#ai-image-panel .ai-crop-tip kbd { font:600 10px "IBM Plex Sans KR", sans-serif; border:1px solid #3d5a80; border-radius:3px; padding:1px 4px; color:#c9d6e8; background:rgb(31 42 58 / .96); }
-#ai-image-panel .ai-crop-bar button:is(:hover, :focus-visible) > .ai-crop-tip { display:inline-flex; }
-#ai-image-panel .ai-crop-bar .ai-crop-bar-cancel > kbd.ui-kbd-hint { color:#eea69c; border-color:#8a4b46; background:rgb(58 31 28 / .96); }
-#ai-image-panel .ai-crop-bar-sep { width:1px; height:18px; background:#30363d; margin:0 3px; }
-#ai-image-panel .ai-crop-bar kbd.ui-kbd-hint { position:absolute; top:-18px; left:50%; transform:translateX(-50%); font:600 9.5px/1 "IBM Plex Sans KR", sans-serif; color:#c9d6e8; background:rgb(31 42 58 / .96); border:1px solid #3d5a80; border-radius:3px; padding:2px 3px; white-space:nowrap; }
 /* 1.7.3 시안 21: AI 창 작은 창 — 빠른 변환 결과를 원본과 비교해 고르기만. 작업 목록·대화 칸·변환|생성을 숨기고 결과 칸과 아래 줄(「한글에 넣기」)만. ⤢로 큰 창. */
 #ai-image-panel .ai-compact-bar { display:inline-flex; align-items:center; gap:4px; margin-right:4px; }
 #ai-image-panel .ai-compact-bar .ai-keep-original { width:auto; padding:0 10px; font-size:12.5px; }
