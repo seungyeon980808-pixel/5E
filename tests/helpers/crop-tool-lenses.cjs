@@ -9,15 +9,18 @@ module.exports = async function verifyToolLenses(page, evidence, engine) {
     const [{ createStore }, { initCutTool }, { initLabelerMagnifier }] = await Promise.all([
       import('/js/store.js' + query), import('/js/cut-tool.js' + query), import('/js/tools/labeler-magnifier.js' + query),
     ]);
-    const store = createStore({ activeTool: 'CUT', objects: [], selectedIds: [], viewBox: { x: -100, y: -50, w: 450, h: 350 } });
+    // 1.7.3(12-01): 옛 「가르기」(CUT)는 자르기(CROP)의 직선·자유곡선 모양이 되었다.
+    const store = createStore({ activeTool: 'CROP', objects: [], selectedIds: [], viewBox: { x: -100, y: -50, w: 450, h: 350 } });
     const svg = document.querySelector('#canvas');
     initCutTool(svg, store); initLabelerMagnifier(svg, store);
-    for (const [id, tool] of [['cut', 'CUT'], ['delayed', 'DELAYED_CUT'], ['labeler', 'LABELER']]) document.querySelector(`#arm-${id}`).onclick = () => store.update(s => { s.activeTool = tool; });
+    for (const [id, tool] of [['cut', 'CROP'], ['delayed', 'DELAYED_CUT'], ['labeler', 'LABELER']]) document.querySelector(`#arm-${id}`).onclick = () => store.update(s => { s.activeTool = tool; });
     window.svgPoint = () => { const p = svg.createSVGPoint(); p.x = 25; p.y = 30; return p.matrixTransform(svg.getScreenCTM()); };
   });
   const point = async () => page.evaluate(() => { const p = window.svgPoint(); return { x: p.x, y: p.y }; });
   for (const tool of ['cut', 'delayed', 'labeler']) {
     await page.click(`#arm-${tool}`);
+    // 자르기의 바로 자르기 확대경은 직선·자유곡선 모양에서 뜬다(상자 모양은 crop-tool.js 몫).
+    if (tool === 'cut') await page.click('#cut-mode-tabs [data-cut-mode="line"]');
     const id = tool === 'labeler' ? '#labeler-magnifier' : '#cut-magnifier';
     for (const zoom of [1, 1.5]) {
       await page.evaluate(value => { document.body.style.zoom = value; }, zoom);

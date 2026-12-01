@@ -24,6 +24,27 @@ async function lensCoordinates(page, ui) {
   assert.equal(await lens.locator('path').count(), 2);
 }
 
+// 12-01 시안 23(자르기 통일): 라이브러리 자르기 창의 확대경은 체크 칸이 아니라 영역 막대 끝 단추([data-crop-mag], aria-pressed)다.
+// 막대는 영역이 있을 때만 보이므로, 켜고 끌 때는 작은 영역을 만들어 단추를 누른 뒤 막대의 「취소」로 영역만 버린다.
+function libraryMagnifier(page, ui) {
+  const button = ui.locator('[data-unilib-crop] .crop-region-bar [data-crop-mag]');
+  const isChecked = async () => (await button.getAttribute('aria-pressed')) === 'true';
+  const set = async on => {
+    if (await isChecked() === on) return;
+    const image = await ui.locator('[data-unilib-crop-image]').boundingBox();
+    const stage = await ui.locator('[data-unilib-crop-stage]').boundingBox();
+    const left = Math.max(image.x, stage.x + 4), top = Math.max(image.y, stage.y + 4);
+    const right = Math.min(image.x + image.width, stage.x + stage.width - 4), bottom = Math.min(image.y + image.height, stage.y + stage.height - 4);
+    await page.mouse.move(left + (right - left) * .55, top + (bottom - top) * .12); await page.mouse.down();
+    await page.mouse.move(left + (right - left) * .8, top + (bottom - top) * .3, { steps: 4 }); await page.mouse.up();
+    await button.click();
+    await ui.locator('[data-unilib-crop] .crop-region-bar [data-crop-cancel]').click();
+    await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({ state: 'attached' });
+    assert.equal(await isChecked(), on, 'magnifier button reflects the choice');
+  };
+  return { isChecked, check: () => set(true), uncheck: () => set(false) };
+}
+
 (async () => {
   fs.mkdirSync(evidence, { recursive: true });
   const outcomes = [];
@@ -37,7 +58,7 @@ async function lensCoordinates(page, ui) {
       const ui = await installCropFixture(page, { root, evidence: path.join(evidence, name), held: ['original-2', 'thumbnail-2', 'continuous-2'] });
       const load = ui.locator('[data-unilib-crop-load-state]');
       const stage = ui.locator('[data-unilib-crop-stage]');
-      const toggle = ui.locator('[data-crop-magnifier-toggle]');
+      const toggle = libraryMagnifier(page, ui);
       assert.equal(await toggle.isChecked(), false, 'library default-off');
       await toggle.check();
       await lensCoordinates(page, ui);
@@ -59,6 +80,8 @@ async function lensCoordinates(page, ui) {
       await toggle.check();
       await lensCoordinates(page, ui);
       const touch = await pointerOnImage(page, ui);
+      // 12-01 밤샘 기준: 여기서 실패 — 공통 자르기 영역(js/crop-region.js)이 host의 pointerdown을 stopPropagation해서
+      // 확대경(createPointerMagnifier)의 surface pointerdown 숨김이 닿지 않는다(제품 쪽 확인 필요, 검사는 그대로 둠).
       await page.touchscreen.tap(touch.point.x, touch.point.y);
       await page.locator('#library-crop-magnifier').waitFor({ state: 'hidden' });
       await lensCoordinates(page, ui);
@@ -133,11 +156,11 @@ async function lensCoordinates(page, ui) {
       await page.locator('#panel-right [data-crop-magnifier-toggle]').uncheck();
       await page.reload();
       let reopened = await installCropFixture(page);
-      assert.equal(await reopened.locator('[data-crop-magnifier-toggle]').isChecked(), true, 'canvas preference does not change library preference');
-      await reopened.locator('[data-crop-magnifier-toggle]').uncheck();
+      assert.equal(await libraryMagnifier(page, reopened).isChecked(), true, 'canvas preference does not change library preference');
+      await libraryMagnifier(page, reopened).uncheck();
       await page.reload();
       reopened = await installCropFixture(page);
-      assert.equal(await reopened.locator('[data-crop-magnifier-toggle]').isChecked(), false, 'preference survives document reload');
+      assert.equal(await libraryMagnifier(page, reopened).isChecked(), false, 'preference survives document reload');
       await reopened.locator('[data-unilib-crop-cancel]').click();
       await page.evaluate(() => window.cropFixture.close());
       assert.deepEqual(errors, []);
