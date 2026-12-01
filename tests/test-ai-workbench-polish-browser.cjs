@@ -11,7 +11,7 @@ const root = path.resolve(process.env.TASK9_ROOT || path.join(__dirname, '..'));
 const { fixtureContext, installAiMain } = require(path.join(root, 'tests/helpers/canonical-fixture-adapter.cjs'));
 const { runtime, inspectEntry } = fixtureContext(root);
 const evidenceRoot = path.resolve(process.env.TASK9_EVIDENCE || process.env.EVIDENCE_DIR || path.join(root, '.omo/evidence/ai-workbench-polish-0928/task9-polish/browser'));
-const { installCropFixture, pointerOnImage, captureCropEvidence, releaseCropFixture } = require(path.join(root, 'tests/helpers/crop-loading-fixture.cjs'));
+const { installCropFixture, pointerOnImage, captureCropEvidence, releaseCropFixture, libraryMagnifier: cropLibraryMagnifier } = require(path.join(root, 'tests/helpers/crop-loading-fixture.cjs'));
 const { identity, loadForHostedCi } = require('./helpers/performance-reference.cjs');
 const physicalReference = loadForHostedCi(root);
 const active = '#ai-image-panel';
@@ -261,7 +261,8 @@ for (const engine of ['chromium', 'webkit']) test(`${engine}: dark reduced-motio
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
   const load = ui.locator('[data-unilib-crop-load-state]');
   const image = ui.locator('[data-unilib-crop-image]');
-  const libraryMagnifier = ui.locator('[data-crop-magnifier-toggle]');
+  // 12-01 시안 23: 라이브러리 자르기 확대경은 영역 막대 끝 단추(helpers/crop-loading-fixture.cjs libraryMagnifier).
+  const libraryMagnifier = cropLibraryMagnifier(page, ui);
   assert.equal(await libraryMagnifier.isChecked(), false, 'library crop magnifier starts off');
   await libraryMagnifier.check();
   await pointerOnImage(page, ui);

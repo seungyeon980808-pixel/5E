@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || '/Users/parkseungyeon/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const root = path.resolve(__dirname, '..');
-const { installCropFixture, pointerOnImage, captureCropEvidence, releaseCropFixture } = require('./helpers/crop-loading-fixture.cjs');
+const { installCropFixture, pointerOnImage, captureCropEvidence, releaseCropFixture, libraryMagnifier } = require('./helpers/crop-loading-fixture.cjs');
 const verifyToolLenses = require('./helpers/crop-tool-lenses.cjs');
 const verifyPreviewLoading = require('./helpers/crop-preview-loading.cjs');
 const evidence = path.resolve(process.env.EVIDENCE_DIR || path.join(root, '.omo/evidence/ai-workbench-polish-0928/task4/magnifier'));
@@ -22,27 +22,6 @@ async function lensCoordinates(page, ui) {
   closeTo(box.width, 160, 'lens width independent of device pixels');
   assert.ok(box.x >= 8 && box.y >= 8 && box.x + box.width <= 1592 && box.y + box.height <= 992, 'lens remains inside viewport');
   assert.equal(await lens.locator('path').count(), 2);
-}
-
-// 12-01 시안 23(자르기 통일): 라이브러리 자르기 창의 확대경은 체크 칸이 아니라 영역 막대 끝 단추([data-crop-mag], aria-pressed)다.
-// 막대는 영역이 있을 때만 보이므로, 켜고 끌 때는 작은 영역을 만들어 단추를 누른 뒤 막대의 「취소」로 영역만 버린다.
-function libraryMagnifier(page, ui) {
-  const button = ui.locator('[data-unilib-crop] .crop-region-bar [data-crop-mag]');
-  const isChecked = async () => (await button.getAttribute('aria-pressed')) === 'true';
-  const set = async on => {
-    if (await isChecked() === on) return;
-    const image = await ui.locator('[data-unilib-crop-image]').boundingBox();
-    const stage = await ui.locator('[data-unilib-crop-stage]').boundingBox();
-    const left = Math.max(image.x, stage.x + 4), top = Math.max(image.y, stage.y + 4);
-    const right = Math.min(image.x + image.width, stage.x + stage.width - 4), bottom = Math.min(image.y + image.height, stage.y + stage.height - 4);
-    await page.mouse.move(left + (right - left) * .55, top + (bottom - top) * .12); await page.mouse.down();
-    await page.mouse.move(left + (right - left) * .8, top + (bottom - top) * .3, { steps: 4 }); await page.mouse.up();
-    await button.click();
-    await ui.locator('[data-unilib-crop] .crop-region-bar [data-crop-cancel]').click();
-    await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({ state: 'attached' });
-    assert.equal(await isChecked(), on, 'magnifier button reflects the choice');
-  };
-  return { isChecked, check: () => set(true), uncheck: () => set(false) };
 }
 
 (async () => {
