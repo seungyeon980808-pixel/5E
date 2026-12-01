@@ -1,6 +1,7 @@
 import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 import { createPointerMagnifier, svgMagnifierSample, cropMagnifierEnabled, mountCropMagnifierToggle } from "./tools/pointer-magnifier.js?v=1.7.0-four-session-integration";
-/* ===== CUT TOOL — 삽입(생성) 후 캔버스에서 객체 자르기 (가위 하나) =====
+/* ===== CUT TOOL — 「가르기」: 경로를 그어 캔버스의 객체를 조각으로 나눈다 =====
+// 1.7.3 시안 23: 영역 안만 남기는 「자르기」(E)는 crop-tool.js로 나뉘었다. 여기는 이름만 「가르기」(⌘E)로 바뀌고 동작은 그대로다.
 //
 // activeTool === "CUT" 또는 "DELAYED_CUT" 일 때 동작한다.
 // CUT은 기존처럼 마우스를 놓는 순간 자르고, DELAYED_CUT은 자르기 선을 오브젝트로
@@ -118,7 +119,7 @@ function ensureModeTabs() {
   _modeTabs.setAttribute("role", "tablist");
   const title = document.createElement("div");
   title.className = "cut-mode-tabs-title";
-  title.textContent = "자르기 모드";
+  title.textContent = "가르기 모드";
   _modeTabs.appendChild(title);
   for (const [value, label] of CUT_MODES) {
     const b = document.createElement("button");
@@ -133,7 +134,7 @@ function ensureModeTabs() {
     });
     _modeTabs.appendChild(b);
   }
-  mountCropMagnifierToggle(_modeTabs);
+  mountCropMagnifierToggle(_modeTabs, "canvas", "가르기 돋보기");
   panel.prepend(_modeTabs);
   syncModeTabs();
 }
@@ -241,7 +242,7 @@ function ensureDelayedAction() {
   if (!panel) return;
   const box = document.createElement("div");
   box.id = "delayed-cut-action";
-  box.innerHTML = `<div class="delayed-cut-action-title">지연 자르기</div><div class="delayed-cut-action-mode"></div><div class="delayed-cut-action-status"></div><button type="button" class="delayed-cut-confirm">자르기 확정</button><button type="button" class="delayed-cut-cancel">전체 취소</button>`;
+  box.innerHTML = `<div class="delayed-cut-action-title">지연 가르기</div><div class="delayed-cut-action-mode"></div><div class="delayed-cut-action-status"></div><button type="button" class="delayed-cut-confirm">가르기 확정</button><button type="button" class="delayed-cut-cancel">전체 취소</button>`;
   // 인스펙터 하단에 묻히지 않도록 항상 속성 영역보다 먼저 배치합니다.
   panel.prepend(box);
   box.querySelector(".delayed-cut-confirm").addEventListener("click", applyDelayedCuts);
@@ -259,7 +260,7 @@ function updateDelayedAction() {
        _delayedAction.querySelector(".delayed-cut-action-mode").textContent = delayedModeLabel();
        _delayedAction.querySelector(".delayed-cut-action-status").textContent = "선을 그린 뒤 Enter로 선을 확정하고, 오른쪽 버튼으로 적용합니다";
       const btn = _delayedAction.querySelector(".delayed-cut-confirm");
-      btn.textContent = "자르기 확정 (0)";
+      btn.textContent = "가르기 확정 (0)";
       btn.disabled = true;
     }
     return;
@@ -268,9 +269,9 @@ function updateDelayedAction() {
   _delayedAction.querySelector(".delayed-cut-action-mode").textContent = delayedModeLabel();
   _delayedAction.querySelector(".delayed-cut-action-status").textContent = valid
     ? `대기 선 ${_pendingCuts.length}개 · ${valid}개 적용 가능`
-    : "자를 수 있는 오브젝트를 통과하는 선이 없습니다";
+    : "가를 수 있는 오브젝트를 통과하는 선이 없습니다";
   const btn = _delayedAction.querySelector(".delayed-cut-confirm");
-  btn.textContent = `자르기 확정 (${valid})`;
+  btn.textContent = `가르기 확정 (${valid})`;
   btn.disabled = valid === 0;
 }
 function applyDelayedCuts() {
@@ -323,7 +324,7 @@ function cancelDelayedCuts() {
 }
 
 function modeLabel(mode, delayed = false) {
-  return mode === "polyline" ? `꺾은선 모드 · Ctrl=각도 스냅 · Enter=${delayed ? "선 확정" : "자르기"}` :
+  return mode === "polyline" ? `꺾은선 모드 · Ctrl=각도 스냅 · Enter=${delayed ? "선 확정" : "가르기"}` :
     mode === "line" ? "직선 모드 · Ctrl=각도 스냅 · Shift=끝점 스냅" :
     mode === "rect" ? "사각형 모드 · Shift=정사각형" :
     "자유곡선 모드";
@@ -332,21 +333,21 @@ function delayedModeLabel() { return modeLabel(_delayedMode, true); }
 function publishMode(mode, delayed) {
   const modeName = mode === "polyline" ? "꺾은선" : mode === "line" ? "직선" : mode === "rect" ? "사각형" : "자유곡선";
   const action = mode === "polyline"
-    ? (delayed ? "꼭짓점 클릭 → Enter로 선 생성" : "꼭짓점 클릭 → Enter로 자르기")
+    ? (delayed ? "꼭짓점 클릭 → Enter로 선 생성" : "꼭짓점 클릭 → Enter로 가르기")
     : mode === "line"
-      ? (delayed ? "시작점·끝점 클릭 → 선 생성" : "시작점·끝점 클릭 → 즉시 자르기")
+      ? (delayed ? "시작점·끝점 클릭 → 선 생성" : "시작점·끝점 클릭 → 즉시 가르기")
       : mode === "rect"
-        ? (delayed ? "사각형 드래그 → 선 생성" : "사각형 드래그 → 네 변으로 자르기")
-        : (delayed ? "경로 드래그 → 선 생성" : "경로 드래그 → 즉시 자르기");
+        ? (delayed ? "사각형 드래그 → 선 생성" : "사각형 드래그 → 네 변으로 가르기")
+        : (delayed ? "경로 드래그 → 선 생성" : "경로 드래그 → 즉시 가르기");
   const keys = mode === "polyline"
-    ? `Enter/더블클릭: ${delayed ? "선 완성" : "자르기"} · Shift: 직선 · Esc: 취소`
+    ? `Enter/더블클릭: ${delayed ? "선 완성" : "가르기"} · Shift: 직선 · Esc: 취소`
     : mode === "line"
       ? "Ctrl: 각도 스냅 · Shift: 끝점 스냅 · Esc: 취소"
       : mode === "rect"
         ? "Shift: 정사각형 · Esc: 취소"
         : "Esc: 취소";
   window.dispatchEvent(new CustomEvent("5e:tool-mode-hint", { detail: {
-    title: `${delayed ? "✂◷ 지연 자르기" : "✂ 자르기"} · ${modeName}`,
+    title: `${delayed ? "✂◷ 지연 가르기" : "✂ 가르기"} · ${modeName}`,
     action,
     keys,
     activeKeys: mode === "polyline" ? ["Enter/더블클릭", "Shift"] : mode === "line" ? ["Ctrl", "Shift"] : mode === "rect" ? ["Shift"] : [],

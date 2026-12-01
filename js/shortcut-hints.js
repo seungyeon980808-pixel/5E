@@ -45,7 +45,7 @@ function decorate(doc) {
     if (button.dataset.kbdFor === button.title) continue;
     button.dataset.kbdFor = button.title;
     button.querySelectorAll(':scope > .ui-kbd-auto, :scope > .ui-tool-name').forEach(node => node.remove());
-    // 묶음 도구(「자르기 (E) / 지연 자르기 (⌘E) / 지우개 (⇧E)」)는 맨 앞 것의 키와 이름.
+    // 묶음 도구(「자르기 (E) / 가르기 (⌘E) / 지연 가르기 / 지우개 (⇧E)」)는 맨 앞 것의 키와 이름.
     const first = String(button.title).split(/\s+\/\s+/)[0];
     const raw = shortcutFromTitle(first), key = raw ? shortcutLabel(raw) : '';
     const tool = button.matches('#tool-list .tool-btn');

@@ -17,15 +17,20 @@ const HINTS = {
     action: "선택한 오브젝트의 모서리 회전 손잡이를 드래그하세요.",
     keys: "마우스를 놓으면 회전 완료",
   },
-  CUT: {
+  CROP: {
     title: "✂ 자르기",
-    action: "캔버스에서 마우스를 누른 채 자를 경로를 드래그하고 놓으세요.",
-    keys: "Shift: 직선 모드 · Ctrl: 꺾은선 모드 · E: 자르기 도구", activeKeys: ["Shift", "Ctrl"],
+    action: "그림을 고른 뒤 끌어서 남길 영역을 정하고 Enter로 자릅니다.",
+    keys: "E: 자르기 도구 · Esc: 취소",
+  },
+  CUT: {
+    title: "✂ 가르기",
+    action: "캔버스에서 마우스를 누른 채 가를 경로를 드래그하고 놓으세요.",
+    keys: "Shift: 직선 모드 · Ctrl: 꺾은선 모드 · Ctrl+E: 가르기 도구", activeKeys: ["Shift", "Ctrl"],
   },
   DELAYED_CUT: {
-    title: "✂◷ 지연 자르기",
-    action: "자를 경로를 만든 뒤 위치를 조정하고, 오른쪽의 ‘자르기 확정’을 누르세요.",
-    keys: "Shift: 직선 모드 · Ctrl: 꺾은선 모드 · Ctrl+E: 지연 자르기", activeKeys: ["Shift", "Ctrl"],
+    title: "✂◷ 지연 가르기",
+    action: "가를 경로를 만든 뒤 위치를 조정하고, 오른쪽의 ‘가르기 확정’을 누르세요.",
+    keys: "Shift: 직선 모드 · Ctrl: 꺾은선 모드", activeKeys: ["Shift", "Ctrl"],
   },
   ERASE: {
     title: "지우개",
@@ -160,7 +165,7 @@ export function initToolHint(state) {
   (bar || document.body).appendChild(_panel);
 
   const sync = (s) => {
-    const isCut = s.activeTool === "CUT" || s.activeTool === "DELAYED_CUT";
+    const isCut = s.activeTool === "CROP" || s.activeTool === "CUT" || s.activeTool === "DELAYED_CUT";
     renderHint(isCut && _modeHint ? _modeHint : HINTS[s.activeTool]);
   };
 
@@ -176,7 +181,7 @@ export function initToolHint(state) {
   });
   window.addEventListener("5e:shortcut-platform-change", () => sync(state.get()));
   state.subscribe((s) => {
-    if (s.activeTool !== "CUT" && s.activeTool !== "DELAYED_CUT") _modeHint = null;
+    if (s.activeTool !== "CROP" && s.activeTool !== "CUT" && s.activeTool !== "DELAYED_CUT") _modeHint = null;
     sync(s);
   });
   sync(state.get());

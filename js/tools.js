@@ -133,7 +133,7 @@ const SYMBOL_TOOLS = new Set(["CIRCUIT", "OPTICS", "ARC", "APPARATUS", "SVGASSET
 const TOOL_CHOOSER_GROUPS = [
   { btn: "tool-text-merged", chooser: "chooser-text", persistent: true, tools: ["T", "LABELER"] },
   { btn: "tool-angle-merged", chooser: "chooser-angle", persistent: true, tools: ["ARC", "RIGHTANGLE"] },
-  { btn: "tool-cut-merged", chooser: "chooser-cut", persistent: true, tools: ["CUT", "DELAYED_CUT", "ERASE"] },
+  { btn: "tool-cut-merged", chooser: "chooser-cut", persistent: true, tools: ["CROP", "CUT", "DELAYED_CUT", "ERASE"] },
 ];
 
 /* ----- public: wire buttons, keyboard, and the drawing gestures ----- */
@@ -353,7 +353,7 @@ function syncButtons(activeTool) {
   const am = document.getElementById("tool-angle-merged");
   if (am) am.classList.toggle("is-active", _activeSymbolId === "anglearc" || _activeSymbolId === "rightangle");
   const cm = document.getElementById("tool-cut-merged");
-  if (cm) cm.classList.toggle("is-active", activeTool === "CUT" || activeTool === "DELAYED_CUT" || activeTool === "ERASE");
+  if (cm) cm.classList.toggle("is-active", activeTool === "CROP" || activeTool === "CUT" || activeTool === "DELAYED_CUT" || activeTool === "ERASE");
 }
 
 // Mirrors transform.js's own F-key precondition (selected, unlocked, type "triangle")
@@ -366,14 +366,14 @@ function hasFlippableTriangleSelected() {
   });
 }
 
-/* ----- keyboard shortcuts: V / S / R / O / Y / L / P(꺾은선) / D(자유그리기) / N(점) / C / E(자르기) / Ctrl+E(지연 자르기) / T ----- */
+/* ----- keyboard shortcuts: V / S / R / O / Y / L / P(꺾은선) / D(자유그리기) / N(점) / C / E(자르기) / Ctrl+E(가르기) / Shift+E(지우개) / T ----- */
 function setupKeyboard() {
   window.addEventListener("keydown", (e) => {
     if (blocksCanvasShortcut(e)) return;
     const key = shortcutKey(e);
     if (modKey(e) && !e.altKey && !e.shiftKey && key === "e") {
       e.preventDefault();
-      setActiveTool("DELAYED_CUT");
+      setActiveTool("CUT");   // 가르기 — 경로를 그어 조각으로 나눈다(cut-tool.js). 지연 가르기는 묶음 펼침에서 고른다.
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -391,7 +391,7 @@ function setupKeyboard() {
     else if (key === "a") activateSymbolShortcut("anglearc", "A"); // 각도호
     else if (key === "c") setActiveTool("C");
     else if (key === "e" && e.shiftKey) setActiveTool("ERASE"); // 지우개(올가미) — 이미지·SVG자산에 투명 구멍 (erase-tool.js)
-    else if (key === "e") setActiveTool("CUT");           // 자르기(가위) — 자유곡선/Shift 직선/Shift+Ctrl 각도스냅 (cut-tool.js)
+    else if (key === "e") setActiveTool("CROP");          // 자르기 — 고른 그림에서 영역 안만 남긴다 (crop-tool.js, 시안 23)
     else if (key === "t" && e.shiftKey) activateSymbolShortcut("labeler", "Shift+T"); // 라벨러 (텍스트 도구 T와 한 글자 차이)
     else if (key === "t") setActiveTool("T");
     else if (key === "f") {
@@ -501,7 +501,7 @@ function setupDrawing() {
     if (e.buttons & 1) return;
     const s = _state.get();
     const activeTool = s.activeTool;
-    if (activeTool === "CUT" || activeTool === "ERASE") return; // 자르기/지우개 커서는 cut-tool.js·erase-tool.js가 전담 — 여기서 지우지 않는다
+    if (activeTool === "CROP" || activeTool === "CUT" || activeTool === "ERASE") return; // 자르기/가르기/지우개 커서는 crop-tool.js·cut-tool.js·erase-tool.js가 전담 — 여기서 지우지 않는다
     if (activeTool !== "V" && activeTool !== "rotate") {
       _svg.style.cursor = "";
       return;

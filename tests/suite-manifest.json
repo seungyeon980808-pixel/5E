@@ -739,6 +739,9 @@
       "path": "tests/test-library-crop-session.mjs"
     },
     {
+      "path": "tests/test-crop-box-region-173.mjs"
+    },
+    {
       "path": "tests/test-library-answer-highlight.mjs"
     },
     {

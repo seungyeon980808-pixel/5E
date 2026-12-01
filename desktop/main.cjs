@@ -1812,7 +1812,8 @@ function createWindow() {
             window.dispatchEvent(new KeyboardEvent("keydown", {
               key: "e", code: "KeyE", ...shortcutModifiersForPlatform(shortcutPlatform), bubbles: true,
             }));
-            const delayedShortcutWorks = stateModule.state.get().activeTool === "DELAYED_CUT";
+            // 1.7.3 시안 23: ⌘E = 가르기(CUT). 지연 가르기는 묶음 펼침에서 고른다. E = 자르기(CROP).
+            const delayedShortcutWorks = stateModule.state.get().activeTool === "CUT";
             document.querySelector('[data-tool="V"]')?.click();
             const chooserClosesOnOtherTool = await waitFor(() => !isActuallyVisible(cutChooser) &&
               stateModule.state.get().activeTool === "V" &&

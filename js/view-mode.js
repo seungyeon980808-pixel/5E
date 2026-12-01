@@ -22,7 +22,7 @@ import { shortcutKey } from './platform.js?v=1.7.0-four-session-integration';
 const MODE_KEY = "5e.mode";
 const MODES = ["pro", "lite"];
 const DEFAULT_MODE = "pro";
-const LITE_TOOLS = new Set(["V", "rotate", "CUT", "L", "P", "T", "LABELER"]);
+const LITE_TOOLS = new Set(["V", "rotate", "CROP", "L", "P", "T", "LABELER"]);
 const LITE_SHORTCUT_KEYS = new Set(["v", "r", "l", "p", "e", "t"]);
 
 let _state = null;
@@ -201,7 +201,7 @@ export function initViewMode(state, { prepareNewAiWork } = {}) {
     if (document.documentElement.dataset.mode !== "lite") return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    setActiveTool("CUT");
+    setActiveTool("CROP");
   }, { capture: true });
 
   window.addEventListener("keydown", (event) => {

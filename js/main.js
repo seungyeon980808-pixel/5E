@@ -42,6 +42,7 @@ import { initLabApparatusEditing } from "./tools/lab-apparatus.js?v=1.7.0-four-s
 import { initOpticalBenchEditing } from "./tools/optical-bench.js?v=1.7.0-four-session-integration";
 import { initCutTool } from "./cut-tool.js?v=1.7.0-four-session-integration";
 import { initEraseTool } from "./erase-tool.js?v=1.7.0-four-session-integration";
+import { initCropTool } from "./crop-tool.js?v=1.7.0-four-session-integration";
 import { initTransform, undo, redo, rebuildGroups, objectsBBox, translateObject } from "./transform.js?v=1.7.0-four-session-integration";
 import { initArtboardResize } from "./artboard-resize.js?v=1.7.0-four-session-integration";
 import { initInspector } from "./inspector.js?v=1.7.0-four-session-integration";
@@ -316,6 +317,9 @@ initLabApparatusEditing(svg, state);
 
 /* ----- cut tool: 생성 후 캔버스에서 객체 자르기(가위/칼/올가미) ----- */
 initCutTool(svg, state);
+
+/* ----- crop tool: 자르기(E) — 고른 그림에서 영역 안만 남기기(공통 자르기 부품, 시안 23) ----- */
+initCropTool(svg, state);
 
 /* ----- erase tool: 올가미로 이미지·SVG자산에 진짜 투명 구멍 뚫기(지우개) ----- */
 initEraseTool(state, svg);

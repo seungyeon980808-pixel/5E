@@ -644,6 +644,7 @@ body { zoom: var(--ui-zoom, 1); }
   white-space: nowrap;
 }
 :root[data-mode="lite"] #tool-list .tool-btn.is-active[data-lite-label]::after { color: rgba(255, 255, 255, .85); }
+:root[data-mode="lite"] #chooser-cut [data-tool="CUT"],
 :root[data-mode="lite"] #chooser-cut [data-tool="DELAYED_CUT"],
 :root[data-mode="lite"] #chooser-cut [data-tool="ERASE"] { display: none !important; }
 
@@ -2997,7 +2998,7 @@ textarea.unified-text-input {
   box-shadow: 0 4px 14px rgba(0,0,0,.16);
 }
 
-/* 자르기/지연 자르기의 입력 모드는 키 충돌 없이 탭으로 선택한다. */
+/* 가르기/지연 가르기의 입력 모드는 키 충돌 없이 탭으로 선택한다. */
 #cut-mode-tabs {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px;
   margin:8px 10px 10px; padding:4px; border:1px solid var(--border); border-radius:7px;
@@ -3683,6 +3684,10 @@ textarea.unified-text-input {
 
 .canvas-erase-options { position:absolute; top:30px; right:12px; z-index:20; display:flex; align-items:center; flex-wrap:wrap; gap:8px; max-width:calc(100% - 44px); padding:7px; border:1px solid var(--border); border-radius:7px; background:var(--bg-panel); color:var(--text-primary); box-shadow:0 3px 12px #0002; font-size:11px; }
 .canvas-erase-options[hidden] { display:none; }
+/* 1.7.3 시안 23: 캔버스 자르기(E) — 고른 그림 위에 공통 자르기 부품(css/crop-region.css)을 띄우는 자리(js/crop-tool.js). */
+.canvas-crop-host { position:absolute; z-index:15; cursor:crosshair; touch-action:none; }
+.canvas-crop-host[hidden] { display:none; }
+.canvas-crop-host .crop-region-svg { overflow:hidden; }
 .canvas-erase-options label { display:flex; align-items:center; gap:5px; }
 .canvas-erase-options input { width:80px; }
 .canvas-erase-options output { min-width:32px; text-align:right; }

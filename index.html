@@ -256,7 +256,7 @@
               <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5.5 A6.5 6.5 0 1 0 16.5 10"/><polyline points="14,3 16.5,5.5 14,8"/></svg></kbd>
             </button>
             <button class="tool-btn" type="button" id="tool-cut-merged" data-lite-label="자르기" aria-haspopup="true"
-                    title="자르기 도구" aria-label="자르기, 지연 자르기, 지우개 선택">
+                    title="자르기 도구" aria-label="자르기, 가르기, 지연 가르기, 지우개 선택">
               <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="14" r="2.2"/><circle cx="5" cy="6" r="2.2"/><line x1="6.9" y1="12.8" x2="17" y2="5"/><line x1="6.9" y1="7.2" x2="17" y2="15"/></svg></kbd>
             </button>
             <!-- 2줄: 타원 / 삼각형 / 사각형 -->
@@ -336,14 +336,18 @@
                 <span class="chooser-txt"><b>직각</b></span>
               </button>
             </div>
-            <div class="tool-chooser" id="chooser-cut" hidden role="menu" aria-label="자르기 / 지연 자르기 / 지우개 선택">
+            <div class="tool-chooser" id="chooser-cut" hidden role="menu" aria-label="자르기 / 가르기 / 지연 가르기 / 지우개 선택">
+              <button class="tool-chooser-opt" type="button" data-tool="CROP" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 2.5v12h12"/><path d="M2.5 5.5h12v12"/></svg></span>
+                <span class="chooser-txt"><b>자르기</b><small>E</small></span>
+              </button>
               <button class="tool-chooser-opt" type="button" data-tool="CUT" role="menuitem">
                 <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="14" r="2.2"/><circle cx="5" cy="6" r="2.2"/><line x1="6.9" y1="12.8" x2="17" y2="5"/><line x1="6.9" y1="7.2" x2="17" y2="15"/></svg></span>
-                <span class="chooser-txt"><b>자르기</b><small>E</small></span>
+                <span class="chooser-txt"><b>가르기</b><small>Ctrl+E</small></span>
               </button>
               <button class="tool-chooser-opt" type="button" data-tool="DELAYED_CUT" role="menuitem">
                 <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="14" r="2.2"/><circle cx="5" cy="6" r="2.2"/><line x1="6.9" y1="12.8" x2="17" y2="5"/><line x1="6.9" y1="7.2" x2="17" y2="15"/><circle cx="14.8" cy="14.2" r="3.1" fill="var(--bg-panel, #fff)"/><path d="M14.8 12.7v1.7l1.1.7"/></svg></span>
-                <span class="chooser-txt"><b>지연 자르기</b><small>Ctrl+E</small></span>
+                <span class="chooser-txt"><b>지연 가르기</b></span>
               </button>
               <button class="tool-chooser-opt" type="button" data-tool="ERASE" role="menuitem">
                 <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.2 15.5 L3.5 10.8 L10.8 3.5 L15.5 8.2 Z"/><line x1="7" y1="15.5" x2="16.5" y2="15.5"/><line x1="6.2" y1="8.1" x2="10.9" y2="12.8"/></svg></span>
@@ -471,9 +475,9 @@
       <a class="footer-badge" href="https://github.com/seungyeon980808-pixel/5E"
          target="_blank" rel="noopener" title="소스코드 (GitHub)"><span class="footer-code" aria-hidden="true">&lt;/&gt;</span> Source</a>
       <span class="footer-change-badge" data-change-summary tabindex="0"
-            data-change-short="12.01 클립보드 제보 4건"
-            aria-label="2026-12-01 12:37 KST 반영(claude/release-1-7-3-usability-940e0b, 81e0c81d0159c724c6510763c4a17bcdae7f1aad): 1.7.3 점검(버벅임·메모리·보안·윈도우) + 사용자 12-01 클립보드 제보: 자르기 창 열어 두기, ⌥V 두 번 크게 보기, 크게 보기 끌기, AI 칸 정리"
-            title="2026-12-01 12:37 KST 반영(claude/release-1-7-3-usability-940e0b, 81e0c81d0159c724c6510763c4a17bcdae7f1aad): 1.7.3 점검(버벅임·메모리·보안·윈도우) + 사용자 12-01 클립보드 제보: 자르기 창 열어 두기, ⌥V 두 번 크게 보기, 크게 보기 끌기, AI 칸 정리">12.01 12:37 클립보드 제보 4건 · 81e0c81d</span>
+            data-change-short="12.01 캔버스 자르기 통일"
+            aria-label="2026-12-01 14:24 KST 반영(claude/crop-canvas-1201, cb879fbfd871385a6d870801e296f2d411c4f7c4): 1.7.3 시안 23 자르기 통일 — 5E_image 자르기(E)는 고른 그림에서 영역 안만 남기기(손잡이·방향키·Enter·복사), 경로로 나누기는 「가르기」(⌘E)로 이름 나눔"
+            title="2026-12-01 14:24 KST 반영(claude/crop-canvas-1201, cb879fbfd871385a6d870801e296f2d411c4f7c4): 1.7.3 시안 23 자르기 통일 — 5E_image 자르기(E)는 고른 그림에서 영역 안만 남기기(손잡이·방향키·Enter·복사), 경로로 나누기는 「가르기」(⌘E)로 이름 나눔">12.01 14:24 캔버스 자르기 통일 · cb879fbf</span>
       <span class="footer-visitor-stats" data-visitor-stats tabindex="0" title="이용자 집계 서버 연결 준비 중">누적 — · 오늘 —</span>
     </span>
     <span class="app-footer-credit app-footer-copyright">Copyright © 2026 <strong>박승연</strong> | SMOE</span>

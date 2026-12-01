@@ -587,6 +587,33 @@ export function cropBoxToBounds(o, b) {
   return next;
 }
 
+/* ===== 자르기(1.7.3 시안 23 「자르기 통일」): 영역 **안만 남긴다** ==================
+ * region은 월드 좌표 — {shape:'rect', rect:{x,y,w,h}} 또는 {shape:'free', points:[{x,y}…]}.
+ *   · 돌리지 않은 상자 + 사각형: 상자와 srcRect를 영역에 맞춘다(cropBoxToBounds).
+ *   · 자유형이거나 돌린 상자: 바깥을 지우는 마스크(outside-poly)를 얹고 보이는 범위로 상자를 좁힌다.
+ * id·레이어 등은 그대로 둔 **새 객체**를 돌려준다. 영역이 그림에 걸치지 않으면 null. */
+export function cropBoxToRegion(o, region) {
+  if (!isBoxCuttable(o) || !(o.w > 0) || !(o.h > 0) || !region) return null;
+  const rot = (((o.rotation || 0) % 360) + 360) % 360;
+  const r = region.shape === "free" ? null : region.rect;
+  if (r && rot === 0) {
+    const b = { x0: clamp01((r.x - o.x) / o.w), y0: clamp01((r.y - o.y) / o.h),
+      x1: clamp01((r.x + r.w - o.x) / o.w), y1: clamp01((r.y + r.h - o.y) / o.h) };
+    if (!(b.x1 - b.x0 > 1e-4) || !(b.y1 - b.y0 > 1e-4)) return null;
+    if (b.x0 <= 1e-4 && b.y0 <= 1e-4 && b.x1 >= 1 - 1e-4 && b.y1 >= 1 - 1e-4) return JSON.parse(JSON.stringify(o)); // 그림 전체
+    return cropBoxToBounds(o, b);
+  }
+  const world = r ? [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x, y: r.y + r.h }] : (region.points || []);
+  if (world.length < 3) return null;
+  const keep = world.map((p) => worldToFrac(o, p));
+  const xs = keep.map((p) => p.x), ys = keep.map((p) => p.y);
+  if (!(Math.min(...xs) < 1 && Math.max(...xs) > 0 && Math.min(...ys) < 1 && Math.max(...ys) > 0)) return null;
+  const next = JSON.parse(JSON.stringify(o));
+  const prev = Array.isArray(next.cutouts) ? next.cutouts : [];
+  next.cutouts = [{ id: `cut_${Date.now().toString(36)}_${++_cutoutSeq}`, type: "outside-poly", points: keep }, ...prev];
+  return tightenBoxObject(next) || next;
+}
+
 // 디스패처: mode·geom으로 객체를 잘라 조각 반환. 못 자르면 null.
 export function cutObject(o, mode, geom) {
   if (mode === "scissors") return cutScissors(o, geom.point);
