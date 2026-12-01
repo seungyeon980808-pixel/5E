@@ -26,7 +26,7 @@ function sync(doc) {
 
 // 1.7.3(시안 5·7 단축키 보이기): 단축키를 title 「이름 (키)」로만 가진 단추(왼쪽 도구·머리줄)에도 키 표를 붙인다.
 // ⌘를 누르고 있으면 단추 귀퉁이에 작은 키 표, 「단축키 늘 보이기」면 왼쪽 도구는 아이콘 아래 이름 + 키(단추가 커진다).
-const KEY_RE = /\(((?:(?:Ctrl|Cmd|Shift|Alt|Option|⌘|⇧|⌥|⌃)\s*\+?\s*)*(?:[A-Z0-9]|Esc|Enter|Space|Tab|Delete|F\d{1,2}|[\[\]\\/.,;'`=-]))\)\s*$/i;
+const KEY_RE = /\(((?:(?:Ctrl|Cmd|Shift|Alt|Option|⌘|⇧|⌥|⌃)\s*\+?\s*)*(?:[A-Z0-9]|Esc|Enter|↩|Space|Tab|Delete|F\d{1,2}|[\[\]\\/.,;'`=-]))\)\s*$/i;
 export function shortcutLabel(raw, mac = isMac()) {
   let k = String(raw || '').trim();
   if (!mac) return k.replace(/Cmd\+/gi, 'Ctrl+');
@@ -34,13 +34,15 @@ export function shortcutLabel(raw, mac = isMac()) {
     .replace(/^Enter$/i, '↩').replace(/\+(?=\S)/g, '');
 }
 export function shortcutFromTitle(title) { const m = String(title || '').match(KEY_RE); return m ? m[1] : ''; }
-const SCOPE = '#tool-list .tool-btn[title], .app-shell-header button[title], .image-workflow-hub button[title], #clipboard-open[title]';
+const SCOPE = '#tool-list .tool-btn[title], .app-shell-header button[title], .image-workflow-hub button[title], #clipboard-open[title], #image-objectify-open[title], #bulk-edit-open[title]';
+// 패널 접기 단추(#drawer-*-toggle)는 작고 왼쪽은 좌우가 뒤집혀 있어 표가 아이콘을 덮고 거꾸로 보였다(12-01) — 표 없이 설명(title)에만 키.
 function decorate(doc) {
   for (const button of doc.querySelectorAll(SCOPE)) {
     if (button.querySelector('.ui-kbd-hint')) continue;
     // 12-01(사용자 「이미 키가 보이는 것은 강조만 — 일괄로 또 넣으면 안 된다」): 메뉴 줄처럼 키를 이미 글로 보여 주는 단추에는
     // 표를 덧붙이지 않고, 키 보이기를 켰을 때 그 글만 밝게 한다.
-    if (button.querySelector('kbd, .file-menu-key, .menu-key') || button.matches('.file-menu-item')) { button.classList.add('ui-kbd-shown'); continue; }
+    // 왼쪽 도구 단추는 아이콘을 <kbd>에 담아 두므로(templates.js) 이 검사에서 뺀다 — 12-01 도구 표가 모두 사라졌던 것.
+    if (!button.matches('#tool-list .tool-btn') && (button.querySelector('kbd, .file-menu-key, .menu-key') || button.matches('.file-menu-item'))) { button.classList.add('ui-kbd-shown'); continue; }
     // 묶음 도구는 처음 그린 뒤 title이 바뀐다 — title이 같으면 그대로, 바뀌었으면 다시 붙인다.
     if (button.dataset.kbdFor === button.title) continue;
     button.dataset.kbdFor = button.title;

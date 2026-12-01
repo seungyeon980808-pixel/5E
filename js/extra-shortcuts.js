@@ -23,6 +23,15 @@ export const EXTRA_SHORTCUTS = [
   ['#exam-pool-open', 'Alt+E', '5E_exam 열기'],
   ['#exampool-open', 'Alt+D', '문항 설계'],
   ['#sharing-btn', 'Alt+Shift+S', 'AI 작업 링크 공유'],
+  // 12-01 둘째 묶음(사용자 「단축키 반영 안 된 애들은 뭐야」): 머리줄·왼쪽 작업 도구에 남아 있던 단추.
+  ['#settings-menu-btn', 'Alt+,', '설정'],
+  ['#file-menu-btn', 'Alt+F', '파일'],
+  ['#zoom-readout', 'Alt+Z', '배율 고르기'],
+  ['.web-account-status', 'Alt+A', 'AI 연결'],
+  ['#drawer-left-toggle', "Mod+Alt+[", '도구 패널 접기/펴기'],
+  ['#drawer-right-toggle', "Mod+Alt+]", '속성 패널 접기/펴기'],
+  ['#image-objectify-open', 'Alt+B', '이미지 객체화'],
+  ['#bulk-edit-open', 'Alt+U', '전체 통일/수정'],
 ];
 
 const CODE = { "'": 'Quote', ';': 'Semicolon', '/': 'Slash', ',': 'Comma', '.': 'Period', '[': 'BracketLeft', ']': 'BracketRight' };
@@ -45,7 +54,7 @@ function blocked(event) {
 }
 
 function decorate(root = document) {
-  for (const [selector, spec] of EXTRA_SHORTCUTS) {
+  for (const [selector, spec, name] of EXTRA_SHORTCUTS) {
     for (const el of root.querySelectorAll(selector)) {
       const label = formatShortcut(spec);
       el.setAttribute('aria-keyshortcuts', spec.replace('Mod', IS_MAC ? 'Meta' : 'Control'));
@@ -57,10 +66,12 @@ function decorate(root = document) {
         kbd.textContent = label;
         continue;
       }
-      const base = el.dataset.extraScName ||= (el.getAttribute('title') || el.getAttribute('aria-label') || el.dataset.shellTip || '').replace(/\s*[(（][^()（）]*[)）]\s*$/, '').trim();
-      if (!base) continue;
-      el.setAttribute('title', `${base} (${label})`);
-      if (el.dataset.shellTip !== undefined) el.dataset.shellTip = `${base} (${label})`;
+      // 단추 설명은 상태에 따라 바뀐다(단축키 늘 보이기 켜짐/꺼짐, AI 연결 상태 등) — 매번 지금 설명에 키를 다시 붙인다.
+      const strip = t => String(t || '').replace(new RegExp(`\\s*\\(${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)\\s*$`), '').trim();
+      const want = t => { const b = strip(t); return b ? `${b} (${label})` : ''; };
+      const title = want(el.getAttribute('title') || el.getAttribute('aria-label') || el.textContent.trim() || name);
+      if (title && el.getAttribute('title') !== title) el.setAttribute('title', title);
+      if (el.dataset.shellTip !== undefined) { const tip = want(el.dataset.shellTip); if (tip && tip !== el.dataset.shellTip) el.dataset.shellTip = tip; }
     }
   }
 }
@@ -78,6 +89,14 @@ export function initExtraShortcuts() {
   // 이미지 불러오기 칸처럼 나중에 생기는 메뉴, 단축키 기준(맥/윈도우) 바뀜에도 다시 붙인다.
   const again = () => requestAnimationFrame(() => decorate());
   window.addEventListener('5e:shortcut-platform-change', again);
+  window.addEventListener('5e:shortcut-hints', again);
+  // 설명(title·data-shell-tip)을 바꾸는 단추가 있어(AI 연결 상태 등) 바뀌면 키를 다시 붙인다. 붙인 값이 같으면 다시 쓰지 않아 되돌이가 없다.
+  if (typeof MutationObserver === 'function') {
+    let queued = false;
+    const watch = new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; decorate(); }); });
+    const header = document.querySelector('.app-shell-header');
+    if (header) watch.observe(header, { subtree: true, attributes: true, attributeFilter: ['title', 'data-shell-tip'] });
+  }
   document.getElementById('image-import')?.addEventListener('click', again);
   setTimeout(again, 1500);
 }
