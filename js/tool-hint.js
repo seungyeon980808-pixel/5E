@@ -19,22 +19,17 @@ const HINTS = {
   },
   CROP: {
     title: "✂ 자르기",
-    action: "그림을 고른 뒤 끌어서 남길 영역을 정하고 Enter로 자릅니다.",
-    keys: "E: 자르기 도구 · Esc: 취소",
-  },
-  CUT: {
-    title: "✂ 가르기",
-    action: "캔버스에서 마우스를 누른 채 가를 경로를 드래그하고 놓으세요.",
-    keys: "Shift: 직선 모드 · Ctrl: 꺾은선 모드 · Ctrl+E: 가르기 도구", activeKeys: ["Shift", "Ctrl"],
+    action: "상자는 끌어서 영역을 정한 뒤 Enter로 잘라내고, 직선·자유곡선은 그으면 바로 잘립니다.",
+    keys: "Tab: 상자 → 직선 → 자유곡선 · Esc: 취소", activeKeys: ["Tab"],
   },
   DELAYED_CUT: {
-    title: "✂◷ 지연 가르기",
-    action: "가를 경로를 만든 뒤 위치를 조정하고, 오른쪽의 ‘가르기 확정’을 누르세요.",
-    keys: "Shift: 직선 모드 · Ctrl: 꺾은선 모드", activeKeys: ["Shift", "Ctrl"],
+    title: "✂◷ 지연 자르기",
+    action: "자를 곳을 상자·직선·곡선으로 여러 개 그려 두고, 오른쪽 「자르기 확정」으로 한꺼번에 자릅니다.",
+    keys: "Tab: 모양 · Ctrl+Enter: 자르기 확정 · Esc: 취소", activeKeys: ["Tab"],
   },
   ERASE: {
     title: "지우개",
-    action: "이미지나 SVG를 문질러 지웁니다. 위쪽에서 사각 영역·흰색·투명을 고를 수 있습니다.",
+    action: "이미지나 SVG를 지웁니다. 오른쪽 패널에서 방식(문질러·사각·자유 영역)·굵기·끝 모양·지운 자리를 고릅니다.",
     keys: "Shift+E: 지우개 도구 · Esc: 취소", activeKeys: ["Shift+E"],
   },
   O: {

@@ -1,23 +1,22 @@
-/* ===== CROP TOOL — 캔버스 「자르기」(E) =====
-// 1.7.3 시안 23 「자르기 통일」: AI 결과 편집·라이브러리와 같은 공통 부품(crop-region.js)을 캔버스 위에 띄운다.
-//   · 고른 그림(이미지·SVG 자산) 위에서 끌면 영역만 생긴다. 손잡이·방향키로 고치고 막대에서 끝낸다.
-//   · [✂ 자르기 ↩] = 영역 **안만 남긴다**(사진 앱의 자르기). 여러 장을 골랐으면 영역이 걸친 그림만. ⌘Z 한 단계.
-//   · [⧉ 복사 ⌘C] = 영역 부분을 새 그림으로 5E 클립보드에(⌘C와 같은 길). 원본은 그대로.
-//   · Esc = 영역 버림, 영역이 없을 때 한 번 더 = 선택 도구. 자른 뒤에도 도구는 남는다.
-//   · 고른 그림이 없으면 안내만 하고, 그림을 누르면 고른다.
-// 경로를 그어 조각으로 나누는 옛 동작은 「가르기」(cut-tool.js, ⌘E)다.
-//
-// 부품의 host는 「고른 그림 범위 ∩ 보이는 캔버스」를 덮는 요소다. 화면을 옮기거나 키우면 host가 바뀌므로
-// 영역은 여기서 세계 좌표(mm)로 들고 있다가 host가 바뀔 때마다 부품에 다시 넣는다. */
+/* ===== CROP TOOL — 캔버스 「자르기」(E)의 상자 모양 =====
+// 1.7.3(사용자 12-01 자르기 정리): 자르기 도구는 모양 셋(상자 → 직선 → 자유곡선, Tab). 직선·곡선은 cut-tool.js가 바로 자르고,
+// 상자만 여기서 공통 부품(crop-region.js)으로: 끌면 영역만 생기고 손잡이·방향키로 고친 뒤 막대(아이콘만)에서 끝낸다.
+//   · [잘라내기 ↩] 영역 부분을 떼어 같은 자리에 따로 움직이는 조각으로(원본은 그 부분만 빈 채로). 선택 도구로 바꾸고 조각을 골라 둔다.
+//   · [지우기 ⌫] 영역 부분만 지운다. · [복사 ⌘C] 보이는 그대로(텍스트·라벨 포함) 클립보드에 — 옛 「빠른 캡처」(quick-capture.js).
+//   · 텍스트 말고 모두 자른다: 그림(이미지·SVG 자산)은 마스크로, 선·도형은 네 변으로 갈라서(cut-geometry.js cutVectorByBox).
+//   · 고른 것이 있으면 그것만, 없으면 영역에 걸친 것 전부. 영역은 그림 밖까지 넓혀도 된다(부품이 보이는 캔버스 전체를 덮는다).
+//   · Esc = 영역 버림, 영역이 없을 때 한 번 더 = 선택 도구. 자르기 중에는 선택 테두리를 그리지 않는다(render/scene.js).
+//   · 확대경은 속성 패널의 모양 칸에서 켜고 끈다(cut-tool.js의 #cut-mode-tabs, cropMagnifierEnabled("canvas")).
+// 영역은 세계 좌표(mm)로 들고 있다가 화면을 옮기거나 키워 host가 바뀔 때마다 부품에 다시 넣는다. */
 import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
-import { createCropRegion, cropMagnifierOn } from "./crop-region.js?v=1.7.0-four-session-integration";
-import { isBoxCuttable, cropBoxToRegion } from "./cut-geometry.js?v=1.7.0-four-session-integration";
-import { getObjectBBox, pickSelectableObjectFromEvent } from "./pick.js?v=1.7.0-four-session-integration";
+import { createCropRegion } from "./crop-region.js?v=1.7.0-four-session-integration";
+import { isBoxCuttable, isCuttable, cropBoxToRegion, cutOutBoxRegion, cutVectorByBox } from "./cut-geometry.js?v=1.7.0-four-session-integration";
+import { cropUsesBox } from "./cut-tool.js?v=1.7.0-four-session-integration";
+import { copyVisibleRegion } from "./quick-capture.js?v=1.7.0-four-session-integration";
 import { worldToScreen } from "./viewport.js?v=1.7.0-four-session-integration";
 import { simplifyRDP } from "./geometry.js?v=1.7.0-four-session-integration";
-import { copyObjectsToClip } from "./editor-clipboard.js?v=1.7.0-four-session-integration";
 import { hasBlockingModal } from "./platform.js?v=1.7.0-four-session-integration";
-import { createPointerMagnifier, svgMagnifierSample } from "./tools/pointer-magnifier.js?v=1.7.0-four-session-integration";
+import { createPointerMagnifier, svgMagnifierSample, cropMagnifierEnabled } from "./tools/pointer-magnifier.js?v=1.7.0-four-session-integration";
 
 export const CROP_TOOL = "CROP";
 const FREE_EPS_PX = 1;   // 자유형 경로 단순화 허용오차(화면 px)
@@ -29,14 +28,18 @@ let _world = null;        // 지금 영역(세계 좌표)
 let _targetKey = "", _layoutKey = "", _hintKey = "";
 let _syncing = false, _space = false, _frame = 0;
 
-const isActive = (s = _state.get()) => s.activeTool === CROP_TOOL;
+const isActive = (s = _state.get()) => s.activeTool === CROP_TOOL && cropUsesBox();
+// 텍스트 말고 모두: 그림(이미지·SVG 자산)과 선·도형. 잠긴 것·숨긴 레이어·지연 자르기 선은 뺀다.
 function croppable(o, s) {
-  return isBoxCuttable(o) && o.w > 0 && o.h > 0 && !o.locked && !o.imageSelectionLocked
-    && !(s.layers || []).some((l) => l.id === o.layerId && l.visible === false);
+  if (!o || o.locked || o.imageSelectionLocked || o.delayedCut) return false;
+  if ((s.layers || []).some((l) => l.id === o.layerId && l.visible === false)) return false;
+  return (isBoxCuttable(o) && o.w > 0 && o.h > 0) || isCuttable(o);
 }
+// 고른 것이 있으면 그것만, 없으면 보이는 것 전부 — 먼저 고르지 않아도 그 위를 바로 끌어 자른다(사용자 12-01).
 function targetsOf(s) {
   const selected = new Set(s.selectedIds || []);
-  return s.objects.filter((o) => selected.has(o.id) && croppable(o, s));
+  const picked = s.objects.filter((o) => selected.has(o.id) && croppable(o, s));
+  return picked.length ? picked : s.objects.filter((o) => croppable(o, s));
 }
 const formatMm = (w, h) => `${w.toFixed(1)} × ${h.toFixed(1)} mm`;   // 캔버스 세계 단위 = mm
 
@@ -47,30 +50,15 @@ const toLocal = (region) => region.shape === "free"
   ? { shape: "free", points: region.points.map((p) => ({ x: p.x - _origin.x, y: p.y - _origin.y })) }
   : { shape: "rect", rect: { ...region.rect, x: region.rect.x - _origin.x, y: region.rect.y - _origin.y } };
 
-function publishHint(hasTarget) {
-  const key = hasTarget ? "target" : "empty";
-  if (_hintKey === key) return;
-  _hintKey = key;
-  window.dispatchEvent(new CustomEvent("5e:tool-mode-hint", { detail: hasTarget ? {
-    title: "✂ 자르기",
-    action: "그림 위에서 끌어 남길 영역을 정하세요. 손잡이로 고치고 Enter로 자릅니다.",
-    keys: "Enter: 자르기 · Ctrl+C: 복사 · Tab: 사각형/자유형 · Shift: 비율 고정 · 방향키: 이동 · Ctrl+방향키: 크기 · Esc: 취소",
-    activeKeys: ["Enter", "Tab", "Shift"],
-  } : {
-    title: "✂ 자르기",
-    action: "자를 그림을 먼저 고르세요. 그림을 누르면 고릅니다.",
-    keys: "Esc: 선택 도구",
+function publishHint() {
+  if (_hintKey === "box") return;
+  _hintKey = "box";
+  window.dispatchEvent(new CustomEvent("5e:tool-mode-hint", { detail: {
+    title: "✂ 자르기 · 상자",
+    action: "끌어서 영역을 정하세요(그림 밖까지 넓혀도 됩니다). 손잡이로 고친 뒤 Enter로 잘라냅니다.",
+    keys: "Enter: 잘라내기 · Delete: 지우기 · Ctrl+C: 보이는 그대로 복사 · Tab: 모양 · Shift: 비율 고정 · 방향키: 이동 · Esc: 취소",
+    activeKeys: ["Enter", "Delete", "Tab", "Shift"],
   } }));
-}
-
-function unionBox(targets) {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const o of targets) {
-    let b; try { b = getObjectBBox(o); } catch { b = null; }
-    if (!b || !(b.w > 0) || !(b.h > 0)) continue;
-    x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h);
-  }
-  return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
 }
 
 function mount() {
@@ -82,14 +70,16 @@ function mount() {
   _wrap.append(_host);
   _crop = createCropRegion({
     host: _host, size: () => _size, formatSize: formatMm, signal: _abort.signal,
+    // 사용자 12-01: [잘라내기 ↩] 영역을 떼어 따로 움직이는 조각으로 · [지우기 ⌫] 영역만 지움 · [복사 ⌘C] 클립보드는 이때만.
     actions: [
-      { id: "crop", label: "자르기", key: "↩", icon: "cut", primary: true },
+      { id: "cutout", label: "잘라내기", key: "↩", icon: "cut", primary: true },
+      { id: "erase", label: "지우기", key: "⌫", icon: "erase" },
       { id: "copy", label: "복사", key: "⌘C", icon: "copy" },
     ],
-    onAction: (id, region) => (id === "copy" ? copyRegion(toWorld(region)) : cropRegion(toWorld(region))),
+    shapes: ["rect"],   // 자유곡선은 「자르기 · 자유곡선」 모양이 맡는다. Tab은 cut-tool.js가 모양 바꾸기로 받는다.
+    onAction: (id, region) => (id === "copy" ? copyRegion(toWorld(region)) : id === "erase" ? eraseRegion(toWorld(region)) : cutOutRegion(toWorld(region))),
     onChange: (region) => { if (!_syncing) _world = region ? toWorld(region) : null; },
     onExit: exitTool,
-    magnifier: (on) => { if (on) _magnifier?.refresh(); else _magnifier?.hide(); },
   });
   const signal = _abort.signal;
   // host가 캔버스를 덮으므로 화면 옮기기(가운데 단추)·휠은 캔버스로 넘긴다. Space 끌기는 layout()이 host를 비켜 준다.
@@ -97,7 +87,7 @@ function mount() {
   _host.addEventListener("mousedown", (e) => { if (e.button === 1) { e.preventDefault(); _svg.dispatchEvent(new MouseEvent("mousedown", e)); } }, { signal });
   _magnifier = createPointerMagnifier({
     surface: _host, id: "crop-tool-magnifier",
-    available: () => isActive() && cropMagnifierOn() && !_space,
+    available: () => isActive() && cropMagnifierEnabled("canvas") && !_space,
     sample: (pointer) => svgMagnifierSample(_svg, pointer),
   });
 }
@@ -133,11 +123,11 @@ function sync() {
   const s = _state.get();
   if (!isActive(s)) { if (_crop) unmount(); _hintKey = ""; return; }
   _svg.style.cursor = "";
-  const targets = targetsOf(s), box = targets.length ? unionBox(targets) : null;
-  publishHint(!!box);
-  if (!box) { if (_crop) unmount(); return; }
+  publishHint();
+  // 자를 것이 없어도 상자는 뜬다(「복사」는 보이는 그대로라 무엇이든 된다). 부품이 보이는 캔버스 전체를 덮는다.
+  const box = { ...s.viewBox };
   mount();
-  const key = targets.map((o) => o.id).join("|");
+  const key = (s.selectedIds || []).join("|");
   if (key !== _targetKey) { _targetKey = key; _world = null; _layoutKey = ""; }
   _crop.setEnabled(!hasBlockingModal());
   layout(box);
@@ -151,30 +141,83 @@ function worldRegion(region) {
   const points = simplifyRDP(region.points.slice(), eps);
   return { shape: "free", points: points.length >= 3 ? points : region.points };
 }
-function croppedTargets(region) {
-  const s = _state.get(), world = worldRegion(region), out = [];
-  for (const o of targetsOf(s)) {
-    const next = cropBoxToRegion(o, world);
-    if (next) out.push({ before: o, next });
+function worldPolygon(region) {
+  const w = worldRegion(region);
+  if (w.shape === "free") return w.points;
+  const r = w.rect;
+  return [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x, y: r.y + r.h }];
+}
+// 영역이 걸친 그림마다 [구멍 난 나머지 | null, 떼어 낸 조각].
+// 선·도형은 { before, rests:[밖 조각들], pieces:[안 조각들] }.
+function splitTargets(region) {
+  const poly = worldPolygon(region), out = [], world = worldRegion(region);
+  for (const o of targetsOf(_state.get())) {
+    if (isBoxCuttable(o)) {
+      if (!cropBoxToRegion(o, world)) continue;   // 영역이 이 그림에 안 걸침
+      const pieces = cutOutBoxRegion(o, poly);
+      if (pieces) out.push({ before: o, rests: pieces[0] ? [pieces[0]] : [], pieces: [pieces[1]], keepId: true });
+    } else if (world.rect) {
+      const res = cutVectorByBox(o, world.rect);
+      if (res) out.push({ before: o, rests: res.outside, pieces: res.inside, keepId: false, whole: res.whole });
+    }
   }
   return out;
 }
-// 주 단추: 영역 안만 남긴다. 되돌리기 한 단계.
-function cropRegion(region) {
-  const changed = croppedTargets(region).filter(({ before, next }) => JSON.stringify(before) !== JSON.stringify(next));
-  if (!changed.length) return true;
-  const map = new Map(changed.map(({ next }) => [next.id, next]));
+// 바꾼 조각들을 원래 자리(순서·레이어)에 넣는다. 그림은 나머지가 원래 id를 이어받는다(라벨 연결 등 유지).
+function placeRest(o, hit, stamp) {
+  if (hit.whole) return [];
+  return hit.rests.map((r, i) => ({ ...r, id: hit.keepId && i === 0 ? o.id : `obj_${stamp}_rest${++_pieceSeq}`, layerId: o.layerId, order: o.order }));
+}
+let _pieceSeq = 0;
+// 주 단추 「잘라내기」: 영역 부분을 떼어 내 같은 자리에 따로 움직이는 조각으로. 원본은 그 부분만 빈 채로 남는다.
+// 끝나면 선택 도구로 바꾸고 조각을 골라 둔다(바로 옮길 수 있게). 되돌리기 한 단계.
+function cutOutRegion(region) {
+  const split = splitTargets(region);
+  if (!split.length) return true;
+  const stamp = Date.now().toString(36), pieceIds = [];
+  const byId = new Map(split.map((x) => [x.before.id, x]));
   _state.update((s) => {
     s.undoStack.push(jsonClone(s.objects));
     s.redoStack = [];
-    s.objects = s.objects.map((o) => map.get(o.id) || o);
+    const next = [];
+    for (const o of s.objects) {
+      const hit = byId.get(o.id);
+      if (!hit) { next.push(o); continue; }
+      if (hit.whole) { next.push(o); pieceIds.push(o.id); continue; }   // 영역이 통째로 덮으면 그대로 두고 고르기만
+      next.push(...placeRest(o, hit, stamp));
+      for (const p of hit.pieces) {
+        const piece = { ...p, id: `obj_${stamp}_cutout${++_pieceSeq}`, layerId: o.layerId, order: o.order };
+        next.push(piece); pieceIds.push(piece.id);
+      }
+    }
+    s.objects = next;
+    s.selectedIds = pieceIds; s.targetedId = null;
+    s.activeTool = "V"; s.draft = null;
   });
   return true;
 }
-// 복사: 영역 부분을 새 그림으로 5E 클립보드에(⌘C와 같은 길). 원본·영역은 그대로 둔다.
+// 「지우기」: 영역 부분만 지운다(조각을 만들지 않는다). 그림 전체를 덮으면 그림을 지운다. 도구는 그대로.
+function eraseRegion(region) {
+  const split = splitTargets(region);
+  if (!split.length) return true;
+  const byId = new Map(split.map((x) => [x.before.id, x])), stamp = Date.now().toString(36);
+  _state.update((s) => {
+    s.undoStack.push(jsonClone(s.objects));
+    s.redoStack = [];
+    s.objects = s.objects.flatMap((o) => {
+      const hit = byId.get(o.id);
+      return hit ? placeRest(o, hit, stamp) : [o];
+    });
+    s.selectedIds = (s.selectedIds || []).filter((id) => s.objects.some((o) => o.id === id));
+  });
+  return true;
+}
+// 복사: 영역을 보이는 그대로(텍스트·라벨 포함) 클립보드에 — 옛 빠른 캡처. 원본·영역은 그대로 둔다.
 function copyRegion(region) {
-  const pieces = croppedTargets(region).map(({ next }) => next);
-  if (pieces.length) copyObjectsToClip(pieces, _state.get());
+  const r = worldRegion(region).rect || (() => { const ps = worldPolygon(region), xs = ps.map((p) => p.x), ys = ps.map((p) => p.y); return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; })();
+  if (!(r.w > 0) || !(r.h > 0)) return false;
+  const a = worldToScreen(_svg, _state.get().viewBox, r.x, r.y), b = worldToScreen(_svg, _state.get().viewBox, r.x + r.w, r.y + r.h);
+  void copyVisibleRegion(_state, r, { left: a.x, top: a.y, width: b.x - a.x, height: b.y - a.y });
   return false;
 }
 function exitTool() { _state.update((s) => { s.activeTool = "V"; s.draft = null; }); }
@@ -185,13 +228,7 @@ export function initCropTool(svg, state) {
   state.subscribe(scheduleSync);
   window.addEventListener("resize", scheduleSync);
   window.addEventListener("5e:panel-layout-did-change", scheduleSync);
-  // 고른 그림이 없거나 다른 그림을 누르면 그 그림을 고른다.
-  svg.addEventListener("mousedown", (e) => {
-    if (!isActive() || e.button !== 0 || _space) return;
-    const s = state.get(), hit = pickSelectableObjectFromEvent(svg, s, e);
-    if (!hit || !croppable(hit, s)) return;
-    state.update((s2) => { s2.selectedIds = [hit.id]; s2.targetedId = null; });
-  });
+  window.addEventListener("5e:cut-mode-change", () => { _hintKey = ""; scheduleSync(); });
   window.addEventListener("keydown", (e) => {
     if (e.code === "Space" && !_space) { _space = true; if (_host) _host.style.pointerEvents = "none"; }
     if (!isActive()) return;

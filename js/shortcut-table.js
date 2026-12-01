@@ -7,7 +7,7 @@ export const IMAGE_SHORTCUTS = [
   ['#undo-btn', 'Mod+Z'], ['#redo-btn', 'Mod+Shift+Z'],
   ['[data-tool="V"]', 'V'], ['[data-tool="rotate"]', 'R'], ['[data-tool="O"]', 'O'], ['[data-tool="Y"]', 'Y'],
   ['[data-tool="RECT"]', 'S'], ['[data-tool="L"]', 'L'], ['[data-tool="P"]', 'P'], ['[data-tool="C"]', 'C'],
-  ['[data-tool="F"]', 'D'], ['[data-tool="T"]', 'T'], ['[data-tool="CROP"]', 'E'], ['[data-tool="CUT"]', 'Mod+E'],
+  ['[data-tool="F"]', 'D'], ['[data-tool="T"]', 'T'], ['[data-tool="CROP"]', 'E'], ['[data-tool="DELAYED_CUT"]', 'Mod+E'],
   ['[data-tool="ERASE"]', 'Shift+E'],
   // 1.7.3(사용자 11-30): 아래 줄 네 기능 — 키 두 개로 ⌥ + 첫 글자(옛 ⇧⌘ + 첫 글자도 그대로 된다)
   ['[data-bottom-feature="object"]', 'Alt+O'], ['[data-bottom-feature="library"]', 'Alt+L'],

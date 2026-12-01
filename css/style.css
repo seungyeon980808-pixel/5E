@@ -2988,19 +2988,18 @@ textarea.unified-text-input {
 
 /* delayed cut action stays inside the right inspector so the final commit is
  * visible where object properties are edited. */
+/* 12-01: 모양 칸(#cut-mode-tabs) 바로 아래, 같은 너비의 조용한 칸. 확정 단추만 빨간 벽돌 아이콘으로 눈에 띄게. */
 #delayed-cut-action {
-  position: sticky; top: 8px; z-index: 8;
-  margin: 8px 10px 12px;
-  padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--accent) 70%, var(--border));
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--accent) 10%, var(--bg-panel));
-  box-shadow: 0 4px 14px rgba(0,0,0,.16);
+  margin: -2px 10px 12px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--btn-tool-bg);
 }
 
 /* 가르기/지연 가르기의 입력 모드는 키 충돌 없이 탭으로 선택한다. */
 #cut-mode-tabs {
-  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px;
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px;
   margin:8px 10px 10px; padding:4px; border:1px solid var(--border); border-radius:7px;
   background:var(--btn-tool-bg);
 }
@@ -3022,11 +3021,14 @@ textarea.unified-text-input {
 #delayed-cut-action[hidden] { display: none; }
 .delayed-cut-action-title { font-weight: 700; color: var(--text-primary); margin-bottom: 5px; }
 .delayed-cut-action-mode { color: var(--accent); font-size: 12px; font-weight: 600; line-height: 1.4; margin-bottom: 4px; }
-.delayed-cut-action-status { color: var(--text-secondary); font-size: 12px; line-height: 1.4; margin-bottom: 9px; }
+.delayed-cut-action-status { color: var(--text-secondary); font-size: 11.5px; line-height: 1.45; margin: 0 2px 8px; }
 .delayed-cut-confirm, .delayed-cut-cancel {
   width: 100%; min-height: 34px; border-radius: 7px; cursor: pointer; font-weight: 700;
 }
-.delayed-cut-confirm { border: 1px solid var(--accent); background: var(--control-selected-bg); color: var(--control-selected-text); }
+.delayed-cut-confirm { display: flex; align-items: center; justify-content: center; gap: 7px;
+  border: 1px solid #b8433c; background: color-mix(in srgb, #d9473f 16%, var(--bg-panel)); color: var(--text-primary); }
+.delayed-cut-confirm:hover:not(:disabled) { background: color-mix(in srgb, #d9473f 26%, var(--bg-panel)); }
+.delayed-cut-confirm .cut-confirm-icon { flex: none; }
 .delayed-cut-confirm:disabled { opacity: .45; cursor: not-allowed; }
 .delayed-cut-cancel { margin-top: 6px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); }
 
@@ -3682,16 +3684,26 @@ textarea.unified-text-input {
 .auto-snap-btn[aria-pressed="true"] { border-color:var(--text-secondary); color:var(--text-primary); }
 .auto-snap-btn:focus-visible { outline:2px solid var(--text-primary); outline-offset:2px; }
 
-.canvas-erase-options { position:absolute; top:30px; right:12px; z-index:20; display:flex; align-items:center; flex-wrap:wrap; gap:8px; max-width:calc(100% - 44px); padding:7px; border:1px solid var(--border); border-radius:7px; background:var(--bg-panel); color:var(--text-primary); box-shadow:0 3px 12px #0002; font-size:11px; }
+/* 12-01 캔버스 지우개(⇧E) 설정 — AI 결과 편집 지우개 설정(css/ai-panel.css .ai-local-erase-options)과 같은 단추·순서·모양.
+ * 오른쪽 패널 맨 위(가르기 모드 탭과 같은 자리)에 지우개일 때만 보인다(js/erase-tool.js). */
+.canvas-erase-options { margin:8px 10px 10px; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--bg-panel); color:var(--text-primary); font-size:11px; }
 .canvas-erase-options[hidden] { display:none; }
+.canvas-erase-options .canvas-erase-title { padding:0 0 6px; color:var(--text-secondary); font-size:11px; font-weight:700; }
+.canvas-erase-options .canvas-erase-modes { display:flex; gap:4px; margin-bottom:8px; }
+.canvas-erase-options .canvas-erase-modes button { flex:1; min-width:0; font:inherit; min-height:28px; padding:4px 3px; border:1px solid var(--border); border-radius:5px; background:var(--bg-input); color:var(--text-secondary); cursor:pointer; line-height:1.25; word-break:keep-all; }
+.canvas-erase-options .canvas-erase-modes button[aria-pressed="true"] { border-color:var(--text-primary); color:var(--text-primary); }
+.canvas-erase-options .canvas-erase-modes button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.canvas-erase-options label { display:flex; align-items:center; gap:8px; margin:7px 0; }
+.canvas-erase-options input[type="range"] { min-width:0; flex:1; }
+.canvas-erase-options select { font:inherit; }
+.canvas-erase-options output { min-width:34px; text-align:right; }
+.canvas-erase-options .canvas-erase-magnifier .crop-magnifier-control { padding:0; gap:6px; justify-content:flex-start; cursor:pointer; font-size:inherit; }
+.canvas-erase-options .canvas-erase-magnifier input { flex:none; margin:0; }
+.canvas-erase-options small { display:block; color:var(--text-secondary); font-size:10px; margin-top:8px; line-height:1.4; }
 /* 1.7.3 시안 23: 캔버스 자르기(E) — 고른 그림 위에 공통 자르기 부품(css/crop-region.css)을 띄우는 자리(js/crop-tool.js). */
 .canvas-crop-host { position:absolute; z-index:15; cursor:crosshair; touch-action:none; }
 .canvas-crop-host[hidden] { display:none; }
 .canvas-crop-host .crop-region-svg { overflow:hidden; }
-.canvas-erase-options label { display:flex; align-items:center; gap:5px; }
-.canvas-erase-options input { width:80px; }
-.canvas-erase-options output { min-width:32px; text-align:right; }
-.canvas-erase-options select { max-width:140px; font:inherit; }
 
 /* View, reference, zoom and export share the same row above the graph. */
 #graph-modal-overlay .gm-preview-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; min-width:0; padding-bottom:6px; }

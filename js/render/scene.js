@@ -415,7 +415,8 @@ export function render(state, change) {
     scene.appendChild(group);
   }
 
-  const _selIds = state.selectedIds || [];
+  // 1.7.3(사용자 12-01 「자르기를 눌렀는데 왜 그림이 선택되냐」): 자르기 중에는 선택 테두리·손잡이를 그리지 않는다 — 자르기 영역만 보이게.
+  const _selIds = state.activeTool === "CROP" ? [] : (state.selectedIds || []);
 
   const _groupMembers = _selIds.map((id) => renderObjectById(state, id)).filter(Boolean);
   if (_selIds.length > 1) {

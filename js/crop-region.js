@@ -24,6 +24,7 @@ const ICON = {
   copy: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
   cancel: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   add: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  erase: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
   mag: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5M10.5 8v5M8 10.5h5"/></svg>',
 };
 const storage = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
@@ -41,7 +42,7 @@ function ensureCss(doc) {
 }
 
 export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.round(w)} × ${Math.round(h)}`, actions = [], onAction = () => false,
-  onExit = () => {}, onChange = () => {}, magnifier = null, shapes = ['rect', 'free'], signal } = {}) {
+  onExit = () => {}, onChange = () => {}, onShape = () => {}, magnifier = null, shapes = ['rect', 'free'], shapesInBar = true, signal } = {}) {
   const doc = host.ownerDocument, win = doc.defaultView;
   ensureCss(doc);
   let shape = shapes.includes(storage.get(SHAPE_KEY)) ? storage.get(SHAPE_KEY) : shapes[0];
@@ -56,9 +57,11 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
   const label = doc.createElement('div'); label.className = 'crop-region-size';
   const bar = doc.createElement('div'); bar.className = 'crop-region-bar'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', '자르기 영역');
   const modKey = IS_MAC ? '⌘' : 'Ctrl+';
-  const modeHtml = shapes.length > 1 ? `<span class="crop-region-modes" role="group" aria-label="모양 (Tab)">${shapes.map(s => `<button type="button" data-crop-shape="${s}" aria-pressed="false" title="${s === 'rect' ? '사각형' : '자유형'} (Tab)">${s === 'rect' ? '사각형' : '자유형'}</button>`).join('')}</span><span class="crop-region-sep"></span>` : '';
-  bar.innerHTML = modeHtml + actions.map(a => `<button type="button" class="crop-region-btn${a.primary ? ' is-primary' : ''}" data-crop-action="${esc(a.id)}" title="${esc(a.label)}${a.key ? ` (${esc(a.key.replace('⌘', modKey))})` : ''}">${ICON[a.icon] || ''}<span>${esc(a.label)}</span>${a.key ? `<kbd>${esc(a.key.replace('⌘', modKey))}</kbd>` : ''}</button>`).join('')
-    + `<button type="button" class="crop-region-btn is-cancel" data-crop-cancel title="취소 (Esc)">${ICON.cancel}<span>취소</span><kbd>Esc</kbd></button>`
+  // shapesInBar:false — 모양 고르기를 막대 대신 다른 곳(5E_image는 오른쪽 속성 패널)에 둔다. Tab은 그대로.
+  const modeHtml = shapes.length > 1 && shapesInBar ? `<span class="crop-region-modes" role="group" aria-label="모양 (Tab)">${shapes.map(s => `<button type="button" data-crop-shape="${s}" aria-pressed="false" title="${s === 'rect' ? '사각형' : '자유형'} (Tab)">${s === 'rect' ? '사각형' : '자유형'}</button>`).join('')}</span><span class="crop-region-sep"></span>` : '';
+  // 12-01 사용자 「심플하게 — 단축키 보이기가 아니면 아이콘만」: 막대는 아이콘만. 이름은 마우스를 올리면(title), 키는 「단축키 늘 보이기」·⌘를 누르는 동안만(ui-kbd-hint).
+  bar.innerHTML = modeHtml + actions.map(a => `<button type="button" class="crop-region-btn${a.primary ? ' is-primary' : ''}" data-crop-action="${esc(a.id)}" aria-label="${esc(a.label)}" title="${esc(a.label)}${a.key ? ` (${esc(a.key.replace('⌘', modKey))})` : ''}">${ICON[a.icon] || ''}<span class="crop-region-name">${esc(a.label)}</span>${a.key ? `<kbd class="ui-kbd-hint">${esc(a.key.replace('⌘', modKey))}</kbd>` : ''}</button>`).join('')
+    + `<button type="button" class="crop-region-btn is-cancel" data-crop-cancel aria-label="취소" title="취소 (Esc)">${ICON.cancel}<span class="crop-region-name">취소</span><kbd class="ui-kbd-hint">Esc</kbd></button>`
     + (magnifier ? `<span class="crop-region-sep"></span><button type="button" class="crop-region-mag" data-crop-mag aria-pressed="false" title="확대경 켜기·끄기">${ICON.mag}</button>` : '');
   root.append(svg, handles, label, bar);
   if (win.getComputedStyle(host).position === 'static') host.style.position = 'relative';
@@ -168,7 +171,7 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
     const done = await onAction(id, snapshot);
     if (done) set(null);
   }
-  function setShape(next) { if (!shapes.includes(next)) return; shape = next; storage.set(SHAPE_KEY, next); syncShapes(); }
+  function setShape(next) { if (!shapes.includes(next)) return; shape = next; storage.set(SHAPE_KEY, next); syncShapes(); onShape(shape); }
   function clear() { set(null); }
   // 키보드: 이 부품이 켜져 있을 때만(글을 쓰는 중이면 받지 않는다).
   const typing = t => !!t?.closest?.('input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea,select,[contenteditable="true"],[contenteditable=""]');
@@ -180,6 +183,7 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
     if (!region) return;
     if (event.key === 'Enter') { const primary = actions.find(a => a.primary) || actions[0]; if (primary) { event.preventDefault(); event.stopPropagation(); void run(primary.id); } return; }
     if (mod && !event.altKey && (event.key === 'c' || event.key === 'C' || event.code === 'KeyC')) { const copy = actions.find(a => a.id === 'copy'); if (copy) { event.preventDefault(); event.stopPropagation(); void run('copy'); } return; }
+    if (!mod && !event.altKey && (event.key === 'Backspace' || event.key === 'Delete')) { const erase = actions.find(a => a.id === 'erase'); if (erase) { event.preventDefault(); event.stopPropagation(); void run('erase'); } return; }
     if (mod && !event.altKey && (event.code === 'KeyX')) { const cut = actions.find(a => a.id === 'cut'); if (cut) { event.preventDefault(); event.stopPropagation(); void run('cut'); } return; }
     const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, a = arrows[event.key];
     if (!a) return;

@@ -54,10 +54,21 @@ test("돌린 그림은 사각형도 마스크로 자른다(상자 축이 영역�
   assert.ok(out.w < 40 && out.h <= 20);
 });
 
-test("단축키 표: E = 자르기(CROP), ⌘E = 가르기(CUT), ⇧E = 지우개", () => {
+test("단축키 표(12-01 자르기 정리): E = 자르기(CROP), ⌘E = 지연 자르기, ⇧E = 지우개", () => {
   const key = (selector) => IMAGE_SHORTCUTS.find(([s]) => s === selector)?.[1];
   assert.equal(key('[data-tool="CROP"]'), "E");
-  assert.equal(key('[data-tool="CUT"]'), "Mod+E");
+  assert.equal(key('[data-tool="DELAYED_CUT"]'), "Mod+E");
   assert.equal(key('[data-tool="ERASE"]'), "Shift+E");
-  assert.equal(key('[data-tool="DELAYED_CUT"]'), undefined, "지연 가르기는 묶음 펼침에서 고른다");
+  assert.equal(key('[data-tool="CUT"]'), undefined, "옛 가르기는 자르기의 직선·자유곡선으로 합쳤다");
+});
+
+test("12-01 cutVectorByBox: 선·도형을 상자로 자르면 안/밖 조각, 안 걸치면 null, 통째로 덮으면 whole", async () => {
+  const { cutVectorByBox } = await import("../js/cut-geometry.js");
+  const box = { x: 10, y: -5, w: 10, h: 10 };
+  const line = cutVectorByBox({ type: "line", p1: { x: 0, y: 0 }, p2: { x: 30, y: 0 } }, box);
+  assert.equal(line.inside.length, 1); assert.equal(line.outside.length, 2); assert.equal(line.whole, false);
+  assert.ok(cutVectorByBox({ type: "rect", x: 0, y: -10, w: 30, h: 20, rotation: 0 }, box).inside.length === 1);
+  assert.equal(cutVectorByBox({ type: "line", p1: { x: 0, y: 20 }, p2: { x: 30, y: 20 } }, box), null);
+  assert.equal(cutVectorByBox({ type: "rect", x: 12, y: -2, w: 3, h: 3, rotation: 0 }, box).whole, true);
+  assert.equal(cutVectorByBox({ type: "text", x: 12, y: 0 }, box), null, "텍스트는 자르지 않는다");
 });

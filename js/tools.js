@@ -133,7 +133,7 @@ const SYMBOL_TOOLS = new Set(["CIRCUIT", "OPTICS", "ARC", "APPARATUS", "SVGASSET
 const TOOL_CHOOSER_GROUPS = [
   { btn: "tool-text-merged", chooser: "chooser-text", persistent: true, tools: ["T", "LABELER"] },
   { btn: "tool-angle-merged", chooser: "chooser-angle", persistent: true, tools: ["ARC", "RIGHTANGLE"] },
-  { btn: "tool-cut-merged", chooser: "chooser-cut", persistent: true, tools: ["CROP", "CUT", "DELAYED_CUT", "ERASE"] },
+  { btn: "tool-cut-merged", chooser: "chooser-cut", persistent: true, tools: ["CROP", "DELAYED_CUT", "ERASE"] },
 ];
 
 /* ----- public: wire buttons, keyboard, and the drawing gestures ----- */
@@ -167,6 +167,7 @@ export function initTools(svg, state) {
 
 /* ----- tool selection: the one path that changes the armed tool ----- */
 export function setActiveTool(tool) {
+  if (tool === "CUT") tool = "CROP";   // 1.7.3(12-01): 옛 「가르기」는 자르기의 직선·자유곡선 모양으로 합쳤다
   if (_state.get().activeTool === tool) return;
   /* 팔레트가 얹어둔 추가 필드를 여기서 버린다. 곡선·꺾은선이 심볼 도구가 되면서
    * (지구과학 전선·등치선·산점) 팔레트로 '한랭 전선'을 고른 뒤 C 키로 맨 곡선을
@@ -353,7 +354,28 @@ function syncButtons(activeTool) {
   const am = document.getElementById("tool-angle-merged");
   if (am) am.classList.toggle("is-active", _activeSymbolId === "anglearc" || _activeSymbolId === "rightangle");
   const cm = document.getElementById("tool-cut-merged");
-  if (cm) cm.classList.toggle("is-active", activeTool === "CROP" || activeTool === "CUT" || activeTool === "DELAYED_CUT" || activeTool === "ERASE");
+  if (cm) cm.classList.toggle("is-active", activeTool === "CROP" || activeTool === "DELAYED_CUT" || activeTool === "ERASE");
+  // 12-01 사용자: 묶음 단추에는 지금 고른 하위 도구의 아이콘이 보여야 한다(단축키로 골라도).
+  syncMergedIcons(activeTool);
+}
+
+// 묶음 단추(#tool-*-merged)의 아이콘을 지금 고른 하위 도구 것으로. 하위 도구가 아니면 처음 아이콘으로 되돌린다.
+const _mergedDefaultIcon = new Map();
+function syncMergedIcons(activeTool) {
+  for (const { btn, chooser, tools } of TOOL_CHOOSER_GROUPS) {
+    const b = document.getElementById(btn), c = document.getElementById(chooser);
+    const holder = b?.querySelector("kbd");
+    if (!b || !c || !holder) continue;
+    if (!_mergedDefaultIcon.has(btn)) _mergedDefaultIcon.set(btn, holder.innerHTML);
+    let icon = null;
+    if (tools.includes(activeTool)) icon = c.querySelector(`[data-tool="${activeTool}"] .chooser-ico svg`);
+    else if (_activeSymbolId) icon = c.querySelector(`[data-symbol="${_activeSymbolId}"] .chooser-ico svg`);
+    let want = _mergedDefaultIcon.get(btn);
+    if (icon) { const clone = icon.cloneNode(true); clone.classList.add("tool-ico"); clone.setAttribute("aria-hidden", "true"); want = clone.outerHTML; }
+    if (holder.dataset.subFor === (icon ? want : "")) continue;
+    holder.dataset.subFor = icon ? want : "";
+    holder.innerHTML = want;
+  }
 }
 
 // Mirrors transform.js's own F-key precondition (selected, unlocked, type "triangle")
@@ -373,7 +395,7 @@ function setupKeyboard() {
     const key = shortcutKey(e);
     if (modKey(e) && !e.altKey && !e.shiftKey && key === "e") {
       e.preventDefault();
-      setActiveTool("CUT");   // 가르기 — 경로를 그어 조각으로 나눈다(cut-tool.js). 지연 가르기는 묶음 펼침에서 고른다.
+      setActiveTool("DELAYED_CUT");   // 지연 자르기 — 자를 곳을 모아 두고 한꺼번에(cut-tool.js, 사용자 12-01)
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -391,7 +413,7 @@ function setupKeyboard() {
     else if (key === "a") activateSymbolShortcut("anglearc", "A"); // 각도호
     else if (key === "c") setActiveTool("C");
     else if (key === "e" && e.shiftKey) setActiveTool("ERASE"); // 지우개(올가미) — 이미지·SVG자산에 투명 구멍 (erase-tool.js)
-    else if (key === "e") setActiveTool("CROP");          // 자르기 — 고른 그림에서 영역 안만 남긴다 (crop-tool.js, 시안 23)
+    else if (key === "e") setActiveTool("CROP");          // 자르기 — 상자(crop-tool.js)·직선·자유곡선(cut-tool.js), Tab으로 모양
     else if (key === "t" && e.shiftKey) activateSymbolShortcut("labeler", "Shift+T"); // 라벨러 (텍스트 도구 T와 한 글자 차이)
     else if (key === "t") setActiveTool("T");
     else if (key === "f") {
@@ -501,7 +523,7 @@ function setupDrawing() {
     if (e.buttons & 1) return;
     const s = _state.get();
     const activeTool = s.activeTool;
-    if (activeTool === "CROP" || activeTool === "CUT" || activeTool === "ERASE") return; // 자르기/가르기/지우개 커서는 crop-tool.js·cut-tool.js·erase-tool.js가 전담 — 여기서 지우지 않는다
+    if (activeTool === "CROP" || activeTool === "DELAYED_CUT" || activeTool === "ERASE") return; // 자르기/가르기/지우개 커서는 crop-tool.js·cut-tool.js·erase-tool.js가 전담 — 여기서 지우지 않는다
     if (activeTool !== "V" && activeTool !== "rotate") {
       _svg.style.cursor = "";
       return;

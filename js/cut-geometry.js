@@ -436,6 +436,58 @@ export function cutBoxObject(o, path) {
   return [makeBoxPiece(o, fB), makeBoxPiece(o, fA)].map((p) => tightenBoxObject(p) || p);
 }
 
+// 1.7.3(사용자 12-01 「잘라내기」): 영역(세계 좌표 다각형) 부분을 그림에서 떼어 낸다.
+// [구멍 난 나머지, 떼어 낸 조각] — 두 마스크를 합치면 원본 그대로. 영역이 그림을 다 덮으면 나머지는 null(그림 전체가 조각).
+// 영역이 그림 밖으로 나가도 된다(마스크가 그림 밖은 알아서 버린다).
+export function cutOutBoxRegion(o, worldPoly) {
+  if (!isBoxCuttable(o) || !(o.w > 0) || !(o.h > 0) || !Array.isArray(worldPoly) || worldPoly.length < 3) return null;
+  const hole = worldPoly.map((p) => worldToFrac(o, p));
+  const covers = [[0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0.5]].every(([u, v]) => pointInPolygon(u, v, hole));
+  const extractedBase = makeBoxKeepPiece(o, hole);
+  const extracted = tightenBoxObject(extractedBase) || extractedBase;
+  if (covers) return [null, extracted];
+  const remainderBase = makeBoxPiece(o, hole);
+  return [tightenBoxObject(remainderBase) || remainderBase, extracted];
+}
+
+// 1.7.3(사용자 12-01 「텍스트 말고 모든 걸 자를 수 있게」): 선·도형(벡터)을 상자(세계 좌표 사각형)로 자른다.
+// 상자의 네 변을 길게 늘인 직선으로 차례로 가른 뒤, 조각의 가운데가 상자 안이면 「안」, 밖이면 「밖」.
+// 밖 조각은 여러 개로 나뉠 수 있다(보기에는 원래 모양 그대로). 상자에 안 걸치면 null.
+function pieceCenter(o) {
+  if (o.p1 && o.p2) return { x: (o.p1.x + o.p2.x) / 2, y: (o.p1.y + o.p2.y) / 2 };
+  if (Array.isArray(o.points) && o.points.length) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of o.points) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+  }
+  return { x: (o.x || 0) + (o.w || 0) / 2, y: (o.y || 0) + (o.h || 0) / 2 };
+}
+export function cutVectorByBox(o, rect) {
+  if (!isCuttable(o) || !rect || !(rect.w > 0) || !(rect.h > 0)) return null;
+  const far = 1000 + Math.max(rect.w, rect.h);
+  const edges = [
+    [{ x: rect.x, y: rect.y - far }, { x: rect.x, y: rect.y + rect.h + far }],
+    [{ x: rect.x + rect.w, y: rect.y - far }, { x: rect.x + rect.w, y: rect.y + rect.h + far }],
+    [{ x: rect.x - far, y: rect.y }, { x: rect.x + rect.w + far, y: rect.y }],
+    [{ x: rect.x - far, y: rect.y + rect.h }, { x: rect.x + rect.w + far, y: rect.y + rect.h }],
+  ];
+  let pieces = [o];
+  for (const edge of edges) {
+    const next = [];
+    for (const p of pieces) {
+      let out = null;
+      try { out = cutObject(p, "freehand", { path: edge }); } catch { out = null; }
+      if (out && out.length > 1) next.push(...out); else next.push(p);
+    }
+    pieces = next;
+  }
+  const isIn = (p) => { const c = pieceCenter(p); return c.x > rect.x && c.x < rect.x + rect.w && c.y > rect.y && c.y < rect.y + rect.h; };
+  const inside = pieces.filter(isIn), outside = pieces.filter((p) => !isIn(p));
+  if (!inside.length) return null;
+  if (!outside.length) return { inside: [o], outside: [], whole: true };
+  return { inside, outside, whole: false };
+}
+
 /* ----- 상자 좁히기(여백 정리) ==============================================
 // 잘리거나 지워진 조각은 원본 상자를 그대로 물려받아 상자 대부분이 빈 공간이다
 // (실측: 작은 조각은 76%가 빈 공간). 그러면 빈 곳을 눌러도 잡히고, 마퀴 선택·정렬·

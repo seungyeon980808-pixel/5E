@@ -31,3 +31,7 @@
 :root[data-theme="light"] :is(.crop-region-btn.is-primary, .crop-region-modes button[aria-pressed="true"], .crop-region-mag[aria-pressed="true"]) { background: #dbe6f6; color: #12325c !important; }
 :root[data-theme="light"] .crop-region-btn.is-cancel { color: #a3302c !important; }
 :root[data-theme="light"] .crop-region-btn kbd { color: #5b6b82; }
+
+/* 12-01 사용자 「아이콘만」: 이름 글은 숨기고(읽기 도구용으로만 남김) 정사각 아이콘 단추로. 키는 ui-kbd-hint가 단축키 보이기일 때만 보인다. */
+.crop-region-btn .crop-region-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.crop-region-btn { position: relative; min-width: 30px; justify-content: center; padding: 0 7px; }
