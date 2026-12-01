@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { createTaskBridge, invalidateSharedBridgeReads } from '../js/ai-task-workspaces.js';
+import { createTaskBridge, invalidateSharedBridgeReads, cloneTaskSnapshot, createTaskPersistence } from '../js/ai-task-workspaces.js';
 
 // preload.cjs와 같은 모양: on 하나 걸고 떼는 함수를 돌려준다.
 function fakePreload() {
@@ -127,4 +127,27 @@ test('실패한 연결 확인은 저장하지 않고, 함수가 바뀌면(검사
   assert.equal(n, 2, '실패는 저장하지 않음');
   base.status = async () => ({ server: true, login: { loggedIn: true }, swapped: true });
   assert.equal((await b.status()).swapped, true);
+});
+
+// 12-01: 저장용 복제 — structuredClone과 같은 값이되 그림 문자열은 다시 만들지 않는다.
+test('저장용 복제는 structuredClone과 같은 값을 만들고, 나중에 바꾼 값이 저장에 섞이지 않는다', async () => {
+  const shared = { x: 1 };
+  const tab = { id: 't', data: 'data:image/png;base64,' + 'A'.repeat(1000), none: undefined, nil: null, list: [1, , { deep: [true, 2n] }], when: new Date(5), map: new Map([[1, { a: 1 }]]), bytes: new Uint8Array([1, 2]), a: shared, b: shared };
+  tab.self = tab;
+  const copy = cloneTaskSnapshot({ key: 'workspace', tabs: [tab] });
+  assert.deepStrictEqual(copy, structuredClone({ key: 'workspace', tabs: [tab] }));
+  assert.notEqual(copy.tabs[0], tab); assert.notEqual(copy.tabs[0].list[2], tab.list[2]); assert.notEqual(copy.tabs[0].when, tab.when);
+  assert.equal(copy.tabs[0].self, copy.tabs[0], '자기 참조 유지'); assert.equal(copy.tabs[0].a, copy.tabs[0].b, '같은 객체는 한 번만');
+  assert.equal(1 in copy.tabs[0].list, false, '빈 칸 유지'); assert.equal('none' in copy.tabs[0], true);
+  assert.throws(() => cloneTaskSnapshot({ fn() {} }), { name: 'DataCloneError' });
+  // 늦게 열리는 저장소: 뜬 뒤에 바뀐 값은 이번 저장에 들어가지 않는다.
+  const live = { id: 't', input: '처음', generated: [{ id: 'g', data: 'x' }] };
+  const put = []; let open;
+  const opened = new Promise(resolve => { open = resolve; });
+  const persistence = createTaskPersistence({ capture() {}, snapshot: () => ({ key: 'workspace', tabs: [live] }), warn: error => assert.fail(error.message),
+    store: { put: async value => { await opened; put.push(JSON.stringify(value)); } } });
+  const saved = persistence.checkpoint();
+  live.input = '나중'; live.generated.push({ id: 'late' });
+  open(); await saved;
+  assert.equal(put[0], JSON.stringify({ key: 'workspace', tabs: [{ id: 't', input: '처음', generated: [{ id: 'g', data: 'x' }] }] }));
 });

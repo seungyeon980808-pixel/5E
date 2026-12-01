@@ -217,6 +217,29 @@ export function createTaskBridge(base, clientScope) {
   return bridge;
 }
 
+// 12-01: 저장할 때마다 작업 묶음을 structuredClone으로 통째 베꼈다 — 그림(data URL)마다 수 MB 문자열을 다시 만든다.
+// 문자열은 바뀌지 않는 값이라 객체·배열만 새로 만들고 문자열은 그대로 가리키면 같은 「그때의 모습」이 된다.
+// (IndexedDB put도 넣을 때 복제하지만, 저장소가 열리기를 기다린 뒤라서 그 사이에 바뀐 값이 섞일 수 있어 여기서 떠 둔다.)
+// 평범한 객체·배열이 아닌 값(Date·Map·함수 등)은 structuredClone에 그대로 맡겨 결과와 오류를 같게 둔다.
+export function cloneTaskSnapshot(value, seen = new Map()) {
+  if (value === null || typeof value !== 'object') {
+    return typeof value === 'function' || typeof value === 'symbol' ? structuredClone(value) : value;
+  }
+  if (seen.has(value)) return seen.get(value);
+  if (Array.isArray(value)) {
+    const copy = new Array(value.length);
+    seen.set(value, copy);
+    for (let index = 0; index < value.length; index += 1) if (index in value) copy[index] = cloneTaskSnapshot(value[index], seen);
+    return copy;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return structuredClone(value);
+  const copy = {};
+  seen.set(value, copy);
+  for (const key of Object.keys(value)) copy[key] = cloneTaskSnapshot(value[key], seen);
+  return copy;
+}
+
 export function createTaskPersistence({
   store,
   capture,
@@ -239,7 +262,7 @@ export function createTaskPersistence({
   };
   const readSnapshot = () => {
     capture();
-    return structuredClone(snapshot());
+    return cloneTaskSnapshot(snapshot());
   };
   const queueWrite = (read, { required = false, apply } = {}) => {
     const write = async () => {
