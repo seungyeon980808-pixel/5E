@@ -1004,6 +1004,7 @@ const SEND_ICONS = {
   exampool: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg>',
 };
 const MAX_RESTORED_CARDS = 600;
+const LIBRARY_IDLE_RELEASE_MS = 60_000;
 const RESULT_SECTIONS = Object.freeze([
   ["question", "문항", (result) => result.kind === "crop", 6],
   ["pdf", "PDF 쪽", (result) => result.kind === "pdf" || result.kind === "page", 3],
@@ -3225,6 +3226,17 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   // 1.7.3 밤샘 점검: 라이브러리 위에서 연 클립보드의 「AI 이미지·그래프」 칸이 AI 창을 열 때 라이브러리를 닫게 한다
   // (닫지 않으면 AI 창이 라이브러리 밑에 열려 가려졌다). main.js가 이 신호를 보낸다 — 열려 있는 라이브러리만 닫힌다.
   window.addEventListener('5e:library-close-request', () => close({ restoreFocus: false }));
+  // 12-01: 닫은 뒤에도 PDF 문서·pdf.js 일꾼·미리보기 캐시(런타임 64MB + 만든 그림 32MB + 쪽 그림 약속들)가 그대로 남았다.
+  // 닫고 60초 동안 다시 열지 않으면 비운다 — 바로 다시 열 때는 그대로 빠르고, 다음에 열면 필요한 쪽만 다시 만든다.
+  // 화면에 남아 있는 마지막 미리보기(DOM)와 작은 목록 그림(thumbnailCache)은 그대로 둔다.
+  let idleReleaseTimer = 0;
+  const releaseIdleCaches = () => {
+    idleReleaseTimer = 0;
+    if (motion.isOpen()) return;
+    previewCache.clear();
+    continuousPageCache.clear();
+    void Promise.resolve().then(() => pdfUi?.clearPreviewCache?.()).catch(() => {});
+  };
   function close({ restoreFocus = true, keyboard = lastInteractionWasKeyboard, aiHandoff = false } = {}) {
     libraryLoading.reset();
     clearPreviewLoading();
@@ -3232,6 +3244,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     if (!motion.isOpen()) return;
     // WebKit can reset nested scroll positions while the overlay is hidden.
     closedResultViewport = restoringResultViewport ?? snapshotResultViewport();
+    clearTimeout(idleReleaseTimer);
+    idleReleaseTimer = setTimeout(releaseIdleCaches, LIBRARY_IDLE_RELEASE_MS);
     openEpoch += 1;
     invalidateAction();
     cancelPlacementChoice?.();
@@ -3269,6 +3283,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     window.dispatchEvent(new CustomEvent("5e:library-closed", { detail: { library: "unified" } }));
   }
   async function open(trigger) {
+    clearTimeout(idleReleaseTimer); idleReleaseTimer = 0;
     cancelAiHandoff?.(); cancelAiHandoff = null;
     opener = libraryOpener(referenceConsumer);
     syncHereButton();
