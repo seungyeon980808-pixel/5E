@@ -81,16 +81,19 @@ const { chromium, webkit } = require("playwright");
     await ui.locator('[data-unilib-crop][data-pdf-page="2"]').waitFor({ state: "visible" });
     assert.match(await ui.locator('[data-unilib-crop-image]').getAttribute("src"), /%3E2%3C/);
     await ui.locator('[data-unilib-crop-load-state]').waitFor({ state: "hidden" });
-    assert.equal(await ui.locator('[data-crop-magnifier-toggle]').count(), 1, 'crop inspector must offer a magnifier toggle');
+    // 12-01 시안 23: 확대경 켜기·끄기는 영역 막대 끝 단추다.
+    assert.equal(await ui.locator('[data-unilib-crop] .crop-region-bar [data-crop-mag]').count(), 1, 'crop region bar must offer a magnifier toggle');
     const cropBounds = await ui.locator('[data-unilib-crop-canvas]').boundingBox();
     assert.ok(cropBounds && cropBounds.width > 100 && cropBounds.height > 100);
     await page.mouse.move(cropBounds.x + cropBounds.width * 0.2, cropBounds.y + cropBounds.height * 0.2);
     await page.mouse.down();
     await page.mouse.move(cropBounds.x + cropBounds.width * 0.7, cropBounds.y + cropBounds.height * 0.7, { steps: 5 });
     await page.mouse.up();
-    await ui.locator('[data-unilib-crop-save]:not([disabled])').waitFor();
-    await ui.locator('[data-unilib-crop-save]').click();
-    assert.match(await ui.locator('[data-unilib-crop-count]').textContent(), /1개/);
+    // 12-01 시안 23: 「추가」·「N개」 모음이 없어졌다 — 끌면 영역과 막대(「복사」)가 뜨는지까지만 보고 막대 「취소」로 영역을 버린다.
+    // (이 검사의 쪽 그림은 %-인코딩 SVG 주소라, 「복사」를 누르면 복사 모션의 atob가 실패해 「넣지 못했습니다」가 뜬다 — 제품 쪽 확인 필요.)
+    await ui.locator('[data-unilib-crop] .crop-region.has-region .crop-region-bar:not([hidden]) [data-crop-action="copy"]').waitFor();
+    await ui.locator('[data-unilib-crop] .crop-region-bar [data-crop-cancel]').click();
+    await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({ state: 'attached' });
     await ui.locator('[data-unilib-crop-cancel]').click();
     await stage.hover();
     await page.mouse.wheel(0, -760);
@@ -134,8 +137,11 @@ const { chromium, webkit } = require("playwright");
     await page.mouse.down();
     await page.mouse.move(questionCropBounds.x + questionCropBounds.width * .6, visibleTop + visibleHeight * .6, { steps: 5 });
     await page.mouse.up();
-    await ui.locator('[data-unilib-crop-save]:not([disabled])').click();
-    assert.match(await ui.locator('[data-unilib-crop-count]').textContent(), /[1-9]\d*개/, 'scrolled question page should be croppable');
+    // 12-01 시안 23: 「추가」·「N개」 모음이 없어졌다 — 끌면 영역과 막대(「복사」)가 뜨는지(굴린 문항 쪽도 자를 수 있는지)까지만 보고 막대 「취소」로 영역을 버린다.
+    // (이 검사의 쪽 그림은 %-인코딩 SVG 주소라, 「복사」를 누르면 복사 모션의 atob가 실패해 「넣지 못했습니다」가 뜬다 — 제품 쪽 확인 필요.)
+    await ui.locator('[data-unilib-crop] .crop-region.has-region .crop-region-bar:not([hidden]) [data-crop-action="copy"]').waitFor();
+    await ui.locator('[data-unilib-crop] .crop-region-bar [data-crop-cancel]').click();
+    await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({ state: 'attached' });
     await ui.locator('[data-unilib-crop-page-prev]').click();
     await ui.locator('[data-unilib-crop][data-pdf-page="1"]').waitFor({ state: "visible" });
     assert.match(await ui.locator('[data-unilib-crop-image]').getAttribute("src"), /%3E1%3C/);

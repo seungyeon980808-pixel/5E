@@ -35,7 +35,8 @@ async function fixture(t, engine = 'chromium') {
 async function crop(page, ui, fraction = .25) {
   const { point } = await pointerOnImage(page, ui, fraction);
   await page.mouse.down(); await page.mouse.move(point.x + 80, point.y + 90, { steps: 5 }); await page.mouse.up();
-  await ui.locator('[data-unilib-crop-save]').click();
+  // 12-01 시안 23(자르기 통일): 「추가」·「모음」이 없어졌다 — 영역을 끌면 막대가 뜨고, 넘기기는 막대 단추로 한다.
+  await ui.locator('[data-unilib-crop] .crop-region.has-region .crop-region-bar:not([hidden]) [data-crop-action]').first().waitFor();
 }
 async function library(t, count = 1, engine = 'chromium') {
   const { page } = await fixture(t, engine);
@@ -252,42 +253,27 @@ test('a busy reference consumer rejects the handoff instead of acknowledging a d
   assert.match(result, /받지 못했습니다/);
 });
 
-for(const engine of ['chromium','webkit']) test(`${engine}: a selected PDF crop inserts exact bytes into the canvas without an AI handoff`,async t=>{
+// 12-01 시안 23(자르기 통일): 자르기 창의 「캔버스에 넣기」 줄이 없어졌다(라이브러리 자르기 = 영역 막대 「복사」 → 5E 클립보드).
+// 그래서 옛 「고른 크롭을 캔버스에 그대로 넣기」·「넣기 실패 뒤 다시」 검사를 「복사」 길로 바꿨다: 정확한 바이트와 출처가 클립보드에 가고, AI로는 가지 않는다.
+for(const engine of ['chromium','webkit']) test(`${engine}: a PDF crop copied from the region bar keeps exact bytes and its source without an AI handoff`,async t=>{
   const {page}=await fixture(t,engine);
   const ui=await installCropFixture(page,{libraryTransfer:true});
-  await page.evaluate(async()=>{
-    const {createStore}=await import(window.cropFixtureReceipt.moduleUrl.replace('unified-library-ui.js','store.js'));
-    const {insertImageFromSrc}=await import(window.cropFixtureReceipt.moduleUrl.replace('unified-library-ui.js','image-paste.js'));
-    const {unifiedLibrarySourceMetadata}=await import(window.cropFixtureReceipt.moduleUrl);
-    window.__canvasState=createStore({activePageId:'canvas-page',objects:[],pages:[{id:'canvas-page'}],artboard:{w:600,h:400},layers:[{id:'layer-1'}],activeLayerId:'layer-1',undoStack:[],redoStack:[],selectedIds:[]});
-    window.__insertMaterialized=async(result,asset,options,context)=>{
-      window.__sentCrop={data:asset.dataUrl,result:structuredClone(result)};
-      await insertImageFromSrc(window.__canvasState,asset.dataUrl,{preserveBytes:true,centerArtboard:true,sourceMetadata:unifiedLibrarySourceMetadata(result,asset),isCurrent:context.isCurrent});
-    };
-  });
-  await crop(page,ui,.2);await crop(page,ui,.4);
-  const send=ui.locator('[data-unilib-crop-insert]');assert.ok(await send.isVisible());assert.equal(await send.isDisabled(),false,'1.7.3: 여럿이면 모두 넣고, 하나를 고르면 그것만 넣는다');
-  await ui.locator('[data-unilib-graph-crop]').first().click();assert.equal(await send.isDisabled(),false);
-  const expected=await ui.locator('[data-unilib-graph-crop]').first().locator('img').getAttribute('src');
-  await send.click();await ui.waitFor({state:'hidden'});
-  const result=await page.evaluate(()=>({objects:window.__canvasState.get().objects,sent:window.__sentCrop,ai:window.__transfers||0,retained:window.__acceptedAssets.size}));
-  assert.equal(result.objects.length,1);assert.equal(result.objects[0].type,'image');assert.equal(result.objects[0].src,expected);assert.equal(result.objects[0].src,result.sent.data);
-  assert.equal(result.objects[0].sourceMetadata.documentId,'geometry-book');assert.equal(result.objects[0].sourceMetadata.pageNumber,1);assert.deepEqual(result.objects[0].sourceMetadata.rect,result.sent.result.provenance.rect);
-  assert.equal(result.ai,0);assert.equal(result.retained,2,'inserting a crop keeps its source and the other crop available');
-});
-
-for(const engine of ['chromium','webkit']) test(`${engine}: crop insertion failure retains the source and closing cancels pending delivery`,async t=>{
-  const {page}=await fixture(t,engine),ui=await installCropFixture(page,{libraryTransfer:true});
+  const drawerUrl=await page.evaluate(()=>window.cropFixtureReceipt.moduleUrl.replace('unified-library-ui.js','drawer.js'));
+  const clips=()=>page.evaluate(async url=>(await import(url)).clipList(),drawerUrl);
+  const before=(await clips()).length;
   await crop(page,ui,.2);
-  await page.evaluate(()=>{window.__insertMaterialized=async()=>{throw new Error('fixture insertion failed');};});
-  await ui.locator('[data-unilib-crop-insert]').click();
-  await ui.locator('[data-unilib-crop-selection]').filter({hasText:'fixture insertion failed'}).waitFor();
-  assert.ok(await ui.isVisible());assert.equal(await page.evaluate(()=>window.__acceptedAssets.size),1);
-  await page.evaluate(()=>{window.__insertMaterialized=async(result,asset,options,context)=>{window.__insertStarted=true;await new Promise(r=>window.__releaseInsert=r);window.__mayInsert=context.isCurrent();};});
-  await ui.locator('[data-unilib-crop-insert]').click();await page.waitForFunction(()=>window.__insertStarted);
-  await page.keyboard.press('Escape');await page.evaluate(()=>window.__releaseInsert());
-  await page.waitForFunction(()=>window.__mayInsert===false);
-  assert.equal(await page.evaluate(()=>window.__acceptedAssets.size),0,'1.7.3: 작업대가 없어 ✕·Esc로 닫으면 넘기지 않은 영역은 버린다');
+  assert.deepEqual(await ui.locator('[data-unilib-crop] .crop-region-bar [data-crop-action]').evaluateAll(b=>b.map(x=>x.dataset.cropAction)),['copy']);
+  await ui.locator('[data-unilib-crop] .crop-region-bar [data-crop-action="copy"]').click();
+  await page.waitForFunction(async([url,n])=>(await (await import(url)).clipList()).length>n,[drawerUrl,before]);
+  await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({state:'attached'});
+  const item=(await clips())[0];
+  assert.match(item.src,/^data:image\//);
+  assert.equal(item.origin.sourceKind,'unified-library');
+  assert.equal(item.origin.source.documentId,'geometry-book');assert.equal(item.origin.source.pageNumber,1);
+  assert.equal(item.origin.source.rect.length,4);
+  assert.ok(await ui.locator('[data-unilib-crop]').isVisible(),'the crop window stays open for the next region');
+  assert.equal(await page.evaluate(()=>window.__transfers||0),0,'copying never starts an AI handoff');
+  assert.equal(await page.evaluate(()=>window.__acceptedAssets.size),0,'a copied region is not retained');
 });
 
 for(const engine of ['chromium','webkit']) test(`${engine}: the real canvas AI button sends one composed image with its layout intact`,async t=>{

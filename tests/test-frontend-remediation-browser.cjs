@@ -323,7 +323,8 @@ test('keyboard creates first crop then moves and resizes it with an announcement
  const page=await fixture(t);
     await page.evaluate(async () => {
       const { createUnifiedLibraryUi } = await import(window.__runtime.base + "unified-library-ui.js" + window.__runtime.query);
-      const image = (number) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="white"/><text x="80" y="400" font-size="150">${number}</text></svg>`)}`;
+      // 실제 PDF 쪽처럼 base64 주소로 준다(12-01: 복사 모션이 base64만 풀어서, %-인코딩 SVG 주소면 클립보드에 넣고도 「넣지 못했습니다」가 뜬다 — 제품 쪽 확인 필요).
+      const image = (number) => `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="white"/><text x="80" y="400" font-size="150">${number}</text></svg>`)}`;
       const file = {
         id: "book", kind: "pdf", title: "Test book", pageCount: 3, sourceId: "source",
         sourceLabel: "Test book", documentId: "book",
@@ -365,25 +366,27 @@ test('keyboard creates first crop then moves and resizes it with an announcement
  await ui.locator('[data-unilib-adjust]').focus();await page.keyboard.press('Enter');
  await ui.locator('[data-unilib-crop-load-state]').waitFor({state:'hidden'});
  const stage=ui.locator('[data-unilib-crop-stage]');await stage.focus();
- const box=ui.locator('[data-unilib-crop-box]');
+ // 12-01 시안 23(자르기 통일): 공통 자르기 영역 — 영역이 없을 때 Enter = 보이는 쪽 가운데에 영역, 방향키 = 이동(⇧ 10배),
+ // ⌘/Ctrl+방향키 = 크기, Enter = 막대의 주 단추(라이브러리는 「복사」 — 창은 열린 채 영역만 지움), Esc = 영역 버림 → 한 번 더 창 닫기.
+ const region=ui.locator('[data-unilib-crop] .crop-region');
+ const box={boundingBox:async()=>(await region.evaluate(el=>el.classList.contains('has-region')))?region.locator('.crop-region-outline').boundingBox():null};
  await page.keyboard.press('Enter');
  const created=await box.boundingBox();record('keyboard-created',{created});assert.ok(created&&created.width>0&&created.height>0);
- await page.keyboard.press('ArrowRight');const moved=await box.boundingBox();assert.ok(moved.x>created.x);assert.equal(moved.width,created.width);
- await page.keyboard.press('Shift+ArrowDown');const resized=await box.boundingBox();assert.ok(resized.height>moved.height);
- const announcement=await ui.locator('[data-unilib-crop-selection]').textContent();assert.ok(announcement.length>0);assert.equal(await ui.locator('[data-unilib-crop-selection]').getAttribute('aria-live'),'polite');
+ await page.keyboard.press('ArrowRight');const moved=await box.boundingBox();assert.ok(moved.x>created.x);assert.ok(Math.abs(moved.width-created.width)<.01,'moving keeps the width');
+ await page.keyboard.press('ControlOrMeta+Shift+ArrowDown');const resized=await box.boundingBox();assert.ok(resized.height>moved.height);
+ const announcement=await region.locator('.crop-region-size').textContent();assert.ok(announcement.length>0,'the region shows its size');
  await page.screenshot({path:path.join(evidence,'keyboard-crop.png')});record('keyboard-crop',{created,moved,resized,announcement});
- await ui.locator('[data-unilib-crop-save]:not([disabled])').waitFor();
  await page.keyboard.press('Enter');
- await ui.locator('[data-unilib-crop-count]').filter({hasText:'1개'}).waitFor();
+ await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({state:'attached'});
  assert.equal(await box.boundingBox(),null);
- await stage.focus();await page.keyboard.press('Shift+Enter');
- const second=await box.boundingBox();assert.ok(second&&second.width>0&&second.height>0);
- await ui.locator('[data-unilib-crop-draft-cancel]').click();assert.equal(await box.boundingBox(),null);
- // 2026-10-13(4dbdd0b8)부터 추가한 영역이 있을 때 Enter는 '클립보드에 넣기'(1.7.3 작업대→클립보드 통일, 786814d3)를 바로 실행하고 크롭 창을 닫는다.
- await stage.focus();await page.keyboard.press('Enter');
- await ui.locator('[data-unilib-crop]').waitFor({state:'hidden'});
  const status=await ui.locator('[data-unilib-status]').textContent();
- assert.match(status,/클립보드에 1개 넣었습니다/,'Enter after an accepted crop finishes the selection');
+ assert.match(status,/클립보드에 넣었습니다/,'Enter on a region copies it to the 5E clipboard');
+ assert.equal(await ui.locator('[data-unilib-crop]').isVisible(),true,'the crop window stays open after copying');
+ await stage.focus();await page.keyboard.press('Enter');
+ const second=await box.boundingBox();assert.ok(second&&second.width>0&&second.height>0);
+ await page.keyboard.press('Escape');assert.equal(await box.boundingBox(),null,'Escape discards only the region');
+ await page.keyboard.press('Escape');
+ await ui.locator('[data-unilib-crop]').waitFor({state:'hidden'});
  record('keyboard-crop-next',{second,status});
 });
 

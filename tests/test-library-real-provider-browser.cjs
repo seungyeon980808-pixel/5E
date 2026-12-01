@@ -58,8 +58,10 @@ const { chromium, webkit } = require('playwright');
     await page.mouse.down();
     await page.mouse.move(bounds.x + bounds.width * .6, top + (bottom - top) * .6, { steps: 6 });
     await page.mouse.up();
-    await ui.locator('[data-unilib-crop-save]:not([disabled])').click();
-    assert.match(await ui.locator('[data-unilib-crop-count]').textContent(), /1개/);
+    // 12-01 시안 23: 「추가」·「N개」 모음이 없어졌다 — 영역 막대의 「복사」로 그 영역 하나가 5E 클립보드에 들어간다(창은 열린 채 영역만 지움).
+    await ui.locator('[data-unilib-crop] .crop-region.has-region .crop-region-bar:not([hidden]) [data-crop-action="copy"]').click();
+    await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({ state: 'attached' });
+    await ui.locator('[data-unilib-status]').evaluate(el => new Promise(done => { const ok = () => el.textContent.includes('클립보드에 넣었습니다'); if (ok()) return done(); const o = new MutationObserver(() => { if (ok()) { o.disconnect(); done(); } }); o.observe(el, { childList: true, characterData: true, subtree: true }); }));
     if (process.env.EVIDENCE_DIR) {
       fs.mkdirSync(process.env.EVIDENCE_DIR, { recursive: true });
       await page.screenshot({ path: path.join(process.env.EVIDENCE_DIR, 'actual-provider-scrolled-crop.png') });

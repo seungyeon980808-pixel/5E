@@ -65,13 +65,11 @@ async function drawRegion(page, ui) {
       assert.equal(await image.evaluate(img => img.naturalWidth), 800, 'stage opens on the fast preview');
       await page.screenshot({ path: path.join(evidence, `${name}-preview-operable.png`) });
 
+      // 12-01 시안 23: 「모음」이 없어졌다 — 빠른 미리보기 위에서 영역을 그릴 수 있고, 원본으로 바뀌어도 영역은 그 자리에 남는다.
       await drawRegion(page, ui);
-      const save = ui.locator('[data-unilib-crop-save]');
-      await page.waitForFunction(() => !document.querySelector('.unified-library-overlay:last-of-type [data-unilib-crop-save]')?.disabled);
-      await save.click();
-      await ui.locator('.unilib-crop-collection-thumb').first().waitFor();
-      const previewThumb = await ui.locator('.unilib-crop-collection-thumb').first().evaluate(img => img.decode().then(() => img.naturalWidth));
-      assert.ok(previewThumb < 800, `accepted region starts as a preview crop (${previewThumb}px)`);
+      const outline = ui.locator('[data-unilib-crop] .crop-region.has-region .crop-region-outline');
+      await outline.waitFor({ state: 'attached' });
+      const regionBefore = await outline.getAttribute('d');
 
       const before = await ui.locator('[data-unilib-crop-canvas]').boundingBox();
       const scrollBefore = await ui.locator('[data-unilib-crop-stage]').evaluate(el => [el.scrollLeft, el.scrollTop]);
@@ -84,11 +82,11 @@ async function drawRegion(page, ui) {
       const scrollAfter = await ui.locator('[data-unilib-crop-stage]').evaluate(el => [el.scrollLeft, el.scrollTop]);
       closeTo(scrollAfter[0], scrollBefore[0], 'scroll x kept');
       closeTo(after.y, before.y, 'same screen position despite rounded original geometry');
-      // The fixture's exact materializer returns the original page, so an upgraded entry shows the 1600px image.
-      await page.waitForFunction(() => [...document.querySelectorAll('.unilib-crop-collection-thumb')].some(img => img.naturalWidth === 1600));
+      assert.equal(await outline.getAttribute('d'), regionBefore, 'the drawn region survives the original swap');
       await page.screenshot({ path: path.join(evidence, `${name}-original-swapped.png`) });
 
-      await ui.locator('[data-unilib-crop-remove]').first().click();
+      await ui.locator('[data-unilib-crop] .crop-region-bar [data-crop-cancel]').click();
+      await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({ state: 'attached' });
       // An original failure must retain an operable preview, and retry must upgrade it.
       await ui.locator('[data-unilib-crop-page-prev]').click();
       await load.waitFor({ state: 'hidden' });
@@ -98,7 +96,7 @@ async function drawRegion(page, ui) {
       await page.waitForFunction(() => document.querySelector('.unified-library-overlay:last-of-type [data-unilib-crop-quality]')?.dataset.state === 'error');
       assert.equal(await image.evaluate(img => img.naturalWidth), 800);
       await drawRegion(page, ui);
-      await page.waitForFunction(() => !document.querySelector('.unified-library-overlay:last-of-type [data-unilib-crop-save]')?.disabled);
+      await ui.locator('[data-unilib-crop] .crop-region.has-region').waitFor({ state: 'attached' });
       await page.evaluate(() => { delete window.cropOriginalFailure; });
       await ui.locator('[data-unilib-crop-quality-retry]').click();
       await load.waitFor({ state: 'hidden' });
@@ -129,7 +127,7 @@ async function drawRegion(page, ui) {
       await ui.locator('[data-unilib-crop-cancel]').click();
       await page.evaluate(() => window.cropFixture.close());
       assert.deepEqual(errors, []);
-      outcomes.push({ engine: name, result: 'PASS', scenarios: ['operable on fast preview', 'indicator while original loads', 'accept preview crop', 'swap without size or scroll jump', 'accepted crop upgraded to original', 'original failure and retry', 'broken preview fallback', 'late previous-page original ignored'] });
+      outcomes.push({ engine: name, result: 'PASS', scenarios: ['operable on fast preview', 'indicator while original loads', 'draw region on preview', 'swap without size or scroll jump', 'region kept across original swap', 'original failure and retry', 'broken preview fallback', 'late previous-page original ignored'] });
     } catch (error) {
       await page.screenshot({ path: path.join(evidence, `${name}-failure.png`) });
       throw error;

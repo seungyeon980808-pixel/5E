@@ -57,9 +57,10 @@ async function cropBook(f) {
   const stage = await ui.locator('[data-unilib-crop-stage]').boundingBox();
   const left = Math.max(image.x, stage.x) + 80, top = Math.max(image.y, stage.y) + 80;
   await page.mouse.move(left, top); await page.mouse.down(); await page.mouse.move(left + 120, top + 140, { steps: 6 }); await page.mouse.up();
-  await page.waitForFunction(() => !document.querySelector('[data-unilib-crop-save]')?.disabled);
+  // 12-01 시안 23: 「추가」 단추가 없어졌다 — 끌어 놓은 영역(공통 자르기 영역 부품)이 생겼는지 본다.
+  await page.waitForFunction(() => document.querySelector('[data-unilib-crop] .crop-region')?.classList.contains('has-region'));
 }
-const stateOfCrop = ui => ui.evaluate(el => ({ page: el.querySelector('[data-unilib-crop-page]').textContent, zoom: el.querySelector('[data-unilib-crop-zoom]').textContent, rect: el.querySelector('[data-unilib-crop-box]').getAttribute('style'), scroll: [el.querySelector('[data-unilib-crop-stage]').scrollLeft, el.querySelector('[data-unilib-crop-stage]').scrollTop], query: el.querySelector('[data-unilib-query]').value }));
+const stateOfCrop = ui => ui.evaluate(el => ({ page: el.querySelector('[data-unilib-crop-page]').textContent, zoom: el.querySelector('[data-unilib-crop-zoom]').textContent, rect: el.querySelector('[data-unilib-crop] .crop-region-outline').getAttribute('d'), scroll: [el.querySelector('[data-unilib-crop-stage]').scrollLeft, el.querySelector('[data-unilib-crop-stage]').scrollTop], query: el.querySelector('[data-unilib-query]').value }));
 (async () => {
   fs.mkdirSync(evidence, { recursive: true }); const results = [];
   for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!process.env.BROWSER_ENGINE||k===process.env.BROWSER_ENGINE)) {
