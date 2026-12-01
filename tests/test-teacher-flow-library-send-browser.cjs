@@ -29,14 +29,18 @@ async function openFromExam(page) {
 
 flow.runEngines('library-send', {
   async run({ page, shot }) {
-    // 1. 그냥 연 라이브러리: 자르기 창 아래 줄 → 「클립보드에 넣기 ↩」(가선택)
+    // 1. 그냥 연 라이브러리: 영역 막대의 주 단추는 「복사 ↩」 하나(12-01 시안 23 — 「이 문항에 넣기」 없음)
     let ui = await flow.cropTextbookFigure(page);
-    assert.equal(await ui.locator('[data-unilib-crop-insert]').isVisible(), true, '그림에서 열면 「캔버스에 넣기」');
-    assert.equal(await ui.locator('[data-unilib-crop-here]').isVisible(), false);
+    assert.deepEqual(await flow.cropBarActions(ui), ['copy*'], '그냥 열면 「복사」가 주 단추');
+    // Esc 한 번 = 영역만 버림, 영역이 없을 때 한 번 더 = 창 닫기
+    await page.keyboard.press('Escape').catch(() => {});
+    await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({ state: 'attached' });
     await page.keyboard.press('Escape').catch(() => {});
     await ui.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
     assert.deepEqual(await visibleActions(ui), ['PDF에서 자르기', '클립보드에 복사', 'AI 이미지/그래프'], '「보내기 ▾」 없이 세 단추');
     assert.equal(await ui.locator('[data-unilib-send]').count(), 0);
+    // 12-01 밤샘 기준: 여기서 실패 — 자르기 창을 닫을 때(closeCrop·dismissCrop, 남은 영역 없음) syncSpaceAction을 다시 부르지 않아
+    // 가선택 표시가 비어 있다(제품 쪽 확인 필요, 검사는 그대로 둠).
     assert.equal(await ui.locator('[data-unilib-adjust]').getAttribute('data-space-next'), '', '그냥 열면 「PDF에서 자르기」가 가선택');
     await shot('1-buttons');
     await page.keyboard.press('Escape');
@@ -54,20 +58,15 @@ flow.runEngines('library-send', {
     assert.match(await page.evaluate(() => window.__picked[0].data), /^data:image\//);
     await ui.waitFor({ state: 'hidden' });
 
-    // 3. 5E_exam에서 연 자르기 창: 「캔버스에 넣기」 대신 「이 문항에 넣기」(가선택)
+    // 3. 5E_exam에서 연 자르기 창: 영역 막대의 주 단추가 「이 문항에 넣기 ↩」, 그 옆 「복사」
     ui = await openFromExam(page);
     await ui.locator('[data-unilib-adjust]').click();
     await ui.locator('[data-unilib-crop-image]').waitFor();
     await page.waitForFunction(() => { const i = document.querySelector('[data-unilib-crop-image]'), q = document.querySelector('[data-unilib-crop-quality]'); return i?.naturalWidth >= 600 && q?.hidden; }, null, { timeout: flow.T(30_000) });
-    const box = await ui.locator('[data-unilib-crop-canvas]').boundingBox();
-    await page.mouse.move(box.x + box.width * .14, box.y + box.height * .26); await page.mouse.down();
-    await page.mouse.move(box.x + box.width * .82, box.y + box.height * .62, { steps: 8 }); await page.mouse.up();
-    await ui.locator('[data-unilib-crop-save]:not([disabled])').click();
-    await ui.locator('[data-unilib-crop-here]:not([disabled])').waitFor();
-    assert.equal(await ui.locator('[data-unilib-crop-insert]').isVisible(), false);
-    assert.equal(await ui.locator('[data-unilib-crop-here]').getAttribute('data-space-next'), '');
+    await flow.dragCropRegion(page, ui, [.14, .26], [.82, .62]);
+    assert.deepEqual(await flow.cropBarActions(ui), ['here*', 'copy'], '5E_exam에서 열면 「이 문항에 넣기」가 주 단추');
     await shot('3-crop-from-exam');
-    await ui.locator('[data-unilib-crop-here]').click();
+    await ui.locator('[data-unilib-crop] .crop-region-bar [data-crop-action="here"]').click();
     await page.waitForFunction(() => window.__picked.length === 1, null, { timeout: flow.T(30_000) });
     await ui.waitFor({ state: 'hidden' });
     return {};

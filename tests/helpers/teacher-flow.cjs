@@ -242,7 +242,7 @@ async function captureSave(page, trigger, evidence, file) {
   return { path: target, suggested: result.item.suggestedFilename(), bytes: fs.readFileSync(target), via: 'download' };
 }
 
-// 라이브러리 → 교과서 PDF → 그림 영역 자르기 → 크롭 모음(라이브러리 저장)까지. 열린 라이브러리를 돌려준다.
+// 라이브러리 → 교과서 PDF → 그림 영역을 끌어 놓기까지(12-01 시안 23: 「모음」 없음 — 영역 아래 막대에서 바로 넘긴다). 열린 라이브러리를 돌려준다.
 async function cropTextbookFigure(page) {
   await page.locator('#exam-library-open').click();
   const ui = page.locator('.unified-library-overlay').last();
@@ -259,15 +259,30 @@ async function cropTextbookFigure(page) {
     const image = document.querySelector('[data-unilib-crop-image]'), quality = document.querySelector('[data-unilib-crop-quality]');
     return image?.naturalWidth >= 600 && quality?.hidden;
   }, null, { timeout: T(30_000) });
+  // 회로 그림(PDF 좌표 100~470, 330~620)을 감싸는 영역.
+  await dragCropRegion(page, ui, [.14, .26], [.82, .62]);
+  return ui;
+}
+
+// 자르기 창에서 쪽 비율 좌표(0~1)로 영역을 끈다. 12-01 자르기 창은 좌우 맞춤으로 열려 쪽이 창보다 길 수 있으므로,
+// 먼저 그 영역의 가운데가 보이는 칸 가운데에 오게 굴린다. 막대가 뜰 때까지 기다린다.
+async function dragCropRegion(page, ui, [fx1, fy1], [fx2, fy2]) {
+  await ui.locator('[data-unilib-crop-stage]').evaluate((stage, middle) => {
+    const canvas = stage.querySelector('[data-unilib-crop-canvas]').getBoundingClientRect(), box = stage.getBoundingClientRect();
+    stage.scrollTop += canvas.top + canvas.height * middle - (box.top + box.height / 2);
+  }, (fy1 + fy2) / 2);
   const canvas = await ui.locator('[data-unilib-crop-canvas]').boundingBox();
   const at = (fx, fy) => ({ x: canvas.x + canvas.width * fx, y: canvas.y + canvas.height * fy });
-  // 회로 그림(PDF 좌표 100~470, 330~620)을 감싸는 영역.
-  const from = at(.14, .26), to = at(.82, .62);
+  const from = at(fx1, fy1), to = at(fx2, fy2);
   await page.mouse.move(from.x, from.y); await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 8 }); await page.mouse.up();
-  await ui.locator('[data-unilib-crop-save]:not([disabled])').click();
-  await ui.locator('[data-unilib-crop-count]').filter({ hasText: '1개' }).waitFor();
-  return ui;
+  await ui.locator('[data-unilib-crop] .crop-region.has-region .crop-region-bar:not([hidden]) [data-crop-action]').first().waitFor();
+}
+
+// 자르기 창 영역 막대의 단추 id(주 단추가 앞).
+async function cropBarActions(ui) {
+  return ui.locator('[data-unilib-crop] .crop-region-bar [data-crop-action]').evaluateAll(buttons =>
+    buttons.map(button => `${button.dataset.cropAction}${button.classList.contains('is-primary') ? '*' : ''}`));
 }
 
 async function runEngines(name, scenario) {
@@ -295,4 +310,4 @@ async function runEngines(name, scenario) {
   });
 }
 
-module.exports = { T, textbookPack, textbookPdf, recordedAiConversion, openApp, assertNavy, drawing, runEngines, evidenceDir, inkStats, download, captureSave, cropTextbookFigure, TEXTBOOK_PATH };
+module.exports = { T, textbookPack, textbookPdf, recordedAiConversion, openApp, assertNavy, drawing, runEngines, evidenceDir, inkStats, download, captureSave, cropTextbookFigure, cropBarActions, dragCropRegion, TEXTBOOK_PATH };

@@ -11,12 +11,15 @@ flow.runEngines('pdf-library', {
     const ui = await flow.cropTextbookFigure(page);
     await shot('1-crop-confirmed');
 
-    // 1.7.3 시안 4장: 작업대 대신 5E 클립보드 — 자르기 창 아래 「클립보드에 넣기 ↩」(가선택)로 넣으면 창이 닫히고 클립보드에 들어간다.
+    // 12-01 시안 23(자르기 통일): 영역 아래 막대의 주 단추 「복사 ↩」가 그 영역 하나를 바로 5E 클립보드에 넣는다.
+    // 넣은 뒤 창은 열린 채 영역만 지워진다 — 확인한 뒤 ✕로 닫는다.
     assert.equal(await ui.locator('[data-unilib-crop-workbench]').count(), 0, '「작업대에 넣기」는 없다');
-    assert.equal((await ui.locator('[data-unilib-crop-picked]').textContent()).trim(), '1개 고름');
+    assert.deepEqual(await flow.cropBarActions(ui), ['copy*'], '그냥 연 라이브러리는 「복사」가 주 단추');
     const before = await page.evaluate(async () => (await (await import('/js/drawer.js?v=1.7.0-four-session-integration')).clipList()).length);
-    await ui.locator('[data-unilib-crop-drawer]').click();
-    await ui.locator('[data-unilib-crop-selection]').filter({hasText:'넣었습니다'}).waitFor();/* 12-01: 클립보드에 넣어도 자르기 창은 열어 둔다 — 확인한 뒤 ✕로 닫는다 */if(!await ui.locator('[data-unilib-crop]').isVisible())throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');await ui.locator('[data-unilib-crop-cancel]').click();await ui.locator('[data-unilib-crop]').waitFor({state:'hidden'});
+    await ui.locator('[data-unilib-crop] .crop-region-bar [data-crop-action="copy"]').click();
+    await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({ state: 'attached' });
+    if (!await ui.locator('[data-unilib-crop]').isVisible()) throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');
+    await ui.locator('[data-unilib-crop-cancel]').click(); await ui.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
     assert.equal(await ui.locator('[data-unilib-crop-tray]').isHidden(), true, '크롭 모음(작업대)에는 남지 않는다');
     await page.waitForFunction(async n => (await (await import('/js/drawer.js?v=1.7.0-four-session-integration')).clipList()).length > n, before, { timeout: 30_000 });
     await shot('2-clipboard');
