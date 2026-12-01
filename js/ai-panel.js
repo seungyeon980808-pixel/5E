@@ -1987,10 +1987,10 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
       .map((used) => Math.max(0, Math.round(100 - used)));
     limitText.textContent = values.length ? `잔여 한도 ${values.map((value) => `${value}%`).join(" / ")}` : "잔여 한도 정보 없음";
   };
-  const loadAccountOverview = async () => {
+  const loadAccountOverview = async (recent = false) => {
     if (!desktop?.account) return;
     try {
-      const overview = await desktop.account({ recent: true });
+      const overview = await desktop.account(recent ? { recent: true } : undefined);
       const account = overview?.account?.account || overview?.account || {};
       const identity = account.email || account.name || (account.type === "apiKey" ? "API 키 계정" : "로그인 계정");
       accountText.textContent = `${identity}${account.planType ? ` · ${account.planType}` : ""}`;
@@ -5372,16 +5372,18 @@ ${chatText}` : ''}`;
     if (!connectionStale || disposed) return;
     // 실행 중에는 refresh가 모델 목록을 건너뛰므로(고른 모델을 바꾸지 않게) 한 번도 못 읽은 목록만 따로 읽는다.
     if (busy && !modelsLoaded) void loadModels();
-    void refresh();
+    // 작업 공간을 바꿔 보이게 된 것뿐이면 다른 작업 공간이 방금 읽은 값을 같이 쓴다(recent).
+    // AI 창을 여는 것(open)은 예전처럼 늘 새로 읽는다 — 닫았다 열면 모델 목록을 다시 읽는 약속.
+    void refresh({ recent: true });
   };
-  const refresh = async ({ autoConnect = true } = {}) => {
+  const refresh = async ({ autoConnect = true, recent = false } = {}) => {
     connectionStale = false;
     if (!desktop) {
       setStatus("데스크톱 앱에서만 사용 가능", "warn");
       return;
     }
     try {
-      const current = await desktop.status({ recent: true });
+      const current = await desktop.status(recent ? { recent: true } : undefined);
       // PATHFIX(11-20): 설치 안 됨과 로그인 안 됨을 나눈다 — 예전에는 codex를 못 찾아도 「ChatGPT 로그인 필요」였다.
       if (codexMissing(current)) {
         showCodexInstall(true);
@@ -5403,13 +5405,13 @@ ${chatText}` : ''}`;
       } else if (current.server) {
         // E9: 생성 중에 AI 창을 다시 열면(연결 확인) 「준비됨」이 진행 글을 덮어 아직 도는 작업이 끝난 것처럼 보였다.
         if (!busy) setStatus("준비됨", "ok");
-        await Promise.all([loadModels({ refresh: true, recent: true }), loadAccountOverview()]);
+        await Promise.all([loadModels({ refresh: true, recent }), loadAccountOverview(recent)]);
       } else if (autoConnect) {
         setStatus("AI 자동 연결 중…", "busy");
         const result = await desktop.start();
         if (!result.ok && aiErrorCode(result) === 'CODEX_NOT_FOUND') { showCodexInstall(true); setStatus(CODEX_MISSING_STATUS, "warn"); return; }
         setStatus(result.ok ? "준비됨" : `연결 실패: ${aiErrorText(result)}`, result.ok ? "ok" : "error", result.ok ? undefined : result);
-        if (result.ok) await Promise.all([loadModels({ refresh: true, recent: true }), loadAccountOverview()]);
+        if (result.ok) await Promise.all([loadModels({ refresh: true, recent }), loadAccountOverview(recent)]);
       }
     } catch (error) {
       if (aiErrorCode(error) === 'CODEX_NOT_FOUND') { showCodexInstall(true); setStatus(CODEX_MISSING_STATUS, "warn"); reportAiError('codex:status', error); return; }
