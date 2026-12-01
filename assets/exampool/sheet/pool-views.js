@@ -53,7 +53,8 @@ export function renderNav(root,data,view){
   const pool=view.name==='library'?view.lib?.pool||'drafting':'';
   const poolItem=(k,icon)=>`<button type="button" class="nav" data-nav="library" data-pool="${k}" aria-current="${pool===k?'true':'false'}" title="${POOLS[k]}">${icon}<span>${POOLS[k]}</span><b>${poolQuestions(data,k).length}</b></button>`;
   const trash=data.trash||{questions:[],exams:[]};
-  root.innerHTML=`<div class="side-top" aria-hidden="true"></div>
+  // 만든 글이 지난번과 같으면 다시 넣지 않는다(12-01 점검 9) — 카드 입력마다 불리지만 옆 메뉴는 개수·고른 자리가 바뀔 때만 달라진다.
+  const html=`<div class="side-top" aria-hidden="true"></div>
     <button type="button" class="nav nav-lib" data-nav="lib" aria-pressed="${!!view.libOn}"${view.name==='card'?'':' disabled aria-disabled="true"'} title="${view.name!=='card'?'문항 카드나 아이디어 판을 열면 라이브러리를 켤 수 있습니다':view.libOn?'라이브러리 끄기':'라이브러리 켜기'}">${LIB_ICO}<span>라이브러리</span>${view.libOn?'<i class="nav-led" aria-hidden="true"></i>':''}</button>
     <div class="side-div"></div>
     <p class="side-label">문항</p>
@@ -68,6 +69,8 @@ export function renderNav(root,data,view){
     <span class="side-sp"></span>
     ${view.benchBusy&&view.name!=='card'?`<button type="button" class="nav nav-bench" data-nav="bench" title="열어 둔 문항 카드·아이디어 판으로">${CARD_ICON.card}<span>지금 작업으로</span></button>`:''}
     <button type="button" class="nav nav-drawer" data-nav="drawer" aria-pressed="${!!view.drawerOn}" title="클립보드 — 넣어 둔 그림·객체를 꺼내 쓰기 (${/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||'')?'⇧⌘V':'Ctrl+Shift+V'})">${DRAWER_ICO}<span>클립보드</span>${view.clipCount?`<b>${view.clipCount}</b>`:''}</button>`;
+  if(root._navHtml===html&&root.firstElementChild)return;
+  root.innerHTML=html;root._navHtml=html;
 }
 
 // 빈 문항(발문·지문·자료·보기·선지에 글도 그림도 없음)은 큰 흰 미리보기 대신 낮은 점선 자리로 보인다.

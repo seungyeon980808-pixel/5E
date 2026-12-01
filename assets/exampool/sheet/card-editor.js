@@ -54,8 +54,10 @@ export function createCardEditor(root,api){
   // 위쪽 번호 탭: 문항마다 완성도 고리·단계 색·검토 의견 표시. 접힌 목록 대신 번호가 늘 보인다.
   function tabsHtml(){
     const ctx=api.context(),list=ctx.questions;
-    return `<nav class="cv-qtabs" aria-label="${E(ctx.label)} 문항">${list.map((x,i)=>{const {items}=completeness(x),warn=api.layoutWarn?.(x.id)||'',pct=Math.round(items.filter(v=>v[1]).length/items.length*100),open=x.authoring?.issues?.filter(v=>v.status==='open').length||0,stale=x.authoring?.stale?.length||0;
-      return `<button type="button" class="cv-qtab st-${workflowOf(x)}" data-cv-open="${x.id}" aria-current="${x.id===q()?.id}" title="${E((ctx.numbered?`${i+1}번 · `:'')+questionSubtitle(x))} · ${WORKFLOWS[workflowOf(x)]} · 완성도 ${pct}%${stale?' · 다시 확인 '+stale:''}${warn?' · 조판 확인: '+E(warn):''}"><span class="ring" style="--p:${pct}"><span class="num">${ctx.numbered?i+1:E(x.number||i+1)}</span></span>${stale||open||warn?'<i class="flag">!</i>':''}</button>`;}).join('')}<button type="button" class="cv-qtab add" data-cv="new" title="새 문항">${ICON.plus}</button></nav>`;
+    return `<nav class="cv-qtabs" aria-label="${E(ctx.label)} 문항">${list.map((x,i)=>tabHtml(ctx,x,i)).join('')}<button type="button" class="cv-qtab add" data-cv="new" title="새 문항">${ICON.plus}</button></nav>`;
+  }
+  function tabHtml(ctx,x,i){const {items}=completeness(x),warn=api.layoutWarn?.(x.id)||'',pct=Math.round(items.filter(v=>v[1]).length/items.length*100),open=x.authoring?.issues?.filter(v=>v.status==='open').length||0,stale=x.authoring?.stale?.length||0;
+      return `<button type="button" class="cv-qtab st-${workflowOf(x)}" data-cv-open="${x.id}" aria-current="${x.id===q()?.id}" title="${E((ctx.numbered?`${i+1}번 · `:'')+questionSubtitle(x))} · ${WORKFLOWS[workflowOf(x)]} · 완성도 ${pct}%${stale?' · 다시 확인 '+stale:''}${warn?' · 조판 확인: '+E(warn):''}"><span class="ring" style="--p:${pct}"><span class="num">${ctx.numbered?i+1:E(x.number||i+1)}</span></span>${stale||open||warn?'<i class="flag">!</i>':''}</button>`;
   }
   const GRAPH_ICO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 4v16h16"/><path d="M6 16c3-8 6-8 12-10"/></svg>',BOX_ICO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="14"/><path d="M7 10h10M7 14h7"/></svg>';
   const MAT_ICO={below:'<svg viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M3 3h14M3 6h14"/><rect x="5" y="8.5" width="10" height="5.5" rx="1"/></svg>',side:'<svg viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M3 3h7M3 6h7M3 9h7M3 12h7"/><rect x="12" y="3" width="6" height="9" rx="1"/></svg>',row:'<svg viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="2" y="4" width="7" height="8" rx="1"/><rect x="11" y="4" width="7" height="8" rx="1"/></svg>',col:'<svg viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="5" y="1.5" width="10" height="5.5" rx="1"/><rect x="5" y="9" width="10" height="5.5" rx="1"/></svg>'};
@@ -544,7 +546,13 @@ export function createCardEditor(root,api){
     {const f=root.querySelector('.cv-ptsfree');if(f)f.classList.toggle('on',x.points!=null&&x.points!==''&&![2,3].includes(Number(x.points)));}
     {const m=root.querySelector('.cv-more-chips');if(m)m.innerHTML=moreChipsHtml(x);}
     const c=root.querySelector('#cv-checks');if(c)c.innerHTML=checksHtml(completeness(x).items);if(panels.rightOpen&&panels.right==='paper')schedulePaper();
-    const tabs=root.querySelector('.cv-qtabs');if(tabs){const sc=tabs.scrollLeft;tabs.outerHTML=tabsHtml();root.querySelector('.cv-qtabs').scrollLeft=sc;}}
+    // 탭 줄: 글을 고치면 바뀌는 것은 지금 문항의 탭(완성도 고리·단계·「!」)뿐이다 — 그 탭만 갈아 끼운다(12-01 점검 9).
+    // 예전에는 글자마다 모든 문항의 완성도를 다시 세어 탭 줄을 통째로 새로 만들었다. 문항 목록(개수·순서)이 달라졌으면 예전처럼 통째로.
+    const tabs=root.querySelector('.cv-qtabs');if(tabs){
+      const ctx=api.context(),list=ctx.questions,now=[...tabs.querySelectorAll('[data-cv-open]')],at=list.indexOf(x);
+      if(at>=0&&now.length===list.length&&now.every((b,i)=>b.dataset.cvOpen===list[i].id)&&tabs.getAttribute('aria-label')===`${ctx.label} 문항`){
+        const html=tabHtml(ctx,x,at);if(now[at]._html!==html){now[at].outerHTML=html;tabs.querySelectorAll('[data-cv-open]')[at]._html=html;}}
+      else{const sc=tabs.scrollLeft;tabs.outerHTML=tabsHtml();root.querySelector('.cv-qtabs').scrollLeft=sc;}}}
   let paperTimer=0;const schedulePaper=()=>{clearTimeout(paperTimer);paperTimer=setTimeout(renderPaper,250);};
   // 미리보기: 실제 단 폭(86mm)으로 한 번 조판한 모양을 칸에 맞춰 확대·축소만 한다(폭이 바뀌어도 줄바꿈 그대로). 문항 하나를 스크롤 없이.
   async function renderPaper(){const x=q(),n=root.querySelector('#cv-paper');if(!x||!n)return;
