@@ -93,12 +93,14 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
     bar.hidden = !box;
     if (!box) return;
     const s = size(), hr = host.getBoundingClientRect(), barH = bar.offsetHeight || 34;
-    const bottomPx = (box.y + box.h) / s.h * hr.height, topPx = box.y / s.h * hr.height;
-    const below = bottomPx + 8 + barH <= hr.height + 40;// 밑이 모자라면 위로
+    // 화면 크기 설정(body zoom)이 걸려 있으면 화면 px와 CSS px가 다르다 — 자리는 CSS px로 잡는다.
+    const hostW = host.offsetWidth || hr.width, hostH = host.offsetHeight || hr.height, zoom = hr.width / (hostW || 1) || 1;
+    const bottomPx = (box.y + box.h) / s.h * hostH, topPx = box.y / s.h * hostH;
+    const below = bottomPx + 8 + barH <= hostH + 40;// 밑이 모자라면 위로
     bar.style.left = pct(box.x, s.w);
     bar.style.top = below ? `${bottomPx + 8}px` : `${Math.max(0, topPx - barH - 8)}px`;
     // 오른쪽 끝을 넘으면 왼쪽으로 당긴다
-    requestAnimationFrame(() => { const br = bar.getBoundingClientRect(); const over = br.right - Math.max(hr.right, win.innerWidth - 8); if (over > 0) bar.style.left = `${box.x / s.w * hr.width - over}px`; });
+    requestAnimationFrame(() => { const br = bar.getBoundingClientRect(); const over = br.right - Math.max(hr.right, win.innerWidth - 8); if (over > 0) bar.style.left = `${box.x / s.w * hostW - over / zoom}px`; });
   }
   const set = next => { region = next; paint(); onChange(region); };
   function normRect(a, b, { square = false, center = false } = {}) {
