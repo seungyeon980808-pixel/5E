@@ -66,7 +66,7 @@ export async function clipAddFiles(files, source = '밖에서') {
 function ensureCss(doc) {
   if (doc.getElementById('cbs-css')) return;
   const l = doc.createElement('link'); l.id = 'cbs-css'; l.rel = 'stylesheet';
-  try { l.href = new URL('../css/clipboard-strip.css?v=1.7.3-1130', import.meta.url).href; } catch { l.href = '/css/clipboard-strip.css?v=1.7.3-1130'; }
+  try { l.href = new URL('../css/clipboard-strip.css?v=1.7.3-1201', import.meta.url).href; } catch { l.href = '/css/clipboard-strip.css?v=1.7.3-1201'; }
   doc.head.appendChild(l);
 }
 
@@ -266,6 +266,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     if (v) { if (!wasOpen && !picking) { sel = new Set(); focusId = null; anchorId = null; } draw(); void refresh(); requestAnimationFrame(() => body.focus({ preventScroll: true })); void followOS?.(); }
     syncButtons(); onToggle?.(v);
   }
+  function cycleOpen() { if (!open) setOpen(true); else if (!big) setBig(true); else setOpen(false); }
   function setBig(v) { big = !!v; el.classList.toggle('big', big); if (!big) closeMenus(); draw(); body.focus({ preventScroll: true }); }
   const say = (msg, ms = 2400, { err = false } = {}) => toastAt({ html: E(msg), err, ms });
   function toastAt({ html, err = false, ms = 2000, anchor = null, bubble = false }) {
@@ -437,12 +438,17 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     pickCard(id, e);
   });
   body.addEventListener('dblclick', e => { const c = e.target.closest('.cbs-card'); if (!c || e.target.closest('button')) return; const it = items.find(i => i.id === c.dataset.clpId); if (it) void insert([it]); });
+  let dragOut = false;
+  const watchDragOut = ev => { if (dragOut) return; const r = el.getBoundingClientRect();
+    if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) { dragOut = true; el.classList.add('is-dragging-out'); } };
   body.addEventListener('dragstart', e => { const c = e.target.closest?.('.cbs-card'); if (!c) return; droppedInLane = false;
     // 1.7.3(사용자 11-30 「클립보드에서 끌기가 안 된다」): 크게 보기는 화면을 덮어 놓을 곳이 없었다 — 끄는 동안 창을 흐리게 하고 끌기를 아래(캔버스·카드·문서)로 통과시킨다(AI 칸은 그대로 받음).
-    if (big) requestAnimationFrame(() => el.classList.add('is-dragging-out'));
+    // 12-01(사용자 「AI 칸으로 끌려는데 바로 밖으로 나가는 동작이 된다」): 끄는 동안은 창을 그대로 두고(카드·AI 칸이 보임),
+    // 포인터가 창 밖으로 나갈 때(예: 위 머리줄로 끌어 올림)만 투명하게 해 캔버스·문서에 놓게 한다.
+    if (big) { dragOut = false; doc.addEventListener('dragover', watchDragOut, true); }
     e.dataTransfer.setData(CLIP_MIME, c.dataset.clpId); e.dataTransfer.effectAllowed = 'copy'; const img = c.querySelector('img'); if (img) e.dataTransfer.setDragImage(img, 20, 20); });
   // 띠 밖(캔버스·문서)에 놓으면 닫고, 오른쪽 AI 칸에 놓았으면 그대로 둔다.
-  body.addEventListener('dragend', e => { hotLane = null; el.classList.remove('is-dragging-out'); if (droppedInLane) { droppedInLane = false; return; } if (big && e.dataTransfer?.dropEffect !== 'none') setOpen(false); });// 띠는 끌어 놓아도 열어 둔다(여러 장 넣기)
+  body.addEventListener('dragend', e => { hotLane = null; doc.removeEventListener('dragover', watchDragOut, true); dragOut = false; el.classList.remove('is-dragging-out'); if (droppedInLane) { droppedInLane = false; return; } if (big && e.dataTransfer?.dropEffect !== 'none') setOpen(false); });// 띠는 끌어 놓아도 열어 둔다(여러 장 넣기)
   body.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
   body.addEventListener('drop', async e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); const n = await clipAddFiles(e.dataTransfer.files); say(n ? `그림 ${n}개를 클립보드에 넣었습니다` : '그림 파일만 넣을 수 있습니다', 2400, { err: !n }); });
   search.addEventListener('input', () => { q = search.value.trim(); draw(); });
@@ -473,7 +479,8 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     if (isOpenClipKey(e)) {
       // 캔버스 글 상자에서 글을 쓰는 중이면 ⌥V는 글자(√)로 둔다.
       if (e.target?.closest?.('.text-editor-overlay') && e.altKey && !e.metaKey) return;
-      e.preventDefault(); e.stopImmediatePropagation(); if (open) setOpen(false); else setOpen(true); return;
+      // 1.7.3(사용자 12-01 「크게 보기 단축키」): 한 번 = 띠, 띠가 열린 채 한 번 더 = 크게 보기, 크게 보기에서 한 번 더 = 닫기(Esc도 닫기).
+      e.preventDefault(); e.stopImmediatePropagation(); cycleOpen(); return;
     }
     if (!open || doc.querySelector('.cd-overlay:not([hidden])')) return;
     if (!gear.hidden) { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeMenus(); body.focus({ preventScroll: true }); } return; }
@@ -501,7 +508,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   }
   win.addEventListener('keydown', onKey, true);
   // 편집기 iframe(5E_hwp·5E_exam)의 ⌥V도 받는다 — iframe의 키는 위 문서로 올라오지 않는다.
-  const watchFrame = f => { try { const d = f.contentDocument; if (!d || d.__fiveEClipKeys) return; d.__fiveEClipKeys = true; d.addEventListener('keydown', e => { if (isOpenClipKey(e) && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); setOpen(!open); } else if (open && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setOpen(false); } }, true); } catch { } };
+  const watchFrame = f => { try { const d = f.contentDocument; if (!d || d.__fiveEClipKeys) return; d.__fiveEClipKeys = true; d.addEventListener('keydown', e => { if (isOpenClipKey(e) && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); cycleOpen(); } else if (open && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setOpen(false); } }, true); } catch { } };
   const watchFrames = () => doc.querySelectorAll('iframe').forEach(f => { watchFrame(f); if (!f.__fiveEClipLoad) { f.__fiveEClipLoad = true; f.addEventListener('load', () => { watchFrame(f); f.contentDocument?.querySelectorAll('iframe').forEach(g => { watchFrame(g); g.addEventListener('load', () => watchFrame(g)); }); }); } f.contentDocument?.querySelectorAll?.('iframe').forEach(watchFrame); });
   // 12-01: 화면이 바뀔 때마다 문서 전체에서 iframe을 훑지 않는다 — iframe(또는 iframe을 품은 것)이 새로 붙었을 때만, 한 프레임에 한 번.
   const bringsFrame = node => node.nodeType === 1 && (node.tagName === 'IFRAME' || (node.firstElementChild && node.querySelector('iframe')));

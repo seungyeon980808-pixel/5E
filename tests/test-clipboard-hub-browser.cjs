@@ -38,6 +38,8 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     // 글 입력칸에 커서가 있어도 ⌥V로 열린다(11-14: AI 그래프 창은 열자마자 입력칸에 커서가 있어 안 열렸다). ⌥V 한 번 더 = 닫기.
     await page.evaluate(()=>{const i=document.createElement('input');i.id='clip-probe';i.style.cssText='position:fixed;left:300px;top:300px;z-index:5';document.body.append(i);i.focus();});
     await page.keyboard.press('Alt+KeyV');await page.waitForSelector('.cbs.show');assert.equal(await page.inputValue('#clip-probe'),'','⌥V does not type');
+    // 12-01: ⌥V 한 번 = 띠, 한 번 더 = 크게 보기, 한 번 더 = 닫기.
+    await page.keyboard.press('Alt+KeyV');await page.waitForSelector('.cbs.show.big');
     await page.keyboard.press('Alt+KeyV');await page.waitForFunction(()=>!document.querySelector('.cbs').classList.contains('show'));
     await page.evaluate(()=>document.getElementById('clip-probe').remove());
     // 머리줄 단추 → 띠 → 「크게」 = 크게 보기(누르면 하나, ⌘누르면 더하기, ⌘A 모두) → Esc = 닫기
