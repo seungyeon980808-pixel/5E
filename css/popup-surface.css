@@ -16,7 +16,8 @@ dialog:modal:not(.mobile-crop-dialog)::backdrop {
   backdrop-filter: blur(var(--popup-blur));
   animation: modal-overlay-fade 180ms ease-out;
 }
-.modal-overlay:not(#ai-image-panel) {
+/* 12-01(사용자 「빠른 캡처 때 흐려지면 안 된다」): 빠른 캡처는 고를 그림이 보여야 하므로 흐림·어두운 막을 쓰지 않는다(자기 규칙의 옅은 막만). */
+.modal-overlay:not(#ai-image-panel):not(.quick-capture-overlay) {
   background: var(--popup-scrim);
   -webkit-backdrop-filter: blur(var(--popup-blur));
   backdrop-filter: blur(var(--popup-blur));

@@ -750,7 +750,7 @@ body { zoom: var(--ui-zoom, 1); }
   position: fixed;
   inset: 0;
   z-index: 100011;
-  background: rgba(0, 0, 0, .25);
+  background: rgba(0, 0, 0, .08);
   cursor: crosshair;
   touch-action: none;
   user-select: none;
