@@ -6824,11 +6824,14 @@ ${chatText}` : ''}`;
       if (disposed) return;
       // 숨은 작업 공간은 보이게 될 때 새로 읽는다(작업 공간 수만큼 한꺼번에 묻지 않게).
       if (panel.hidden) connectionStale = true; else void refresh({ autoConnect: false });
-    });
+    }, { signal: lifecycle.signal });
     window.addEventListener('5e:desktop-login-request', event => {
+      // 12-01: 로그인 요청은 지금 쓰는 작업 공간 하나만 받는다(js/ai-task-workspaces.js activate가 그 창에 이 id를 준다).
+      // 예전에는 모든 작업 공간이 받아 숨은 창의 연결 정보 창까지 띄우고, 작업마다 상태를 「대기」로 바꾸고, 연결을 물었다.
+      if (disposed || panel.id !== 'ai-image-panel') return;
       const resume = typeof event.detail?.resumeAi === 'function' ? event.detail.resumeAi : null;
       guideDesktopLogin(resume, { manual: !resume });
-    });
+    }, { signal: lifecycle.signal });
   }
   // 11-22: 작업대 안 자동 설치. 설치 안내 칸을 「AI 연결 준비 중」으로 바꿔 단계·경과 시간을 보이고, 끝나면 바로 로그인.
   let autoInstallTicker = null;
