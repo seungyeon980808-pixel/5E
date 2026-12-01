@@ -1398,6 +1398,9 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
   };
   const renderOutputVariant = async (item, image, revision = outputProcessingRevision) => {
     if (disposed || !item || !image || item.kind !== 'generated' || item.sceneResult) return;
+    // 12-01: 숨은 창에서는 결과 처리(배경 제거·라벨 합성)를 시작하지 않는다. 예전에는 다 만든 뒤 아래 isCurrent에서 버렸다
+    // (작업 공간 8개 × 판 3개면 켤 때 24번). 창이 보이게 될 때 showWorkbench → refreshOutputPreviews가 다시 그린다.
+    if (!motion.isOpen()) return;
     const key = imageOutputOptionsKey(selectedImageOutputOptions);
     const taskId = activeTaskTabId;
     const original = item.data;
@@ -1427,13 +1430,25 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     syncLegacyResultUi();
     if (isHistoricalPngLocalResult(selectedOutputItem())) setOutputProcessingStatus('선택한 방식으로 결과를 처리하는 중…');
     else setOutputProcessingStatus(imageOutputSummary());
-    for (const item of generatedImages) void renderOutputVariant(item, item.outputImage, revision);
+    // 12-01: 지금 보는 판을 먼저 그리고, 나머지 판(썸네일·비교에 쓰임)은 그 뒤에 그린다.
+    const selected = selectedOutputItem();
+    const others = () => {
+      if (disposed || revision !== outputProcessingRevision) return;
+      for (const item of generatedImages) if (item !== selected) void renderOutputVariant(item, item.outputImage, revision);
+    };
+    if (selected && generatedImages.length > 1) void renderOutputVariant(selected, selected.outputImage, revision).then(others, others);
+    else for (const item of generatedImages) void renderOutputVariant(item, item.outputImage, revision);
   };
+  // 숨은 동안 건너뛴 라벨 미리보기 — 보이게 될 때 다시 그린다.
+  const deferredLabelPreviews = new Set();
   const showWorkbench = () => {
     if (disposed) return;
     const opening = !motion.isOpen();
     motion.show();
-    if (opening) refreshOutputPreviews();
+    if (!opening) return;
+    refreshOutputPreviews();
+    const deferred = [...deferredLabelPreviews]; deferredLabelPreviews.clear();
+    for (const item of deferred) if (generatedImages.includes(item)) void renderLabelPreview(item);
   };
   const emptyReviewReport = () => ({ verdict: "uncertain", checks: [], issues: [] });
   const scopedAppliedReviewReport = () => ({
@@ -2226,6 +2241,8 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     const image = item?.card?.querySelector('.ai-preview-stage > img');
     const display = labelPreviewState(item);
     if (!image || !display) return;
+    // 12-01: 숨은 창에서는 라벨을 합성하지 않고 적어만 둔다(보이게 될 때 showWorkbench가 다시 그린다).
+    if (!motion.isOpen()) { if (!disposed && item) deferredLabelPreviews.add(item); return; }
     const revision = ++display.revision, data = item.data, plan = effectiveLabelPlan(item);
     const current = () => !disposed && item.card?.contains(image) && item.data === data
       && JSON.stringify(effectiveLabelPlan(item)) === JSON.stringify(plan) && display.revision === revision;
