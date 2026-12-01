@@ -9386,10 +9386,10 @@ ${chatText}` : ''}`;
     localEraseController.cancel();
   }});
   // 11-26 시안 v6: 직접 편집 도구 격자(선택·텍스트·지시선 라벨·길이 표시·지우개·자르기·정렬).
-  // 1.7.3 시안 23: 자르기 = 영역 안만 남기기(라벨 좌표도 옮김), 복사 = 영역 부분(보이는 라벨 포함)을 5E 클립보드에.
+  // 1.7.3(사용자 12-01): 자르기(E)·지연 자르기(⌘E) — 잘라낸 부분은 따로 옮기는 조각, 라벨은 다른 층이라 그대로. 복사 = 영역 부분(보이는 라벨 포함)을 5E 클립보드에.
   const cropPieces = createCropPieces({ panel, getTarget:selectedOutputItem, eraser:localEraseController, status:setStatus, signal:lifecycle.signal,
     getPlan:item => localEraseController.getDraft(item)?.labelPlan || manualLabelPlan(item), onExit:() => editTools?.choose('select'),
-    artboard:() => ({...state.get().artboard}), labelsShown:item => labelPreviewState(item).included !== false && Boolean(hasPreviewLabels(item)),
+    labelsShown:item => labelPreviewState(item).included !== false && Boolean(hasPreviewLabels(item)),
     compose:(data,plan) => visibleImagePng({ data, plan, artboard:{...state.get().artboard} }),
     copy:async options => {
       const send = module => module?.copyToClipboard ? module.copyToClipboard({ ...options, kind:'img', label:'영역 복사됨', from:'AI 이미지' }) : Promise.reject(new Error('클립보드를 준비하지 못했습니다.'));

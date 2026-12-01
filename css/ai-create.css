@@ -442,6 +442,37 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 #ai-image-panel .ai-manual-tools .ai-crop-options { flex-basis:100%; display:grid; gap:8px; font-size:11px; }
 #ai-image-panel .ai-manual-tools .ai-crop-options[hidden] { display:none; }
 #ai-image-panel .ai-crop-options small { color:var(--text-secondary); font-size:10px; }
+/* 1.7.3(사용자 12-01 「자르기 다시」): 자르기(E)·지연 자르기(⌘E), 모양 상자·직선·자유곡선, 지연 자르기 선(빨간 점선)·「자르기 확정」, 따로 옮기는 조각 층 */
+#ai-image-panel .ai-crop-options .ai-erase-modes { margin:0; }
+#ai-image-panel .ai-crop-options .ai-erase-modes kbd.ui-kbd-hint { margin-left:3px; font-size:9.5px; opacity:.7; }
+#ai-image-panel .ai-crop-options .ai-cut-defer { display:flex; gap:6px; align-items:center; }
+#ai-image-panel .ai-crop-options .ai-cut-defer[hidden] { display:none; }
+#ai-image-panel .ai-cut-confirm { flex:1; display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:30px; padding:4px 8px; border:1px solid #8f2420; border-radius:6px; background:rgb(217 71 63 / .12); color:var(--text-primary); font:inherit; font-weight:600; cursor:pointer; }
+#ai-image-panel .ai-cut-confirm:hover:not(:disabled) { background:rgb(217 71 63 / .22); }
+#ai-image-panel .ai-cut-confirm:disabled { opacity:.5; cursor:default; }
+#ai-image-panel .ai-cut-confirm .ai-cut-count { min-width:18px; padding:0 5px; border-radius:9px; background:#d9473f; color:#fff; font-size:10px; line-height:16px; }
+#ai-image-panel .ai-cut-confirm kbd.ui-kbd-hint { font-size:9.5px; opacity:.7; }
+#ai-image-panel .ai-cut-cancel-all { min-height:30px; padding:4px 8px; border:1px solid var(--border); border-radius:6px; background:var(--bg-input); color:var(--text-secondary); font:inherit; font-size:11px; cursor:pointer; }
+#ai-image-panel .ai-cut-cancel-all:disabled { opacity:.5; cursor:default; }
+#ai-image-panel .ai-cut-note { margin:0; color:#e0a04a; font-size:10.5px; }
+#ai-image-panel .ai-cut-note[hidden] { display:none; }
+#ai-image-panel .ai-cut-mag { display:inline-flex; align-items:center; gap:5px; color:var(--text-secondary); font-size:10.5px; cursor:pointer; }
+#ai-image-panel .ai-crop-host .ai-cut-svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+#ai-image-panel .ai-cut-path { fill:none; stroke:#e5484d; stroke-width:2px; stroke-linecap:round; stroke-linejoin:round; }
+#ai-image-panel .ai-cut-path.is-mark { stroke-dasharray:7 5; }
+#ai-image-panel .ai-cut-path.is-mark.is-selected { stroke-width:2.6px; }
+#ai-image-panel .ai-cut-frame { fill:none; stroke:#7fa8e0; stroke-width:1px; stroke-dasharray:3 3; }
+#ai-image-panel .ai-cut-handle { fill:#fff; stroke:#e5484d; stroke-width:1.5px; pointer-events:all; cursor:nwse-resize; }
+#ai-image-panel .ai-cut-handle:is([data-cut-handle="n"],[data-cut-handle="s"]) { cursor:ns-resize; }
+#ai-image-panel .ai-cut-handle:is([data-cut-handle="e"],[data-cut-handle="w"]) { cursor:ew-resize; }
+#ai-image-panel .ai-cut-handle:is([data-cut-handle="ne"],[data-cut-handle="sw"]) { cursor:nesw-resize; }
+#ai-image-panel .ai-cut-handle:is([data-cut-handle="p0"],[data-cut-handle="p1"]) { cursor:move; }
+#ai-image-panel .ai-cut-handle.is-rotate { cursor:grab; }
+#ai-image-panel .ai-cut-pieces { position:absolute; z-index:6; pointer-events:none; } /* 라벨 덮개(z 7) 아래 — 라벨은 늘 조각 위에 보인다 */
+#ai-image-panel .ai-cut-pieces img[data-ai-piece] { position:absolute; max-width:none; pointer-events:none; user-select:none; }
+#ai-image-panel .ai-cut-pieces.is-movable img[data-ai-piece] { pointer-events:auto; cursor:move; }
+#ai-image-panel .ai-cut-pieces .ai-cut-pieces-outline { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+#ai-image-panel .ai-cut-piece-selected { fill:none; stroke:#3879d2; stroke-width:1.4px; stroke-dasharray:5 4; }
 
 /* 11-26 시안 v6 「PNG 저장 ▾」 저장 위치 메뉴 */
 #ai-image-panel .ai-create-result-footer .ai-output-actions { position:relative; }

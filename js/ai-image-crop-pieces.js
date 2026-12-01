@@ -1,52 +1,97 @@
-// 1.7.3 시안 23 「자르기 통일」(사용자 12-01): AI 결과 그림 직접 편집의 자르기도 공통 부품(js/crop-region.js)의 손동작을 쓴다.
-//   끌면 영역만 생기고, 손잡이·방향키로 고친 뒤 영역 옆 막대에서 끝낸다.
-//   [✂ 자르기 ↩] = 영역 안만 남기고 나머지를 버린다(사진 앱의 자르기). 그림이 새 크기가 되고 라벨 좌표도 새 그림 기준으로 옮긴다.
-//                  영역 밖 라벨은 빠진다. 자유형은 모양 밖이 흰색. 수정본(초안) 기록 한 단계라 ⌘Z 한 번으로 돌아온다.
-//   [⧉ 복사 ⌘C]  = 영역 부분(보이는 라벨 포함)을 5E 클립보드에 넣는다. 그림은 그대로.
-//   Esc 한 번 = 영역 버림, 한 번 더 = 자르기 도구 나가기. 자른 뒤에도 도구는 그대로 남는다.
-// 11-26의 「잘라 내기 = 떼어 옮기는 조각」은 없앴다(떼어 옮기려면 복사 뒤 붙여넣기).
+// 1.7.3(사용자 12-01 「자르기 다시」): AI 결과 그림 직접 편집의 자르기 두 가지. 모양은 셋 — Tab으로 상자 → 직선 → 자유곡선(도구마다 기억).
+//   자르기(E)
+//     · 상자: 공통 영역 부품(js/crop-region.js). 끌면 영역만 생기고 손잡이로 고친 뒤 영역 아래 막대에서 끝낸다.
+//         [잘라내기 ↩] = 영역 부분이 같은 자리의 따로 옮기는 조각이 되고 원래 그림에는 그 자리가 빈다. 그 뒤 선택 도구로 돌아가 새 조각을 고른다.
+//         [지우기 ⌫]   = 영역 부분만 지운다.   [복사 ⌘C] = 영역 부분(보이는 그대로 — 그림·조각·라벨)을 5E 클립보드에.
+//     · 직선·자유곡선: 영역·막대 없이 그어서 놓는 순간 그 선을 따라 그림이 조각으로 나뉜다(그림을 가로질러야 한다 — 끝이 가장자리 가까우면 가장자리까지 늘인다).
+//         자유곡선을 그림 안에서 한 바퀴 닫으면 안쪽이 조각이 된다.
+//   지연 자르기(⌘E) — 같은 세 모양. 그린 것은 빨간 점선 「자르기 선」으로 남아 고르고 옮기고 돌리고 손잡이로 크기를 바꿀 수 있다(도구가 켜진 동안).
+//     오른쪽 칸 「자르기 확정」(⌘↩)이 모두 한 번에 자르고 선을 지운다. 가로지르는 그림이 없는 선은 남기고 짧게 알린다. 「모두 취소」는 선만 지운다.
+//   라벨은 완전히 다른 층이다 — 자르기는 라벨을 옮기거나 자르지 않는다. 자르기마다 수정본(초안) 기록 한 단계라 ⌘Z 한 번으로 돌아온다.
 import { getImageStageGeometry } from './ai-image-comments.js?v=1.7.0-four-session-integration';
-import { cropImageRegion, cropPixelRect, flattenPieces } from './ai-image-pieces-core.js?v=1.7.0-four-session-integration';
-import { cropLabelPlan } from './ai-label-plan-crop.js?v=1.7.0-four-session-integration';
-import { labelEditFrame, labelEditObjects, preserveLabelPresentation } from './ai-label-edit-model.js?v=1.7.0-four-session-integration';
+import { cropImageRegion, cropPixelRect, cutOutRegion, eraseRegion, flattenPieces, splitAlongPath } from './ai-image-pieces-core.js?v=1.7.0-four-session-integration';
+import { bboxOf, extendToEdges, isClosedPath, markHandles, markWorldPoints, moveMark, nextCutShape, distanceToMark, rectPoints, resizeMark, rotateMark, rotatePoint, markCenter, CUT_SHAPE_IDS } from './ai-image-cut-geometry.js?v=1.7.0-four-session-integration';
+import { createPiecesLayer } from './ai-image-cut-pieces-layer.js?v=1.7.0-four-session-integration';
 import { createCropRegion, cropMagnifierOn } from './crop-region.js?v=1.7.0-four-session-integration';
+import { CUT_CONFIRM_ICON, CUT_SHAPES } from './cut-confirm-icon.js?v=1.7.0-four-session-integration';
 import { createPointerMagnifier, rasterMagnifierSample } from './tools/pointer-magnifier.js?v=1.7.0-four-session-integration';
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
 
-const boxOf = pts => { const xs = pts.map(p => p.x), ys = pts.map(p => p.y), x = Math.min(...xs), y = Math.min(...ys); return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }; };
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const IS_MAC = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '');
+const MOD = IS_MAC ? '⌘' : 'Ctrl+';
+const SHAPE_KEY = { now: '5e.ai.cut.shape', defer: '5e.ai.cut.shape.defer' };
+const MAG_KEY = '5e.crop.magnifier';// 공통 영역 부품의 확대경 단추와 같은 기억
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
+const HINT = {
+  'now:box': '끌어서 영역 · 손잡이로 고치기 · ↩ 잘라내기(따로 옮기는 조각) · ⌫ 지우기 · ⌘C 복사 · Esc 취소',
+  'now:line': '그림 끝에서 끝까지 곧게 끌면 놓는 순간 그 선을 따라 조각으로 나뉩니다',
+  'now:free': '끝에서 끝까지 그으면 그 선을 따라 나뉘고, 그림 안에서 한 바퀴 닫으면 안쪽이 조각이 됩니다',
+  defer: '그린 자르기 선은 확정할 때까지 남습니다 · 눌러서 고르고 끌어 옮기기 · 손잡이로 크기 · 위 동그라미로 돌리기 · ⌫ 선 지우기',
+};
 
-export function createCropPieces({ panel, getTarget, getPlan, eraser, status, artboard = () => ({ w: 210, h: 297 }), labelsShown = () => true,
+export function createCropPieces({ panel, getTarget, getPlan = () => null, eraser, status, labelsShown = () => true,
   compose = async data => data, copy = async () => { throw new Error('복사할 수 없습니다.'); }, onExit = () => {}, signal }) {
   const doc = panel.ownerDocument, win = doc.defaultView;
-  let active = false, working = false, view = null;
+  let active = false, mode = 'now', working = false, view = null, gesture = null, selectedMark = null, note = '';
+  const shapes = { now: CUT_SHAPE_IDS.includes(store.get(SHAPE_KEY.now)) ? store.get(SHAPE_KEY.now) : 'box', defer: CUT_SHAPE_IDS.includes(store.get(SHAPE_KEY.defer)) ? store.get(SHAPE_KEY.defer) : 'box' };
+  const marks = new Map();// 결과(item.id)마다 지연 자르기 선
+  const shape = () => shapes[mode];
+  const boxMode = () => active && mode === 'now' && shape() === 'box';
+
   const options = doc.createElement('section');
-  options.className = 'ai-crop-options'; options.dataset.aiCropOptions = ''; options.hidden = true; options.setAttribute('aria-label','자르기 안내');
-  const MOD = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '') ? '⌘' : 'Ctrl';
-  options.innerHTML = `<small>끌어서 영역 · 손잡이로 고치기 · ⇧ 비율 고정 · 방향키 이동 · ${MOD}+방향키 크기 · Tab 사각형↔자유형 · ↩ 자르기(영역 안만 남김) · Esc 취소</small>`;
+  options.className = 'ai-crop-options'; options.dataset.aiCropOptions = ''; options.hidden = true; options.setAttribute('aria-label', '자르기 설정');
+  options.innerHTML = `<div class="ai-erase-modes ai-cut-kinds" role="group" aria-label="자르기 종류">`
+    + `<button type="button" data-ai-cut-mode="now" aria-pressed="false">자르기 <kbd class="ui-kbd-hint">E</kbd></button>`
+    + `<button type="button" data-ai-cut-mode="defer" aria-pressed="false">지연 자르기 <kbd class="ui-kbd-hint">${MOD}E</kbd></button></div>`
+    + `<div class="ai-erase-modes ai-cut-shapes" role="group" aria-label="모양 (Tab)">${CUT_SHAPES.map(([id, name]) => `<button type="button" data-ai-cut-shape="${id}" aria-pressed="false" title="${name} (Tab)">${name}</button>`).join('')}</div>`
+    + `<div class="ai-cut-defer" data-ai-cut-defer hidden><button type="button" class="ai-cut-confirm" data-ai-cut-confirm title="모든 자르기 선으로 자르기 (${MOD}↩)">${CUT_CONFIRM_ICON}<span>자르기 확정</span><b class="ai-cut-count" data-ai-cut-count>0</b><kbd class="ui-kbd-hint">${MOD}↩</kbd></button>`
+    + `<button type="button" class="ai-cut-cancel-all" data-ai-cut-cancel-all>모두 취소</button></div>`
+    + `<p class="ai-cut-note" data-ai-cut-note role="status" hidden></p>`
+    + `<label class="ai-cut-mag"><input type="checkbox" data-ai-cut-mag> 확대경</label>`
+    + `<small data-ai-cut-hint></small>`;
   panel.querySelector('.ai-manual-tools')?.append(options);
-  // Esc는 창 단계의 Esc 층(js/escape-layers.js)이 먼저 받는다 — 층으로 올려 두지 않으면 AI 창 전체가 닫힌다(지우개와 같은 방법).
-  // 한 번 = 영역만 버림, 영역이 없을 때 한 번 더 = 자르기 도구 나가기(공통 부품의 Esc와 같은 약속).
+  const $ = sel => options.querySelector(sel);
+
   const leave = () => { close(); onExit(); };
-  const unregisterEscape = registerEscapeLayer(options, () => { if (view?.crop.region) view.crop.clear(); else leave(); });
+  // Esc는 창 단계의 Esc 층(js/escape-layers.js)이 먼저 받는다 — 층으로 올려 두지 않으면 AI 창 전체가 닫힌다(지우개와 같은 방법).
+  // 한 번 = 그리던 것·영역·고른 선만 버림, 아무것도 없을 때 한 번 더 = 도구 나가기.
+  const unregisterEscape = registerEscapeLayer(options, () => escape());
+  function escape() {
+    if (gesture) { gesture = null; paint(); return; }
+    if (view?.crop.region) { view.crop.clear(); return; }
+    if (selectedMark) { selectedMark = null; paint(); return; }
+    leave();
+  }
 
   const eligible = item => item?.kind === 'generated' && !item.graphResult && !item.sceneResult && typeof item.data === 'string' && item.data.startsWith('data:image/png;base64,');
   const stageOf = item => item?.card?.querySelector('.ai-preview-stage');
   const imageOf = item => stageOf(item)?.querySelector(':scope > img');
   const setRegionFlag = on => { if ((panel.dataset.aiCropRegion === 'true') !== on) { if (on) panel.dataset.aiCropRegion = 'true'; else delete panel.dataset.aiCropRegion; } };
+  const pieces = createPiecesLayer({ panel, getTarget, eraser, eligible,
+    movable: () => panel.dataset.aiResultMode === 'manual' && !active && panel.dataset.aiLocalEraseActive !== 'true', signal });
+  const marksOf = item => (item ? marks.get(item.id) : null) || [];
+  const setMarks = (item, list) => { if (list.length) marks.set(item.id, list); else marks.delete(item.id); };
+
+  // 그림 화소 ↔ 화면: unit = 화면 1px이 그림 몇 화소인가.
+  const unit = () => { const r = view?.host.getBoundingClientRect(); return r?.width ? view.img.naturalWidth / r.width : 1; };
+  const toImage = event => { const r = view.host.getBoundingClientRect(); return { x: (event.clientX - r.left) / (r.width || 1) * view.img.naturalWidth, y: (event.clientY - r.top) / (r.height || 1) * view.img.naturalHeight }; };
 
   function unmount() {
     if (!view) return;
-    view.magnifier.destroy(); view.abort.abort(); view.host.remove(); view = null; setRegionFlag(false);
+    view.magnifier.destroy(); view.abort.abort(); view.host.remove(); view = null; gesture = null; setRegionFlag(false);
   }
   function place() {
     if (!view) return;
     const { stage, img, host, crop } = view;
     const g = getImageStageGeometry(stage, img);
     if (g) Object.assign(host.style, { left: `${g.left}px`, top: `${g.top}px`, width: `${g.width}px`, height: `${g.height}px` });
-    // 그림 크기가 바뀌면(자름·되돌리기) 옛 좌표의 영역은 버린다.
+    view.svg.setAttribute('viewBox', `0 0 ${img.naturalWidth} ${img.naturalHeight}`);
     const key = `${img.naturalWidth}x${img.naturalHeight}`;
     if (view.sizeKey !== key) { view.sizeKey = key; if (crop.region) crop.clear(); }
-    crop.paint();
+    crop.setEnabled(boxMode());
+    host.dataset.cutKind = `${mode}:${shape()}`;
+    crop.paint(); paint();
   }
   function mount(item) {
     const stage = stageOf(item), img = imageOf(item);
@@ -55,28 +100,35 @@ export function createCropPieces({ panel, getTarget, getPlan, eraser, status, ar
       unmount();
       const abort = new AbortController();
       const host = doc.createElement('div'); host.className = 'ai-crop-host'; host.dataset.aiCropHost = ''; host.dataset.aiCommentDragPreview = '';
-      stage.append(host);
-      // 확대경: 이 화면의 확대경(js/tools/pointer-magnifier.js)을 부품 막대의 확대경 단추에 잇는다. 그리는 영역도 확대경 안에 같이 보인다.
+      const svg = doc.createElementNS(SVG_NS, 'svg'); svg.classList.add('ai-cut-svg'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('preserveAspectRatio', 'none');
+      host.append(svg); stage.append(host);
+      // 확대경: 고른 것을 기억(공통 부품의 막대 단추·오른쪽 칸 「확대경」이 같은 값). 그리는 영역·선도 확대경 안에 같이 보인다.
       const magnifier = createPointerMagnifier({ surface: host, id: 'ai-crop-magnifier',
         available: () => active && cropMagnifierOn() && img.isConnected && !panel.hidden,
         sample: pointer => {
-          const source = rasterMagnifierSample(img, pointer); const outline = host.querySelector('.crop-region-outline');
-          if (source && outline?.getAttribute('d')) {
-            const copyNode = outline.cloneNode(false); copyNode.removeAttribute('class');
-            Object.assign(copyNode.style, { fill: 'none', stroke: '#4f8ef7', strokeWidth: '1.5px' }); source.overlays = [copyNode];
-          }
+          const source = rasterMagnifierSample(img, pointer);
+          if (!source) return source;
+          const nodes = boxMode() ? [host.querySelector('.crop-region-outline')] : [...svg.querySelectorAll('.ai-cut-path')];
+          source.overlays = nodes.filter(n => n?.getAttribute('d')).map(n => {
+            const c = n.cloneNode(false); c.removeAttribute('class');
+            Object.assign(c.style, { fill: 'none', stroke: boxMode() ? '#4f8ef7' : '#e5484d', strokeWidth: '1.5px' }); return c;
+          });
           return source;
         } });
       const crop = createCropRegion({ host, size: () => ({ w: img.naturalWidth || 1, h: img.naturalHeight || 1 }),
-        formatSize: (w, h) => `${Math.round(w)} × ${Math.round(h)} px`,
-        actions: [{ id: 'crop', label: '자르기', key: '↩', icon: 'cut', primary: true }, { id: 'copy', label: '복사', key: '⌘C', icon: 'copy' }],
-        onAction: (id, region) => id === 'copy' ? copyRegion(region) : applyCrop(region),
+        formatSize: (w, h) => `${Math.round(w)} × ${Math.round(h)} px`, shapes: ['rect'], shapesInBar: false,
+        actions: [{ id: 'cutout', label: '잘라내기', key: '↩', icon: 'cut', primary: true }, { id: 'erase', label: '지우기', key: '⌫', icon: 'erase' }, { id: 'copy', label: '복사', key: '⌘C', icon: 'copy' }],
+        onAction: (id, region) => id === 'copy' ? copyRegion(region) : id === 'erase' ? applyRegion('erase', region) : applyRegion('cutout', region),
         onExit: leave,
         onChange: region => { setRegionFlag(!!region); magnifier.refresh(); },
-        magnifier: on => { if (on) magnifier.refresh(); else magnifier.hide(); },
+        magnifier: on => { syncMag(); if (on) magnifier.refresh(); else magnifier.hide(); },
         signal: abort.signal });
       img.addEventListener('load', () => win.requestAnimationFrame(place), { signal: abort.signal });
-      view = { stage, img, host, crop, magnifier, abort, sizeKey: `${img.naturalWidth}x${img.naturalHeight}` };
+      host.addEventListener('pointerdown', onDown, { signal: abort.signal });
+      host.addEventListener('pointermove', onMove, { signal: abort.signal });
+      host.addEventListener('pointerup', event => onUp(event, true), { signal: abort.signal });
+      host.addEventListener('pointercancel', event => onUp(event, false), { signal: abort.signal });
+      view = { stage, img, host, svg, crop, magnifier, abort, sizeKey: `${img.naturalWidth}x${img.naturalHeight}` };
     }
     place();
   }
@@ -84,74 +136,284 @@ export function createCropPieces({ panel, getTarget, getPlan, eraser, status, ar
     if (active && (panel.hidden || panel.dataset.aiResultMode !== 'manual' || !eligible(getTarget()))) { close(); return; }
     if (active) mount(getTarget()); else unmount();
     if (options.hidden !== !active) options.hidden = !active;
+    syncOptions(); pieces.render();
   }
-  function open() {
-    const item = getTarget(); if (!eligible(item)) { status('이미지 수정본을 선택하면 자를 수 있습니다.','warn'); return; }
-    if (active) return;
-    active = true; panel.dataset.aiCropActive = 'true'; options.setAttribute('data-escape-layer','');
+  function syncOptions() {
+    const set = (el, attr, v) => { if (el && el.getAttribute(attr) !== v) el.setAttribute(attr, v); };
+    options.querySelectorAll('[data-ai-cut-mode]').forEach(b => set(b, 'aria-pressed', String(b.dataset.aiCutMode === mode)));
+    options.querySelectorAll('[data-ai-cut-shape]').forEach(b => set(b, 'aria-pressed', String(b.dataset.aiCutShape === shape())));
+    const deferBox = $('[data-ai-cut-defer]'), count = marksOf(getTarget()).length;
+    if (deferBox.hidden !== (mode !== 'defer')) deferBox.hidden = mode !== 'defer';
+    $('[data-ai-cut-count]').textContent = String(count);
+    $('[data-ai-cut-confirm]').disabled = !count || working;
+    $('[data-ai-cut-cancel-all]').disabled = !count || working;
+    const noteEl = $('[data-ai-cut-note]');
+    if (noteEl.textContent !== note) noteEl.textContent = note;
+    noteEl.hidden = !note;
+    const hint = HINT[mode === 'defer' ? 'defer' : `now:${shape()}`];
+    if ($('[data-ai-cut-hint]').textContent !== hint) $('[data-ai-cut-hint]').textContent = hint;
+    syncMag();
+  }
+  function syncMag() {
+    const on = cropMagnifierOn(), box = $('[data-ai-cut-mag]');
+    if (box.checked !== on) box.checked = on;
+    view?.host.querySelector('[data-crop-mag]')?.setAttribute('aria-pressed', String(on));
+  }
+  // mode: 'now'(자르기 E) · 'defer'(지연 자르기 ⌘E). 켜진 채로 다른 쪽을 부르면 바꾼다.
+  function open(next = 'now') {
+    const item = getTarget(); if (!eligible(item)) { status('이미지 수정본을 선택하면 자를 수 있습니다.', 'warn'); return; }
+    next = next === 'defer' ? 'defer' : 'now';
+    if (active && mode === next) return;
+    gesture = null; selectedMark = null; note = ''; view?.crop.clear();
+    mode = next;
+    if (!active) { active = true; panel.dataset.aiCropActive = 'true'; options.setAttribute('data-escape-layer', ''); }
+    panel.dataset.aiCropMode = mode;
     panel.dispatchEvent(new CustomEvent('5e:ai-crop-tool-change')); render();
   }
   function close() {
     if (!active) return;
-    active = false; delete panel.dataset.aiCropActive; options.removeAttribute('data-escape-layer'); unmount();
+    active = false; gesture = null; selectedMark = null; note = '';
+    delete panel.dataset.aiCropActive; delete panel.dataset.aiCropMode; options.removeAttribute('data-escape-layer'); unmount();
     if (!options.hidden) options.hidden = true;
     panel.dispatchEvent(new CustomEvent('5e:ai-crop-tool-change'));
+    pieces.render();
+  }
+  function setShape(next) {
+    if (!CUT_SHAPE_IDS.includes(next) || !active) return;
+    shapes[mode] = next; store.set(SHAPE_KEY[mode], next);
+    gesture = null; view?.crop.clear(); render();
   }
 
-  // 영역(그림 화소) → 자를 사각형과 자유형 꼭짓점.
-  const shapeOf = region => region.shape === 'free' ? { box: boxOf(region.points), polygon: region.points } : { box: region.rect, polygon: null };
+  /* ----- 그리기(직선·자유곡선, 지연 자르기의 모든 모양) ----- */
+  function onDown(event) {
+    if (!active || boxMode() || event.button !== 0 || working || !view) return;
+    event.preventDefault(); event.stopPropagation();
+    try { view.host.setPointerCapture(event.pointerId); } catch { }
+    const p = toImage(event), u = unit(), item = getTarget();
+    if (mode === 'defer') {
+      const handle = event.target.closest?.('[data-cut-handle]')?.dataset.cutHandle;
+      const current = marksOf(item).find(m => m.id === selectedMark);
+      if (handle && current) { gesture = { kind: handle === 'rot' ? 'rotate' : 'resize', dir: handle, start: p, orig: structuredClone(current), pointerId: event.pointerId }; paint(); return; }
+      const hit = [...marksOf(item)].reverse().find(m => distanceToMark(m, p) <= 8 * u);
+      if (hit) { selectedMark = hit.id; gesture = { kind: 'move', start: p, orig: structuredClone(hit), pointerId: event.pointerId }; paint(); return; }
+      selectedMark = null;
+    }
+    gesture = { kind: 'draw', shape: shape(), start: p, points: [p], pointerId: event.pointerId };
+    note = ''; syncOptions(); paint();
+  }
+  function onMove(event) {
+    if (!gesture || gesture.pointerId !== event.pointerId || !view) return;
+    event.preventDefault();
+    const p = toImage(event), g = gesture, u = unit(), item = getTarget();
+    if (g.kind === 'draw') {
+      if (g.shape === 'free') { const last = g.points[g.points.length - 1]; if (Math.hypot(p.x - last.x, p.y - last.y) >= u) g.points.push(p); }
+      else g.points = [g.start, p];
+    } else {
+      const next = g.kind === 'move' ? moveMark(g.orig, p.x - g.start.x, p.y - g.start.y)
+        : g.kind === 'rotate' ? rotateMark(g.orig, g.start, p, event.shiftKey)
+        : resizeMark(g.orig, g.dir, p, { keepAspect: event.shiftKey, min: 6 * u });
+      setMarks(item, marksOf(item).map(m => m.id === next.id ? next : m));
+    }
+    paint();
+  }
+  function onUp(event, accept) {
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    const g = gesture; gesture = null; event.preventDefault();
+    if (g.kind !== 'draw') { if (!accept) { const item = getTarget(); setMarks(item, marksOf(item).map(m => m.id === g.orig.id ? g.orig : m)); } paint(); syncOptions(); return; }
+    paint();
+    if (!accept) return;
+    const u = unit(), box = bboxOf(g.points);
+    if (Math.max(box.w, box.h) < 6 * u) return;// 누르기만 한 것은 버린다
+    if (mode === 'defer') {
+      const item = getTarget(), id = `mark-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const points = g.shape === 'box' ? rectPoints(box) : g.points;
+      if (g.shape === 'box' && (box.w < 6 * u || box.h < 6 * u)) return;
+      setMarks(item, [...marksOf(item), { id, shape: g.shape, points, angle: 0 }]);
+      selectedMark = id; paint(); syncOptions(); return;
+    }
+    void applyPath(g.shape, g.points);
+  }
+  // 열린 선은 가장자리 가까운 끝을 가장자리까지 늘인다. 닫힌 자유곡선은 안쪽을 잘라낸다.
+  const closedTol = () => 18 * unit();
+  const pathFor = points => extendToEdges(points, view.img.naturalWidth, view.img.naturalHeight, 24 * unit());
+  const lineWidth = () => Math.max(2, Math.round(1.5 * unit()));
+
+  function paint() {
+    if (!view) return;
+    const { svg } = view, u = unit(), item = getTarget();
+    svg.replaceChildren();
+    const path = (pts, closed, cls) => {
+      const el = doc.createElementNS(SVG_NS, 'path'); el.setAttribute('class', `ai-cut-path ${cls}`); el.setAttribute('vector-effect', 'non-scaling-stroke');
+      el.setAttribute('d', pts.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join('') + (closed ? 'Z' : '')); svg.append(el); return el;
+    };
+    if (mode === 'defer' && active) {
+      for (const m of marksOf(item)) path(markWorldPoints(m), m.shape === 'box', `is-mark${m.id === selectedMark ? ' is-selected' : ''}`).dataset.cutMark = m.id;
+      const sel = marksOf(item).find(m => m.id === selectedMark);
+      if (sel && !(gesture?.kind === 'draw')) {
+        const c = markCenter(sel), angle = sel.angle || 0, s = 9 * u, b = bboxOf(sel.points);
+        const rot = rotatePoint({ x: b.x + b.w / 2, y: b.y - 24 * u }, c, angle), top = rotatePoint({ x: b.x + b.w / 2, y: b.y }, c, angle);
+        if (sel.shape !== 'line') {
+          const frame = doc.createElementNS(SVG_NS, 'path'); frame.setAttribute('class', 'ai-cut-frame'); frame.setAttribute('vector-effect', 'non-scaling-stroke');
+          frame.setAttribute('d', `${rectPoints(b).map((p, i) => { const q = rotatePoint(p, c, angle); return `${i ? 'L' : 'M'}${q.x} ${q.y}`; }).join('')}Z`); svg.append(frame);
+        }
+        const stem = doc.createElementNS(SVG_NS, 'line'); stem.setAttribute('class', 'ai-cut-frame'); stem.setAttribute('vector-effect', 'non-scaling-stroke');
+        for (const [k, v] of Object.entries({ x1: top.x, y1: top.y, x2: rot.x, y2: rot.y })) stem.setAttribute(k, v);
+        svg.append(stem);
+        for (const h of markHandles(sel)) {
+          const q = rotatePoint(h, c, angle), el = doc.createElementNS(SVG_NS, 'rect');
+          el.setAttribute('class', 'ai-cut-handle'); el.dataset.cutHandle = h.dir; el.setAttribute('vector-effect', 'non-scaling-stroke');
+          for (const [k, v] of Object.entries({ x: q.x - s / 2, y: q.y - s / 2, width: s, height: s })) el.setAttribute(k, v);
+          svg.append(el);
+        }
+        const knob = doc.createElementNS(SVG_NS, 'circle'); knob.setAttribute('class', 'ai-cut-handle is-rotate'); knob.dataset.cutHandle = 'rot'; knob.setAttribute('vector-effect', 'non-scaling-stroke');
+        for (const [k, v] of Object.entries({ cx: rot.x, cy: rot.y, r: s / 2 + u })) knob.setAttribute(k, v);
+        svg.append(knob);
+      }
+    }
+    if (gesture?.kind === 'draw') {
+      const g = gesture, pts = g.shape === 'box' ? rectPoints(bboxOf(g.points)) : g.points;
+      path(pts, g.shape === 'box' || (g.shape === 'free' && isClosedPath(g.points, closedTol())), `is-drawing${mode === 'defer' ? ' is-mark' : ''}`);
+    }
+    view.magnifier.refresh();
+  }
+
+  /* ----- 그림 바꾸기 ----- */
   async function sourceOf(item) {
     const draft = eraser.getDraft(item);
-    return draft?.pieces?.length ? flattenPieces(draft.data, draft.pieces) : draft?.data || eraser.resolveSource(item);
+    return { base: draft?.data || await eraser.resolveSource(item), pieces: draft?.pieces || [], operations: draft?.operations || [] };
   }
-  // 라벨 계획을 자른 그림 기준으로. 라벨이 없으면 null(계획을 건드리지 않는다).
-  function croppedPlan(item, cut, polygon) {
-    const current = getPlan(item);
-    if (!current?.labels?.length) return null;
-    const plan = structuredClone(current), W = cut.sourceWidth, H = cut.sourceHeight;
-    // 글자 크기를 정하지 않은 라벨은 지금 보이는 크기로 먼저 적어 둔다(라벨 편집기가 고치기 전에 하는 것과 같다) — 그림이 작아져도 글자가 따라 변하지 않게.
-    try { const frame = labelEditFrame(W, H, artboard()); preserveLabelPresentation(plan, labelEditObjects(plan, frame), frame); } catch { }
-    return cropLabelPlan(plan, { x: cut.x / W, y: cut.y / H, w: cut.w / W, h: cut.h / H }, polygon?.map(p => ({ x: p.x / W, y: p.y / H })) || null);
+  async function commit(item, result, operation, message) {
+    const { operations } = await sourceOf(item);
+    return eraser.updateDraft(item, { data: result.base, pieces: result.pieces, operations: [...operations, operation] }, message);
   }
-  // ✂ 자르기: 영역 안만 남긴다. 참을 돌려주면 부품이 영역을 지운다(도구는 그대로).
-  async function applyCrop(region) {
+  const polygonOf = region => region.shape === 'free' ? region.points : rectPoints(region.rect);
+  // 상자 막대: 잘라내기·지우기. 참을 돌려주면 공통 부품이 영역을 지운다.
+  async function applyRegion(kind, region) {
     const item = getTarget(); if (working || !eligible(item)) return false;
+    working = true; syncOptions();
+    try {
+      const polygon = polygonOf(region), src = await sourceOf(item);
+      if (kind === 'erase') {
+        const result = await eraseRegion(src.base, src.pieces, polygon);
+        const ok = await commit(item, result, { mode: 'cut-erase', points: polygon }, '영역 부분을 지웠습니다. 모두 끝나면 수정 저장을 누르세요.');
+        if (!ok) status('지금은 지울 수 없습니다. 잠시 뒤 다시 시도하세요.', 'warn');
+        return ok;
+      }
+      const result = await cutOutRegion(src.base, src.pieces, polygon);
+      const ok = await commit(item, result, { mode: 'cut-out', points: polygon }, '잘라낸 부분이 따로 옮기는 조각이 되었습니다. 끌어서 옮기세요.');
+      if (!ok) { status('지금은 자를 수 없습니다. 잠시 뒤 다시 시도하세요.', 'warn'); return false; }
+      // 잘라낸 뒤에는 선택 도구로 돌아가 새 조각을 고른 채로 둔다(바로 끌어 옮길 수 있게).
+      // 공통 부품이 영역을 지운 다음에 도구를 닫는다(부품을 쓰는 중에 없애지 않게).
+      win.setTimeout(() => { leave(); pieces.select(result.piece.id); }, 0);
+      return true;
+    } catch (error) { status(error.message || '자르지 못했습니다. 다시 시도하세요.', 'warn'); return false; }
+    finally { working = false; syncOptions(); }
+  }
+  // 직선·자유곡선(자르기 E): 놓는 순간 자른다. 도구는 그대로.
+  async function applyPath(kind, points) {
+    const item = getTarget(); if (working || !eligible(item) || !view) return;
     working = true;
     try {
-      const { box, polygon } = shapeOf(region), draft = eraser.getDraft(item);
-      const cut = await cropImageRegion(await sourceOf(item), box, polygon);
-      if (!polygon && cut.w === cut.sourceWidth && cut.h === cut.sourceHeight) { status('영역이 그림 전체입니다. 남길 부분만 둘러싸세요.','warn'); return false; }
-      const plan = croppedPlan(item, cut, polygon), before = getPlan(item)?.labels?.length || 0, dropped = plan ? before - plan.labels.length : 0;
-      const ok = await eraser.updateDraft(item, { data: cut.data, width: cut.w, height: cut.h, pieces: [], ...(plan ? { labelPlan: plan } : {}),
-        operations: [...(draft?.operations || []), { mode: 'crop', shape: polygon ? 'free' : 'rect', rect: { x: cut.x, y: cut.y, w: cut.w, h: cut.h } }] },
-        `${cut.w} × ${cut.h} px로 잘랐습니다${dropped > 0 ? ` · 영역 밖 라벨 ${dropped}개는 뺐습니다` : ''}. 모두 끝나면 수정 저장을 누르세요.`);
-      if (!ok) status('지금은 자를 수 없습니다. 잠시 뒤 다시 시도하세요.','warn');
-      return ok;
-    } catch (error) { status(error.message || '자르지 못했습니다. 다시 시도하세요.','warn'); return false; }
-    finally { working = false; }
+      const src = await sourceOf(item);
+      if (kind === 'free' && isClosedPath(points, closedTol())) {
+        const result = await cutOutRegion(src.base, src.pieces, points);
+        if (!await commit(item, result, { mode: 'cut-out', points }, '둘러싼 안쪽이 따로 옮기는 조각이 되었습니다. 선택(V)으로 끌어 옮기세요.')) status('지금은 자를 수 없습니다. 잠시 뒤 다시 시도하세요.', 'warn');
+        return;
+      }
+      const path = pathFor(points), result = await splitAlongPath(src.base, src.pieces, path, lineWidth());
+      if (!result.split) { note = '그림을 가로지르지 않아 자르지 않았습니다. 그림 끝에서 끝까지 그으세요.'; syncOptions(); return; }
+      if (!await commit(item, result, { mode: 'cut-path', shape: kind, points: path }, `선을 따라 조각 ${result.created.length}개로 나눴습니다. 선택(V)으로 끌어 옮기세요.`)) status('지금은 자를 수 없습니다. 잠시 뒤 다시 시도하세요.', 'warn');
+    } catch (error) { status(error.message || '자르지 못했습니다. 다시 시도하세요.', 'warn'); }
+    finally { working = false; syncOptions(); }
   }
-  // ⧉ 복사: 영역 부분을 5E 클립보드에. 그림·영역은 그대로 둔다. (Safari는 누른 그 순간에 써야 해서 그림은 약속(Promise)으로 넘긴다.)
+  // 지연 자르기 「자르기 확정」: 모든 선을 차례로 적용해 한 단계로 남긴다. 아무것도 가로지르지 않은 선은 남긴다.
+  async function confirmMarks() {
+    const item = getTarget(), list = marksOf(item);
+    if (working || !eligible(item) || !list.length || !view) return;
+    working = true; syncOptions();
+    try {
+      const src = await sourceOf(item);
+      let base = src.base, list2 = src.pieces, made = 0;
+      const left = [];
+      for (const mark of list) {
+        const pts = markWorldPoints(mark);
+        try {
+          if (mark.shape === 'box' || (mark.shape === 'free' && isClosedPath(pts, closedTol()))) {
+            const r = await cutOutRegion(base, list2, pts); base = r.base; list2 = r.pieces; made++;
+          } else {
+            const r = await splitAlongPath(base, list2, pathFor(pts), lineWidth());
+            if (!r.split) { left.push(mark); continue; }
+            base = r.base; list2 = r.pieces; made++;
+          }
+        } catch { left.push(mark); }
+      }
+      if (made) {
+        const ok = await commit(item, { base, pieces: list2 }, { mode: 'cut-confirm', count: made }, `자르기 선 ${made}개로 잘랐습니다. 선택(V)으로 조각을 끌어 옮기세요.`);
+        if (!ok) { status('지금은 자를 수 없습니다. 잠시 뒤 다시 시도하세요.', 'warn'); return; }
+      }
+      setMarks(item, left); selectedMark = null;
+      note = left.length ? `자르기 선 ${left.length}개는 가로지르는 그림이 없어 남겨 두었습니다.` : '';
+    } finally { working = false; paint(); syncOptions(); }
+  }
+  function cancelMarks() {
+    const item = getTarget(); if (!item || working) return;
+    setMarks(item, []); selectedMark = null; note = ''; paint(); syncOptions();
+  }
+  // ⧉ 복사: 영역 부분을 보이는 그대로(그림·조각·라벨) 5E 클립보드에. 그림·영역은 그대로 둔다. (Safari는 누른 그 순간에 써야 해서 그림은 약속(Promise)으로 넘긴다.)
   function copyRegion(region) {
     const item = getTarget(); if (!eligible(item) || !view) return false;
-    const { box, polygon } = shapeOf(region), r = view.img.getBoundingClientRect(), W = view.img.naturalWidth, H = view.img.naturalHeight;
-    const px = cropPixelRect(box, W, H);
+    const polygon = region.shape === 'free' ? region.points : null, box = region.shape === 'free' ? bboxOf(region.points) : region.rect;
+    const r = view.img.getBoundingClientRect(), W = view.img.naturalWidth, H = view.img.naturalHeight, px = cropPixelRect(box, W, H);
     const sourceRect = { left: r.left + px.x / W * r.width, top: r.top + px.y / H * r.height, width: px.w / W * r.width, height: px.h / H * r.height };
     const blob = (async () => {
-      const cut = await cropImageRegion(await sourceOf(item), box, polygon);
-      const plan = labelsShown(item) ? croppedPlan(item, cut, polygon) : null;
-      const data = plan?.labels?.length ? await compose(cut.data, plan) : cut.data;
-      return (await fetch(data)).blob();
+      const src = await sourceOf(item), flat = await flattenPieces(src.base, src.pieces);
+      const plan = labelsShown(item) ? getPlan(item) : null;
+      let seen = flat;
+      if (plan?.labels?.length) {
+        // 그림 크기 그대로 그린다(라벨 때문에 늘린 판은 빼고) — 그래야 영역 좌표가 그대로 맞는다.
+        const flatPlan = structuredClone(plan); delete flatPlan.paperGrow;
+        seen = await compose(flat, flatPlan);
+      }
+      const cut = await cropImageRegion(seen, box, polygon);
+      return (await fetch(cut.data)).blob();
     })();
     blob.catch(() => {});
     let sent; try { sent = copy({ blob, sourceRect, name: `${item.name || 'AI 결과'} 영역` }); } catch (error) { sent = Promise.reject(error); }
     return Promise.resolve(sent).then(async () => {
-      await blob; status('고른 영역을 복사했습니다 · 5E 클립보드에 넣었습니다.','ok'); return false;
-    }).catch(error => { status(`영역을 복사하지 못했습니다. ${error?.message || ''}`.trim(),'warn'); return false; });
+      await blob; status('고른 영역을 복사했습니다 · 5E 클립보드에 넣었습니다.', 'ok'); return false;
+    }).catch(error => { status(`영역을 복사하지 못했습니다. ${error?.message || ''}`.trim(), 'warn'); return false; });
   }
 
-  for (const name of ['5e:ai-edit-draft-change','5e:ai-workbench-geometry-change','5e:ai-candidate-select','5e:ai-local-erase-tool-change']) panel.addEventListener(name,() => win.requestAnimationFrame(render),{signal});
+  /* ----- 오른쪽 칸·키 ----- */
+  options.addEventListener('click', event => {
+    const m = event.target.closest('[data-ai-cut-mode]'); if (m) { open(m.dataset.aiCutMode); return; }
+    const s = event.target.closest('[data-ai-cut-shape]'); if (s) { setShape(s.dataset.aiCutShape); return; }
+    if (event.target.closest('[data-ai-cut-confirm]')) { void confirmMarks(); return; }
+    if (event.target.closest('[data-ai-cut-cancel-all]')) cancelMarks();
+  }, { signal });
+  $('[data-ai-cut-mag]').addEventListener('change', event => {
+    store.set(MAG_KEY, event.target.checked ? '1' : '0'); syncMag();
+    if (event.target.checked) view?.magnifier.refresh(); else view?.magnifier.hide();
+  }, { signal });
+  const typing = t => !!t?.closest?.('input:not([type=checkbox]),textarea,select,[contenteditable]:not([contenteditable="false"])');
+  doc.addEventListener('keydown', event => {
+    if (!active || panel.hidden || panel.inert || panel.dataset.aiResultMode !== 'manual' || event.isComposing || typing(event.target)) return;
+    if (doc.querySelector('dialog[open],.modal-overlay:not([hidden]):not(#ai-image-panel)')) return;
+    const mod = IS_MAC ? event.metaKey : event.ctrlKey;
+    if (event.key === 'Tab' && !mod && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault(); event.stopImmediatePropagation(); setShape(nextCutShape(shape())); return;
+    }
+    if (mode !== 'defer') return;
+    if (event.key === 'Enter' && mod && !event.altKey) { event.preventDefault(); event.stopImmediatePropagation(); void confirmMarks(); return; }
+    if ((event.key === 'Delete' || event.key === 'Backspace') && selectedMark && !mod && !event.altKey) {
+      event.preventDefault(); event.stopImmediatePropagation();
+      const item = getTarget(); setMarks(item, marksOf(item).filter(m => m.id !== selectedMark)); selectedMark = null; paint(); syncOptions();
+    }
+  }, { capture: true, signal });
+
+  for (const name of ['5e:ai-edit-draft-change', '5e:ai-workbench-geometry-change', '5e:ai-candidate-select', '5e:ai-local-erase-tool-change']) panel.addEventListener(name, () => win.requestAnimationFrame(render), { signal });
   const observer = new win.MutationObserver(() => render());
-  observer.observe(panel,{attributes:true,attributeFilter:['data-ai-result-mode','hidden']});
-  signal?.addEventListener('abort',() => { observer.disconnect(); unmount(); unregisterEscape(); options.remove(); },{once:true});
-  return { open, close, active:() => active, render, region:() => view?.crop.region || null };
+  observer.observe(panel, { attributes: true, attributeFilter: ['data-ai-result-mode', 'hidden'] });
+  signal?.addEventListener('abort', () => { observer.disconnect(); unmount(); unregisterEscape(); options.remove(); }, { once: true });
+  return { open, close, active: () => active, mode: () => mode, shape, render, region: () => view?.crop.region || null };
 }

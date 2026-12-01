@@ -2,6 +2,7 @@
 // 아래 줄 글자(텍스트·지시선 라벨·좌우 정렬·상하 정렬). 단추의 단축키 글자는 평소 숨기고 ⌘를 누르고 있을 때만 보인다(ui-kbd-hint).
 // 도구마다 기존 편집기(라벨 편집기·지우개·자르기)를 켜고 끈다. 단축키 V·T·⇧T·E·⇧E(정렬 W·H는 라벨 편집기가 받는다).
 // 1.7.3 시안 23(12-01): 자르기는 5E_image와 같은 E. ⌥C는 빠른 캡처만 쓴다.
+// 1.7.3(사용자 12-01 「자르기 다시」): ⌘E(Ctrl+E) = 지연 자르기. 격자의 자르기 칸 하나가 둘 다 맡고, 지연 자르기가 켜지면 칸 이름이 「지연 자르기」로 바뀐다.
 import { shortcutKey, isComposingKey } from './platform.js?v=1.7.0-four-session-integration';
 
 const SVG = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -49,6 +50,15 @@ export function createEditTools({ panel, labelEditor, eraser, crop, signal }) {
         const ok = labelLayerOn() && panel.dataset.aiLabelEditing === 'true' && labelEditor.alignAvailable();
         b.setAttribute('aria-disabled',String(!ok));
         b.dataset.tip = `${name} · ${!labelLayerOn() ? '라벨을 켜면 쓸 수 있습니다' : ok ? `${t.tip} · 첫 선택 라벨 기준` : '라벨 두 개 이상 선택'}`;
+      } else if (t.id === 'crop') {
+        // 자르기 칸: 켜진 종류(자르기 E · 지연 자르기 ⌘E)를 이름·키로 보인다.
+        const defer = now === 'crop' && crop?.mode?.() === 'defer';
+        const label = defer ? '지연 자르기' : t.label, key = defer ? `${isMacLike() ? '⌘' : 'Ctrl+'}E` : t.key, cropName = `${label} (${key})`;
+        b.setAttribute('aria-pressed',String(t.id === now));
+        if (b.querySelector('span').textContent !== label) b.querySelector('span').textContent = label;
+        const kbd = b.querySelector('kbd'); if (kbd && kbd.textContent !== key) kbd.textContent = key;
+        b.setAttribute('aria-label',cropName); b.setAttribute('aria-disabled','false'); b.dataset.tip = cropName;
+        b.setAttribute('aria-keyshortcuts',`E ${isMacLike() ? 'Meta' : 'Control'}+E`);
       } else {
         b.setAttribute('aria-pressed',String(t.id === now));
         const blocked = ['text','leader','dimension'].includes(t.id) && !labelLayerOn();
@@ -80,10 +90,10 @@ export function createEditTools({ panel, labelEditor, eraser, crop, signal }) {
       crop?.close?.();
       if (panel.dataset.aiLabelEditing === 'true') labelEditor.close();
       if (panel.dataset.aiLocalEraseActive !== 'true') panel.querySelector('[data-ai-local-erase]')?.click();
-    } else if (id === 'crop' && crop) {
+    } else if ((id === 'crop' || id === 'crop-defer') && crop) {
       if (panel.dataset.aiLabelEditing === 'true') labelEditor.close();
       if (panel.dataset.aiLocalEraseActive === 'true') eraser.cancel?.();
-      crop.open();
+      crop.open(id === 'crop-defer' ? 'defer' : 'now');
     }
     sync();
   }
@@ -104,7 +114,16 @@ export function createEditTools({ panel, labelEditor, eraser, crop, signal }) {
   },{capture:true,signal});
   doc.addEventListener('keydown',event => {
     if (panel.hidden || panel.inert || panel.dataset.aiResultMode !== 'manual' || isComposingKey(event)) return;
-    if (event.metaKey || event.ctrlKey || event.repeat) return;
+    if (event.repeat) return;
+    // ⌘E(맥)·Ctrl+E = 지연 자르기. 다른 ⌘ 키는 그대로 둔다.
+    const mod = isMacLike() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+    if (mod && !event.altKey && !event.shiftKey && shortcutKey(event) === 'e' && crop) {
+      const t = event.target;
+      if (!(panel.contains(t) || t === doc.body || t === doc.documentElement) || t.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
+      if (doc.querySelector('dialog[open],.modal-overlay:not([hidden]):not(#ai-image-panel)')) return;
+      event.preventDefault(); event.stopImmediatePropagation(); choose('crop-defer'); return;
+    }
+    if (event.metaKey || event.ctrlKey) return;
     // 12-01 시안 23: 자르기는 E(전에는 ⌥C — ⌥C는 빠른 캡처만). 도구 키는 모두 ⌥ 없이.
     if (event.altKey) return;
     const t = event.target;
