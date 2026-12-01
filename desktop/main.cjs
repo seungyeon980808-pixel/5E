@@ -1773,16 +1773,17 @@ function createWindow() {
               button: cutChooserButton, chooser: cutChooser, selector: '[data-tool="' + tool + '"]', expectedTool: tool,
             });
             const eraseChoice = await chooseCutTool("ERASE");
-            const cutChoice = await chooseCutTool("CUT");
+            // 1.7.3(12-01): 옛 「가르기」(CUT)는 자르기(CROP)의 직선·자유곡선 모양으로 합쳤다. 모양은 상자·직선·자유곡선.
+            const cutChoice = await chooseCutTool("CROP");
             const cutModes = [];
-            for (const mode of ["freehand", "line", "polyline", "rect"]) {
+            for (const mode of ["box", "line", "freehand"]) {
               document.querySelector('#cut-mode-tabs [data-cut-mode="' + mode + '"]')?.click();
               cutModes.push(await waitFor(() =>
                 document.querySelector('#cut-mode-tabs [data-cut-mode="' + mode + '"]')?.getAttribute("aria-selected") === "true"));
             }
             const delayedChoice = await chooseCutTool("DELAYED_CUT");
             const delayedModes = [];
-            for (const mode of ["freehand", "line", "polyline", "rect"]) {
+            for (const mode of ["box", "line", "freehand"]) {
               document.querySelector('#cut-mode-tabs [data-cut-mode="' + mode + '"]')?.click();
               delayedModes.push(await waitFor(() =>
                 document.querySelector('#cut-mode-tabs [data-cut-mode="' + mode + '"]')?.getAttribute("aria-selected") === "true"));
@@ -1812,8 +1813,8 @@ function createWindow() {
             window.dispatchEvent(new KeyboardEvent("keydown", {
               key: "e", code: "KeyE", ...shortcutModifiersForPlatform(shortcutPlatform), bubbles: true,
             }));
-            // 1.7.3 시안 23: ⌘E = 가르기(CUT). 지연 가르기는 묶음 펼침에서 고른다. E = 자르기(CROP).
-            const delayedShortcutWorks = stateModule.state.get().activeTool === "CUT";
+            // 1.7.3(12-01): ⌘E = 지연 자르기(DELAYED_CUT). E = 자르기(CROP).
+            const delayedShortcutWorks = stateModule.state.get().activeTool === "DELAYED_CUT";
             document.querySelector('[data-tool="V"]')?.click();
             const chooserClosesOnOtherTool = await waitFor(() => !isActuallyVisible(cutChooser) &&
               stateModule.state.get().activeTool === "V" &&
