@@ -771,16 +771,21 @@ async function cropToClipboard(page, library, count) {
   const stage = await library.locator('[data-unilib-crop-stage]').boundingBox();
   const visible = { left: Math.max(image.x, stage.x + 3), top: Math.max(image.y, stage.y + 3),
     right: Math.min(image.x + image.width, stage.x + stage.width - 3), bottom: Math.min(image.y + image.height, stage.y + stage.height - 3) };
-  for (let index = 0; index < count; index++) {
+  // 12-01 시안 23(자르기 통일): 「추가」·「모음」·「클립보드에 넣기」 줄이 없어졌다 — 영역을 끌고 막대의 「복사」를 누르면 그 영역 하나가 바로
+  // 5E 클립보드에 들어간다(창은 열린 채 영역만 지움). 클립보드는 나중에 넣은 것이 앞이므로 위쪽 영역이 앞에 오게 아래 영역부터 넣는다.
+  for (let index = count - 1; index >= 0; index--) {
     const x = visible.left + (visible.right - visible.left) * .12;
     const y = visible.top + (visible.bottom - visible.top) * (.08 + index * .28);
     await page.mouse.move(x, y); await page.mouse.down();
     await page.mouse.move(x + (visible.right - visible.left) * .65, y + (visible.bottom - visible.top) * .2, { steps: 6 });
     await page.mouse.up();
-    await library.locator('[data-unilib-crop-save]').click();
+    const had = (await clipItems(page)).length;
+    await library.locator('[data-unilib-crop] .crop-region.has-region .crop-region-bar:not([hidden]) [data-crop-action="copy"]').click();
+    for (let i = 0; i < 50 && (await clipItems(page)).length <= had; i++) await page.waitForTimeout(100);
+    await library.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({ state: 'attached' });
   }
-  await library.locator('[data-unilib-crop-drawer]:not([disabled])').click();
-  await library.locator('[data-unilib-crop-selection]').filter({hasText:'넣었습니다'}).waitFor();/* 12-01: 클립보드에 넣어도 자르기 창은 열어 둔다 — 확인한 뒤 ✕로 닫는다 */if(!await library.locator('[data-unilib-crop]').isVisible())throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');await library.locator('[data-unilib-crop-cancel]').click();await library.locator('[data-unilib-crop]').waitFor({state:'hidden'});
+  if (!await library.locator('[data-unilib-crop]').isVisible()) throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');
+  await library.locator('[data-unilib-crop-cancel]').click(); await library.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
 }
 // 5E 클립보드 항목(최근 것이 앞). 앱이 쓰는 같은 모듈 주소로 읽는다.
 const clipItems = page => page.evaluate(async version => (await import('/js/drawer.js' + version)).clipList()
@@ -826,7 +831,8 @@ scenarios.QA1 = async ctx => {
       await ctx.check('two distinct ordered PNG crops reach the 5E clipboard from the library', () => {
         assert.equal(clipped.length, 2); assert.notEqual(clipped[0].src, clipped[1].src);
         for (const item of clipped) { assert.match(item.src, /^data:image\/png;base64,/); assert.equal(item.source, '라이브러리'); }
-        assert.match(clipped[0].name, / 1$/); assert.match(clipped[1].name, / 2$/);
+        // 12-01 시안 23: 영역마다 막대 「복사」로 하나씩 넣으므로 이름에 「 1」「 2」 번호가 붙지 않는다(자료 이름 그대로).
+        assert.ok(clipped[0].name && clipped[0].name === clipped[1].name);
       });
       for (let i = 0; i < clipped.length; i++) {
         const file = path.join(ctx.directory, `login-${variant}-crop-${i}.png`);
@@ -1921,8 +1927,11 @@ async function pdfRetry(ctx, page, controls) {
   const width = await image.evaluate(img => img.naturalWidth), b = await library.locator('[data-unilib-crop-canvas]').boundingBox(), s = await library.locator('[data-unilib-crop-stage]').boundingBox();
   const left = Math.max(b.x, s.x), top = Math.max(b.y, s.y), w = Math.min(b.x + b.width, s.x + s.width) - left, h = Math.min(b.y + b.height, s.y + s.height) - top;
   assert.ok(w > 80 && h > 80); await page.mouse.move(left + w * .2, top + h * .2); await page.mouse.down(); await page.mouse.move(left + w * .6, top + h * .6, { steps: 6 }); await page.mouse.up();
-  await library.locator('[data-unilib-crop-save]:not([disabled])').click(); await library.locator('.unilib-crop-collection-thumb').first().waitFor();
-  const crop = await library.locator('.unilib-crop-collection-thumb').first().getAttribute('src');
+  // 12-01 시안 23: 「모음」이 없어졌다 — 영역 막대 「복사」로 원본 PDF에서 뜬 그림이 5E 클립보드 앞에 들어간다.
+  const clipsBefore = (await clipItems(page)).length;
+  await library.locator('[data-unilib-crop] .crop-region.has-region .crop-region-bar:not([hidden]) [data-crop-action="copy"]').click();
+  for (let i = 0; i < 100 && (await clipItems(page)).length <= clipsBefore; i++) await page.waitForTimeout(100);
+  const crop = (await clipItems(page))[0].src;
   await ctx.check('saved crop comes from original-resolution PDF bytes', () => { const decoded = decodePng(pngBytes(crop)); assert.ok(decoded.width > 100 && decoded.height > 100); assert.ok(width >= 600); });
   const file = path.join(ctx.directory, 'QA7-retried-original-crop.png'); fs.writeFileSync(file, pngBytes(crop)); ctx.file(file, 'actual-original-PDF-crop');
   await ctx.check('failed/retried PDF runtime preserves cross-feature drawing and rich draft', async () => assert.deepEqual(await fullState(page), snapshot));
@@ -2969,28 +2978,27 @@ async function latePdf(ctx){
     for(let i=0;i<3;i++)await ui.locator('[data-unilib-crop-zoom-in]').click();
     const stage=ui.locator('[data-unilib-crop-stage]');await stage.evaluate(n=>{n.scrollTop=42;n.scrollLeft=23;n.dispatchEvent(new Event('scroll'));});
     const box=await stage.boundingBox();await page.mouse.move(box.x+box.width*.25,box.y+box.height*.25);await page.mouse.down();await page.mouse.move(box.x+box.width*.62,box.y+box.height*.62,{steps:4});await page.mouse.up();
-    await arm(page,'current-crop-exact',()=>!document.querySelector('[data-unilib-crop-save]').disabled);await arrived(page,'current-crop-exact');
-    const readerState=()=>page.evaluate(()=>{const ui=document.querySelector('.unified-library-overlay'),stage=ui.querySelector('[data-unilib-crop-stage]'),image=ui.querySelector('[data-unilib-crop-image]'),box=ui.querySelector('[data-unilib-crop-box]');return{query:ui.querySelector('[data-unilib-query]').value,selected:ui.querySelector('[data-result-id][aria-selected=true]')?.dataset.resultId,zoom:ui.querySelector('[data-unilib-crop-zoom]').textContent,scroll:[stage.scrollLeft,stage.scrollTop],region:box.getAttribute('style'),image:image.src,size:[image.naturalWidth,image.naturalHeight],page:ui.querySelector('[data-unilib-crop]').dataset.pdfPage};});
+    await arm(page,'current-crop-exact',()=>document.querySelector('[data-unilib-crop] .crop-region')?.classList.contains('has-region'));await arrived(page,'current-crop-exact');
+    const readerState=()=>page.evaluate(()=>{const ui=document.querySelector('.unified-library-overlay'),stage=ui.querySelector('[data-unilib-crop-stage]'),image=ui.querySelector('[data-unilib-crop-image]'),box=ui.querySelector('[data-unilib-crop] .crop-region-outline');return{query:ui.querySelector('[data-unilib-query]').value,selected:ui.querySelector('[data-result-id][aria-selected=true]')?.dataset.resultId,zoom:ui.querySelector('[data-unilib-crop-zoom]').textContent,scroll:[stage.scrollLeft,stage.scrollTop],region:box.getAttribute('d'),image:image.src,size:[image.naturalWidth,image.naturalHeight],page:ui.querySelector('[data-unilib-crop]').dataset.pdfPage};});
     const before=await readerState();await arm(page,'old-pdf-resolver-settled',()=>__cross.pdfCompletionGate?.receipt?.settled===true);
     await ctx.act('release actual earlier PDF resolver delivery after current document crop/zoom/scroll',()=>page.evaluate(()=>__cross.pdfCompletionGate.release()),page);await arrived(page,'old-pdf-resolver-settled');await frames(page);
     await ctx.check('actual original stale-result guard rejects the released prior PDF result',async()=>{
       assert.equal(await page.evaluate(()=>__cross.pdfCompletionGate.receipt.currentAfterHold),false);
     });
     await ctx.check('late previous PDF completion preserves query, selected source, original pixels, zoom, crop region and scroll',async()=>{assert.deepEqual(await readerState(),before);assert.equal(before.query,'CROSS PDF');assert.equal(before.selected,bId);assert.notEqual(before.zoom,'100%');assert.ok(before.scroll[0]>0&&before.scroll[1]>0);assert.ok(before.region);assert.deepEqual(await fullState(page),drawing);});
-    await ui.locator('[data-unilib-crop-save]:not([disabled])').click();const thumb=ui.locator('.unilib-crop-collection-thumb').first();await thumb.waitFor();const data=await thumb.getAttribute('src'),crop=pngBytes(data),file=path.join(ctx.directory,'QA7-distinct-B-original-crop.png');fs.writeFileSync(file,crop);ctx.file(file,'actual current original PDF crop');
-    await ctx.check('new current PDF crop has original-resolution visible colored geometry, not old monochrome PDF',()=>{const png=decodePng(crop);assert.ok(png.width>100&&png.height>100);let blue=0;for(let i=0;i<png.data.length;i+=4)if(png.data[i+2]>png.data[i]+60&&png.data[i+2]>png.data[i+1]+60)blue++;assert.ok(blue>100,'Actual B crop must contain deliberate blue rectangle');});
     const requestCount=await page.evaluate(()=>__task2.sends.length);
-    const savedCrop=ui.locator('[data-unilib-crop-collection] [data-unilib-graph-crop]');
-    assert.equal(await savedCrop.count(),1,'Exactly the current B original crop is available');
-    // 1.7.3(786814d3·88b67b99): 작업대가 없어져 자른 그림은 「클립보드에 넣기」로 5E 클립보드에 들어가고, 클립보드 크게 보기
-    // 오른쪽 「AI 이미지」 칸에서 AI 작업이 된다. 클립보드 항목이 문서 출처(origin, drawer.js clipAdd)를 품어 AI 첨부의 문서 출처
-    // (documentId·pageNumber)도 이 길로 이어진다(12-01 사용자 결정). 현재 B 원본 자르기의 바이트가 그대로 이어지는지
-    // (위 파란 사각 확인과 같은 PNG)와 「라이브러리」에서 왔다는 클립보드 표시도 본다.
-    await ctx.act('select actual saved B crop and put it into the 5E clipboard',async()=>{
-      await savedCrop.click();assert.ok((await savedCrop.getAttribute('class')).split(/\s+/).includes('is-selected'));
-      await ui.locator('[data-unilib-crop-drawer]:not([disabled])').click();
-      await ui.locator('[data-unilib-crop-selection]').filter({hasText:'넣었습니다'}).waitFor();/* 12-01: 클립보드에 넣어도 자르기 창은 열어 둔다 — 확인한 뒤 ✕로 닫는다 */if(!await ui.locator('[data-unilib-crop]').isVisible())throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');await ui.locator('[data-unilib-crop-cancel]').click();await ui.locator('[data-unilib-crop]').waitFor({state:'hidden'});
+    // 12-01 시안 23(자르기 통일): 「모음」·「클립보드에 넣기」 줄이 없어졌다 — 영역 막대의 「복사」가 지금 B 원본 영역 하나를 바로 5E 클립보드에 넣는다.
+    // 클립보드 항목이 문서 출처(origin, drawer.js clipAdd)를 품어 AI 첨부의 문서 출처(documentId·pageNumber)도 이 길로 이어진다(12-01 사용자 결정).
+    let data,crop;
+    await ctx.act('copy the current B region from the region bar into the 5E clipboard',async()=>{
+      const had=(await clipItems(page)).length;
+      await ui.locator('[data-unilib-crop] .crop-region.has-region .crop-region-bar:not([hidden]) [data-crop-action="copy"]').click();
+      for(let i=0;i<100&&(await clipItems(page)).length<=had;i++)await page.waitForTimeout(100);
+      await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({state:'attached'});
+      if(!await ui.locator('[data-unilib-crop]').isVisible())throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');await ui.locator('[data-unilib-crop-cancel]').click();await ui.locator('[data-unilib-crop]').waitFor({state:'hidden'});
+      data=(await clipItems(page))[0].src;crop=pngBytes(data);const file=path.join(ctx.directory,'QA7-distinct-B-original-crop.png');fs.writeFileSync(file,crop);ctx.file(file,'actual current original PDF crop');
     },page);
+    await ctx.check('new current PDF crop has original-resolution visible colored geometry, not old monochrome PDF',()=>{const png=decodePng(crop);assert.ok(png.width>100&&png.height>100);let blue=0;for(let i=0;i<png.data.length;i+=4)if(png.data[i+2]>png.data[i]+60&&png.data[i+2]>png.data[i+1]+60)blue++;assert.ok(blue>100,'Actual B crop must contain deliberate blue rectangle');});
     await ctx.check('real clipboard commit retains exact saved B crop without generation',async()=>{
       const front=(await clipItems(page))[0];assert.equal(front.src,data);assert.equal(front.source,'라이브러리');
       assert.equal(front.origin.sourceKind,'unified-library');assert.equal(front.origin.source.documentId,documentIds[1]);assert.equal(front.origin.source.pageNumber,1);assert.ok(Array.isArray(front.origin.source.rect));
