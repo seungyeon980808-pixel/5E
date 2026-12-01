@@ -5,6 +5,7 @@ import { runDocumentAction } from './rhwp-exam-shortcuts.js?v=1.7.0-four-session
 import { applyTableAlignment, applyHangingIndent } from './rhwp-exam-table-controls.js?v=1.7.0-four-session-integration';
 import { releaseIndent, fitCellPicture, centerPicturesInCells, picturesToGrid, fitTableToColumn, renumberQuestions, relayoutChoices, checkLayout, questionBlocks, moveQuestion, splitQuestions, duplicateQuestion, deleteQuestion, fitWideObjects, keepQuestionsWhole, allQuestionBlocks, fillColumns, CHOICE_COMBOS, insertChoiceCombo, questionRegion, moveQuestionTo } from './rhwp-exam-layout-tools.js?v=1.7.0-four-session-integration';
 import { showConfirm } from './ui-dialogs.js?v=1.7.0-four-session-integration';
+import { safeSvg } from '../assets/exampool/sheet/svg-safe.js?v=1.7.0-four-session-integration';
 import { installExamMarks, marksButtonHtml, marksEnabled, setMarksEnabled } from './rhwp-exam-marks.js?v=1.7.0-four-session-integration';
 // ExamPool 조판 엔진은 무거워서(exam-build·native-hwpx) 「ExamPool 시험지 열기」를 누를 때만 불러온다.
 const examPoolOpen = () => import('./rhwp-exam-exampool-open.js?v=1.7.0-four-session-integration');
@@ -21,7 +22,8 @@ async function printNativePages(bridge, ctx, pdf) {
 async function printNativePagesNow(bridge, ctx, pdf) {
   const w = bridge.wasm, d = w.borrowDocumentHandle(), count = d.pageCount();
   if (!count) { ctx.message('인쇄할 쪽이 없습니다.'); return; }
-  const svgOf = i => typeof w.withPortableMetrics === 'function' ? w.withPortableMetrics(() => d.renderPageSvg(i)) : d.renderPageSvg(i);
+  // 1.7.3 보안 점검: 5E_exam과 같이 엔진 SVG를 문서에 쓰기 전에 소독한다(링크는 http(s)만, on*·script·foreignObject 제거).
+  const svgOf = i => safeSvg(typeof w.withPortableMetrics === 'function' ? w.withPortableMetrics(() => d.renderPageSvg(i)) : d.renderPageSvg(i));
   const page = JSON.parse(d.getPageDef(0)), mm = v => v / 7200 * 25.4, wmm = mm(page.width), hmm = mm(page.height);
   // 11-06: 쪽마다 SVG 안 이름(body-clip·cell-clip 등)을 다르게 — 같은 문서의 쪽끼리도 이름이 겹쳐 다른 쪽의 잘라내기를 쓸 수 있었다.
   const unique = (svg, pre) => svg.replace(/\bid="([^"]+)"/g, (m, id) => `id="${pre}${id}"`).replace(/url\(#([^)]+)\)/g, (m, id) => `url(#${pre}${id})`).replace(/(xlink:href|href)="#([^"]+)"/g, (m, attr, id) => `${attr}="#${pre}${id}"`);
