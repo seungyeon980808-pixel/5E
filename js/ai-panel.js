@@ -8970,13 +8970,17 @@ ${chatText}` : ''}`;
     if (window.fiveEClipboard?.pick) { void pickFromClipboard(); return; }
     setStatus('클립보드에 그림이 없습니다. 그림을 복사한 뒤 다시 누르세요.', 'warn');
   };
+  // 1.7.3: 라이브러리에서 자른 그림은 클립보드 항목에 출처(origin: sourceKind·source)를 담아 둔다 — AI 창 안에서 클립보드로 넣을 때도
+  // 그 출처를 넘겨 기출/교과서 판별·PDF 글자 후보가 예전 작업대처럼 이어지게(drawer.js clipAiReference와 같은 모양).
+  const clipReferenceFor = item => { const origin = item?.origin && typeof item.origin === 'object' ? item.origin : null;
+    return { data: item.src, name: item.name || '클립보드 그림', sourceKind: typeof origin?.sourceKind === 'string' && origin.sourceKind ? origin.sourceKind : 'clipboard', ...(origin?.source && typeof origin.source === 'object' ? { source: origin.source } : {}) }; };
   const pickFromClipboard = async () => {
     if (disposed || busy || preflightRun || panel.dataset.aiSharingMode === 'view') return;
     const clip = window.fiveEClipboard;
     if (!clip?.pick) { void pasteClipboardImage(); return; }
     const picked = await clip.pick({ kinds: ['img', 'graph', 'obj'], multiple: true, label: 'AI 작업에 넣기' });
     if (!picked?.length || disposed) return;
-    addReferencesAsTasks(picked.map(item => ({ data: item.src, name: item.name || '클립보드 그림', sourceKind: 'clipboard' })));
+    addReferencesAsTasks(picked.map(item => clipReferenceFor(item)));
     setStatus(`클립보드에서 ${picked.length}개를 원본으로 가져왔습니다.`, 'ok');
   };
   const pasteClipboardImage = async (event = null) => {
@@ -9031,7 +9035,7 @@ ${chatText}` : ''}`;
   window.fiveEAiAddSource = item => {
     if (disposed || busy || preflightRun || panel.dataset.aiSharingMode === 'view') throw new Error('AI 작업이 끝난 뒤 다시 넣으세요.');
     if (!item?.src) throw new Error('넣을 그림이 없습니다.');
-    addReferencesAsTasks([{ data: item.src, name: item.name || '클립보드 그림', sourceKind: 'clipboard' }]);
+    addReferencesAsTasks([clipReferenceFor(item)]);
     setStatus('클립보드 그림을 원본으로 가져왔습니다.', 'ok');
   };
   panel.addEventListener("dragover", (event) => {
