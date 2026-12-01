@@ -754,6 +754,7 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
         if (!row) {
           row = source.cloneNode(true);
           row.dataset.aiWorkspaceLink = entry.scope || 'legacy';
+          row.aiThumbnailKey = source.aiThumbnailKey;
         }
         retained.add(row);
         const select = row.querySelector('.ai-task-tab-select');
@@ -762,10 +763,16 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
         // first render, including replacements and restored workspaces.
         const thumbnail = row.querySelector('.ai-task-tab-thumb-frame');
         const sourceThumbnail = source.querySelector('.ai-task-tab-thumb-frame');
-        if (thumbnail?.outerHTML !== sourceThumbnail?.outerHTML) {
+        // 12-01: 줄마다 outerHTML(썸네일 그림 주소 수 MB)을 두 번 만들어 견줬다. 작업 창이 줄에 적어 둔 썸네일 열쇠
+        // (원본 그림 문자열 — 같은 문자열이면 바로 같다고 나온다)로 견주고, 열쇠가 없는 줄만 예전처럼 견준다.
+        const sameThumbnail = row.aiThumbnailKey !== undefined && source.aiThumbnailKey !== undefined
+          ? row.aiThumbnailKey === source.aiThumbnailKey && Boolean(thumbnail) === Boolean(sourceThumbnail)
+          : thumbnail?.outerHTML === sourceThumbnail?.outerHTML;
+        if (!sameThumbnail) {
           if (thumbnail && sourceThumbnail) thumbnail.replaceWith(sourceThumbnail.cloneNode(true));
           else if (sourceThumbnail) select?.prepend(sourceThumbnail.cloneNode(true));
           else thumbnail?.remove();
+          row.aiThumbnailKey = source.aiThumbnailKey;
         }
         const selected = entry === active && entry.controller?.activeTask() === taskId;
         row.classList.toggle('is-on', selected);

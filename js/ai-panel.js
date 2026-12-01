@@ -4275,6 +4275,8 @@ ${chatText}` : ''}`;
         captureActiveTaskTab();
         restoreTaskTab(tab.id);
       };
+      // 작업 목록(js/ai-task-workspaces.js renderNavigation)이 썸네일이 바뀌었는지 이 열쇠로 견준다(outerHTML 대신).
+      button.aiThumbnailKey = source?.data || '';
       taskRows.set(tab.id, { values, row: button });
       rows.push(button);
     }
