@@ -120,16 +120,22 @@ async function cropReferences(page, library, count = 1) {
   const stage = await library.locator('[data-unilib-crop-stage]').boundingBox();
   const visible = { left: Math.max(image.x, stage.x + 3), top: Math.max(image.y, stage.y + 3),
     right: Math.min(image.x + image.width, stage.x + stage.width - 3), bottom: Math.min(image.y + image.height, stage.y + stage.height - 3) };
-  for (let index = 0; index < count; index++) {
+  // 12-01 시안 23(자르기 통일): 「모음」이 없어졌다 — 영역을 끌고 막대의 「복사」를 누르면 그 영역 하나가 바로 클립보드에 들어간다(창은 열린 채).
+  // 클립보드는 나중에 넣은 것이 앞이므로, 위쪽 영역이 앞에 오게 아래 영역부터 넣는다.
+  for (let index = count - 1; index >= 0; index--) {
     const x = visible.left + (visible.right - visible.left) * .12;
     const y = visible.top + (visible.bottom - visible.top) * (.08 + index * .28);
     await page.mouse.move(x, y); await page.mouse.down();
     await page.mouse.move(x + (visible.right - visible.left) * .65, y + (visible.bottom - visible.top) * .2, { steps: 6 });
     await page.mouse.up();
-    await library.locator('[data-unilib-crop-save]').click();
+    const had = (await clipItems(page)).length;
+    await library.locator('[data-unilib-crop] .crop-region-btn[data-crop-action="copy"]').click();
+    for (let i = 0; i < 50 && (await clipItems(page)).length <= had; i++) await page.waitForTimeout(100);
+    await library.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({ state: 'attached' });
   }
-  await library.locator('[data-unilib-crop-drawer]:not([disabled])').click();
-  await library.locator('[data-unilib-crop-selection]').filter({hasText:'넣었습니다'}).waitFor();/* 12-01: 클립보드에 넣어도 자르기 창은 열어 둔다 — 확인한 뒤 ✕로 닫는다 */if(!await library.locator('[data-unilib-crop]').isVisible())throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');await library.locator('[data-unilib-crop-cancel]').click();await library.locator('[data-unilib-crop]').waitFor({state:'hidden'});
+  if(!await library.locator('[data-unilib-crop]').isVisible())throw new Error('클립보드에 넣은 뒤 자르기 창이 닫혔습니다');
+  await library.locator('[data-unilib-crop-cancel]').click();
+  await library.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
   let items = await clipItems(page);
   for (let i = 0; i < 50 && items.length < before + count; i++) { await page.waitForTimeout(100); items = await clipItems(page); }
   assert.equal(items.length, before + count, 'every crop reaches the 5E clipboard');
