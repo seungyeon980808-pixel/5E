@@ -1275,7 +1275,7 @@ function fixture() {
     acknowledgeVisibleResult: noop, syncResultEntry: noop,
     candidateUsesAutomaticSeparation: () => false, startAutomaticSeparation: unsupported('automatic separation'),
     desktop: { setAiTaskShortcutActive: value => lifecycleEvents.push('shortcut:' + value) },
-    refresh: () => Promise.resolve(), sourceToDataUrl: unsupported('incoming references'),
+    refresh: () => Promise.resolve(), refreshOnReveal: noop, sourceToDataUrl: unsupported('incoming references'),
     addReferencesAsTasks: unsupported('incoming task creation'), addLog: unsupported('incoming failure'),
     setStatus: unsupported('generic status'), input: { value: '', focus: noop }, submit: unsupported('generation'),
     closeComparison: () => lifecycleEvents.push('close-comparison'), closeCapture: null,
