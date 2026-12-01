@@ -1,0 +1,33 @@
+/* 1.7.3 시안 23 · 공통 자르기 영역(js/crop-region.js) — 5E_image·AI 결과 편집·라이브러리가 같은 모양. */
+.crop-region { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+.crop-region[hidden] { display: none; }
+.crop-region-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.crop-region-dim { fill: rgb(10 14 20 / .45); }
+.crop-region-outline { fill: none; stroke: #4f8ef7; stroke-width: 1.5; }
+.crop-region-handles[hidden] { display: none; }
+.crop-region-handle { position: absolute; width: 9px; height: 9px; margin: -5px 0 0 -5px; background: #fff; border: 1.5px solid #4f8ef7; border-radius: 2px; pointer-events: auto; box-sizing: border-box; }
+.crop-region-handle[data-crop-handle="nw"], .crop-region-handle[data-crop-handle="se"] { cursor: nwse-resize; }
+.crop-region-handle[data-crop-handle="ne"], .crop-region-handle[data-crop-handle="sw"] { cursor: nesw-resize; }
+.crop-region-handle[data-crop-handle="n"], .crop-region-handle[data-crop-handle="s"] { cursor: ns-resize; }
+.crop-region-handle[data-crop-handle="e"], .crop-region-handle[data-crop-handle="w"] { cursor: ew-resize; }
+.crop-region-size { position: absolute; transform: translateY(calc(-100% - 6px)); font: 600 11px/1 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #fff; background: #4f8ef7; border-radius: 3px; padding: 4px 6px; white-space: nowrap; pointer-events: none; }
+.crop-region-size[hidden] { display: none; }
+.crop-region-bar { position: absolute; display: flex; align-items: center; gap: 3px; background: #1b2330; border: 1px solid #334052; border-radius: 8px; padding: 4px; box-shadow: 0 6px 18px rgb(0 0 0 / .35); pointer-events: auto; white-space: nowrap; z-index: 2; }
+.crop-region-bar[hidden] { display: none; }
+.crop-region-btn, .crop-region-mag, .crop-region-modes button { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border: 0; border-radius: 5px; background: transparent; color: #e8eef6 !important; font: 500 12px/1 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important; cursor: pointer; }
+.crop-region-btn:hover, .crop-region-mag:hover, .crop-region-modes button:hover { background: #26324a; }
+.crop-region-btn.is-primary { background: #2f4a6e; }
+.crop-region-btn.is-primary:hover { background: #36557e; }
+.crop-region-btn.is-cancel { color: #f2b8b5 !important; }
+.crop-region-btn kbd { font: 600 10.5px/1 -apple-system, sans-serif; color: #9fb3cc; border: 0; background: none; padding: 0; margin-left: 1px; }
+.crop-region-sep { width: 1px; height: 18px; background: #334052; margin: 0 2px; }
+.crop-region-modes { display: inline-flex; gap: 2px; }
+.crop-region-modes button[aria-pressed="true"] { background: #2f4a6e; color: #fff !important; }
+.crop-region-mag { padding: 0 7px; }
+.crop-region-mag[aria-pressed="true"] { background: #2f4a6e; }
+:root[data-theme="light"] .crop-region-bar { background: #fff; border-color: #c9d3e1; box-shadow: 0 6px 18px rgb(20 30 50 / .18); }
+:root[data-theme="light"] :is(.crop-region-btn, .crop-region-mag, .crop-region-modes button) { color: #1d2b40 !important; }
+:root[data-theme="light"] :is(.crop-region-btn, .crop-region-mag, .crop-region-modes button):hover { background: #eef2f8; }
+:root[data-theme="light"] :is(.crop-region-btn.is-primary, .crop-region-modes button[aria-pressed="true"], .crop-region-mag[aria-pressed="true"]) { background: #dbe6f6; color: #12325c !important; }
+:root[data-theme="light"] .crop-region-btn.is-cancel { color: #a3302c !important; }
+:root[data-theme="light"] .crop-region-btn kbd { color: #5b6b82; }
