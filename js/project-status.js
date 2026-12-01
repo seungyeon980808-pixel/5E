@@ -74,11 +74,38 @@ export function initProjectStatus(state, serialize) {
     },
   };
   controllers.set(state, controller);
-  let pending = false;
+  // 표시를 고칠 때마다 문서 지문(전체 직렬화)을 계산하므로 변경마다 하지 않는다.
+  //  - 한 번 고쳤을 때: 200ms 뒤 한 번(예전과 같은 빠르기).
+  //  - 끌기처럼 변경이 이어질 때: 그 뒤로는 변경이 QUIET_MS 동안 멈췄을 때 한 번만.
+  //    (예전에는 변경이 이어지는 내내 200ms마다 지문을 다시 계산했다.)
+  // 저장 여부를 묻는 곳(text·isFileDirty·hasUnsavedWork)은 부를 때 바로 계산하므로 늘 정확하다.
+  const LEAD_MS = 200;
+  const QUIET_MS = 1000;
+  let phase = 'idle';
+  let timer = null;
+  let changedSinceRender = false;
+  const settle = () => {
+    timer = null;
+    phase = 'idle';
+    if (!changedSinceRender) return;
+    changedSinceRender = false;
+    render();
+  };
   state.subscribe(() => {
-    if (!label || pending) return;
-    pending = true;
-    setTimeout(() => { pending = false; render(); }, 200);
+    if (!label || phase === 'lead') return;
+    if (phase === 'idle') {
+      phase = 'lead';
+      timer = setTimeout(() => {
+        phase = 'quiet';
+        changedSinceRender = false;
+        timer = setTimeout(settle, QUIET_MS);
+        render();
+      }, LEAD_MS);
+      return;
+    }
+    changedSinceRender = true;
+    clearTimeout(timer);
+    timer = setTimeout(settle, QUIET_MS);
   });
   render();
   return controller;
