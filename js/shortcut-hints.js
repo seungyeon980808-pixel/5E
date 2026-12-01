@@ -38,6 +38,9 @@ const SCOPE = '#tool-list .tool-btn[title], .app-shell-header button[title], .im
 function decorate(doc) {
   for (const button of doc.querySelectorAll(SCOPE)) {
     if (button.querySelector('.ui-kbd-hint')) continue;
+    // 12-01(사용자 「이미 키가 보이는 것은 강조만 — 일괄로 또 넣으면 안 된다」): 메뉴 줄처럼 키를 이미 글로 보여 주는 단추에는
+    // 표를 덧붙이지 않고, 키 보이기를 켰을 때 그 글만 밝게 한다.
+    if (button.querySelector('kbd, .file-menu-key, .menu-key') || button.matches('.file-menu-item')) { button.classList.add('ui-kbd-shown'); continue; }
     // 묶음 도구는 처음 그린 뒤 title이 바뀐다 — title이 같으면 그대로, 바뀌었으면 다시 붙인다.
     if (button.dataset.kbdFor === button.title) continue;
     button.dataset.kbdFor = button.title;

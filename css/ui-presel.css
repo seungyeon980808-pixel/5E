@@ -102,3 +102,7 @@
 /* 아래 줄 네 기능·「클립보드」 줄: 글자가 있는 단추라 키 표를 이름 옆에 붙인다(덮지 않게). */
 :is(.image-workflow-hub button, #clipboard-open) > .ui-kbd-auto { position: static; margin-left: 6px; align-self: center; }
 :root[data-show-shortcuts] :is(.image-workflow-hub button, #clipboard-open) > .ui-kbd-auto { display: inline-block; }
+
+/* 12-01: 키를 이미 글로 보여 주는 단추(메뉴 줄)는 표를 덧붙이지 않고, 키 보이기를 켰을 때 그 키 글만 밝게 강조한다. */
+:root[data-show-shortcuts] .ui-kbd-shown kbd { color: #c9d6e8 !important; background: rgb(31 42 58 / .96); border: 1px solid #3d5a80; border-radius: 3px; padding: 1px 4px !important; }
+:root[data-theme="light"][data-show-shortcuts] .ui-kbd-shown kbd { color: #1d2b40 !important; background: #eef2f8; border-color: #8fa6c6; }
