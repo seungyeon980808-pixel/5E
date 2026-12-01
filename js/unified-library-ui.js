@@ -1142,6 +1142,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   const previewCache = new Map();
   const thumbnailCache = createBoundedPageCache(64);
   const continuousPageCache = createBoundedPageCache();
+  // 12-01: 연속 PDF 보기에서 아직 만드는 중인 쪽 — 그 쪽을 기다리는 칸이 모두 화면 창에서 빠지면 렌더를 취소한다.
+  const continuousLoads = new Map();// cacheKey → { controller, pending, waiters }
   let results = [];
   let selectedId = null;
   const acceptedAssets = new Map();
@@ -2805,12 +2807,34 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   async function loadContinuousPage(session, result, pageNumber, frame) {
     const pageLoading = createLibraryPreviewLoading(frame, null);
     session.loading.set(frame, pageLoading);
+    let cancelWaiting = null;
     const cacheKey = `${result.provenance?.documentId || result.id}:${result.revision || ""}:${pageNumber}`;
     try {
       let pending = continuousPageCache.get(cacheKey);
+      let load = pending ? continuousLoads.get(cacheKey) : null;
+      if (load && load.pending !== pending) load = null;
       if (!pending) {
-        pending = Promise.resolve().then(() => result.loadPreview(pageNumber, { original: true, continuous: true }));
+        const controller = new AbortController();
+        pending = Promise.resolve().then(() => result.loadPreview(pageNumber, { original: true, continuous: true, signal: controller.signal }));
         continuousPageCache.set(cacheKey, pending);
+        const own = load = { controller, pending, waiters: 0 };
+        continuousLoads.set(cacheKey, own);
+        const settled = () => { if (continuousLoads.get(cacheKey) === own) continuousLoads.delete(cacheKey); };
+        pending.then(settled, settled);
+      }
+      if (load) {
+        // 빠르게 넘기면 지나친 쪽의 렌더가 줄줄이 끝까지 돌았다 — 이 칸이 창에서 빠질 때(paintContinuousWindow) 부른다.
+        // 같은 쪽을 다른 칸이 아직 기다리면 취소하지 않는다. 취소한 약속은 캐시에서 빼 다시 오면 새로 만든다.
+        const waiting = load; let released = false;
+        waiting.waiters += 1;
+        cancelWaiting = () => {
+          if (released) return; released = true;
+          if (continuousLoads.get(cacheKey) !== waiting || (waiting.waiters -= 1) > 0) return;
+          continuousLoads.delete(cacheKey);
+          if (continuousPageCache.has(cacheKey) && continuousPageCache.get(cacheKey) === waiting.pending) continuousPageCache.delete(cacheKey);
+          waiting.controller.abort(new DOMException("쪽이 화면에서 벗어났습니다.", "AbortError"));
+        };
+        session.cancel.set(frame, cancelWaiting);
       }
       const materialized = await pending;
       if (continuousView !== session || !frame.isConnected) return;
@@ -2845,6 +2869,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     } finally {
       pageLoading.dispose();
       if (session.loading.get(frame) === pageLoading) session.loading.delete(frame);
+      if (cancelWaiting && session.cancel.get(frame) === cancelWaiting) session.cancel.delete(frame);
     }
   }
 
@@ -2865,6 +2890,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       if (!activePages.has(pageNumber)) {
         const frame = page.querySelector('.unilib-pdf-page-frame');
         session.loading.get(frame)?.dispose(); session.loading.delete(frame);
+        session.cancel.get(frame)?.(); session.cancel.delete(frame);
         page.remove();
         session.pages.delete(pageNumber);
       }
@@ -2900,7 +2926,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     const after = document.createElement("div");
     after.className = "unilib-pdf-spacer";
     content.append(before, after);
-    const session = { resultId: result.id, pageCount, visiblePage: initialPage, start: 0, end: 0, pageExtent: 0, content, before, after, pages: new Map(), loading: new Map() };
+    const session = { resultId: result.id, pageCount, visiblePage: initialPage, start: 0, end: 0, pageExtent: 0, content, before, after, pages: new Map(), loading: new Map(), cancel: new Map() };
     continuousView = session;
     stage.classList.add("is-continuous-pdf");
     stage.setAttribute("aria-label", `${result.title} 전체 PDF ${pageCount}쪽`);

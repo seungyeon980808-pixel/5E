@@ -1427,7 +1427,8 @@ export function createPdfLibraryUi({ state, host, loadRuntime, searchDocuments, 
       }, {
         priority: options.preview ? 2 : options.thumbnail ? 0 : 1,
         key: replaceablePreview ? "materialize-preview" : null,
-        signal: previewController?.signal,
+        // 12-01: 부른 쪽이 준 취소 신호(연속 PDF 보기에서 창을 벗어난 쪽)도 듣는다 — 대기 중이면 줄에서 빼고, 그리는 중이면 멈춘다.
+        signal: previewController?.signal ?? (options.signal instanceof AbortSignal ? options.signal : undefined),
       });
       const dataUrl = await pngDataUrl(rendered.bytes, previewController?.signal);
       if (previewController && materializePreviewAbort !== previewController) {
