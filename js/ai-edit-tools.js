@@ -1,13 +1,14 @@
 // 11-26 시안 v6 「직접 편집」 도구 격자. 1.7.3(11-29 시안 3장): 위 줄 그림·도형(선택·지우개·자르기·길이 표시),
 // 아래 줄 글자(텍스트·지시선 라벨·좌우 정렬·상하 정렬). 단추의 단축키 글자는 평소 숨기고 ⌘를 누르고 있을 때만 보인다(ui-kbd-hint).
-// 도구마다 기존 편집기(라벨 편집기·지우개·자르기)를 켜고 끈다. 단축키 V·T·⇧T·⌥C·⇧E(정렬 W·H는 라벨 편집기가 받는다).
+// 도구마다 기존 편집기(라벨 편집기·지우개·자르기)를 켜고 끈다. 단축키 V·T·⇧T·E·⇧E(정렬 W·H는 라벨 편집기가 받는다).
+// 1.7.3 시안 23(12-01): 자르기는 5E_image와 같은 E. ⌥C는 빠른 캡처만 쓴다.
 import { shortcutKey, isComposingKey } from './platform.js?v=1.7.0-four-session-integration';
 
 const SVG = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
 export const EDIT_TOOLS = [
   { id:'select', label:'선택', key:'V', path:'M5 3l13 10-6 1-3 6z' },
   { id:'erase', label:'지우개', key:'⇧E', path:'M4 14l9-10 7 6-9 10H9zM9 9l7 6m-5 5h10' },
-  { id:'crop', label:'자르기', key:'⌥C', path:'M6 2v16h16M2 6h16v16' },
+  { id:'crop', label:'자르기', key:'E', path:'M6 2v16h16M2 6h16v16' },
   { id:'dimension', label:'길이 표시', key:'', path:'M3 7v10m18-10v10M3 12h18m-14-3-4 3 4 3m10-6 4 3-4 3' },
   { id:'text', label:'텍스트', key:'T', path:'M4 6V4h16v2M12 4v16m-4 0h8' },
   { id:'leader', label:'지시선 라벨', key:'⇧T', path:'M3 19l7-11h10' },
@@ -104,14 +105,14 @@ export function createEditTools({ panel, labelEditor, eraser, crop, signal }) {
   doc.addEventListener('keydown',event => {
     if (panel.hidden || panel.inert || panel.dataset.aiResultMode !== 'manual' || isComposingKey(event)) return;
     if (event.metaKey || event.ctrlKey || event.repeat) return;
-    // 11-27 사용자: 자르기는 ⌥C(Alt+C). 다른 도구는 ⌥ 없이.
-    if (event.altKey && (event.shiftKey || shortcutKey(event) !== 'c')) return;
+    // 12-01 시안 23: 자르기는 E(전에는 ⌥C — ⌥C는 빠른 캡처만). 도구 키는 모두 ⌥ 없이.
+    if (event.altKey) return;
     const t = event.target;
     if (!(panel.contains(t) || t === doc.body || t === doc.documentElement)) return;
     if (t.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
     if (doc.querySelector('dialog[open],.modal-overlay:not([hidden]):not(#ai-image-panel)')) return;
     const key = shortcutKey(event);
-    const id = event.altKey ? 'crop' : key === 'v' ? 'select' : key === 't' ? (event.shiftKey ? 'leader' : 'text') : key === 'e' && event.shiftKey ? 'erase' : null;
+    const id = key === 'v' ? 'select' : key === 't' ? (event.shiftKey ? 'leader' : 'text') : key === 'e' ? (event.shiftKey ? 'erase' : 'crop') : null;
     if (!id || (id === 'crop' && !crop)) return;
     event.preventDefault(); event.stopImmediatePropagation(); choose(id);
   },{capture:true,signal});

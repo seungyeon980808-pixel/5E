@@ -214,24 +214,25 @@ h.withServer(async origin => {
       const dim = page.locator(`${PANEL} .ai-label-edit-overlay [data-ai-label-id][aria-label="라벨 L"]`);
       await dim.waitFor();
       assert.equal(await dim.locator('.ai-label-edit-handle').count(),2,'길이 표시는 양 끝 손잡이');
-      // 자르기: 사각형으로 둘러싸 조각 분리(Enter) → 조각 하나, 선택 도구로 돌아감 → 끌어 옮김 → 실행 취소 두 번이면 분리 전
+      // 자르기(1.7.3 시안 23 「자르기 통일」): E → 끌면 영역만(바로 잘리지 않음) → Enter = 영역 안만 남김(그림이 작아지고 도구는 그대로) → 실행 취소 한 번이면 자르기 전
+      const naturalSize = () => stageImg.evaluate(image => [image.naturalWidth,image.naturalHeight]);
+      const fullSize = await naturalSize();
+      assert.equal(await tool('crop').getAttribute('aria-label'),'자르기 (E)');
       await tool('crop').click();
       const [cx0, cy0] = await at(.6,.1), [cx1, cy1] = await at(.95,.45);
       await page.mouse.move(cx0,cy0); await page.mouse.down(); await page.mouse.move(cx1,cy1,{steps:5}); await page.mouse.up();
-      assert.equal(await page.locator(`${PANEL} [data-ai-crop-apply]`).isEnabled(),true);
+      await page.locator(`${PANEL} [data-ai-crop-host] .crop-region.has-region`).waitFor();
+      assert.deepEqual(await naturalSize(),fullSize,'놓아도 바로 잘리지 않는다');
+      assert.equal(await page.locator(`${PANEL} .crop-region-handle`).count(),8);
+      assert.deepEqual(await page.locator(`${PANEL} .crop-region-bar .crop-region-btn > span`).allTextContents(),['자르기','복사','취소']);
       await page.keyboard.press('Enter');
-      const piece = page.locator(`${PANEL} img[data-ai-piece]`);
-      await piece.waitFor();
-      assert.equal(await tool('select').getAttribute('aria-pressed'),'true');
-      const pieceBox = await piece.boundingBox();
-      await page.mouse.move(pieceBox.x+pieceBox.width/2,pieceBox.y+pieceBox.height/2); await page.mouse.down();
-      await page.mouse.move(pieceBox.x+pieceBox.width/2-80,pieceBox.y+pieceBox.height/2+40,{steps:6}); await page.mouse.up();
-      await page.waitForFunction(([p,x]) => Math.abs(document.querySelector(p + ' img[data-ai-piece]').getBoundingClientRect().x - (x-80)) < 3, [PANEL,pieceBox.x]);
-      await shot(page, `${name}-tools-piece.png`);
+      await page.waitForFunction(([p,w]) => document.querySelector(p + ' .ai-generated-card.is-ai-active-candidate .ai-preview-stage > img').naturalWidth < w, [PANEL,fullSize[0]]);
+      assert.equal(await tool('crop').getAttribute('aria-pressed'),'true','자른 뒤에도 자르기 도구는 그대로');
+      assert.equal(await page.locator(`${PANEL} img[data-ai-piece]`).count(),0,'떼어 옮기는 조각은 없다');
+      await shot(page, `${name}-tools-crop.png`);
       await page.locator(`${PANEL} [data-ai-edit-undo]`).click();
-      await page.waitForFunction(([p,x]) => Math.abs(document.querySelector(p + ' img[data-ai-piece]')?.getBoundingClientRect().x - x) < 3, [PANEL,pieceBox.x]);
-      await page.locator(`${PANEL} [data-ai-edit-undo]`).click();
-      await page.waitForFunction(p => !document.querySelector(p + ' img[data-ai-piece]'), PANEL);
+      await page.waitForFunction(([p,w]) => document.querySelector(p + ' .ai-generated-card.is-ai-active-candidate .ai-preview-stage > img').naturalWidth === w, [PANEL,fullSize[0]]);
+      await tool('select').click();
       await page.locator(`${PANEL} [data-ai-edit-discard]`).click();
       await page.waitForFunction(p => document.querySelector(p).dataset.aiEditDraft !== 'true', PANEL);
       // 11-26 시안(판 목록 8): AI 결과에서 처음 저장하면 새 「직접 수정본」, 그 판을 다시 저장하면 같은 판에 덮어쓴다.
