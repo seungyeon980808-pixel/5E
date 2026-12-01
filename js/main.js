@@ -101,6 +101,7 @@ import { initSteppers } from "./stepper.js?v=1.7.0-four-session-integration";
 import { initRangeFill } from "./range-fill.js?v=1.7.0-four-session-integration";
 import { initReferenceWindows } from "./reference-window.js?v=1.7.0-four-session-integration";
 import { initShortcutTips } from "./shortcut-table.js?v=1.7.0-four-session-integration";
+import { initExtraShortcuts } from "./extra-shortcuts.js?v=1.7.0-four-session-integration";
 import { initAiInstallGuide } from "./ai-install-guide.js?v=1.7.0-four-session-integration";
 import { initAiPanel } from "./ai-panel.js?v=1.7.0-four-session-integration";
 import { initRhwpExamWorkspace } from "./rhwp-exam-workspace.js?v=1.7.0-four-session-integration";
@@ -597,7 +598,7 @@ initRangeFill();
 /* ----- 참고 문항 창(별도 브라우저 창) — 최소화 칩 막대 준비 ----- */
 initReferenceWindows(state);
 
-initShortcutTips();// 단추 설명에 「이름 (단축키)」 — 표는 shortcut-table.js 하나
+initShortcutTips();initExtraShortcuts();// 단추 설명에 「이름 (단축키)」 — 표는 shortcut-table.js 하나
 
 /* Canvas and crop views own their zoom; surrounding UI keeps browser zoom. */
 const ownsZoom = target => target instanceof Element && target.closest("#ruler-container, [data-unilib-crop-stage]");

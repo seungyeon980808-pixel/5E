@@ -1,3 +1,5 @@
+import { EXTRA_SHORTCUTS } from "./extra-shortcuts.js?v=1.7.0-four-session-integration";
+import { formatShortcut } from "./shortcut-table.js?v=1.7.0-four-session-integration";
 import { escapeHtml } from "./html-escape.js?v=1.7.0-four-session-integration";
 import { initSettingsShortcuts, settingsShortcutRows } from './settings-shortcuts.js?v=1.7.0-four-session-integration';
 import { COLOR_MODES, COLOR_MODE_LABELS, getColorMode, setColorMode, syncThemeButton } from './color-mode.js?v=1.7.0-four-session-integration';
@@ -482,6 +484,7 @@ function openShortcutDialog() {
     ["도구", [["선택", "V"], ["회전", "R"], ["타원", "O"], ["사각형", "S"], ["직선", "L"], ["꺾은선", "P"], ["곡선", "C"], ["텍스트", "T"]]],
     ["검색·명령", [["오브젝트 검색", `${mod}+F`], ["명령 팔레트", `${mod}+K`]]],
     ["화면과 이동", [["미세 이동", "방향키"], ["큰 폭 이동", `${mod}+방향키`], ["임시 화면 이동", "Space+드래그"], ["선택 해제", "Esc"]]],
+    ["파일·보기·창 (12-01 더함)", EXTRA_SHORTCUTS.map(([, spec, name]) => [name, formatShortcut(spec)])],
   ];
   const paletteHint = `${mod}+K로 명령 팔레트를 열면 기본값·백업·복원·라이브러리·이미지 객체화·AI 이미지·그래프·단축키 도움말을 검색할 수 있습니다.`;
   overlay.innerHTML = `<div class="modal shortcut-modal" role="dialog" aria-modal="true" aria-labelledby="shortcut-title"><style>
