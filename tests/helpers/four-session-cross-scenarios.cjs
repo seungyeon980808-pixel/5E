@@ -780,7 +780,7 @@ async function cropToClipboard(page, library, count) {
     await library.locator('[data-unilib-crop-save]').click();
   }
   await library.locator('[data-unilib-crop-drawer]:not([disabled])').click();
-  await library.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
+  await library.locator('[data-unilib-crop-selection]').filter({hasText:'넣었습니다'}).waitFor();/* 12-01: 클립보드에 넣어도 자르기 창은 열어 둔다 — 확인한 뒤 ✕로 닫는다 */if(!await library.locator('[data-unilib-crop]').isVisible())throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');await library.locator('[data-unilib-crop-cancel]').click();await library.locator('[data-unilib-crop]').waitFor({state:'hidden'});
 }
 // 5E 클립보드 항목(최근 것이 앞). 앱이 쓰는 같은 모듈 주소로 읽는다.
 const clipItems = page => page.evaluate(async version => (await import('/js/drawer.js' + version)).clipList()
@@ -2989,7 +2989,7 @@ async function latePdf(ctx){
     await ctx.act('select actual saved B crop and put it into the 5E clipboard',async()=>{
       await savedCrop.click();assert.ok((await savedCrop.getAttribute('class')).split(/\s+/).includes('is-selected'));
       await ui.locator('[data-unilib-crop-drawer]:not([disabled])').click();
-      await ui.locator('[data-unilib-crop]').waitFor({state:'hidden'});
+      await ui.locator('[data-unilib-crop-selection]').filter({hasText:'넣었습니다'}).waitFor();/* 12-01: 클립보드에 넣어도 자르기 창은 열어 둔다 — 확인한 뒤 ✕로 닫는다 */if(!await ui.locator('[data-unilib-crop]').isVisible())throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');await ui.locator('[data-unilib-crop-cancel]').click();await ui.locator('[data-unilib-crop]').waitFor({state:'hidden'});
     },page);
     await ctx.check('real clipboard commit retains exact saved B crop without generation',async()=>{
       const front=(await clipItems(page))[0];assert.equal(front.src,data);assert.equal(front.source,'라이브러리');

@@ -62,7 +62,7 @@ async function transferCurrentLibraryReference(page, panel, mode, errors) {
   // 1.7.3(786814d3·88b67b99): 작업대(크롭 모음 → 작업 나누기 창)가 없어졌다. 자른 그림은 「클립보드에 넣기」로 5E 클립보드에 들어가고,
   // AI로는 클립보드에서 보낸다 — Pro: 머리줄 클립보드 → 크게 보기 → 오른쪽 「AI 이미지」 칸 → 시작 / Lite(AI 창 위에서 연 라이브러리): AI 창 머리줄 클립보드 → 「AI 작업에 넣기」.
   await page.locator('[data-unilib-crop-drawer]:not([disabled])').click();
-  await page.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
+  await page.locator('[data-unilib-crop-selection]').filter({hasText:'넣었습니다'}).waitFor();/* 12-01: 클립보드에 넣어도 자르기 창은 열어 둔다 — 확인한 뒤 ✕로 닫는다 */if(!await page.locator('[data-unilib-crop]').isVisible())throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');await page.locator('[data-unilib-crop-cancel]').click();await page.locator('[data-unilib-crop]').waitFor({state:'hidden'});
   traceLibrary('current-crop-added-to-clipboard');
   await page.locator('[data-unilib-close]').click();
   await page.locator('[data-unilib-close]').waitFor({ state: 'hidden' });

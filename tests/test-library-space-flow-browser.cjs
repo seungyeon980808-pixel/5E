@@ -38,7 +38,7 @@ test('Space advances one ready action per press, while other pages always open a
       assert.equal(await ui.locator('[data-unilib-crop-drawer]').getAttribute('aria-keyshortcuts'),'Space','자르기를 다 하면 「클립보드에 넣기」가 가선택');
       assert.equal(await ui.locator('[data-unilib-crop-workbench]').count(),0,'「작업대에 넣기」는 없다');
       await page.keyboard.press('Space');
-      await ui.locator('[data-unilib-crop]').waitFor({state:'hidden'});
+      await ui.locator('[data-unilib-crop-selection]').filter({hasText:'넣었습니다'}).waitFor();/* 12-01: 클립보드에 넣어도 자르기 창은 열어 둔다 — 확인한 뒤 ✕로 닫는다 */if(!await ui.locator('[data-unilib-crop]').isVisible())throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');await ui.locator('[data-unilib-crop-cancel]').click();await ui.locator('[data-unilib-crop]').waitFor({state:'hidden'});
       assert.equal(await page.evaluate(()=>window.__acceptedAssets.size),0,'클립보드로 넘긴 영역은 크롭 모음에 남지 않는다');
       await page.waitForFunction(()=>document.querySelector('.unified-library-overlay [data-unilib-status]')?.textContent.includes('클립보드에 1개'));
       await ui.locator('[data-result-id="geometry-book:page:2"]').dblclick();

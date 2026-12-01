@@ -16,7 +16,7 @@ flow.runEngines('pdf-library', {
     assert.equal((await ui.locator('[data-unilib-crop-picked]').textContent()).trim(), '1개 고름');
     const before = await page.evaluate(async () => (await (await import('/js/drawer.js?v=1.7.0-four-session-integration')).clipList()).length);
     await ui.locator('[data-unilib-crop-drawer]').click();
-    await ui.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
+    await ui.locator('[data-unilib-crop-selection]').filter({hasText:'넣었습니다'}).waitFor();/* 12-01: 클립보드에 넣어도 자르기 창은 열어 둔다 — 확인한 뒤 ✕로 닫는다 */if(!await ui.locator('[data-unilib-crop]').isVisible())throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');await ui.locator('[data-unilib-crop-cancel]').click();await ui.locator('[data-unilib-crop]').waitFor({state:'hidden'});
     assert.equal(await ui.locator('[data-unilib-crop-tray]').isHidden(), true, '크롭 모음(작업대)에는 남지 않는다');
     await page.waitForFunction(async n => (await (await import('/js/drawer.js?v=1.7.0-four-session-integration')).clipList()).length > n, before, { timeout: 30_000 });
     await shot('2-clipboard');

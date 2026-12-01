@@ -129,7 +129,7 @@ async function cropReferences(page, library, count = 1) {
     await library.locator('[data-unilib-crop-save]').click();
   }
   await library.locator('[data-unilib-crop-drawer]:not([disabled])').click();
-  await library.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
+  await library.locator('[data-unilib-crop-selection]').filter({hasText:'넣었습니다'}).waitFor();/* 12-01: 클립보드에 넣어도 자르기 창은 열어 둔다 — 확인한 뒤 ✕로 닫는다 */if(!await library.locator('[data-unilib-crop]').isVisible())throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');await library.locator('[data-unilib-crop-cancel]').click();await library.locator('[data-unilib-crop]').waitFor({state:'hidden'});
   let items = await clipItems(page);
   for (let i = 0; i < 50 && items.length < before + count; i++) { await page.waitForTimeout(100); items = await clipItems(page); }
   assert.equal(items.length, before + count, 'every crop reaches the 5E clipboard');

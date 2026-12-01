@@ -4845,7 +4845,9 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       if (flights.length) await new Promise(r => setTimeout(r, 260));
       releaseCropEntries(entries);
       cropActionBusy = false;
-      closeCrop();
+      // 1.7.3(사용자 12-01 「넣으면 창이 바로 닫힌다 — 기대한 동작이 아님」): 자르기 창은 열어 둔다 — 넣은 영역은 모음에서 빠지고
+      // 같은 쪽에서 다음 영역을 바로 잘라 넣을 수 있다(닫기는 ✕·Esc).
+      overlay.querySelector('[data-unilib-crop-selection]').textContent = `클립보드에 ${done}개 넣었습니다 · 다음 영역을 잘라 넣거나 Esc로 닫으세요.`;
       setStatus(`클립보드에 ${done}개 넣었습니다 · ${clipOpenHint()}`);
       // 1.7.3(11-29 사용자): 넣을 때마다 띠를 내리지 않는다 — 클립보드 단추 아래 알림만(숫자는 단추 배지로).
       window.fiveEClipUi?.toast?.({ ok: true, label: `클립보드에 ${done}개 넣었습니다` });
