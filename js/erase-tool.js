@@ -1,7 +1,9 @@
-/* ===== Canvas brush / rectangle eraser =====
- * Shift+E and the toolbar enter ERASE. Each completed gesture adds one history
- * step and keeps the source pixels and placement. Fraction coordinates follow
- * image/SVG movement, rotation and resizing. Older polygon cuts still render.
+/* ===== Canvas eraser (5E_image, ⇧E) =====
+ * 12-01 사용자: 「지우개는 AI 결과 편집 것을 그대로」 — 방식(문질러 지우기·사각 영역·자유 영역), 굵기(기본 24px),
+ * 끝 모양(원·사각), 지운 자리(흰색·투명, 기본 흰색), 확대경 켬/끔, 지우개 끝 미리보기, 파란 지울 자리 표시,
+ * Esc로 도구 닫기를 AI 결과 편집 지우개(js/ai-image-local-erase.js)와 같게 맞춘다. 설정은 오른쪽 패널에 둔다.
+ * 엔진은 그대로: 픽셀을 바꾸지 않고 이미지·SVG 객체에 분수 좌표 cutouts를 붙인다(이동·회전·크기 변경을 따라감).
+ * 한 번 누르고 뗀 지우기 = 되돌리기 한 단계.
  */
 
 import { screenToWorld } from "./viewport.js?v=1.7.0-four-session-integration";
@@ -9,57 +11,64 @@ import { getObjectBBox } from "./pick.js?v=1.7.0-four-session-integration";
 import { tightenBoxObject } from "./cut-geometry.js?v=1.7.0-four-session-integration";
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
 import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
+import { squareBrushSegments } from './image-erase-mask.js?v=1.7.0-four-session-integration';
+import { eraseShape, cutoutsForObject, thinPoints } from './erase-cutouts.js?v=1.7.0-four-session-integration';
+import { createPointerMagnifier, svgMagnifierSample, cropMagnifierEnabled, mountCropMagnifierToggle } from './tools/pointer-magnifier.js?v=1.7.0-four-session-integration';
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const ERASE_CURSOR = "crosshair";
-const MIN_STEP_PX = 2;   // 화면 2px 이상 움직여야 새 자유점 기록
+const MIN_STEP_PX = 2;   // 화면 2px 이상 움직여야 새 점 기록(AI 지우개와 같음)
+const MAX_POINTS = 4095; // AI 지우개와 같은 경로 길이 한도
+// AI 결과 편집 지우개와 같은 기본 굵기(js/ai-image-local-erase.js DEFAULT_ERASE_DIAMETER). 캔버스에서는 화면 px.
+export const CANVAS_ERASE_DEFAULT_DIAMETER = 24;
+const ACCENT = '#0969da'; // 지울 자리 색 — AI 지우개와 같은 캔버스 선택색
 
 let _state, _svg;
-let _drawing = null;     // 드래그 중: { free:[{x,y}...], path:[{x,y}...] }
-let _overlay = null;     // 임시 미리보기 <g> (주황 점선 올가미 + 반투명 채움)
-let _bboxLayer = null;   // 뚫을 수 있는 대상 표시 <g>
+let _drawing = null;     // 드래그 중: { points:[{x,y}...], mode, tip, background, diameter, objects, pageId }
+let _overlay = null;     // 지울 자리 미리보기 <g>
+let _cursor = null;      // 지우개 끝(원·사각 고리) <g>
+let _lastPointer = null; // 마지막 포인터(화면 좌표) — 굵기·끝 모양을 바꾸면 고리를 다시 그린다
+let _bboxLayer = null;   // 지울 수 있는 대상 표시 <g>
 let _bboxTimer = 0;
 let _space = false;
 let _seq = 0;
-let _controls, _mode = 'brush', _background = 'transparent', _size = 20;
+let _controls = null, _magnifier = null;
+let _mode = 'brush', _tip = 'round', _background = 'white', _size = CANVAS_ERASE_DEFAULT_DIAMETER;
 
 function isActive() { return _state.get().activeTool === "ERASE"; }
-// 구멍을 뚫을 수 있는 대상: 래스터 이미지와 내장 SVG 자산(둘 다 상자 + 마스크 구조).
+// 지울 수 있는 대상: 래스터 이미지와 내장 SVG 자산(둘 다 상자 + 마스크 구조).
 function isErasable(o) { return !!o && (o.type === "image" || o.type === "svgAsset") && o.w > 0 && o.h > 0
   && !o.locked && !o.imageSelectionLocked && !(_state.get().layers || []).some(l=>l.id===o.layerId && l.visible===false); }
 
 function syncUI(tool) {
   const on = tool === "ERASE";
-  setCursor(on ? ERASE_CURSOR : "");
-  if (_controls) _controls.hidden = !on;
-  if (on) scheduleBBoxes();
-  else { clearOverlay(); clearBBoxes(); _drawing = null; }
+  mountControls();
+  if (_controls) { _controls.hidden = !on; _controls.toggleAttribute('data-escape-layer', on); }
+  syncCursorStyle();
+  if (on) { scheduleBBoxes(); drawCursor(); }
+  else { clearOverlay(); clearBBoxes(); hideCursor(); _drawing = null; _magnifier?.hide(); }
+}
+// AI 지우개처럼 문질러 지우기에서는 화살표 대신 지우개 끝 고리만 보인다. 사각·자유 영역은 십자.
+function syncCursorStyle() {
+  if (!_svg) return;
+  _svg.style.cursor = !isActive() ? "" : _mode === 'brush' && !_space ? "none" : "crosshair";
 }
 
 function worldPos(e) { return screenToWorld(_svg, _state.get().viewBox, e.clientX, e.clientY); }
 function worldPerPx() { const m=_svg.getScreenCTM();return m ? 1/Math.hypot(m.a,m.b) : _state.get().viewBox.w / (_svg.getBoundingClientRect().width || 1); }
-function setCursor(css) { _svg.style.cursor = css; }
+function svgEl(tag, attrs = {}) { const n = document.createElementNS(SVG_NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; }
 
-/* ----- 대상 표시(지우개일 때: 주황=뚫을 수 있음, 회색=대상 아님) ----- */
+/* ----- 대상 표시(지우개일 때: 주황=지울 수 있음, 회색=대상 아님) ----- */
 function clearBBoxes() { if (_bboxLayer) { _bboxLayer.remove(); _bboxLayer = null; } }
 function drawBBoxes() {
   clearBBoxes();
   if (!isActive()) return;
-  const layer = document.createElementNS(SVG_NS, "g");
-  layer.setAttribute("pointer-events", "none");
+  const layer = svgEl("g", { "pointer-events": "none" });
   const sw = worldPerPx() * 0.8;
   for (const o of _state.get().objects) {
     let bb; try { bb = getObjectBBox(o); } catch (_) { bb = null; }
     if (!bb || bb.w <= 0 || bb.h <= 0) continue;
-    const r = document.createElementNS(SVG_NS, "rect");
-    r.setAttribute("x", bb.x); r.setAttribute("y", bb.y);
-    r.setAttribute("width", bb.w); r.setAttribute("height", bb.h);
-    r.setAttribute("fill", "none");
-    r.setAttribute("stroke", isErasable(o) ? "#e8590c" : "#adb5bd");
-    r.setAttribute("stroke-width", sw);
-    r.setAttribute("stroke-dasharray", `${sw * 3} ${sw * 2}`);
-    r.setAttribute("opacity", "0.55");
-    layer.appendChild(r);
+    layer.appendChild(svgEl("rect", { x: bb.x, y: bb.y, width: bb.w, height: bb.h, fill: "none",
+      stroke: isErasable(o) ? "#e8590c" : "#adb5bd", "stroke-width": sw, "stroke-dasharray": `${sw * 3} ${sw * 2}`, opacity: "0.55" }));
   }
   _bboxLayer = layer;
   _svg.appendChild(layer);
@@ -67,108 +76,134 @@ function drawBBoxes() {
 // setTimeout (rAF는 비활성 탭·헤드리스에서 안 fired) — 렌더가 오버레이를 지운 뒤 재그림.
 function scheduleBBoxes() { clearTimeout(_bboxTimer); _bboxTimer = setTimeout(drawBBoxes, 0); }
 
-/* ----- 임시 미리보기: 주황 점선 올가미 + 반투명 채움(가위의 빨강과 구분) ----- */
+/* ----- 지울 자리 미리보기(AI 지우개와 같은 모양·색) ----- */
+// 사각 끝으로 문지른 자리 — 구간마다 두 끝 정사각형의 껍질(실제로 지우는 모양 그대로).
+function squarePathData(points, diameter) {
+  return squareBrushSegments(thinPoints(points, diameter / 4), diameter).map(poly => 'M ' + poly.map(p => `${p.x} ${p.y}`).join(' L ') + ' Z').join(' ');
+}
+// 미리보기 도형들(그리는 중인 자리). 확대경 안에도 같은 것을 복제해 겹친다.
+function previewShapes(d) {
+  if (!d?.points?.length) return [];
+  const pts = d.points, a = pts[0], b = pts.at(-1);
+  if (d.mode === 'brush' && d.tip === 'square')
+    return [svgEl('path', { d: squarePathData(pts, d.diameter), fill: ACCENT, 'fill-opacity': '.4', stroke: 'none' })];
+  if (d.mode === 'brush')
+    return [svgEl('path', { d: `M ${a.x} ${a.y} ` + (pts.length === 1 ? 'l .000001 0' : pts.slice(1).map(p => `L ${p.x} ${p.y}`).join(' ')),
+      fill: 'none', stroke: ACCENT, 'stroke-opacity': '.4', 'stroke-width': d.diameter, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })];
+  const area = { fill: ACCENT, 'fill-opacity': '.12', stroke: ACCENT, 'stroke-width': '1.5', 'stroke-dasharray': '5 3', 'vector-effect': 'non-scaling-stroke' };
+  if (d.mode === 'loop')
+    return [svgEl('path', { d: `M ${a.x} ${a.y} ` + pts.slice(1).map(p => `L ${p.x} ${p.y}`).join(' ') + ' Z', ...area })];
+  return [svgEl('rect', { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y), ...area })];
+}
 function clearOverlay() { if (_overlay) { _overlay.remove(); _overlay = null; } }
-function renderOverlay(path) {
+function renderOverlay() {
   clearOverlay();
-  if (!path?.length) return;
-  const g = document.createElementNS(SVG_NS, "g");
-  g.setAttribute("pointer-events", "none");
-  g.dataset.ui='erase-preview';
-  const shape=document.createElementNS(SVG_NS,_mode==='brush'?'path':'rect'),a=path[0],b=path.at(-1);
-  if(_mode==='brush') {
-    shape.setAttribute('d',`M ${a.x} ${a.y} `+(path.length===1?'l .000001 0':path.slice(1).map(p=>`L ${p.x} ${p.y}`).join(' ')));shape.setAttribute('fill','none');shape.setAttribute('stroke-width',_drawing.diameter);shape.setAttribute('stroke-linecap','round');shape.setAttribute('stroke-linejoin','round');
-  } else {
-    for(const[k,v]of Object.entries({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(a.x-b.x),height:Math.abs(a.y-b.y)}))shape.setAttribute(k,v);
-    shape.setAttribute('fill','#e8590c');shape.setAttribute('fill-opacity','.15');shape.setAttribute('stroke-width',worldPerPx()*1.5);
-  }
-  shape.setAttribute('stroke','#e8590c');shape.setAttribute('stroke-opacity','.35');g.append(shape);
+  const shapes = previewShapes(_drawing);
+  if (!shapes.length) return;
+  const g = svgEl("g", { "pointer-events": "none" });
+  g.dataset.ui = 'erase-preview';
+  g.append(...shapes);
   _overlay = g;
   _svg.appendChild(g);
+  if (_cursor) _svg.appendChild(_cursor); // 고리는 늘 위에
 }
 
-/* ----- 기하 유틸 (cut-geometry.js의 worldToFrac 과 같은 식) ----- */
-function rotatePt(px, py, cx, cy, deg) {
-  if (!deg) return { x: px, y: py };
-  const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
-  const dx = px - cx, dy = py - cy;
-  return { x: cx + dx * c - dy * s, y: cy + dx * s + dy * c };
-}
-// 월드 점 → 객체 로컬 분수 좌표(회전 풀고 상자로 정규화). 0~1 밖은 마스크가 알아서 자른다.
-function worldToFrac(o, p) {
-  const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
-  const q = rotatePt(p.x, p.y, cx, cy, -(o.rotation || 0));
-  return { x: (q.x - o.x) / o.w, y: (q.y - o.y) / o.h };
-}
-// 분수 다각형이 객체 상자([0,1]²)와 실제로 겹치는지 — bbox 교차로 싸게 판정.
-// (분수 좌표라 회전은 이미 풀려 있다. 안 겹치면 마스크에 넣어도 무의미하므로 건너뛴다.)
-function fracPolyOverlapsBox(fpts, padX=0, padY=0) {
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const p of fpts) {
-    if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
-    if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+/* ----- 지우개 끝(AI 지우개처럼 검은 3px + 흰 1px 고리, 원·사각) ----- */
+function cursorRings(p, color = null) {
+  const r = _size * worldPerPx() / 2, out = [];
+  for (const [stroke, width, cls] of [['#111', 3, 'canvas-erase-ring-outer'], ['#fff', 1, 'canvas-erase-ring-inner']]) {
+    const ring = _tip === 'square'
+      ? svgEl('rect', { x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r })
+      : svgEl('circle', { cx: p.x, cy: p.y, r });
+    ring.setAttribute('fill', 'none'); ring.setAttribute('stroke', color || stroke); ring.setAttribute('stroke-width', width);
+    ring.setAttribute('vector-effect', 'non-scaling-stroke'); ring.setAttribute('class', cls);
+    out.push(ring);
   }
-  return maxX+padX > 0 && minX-padX < 1 && maxY+padY > 0 && minY-padY < 1;
+  return out;
+}
+function hideCursor() { if (_cursor) { _cursor.remove(); _cursor = null; } }
+function cursorAvailable() { return isActive() && _mode === 'brush' && !_space && _lastPointer; }
+function drawCursor() {
+  if (!cursorAvailable()) { hideCursor(); return; }
+  const hit = document.elementFromPoint?.(_lastPointer.clientX, _lastPointer.clientY);
+  if (hit && !_svg.contains(hit)) { hideCursor(); return; }
+  if (!_cursor) { _cursor = svgEl('g', { 'pointer-events': 'none' }); _cursor.dataset.ui = 'erase-cursor'; }
+  _cursor.replaceChildren(...cursorRings(worldPos(_lastPointer)));
+  _svg.appendChild(_cursor);
 }
 
-/* ----- 포인터: 드래그로 올가미를 두르고, 놓으면 뚫는다 ----- */
-function pathFromEvent(e, finalize) {
-  const cur = worldPos(e);
-  const free = _drawing.free;
-  const last = free[free.length - 1];
-  const stepW = MIN_STEP_PX * worldPerPx();
-  if (free.length<4095 && (!last || Math.hypot(cur.x - last.x, cur.y - last.y) >= stepW || finalize)) free.push(cur);
-  return free.slice();
+/* ----- 확대경(AI 지우개와 같은 켬/끔 — 같은 설정 'erase'를 함께 쓴다) ----- */
+function magnifierSample(pointer) {
+  const source = svgMagnifierSample(_svg, pointer);
+  if (!source) return null;
+  const overlays = previewShapes(_drawing);
+  if (_mode === 'brush') overlays.push(...cursorRings({ x: source.x, y: source.y }));
+  source.overlays = overlays;
+  return source;
+}
+
+/* ----- 포인터: 누르고 끌고 놓으면 한 번 지운다 ----- */
+function trackPointer(e) {
+  _lastPointer = { clientX: e.clientX, clientY: e.clientY };
+  // 다른 도구(눈금자 안내선 등)가 커서를 되돌렸으면 다시 맞춘다.
+  const want = _mode === 'brush' && !_space ? 'none' : 'crosshair';
+  if (_svg.style.cursor !== want) syncCursorStyle();
+  drawCursor();
+  _magnifier?.move({ x: e.clientX, y: e.clientY });
+}
+function addPoint(e, finalize) {
+  const cur = worldPos(e), d = _drawing;
+  if (d.mode === 'rect') { d.points[1] = cur; return; }
+  const last = d.points.at(-1);
+  if (d.points.length < MAX_POINTS && (Math.hypot(cur.x - last.x, cur.y - last.y) >= MIN_STEP_PX * worldPerPx() || finalize)) d.points.push(cur);
 }
 function onDown(e) {
   if (!isActive() || e.button !== 0 || _space) return;
-  const p = worldPos(e);
-  _drawing = { free: [p], path: [p], diameter:_size*worldPerPx(), objects:_state.get().objects, pageId:_state.get().activePageId };
-  renderOverlay(_drawing.path);
+  const p = worldPos(e), s = _state.get();
+  _drawing = { points: [p], mode: _mode, tip: _tip, background: _background, diameter: _size * worldPerPx(), objects: s.objects, pageId: s.activePageId };
+  renderOverlay();
+  trackPointer(e);
 }
 function onMove(e) {
-  if (!_drawing) return;
-  _drawing.path = pathFromEvent(e, false);
-  renderOverlay(_drawing.path);
+  if (!isActive()) return;
+  const overCanvas = e.target instanceof Node && _svg.contains(e.target);
+  if (!_drawing) { if (overCanvas) trackPointer(e); else { _lastPointer = null; hideCursor(); } return; }
+  addPoint(e, false);
+  renderOverlay();
+  trackPointer(e);
 }
 function onUp(e) {
   if (!_drawing) return;
-  let path = _drawing.path;const diameter=_drawing.diameter;
-  if (e && typeof e.clientX === "number") path = pathFromEvent(e, true);
+  if (e && typeof e.clientX === "number") addPoint(e, true);
+  const d = _drawing;
   _drawing = null;
   clearOverlay();
-  applyErase(path,diameter);
+  applyErase(d);
+  _magnifier?.refresh();
 }
+function cancel() { _drawing = null; clearOverlay(); }
 
-/* ----- One completed brush/rectangle gesture, one history step ----- */
-function applyErase(path, diameter) {
-  if (!path?.length) return;
-  if(_mode==='rect') {
-    const a=path[0],b=path.at(-1);if(Math.abs(a.x-b.x)*Math.abs(a.y-b.y)<=Math.pow(worldPerPx()*2,2))return;
-    path=[{x:a.x,y:a.y},{x:b.x,y:a.y},{x:b.x,y:b.y},{x:a.x,y:b.y}];
-  }
-
+/* ----- 지우기 한 번 = 되돌리기 한 단계 ----- */
+function applyErase(d) {
+  const minArea = Math.pow(worldPerPx() * 2, 2);
+  const shape = eraseShape({ mode: d.mode, tip: d.tip, points: d.points, diameter: d.diameter, minArea });
+  if (!shape) return;
   const stamp = Date.now().toString(36);
-  const hits = [];
+  const map = new Map();
   for (const o of _state.get().objects) {
     if (!isErasable(o)) continue;
-    const fpts = path.map((p) => worldToFrac(o, p));
-    const dx=diameter/o.w,dy=diameter/o.h;
-    if (!fracPolyOverlapsBox(fpts,_mode==='brush'?dx/2:0,_mode==='brush'?dy/2:0)) continue;
-    hits.push({ id: o.id, cut: { id: `cut_${stamp}_${++_seq}`, type: _mode==='brush'?'brush':'poly', points: fpts, background:_background,
-      ...(_mode==='brush'?{diameterX:dx,diameterY:dy}:{}) } });
+    const cuts = cutoutsForObject(o, shape, d.background, () => `cut_${stamp}_${++_seq}`);
+    if (cuts.length) map.set(o.id, cuts);
   }
-  if (!hits.length) return;
-
-  const map = new Map(hits.map((h) => [h.id, h.cut]));
+  if (!map.size) return;
   _state.update((s) => {
     const snapshot = jsonClone(s.objects);
     s.objects = s.objects.map((o) => {
-      const cut = map.get(o.id);
-      if (!cut) return o;
+      const cuts = map.get(o.id);
+      if (!cuts) return o;
       const next = JSON.parse(JSON.stringify(o));
       // 기존 cutouts를 지우지 않고 이어붙인다 — 여러 번 지울 수 있어야 한다.
-      next.cutouts = [...(Array.isArray(next.cutouts) ? next.cutouts : []), cut];
+      next.cutouts = [...(Array.isArray(next.cutouts) ? next.cutouts : []), ...cuts];
       return next;
     });
     s.undoStack.push(snapshot);
@@ -200,22 +235,75 @@ export function trimSelectedBoxMargins() {
   return map.size;
 }
 
+/* ----- 설정 칸: AI 결과 편집 지우개 설정과 같은 단추·이름·순서(오른쪽 패널, 지우개일 때만 보임) ----- */
+function controlsMarkup() {
+  return '<div class="canvas-erase-title">지우개</div>'
+    + '<div class="canvas-erase-modes" role="group" aria-label="지우개 방식">'
+    + '<button type="button" data-canvas-erase-mode="brush" aria-pressed="true">문질러 지우기</button>'
+    + '<button type="button" data-canvas-erase-mode="rect" aria-pressed="false">사각 영역</button>'
+    + '<button type="button" data-canvas-erase-mode="loop" aria-pressed="false">자유 영역</button></div>'
+    + `<label>굵기 <input type="range" min="1" max="80" value="${CANVAS_ERASE_DEFAULT_DIAMETER}" data-canvas-erase-size aria-label="지우개 굵기"><output data-canvas-erase-size-value>${CANVAS_ERASE_DEFAULT_DIAMETER} px</output></label>`
+    + '<label>끝 모양 <select data-canvas-erase-tip aria-label="지우개 끝 모양"><option value="round">원</option><option value="square">사각</option></select></label>'
+    + '<label>지운 자리 <select data-canvas-erase-background aria-label="지운 자리 배경"><option value="white">흰색</option><option value="transparent">투명</option></select></label>'
+    + '<span class="canvas-erase-magnifier"></span>'
+    + '<small>이미지·SVG 그림만 지웁니다. 한 번 지울 때마다 되돌리기 한 단계. Esc: 도구 닫기</small>';
+}
+function refreshControls() {
+  if (!_controls) return;
+  for (const b of _controls.querySelectorAll('[data-canvas-erase-mode]')) b.setAttribute('aria-pressed', String(b.dataset.canvasEraseMode === _mode));
+  const size = _controls.querySelector('[data-canvas-erase-size]'), tip = _controls.querySelector('[data-canvas-erase-tip]');
+  size.value = String(_size); size.disabled = _mode !== 'brush';
+  tip.value = _tip; tip.disabled = _mode !== 'brush';
+  _controls.querySelector('[data-canvas-erase-background]').value = _background;
+  _controls.querySelector('[data-canvas-erase-size-value]').textContent = `${_size} px`;
+}
+function buildControls() {
+  const box = document.createElement('div');
+  box.id = 'canvas-erase-options'; box.className = 'canvas-erase-options'; box.dataset.canvasEraseOptions = '';
+  box.setAttribute('role', 'group'); box.setAttribute('aria-label', '캔버스 지우개 설정');
+  box.innerHTML = controlsMarkup();
+  mountCropMagnifierToggle(box.querySelector('.canvas-erase-magnifier'), 'erase', '확대경');
+  // 설정 칸 클릭이 패널의 객체 선택 처리로 번지지 않게 한다.
+  box.addEventListener('click', e => e.stopPropagation());
+  for (const b of box.querySelectorAll('[data-canvas-erase-mode]')) b.addEventListener('click', () => {
+    cancel(); _mode = b.dataset.canvasEraseMode; refreshControls(); syncCursorStyle(); drawCursor(); _magnifier?.refresh();
+  });
+  box.querySelector('[data-canvas-erase-size]').addEventListener('input', e => {
+    cancel(); _size = Math.max(1, Math.min(80, Number(e.target.value) || CANVAS_ERASE_DEFAULT_DIAMETER)); refreshControls(); drawCursor();
+  });
+  box.querySelector('[data-canvas-erase-tip]').addEventListener('change', e => {
+    cancel(); _tip = e.target.value === 'square' ? 'square' : 'round'; refreshControls(); drawCursor();
+  });
+  box.querySelector('[data-canvas-erase-background]').addEventListener('change', e => {
+    cancel(); _background = e.target.value === 'transparent' ? 'transparent' : 'white'; refreshControls();
+  });
+  registerEscapeLayer(box, () => { cancel(); _state.update(s => { s.activeTool = 'V'; }); });
+  return box;
+}
+// 오른쪽 패널(가르기 모드 탭과 같은 자리). 패널이 다시 그려져 빠지면 다시 붙인다.
+function mountControls() {
+  if (_controls?.isConnected) return;
+  const host = document.getElementById('panel-right') || _svg.closest('.canvas-wrap');
+  if (!host) return;
+  if (!_controls) { _controls = buildControls(); refreshControls(); }
+  host.prepend(_controls);
+}
+
 export function initEraseTool(state, svg) {
   _state = state; _svg = svg;
-  _controls=document.createElement('div');_controls.className='canvas-erase-options';_controls.dataset.canvasEraseOptions='';_controls.setAttribute('data-escape-layer','');_controls.setAttribute('aria-label','캔버스 지우개 설정');
-  _controls.innerHTML='<select data-canvas-erase-mode aria-label="캔버스 지우개 방식"><option value="brush">문질러 지우기</option><option value="rect">사각 영역</option></select><label>굵기 <input data-canvas-erase-size type="range" min="1" max="80" value="20" aria-label="캔버스 지우개 굵기"><output>20 px</output></label><select data-canvas-erase-background aria-label="캔버스 지운 자리 배경"><option value="transparent">투명</option><option value="white">흰색</option></select>';
-  svg.closest('.canvas-wrap').append(_controls);
-  registerEscapeLayer(_controls,()=>{_drawing=null;clearOverlay();state.update(s=>{s.activeTool='V';});});
-  const cancel=()=>{_drawing=null;clearOverlay();};
-  _controls.querySelector('[data-canvas-erase-mode]').onchange=e=>{cancel();_mode=e.target.value;_controls.querySelector('input').disabled=_mode!=='brush';};
-  _controls.querySelector('[data-canvas-erase-background]').onchange=e=>{cancel();_background=e.target.value;};
-  _controls.querySelector('input').oninput=e=>{cancel();_size=Number(e.target.value);_controls.querySelector('output').textContent=`${_size} px`;};
-  state.subscribe((s) => {if(_drawing&&(s.objects!==_drawing.objects||s.activePageId!==_drawing.pageId))cancel();syncUI(s.activeTool);});
+  _magnifier = createPointerMagnifier({ surface: svg, id: 'canvas-erase-magnifier',
+    available: () => isActive() && cropMagnifierEnabled('erase') && !_space, sample: magnifierSample });
+  state.subscribe((s) => {
+    if (_drawing && (s.objects !== _drawing.objects || s.activePageId !== _drawing.pageId)) cancel();
+    syncUI(s.activeTool);
+    _magnifier.refresh();
+  });
   syncUI(state.get().activeTool);
   svg.addEventListener("mousedown", onDown);
   window.addEventListener("mousemove", onMove);
   window.addEventListener("mouseup", onUp);
-  window.addEventListener("keydown", (e) => { if (e.code === "Space") _space = true; });
-  window.addEventListener("keyup", (e) => { if (e.code === "Space") _space = false; });
-  window.addEventListener('blur',()=>{_space=false;cancel();});
+  svg.addEventListener("mouseleave", () => { if (!_drawing) { _lastPointer = null; hideCursor(); } });
+  window.addEventListener("keydown", (e) => { if (e.code === "Space" && !_space) { _space = true; hideCursor(); syncCursorStyle(); } });
+  window.addEventListener("keyup", (e) => { if (e.code === "Space") { _space = false; syncCursorStyle(); drawCursor(); } });
+  window.addEventListener('blur', () => { _space = false; cancel(); hideCursor(); syncCursorStyle(); });
 }
