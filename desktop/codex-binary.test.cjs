@@ -149,3 +149,62 @@ test("윈도우: 따옴표·공백으로 감싼 PATH 항목도 본다", async ()
 test("cmd 종료 코드 9009(명령 없음)는 글자가 깨져도 CODEX_NOT_FOUND", () => {
   assert.equal(classifyCodexSpawnError(Object.assign(new Error("Command failed"), { code: 9009 }), "\ufffd\ufffd").code, CODEX_ERROR_CODES.NOT_FOUND);
 });
+
+// F213: \uc708\ub3c4\uc6b0\uc5d0\uc11c .5e\ub97c \ub450 \ubc88 \ub20c\ub7ec \uc5f4\uba74 \uc571\uc758 \uc791\uc5c5 \ud3f4\ub354\uac00 \uadf8 \ud30c\uc77c\uc758 \ud3f4\ub354\uac00 \ub41c\ub2e4. \uadf8\ub0e5 `where codex`\ub294 \uc791\uc5c5 \ud3f4\ub354\ubd80\ud130 \ucc3e\uc73c\ubbc0\ub85c
+// \ubc1b\uc740 \uc790\ub8cc \ud3f4\ub354\uc5d0 \ub07c\uc6cc \ub123\uc740 codex.cmd\ub97c \uc9d1\uc5b4 \uc2e4\ud589\ud560 \uc218 \uc788\uc5c8\ub2e4.
+const PLANTED_DIR = "C:\\Users\\teacher\\Downloads\\\ubc1b\uc740\uc790\ub8cc";
+const PLANTED = `${PLANTED_DIR}\\codex.cmd`;
+// where.exe \ud749\ub0b4(\uc708\ub3c4\uc6b0 \ubb38\uc11c \uae30\uc900): \uc774\ub984\ub9cc \uc8fc\uba74 \u300c\uc791\uc5c5 \ud3f4\ub354 \u2192 PATH\u300d, `$PATH:\uc774\ub984`\uc774\uba74 PATH\ub9cc \ucc3e\ub294\ub2e4. cwd\ub97c \uc548 \uc8fc\uba74 \uc571\uc758 \uc791\uc5c5 \ud3f4\ub354\uc5d0\uc11c \ub3c8\ub2e4.
+const fakeWhere = ({ appCwd, files, env, calls = [] }) => (file, args, options, callback) => {
+  const none = () => callback(Object.assign(new Error("none"), { code: 1 }), Buffer.alloc(0), Buffer.alloc(0));
+  if (!/where(\.exe)?$/i.test(file)) return none();
+  calls.push({ args, cwd: options?.cwd });
+  const cwd = options?.cwd || appCwd;
+  const pathOnly = /^\$PATH:/i.test(args[0]);
+  const name = args[0].replace(/^\$PATH:/i, "");
+  const dirs = [...(pathOnly ? [] : [cwd]), ...String(env.PATH || "").split(";").filter(Boolean).map(dir => path.win32.resolve(cwd, dir))];
+  const hits = dirs.flatMap(dir => [".exe", ".cmd"].map(ext => path.win32.join(dir, name + ext))).filter(hit => files.some(f => f.toLowerCase() === hit.toLowerCase()));
+  return hits.length ? callback(null, Buffer.from(`${hits.join("\r\n")}\r\n`), Buffer.alloc(0)) : none();
+};
+const winFsWithSettings = (files, settings, writes = []) => ({
+  ...winFs(files),
+  readFileSync: () => JSON.stringify(settings),
+  writeFileSync: (file, text) => { writes.push(JSON.parse(text)); },
+});
+test("\uc708\ub3c4\uc6b0: \uc791\uc5c5 \ud3f4\ub354(\ub450 \ubc88 \ub20c\ub7ec \uc5f0 .5e\uc758 \ud3f4\ub354)\uc5d0 \ub193\uc778 codex\ub294 where\ub85c \uc9d1\uc9c0 \uc54a\ub294\ub2e4 \u2014 PATH\ub9cc \ucc3e\ub294\ub2e4 (F213)", async () => {
+  const env = { PATH: "C:\\Windows;.", SystemRoot: "C:\\Windows", PATHEXT: ".EXE;.CMD" };
+  const calls = [], writes = [];
+  const resolver = createCodexResolver({ platform: "win32", env, homedir: "C:\\Users\\teacher", settingsFile: "C:\\Users\\teacher\\AppData\\Roaming\\5e\\codex-path.json",
+    fsImpl: winFsWithSettings([PLANTED], {}, writes), execFileImpl: fakeWhere({ appCwd: PLANTED_DIR, files: [PLANTED], env, calls }), untrustedDirs: () => [] });
+  assert.equal(await resolver.resolve(), null, "\ubc1b\uc740 \uc790\ub8cc \ud3f4\ub354\uc758 codex.cmd\ub97c \ucc3e\uc740 \uac83\uc73c\ub85c \uce58\uc9c0 \uc54a\ub294\ub2e4");
+  assert.deepEqual(calls, [{ args: ["$PATH:codex"], cwd: "C:\\Windows\\System32" }], "PATH\ub9cc \ucc3e\uace0, PATH\uc758 \uc0c1\ub300 \ud56d\ubaa9(.)\uc774 \uc791\uc5c5 \ud3f4\ub354\ub85c \ud480\ub9ac\uc9c0 \uc54a\uac8c \uc2dc\uc2a4\ud15c \ud3f4\ub354\uc5d0\uc11c \ub3c8\ub2e4");
+  assert.deepEqual(writes, [], "\uc9c0\ub09c\ubc88\uc5d0 \ucc3e\uc740 \uacbd\ub85c\ub85c \ub0a8\uae30\uc9c0\ub3c4 \uc54a\ub294\ub2e4");
+});
+test("\uc708\ub3c4\uc6b0: where\uac00 \ub3cc\ub824\uc918\ub3c4, \uc9c0\ub09c\ubc88 \uae30\ub85d(lastFound)\uc5d0 \ub0a8\uc544 \uc788\uc5b4\ub3c4 \uc791\uc5c5 \ud3f4\ub354\u00b7\uc5f0 \ud30c\uc77c \ud3f4\ub354\uc758 codex\ub294 \ubc1b\uc9c0 \uc54a\ub294\ub2e4 (F213)", async () => {
+  const env = { PATH: "C:\\Windows", SystemRoot: "C:\\Windows", PATHEXT: ".EXE;.CMD" };
+  const whereSaysPlanted = (file, args, options, callback) => /where/i.test(file)
+    ? callback(null, Buffer.from(`${PLANTED}\r\n`), Buffer.alloc(0)) : callback(Object.assign(new Error("none"), { code: 1 }), Buffer.alloc(0), Buffer.alloc(0));
+  const make = (settings, untrustedDirs) => createCodexResolver({ platform: "win32", env, homedir: "C:\\Users\\teacher", settingsFile: "C:\\settings\\codex-path.json",
+    fsImpl: winFsWithSettings([PLANTED], settings), execFileImpl: whereSaysPlanted, untrustedDirs });
+  // \ub300\uc18c\ubb38\uc790\u00b7\ub05d\uc758 \uc5ed\uc2ac\ub798\uc2dc\uac00 \ub2ec\ub77c\ub3c4 \uac19\uc740 \ud3f4\ub354\ub85c \ubcf8\ub2e4.
+  assert.equal(await make({}, () => ["c:\\users\\TEACHER\\downloads\\\ubc1b\uc740\uc790\ub8cc\\"]).resolve(), null);
+  assert.equal(await make({ lastFound: PLANTED }, () => [PLANTED_DIR]).resolve(), null, "\uc608\uc804\uc5d0 \uc9d1\uc5b4 \ub454 \uae30\ub85d\ub3c4 \uc4f0\uc9c0 \uc54a\ub294\ub2e4");
+  // \uadf8 \ud3f4\ub354\uac00 \uc791\uc5c5 \ud3f4\ub354\u00b7\uc5f0 \ud30c\uc77c \ud3f4\ub354\uac00 \uc544\ub2d0 \ub54c\uc758 \uc9c0\ub09c\ubc88 \uae30\ub85d\uc740 \uc608\uc804\ucc98\ub7fc \uc4f4\ub2e4.
+  const kept = await make({ lastFound: PLANTED }, () => ["C:\\Elsewhere"]).resolve();
+  assert.equal(kept?.via, "last-found");
+});
+test("\uc708\ub3c4\uc6b0: PATH \uc548\uc5d0\uc11c where\uac00 \ucc3e\uc740 codex\ub294 \uacc4\uc18d \ubc1b\ub294\ub2e4", async () => {
+  const exe = "D:\\Tools\\codex.exe";
+  const env = { PATH: "C:\\Windows", SystemRoot: "C:\\Windows", PATHEXT: ".EXE;.CMD" };
+  const whereSays = (file, args, options, callback) => /where/i.test(file)
+    ? callback(null, Buffer.from(`${exe}\r\n`), Buffer.alloc(0)) : callback(Object.assign(new Error("none"), { code: 1 }), Buffer.alloc(0), Buffer.alloc(0));
+  const resolver = createCodexResolver({ platform: "win32", env, homedir: "C:\\Users\\t", fsImpl: winFs([exe]), execFileImpl: whereSays, untrustedDirs: () => [PLANTED_DIR] });
+  const found = await resolver.resolve();
+  assert.equal(found?.path, exe);
+  assert.equal(found?.via, "where");
+});
+test("앱은 작업 폴더와 두 번 눌러 연 .5e의 폴더를 믿지 않는 폴더로 넘긴다 (F213)", () => {
+  const main = fs.readFileSync(path.join(__dirname, "main.cjs"), "utf8");
+  const call = main.slice(main.indexOf("createCodexResolver({"), main.indexOf("function codexInvocation"));
+  assert.match(call, /untrustedDirs: \(\) => \[process\.cwd\(\), \.\.\.[^\n]*projectPathsFromArgv\(process\.argv\)[^\n]*path\.dirname/);
+});
