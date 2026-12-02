@@ -135,4 +135,32 @@ for (const engine of ['chromium', 'webkit']) {
       } finally { await browser.close(); }
     });
   });
+
+  test(`${engine}: 배율 글자는 다음 프레임에 맞고, 같은 배율이면 다시 쓰지 않는다`, async () => {
+    await h.withServer(async origin => {
+      const { browser, page, errors, mod } = await open(engine, origin);
+      try {
+        await seed(page, mod, 10);
+        const result = await run(page, async ([m, vp]) => {
+          const { state } = await import(m); const v = await import(vp);
+          const readout = document.getElementById('zoom-readout');
+          const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+          let writes = 0;
+          const observer = new MutationObserver(records => { writes += records.length; });
+          observer.observe(readout, { childList: true, characterData: true, subtree: true });
+          for (let i = 0; i < 3; i++) { state.update(() => {}); await frame(); }
+          const idleWrites = writes;
+          const svg = document.getElementById('canvas'), r = svg.getBoundingClientRect();
+          for (let i = 0; i < 3; i++) svg.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, ctrlKey: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, cancelable: true }));
+          await frame();
+          observer.disconnect();
+          return { idleWrites, shown: readout.textContent, expected: `${v.zoomPercent(state)}%`, zoomWrites: writes - idleWrites };
+        }, [mod('state.js'), mod('viewport.js')]);
+        assert.equal(result.idleWrites, 0, '배율이 그대로인 갱신은 배율 글자를 다시 쓰지 않는다');
+        assert.equal(result.shown, result.expected, '확대한 다음 프레임의 배율 글자가 실제 배율과 같다');
+        assert.ok(result.zoomWrites >= 1 && result.zoomWrites <= 2, `휠 세 번은 한 프레임에 한 번만 쓴다(${result.zoomWrites})`);
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    });
+  });
 }
