@@ -38,6 +38,7 @@ import { render, setSmartGuides } from "./render.js?v=1.7.0-four-session-integra
 import { initViewport, primeCanvasBox, getZoom, screenToWorld, centerView, setCanvasLockMode, zoomPercent, zoomByStep, fitArtboard, fitDefault, setZoomPercent, fitBounds } from "./viewport.js?v=1.7.0-four-session-integration";
 import { initZoomReadoutLifecycle } from "./zoom-readout-lifecycle.js?v=1.7.0-four-session-integration";
 import { initTools } from "./tools.js?v=1.7.0-four-session-integration";
+import { initCanvasEscape } from "./canvas-escape.js?v=1.7.0-four-session-integration";
 import { initLabApparatusEditing } from "./tools/lab-apparatus.js?v=1.7.0-four-session-integration";
 import { initOpticalBenchEditing } from "./tools/optical-bench.js?v=1.7.0-four-session-integration";
 import { initCutTool } from "./cut-tool.js?v=1.7.0-four-session-integration";
@@ -338,6 +339,9 @@ initCropTool(svg, state);
 
 /* ----- erase tool: 올가미로 이미지·SVG자산에 진짜 투명 구멍 뚫기(지우개) ----- */
 initEraseTool(state, svg);
+
+/* ----- Esc 한 겹씩(그리던 것 취소 → 선택 해제 → 선택 도구로): 캔버스 일반 도구 ----- */
+initCanvasEscape(state);
 
 /* ----- transform: body-drag move + Undo/Redo (must come after initTools) ----- */
 initTransform(svg, state);

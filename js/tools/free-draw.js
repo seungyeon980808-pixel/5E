@@ -22,6 +22,7 @@ let _svg = null;
 let _state = null;
 let _fdActive = false;    // a free-draw drag is in progress
 let _fdRaw = null;        // raw captured world points during the drag
+export function isFreeDrawActive() { return _fdActive; }
 const FD_MIN_STEP = 0.3;  // min world-mm movement to record a new raw point
 const FD_RDP_EPS  = 0.6;  // RDP simplification tolerance (world mm)
 
@@ -64,6 +65,14 @@ export function setupFreeDraw(svg, state) {
     _fdActive = false;
     _fdRaw = null;
     try { _svg.releasePointerCapture(e.pointerId); } catch (_) {}
+    _state.update((s) => { s.draft = null; });
+  });
+
+  // 12-03 Esc 사다리(canvas-escape.js) ①: 그리던 자유 곡선을 버린다.
+  window.addEventListener("5e:canvas-interaction-cancel", () => {
+    if (!_fdActive) return;
+    _fdActive = false;
+    _fdRaw = null;
     _state.update((s) => { s.draft = null; });
   });
 

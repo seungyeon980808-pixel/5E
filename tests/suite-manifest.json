@@ -2980,6 +2980,13 @@
       "reason": "1.7.3 밤샘 cut 갈래(AI 결과 편집): 직선 자르기 끌기·두 번 누르기, 모양 기억 하나, Esc 사다리."
     },
     {
+      "path": "tests/test-canvas-escape-ladder-browser.cjs",
+      "findingIds": [
+        "CANVAS-ESCAPE-LADDER-1203"
+      ],
+      "reason": "1.7.3 대조 검수: 캔버스 일반 도구 Esc 한 겹씩(그리던 것 취소 → 선택 해제 → 선택 도구로), 창·입력 칸이 먼저."
+    },
+    {
       "path": "tests/test-delayed-cut-sync-browser.cjs",
       "findingIds": [
         "DELAYED-CUT-NOT-DOCUMENT",
