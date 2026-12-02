@@ -84,6 +84,7 @@ const COMMANDS = [
   { id: "projectOpen", label: "프로젝트 불러오기", keywords: ["open", "load", "불러오기", "열기"], shortcutLabel: "Ctrl+O",       run: () => clickById("project-open") },
   { id: "imageImport", label: "이미지 가져오기",   keywords: ["image", "import", "가져오기", "삽입"], shortcutLabel: "",           run: () => clickById("image-import") },
   { id: "imageExport", label: "이미지로 내보내기", keywords: ["export", "내보내기", "png", "svg"], shortcutLabel: "",             run: () => clickById("image-export") },
+  { id: "inspectorMode", label: "속성 칸 자세히/아이콘만 바꾸기", keywords: ["inspector", "속성", "아이콘", "자세히", "모드"], shortcutLabel: "", run: () => window.dispatchEvent(new CustomEvent("5e:inspector-mode-toggle")) },
   { id: "gridToggle",  label: "격자 토글",         keywords: ["grid", "격자", "모눈"],             shortcutLabel: "",             run: () => clickById("grid-btn") },
   { id: "openDefaults",label: "기본값 설정 열기",  keywords: ["defaults", "기본값", "설정"],        shortcutLabel: "",             run: () => clickById("open-defaults") },
   { id: "settingsExport", label: "설정 저장하기",  keywords: ["settings", "설정", "export", "저장"], shortcutLabel: "",            run: () => clickById("settings-export") },

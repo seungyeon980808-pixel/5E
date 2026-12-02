@@ -34,7 +34,8 @@ export function buildLineSection(ctx) {
       });
     },
     () => { _strokeSnap = snapBefore(); },
-    () => { pushSnap(_strokeSnap); _strokeSnap = null; }
+    () => { pushSnap(_strokeSnap); _strokeSnap = null; },
+    { swatch: "선 색", bar: "진하기" }
   );
   strokeCP.el.dataset.liteControl = "color";
   sec1Body.appendChild(strokeCP.el);

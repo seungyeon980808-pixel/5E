@@ -39,7 +39,8 @@ export function buildFillSection(ctx) {
       });
     },
     () => { _fillSnap = snapBefore(); },
-    () => { pushSnap(_fillSnap); _fillSnap = null; }
+    () => { pushSnap(_fillSnap); _fillSnap = null; },
+    { swatch: "면 색", bar: "진하기" }
   );
   sec2Body.appendChild(fillCP.el);
 

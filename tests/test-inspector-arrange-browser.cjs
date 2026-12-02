@@ -55,12 +55,13 @@ async function scenario(engine, origin) {
     await arrange.waitFor({ state: 'visible' });
     assert.equal(await arrange.locator('[data-align]').count(), 6, '맞춤 단추 6개');
     assert.equal(await arrange.locator('[data-distribute]').count(), 2, '간격 단추 2개');
-    assert.equal(await arrange.locator('[data-arrange-spacing]').isVisible(), false, '2개면 간격 단추 숨김');
+    assert.equal((await arrange.locator('summary').textContent()).trim(), '정렬');
+    assert.equal(await arrange.locator('[data-arrange-spacing]').first().isVisible(), false, '2개면 간격 단추 숨김');
     const firstVisible = await page.locator('#inspector-content > *').evaluateAll(nodes =>
       nodes.find(n => n.offsetParent !== null && getComputedStyle(n).display !== 'none')?.matches('[data-insp-arrange]'));
     assert.equal(firstVisible, true, '정렬 칸이 속성 칸 맨 위');
     await select(['a', 'b', 'c']);
-    assert.equal(await arrange.locator('[data-arrange-spacing]').isVisible(), true, '3개면 간격 단추 보임');
+    assert.equal(await arrange.locator('[data-arrange-spacing]').first().isVisible(), true, '3개면 간격 단추 보임');
 
     await arrange.locator('[data-align="left"]').click();
     let o = await objects();
@@ -102,13 +103,15 @@ async function scenario(engine, origin) {
     // 하나만 골랐을 때 = 종이(90×60, 가운데가 원점)에 맞춤
     await seed(rects, ['a']);
     await arrange.waitFor({ state: 'visible' });
-    assert.equal(await arrange.locator('[data-arrange-spacing]').isVisible(), false);
+    assert.equal(await arrange.locator('[data-arrange-spacing]').first().isVisible(), false);
     await arrange.locator('[data-align="hcenter"]').click();
     assert.equal((await byId('a')).x, -5, '하나면 종이 가로 가운데로');
-    await arrange.locator('[data-align="top"]').click();
-    assert.equal((await byId('a')).y, -30, '하나면 종이 위 끝으로');
-    await arrange.locator('[data-align="right"]').click();
-    assert.equal((await byId('a')).x, 35, '하나면 종이 오른쪽 끝으로');
+    await arrange.locator('[data-align="vcenter"]').click();
+    assert.equal((await byId('a')).y, -3, '하나면 종이 세로 가운데로');
+    assert.equal((await arrange.locator('summary').textContent()).trim(), '종이에 맞춤');
+    const singleVisible = await arrange.locator('[data-align]').evaluateAll(ns => ns.filter(n => n.offsetParent).map(n => n.dataset.align));
+    assert.deepEqual(singleVisible, ['hcenter', 'vcenter'], '하나면 가운데 두 단추만(시안)');
+    assert.equal((await arrange.locator('[data-align="hcenter"] .insp-arrange-text').textContent()), '가로 가운데로');
 
     // 묶음은 한 덩어리로 움직인다
     await page.evaluate(async ({ stateUrl }) => {
@@ -171,11 +174,14 @@ async function scenario(engine, origin) {
 
     const protect = page.locator('#inspector-content .insp-section').filter({ hasText: '오브젝트 보호' });
     assert.equal(await protect.isVisible(), true, '여러 개일 때도 오브젝트 보호 칸');
-    const lockCb = protect.locator('.insp-row').filter({ hasText: '오브젝트 잠금' }).locator('input');
-    assert.equal(await lockCb.evaluate(n => n.indeterminate), true, '잠긴 것이 섞이면 반쯤 표시');
-    await lockCb.click();
+    assert.equal(await protect.locator('[data-protect-all="lock"] .insp-key').textContent(), 'K', '모두 잠그기 옆 키 글자');
+    assert.equal(await protect.getByRole('button', { name: '오브젝트 묶기' }).isVisible(), true, '묶기 단추는 보호 칸 안');
+    await protect.locator('[data-protect-all="lock"]').click();
     assert.ok((await objects()).every(x => x.locked === true), '한꺼번에 잠그기');
-    await lockCb.click();
+    await page.keyboard.press('Meta+z');
+    assert.equal((await byId('r1')).locked, undefined, '잠그기는 되돌리기 한 번');
+    await protect.locator('[data-protect-all="lock"]').click();
+    await protect.locator('[data-protect-all="unlock"]').click();
     assert.ok((await objects()).every(x => !x.locked), '한꺼번에 풀기');
 
     // 글자가 없으면 글꼴 칸이 안 보임
@@ -187,6 +193,31 @@ async function scenario(engine, origin) {
       fs.mkdirSync(shotDir, { recursive: true });
       await page.locator('#panel-right').screenshot({ path: path.join(shotDir, engine.name() + '-multi-panel.png') });
     }
+
+    /* ④ 속성 칸 두 모드: 처음 자세히, 아이콘만이면 이름표·칸 제목 대신 아이콘·말풍선, 고른 모드 기억 */
+    await seed(mixed.map(x => ({ ...x, locked: false })), mixed.map(x => x.id));
+    const panel = page.locator('#panel-right');
+    const head = page.locator('#panel-right .pf-head');
+    assert.equal(await panel.getAttribute('data-insp-mode'), 'detail', '처음은 자세히');
+    assert.equal((await head.locator('.pf-title').textContent()).trim(), '5개 선택', '머리줄에 「n개 선택」');
+    assert.equal(await head.locator('[data-insp-mode-btn="icons"]').isVisible(), true, '머리줄 오른쪽 모드 단추');
+    const widthLabel = page.locator('#inspector-content .insp-row').filter({ hasText: '선 굵기' }).locator('.insp-field-label').first();
+    assert.notEqual(await widthLabel.evaluate(n => getComputedStyle(n).fontSize), '0px', '자세히: 이름표 글자 보임');
+    if (shotDir) await panel.screenshot({ path: path.join(shotDir, engine.name() + '-mode-detail.png') });
+    await head.locator('[data-insp-mode-btn="icons"]').click();
+    assert.equal(await panel.getAttribute('data-insp-mode'), 'icons');
+    assert.equal(await widthLabel.evaluate(n => getComputedStyle(n).fontSize), '0px', '아이콘만: 이름표 글자 숨김');
+    assert.equal(await widthLabel.evaluate(n => getComputedStyle(n, '::before').content), '"≡"', '아이콘만: 이름표 자리에 아이콘');
+    assert.equal(await widthLabel.evaluate(n => n.closest('.insp-row').title), '선 굵기', '말풍선에 이름');
+    assert.equal(await protect.locator('[data-protect-all="lock"]').getAttribute('title'), '모두 잠그기 · K', '말풍선 「이름 · 키」');
+    assert.equal(await arrange.locator('[data-align="left"] .insp-arrange-text').isVisible(), false, '정렬 단추도 아이콘만');
+    assert.equal(await arrange.locator('summary').isVisible(), false, '칸 제목 숨김');
+    if (shotDir) await panel.screenshot({ path: path.join(shotDir, engine.name() + '-mode-icons.png') });
+    await page.reload(); await h.ready(page);
+    assert.equal(await page.locator('#panel-right').getAttribute('data-insp-mode'), 'icons', '고른 모드 기억');
+    // 새로 고친 뒤 뜨는 복구 창을 건드리지 않게 ⌘K 명령과 같은 이벤트로 되돌린다.
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('5e:inspector-mode-toggle')));
+    assert.equal(await page.locator('#panel-right').getAttribute('data-insp-mode'), 'detail');
 
     /* ③ 자·각도기 단추 없음 */
     assert.equal(await page.locator('#tool-list [data-tool="RULER"]').count(), 0, '자 단추 없음');

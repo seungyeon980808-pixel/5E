@@ -34,6 +34,7 @@ import { buildArtboardSection } from "./inspector/section-artboard.js?v=1.7.0-fo
 import { buildLayersSection } from "./inspector/section-layers.js?v=1.7.0-four-session-integration";
 import { buildGlobalImageSection } from "./inspector/section-global-image.js?v=1.7.0-four-session-integration";
 import { buildArrangeSection } from "./inspector/section-arrange.js?v=1.7.0-four-session-integration";
+import { initInspectorMode, headTitle } from "./inspector/inspector-mode.js?v=1.7.0-four-session-integration";
 import { buildMultiFontSection, multiApplies, sameValue, MIXED, MIXED_MARK } from "./inspector/section-multi.js?v=1.7.0-four-session-integration";
 
 /* ===== PUBLIC ===== */
@@ -109,7 +110,7 @@ export function initInspector(state) {
     appLengthF, appAngleF, appThicknessF, appNeedleF,
     pulleyVariantRow, pulleyVariantSel, clampFlipRow, clampFlipCb, scaleTextRow, scaleTextInp,
   } = buildGeometrySection(ctx);
-  const { sec4, lockCb, positionLockCb } = buildProtectSection(ctx);
+  const { sec4, sec4Body, lockCb, lockRow, positionLockCb, lockAllRow } = buildProtectSection(ctx);
   const {
     imageSection, imgOpacityRow, imgOpacityRange, imgOpacityOut,
     imgAspectRow, imgAspectCb, imgLockRow, imgLockCb, imgExportNote,
@@ -165,6 +166,9 @@ export function initInspector(state) {
   if (root) root.appendChild(abSection);
   if (root) root.appendChild(layerDetails);
   if (root) root.insertBefore(bgSection, root.firstChild);
+  // 묶기 단추는 여러 개 골랐을 때만 보이므로 「오브젝트 보호」 칸 안(잠그기·풀기 아래)에 둔다(시안 속성칸두모드).
+  sec4Body.appendChild(groupBtnDiv);
+  const inspectorMode = initInspectorMode();
 
   function setStyleControlsDisabled(disabled, fillNone = false, locked = false) {
     strokeCP.setDisabled(disabled);
@@ -219,6 +223,12 @@ export function initInspector(state) {
       : "empty";
     syncArrange(s.imageEditSession || s.targetedId ? [] : selectedObjects);
     syncMultiFont([]); // 묶지 않은 여러 개 선택에서만 아래에서 다시 보인다
+    inspectorMode.setTitle(s.imageEditSession ? "이미지 편집" : headTitle(selectedObjects, {
+      grouped: selectedObjects.length > 1 && !!selectedObjects[0].groupId
+        && selectedObjects.every((o) => o.groupId === selectedObjects[0].groupId),
+    }));
+    lockRow.style.display = "";
+    lockAllRow.style.display = "none";
     lockCb.indeterminate = false;
     positionLockCb.indeterminate = false;
     fnCb.indeterminate = false;
@@ -417,10 +427,10 @@ export function initInspector(state) {
       angleRow.style.display = "none";
       syncMultiFont(selectedObjects);
 
-      // 보호: 모두 같으면 체크/해제, 섞이면 반쯤(누르면 모두 잠금 → 다시 누르면 모두 풀기)
+      // 보호: 여러 개면 「모두 잠그기 · 풀기」 단추(시안 속성칸두모드). 위치 고정은 섞이면 반쯤 표시.
       const lockAll = sameValue(selectedObjects, (o) => !!o.locked);
-      lockCb.checked = lockAll === true;
-      lockCb.indeterminate = lockAll === MIXED;
+      lockRow.style.display = "none";
+      lockAllRow.style.display = "";
       const posAll = sameValue(selectedObjects, (o) => !!o.positionLocked);
       positionLockCb.checked = posAll === true;
       positionLockCb.indeterminate = posAll === MIXED;

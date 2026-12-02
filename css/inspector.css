@@ -612,13 +612,48 @@ details[open] > .insp-summary::before {
 }
 
 /* ===== 정렬 칸 (js/inspector/section-arrange.js) — 속성 칸 맨 위 ===== */
-.insp-arrange { padding: 6px 8px 4px; }
-.insp-arrange-count { margin: 0 0 4px; padding: 5px 8px; border-radius: 6px; background: var(--bg-input); color: var(--text-secondary); font-size: 12px; line-height: 1.35; }
+.insp-arrange { padding: 4px 8px 8px; }
+.insp-arrange-count { margin: 0 0 6px; padding: 5px 8px; border-radius: 6px; background: var(--ds-hover, rgba(128, 128, 128, .12)); color: var(--text-secondary); font-size: 12px; line-height: 1.35; }
 .insp-arrange-count b { color: var(--text-primary); font-weight: 600; }
-.insp-arrange-bar { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 2px; }
-.insp-arrange-spacing { display: inline-flex; gap: 2px; }
-.insp-arrange-btn { all: unset; box-sizing: border-box; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 5px; color: var(--text-primary); cursor: pointer; }
+/* 자세히: 2열 격자 — 왼쪽 열 가로 방향, 오른쪽 열 세로 방향, 아래 줄 간격 같게 */
+.insp-arrange-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.insp-arrange-btn { all: unset; box-sizing: border-box; order: var(--detail-order, 0); min-width: 0; display: flex; align-items: center; gap: 4px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-input); color: var(--text-primary); font-size: 11px; line-height: 16px; white-space: nowrap; cursor: pointer; }
+.insp-arrange-btn svg { flex: none; }
+.insp-arrange-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .insp-arrange-btn:hover { background: var(--ds-hover, rgba(128, 128, 128, .15)); }
 .insp-arrange-btn:focus-visible { outline: 2px solid var(--insp-accent, #4a9eff); outline-offset: -2px; }
-.insp-arrange-sep { width: 1px; margin: 3px 3px; background: var(--border-muted); }
 .insp-multi-note { font-style: normal; font-weight: 400; font-size: 11px; color: var(--text-secondary); margin-left: auto; text-transform: none; letter-spacing: 0; }
+
+/* ===== 속성 칸 두 모드 (js/inspector/inspector-mode.js, 승인 시안 속성칸두모드.html) ===== */
+.insp-mode-toggle { display: inline-flex; flex: none; margin-left: auto; margin-right: 4px; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+.insp-mode-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; font-size: 11px; line-height: 18px; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+.insp-mode-btn.is-on { background: var(--ds-selected, rgba(128, 128, 128, .25)); color: var(--text-primary); }
+.insp-mode-btn:not(.is-on) .insp-mode-text { display: none; }
+.insp-mode-btn:focus-visible { outline: 2px solid var(--insp-accent, #4a9eff); outline-offset: -2px; }
+.insp-mode-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
+.insp-mode-title { font-size: 12.5px; font-weight: 600; color: var(--text-primary); }
+/* 키가 있는 단추: 이름 + 오른쪽 키 글자(늘) */
+.insp-key-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.insp-key-btn .insp-btn-ico { display: none; }
+.insp-key { font: 10px/14px ui-monospace, Menlo, monospace; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 3px; padding: 0 3px; }
+.insp-protect-multi { gap: 6px; }
+.insp-protect-multi button { flex: 1 1 0; min-width: 0; padding: 4px 6px; font-size: 11px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-input); color: var(--text-primary); cursor: pointer; white-space: nowrap; }
+.insp-protect-multi .insp-btn-ico { display: inline-flex; }
+.insp-btn-ico svg { display: block; }
+/* 색 칸 이름표(선 색·면 색·진하기) — 선 칸 이름표 열과 같은 폭 */
+.cp-label { width: 58px; min-width: 58px; text-align: left; align-self: center; }
+
+/* 아이콘만: 칸 제목·이름표 대신 작은 아이콘, 칸은 늘 펼침, 키 글자는 말풍선으로 */
+#panel-right[data-insp-mode="icons"] .insp-summary { font-size: 0; min-height: 0; padding-top: 2px; padding-bottom: 2px; cursor: default; }
+#panel-right[data-insp-mode="icons"] .insp-summary::before,
+#panel-right[data-insp-mode="icons"] .insp-summary::after { display: none !important; content: none !important; }
+#panel-right[data-insp-mode="icons"] .insp-summary > * { font-size: 12px; }
+#panel-right[data-insp-mode="icons"] .insp-summary:not(:has(> :not([hidden]))) { display: none; }
+#panel-right[data-insp-mode="icons"] .insp-field-label { font-size: 0 !important; width: 16px !important; min-width: 16px !important; text-align: center !important; }
+#panel-right[data-insp-mode="icons"] .insp-field-label::before { content: attr(data-icon); font-size: 12px; color: var(--text-secondary); }
+#panel-right[data-insp-mode="icons"] :is(.insp-btn-text, .insp-key, .insp-arrange-text, .insp-arrange-count, .insp-multi-note, .insp-mode-title) { display: none !important; }
+#panel-right[data-insp-mode="icons"] .insp-key-btn .insp-btn-ico { display: inline; }
+#panel-right[data-insp-mode="icons"] .insp-key-btn { width: auto !important; flex: 0 0 auto; padding: 3px 8px !important; }
+#panel-right[data-insp-mode="icons"] .insp-arrange-bar { display: flex; flex-wrap: wrap; gap: 2px; }
+#panel-right[data-insp-mode="icons"] .insp-arrange-btn { order: 0; width: 22px; height: 24px; padding: 0; justify-content: center; border-color: transparent; background: transparent; }
+#panel-right[data-insp-mode="icons"] .insp-arrange { padding-top: 6px; }
