@@ -96,3 +96,31 @@ for (const engineName of engines) test(`${engineName}: 복구 창에서 「나�
   await page.waitForFunction(async V => { const { state } = await import('/js/state.js' + V); return state.get().objects.some(o => o.id === 'OLD'); }, V, { timeout: 30000 });
   assert.deepEqual(await objectIds(page), ['OLD']);
 });
+
+// F165: 고친 직후(자동 저장 2.5초 전) 새로 고치거나 탭을 닫아도 마지막 편집이 자동 저장에 남는다.
+for (const engineName of engines) test(`${engineName}: 고친 직후 탭을 닫거나 새로 고쳐도 마지막 편집이 자동 저장에 남는다(F165)`, { timeout: 240000 }, async t => {
+  const context = await open(t, engineName);
+  const url = `${origin}/?mode=pro&mobile=0&exam=0`;
+  let page = await context.newPage();
+  const restored = async ids => {
+    await page.getByRole('button', { name: '복구', exact: true }).click();
+    const until = Date.now() + 30000;
+    while (Date.now() < until && (await objectIds(page)).length < ids.length) await page.waitForTimeout(200);
+    return objectIds(page);
+  };
+  await h.navigate(page, url); await h.ready(page);
+  // 자동 저장이 켜진 뒤(한 번 쓰인 것으로 확인)에 고친다.
+  await addRect(page, 'WARM'); await savedWith(page, 'WARM');
+  await addRect(page, 'CLOSE-200');
+  await page.waitForTimeout(200);
+  await page.close({ runBeforeUnload: true });
+  page = await context.newPage();
+  await page.goto(`${origin}/robots.txt`).catch(() => {});
+  assert.ok((await storedIds(page)).some(ids => ids.includes('CLOSE-200')), '탭을 닫기 0.2초 전 편집이 남는다');
+  await h.navigate(page, url);
+  assert.deepEqual(await restored(['WARM', 'CLOSE-200']), ['WARM', 'CLOSE-200']);
+  await addRect(page, 'RELOAD-200');
+  await page.waitForTimeout(200);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.deepEqual(await restored(['WARM', 'CLOSE-200', 'RELOAD-200']), ['WARM', 'CLOSE-200', 'RELOAD-200'], '새로 고치기 0.2초 전 편집도 복구된다');
+});

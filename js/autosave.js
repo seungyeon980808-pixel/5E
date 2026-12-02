@@ -155,18 +155,22 @@ function getLatest(db) {
 }
 
 /* ----- 스냅샷 저장 + 오래된 것 정리 ----- */
-function saveSnapshot(db, data) {
+// 12-02 F165: urgent(떠나기 직전)는 넣기만 하고 바로 commit()해 문서가 내려가기 전에 끝나게 한다(정리는 다음 저장 때).
+function saveSnapshot(db, data, { urgent = false } = {}) {
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, "readwrite");
+    const tx = db.transaction(STORE, "readwrite", urgent ? { durability: "relaxed" } : undefined);
     const store = tx.objectStore(STORE);
     store.add({ ts: Date.now(), data });
+    if (urgent) { try { tx.commit?.(); } catch {} }
     // 초과분 삭제: 가장 오래된 키부터.
-    const keysReq = store.getAllKeys();
-    keysReq.onsuccess = () => {
-      const keys = keysReq.result || [];
-      const excess = keys.length - MAX_SNAPSHOTS;
-      for (let i = 0; i < excess; i++) store.delete(keys[i]);
-    };
+    else {
+      const keysReq = store.getAllKeys();
+      keysReq.onsuccess = () => {
+        const keys = keysReq.result || [];
+        const excess = keys.length - MAX_SNAPSHOTS;
+        for (let i = 0; i < excess; i++) store.delete(keys[i]);
+      };
+    }
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || new DOMException("자동 저장 트랜잭션이 중단되었습니다.", "AbortError"));
@@ -316,7 +320,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
     }, Math.max(0, due - now));
   };
 
-  const captureAndQueue = () => {
+  const captureAndQueue = ({ urgent = false } = {}) => {
     const snap = serialize(state.get());
     if (!snapshotHasWork(snap)) return;
     const print = snapshotFingerprint(snap);
@@ -327,7 +331,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
     lastQueuedPrint = print;
     const write = async () => {
       try {
-        await saveSnapshot(db, data);
+        await saveSnapshot(db, data, { urgent });
         lastSavedPrint = print;
         markProjectStatus(state, statusToken, "recovery");
         if (lastQueuedPrint === print) lastQueuedPrint = null;
@@ -343,7 +347,10 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
         schedule();
       }
     };
-    writeQueue = writeQueue.then(write, write);
+    // 떠나기 직전에는 앞 쓰기를 기다리지 않고 지금 트랜잭션을 연다 — then 뒤로 미루면 문서가 내려가며 쓰기가 사라졌다(F165).
+    // 같은 저장소의 쓰기 트랜잭션은 연 순서대로 처리되므로 순서는 그대로다.
+    if (urgent) { const done = write(); writeQueue = writeQueue.then(() => done, () => done); }
+    else writeQueue = writeQueue.then(write, write);
   };
 
   const flush = () => {
@@ -351,7 +358,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
     clearTimeout(timer);
     timer = null;
     dirtySince = null;
-    captureAndQueue();
+    captureAndQueue({ urgent: true });
   };
 
   // 글자를 치는 동안의 초안(draftText)은 저장 내용에 들어가지 않으므로 예약을 미루지 않는다.
@@ -360,6 +367,9 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") flush();
   });
+  // 12-02 F165: WebKit(Safari)은 visibilitychange·pagehide 때 연 IndexedDB 쓰기를 문서와 함께 버린다 — beforeunload에서 연 쓰기만 남았다.
+  // 경고를 띄우지 않고 쓰기만 먼저 시작한다(이미 시작했으면 뒤의 pagehide는 할 일이 없다).
+  window.addEventListener("beforeunload", flush);
   window.addEventListener("pagehide", flush);
   return recoveryChoice;
 }
