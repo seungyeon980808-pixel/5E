@@ -2842,6 +2842,21 @@
       "findingIds": [
         "AI-DELAYED-CUT-UNDO"
       ]
+    },
+    {
+      "path": "tests/test-canvas-shortcut-leaks-browser.cjs",
+      "findingIds": [
+        "F004",
+        "F005",
+        "F072",
+        "F074",
+        "F075",
+        "F076",
+        "F087",
+        "F088",
+        "F090",
+        "F142"
+      ]
     }
   ],
   "deferred": [
