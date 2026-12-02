@@ -273,7 +273,9 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     const g = getImageStageGeometry(stage,image); if (!g) return;
     if (!paperChip) { paperChip = doc.createElement('div'); paperChip.className = 'ai-label-paper-chip'; paperChip.setAttribute('aria-live','polite'); paperChip.dataset.aiCommentDragPreview = ''; }
     // 12-02(F063): 끄는 프레임마다 같은 값을 다시 쓰지 않는다(글자를 다시 쓰면 작업대가 결과가 바뀐 줄 안다).
-    const text = `${Math.round(paper.w)} × ${Math.round(paper.h)} mm`, left = `${g.left + paper.x/frame.w*g.width}px`, top = `${g.top + paper.y/frame.h*g.height - 26}px`;
+    // F070: 판이 왼쪽·위로 늘어 칩 자리가 칸 밖(음수)이 되면 칸 안쪽 끝에 붙인다(「75 × 54 mm」의 앞자리가 잘리던 것).
+    const text = `${Math.round(paper.w)} × ${Math.round(paper.h)} mm`;
+    const left = `${Math.max(4, g.left + paper.x/frame.w*g.width)}px`, top = `${Math.max(4, g.top + paper.y/frame.h*g.height - 26)}px`;
     if (paperChip.textContent !== text) paperChip.textContent = text;
     if (paperChip.style.left !== left) paperChip.style.left = left;
     if (paperChip.style.top !== top) paperChip.style.top = top;
