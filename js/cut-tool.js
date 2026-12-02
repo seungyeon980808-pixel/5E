@@ -23,7 +23,7 @@ import { getObjectBBox } from "./pick.js?v=1.7.0-four-session-integration";
 import { resolveEndpointSnap } from "./snap.js?v=1.7.0-four-session-integration";
 import { setSnapPreview } from "./render.js?v=1.7.0-four-session-integration";
 
-import { snapKey } from "./platform.js?v=1.7.0-four-session-integration";
+import { snapKey, blocksCanvasShortcut } from "./platform.js?v=1.7.0-four-session-integration";
 const SVG_NS = "http://www.w3.org/2000/svg";
 const CUT_CURSOR = "crosshair";
 const MIN_STEP_PX = 2;   // 화면 2px 이상 움직여야 새 자유점 기록
@@ -696,6 +696,12 @@ function applyCut(path) {
   });
 }
 
+const CUT_TAB_FOCUS = ".canvas-wrap, #tool-list, #chooser-cut, #cut-mode-tabs, #delayed-cut-action";
+function tabBelongsToCut(t) {
+  if (!t || t === document.body || t === document.documentElement || t === window || t === document) return true;
+  return !!t.closest?.(CUT_TAB_FOCUS);
+}
+
 export function initCutTool(svg, state) {
   _state = state; _svg = svg;
   ensureDelayedAction();
@@ -734,8 +740,8 @@ export function initCutTool(svg, state) {
   window.addEventListener("keydown", (e) => {
     if (e.code === "Space") _space = true;
     if ((!isCropTool() && !isDelayedActive()) || e.repeat) return;
-    const t = e.target;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    // 덮은 창·입력 칸·글자 조합 중에는 받지 않는다(창 뒤에서 확정되거나 모양이 바뀌지 않게).
+    if (blocksCanvasShortcut(e)) return;
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && isDelayedActive()) {
       e.preventDefault(); e.stopPropagation();
       if (_delayedDraft) commitDelayedDraft();
@@ -744,6 +750,8 @@ export function initCutTool(svg, state) {
     }
     if (e.key === "Tab") {
       // Tab = 모양 바꾸기(상자 → 직선 → 자유곡선). 자르기의 상자 모양일 때도 여기서 받는다.
+      // 초점이 캔버스·도구 단추·자르기 칸에 있을 때만 — 다른 칸 단추에서는 Tab이 초점을 옮긴다.
+      if (!tabBelongsToCut(e.target)) return;
       e.preventDefault(); e.stopPropagation();
       cycleMode(e.shiftKey);
       return;

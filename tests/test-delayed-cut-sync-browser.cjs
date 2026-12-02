@@ -172,7 +172,8 @@ for (const engine of ['chromium', 'webkit']) {
         await page.locator('#m1').focus();
         await page.keyboard.press('Tab');
         assert.equal(await mode(), 'freehand', '창 안 Tab은 모양을 바꾸지 않는다');
-        assert.equal(await page.evaluate(() => document.activeElement?.id), 'm2', '창 안 Tab은 초점을 옮긴다');
+        // (WebKit은 Tab이 단추를 건너뛰므로 「다음 단추」 대신 「초점이 떠났다」로 본다.)
+        assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'm1', '창 안 Tab은 초점을 옮긴다');
         await page.keyboard.press('ControlOrMeta+Enter');
         assert.equal((await objects(page, mod)).some(o => o.id === 'r1'), true, '창 뒤에서 자르기가 확정되지 않는다');
         await page.evaluate(() => document.getElementById('test-overlay').remove());
