@@ -1205,7 +1205,7 @@ export function initTransform(svg, state) {
     // 1.7.3 시안 28: 다른 디자인 프로그램 손버릇 키 — ⌘D 복제 · ⌘G/⇧⌘G 묶기·풀기 · ⌘]/⌘[ 한 겹 위로·아래로.
     // modOnly = 맥 ⌘(⌃ 없이) / 윈도우 Ctrl(⊞ 없이). 브라우저의 책갈피(⌘D)·다음 찾기(⌘G)·뒤로 가기(⌘[)는 그림 화면에서 막는다.
     const modOnly = modKey(e) && !e.altKey && !(IS_MAC ? e.ctrlKey : e.metaKey);
-    const plainOrMod = (!e.ctrlKey && !e.metaKey) || modOnly;
+    const plainOrMod = (!e.ctrlKey && !e.metaKey && !e.altKey) || modOnly;
     const layerStep = modOnly && !e.shiftKey && (e.code === "BracketRight" || e.code === "BracketLeft")
       ? (e.code === "BracketRight" ? "up" : "down") : null;
     if (modOnly && (layerStep || (shortcutKey(e) === "g") || (!e.shiftKey && shortcutKey(e) === "d"))) e.preventDefault();
@@ -1599,7 +1599,8 @@ export function initTransform(svg, state) {
     }
 
     // F ??toggle flipY on selected triangle(s)
-    if (!e.ctrlKey && !e.metaKey && shortcutKey(e) === "f") {
+    // F014: 글자 키는 ⌥·⇧가 눌리면 듣지 않는다(⌥⇧F 뒤집기·⌥K 잠금이 되던 것).
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && shortcutKey(e) === "f") {
       if (!selectedIds.length) return;
       const triangleIds = selectedIds.filter(id => {
         const o = s.objects.find(ob => ob.id === id);
@@ -1620,7 +1621,7 @@ export function initTransform(svg, state) {
     }
 
     // K ??toggle locked on all selected shape-based objects (V tool only)
-    if (!e.ctrlKey && !e.metaKey && shortcutKey(e) === "k") {
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && shortcutKey(e) === "k") {
       if (!selectedIds.length || s.activeTool !== "V") return;
       e.preventDefault();
       const snap = jsonClone(s.objects);

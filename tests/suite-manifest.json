@@ -1853,6 +1853,12 @@
       ]
     },
     {
+      "path": "tests/test-letter-key-modifiers-browser.cjs",
+      "findingIds": [
+        "F014"
+      ]
+    },
+    {
       "path": "tests/test-shortcut-reshape-173-browser.cjs",
       "findingIds": [
         "DECISION-12-02-SHORTCUT-RESHAPE"

@@ -401,6 +401,8 @@ function setupKeyboard() {
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.shiftKey && (key === "c" || key === "v")) return;
+    // F014: ⇧ 짝이 있는 키(⇧A 직각 · ⇧E 지우개 · ⇧T 지시선 라벨 · Tab)만 ⇧와 함께 받는다 — ⇧S·⇧R 등이 도구를 켜던 것.
+    if (e.shiftKey && !["a", "e", "t", "tab"].includes(key)) return;
     if (key === "v") setActiveTool("V");
     else if (key === "s") setActiveTool("RECT");       // 사각형 — shortcut is S, not R (see SHAPE_TYPE note)
     else if (key === "r") setActiveTool("rotate");
