@@ -30,6 +30,81 @@ const MAX_SNAPSHOTS = 8;
 const DEBOUNCE_MS = 2500;
 const MAX_DIRTY_WAIT_MS = 10000;
 
+/* ----- 작업(탭)별 자동 저장 -----
+ * 12-02 F166: 같은 브라우저의 탭 두 개가 한 저장소를 나눠 써, 번갈아 그리면 한쪽 작업이 최근 8개에서 밀려 사라졌다.
+ * 자동 저장 키를 [시각, 작업 id, 순번]으로 둬(DB 판은 그대로) 값을 읽지 않고 키만으로 작업을 가른다 — 앱 켤 때 큰 그림 값을 다 읽지 않게.
+ * 정리(최근 N개)는 제 작업 것만 하고, 켤 때 닫힌 다른 작업의 마지막 자동 저장은 「이어서 하기」 기록으로 옮긴다.
+ * 옛 숫자 키는 작업 id가 없는 한 묶음(null)으로 본다. 열려 있는 탭은 Web Locks로 알아본다(없으면 모두 닫힌 것으로 본다). */
+const SESSION_ID = (() => {
+  try { if (typeof crypto?.randomUUID === "function") return crypto.randomUUID(); } catch {}
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+})();
+let snapshotSeq = 0;
+const sessionOfKey = key => Array.isArray(key) ? key[1] : null;
+const sessionLockName = sid => `5e-autosave-session:${sid}`;
+
+function holdSessionLock(sid) {
+  try { navigator.locks?.request?.(sessionLockName(sid), () => new Promise(() => {}))?.catch?.(() => {}); } catch {}
+}
+
+async function liveSessionLocks() {
+  try {
+    const snapshot = await navigator.locks?.query?.();
+    return new Set((snapshot?.held || []).map(lock => lock.name));
+  } catch { return new Set(); }
+}
+
+function getAllKeys(db, storeName) {
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(storeName, "readonly").objectStore(storeName).getAllKeys();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+// 한 작업의 자동 저장 줄을 모두 지우되, 마지막 줄은 먼저 「이어서 하기」 기록으로 옮긴다(한 트랜잭션 — 옮기지 못하면 지우지도 않는다).
+function preserveSessionRows(db, keys, reason) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([STORE, CHECKPOINT_STORE], "readwrite");
+    const store = tx.objectStore(STORE);
+    const read = store.get(keys[keys.length - 1]);
+    read.onsuccess = () => {
+      const row = read.result;
+      if (row?.data && snapshotHasWork(row.data)) {
+        tx.objectStore(CHECKPOINT_STORE).add({ ts: row.ts || Date.now(), reason, ...snapshotSummary(row.data), data: row.data });
+      }
+      for (const key of keys) store.delete(key);
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new DOMException("다른 탭 작업 보관이 중단되었습니다.", "AbortError"));
+  });
+}
+
+// 켤 때: 가장 최근 줄의 작업은 그대로 두고(시작 창·복구 창이 다룬다), 닫힌 다른 작업은 마지막 줄을 복구 기록으로 옮긴다.
+async function preserveOtherSessions(db, live) {
+  const keys = await getAllKeys(db, STORE);
+  if (!keys.length) return { latestKey: null };
+  const latestKey = keys[keys.length - 1];
+  const latestSid = sessionOfKey(latestKey);
+  const groups = new Map();
+  for (const key of keys) {
+    const sid = sessionOfKey(key);
+    if (sid === latestSid || (sid && live.has(sessionLockName(sid)))) continue;
+    if (!groups.has(sid)) groups.set(sid, []);
+    groups.get(sid).push(key);
+  }
+  for (const groupKeys of groups.values()) await preserveSessionRows(db, groupKeys, "other-tab");
+  return { latestKey };
+}
+
+// 한 작업(가장 최근 줄의 작업)의 자동 저장 줄만 지운다 — 열려 있는 다른 탭의 줄은 건드리지 않는다.
+function deleteSessionRows(store, latestKey) {
+  const sid = sessionOfKey(latestKey);
+  const keysReq = store.getAllKeys();
+  keysReq.onsuccess = () => { for (const key of keysReq.result || []) if (sessionOfKey(key) === sid) store.delete(key); };
+}
+
 /* ----- IndexedDB open ----- */
 function openDB() {
   return new Promise((resolve, reject) => {
@@ -156,17 +231,19 @@ function getLatest(db) {
 
 /* ----- 스냅샷 저장 + 오래된 것 정리 ----- */
 // 12-02 F165: urgent(떠나기 직전)는 넣기만 하고 바로 commit()해 문서가 내려가기 전에 끝나게 한다(정리는 다음 저장 때).
-function saveSnapshot(db, data, { urgent = false } = {}) {
+// F166: 키에 작업 id를 넣고, 초과분 정리는 제 작업(ownSessions) 줄만 센다 — 다른 탭의 줄을 밀어내지 않는다.
+function saveSnapshot(db, data, { urgent = false, sid = SESSION_ID, ownSessions = new Set([sid]) } = {}) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite", urgent ? { durability: "relaxed" } : undefined);
     const store = tx.objectStore(STORE);
-    store.add({ ts: Date.now(), data });
+    const ts = Date.now();
+    store.add({ id: [ts, sid, ++snapshotSeq], ts, data });
     if (urgent) { try { tx.commit?.(); } catch {} }
     // 초과분 삭제: 가장 오래된 키부터.
     else {
       const keysReq = store.getAllKeys();
       keysReq.onsuccess = () => {
-        const keys = keysReq.result || [];
+        const keys = (keysReq.result || []).filter(key => ownSessions.has(sessionOfKey(key)));
         const excess = keys.length - MAX_SNAPSHOTS;
         for (let i = 0; i < excess; i++) store.delete(keys[i]);
       };
@@ -185,7 +262,7 @@ function preserveLatestSnapshot(db, row, reason) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction([STORE, CHECKPOINT_STORE], "readwrite");
     tx.objectStore(CHECKPOINT_STORE).add({ ts: row.ts || Date.now(), reason, ...snapshotSummary(row.data), data: row.data });
-    tx.objectStore(STORE).clear();
+    deleteSessionRows(tx.objectStore(STORE), row.id);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || new DOMException("이전 작업 보관이 중단되었습니다.", "AbortError"));
@@ -232,6 +309,14 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
 
   let recoveryChoice = "none";
 
+  // F166: 닫힌 다른 탭(작업)의 마지막 자동 저장을 먼저 「이어서 하기」 기록으로 옮긴다 — 아래 시작 창·복구 창 목록에 함께 보인다.
+  holdSessionLock(SESSION_ID);
+  let live = new Set(), latestKey = null;
+  try {
+    live = await liveSessionLocks();
+    ({ latestKey } = await preserveOtherSessions(db, live));
+  } catch {}
+
   // (1) 부팅 복구: 남아 있는 스냅샷이 있으면 복원 여부를 묻는다. 아직 자동 저장
   //     구독을 걸기 전이라, 사용자가 결정하는 동안 빈 초기 상태가 스냅샷을
   //     덮어쓰지 않는다.
@@ -244,7 +329,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
       const checkpoints = [...previewCheckpoints, ...legacy.checkpoints].sort((a, b) => (b.ts || 0) - (a.ts || 0));
       const latest = latestRow?.data && snapshotHasWork(latestRow.data) ? { ts: latestRow.ts, ...snapshotSummary(latestRow.data) } : null;
       const choice = await chooseStart({ checkpoints, latest,
-        remove: item => item.kind === "latest" ? clearAutosaveSnapshots() : deleteRecoveryCheckpoint(item.checkpoint) });
+        remove: item => item.kind === "latest" ? clearAutosaveSnapshots({ key: latestRow?.id }) : deleteRecoveryCheckpoint(item.checkpoint) });
       if (choice?.kind === "checkpoint") { await restoreRecoveryCheckpoint(state, choice.checkpoint); recoveryChoice = "restore"; }
       else if (choice?.kind === "latest") { applyLoaded(state, migrate(latestRow.data)); markProjectStatus(state, captureProjectStatus(state), "recovery"); recoveryChoice = "restore"; }
       else recoveryChoice = "fresh";
@@ -296,6 +381,18 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
     });
   }
 
+  // F166: 가장 최근 줄의 작업이 아직 남아 있고(되살렸거나 「새로 시작」) 다른 탭에서 열려 있지 않으면 그 작업을 이어 쓴다 —
+  // 같은 작업 id로 저장하고 그 줄도 제 것으로 정리해, 다음에 켤 때 「다른 탭 작업」으로 따로 남지 않게.
+  let writeSession = SESSION_ID;
+  const ownSessions = new Set([SESSION_ID]);
+  if (latestKey !== null) {
+    const sid = sessionOfKey(latestKey);
+    if (!(sid && live.has(sessionLockName(sid)))) {
+      ownSessions.add(sid);
+      if (sid) { writeSession = sid; holdSessionLock(sid); }
+    }
+  }
+
   // (2) 디바운스 자동 저장. serialize 결과가 직전과 같으면(뷰 이동·도구
   //     전환 등 도면 무변화) 저장을 건너뛴다. 빈 도면은 복구 가치가 없으므로
   //     저장하지 않아, 실수로 좋은 스냅샷을 덮어쓰지 않는다.
@@ -331,7 +428,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
     lastQueuedPrint = print;
     const write = async () => {
       try {
-        await saveSnapshot(db, data, { urgent });
+        await saveSnapshot(db, data, { urgent, sid: writeSession, ownSessions });
         lastSavedPrint = print;
         markProjectStatus(state, statusToken, "recovery");
         if (lastQueuedPrint === print) lastQueuedPrint = null;
@@ -443,13 +540,15 @@ export async function deleteRecoveryCheckpoint(checkpoint) {
     return true;
   } finally { db.close(); }
 }
-// 마지막 자동 저장(이어서 하기 맨 위 줄)을 지운다 — 자동 저장 기록 전체를 비운다.
-export async function clearAutosaveSnapshots() {
+// 마지막 자동 저장(이어서 하기 맨 위 줄)을 지운다.
+// F166: key(가장 최근 줄)를 주면 그 작업의 줄만 지운다 — 다른 탭의 자동 저장은 남긴다.
+export async function clearAutosaveSnapshots({ key } = {}) {
   const db = await openDB();
   try {
     await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, "readwrite");
-      tx.objectStore(STORE).clear();
+      if (key === undefined || key === null) tx.objectStore(STORE).clear();
+      else deleteSessionRows(tx.objectStore(STORE), key);
       tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
     });
     return true;
