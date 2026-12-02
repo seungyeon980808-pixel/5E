@@ -174,6 +174,16 @@ function downloadBlob(blob, filename) {
   URL.revokeObjectURL(url);
 }
 
+/* ----- 내보내기 실패 알림 -----
+ * 캔버스 한도(한 변 약 32767화소·넓이 한도)를 넘으면 canvas.toBlob이 null을 준다 —
+ * 예전에는 그대로 끝나 파일도 알림도 없었다(F137). 5E 알림(토스트)으로 알리고, 없으면 창으로. */
+export const PNG_TOO_BIG_MESSAGE = "그림이 너무 커서 PNG로 만들지 못했습니다. 해상도나 영역을 줄여 주세요.";
+export function notifyExportFailure(message) {
+  const say = globalThis.fiveEClipboard?.say;
+  if (typeof say === "function") { try { say(message, 5000, { err: true }); return; } catch (_) { } }
+  alert(message);
+}
+
 /* ----- choose where to save (File System Access API, with safe fallback) -----
  * In Chromium/Edge, showSaveFilePicker lets the user pick the folder + filename.
  * Return values are a small protocol the callers act on:
@@ -485,7 +495,7 @@ export async function exportPng(state, filename, dpi, bounds = null, options = {
     return;
   }
   result.canvas.toBlob(async (rawBlob) => {
-    if (!rawBlob) return;
+    if (!rawBlob) { notifyExportFailure(PNG_TOO_BIG_MESSAGE); return; }
     const blob = await pngBlobWithDpi(rawBlob, dpi); // 실제 DPI(pHYs) 기록 → HWP/워드 삽입 크기 정상
     saveBlob(handle, blob, name);
   }, "image/png");
