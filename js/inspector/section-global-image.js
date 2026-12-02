@@ -3,6 +3,7 @@
  * split). Builds the section DOM and wires its events; mounting into the
  * inspector panel happens in js/inspector.js (the orchestrator). */
 
+import { IS_MAC } from "../platform.js?v=1.7.0-four-session-integration";
 import { startImageCompare } from "../image-compare.js?v=1.7.0-four-session-integration";
 import { startSmartCutoutForImage } from "../image-cutout.js?v=1.7.0-four-session-integration";
 
@@ -244,7 +245,7 @@ export function buildGlobalImageSection(ctx) {
     delBtn.className = "insp-ab-preset insp-image-delete-btn";
     delBtn.style.flex = "1";
     delBtn.textContent = "삭제";
-    delBtn.title = "이 이미지를 삭제합니다 (Ctrl+Z로 되돌리기 가능)";
+    delBtn.title = `이 이미지를 삭제합니다 (${IS_MAC ? "⌘Z" : "Ctrl+Z"}로 실행 취소 가능)`;
     delBtn.addEventListener("click", () => {
       const snap = snapObjectsAlways();
       state.update((s2) => {
