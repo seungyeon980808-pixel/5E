@@ -153,6 +153,8 @@ function isReferenceImage(obj) {
 }
 
 function isHidden(s, obj, options = {}) {
+  // 지연 자르기(⌘E)의 자를 선은 편집 도구 표시이지 그림이 아니다 — 내보내기·복사·한글 그림·내용에 맞춤 모두에서 뺀다.
+  if (obj.delayedCut === true) return true;
   // 이미지 비교(image-compare.js): 우측 창은 "그린 것만" 보여야 하므로 모든 이미지 제외.
   // 기본값 off → export 동작은 그대로.
   if (obj.type === "image" && options.excludeAllImages === true) return true;

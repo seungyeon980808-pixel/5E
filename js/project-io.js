@@ -383,6 +383,8 @@ export function migrate(data) {
 /* ----- serialize: build the saved-file object from live state ----- */
 // Emits pages[]; the active page's live top-level 4 fields are substituted in so
 // unsaved edits on the current page are captured without a prior write-back call.
+const withoutDelayedCuts = (objects) => Array.isArray(objects) && objects.some((o) => o?.delayedCut === true)
+  ? objects.filter((o) => o?.delayedCut !== true) : objects;
 export function serialize(s) {
   const pages = (s.pages || []).map((p) => {
     const isActive = p.id === s.activePageId;
@@ -390,7 +392,8 @@ export function serialize(s) {
       id: p.id,
       name: p.name,
       meta: p.meta || { number: "", points: "" },
-      objects: isActive ? s.objects : p.objects,
+      // 지연 자르기의 자를 선은 문서 내용이 아니다 — 저장·자동 저장·한글 그림 원본에 넣지 않는다.
+      objects: withoutDelayedCuts(isActive ? s.objects : p.objects),
       guides: isActive ? s.guides : p.guides,
       layers: isActive ? s.layers : p.layers,
       artboard: isActive ? s.artboard : p.artboard,
