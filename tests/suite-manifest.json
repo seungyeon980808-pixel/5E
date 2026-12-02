@@ -1833,6 +1833,14 @@
       ]
     },
     {
+      "path": "tests/test-shortcut-dialog-173-browser.cjs",
+      "findingIds": [
+        "F009",
+        "F077",
+        "F095"
+      ]
+    },
+    {
       "path": "tests/test-shortcut-reshape-173-browser.cjs",
       "findingIds": [
         "DECISION-12-02-SHORTCUT-RESHAPE"
