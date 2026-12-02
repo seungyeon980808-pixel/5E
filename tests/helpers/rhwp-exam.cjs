@@ -128,6 +128,10 @@ async function ready(page) {
   await page.waitForSelector('#rhwp-exam-workspace[data-exam-ready="true"]',{state:'attached',timeout:60000});
   const skip=page.getByRole('button',{name:'건너뛰기',exact:true});if(await skip.isVisible())await skip.click();
   if(await page.locator('#rhwp-exam-workspace').isVisible())await idle(page);
+  // 12-02 안정화 2차: 자동 저장 준비(F166 작업별 키·Web Locks 조회)가 조판 창보다 늦게 끝나면, 그 뒤 rAF의 fitDefault가
+  // 검사가 막 맞춘 viewBox를 덮어쓴다(webkit에서 클릭 자리가 어긋남). 자동 저장 준비가 끝나고 두 프레임 지난 뒤 넘긴다.
+  await page.waitForFunction(()=>typeof window.fiveEFlushAutosave==='function',null,{timeout:15000}).catch(()=>{});
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))).catch(()=>{});
   assertLoadedRuntime(runtimes.get(page),resources.get(page));
 }
 async function idle(page) {
