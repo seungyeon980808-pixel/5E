@@ -907,7 +907,7 @@ if (_APP_DEBUG_ENABLED) {
   const openClipAi = (items, kind, placement) => aiPanel?.open({ references: items.map(clipAiReference),
     placement, conversionKind: kind === "graph" ? "graph" : "image", acknowledge: true, surface: kind === "graph" ? "graph" : "image" });
   const clip = mountClipboard(document, { hosts, followOS: follow, top: 57, context: clipContext, onAi,
-    onToggle: on => document.getElementById("clipboard-open")?.setAttribute("aria-pressed", String(on)) });
+    onToggle: () => {} });
   window.fiveEClipboard = clip;
   // 머리줄 단추: 5E_image(5E_exam·5E_hwp도 같은 머리줄) — 배율 오른쪽, 계정 단추 왼쪽. 라이브러리는 이 단추를 비춰 그린다.
   const topHost = document.querySelector(".app-shell-header .canvas-global-controls");
@@ -920,9 +920,6 @@ if (_APP_DEBUG_ENABLED) {
     const aiBtn = mountClipHeaderButton(aiHead, { before: aiHead?.querySelector("[data-ai-review-open]"), className: "ai-header-tool" });
     aiBtn?.addEventListener("click", () => clip.toggle()); }
   clip.syncButtons();
-  const row = document.getElementById("clipboard-open");
-  if (row) { row.title = `클립보드 — 넣어 둔 그림·객체를 꺼내 쓰기${clipOpenKey() ? ` (${clipOpenKey()})` : ""}`; row.addEventListener("click", () => clip.toggle());
-    clip.onCount(n => { const b = row.querySelector("b"); if (b) b.textContent = n ? String(n) : ""; }); }
   // 5E로 돌아올 때 맥·윈도우 클립보드의 그림을 「밖에서 · 캡처」로(설치판, 켜고 끄기).
   if (follow) { window.addEventListener("focus", () => void follow()); window.addEventListener("5e:clip-os-sync", () => void follow({ force: true })); }
   // ⌘C·⌘X: 고른 객체를 600 dpi 흰 바탕 그림 + 5E 객체 원본으로 맥 클립보드와 5E 클립보드에 넣는다(copyToClipboard 하나로).

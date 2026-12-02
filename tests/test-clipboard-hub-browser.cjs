@@ -19,7 +19,7 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     // 옛 서랍 단추는 없고 「작업 도구 › 클립보드」가 있다.
     assert.equal(await page.locator('#drawer-btn').count(),0,'top bar drawer button removed');
     assert.equal((await page.locator('#advanced-section .tool-section-header').textContent()).trim().replace(/\s*▾$/,''),'작업 도구');
-    assert.equal(await page.locator('#advanced-section #clipboard-open').isVisible(),true);
+    assert.equal(await page.locator('#clipboard-open').count(),0,'왼쪽 작업 도구에는 클립보드 줄이 없다(아래 막대·⌥V로 연다)');
     // 옛 서랍에 담긴 것(출처 없음)도 그대로 보인다 — 같은 저장소.
     await page.evaluate(async src=>{const d=await new Promise(r=>{const q=indexedDB.open('fivee-drawer',1);q.onupgradeneeded=()=>q.result.createObjectStore('items',{keyPath:'id'});q.onsuccess=()=>r(q.result);});
       await new Promise(r=>{const t=d.transaction('items','readwrite');t.objectStore('items').put({id:'old1',src,name:'옛 서랍 그림',w:300,h:180,at:Date.now()-60000});t.oncomplete=r;});},png);
@@ -56,7 +56,7 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     assert.match(await page.locator('[data-lane="image"] [data-lane-go]').textContent(),/AI 이미지로 시작 · 2장/);
     await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.cbs').classList.contains('show'));
     // 넣기(캔버스): 카드 위 「캔버스에 넣기」
-    await page.click('#clipboard-open');await page.waitForSelector('.cbs.show');const card=page.locator('.cbs-card[aria-label="옛 서랍 그림"]');
+    await page.keyboard.press('Alt+KeyV');await page.waitForSelector('.cbs.show');const card=page.locator('.cbs-card[aria-label="옛 서랍 그림"]');
     await card.hover();assert.equal((await card.locator('[data-cbs-put]').textContent()).replace('↩','').trim(),'캔버스에 넣기');
     const images=()=>page.evaluate(()=>document.querySelectorAll('#canvas image').length);const n0=await images();
     await card.locator('[data-cbs-put]').click();await page.waitForFunction(n=>document.querySelectorAll('#canvas image').length>n,n0);
