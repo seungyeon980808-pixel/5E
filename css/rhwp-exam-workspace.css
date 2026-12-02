@@ -328,6 +328,9 @@ body.exam-float-edit .exam-ai-toast, body.exam-editing .exam-ai-jobs {display:no
 #exam-figures .exam-figure-convert { position:absolute; right:5px; bottom:4px; height:20px; min-height:0; padding:0 7px; border-radius:5px; border:1px solid var(--ds-line-strong, #30363d); background:var(--ds-panel, #0f1319); color:var(--ds-ink-2, #d6dde6); font-size:11px; cursor:pointer; }
 #exam-figures .exam-figure-convert:hover:not(:disabled) { border-color:var(--ds-soft-line, #6ba4f8); color:var(--ds-ink, #e6edf3); }
 #exam-figures .exam-figure-convert[hidden] { display:none; }
+/* F158: 「✦ 변환」 단추는 이름 줄 오른쪽에 떠 있으므로, 단추가 보이는 카드는 이름이 그 앞에서 말줄임으로 끝나게 자리를 비운다. */
+#exam-figures .exam-figure-cell:has(.exam-figure-convert:not([hidden])) .exam-figure-text { padding-right:62px; }
+#exam-figures .exam-figure-cell .exam-figure-text strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #exam-figures .exam-figure-cell[data-quick="check"] .exam-figure-convert { border-color:#3d5578; background:#1c2a40; color:#fff; }
 #exam-figures .exam-figure-badge { position:absolute; left:5px; top:5px; z-index:1; pointer-events:none; font-size:10.5px; font-weight:600; padding:1px 7px; border-radius:8px; border:1px solid var(--ds-line-strong, #2b313b); background:#1f2937; color:#9fb4d2; }
 #exam-figures .exam-figure-badge[data-state="check"] { background:#1c2a40; color:#cfe0f7; border-color:#3d5578; }
