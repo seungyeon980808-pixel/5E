@@ -22,6 +22,7 @@ import { registerTopMenu } from "./top-menu.js?v=1.7.0-four-session-integration"
 import { screenToWorld, worldToScreen } from "./viewport.js?v=1.7.0-four-session-integration";
 import { openExamPreview } from "./exam-preview.js?v=1.7.0-four-session-integration";
 import { installShortcutHints } from "./shortcut-hints.js?v=1.7.0-four-session-integration";
+import { blocksCanvasShortcut, shortcutKey } from "./platform.js?v=1.7.0-four-session-integration";
 import { markSpaceAction } from "./library/space-action.js?v=1.7.0-four-session-integration";
 
 import { DEFAULT_EXPORT_DPI, loadExportDpi, saveExportDpi } from "./export-dpi.js?v=1.7.0-four-session-integration";
@@ -548,11 +549,14 @@ export function initExportDialog(state, svg) {
   // Alt+P → open the image export dialog (P = print/picture; mirrors the text
   // tool's single-key feel). preventDefault only inside the app so it never
   // collides with a browser/system shortcut. Skip while typing in a field.
+  // 맥에서 ⌥P는 key가 「π」로 오므로 자판 자리(code)로 본다(F087·F142). 다른 창(오브젝트·라이브러리·설정·5E_hwp 등)이
+  // 떠 있거나 영역 지정 중·AI 창이 앞에 있으면 그 뒤에 내보내기 창을 열지 않는다 — 그림 단축키 공통 판정(F005·F088).
   window.addEventListener("keydown", (e) => {
-    if (!e.altKey || e.ctrlKey || e.metaKey) return;
-    if ((e.key || "").toLowerCase() !== "p") return;
-    const t = e.target;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return;
+    if (shortcutKey(e) !== "p") return;
+    if (blocksCanvasShortcut(e) || document.querySelector(".capture-overlay")) return;
+    const ai = document.getElementById("ai-image-panel");
+    if (ai && !ai.hidden && ai.getClientRects().length > 0) return;
     e.preventDefault();
     if (overlay.hidden) showModal();
   });

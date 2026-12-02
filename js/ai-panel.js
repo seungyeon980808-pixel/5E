@@ -9244,7 +9244,7 @@ ${chatText}` : ''}`;
     getPlan:item => localEraseController.getDraft(item)?.labelPlan || manualLabelPlan(item),
     isBusy:() => busy || isLocalSavePending(selectedOutputItem()), artboard:() => ({...state.get().artboard}),
     labelsVisible:item => labelPreviewState(item).included && hasPreviewLabels(item),
-    apply:(item,plan) => localEraseController.editLabels(item,plan),
+    apply:(item,plan,options) => localEraseController.editLabels(item,plan,options),
     displayChanged:item => item ? renderLabelPreview(item) : Promise.resolve(), status:setStatus,
     enableLabels:() => { const item = selectedOutputItem(); if (item) { labelPreviewState(item).included = true; syncLabelViewControls(); } },
     cancelTools:() => { localEraseController.cancel(); commentController.cancelTool(); } });

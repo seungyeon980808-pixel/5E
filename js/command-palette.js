@@ -1,6 +1,6 @@
 import { registerEscapeLayer } from "./escape-layers.js?v=1.7.0-four-session-integration";
 
-import { modKey, shortcutKey, isEditingTarget, isComposingKey, keyLabel, IS_MAC } from "./platform.js?v=1.7.0-four-session-integration";
+import { modKey, shortcutKey, isEditingTarget, isComposingKey, keyLabel, IS_MAC, hasBlockingModal } from "./platform.js?v=1.7.0-four-session-integration";
 /* ===== COMMAND PALETTE (Ctrl+K unified runner: 명령 + 오브젝트 검색) =====
  *
  * Ctrl+F는 오브젝트만 찾는다. 이 팔레트는 같은 창에서 "명령"(실행취소·그룹묶기·
@@ -335,7 +335,8 @@ export function initCommandPalette() {
     if (isComposingKey(event) || event.defaultPrevented || !modKey(event) || event.shiftKey || event.altKey) return;
     if (shortcutKey(event) !== "k") return;
     if (isEditingTarget(event.target) && event.target !== input) return;
-    if (overlay.hidden && document.querySelector(".modal-overlay:not([hidden])")) return;
+    // 다른 창(오브젝트 창·5E_hwp 등 공통 판정 포함)이 떠 있으면 그 위에 그림 명령 팔레트를 띄우지 않는다(F072·F089).
+    if (overlay.hidden && (document.querySelector(".modal-overlay:not([hidden])") || hasBlockingModal())) return;
     event.preventDefault();
     if (overlay.hidden) open();
     else input.focus();

@@ -3,7 +3,7 @@
 // 도구마다 기존 편집기(라벨 편집기·지우개·자르기)를 켜고 끈다. 단축키 V·T·⇧T·E·⇧E(정렬 W·H는 라벨 편집기가 받는다).
 // 1.7.3 시안 23(12-01): 자르기는 5E_image와 같은 E. ⌥C는 빠른 캡처만 쓴다.
 // 1.7.3(사용자 12-01 「자르기 다시」): ⌘E(Ctrl+E) = 지연 자르기. 격자의 자르기 칸 하나가 둘 다 맡고, 지연 자르기가 켜지면 칸 이름이 「지연 자르기」로 바뀐다.
-import { shortcutKey, isComposingKey } from './platform.js?v=1.7.0-four-session-integration';
+import { shortcutKey, isComposingKey, isTextEntryTarget } from './platform.js?v=1.7.0-four-session-integration';
 
 const SVG = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
 export const EDIT_TOOLS = [
@@ -119,7 +119,7 @@ export function createEditTools({ panel, labelEditor, eraser, crop, signal }) {
     const mod = isMacLike() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
     if (mod && !event.altKey && !event.shiftKey && shortcutKey(event) === 'e' && crop) {
       const t = event.target;
-      if (!(panel.contains(t) || t === doc.body || t === doc.documentElement) || t.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
+      if (!(panel.contains(t) || t === doc.body || t === doc.documentElement) || isTextEntryTarget(t)) return;
       if (doc.querySelector('dialog[open],.modal-overlay:not([hidden]):not(#ai-image-panel)')) return;
       event.preventDefault(); event.stopImmediatePropagation(); choose('crop-defer'); return;
     }
@@ -128,7 +128,7 @@ export function createEditTools({ panel, labelEditor, eraser, crop, signal }) {
     if (event.altKey) return;
     const t = event.target;
     if (!(panel.contains(t) || t === doc.body || t === doc.documentElement)) return;
-    if (t.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
+    if (isTextEntryTarget(t)) return; // 체크칸·슬라이더에 초점이 남아도 도구 키는 받는다(F031)
     if (doc.querySelector('dialog[open],.modal-overlay:not([hidden]):not(#ai-image-panel)')) return;
     const key = shortcutKey(event);
     const id = key === 'v' ? 'select' : key === 't' ? (event.shiftKey ? 'leader' : 'text') : key === 'e' ? (event.shiftKey ? 'erase' : 'crop') : null;

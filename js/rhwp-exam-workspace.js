@@ -1866,12 +1866,12 @@ export function initRhwpExamWorkspace(state, services) {
     event.preventDefault();event.stopImmediatePropagation();closeMenus();open.focus({preventScroll:true});
   }
   document.addEventListener('keydown',closeOpenMenu,true);
-  // 1.7.1(검사 81): 클립보드 창(.clp·크게 보기 .clpb)은 role="dialog"이지만 닫혀 있어도 화면 상자를 가져 「안쪽 대화상자」로 세어졌다
+  // 1.7.1(검사 81): 클립보드 창(.clp·크게 보기 .clpb, 지금은 띠 .cbs)은 role="dialog"이지만 닫혀 있어도 화면 상자를 가져 「안쪽 대화상자」로 세어졌다
   // → 그림 배치 중 Esc(취소)·Enter(확정)가 먹지 않았다. 클립보드는 실제로 열려 있을 때만 센다(열려 있으면 Esc는 클립보드가 먼저 닫음).
   function innerDialogOpen(owner) {
     const clip = owner.defaultView?.fiveEClipboard || window.fiveEClipboard, clipOpen = !!clip?.isOpen?.();
     return [...owner.querySelectorAll('dialog[open],.modal-overlay,[role="dialog"],[role="alertdialog"]')]
-      .some(node => node !== panel && !node.hidden && node.getClientRects().length && (clipOpen || !node.matches('.clp,.clpb')));
+      .some(node => node !== panel && !node.hidden && node.getClientRects().length && (clipOpen || !node.matches('.clp,.clpb,.cbs')));
   }
   function confirmPlacementWithKey(event) {
     if (!placement || panel.hidden || event.isComposing || event.keyCode === 229 || compositionActive() || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || !['Enter',' '].includes(event.key)) return;
@@ -1928,6 +1928,21 @@ export function initRhwpExamWorkspace(state, services) {
     void run(saveEditingProject);
   }
   document.addEventListener('keydown', saveShortcut, true);
+  // 맨 위 줄 단추·왼쪽 칸을 누른 뒤처럼 초점이 편집기 밖에 있어도 ⌘Z·⇧⌘Z(윈도우 Ctrl+Z·Ctrl+Y)는 맨 위 줄 되돌리기와 같게(F092).
+  // 편집기 안의 키는 편집기가 받는다(iframe이라 여기로 오지 않음). 글 칸·안쪽 창·그림 고치기 중에는 받지 않는다.
+  function historyShortcut(event) {
+    if (panel.hidden || panel.dataset.modal === 'false' || event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || !(event.metaKey || event.ctrlKey)) return;
+    const key = /^Key[A-Z]$/.test(event.code || '') ? event.code.slice(3).toLowerCase() : String(event.key || '').toLowerCase();
+    const redo = (key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey && event.ctrlKey && !event.metaKey);
+    if (!(key === 'z' && !event.shiftKey) && !redo) return;
+    if (event.target?.closest?.('input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea,select,[contenteditable="true"],[contenteditable=""]')) return;
+    if (!bridge || busy || editing || inlineEditor.active || !pictureSettings.root.hidden || palette.contentEditing || innerDialogOpen(document)) return;
+    const button = panel.querySelector(`[data-exam-action="${redo ? 'redo' : 'undo'}"]`);
+    if (!button || button.disabled) return;
+    event.preventDefault();
+    void run(() => actions[redo ? 'redo' : 'undo']());
+  }
+  document.addEventListener('keydown', historyShortcut);
   async function returnFromEdit(){
     services.commitActiveText?.();
     const session=editing;

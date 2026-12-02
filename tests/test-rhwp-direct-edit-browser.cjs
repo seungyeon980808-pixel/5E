@@ -81,6 +81,19 @@ h.withServer(async origin => {
       await panel(page).waitFor({ state: 'hidden', timeout: 10000 }); await h.idle(page);
       assert.deepEqual(await pictureData(page), after, '취소는 바꾸지 않는다');
 
+      // F030: 「한글에 넣기 ↩」 — 자르기를 켠 동안 Enter는 넣지 않고(자르기 몫), 고르기에서는 Enter로 넣는다.
+      await h.doubleClick(page, 0); await directOpen(page); await page.waitForTimeout(400);
+      await page.evaluate(() => document.activeElement?.blur()); // 단추에 초점이 남아 있으면 Enter는 그 단추 몫이다
+      await page.keyboard.press('KeyE');
+      await page.waitForFunction(() => document.querySelector('#ai-image-panel')?.dataset.aiCropActive === 'true', null, { timeout: 5000 });
+      await page.keyboard.press('Enter'); await page.waitForTimeout(800);
+      assert.equal(await panel(page).isVisible(), true, '자르기 중 Enter는 한글에 넣지 않는다');
+      await page.keyboard.press('KeyV');
+      await page.waitForFunction(() => document.querySelector('#ai-image-panel')?.dataset.aiCropActive !== 'true', null, { timeout: 5000 });
+      await page.keyboard.press('Enter');
+      await panel(page).waitFor({ state: 'hidden', timeout: 20000 }); await h.idle(page);
+      assert.equal((await pictureData(page)).length, after.length, 'Enter로 같은 자리에 넣는다');
+
       // ③ 5E_image에서 자세히
       await h.doubleClick(page, 0); await directOpen(page);
       await page.locator('#ai-image-panel [data-ai-hwp-original]').click();

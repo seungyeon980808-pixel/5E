@@ -38,7 +38,8 @@ test('Space advances one ready action per press, while other pages always open a
       await page.keyboard.press('Space');
       // 넣은 뒤 창은 열린 채 영역만 지워진다 — 확인한 뒤 ✕로 닫는다.
       await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({state:'attached'});
-      await page.waitForFunction(()=>document.querySelector('.unified-library-overlay [data-unilib-status]')?.textContent.includes('클립보드에 넣었습니다'));
+      // 12-02 F073: 맥 클립보드에도 쓴다 — 권한이 없는 검사 브라우저에서는 「맥 클립보드에는 넣지 못했고 5E 클립보드에는 넣었습니다」.
+      await page.waitForFunction(()=>/클립보드에(는)? 넣었습니다/.test(document.querySelector('.unified-library-overlay [data-unilib-status]')?.textContent || ''));
       if(!await ui.locator('[data-unilib-crop]').isVisible())throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');
       await ui.locator('[data-unilib-crop-cancel]').click();await ui.locator('[data-unilib-crop]').waitFor({state:'hidden'});
       assert.equal(await page.evaluate(()=>window.__acceptedAssets.size),0,'클립보드로 넘긴 영역은 크롭 모음에 남지 않는다');

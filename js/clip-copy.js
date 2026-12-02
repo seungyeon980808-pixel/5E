@@ -159,6 +159,7 @@ function writeOS(pngPromise, dataPromise, hasWebData, nav = null) {
   const clip = nav?.clipboard || globalThis.navigator?.clipboard, Item = nav?.ClipboardItem || globalThis.ClipboardItem;
   if (!clip?.write || typeof Item !== 'function') return { via: null, done: Promise.reject(new Error('이 브라우저는 그림 복사를 지원하지 않습니다.')) };
   const entries = { 'image/png': pngPromise.then(r => new Blob([r.bytes], { type: 'image/png' })) };
+  entries['image/png'].catch(() => {});// 그림을 못 만들거나 취소되면 아래 done이 실패를 알린다 — 처리 안 된 거부로 남기지 않는다
   try { if (hasWebData && Item.supports?.(WEB_CLIP_MIME)) entries[WEB_CLIP_MIME] = dataPromise.then(text => new Blob([text || ''], { type: WEB_CLIP_MIME })); } catch { }// 크롬: 「web …」 형식은 Blob의 type이 같은 이름이어야 쓴다(text/plain이면 복사 전체가 실패했다)
   // 사용자 동작 안에서 바로 부른다(Safari는 동작 밖 쓰기를 막는다).
   let done; try { done = clip.write([new Item(entries)]).then(() => ({ ok: true })); } catch (e) { done = Promise.reject(e); }
@@ -193,7 +194,8 @@ export function copyToClipboard(opts = {}) {
           origin: await Promise.resolve(opts.origin).catch(() => null) });
       }
     } catch (e) { error ||= e; }
-    if (!osResult) ui.toast({ ok: false, message: error?.message || '복사하지 못했습니다' });
+    // 부른 쪽이 그림을 넘기기 전에 취소(AbortError)했으면 조용히 끝낸다 — 창을 닫았는데 빨간 알림이 뜨지 않게.
+    if (!osResult && error?.name !== 'AbortError') ui.toast({ ok: false, message: error?.message || '복사하지 못했습니다' });
     else ui.toast({ ok: true, label });
     return { ok: !!osResult, item, os: os.via, error: osResult ? null : error };
   })();

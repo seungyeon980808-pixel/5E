@@ -1,5 +1,5 @@
 import { registerEscapeLayer } from "./escape-layers.js?v=1.7.0-four-session-integration";
-import { modKey, shortcutKey, isComposingKey } from "./platform.js?v=1.7.0-four-session-integration";
+import { modKey, shortcutKey, isComposingKey, hasBlockingModal } from "./platform.js?v=1.7.0-four-session-integration";
 
 /* ===== OBJECT SEARCH (registry filtering + modal interaction only) ===== */
 
@@ -200,7 +200,8 @@ export function initObjectSearch() {
     if (isComposingKey(event) || event.defaultPrevented || !modKey(event) || event.shiftKey || event.altKey) return;
     if (shortcutKey(event) !== "f") return;
     if (isTypingTarget(event.target) && event.target !== input) return;
-    if (overlay.hidden && document.querySelector(".modal-overlay:not([hidden])")) return;
+    // 다른 창(오브젝트 창·5E_hwp 등 공통 판정 포함)이 떠 있으면 그 위에 그림 찾기를 띄우지 않는다(F072·F089).
+    if (overlay.hidden && (document.querySelector(".modal-overlay:not([hidden])") || hasBlockingModal())) return;
     event.preventDefault();
     if (overlay.hidden) open();
     else input.focus();

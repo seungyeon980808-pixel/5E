@@ -4528,6 +4528,17 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       return false;
     };
     const outline = cropRegion?.element.querySelector(".crop-region-outline")?.getBoundingClientRect();
+    // 「복사」는 라이브러리 「클립보드에 복사」와 같은 길로 — 맥·윈도우 클립보드 + 5E 클립보드 + 실제 크기(F073).
+    // Safari는 누른 그 순간에만 클립보드 쓰기를 받으므로 여기서(기다리기 전에) 시작하고, 그림·출처는 다 만든 뒤 약속으로 넘긴다.
+    const cropName = (cropTitle.textContent || "라이브러리").replace(/^여러 영역 자르기\s*·\s*/, "").replace(/\s*·\s*\d+쪽\s*$/, "") || "라이브러리";
+    let giveSrc = () => {}, failSrc = () => {}, giveOrigin = () => {}, copying = null, handed = false;
+    if (id === "copy" && typeof clipCopyReady?.copyToClipboard === "function") {
+      const srcPromise = new Promise((resolve, reject) => { giveSrc = resolve; failSrc = reject; });
+      srcPromise.catch(() => {});
+      const originPromise = Promise.race([new Promise((resolve) => { giveOrigin = resolve; }), srcPromise.then(() => null, () => null)]);
+      copying = clipCopyReady.copyToClipboard({ dataUrl: srcPromise, label: cropName, name: cropName, from: "library", origin: originPromise,
+        ...(outline?.width > 0 ? { sourceRect: { left: outline.left, top: outline.top, width: outline.width, height: outline.height } } : {}) });
+    }
     cropActionBusy = true; syncSpaceAction();
     let entry = null;
     try {
@@ -4546,8 +4557,19 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       if (!made || !isCurrent()) return false;
       if (!made.length) return fail("자른 그림을 만들지 못했습니다.");
       const { asset, src } = made[0];
+      if (id === "copy" && copying) {
+        handed = true;
+        giveOrigin(unifiedLibraryClipOrigin(entry.result, asset));
+        giveSrc(src);
+        const outcome = await copying; // 날아가는 그림·알림은 copyToClipboard가 보인다
+        if (!outcome?.item && !outcome?.ok) return fail(`넣지 못했습니다: ${outcome?.error?.message || "복사하지 못했습니다"}`);
+        // 창은 열어 둔다(사용자 12-01) — 영역은 지워지고 같은 쪽에서 다음 영역을 바로 그린다(닫기는 ✕·Esc).
+        if (outcome.ok) setStatus(`클립보드에 넣었습니다 · ${clipOpenHint()}`);
+        else setStatus(`맥 클립보드에는 넣지 못했고 5E 클립보드에는 넣었습니다 · ${clipOpenHint()}`, true);
+        return true;
+      }
       if (id === "copy") {
-        const name = (cropTitle.textContent || "라이브러리").replace(/^여러 영역 자르기\s*·\s*/, "").replace(/\s*·\s*\d+쪽\s*$/, "") || "라이브러리";
+        const name = cropName;
         await drawerAdd({ src, name, w: asset.width || 0, h: asset.height || 0, origin: unifiedLibraryClipOrigin(entry.result, asset) });
         // 1.7.3(사용자 11-30): 자른 영역이 클립보드 단추로 날아가는 모습 — 무엇이 어디로 들어갔는지 보이게.
         if (outline?.width > 0 && typeof src === "string" && src.startsWith("data:")) {
@@ -4580,6 +4602,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     } catch (error) {
       return fail(`넣지 못했습니다: ${error instanceof Error ? error.message : error}`);
     } finally {
+      // 그림을 넘기지 못했으면(창을 닫음·실패) 시작해 둔 복사를 조용히 거둔다 — 실패 알림은 fail()이 이미 보였다.
+      if (copying && !handed) failSrc(Object.assign(new Error("복사를 취소했습니다."), { name: "AbortError" }));
       if (entry) acceptedAssets.delete(entry.result.id);
       cropActionBusy = false;
       if (!cropDialog.hidden) syncSpaceAction();

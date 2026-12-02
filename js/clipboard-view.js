@@ -507,7 +507,9 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     if (k === 'Backspace' || k === 'Delete') { stop(); if (!picking) void removeChosen(); return; }
     if (mod && /^a$/i.test(k)) { stop(); sel = new Set(visible().map(i => i.id)); syncSel(); return; }
     if (mod && /^c$/i.test(k)) { stop(); copyNow(chosen()[0] || items.find(i => i.id === focusId)); return; }
-    if (/^[^\s]$/.test(k) && !mod && !e.altKey && inside) { search.focus(); }// 글자를 치면 검색칸으로
+    // 글자를 치면 검색칸으로. 그 키가 뒤 그림 단축키(F 그래프·T 글상자·E 자르기…)로도 실행되지 않게 여기서 멈춘다 —
+    // 기본 동작은 막지 않으므로 글자는 검색칸에 그대로 들어간다(F075).
+    if (/^[^\s]$/.test(k) && !mod && !e.altKey && inside) { search.focus(); e.stopImmediatePropagation(); }
   }
   win.addEventListener('keydown', onKey, true);
   // 편집기 iframe(5E_hwp·5E_exam)의 ⌥V도 받는다 — iframe의 키는 위 문서로 올라오지 않는다.

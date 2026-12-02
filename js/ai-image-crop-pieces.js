@@ -465,7 +465,7 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
     store.set(MAG_KEY, event.target.checked ? '1' : '0'); syncMag();
     if (event.target.checked) view?.magnifier.refresh(); else view?.magnifier.hide();
   }, { signal });
-  const typing = t => !!t?.closest?.('input:not([type=checkbox]),textarea,select,[contenteditable]:not([contenteditable="false"])');
+  const typing = t => !!t?.closest?.('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]),textarea,select,[contenteditable]:not([contenteditable="false"])');
   doc.addEventListener('keydown', event => {
     if (!active || panel.hidden || panel.inert || panel.dataset.aiResultMode !== 'manual' || event.isComposing || typing(event.target)) return;
     if (doc.querySelector('dialog[open],.modal-overlay:not([hidden]):not(#ai-image-panel)')) return;
