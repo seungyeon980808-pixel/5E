@@ -2965,6 +2965,12 @@
       ]
     },
     {
+      "path": "tests/test-ai-view-keys-173-browser.cjs",
+      "findingIds": [
+        "DECISION-12-02-AI-VIEW-KEYS"
+      ]
+    },
+    {
       "path": "tests/test-ai-edit-keys-focus-browser.cjs",
       "findingIds": [
         "F031",
