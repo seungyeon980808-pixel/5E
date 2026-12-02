@@ -13,7 +13,7 @@
 /* F116 가운데 도구 줄 — 칸이 모자라면(js/ai-toolbar-fit.js가 data-ai-fit="compact"를 단다) 한 줄을 지킨다:
    「좌우맞춤」은 아이콘만, 「라벨·코멘트 표시」는 눈 아이콘 하나(누르면 「보이기」 메뉴) */
 #ai-image-panel .ai-compare-heading .ai-visibility-seg { display: none; position: relative; }
-#ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] .ai-visibility-seg { display: inline-flex; }
+#ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] .ai-visibility-seg { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--ds-panel); }
 #ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] .ai-annotation-toolbar { gap: 6px; }
 #ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] .ai-annotation-toolbar .ai-label-view,
 #ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] .ai-annotation-toolbar .ai-label-view[hidden],

@@ -13,7 +13,7 @@ export function mountAiToolbarFit(panel, { signal } = {}) {
   const fitButton = heading.querySelector('[data-ai-zoom-action="fit"]');
   if (fitButton) { fitButton.setAttribute('aria-label', '좌우맞춤'); fitButton.title = fitButton.title || '이미지 폭에 맞춰 보기'; }
 
-  const seg = doc.createElement('div'); seg.className = 'ai-tool-seg ai-visibility-seg'; seg.dataset.aiVisibility = '';
+  const seg = doc.createElement('div'); seg.className = 'ai-visibility-seg'; seg.dataset.aiVisibility = '';
   const button = doc.createElement('button'); button.type = 'button'; button.dataset.aiVisibilityButton = '';
   button.setAttribute('aria-label', '보이기'); button.title = '보이기: 라벨 · 코멘트'; button.setAttribute('aria-haspopup', 'menu'); button.setAttribute('aria-expanded', 'false');
   button.innerHTML = EYE;
