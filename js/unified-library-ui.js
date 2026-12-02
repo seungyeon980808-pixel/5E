@@ -3143,8 +3143,9 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     { const c = overlay.querySelector('[data-unilib-clip]'); if (c) c.disabled = actionBusy || !usable; }
     insert.title = result?.kind === "crop" && !insert.disabled ? "선택한 이미지만 캔버스에 삽입" : result?.kind === "crop" ? "이미지를 선택해야 삽입할 수 있습니다" : "";
     syncHereButton(usable);
-    updateAiActionAvailability();
+    // 1.7.3 F182: 「PDF에서 자르기」 보임을 먼저 정해야 AI 단추 폭(data-ai-wide)이 지금 결과 기준으로 계산된다.
     overlay.querySelector("[data-unilib-adjust]").hidden = result?.provenance?.provider !== "pdf";
+    updateAiActionAvailability();
     overlay.querySelector("[data-unilib-source-download]").hidden = !pdfUi?.canDownloadPdf?.(result);
     const sourceOpen = overlay.querySelector("[data-unilib-source-open]");
     const isPdf = result?.provenance?.provider === "pdf";

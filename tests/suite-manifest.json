@@ -1744,6 +1744,12 @@
       ]
     },
     {
+      "path": "tests/test-ai-layout-fit-library-browser.cjs",
+      "findingIds": [
+        "AI-LAYOUT-FIT-173"
+      ]
+    },
+    {
       "path": "tests/test-ai-output-previews-browser.cjs",
       "findingIds": [
         "AI-FOLLOWUP-OUTPUT"
