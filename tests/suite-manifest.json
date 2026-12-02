@@ -3035,6 +3035,20 @@
       ]
     },
     {
+      "path": "tests/test-ai-edit-lane-browser.cjs",
+      "findingIds": [
+        "F037",
+        "F035",
+        "AI-TEXT-COPY",
+        "AI-IMAGE-NO-SELECT",
+        "F038",
+        "AI-CLIP-MULTI-PLACE",
+        "F177",
+        "F178",
+        "F065"
+      ]
+    },
+    {
       "path": "tests/test-ai-edit-keys-focus-browser.cjs",
       "findingIds": [
         "F031",

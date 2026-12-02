@@ -1064,5 +1064,12 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
   observer.observe(panel,{attributes:true,attributeFilter:['hidden','inert','data-ai-busy']});
   return { prepare, presented, refresh, active:() => active, activeFor:item => active && getTarget() === item,
     setTool, tool:() => tool, align:axis => align(axis), alignAvailable:() => selection.length >= 2 && editable(),
+    // 1.7.3 Esc 한 겹씩(js/ai-edit-escape.js): ① 만들던 지시선·길이 표시 버리기 ② 라벨 선택 풀기.
+    drawing:() => active && (leaderPoints.length > 0 || Boolean(drawPreview)),
+    cancelDrawing:() => { leaderPoints = []; leaderHover = null; clearPreview(); placeMagnifier.hide(); refresh(); },
+    hasSelection:() => active && selection.length > 0,
+    clearSelection:() => { if (!selection.length) return; selection = []; refresh(); },
+    // 1.7.3 「글자 복사」(js/ai-text-copy.js): 지금 고른 라벨들(고른 순서).
+    selectedLabels:() => { if (!active || !selection.length) return []; try { return selectedLabels(getPlan(getTarget())); } catch { return []; } },
     close:() => setActive(false), destroy() { destroyed = true; active = false; removeOverlay(); magnifier.destroy(); placeMagnifier.destroy(); lifetime.abort(); observer.disconnect(); section.remove(); entry.remove(); delete panel.dataset.aiLabelEditing; } };
 }

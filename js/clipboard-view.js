@@ -369,7 +369,12 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     // 크게 보기는 화면을 덮어 넣은 자리가 안 보이므로 전처럼 닫는다.
     const keepOpen = !big;
     if (!keepOpen) setOpen(false);
-    for (const it of list) { if (h.accepts && !h.accepts(it)) continue;
+    // 여러 장을 한꺼번에 받는 자리(AI 레퍼런스·변환: 작업대 하나에 + 배치 묻기)는 한 번에 넘긴다. 0이면 취소.
+    const many = list.filter(it => !h.accepts || h.accepts(it));
+    if (many.length > 1 && typeof h.insertMany === 'function') {
+      try { done = await h.insertMany(many); if (!done) return; for (const it of many) await clipConsume(it.id); }
+      catch (e) { say(e?.message || '넣지 못했습니다', 4000, { err: true }); return; }
+    } else for (const it of list) { if (h.accepts && !h.accepts(it)) continue;
       try { await h.insert(it); done++; await clipConsume(it.id); }
       catch (e) { say(e?.message || '넣지 못했습니다', 4000, { err: true }); return; } }
     if (done) { if (keepOpen && open) requestAnimationFrame(() => body.focus({ preventScroll: true })); say(`${String(labelOf(h)).replace(/에 넣기$|로 쓰기$/, '')}에 넣었습니다 · ${clipKey('⌘Z')}로 되돌리기`); }

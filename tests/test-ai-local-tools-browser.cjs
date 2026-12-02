@@ -162,7 +162,9 @@ for (const engine of ['chromium','webkit']) test(`${engine}: brush strokes, rect
     assert.equal(await panel.getAttribute('data-ai-edit-draft'),'false','a stroke starting outside the image creates no draft');}
   const outside=await stroke([{x:100,y:20},{x:100,y:-18}]);assert.ok(outside.scopedEditHistory.at(-1).points.at(-1).y<0,'outside coordinates stay outside instead of snapping to an edge');
   await tool(); // the previous save closed the eraser; Escape must close only the tool (otherwise it closes the whole workbench)
-  const count=(await snapshot(page))[0].generated.length;await lasso(page,[{x:100,y:160},{x:200,y:160}],false);await page.keyboard.press('Escape');await page.mouse.up();assert.equal((await snapshot(page))[0].generated.length,count);assert.equal(await panel.locator('.ai-local-erase-overlay').count(),0);assert.equal(await panel.isVisible(),true);assert.equal(await panel.locator('[data-ai-local-erase-options]').isVisible(),false);
+  const count=(await snapshot(page))[0].generated.length;await lasso(page,[{x:100,y:160},{x:200,y:160}],false);await page.keyboard.press('Escape');await page.mouse.up();assert.equal((await snapshot(page))[0].generated.length,count);assert.equal(await panel.locator('.ai-local-erase-overlay').count(),0);assert.equal(await panel.isVisible(),true);
+  // 1.7.3 F038 Esc 한 겹씩: 문지르는 중 Esc는 그 획만 버리고(지우개 그대로), 한 번 더 누르면 지우개를 닫는다(창은 그대로).
+  assert.equal(await panel.locator('[data-ai-local-erase-options]').isVisible(),true);await page.keyboard.press('Escape');assert.equal(await panel.locator('[data-ai-local-erase-options]').isVisible(),false);assert.equal(await panel.isVisible(),true);
   // saving selects a new version, which replays the pane entrance/modal fade (header scales for ~0.4s); compare only after the header rect stops changing
   for(let prev=null,k=0;k<20;k++){const cur=JSON.stringify((await geometry(page)).header);if(cur===prev)break;prev=cur;await page.waitForTimeout(250);}
   assert.deepEqual((await geometry(page)).header,header,'tool settings never change the image fitting header');assert.equal(await page.evaluate(()=>window.__task2.sends.length),0);assert.deepEqual(errors,[]);

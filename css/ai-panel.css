@@ -3575,3 +3575,9 @@ body:has(> #ai-image-panel:not([hidden])) .app-shell-header { visibility: hidden
 #ai-image-panel .ai-label-edit-panel:is([data-kind="text"],[data-kind="leader"]) .ai-label-edit-howto { display: block; }
 #ai-image-panel .ai-label-edit-howto button { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: inherit; }
 #ai-image-panel .ai-label-edit-howto button:hover { color: var(--ds-text, #e6edf3); }
+
+/* 1.7.3(우선순위 4): 원본·수정본 그림 칸은 브라우저 선택으로 파랗게 칠해지지 않게 — 두 번 누르기·글자에서 끌어 오기·Shift+누르기.
+   그림은 끌어 내기(-webkit-user-drag)도 막는다. 입력 칸(라벨 글자 고치기 칸 포함)의 글자 선택은 그대로. */
+#ai-image-panel .ai-comparison-grid { -webkit-user-select: none; user-select: none; }
+#ai-image-panel .ai-comparison-grid :is(img, canvas, svg) { -webkit-user-drag: none; }
+#ai-image-panel .ai-comparison-grid :is(input, textarea, [contenteditable]:not([contenteditable="false"])) { -webkit-user-select: text; user-select: text; }

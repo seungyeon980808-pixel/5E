@@ -12,6 +12,10 @@ import { createResultWorkspace } from './ai-create-result-workspace.js?v=1.7.0-f
 import { createEditTools } from './ai-edit-tools.js?v=1.7.0-four-session-integration';
 import { FS_DIR_SUPPORTED, loadSavedDir, currentDirName, pickDir, clearDir, writeToDir } from './export-dir.js?v=1.7.0-four-session-integration';
 import { createCropPieces } from './ai-image-crop-pieces.js?v=1.7.0-four-session-integration';
+import { installCutMarksSaveGuard } from './ai-cut-marks-save-guard.js?v=1.7.0-four-session-integration';
+import { installTextCopy } from './ai-text-copy.js?v=1.7.0-four-session-integration';
+import { installAiEditEscape } from './ai-edit-escape.js?v=1.7.0-four-session-integration';
+import { askMultiPlacement } from './ai-clip-multi-place.js?v=1.7.0-four-session-integration';
 import { createInlineLabelEditor } from './ai-inline-label-editor.js?v=1.7.0-four-session-integration';
 import { mountAiToolbarFit } from './ai-toolbar-fit.js?v=1.7.0-four-session-integration';
 import { visibleImagePng } from './ai-visible-image-output.js?v=1.7.0-four-session-integration';
@@ -5883,7 +5887,7 @@ ${chatText}` : ''}`;
       closeMenus();
       if (busy) return;
       if (action === 'file') { if (!file.disabled) file.click(); }
-      else if (action === 'clipboard') void pickFromClipboard();
+      else if (action === 'clipboard') void pickFromClipboard({ together: true });
       else referenceSearchButton?.click();
     });
     moreMenu.addEventListener('click', event => {
@@ -8983,20 +8987,36 @@ ${chatText}` : ''}`;
     }
     const clip = await loadAiClipCopy();
     if (typeof clip?.openClipboardStrip === 'function' && clip.openClipboardStrip({ context:'ai' }) !== false) return;
-    if (window.fiveEClipboard?.pick) { void pickFromClipboard(); return; }
+    if (window.fiveEClipboard?.pick) { void pickFromClipboard({ together: true }); return; }
     setStatus('클립보드에 그림이 없습니다. 그림을 복사한 뒤 다시 누르세요.', 'warn');
   };
   // 1.7.3: 라이브러리에서 자른 그림은 클립보드 항목에 출처(origin: sourceKind·source)를 담아 둔다 — AI 창 안에서 클립보드로 넣을 때도
   // 그 출처를 넘겨 기출/교과서 판별·PDF 글자 후보가 예전 작업대처럼 이어지게(drawer.js clipAiReference와 같은 모양).
   const clipReferenceFor = item => { const origin = item?.origin && typeof item.origin === 'object' ? item.origin : null;
     return { data: item.src, name: item.name || '클립보드 그림', sourceKind: typeof origin?.sourceKind === 'string' && origin.sourceKind ? origin.sourceKind : 'clipboard', ...(origin?.source && typeof origin.source === 'object' ? { source: origin.source } : {}) }; };
-  const pickFromClipboard = async () => {
+  // 1.7.3(우선순위 20번): 레퍼런스·이미지 변환에 여러 장 = 작업대 하나에 모두 + 배치 묻기(js/ai-clip-multi-place.js). 한 장이면 묻지 않는다.
+  const addClipReferencesTogether = async references => {
+    if (references.length < 2) { addReferencesAsTasks(references); return references.length; }
+    const orientation = await askMultiPlacement(references.length);
+    if (!orientation) { setStatus('그림 넣기를 취소했습니다.', 'ok'); return 0; }
+    if (disposed || busy || panel.dataset.aiSharingMode === 'view') return 0;
+    addReferencesAsTasks(references, { placement: 'together' });
+    panel.dispatchEvent(new CustomEvent('5e:ai-composition-orientation-change', { detail: { orientation } }));
+    return references.length;
+  };
+  // together: 레퍼런스(생성)·원본 빈 칸(변환)에서 고르면 작업대 하나에. 「소스 추가」(작업대 목록)에서 고르면 한 장에 작업대 하나씩.
+  const pickFromClipboard = async ({ together = false } = {}) => {
     if (disposed || busy || preflightRun || panel.dataset.aiSharingMode === 'view') return;
     const clip = window.fiveEClipboard;
     if (!clip?.pick) { void pasteClipboardImage(); return; }
     const picked = await clip.pick({ kinds: ['img', 'graph', 'obj'], multiple: true, label: 'AI 작업에 넣기' });
     if (!picked?.length || disposed) return;
-    addReferencesAsTasks(picked.map(item => clipReferenceFor(item)));
+    const references = picked.map(item => clipReferenceFor(item));
+    if (together && references.length > 1) {
+      if (await addClipReferencesTogether(references)) setStatus(`클립보드에서 그림 ${references.length}장을 작업대 하나에 넣었습니다.`, 'ok');
+      return;
+    }
+    addReferencesAsTasks(references);
     setStatus(`클립보드에서 ${picked.length}개를 원본으로 가져왔습니다.`, 'ok');
   };
   const pasteClipboardImage = async (event = null) => {
@@ -9053,6 +9073,15 @@ ${chatText}` : ''}`;
     if (!item?.src) throw new Error('넣을 그림이 없습니다.');
     addReferencesAsTasks([clipReferenceFor(item)]);
     setStatus('클립보드 그림을 원본으로 가져왔습니다.', 'ok');
+  };
+  // 클립보드 띠에서 여러 장을 한 번에 「넣기」: 작업대 하나에 모두 + 배치 묻기. 넣은 장 수(취소면 0)를 돌려준다.
+  window.fiveEAiAddSources = async items => {
+    if (disposed || busy || preflightRun || panel.dataset.aiSharingMode === 'view') throw new Error('AI 작업이 끝난 뒤 다시 넣으세요.');
+    const references = (items || []).filter(item => item?.src).map(item => clipReferenceFor(item));
+    if (!references.length) throw new Error('넣을 그림이 없습니다.');
+    const added = await addClipReferencesTogether(references);
+    if (added) setStatus(`클립보드 그림 ${added}장을 작업대 하나에 넣었습니다.`, 'ok');
+    return added;
   };
   panel.addEventListener("dragover", (event) => {
     if (isClipDrag(event) || Array.from(event.dataTransfer?.items || []).some((item) => item.kind === "file")) event.preventDefault();
@@ -9386,6 +9415,7 @@ ${chatText}` : ''}`;
   // 공용 클립보드 모듈은 단추에 손이 갈 때 미리 불러 둔다 — Safari는 누르는 순간 안에 복사를 시작해야 한다.
   copySelected.addEventListener('pointerenter', () => void loadAiClipCopy(), { signal:lifecycle.signal });
   copySelected.addEventListener('focus', () => void loadAiClipCopy(), { signal:lifecycle.signal });
+  installTextCopy({ panel, button:copySelected, labels:() => inlineLabelEditor?.selectedLabels?.() || [], restoreLabel:() => setCopyLabel(copySelected), status:setStatus, signal:lifecycle.signal });// 글자만 고르면 「글자 복사」
   const moreOutputs = document.createElement('details'); moreOutputs.className = 'ai-output-more';
   moreOutputs.innerHTML = '<summary>결과 다듬기</summary>';// 11-14(시안 review-1114 2-5): 출력이 아니라 결과를 다듬는 도구들
   moreOutputs.append(editableGroups,separatedRecovery,outputDetails,selectedOutputNote);
@@ -9412,6 +9442,9 @@ ${chatText}` : ''}`;
       if (result && (result.ok === false || result.error)) throw new Error(result.error?.message || result.error || result.message || '복사하지 못했습니다.');
     } });
   editTools = createEditTools({ panel, labelEditor:inlineLabelEditor, eraser:localEraseController, crop:cropPieces, signal:lifecycle.signal });
+  installCutMarksSaveGuard({ panel, crop:cropPieces, signal:lifecycle.signal });// F035 남은 자를 곳 묻기
+  installAiEditEscape({ panel, host:editTools.grid, labelEditor:inlineLabelEditor, crop:cropPieces, chooseSelect:() => editTools.choose('select'),
+    hasUnsaved:() => Boolean(localEraseController.getDraft(selectedOutputItem())), close:() => close(), status:setStatus, signal:lifecycle.signal });// F038 Esc 한 겹씩
   // 1.7.3(시안 3의 10장): 고친 것이 있으면 「수정 저장」을 누르고 저장이 끝날 때까지 기다린다(한글에 넣기·AI로 넘기기 앞).
   saveDirectDraft = async () => {
     const pending = () => localEraseController.getDraft(selectedOutputItem()) || isLocalSavePending(selectedOutputItem());
@@ -9654,7 +9687,9 @@ ${chatText}` : ''}`;
   syncSelectedOutputActions();
   panel.addEventListener('input',()=>persistTasks());
   panel.addEventListener('5e:ai-review',()=>{commentController.render();syncSelectedOutputActions();persistTasks();});
-  panel.addEventListener('5e:ai-workbench-geometry-change',()=>commentController.render());
+  // 12-03 F065: 확대 휠·이동마다 코멘트 전체를 동기로 다시 그리지 않는다 — 한 프레임에 한 번만.
+  let commentGeometryFrame = 0;
+  panel.addEventListener('5e:ai-workbench-geometry-change',()=>{ if (!commentGeometryFrame) commentGeometryFrame = requestAnimationFrame(()=>{ commentGeometryFrame = 0; if (!disposed) commentController.render(); }); });
   panel.querySelector('[data-ai-composition-select]')?.addEventListener('change', event => {
     const orientation = event.target.value;
     if (busy) { event.target.value = referenceComposition.orientation; return; }
