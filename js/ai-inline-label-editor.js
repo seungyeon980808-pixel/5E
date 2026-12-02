@@ -475,8 +475,13 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       const live = svg && [...svg.querySelectorAll('[data-ai-label-id]')].find(node => node.dataset.aiLabelId === id) || group;
       const box = live.querySelector('.ai-label-edit-hit') || live;
       const r = box.getBoundingClientRect(), s = stage.getBoundingClientRect();
-      input.style.left = `${r.left - s.left}px`; input.style.top = `${r.bottom - s.top + 4}px`;
-      input.style.width = `${Math.max(120,Math.min(360,(input.value.length + 3) * 9))}px`;
+      const w = Math.max(120,Math.min(360,(input.value.length + 3) * 9, Math.max(60, stage.clientWidth - 8)));
+      input.style.width = `${w}px`;
+      // 1.7.3 F121: 입력 칸이 그림 칸 밖으로 나가면 브라우저가 칸을 스크롤해 그림이 밀린다 — 칸 안에 가두고, 아래가 모자라면 라벨 위로.
+      const h = input.offsetHeight || 28;
+      let top = r.bottom - s.top + 4;
+      if (top + h > stage.clientHeight - 2) top = Math.max(2, r.top - s.top - h - 4);
+      input.style.left = `${Math.max(2, Math.min(r.left - s.left, stage.clientWidth - w - 2))}px`; input.style.top = `${Math.min(top, Math.max(2, stage.clientHeight - h - 2))}px`;
     };
     const startObject = objectOf(id);
     // 글자가 늘거나 줄어도 왼쪽 끝은 그 자리에 둔다(가운데 기준으로 좌우로 퍼지지 않게).
@@ -524,7 +529,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
         stepSize: delta => { current.size = Math.min(72, Math.max(3, Math.round(((current.size ?? current.startSize) + delta * .5) * 2) / 2)); input.dispatchEvent(new Event('input')); },
       },
       onOpenFull: () => { const id = current.id; closeInPlace(true); openBigEditor(id); } });
-    input.focus(); input.select();
+    input.focus({ preventScroll: true }); input.select();
   }
   function applyInPlaceKind(target,state,value,caret) {
     target.contentMode = state.kindSet ? (state.kind === 'formula' ? 'formula' : 'plain') : inPlaceMode(value,state.originalMode,caret);
@@ -739,9 +744,9 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
   for (const button of section.querySelectorAll('[data-label-align]')) listen(button,'click',() => { if (button.getAttribute('aria-disabled') === 'false') void align(button.dataset.labelAlign); });
   for (const [key,symbol] of [['sub','_'],['sup','^']]) listen(q(key),'click',() => {
     const input = q('text'), a = input.selectionStart, b = input.selectionEnd;
-    if (a === b) { status('첨자로 바꿀 글자를 문구에서 선택하세요.','warn'); input.focus(); return; }
+    if (a === b) { status('첨자로 바꿀 글자를 문구에서 선택하세요.','warn'); input.focus({ preventScroll: true }); return; }
     const next = input.value.slice(0,a)+symbol+'{'+input.value.slice(a,b)+'}'+input.value.slice(b);
-    void changeSelected(label => { changeLabelText(label,next); label.contentMode = 'formula'; delete label.typography.letterSpacing; }).then(() => { input.value = next; input.focus(); input.setSelectionRange(a+2,b+2); });
+    void changeSelected(label => { changeLabelText(label,next); label.contentMode = 'formula'; delete label.typography.letterSpacing; }).then(() => { input.value = next; input.focus({ preventScroll: true }); input.setSelectionRange(a+2,b+2); });
   });
   listen(q('script-role'),'change',() => {
     const input = q('text');
@@ -855,7 +860,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     });
     overlay.addEventListener('mousedown',event => { if (event.target === overlay) void close(false); });
     big = { close };
-    paint(); q('text').focus(); q('text').select?.();
+    paint(); q('text').focus({ preventScroll: true }); q('text').select?.();
   }
   listen(q('dim-text'),'change',() => {
     const value = q('dim-text').value.trim(); if (!value) return;
@@ -1028,7 +1033,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     if (!manualAllowed()) return;
     if (tool === 'leader' && ['Enter',' '].includes(event.key) && leaderPoints.length) { take(); finishLeader(); return; }
     if (tool !== 'select' && event.key === 'Escape') { take(); setTool('select'); status('선택 도구로 돌아왔습니다.','ok'); return; }
-    if (group && ['Enter',' '].includes(event.key)) { event.preventDefault(); selection = [group.dataset.aiLabelId]; refresh(); q('text').focus(); }
+    if (group && ['Enter',' '].includes(event.key)) { event.preventDefault(); selection = [group.dataset.aiLabelId]; refresh(); q('text').focus({ preventScroll: true }); }
     else if (modKey(event) && !event.altKey && !event.shiftKey && key === 'a') {
       take(); selection = getPlan(getTarget()).labels.map(label => label.id); refresh();
     }

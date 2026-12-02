@@ -117,4 +117,25 @@ for (const engine of ['chromium', 'webkit']) {
     }
     await page.screenshot({ path: path.join(evidence, 'F119-after.png') });
   });
+
+  test(`${engine}: F121 텍스트 도구로 가장자리를 눌러도 그림 칸이 밀리지 않고 간단 편집기 단추가 보인다`, { timeout: 180000 }, async t => {
+    for (const size of [SIZES[0], SIZES[2]]) {
+      const { page, evidence } = await open(t, engine, size, { manual: true });
+      await page.locator(`${P} [data-ai-edit-tool="text"]`).click(); await page.waitForTimeout(300);
+      const b = await page.locator(IMG).boundingBox();
+      await page.mouse.click(b.x + b.width - 6, b.y + b.height - 6); await page.waitForTimeout(400);
+      await page.keyboard.type('세포막', { delay: 10 }); await page.waitForTimeout(300);
+      const r = await page.evaluate(() => {
+        const img = document.querySelector('#ai-image-panel .is-ai-active-candidate .ai-preview-stage > img'), st = img.parentElement, box = document.querySelector('#ai-image-panel .lfi-simple');
+        const btns = box ? [...box.querySelectorAll('button')].map(x => { const q = x.getBoundingClientRect(); const top = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); return top === x || x.contains(top); }) : [];
+        const bq = box?.getBoundingClientRect(), sq = st.getBoundingClientRect();
+        return { scroll: [st.scrollLeft, st.scrollTop], imgDx: Math.round(img.getBoundingClientRect().x - sq.x), btns, inside: !!bq && bq.left >= sq.left - 1 && bq.right <= sq.right + 1 };
+      });
+      await page.screenshot({ path: path.join(evidence, `F121-${size.width}.png`) });
+      assert.deepEqual(r.scroll, [0, 0], `그림 칸이 스크롤되면 안 된다 @${size.width}`);
+      assert.equal(r.imgDx, 0, '그림이 밀리지 않는다');
+      assert.ok(r.btns.length >= 5 && r.btns.every(Boolean), `간단 편집기 단추를 모두 누를 수 있다 @${size.width} ${JSON.stringify(r)}`);
+      assert.ok(r.inside, '간단 편집기가 그림 칸 안에 있다');
+    }
+  });
 }

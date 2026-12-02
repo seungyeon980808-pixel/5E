@@ -5,3 +5,7 @@
 #ai-image-panel .ai-rail-heading > .ai-rail-selection-row { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-width: 0; }
 #ai-image-panel .ai-task-rail .ai-rail-selection-row .ai-rail-actions { display: flex; flex: none; grid-template-columns: none; width: auto; max-width: 100%; }
 #ai-image-panel .ai-task-rail .ai-rail-selection-row .ai-rail-actions > button { width: auto; min-width: max-content; flex: none; white-space: nowrap; }
+
+/* F121 간단 편집기(가·A·f(x))가 그림 칸보다 넓으면 줄을 바꿔 칸 안에 들어오게 */
+#ai-image-panel .ai-preview-stage .lfi-simple { max-width: calc(100% - 8px); box-sizing: border-box; }
+#ai-image-panel .ai-preview-stage .lfi-simple .lfi-simple-bar { flex-wrap: wrap; }

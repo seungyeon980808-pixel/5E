@@ -165,7 +165,7 @@ export function attachFormulaInput(field, opts = {}) {
   // ── 기호 단추 ──
   function insertText(text, { select = null } = {}) {
     const start = field.selectionStart ?? field.value.length, end = field.selectionEnd ?? start;
-    field.focus();
+    field.focus({ preventScroll: true });
     field.setRangeText(text, start, end, 'end');
     if (select) field.setSelectionRange(start + select[0], start + select[1]);
     emit();
@@ -200,7 +200,7 @@ export function attachFormulaInput(field, opts = {}) {
     else if (id === 'lim') text = `${glue}\\lim_{${SLOT}} `;
     else text = `${glue}${id} ${fill}`;
     const total = (text.match(new RegExp(SLOT, 'g')) || []).length;
-    field.focus();
+    field.focus({ preventScroll: true });
     field.setRangeText(text, start, end, 'end');
     const tpl = TEMPLATES.find(t => t.id === id);
     session = total ? { name: tpl?.name || '틀', total: total + (sel ? 1 : 0), index: sel ? 1 : 0, endFromEnd: field.value.length - (start + text.length) } : null;
@@ -258,14 +258,14 @@ export function attachFormulaInput(field, opts = {}) {
     const kinds = [['ko', '가', '한글'], ['latin', 'A', '영어'], ['formula', '<i>f</i>(<i>x</i>)', '수식']];
     const paintKind = () => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === simple.getKind?.())));
     for (const [kind, glyph, name] of kinds) {
-      const b = button('lfi-simple-kind', glyph, `${name}`, () => { simple.setKind?.(kind); paintKind(); field.focus(); });
+      const b = button('lfi-simple-kind', glyph, `${name}`, () => { simple.setKind?.(kind); paintKind(); field.focus({ preventScroll: true }); });
       b.dataset.kind = kind; seg.append(b);
     }
     const size = document.createElement('span'); size.className = 'lfi-simple-size';
     const out = document.createElement('output');
     const paintSize = () => { const v = simple.getSize?.(); out.textContent = v ? `${v} pt` : '— pt'; };
-    size.append(button('lfi-simple-step', '−', '글자 작게', () => { simple.stepSize?.(-1); paintSize(); field.focus(); }), out,
-      button('lfi-simple-step', '＋', '글자 크게', () => { simple.stepSize?.(1); paintSize(); field.focus(); }));
+    size.append(button('lfi-simple-step', '−', '글자 작게', () => { simple.stepSize?.(-1); paintSize(); field.focus({ preventScroll: true }); }), out,
+      button('lfi-simple-step', '＋', '글자 크게', () => { simple.stepSize?.(1); paintSize(); field.focus({ preventScroll: true }); }));
     const open = button('lfi-simple-open', '⤢', '확대 편집기 (⌘↩)', () => opts.onOpenFull?.());
     bar.append(seg, size, open);
     const foot = document.createElement('div'); foot.className = 'lfi-inline-foot';
@@ -306,11 +306,11 @@ export function attachFormulaInput(field, opts = {}) {
     const v = field.value;
     if (issue.kind === 'word' || issue.kind === 'cmd') {
       const from = issue.kind === 'cmd' ? issue.start + 1 : issue.start;
-      field.focus(); field.setRangeText(issue.suggest, from, issue.end, 'end');
+      field.focus({ preventScroll: true }); field.setRangeText(issue.suggest, from, issue.end, 'end');
     } else if (issue.kind === 'open') {
-      field.focus(); field.setRangeText('}', v.length, v.length, 'end');
+      field.focus({ preventScroll: true }); field.setRangeText('}', v.length, v.length, 'end');
     } else if (issue.kind === 'close') {
-      field.focus(); field.setRangeText('', issue.start, issue.end, 'end');
+      field.focus({ preventScroll: true }); field.setRangeText('', issue.start, issue.end, 'end');
     }
     emit();
   }
