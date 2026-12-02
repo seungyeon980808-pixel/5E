@@ -4,6 +4,20 @@ const openers = new WeakMap();
 let installed = false;
 let previousFocus = null;
 
+// 12-03 Esc 「한 겹씩 벗기기」 공통 규칙(1.7.3 결정 A2): 모든 도구·창이 같은 순서로 한 겹씩만 벗긴다.
+//   ① 그리던 것 취소(선 긋는 중·상자 잡는 중) → ② 선택 해제 → ③ 선택 도구로 → ④ (창이면) 창 닫기.
+// 도구·창은 registerEscapeLayer(element, escapeLadder([...])) 로 단계를 넘긴다. 단계는 앞에서부터 when()이 참인 첫 하나만 run()한다.
+// 해당 단계가 없으면(모두 거짓) 아무것도 하지 않는다 — 한 번에 두 겹을 벗기지 않는다.
+export function escapeLadder(steps) {
+  const list = steps.filter(Boolean);
+  return () => {
+    for (const step of list) {
+      if (step.when()) { step.run(); return true; }
+    }
+    return false;
+  };
+}
+
 export function registerEscapeLayer(element, close) {
   callbacks.set(element, close);
   return () => callbacks.delete(element);
