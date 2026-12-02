@@ -94,14 +94,22 @@ const CATEGORY = [
 ];
 const KEY_IN_TITLE = /\s*[(（]([^()（）]*)[)）]\s*$/;
 
+// 단추 안 키 글자(<kbd>·.menu-kbd 등)는 이름이 아니라 키 칸 몫 — 「확대⌘+」처럼 이름에 붙어 보이던 것(1.7.3 대조 검수 12-03).
+const KEY_PARTS = 'kbd, .menu-kbd, .chooser-key, .ui-kbd-hint, .insp-key';
+function textWithoutKeys(el) {
+  if (!el.querySelector(KEY_PARTS)) return el.textContent || '';
+  const copy = el.cloneNode(true);
+  copy.querySelectorAll(KEY_PARTS).forEach(k => k.remove());
+  return copy.textContent || '';
+}
 function nameOf(el) {
-  const raw = el.dataset.scName || el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || '';
+  const raw = el.dataset.scName || el.getAttribute('aria-label') || el.getAttribute('title') || textWithoutKeys(el);
   return raw.replace(KEY_IN_TITLE, '').replace(/\s*·\s*[⌘⌥⇧\w+]+$/, '').replace(/\s+/g, ' ').trim();
 }
 function keyOf(el) {
   const fromTitle = (el.getAttribute('title') || '').match(KEY_IN_TITLE)?.[1] || '';
   if (/^(?:[⌘⌥⇧⌃]+.|Ctrl\+|Alt\+|Shift\+|[A-Z]$|F\d+$|Esc$)/.test(fromTitle)) return fromTitle;
-  return el.querySelector('.menu-kbd, .chooser-key')?.textContent?.trim() || '';
+  return el.querySelector('.menu-kbd, .chooser-key, kbd')?.textContent?.trim() || '';
 }
 const visible = el => el.getClientRects().length > 0;
 
