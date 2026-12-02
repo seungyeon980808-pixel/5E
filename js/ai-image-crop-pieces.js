@@ -14,6 +14,7 @@ import { cropImageRegion, cropPixelRect, cutOutRegion, eraseRegion, flattenPiece
 import { bboxOf, extendToEdges, isClosedPath, markHandles, markWorldPoints, moveMark, nextCutShape, distanceToMark, rectPoints, resizeMark, rotateMark, rotatePoint, markCenter, CUT_SHAPE_IDS } from './ai-image-cut-geometry.js?v=1.7.0-four-session-integration';
 import { createPiecesLayer } from './ai-image-cut-pieces-layer.js?v=1.7.0-four-session-integration';
 import { createCropRegion, cropMagnifierOn } from './crop-region.js?v=1.7.0-four-session-integration';
+import { readCutShape, writeCutShape } from './cut-shape-memory.js?v=1.7.0-four-session-integration';
 import { CUT_CONFIRM_ICON, CUT_SHAPES } from './cut-confirm-icon.js?v=1.7.0-four-session-integration';
 import { createPointerMagnifier, rasterMagnifierSample } from './tools/pointer-magnifier.js?v=1.7.0-four-session-integration';
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
@@ -21,12 +22,11 @@ import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-int
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const IS_MAC = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '');
 const MOD = IS_MAC ? '⌘' : 'Ctrl+';
-const SHAPE_KEY = { now: '5e.ai.cut.shape', defer: '5e.ai.cut.shape.defer' };
 const MAG_KEY = '5e.crop.magnifier';// 공통 영역 부품의 확대경 단추와 같은 기억
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
 const HINT = {
   'now:box': '끌어서 영역 · 손잡이로 고치기 · ↩ 잘라내기(따로 옮기는 조각) · ⌫ 지우기 · ⌘C 복사 · Esc 취소',
-  'now:line': '그림 끝에서 끝까지 곧게 끌면 놓는 순간 그 선을 따라 조각으로 나뉩니다',
+  'now:line': '시작점에서 끝점까지 끌거나 시작점·끝점을 두 번 누르면 그 선을 따라 조각으로 나뉩니다 · Esc 취소',
   'now:polyline': '누를 때마다 꼭짓점 · 두 번 누르기·↩로 끝(그 선을 따라 나뉩니다) · 첫 점을 다시 누르면 안쪽이 조각 · ⌫ 마지막 점 빼기 · Esc 취소',
   'now:free': '끝에서 끝까지 그으면 그 선을 따라 나뉘고, 그림 안에서 한 바퀴 닫으면 안쪽이 조각이 됩니다',
   defer: '그린 자르기 선은 확정할 때까지 남습니다 · 눌러서 고르고 끌어 옮기기 · 손잡이로 크기 · 위 동그라미로 돌리기 · ⌫ 선 지우기',
@@ -36,7 +36,8 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
   compose = async data => data, copy = async () => { throw new Error('복사할 수 없습니다.'); }, onExit = () => {}, signal }) {
   const doc = panel.ownerDocument, win = doc.defaultView;
   let active = false, mode = 'now', working = false, view = null, gesture = null, selectedMark = null, note = '';
-  const shapes = { now: CUT_SHAPE_IDS.includes(store.get(SHAPE_KEY.now)) ? store.get(SHAPE_KEY.now) : 'box', defer: CUT_SHAPE_IDS.includes(store.get(SHAPE_KEY.defer)) ? store.get(SHAPE_KEY.defer) : 'box' };
+  // 12-03(밤샘 F039): 고른 모양은 캔버스·AI·자르기·지연 자르기가 하나를 같이 기억한다(cut-shape-memory.js).
+  const shapes = { now: readCutShape(), defer: readCutShape() };
   const marks = new Map();// 결과(item.id)마다 지연 자르기 선
   const shape = () => shapes[mode];
   const boxMode = () => active && mode === 'now' && shape() === 'box';
@@ -204,7 +205,7 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
   }
   function setShape(next) {
     if (!CUT_SHAPE_IDS.includes(next) || !active) return;
-    shapes[mode] = next; store.set(SHAPE_KEY[mode], next);
+    shapes.now = shapes.defer = next; writeCutShape(next);
     gesture = null; view?.crop.clear(); render();
   }
 
@@ -214,6 +215,11 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
     event.preventDefault(); event.stopPropagation();
     try { view.host.setPointerCapture(event.pointerId); } catch { }
     const p = toImage(event), u = unit(), item = getTarget();
+    // 직선을 두 번 누르기로 긋는 중: 누르기 = 끝점(끌기와 둘 다 받는다 — 캔버스와 같은 손동작, 밤샘 F039).
+    if (gesture?.kind === 'line2') {
+      const a = gesture.start; if (Math.hypot(p.x - a.x, p.y - a.y) < 6 * u) return;
+      gesture = null; paint(); finishDraw('line', [a, p]); return;
+    }
     // 꺾은선을 그리는 중: 누르기 = 다음 꼭짓점. 첫 점을 다시 누르면 닫고, 두 번 누르기면 끝낸다.
     if (gesture?.kind === 'poly') {
       gesture.pointerId = event.pointerId;
@@ -259,6 +265,7 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
     paint(); return true;
   }
   function onMove(event) {
+    if (gesture?.kind === 'line2' && view) { gesture.current = toImage(event); paint(); return; }
     if (!gesture || gesture.pointerId !== event.pointerId || !view) return;
     event.preventDefault();
     const p = toImage(event), g = gesture, u = unit(), item = getTarget();
@@ -276,6 +283,7 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
   }
   function onUp(event, accept) {
     if (!gesture || gesture.pointerId !== event.pointerId) return;
+    if (gesture.kind === 'line2') return;// 직선 두 번 누르기: 놓아도 끝나지 않는다(다음 누르기가 끝점)
     if (gesture.kind === 'poly') { event.preventDefault(); return; }// 꺾은선은 놓아도 끝나지 않는다(다음 점을 누른다)
     const g = gesture; gesture = null; event.preventDefault();
     if (g.kind !== 'draw') {
@@ -287,16 +295,23 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
     paint();
     if (!accept) return;
     const u = unit(), box = bboxOf(g.points);
+    // 직선: 누르기만 했으면 두 번 누르기의 첫 점 — 다음 누르기가 끝점이다. 끌었으면 놓는 순간 끝.
+    if (g.shape === 'line' && Math.max(box.w, box.h) < 6 * u) { gesture = { kind: 'line2', start: g.start, current: g.start, pointerId: event.pointerId }; note = ''; paint(); return; }
+    finishDraw(g.shape, g.points);
+  }
+  // 그린 것을 끝낸다: 지연 자르기면 자르기 선으로 남기고, 아니면 바로 자른다.
+  function finishDraw(shapeId, points) {
+    const u = unit(), box = bboxOf(points);
     if (Math.max(box.w, box.h) < 6 * u) return;// 누르기만 한 것은 버린다
     if (mode === 'defer') {
       const item = getTarget(), id = `mark-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-      const points = g.shape === 'box' ? rectPoints(box) : g.points;
-      if (g.shape === 'box' && (box.w < 6 * u || box.h < 6 * u)) return;
+      const pts = shapeId === 'box' ? rectPoints(box) : points;
+      if (shapeId === 'box' && (box.w < 6 * u || box.h < 6 * u)) return;
       recordMarks(item);
-      setMarks(item, [...marksOf(item), { id, shape: g.shape, points, angle: 0 }]);
+      setMarks(item, [...marksOf(item), { id, shape: shapeId, points: pts, angle: 0 }]);
       selectedMark = id; paint(); syncOptions(); return;
     }
-    void applyPath(g.shape, g.points);
+    void applyPath(shapeId, points);
   }
   // 열린 선은 가장자리 가까운 끝을 가장자리까지 늘인다. 닫힌 자유곡선은 안쪽을 잘라낸다.
   const closedTol = () => 18 * unit();
@@ -339,6 +354,7 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
       const g = gesture, near = g.current && closesPoly(g.points, g.current);
       path(near ? g.points : [...g.points, ...(g.current ? [g.current] : [])], near, `is-drawing${mode === 'defer' ? ' is-mark' : ''}`);
     }
+    if (gesture?.kind === 'line2') path([gesture.start, gesture.current], false, `is-drawing${mode === 'defer' ? ' is-mark' : ''}`);
     if (gesture?.kind === 'draw') {
       const g = gesture, pts = g.shape === 'box' ? rectPoints(bboxOf(g.points)) : g.points;
       path(pts, g.shape === 'box' || (g.shape === 'free' && isClosedPath(g.points, closedTol())), `is-drawing${mode === 'defer' ? ' is-mark' : ''}`);
@@ -504,6 +520,13 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
     if (stepMarks(button.matches('[data-ai-edit-undo]') ? 'undo' : 'redo')) { event.preventDefault(); event.stopImmediatePropagation(); }
   }, { capture: true, signal });
 
+  // 캔버스(5E_image)에서 모양을 고르면 여기도 같은 모양으로(고른 모양 기억 하나).
+  win.addEventListener('5e:cut-shape-memory', event => {
+    const next = event.detail?.shape;
+    if (!CUT_SHAPE_IDS.includes(next) || (shapes.now === next && shapes.defer === next)) return;
+    shapes.now = shapes.defer = next;
+    if (active) { gesture = null; view?.crop.clear(); render(); }
+  }, { signal });
   for (const name of ['5e:ai-edit-draft-change', '5e:ai-workbench-geometry-change', '5e:ai-candidate-select', '5e:ai-local-erase-tool-change']) panel.addEventListener(name, () => win.requestAnimationFrame(render), { signal });
   const observer = new win.MutationObserver(() => render());
   observer.observe(panel, { attributes: true, attributeFilter: ['data-ai-result-mode', 'hidden'] });

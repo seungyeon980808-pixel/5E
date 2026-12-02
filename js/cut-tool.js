@@ -24,6 +24,7 @@ import { getObjectBBox } from "./pick.js?v=1.7.0-four-session-integration";
 import { resolveEndpointSnap } from "./snap.js?v=1.7.0-four-session-integration";
 import { setSnapPreview } from "./render.js?v=1.7.0-four-session-integration";
 
+import { readCutShape, writeCutShape, toCanvasShape } from "./cut-shape-memory.js?v=1.7.0-four-session-integration";
 import { snapKey, blocksCanvasShortcut, IS_MAC } from "./platform.js?v=1.7.0-four-session-integration";
 const SVG_NS = "http://www.w3.org/2000/svg";
 const CUT_CURSOR = "crosshair";
@@ -54,15 +55,15 @@ let _delayedEdit = null;
 let _delayedLayer = null;
 let _delayedAction = null;
 let _modeTabs = null;
-// 모양: box | line | polyline | freehand (자르기·지연 자르기 각각 기억).
-const MODE_KEYS = { crop: "5e.cut.mode.crop", delayed: "5e.cut.mode.delayed" };
-const readMode = (k) => { try { const v = localStorage.getItem(MODE_KEYS[k]); return ["box", "line", "polyline", "freehand"].includes(v) ? v : "box"; } catch { return "box"; } };
-const saveMode = (k, v) => { try { localStorage.setItem(MODE_KEYS[k], v); } catch { /* 저장 못 해도 이번엔 그대로 */ } };
-let _cutMode = readMode("crop");
-let _delayedMode = readMode("delayed");
+// 모양: box | line | polyline | freehand. 12-03(밤샘 F039): 자르기·지연 자르기·AI 결과 편집이 고른 모양 「하나」를 같이 기억한다(cut-shape-memory.js).
+const readMode = () => toCanvasShape(readCutShape());
+const saveMode = (_k, v) => writeCutShape(v);
+let _cutMode = readMode();
+let _delayedMode = readMode();
 // 자르기(CROP)가 지금 상자 모양인가 — crop-tool.js가 이것으로 자기 차례인지 안다.
 export function cropUsesBox() { return _cutMode === "box"; }
 let _suppressNextClick = false;
+let _lineDrag = null;     // 직선: 끌어서 긋는 중 { start, end, dragged, delayed } — 두 번 누르기(click)와 둘 다 받는다(밤샘 F039)
 
 /* 하단 안내 패널은 공용 tool-hint.js가 전담한다(자르기 포함 전 도구 공통 슬롯). */
 
@@ -495,7 +496,7 @@ function publishMode(mode, delayed) {
     ? (delayed ? "누를 때마다 꼭짓점 → 두 번 누르기·↩로 자를 선 만들기 · 첫 점을 다시 누르면 닫힌 모양(안쪽 떼어 내기)"
       : "누를 때마다 꼭짓점 → 두 번 누르기·↩로 자르기 · 첫 점을 다시 누르면 안쪽을 떼어 냅니다")
     : mode === "line"
-      ? (delayed ? "시작점·끝점 클릭 → 자를 선 만들기" : "시작점·끝점 클릭 → 바로 자르기")
+      ? (delayed ? "시작점에서 끝점까지 끌기 또는 시작점·끝점 두 번 누르기 → 자를 선 만들기" : "시작점에서 끝점까지 끌기 또는 시작점·끝점 두 번 누르기 → 바로 자르기")
       : mode === "box"
         ? "상자를 끌어 자를 곳 만들기(안이 떼어진 조각이 됩니다)"
         : (delayed ? "경로를 끌어 자를 선 만들기" : "경로를 끌면 바로 자르기");
@@ -659,16 +660,41 @@ function onDown(e) {
         points: hitObj?.points ? hitObj.points.map((q) => ({ ...q })) : [] };
       return;
     }
+    if (_delayedMode === "line" && !_delayedDraft) { _lineDrag = { start: p, end: p, dragged: false, delayed: true }; return; }
     if (_delayedMode === "freehand") _delayedDraft = { kind: "freehand", start: p, current: p, free: [p], dragged: false };
     else if (_delayedMode === "box") _delayedDraft = { kind: "rect", start: p, current: p, square: e.shiftKey, dragged: false };
     return;
   }
   if (!isActive()) return;
+  if (_cutMode === "line" && !_drawing) { _lineDrag = { start: p, end: p, dragged: false, delayed: false }; return; }
   if (_cutMode === "freehand") _drawing = { kind: "freehand", start: p, free: [p], path: [p], dragged: false };
 }
 
+// 직선 끌기: 끝점은 두 번 누르기와 같은 보정(Ctrl 각도·Shift 끝점 스냅)을 받는다.
+function moveLineDrag(e, p) {
+  const d = _lineDrag;
+  d.end = modifierPoint(d.start, p, e);
+  if (Math.hypot(p.x - d.start.x, p.y - d.start.y) >= worldPerPx() * 3) d.dragged = true;
+  if (!d.dragged) return;
+  if (d.delayed) { _delayedDraft = { kind: "line", points: [d.start], current: d.end, fromDrag: true }; renderDelayedCuts(); }
+  else renderOverlay([d.start, d.end]);
+}
+function endLineDrag() {
+  const d = _lineDrag; _lineDrag = null;
+  if (!d) return false;
+  if (d.delayed && _delayedDraft?.fromDrag) { if (!d.dragged) { _delayedDraft = null; renderDelayedCuts(); } }
+  setSnapPreview(null);
+  if (!d.dragged) return false;   // 누르기만 했다 — 이어서 오는 click이 두 번 누르기의 첫 점·끝점으로 받는다
+  // 끌기가 끝난 뒤 브라우저가 내는 click은 점으로 세지 않는다.
+  _suppressNextClick = true;
+  setTimeout(() => { _suppressNextClick = false; }, 0);
+  if (d.delayed) { if (_delayedDraft) commitDelayedDraft(); }
+  else { clearOverlay(); applyCut([d.start, d.end]); }
+  return true;
+}
 function onMove(e) {
   const p = worldPos(e);
+  if (_lineDrag) { moveLineDrag(e, p); return; }
   if (_delayedEdit) {
     const dx = p.x - _delayedEdit.start.x, dy = p.y - _delayedEdit.start.y;
     const cut = _pendingCuts.find((c) => c.id === _delayedEdit.id);
@@ -720,6 +746,7 @@ function onMove(e) {
 }
 
 function onUp(e) {
+  if (_lineDrag) { const d = _lineDrag; if (e && typeof e.clientX === "number") { d.end = modifierPoint(d.start, worldPos(e), e); } endLineDrag(); return; }
   if (_delayedEdit) {
     _delayedEdit = null; renderDelayedCuts(); updateDelayedAction();
     // mouseup 직후 브라우저가 발생시키는 click만 막고, 다음 정상 클릭은 살립니다.
@@ -920,6 +947,14 @@ export function initCutTool(svg, state) {
       commitDelayedDraft();
     }
   });
+  // 다른 쪽(AI 결과 편집)에서 모양을 고르면 여기도 같은 모양으로(고른 모양 기억 하나).
+  window.addEventListener("5e:cut-shape-memory", (e) => {
+    const mode = toCanvasShape(e.detail?.shape);
+    if (!CUT_MODES.some(([value]) => value === mode)) return;
+    if (isDelayedActive()) { _cutMode = mode; if (_delayedMode !== mode) setDelayedMode(mode); }
+    else if (isCropTool()) { _delayedMode = mode; if (_cutMode !== mode) setCutMode(mode); }
+    else { _cutMode = mode; _delayedMode = mode; }
+  });
   // ⌥C(옛 빠른 캡처) = 자르기 · 상자를 바로 켠다(quick-capture.js).
   window.addEventListener("5e:crop-box-request", () => {
     setCutMode("box");
@@ -947,6 +982,7 @@ export function initCutTool(svg, state) {
     if (!isActive() && !isDelayedActive()) return;   // 자르기 · 상자의 Esc·Enter는 crop-tool.js 몫
     if (e.key === "Escape") {
       e.preventDefault();
+      if (_lineDrag) { _lineDrag = null; clearOverlay(); if (_delayedDraft?.fromDrag) _delayedDraft = null; renderDelayedCuts(); return; }
       if (isDelayedActive()) { _delayedDraft = null; _delayedEdit = null; renderDelayedCuts(); updateDelayedAction(); }
       else { _drawing = null; clearOverlay(); }
     } else if (e.key === "Enter") {

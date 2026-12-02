@@ -68,6 +68,38 @@ for (const engine of ['chromium', 'webkit']) {
     });
   });
 
+  test(`F039) 캔버스 직선 자르기: 끌기와 두 번 누르기 둘 다, 모양 기억 하나 (${engine})`, { timeout: 180000 }, async () => {
+    await h.withServer(async origin => {
+      const { browser, page, errors, mod } = await open(engine, origin);
+      try {
+        const count = () => run(page, async m => (await import(m)).state.get().objects.filter(o => !o.delayedCut).length, mod('state.js'));
+        const delayedCount = () => run(page, async m => (await import(m)).state.get().objects.filter(o => o.delayedCut).length, mod('state.js'));
+        await seed(page, mod); await page.locator('#canvas').focus();
+        await press(page, 'e');
+        await page.locator('#cut-mode-tabs [data-cut-mode=line]').click();
+        assert.equal(await page.evaluate(() => localStorage.getItem('5e.cut.shape')), 'line');
+        // 끌기: 그림 (0..40 × 0..20)을 x=10에서 세로로 가른다
+        await setSel(page, mod, ['img']);
+        await drag(page, { x: 10, y: -4 }, { x: 10, y: 24 });
+        assert.equal(await count(), 3, '끌어서 그림이 두 조각(+네모) — 3개');
+        // 두 번 누르기: x=30
+        await seed(page, mod); await page.locator('#canvas').focus(); await press(page, 'e');
+        await click(page, { x: 30, y: -4 });
+        assert.equal(await count(), 2, '첫 점만으로는 자르지 않는다');
+        await click(page, { x: 30, y: 24 });
+        assert.equal(await count(), 3, '두 번 누르면 잘린다');
+        // 지연 자르기도 같은 모양(직선)을 이어받고, 끌기·두 번 누르기 둘 다
+        await press(page, 'Escape'); await press(page, 'ControlOrMeta+e');
+        assert.equal(await page.locator('#cut-mode-tabs .is-active').getAttribute('data-cut-mode'), 'line', '모양 기억 하나');
+        await drag(page, { x: 5, y: -4 }, { x: 5, y: 24 });
+        assert.equal(await delayedCount(), 1, '지연 자르기 끌기');
+        await click(page, { x: 20, y: -4 }); await click(page, { x: 20, y: 24 });
+        assert.equal(await delayedCount(), 2, '지연 자르기 두 번 누르기');
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    });
+  });
+
   test(`확정 단추: 오므린 가위 + 연한 벽돌 바탕·벽돌 글자·테두리, ⌘ 누를 때만 키 표시, 세 테마 (${engine})`, { timeout: 180000 }, async () => {
     await h.withServer(async origin => {
       const { browser, page, errors, mod } = await open(engine, origin);

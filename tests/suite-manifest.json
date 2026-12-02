@@ -2864,6 +2864,13 @@
       "reason": "1.7.3 밤샘 cut 갈래: ⌘X 상자 안만, Esc 사다리, 직선 자르기 끌기·두 번 누르기, 확정 단추 모양."
     },
     {
+      "path": "tests/test-cut-lane3-ai-browser.cjs",
+      "findingIds": [
+        "CUT-LANE3-1203"
+      ],
+      "reason": "1.7.3 밤샘 cut 갈래(AI 결과 편집): 직선 자르기 끌기·두 번 누르기, 모양 기억 하나, Esc 사다리."
+    },
+    {
       "path": "tests/test-delayed-cut-sync-browser.cjs",
       "findingIds": [
         "DELAYED-CUT-NOT-DOCUMENT",
