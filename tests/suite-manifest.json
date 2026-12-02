@@ -1186,6 +1186,13 @@
       "findingIds": [
         "DECISION-11-29-CLIP-KIND"
       ]
+    },
+    {
+      "path": "tests/test-document-history-shared-src.mjs",
+      "findingIds": [
+        "F022",
+        "F045"
+      ]
     }
   ],
   "browser": [
