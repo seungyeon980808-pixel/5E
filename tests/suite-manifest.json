@@ -1173,6 +1173,12 @@
       ]
     },
     {
+      "path": "tests/test-korean-search-173.mjs",
+      "findingIds": [
+        "DECISION-12-02-COMMAND-SEARCH"
+      ]
+    },
+    {
       "path": "tests/test-shortcut-badges-173.mjs",
       "findingIds": [
         "DECISION-11-29-SHORTCUT-BADGES"
@@ -1830,6 +1836,12 @@
       "path": "tests/test-preview-startup-browser.cjs",
       "findingIds": [
         "TPK-004"
+      ]
+    },
+    {
+      "path": "tests/test-command-palette-173-browser.cjs",
+      "findingIds": [
+        "DECISION-12-02-COMMAND-SEARCH"
       ]
     },
     {
