@@ -87,6 +87,24 @@ async function run(engineName, engine, origin) {
     });
     if (!Array.isArray(saved) || saved.length > 5) bad.push(`최근 검색어 저장: ${JSON.stringify(saved)}`);
 
+    // 합친 뒤 고침(narrow × keys): 좁은 창(800px)에서 위 막대 단추가 「⋯」 안으로 접혀도 ⌘K에서 「격자」「공유」가 찾아지고 실행된다.
+    await page.setViewportSize({ width: 800, height: 800 });
+    await page.waitForTimeout(500);
+    const gridBtnFolded = await page.evaluate(() => document.querySelector('#grid-btn')?.classList.contains('hdr-folded'));
+    if (!gridBtnFolded) bad.push('800px에서 격자 단추가 안 접힘 — 검사 전제가 달라짐');
+    await openPalette(page);
+    for (const name of ['격자', '공유']) {
+      await input(page).fill(name);
+      rows = await options(page);
+      if (!rows.some(r => r.includes(name))) bad.push(`좁은 창(800px)에서 「${name}」을 ⌘K로 못 찾음 (${rows.slice(0, 4).join(' | ')})`);
+    }
+    // 접힌 「격자 보이기」를 ⌘K로 실행하면 접힌 단추가 그대로 눌린다.
+    const gridBefore = await page.evaluate(() => document.querySelector('#grid-btn').getAttribute('aria-pressed'));
+    await input(page).fill('격자 보이기');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(400);
+    const gridAfter = await page.evaluate(() => document.querySelector('#grid-btn').getAttribute('aria-pressed'));
+    if (gridBefore === gridAfter) bad.push(`좁은 창에서 ⌘K 「격자 보이기」가 안 먹음 (${gridBefore} → ${gridAfter})`);
     assert.deepEqual(bad, [], `${engineName}: ${bad.join(' / ')}`);
     assert.deepEqual(app.errors, [], `${engineName}: 페이지 오류`);
     console.log(`PASS ${engineName} command palette 173`);

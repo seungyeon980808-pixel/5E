@@ -104,12 +104,13 @@ const scenes = {
       const { browser, page, ui, errors } = await libraryFixture(engine, origin, { screen, folders: 9, height: 700, width: 1024 });
       try {
         await ui.locator('[data-result-id]').first().waitFor();
-        const pdf = ui.locator('[data-unilib-type="pdf"]'); await pdf.hover();
+        // 768~1099px에서는 찾기 칸이 아이콘 줄로 접혀 있어 PDF 단추는 줄의 아이콘(data-unilib-rail-type)이다 — 보이는 쪽을 쓴다.
+        const pdf = ui.locator('[data-unilib-type="pdf"]:visible, [data-unilib-rail-type="pdf"]:visible').first(); await pdf.hover();
         await page.waitForSelector('.unilib-pdf-menu.is-open');
-        const m = await page.evaluate(() => { const t = document.querySelector('[data-unilib-type="pdf"]').getBoundingClientRect(), x = document.querySelector('.unilib-pdf-menu').getBoundingClientRect(); return { dx: Math.round(x.left - t.left), dy: Math.round(x.top - t.bottom) }; });
-        assert.ok(Math.abs(m.dx) <= 4 && m.dy >= 0 && m.dy <= 16, `${screen}: pdf menu next to trigger ${JSON.stringify(m)}`);
-        await page.mouse.move(5, 5); await page.waitForTimeout(500);
-        await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+        const m = await page.evaluate(() => { const t = [...document.querySelectorAll('[data-unilib-type="pdf"], [data-unilib-rail-type="pdf"]')].find(e => e.getClientRects().length).getBoundingClientRect(), x = document.querySelector('.unilib-pdf-menu').getBoundingClientRect(), side = document.querySelector('.unilib-pdf-menu').classList.contains('is-side'); return side ? { dx: Math.round(x.left - t.right) - 8, dy: Math.round(x.top - t.top) } : { dx: Math.round(x.left - t.left), dy: Math.round(x.top - t.bottom) }; });
+        assert.ok(Math.abs(m.dx) <= 4 && m.dy >= -8 && m.dy <= 16, `${screen}: pdf menu next to trigger ${JSON.stringify(m)}`);
+        await page.mouse.move(5, 5); await page.waitForTimeout(500); // 마우스를 떼면 메뉴가 닫힌다(Esc는 이제 창 자체를 닫으므로 누르지 않는다)
+        assert.equal(await page.locator('.unilib-pdf-menu.is-open').count(), 0, `${screen}: pdf menu closes on leave`);
         const stars = ui.locator('[data-unilib-results] [data-unilib-bm]');
         const pick = async n => {
           const star = stars.nth(n); await star.evaluate(e => e.scrollIntoView({ block: 'nearest' })); await page.waitForTimeout(150); const sb = await star.boundingBox();
@@ -132,7 +133,7 @@ const scenes = {
   async libraryCropBarInStage(engine, origin) {
     const { browser, page, ui, errors } = await libraryFixture(engine, origin, { width: 1024, height: 700 });
     try {
-      await ui.locator('[data-unilib-type="pdf"]').click(); await page.waitForTimeout(300);
+      await ui.locator('[data-unilib-type="pdf"]:visible, [data-unilib-rail-type="pdf"]:visible').first().click(); await page.waitForTimeout(300);
       await page.locator('[data-unilib-pdf-pick="page"]').click(); await page.waitForTimeout(600);
       await page.mouse.move(5, 5);
       await ui.locator('[data-result-id]').first().click(); await page.waitForTimeout(600);
