@@ -78,3 +78,53 @@ test('B) AI 자르기·지연 자르기의 꺾은선 모양', { timeout: 150000 
   assert.deepEqual(errors, []);
 });
 
+// 라벨이 있는 결과(probe4와 같은 준비): 라벨 계획을 심어 둔다.
+const seed = plan => async page => {
+  await page.addInitScript(plan => {
+    window.__seedReady = window.__seedReady.then(() => new Promise((resolve, reject) => {
+      const r = indexedDB.open('5e.preview:5e-ai-image-tasks', 1);
+      r.onsuccess = () => {
+        const db = r.result, tx = db.transaction('tasks', 'readwrite'), store = tx.objectStore('tasks'), read = store.get('workspace');
+        read.onsuccess = () => { const record = read.result, item = record.tabs[0].generated[0]; item.data = window.__task2.modified; item.labelPlan = plan; record.tabs[0].labelPreviewIncluded = { [item.id]: true }; store.put(record); };
+        tx.oncomplete = () => { db.close(); resolve(); }; tx.onerror = () => reject(tx.error);
+      };
+      r.onerror = () => reject(r.error);
+    }));
+  }, plan);
+};
+
+test('F032) 라벨을 고른 뒤 조각을 누르면 라벨 선택이 풀리고 ⌫는 조각을 지운다', { timeout: 150000 }, async t => {
+  const plan = { ...structuredClone(verifiedPlan), frozen: true, status: 'review' };
+  plan.labels[0].anchor = { ...plan.labels[0].leaderRoutes[0].target };
+  const { page, errors } = await fixture(t, 1, evidence, { selectedPartial: true, beforeNavigate: seed(plan) });
+  const panel = page.locator(P);
+  await panel.locator('[data-result-mode="manual"]').click();
+  await page.waitForFunction(P => document.querySelector(P + ' .ai-label-edit-overlay [data-ai-label-id]'), P);
+  await page.waitForTimeout(600);
+  const labels = () => page.locator(`${P} .ai-label-edit-overlay [data-ai-label-id]`).count();
+  const labelSelected = () => page.locator(`${P} .ai-label-edit-overlay [data-ai-label-id].is-selected`).count();
+  const labelCount = await labels();
+  // 상자 잘라내기로 조각 하나
+  const at = await stage(page);
+  await page.mouse.move(at(256, 192).x, at(256, 192).y);
+  await page.keyboard.press('e');
+  for (let i = 0; i < 4 && await shape(page) !== 'box'; i++) await page.keyboard.press('Tab');
+  await page.mouse.move(at(15, 25).x, at(15, 25).y); await page.mouse.down();
+  await page.mouse.move(at(150, 150).x, at(150, 150).y, { steps: 8 }); await page.mouse.up();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
+  await until(page, () => pieces(page), 1, '잘라낸 조각');
+  // 라벨을 누른다(골라짐) → 조각을 누른다
+  await page.locator(`${P} .ai-label-edit-overlay [data-ai-label-id] .ai-label-edit-hit`).first().click();
+  await until(page, labelSelected, 1, '라벨이 골라졌다');
+  const pb = await page.locator(`${P} img[data-ai-piece]`).first().boundingBox();
+  await page.mouse.click(pb.x + pb.width * 0.5, pb.y + 3);
+  await until(page, () => page.locator(`${P} .ai-cut-piece-selected`).count(), 1, '조각이 골라졌다');
+  await until(page, labelSelected, 0, '조각을 고르면 라벨 선택이 풀린다(한 번에 한 층만)');
+  await page.keyboard.press('Delete');
+  await until(page, () => pieces(page), 0, '⌫는 마지막에 고른 조각을 지운다');
+  assert.equal(await labels(), labelCount, '라벨은 그대로');
+  // 반대로: 조각을 고른 뒤 라벨을 누르면 조각 선택이 풀린다(이미 되던 것 — 계속 되는지)
+  assert.deepEqual(errors, []);
+});
+

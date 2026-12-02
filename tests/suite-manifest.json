@@ -2857,7 +2857,8 @@
     {
       "path": "tests/test-ai-cut-cleanup-browser.cjs",
       "findingIds": [
-        "CUT-CLEANUP-POLYLINE"
+        "CUT-CLEANUP-POLYLINE",
+        "F032"
       ]
     }
   ],
