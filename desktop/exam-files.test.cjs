@@ -117,3 +117,19 @@ test('exam files: inside() follows real paths and opens only saved kinds', { ski
   assert.throws(() => files.inside(path.dirname(saved.path) + '.hwpx'), /밖|찾을 수/);
   assert.throws(() => files.inside(path.join(docs, '..', 'x.hwpx')), /밖/);
 });
+
+// 12-03 F193: 같은 이름을 같은 분에 동시에 두 번 저장하면 하나는 ENOENT로 실패하고, 성공으로 보고된 파일에 다른 내용이 들어갔다.
+test('exam files: 같은 이름을 동시에 저장해도 둘 다 각자 파일에 제 내용으로 남는다(F193)', async t => {
+  const docs = fs.mkdtempSync(path.join(os.tmpdir(), '5e-exam-race-'));
+  t.after(() => fs.rmSync(docs, { recursive: true, force: true }));
+  const files = createExamFiles({ documentsPath: docs, now: () => new Date(2026, 11, 2, 9, 30) });
+  const results = await Promise.allSettled([
+    files.save({ name: '시험지', ext: 'hwpx', bytes: Buffer.from('AAAA-첫째') }),
+    files.save({ name: '시험지', ext: 'hwpx', bytes: Buffer.from('BBBB-둘째') }),
+    files.save({ name: '시험지', ext: 'hwpx', bytes: Buffer.from('CCCC-셋째') }),
+  ]);
+  assert.deepEqual(results.map(r => r.status), ['fulfilled', 'fulfilled', 'fulfilled'], JSON.stringify(results.map(r => r.reason?.message)));
+  const contents = results.map(r => fs.readFileSync(r.value.path, 'utf8'));
+  assert.deepEqual(contents, ['AAAA-첫째', 'BBBB-둘째', 'CCCC-셋째'], '성공으로 보고한 파일마다 제 내용');
+  assert.equal(new Set(results.map(r => r.value.path)).size, 3);
+});
