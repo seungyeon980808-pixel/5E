@@ -2,7 +2,8 @@ import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 import { createPointerMagnifier, svgMagnifierSample, cropMagnifierEnabled, mountCropMagnifierToggle } from "./tools/pointer-magnifier.js?v=1.7.0-four-session-integration";
 /* ===== CUT TOOL — 「자르기」(E)의 직선·자유곡선 + 「지연 자르기」(⌘E) =====
 // 1.7.3(사용자 12-01 자르기 정리): 도구는 둘 — 자르기(CROP)와 지연 자르기(DELAYED_CUT). 둘 다 모양 셋을 Tab으로 바꾼다:
-//   상자 → 직선 → 자유곡선(cut-confirm-icon.js CUT_SHAPES). 모양은 도구마다 기억한다(localStorage).
+//   상자 → 직선 → 꺾은선 → 자유곡선(cut-confirm-icon.js CUT_SHAPES). 모양은 도구마다 기억한다(localStorage).
+//   꺾은선(12-02): 누를 때마다 꼭짓점, 두 번 누르기·↩로 끝, ⌫ 마지막 점 빼기, Esc 취소, 첫 점을 다시 누르면 닫힌 모양(안쪽 떼어 내기).
 //   · 자르기 · 상자 = crop-tool.js(영역 → 손잡이로 조정 → 막대: 잘라내기·지우기·복사).
 //   · 자르기 · 직선/자유곡선 = 여기. 놓는 순간 바로 가른다(옛 「가르기」).
 //   · 지연 자르기 = 여기. 상자·직선·곡선을 도형처럼 남겨 두고(옮기기·회전·손잡이), 속성 패널 빨간 벽돌 「자르기 확정」(⌘↩)으로 한꺼번에.
@@ -15,7 +16,7 @@ import { createPointerMagnifier, svgMagnifierSample, cropMagnifierEnabled, mount
 // 스토어 교체(Undo 1스텝)만 담당. */
 
 import { screenToWorld, getRenderScale } from "./viewport.js?v=1.7.0-four-session-integration";
-import { cutObject, isCuttable, cutCrossingPoints, isBoxCuttable, cutBoxObject, cutOutBoxRegion, cutVectorByBox, cropBoxToRegion } from "./cut-geometry.js?v=1.7.0-four-session-integration";
+import { cutObject, isCuttable, cutCrossingPoints, isBoxCuttable, cutBoxObject, cutOutBoxRegion, cutVectorByPolygon, cropBoxToRegion } from "./cut-geometry.js?v=1.7.0-four-session-integration";
 import { CUT_CONFIRM_ICON } from "./cut-confirm-icon.js?v=1.7.0-four-session-integration";
 import { snapAngle } from "./geometry.js?v=1.7.0-four-session-integration";
 import { simplifyRDP } from "./geometry.js?v=1.7.0-four-session-integration";
@@ -53,9 +54,9 @@ let _delayedEdit = null;
 let _delayedLayer = null;
 let _delayedAction = null;
 let _modeTabs = null;
-// 모양: box | line | freehand (자르기·지연 자르기 각각 기억). 옛 꺾은선(polyline) 입력 코드는 남겨 두되 탭에는 없다.
+// 모양: box | line | polyline | freehand (자르기·지연 자르기 각각 기억).
 const MODE_KEYS = { crop: "5e.cut.mode.crop", delayed: "5e.cut.mode.delayed" };
-const readMode = (k) => { try { const v = localStorage.getItem(MODE_KEYS[k]); return ["box", "line", "freehand"].includes(v) ? v : "box"; } catch { return "box"; } };
+const readMode = (k) => { try { const v = localStorage.getItem(MODE_KEYS[k]); return ["box", "line", "polyline", "freehand"].includes(v) ? v : "box"; } catch { return "box"; } };
 const saveMode = (k, v) => { try { localStorage.setItem(MODE_KEYS[k], v); } catch { /* 저장 못 해도 이번엔 그대로 */ } };
 let _cutMode = readMode("crop");
 let _delayedMode = readMode("delayed");
@@ -87,7 +88,8 @@ function worldPos(e) { return screenToWorld(_svg, _state.get().viewBox, e.client
 function worldPerPx() { return _state.get().viewBox.w / (_svg.getBoundingClientRect().width || 1); }
 function setCursor(css) { _svg.style.cursor = css; }
 
-const CUT_MODES = [["box", "상자"], ["line", "직선"], ["freehand", "자유곡선"]];
+const CUT_MODES = [["box", "상자"], ["line", "직선"], ["polyline", "꺾은선"], ["freehand", "자유곡선"]];
+const CLOSE_PX = 8;      // 꺾은선: 첫 점에서 이만큼(화면 px) 안을 누르면 닫는다
 function modeForActiveTool() { return isDelayedActive() ? _delayedMode : _cutMode; }
 function setMode(mode) {
   if (!CUT_MODES.some(([value]) => value === mode)) return;
@@ -198,7 +200,12 @@ function delayedObject(cut) {
 function delayedPath(cut) {
   const o = delayedObject(cut);
   if (o?.type === "line") return [o.p1, o.p2];
-  if (o?.points?.length >= 2) return o.points.map((p) => ({ x: p.x, y: p.y }));
+  if (o?.points?.length >= 2) {
+    const pts = o.points.map((p) => ({ x: p.x, y: p.y }));
+    // 닫힌 꺾은선은 처음 점으로 돌아와 닫는다(상자는 이미 5점으로 닫혀 있다).
+    if (o.closed && pts.length >= 3 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) > 1e-9) pts.push({ ...pts[0] });
+    return pts;
+  }
   return cut.path || [cut.p1, cut.p2].filter(Boolean);
 }
 function pathDistance(p, a, b) {
@@ -216,23 +223,35 @@ function rectOfPath(path) {
   const r = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
   return r.w > 0 && r.h > 0 ? r : null;
 }
-const rectPoly = (r) => [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x, y: r.y + r.h }];
-// 상자 하나로 대상 하나를 자른 조각들(안 조각이 마지막). 안 걸치면 null. 자르기 · 상자의 「잘라내기」와 같은 결과.
-function boxPieces(o, r) {
+// 닫힌 경로(상자·닫힌 꺾은선: 끝 점이 첫 점과 같은 4점 이상)면 그 다각형(겹친 끝 점은 뺀다), 아니면 null.
+function regionOfPath(path) {
+  if (!path || path.length < 4) return null;
+  const a = path[0], z = path[path.length - 1];
+  if (Math.abs(a.x - z.x) > 1e-6 || Math.abs(a.y - z.y) > 1e-6) return null;
+  return path.slice(0, -1).map((p) => ({ x: p.x, y: p.y }));
+}
+// 닫힌 모양 하나로 대상 하나를 떼어 낸 조각들(안 조각이 마지막). 안 걸치면 null. 자르기 · 상자의 「잘라내기」와 같은 결과.
+function regionPieces(o, poly) {
   if (isBoxCuttable(o)) {
-    if (!cropBoxToRegion(o, { shape: "rect", rect: r })) return null;
-    const out = cutOutBoxRegion(o, rectPoly(r));
-    return out ? out.filter(Boolean) : null;
+    if (!cropBoxToRegion(o, { shape: "free", points: poly })) return null;
+    const out = cutOutBoxRegion(o, poly);
+    if (!out) return null;
+    const list = out.filter(Boolean);
+    list.insideFrom = list.length - 1;   // 떼어 낸 조각이 마지막
+    return list;
   }
-  const res = cutVectorByBox(o, r);
-  return res && !res.whole ? [...res.outside, ...res.inside] : null;
+  const res = cutVectorByPolygon(o, poly);
+  if (!res || res.whole) return null;
+  const list = [...res.outside, ...res.inside];
+  list.insideFrom = res.outside.length;
+  return list;
 }
 function delayedStatus(path, source = _state.get().objects) {
-  const rect = rectOfPath(path);
+  const region = regionOfPath(path);
   for (const o of source) {
     // 지연 자르기 가이드 자체·숨긴 것·잠긴 것은 절단 대상이 아니므로 유효성 판정에서 제외합니다.
     if (!isCutTarget(o)) continue;
-    if (rect) { if (boxPieces(o, rect)) return "valid"; continue; }
+    if (region) { if (regionPieces(o, region)) return "valid"; continue; }
     try { if (cutCrossingPoints(o, path).length === 2) return "valid"; } catch (_) { /* ignore */ }
   }
   return "empty";
@@ -413,13 +432,13 @@ function applyDelayedCuts() {
   const stamp = Date.now().toString(36);
   for (const cut of _pendingCuts) {
     const path = delayedPath(cut);
-    const rect = rectOfPath(path);   // 상자면 그 안을 떼어 낸 조각으로(자르기 · 상자의 잘라내기와 같은 결과)
+    const region = regionOfPath(path);   // 상자·닫힌 꺾은선이면 그 안을 떼어 낸 조각으로(자르기 · 상자의 잘라내기와 같은 결과)
     const out = [];
     let changed = false;
     for (const o of working) {
       const boxy = isBoxCuttable(o);
       if (!isCutTarget(o)) { out.push(o); continue; }
-      const pieces = rect ? boxPieces(o, rect) : boxy ? cutBoxObject(o, path) : cutObject(o, "freehand", { path });
+      const pieces = region ? regionPieces(o, region) : boxy ? cutBoxObject(o, path) : cutObject(o, "freehand", { path });
       if (!pieces || !pieces.length) { out.push(o); continue; }
       changed = true;
       for (const piece of pieces) {
@@ -467,20 +486,22 @@ function publishMode(mode, delayed) {
   if (!delayed && mode === "box") { window.dispatchEvent(new CustomEvent("5e:cut-mode-change")); return; }
   const modeName = mode === "polyline" ? "꺾은선" : mode === "line" ? "직선" : mode === "box" ? "상자" : "자유곡선";
   const action = mode === "polyline"
-    ? (delayed ? "꼭짓점 클릭 → Enter로 자를 선 만들기" : "꼭짓점 클릭 → Enter로 자르기")
+    ? (delayed ? "누를 때마다 꼭짓점 → 두 번 누르기·↩로 자를 선 만들기 · 첫 점을 다시 누르면 닫힌 모양(안쪽 떼어 내기)"
+      : "누를 때마다 꼭짓점 → 두 번 누르기·↩로 자르기 · 첫 점을 다시 누르면 안쪽을 떼어 냅니다")
     : mode === "line"
       ? (delayed ? "시작점·끝점 클릭 → 자를 선 만들기" : "시작점·끝점 클릭 → 바로 자르기")
       : mode === "box"
         ? "상자를 끌어 자를 곳 만들기(안이 떼어진 조각이 됩니다)"
         : (delayed ? "경로를 끌어 자를 선 만들기" : "경로를 끌면 바로 자르기");
-  const keys = (mode === "line" ? "Ctrl: 각도 스냅 · Shift: 끝점 스냅 · " : mode === "box" ? "Shift: 정사각형 · " : "")
+  const keys = (mode === "line" ? "Ctrl: 각도 스냅 · Shift: 끝점 스냅 · " : mode === "box" ? "Shift: 정사각형 · "
+    : mode === "polyline" ? "↩/두 번 누르기: 끝 · ⌫: 마지막 점 빼기 · Ctrl: 각도 스냅 · " : "")
     + (delayed ? "⌘Enter: 자르기 확정 · " : "") + "Tab: 모양 · Esc: 취소";
   window.dispatchEvent(new CustomEvent("5e:cut-mode-change"));
   window.dispatchEvent(new CustomEvent("5e:tool-mode-hint", { detail: {
     title: `${delayed ? "✂◷ 지연 자르기" : "✂ 자르기"} · ${modeName}`,
     action,
     keys,
-    activeKeys: mode === "line" ? ["Ctrl", "Shift", "Tab"] : mode === "box" ? ["Shift", "Tab"] : ["Tab"],
+    activeKeys: mode === "line" ? ["Ctrl", "Shift", "Tab"] : mode === "box" ? ["Shift", "Tab"] : mode === "polyline" ? ["Ctrl", "Tab"] : ["Tab"],
   }}));
 }
 function setDelayedMode(mode) {
@@ -514,6 +535,7 @@ function delayedDraftPathFor(finalize = false) {
   if (_delayedDraft.kind === "rect") return rectanglePath(_delayedDraft.start, _delayedDraft.current, _delayedDraft.square);
   if (_delayedDraft.kind === "polyline") {
     const points = (_delayedDraft.points || []).map((p) => ({ ...p }));
+    if (!finalize && _delayedDraft.current && closesAtFirst(points, _delayedDraft.current)) return [...points, { ...points[0] }];
     if (!finalize && _delayedDraft.current && points.length &&
         Math.hypot(_delayedDraft.current.x - points[points.length - 1].x, _delayedDraft.current.y - points[points.length - 1].y) > worldPerPx()) {
       points.push({ ..._delayedDraft.current });
@@ -529,7 +551,7 @@ function commitDelayedDraft() {
   const obj = _delayedDraft.kind === "line"
     ? { type: "line", p1: { ...path[0] }, p2: { ...path[path.length - 1] } }
     : _delayedDraft.kind === "polyline"
-      ? { type: "polyline", points: path.map((p) => ({ ...p })), closed: false }
+      ? { type: "polyline", points: path.map((p) => ({ ...p })), closed: !!_delayedDraft.closed }
       : _delayedDraft.kind === "rect"
         ? { type: "polyline", points: path.map((p) => ({ ...p })), closed: true }
       // 자유곡선은 일반 자르기와 같은 매끄러운 curve 객체로 저장합니다.
@@ -618,6 +640,8 @@ function onDown(e) {
   const p = worldPos(e);
   if (isDelayedActive()) {
     // 손잡이(선택 손잡이·끝점·꼭짓점)를 누르면 그 점만 옮기고, 선 가운데를 누르면 통째로 옮긴다(12-02 사용자 지적).
+    // 직선·꺾은선을 그리는 중이면 누르기는 다음 점(click이 받는다) — 다른 선을 집지 않는다.
+    if (_delayedDraft && (_delayedDraft.kind === "polyline" || _delayedDraft.kind === "line")) return;
     const grab = delayedHandleAt(e, p);
     const hit = grab?.cut || delayedHit(p);
     if (hit) {
@@ -627,7 +651,6 @@ function onDown(e) {
         p1: hitObj?.p1 ? { ...hitObj.p1 } : null,
         p2: hitObj?.p2 ? { ...hitObj.p2 } : null,
         points: hitObj?.points ? hitObj.points.map((q) => ({ ...q })) : [] };
-      if (_delayedDraft?.kind === "polyline") _delayedDraft = null;
       return;
     }
     if (_delayedMode === "freehand") _delayedDraft = { kind: "freehand", start: p, current: p, free: [p], dragged: false };
@@ -679,6 +702,9 @@ function onMove(e) {
       _drawing.current = p; _drawing.square = e.shiftKey;
       if (Math.hypot(p.x - _drawing.start.x, p.y - _drawing.start.y) >= worldPerPx() * 3) _drawing.dragged = true;
       _drawing.path = rectanglePath(_drawing.start, p, _drawing.square);
+    } else if (_drawing.kind === "polyline" && closesAtFirst(_drawing.points, p)) {
+      _drawing.current = p;
+      _drawing.path = [..._drawing.points, { ..._drawing.points[0] }];   // 첫 점 가까이 = 닫힌 모양 미리보기
     } else {
       _drawing.current = p;
       _drawing.path = [..._drawing.points, pointForMode(_drawing.points[_drawing.points.length - 1], p, e, _drawing.kind)];
@@ -720,6 +746,11 @@ function onClick(e) {
   if (e.button !== 0 || _space) return;
   if (_suppressNextClick) { _suppressNextClick = false; return; }
   const p = worldPos(e);
+  // 꺾은선: 첫 점을 다시 누르면 닫힌 모양 — 자르기는 안쪽을 떼어 내고, 지연 자르기는 닫힌 자를 선이 된다.
+  if (isActive() && _cutMode === "polyline" && _drawing?.kind === "polyline" && closesAtFirst(_drawing.points, p)) { finishCropPolyline(true); return; }
+  if (isDelayedActive() && _delayedMode === "polyline" && _delayedDraft?.kind === "polyline" && closesAtFirst(_delayedDraft.points, p)) {
+    _delayedDraft.closed = true; commitDelayedDraft(); return;
+  }
   if (isActive() && (_cutMode === "line" || _cutMode === "polyline")) {
     const previous = _drawing?.points?.[_drawing.points.length - 1] || p;
     const point = pointForMode(previous, p, e, _cutMode);
@@ -741,6 +772,69 @@ function onClick(e) {
     if (_delayedMode === "line" && _delayedDraft.points.length === 2) { commitDelayedDraft(); return; }
     renderDelayedCuts();
   }
+}
+
+function closesAtFirst(points, p) {
+  if (!points || points.length < 3) return false;
+  return Math.hypot(p.x - points[0].x, p.y - points[0].y) <= CLOSE_PX * worldPerPx();
+}
+// 자르기 · 꺾은선 끝내기: 열린 선이면 그 선을 따라 가르고, 닫혔으면 안쪽을 떼어 낸다.
+function finishCropPolyline(closed) {
+  if (!_drawing || _drawing.kind !== "polyline") return;
+  const pts = (_drawing.points || []).slice();
+  _drawing = null; clearOverlay();
+  if (closed) { if (pts.length >= 3) applyCutOut(pts); return; }
+  const path = simplifyRDP(pts, RDP_EPS_PX * worldPerPx());
+  if (path.length >= 2) applyCut(path);
+}
+// 꺾은선을 그리는 중 ⌫: 마지막 점을 뺀다(한 점만 남았으면 그리기를 그만둔다).
+function popPolylinePoint() {
+  const d = isDelayedActive() ? _delayedDraft : _drawing;
+  if (!d || d.kind !== "polyline" || !d.points?.length) return false;
+  d.points.pop();
+  if (!d.points.length) {
+    if (isDelayedActive()) _delayedDraft = null; else { _drawing = null; clearOverlay(); }
+  } else if (!isDelayedActive()) {
+    d.path = [...d.points, ...(d.current ? [d.current] : [])];
+    renderOverlay(d.path);
+  }
+  renderDelayedCuts();
+  return true;
+}
+// 닫힌 모양(세계 좌표 다각형)으로 안쪽을 떼어 낸다 — 자르기 · 상자의 「잘라내기」와 같은 결과, 떼어 낸 조각을 고른다.
+function applyCutOut(poly) {
+  const objs = _state.get().objects;
+  const selected = new Set(_state.get().selectedIds || []);
+  const pool = objs.filter((o) => isCutTarget(o));
+  const picked = pool.filter((o) => selected.has(o.id));
+  const targets = new Set((picked.length ? picked : pool).map((o) => o.id));
+  const results = new Map();
+  for (const o of objs) {
+    if (!targets.has(o.id)) continue;
+    const pieces = regionPieces(o, poly);
+    if (pieces && pieces.length) results.set(o.id, pieces);
+  }
+  if (!results.size) return;
+  const stamp = Date.now().toString(36);
+  _state.update((s) => {
+    const snapshot = jsonClone(s.objects);
+    const out = [], inside = [];
+    for (const o of s.objects) {
+      const pieces = results.get(o.id);
+      if (!pieces) { out.push(o); continue; }
+      pieces.forEach((piece, i) => {
+        piece.id = `obj_${stamp}_cut${++_idc}`;
+        piece.layerId = o.layerId; piece.order = o.order;
+        out.push(piece);
+        if (i >= pieces.insideFrom) inside.push(piece.id);
+      });
+    }
+    s.objects = out;
+    s.undoStack.push(snapshot);
+    s.redoStack = [];
+    s.selectedIds = inside;
+    s.targetedId = null;
+  });
 }
 
 /* ----- 실제 자르기: 경로가 지나가는 모든 대상 → 조각으로 교체 (Undo 1스텝) ----- */
@@ -814,9 +908,7 @@ export function initCutTool(svg, state) {
   svg.addEventListener("dblclick", () => {
     if (isActive() && _cutMode === "polyline" && _drawing) {
       if (_drawing.points?.length > 1) _drawing.points.pop();
-      const path = simplifyRDP((_drawing.points || []).slice(), RDP_EPS_PX * worldPerPx());
-      _drawing = null; clearOverlay();
-      if (path.length >= 2) applyCut(path);
+      finishCropPolyline(false);
     } else if (isDelayedActive() && _delayedMode === "polyline" && _delayedDraft) {
       if (_delayedDraft.points?.length > 1) _delayedDraft.points.pop();
       commitDelayedDraft();
@@ -856,12 +948,16 @@ export function initCutTool(svg, state) {
       if (isDelayedActive()) {
         if (_delayedDraft) commitDelayedDraft();
       } else if (_cutMode === "polyline" && _drawing) {
-        const path = simplifyRDP((_drawing.points || []).slice(), RDP_EPS_PX * worldPerPx());
-        _drawing = null;
-        clearOverlay();
-        if (path.length >= 2) applyCut(path);
+        finishCropPolyline(false);
       }
     }
   });
+  // ⌫·Delete: 꺾은선을 그리는 중이면 마지막 점만 뺀다(고른 객체를 지우는 처리보다 먼저 받는다).
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Backspace" && e.key !== "Delete") return;
+    if (e.metaKey || e.ctrlKey || e.altKey || blocksCanvasShortcut(e)) return;
+    if (!(isActive() && _cutMode === "polyline") && !(isDelayedActive() && _delayedMode === "polyline")) return;
+    if (popPolylinePoint()) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
   window.addEventListener("keyup", (e) => { if (e.code === "Space") _space = false; });
 }

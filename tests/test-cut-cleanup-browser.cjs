@@ -1,6 +1,8 @@
 // 12-02 안정화 2차 ⑩ 자르기 정리(캔버스 5E_image).
 //  A) 채운 사각형을 지연 자르기 두 선으로 4조각 → 안쪽 자른 자리에 테두리(stroke)가 없다. 다시 맞대 놓으면 흰 틈이 없다.
 //     저장·열기·SVG 내보내기에도 자른 변 표시가 남는다(복사는 객체 JSON 그대로라 같이 간다).
+//  B) 꺾은선 모양: 상자 → 직선 → 꺾은선 → 자유곡선(Tab·오른쪽 탭 4칸). 누를 때마다 꼭짓점, ↩·두 번 누르기로 끝,
+//     ⌫ 마지막 점 빼기, 첫 점을 다시 누르면 안쪽 떼어 내기. 지연 자르기도 같은 모양이고 꼭짓점 손잡이로 고친다.
 //  C) 지연 자르기 선의 끝 손잡이 = 그 끝만 옮긴다(반대 끝 고정). 가운데를 끌면 통째로. 상자 모서리는 반대 모서리 고정.
 const test = require('node:test'), assert = require('node:assert/strict');
 const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -142,6 +144,81 @@ for (const engine of ['chromium', 'webkit']) {
         assert.ok(Math.abs(Math.min(...xs) - 5) < 0.6 && Math.abs(Math.min(...ys) - 5) < 0.6, `반대 모서리 고정 ${JSON.stringify(box.points)}`);
         assert.ok(Math.abs(Math.max(...xs) - 25) < 0.6 && Math.abs(Math.max(...ys) - 22) < 0.6, `끈 모서리만 늘어났다 ${JSON.stringify(box.points)}`);
         assert.equal(box.points.length, 5, '상자 모양 그대로');
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    });
+  });
+}
+
+const bboxOf = pts => { const xs = pts.map(p => p.x), ys = pts.map(p => p.y); return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; };
+for (const engine of ['chromium', 'webkit']) {
+  test(`B) 자르기·지연 자르기의 꺾은선 모양 (${engine})`, { timeout: 180000 }, async () => {
+    await h.withServer(async origin => {
+      const { browser, page, errors, mod } = await open(engine, origin);
+      try {
+        await scene(page, mod, [filledRect]);
+        await page.locator('#canvas').focus(); await page.keyboard.press('e');
+        const tabs = await page.locator('#cut-mode-tabs [data-cut-mode]').evaluateAll(bs => bs.map(b => [b.dataset.cutMode, b.textContent]));
+        assert.deepEqual(tabs, [['box', '상자'], ['line', '직선'], ['polyline', '꺾은선'], ['freehand', '자유곡선']], '모양 탭 4칸');
+        const activeTab = () => page.locator('#cut-mode-tabs [data-cut-mode].is-active').getAttribute('data-cut-mode');
+        for (let i = 0; i < 4 && await activeTab() !== 'box'; i++) { await page.locator('#canvas').focus(); await page.keyboard.press('Tab'); }
+        const order = [];
+        for (let i = 0; i < 4; i++) { order.push(await activeTab()); await page.locator('#canvas').focus(); await page.keyboard.press('Tab'); }
+        assert.deepEqual(order, ['box', 'line', 'polyline', 'freehand'], 'Tab 순서');
+        assert.equal(await activeTab(), 'box', '한 바퀴 돌아 상자');
+
+        // 열린 꺾은선: ⌫로 마지막 점을 빼고 ↩로 끝 → 그 선을 따라 둘로
+        await page.locator('#cut-mode-tabs [data-cut-mode=polyline]').click();
+        await clickAt(page, { x: 20, y: -6 }); await clickAt(page, { x: 20, y: 20 }); await clickAt(page, { x: 30, y: 50 });
+        await page.keyboard.press('Backspace');
+        assert.equal((await getObjects(page, mod)).length, 1, '⌫는 고른 것을 지우지 않는다');
+        await clickAt(page, { x: 46, y: 20 });
+        await page.keyboard.press('Enter');
+        let objs = await getObjects(page, mod);
+        assert.equal(objs.length, 2, `꺾은선을 따라 두 조각 ${JSON.stringify(objs.map(o => o.points))}`);
+        assert.ok(objs.every(o => o.cutEdges?.length === 2), '자른 변(꺾인 두 변) 표시');
+        const small = objs.map(o => bboxOf(o.points)).find(b => b.x0 > 19);
+        assert.ok(small && Math.abs(small.y1 - 20) < 0.6, `↩ 전에 뺀 점(30,50)은 쓰지 않았다 ${JSON.stringify(objs.map(o => bboxOf(o.points)))}`);
+
+        // 두 번 누르기로 끝
+        await scene(page, mod, [filledRect], { activeTool: 'CROP' });
+        await clickAt(page, { x: 20, y: -6 }); await clickAt(page, { x: 20, y: 20 });
+        const [d] = await screen(page, [{ x: 46, y: 20 }]);
+        await page.mouse.dblclick(d.x, d.y);
+        assert.equal((await getObjects(page, mod)).length, 2, '두 번 누르기로 끝내고 자른다');
+
+        // 닫힌 꺾은선: 첫 점을 다시 누르면 안쪽을 떼어 낸다(떼어 낸 조각이 골라진다)
+        await scene(page, mod, [filledRect], { activeTool: 'CROP' });
+        for (const q of [{ x: 10, y: 10 }, { x: 30, y: 10 }, { x: 30, y: 30 }, { x: 10, y: 30 }, { x: 10, y: 10 }]) await clickAt(page, q);
+        objs = await getObjects(page, mod);
+        assert.ok(objs.length > 2, `안쪽과 바깥 조각들 ${objs.length}`);
+        const sel = await run(page, async m => (await import(m)).state.get().selectedIds, mod('state.js'));
+        assert.equal(sel.length, 1, '떼어 낸 안쪽 조각 하나가 골라진다');
+        const inner = bboxOf(objs.find(o => o.id === sel[0]).points);
+        for (const [k, v] of Object.entries({ x0: 10, y0: 10, x1: 30, y1: 30 })) assert.ok(Math.abs(inner[k] - v) < 0.6, `안쪽 조각 ${JSON.stringify(inner)}`);
+        assert.equal(objs.find(o => o.id === sel[0]).cutEdges.length, 4);
+
+        // 지연 자르기 꺾은선: 열린 선은 꼭짓점 손잡이로 그 점만, 닫힌 선은 확정하면 안쪽을 떼어 낸다
+        await scene(page, mod, [filledRect]);
+        await armDelayed(page, 'polyline');
+        await clickAt(page, { x: 20, y: -6 }); await clickAt(page, { x: 20, y: 20 });
+        const [e1] = await screen(page, [{ x: 46, y: 20 }]);
+        await page.mouse.dblclick(e1.x, e1.y);
+        let guide = (await getObjects(page, mod)).find(o => o.delayedCut);
+        assert.ok(guide && guide.type === 'polyline' && guide.points.length === 3 && !guide.closed, `열린 꺾은선 자를 선 ${JSON.stringify(guide)}`);
+        const before = guide.points;
+        await drag(page, before[1], { x: 26, y: 24 });
+        guide = (await getObjects(page, mod)).find(o => o.delayedCut);
+        assert.deepEqual([guide.points[0], guide.points[2]], [before[0], before[2]], '다른 꼭짓점은 제자리');
+        assert.ok(Math.abs(guide.points[1].x - 26) < 0.6 && Math.abs(guide.points[1].y - 24) < 0.6, `끈 꼭짓점만 ${JSON.stringify(guide.points)}`);
+        await run(page, async m => (await import(m)).state.update(s => { s.objects = s.objects.filter(o => !o.delayedCut); s.selectedIds = []; }), mod('state.js'));
+        for (const q of [{ x: 10, y: 10 }, { x: 30, y: 10 }, { x: 30, y: 30 }, { x: 10, y: 30 }, { x: 10, y: 10 }]) await clickAt(page, q);
+        guide = (await getObjects(page, mod)).find(o => o.delayedCut);
+        assert.ok(guide && guide.closed === true && guide.points.length === 4, `닫힌 꺾은선 자를 선 ${JSON.stringify(guide)}`);
+        assert.equal(await page.locator('#delayed-cut-action .delayed-cut-confirm-label').textContent(), '자르기 확정 (1)');
+        await page.keyboard.press('ControlOrMeta+Enter');
+        objs = await getObjects(page, mod);
+        assert.ok(objs.length > 2 && !objs.some(o => o.delayedCut), '확정하면 안쪽을 떼어 낸다');
         assert.deepEqual(errors, []);
       } finally { await browser.close(); }
     });

@@ -501,16 +501,51 @@ function pieceCenter(o) {
   return { x: (o.x || 0) + (o.w || 0) / 2, y: (o.y || 0) + (o.h || 0) / 2 };
 }
 export function cutVectorByBox(o, rect) {
-  if (!isCuttable(o) || !rect || !(rect.w > 0) || !(rect.h > 0)) return null;
-  const far = 1000 + Math.max(rect.w, rect.h);
-  const edges = [
-    [{ x: rect.x, y: rect.y - far }, { x: rect.x, y: rect.y + rect.h + far }],
-    [{ x: rect.x + rect.w, y: rect.y - far }, { x: rect.x + rect.w, y: rect.y + rect.h + far }],
-    [{ x: rect.x - far, y: rect.y }, { x: rect.x + rect.w + far, y: rect.y }],
-    [{ x: rect.x - far, y: rect.y + rect.h }, { x: rect.x + rect.w + far, y: rect.y + rect.h }],
-  ];
+  if (!rect || !(rect.w > 0) || !(rect.h > 0)) return null;
+  return cutVectorByPolygon(o, [{ x: rect.x, y: rect.y }, { x: rect.x + rect.w, y: rect.y }, { x: rect.x + rect.w, y: rect.y + rect.h }, { x: rect.x, y: rect.y + rect.h }]);
+}
+// 조각 안쪽의 한 점(안·밖 판정용). 채운 조각은 넓이 무게중심, 열린 획은 길이의 가운데 점.
+function pieceProbe(o) {
+  if (o.p1 && o.p2) return { x: (o.p1.x + o.p2.x) / 2, y: (o.p1.y + o.p2.y) / 2 };
+  const P = Array.isArray(o.points) ? o.points : null;
+  if (!P || !P.length) return pieceCenter(o);
+  if (o.closed && P.length >= 3) {
+    let a2 = 0, cx = 0, cy = 0;
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i], q = P[(i + 1) % P.length], k = p.x * q.y - q.x * p.y;
+      a2 += k; cx += (p.x + q.x) * k; cy += (p.y + q.y) * k;
+    }
+    if (Math.abs(a2) > 1e-9) return { x: cx / (3 * a2), y: cy / (3 * a2) };
+    return pieceCenter(o);
+  }
+  let total = 0;
+  for (let i = 1; i < P.length; i++) total += Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y);
+  let half = total / 2;
+  for (let i = 1; i < P.length; i++) {
+    const L = Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y);
+    if (L >= half && L > 0) return { x: P[i - 1].x + (P[i].x - P[i - 1].x) * half / L, y: P[i - 1].y + (P[i].y - P[i - 1].y) * half / L };
+    half -= L;
+  }
+  return pieceCenter(o);
+}
+// 12-02(⑩ 꺾은선 모양): 선·도형(벡터)을 닫힌 다각형(세계 좌표)으로 자른다 — 상자 자르기의 일반형.
+// 다각형의 변을 길게 늘인 직선으로 차례로 가른 뒤, 조각 안쪽 점이 다각형 안이면 「안」, 밖이면 「밖」.
+// 볼록한 다각형이면 정확하다. 다각형에 안 걸치면 null.
+export function cutVectorByPolygon(o, poly) {
+  if (!isCuttable(o) || !Array.isArray(poly) || poly.length < 3) return null;
+  const P = dedupe(poly.map((p) => ({ x: p.x, y: p.y })));
+  if (P.length > 2 && dist2(P[0].x, P[0].y, P[P.length - 1].x, P[P.length - 1].y) < 1e-9) P.pop();
+  if (P.length < 3) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of P) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+  const far = 1000 + Math.max(x1 - x0, y1 - y0);
   let pieces = [o];
-  for (const edge of edges) {
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length];
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    if (!(L > 1e-9)) continue;
+    const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+    const edge = [{ x: a.x - ux * far, y: a.y - uy * far }, { x: b.x + ux * far, y: b.y + uy * far }];
     const next = [];
     for (const p of pieces) {
       let out = null;
@@ -519,7 +554,7 @@ export function cutVectorByBox(o, rect) {
     }
     pieces = next;
   }
-  const isIn = (p) => { const c = pieceCenter(p); return c.x > rect.x && c.x < rect.x + rect.w && c.y > rect.y && c.y < rect.y + rect.h; };
+  const isIn = (p) => { const c = pieceProbe(p); return pointInPolygon(c.x, c.y, P); };
   const inside = pieces.filter(isIn), outside = pieces.filter((p) => !isIn(p));
   if (!inside.length) return null;
   if (!outside.length) return { inside: [o], outside: [], whole: true };

@@ -8,11 +8,12 @@ const { pathToFileURL } = require('node:url');
 const load = () => import(pathToFileURL(path.join(__dirname, '..', 'js', 'ai-image-cut-geometry.js')).href);
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
 
-test('모양은 Tab으로 상자 → 직선 → 자유곡선 → 상자', async () => {
+test('모양은 Tab으로 상자 → 직선 → 꺾은선 → 자유곡선 → 상자', async () => {
   const g = await load();
-  assert.deepEqual(g.CUT_SHAPE_IDS, ['box', 'line', 'free']);
+  assert.deepEqual(g.CUT_SHAPE_IDS, ['box', 'line', 'polyline', 'free']);
   assert.equal(g.nextCutShape('box'), 'line');
-  assert.equal(g.nextCutShape('line'), 'free');
+  assert.equal(g.nextCutShape('line'), 'polyline');
+  assert.equal(g.nextCutShape('polyline'), 'free');
   assert.equal(g.nextCutShape('free'), 'box');
 });
 
@@ -87,4 +88,14 @@ test('직선 선은 끝 손잡이로 그 끝만 옮긴다', async () => {
   assert.deepEqual(g.markHandles(line).map(h => h.dir), ['p0', 'p1']);
   const next = g.resizeMark(line, 'p1', { x: 20, y: 5 });
   assert.deepEqual(next.points, [{ x: 0, y: 0 }, { x: 20, y: 5 }]);
+});
+
+test('꺾은선 선: 꼭짓점 손잡이로 그 점만 옮기고, 닫힌 꺾은선은 닫힌 경로로 고른다', async () => {
+  const g = await load();
+  const poly = { id: 'p', shape: 'polyline', points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }], angle: 0 };
+  assert.deepEqual(g.markHandles(poly).map(h => h.dir), ['v0', 'v1', 'v2']);
+  const next = g.resizeMark(poly, 'v1', { x: 20, y: -5 });
+  assert.deepEqual(next.points, [{ x: 0, y: 0 }, { x: 20, y: -5 }, { x: 10, y: 10 }]);
+  assert.ok(g.distanceToMark(poly, { x: 5, y: 5 }) > 1, '열린 꺾은선은 끝→처음 변이 없다');
+  assert.ok(g.distanceToMark({ ...poly, closed: true }, { x: 5, y: 5 }) < 1e-9, '닫힌 꺾은선은 마지막 점→첫 점 변도 선이다');
 });

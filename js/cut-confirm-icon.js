@@ -7,5 +7,5 @@ export const CUT_CONFIRM_ICON = '<svg class="cut-confirm-icon" viewBox="0 0 24 2
   + '<rect x="2.5" y="15.4" width="9" height="4.6" rx=".8"/><rect x="12.5" y="15.4" width="9" height="4.6" rx=".8"/>'
   + '</g></svg>';
 
-// 자르기 모양 세 가지(Tab으로 상자 → 직선 → 자유곡선). 캔버스·AI 결과 편집이 같은 이름·순서를 쓴다.
-export const CUT_SHAPES = [['box', '상자'], ['line', '직선'], ['free', '자유곡선']];
+// 자르기 모양 네 가지(Tab으로 상자 → 직선 → 꺾은선 → 자유곡선). 캔버스·AI 결과 편집이 같은 이름·순서를 쓴다.
+export const CUT_SHAPES = [['box', '상자'], ['line', '직선'], ['polyline', '꺾은선'], ['free', '자유곡선']];

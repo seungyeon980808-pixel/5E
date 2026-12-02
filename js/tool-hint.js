@@ -19,12 +19,12 @@ const HINTS = {
   },
   CROP: {
     title: "✂ 자르기",
-    action: "상자는 끌어서 영역을 정한 뒤 Enter로 잘라내고, 직선·자유곡선은 그으면 바로 잘립니다.",
-    keys: "Tab: 상자 → 직선 → 자유곡선 · Esc: 취소", activeKeys: ["Tab"],
+    action: "상자는 끌어서 영역을 정한 뒤 Enter로 잘라내고, 직선·꺾은선·자유곡선은 그으면 바로 잘립니다.",
+    keys: "Tab: 상자 → 직선 → 꺾은선 → 자유곡선 · Esc: 취소", activeKeys: ["Tab"],
   },
   DELAYED_CUT: {
     title: "✂◷ 지연 자르기",
-    action: "자를 곳을 상자·직선·곡선으로 여러 개 그려 두고, 오른쪽 「자르기 확정」으로 한꺼번에 자릅니다.",
+    action: "자를 곳을 상자·직선·꺾은선·곡선으로 여러 개 그려 두고, 오른쪽 「자르기 확정」으로 한꺼번에 자릅니다.",
     keys: "Tab: 모양 · Ctrl+Enter: 자르기 확정 · Esc: 취소", activeKeys: ["Tab"],
   },
   ERASE: {

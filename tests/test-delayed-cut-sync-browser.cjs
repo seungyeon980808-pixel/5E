@@ -163,7 +163,7 @@ for (const engine of ['chromium', 'webkit']) {
         // 캔버스에서는 Tab이 모양을 바꾼다.
         await page.locator('#canvas').focus();
         await page.keyboard.press('Tab');
-        assert.equal(await mode(), 'freehand', '캔버스 초점에서는 Tab = 모양 바꾸기');
+        assert.equal(await mode(), 'polyline', '캔버스 초점에서는 Tab = 모양 바꾸기');
         // 덮은 창 안 단추: Tab은 초점을 옮기고 모양은 그대로, ⌘↩는 뒤의 자르기를 확정하지 않는다.
         await page.evaluate(() => {
           const o = document.createElement('div'); o.className = 'modal-overlay'; o.id = 'test-overlay';
@@ -171,7 +171,7 @@ for (const engine of ['chromium', 'webkit']) {
         });
         await page.locator('#m1').focus();
         await page.keyboard.press('Tab');
-        assert.equal(await mode(), 'freehand', '창 안 Tab은 모양을 바꾸지 않는다');
+        assert.equal(await mode(), 'polyline', '창 안 Tab은 모양을 바꾸지 않는다');
         // (WebKit은 Tab이 단추를 건너뛰므로 「다음 단추」 대신 「초점이 떠났다」로 본다.)
         assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'm1', '창 안 Tab은 초점을 옮긴다');
         await page.keyboard.press('ControlOrMeta+Enter');
@@ -184,7 +184,7 @@ for (const engine of ['chromium', 'webkit']) {
         });
         assert.equal(focused, true, '오른쪽 칸에 초점을 둘 단추가 있다');
         await page.keyboard.press('Tab');
-        assert.equal(await mode(), 'freehand', '오른쪽 칸 단추에서 Tab은 모양을 바꾸지 않는다');
+        assert.equal(await mode(), 'polyline', '오른쪽 칸 단추에서 Tab은 모양을 바꾸지 않는다');
         assert.equal(await page.evaluate(() => document.activeElement?.dataset?.testFocus), undefined, '초점이 다음으로 옮겨 간다');
         assert.deepEqual(errors, []);
       } finally { await browser.close(); }

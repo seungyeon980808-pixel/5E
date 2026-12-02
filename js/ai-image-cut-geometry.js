@@ -1,9 +1,9 @@
 // 1.7.3(사용자 12-01) AI 결과 그림 편집 자르기의 순수 계산(DOM 없음 — Node 단위 검사).
 //   · 화소 나누기: 자르는 선이 막은 화소를 빼고 4방향으로 이어진 덩어리를 센다(labelRegions), 선 자리 화소는 옆 덩어리에 붙인다(growLabels).
-//   · 지연 자르기 표시(mark): {id, shape:'box'|'line'|'free', points(돌리기 전 좌표), angle(도)} — 옮기기·크기·돌리기.
+//   · 지연 자르기 표시(mark): {id, shape:'box'|'line'|'polyline'|'free', points(돌리기 전 좌표), angle(도), closed?(닫힌 꺾은선)} — 옮기기·크기·돌리기.
 //   좌표는 모두 그림 화소다.
 
-export const CUT_SHAPE_IDS = ['box', 'line', 'free'];
+export const CUT_SHAPE_IDS = ['box', 'line', 'polyline', 'free'];
 export const nextCutShape = shape => CUT_SHAPE_IDS[(CUT_SHAPE_IDS.indexOf(shape) + 1) % CUT_SHAPE_IDS.length];
 
 export const bboxOf = pts => {
@@ -85,9 +85,10 @@ export function rotateMark(orig, start, now, snap = false) {
   if (snap) angle = Math.round(angle / 15) * 15;
   return { ...orig, angle: ((angle % 360) + 360) % 360 };
 }
-// 손잡이 자리(돌리기 전 좌표): 상자·자유곡선은 테두리 상자 8개, 직선은 두 끝.
+// 손잡이 자리(돌리기 전 좌표): 상자·자유곡선은 테두리 상자 8개, 직선은 두 끝, 꺾은선은 꼭짓점마다(v0, v1, …).
 export function markHandles(mark) {
   if (mark.shape === 'line') return [{ dir: 'p0', ...mark.points[0] }, { dir: 'p1', ...mark.points[mark.points.length - 1] }];
+  if (mark.shape === 'polyline') return mark.points.map((p, i) => ({ dir: `v${i}`, x: p.x, y: p.y }));
   const b = bboxOf(mark.points);
   return ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(dir => ({ dir,
     x: dir.includes('w') ? b.x : dir.includes('e') ? b.x + b.w : b.x + b.w / 2,
@@ -100,6 +101,14 @@ export function resizeMark(orig, dir, worldPointer, { keepAspect = false, min = 
     const points = orig.points.map(p => ({ ...p }));
     points[dir === 'p0' ? 0 : points.length - 1] = lp;
     return keepWorldAnchor(orig, { ...orig, points }, orig.points[dir === 'p0' ? points.length - 1 : 0], points[dir === 'p0' ? points.length - 1 : 0]);
+  }
+  if (/^v\d+$/.test(dir)) {
+    // 꺾은선 꼭짓점: 그 점만 옮긴다. 다른 꼭짓점 하나를 고정점으로 삼아 돌린 표시가 미끄러지지 않게 한다.
+    const i = +dir.slice(1), points = orig.points.map(p => ({ ...p }));
+    if (!(i >= 0 && i < points.length)) return orig;
+    points[i] = lp;
+    const k = i === 0 ? 1 : 0;
+    return keepWorldAnchor(orig, { ...orig, points }, orig.points[k], points[k]);
   }
   const b = bboxOf(orig.points);
   const ax = dir.includes('w') ? b.x + b.w : dir.includes('e') ? b.x : null;
@@ -121,7 +130,7 @@ function keepWorldAnchor(orig, next, anchorBefore, anchorAfter) {
 }
 // 표시의 꼭짓점 경로(화면 좌표)와 점 p의 거리 — 고르기용.
 export function distanceToMark(mark, p) {
-  const pts = markWorldPoints(mark), closed = mark.shape === 'box';
+  const pts = markWorldPoints(mark), closed = mark.shape === 'box' || !!mark.closed;
   let best = Infinity;
   const segs = closed ? pts.length : pts.length - 1;
   for (let i = 0; i < segs; i++) {

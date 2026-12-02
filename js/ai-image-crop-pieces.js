@@ -1,4 +1,5 @@
-// 1.7.3(사용자 12-01 「자르기 다시」): AI 결과 그림 직접 편집의 자르기 두 가지. 모양은 셋 — Tab으로 상자 → 직선 → 자유곡선(도구마다 기억).
+// 1.7.3(사용자 12-01 「자르기 다시」): AI 결과 그림 직접 편집의 자르기 두 가지. 모양은 넷 — Tab으로 상자 → 직선 → 꺾은선 → 자유곡선(도구마다 기억).
+//   꺾은선(12-02): 누를 때마다 꼭짓점, 두 번 누르기·↩로 끝, ⌫ 마지막 점 빼기, Esc 취소, 첫 점을 다시 누르면 닫힌 모양(안쪽 떼어 내기).
 //   자르기(E)
 //     · 상자: 공통 영역 부품(js/crop-region.js). 끌면 영역만 생기고 손잡이로 고친 뒤 영역 아래 막대에서 끝낸다.
 //         [잘라내기 ↩] = 영역 부분이 같은 자리의 따로 옮기는 조각이 되고 원래 그림에는 그 자리가 빈다. 그 뒤 선택 도구로 돌아가 새 조각을 고른다.
@@ -26,6 +27,7 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 const HINT = {
   'now:box': '끌어서 영역 · 손잡이로 고치기 · ↩ 잘라내기(따로 옮기는 조각) · ⌫ 지우기 · ⌘C 복사 · Esc 취소',
   'now:line': '그림 끝에서 끝까지 곧게 끌면 놓는 순간 그 선을 따라 조각으로 나뉩니다',
+  'now:polyline': '누를 때마다 꼭짓점 · 두 번 누르기·↩로 끝(그 선을 따라 나뉩니다) · 첫 점을 다시 누르면 안쪽이 조각 · ⌫ 마지막 점 빼기 · Esc 취소',
   'now:free': '끝에서 끝까지 그으면 그 선을 따라 나뉘고, 그림 안에서 한 바퀴 닫으면 안쪽이 조각이 됩니다',
   defer: '그린 자르기 선은 확정할 때까지 남습니다 · 눌러서 고르고 끌어 옮기기 · 손잡이로 크기 · 위 동그라미로 돌리기 · ⌫ 선 지우기',
 };
@@ -212,6 +214,15 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
     event.preventDefault(); event.stopPropagation();
     try { view.host.setPointerCapture(event.pointerId); } catch { }
     const p = toImage(event), u = unit(), item = getTarget();
+    // 꺾은선을 그리는 중: 누르기 = 다음 꼭짓점. 첫 점을 다시 누르면 닫고, 두 번 누르기면 끝낸다.
+    if (gesture?.kind === 'poly') {
+      gesture.pointerId = event.pointerId;
+      if (closesPoly(gesture.points, p)) { finishPoly(true); return; }
+      const last = gesture.points[gesture.points.length - 1], now = event.timeStamp || Date.now();
+      // 두 번 누르기(같은 자리를 곧바로 다시 누름) = 끝. 브라우저마다 pointerdown의 detail이 달라 시간·거리로 본다.
+      if (now - (gesture.lastDown || 0) < 450 && Math.hypot(p.x - last.x, p.y - last.y) <= 6 * u) { finishPoly(false); return; }
+      gesture.points.push(p); gesture.current = p; gesture.lastDown = now; paint(); return;
+    }
     if (mode === 'defer') {
       const handle = event.target.closest?.('[data-cut-handle]')?.dataset.cutHandle;
       const current = marksOf(item).find(m => m.id === selectedMark);
@@ -220,13 +231,38 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
       if (hit) { selectedMark = hit.id; gesture = { kind: 'move', start: p, orig: structuredClone(hit), pointerId: event.pointerId }; paint(); return; }
       selectedMark = null;
     }
-    gesture = { kind: 'draw', shape: shape(), start: p, points: [p], pointerId: event.pointerId };
+    gesture = shape() === 'polyline' ? { kind: 'poly', points: [p], current: p, pointerId: event.pointerId, lastDown: event.timeStamp || Date.now() }
+      : { kind: 'draw', shape: shape(), start: p, points: [p], pointerId: event.pointerId };
     note = ''; syncOptions(); paint();
+  }
+  const closesPoly = (points, p) => points.length >= 3 && Math.hypot(p.x - points[0].x, p.y - points[0].y) <= 8 * unit();
+  // 꺾은선 끝내기: 자르기는 열린 선이면 그 선을 따라 가르고 닫혔으면 안쪽을 떼어 낸다. 지연 자르기는 자르기 선으로 남긴다.
+  function finishPoly(closed) {
+    const g = gesture; if (g?.kind !== 'poly') return;
+    gesture = null;
+    const points = g.points.map(q => ({ x: q.x, y: q.y })), u = unit(), box = bboxOf(points);
+    if (points.length < (closed ? 3 : 2) || Math.max(box.w, box.h) < 6 * u) { paint(); return; }
+    if (mode === 'defer') {
+      const item = getTarget(), id = `mark-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      recordMarks(item);
+      setMarks(item, [...marksOf(item), { id, shape: 'polyline', points, angle: 0, ...(closed ? { closed: true } : {}) }]);
+      selectedMark = id; paint(); syncOptions(); return;
+    }
+    paint();
+    void applyPath('polyline', points, closed);
+  }
+  // 꺾은선을 그리는 중 ⌫: 마지막 점을 뺀다(남은 점이 없으면 그만둔다).
+  function popPoly() {
+    if (gesture?.kind !== 'poly') return false;
+    gesture.points.pop();
+    if (!gesture.points.length) gesture = null;
+    paint(); return true;
   }
   function onMove(event) {
     if (!gesture || gesture.pointerId !== event.pointerId || !view) return;
     event.preventDefault();
     const p = toImage(event), g = gesture, u = unit(), item = getTarget();
+    if (g.kind === 'poly') { g.current = p; paint(); return; }
     if (g.kind === 'draw') {
       if (g.shape === 'free') { const last = g.points[g.points.length - 1]; if (Math.hypot(p.x - last.x, p.y - last.y) >= u) g.points.push(p); }
       else g.points = [g.start, p];
@@ -240,6 +276,7 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
   }
   function onUp(event, accept) {
     if (!gesture || gesture.pointerId !== event.pointerId) return;
+    if (gesture.kind === 'poly') { event.preventDefault(); return; }// 꺾은선은 놓아도 끝나지 않는다(다음 점을 누른다)
     const g = gesture; gesture = null; event.preventDefault();
     if (g.kind !== 'draw') {
       const item = getTarget(), before = marksOf(item).map(m => m.id === g.orig.id ? g.orig : m);
@@ -275,12 +312,12 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
       el.setAttribute('d', pts.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join('') + (closed ? 'Z' : '')); svg.append(el); return el;
     };
     if (mode === 'defer' && active) {
-      for (const m of marksOf(item)) path(markWorldPoints(m), m.shape === 'box', `is-mark${m.id === selectedMark ? ' is-selected' : ''}`).dataset.cutMark = m.id;
+      for (const m of marksOf(item)) path(markWorldPoints(m), m.shape === 'box' || !!m.closed, `is-mark${m.id === selectedMark ? ' is-selected' : ''}`).dataset.cutMark = m.id;
       const sel = marksOf(item).find(m => m.id === selectedMark);
-      if (sel && !(gesture?.kind === 'draw')) {
+      if (sel && !(gesture?.kind === 'draw' || gesture?.kind === 'poly')) {
         const c = markCenter(sel), angle = sel.angle || 0, s = 9 * u, b = bboxOf(sel.points);
         const rot = rotatePoint({ x: b.x + b.w / 2, y: b.y - 24 * u }, c, angle), top = rotatePoint({ x: b.x + b.w / 2, y: b.y }, c, angle);
-        if (sel.shape !== 'line') {
+        if (sel.shape !== 'line' && sel.shape !== 'polyline') {
           const frame = doc.createElementNS(SVG_NS, 'path'); frame.setAttribute('class', 'ai-cut-frame'); frame.setAttribute('vector-effect', 'non-scaling-stroke');
           frame.setAttribute('d', `${rectPoints(b).map((p, i) => { const q = rotatePoint(p, c, angle); return `${i ? 'L' : 'M'}${q.x} ${q.y}`; }).join('')}Z`); svg.append(frame);
         }
@@ -297,6 +334,10 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
         for (const [k, v] of Object.entries({ cx: rot.x, cy: rot.y, r: s / 2 + u })) knob.setAttribute(k, v);
         svg.append(knob);
       }
+    }
+    if (gesture?.kind === 'poly') {
+      const g = gesture, near = g.current && closesPoly(g.points, g.current);
+      path(near ? g.points : [...g.points, ...(g.current ? [g.current] : [])], near, `is-drawing${mode === 'defer' ? ' is-mark' : ''}`);
     }
     if (gesture?.kind === 'draw') {
       const g = gesture, pts = g.shape === 'box' ? rectPoints(bboxOf(g.points)) : g.points;
@@ -338,12 +379,12 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
     finally { working = false; syncOptions(); }
   }
   // 직선·자유곡선(자르기 E): 놓는 순간 자른다. 도구는 그대로.
-  async function applyPath(kind, points) {
+  async function applyPath(kind, points, closed = false) {
     const item = getTarget(); if (working || !eligible(item) || !view) return;
     working = true;
     try {
       const src = await sourceOf(item);
-      if (kind === 'free' && isClosedPath(points, closedTol())) {
+      if (closed || (kind === 'free' && isClosedPath(points, closedTol()))) {
         const result = await cutOutRegion(src.base, src.pieces, points);
         if (!await commit(item, result, { mode: 'cut-out', points }, '둘러싼 안쪽이 따로 옮기는 조각이 되었습니다. 선택(V)으로 끌어 옮기세요.')) status('지금은 자를 수 없습니다. 잠시 뒤 다시 시도하세요.', 'warn');
         return;
@@ -366,7 +407,7 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
       for (const mark of list) {
         const pts = markWorldPoints(mark);
         try {
-          if (mark.shape === 'box' || (mark.shape === 'free' && isClosedPath(pts, closedTol()))) {
+          if (mark.shape === 'box' || mark.closed || (mark.shape === 'free' && isClosedPath(pts, closedTol()))) {
             const r = await cutOutRegion(base, list2, pts); base = r.base; list2 = r.pieces; made++;
           } else {
             const r = await splitAlongPath(base, list2, pathFor(pts), lineWidth());
@@ -431,6 +472,10 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
     const mod = IS_MAC ? event.metaKey : event.ctrlKey;
     if (event.key === 'Tab' && !mod && !event.altKey && !event.ctrlKey && !event.metaKey) {
       event.preventDefault(); event.stopImmediatePropagation(); setShape(nextCutShape(shape())); return;
+    }
+    if (gesture?.kind === 'poly' && !mod && !event.altKey) {
+      if (event.key === 'Enter') { event.preventDefault(); event.stopImmediatePropagation(); finishPoly(false); return; }
+      if (event.key === 'Backspace' || event.key === 'Delete') { event.preventDefault(); event.stopImmediatePropagation(); popPoly(); return; }
     }
     if (mode !== 'defer') return;
     if (event.key === 'Enter' && mod && !event.altKey) { event.preventDefault(); event.stopImmediatePropagation(); void confirmMarks(); return; }
