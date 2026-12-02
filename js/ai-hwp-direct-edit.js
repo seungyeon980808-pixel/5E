@@ -107,10 +107,15 @@ export function installHwpDirectEdit({ panel, getTarget, selectedItem, close, sa
 
   // 직접 편집 중 Enter = 한글에 넣기(입력칸·단추에 초점이 있으면 그쪽이 먼저).
   doc.addEventListener('keydown', event => {
-    if (event.key !== 'Enter' || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (event.key !== 'Enter' || event.defaultPrevented || event.repeat || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     if (panel.hidden || panel.dataset.aiHwpDirect !== 'true') return;
-    if (event.target.closest?.('input,textarea,select,button,[contenteditable]:not([contenteditable="false"]),[role="dialog"],[role="alertdialog"]')) return;
-    if (doc.querySelector('.cd-overlay, .modal-overlay:not([hidden])')) return;
+    // 이 화면(AI 창)은 그 자체가 role="dialog"·.modal-overlay다 — 자기 자신은 「다른 창」으로 세지 않는다(F030).
+    if (event.target.closest?.('input,textarea,select,button,[contenteditable]:not([contenteditable="false"])')) return;
+    const innerDialog = event.target.closest?.('[role="dialog"],[role="alertdialog"]');
+    if (innerDialog && !(panel.contains(innerDialog) && innerDialog.matches('.modal-ai'))) return;
+    if (doc.querySelector('.cd-overlay, .modal-overlay:not([hidden]):not(#ai-image-panel)')) return;
+    // 자르기(↩ = 잘라내기)·지시선/길이 표시를 만드는 중(↩ = 완성)에는 Enter가 그쪽 일이다 — 한글에 넣지 않는다.
+    if (panel.dataset.aiCropActive === 'true' || ['leader', 'dimension'].includes(panel.dataset.aiLabelTool)) return;
     const send = panel.querySelector('[data-ai-exam-send]');
     if (!send || send.disabled || send.getAttribute('aria-disabled') === 'true') return;
     event.preventDefault();
