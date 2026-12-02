@@ -80,3 +80,74 @@ for (const engineName of engines) test(`${engineName}: 빈 5E_hwp를 한 번 열
   await page.waitForTimeout(11000);
   assert.equal(await examDraftStamp(page), settled, '그림만 바뀌었고 시험지는 빈 문서 그대로라 초안을 다시 쓰지 않는다');
 });
+
+// F027: 같은 그림(바이트가 같은 data URL)은 자동 저장에 한 번만 담는다. 되살리면 그림이 그대로 돌아오고, 옛 저장본도 읽힌다.
+const dataBytes = page => page.evaluate(async () => {
+  const sum = (dbName, stores) => new Promise(resolve => {
+    const request = indexedDB.open(dbName);
+    request.onsuccess = () => {
+      const db = request.result, names = stores.filter(n => db.objectStoreNames.contains(n));
+      if (!names.length) { db.close(); return resolve(0); }
+      let total = 0;
+      const tx = db.transaction(names);
+      const walk = v => { if (typeof v === 'string') { if (v.startsWith('data:')) total += v.length; } else if (v && typeof v === 'object') for (const k of Object.keys(v)) walk(v[k]); };
+      for (const n of names) { const r = tx.objectStore(n).getAll(); r.onsuccess = () => walk(r.result); }
+      tx.oncomplete = () => { db.close(); resolve(total); };
+    };
+    request.onerror = () => resolve(0);
+  });
+  return (await sum('5e-preview-autosave', ['snapshots', 'checkpoints'])) + (await sum('5e-preview-autosave-assets', ['assets']));
+});
+const snapshotCount = page => page.evaluate(() => new Promise(resolve => {
+  const request = indexedDB.open('5e-preview-autosave');
+  request.onsuccess = () => { const db = request.result; if (!db.objectStoreNames.contains('snapshots')) { db.close(); return resolve(0); } const r = db.transaction('snapshots').objectStore('snapshots').count(); r.onsuccess = () => { db.close(); resolve(r.result); }; };
+  request.onerror = () => resolve(0);
+}));
+const noiseImage = page => page.evaluate(() => {
+  const c = document.createElement('canvas'); c.width = 600; c.height = 400;
+  const g = c.getContext('2d'), d = g.createImageData(600, 400); let r = 7;
+  for (let i = 0; i < d.data.length; i += 4) { r = (r * 1103515245 + 12345) & 0x7fffffff; d.data[i] = r & 255; d.data[i + 1] = (r >> 8) & 255; d.data[i + 2] = (r >> 16) & 255; d.data[i + 3] = 255; }
+  g.putImageData(d, 0, 0); return c.toDataURL('image/png');
+});
+const imageSrc = page => page.evaluate(async V => { const { state } = await import('/js/state.js' + V); return state.get().objects.find(o => o.id === 'IMG')?.src || null; }, V);
+const waitUntil = async (fn, what, ms = 30000) => { const until = Date.now() + ms; while (Date.now() < until) { if (await fn()) return; await new Promise(r => setTimeout(r, 250)); } throw new Error(what); };
+
+for (const engineName of engines) test(`${engineName}: 같은 그림은 자동 저장에 한 번만 담고, 되살리면 그대로 돌아온다(F027)`, { timeout: 240000 }, async t => {
+  const context = await open(t, engineName), page = await context.newPage();
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0`); await h.ready(page);
+  const src = await noiseImage(page);
+  await page.evaluate(async ([V, src]) => { const { state } = await import('/js/state.js' + V); state.update(s => { s.objects.push({ id: 'IMG', type: 'image', src, x: -20, y: -15, w: 40, h: 30, layerId: 1, mode: 'edit', exportable: true }); }); }, [V, src]);
+  for (let i = 1; i <= 5; i++) {
+    const before = await snapshotCount(page);
+    await page.evaluate(async ([V, i]) => { const { state } = await import('/js/state.js' + V); state.update(s => { s.objects.find(o => o.id === 'IMG').x = -20 + i; }); }, [V, i]);
+    await waitUntil(async () => (await snapshotCount(page)) > before, `자동 저장 ${i}번째가 쓰이지 않았습니다.`);
+  }
+  const stored = await dataBytes(page);
+  assert.ok(stored < src.length * 1.5, `그림 ${src.length}자를 저장 ${await snapshotCount(page)}줄에 걸쳐 한 번만 담는다: ${stored}`);
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0&start=1`);
+  await page.waitForSelector('[data-ss-item]', { state: 'visible', timeout: 90000 });
+  await page.locator('[data-ss-item]').first().click();
+  await waitUntil(async () => (await imageSrc(page)) !== null, '되살린 그림이 없습니다.');
+  assert.equal(await imageSrc(page), src, '되살린 그림이 바이트 그대로');
+});
+
+for (const engineName of engines) test(`${engineName}: 그림을 통째로 담은 옛 자동 저장본도 그대로 되살린다(F027 호환)`, { timeout: 240000 }, async t => {
+  const context = await open(t, engineName), page = await context.newPage();
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0`); await h.ready(page);
+  const src = await noiseImage(page);
+  await page.evaluate(([src]) => new Promise((resolve, reject) => {
+    const request = indexedDB.open('5e-preview-autosave', 1);
+    request.onsuccess = () => {
+      const db = request.result, tx = db.transaction('snapshots', 'readwrite'), store = tx.objectStore('snapshots');
+      store.clear();
+      const ts = Date.now() + 60000;
+      store.add({ id: [ts, 'old-session', 1], ts, data: { version: '0.17', activePageId: 'p1', pages: [{ id: 'p1', name: '옛 저장본', objects: [{ id: 'IMG', type: 'image', src, x: 0, y: 0, w: 40, h: 30, layerId: 1 }] }] } });
+      tx.oncomplete = () => { db.close(); resolve(); }; tx.onerror = () => reject(tx.error);
+    };
+  }), [src]);
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0&start=1`);
+  await page.waitForSelector('[data-ss-item]', { state: 'visible', timeout: 90000 });
+  await page.locator('[data-ss-item]', { hasText: '옛 저장본' }).first().click();
+  await waitUntil(async () => (await imageSrc(page)) !== null, '옛 저장본 그림이 없습니다.');
+  assert.equal(await imageSrc(page), src);
+});

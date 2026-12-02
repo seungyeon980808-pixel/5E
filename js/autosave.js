@@ -17,6 +17,7 @@ import { showAlert, showConfirm } from "./ui-dialogs.js?v=1.7.0-four-session-int
 
 import { captureProjectStatus, markProjectStatus, snapshotFingerprint, sameFingerprint } from "./project-status.js?v=1.7.0-four-session-integration";
 import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
+import { packAssets, packAssetsSync, unpackAssets, warmAssetStore, collectUnusedAssets } from "./autosave-assets.js?v=1.7.0-four-session-integration";
 
 const DB_NAME = "5e-preview-autosave";
 const DB_VERSION = 1;
@@ -71,7 +72,7 @@ function preserveSessionRows(db, keys, reason) {
     read.onsuccess = () => {
       const row = read.result;
       if (row?.data && snapshotHasWork(row.data)) {
-        tx.objectStore(CHECKPOINT_STORE).add({ ts: row.ts || Date.now(), reason, ...snapshotSummary(row.data), data: row.data });
+        tx.objectStore(CHECKPOINT_STORE).add({ ts: row.ts || Date.now(), reason, ...snapshotSummary(row.data), data: row.data, ...refsField(row.assetRefs) });
       }
       for (const key of keys) store.delete(key);
     };
@@ -148,12 +149,15 @@ function getById(db, storeName, id) {
   });
 }
 
-function saveCheckpoint(db, data, reason) {
+// F027: 줄에 적는 그림 이름 목록(없으면 칸을 만들지 않아 옛 줄과 같은 모양).
+const refsField = refs => Array.isArray(refs) && refs.length ? { assetRefs: refs } : {};
+
+function saveCheckpoint(db, data, reason, refs) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(CHECKPOINT_STORE, "readwrite");
     const ts = Date.now();
     const summary = snapshotSummary(data);
-    const req = tx.objectStore(CHECKPOINT_STORE).add({ ts, reason, ...summary, data });
+    const req = tx.objectStore(CHECKPOINT_STORE).add({ ts, reason, ...summary, data, ...refsField(refs) });
     let id = null;
     req.onsuccess = () => { id = req.result; };
     req.onerror = () => reject(req.error);
@@ -232,12 +236,12 @@ function getLatest(db) {
 /* ----- 스냅샷 저장 + 오래된 것 정리 ----- */
 // 12-02 F165: urgent(떠나기 직전)는 넣기만 하고 바로 commit()해 문서가 내려가기 전에 끝나게 한다(정리는 다음 저장 때).
 // F166: 키에 작업 id를 넣고, 초과분 정리는 제 작업(ownSessions) 줄만 센다 — 다른 탭의 줄을 밀어내지 않는다.
-function saveSnapshot(db, data, { urgent = false, sid = SESSION_ID, ownSessions = new Set([sid]) } = {}) {
+function saveSnapshot(db, data, { urgent = false, sid = SESSION_ID, ownSessions = new Set([sid]), refs = [] } = {}) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite", urgent ? { durability: "relaxed" } : undefined);
     const store = tx.objectStore(STORE);
     const ts = Date.now();
-    store.add({ id: [ts, sid, ++snapshotSeq], ts, data });
+    store.add({ id: [ts, sid, ++snapshotSeq], ts, data, ...refsField(refs) });
     if (urgent) { try { tx.commit?.(); } catch {} }
     // 초과분 삭제: 가장 오래된 키부터.
     else {
@@ -261,7 +265,7 @@ function saveSnapshot(db, data, { urgent = false, sid = SESSION_ID, ownSessions 
 function preserveLatestSnapshot(db, row, reason) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction([STORE, CHECKPOINT_STORE], "readwrite");
-    tx.objectStore(CHECKPOINT_STORE).add({ ts: row.ts || Date.now(), reason, ...snapshotSummary(row.data), data: row.data });
+    tx.objectStore(CHECKPOINT_STORE).add({ ts: row.ts || Date.now(), reason, ...snapshotSummary(row.data), data: row.data, ...refsField(row.assetRefs) });
     deleteSessionRows(tx.objectStore(STORE), row.id);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
@@ -281,6 +285,18 @@ function snapshotHasWork(data) {
       [1, 2, 3].map(id => ({ id, name: `레이어 ${id}`, visible: true }))
     ))
   ));
+}
+
+/* ----- F027: 아무 줄도 가리키지 않는 그림 지우기 ----- */
+const SWEEP_EVERY = 10;
+async function sweepUnusedAssets(db) {
+  try {
+    const referenced = new Set();
+    for (const storeName of [STORE, CHECKPOINT_STORE]) {
+      for (const row of await getAll(db, storeName)) for (const hash of row?.assetRefs || []) referenced.add(hash);
+    }
+    await collectUnusedAssets(referenced);
+  } catch {}
 }
 
 /* ----- 복구 모달용 시각 포맷 ----- */
@@ -308,6 +324,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
   }
 
   let recoveryChoice = "none";
+  await warmAssetStore();
 
   // F166: 닫힌 다른 탭(작업)의 마지막 자동 저장을 먼저 「이어서 하기」 기록으로 옮긴다 — 아래 시작 창·복구 창 목록에 함께 보인다.
   holdSessionLock(SESSION_ID);
@@ -331,7 +348,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
       const choice = await chooseStart({ checkpoints, latest,
         remove: item => item.kind === "latest" ? clearAutosaveSnapshots({ key: latestRow?.id }) : deleteRecoveryCheckpoint(item.checkpoint) });
       if (choice?.kind === "checkpoint") { await restoreRecoveryCheckpoint(state, choice.checkpoint); recoveryChoice = "restore"; }
-      else if (choice?.kind === "latest") { applyLoaded(state, migrate(latestRow.data)); markProjectStatus(state, captureProjectStatus(state), "recovery"); recoveryChoice = "restore"; }
+      else if (choice?.kind === "latest") { applyLoaded(state, migrate(await unpackAssets(latestRow))); markProjectStatus(state, captureProjectStatus(state), "recovery"); recoveryChoice = "restore"; }
       else recoveryChoice = "fresh";
       if (latest && choice?.kind !== "latest") {
         // 시작 창에서 그 줄을 × 로 지웠으면(자동 저장 비움) 옮기지 않는다 — 다시 읽어 본다.
@@ -370,7 +387,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
         // 「나중에」는 다음에 다시 고를 수 있게 복구 기록으로 옮긴다(「새로 시작」은 복구하지 않는다는 문구대로 그대로 둔다).
         if (ok === "deferred") await preserveLatestSnapshot(db, latest, "deferred");
         if (ok === true) {
-          applyLoaded(state, migrate(latest.data));
+          applyLoaded(state, migrate(await unpackAssets(latest)));
           markProjectStatus(state, captureProjectStatus(state), "recovery");
         }
       }
@@ -404,6 +421,8 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
   let lastQueuedPrint = null;
   let failureNotified = false;
   let writeQueue = Promise.resolve();
+  let savesSinceSweep = 0;
+  void sweepUnusedAssets(db);
 
   const schedule = () => {
     const now = Date.now();
@@ -428,7 +447,10 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
     lastQueuedPrint = print;
     const write = async () => {
       try {
-        await saveSnapshot(db, data, { urgent, sid: writeSession, ownSessions });
+        // F027: 큰 그림은 따로 한 번만 둔다. 떠나기 직전은 기다리지 않는 쪽(이미 담긴 그림만 이름으로)으로 바로 쓴다(F165).
+        const packed = urgent ? packAssetsSync(data) : await packAssets(data);
+        await saveSnapshot(db, packed.data, { urgent, sid: writeSession, ownSessions, refs: packed.refs });
+        if (!urgent && ++savesSinceSweep >= SWEEP_EVERY) { savesSinceSweep = 0; void sweepUnusedAssets(db); }
         lastSavedPrint = print;
         markProjectStatus(state, statusToken, "recovery");
         if (lastQueuedPrint === print) lastQueuedPrint = null;
@@ -478,9 +500,10 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
 export async function createRecoveryCheckpoint(state, { reason = "mode-switch" } = {}) {
   const snapshot = jsonClone(serialize(state.get()));
   if (!snapshotHasWork(snapshot)) return null;
+  const packed = await packAssets(snapshot);
   const db = await openDB();
   try {
-    const saved = await saveCheckpoint(db, snapshot, reason);
+    const saved = await saveCheckpoint(db, packed.data, reason, packed.refs);
     return { ...saved, source: "preview", reason };
   } finally {
     db.close();
@@ -519,7 +542,7 @@ export async function restoreRecoveryCheckpoint(state, checkpoint) {
     if (!db.objectStoreNames.contains(storeName)) throw new Error("복구 저장소를 찾을 수 없습니다.");
     const row = await getById(db, storeName, checkpoint.id);
     if (!row?.data) throw new Error("복구 checkpoint를 찾을 수 없습니다.");
-    applyLoaded(state, migrate(row.data));
+    applyLoaded(state, migrate(checkpoint.source === "preview" ? await unpackAssets(row) : row.data));
     markProjectStatus(state, captureProjectStatus(state), "recovery");
     return { id: checkpoint.id, source: checkpoint.source };
   } finally {
