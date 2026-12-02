@@ -249,7 +249,13 @@ for (const engine of ['chromium','webkit']) test(`${engine}: label switch, scope
   assert.equal(await page.evaluate(()=>window.__task2.sends.length),0,'local tools never call AI');
   await page.locator('#ai-image-install-open').click();
   await selected(page,result.id);
-  await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__localToolsManager);await page.evaluate(()=>window.__localToolsManager.sharingSnapshot());
+  // 12-02 F165: 캔버스에 넣은 직후 새로 고쳐도 그 편집이 자동 저장에 남으므로(떠나기 직전 바로 쓰기) 그림 복구 창이 먼저 뜬다.
+  // 이 검사는 AI 작업 복구만 보므로 예전처럼 빈 캔버스로 시작한다(「나중에」 — 그림은 복구 기록에 남는다).
+  await page.reload({waitUntil:'domcontentloaded'});
+  const restoreCanvas=page.getByRole('button',{name:'나중에',exact:true});
+  await Promise.race([page.waitForFunction(()=>window.__localToolsManager).catch(()=>{}),restoreCanvas.waitFor().catch(()=>{})]);
+  if(await restoreCanvas.isVisible())await restoreCanvas.click();
+  await page.waitForFunction(()=>window.__localToolsManager);await page.evaluate(()=>window.__localToolsManager.sharingSnapshot());
   await page.locator('#ai-image-install-open').click();await selected(page,result.id);
   const recovered=await snapshot(page);
   assert.equal(recovered[0].generated.at(-1).data,result.data,'the edited version survives persistent recovery');
