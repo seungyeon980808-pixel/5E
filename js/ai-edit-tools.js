@@ -49,7 +49,7 @@ export function createEditTools({ panel, labelEditor, eraser, crop, signal }) {
       if (t.id.startsWith('align')) {
         const ok = labelLayerOn() && panel.dataset.aiLabelEditing === 'true' && labelEditor.alignAvailable();
         b.setAttribute('aria-disabled',String(!ok));
-        b.dataset.tip = `${name} · ${!labelLayerOn() ? '라벨을 켜면 쓸 수 있습니다' : ok ? `${t.tip} · 첫 선택 라벨 기준` : '라벨 두 개 이상 선택'}`;
+        b.dataset.tip = `${name} · ${!labelLayerOn() ? '라벨을 켜면 쓸 수 있어요' : ok ? `${t.tip} · 첫 선택 라벨 기준` : '라벨 두 개 이상 선택'}`;
       } else if (t.id === 'crop') {
         // 자르기 칸: 켜진 종류(자르기 E · 지연 자르기 ⌘E)를 이름·키로 보인다.
         const defer = now === 'crop' && crop?.mode?.() === 'defer';
@@ -63,7 +63,7 @@ export function createEditTools({ panel, labelEditor, eraser, crop, signal }) {
         b.setAttribute('aria-pressed',String(t.id === now));
         const blocked = ['text','leader','dimension'].includes(t.id) && !labelLayerOn();
         b.setAttribute('aria-disabled',String(blocked));
-        b.dataset.tip = blocked ? `${name} · 라벨을 켜면 쓸 수 있습니다` : name;
+        b.dataset.tip = blocked ? `${name} · 라벨을 켜면 쓸 수 있어요` : name;
       }
     }
   }
