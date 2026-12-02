@@ -34,7 +34,7 @@ export function shortcutLabel(raw, mac = isMac()) {
     .replace(/^Enter$/i, '↩').replace(/\+(?=\S)/g, '');
 }
 export function shortcutFromTitle(title) { const m = String(title || '').match(KEY_RE); return m ? m[1] : ''; }
-const SCOPE = '#tool-list .tool-btn[title], .app-shell-header button[title], .image-workflow-hub button[title], #clipboard-open[title], #image-objectify-open[title], #bulk-edit-open[title]';
+const SCOPE = '#tool-list .tool-btn[title], .app-shell-header button[title], .image-workflow-hub button[title], #image-objectify-open[title], #bulk-edit-open[title]';
 // 패널 접기 단추(#drawer-*-toggle)는 작고 왼쪽은 좌우가 뒤집혀 있어 표가 아이콘을 덮고 거꾸로 보였다(12-01) — 표 없이 설명(title)에만 키.
 function decorate(doc) {
   for (const button of doc.querySelectorAll(SCOPE)) {

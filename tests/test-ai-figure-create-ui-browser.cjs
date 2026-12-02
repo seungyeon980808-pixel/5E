@@ -203,13 +203,27 @@ h.withServer(async origin => {
       await page.mouse.click(...await at(.2,.2));
       const inplace = page.locator(`${PANEL} .ai-label-inplace`);
       await inplace.waitFor({timeout:5000});
+      assert.equal(await inplace.inputValue(),'','만들자마자 빈 칸에서 바로 친다(기본 글자 없음)');
       await inplace.fill('광원'); await inplace.press('Enter');
       await page.waitForFunction(p => [...document.querySelectorAll(p + ' .ai-label-edit-overlay [data-ai-label-id]')].some(g => g.getAttribute('aria-label') === '라벨 광원'), PANEL);
       assert.equal(await tool('select').getAttribute('aria-pressed'),'true','하나 만들면 선택 도구로 돌아간다');
+      // 라벨 보이기를 끄면 라벨 도구(텍스트·지시선 라벨·길이 표시)는 흐려지고 말풍선이 「라벨을 켜면 쓸 수 있어요」, 눌러도 켜지지 않는다. 지우개·자르기는 그대로.
+      await page.evaluate(p => { document.querySelector(p).dataset.aiLabelLayer = 'off'; }, PANEL);
+      for (const id of ['text','leader','dimension']) {
+        await page.waitForFunction(([p,i]) => document.querySelector(`${p} [data-ai-edit-tool="${i}"]`).getAttribute('aria-disabled') === 'true', [PANEL,id]);
+        assert.match(await tool(id).getAttribute('data-tip'),/라벨을 켜면 쓸 수 있어요/);
+        await tool(id).click({force:true});
+        assert.equal(await tool(id).getAttribute('aria-pressed'),'false',`${id}: 라벨이 꺼지면 눌러도 안 켜진다`);
+      }
+      assert.notEqual(await tool('erase').getAttribute('aria-disabled'),'true','지우개는 그림 층이라 그대로');
+      await page.evaluate(p => { document.querySelector(p).dataset.aiLabelLayer = 'on'; }, PANEL);
+      await page.waitForFunction(p => document.querySelector(`${p} [data-ai-edit-tool="dimension"]`).getAttribute('aria-disabled') === 'false', PANEL);
       // 길이 표시: 끌어서 양 끝 → 가운데 글자 L과 길이 화살표 선, 양 끝 손잡이
       await tool('dimension').click();
       const [dx0, dy0] = await at(.15,.8), [dx1, dy1] = await at(.55,.8);
-      await page.mouse.move(dx0,dy0); await page.mouse.down(); await page.mouse.move((dx0+dx1)/2,dy1,{steps:4}); await page.mouse.move(dx1,dy1,{steps:4}); await page.mouse.up();
+      await page.mouse.move(dx0,dy0); await page.mouse.down(); await page.mouse.move((dx0+dx1)/2,dy1,{steps:4}); await page.mouse.move(dx1,dy1,{steps:4});
+      assert.equal(await page.locator('#ai-label-place-magnifier').first().isVisible(),true,'길이 표시 점을 찍는 동안 확대경이 보인다');
+      await page.mouse.up();
       await inplace.waitFor(); await inplace.press('Enter');
       const dim = page.locator(`${PANEL} .ai-label-edit-overlay [data-ai-label-id][aria-label="라벨 L"]`);
       await dim.waitFor();

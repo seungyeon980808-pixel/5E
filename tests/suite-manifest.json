@@ -2745,6 +2745,18 @@
       ]
     },
     {
+      "path": "tests/test-app-beta-badge-browser.cjs",
+      "findingIds": [
+        "APP-BETA-BADGE-1129"
+      ]
+    },
+    {
+      "path": "tests/test-merged-tool-icon-browser.cjs",
+      "findingIds": [
+        "MERGED-TOOL-ICON-1201"
+      ]
+    },
+    {
       "path": "tests/test-clipboard-hub-browser.cjs",
       "findingIds": [
         "CLIPBOARD-HUB-1114"

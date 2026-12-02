@@ -369,8 +369,10 @@ function syncMergedIcons(activeTool) {
     if (!b || !c || !holder) continue;
     if (!_mergedDefaultIcon.has(btn)) _mergedDefaultIcon.set(btn, holder.innerHTML);
     let icon = null;
-    if (tools.includes(activeTool)) icon = c.querySelector(`[data-tool="${activeTool}"] .chooser-ico svg`);
-    else if (_activeSymbolId) icon = c.querySelector(`[data-symbol="${_activeSymbolId}"] .chooser-ico svg`);
+    if (tools.includes(activeTool)) {
+      // 지시선 라벨·각도·직각은 data-tool이 아니라 data-symbol 단추라, 도구 이름(LABELER·ARC…)으로는 못 찾는다 — 고른 부품 이름으로 찾는다.
+      icon = c.querySelector(`[data-tool="${activeTool}"] .chooser-ico svg`) || (_activeSymbolId && c.querySelector(`[data-symbol="${_activeSymbolId}"] .chooser-ico svg`)) || null;
+    }
     let want = _mergedDefaultIcon.get(btn);
     if (icon) { const clone = icon.cloneNode(true); clone.classList.add("tool-ico"); clone.setAttribute("aria-hidden", "true"); want = clone.outerHTML; }
     if (holder.dataset.subFor === (icon ? want : "")) continue;
