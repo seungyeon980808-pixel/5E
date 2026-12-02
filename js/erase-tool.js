@@ -9,7 +9,7 @@
 import { screenToWorld } from "./viewport.js?v=1.7.0-four-session-integration";
 import { getObjectBBox } from "./pick.js?v=1.7.0-four-session-integration";
 import { tightenBoxObject } from "./cut-geometry.js?v=1.7.0-four-session-integration";
-import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
+import { registerEscapeLayer, escapeLadder } from './escape-layers.js?v=1.7.0-four-session-integration';
 import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 import { squareBrushSegments } from './image-erase-mask.js?v=1.7.0-four-session-integration';
 import { eraseShape, cutoutsForObject, thinPoints } from './erase-cutouts.js?v=1.7.0-four-session-integration';
@@ -278,7 +278,12 @@ function buildControls() {
   box.querySelector('[data-canvas-erase-background]').addEventListener('change', e => {
     cancel(); _background = e.target.value === 'transparent' ? 'transparent' : 'white'; refreshControls();
   });
-  registerEscapeLayer(box, () => { cancel(); _state.update(s => { s.activeTool = 'V'; }); });
+  // 12-03 Esc 사다리(밤샘 F007): ① 문지르던 것 취소 → ② 선택 해제 → ③ 선택 도구로.
+  registerEscapeLayer(box, escapeLadder([
+    { when: () => !!_drawing, run: cancel },
+    { when: () => (_state.get().selectedIds || []).length > 0, run: () => _state.update(s => { s.selectedIds = []; s.targetedId = null; }) },
+    { when: () => true, run: () => _state.update(s => { s.activeTool = 'V'; }) },
+  ]));
   return box;
 }
 // 오른쪽 패널(가르기 모드 탭과 같은 자리). 패널이 다시 그려져 빠지면 다시 붙인다.

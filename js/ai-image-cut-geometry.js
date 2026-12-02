@@ -4,6 +4,7 @@
 //   좌표는 모두 그림 화소다.
 
 export const CUT_SHAPE_IDS = ['box', 'line', 'polyline', 'free'];
+export const prevCutShape = shape => CUT_SHAPE_IDS[(CUT_SHAPE_IDS.indexOf(shape) + CUT_SHAPE_IDS.length - 1) % CUT_SHAPE_IDS.length];
 export const nextCutShape = shape => CUT_SHAPE_IDS[(CUT_SHAPE_IDS.indexOf(shape) + 1) % CUT_SHAPE_IDS.length];
 
 export const bboxOf = pts => {

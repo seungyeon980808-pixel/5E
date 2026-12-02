@@ -3,13 +3,14 @@
 // 도구마다 기존 편집기(라벨 편집기·지우개·자르기)를 켜고 끈다. 단축키 V·T·⇧T·E·⇧E(정렬 W·H는 라벨 편집기가 받는다).
 // 1.7.3 시안 23(12-01): 자르기는 5E_image와 같은 E. ⌥C는 빠른 캡처만 쓴다.
 // 1.7.3(사용자 12-01 「자르기 다시」): ⌘E(Ctrl+E) = 지연 자르기. 격자의 자르기 칸 하나가 둘 다 맡고, 지연 자르기가 켜지면 칸 이름이 「지연 자르기」로 바뀐다.
+import { CUT_OPEN_SCISSORS_INNER } from './cut-confirm-icon.js?v=1.7.0-four-session-integration';
 import { shortcutKey, isComposingKey, isTextEntryTarget } from './platform.js?v=1.7.0-four-session-integration';
 
-const SVG = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+const SVG = (path, inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner || `<path d="${path}"/>`}</svg>`;
 export const EDIT_TOOLS = [
   { id:'select', label:'선택', key:'V', path:'M5 3l13 10-6 1-3 6z' },
   { id:'erase', label:'지우개', key:'⇧E', path:'M4 14l9-10 7 6-9 10H9zM9 9l7 6m-5 5h10' },
-  { id:'crop', label:'자르기', key:'E', path:'M6 2v16h16M2 6h16v16' },
+  { id:'crop', label:'자르기', key:'E', inner:CUT_OPEN_SCISSORS_INNER },  // 12-03 시안 25: 자르기 칸 = 벌린 가위
   { id:'dimension', label:'길이 표시', key:'', path:'M3 7v10m18-10v10M3 12h18m-14-3-4 3 4 3m10-6 4 3-4 3' },
   { id:'text', label:'텍스트', key:'T', path:'M4 6V4h16v2M12 4v16m-4 0h8' },
   { id:'leader', label:'지시선 라벨', key:'⇧T', path:'M3 19l7-11h10' },
@@ -28,7 +29,7 @@ export function createEditTools({ panel, labelEditor, eraser, crop, signal }) {
   grid.innerHTML = EDIT_TOOLS.map(t => {
     const align = t.id.startsWith('align');
     const name = `${t.label}${t.key ? ` (${t.key})` : ''}`;
-    return `<button type="button" data-ai-edit-tool="${t.id}" ${align ? 'aria-disabled="true"' : 'aria-pressed="false"'} aria-label="${name}"${t.key ? ` aria-keyshortcuts="${t.key.replace('⇧','Shift+').replace('⌥','Alt+')}"` : ''} data-tip="${align ? `${name} · 라벨 두 개 이상 선택` : name}">${SVG(t.path)}<span>${t.label}</span>${t.key ? `<kbd class="ai-edit-key ui-kbd-hint" aria-hidden="true">${t.key}</kbd>` : ''}</button>`;
+    return `<button type="button" data-ai-edit-tool="${t.id}" ${align ? 'aria-disabled="true"' : 'aria-pressed="false"'} aria-label="${name}"${t.key ? ` aria-keyshortcuts="${t.key.replace('⇧','Shift+').replace('⌥','Alt+')}"` : ''} data-tip="${align ? `${name} · 라벨 두 개 이상 선택` : name}">${SVG(t.path, t.inner)}<span>${t.label}</span>${t.key ? `<kbd class="ai-edit-key ui-kbd-hint" aria-hidden="true">${t.key}</kbd>` : ''}</button>`;
   }).join('') + `<p class="ai-edit-keynote ui-kbd-hint"><kbd>${isMacLike() ? '⌘' : 'Ctrl'}</kbd> 누르는 동안만 보입니다 · 늘 보이게: 설정 <b>「단축키 늘 보이기」</b></p>`;
   host.prepend(grid);
   const button = id => grid.querySelector(`[data-ai-edit-tool="${id}"]`);

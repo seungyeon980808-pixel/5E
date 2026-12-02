@@ -3025,9 +3025,11 @@ textarea.unified-text-input {
 .delayed-cut-confirm, .delayed-cut-cancel {
   width: 100%; min-height: 34px; border-radius: 7px; cursor: pointer; font-weight: 700;
 }
+/* 12-03 시안 25 안 1: 연한 벽돌 바탕 + 벽돌 글자·아이콘·테두리(벽돌 = --ds-danger, 세 테마가 각자 값을 가진다) */
 .delayed-cut-confirm { display: flex; align-items: center; justify-content: center; gap: 7px;
-  border: 1px solid #b8433c; background: color-mix(in srgb, #d9473f 16%, var(--bg-panel)); color: var(--text-primary); }
-.delayed-cut-confirm:hover:not(:disabled) { background: color-mix(in srgb, #d9473f 26%, var(--bg-panel)); }
+  border: 1px solid var(--ds-danger); background: color-mix(in srgb, var(--ds-danger) 16%, var(--bg-panel)); color: var(--ds-danger); }
+.delayed-cut-confirm:hover:not(:disabled) { background: color-mix(in srgb, var(--ds-danger) 26%, var(--bg-panel)); }
+.delayed-cut-confirm kbd.ui-kbd-hint { font: inherit; font-size: 10.5px; font-weight: 600; opacity: .75; }
 .delayed-cut-confirm .cut-confirm-icon { flex: none; }
 .delayed-cut-confirm:disabled { opacity: .45; cursor: not-allowed; }
 .delayed-cut-cancel { margin-top: 6px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); }

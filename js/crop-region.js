@@ -14,11 +14,12 @@
 // onAction(id, region) — region = {shape:'rect'|'free', rect:{x,y,w,h}, points?:[{x,y}]}(대상 단위). true를 돌려주면 영역을 지운다.
 // onExit() — 영역이 없을 때 Esc. magnifier(on) — 확대경 켜기·끄기(없으면 단추를 숨김).
 
+import { IS_MAC } from './platform.js?v=1.7.0-four-session-integration';// 단축키 기준(맥/윈도우 설정)은 platform.js 하나를 따른다(밤샘 F011)
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const DIRS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 const MAG_KEY = '5e.crop.magnifier';
 const SHAPE_KEY = '5e.crop.shape';
-const IS_MAC = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '');
 const ICON = {
   cut: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.6 7.6 20 18M8.6 16.4 20 6"/></svg>',
   copy: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
@@ -172,7 +173,7 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
     if (done) set(null);
   }
   function setShape(next) { if (!shapes.includes(next)) return; shape = next; storage.set(SHAPE_KEY, next); syncShapes(); onShape(shape); }
-  function clear() { set(null); }
+  function clear() { gesture = null; set(null); }
   // 키보드: 이 부품이 켜져 있을 때만(글을 쓰는 중이면 받지 않는다).
   const typing = t => !!t?.closest?.('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]),textarea,select,[contenteditable="true"],[contenteditable=""]');
   doc.addEventListener('keydown', event => {
@@ -180,11 +181,19 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
     const mod = IS_MAC ? event.metaKey : event.ctrlKey;
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); if (region) clear(); else onExit(); return; }
     if (event.key === 'Tab' && shapes.length > 1 && !mod && !event.altKey) { event.preventDefault(); event.stopPropagation(); setShape(shapes[(shapes.indexOf(shape) + 1) % shapes.length]); return; }
-    if (!region) return;
+    // 상자가 없을 때 Delete·⌘X는 아무 일도 하지 않는다 — 막지 않으면 편집기가 고른 그림 통째로 지우거나 잘라 낸다(밤샘 F006).
+    if (!region) {
+      if ((!mod && !event.altKey && (event.key === 'Backspace' || event.key === 'Delete')) || (mod && !event.altKey && event.code === 'KeyX')) { event.preventDefault(); event.stopPropagation(); }
+      return;
+    }
     if (event.key === 'Enter') { const primary = actions.find(a => a.primary) || actions[0]; if (primary) { event.preventDefault(); event.stopPropagation(); void run(primary.id); } return; }
     if (mod && !event.altKey && (event.key === 'c' || event.key === 'C' || event.code === 'KeyC')) { const copy = actions.find(a => a.id === 'copy'); if (copy) { event.preventDefault(); event.stopPropagation(); void run('copy'); } return; }
     if (!mod && !event.altKey && (event.key === 'Backspace' || event.key === 'Delete')) { const erase = actions.find(a => a.id === 'erase'); if (erase) { event.preventDefault(); event.stopPropagation(); void run('erase'); } return; }
-    if (mod && !event.altKey && (event.code === 'KeyX')) { const cut = actions.find(a => a.id === 'cut'); if (cut) { event.preventDefault(); event.stopPropagation(); void run('cut'); } return; }
+    if (mod && !event.altKey && (event.code === 'KeyX')) {
+      // ⌘X = 상자 안만 잘라내기(주 단추 「잘라내기」와 같다). 단추 id는 화면마다 'cut'·'cutout'으로 달랐다. 잘라낼 단추가 없는 화면(라이브러리)도 그림 통째로 새지 않게 삼킨다.
+      const cut = actions.find(a => a.id === 'cutout') || actions.find(a => a.id === 'cut');
+      event.preventDefault(); event.stopPropagation(); if (cut) void run(cut.id); return;
+    }
     const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, a = arrows[event.key];
     if (!a) return;
     event.preventDefault(); event.stopPropagation();
