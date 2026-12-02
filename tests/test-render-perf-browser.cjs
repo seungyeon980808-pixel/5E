@@ -1,6 +1,7 @@
 // 12-02 안정화 2차 ⑥ 그리기 속도. 빨라지게 고친 곳이 보이는 결과를 바꾸지 않는지 본다(시간 측정은 검사출력의 전후 측정표).
 //  1) 확대경을 숨기면 <use href="#scene">(장면 거울)를 떼고, 다시 보이면 붙인다. 보이는 동안 장면을 다시 그려도 거울은 그대로 붙어 있다.
 //  2) 라벨 도구를 한 번 쓰고 선택 도구로 돌아온 뒤의 장면 사진이 쓰기 전과 한 픽셀도 다르지 않다.
+//  3) 글자를 많이 고른 채 그려도 글자마다 getBBox를 한 번만 읽고, 선택 테두리 위치는 직접 잰 값과 같다.
 const test = require('node:test'), assert = require('node:assert/strict');
 const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const h = require('./helpers/rhwp-exam.cjs');
@@ -65,6 +66,34 @@ for (const engine of ['chromium', 'webkit']) {
         for (let i = 0; i < 6; i++) { await page.mouse.move(640 + i * 7, 440 + i * 4); await page.waitForTimeout(30); }
         await page.waitForFunction(() => { const l = document.getElementById('labeler-magnifier'); return l && !l.hidden; });
         assert.equal((await lens(page)).href, '#scene', '다시 보이면 거울을 다시 붙인다');
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    });
+  });
+
+  test(`${engine}: 글자를 많이 고른 채 그려도 getBBox는 글자마다 한 번, 테두리 위치는 그대로`, async () => {
+    await h.withServer(async origin => {
+      const { browser, page, errors, mod } = await open(engine, origin);
+      try {
+        await seed(page, mod, 40);
+        const result = await run(page, async m => {
+          const { state } = await import(m);
+          state.update(s => { s.selectedIds = s.objects.filter(o => o.type === 'text').map(o => o.id); });
+          const original = SVGGraphicsElement.prototype.getBBox; let calls = 0;
+          SVGGraphicsElement.prototype.getBBox = function (...a) { calls++; return original.apply(this, a); };
+          try { state.update(s => { s.objects[0].x += 0.5; }); } finally { SVGGraphicsElement.prototype.getBBox = original; }
+          const scene = document.getElementById('scene');
+          // 고른 글자의 점선 테두리(rect)가 직접 잰 글자 bbox와 같은 자리에 있는지 본다.
+          const frames = [...scene.querySelectorAll('rect[stroke-dasharray]')].map(r => ['x', 'y', 'width', 'height'].map(k => +r.getAttribute(k)).join(','));
+          let missing = 0;
+          for (const o of state.get().objects.filter(o => o.type === 'text')) {
+            const b = scene.querySelector(`[data-id="${o.id}"]`).getBBox();
+            if (!frames.includes([b.x, b.y, b.width, b.height].join(','))) missing++;
+          }
+          return { calls, missing, texts: state.get().objects.filter(o => o.type === 'text').length };
+        }, mod('state.js'));
+        assert.equal(result.missing, 0, '모든 고른 글자에 직접 잰 bbox와 같은 테두리가 있다');
+        assert.ok(result.calls <= result.texts, `getBBox ${result.calls}번(글자 ${result.texts}개) — 글자마다 한 번만`);
         assert.deepEqual(errors, []);
       } finally { await browser.close(); }
     });

@@ -238,7 +238,32 @@ export function render(state, change) {
   if (change === 'native-text-input' && state.draftText?.nativeEditor) return;
   // 12-02: 확대경 거울(<use href="#scene">)은 그리는 동안 떼었다가 다 그린 뒤 한 번만 다시 붙인다(scene-mirrors.js).
   const resumeMirrors = suspendSceneMirrors();
-  try { renderScene(state); } finally { resumeMirrors(); }
+  try { renderScene(state); } finally { selectionBBoxMemo = null; resumeMirrors(); }
+}
+
+// 12-02: 선택 표시를 그리는 동안 글자·수식의 getBBox를 한 번씩만 읽는다.
+// 테두리 rect를 붙인 뒤 다음 글자를 읽으면 그때마다 레이아웃을 새로 해서(글자 200개 ⌘A면 레이아웃 205번),
+// 객체를 다 붙인 뒤 첫 읽기에서 한꺼번에 재고 같은 그리기 안에서는 그 값을 다시 쓴다. 객체 요소는 그 뒤 바뀌지 않는다.
+let selectionBBoxMemo = null;
+function renderedElement(scene, id) {
+  const memo = selectionBBoxMemo?.scene === scene ? selectionBBoxMemo.elements : null;
+  if (memo?.has(id)) return memo.get(id);
+  const el = scene.querySelector(`[data-id="${id}"]`);
+  // 찾은 요소만 기억한다. 뒤에 붙는 손잡이도 data-id를 달지만 객체 요소보다 뒤라 처음 찾은 것이 그대로 맞다.
+  if (el) memo?.set(id, el);
+  return el;
+}
+// getBBox가 던지면(아직 배치 전) 그대로 다시 던진다 — 부르는 쪽의 try/catch가 예전처럼 처리한다.
+function renderedElementBBox(scene, el) {
+  const memo = selectionBBoxMemo?.scene === scene ? selectionBBoxMemo.boxes : null;
+  if (!memo) return el.getBBox();
+  let entry = memo.get(el);
+  if (!entry) {
+    try { entry = { box: el.getBBox() }; } catch (error) { entry = { error }; }
+    memo.set(el, entry);
+  }
+  if (entry.error) throw entry.error;
+  return entry.box;
 }
 
 function renderScene(state) {
@@ -425,6 +450,8 @@ function renderScene(state) {
 
   // 1.7.3(사용자 12-01 「자르기를 눌렀는데 왜 그림이 선택되냐」): 자르기 중에는 선택 테두리·손잡이를 그리지 않는다 — 자르기 영역만 보이게.
   const _selIds = state.activeTool === "CROP" ? [] : (state.selectedIds || []);
+  // 객체를 다 붙인 뒤부터 이번 그리기 끝까지 글자 bbox를 한 번씩만 잰다(render의 finally에서 지움).
+  if (_selIds.length) selectionBBoxMemo = { scene, elements: new Map(), boxes: new Map() };
 
   const _groupMembers = _selIds.map((id) => renderObjectById(state, id)).filter(Boolean);
   if (_selIds.length > 1) {
@@ -533,13 +560,13 @@ function renderScene(state) {
     } else if (sel.type === "text" || sel.type === "formula") {
       // getBBox() on the already-rendered element gives the exact visual bounds.
       // (formula's <g> includes a transparent body rect spanning its whole box.)
-      const textEl = scene.querySelector(`[data-id="${sel.id}"]`);
+      const textEl = renderedElement(scene, sel.id);
       if (textEl) {
         try {
           // getBBox()는 요소 자신의 transform 미반영 → 장평(가로 배율)을 먼저 보정.
           const measured = hasLabelTypography(sel) ? nativeLabelBounds(sel) : null;
           const bb = measured ? { x: measured.x, y: measured.y, width: measured.w, height: measured.h }
-            : scaleBBoxForWidth(sel, textEl.getBBox());
+            : scaleBBoxForWidth(sel, renderedElementBBox(scene, textEl));
           const box = document.createElementNS(SVG_NS, "rect");
           box.setAttribute("x", bb.x);
           box.setAttribute("y", bb.y);
@@ -1121,9 +1148,9 @@ export function singleObjBBox(o, scene) {
     return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
   }
   if (TEXT_MEASURED_TYPES.has(o.type)) { // was: text|formula
-    const el = scene.querySelector(`[data-id="${o.id}"]`);
+    const el = renderedElement(scene, o.id);
     if (el) {
-      try { const bb = scaleBBoxForWidth(o, el.getBBox()); return { x: bb.x, y: bb.y, w: bb.width, h: bb.height }; }
+      try { const bb = scaleBBoxForWidth(o, renderedElementBBox(scene, el)); return { x: bb.x, y: bb.y, w: bb.width, h: bb.height }; }
       catch (_) { /* not laid out yet */ }
     }
     return null;
