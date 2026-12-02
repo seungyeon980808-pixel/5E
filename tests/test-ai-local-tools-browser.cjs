@@ -344,3 +344,24 @@ for (const engine of ['chromium','webkit']) test(`${engine}: R01–R07 follow-up
   assert.equal(await page.locator('.app-shell-header').evaluate(n=>getComputedStyle(n).visibility),'visible');
   assert.deepEqual(errors,[]);
 });
+
+// 12-02 F174: 직접 편집 중에 지금 보고 있는 작업을 지우면, 작업이 바뀌는 순간(5e:ai-task-change) 닫히는 편집 도구가
+// 아직 되살리기 전인 지운 작업의 결과 목록을 남은 작업에 덮어써 남은 작업의 결과가 영구히 사라졌다.
+for (const engine of ['chromium','webkit']) test(`${engine}: 직접 편집 중 보던 작업을 지워도 남은 작업의 결과는 그대로(F174)`, {timeout:120000}, async t => {
+  const {page,errors}=await fixture(t,engine),panel=page.locator(active);
+  const tabs=async()=>(await snapshot(page)).map(tab=>tab.id+':'+tab.generated.map(item=>item.id).join(','));
+  assert.deepEqual(await tabs(),['task-0:candidate-0,candidate-empty-plan','task-1:candidate-1']);
+  await panel.locator('[data-result-mode="manual"]').click();
+  await page.waitForFunction(()=>document.querySelector('#ai-image-panel [data-result-mode="manual"]')?.getAttribute('aria-pressed')==='true');
+  await panel.locator('[data-tab-id="task-0"] .ai-task-tab-select').click();
+  await page.keyboard.press('Delete');
+  await page.getByRole('button',{name:'삭제'}).last().click();
+  await page.waitForFunction(()=>!document.querySelector('#ai-image-panel [data-tab-id="task-0"]'));
+  assert.deepEqual(await tabs(),['task-1:candidate-1'],'남은 작업의 결과가 지운 작업의 결과로 바뀌지 않는다');
+  await selected(page,'candidate-1');
+  await page.reload({waitUntil:'domcontentloaded'}); await page.waitForFunction(()=>window.__localToolsManager);
+  const welcome=page.locator('.tut-welcome-overlay .tut-banner-no'); if (await welcome.isVisible()) await welcome.click();
+  await page.locator('#ai-image-install-open').click(); await selected(page,'candidate-1');
+  assert.deepEqual(await tabs(),['task-1:candidate-1'],'새로 고친 뒤에도 남은 작업의 결과가 그대로다');
+  assert.deepEqual(errors,[]);
+});
