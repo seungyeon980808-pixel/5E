@@ -302,11 +302,6 @@ export function setupAiWorkbench(panel = document.getElementById("ai-image-panel
       item.stage.dataset.aiFitHeight = String(geometry.bounds.height * geometry.scale);
       applyStageSize(item.stage);
     }
-    const source = cardFit(activeSource());
-    if (source) {
-      panel.style.setProperty('--ai-pending-width', source.stage.style.width);
-      panel.style.setProperty('--ai-pending-height', source.stage.style.height);
-    }
   }
 
   const stageResizeObserver = typeof ResizeObserver === "function"
@@ -405,10 +400,6 @@ export function setupAiWorkbench(panel = document.getElementById("ai-image-panel
     if (stage) {
       stage.dataset.aiZoom = String(paneZoom[pane]);
       applyStageSize(stage);
-      if (pane === 'source') {
-        panel.style.setProperty('--ai-pending-width', stage.style.width);
-        panel.style.setProperty('--ai-pending-height', stage.style.height);
-      }
     }
     const controls = paneZoomControls.find((item) => item.dataset.aiPaneZoom === pane
       || item.dataset.aiPaneZoom === 'shared' && zoomPane() === pane);
