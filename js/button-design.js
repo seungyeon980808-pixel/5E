@@ -1,3 +1,4 @@
+import { hasBlockingModal } from './platform.js?v=1.7.0-four-session-integration';
 // Effects belong to workflow entries, never to arbitrary HTML buttons or overlays.
 const CORE_IDS = new Set(['exam-library-open', 'ai-image-install-open', 'graph-tool-open']);
 const WORKFLOW_SURFACES = {
@@ -64,14 +65,18 @@ export function initButtonDesign(doc = document) {
       if (event.isComposing) return;
       // 1.7.3(사용자 11-30): ⌥ + 글자(키 두 개). 맥에서 ⌥ 글자는 특수 문자를 치므로 글자 대신 키 자리(code)로 보고, 글 칸 안에서는 받지 않는다.
       const alt = event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey;
-      const old = (event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey;
-      if (!alt && !old) return;
-      if (alt && event.target?.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable=""], .text-editor-overlay')) return;
       const letter = /^Key[A-Z]$/.test(event.code || '') ? event.code.slice(3).toLowerCase() : event.key?.toLowerCase();
+      // 12-01부터 ⇧⌘O는 「이미지 불러오기(한 페이지에)」(extra-shortcuts.js) — 오브젝트 창은 ⌥O만 받는다(F004·F074·F090).
+      const old = (event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey && letter !== 'o';
+      if (!alt && !old) return;
+      if (event.defaultPrevented || event.repeat) return;
+      if (alt && event.target?.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable=""], .text-editor-overlay')) return;
       const feature = FEATURES[letter];
       if (!feature) return;
       const ai = doc.getElementById('ai-image-panel');
       if (ai && !ai.hidden && (alt || letter === 'l')) return;// AI 창이 열려 있으면 그 창이 받는다
+      // 다른 창(오브젝트 창·라이브러리·확인 창·5E_hwp 등)이 떠 있으면 그 뒤에 새 창을 열지 않는다(F072·F076·F089).
+      if (hasBlockingModal()) return;
       const target = doc.getElementById(feature[0]);
       if (!target || target.disabled || target.offsetParent === null) return;
       event.preventDefault(); target.click();
