@@ -24,7 +24,7 @@ import { getObjectBBox } from "./pick.js?v=1.7.0-four-session-integration";
 import { resolveEndpointSnap } from "./snap.js?v=1.7.0-four-session-integration";
 import { setSnapPreview } from "./render.js?v=1.7.0-four-session-integration";
 
-import { snapKey, blocksCanvasShortcut } from "./platform.js?v=1.7.0-four-session-integration";
+import { snapKey, blocksCanvasShortcut, IS_MAC } from "./platform.js?v=1.7.0-four-session-integration";
 const SVG_NS = "http://www.w3.org/2000/svg";
 const CUT_CURSOR = "crosshair";
 const MIN_STEP_PX = 2;   // 화면 2px 이상 움직여야 새 자유점 기록
@@ -397,7 +397,7 @@ function ensureDelayedAction() {
   const box = document.createElement("div");
   box.id = "delayed-cut-action";
   // 12-01 사용자: 「자르기 확정」은 오른쪽 속성 패널에, 빨간 벽돌 아이콘으로. 모양 탭(#cut-mode-tabs) 바로 아래.
-  box.innerHTML = `<div class="delayed-cut-action-status"></div><button type="button" class="delayed-cut-confirm" title="자르기 확정 (${navigator.platform?.includes("Mac") ? "⌘↩" : "Ctrl+Enter"})">${CUT_CONFIRM_ICON}<span class="delayed-cut-confirm-label">자르기 확정</span></button><button type="button" class="delayed-cut-cancel">모두 취소</button>`;
+  box.innerHTML = `<div class="delayed-cut-action-status"></div><button type="button" class="delayed-cut-confirm" title="자르기 확정 (${IS_MAC ? "⌘↩" : "Ctrl+Enter"})">${CUT_CONFIRM_ICON}<span class="delayed-cut-confirm-label">자르기 확정</span><kbd class="ui-kbd-hint">${IS_MAC ? "⌘↩" : "Ctrl+↩"}</kbd></button><button type="button" class="delayed-cut-cancel">모두 취소</button>`;
   if (_modeTabs?.isConnected) _modeTabs.after(box); else panel.prepend(box);
   box.querySelector(".delayed-cut-confirm").addEventListener("click", applyDelayedCuts);
   box.querySelector(".delayed-cut-cancel").addEventListener("click", cancelDelayedCuts);

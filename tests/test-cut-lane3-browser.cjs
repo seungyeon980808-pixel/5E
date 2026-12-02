@@ -67,4 +67,36 @@ for (const engine of ['chromium', 'webkit']) {
       } finally { await browser.close(); }
     });
   });
+
+  test(`확정 단추: 오므린 가위 + 연한 벽돌 바탕·벽돌 글자·테두리, ⌘ 누를 때만 키 표시, 세 테마 (${engine})`, { timeout: 180000 }, async () => {
+    await h.withServer(async origin => {
+      const { browser, page, errors, mod } = await open(engine, origin);
+      try {
+        await seed(page, mod); await page.locator('#canvas').focus();
+        await press(page, 'ControlOrMeta+e');
+        await page.locator('#cut-mode-tabs [data-cut-mode=line]').click();
+        await click(page, { x: -5, y: 10 }); await click(page, { x: 45, y: 10 });
+        const btn = page.locator('.delayed-cut-confirm');
+        assert.ok(await btn.isVisible());
+        assert.equal(await btn.locator('svg.cut-confirm-icon circle').count(), 2, '손잡이 둘(가위), 벽돌 아님');
+        assert.equal(await btn.locator('svg.cut-confirm-icon rect').count(), 0, '벽돌 그림 없음');
+        assert.match(await btn.locator('kbd').textContent(), /↩/);
+        for (const [mode, brick] of [['white', 'rgb(194, 70, 60)'], ['graphite', 'rgb(208, 106, 95)'], ['navy', 'rgb(208, 106, 95)']]) {
+          await page.evaluate(m => { const r = document.documentElement; r.setAttribute('data-theme', m === 'white' ? 'light' : 'dark'); if (m !== 'white') r.setAttribute('data-palette', m === 'navy' ? 'classic' : 'graphite'); }, mode);
+          await page.waitForTimeout(150);
+          const c = await btn.evaluate(el => { const cs = getComputedStyle(el); return { color: cs.color, border: cs.borderTopColor, bg: cs.backgroundColor, icon: getComputedStyle(el.querySelector('svg')).color }; });
+          assert.equal(c.color, brick, `${mode} 글자 = 벽돌`); assert.equal(c.border, brick, `${mode} 테두리 = 벽돌`); assert.equal(c.icon, brick);
+          assert.notEqual(c.bg, 'rgba(0, 0, 0, 0)');
+          if (OUT) await page.locator('#panel-right').screenshot({ path: `${OUT}/confirm-${mode}-${engine}.png` }).catch(() => {});
+        }
+        // ⌘를 누를 때만 키 표시(평소 숨김)
+        const shown = () => btn.locator('kbd').evaluate(k => getComputedStyle(k).display !== 'none');
+        await page.evaluate(() => document.documentElement.removeAttribute('data-show-shortcuts'));
+        assert.equal(await shown(), false, '평소에는 키 표시 없음');
+        await page.evaluate(() => document.documentElement.setAttribute('data-show-shortcuts', ''));
+        assert.equal(await shown(), true, '켜지면 보임');
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    });
+  });
 }
