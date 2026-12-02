@@ -3371,7 +3371,6 @@ body:has(> #ai-image-panel:not([hidden])) .app-shell-header { visibility: hidden
 #ai-image-panel .ai-compact-settings .ai-setting-row.is-forced { opacity: .5; }
 #ai-image-panel .ai-compact-settings > :is(.ai-settings-summary, [data-ai-output-processing-status], .ai-source-treatment, .ai-legacy-result-settings, .ai-settings-caption, .ai-settings-divider) { display: none !important; }
 #ai-image-panel .ai-settings-native-controls, #ai-image-panel .ai-conversation > .ai-output-processing { display: none !important; }
-#ai-image-panel .ai-beta-badge, #ai-image-panel .ai-compact-settings em.ai-beta-badge { font-style: normal; font-size: 9.5px; line-height: 15px; color: #c9a227; border: 1px solid #57491a; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
 #ai-image-panel .ai-separation-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -2px 0 8px 84px; font-size: 11px; color: var(--text-secondary); }
 #ai-image-panel .ai-compact-settings .ai-setting-row.is-forced .ai-setting-pair button { cursor: default; }
 /* 11-11: 저장된 그림 처리(legacy)는 접근성을 위해 남기고, 첫 변환·검토 요약만 숨긴다. */
