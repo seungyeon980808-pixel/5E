@@ -856,7 +856,7 @@
 .unified-library-overlay .unilib-help { padding: 0; }
 .unified-library-overlay .unilib-help summary { white-space: nowrap; }
 
-@media (min-width: 1101px) {
+@media (min-width: 768px) {
   .unified-library-overlay .unilib[data-active-tab="image"] .unilib-result-list,
   .unified-library-overlay .unilib[data-active-tab="question"] .unilib-result-list,
   .unified-library-overlay .unilib[data-active-tab="pdf"][data-pdf-display="page"] .unilib-result-list,
@@ -1007,7 +1007,7 @@
 .unified-library-overlay .unilib-grid-density > span { padding-inline: var(--unilib-space-2); color: var(--unilib-muted); font-size: var(--unilib-type-caption); }
 .unified-library-overlay .unilib-grid-density button { min-width: 2rem; min-height: 1.75rem; padding: 0; border: 0; border-radius: calc(var(--unilib-control-radius) - 2px); background: transparent; color: var(--unilib-muted); cursor: pointer; }
 .unified-library-overlay .unilib-grid-density button[aria-pressed="true"] { background: var(--unilib-raised); color: var(--unilib-text); }
-@media (min-width: 1101px) {
+@media (min-width: 768px) {
   .unified-library-overlay .unilib-result-scroll { container-type: size; }
   .unified-library-overlay .unilib[data-active-tab="image"] .unilib-result-list,
   .unified-library-overlay .unilib[data-active-tab="question"] .unilib-result-list,
@@ -1057,7 +1057,7 @@
 .unified-library-overlay .unilib-actions > [data-unilib-insert] { display: none !important; }
 .unified-library-overlay .unilib-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-@media (min-width: 1101px) {
+@media (min-width: 768px) {
   .unified-library-overlay .unilib[data-active-tab="image"] .unilib-result-list,
   .unified-library-overlay .unilib[data-active-tab="question"] .unilib-result-list,
   .unified-library-overlay .unilib[data-active-tab="pdf"][data-pdf-display="page"] .unilib-result-list,
@@ -1065,6 +1065,8 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-auto-rows: minmax(8rem, calc((100cqh - (var(--unilib-space-3) * 2) - var(--unilib-space-6)) / 3));
   }
+}
+@media (min-width: 1100px) {
   .unified-library-overlay .unilib.folders-collapsed:not(.preview-hidden)[data-active-tab="image"] .unilib-result-list,
   .unified-library-overlay .unilib.folders-collapsed:not(.preview-hidden)[data-active-tab="question"] .unilib-result-list,
   .unified-library-overlay .unilib.folders-collapsed:not(.preview-hidden)[data-active-tab="pdf"][data-pdf-display="page"] .unilib-result-list,
@@ -1077,6 +1079,8 @@
   .unified-library-overlay .unilib.folders-collapsed.preview-hidden[data-active-tab="question"] .unilib-result-list,
   .unified-library-overlay .unilib.folders-collapsed.preview-hidden[data-active-tab="pdf"][data-pdf-display="page"] .unilib-result-list,
   .unified-library-overlay .unilib.folders-collapsed.preview-hidden[data-active-tab="all"] .unilib-result-list { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (min-width: 768px) {
   .unified-library-overlay .unilib[data-active-tab="image"] .unilib-result-row,
   .unified-library-overlay .unilib[data-active-tab="question"] .unilib-result-row,
   .unified-library-overlay .unilib[data-active-tab="pdf"][data-pdf-display="page"] .unilib-result-row,
@@ -1644,3 +1648,13 @@
 /* 별표 줄: 꺼 둔 로컬 폴더에 있는 별표 */
 .unified-library-overlay .unilib .unilib-bm-off { flex: none; margin-left: 6px; color: var(--ds-ink-3, #7d8590); font-size: 11px; white-space: nowrap; }
 
+
+/* ── 1.7.3 시안 29 · 768~1099px(태블릿·좁은 노트북): 찾기 칸은 아이콘 줄로 접고, 결과와 미리보기를 나란히(F181·F186) ──
+   미리보기가 결과를 덮던 서랍 대신 넓은 창과 같은 배치. 「전체」 탭 카드는 문항 탭처럼 큰 그림 타일(위 768px 규칙) 2열. */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .unified-library-overlay .unilib.folders-collapsed .unilib-shell { grid-template-columns: 44px minmax(0, 1fr) clamp(320px, 42vw, 440px); }
+  .unified-library-overlay .unilib.folders-collapsed.preview-hidden .unilib-shell { grid-template-columns: 44px minmax(0, 1fr); }
+  .unified-library-overlay .unilib.folders-collapsed:not(.preview-hidden) .unilib-preview { position: relative; inset: auto; z-index: auto; width: auto; transform: none; box-shadow: none; }
+  .unified-library-overlay .unilib[data-active-tab="image"] .unilib-result-list,
+  .unified-library-overlay .unilib[data-active-tab="pdf"][data-pdf-display="page"] .unilib-result-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

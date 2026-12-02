@@ -766,7 +766,12 @@ function loadExpandedSources(storage) {
 }
 
 function loadPaneOpen(storage) {
-  try { return storage.getItem(PANE_STORAGE_KEY) !== "false"; } catch { return true; }
+  // 시안 29(F181): 768~1099px에서 처음 열면 찾기 칸을 아이콘 줄로 접어 둔다(결과·미리보기를 나란히). 저장된 선택이 있으면 그대로.
+  try {
+    const saved = storage.getItem(PANE_STORAGE_KEY);
+    if (saved === null) return !window.matchMedia("(min-width: 768px) and (max-width: 1099px)").matches;
+    return saved !== "false";
+  } catch { return true; }
 }
 
 export function includeNewLibrarySources(enabled, known, sources, excludedGroups = new Set()) {
@@ -1404,13 +1409,13 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     const placeToggle = () => { if (wideLib.matches) { if (foldersToggle.parentElement !== head) head?.append(foldersToggle); } else if (foldersToggle.parentElement !== brand) brand?.prepend(foldersToggle); };
     placeToggle(); wideLib.addEventListener?.("change", placeToggle);
   }
-  const setSearchPaneOpen = (open) => {
+  const setSearchPaneOpen = (open, persist = false) => {
     if (isLiteMode()) open = true;
     else searchPaneOpen = open;
     root.classList.toggle("folders-collapsed", !open);
     foldersToggle.setAttribute("aria-expanded", String(open));
     foldersToggle.setAttribute("aria-label", `검색 위치 ${open ? "접기" : "펼치기"}`);
-    if (!isLiteMode()) { try { storage.setItem(PANE_STORAGE_KEY, String(open)); } catch {} }
+    if (!isLiteMode() && persist) { try { storage.setItem(PANE_STORAGE_KEY, String(open)); } catch {} }
   };
   // ── 11-05 시안 v8(5e-design-mockups/library-1105-v8.html) ──
   // 종류 탭을 왼쪽 「찾기」 칸 맨 위 한 줄로(아이콘 + 이름 + 개수). 접힌 칸에서는 아이콘 줄로 남는다.
@@ -3241,6 +3246,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
 
   const hasOpenDrawer = () =>
     window.matchMedia("(max-width: 1099px)").matches && root.classList.contains("preview-open")
+      && !(window.matchMedia("(min-width: 768px)").matches && root.classList.contains("folders-collapsed"))// 나란히 배치에서는 서랍이 아니다
     || window.matchMedia("(max-width: 767px)").matches && root.classList.contains("folders-open");
   function closeDrawers() {
     root.classList.remove("folders-open", "preview-open");
@@ -3681,7 +3687,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       setMobileFoldersOpen(!root.classList.contains("folders-open"));
       return;
     }
-    setSearchPaneOpen(!searchPaneOpen);
+    setSearchPaneOpen(!searchPaneOpen, true);
   });
   overlay.querySelector("[data-unilib-folders-close]").addEventListener("click", closeDrawers);
   const setDriveSettingsOpen = (open) => {

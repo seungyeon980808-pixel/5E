@@ -254,6 +254,28 @@ const scenes = {
       } finally { await browser.close(); }
     }
   },
+  // F181·F186: 1024×700에서 미리보기가 결과를 덮지 않고 나란히(찾기 칸은 아이콘 줄), 「전체」 탭 카드는 큰 그림 타일.
+  async libraryTabletSideBySide(engine, origin) {
+    const { browser, page, ui, errors } = await libraryFixture(engine, origin, { width: 1024, height: 700 });
+    try {
+      await ui.locator('[data-result-id]').first().waitFor();
+      await page.waitForTimeout(700);
+      const r = await page.evaluate(() => {
+        const q = s => document.querySelector(s), box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
+        const sort = q('[data-unilib-sort]'), sr = sort?.getBoundingClientRect();
+        const hit = sr ? document.elementFromPoint(sr.left + sr.width / 2, sr.top + sr.height / 2) : null;
+        const card = q('.unilib-result-card'), thumb = card?.querySelector('.unilib-thumb');
+        return { tab: q('.unilib').dataset.activeTab, collapsed: q('.unilib').classList.contains('folders-collapsed'), results: box(q('.unilib-results')), preview: box(q('.unilib-preview')), sortHit: !sort || sort === hit || sort.contains(hit), card: card && box(card), thumb: thumb && box(thumb) };
+      });
+      assert.ok(r.collapsed, `search pane starts as icon rail at 1024 ${JSON.stringify(r)}`);
+      assert.ok(r.results[2] <= r.preview[0] + 1, `preview does not cover results ${JSON.stringify(r)}`);
+      assert.ok(r.sortHit, 'sort button is reachable');
+      assert.ok(r.preview[2] <= 1024 + 1, 'preview inside window');
+      if (r.tab === 'all' || r.tab === 'question') { const cw = r.card[2] - r.card[0], tw = r.thumb[2] - r.thumb[0]; assert.ok(tw / cw > 0.8, `thumbnail uses most of the card width ${JSON.stringify(r)}`); }
+      await shot(page, `F181-${engine.name()}-1024x700`);
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  },
 };
 
 (async () => h.withServer(async origin => {
