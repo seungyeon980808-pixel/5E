@@ -2864,6 +2864,19 @@
         "F089",
         "F092"
       ]
+    },
+    {
+      "path": "tests/test-ai-edit-keys-focus-browser.cjs",
+      "findingIds": [
+        "F031",
+        "F033"
+      ]
+    },
+    {
+      "path": "tests/test-library-crop-copy-os-browser.cjs",
+      "findingIds": [
+        "F073"
+      ]
     }
   ],
   "deferred": [
