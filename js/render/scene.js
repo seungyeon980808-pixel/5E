@@ -1,4 +1,6 @@
 import { leaderRoutePoints } from '../ai-label-leaders.js?v=1.7.0-four-session-integration';
+import { isBlockedImage, blockedImageMark } from "./blocked-image-marks.js?v=1.7.0-four-session-integration";
+import "../outside-image-notice.js?v=1.7.0-four-session-integration";
 import { deriveLabelLeaderGeometry } from '../label-leader-geometry.js?v=1.7.0-four-session-integration';
 /* ===== RENDER (DESIGN 1-1: SVG is a projection of state.objects) ===== */
 //
@@ -358,6 +360,8 @@ function renderScene(state) {
     if (isLockedTracingImage(obj)) el.setAttribute("pointer-events", "none");
     if (!_isActive) el.setAttribute("pointer-events", "none");
     built.appendChild(el);
+    // 1.7.3 시안 30 2절: 불러오지 않은 바깥 그림 자리 — 편집 화면에만 빗금 칸 + 꼬리표(내보내기 길에는 없음).
+    if (isBlockedImage(obj)) built.appendChild(blockedImageMark(obj, zoom));
     // Open-path hit twin: only on the active layer (other layers stay non-interactive).
     // The twin width is HIT_PX / getZoom(), so a zoom/viewBox change recomputes it via
     // the store subscribe → render path (main.js: state.subscribe(render)).

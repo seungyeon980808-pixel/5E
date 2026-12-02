@@ -254,7 +254,7 @@ for (const engine of ['chromium','webkit']) test(`${engine}: label switch, scope
   // 12-02 F165: 캔버스에 넣은 직후 새로 고쳐도 그 편집이 자동 저장에 남으므로(떠나기 직전 바로 쓰기) 그림 복구 창이 먼저 뜬다.
   // 이 검사는 AI 작업 복구만 보므로 예전처럼 빈 캔버스로 시작한다(「나중에」 — 그림은 복구 기록에 남는다).
   await page.reload({waitUntil:'domcontentloaded'});
-  const restoreCanvas=page.getByRole('button',{name:'나중에',exact:true});
+  const restoreCanvas=page.getByRole('button',{name:'나중에 (목록에 남김)',exact:true}); // 1.7.3 시안 30: 복구 창 「이어서 할 작업 고르기」
   await Promise.race([page.waitForFunction(()=>window.__localToolsManager).catch(()=>{}),restoreCanvas.waitFor().catch(()=>{})]);
   if(await restoreCanvas.isVisible())await restoreCanvas.click();
   await page.waitForFunction(()=>window.__localToolsManager);await page.evaluate(()=>window.__localToolsManager.sharingSnapshot());

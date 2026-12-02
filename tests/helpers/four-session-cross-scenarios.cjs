@@ -1385,7 +1385,7 @@ scenarios.QA4 = async ctx => {
     await checkpoint(ctx, page); await page.reload({ waitUntil: 'domcontentloaded' });
     { const overlay = page.locator('body > .modal-overlay'); await page.waitForTimeout(300); if (await overlay.count()) ctx.write('QA4-reload-overlay.json', await overlay.evaluateAll(n => n.map(e => e.textContent.slice(0, 300)))); }
     // 11-19 FIXWB: 다시 읽기 전에 도면 자동 저장이 먼저 끝나면 「작업 복구」 창이 뜬다(타이밍에 따라 가끔, 크롬에서 관찰). 사용자처럼 「복구」를 누른다.
-    { const restore = page.locator('body > .modal-overlay').getByRole('button', { name: '복구', exact: true });
+    { const restore = page.locator('body > .modal-overlay').getByRole('button', { name: '이어서 하기', exact: true });
       if (await restore.waitFor({ state: 'visible', timeout: 1500 }).then(() => true, () => false)) { await restore.click(); await restore.waitFor({ state: 'hidden' }); } }
     await page.locator('#ai-image-install-open').click();
     await ctx.check('recorded native graph revisions persist after actual reload', async () => assert.deepEqual((await tabs(page)).find(t => t.id === replayTaskId), changed)); ctx.cover('exact-noop-svg');
@@ -2754,7 +2754,7 @@ async function resumeStartup(page){
   if(!await page.evaluate(()=>Boolean(window.__candidateQA))){
     const checkpoint=page.locator('.recovery-checkpoint-dialog');
     if(await checkpoint.isVisible())await checkpoint.locator('[data-act=restore]').click();
-    else await page.getByRole('button',{name:'복구',exact:true}).click();
+    else await page.getByRole('button',{name:'이어서 하기',exact:true}).click();
   }
   await arm(page,'secondary-booted',()=>Boolean(window.__candidateQA));await arrived(page,'secondary-booted');
 }

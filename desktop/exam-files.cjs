@@ -9,6 +9,7 @@
 // 이름·종류만 받고 경로는 받지 않는다(폴더 밖으로 못 나감).
 const fs = require("node:fs");
 const path = require("node:path");
+const crypto = require("node:crypto");
 
 // 1.7.1: 5e(문항·시험지 프로젝트) 더함 — 1.7.0은 여기 없는 .exampool을 저장하려다 「저장할 수 없는 파일 종류」로 실패했다.
 const KINDS = Object.freeze({ "5e": "프로젝트", hwpx: "한글", hwp: "한글", xlsx: "엑셀", json: "기타", pdf: "PDF", png: "그림" });
@@ -44,7 +45,8 @@ async function renameWithRetry(from, to, { rename = (a, b) => fs.promises.rename
 }
 async function writeAtomic(file, data) {
   await fs.promises.mkdir(path.dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  // 12-03 F193: 같은 ms에 같은 파일로 두 번 쓰면 임시 이름이 겹쳤다 — 무작위 꼬리를 붙인다.
+  const temp = `${file}.${process.pid}.${Date.now()}.${crypto.randomUUID().slice(0, 8)}.tmp`;
   await fs.promises.writeFile(temp, data);
   try { await renameWithRetry(temp, file); }
   catch (error) { await fs.promises.unlink(temp).catch(() => {}); throw error; }
@@ -130,9 +132,13 @@ function createExamFiles({ documentsPath, now = () => new Date(), trash = null }
     if (!buffer.length || buffer.length > MAX_FILE) throw new Error("파일 크기가 올바르지 않습니다.");
     const { day, time } = stamp(now());
     const base = safeName(String(name || "").replace(new RegExp(`\\.${extension}$`, "i"), ""));
-    const file = await uniquePath(path.join(root(), KINDS[extension], `${day}_${time}_${base}.${extension}`));
-    await writeAtomic(file, buffer);
-    return { path: file, name: path.basename(file) };
+    // 12-03 F193: 이름 고르기(uniquePath)와 쓰기를 한 줄로 세운다 — 동시에 저장하면 둘이 같은 이름을 골라 한쪽 내용이 사라지고
+    // 다른 쪽은 성공으로 보고했다. 차례로 하면 둘째는 「(2)」 이름을 받는다.
+    return serial(async () => {
+      const file = await uniquePath(path.join(root(), KINDS[extension], `${day}_${time}_${base}.${extension}`));
+      await writeAtomic(file, buffer);
+      return { path: file, name: path.basename(file) };
+    });
   }
   // 우리가 만든 출제 폴더 안의 파일만 열거나 보여 준다.
   // 1.7.3 밤샘 점검: 글자 비교만 하면 폴더 안의 바로 가기(심볼릭 링크)가 폴더 밖(앱·실행 파일)을 가리켜도 열었다 —

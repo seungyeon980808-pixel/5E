@@ -53,4 +53,11 @@ async function startExamServer({root, port = 39821}) {
     async close() { seeds.clear(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); },
   };
 }
-module.exports = { startExamServer };
+// 12-03 F221: 설치판은 39821 그대로(시험지 창 저장소가 그 주소에 묶임). 개발·검사 앱(따로 된 사용자 데이터 폴더)은
+// 설치판과 같이 떠도 부딪치지 않게 다른 고정 포트를 쓴다. FIVE_E_EXAM_PORT가 있으면 그것을 쓴다.
+function examServerPort(env = process.env) {
+  const explicit = Number(env.FIVE_E_EXAM_PORT);
+  if (Number.isInteger(explicit) && explicit > 0 && explicit < 65536) return explicit;
+  return env.FIVE_E_DEV_USER_DATA || env.FIVE_E_SMOKE_USER_DATA ? 39831 : 39821;
+}
+module.exports = { startExamServer, examServerPort };

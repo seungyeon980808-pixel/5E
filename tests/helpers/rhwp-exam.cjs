@@ -333,7 +333,7 @@ module.exports.openFile=async function(page,action,file){
 };
 module.exports.nativeOpen=async function(page,file){await module.exports.openFile(page,'open-hwp',file);};
 // 12-02 F165: 고친 직후 새로 고쳐도 그 편집이 자동 저장에 남아(떠나기 직전 바로 쓰기), 다시 켤 때 그림 복구를 묻는다.
-// 복구를 보는 검사가 아니면 예전처럼 빈 캔버스로 넘긴다(「나중에」 — 그림은 복구 기록에 남는다 / 보관된 작업 창은 「지금은 복구하지 않음」).
+// 복구를 보는 검사가 아니면 예전처럼 빈 캔버스로 넘긴다(「나중에」 — 그림은 복구 기록에 남는다 / 1.7.3 「이어서 할 작업 고르기」 창은 「나중에 (목록에 남김)」).
 // 창이 뜨지 않으면 quietMs 동안 기다린 뒤 그냥 돌아온다.
 module.exports.declineRecovery=async function(page,{quietMs=3000,timeout=30000}={}){
  const later=page.getByRole('button',{name:'나중에',exact:true}),skip=page.locator('.recovery-checkpoint-dialog [data-act="cancel"]');

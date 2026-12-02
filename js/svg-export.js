@@ -110,7 +110,7 @@ let _fontCssPromise = null;
 
 async function _fileToBase64(url) {
   const res = await fetch(url);
-  if (!res.ok) throw new Error("font fetch failed");
+  if (!res.ok) throw Object.assign(new Error("font fetch failed"), { status: res.status });
   const bytes = new Uint8Array(await res.arrayBuffer());
   let bin = "";
   const CH = 0x8000;
@@ -118,10 +118,14 @@ async function _fileToBase64(url) {
   return btoa(bin);
 }
 
-// 11-10: URL별 base64 캐시. 실패(파일 없음·중단)는 null로 굳혀 건너뛴다.
+// 11-10: URL별 base64 캐시. 파일이 없으면(404) null로 굳혀 건너뛴다.
+// 12-03 F143: 받다가 끊긴 것(네트워크 오류·중단)은 굳히지 않는다 — 예전에는 한 번 끊기면 그 세션 내내 글꼴 없이 내보냈다.
 const _b64Cache = new Map();
 function _embedBase64(url) {
-  if (!_b64Cache.has(url)) _b64Cache.set(url, _fileToBase64(url).catch(() => null));
+  if (!_b64Cache.has(url)) _b64Cache.set(url, _fileToBase64(url).catch((error) => {
+    if (error?.status !== 404) _b64Cache.delete(url);
+    return null;
+  }));
   return _b64Cache.get(url);
 }
 
@@ -129,13 +133,16 @@ function _embedBase64(url) {
 // 캐시가 비어 있으면(첫 동기 호출 등) 임베딩 없이 기존처럼 폴백 렌더된다.
 export function ensureEmbeddedFonts() {
   if (_fontCssPromise) return _fontCssPromise;
-  _fontCssPromise = (async () => {
+  const attempt = _fontCssPromise = (async () => {
     const parts = [];
+    let retry = false;
     for (const f of EMBED_FONTS) {
       const b64 = await _embedBase64(f.url);
       if (b64) parts.push(`@font-face{font-family:"${f.family}";font-style:${f.style};font-weight:normal;src:url(data:font/woff2;base64,${b64}) format("woff2");}`);
+      else if (!_b64Cache.has(f.url)) retry = true; // 끊긴 글꼴 — 다음 내보내기에서 다시 받는다(F143)
     }
     _fontCss = parts.join("\n");
+    if (retry && _fontCssPromise === attempt) _fontCssPromise = null;
     return _fontCss;
   })();
   return _fontCssPromise;

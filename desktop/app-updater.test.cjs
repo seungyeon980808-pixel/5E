@@ -7,7 +7,7 @@ const path = require("node:path");
 const { EventEmitter } = require("node:events");
 const { spawnSync } = require("node:child_process");
 const {
-  createAppUpdater, UPDATE_ERROR_CODES, STATE_CHANNEL, isNewer, macBundlePath, buildMacInstallScript, shQuote,
+  createAppUpdater, UPDATE_ERROR_CODES, STATE_CHANNEL, isNewer, macBundlePath, buildMacInstallScript, shQuote, updateSignatureMessage, memoizeUpdateCheck,
 } = require("./app-updater.cjs");
 
 function sandbox(t) {
@@ -189,9 +189,30 @@ test("FIVE_E_UPDATE_FEED: 개발 실행에서도 시험 서버를 쓴다", async
 });
 
 // ---- 맥 ----
-function macFakes(root, { version = "1.8.0", codesignFails = false, bundleId = "com.5e.editor" } = {}) {
+// 12-03 F214: 받은 새 판이 5E가 만든 것인지 — 시험용 열쇠 한 쌍(이 검사 안에서만 만들고 버림)으로 서명 파일을 만든다.
+const crypto = require("node:crypto");
+const testKeys = crypto.generateKeyPairSync("ed25519");
+const TEST_PUBLIC_KEY = testKeys.publicKey.export({ type: "spki", format: "pem" });
+function signAsset(name, bytes, privateKey = testKeys.privateKey) {
+  const digest = crypto.createHash("sha512").update(bytes).digest("hex");
+  return crypto.sign(null, Buffer.from(updateSignatureMessage(name, digest)), privateKey).toString("base64");
+}
+function macFakes(root, { version = "1.8.0", codesignFails = false, bundleId = "com.5e.editor", signature = "good", currentTeam = null, newTeam = null } = {}) {
   const calls = [];
+  const sigFetches = [];
+  const fetchSignatureImpl = async (url) => {
+    sigFetches.push(url);
+    const name = decodeURIComponent(url.split("/").pop()).replace(/\.sig$/, "");
+    if (signature === "missing") throw Object.assign(new Error("HTTP 404"), { status: 404 });
+    if (signature === "wrong-key") return signAsset(name, "zip", crypto.generateKeyPairSync("ed25519").privateKey);
+    if (signature === "other-file") return signAsset(name, "evil");
+    return signAsset(name, "zip");
+  };
   const execFileImpl = async (file, args) => {
+    if (file.endsWith("codesign") && args[0] === "-dv") {
+      const team = String(args.at(-1)).includes(path.join("5e-update", version)) ? newTeam : currentTeam;
+      return { stdout: "", stderr: `Identifier=com.5e.editor\nSignature=${team ? "Developer ID" : "adhoc"}\nTeamIdentifier=${team || "not set"}\n` };
+    }
     calls.push([path.basename(file), ...args]);
     if (file.endsWith("ditto") && args[0] === "-x") {
       const out = path.join(args[3], "5E.app", "Contents");
@@ -212,7 +233,7 @@ function macFakes(root, { version = "1.8.0", codesignFails = false, bundleId = "
   };
   const spawned = [];
   const spawnImpl = (file, args, options) => { spawned.push({ file, args, options }); return { unref() {} }; };
-  return { calls, execFileImpl, downloads, downloadImpl, spawned, spawnImpl };
+  return { calls, execFileImpl, downloads, downloadImpl, spawned, spawnImpl, fetchSignatureImpl, updatePublicKey: TEST_PUBLIC_KEY, sigFetches };
 }
 
 test("맥: 아키텍처에 맞는 zip을 먼저 고르고, 꺼내서 검사 → 준비됨", async (t) => {
@@ -221,7 +242,7 @@ test("맥: 아키텍처에 맞는 zip을 먼저 고르고, 꺼내서 검사 → 
   const rec = recorder();
   const assets = ["5E-1.8.0-macos-x64.dmg", "5E-1.8.0-macos-arm64.dmg", "5E-1.8.0-macos-x64.zip", "5E-1.8.0-macos-arm64.zip"];
   const up = createAppUpdater({ app: fakeApp(), shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, send: rec.send, tempDir: root,
-    fetchImpl: () => json(release("v1.8.0", assets)), ...fakes });
+    fetchImpl: () => json(release("v1.8.0", [...assets, ...assets.map((n) => `${n}.sig`)])), ...fakes });
   const final = await up.start();
   assert.equal(final.state, "ready", JSON.stringify(rec.states.at(-1)));
   assert.equal(fakes.downloads[0].url, "https://dl.example/5E-1.8.0-macos-arm64.zip");
@@ -235,7 +256,7 @@ test("맥: 아키텍처에 맞는 zip을 먼저 고르고, 꺼내서 검사 → 
 
   const x64 = macFakes(root);
   const intel = createAppUpdater({ app: fakeApp(), shell: fakeShell(), platform: "darwin", arch: "x64", env: {}, tempDir: root,
-    fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-x64.dmg", "5E-1.8.0-macos-arm64.dmg"])), ...x64 });
+    fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-x64.dmg", "5E-1.8.0-macos-arm64.dmg", "5E-1.8.0-macos-x64.dmg.sig"])), ...x64 });
   await intel.start();
   assert.equal(x64.downloads[0].url, "https://dl.example/5E-1.8.0-macos-x64.dmg", "zip이 없으면 dmg");
   assert.deepEqual(x64.calls.slice(0, 1).map((c) => [c[0], c[1]]), [["hdiutil", "attach"]]);
@@ -246,11 +267,62 @@ test("맥: 판 번호가 다르거나 서명 검사가 실패하면 설치하지
   for (const options of [{ version: "1.7.9" }, { codesignFails: true }, { bundleId: "com.evil.app" }]) {
     const fakes = macFakes(root, options);
     const up = createAppUpdater({ app: fakeApp(), shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: root,
-      fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip"])), ...fakes });
+      fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
     const final = await up.start();
     assert.equal(final.code, UPDATE_ERROR_CODES.VERIFY_FAILED);
     assert.equal((await up.installNow()).code, "UPDATE_NOT_READY");
   }
+});
+
+// 12-03 F214: 임시 서명(adhoc)한 아무 앱이나 「준비됨」이 되던 것 — 5E 열쇠로 만든 서명 파일이 맞을 때만, 서명한 팀이 있으면 같은 팀일 때만.
+test("맥 F214: 5E 서명이 아니면(서명 파일 없음·다른 열쇠·다른 파일·다른 팀) 준비됨이 되지 않는다", async (t) => {
+  const root = sandbox(t);
+  const apps = path.join(root, "Applications");
+  fs.mkdirSync(path.join(apps, "5E.app", "Contents", "MacOS"), { recursive: true });
+  const cases = [
+    [{ signature: "missing" }, {}],
+    [{ signature: "wrong-key" }, {}],
+    [{ signature: "other-file" }, {}],
+    [{ signature: "good" }, { updatePublicKey: null }],
+    [{ currentTeam: "5ETEAM1234", newTeam: "EVILTEAM99" }, {}],
+    [{ currentTeam: "5ETEAM1234", newTeam: null }, {}],
+  ];
+  for (const [options, extra] of cases) {
+    const fakes = macFakes(root, options);
+    const rec = recorder();
+    const up = createAppUpdater({ app: fakeApp(), shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: root, send: rec.send,
+      execPath: path.join(apps, "5E.app", "Contents", "MacOS", "5E"),
+      fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes, ...extra });
+    const final = await up.start();
+    assert.equal(final.code, UPDATE_ERROR_CODES.VERIFY_FAILED, JSON.stringify(options));
+    assert.ok(!rec.names().includes("ready"), `준비됨이 되지 않는다: ${JSON.stringify(options)}`);
+    assert.ok(!fakes.calls.some((c) => c[0] === "xattr"), "격리 표시도 지우지 않는다");
+    assert.equal((await up.installNow()).code, "UPDATE_NOT_READY");
+  }
+});
+
+test("맥 F214: 같은 팀 ID로 서명한 새 판은 서명 파일 없이도 준비됨", async (t) => {
+  const root = sandbox(t);
+  const apps = path.join(root, "Applications");
+  fs.mkdirSync(path.join(apps, "5E.app", "Contents", "MacOS"), { recursive: true });
+  const fakes = macFakes(root, { currentTeam: "5ETEAM1234", newTeam: "5ETEAM1234", signature: "missing" });
+  const up = createAppUpdater({ app: fakeApp(), shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: root,
+    execPath: path.join(apps, "5E.app", "Contents", "MacOS", "5E"),
+    fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
+  assert.equal((await up.start()).state, "ready");
+});
+
+test("맥 F214: 릴리스 서명 도구(scripts/sign-update-assets.cjs)가 만든 .sig를 앱이 받아들인다", async (t) => {
+  const root = sandbox(t);
+  const { signFile } = require("../scripts/sign-update-assets.cjs");
+  const asset = path.join(root, "5E-1.8.0-macos-arm64.zip");
+  fs.writeFileSync(asset, "zip");
+  const sigFile = signFile(asset, testKeys.privateKey);
+  const fakes = macFakes(root);
+  fakes.fetchSignatureImpl = async () => fs.readFileSync(sigFile, "utf8");
+  const up = createAppUpdater({ app: fakeApp(), shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: path.join(root, "tmp"),
+    fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
+  assert.equal((await up.start()).state, "ready");
 });
 
 test("맥: 자산이 없으면 UPDATE_NO_ASSET", async (t) => {
@@ -267,7 +339,7 @@ test("맥: 받는 중 cancel → UPDATE_CANCELLED", async (t) => {
   let up;
   const rec = recorder();
   up = createAppUpdater({ app: fakeApp(), shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: root, send: (c, p) => { rec.send(c, p); if (p.state === "downloading") setImmediate(() => up.cancel()); },
-    fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip"])), ...fakes });
+    fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
   const final = await up.start();
   assert.equal(final.code, UPDATE_ERROR_CODES.CANCELLED);
 });
@@ -281,7 +353,7 @@ test("맥 installNow: 쓸 수 있는 자리면 도우미를 떼어 실행하고 
   const rec = recorder();
   const up = createAppUpdater({ app, shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: root, send: rec.send, homedir: root, pid: 4242,
     execPath: path.join(apps, "5E.app", "Contents", "MacOS", "5E"), now: () => new Date(2026, 10, 22, 9, 5, 7),
-    fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip"])), ...fakes });
+    fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
   await up.start();
   assert.deepEqual(await up.installNow(), { ok: true });
   await new Promise((r) => setImmediate(r));
@@ -312,7 +384,7 @@ test("맥 F191: 「다시 시작해 업데이트」 뒤 종료가 취소되면 �
   const app = fakeApp();
   const rec = recorder();
   const up = createAppUpdater({ app, shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: root, send: rec.send, homedir: root, pid: 4242,
-    execPath: path.join(apps, "5E.app", "Contents", "MacOS", "5E"), fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip"])), ...fakes });
+    execPath: path.join(apps, "5E.app", "Contents", "MacOS", "5E"), fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
   await up.start();
   assert.deepEqual(await up.installNow(), { ok: true });
   await new Promise((r) => setImmediate(r));
@@ -334,7 +406,7 @@ test("맥 F191: 종료가 취소된 뒤 그냥 끄면 다시 열지 않는 도�
   const fakes = macFakes(root);
   const app = fakeApp();
   const up = createAppUpdater({ app, shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: root, homedir: root,
-    execPath: path.join(apps, "5E.app", "Contents", "MacOS", "5E"), fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip"])), ...fakes });
+    execPath: path.join(apps, "5E.app", "Contents", "MacOS", "5E"), fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
   await up.start();
   await up.installNow();
   await new Promise((r) => setImmediate(r));
@@ -351,7 +423,7 @@ test("맥 installNow: 쓸 수 없는 자리면 새 앱 폴더를 열고 UPDATE_N
   const rec = recorder();
   const up = createAppUpdater({ app: fakeApp(), shell, platform: "darwin", arch: "arm64", env: {}, tempDir: root, send: rec.send, homedir: root,
     execPath: "/private/var/folders/xx/AppTranslocation/ABC/d/5E.app/Contents/MacOS/5E",
-    fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip"])), ...fakes });
+    fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
   await up.start();
   const result = await up.installNow();
   assert.equal(result.ok, false);
@@ -375,7 +447,7 @@ test("맥: 준비된 채로 그냥 끄면 다시 열지 않는 도우미를 돌�
   const fakes = macFakes(root);
   const app = fakeApp();
   const up = createAppUpdater({ app, shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: root, homedir: root,
-    execPath: path.join(apps, "5E.app", "Contents", "MacOS", "5E"), fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip"])), ...fakes });
+    execPath: path.join(apps, "5E.app", "Contents", "MacOS", "5E"), fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
   await up.start();
   app.emit("will-quit");
   assert.equal(fakes.spawned.length, 1);
@@ -412,4 +484,21 @@ test("교체 도우미 sh를 실제로 돌려 본다: 옛 앱은 휴지통, 새 
   fs.writeFileSync(script, buildMacInstallScript({ pid: Number(dead.stdout.trim()), oldApp, newApp, trashDir: trash, backupName: "5E-x.app", relaunch: false }));
   assert.equal(spawnSync("/bin/sh", [script]).status, 2);
   assert.equal(fs.readFileSync(path.join(oldApp, "v"), "utf8"), "new");
+});
+
+// 12-03 F196: 인터넷이 끊겨 확인이 실패하면({code}) 그 결과를 30분 동안 다시 써서, 연결을 되찾아도 새 판이 안 보였다.
+test("업데이트 확인: 성공한 결과만 30분 기억하고, 실패한 결과는 다음 확인에서 다시 묻는다(F196)", async () => {
+  let calls = 0, online = false;
+  const check = async () => { calls += 1; return online ? { latest: "1.8.0", available: true } : { latest: null, available: false, code: UPDATE_ERROR_CODES.OFFLINE }; };
+  const timers = [];
+  const memo = memoizeUpdateCheck(check, { ms: 30 * 60_000, setTimer: (fn, ms) => { timers.push({ fn, ms }); return { unref() {} }; } });
+  assert.equal((await memo()).code, UPDATE_ERROR_CODES.OFFLINE);
+  online = true;
+  assert.equal((await memo()).latest, "1.8.0", "끊김 뒤 다시 물으면 새 판이 보인다");
+  assert.equal(calls, 2);
+  await memo();
+  assert.equal(calls, 2, "성공한 결과는 기억한다");
+  timers.at(-1).fn();
+  await memo();
+  assert.equal(calls, 3, "30분이 지나면 다시 묻는다");
 });

@@ -91,6 +91,24 @@ test("윈도우: .cmd는 cmd /d /s /c 로 감싸고, .exe는 바로 띄운다", 
   assert.ok(String(exe.options.env.Path || exe.options.env.PATH).toLowerCase().startsWith("c:\\tools"));
 });
 
+// 12-03(밤샘 미확인 → 확인): codex.cmd(npm 설치)는 안에서 그냥 「node」를 부른다. cmd.exe는 이름만 주면 작업 폴더부터 찾으므로
+// .5e를 두 번 눌러 연 그 파일 폴더(작업 폴더)에 놓인 가짜 node.exe·node.cmd가 실행될 수 있었다. codex는 믿는 폴더(홈)에서 띄우고,
+// 작업 폴더를 찾지 않게(NoDefaultCurrentDirectoryInExePath) 하며, PATH의 상대 항목(.)과 믿지 않는 폴더는 뺀다.
+test("윈도우: codex는 두 번 눌러 연 파일 폴더가 아니라 홈에서 뜨고, 작업 폴더의 가짜 node를 찾지 않는다", () => {
+  const planted = "C:\\Users\\teacher\\Downloads\\받은자료";
+  const env = { PATH: `C:\\Windows;.;${planted};C:\\Program Files\\nodejs`, ComSpec: "C:\\Windows\\System32\\cmd.exe", SystemRoot: "C:\\Windows" };
+  const resolver = createCodexResolver({ platform: "win32", env, homedir: "C:\\Users\\teacher", execFileImpl: noShell(), untrustedDirs: () => [planted] });
+  for (const resolved of [{ path: "C:\\Users\\teacher\\AppData\\Roaming\\npm\\codex.cmd", kind: "cmd" }, { path: "C:\\Tools\\codex.exe", kind: "exe" }]) {
+    const launch = resolver.invocationFor(resolved, ["app-server", "--stdio"]);
+    assert.equal(launch.options.cwd, "C:\\Users\\teacher", "믿는 폴더(홈)에서 띄운다");
+    assert.equal(launch.options.env.NoDefaultCurrentDirectoryInExePath, "1", "cmd.exe가 작업 폴더에서 node를 찾지 않게");
+    const parts = String(launch.options.env.Path || launch.options.env.PATH).split(";");
+    assert.ok(!parts.includes("."), `PATH의 상대 항목은 뺀다: ${parts}`);
+    assert.ok(!parts.some(dir => dir.toLowerCase() === planted.toLowerCase()), "열어 본 파일 폴더는 PATH에서 뺀다");
+    assert.ok(parts.includes("C:\\Program Files\\nodejs"), "진짜 node 폴더는 남긴다");
+  }
+});
+
 test("실행 실패 분류: ENOENT·윈도우 「인식되지 않음」은 CODEX_NOT_FOUND, 그 밖은 CODEX_SPAWN_FAILED", () => {
   assert.equal(classifyCodexSpawnError(Object.assign(new Error("spawn codex ENOENT"), { code: "ENOENT" })).code, CODEX_ERROR_CODES.NOT_FOUND);
   assert.equal(classifyCodexSpawnError(new Error("x"), "'codex' is not recognized as an internal or external command").code, CODEX_ERROR_CODES.NOT_FOUND);

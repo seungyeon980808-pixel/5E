@@ -2355,6 +2355,19 @@
       ]
     },
     {
+      "path": "tests/test-save-lane-173-browser.cjs",
+      "findingIds": [
+        "NIGHT-F008",
+        "NIGHT-F027",
+        "NIGHT-F056",
+        "SAVE-173-RECOVERY-ONE-DIALOG",
+        "SAVE-173-OUTSIDE-IMAGE",
+        "NIGHT-F139",
+        "NIGHT-F143",
+        "NIGHT-F169"
+      ]
+    },
+    {
       "path": "tests/test-autosave-keep-previous-browser.cjs",
       "findingIds": [
         "NIGHT-F163",

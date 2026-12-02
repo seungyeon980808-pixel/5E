@@ -112,7 +112,7 @@ let examServerPromise, examWindow, examWindowReady, examOrigin, examEdit;
 let examTabNames = [];
 
 async function openExamWindow(payload = {}) {
-  if (!examServerPromise) examServerPromise = startExamServer({root:path.join(__dirname,'..'), port:Number(process.env.FIVE_E_EXAM_PORT || 39821)}).catch(error => { examServerPromise = null; throw error; });
+  if (!examServerPromise) examServerPromise = startExamServer({root:path.join(__dirname,'..'), port:require('./exam-server.cjs').examServerPort(process.env)}).catch(error => { examServerPromise = null; throw error; });
   const host = await examServerPromise, seed = host.seed(payload); examOrigin = host.origin;
   if (examWindow && !examWindow.isDestroyed()) {
     await examWindowReady;
@@ -2210,8 +2210,9 @@ function appUpdater() {
 }
 handleTrustedIpc("app-update:check", async () => {
   const updater = appUpdater();
-  if (!appUpdateChecked) appUpdateChecked = updater.check().finally(() => setTimeout(() => { appUpdateChecked = null; }, 30 * 60_000).unref?.());
-  const result = await appUpdateChecked;
+  // F196: 실패한 확인은 기억하지 않는다(app-updater.cjs memoizeUpdateCheck).
+  if (!appUpdateChecked) appUpdateChecked = require("./app-updater.cjs").memoizeUpdateCheck(() => updater.check());
+  const result = await appUpdateChecked();
   return { ...result, ...(["downloading", "verifying", "ready", "opened"].includes(updater.state()?.state) ? { state: updater.state().state } : {}) };
 });
 handleTrustedIpc("app-update:start", () => appUpdater().start());

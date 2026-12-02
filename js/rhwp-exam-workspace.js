@@ -450,6 +450,9 @@ export function initRhwpExamWorkspace(state, services) {
     if (!panel.hidden) hwpUsed = true;
     // 시작 창이 조판 엔진만 미리 띄웠고 5E_hwp를 열지도 그림을 넣지도 않았으면 남길 것이 없다(F023).
     if (!hwpUsed) { savedToken = token(); return; }
+    // 12-03 F056: 5E_hwp를 빈 문서로 열어 보기만 했으면(그림 없음·문서 그대로) 닫아 둔 동안 5E_image 변경마다 그림 전체를 복제·zip으로
+    // 시험지 초안에 다시 쓰지 않는다 — 그림은 autosave.js가 이미 저장한다. 문서를 고치거나 그림을 넣으면 그때부터 저장한다.
+    if (panel.hidden && blankDocument()) { savedToken = token(); return; }
     clearTimeout(timer);
     if (compositionActive()) return;
     timer = setTimeout(() => {
@@ -459,6 +462,10 @@ export function initRhwpExamWorkspace(state, services) {
     // 그림을 끌다 멈출 때 버벅였다(M5). 닫혀 있을 때는 한참 쉰 뒤에만 저장한다(닫기 직전 변경도 결국 저장된다).
     }, panel.hidden ? 8000 : 900);
   }
+  let blankKey = null;
+  const docKey = () => `${bridge?.generation}:${bridge?.revision}`;
+  const markBlank = () => { blankKey = docKey(); };
+  const blankDocument = () => blankKey !== null && blankKey === docKey() && figures.size === 0 && !inlineRecoveries.size;
   function changed() { stamp++; hwpUsed = true; renderFigures(); scheduleSave(); }
   async function saveNow({auto=false}={}) {
     const capture = async () => {
@@ -1667,7 +1674,7 @@ export function initRhwpExamWorkspace(state, services) {
     // AI 작업 표시는 화면이 움직일 때(스크롤·확대·문서 변경)만 자리를 다시 잡는다(예전에는 매 프레임).
     bridge.watchView(()=>{if(aiJobs.size)paintAiJobs();});
     bridge.deps.eventBus.on('picture-object-selection-changed',scheduleFigures);
-    await bridge.newDocument();documentGeneration=bridge.generation;
+    await bridge.newDocument();documentGeneration=bridge.generation;markBlank();
     await palette.attach();
     toolModes.attach();
     restoredDraft = await readExamDraft().catch(() => null);
@@ -1703,7 +1710,7 @@ export function initRhwpExamWorkspace(state, services) {
   nativeRegion.root.addEventListener('click',e=>{const b=e.target.closest('[data-exam-action]');if(b&&!b.disabled){nativeRegion.closeMenu();void run(()=>actions[b.dataset.examAction]?.());}});
   const actions = {
     close:async () => {await flushInline(true);await closeInline();if (window.fiveEExam) return window.fiveEExam.returnToSource(); await fadeOut(panel); panel.hidden = true; syncBackground(); await resumeLinkedPage();document.querySelector('.app-switch-image [data-app-switch="hwp"]')?.focus(); },
-    new:async () => { cancelPlacement();await stableSave();await closeInline(); initializing=true;await bridge.newDocument();initializing=false;documentGeneration=bridge.generation;projectId=crypto.randomUUID();figures = new Map(); nameInput.value = '새 시험지'; changed(); },
+    new:async () => { cancelPlacement();await stableSave();await closeInline(); initializing=true;await bridge.newDocument();initializing=false;documentGeneration=bridge.generation;markBlank();projectId=crypto.randomUUID();figures = new Map(); nameInput.value = '새 시험지'; changed(); },
     insert:() => startSend(),
     // 집중 도구 줄 「그림 화면에서 넣기」: 그림 화면이 비었으면 막지 않고 그림 화면으로 데려가, 다 그린 뒤 그 자리에서 넣게 한다(10-27).
     'insert-from-image':() => { if (!state.get().objects.length) return drawThenSend(); return startSend(); },

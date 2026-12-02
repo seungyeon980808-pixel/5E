@@ -86,6 +86,17 @@
 .ss-list .ss-o1:hover .ss-meta,.ss-list .ss-o1.over .ss-meta{color:#b1bac4}.ss-list .ss-o1.over{background:#151c27}
 .ss-empty{padding:8px 12px;font-size:12.5px;color:#5d6775}
 .ss-list .ss-more{display:block;height:30px;margin-top:2px;color:#9aa6b6;font-size:12.5px}
+/* 1.7.3 시안 30 1절: 「이어서 하기」 종류 이름(자동 저장은 파란 글) · 「모두 보기」로 그 자리에서 펼쳐 칸 안에서 굴리기.
+   「모두 보기」 줄은 아래 안내 줄 바로 위에 붙인다(5줄 + 모두 보기 + 안내 줄이 시작 창 높이에 들어가게). */
+.ss-cont{min-height:0;display:flex;flex-direction:column}
+.ss-cont>.ss-list{min-height:0}
+.ss-cont.has-more{margin-bottom:-16px}
+.ss-recent{min-height:0}
+.ss-recent.is-expanded{overflow-y:auto;overscroll-behavior:contain}
+.ss-row[hidden],#start-screen .ss-more[hidden]{display:none}
+.ss-kind-auto{color:#9cc2ff}
+#start-screen .ss-more{flex:none;display:block;width:auto;height:20px;margin:2px 0 0;padding:0 12px;border:0;border-radius:6px;background:transparent;color:#9aa6b6;font-size:12.5px;line-height:20px;text-align:left;cursor:pointer;align-self:flex-start}
+#start-screen .ss-more:hover,#start-screen .ss-more:focus-visible{color:#e6edf3;background:#151c27;outline:none}
 .ss-note{margin-top:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:#6b7686;white-space:nowrap;overflow:hidden}
 .ss-note i{flex:none;width:5px;height:5px;border-radius:50%;background:#8a7a4a}
 @media (prefers-reduced-motion:reduce){#start-screen *{animation:none!important;transition:none!important}}

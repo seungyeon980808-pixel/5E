@@ -21,3 +21,14 @@ test('맥이 아니면 메뉴 막대를 두지 않는다', () => {
   assert.equal(calls[1], menu);
   assert.equal(menu.t[1].label, '편집');
 });
+
+// 12-03 F197: 「윈도우」 메뉴가 없어 ⌘W(창 닫기)·⌘M(최소화)·⌃⌘F(전체 화면)가 먹지 않았다.
+test('맥 메뉴: 윈도우 메뉴(⌘M 최소화·⌃⌘F 전체 화면·⌘W 창 닫기)를 둔다(F197)', () => {
+  const menus = appMenuTemplate('5E');
+  const win = menus.find(m => m.role === 'windowMenu');
+  assert.ok(win, '윈도우 메뉴가 있다');
+  assert.equal(win.label, '윈도우');
+  const roles = win.submenu.map(i => i.role).filter(Boolean);
+  for (const role of ['minimize', 'zoom', 'togglefullscreen', 'close', 'front']) assert.ok(roles.includes(role), role);
+  assert.ok(menus.indexOf(win) > menus.findIndex(m => m.label === '편집'), '편집 다음, 도움말 앞');
+});

@@ -1,6 +1,7 @@
 import { escapeHtml } from "./html-escape.js?v=1.7.0-four-session-integration";
 import { registerEscapeLayer } from "./escape-layers.js?v=1.7.0-four-session-integration";
 import { attachConfirmKeys, confirmContentHtml, ensureConfirmCss } from './confirm-dialog.js?v=1.7.0-four-session-integration';
+import { recoveryKindName, recoveryWhen, RECOVERY_KEEP_TEXT } from './recovery-labels.js?v=1.7.0-four-session-integration';
 
 /* ===== 공용 다이얼로그: 프로그램 양식의 알림/확인 창 =====
  * 브라우저 기본 alert()/confirm() 대신 앱 모달과 같은 모양을 쓴다(1.7.3 확인 창 모양, css/confirm-dialog.css).
@@ -143,49 +144,51 @@ export function showExamDocumentChoice() {
   });
 }
 
-function formatRecoveryTime(ts) {
-  try {
-    return new Date(ts).toLocaleString("ko-KR", {
-      month: "long", day: "numeric", hour: "2-digit", minute: "2-digit",
-    });
-  } catch {
-    return "저장 시간 미상";
-  }
-}
-
-export function showRecoveryCheckpointDialog(checkpoints, { legacyStatus = "empty" } = {}) {
+// 1.7.3 시안 30 1절: 복구 창 하나로 — 「이어서 할 작업 고르기」. 자동 저장(latest)이 맨 위(파란 글), 그 아래 보관해 둔 기록.
+// 줄마다 「종류 · 쪽 · 시각」(js/recovery-labels.js). 돌려주는 값: 「나중에」·Esc·바깥 = "deferred",
+// 자동 저장 = { kind: "latest" }, 기록 = { id, source }.
+export function showRecoveryCheckpointDialog(checkpoints, { legacyStatus = "empty", latest = null } = {}) {
   const available = Array.isArray(checkpoints) ? checkpoints.filter(checkpoint => (
     Number.isInteger(checkpoint?.id)
       && (checkpoint.source === "preview" || checkpoint.source === "legacy")
   )) : [];
-  if (available.length === 0) return Promise.resolve(null);
+  const items = [
+    ...(latest ? [{ kind: "latest", label: latest.label, pageCount: latest.pageCount, ts: latest.ts }] : []),
+    ...available,
+  ];
+  if (items.length === 0) return Promise.resolve(null);
 
   return new Promise((resolve) => {
     const { titleId, descriptionId } = dialogIdentity();
     const overlay = document.createElement("div");
     overlay.className = "modal-overlay recovery-checkpoint-dialog";
-    const choices = available.map((checkpoint, index) => `
+    const choices = items.map((item, index) => {
+      const kind = recoveryKindName(item);
+      const kindHtml = item.kind === "latest" ? `<span class="recovery-kind-auto">${escapeHtml(kind)}</span>` : escapeHtml(kind);
+      const data = item.kind === "latest" ? 'data-kind="latest"' : `data-id="${item.id}" data-source="${item.source}"`;
+      return `
       <label class="recovery-checkpoint-row">
-        <input type="radio" name="recovery-checkpoint" data-recovery-checkpoint
-          data-id="${checkpoint.id}" data-source="${checkpoint.source}"${index === 0 ? " checked" : ""}>
+        <input type="radio" name="recovery-checkpoint" data-recovery-checkpoint ${data}${index === 0 ? " checked" : ""}>
         <span class="recovery-checkpoint-copy">
-          <strong>${escapeHtml(checkpoint.label || "이전 작업")}</strong>
-          <span>${Number(checkpoint.pageCount) || 1}쪽 · ${escapeHtml(formatRecoveryTime(checkpoint.ts))}${checkpoint.source === "legacy" ? " · 이전 버전" : ""}</span>
+          <strong>${escapeHtml(item.label || "이전 작업")}</strong>
+          <span>${kindHtml} · ${Number(item.pageCount) || 1}쪽 · ${escapeHtml(recoveryWhen(item.ts))}</span>
         </span>
-      </label>`).join("");
+      </label>`;
+    }).join("");
     const legacyNote = legacyStatus === "unavailable"
       ? '<p class="recovery-checkpoint-note" role="status">이전 버전의 복구 저장소는 확인할 수 없었습니다.</p>'
       : "";
     overlay.innerHTML = `
       <section class="modal recovery-checkpoint-modal" role="dialog" aria-modal="true" tabindex="-1"
         aria-labelledby="${titleId}" aria-describedby="${descriptionId}">
-        <h2 class="modal-title"><span id="${titleId}">보관된 작업 복구</span></h2>
-        <p class="objectify-description" id="${descriptionId}">모드 전환 전에 보관한 작업이 있습니다. 복구할 작업을 선택하세요.</p>
-        <div class="recovery-checkpoint-list" role="radiogroup" aria-label="복구할 작업">${choices}</div>
+        <h2 class="modal-title"><span id="${titleId}">이어서 할 작업 고르기</span></h2>
+        <p class="objectify-description" id="${descriptionId}">자동 저장된 작업과 보관해 둔 작업입니다. 골라서 이어서 하세요.</p>
+        <div class="recovery-checkpoint-list" role="radiogroup" aria-label="이어서 할 작업">${choices}</div>
         ${legacyNote}
+        <p class="recovery-checkpoint-keep">${escapeHtml(RECOVERY_KEEP_TEXT)}합니다. 더 오래된 것은 저절로 지워집니다.</p>
         <div class="modal-actions">
-          <button type="button" class="modal-btn" data-act="cancel">지금은 복구하지 않음</button>
-          <button type="button" class="modal-btn modal-btn-primary" data-act="restore">선택한 작업 복구</button>
+          <button type="button" class="modal-btn" data-act="cancel">나중에 (목록에 남김)</button>
+          <button type="button" class="modal-btn modal-btn-primary" data-act="restore">이어서 하기</button>
         </div>
       </section>`;
     document.body.appendChild(overlay);
@@ -201,7 +204,7 @@ export function showRecoveryCheckpointDialog(checkpoints, { legacyStatus = "empt
     overlay.querySelector('[data-act="cancel"]').addEventListener("click", cancel);
     overlay.querySelector('[data-act="restore"]').addEventListener("click", () => {
       const selected = overlay.querySelector('[data-recovery-checkpoint]:checked')?.dataset;
-      done(selected ? { id: Number(selected.id), source: selected.source } : null);
+      done(!selected ? null : selected.kind === "latest" ? { kind: "latest" } : { id: Number(selected.id), source: selected.source });
     });
     overlay.addEventListener("mousedown", event => { if (event.target === overlay) cancel(); });
     overlay.addEventListener("keydown", event => {
@@ -218,6 +221,7 @@ export function showRecoveryCheckpointDialog(checkpoints, { legacyStatus = "empt
       controls[index < 0 ? (event.shiftKey ? controls.length - 1 : 0)
         : (index + (event.shiftKey ? -1 : 1) + controls.length) % controls.length].focus();
     });
-    dialog.focus({ preventScroll: true });
+    // 고른 줄(처음은 맨 위)을 Enter 한 번으로 이어서 하게 「이어서 하기」에 초점을 둔다.
+    (overlay.querySelector('[data-act="restore"]') || dialog).focus({ preventScroll: true });
   });
 }

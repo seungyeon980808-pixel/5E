@@ -93,6 +93,15 @@ async function handCompositionToAi(state, {renderComposition, openPanel, reportE
 export async function handSelectedCanvasImageToAi(state, { renderImage, renderComposition, openPanel, reportError = () => {} }) {
   const snapshot = selectedCanvasImageSnapshot(state?.get?.());
   if (!snapshot) {
+    // 12-03: 고른 것이 없고 캔버스가 한 AI 작업에서 넣은 것(결과 그림·편집 라벨)뿐이면 그 작업을 연다 — 캔버스를 「이어서 하기」로
+    // 되살린 뒤(고른 것 없음) 「AI 이미지」가 새 「캔버스 조합」 작업을 만들어 판 단추가 「생성 결과 없음」으로 보였다.
+    const value = state?.get?.();
+    if (value && !(value.selectedIds || []).length) {
+      const objects = compositionObjects(value);
+      const tasks = new Set(objects.map(object => object.aiTaskId));
+      const taskId = objects.length && tasks.size === 1 ? [...tasks][0] : null;
+      if (typeof taskId === 'string' && taskId) { await openPanel(); return Object.freeze({ status: 'linked', taskId }); }
+    }
     return handCompositionToAi(state,{renderComposition,openPanel,reportError});
   }
   if (snapshot.image.aiTaskId) {

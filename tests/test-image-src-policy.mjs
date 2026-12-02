@@ -64,8 +64,9 @@ test('들어온 객체 목록: 바깥 그림 주소만 비우고 객체는 남�
   ];
   assert.equal(blankOutsideImageSources(objects, WEB), 2);
   assert.deepEqual(objects, [
-    { id: 'a', type: 'image', src: '', x: 1 },
-    { id: 'b', type: 'svgAsset', assetId: 'pulley', src: '' },
+    // 1.7.3 시안 30 2절: 비운 객체에는 blockedSrc 표시(편집 화면 빗금 칸)를 남긴다.
+    { id: 'a', type: 'image', src: '', x: 1, blockedSrc: true },
+    { id: 'b', type: 'svgAsset', assetId: 'pulley', src: '', blockedSrc: true },
     { id: 'c', type: 'image', src: PNG },
     { id: 'd', type: 'svgAsset', assetId: 'pulley' },
     { id: 'e', type: 'image', src: 'assets/e.png' },

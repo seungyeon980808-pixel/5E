@@ -20,6 +20,14 @@ function appMenuTemplate(name, { onOpenErrorLog = null } = {}) {
       { role: "cut", label: "오려 두기" }, { role: "copy", label: "복사하기" }, { role: "paste", label: "붙여넣기" },
       { role: "selectAll", label: "모두 선택" },
     ] },
+    // 12-03 F197: 「윈도우」 메뉴 — 없으면 ⌘M(최소화)·⌃⌘F(전체 화면)·⌘W(창 닫기)가 먹지 않았다.
+    // ⌘W는 창의 close 이벤트로 가므로 닫기 확인(main.cjs guardWindowClose)을 그대로 거친다.
+    { label: "윈도우", role: "windowMenu", submenu: [
+      { role: "minimize", label: "최소화" }, { role: "zoom", label: "확대/축소" },
+      { role: "togglefullscreen", label: "전체 화면" }, { type: "separator" },
+      { role: "close", label: "창 닫기" }, { type: "separator" },
+      { role: "front", label: "모두 앞으로 가져오기" },
+    ] },
     ...help,
   ];
 }

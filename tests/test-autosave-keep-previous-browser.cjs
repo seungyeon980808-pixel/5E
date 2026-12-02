@@ -90,14 +90,15 @@ for (const engineName of engines) test(`${engineName}: 복구 창에서 「나�
   await h.navigate(page, url); await h.ready(page);
   await addRect(page, 'OLD'); await savedWith(page, 'OLD');
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: '나중에', exact: true }).click();
+  await page.getByRole('button', { name: '나중에 (목록에 남김)', exact: true }).click();
   await h.ready(page);
   await addRect(page, 'NEW'); await savedWith(page, 'NEW');
   await page.reload({ waitUntil: 'domcontentloaded' });
   // 다음에 켤 때 이전 작업(OLD)을 복구 창에서 골라 되살릴 수 있어야 한다.
   const restore = page.locator('.recovery-checkpoint-dialog [data-act="restore"]');
   await restore.waitFor({ timeout: 60000 });
-  await page.locator('.recovery-checkpoint-dialog [data-recovery-checkpoint]').first().check();
+  // 맨 위는 마지막 자동 저장(NEW), 그 아래가 「나중에」로 남긴 OLD.
+  await page.locator('.recovery-checkpoint-dialog .recovery-checkpoint-row', { hasText: '나중에로 미룬 작업' }).locator('input').check();
   await restore.click();
   await objectsInclude(page, 'OLD');
   assert.deepEqual(await objectIds(page), ['OLD']);
@@ -130,7 +131,7 @@ for (const engineName of engines) test(`${engineName}: 고친 직후 탭을 닫�
   const url = `${origin}/?mode=pro&mobile=0&exam=0`;
   let page = await context.newPage();
   const restored = async ids => {
-    await page.getByRole('button', { name: '복구', exact: true }).click();
+    await page.getByRole('button', { name: '이어서 하기', exact: true }).click();
     const until = Date.now() + 30000;
     while (Date.now() < until && (await objectIds(page)).length < ids.length) await page.waitForTimeout(200);
     return objectIds(page);
