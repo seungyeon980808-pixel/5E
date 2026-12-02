@@ -9,6 +9,7 @@ import { makeColorPicker, makeSection, makeTextDetailButton, supportsDash, DASH_
 import { normalizeDashPattern } from "../render/core.js?v=1.7.0-four-session-integration";
 import { openLabelerTextEditor } from "../tools.js?v=1.7.0-four-session-integration";
 import { labelerDotDiameter } from "../labeler-target.js?v=1.7.0-four-session-integration";
+import { multiApplies } from "./section-multi.js?v=1.7.0-four-session-integration";
 
 const supportsLineStyle = (obj) => supportsDash(obj) || obj?.type === "labeler";
 
@@ -28,7 +29,7 @@ export function buildLineSection(ctx) {
       state.update((s2) => {
         (s2.selectedIds || []).forEach(id => {
           const o = s2.objects.find((o) => o.id === id);
-          if (o) o.strokeLevel = lv;
+          if (multiApplies(o, "stroke", s2.selectedIds)) o.strokeLevel = lv;
         });
       });
     },
@@ -994,7 +995,7 @@ export function buildLineSection(ctx) {
     state.update((s2) => {
       (s2.selectedIds || []).forEach(id => {
         const o = s2.objects.find((o) => o.id === id);
-        if (o) o.strokeWidth = val;
+        if (multiApplies(o, "stroke", s2.selectedIds)) o.strokeWidth = val;
       });
     });
   });
@@ -1013,7 +1014,7 @@ export function buildLineSection(ctx) {
     state.update((s2) => {
       (s2.selectedIds || []).forEach(id => {
         const o = s2.objects.find((o) => o.id === id);
-        if (o) o.strokeWidth = val;
+        if (multiApplies(o, "stroke", s2.selectedIds)) o.strokeWidth = val;
       });
     });
   });

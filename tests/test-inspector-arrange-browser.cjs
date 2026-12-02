@@ -141,7 +141,7 @@ async function scenario(engine, origin) {
     const sizeInput = multiFont.locator('input[type="number"]');
     assert.equal(await sizeInput.inputValue(), '', '크기가 섞이면 비어 있음');
     assert.equal(await sizeInput.getAttribute('placeholder'), '–', '섞였다는 표시 「–」');
-    const widthNum = page.locator('#inspector-content .insp-section').filter({ hasText: '선 굵기' }).locator('input[type="number"]').first();
+    const widthNum = page.locator('#inspector-content .insp-row').filter({ hasText: '선 굵기' }).locator('input[type="number"]').first();
     assert.equal(await widthNum.inputValue(), '', '선 굵기가 섞이면 비어 있음');
     assert.equal(await widthNum.getAttribute('placeholder'), '–');
 

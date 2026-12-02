@@ -82,6 +82,7 @@ export function makeColorPicker(onInput, onStart, onCommit) {
 
   function setLevel(v, fire) {
     _level = Math.round(Math.max(0, Math.min(255, v)));
+    handle.style.opacity = "";
     const pct = (1 - _level / 255) * 100; // left=white=255, right=black=0
     handle.style.left = `${pct}%`;
     // Don't clobber the field while the user is typing in it.
@@ -145,6 +146,12 @@ export function makeColorPicker(onInput, onStart, onCommit) {
   return {
     el: root,
     setValue(v) { setLevel(v, false); },
+    // 여러 개를 골랐는데 값이 서로 다를 때: 숫자 칸은 비우고 「–」, 손잡이는 흐리게.
+    setMixed() {
+      handle.style.opacity = "0.35";
+      if (document.activeElement !== numInput) numInput.value = "";
+      numInput.placeholder = "\u2013";
+    },
     setDisabled(flag) {
       root.style.opacity = flag ? "0.4" : "";
       root.style.pointerEvents = flag ? "none" : "";
