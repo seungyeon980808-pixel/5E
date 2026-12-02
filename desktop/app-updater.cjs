@@ -12,6 +12,7 @@ const http = require("node:http");
 const https = require("node:https");
 const os = require("node:os");
 const childProcess = require("node:child_process");
+const crypto = require("node:crypto");
 
 const OWNER = "seungyeon980808-pixel";
 const REPO = "5E";
@@ -80,6 +81,33 @@ function macDmgName(version, arch) {
 }
 function macZipName(version, arch) {
   return `5E-${version}-macos-${macArch(arch)}.zip`;
+}
+
+/* ---- 12-03 F214: 받은 새 판이 5E가 만든 것인지 ----
+ * 설치판은 Apple 개발자 서명 없이 임시 서명(adhoc)이라 codesign --verify는 「안이 서로 맞는지」만 본다 — 아무 앱이나 「준비됨」이 될 수 있었다.
+ * (가) 지금 앱에 서명한 팀(TeamIdentifier)이 있으면 새 판도 같은 팀이어야 한다.
+ * (나) 팀이 없으면(지금처럼 임시 서명) 릴리스의 「<파일>.sig」(Ed25519, 5E 개인 열쇠로 서명)를 앱 안 공개 열쇠로 확인한다.
+ *     서명하는 글은 「5E-update-v1 · 파일 이름 · 파일 SHA-512」. 개인 열쇠는 저장소·앱에 없다(릴리스 때 scripts/sign-update-assets.cjs가 씀).
+ * 하나라도 맞지 않으면 설치하지 않고 「준비됨」도 되지 않는다(검사 실패 알림 → 릴리스 페이지에서 직접 받기). */
+const UPDATE_SIGNATURE_HEADER = "5E-update-v1";
+function updateSignatureMessage(assetName, sha512Hex) {
+  return `${UPDATE_SIGNATURE_HEADER}\n${assetName}\n${String(sha512Hex).toLowerCase()}\n`;
+}
+const UPDATE_PUBLIC_KEY_FILE = path.join(__dirname, "update-signing-key.pub.pem");
+function readBundledUpdatePublicKey() {
+  try { const pem = fs.readFileSync(UPDATE_PUBLIC_KEY_FILE, "utf8"); return /BEGIN PUBLIC KEY/.test(pem) ? pem : null; } catch { return null; }
+}
+function sha512File(file) {
+  return new Promise((resolve, reject) => {
+    const hash = crypto.createHash("sha512");
+    fs.createReadStream(file).on("error", reject).on("data", (chunk) => hash.update(chunk)).on("end", () => resolve(hash.digest("hex")));
+  });
+}
+// codesign -dv 출력(표준 오류)에서 TeamIdentifier. 「not set」이나 없으면 null.
+function readTeamIdentifier(output) {
+  const match = String(output || "").match(/^TeamIdentifier=(.+)$/m);
+  const team = match ? match[1].trim() : "";
+  return team && team !== "not set" ? team : null;
 }
 
 // sh 작은따옴표 감싸기: ' → '\''
@@ -223,6 +251,9 @@ function createAppUpdater({
   execPath = process.execPath,
   pid = process.pid,
   now = () => new Date(),
+  // F214: 새 판 서명 확인 열쇠(공개 열쇠 PEM)와 서명 파일 읽기(시험에서 바꿈)
+  updatePublicKey = readBundledUpdatePublicKey(),
+  fetchSignatureImpl = null,
 } = {}) {
   const run = execFileImpl || ((file, args) => new Promise((resolve, reject) => {
     childProcess.execFile(file, args, { maxBuffer: 4 * 1024 * 1024 }, (error, stdout, stderr) => (error ? reject(Object.assign(error, { stderr })) : resolve({ stdout: String(stdout), stderr: String(stderr) })));
@@ -285,7 +316,7 @@ function createAppUpdater({
     if (feed) {
       const yml = await getText(`${feed}/${isMac ? "latest-mac.yml" : "latest.yml"}`);
       const latest = normalizeVersion(readYamlVersion(yml));
-      const macAsset = isMac && latest ? { name: macZipName(latest, arch), url: `${feed}/${macZipName(latest, arch)}`, size: 0, kind: "zip" } : null;
+      const macAsset = isMac && latest ? { name: macZipName(latest, arch), url: `${feed}/${macZipName(latest, arch)}`, sigUrl: `${feed}/${macZipName(latest, arch)}.sig`, size: 0, kind: "zip" } : null;
       return { latest, mode, macAsset };
     }
     const release = await getJson(LATEST_API);
@@ -300,8 +331,9 @@ function createAppUpdater({
       const pick = [macZipName(latest, arch), macDmgName(latest, arch)]
         .map((name) => assets.find((asset) => asset && asset.name === name))
         .find(Boolean);
+      const sig = pick && assets.find((asset) => asset && asset.name === `${pick.name}.sig`);
       macAsset = pick
-        ? { name: pick.name, url: pick.browser_download_url, size: Number(pick.size) || 0, kind: pick.name.endsWith(".zip") ? "zip" : "dmg" }
+        ? { name: pick.name, url: pick.browser_download_url, sigUrl: (sig && sig.browser_download_url) || null, size: Number(pick.size) || 0, kind: pick.name.endsWith(".zip") ? "zip" : "dmg" }
         : { name: macZipName(latest, arch), url: null, size: 0, kind: "zip" };
     }
     return { latest, mode: resolvedMode, macAsset, page: (release && release.html_url) || RELEASES_PAGE };
@@ -381,7 +413,33 @@ function createAppUpdater({
 
   // ---- 맥: dmg 내려받아 열기 ----
   // 받은 zip/dmg에서 5E.app을 꺼내 검사한다. 돌려주는 값은 새 5E.app 경로.
-  async function prepareMacApp(file, kind, latest, versionFolder) {
+  async function teamOf(bundle) {
+    try {
+      const out = await run("/usr/bin/codesign", ["-dv", "--verbose=2", bundle]);
+      return readTeamIdentifier(`${out.stderr || ""}\n${out.stdout || ""}`);
+    } catch (error) { return readTeamIdentifier(error && error.stderr); }
+  }
+  async function verifyPublisher(file, newApp, asset) {
+    const currentBundle = macBundlePath(execPath);
+    const currentTeam = currentBundle ? await teamOf(currentBundle) : null;
+    if (currentTeam) {
+      const newTeam = await teamOf(newApp);
+      if (newTeam !== currentTeam) throw new UpdateError(UPDATE_ERROR_CODES.VERIFY_FAILED, `서명 팀 다름: ${newTeam || "없음"} ≠ ${currentTeam}`);
+      return "team";
+    }
+    if (!updatePublicKey) throw new UpdateError(UPDATE_ERROR_CODES.VERIFY_FAILED, "서명 확인 열쇠 없음");
+    if (!asset || !asset.sigUrl) throw new UpdateError(UPDATE_ERROR_CODES.VERIFY_FAILED, "서명 파일(.sig) 없음");
+    let signature = "";
+    try { signature = String(await (fetchSignatureImpl || getText)(asset.sigUrl)).trim(); }
+    catch (error) { throw new UpdateError(UPDATE_ERROR_CODES.VERIFY_FAILED, `서명 파일 읽기 실패: ${error && error.message}`); }
+    const digest = await sha512File(file);
+    let ok = false;
+    try { ok = crypto.verify(null, Buffer.from(updateSignatureMessage(asset.name, digest)), updatePublicKey, Buffer.from(signature, "base64")); } catch {}
+    if (!ok) throw new UpdateError(UPDATE_ERROR_CODES.VERIFY_FAILED, "5E 서명이 아님");
+    return "signature";
+  }
+
+  async function prepareMacApp(file, kind, latest, versionFolder, asset = null) {
     const extractDir = path.join(versionFolder, `app-${stamp(now())}`);
     await fs.promises.mkdir(extractDir, { recursive: true });
     if (kind === "zip") {
@@ -416,6 +474,7 @@ function createAppUpdater({
     try {
       await run("/usr/bin/codesign", ["--verify", "--deep", newApp]);
     } catch (error) { throw new UpdateError(UPDATE_ERROR_CODES.VERIFY_FAILED, `codesign: ${(error && (error.stderr || error.message)) || ""}`); }
+    say("서명 확인", await verifyPublisher(file, newApp, asset));
     await run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", newApp]).catch(() => {});
     return newApp;
   }
@@ -455,7 +514,7 @@ function createAppUpdater({
     if (cancelled) throw new UpdateError(UPDATE_ERROR_CODES.CANCELLED);
     readyFile = dest;
     emit("verifying", { percent: 100, latest });
-    const newApp = await prepareMacApp(dest, info.macAsset.kind || (dest.endsWith(".dmg") ? "dmg" : "zip"), latest, versionFolder);
+    const newApp = await prepareMacApp(dest, info.macAsset.kind || (dest.endsWith(".dmg") ? "dmg" : "zip"), latest, versionFolder, info.macAsset);
     if (cancelled) throw new UpdateError(UPDATE_ERROR_CODES.CANCELLED);
     readyApp = newApp;
     attachMacQuitHook();
@@ -636,6 +695,8 @@ module.exports = {
   macBundlePath,
   buildMacInstallScript,
   shQuote,
+  updateSignatureMessage,
+  readTeamIdentifier,
   readYamlVersion,
   defaultDownload,
 };

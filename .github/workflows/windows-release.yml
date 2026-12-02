@@ -99,6 +99,11 @@ jobs:
           pattern: 5e-*
           path: release-assets
           merge-multiple: true
+      # 12-03 F214: 맥 앱 안 업데이트는 5E 서명 파일(<파일>.sig)이 맞을 때만 설치한다. 개인 열쇠는 저장소 비밀값에만 둔다.
+      - name: Sign macOS update assets
+        env:
+          FIVE_E_UPDATE_SIGNING_KEY: ${{ secrets.FIVE_E_UPDATE_SIGNING_KEY }}
+        run: node scripts/sign-update-assets.cjs release-assets
       - name: Write SHA-256 checksums
         shell: bash
         run: |
