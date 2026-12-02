@@ -310,6 +310,7 @@
     font: 600 var(--ds-text-meta)/1.4 var(--ds-font);
   }
   :root:not([data-mode="lite"]) #tool-hint .tool-hint-action { color: var(--ds-ink-2); overflow: hidden; text-overflow: ellipsis; }
+  :root:not([data-mode="lite"]) #tool-hint .tool-hint-confirm { border: 0; background: var(--ds-selected); color: var(--ds-ink); font: 600 var(--ds-text-meta)/1.4 var(--ds-font); }
   :root:not([data-mode="lite"]) #tool-hint .tool-hint-key { padding: 1px 6px; border: 0; border-radius: 4px; background: var(--ds-kbd); color: var(--ds-ink-2); }
   /* 아래 막대가 좁으면 키 안내(드래그 중 Shift…)가 글자 중간에서 잘렸다 — 다 들어갈 폭이 아니면 키 안내는 숨기고 동작 글만 …로 줄인다. */
   :root:not([data-mode="lite"]) .canvas-bottom-bar { container: canvas-bar / inline-size; }
