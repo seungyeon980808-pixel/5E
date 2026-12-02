@@ -763,7 +763,7 @@
     font: 400 var(--ds-text-body)/1 var(--ds-font); color: var(--ds-ink-2);
   }
   /* F110: 상자는 단추 묶음의 오른쪽 끝에 맞춰 왼쪽으로 펼쳐 가운데 칸 안에 둔다(1024에서 눈금자·속성 머리를 덮던 것) — 눈금자 아래에 뜬다. */
-  :root:not([data-mode="lite"]) .canvas-view-controls .grid-detail { left: auto; right: 0; top: calc(100% + 30px); max-width: calc(100vw - 440px); }
+  :root:not([data-mode="lite"]) .canvas-view-controls .grid-detail { left: auto; right: 0; top: calc(100% + 36px); max-width: calc(100vw - 440px); }
   :root:not([data-mode="lite"]) .canvas-view-controls .grid-detail > label { display: inline-flex; align-items: center; gap: 8px; }
   :root:not([data-mode="lite"]) .canvas-view-controls .grid-detail input[type="range"] { width: 120px; margin: 0; }
   :root:not([data-mode="lite"]) .canvas-view-controls .grid-detail :is(.grid-opacity-value, .grid-unit) {

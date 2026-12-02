@@ -2215,6 +2215,19 @@
       "reason": "Exercises keyboard recovery before exam startup in isolated Chromium/WebKit profiles for root and preview."
     },
     {
+      "path": "tests/test-low12-layout-browser.cjs",
+      "findingIds": [
+        "F043",
+        "F105",
+        "F109",
+        "F110",
+        "F111",
+        "F146",
+        "F149"
+      ],
+      "reason": "Low-severity label/layout fixes (undo name, tool key badges, grid popover, backup dialog buttons, delayed-cut confirm hint, bottom hint truncation, mixed-paper print) in Chromium/WebKit."
+    },
+    {
       "path": "tests/test-narrow-layout-browser.cjs",
       "findingIds": [
         "F094",
