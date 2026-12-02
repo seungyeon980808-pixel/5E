@@ -14,6 +14,7 @@ import { SVG_NS, rotPt, catmullRomPath } from "./core.js?v=1.7.0-four-session-in
 import { renderText } from "./labels.js?v=1.7.0-four-session-integration";
 import { hasLabelTypography, measureLabelTypography, renderNativeLabelTypography, nativeLabelBounds } from "../ai-label-typography.js?v=1.7.0-four-session-integration";
 import { makeFillPattern } from "./fill.js?v=1.7.0-four-session-integration";
+import { suspendSceneMirrors } from "./scene-mirrors.js?v=1.7.0-four-session-integration";
 import {
   renderRect,
   renderEllipse,
@@ -235,6 +236,12 @@ function releaseUnusedImageUrls(state) {
 /* ----- main draw: clear the scene group, repaint from state ----- */
 export function render(state, change) {
   if (change === 'native-text-input' && state.draftText?.nativeEditor) return;
+  // 12-02: 확대경 거울(<use href="#scene">)은 그리는 동안 떼었다가 다 그린 뒤 한 번만 다시 붙인다(scene-mirrors.js).
+  const resumeMirrors = suspendSceneMirrors();
+  try { renderScene(state); } finally { resumeMirrors(); }
+}
+
+function renderScene(state) {
   const scene = document.getElementById("scene");
   if (!scene) return;
   const selectionScale = selectionScaleForSvg(scene.ownerSVGElement, state.viewBox);

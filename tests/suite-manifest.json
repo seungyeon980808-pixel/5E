@@ -2842,6 +2842,12 @@
       "findingIds": [
         "AI-DELAYED-CUT-UNDO"
       ]
+    },
+    {
+      "path": "tests/test-render-perf-browser.cjs",
+      "findingIds": [
+        "RENDER-PERF-HIDDEN-LENS-MIRROR"
+      ]
     }
   ],
   "deferred": [

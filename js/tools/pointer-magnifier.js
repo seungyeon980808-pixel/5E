@@ -1,4 +1,5 @@
 import { previewStorage } from "../preview-storage.js?v=1.7.0-four-session-integration";
+import { registerSceneMirror, unregisterSceneMirror } from "../render/scene-mirrors.js?v=1.7.0-four-session-integration";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const SIZE = 160;
@@ -138,11 +139,19 @@ export function createPointerMagnifier({ surface, sample, available, id = "crop-
   // 지금 보이는 그림·읽는 중인 그림의 열쇠(판 번호). 열쇠가 없는 표본은 주소 문자열 그대로 견준다.
   let contentKey = null, incomingKey = null;
   const events = new AbortController();
+  // 12-02: 숨긴 렌즈에 <use href="#scene">를 남겨 두면 WebKit이 장면이 바뀔 때마다 보이지 않는 거울을 다시 만든다
+  // (라벨·자르기·지우개 도구를 한 번 쓴 뒤 끌기·확대가 3~10배 느려짐). 숨길 때 href를 떼고 다음에 보일 때 다시 붙인다.
+  const detachMirror = () => {
+    if (content?.localName !== "use") return;
+    content.removeAttribute("href");
+    contentKey = null;
+  };
   const hide = () => {
     pointer = null;
     if (frame !== null) cancelAnimationFrame(frame);
     frame = null;
     if (lens) lens.hidden = true;
+    detachMirror();
   };
   const paint = () => {
     frame = null;
@@ -152,8 +161,10 @@ export function createPointerMagnifier({ surface, sample, available, id = "crop-
     if (!lens) ({ lens, viewport } = createLens(id));
     const tag = source.width ? "image" : "use";
     if (content?.localName !== tag) {
+      if (content?.localName === "use") unregisterSceneMirror(content);
       content = document.createElementNS(SVG_NS, tag); incoming = null; contentKey = incomingKey = null;
       viewport.replaceChildren(content);
+      if (tag === "use") registerSceneMirror(content);
     }
     const key = source.hrefKey ?? source.href;
     if (contentKey !== key && incomingKey !== key) {
@@ -211,7 +222,7 @@ export function createPointerMagnifier({ surface, sample, available, id = "crop-
     if (event.key === "Escape") hide();
   }, { capture: true });
   listen(window, "keyup", event => { if (event.code === "Space") panning = false; }, { capture: true });
-  return { hide, refresh, move, destroy() { hide(); events.abort(); lens?.remove(); } };
+  return { hide, refresh, move, destroy() { hide(); events.abort(); if (content?.localName === "use") unregisterSceneMirror(content); lens?.remove(); } };
 }
 
 export function attachCropMagnifier({ surface, image, inspector, available = () => true, id, context = "capture" }) {
