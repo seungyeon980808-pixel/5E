@@ -3,7 +3,7 @@
 // 비운 뒤 그림이 거의 남지 않은 조각은 뺀다(자르기 상자 「지우기」와 같은 규칙).
 import { eraseImageRegion } from './ai-image-erase-core.js?v=1.7.0-four-session-integration';
 
-const MIN_INK = 12, INK_ALPHA = 8;
+const MIN_INK = 1, INK_ALPHA = 8;// F177: 조금이라도 남으면 조각을 남긴다
 const loadImage = src => new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = () => reject(new Error('그림을 읽지 못했습니다.')); img.src = src; });
 
 function reach(operation) {

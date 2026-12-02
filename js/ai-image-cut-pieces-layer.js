@@ -63,7 +63,10 @@ export function createPiecesLayer({ panel, getTarget, eraser, eligible, movable,
   const pointOf = (event, img) => { const r = img.getBoundingClientRect(); return { x: (event.clientX - r.left) / r.width * img.naturalWidth, y: (event.clientY - r.top) / r.height * img.naturalHeight }; };
   async function commitMove(item, id, dx, dy) {
     const draft = eraser.getDraft(item); if (!draft) return;
-    await eraser.updateDraft(item, { pieces: draft.pieces.map(p => p.id === id ? { ...p, x: Math.round(p.x + dx), y: Math.round(p.y + dy) } : p) }, '조각을 옮겼습니다. 모두 끝나면 수정 저장을 누르세요.');
+    // 12-03 F178: 그림 밖으로 나간 부분은 저장 때 잘려 사라지므로 조각은 그림 안에서만 옮긴다.
+    const img = imageOf(item), W = img?.naturalWidth || Infinity, H = img?.naturalHeight || Infinity;
+    const inside = (v, size, max) => Math.max(0, Math.min(Math.max(0, max - size), v));
+    await eraser.updateDraft(item, { pieces: draft.pieces.map(p => p.id === id ? { ...p, x: Math.round(inside(p.x + dx, p.w, W)), y: Math.round(inside(p.y + dy, p.h, H)) } : p) }, '조각을 옮겼습니다. 모두 끝나면 수정 저장을 누르세요.');
     render();
   }
   async function remove(item, ids) {

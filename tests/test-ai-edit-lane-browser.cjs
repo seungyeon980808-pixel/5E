@@ -310,3 +310,46 @@ test('20번) 클립보드 여러 장 → 작업대 하나 + 「그림 N장을 �
   assert.equal(await page.evaluate(() => window.__added), 3);
   assert.deepEqual(errors, []);
 });
+
+//  낮음 F177) 선으로 가르기·지우기에서 작은 점(12화소 미만)이 조용히 사라지지 않는다.
+//  낮음 F178) 조각을 그림 밖으로 끌어도 그림 안에 머문다(저장 때 말없이 잘리지 않게).
+test('F177·F178) 작은 점은 남고, 조각은 그림 밖으로 나가지 않는다', { timeout: 150000 }, async t => {
+  const { page, errors } = await open(t);
+  const r = await page.evaluate(async () => {
+    const q = new URL(document.querySelector('script[type=module][src*="main.js"]')?.src || location.href).search;
+    const m = await import(new URL(`js/ai-image-pieces-core.js${q}`, document.baseURI).href);
+    const make = (fn, w = 300, h = 100) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#000'; fn(g); return c.toDataURL('image/png'); };
+    const px = async (src, x, y) => { const img = new Image(); img.src = src; await img.decode(); const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return [...g.getImageData(x, y, 1, 1).data]; };
+    // 큰 덩어리 둘 + 위 가운데 3×3 점. N자 선이 점만 든 칸을 따로 가른다.
+    const src = make(g => { g.fillRect(10, 40, 60, 20); g.fillRect(230, 40, 60, 20); g.fillRect(119, 19, 3, 3); });
+    const N = [{ x: 100, y: -2 }, { x: 100, y: 102 }, { x: 200, y: -2 }, { x: 200, y: 102 }];
+    const s1 = await m.splitAlongPath(src, [], N, 2);
+    const out = { split: s1.split, dotBase: await px(await m.flattenPieces(s1.base, s1.pieces), 120, 20) };
+    // 조각을 가를 때도: 바탕은 비우고, 같은 그림을 조각 하나로 두고 가른다.
+    const blank = make(() => {});
+    const s2 = await m.splitAlongPath(blank, [{ id: 'p', x: 0, y: 0, w: 300, h: 100, data: make(g => { g.fillRect(10, 40, 60, 20); g.fillRect(230, 40, 60, 20); g.fillRect(119, 19, 3, 3); }) }], N, 2);
+    out.dotPiece = await px(await m.flattenPieces(s2.base, s2.pieces), 120, 20);
+    // 지우기로 조각을 거의 다 비워 2×2만 남아도 조각은 남는다.
+    const piece = { id: 'q', x: 0, y: 0, w: 40, h: 40, data: make(g => g.fillRect(0, 0, 40, 40), 40, 40) };
+    const e = await m.eraseRegion(blank, [piece], [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 38 }, { x: 38, y: 38 }, { x: 38, y: 40 }, { x: 0, y: 40 }]);
+    out.erasedPieces = e.pieces.length;
+    out.remain = await px(await m.flattenPieces(e.base, e.pieces), 39, 39);
+    return out;
+  });
+  assert.ok(r.split >= 1, '갈렸다');
+  assert.deepEqual(r.dotBase.slice(0, 3), [0, 0, 0], `바탕을 가를 때 작은 점이 남는다 ${JSON.stringify(r)}`);
+  assert.deepEqual(r.dotPiece.slice(0, 3), [0, 0, 0], `조각을 가를 때 작은 점이 남는다 ${JSON.stringify(r)}`);
+  assert.equal(r.erasedPieces, 1, '2×2만 남아도 조각은 남는다');
+  assert.deepEqual(r.remain.slice(0, 3), [0, 0, 0], '남은 잉크 그대로');
+  // F178: 조각을 그림 왼쪽 밖으로 멀리 끈다 → 조각은 그림 안(왼쪽 끝)에 머문다
+  const at = await cutPiece(page);
+  await page.keyboard.press('v');
+  const pb = await page.locator(`${P} img[data-ai-piece]`).first().boundingBox();
+  await page.mouse.move(pb.x + pb.width * 0.5, pb.y + 3); await page.mouse.down();
+  await page.mouse.move(at(-300, 60).x, at(-300, 60).y, { steps: 8 }); await page.mouse.up();
+  await page.waitForTimeout(600);
+  const left = await page.locator(`${P} img[data-ai-piece]`).first().evaluate(n => parseFloat(n.style.left));
+  assert.ok(left >= 0, `조각이 그림 안에 머문다(left ${left}%)`);
+  assert.deepEqual(errors, []);
+});
+

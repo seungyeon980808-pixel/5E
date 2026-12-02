@@ -2946,7 +2946,9 @@
         "AI-TEXT-COPY",
         "AI-IMAGE-NO-SELECT",
         "F038",
-        "AI-CLIP-MULTI-PLACE"
+        "AI-CLIP-MULTI-PLACE",
+        "F177",
+        "F178"
       ]
     },
     {

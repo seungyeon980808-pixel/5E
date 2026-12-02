@@ -74,7 +74,8 @@ async function clearRegion(img, pieces, polygon) {
     if (!overlaps(piece, area)) { next.push(piece); continue; }
     const c = await pieceCanvas(piece), g = c.getContext('2d');
     g.globalCompositeOperation = 'destination-out'; g.translate(-piece.x, -piece.y); tracePolygon(g, polygon); g.fill(); g.setTransform(1, 0, 0, 1, 0, 0);
-    if (inkCount(g, c.width, c.height) >= MIN_INK) next.push({ ...piece, data: c.toDataURL('image/png') });
+    // 12-03 F177: 그림이 조금이라도 남으면 조각을 남긴다(작은 점·글자 조각이 조용히 사라지지 않게).
+    if (inkCount(g, c.width, c.height) >= 1) next.push({ ...piece, data: c.toDataURL('image/png') });
   }
   return { base: base.toDataURL('image/png'), pieces: next };
 }
@@ -150,6 +151,15 @@ function splitCanvas(canvas, path, lineWidth, moved = null) {
     return { x: x0[k], y: y0[k], w: bw, h: bh, data: out.toDataURL('image/png') };
   });
 }
+// 조각으로 옮겨 가지 않은 그림 화소만 남긴 그림(남은 그림이 없으면 null).
+function leftoverCanvas(canvas, moved) {
+  const g = canvas.getContext('2d'), data = g.getImageData(0, 0, canvas.width, canvas.height), d = data.data;
+  let ink = 0;
+  for (let i = 0; i < moved.length; i++) { const o = i * 4; if (moved[i] || !isInk(d, o)) d[o + 3] = 0; else ink++; }
+  if (!ink) return null;
+  g.putImageData(data, 0, 0);
+  return canvas.toDataURL('image/png');
+}
 // ─ 선으로 가르기: 열린 선(그림 화소 좌표)을 따라 바탕·조각을 나눈다. 나뉜 바탕은 덩어리마다 조각이 되고 바탕 자리는 흰색이 된다.
 // split = 실제로 나뉜 그림(바탕·조각) 수. 0이면 아무것도 바꾸지 않는다(호출자가 「가로지르지 않음」을 알린다).
 export async function splitAlongPath(source, pieces, path, lineWidth = 2) {
@@ -175,9 +185,13 @@ export async function splitAlongPath(source, pieces, path, lineWidth = 2) {
   }
   for (const piece of live(pieces)) {
     const grown = { x: area.x - lineWidth, y: area.y - lineWidth, w: area.w + lineWidth * 2, h: area.h + lineWidth * 2 };
-    const pieceParts = overlaps(piece, grown) ? splitCanvas(await pieceCanvas(piece), path.map(p => ({ x: p.x - piece.x, y: p.y - piece.y })), lineWidth) : null;
+    const canvas = overlaps(piece, grown) ? await pieceCanvas(piece) : null, pieceMoved = canvas ? new Uint8Array(canvas.width * canvas.height) : null;
+    const pieceParts = canvas ? splitCanvas(canvas, path.map(p => ({ x: p.x - piece.x, y: p.y - piece.y })), lineWidth, pieceMoved) : null;
     if (!pieceParts) { next.push(piece); continue; }
     split++;
+    // 12-03 F177: 조각이 되지 못한 작은 덩어리(점·글자 조각)는 버리지 않고 원래 조각 자리에 남긴다.
+    const rest = leftoverCanvas(canvas, pieceMoved);
+    if (rest) { const made = { ...piece, id: newId(), data: rest }; next.push(made); created.push(made); }
     for (const part of pieceParts) { const made = { id: newId(), ...part, x: piece.x + part.x, y: piece.y + part.y }; next.push(made); created.push(made); }
   }
   // 바탕에서 나온 조각이 앞(맨 아래)이라 원래 있던 조각은 그 위에 그대로 보인다.
