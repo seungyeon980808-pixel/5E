@@ -1224,11 +1224,16 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     ].filter(Boolean).join(" · ");
     log.scrollTop = log.scrollHeight;
   };
+  // F126: 머리줄 오른쪽 칸이 좁아 말줄임으로 잘리지 않게 짧은 글을 쓰고, 전문은 말풍선으로 보인다.
+  const STATUS_FULL = {
+    '편집 중 · 끝나면 수정 저장': '편집 중 · 모두 끝나면 수정 저장을 누르세요.',
+    '라벨 편집 중 · 끝나면 수정 저장': '라벨 편집 중 · 모두 끝나면 수정 저장을 누르세요.',
+  };
   const setStatus = (text, kind = "", cause) => {
     if (kind === "error" && batchRun) batchRun.reject(cause || new Error(text));
     if (kind === "error") { errorLog.record(text, cause); text = safeAiErrorText(text); }
     status.textContent = text;
-    status.title = text;
+    status.title = STATUS_FULL[text] || text;
     status.dataset.kind = kind;
     status.setAttribute('role', kind === 'error' ? 'button' : 'status');
     status.tabIndex = kind === 'error' ? 0 : -1;
