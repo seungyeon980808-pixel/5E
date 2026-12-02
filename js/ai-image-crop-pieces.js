@@ -72,6 +72,28 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
     movable: () => panel.dataset.aiResultMode === 'manual' && !active && panel.dataset.aiLocalEraseActive !== 'true', signal });
   const marksOf = item => (item ? marks.get(item.id) : null) || [];
   const setMarks = (item, list) => { if (list.length) marks.set(item.id, list); else marks.delete(item.id); };
+  // 지연 자르기 선 조작(그리기·옮기기·돌리기·크기·지우기·모두 취소)의 실행 취소 기록. 선은 수정본(초안)이 아니라 따로 두되,
+  // 마지막 선 조작 뒤에 그림 편집(초안)이 바뀌었으면 그쪽이 더 나중이므로 이 기록은 버리고 ⌘Z를 그림 기록에 넘긴다.
+  const markHistory = new Map();// item.id → { draft, past: [선 목록], future: [선 목록] }
+  const draftOf = item => eraser?.getDraft?.(item) || null;
+  function markHistoryOf(item) {
+    const h = item ? markHistory.get(item.id) : null;
+    if (h && h.draft !== draftOf(item)) { markHistory.delete(item.id); return null; }
+    return h;
+  }
+  function recordMarks(item, before = marksOf(item)) {
+    if (!item) return;
+    let h = markHistoryOf(item);
+    if (!h) { h = { draft: draftOf(item), past: [], future: [] }; markHistory.set(item.id, h); }
+    h.past.push(structuredClone(before)); if (h.past.length > 30) h.past.shift(); h.future = [];
+  }
+  function stepMarks(direction) {
+    const item = getTarget(), h = markHistoryOf(item), from = direction === 'undo' ? h?.past : h?.future;
+    if (!from?.length || working) return false;
+    (direction === 'undo' ? h.future : h.past).push(structuredClone(marksOf(item)));
+    setMarks(item, from.pop()); selectedMark = null; gesture = null; note = ''; paint(); syncOptions();
+    return true;
+  }
 
   // 그림 화소 ↔ 화면: unit = 화면 1px이 그림 몇 화소인가.
   const unit = () => { const r = view?.host.getBoundingClientRect(); return r?.width ? view.img.naturalWidth / r.width : 1; };
@@ -219,7 +241,12 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
   function onUp(event, accept) {
     if (!gesture || gesture.pointerId !== event.pointerId) return;
     const g = gesture; gesture = null; event.preventDefault();
-    if (g.kind !== 'draw') { if (!accept) { const item = getTarget(); setMarks(item, marksOf(item).map(m => m.id === g.orig.id ? g.orig : m)); } paint(); syncOptions(); return; }
+    if (g.kind !== 'draw') {
+      const item = getTarget(), before = marksOf(item).map(m => m.id === g.orig.id ? g.orig : m);
+      if (!accept) setMarks(item, before);
+      else if (JSON.stringify(before) !== JSON.stringify(marksOf(item))) recordMarks(item, before);
+      paint(); syncOptions(); return;
+    }
     paint();
     if (!accept) return;
     const u = unit(), box = bboxOf(g.points);
@@ -228,6 +255,7 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
       const item = getTarget(), id = `mark-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       const points = g.shape === 'box' ? rectPoints(box) : g.points;
       if (g.shape === 'box' && (box.w < 6 * u || box.h < 6 * u)) return;
+      recordMarks(item);
       setMarks(item, [...marksOf(item), { id, shape: g.shape, points, angle: 0 }]);
       selectedMark = id; paint(); syncOptions(); return;
     }
@@ -357,6 +385,7 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
   }
   function cancelMarks() {
     const item = getTarget(); if (!item || working) return;
+    if (marksOf(item).length) recordMarks(item);
     setMarks(item, []); selectedMark = null; note = ''; paint(); syncOptions();
   }
   // ⧉ 복사: 영역 부분을 보이는 그대로(그림·조각·라벨) 5E 클립보드에. 그림·영역은 그대로 둔다. (Safari는 누른 그 순간에 써야 해서 그림은 약속(Promise)으로 넘긴다.)
@@ -407,8 +436,27 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
     if (event.key === 'Enter' && mod && !event.altKey) { event.preventDefault(); event.stopImmediatePropagation(); void confirmMarks(); return; }
     if ((event.key === 'Delete' || event.key === 'Backspace') && selectedMark && !mod && !event.altKey) {
       event.preventDefault(); event.stopImmediatePropagation();
-      const item = getTarget(); setMarks(item, marksOf(item).filter(m => m.id !== selectedMark)); selectedMark = null; paint(); syncOptions();
+      const item = getTarget(); recordMarks(item); setMarks(item, marksOf(item).filter(m => m.id !== selectedMark)); selectedMark = null; paint(); syncOptions();
     }
+  }, { capture: true, signal });
+  // ⌘Z·⌘⇧Z(Ctrl+Y): 지연 자르기가 켜져 있고 마지막 조작이 선 조작이면 선부터 되돌린다. 아니면 그림 기록(지우개 쪽)에 그대로 넘긴다.
+  // 그림 기록의 키 처리(문서 capture)보다 먼저 받아야 해서 창(window) capture에 둔다.
+  win.addEventListener('keydown', event => {
+    if (!active || mode !== 'defer' || panel.hidden || panel.inert || panel.dataset.aiResultMode !== 'manual') return;
+    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing || typing(event.target)) return;
+    if (doc.querySelector('dialog[open],.modal-overlay:not([hidden]):not(#ai-image-panel)')) return;
+    const key = String(event.key || '').toLowerCase();
+    const direction = key === 'z' || event.code === 'KeyZ' ? (event.shiftKey ? 'redo' : 'undo') : (key === 'y' || event.code === 'KeyY') && event.ctrlKey ? 'redo' : null;
+    if (!direction) return;
+    if (event.repeat ? markHistoryOf(getTarget())?.[direction === 'undo' ? 'past' : 'future']?.length : stepMarks(direction)) {
+      event.preventDefault(); event.stopImmediatePropagation();
+    }
+  }, { capture: true, signal });
+  // 실행 취소·다시 실행 단추도 같은 순서를 따른다.
+  panel.addEventListener('click', event => {
+    const button = event.target.closest?.('[data-ai-edit-undo],[data-ai-edit-redo]');
+    if (!button || !active || mode !== 'defer') return;
+    if (stepMarks(button.matches('[data-ai-edit-undo]') ? 'undo' : 'redo')) { event.preventDefault(); event.stopImmediatePropagation(); }
   }, { capture: true, signal });
 
   for (const name of ['5e:ai-edit-draft-change', '5e:ai-workbench-geometry-change', '5e:ai-candidate-select', '5e:ai-local-erase-tool-change']) panel.addEventListener(name, () => win.requestAnimationFrame(render), { signal });

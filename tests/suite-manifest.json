@@ -2797,6 +2797,12 @@
         "DELAYED-CUT-HIDDEN-LOCKED",
         "DELAYED-CUT-KEY-FOCUS"
       ]
+    },
+    {
+      "path": "tests/test-ai-delayed-cut-undo-browser.cjs",
+      "findingIds": [
+        "AI-DELAYED-CUT-UNDO"
+      ]
     }
   ],
   "deferred": [
