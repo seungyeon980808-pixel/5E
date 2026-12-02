@@ -4,6 +4,7 @@
  * inspector panel happens in js/inspector.js (the orchestrator). */
 
 import { makeSection } from "./widgets.js?v=1.7.0-four-session-integration";
+import { pushArtboardHistoryBarrier } from "../artboard-history-barrier.js?v=1.7.0-four-session-integration";
 
 export function buildArtboardSection(ctx) {
   const { state } = ctx;
@@ -56,7 +57,9 @@ export function buildArtboardSection(ctx) {
   function applyArtboard(w, h) {
     const cw = Math.max(AB_MIN, Math.min(AB_MAX, Math.round(w)));
     const ch = Math.max(AB_MIN, Math.min(AB_MAX, Math.round(h)));
-    state.update((s2) => { s2.artboard = { w: cw, h: ch }; });
+    const now = state.get().artboard;
+    if (now && now.w === cw && now.h === ch) return;
+    state.update((s2) => { s2.artboard = { w: cw, h: ch }; pushArtboardHistoryBarrier(s2); });
   }
 
   function commitArtboard() {
