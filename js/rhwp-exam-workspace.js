@@ -854,6 +854,24 @@ export function initRhwpExamWorkspace(state, services) {
     if(context.generation!==bridge.generation || context.revision!==bridge.revision || bridge.figureId(context.ref)!==context.id)throw new Error('그림이 바뀌었습니다. 설정을 다시 열어주세요.');
     bridge.applyPictureLayout(context.ref,layout);changed();bridge.selectPicture(context.ref);message('그림 배치 설정을 적용했습니다.');
   }
+  // 문서 그림 하나 → PNG(시험지에 놓인 폭으로 pHYs를 적어 한글에 다시 넣어도 같은 크기). JPEG·BMP 등도 PNG로 바꾼다.
+  async function foreignPicturePng(ref) {
+    const raw = new Uint8Array(bridge.pictureBytes(ref));
+    const image = await decodePicture(new Blob([raw], { type: bridge.pictureMime(ref) || 'image/png' }))
+      .catch(() => { throw new Error('이 그림 형식은 PNG로 바꿀 수 없습니다.'); });
+    const width = image.width || image.naturalWidth, height = image.height || image.naturalHeight;
+    try {
+      if (!(width > 0 && height > 0) || width > 32767 || height > 32767 || width * height > 40000000) throw new Error('그림이 너무 커서 PNG로 저장하지 못했습니다.');
+      const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+      canvas.getContext('2d').drawImage(image, 0, 0);
+      const blob = await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('그림이 너무 커서 PNG로 저장하지 못했습니다.')), 'image/png'));
+      canvas.width = 0; canvas.height = 0;
+      let props = {}; try { const p = bridge.properties(ref); props = typeof p === 'string' ? JSON.parse(p) : p || {}; } catch { }
+      const widthInch = Number(props.width) / 7200;// HWPUNIT: 1인치 = 7200
+      const dpi = widthInch > 0 ? Math.max(72, Math.min(2400, width / widthInch)) : 300;
+      return new Blob([insertPngPhys(await blob.arrayBuffer(), dpi)], { type: 'image/png' });
+    } finally { image.close?.(); }
+  }
   async function decodePicture(blob) {
     try {return await createImageBitmap(blob);} catch {
       const image=new Image(),url=URL.createObjectURL(blob);
@@ -1673,7 +1691,15 @@ export function initRhwpExamWorkspace(state, services) {
     'export-hwpx':() => exportDocument('hwpx'),
     'export-hwp':() => exportDocument('hwp'),
     'export-png':async () => {
-      const figure = figures.get(bridge.selectedFigureId()); if (!figure) throw new Error('시험지에서 저장할 그림을 먼저 선택해주세요.');
+      const figure = figures.get(bridge.selectedFigureId());
+      if (!figure) {
+        // 5E에서 만들지 않은 그림(한글 파일·붙여 넣은 그림)도 고른 그림을 PNG로 저장한다(F093). 예전에는 「먼저 선택」이라 하고 끝났다.
+        const ref = bridge.input?.cursor?.getSelectedPictureRef?.();
+        if (ref?.type !== 'image') throw new Error('시험지에서 저장할 그림을 먼저 선택해주세요.');
+        download(await foreignPicturePng(ref), `${safeName(nameInput.value)}_그림.png`);
+        message('PNG 다운로드를 시작했습니다.');
+        return;
+      }
       flushFigureNames();
       const ref = bridge.findFigure(figure.id), bytes = bridge.pictureBytes(ref);
       download(new Blob([bytes], {type:'image/png'}), `${safeName(figure.name)}.png`);

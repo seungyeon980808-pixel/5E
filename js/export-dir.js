@@ -54,15 +54,32 @@ async function clearHandle(kind) {
   if (idbAvailable()) { try { await idbDel(configFor(kind).key); } catch (_) {} }
 }
 
-async function writeToSavedDir(kind, filename, blob) {
+/* 폴더에 이미 같은 이름이 있으면 「이름_2.png」, 「이름_3.png」… 처음 비는 이름을 돌려준다.
+ * 내보내기 기본 이름은 분 단위 시각이라 같은 분에 두 번 내보내면 이름이 겹친다 —
+ * 묻지 않고 덮어쓰면 앞 그림이 사라지므로(F086·F140) 번호를 붙여 둘 다 남긴다. */
+async function freeName(dir, filename) {
+  const dot = filename.lastIndexOf(".");
+  const stem = dot > 0 ? filename.slice(0, dot) : filename;
+  const ext = dot > 0 ? filename.slice(dot) : "";
+  for (let n = 1; n < 1000; n++) {
+    const candidate = n === 1 ? filename : `${stem}_${n}${ext}`;
+    try { await dir.getFileHandle(candidate); }
+    catch (e) { if (e && e.name === "NotFoundError") return candidate; throw e; }
+  }
+  throw new Error("같은 이름의 파일이 너무 많습니다.");
+}
+
+/* 성공하면 실제로 쓴 파일 이름, 실패하면 false. unique면 있던 파일을 덮지 않고 번호를 붙인다. */
+async function writeToSavedDir(kind, filename, blob, { unique = false } = {}) {
   const h = await loadSavedHandle(kind);
   if (!h || !(await ensureDirPermission(h))) return false;
   try {
-    const fh = await h.getFileHandle(filename, { create: true });
+    const name = unique ? await freeName(h, filename) : filename;
+    const fh = await h.getFileHandle(name, { create: true });
     const w = await fh.createWritable();
     await w.write(blob);
     await w.close();
-    return true;
+    return name;
   } catch (_) {
     return false;
   }
@@ -94,14 +111,14 @@ export async function clearDir() {
   return clearHandle("export");
 }
 
-/* 연결된 폴더에 파일 하나를 쓴다. 성공하면 true.
+/* 연결된 폴더에 파일 하나를 쓴다. 성공하면 실제로 쓴 파일 이름(같은 이름이 있으면 _2, _3…을 붙인 이름).
  * 폴더가 없거나 권한이 거절되면 false — 부르는 쪽이 다운로드로 떨어지면 된다. */
 export async function writeToDir(filename, blob) {
-  return writeToSavedDir("export", filename, blob);
+  return writeToSavedDir("export", filename, blob, { unique: true });
 }
 
 export async function loadSavedProjectDir() { return loadSavedHandle("project"); }
 export function currentProjectDirName() { return dirHandles.project ? (dirHandles.project.name || "") : ""; }
 export async function pickProjectDir() { return pickHandle("project"); }
 export async function clearProjectDir() { return clearHandle("project"); }
-export async function writeProjectToDir(filename, blob) { return writeToSavedDir("project", filename, blob); }
+export async function writeProjectToDir(filename, blob) { return !!(await writeToSavedDir("project", filename, blob)); }

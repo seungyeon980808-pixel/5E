@@ -1823,6 +1823,23 @@
       ]
     },
     {
+      "path": "tests/test-export-failures-browser.cjs",
+      "findingIds": [
+        "NIGHT1201-F086",
+        "NIGHT1201-F091",
+        "NIGHT1201-F137",
+        "NIGHT1201-F138",
+        "NIGHT1201-F140",
+        "NIGHT1201-F141"
+      ]
+    },
+    {
+      "path": "tests/test-rhwp-exam-foreign-png-save-browser.cjs",
+      "findingIds": [
+        "NIGHT1201-F093"
+      ]
+    },
+    {
       "path": "tests/test-preview-canvas-center.cjs",
       "findingIds": [
         "TPK-005"

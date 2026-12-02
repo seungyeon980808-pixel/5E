@@ -16,7 +16,7 @@ import { escapeHtml } from "./html-escape.js?v=1.7.0-four-session-integration";
  * 쓴다. 페이지별로 그 페이지의 4필드를 담은 스냅샷 상태를 만들어 넘긴다.
  */
 
-import { rasterizeExportCanvas } from "./svg-export.js?v=1.7.0-four-session-integration";
+import { rasterizeExportCanvas, pngBlobWithDpi } from "./svg-export.js?v=1.7.0-four-session-integration";
 import { commitActivePage } from "./pages.js?v=1.7.0-four-session-integration";
 import { showAlert } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
 import {
@@ -210,6 +210,9 @@ export async function openBatchExport({ state, dpi, options, baseName }) {
     confirmBtn.disabled = true;
     cancelBtn.disabled = true;
     const origLabel = confirmBtn.textContent;
+    // 실제로 쓴 개수와 PNG를 못 만든 페이지(캔버스 한도 초과)를 따로 센다(F138).
+    let saved = 0;
+    const skipped = [];
     try {
       for (let i = 0; i < targets.length; i++) {
         const p = targets[i];
@@ -219,8 +222,10 @@ export async function openBatchExport({ state, dpi, options, baseName }) {
         const snap = { ...s, objects: p.objects, guides: p.guides, layers: p.layers, artboard: p.artboard };
         const name = fileNames[idx];
         const result = await rasterizeExportCanvas(snap, { dpi, bounds: null, options });
-        const blob = await new Promise((res) => result.canvas.toBlob(res, "image/png"));
-        if (!blob) continue;
+        const rawBlob = await new Promise((res) => result.canvas.toBlob(res, "image/png"));
+        if (!rawBlob) { skipped.push(p.name || `페이지 ${idx + 1}`); continue; }
+        // 단일 내보내기처럼 실제 해상도(pHYs)를 적는다 — 없으면 한글·워드가 96dpi로 보아 몇 배 크게 들어간다(F091).
+        const blob = await pngBlobWithDpi(rawBlob, dpi);
         if (FS_SUPPORTED && currentDir()) {
           const fh = await currentDir().getFileHandle(name, { create: true });
           const w = await fh.createWritable();
@@ -231,12 +236,16 @@ export async function openBatchExport({ state, dpi, options, baseName }) {
           // 연속 다운로드가 브라우저에 막히지 않도록 살짝 간격을 둔다.
           await new Promise((res) => setTimeout(res, 150));
         }
+        saved++;
       }
       close();
+      const done = currentDir()
+        ? `${saved}개 페이지를 '${currentDir().name}' 폴더에 저장했습니다.`
+        : `${saved}개 페이지를 내보냈습니다.`;
       showAlert(
-        currentDir()
-          ? `${targets.length}개 페이지를 '${currentDir().name}' 폴더에 저장했습니다.`
-          : `${targets.length}개 페이지를 내보냈습니다.`,
+        skipped.length
+          ? `${done}\n그림이 너무 커서 PNG로 만들지 못한 페이지: ${skipped.join(", ")}\n해상도를 낮추거나 아트보드를 줄여 주세요.`
+          : done,
         { title: "일괄 내보내기" },
       );
     } catch (_) {
