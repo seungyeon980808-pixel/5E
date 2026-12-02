@@ -521,7 +521,8 @@ export function initExportDialog(state, svg) {
 
   // Open from the dropdown item.
   const openBtn = document.getElementById("image-export");
-  if (openBtn) openBtn.addEventListener("click", showModal);
+  // 누름 사건을 isReopen 자리로 넘기면 참이 되어 파일 이름·해상도를 새로 맞추지 않는다(F086) — 인자 없이 부른다.
+  if (openBtn) openBtn.addEventListener("click", () => showModal());
 
   // Cancel / overlay-click / Escape close without exporting.
   overlay.querySelector("#export-cancel").addEventListener("click", hideModal);
