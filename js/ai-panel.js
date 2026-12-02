@@ -2560,8 +2560,9 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
             ? await visibleImagePng({data:bitmap,plan,artboard:labelOutput?.artboard,isCurrent:() => !busy && isSaveCurrent()}) : bitmap;
           if (busy || !isSaveCurrent()) return;
           // 11-26 시안 v6 「PNG 저장 위치」: 폴더를 연결해 두면 그 폴더에 바로 쓴다(안 되면 지금처럼 내려받기).
-          if (FS_DIR_SUPPORTED && currentDirName() && await writeToDir(`${safeName}.png`, await (await fetch(result)).blob())) {
-            setStatus(`「${currentDirName()}」 폴더에 ${safeName}.png로 저장했습니다.`, 'ok');
+          const written = FS_DIR_SUPPORTED && currentDirName() && await writeToDir(`${safeName}.png`, await (await fetch(result)).blob());
+          if (written) {
+            setStatus(`「${currentDirName()}」 폴더에 ${written}로 저장했습니다.`, 'ok');
           } else {
             link.href = result;
             link.download = `${safeName}.png`;

@@ -59,3 +59,21 @@ test('project writer reports false when permission is refused', async () => {
   const { api } = harness({ stored: { 'project-dir-handle': { name: '프로젝트', queryPermission: async () => 'denied', requestPermission: async () => 'denied' } } });
   assert.equal(await api.writeProjectToDir('물리.5e', 'document'), false);
 });
+
+test('image folder writer keeps an existing file and numbers the new one', async () => {
+  const files = new Map([['20261201_2334.png', 'first'], ['20261201_2334_2.png', 'second']]);
+  const handle = {
+    name: '이미지',
+    queryPermission: async () => 'granted',
+    getFileHandle: async (filename, options = {}) => {
+      if (!files.has(filename) && !options.create) throw Object.assign(new Error('missing'), { name: 'NotFoundError' });
+      return { createWritable: async () => ({ write: async blob => { files.set(filename, blob); }, close: async () => {} }) };
+    },
+  };
+  const { api } = harness({ stored: { 'export-dir-handle': handle } });
+  assert.equal(await api.writeToDir('20261201_2334.png', 'third'), '20261201_2334_3.png');
+  assert.equal(files.get('20261201_2334.png'), 'first');
+  assert.equal(files.get('20261201_2334_2.png'), 'second');
+  assert.equal(files.get('20261201_2334_3.png'), 'third');
+  assert.equal(await api.writeToDir('새 그림.png', 'fresh'), '새 그림.png');
+});
