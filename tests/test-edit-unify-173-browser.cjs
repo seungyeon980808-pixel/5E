@@ -32,7 +32,7 @@ test('editable clipboard items stay editable in 5E_hwp and 5E_exam; 고치기 ro
     assert.equal(await page.evaluate(()=>document.querySelector('#ai-image-panel')?.hidden!==false),true,'AI 직접 편집으로 가지 않는다');console.log('hwp 고치기 → 5E 편집기');
 
     // ②③ 5E_exam 문항 카드
-    await h.navigate(page,origin+'/?mode=pro&mobile=0');await h.ready(page);
+    await h.navigate(page,origin+'/?mode=pro&mobile=0');await h.ready(page);await h.declineRecovery(page);
     await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b=>b.click());const sheet=await (await page.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();
     await sheet.waitForSelector('.side [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중');
     await sheet.setInputFiles('#excel-file',{name:'clip.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'5e-question-sheet-v2',questions:[q],documents:[],exams:[]}))});
