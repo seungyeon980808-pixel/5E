@@ -1,4 +1,4 @@
-import { snapKey, modKey, keyLabel, shortcutKey, isComposingKey, SNAP_LABEL } from './platform.js?v=1.7.0-four-session-integration';
+import { snapKey, modKey, keyLabel, shortcutKey, isComposingKey, isTextEntryTarget, SNAP_LABEL } from './platform.js?v=1.7.0-four-session-integration';
 import { TEXT_FONTS } from './state.js?v=1.7.0-four-session-integration';
 import { getFormulaScriptSpans } from './formula.js?v=1.7.0-four-session-integration';
 import { renderObject } from './render/scene.js?v=1.7.0-four-session-integration';
@@ -970,7 +970,10 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
   listen(doc,'keydown',event => {
     const t = event.target;
     if (panel.hidden || panel.inert || !(panel.contains(t) || t === doc.body || t === doc.documentElement)) return;
-    if (t.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])') || isComposingKey(event)) return;
+    // 체크칸·슬라이더에 초점이 남아도 라벨 키는 받는다(F031). 슬라이더의 방향키·체크칸의 Space만 그 칸에 남긴다.
+    if (isTextEntryTarget(t) || isComposingKey(event)) return;
+    if (t.matches?.('input[type=range]') && event.key.startsWith('Arrow')) return;
+    if (t.matches?.('input') && event.key === ' ') return;
     if (doc.querySelector('dialog[open],.modal-overlay:not([hidden]):not(#ai-image-panel)')) return;
     const group = t.closest?.('[data-ai-label-id]'), key = shortcutKey(event), plain = !event.metaKey && !event.ctrlKey && !event.altKey;
     const take = () => { event.preventDefault(); event.stopImmediatePropagation(); };

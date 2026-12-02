@@ -59,6 +59,15 @@ function shortcutKey(e) {
   return /^Key[A-Z]$/.test(e.code || "") ? e.code.slice(3).toLowerCase() : String(e.key || "").toLowerCase();
 }
 
+// 글을 쓰는 칸인가. 체크칸·라디오·슬라이더·단추·색 고르기는 누른 뒤 초점이 남아도 글 칸이 아니다 —
+// 크롬 계열은 이런 칸을 누르면 초점이 거기 남아, 그 뒤 ⌘Z·도구 키가 먹지 않았다(F031). AI 편집 단축키가 쓴다.
+const NON_TEXT_INPUT = /^(checkbox|radio|range|button|submit|reset|color|file|image)$/i;
+function isTextEntryTarget(target) {
+  const field = target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])');
+  if (!field) return false;
+  return !(field.tagName === 'INPUT' && NON_TEXT_INPUT.test(field.type || ''));
+}
+
 function isEditingTarget(target) {
   return !!target && (/^(INPUT|TEXTAREA|SELECT|OPTION)$/.test(target.tagName) || target.isContentEditable === true);
 }
@@ -138,4 +147,4 @@ function localizeShortcutLabels(root = document.body) {
   });
 }
 
-export { IS_MAC, modKey, snapKey, keyLabel, localizeShortcutLabels, MOD_LABEL, ALT_LABEL, SNAP_LABEL, shortcutKey, isEditingTarget, isComposingKey, hasBlockingModal, blocksCanvasShortcut, getShortcutPlatform, setShortcutPlatform, SHORTCUT_PLATFORM_KEY };
+export { IS_MAC, modKey, snapKey, keyLabel, localizeShortcutLabels, MOD_LABEL, ALT_LABEL, SNAP_LABEL, shortcutKey, isEditingTarget, isTextEntryTarget, isComposingKey, hasBlockingModal, blocksCanvasShortcut, getShortcutPlatform, setShortcutPlatform, SHORTCUT_PLATFORM_KEY };

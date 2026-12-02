@@ -1,5 +1,5 @@
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
-import { shortcutKey } from './platform.js?v=1.7.0-four-session-integration';
+import { shortcutKey, isTextEntryTarget } from './platform.js?v=1.7.0-four-session-integration';
 import { createImageEraseProcessor } from './ai-image-erase-processor.js?v=1.7.0-four-session-integration';
 export { eraseImagePolygon, eraseImageRegion } from './ai-image-erase-core.js?v=1.7.0-four-session-integration';
 import { getImageStageGeometry } from './ai-image-comments.js?v=1.7.0-four-session-integration';
@@ -384,7 +384,7 @@ export function createLocalImageEraseController({ panel, getTarget, findItem = n
   listen(doc, 'keydown', event => {
     if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.isComposing && !event.defaultPrevented
       && !panel.hidden && !panel.inert && eligible(getTarget())
-      && !event.target.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])')
+      && !isTextEntryTarget(event.target) // 굵기 슬라이더·체크칸을 누른 뒤에도 ⌘Z는 그림 편집으로(F031)
       && !doc.querySelector('dialog[open],.modal-overlay:not([hidden]):not(#ai-image-panel)')) {
       const key = shortcutKey(event);
       const direction = key === 'z' ? (event.shiftKey ? 'redo' : 'undo') : key === 'y' && event.ctrlKey ? 'redo' : null;

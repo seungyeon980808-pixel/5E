@@ -174,7 +174,7 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
   function setShape(next) { if (!shapes.includes(next)) return; shape = next; storage.set(SHAPE_KEY, next); syncShapes(); onShape(shape); }
   function clear() { set(null); }
   // 키보드: 이 부품이 켜져 있을 때만(글을 쓰는 중이면 받지 않는다).
-  const typing = t => !!t?.closest?.('input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea,select,[contenteditable="true"],[contenteditable=""]');
+  const typing = t => !!t?.closest?.('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]),textarea,select,[contenteditable="true"],[contenteditable=""]');
   doc.addEventListener('keydown', event => {
     if (!enabled || event.isComposing || typing(event.target) || !host.isConnected || !host.getClientRects().length) return;
     const mod = IS_MAC ? event.metaKey : event.ctrlKey;
