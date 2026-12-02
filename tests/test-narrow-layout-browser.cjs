@@ -160,6 +160,30 @@ const scenes = {
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   },
+  // F155: 5E_hwp 왼쪽 칸 접기 단추는 왼쪽 칸 안에 있고(리본·종이 위에 뜨지 않음), 「없음」 모드에서는 없다.
+  async hwpPanelToggleInside(engine, origin) {
+    for (const [w, hgt] of [[1024, 700], [1280, 800]]) {
+      const { browser, page, errors } = await open(engine, origin, { width: w, height: hgt, query: '?mode=pro&mobile=0&exam=1' });
+      try {
+        await page.locator('#rhwp-exam-workspace').waitFor({ state: 'visible' }); await h.idle(page);
+        for (const mode of ['basic', 'focus', 'none']) {
+          await page.evaluate(m => document.querySelector(`[data-exam-mode="${m}"]`).click(), mode);
+          await page.waitForFunction(m => document.querySelector('#rhwp-exam-workspace').dataset.toolMode === m, mode);
+          await page.waitForTimeout(250);
+          const r = await page.evaluate(() => {
+            const t = document.querySelector('#rhwp-exam-workspace [data-exam-panel]'), s = document.querySelector('#rhwp-exam-workspace .exam-sidebar'), f = document.querySelector('#rhwp-exam-workspace iframe');
+            const tr = t.getBoundingClientRect(), sr = s.getBoundingClientRect(), fr = f?.getBoundingClientRect();
+            const shown = getComputedStyle(t).display !== 'none' && tr.width > 0;
+            return { shown, tr: [tr.left, tr.top, tr.right, tr.bottom].map(Math.round), side: [sr.left, sr.right].map(Math.round), sideShown: getComputedStyle(s).display !== 'none', frameLeft: fr ? Math.round(fr.left) : null };
+          });
+          if (mode === 'none') { assert.equal(r.shown, false, `${w} none: no toggle ${JSON.stringify(r)}`); continue; }
+          assert.ok(r.shown && r.tr[0] >= r.side[0] && r.tr[2] <= r.side[1], `${w} ${mode}: toggle inside left panel ${JSON.stringify(r)}`);
+          await shot(page, `F155-${engine.name()}-${w}-${mode}`);
+        }
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    }
+  },
 };
 
 (async () => h.withServer(async origin => {

@@ -95,8 +95,12 @@
 @media (min-width: 641px) {
   #rhwp-exam-workspace .exam-top-cell { padding: 0 8px; justify-content: center; }
   #rhwp-exam-workspace .exam-top-cell .exam-brand { margin-left: 0; }
-  #rhwp-exam-workspace .exam-panel-toggle { position: fixed; z-index: 30; left: calc(max(var(--ds-panel-left, 192px), 288px) - 46px); top: 70px; margin: 0; width: 28px; height: 28px; color: var(--ds-ink-3); }
+  #rhwp-exam-workspace .exam-panel-toggle { position: fixed; z-index: 30; left: calc(var(--ds-panel-left, 192px) - 46px); top: 70px; margin: 0; width: 28px; height: 28px; color: var(--ds-ink-3); }
   #rhwp-exam-workspace .exam-panel-toggle svg { width: 17px; height: 17px; }
+  /* F155: 접기 단추는 왼쪽 칸 안 오른쪽 끝(칸 폭 기준)에 둔다 — 집중 모드는 칸이 288 이상, 기본 모드는 칸 폭 그대로. 왼쪽 칸이 없는 「없음」 모드에서는 단추도 없다. */
+  #rhwp-exam-workspace[data-tool-mode="focus"] .exam-panel-toggle { left: calc(max(var(--ds-panel-left, 192px), 288px) - 46px); }
+  #rhwp-exam-workspace[data-tool-mode="none"] .exam-panel-toggle { display: none; }
+  #rhwp-exam-workspace[data-tool-mode="none"].exam-left-collapsed:not([data-placing]) .exam-sidebar { display: none; }
   #rhwp-exam-workspace.exam-left-collapsed .exam-panel-toggle { left: 8px; background: var(--ds-selected); color: var(--ds-selected-ink, var(--ds-ink)); }
   #rhwp-exam-workspace.exam-left-collapsed:not([data-placing]) .exam-sidebar { display: flex; width: 44px; min-width: 44px; overflow: hidden; }
   #rhwp-exam-workspace.exam-left-collapsed:not([data-placing]) .exam-sidebar > * { visibility: hidden; }
