@@ -79,6 +79,7 @@ for (const engine of ['chromium','webkit']) {
     moved=await drag(page,{x:-15,y:-5},{x:19,y:-5});
     assert.ok(Math.abs(moved[0].x-14)<.05,JSON.stringify(moved[0]));
     await page.reload({waitUntil:'networkidle'});await page.waitForSelector('#rhwp-exam-workspace[data-exam-ready="true"]',{state:'attached'});
+    await require('./helpers/rhwp-exam.cjs').declineRecovery(page); /* 12-02 F165: 새로 고치기 직전 편집이 자동 저장에 남아 켤 때 그림 복구를 묻는다 — 빈 캔버스로 넘긴다 */
     assert.equal(await page.locator('#auto-snap-btn').getAttribute('aria-pressed'),'false');
     await page.locator('#auto-snap-btn').click();assert.equal(await page.locator('#auto-snap-btn').getAttribute('aria-pressed'),'true');
   });

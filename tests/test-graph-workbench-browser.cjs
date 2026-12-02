@@ -242,7 +242,7 @@ async function storedTabs(page) {
       assert.match(download.suggestedFilename(), /\.png$/);
       const selectedPng=path.join(output,name+'-selected-graph.png');await download.saveAs(selectedPng);
       assert.equal(fs.readFileSync(selectedPng).subarray(1,4).toString('latin1'),'PNG','Selected graph saves as a real PNG');
-      await page.reload({ waitUntil: 'networkidle' });
+      await page.reload({ waitUntil: 'networkidle' }); await require('./helpers/rhwp-exam.cjs').declineRecovery(page); /* 12-02 F165: 새로 고치기 직전 편집이 자동 저장에 남아 켤 때 그림 복구를 묻는다 — 빈 캔버스로 넘긴다 */
       await page.locator('#ai-image-install-open').click();
       await openAiWorkflow(page,'graph');
       await result(page, 3);
@@ -271,7 +271,7 @@ async function storedTabs(page) {
       if (await explicit.isVisible().catch(()=>false)) await explicit.click(); else await page.getByRole('button', {name:'저장',exact:true}).click();
       const projectPath = path.join(output, name + '-editable-graph.5e');
       await (await projectDownload).saveAs(projectPath);
-      await page.reload({waitUntil:'networkidle'});
+      await page.reload({waitUntil:'networkidle'}); await require('./helpers/rhwp-exam.cjs').declineRecovery(page);
       await page.locator('#file-menu-btn').click();
       const chooser = page.waitForEvent('filechooser'); await page.locator('#project-open').click();
       await (await chooser).setFiles(projectPath); await page.observeGraphSignal(async()=> (await import('/js/state.js?v=1.7.0-four-session-integration')).state.get().objects.some(o=>o.type==='funcgraph'), undefined, undefined, async () => { await page.getByRole('button', {name:'열기',exact:true}).click(); });

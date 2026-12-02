@@ -244,6 +244,9 @@ function createAppUpdater({
   let readyApp = null;  // 맥: 꺼내서 검사까지 끝낸 새 5E.app 경로
   let helperSpawned = false;
   let quitHookAttached = false;
+  // 12-02 F190·F191: 「다시 시작해 업데이트」를 눌렀는지. 설치기·도우미는 종료가 확정된 뒤(will-quit)에만 띄운다.
+  let relaunchRequested = false;
+  let windowsQuitHookAttached = false;
   let windowsReady = false;
   let updater = null;
   let lastState = { state: "none", current };
@@ -502,7 +505,21 @@ function createAppUpdater({
     quitHookAttached = true;
     app.on("will-quit", () => {
       if (!readyApp || helperSpawned) return;
-      try { spawnMacHelper({ relaunch: false }); } catch (error) { say("끌 때 교체 실패", error && error.message); }
+      try { spawnMacHelper({ relaunch: relaunchRequested }); } catch (error) { say("끌 때 교체 실패", error && error.message); }
+    });
+  }
+
+  // 윈도우: 「다시 시작해 업데이트」로 끌 때만 조용히 설치하고 다시 연다(그냥 끄면 electron-updater의 autoInstallOnAppQuit).
+  function attachWindowsQuitHook() {
+    if (windowsQuitHookAttached || !app || typeof app.on !== "function") return;
+    windowsQuitHookAttached = true;
+    app.on("will-quit", () => {
+      if (!relaunchRequested || !windowsReady) return;
+      const au = getUpdater();
+      try {
+        if (typeof au.install === "function") au.install(true, true);
+        else au.quitAndInstall(true, true);
+      } catch (error) { say("끌 때 설치 실패", error && error.message); }
     });
   }
 
@@ -547,16 +564,23 @@ function createAppUpdater({
   async function installNow() {
     if (isWindows) {
       if (!windowsReady) return { ok: false, code: "UPDATE_NOT_READY", message: "아직 새 판을 다 받지 않았습니다." };
-      const au = getUpdater();
-      // 창 닫기 처리가 끝난 뒤 설치기를 띄운다. isSilent=true, isForceRunAfter=true
-      setImmediate(() => au.quitAndInstall(true, true));
+      // 12-02 F190: 먼저 앱을 끈다(창 닫기 확인을 거친다). 설치기는 종료가 확정된 뒤(will-quit) 띄운다 —
+      // 예전처럼 quitAndInstall로 설치기를 먼저 띄우면 「계속 편집」을 골라도 설치기가 앱을 강제로 꺼 저장 안 한 편집이 사라졌다.
+      relaunchRequested = true;
+      attachWindowsQuitHook();
+      emit("installing", { percent: 100, latest: lastCheck && lastCheck.latest });
+      setImmediate(() => app.quit());
       return { ok: true };
     }
     if (isMac) {
       if (!readyApp) return { ok: false, code: "UPDATE_NOT_READY", message: "아직 새 판을 다 받지 않았습니다." };
-      let spawned;
-      try { spawned = spawnMacHelper({ relaunch: true }); } catch (error) { say("도우미 실패", error && error.message); spawned = { ok: false, reason: "spawn-failed" }; }
+      // 12-02 F191: 바꿀 수 있는 자리인지만 먼저 보고, 도우미는 종료가 확정된 뒤(will-quit) 띄운다 — 종료가 취소되면
+      // 60초 뒤 포기하는 도우미만 남고 그 세션에서는 다시 설치되지 않았다.
+      const target = helperSpawned ? { ok: true } : macReplaceTarget();
+      const spawned = target.ok ? { ok: true } : { ok: false, reason: target.reason };
       if (spawned.ok) {
+        relaunchRequested = true;
+        attachMacQuitHook();
         emit("installing", { percent: 100, latest: lastCheck && lastCheck.latest });
         setImmediate(() => app.quit());
         return { ok: true };
@@ -571,6 +595,15 @@ function createAppUpdater({
     return { ok: false, code: "UPDATE_NOT_READY", message: "이 운영체제에서는 직접 설치해 주세요." };
   }
 
+  // 창 닫기 확인에서 「계속 편집」을 골라 종료가 취소됐을 때(main.cjs guardWindowClose가 부른다): 다시 누를 수 있게 준비됨으로 돌린다.
+  function quitCancelled() {
+    if (!relaunchRequested) return false;
+    relaunchRequested = false;
+    if (isWindows && windowsReady) emit("ready", { percent: 100, latest: lastCheck && lastCheck.latest });
+    else if (isMac && readyApp && !helperSpawned) emit("ready", { percent: 100, latest: lastCheck && lastCheck.latest, file: readyApp });
+    return true;
+  }
+
   function cancel() {
     if (!running) return { ok: false };
     cancelled = true;
@@ -583,6 +616,7 @@ function createAppUpdater({
     check,
     start,
     installNow,
+    quitCancelled,
     cancel,
     state: () => ({ ...lastState }),
     get enabled() { return enabled; },

@@ -96,6 +96,33 @@ for (const [name, engine] of Object.entries({ chromium, webkit }).filter(([k]) =
     });
   });
 
+  // 12-02 F192: .5e 여러 개를 한꺼번에 받으면(Finder 여러 개 선택) 「이 프로젝트 파일을 열까요?」 창이 겹쳐 떴다 —
+  // 화면 쪽 줄이 앞 파일이 끝나기를 기다리지 않았다. 하나씩 차례로 묻고, 앞 파일을 연 뒤의 상태로 다음 파일을 판단한다.
+  test(`${name}: F192 .5e 두 개를 한꺼번에 받으면 하나씩 차례로 연다`, async t => {
+    await h.withServer(async origin => {
+      const browser = await engine.launch(); t.after(() => browser.close());
+      const { page, errors } = await startWithScreen(browser, origin);
+      await page.locator('#start-screen [data-ss-new="image"]').click({ timeout: 40000 });
+      await page.waitForSelector('#start-screen', { state: 'detached', timeout: 30000 });
+      await page.evaluate(async url => { const { state } = await import(url); state.update(s => { s.objects.push({ id: 'unsaved_rect', type: 'rect', x: 0, y: 0, w: 10, h: 10, rotation: 0, layerId: s.activeLayerId, order: s.objects.length, stroke: '#000', strokeWidth: 0.3, fill: 'none' }); }); }, h.runtime(page).stateUrl);
+      const bytes = fixture('drawing-171.5e');
+      await page.evaluate(({ bytes }) => { for (const name of ['첫째.5e', '둘째.5e']) window.__deliverProject({ name, bytes: new Uint8Array(bytes).buffer }); }, { bytes });
+      const ask = page.locator('.modal-overlay', { hasText: '이 프로젝트 파일을 열까요?' });
+      await ask.first().waitFor({ timeout: 10000 });
+      await page.waitForTimeout(800);
+      assert.equal(await ask.count(), 1, '묻는 창은 하나씩');
+      await ask.getByRole('button', { name: '열기', exact: true }).click();
+      await page.waitForFunction(() => window.__projectPayloads === 2);
+      const until = Date.now() + 10000;
+      while (Date.now() < until && (await ask.count() || (await page.evaluate(async url => (await import(url)).state.get().objects.some(o => o.id === 'unsaved_rect'), h.runtime(page).stateUrl)))) await page.waitForTimeout(150);
+      await page.waitForTimeout(800);
+      assert.equal(await ask.count(), 0, '첫 파일을 연 뒤에는 잃을 작업이 없으니 둘째 파일은 묻지 않고 연다');
+      assert.equal(await page.evaluate(async url => (await import(url)).state.get().objects.some(o => o.id === 'unsaved_rect'), h.runtime(page).stateUrl), false);
+      await waitObjects(page, 0);
+      assert.deepEqual(errors, []);
+    });
+  });
+
   test(`${name}: B3-2 보관함 검색 칸은 다시 그려도 같은 칸 — ⌘Z·커서가 남는다`, async t => {
     await h.withServer(async origin => {
       const browser = await engine.launch(); t.after(() => browser.close());

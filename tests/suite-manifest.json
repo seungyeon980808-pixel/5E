@@ -2213,6 +2213,14 @@
       ]
     },
     {
+      "path": "tests/test-autosave-keep-previous-browser.cjs",
+      "findingIds": [
+        "NIGHT-F163",
+        "NIGHT-F164",
+        "NIGHT-F165"
+      ]
+    },
+    {
       "path": "tests/test-ai-visible-label-output-browser.cjs",
       "findingIds": [
         "UX-U14",

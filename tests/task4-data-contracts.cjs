@@ -198,6 +198,7 @@ class MemoryIndexedDB {
               if (index >= 0) store.rows.splice(index, 1);
             }),
             get: key => request(() => clone(store.rows.find(row => row[store.keyPath] === key))),
+            clear: () => request(() => { store.rows.length = 0; }),
           };
         };
         setImmediate(finish);
@@ -290,15 +291,23 @@ async function testAutosaveServices() {
 
   const reopened = autosaveContext(indexedDB);
   const checkpoints = await reopened.ctx.listRecoveryCheckpoints();
-  assert.equal(checkpoints.length, 1, 'rolling autosaves never prune transition checkpoints');
-  assert.equal(checkpoints[0].id, checkpoint.id);
+  // 12-02 F163: 다른 기록(A)을 복구하면 되살리지 않은 마지막 자동 저장(B)도 복구 기록으로 옮겨 A의 자동 저장에 밀려 사라지지 않게 한다.
+  assert.equal(checkpoints.length, 2, 'rolling autosaves never prune transition checkpoints; the unrestored latest B is kept');
+  const keptA = checkpoints.find(item => item.id === checkpoint.id);
+  assert.ok(keptA, 'checkpoint A remains');
+  const keptB = checkpoints.find(item => item.id !== checkpoint.id);
+  assert.equal(keptB.reason, 'other-restored');
+  assert.equal(keptB.label, 'B');
   const blank = autosaveState(project('blank'));
-  await reopened.ctx.restoreRecoveryCheckpoint(blank, checkpoints[0]);
+  await reopened.ctx.restoreRecoveryCheckpoint(blank, keptA);
   assert.deepEqual(blank.project, project('A'), 'checkpoint restores every serialized page field');
+  const blankB = autosaveState(project('blank'));
+  await reopened.ctx.restoreRecoveryCheckpoint(blankB, keptB);
+  assert.deepEqual(blankB.project, project('B', 9), 'the moved latest autosave restores the last B save');
 
   const previewRecord = indexedDB.records.get('5e-preview-autosave');
-  assert.equal(previewRecord.stores.get('snapshots').rows.length, 8);
-  assert.equal(previewRecord.stores.get('checkpoints').rows.length, 1);
+  assert.equal(previewRecord.stores.get('snapshots').rows.length, 0, 'the moved latest autosave leaves the rolling store empty');
+  assert.equal(previewRecord.stores.get('checkpoints').rows.length, 2);
   assert.equal(indexedDB.records.has('5e-autosave'), false,
     'preview recovery does not create or write the stable/legacy database');
 
@@ -325,7 +334,7 @@ async function testAutosaveServices() {
   assert.deepEqual(legacyTarget.project, project('legacy-A'));
   assert.equal(indexedDB.records.get('5e-autosave').stores.get('snapshots').rows.length, 1,
     'legacy recovery is read-only and non-destructive');
-  assert.equal(previewRecord.stores.get('snapshots').rows.length, 8,
+  assert.equal(previewRecord.stores.get('snapshots').rows.length, 0,
     'legacy recovery cannot affect preview pruning');
 
   indexedDB.failOpen = true;

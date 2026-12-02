@@ -249,7 +249,13 @@ for (const engine of ['chromium','webkit']) test(`${engine}: label switch, scope
   assert.equal(await page.evaluate(()=>window.__task2.sends.length),0,'local tools never call AI');
   await page.locator('#ai-image-install-open').click();
   await selected(page,result.id);
-  await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__localToolsManager);await page.evaluate(()=>window.__localToolsManager.sharingSnapshot());
+  // 12-02 F165: 캔버스에 넣은 직후 새로 고쳐도 그 편집이 자동 저장에 남으므로(떠나기 직전 바로 쓰기) 그림 복구 창이 먼저 뜬다.
+  // 이 검사는 AI 작업 복구만 보므로 예전처럼 빈 캔버스로 시작한다(「나중에」 — 그림은 복구 기록에 남는다).
+  await page.reload({waitUntil:'domcontentloaded'});
+  const restoreCanvas=page.getByRole('button',{name:'나중에',exact:true});
+  await Promise.race([page.waitForFunction(()=>window.__localToolsManager).catch(()=>{}),restoreCanvas.waitFor().catch(()=>{})]);
+  if(await restoreCanvas.isVisible())await restoreCanvas.click();
+  await page.waitForFunction(()=>window.__localToolsManager);await page.evaluate(()=>window.__localToolsManager.sharingSnapshot());
   await page.locator('#ai-image-install-open').click();await selected(page,result.id);
   const recovered=await snapshot(page);
   assert.equal(recovered[0].generated.at(-1).data,result.data,'the edited version survives persistent recovery');
@@ -342,5 +348,52 @@ for (const engine of ['chromium','webkit']) test(`${engine}: R01–R07 follow-up
   await panel.locator('[data-ai-close]').click();
   await page.waitForFunction(()=>document.querySelector('#ai-image-panel').hidden);
   assert.equal(await page.locator('.app-shell-header').evaluate(n=>getComputedStyle(n).visibility),'visible');
+  assert.deepEqual(errors,[]);
+});
+
+// 12-02 F174: 직접 편집 중에 지금 보고 있는 작업을 지우면, 작업이 바뀌는 순간(5e:ai-task-change) 닫히는 편집 도구가
+// 아직 되살리기 전인 지운 작업의 결과 목록을 남은 작업에 덮어써 남은 작업의 결과가 영구히 사라졌다.
+for (const engine of ['chromium','webkit']) test(`${engine}: 직접 편집 중 보던 작업을 지워도 남은 작업의 결과는 그대로(F174)`, {timeout:120000}, async t => {
+  const {page,errors}=await fixture(t,engine),panel=page.locator(active);
+  const tabs=async()=>(await snapshot(page)).map(tab=>tab.id+':'+tab.generated.map(item=>item.id).join(','));
+  assert.deepEqual(await tabs(),['task-0:candidate-0,candidate-empty-plan','task-1:candidate-1']);
+  await panel.locator('[data-result-mode="manual"]').click();
+  await page.waitForFunction(()=>document.querySelector('#ai-image-panel [data-result-mode="manual"]')?.getAttribute('aria-pressed')==='true');
+  await panel.locator('[data-tab-id="task-0"] .ai-task-tab-select').click();
+  await page.keyboard.press('Delete');
+  await page.getByRole('button',{name:'삭제'}).last().click();
+  await page.waitForFunction(()=>!document.querySelector('#ai-image-panel [data-tab-id="task-0"]'));
+  assert.deepEqual(await tabs(),['task-1:candidate-1'],'남은 작업의 결과가 지운 작업의 결과로 바뀌지 않는다');
+  await selected(page,'candidate-1');
+  await page.reload({waitUntil:'domcontentloaded'}); await page.waitForFunction(()=>window.__localToolsManager);
+  const welcome=page.locator('.tut-welcome-overlay .tut-banner-no'); if (await welcome.isVisible()) await welcome.click();
+  await page.locator('#ai-image-install-open').click(); await selected(page,'candidate-1');
+  assert.deepEqual(await tabs(),['task-1:candidate-1'],'새로 고친 뒤에도 남은 작업의 결과가 그대로다');
+  assert.deepEqual(errors,[]);
+});
+
+// 12-02 F175: 저장 안 한 직접 편집 초안이 있는 작업을 지우면, 초안 표시가 남아 창을 닫을 때마다 「저장 안 한 작업」 경고가 떴다.
+for (const engine of ['chromium','webkit']) test(`${engine}: 초안이 있는 작업을 지우면 저장 안 한 편집 표시도 사라진다(F175)`, {timeout:120000}, async t => {
+  const {page,errors}=await fixture(t,engine),panel=page.locator(active);
+  const unsaved=()=>page.evaluate(()=>window.fiveEHasUnsaved());
+  assert.equal(await unsaved(),false);
+  await panel.locator('[data-result-mode="manual"]').click();
+  await page.keyboard.press('e');
+  const box=await page.locator(image).boundingBox(); assert.ok(box);
+  const at=p=>({x:box.x+p.x/512*box.width,y:box.y+p.y/384*box.height});
+  let p=at({x:20,y:100}); await page.mouse.move(p.x,p.y); await page.mouse.down();
+  p=at({x:80,y:200}); await page.mouse.move(p.x,p.y,{steps:4}); await page.mouse.up();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#ai-image-panel').dataset.aiEditDraft==='true');
+  assert.equal(await unsaved(),true,'초안이 있으면 저장 안 한 편집으로 본다');
+  await panel.locator('[data-tab-id="task-1"] .ai-task-tab-select').click(); await selected(page,'candidate-1');
+  await panel.locator('[data-tab-id="task-0"]').click({button:'right'});
+  await page.locator('[role=menu] [role=menuitem]',{hasText:'삭제'}).first().click();
+  await page.locator('dialog[open]').getByRole('button',{name:/삭제/}).last().click();
+  await page.waitForFunction(()=>!document.querySelector('#ai-image-panel [data-tab-id="task-0"]'));
+  assert.equal(await unsaved(),false,'지운 작업의 초안은 저장 안 한 편집으로 남지 않는다');
+  let prompted=false; page.on('dialog',async dialog=>{prompted=dialog.type();await dialog.dismiss();});
+  await page.close({runBeforeUnload:true}); await new Promise(resolve=>setTimeout(resolve,500));
+  assert.equal(prompted,false,'창을 닫을 때 떠나기 경고가 뜨지 않는다');
   assert.deepEqual(errors,[]);
 });

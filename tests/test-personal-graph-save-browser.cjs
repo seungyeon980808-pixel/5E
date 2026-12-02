@@ -53,7 +53,7 @@ h.withServer(async origin => {
       assert.equal(saved.category, '검수 분류');
       assert.deepEqual(saved.objects, bundle, 'Saving a selected plane preserves both functions and shade');
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await h.ready(page);
+      await h.ready(page); await h.declineRecovery(page); /* 12-02 F165: 새로 고치기 직전 편집이 자동 저장에 남아 켤 때 그림 복구를 묻는다 — 빈 캔버스로 넘긴다 */
       await page.waitForFunction(async url => (await import(new URL('personal-objects.js?v=1.7.0-four-session-integration', url).href)).hasLibraryItems(), stateUrl);
       assert.deepEqual((await library())[0], saved, 'Library survives a real browser reload');
       const before = await read();

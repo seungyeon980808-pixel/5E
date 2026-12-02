@@ -14,7 +14,7 @@ export const DEFAULT_ERASE_DIAMETER = 24;
 
 export { polygonPixelMask } from './polygon-mask.js?v=1.7.0-four-session-integration';
 
-export function createLocalImageEraseController({ panel, getTarget, isBusy, isSaving = () => false, resolveSource, previewChanged, commit, status }) {
+export function createLocalImageEraseController({ panel, getTarget, findItem = null, isBusy, isSaving = () => false, resolveSource, previewChanged, commit, status }) {
   const doc = panel.ownerDocument, win = doc.defaultView;
   const bindings = new Map(), drafts = new Map(), histories = new Map(), cleanup = [];
   const processor = createImageEraseProcessor(win);
@@ -404,9 +404,19 @@ export function createLocalImageEraseController({ panel, getTarget, isBusy, isSa
   listen(win, '5e:ai-task-change', () => setActive(false));
   listen(win, '5e:ai-workspace-activate', () => setActive(false));
   listen(win, 'blur', () => cancel());
-  cleanup.push(registerUnsavedCheck(() => drafts.size > 0));
+  // 12-02 F175: 작업·판을 지우면 그 결과의 초안은 되살릴 길이 없다(getDraft가 결과를 찾아야 저장·취소가 된다).
+  // 저장 안 한 편집을 셀 때 지금 없는 결과·바뀐 결과의 초안은 버려, 지운 작업 때문에 닫을 때마다 경고가 뜨지 않게 한다.
+  function liveDraftCount() {
+    if (findItem) for (const [id, draft] of drafts) {
+      const item = findItem(id);
+      if (!item) { drafts.delete(id); histories.delete(id); }
+      else if (item.data !== draft.baseData) drafts.delete(id);
+    }
+    return drafts.size;
+  }
+  cleanup.push(registerUnsavedCheck(() => liveDraftCount() > 0));
   listen(win, 'beforeunload', event => {
-    if (!drafts.size) return;
+    if (!liveDraftCount()) return;
     event.preventDefault(); event.returnValue = '';
   });
   const observer = new win.MutationObserver(() => { if (panel.hidden || panel.inert || isBusy()) setActive(false); });

@@ -400,7 +400,10 @@ for (const action of ['escape','outside','fresh']) test(`autosave boot ${action}
  await page.getByRole('button',{name:'새로 시작'}).waitFor();
  if(action==='escape')await page.keyboard.press('Escape');else if(action==='outside')await page.locator('.modal-overlay').dispatchEvent('mousedown');else await page.getByRole('button',{name:'새로 시작'}).click();
  await page.waitForFunction(()=>window.bootRecovery!=='pending');
- const result=await page.evaluate(async()=>{const db=await new Promise(resolve=>{const r=indexedDB.open('5e-preview-autosave',1);r.onsuccess=()=>resolve(r.result);});const snapshots=await new Promise(resolve=>{const r=db.transaction('snapshots').objectStore('snapshots').getAll();r.onsuccess=()=>resolve(r.result);});db.close();return {choice:window.bootRecovery,restored:window.bootState.get().objects.some(o=>o.id==='kept'),snapshots};});record(`autosave-${action}`,result);assert.equal(result.choice,action==='fresh'?'fresh':'deferred');assert.equal(result.restored,false);assert.equal(result.snapshots.length,1);assert.equal(result.snapshots[0].data.pages[0].objects[0].id,'kept');
+ const result=await page.evaluate(async()=>{const db=await new Promise(resolve=>{const r=indexedDB.open('5e-preview-autosave',1);r.onsuccess=()=>resolve(r.result);});const all=name=>new Promise(resolve=>{const r=db.transaction(name).objectStore(name).getAll();r.onsuccess=()=>resolve(r.result);});const snapshots=await all('snapshots'),checkpoints=await all('checkpoints');db.close();return {choice:window.bootRecovery,restored:window.bootState.get().objects.some(o=>o.id==='kept'),snapshots,checkpoints};});record(`autosave-${action}`,result);assert.equal(result.choice,action==='fresh'?'fresh':'deferred');assert.equal(result.restored,false);
+ // 12-02 F163: 「나중에」(Esc·바깥 누름)는 마지막 자동 저장을 복구 기록(checkpoints)으로 옮겨 새 작업에 밀려 사라지지 않게 한다. 「새로 시작」은 그대로 둔다.
+ const kept=action==='fresh'?result.snapshots:result.checkpoints;assert.equal(kept.length,1);assert.equal(kept[0].data.pages[0].objects[0].id,'kept');
+ if(action!=='fresh'){assert.equal(result.snapshots.length,0);assert.equal(result.checkpoints[0].reason,'deferred');}
 });
 
 test('dismissing checkpoint chooser defers recovery',async t=>{

@@ -2378,6 +2378,8 @@ function confirmLeave(target, options) {
 // 화면이 멈췄을 때만 맥 기본 창(confirmLeave)으로 묻는다. 닫기로 정하면 화면의 beforeunload 막음은 will-prevent-unload에서 넘긴다.
 let appQuitting = false;
 app.on('before-quit', () => { appQuitting = true; });
+// 12-02 F190·F191: 「계속 편집」으로 종료가 취소되면 「다시 시작해 업데이트」도 취소한다(설치기·도우미는 will-quit에서만 뜬다).
+function quitCancelled() { appQuitting = false; try { appUpdaterInstance?.quitCancelled?.(); } catch {} }
 function guardWindowClose(target, nativeOptions) {
   const state = { approved: false, asking: false };
   const finish = quitting => {
@@ -2406,13 +2408,13 @@ function guardWindowClose(target, nativeOptions) {
       if (answer === 'close') return finish(quitting);
       if (answer === 'native') {
         // 화면이 멈췄거나 확인 창을 띄울 수 없을 때만 맥 기본 창으로 묻는다.
-        if (confirmLeave(target, nativeOptions) !== 1) { appQuitting = false; return; }
+        if (confirmLeave(target, nativeOptions) !== 1) { quitCancelled(); return; }
         state.approved = true;
         if (!target.isDestroyed()) target.destroy();
         if (quitting) setImmediate(() => app.quit());
         return;
       }
-      appQuitting = false;
+      quitCancelled();
     });
   });
   return state;
