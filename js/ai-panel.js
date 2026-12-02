@@ -27,6 +27,7 @@ import { isHistoricalPngLocalResult, requiresRawImageOutput, canChooseLocalOutpu
 import { initAISettingsPanel, sourceImageKind } from "./ai-settings-panel.js?v=1.7.0-four-session-integration";
 import { detectImageSourceKind, SOURCE_DETECT_MAX_SIDE } from "./ai-source-detect.js?v=1.7.0-four-session-integration";
 import { createModalSurfaceMotion } from './modal-surface-motion.js?v=1.7.0-four-session-integration';
+import { initAiViewKeys } from './ai-view-keys.js?v=1.7.0-four-session-integration';
 import { showAlert, showConfirm, showPrompt } from './ui-dialogs.js?v=1.7.0-four-session-integration';
 import { mountAiErrorLog, safeAiErrorText } from './ai-error-log.js?v=1.7.0-four-session-integration';
 import { mountRevisionComparison } from './ai-comparison.js?v=1.7.0-four-session-integration';
@@ -5582,6 +5583,7 @@ ${chatText}` : ''}`;
     desktop?.setAiTaskShortcutActive?.(false);
   };
 
+  initAiViewKeys();// 1.7.3: 그림 칸 Tab = 원본→수정본→비교, ⌥1·⌥2·⌥3 (입력 칸·단추 초점이면 아래 초점 옮기기 그대로)
   const panelFocusables = () => [...panel.querySelectorAll('button, [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])')]
     .filter((element) => {
       const closedDetails = element.closest('details:not([open])');

@@ -744,7 +744,7 @@ initDataPlot();
       centerBtn.classList.toggle("is-active", mode !== "free");
       centerBtn.setAttribute("aria-pressed", String(mode !== "free"));
       centerBtn.setAttribute("aria-label", labels[mode]);
-      centerBtn.title = `${labels[mode]} (Ctrl+Space)`;
+      centerBtn.title = labels[mode];
       for (const option of options) {
         option.setAttribute("aria-checked", String(option.dataset.canvasLockMode === mode));
       }
@@ -766,13 +766,7 @@ initDataPlot();
     document.addEventListener("pointerdown", (event) => {
       if (!menu.hidden && !control.contains(event.target)) closeMenu();
     });
-    document.addEventListener("keydown", (e) => {
-      if (e.code !== "Space" || !(e.ctrlKey || e.metaKey)) return;
-      const t = e.target;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-      e.preventDefault();
-      centerBtn.click();
-    }, true);
+    // 1.7.3 시안 28: ⌘Space(가운데 고정) 키는 뺐다 — 맥은 Spotlight가 먼저 가져간다. Space 짧게 누르기·단추·⌘K로.
     // 기본은 「기준 좌표 고정」(도화지가 화면 가운데에 고정) — 10-13에 「자유 이동」으로 바뀌었던 것을 11-04 사용자 요청으로 되돌림.
     applyCanvasLock("coordinate");
     // 설치형 시작 창이 끝나 창이 커지면 가운데 기준을 새 창 크기로 다시 잡는다.

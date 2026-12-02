@@ -51,10 +51,11 @@ export function initPanelHeads() {
   new MutationObserver(place).observe(app, { attributes: true, attributeFilter: ['data-left-collapsed', 'data-right-collapsed', 'data-panel-layout'] });
   narrow.addEventListener?.('change', place);
   window.addEventListener('5e:view-mode-change', () => requestAnimationFrame(place));
-  // ⇧⌘\(윈도우 Ctrl+Shift+\): 두 패널을 한꺼번에 줄이거나 펼침 — 하나라도 펼쳐져 있으면 둘 다 줄임.
+  // ⌘\(윈도우 Ctrl+\): 두 패널을 한꺼번에 줄이거나 펼침 — 하나라도 펼쳐져 있으면 둘 다 줄임.
+  // 1.7.3 시안 28: ⇧⌘\(사파리 탭 모아보기와 겹침)에서 ⌘\로 — 옛 ⇧⌘\도 1.8까지 받는다.
   document.addEventListener('keydown', event => {
     const mod = /Mac|iPhone|iPad/.test(navigator.platform || '') ? event.metaKey : event.ctrlKey;
-    if (!mod || !event.shiftKey || event.altKey || event.code !== 'Backslash') return;
+    if (!mod || event.altKey || event.code !== 'Backslash') return;
     if (!app.classList.contains('pf-on')) return;
     event.preventDefault();
     const open = ['left', 'right'].filter(side => app.dataset[`${side}Collapsed`] !== 'true');

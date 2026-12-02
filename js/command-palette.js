@@ -20,6 +20,9 @@ import { TEMPLATES, activateTemplate, buildSymbolIcon, sizeIconViewBoxes } from 
 import { listPersonalItems, insertPersonalItem } from "./personal-objects.js?v=1.7.0-four-session-integration";
 import { state } from "./state.js?v=1.7.0-four-session-integration";
 import { trimSelectedBoxMargins } from "./erase-tool.js?v=1.7.0-four-session-integration";
+import { bestRank } from "./korean-search.js?v=1.7.0-four-session-integration";
+import { collectDomCommands, fixedCommands, keyTextOf, recentUsed, recentQueries, rememberUse } from "./command-index.js?v=1.7.0-four-session-integration";
+import { formatKey } from "./shortcut-catalog.js?v=1.7.0-four-session-integration";
 
 const CATEGORY_ORDER = ["공통", "광학", "회로", "역학"];
 
@@ -67,67 +70,63 @@ function runIfSelectionOk(check, failMsg, key, opts) {
 }
 
 /* ===== COMMAND REGISTRY =====
- * run은 기존 기능을 "연결만" 한다. shortcutLabel은 항목 옆에 회색 배지로 표기된다. */
+ * run은 기존 기능을 "연결만" 한다. 키(keys, shortcut-catalog 꼴)와 묶음(category)은 항목 옆에 「⌘D · 편집」처럼 보인다.
+ * 1.7.3(시안 17): 이 표 + command-index.js(고정 표·지금 화면의 모든 단추·메뉴·설정 칸)를 함께 찾는다. */
 const COMMANDS = [
-  { id: "undo",        label: "실행취소",          keywords: ["undo", "되돌리기", "취소"],        shortcutLabel: "Ctrl+Z",       run: () => clickById("undo-btn") },
-  { id: "redo",        label: "다시실행",          keywords: ["redo", "재실행"],                  shortcutLabel: "Ctrl+Shift+Z", run: () => clickById("redo-btn") },
-  { id: "group",       label: "그룹 묶기",         keywords: ["group", "묶기", "그룹화"],          shortcutLabel: "G",            run: () => runIfSelectionOk(
+  { id: "group",       label: "묶기",              category: "편집", keywords: ["group", "그룹 묶기", "그룹화"],   keys: ["G", "Mod+G"],        run: () => runIfSelectionOk(
     (s) => s.activeTool === "V" && (s.selectedIds || []).length >= 2,
-    "선택 도구(V)에서 오브젝트 2개 이상을 선택해야 그룹을 묶을 수 있어요.", "g") },
-  { id: "ungroup",     label: "그룹 해제",         keywords: ["ungroup", "해제", "그룹풀기"],      shortcutLabel: "Shift+G",      run: () => runIfSelectionOk(
+    "선택 도구(V)에서 오브젝트 2개 이상을 선택해야 묶을 수 있어요.", "g") },
+  { id: "ungroup",     label: "묶음 풀기",         category: "편집", keywords: ["ungroup", "그룹 해제", "그룹풀기"], keys: ["Shift+G", "Mod+Shift+G"], run: () => runIfSelectionOk(
     (s) => s.activeTool === "V" && (s.selectedIds || []).length >= 1,
-    "선택 도구(V)에서 그룹을 선택해야 해제할 수 있어요.", "g", { shift: true }) },
-  { id: "lockToggle",  label: "잠금 토글",         keywords: ["lock", "잠금", "고정", "unlock"],   shortcutLabel: "K",            run: () => runIfSelectionOk(
+    "선택 도구(V)에서 묶음을 선택해야 풀 수 있어요.", "g", { shift: true }) },
+  { id: "lockToggle",  label: "잠금 켜기·끄기",    category: "편집", keywords: ["lock", "잠금 토글", "고정", "unlock"], keys: "K", run: () => runIfSelectionOk(
     (s) => s.activeTool === "V" && (s.selectedIds || []).length >= 1,
-    "선택 도구(V)에서 오브젝트를 선택해야 잠금을 토글할 수 있어요.", "k") },
-  { id: "projectSave", label: "프로젝트 저장",     keywords: ["save", "저장", "project"],          shortcutLabel: "Ctrl+S",       run: () => clickById("project-save") },
-  { id: "projectOpen", label: "프로젝트 불러오기", keywords: ["open", "load", "불러오기", "열기"], shortcutLabel: "Ctrl+O",       run: () => clickById("project-open") },
-  { id: "imageImport", label: "이미지 가져오기",   keywords: ["image", "import", "가져오기", "삽입"], shortcutLabel: "",           run: () => clickById("image-import") },
-  { id: "imageExport", label: "이미지로 내보내기", keywords: ["export", "내보내기", "png", "svg"], shortcutLabel: "",             run: () => clickById("image-export") },
-  { id: "gridToggle",  label: "격자 토글",         keywords: ["grid", "격자", "모눈"],             shortcutLabel: "",             run: () => clickById("grid-btn") },
-  { id: "openDefaults",label: "기본값 설정 열기",  keywords: ["defaults", "기본값", "설정"],        shortcutLabel: "",             run: () => clickById("open-defaults") },
-  { id: "settingsExport", label: "설정 저장하기",  keywords: ["settings", "설정", "export", "저장"], shortcutLabel: "",            run: () => clickById("settings-export") },
-  { id: "settingsImport", label: "설정 불러오기",  keywords: ["settings", "설정", "import", "불러오기"], shortcutLabel: "",        run: () => clickById("settings-import") },
-  { id: "objectSearch", label: "오브젝트 검색 열기", keywords: ["object", "오브젝트", "검색", "찾기"], shortcutLabel: "Ctrl+F",     run: () => clickById("object-search-trigger") },
-  { id: "examSearch",  label: "라이브러리 열기", keywords: ["exam", "기출", "문항", "검색", "라이브러리"], shortcutLabel: "", run: () => clickById("exam-library-open") },
-  { id: "bulkEdit",    label: "전체 통일 수정 열기", keywords: ["bulk", "통일", "일괄", "전체수정"], shortcutLabel: "",            run: () => clickById("bulk-edit-open") },
+    "선택 도구(V)에서 오브젝트를 선택해야 잠금을 바꿀 수 있어요.", "k") },
+  { id: "projectSave", label: "프로젝트 저장",     category: "파일", keywords: ["save", "저장", "project"],          keys: "Mod+S",       run: () => clickById("project-save") },
+  { id: "projectOpen", label: "프로젝트 불러오기", category: "파일", keywords: ["open", "load", "불러오기", "열기"], keys: "Mod+O",       run: () => clickById("project-open") },
+  { id: "imageImport", label: "이미지 가져오기",   category: "파일", keywords: ["image", "import", "가져오기", "삽입", "이미지 불러오기"], keys: "", run: () => clickById("image-import") },
+  { id: "imageExport", label: "이미지로 내보내기", category: "파일", keywords: ["export", "내보내기", "png", "svg"], keys: "Alt+P",       run: () => clickById("image-export") },
+  { id: "objectSearch", label: "그림 찾기(오브젝트 검색)", category: "창 열기", keywords: ["object", "오브젝트", "검색", "찾기"], keys: "Mod+F", run: () => clickById("object-search-trigger") },
+  { id: "examSearch",  label: "라이브러리 열기", category: "창 열기", keywords: ["exam", "기출", "문항", "검색", "라이브러리"], keys: "Alt+L", run: () => clickById("exam-library-open") },
+  { id: "bulkEdit",    label: "전체 통일 수정 열기", category: "창 열기", keywords: ["bulk", "통일", "일괄", "전체수정"], keys: "Alt+U",       run: () => clickById("bulk-edit-open") },
   // 10-22: 아래 막대 「도식 만들기」 대신 — AI 없는 흐름도·측정값 그래프는 명령 팔레트에서만 연다.
-  { id: "flowchart",   label: "흐름도 만들기",     keywords: ["flow", "흐름도", "순서도", "과정", "도식"], shortcutLabel: "",         run: () => window.dispatchEvent(new CustomEvent("5e:figure-studio-open", { detail: { mode: "flow" } })) },
-  { id: "dataPlot",    label: "데이터 그래프 만들기", keywords: ["plot", "데이터", "측정", "그래프", "표", "csv", "엑셀"], shortcutLabel: "", run: () => window.dispatchEvent(new CustomEvent("5e:figure-studio-open", { detail: { mode: "plot" } })) },
-  { id: "imageObjectify", label: "이미지 객체화",  keywords: ["objectify", "객체화", "벡터", "이미지"], shortcutLabel: "",         run: () => clickById("image-objectify-open") },
+  { id: "flowchart",   label: "흐름도 만들기",     category: "기능", keywords: ["flow", "흐름도", "순서도", "과정", "도식"], keys: "",         run: () => window.dispatchEvent(new CustomEvent("5e:figure-studio-open", { detail: { mode: "flow" } })) },
+  { id: "dataPlot",    label: "데이터 그래프 만들기", category: "기능", keywords: ["plot", "데이터", "측정", "그래프", "표", "csv", "엑셀"], keys: "", run: () => window.dispatchEvent(new CustomEvent("5e:figure-studio-open", { detail: { mode: "plot" } })) },
+  { id: "imageObjectify", label: "이미지 객체화",  category: "창 열기", keywords: ["objectify", "객체화", "벡터", "이미지"], keys: "Alt+B",   run: () => clickById("image-objectify-open") },
   // 11-07: 「AI 이미지/그래프」를 둘로 — 이미지는 AI 이미지 창, 그래프는 「그래프」 세 갈래(js/graph-entry-menu.js)와 같은 길.
-  { id: "aiImage", label: "AI 이미지", keywords: ["ai", "인공지능", "이미지 변환", "이미지 생성", "변환"], shortcutLabel: "", run: () => clickById("ai-image-install-open") },
-  { id: "graphDirect", label: "그래프 · 직접 만들기", keywords: ["graph", "그래프", "좌표", "함수", "직접", "만들기"], shortcutLabel: "F", run: () => window.dispatchEvent(new CustomEvent("5e:graph-entry", { detail: { kind: "direct" } })) },
-  { id: "graphRestore", label: "그래프 · 사진에서 복원", keywords: ["graph", "그래프", "복원", "사진", "기출", "ai"], shortcutLabel: "", run: () => window.dispatchEvent(new CustomEvent("5e:graph-entry", { detail: { kind: "graph" } })) },
-  { id: "graphCreate", label: "그래프 · AI와 대화로 만들기", keywords: ["graph", "그래프", "생성", "대화", "ai", "인공지능"], shortcutLabel: "", run: () => window.dispatchEvent(new CustomEvent("5e:graph-entry", { detail: { kind: "graph-create" } })) },
+  { id: "aiImage", label: "AI 이미지", category: "창 열기", keywords: ["ai", "인공지능", "이미지 변환", "이미지 생성", "변환"], keys: "Alt+I", run: () => clickById("ai-image-install-open") },
+  { id: "graphDirect", label: "그래프 · 직접 만들기", category: "기능", keywords: ["graph", "그래프", "좌표", "함수", "직접", "만들기"], keys: "F", run: () => window.dispatchEvent(new CustomEvent("5e:graph-entry", { detail: { kind: "direct" } })) },
+  { id: "graphRestore", label: "그래프 · 사진에서 복원", category: "기능", keywords: ["graph", "그래프", "복원", "사진", "기출", "ai"], keys: "", run: () => window.dispatchEvent(new CustomEvent("5e:graph-entry", { detail: { kind: "graph" } })) },
+  { id: "graphCreate", label: "그래프 · AI와 대화로 만들기", category: "기능", keywords: ["graph", "그래프", "생성", "대화", "ai", "인공지능"], keys: "", run: () => window.dispatchEvent(new CustomEvent("5e:graph-entry", { detail: { kind: "graph-create" } })) },
   // 자르기·지우기는 이미 자동으로 좁히지만, 옛 파일·여러 번 손댄 객체를 위한 손 경로.
-  { id: "trimMargins", label: "이미지 여백 정리",  keywords: ["trim", "여백", "정리", "상자", "맞춤", "crop"], shortcutLabel: "",  run: () => {
+  { id: "trimMargins", label: "이미지 여백 정리",  category: "편집", keywords: ["trim", "여백", "정리", "상자", "맞춤", "crop"], keys: "",  run: () => {
     const n = trimSelectedBoxMargins();
     showHint(n > 0 ? `${n}개 객체의 상자를 그림에 맞췄어요.` : "좁힐 여백이 없어요(가위·지우개로 자른 이미지에만 적용됩니다).");
   } },
-  { id: "shortcuts",   label: "단축키 도움말",     keywords: ["shortcut", "단축키", "도움말", "help"], shortcutLabel: "",          run: () => clickById("open-shortcuts") },
 ];
 
 export function initCommandPalette() {
   const iconCache = new Map();
   const overlay = document.createElement("div");
   overlay.className = "modal-overlay";
+  overlay.dataset.commandPalette = "";
   overlay.hidden = true;
   overlay.innerHTML = `
     <section class="modal object-search-modal" role="dialog" aria-modal="true" aria-labelledby="command-palette-title">
-      <h2 class="modal-title" id="command-palette-title">명령 팔레트</h2>
+      <h2 class="modal-title" id="command-palette-title">기능 찾기</h2>
       <input class="modal-input object-search-input" type="text" autocomplete="off"
-             placeholder="명령 또는 오브젝트 검색 (Ctrl+K)" aria-label="명령 또는 오브젝트 검색" aria-controls="command-palette-results">
+             placeholder="기능·설정·오브젝트 이름 또는 초성 (Ctrl+K)" aria-label="기능·설정·오브젝트 찾기" aria-controls="command-palette-results">
       <div class="object-search-results" id="command-palette-results" role="listbox" aria-label="명령/검색 결과"></div>
     </section>`;
   document.body.appendChild(overlay);
 
   const input = overlay.querySelector(".object-search-input");
-  input.placeholder = keyLabel(input.placeholder);
+  input.placeholder = input.placeholder.replace("Ctrl+K", formatKey("Mod+K"));
   const results = overlay.querySelector(".object-search-results");
   let matches = [];
   let highlighted = 0;
   let returnFocus = null;
+  let pool = [];// 열 때마다 새로 모은 명령(지금 화면의 단추·메뉴 포함)
 
   function close() {
     input.blur();
@@ -142,6 +141,8 @@ export function initCommandPalette() {
   function pick(index) {
     const match = matches[index];
     if (!match) return;
+    if (match.kind === "query") { input.value = match.query; renderResults(); input.focus(); return; }
+    rememberUse(match.kind === "command" ? match.cmd.id : `${match.kind}:${match.id}`, input.value);
     close();
     // 모달을 먼저 닫아 포커스를 캔버스로 돌린 뒤 실행한다(그룹/잠금 단축키가 입력창
     // 포커스 가드에 막히지 않도록). run은 항상 기존 기능만 호출한다.
@@ -162,23 +163,72 @@ export function initCommandPalette() {
     if (scroll) rows[highlighted]?.scrollIntoView({ block: "nearest" });
   }
 
+  function commandRow(match, index) {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "object-search-row";
+    row.id = `command-palette-option-${index}`;
+    row.dataset.index = String(index);
+    row.setAttribute("role", "option");
+    const iconBox = document.createElement("span");
+    iconBox.className = "object-search-icon";
+    const glyph = document.createElement("span");
+    glyph.textContent = match.kind === "query" ? "⌕" : (IS_MAC ? "⌘" : "Ctrl");
+    glyph.style.cssText = "font-weight:700;font-size: 13px;opacity:.65;";
+    iconBox.appendChild(glyph);
+    const label = document.createElement("span");
+    label.textContent = match.kind === "query" ? match.query : match.cmd.label;
+    row.append(iconBox, label);
+    if (match.kind === "command") {
+      // 「복제 ⌘D · 편집」: 키는 배지(있을 때만), 묶음은 옆에 흐리게.
+      const key = keyTextOf(match.cmd);
+      if (key) {
+        const badge = document.createElement("span");
+        badge.className = "object-search-badge";
+        badge.dataset.commandKey = key;
+        badge.textContent = key;
+        row.append(badge);
+        row.style.gridTemplateColumns = "28px minmax(0, 1fr) auto auto";
+      }
+      const where = document.createElement("span");
+      where.dataset.commandCategory = "";
+      where.textContent = `· ${match.cmd.category}`;
+      where.style.cssText = "white-space:nowrap;font-size:12px;opacity:.6;";
+      row.append(where);
+    }
+    return row;
+  }
+
+  function heading(text) {
+    const h = document.createElement("div");
+    h.className = "object-search-category";
+    h.setAttribute("role", "presentation");
+    h.textContent = text;
+    results.appendChild(h);
+  }
+
   function renderResults() {
-    const query = input.value.trim().toLocaleLowerCase();
+    const raw = input.value.trim();
+    const query = raw.toLocaleLowerCase();
     const rank = (c) => { const i = CATEGORY_ORDER.indexOf(c); return i === -1 ? 99 : i; };
+    const used = recentUsed();
+    const recency = (cmd) => { const i = used.indexOf(cmd.id); return i === -1 ? Infinity : i; };
 
     matches = [];
-    // (a) 명령: 레지스트리에서 라벨/키워드 매치
-    for (const cmd of COMMANDS) {
-      if (!query || [cmd.label, ...(cmd.keywords || [])]
-        .some((v) => String(v).toLocaleLowerCase().includes(query))) {
-        matches.push({ kind: "command", id: cmd.id, cmd });
-      }
-    }
+    // (a) 명령: 이름·찾기 말·초성으로. 최근 쓴 것이 위로.
+    const hits = pool.map((cmd) => ({ cmd, r: bestRank(cmd.label, [...(cmd.keywords || []), cmd.category], raw) }))
+      .filter((hit) => hit.r >= 0);
+    const recent = hits.filter((hit) => recency(hit.cmd) !== Infinity).sort((x, y) => recency(x.cmd) - recency(y.cmd)).slice(0, raw ? 5 : 8);
+    const rest = hits.filter((hit) => !recent.includes(hit))
+      .sort((x, y) => (raw ? x.r - y.r || x.cmd.label.length - y.cmd.label.length : 0));
+    const queries = raw ? [] : recentQueries().map((q) => ({ kind: "query", query: q, id: `query:${q}` }));
+    matches.push(...queries);
+    matches.push(...recent.map((hit) => ({ kind: "command", id: hit.cmd.id, cmd: hit.cmd, section: "최근" })));
+    matches.push(...rest.map((hit) => ({ kind: "command", id: hit.cmd.id, cmd: hit.cmd, section: "전체" })));
     // (b) 오브젝트: search.js와 동일 데이터 재사용(TEMPLATES → 퍼스널)
     const objMatches = Object.entries(TEMPLATES)
       // def.hidden=true는 좌측 팔레트에서 의도적으로 숨긴 항목(예: graph) — 검색에도 노출하지 않는다.
-      .filter(([, def]) => !def.hidden && [def.label, ...(def.keywords || [])]
-        .some((value) => String(value).toLocaleLowerCase().includes(query)))
+      .filter(([, def]) => !def.hidden && bestRank(def.label, def.keywords || [], raw) >= 0)
       .map(([id, def]) => ({ kind: "template", id, def }));
     // 이름이 검색어와 정확히 같은 오브젝트를 맨 위에(search.js와 같은 규칙)
     const exact = (def) => String(def.label).toLocaleLowerCase() === query;
@@ -186,14 +236,15 @@ export function initCommandPalette() {
     const groupRank = (c) => exactCategories.has(c) ? -1 : rank(c);
     objMatches.sort((a, b) => groupRank(a.def.category) - groupRank(b.def.category) || exact(b.def) - exact(a.def));
     for (const it of listPersonalItems()) {
-      if (![it.name, it.category].some((v) => String(v).toLocaleLowerCase().includes(query))) continue;
+      if (bestRank(it.name, [it.category], raw) < 0) continue;
       objMatches.push({ kind: "personal", id: it.id,
         def: { label: it.name, category: `퍼스널 · ${it.category}`, kind: "atomic" } });
     }
     // 빈 검색어일 땐 오브젝트가 수십 개라 창을 덮으므로 명령만 먼저 보인다.
     if (query) matches.push(...objMatches);
 
-    highlighted = matches.length ? 0 : -1;
+    highlighted = matches.findIndex((m) => m.kind !== "query");
+    if (highlighted < 0) highlighted = matches.length ? 0 : -1;
     results.replaceChildren();
 
     if (!matches.length) {
@@ -204,42 +255,17 @@ export function initCommandPalette() {
       return;
     }
 
-    // ----- 명령 그룹 (항상 맨 위) -----
-    const commandRows = matches.filter((m) => m.kind === "command");
-    if (commandRows.length) {
-      const heading = document.createElement("div");
-      heading.className = "object-search-category";
-      heading.setAttribute("role", "presentation");
-      heading.textContent = "명령";
-      results.appendChild(heading);
-      for (const match of commandRows) {
-        const index = matches.indexOf(match);
-        const row = document.createElement("button");
-        row.type = "button";
-        row.className = "object-search-row";
-        row.id = `command-palette-option-${index}`;
-        row.dataset.index = String(index);
-        row.setAttribute("role", "option");
-
-        const iconBox = document.createElement("span");
-        iconBox.className = "object-search-icon";
-        const glyph = document.createElement("span");
-        glyph.textContent = IS_MAC ? "⌘" : "Ctrl";
-        glyph.style.cssText = "font-weight:700;font-size: 13px;opacity:.65;";
-        iconBox.appendChild(glyph);
-
-        const label = document.createElement("span");
-        label.textContent = match.cmd.label;
-        const badge = document.createElement("span");
-        badge.className = "object-search-badge";
-        badge.textContent = keyLabel(match.cmd.shortcutLabel) || "명령";
-        row.append(iconBox, label, badge);
-        results.appendChild(row);
-      }
+    // ----- 최근 검색어(빈 칸일 때) · 최근 쓴 것 · 전체 -----
+    let section = null;
+    for (const [index, match] of matches.entries()) {
+      if (match.kind !== "query" && match.kind !== "command") continue;
+      const name = match.kind === "query" ? "최근 검색어" : (raw || match.section === "최근" ? match.section : "전체");
+      if (name !== section) { heading(name); section = name; }
+      results.appendChild(commandRow(match, index));
     }
 
     // ----- 오브젝트 그룹 (search.js와 동일한 카테고리 정렬) -----
-    const objRows = matches.filter((m) => m.kind !== "command");
+    const objRows = matches.filter((m) => m.kind === "template" || m.kind === "personal");
     const icons = [];
     // 한 번 만들고 크기를 맞춘 아이콘은 다시 쓴다 — 열 때·글자 칠 때마다 139개를 새로 만들고
     // getBBox로 재면 창이 뜨는 모션 중 한 프레임이 60ms 넘게 멈췄다.
@@ -293,6 +319,14 @@ export function initCommandPalette() {
 
   function open() {
     returnFocus = document.activeElement;
+    // 명령 표 + 고정 표 + 지금 화면의 단추·메뉴(같은 이름은 앞의 것 하나만).
+    const seen = new Set();
+    pool = [...COMMANDS, ...fixedCommands(), ...collectDomCommands()].filter((cmd) => {
+      const key = cmd.label.replace(/\s+/g, "");
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
     overlay.hidden = false;
     input.value = "";
     renderResults();
