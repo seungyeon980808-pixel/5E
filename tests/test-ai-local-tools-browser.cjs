@@ -365,3 +365,29 @@ for (const engine of ['chromium','webkit']) test(`${engine}: 직접 편집 중 �
   assert.deepEqual(await tabs(),['task-1:candidate-1'],'새로 고친 뒤에도 남은 작업의 결과가 그대로다');
   assert.deepEqual(errors,[]);
 });
+
+// 12-02 F175: 저장 안 한 직접 편집 초안이 있는 작업을 지우면, 초안 표시가 남아 창을 닫을 때마다 「저장 안 한 작업」 경고가 떴다.
+for (const engine of ['chromium','webkit']) test(`${engine}: 초안이 있는 작업을 지우면 저장 안 한 편집 표시도 사라진다(F175)`, {timeout:120000}, async t => {
+  const {page,errors}=await fixture(t,engine),panel=page.locator(active);
+  const unsaved=()=>page.evaluate(()=>window.fiveEHasUnsaved());
+  assert.equal(await unsaved(),false);
+  await panel.locator('[data-result-mode="manual"]').click();
+  await page.keyboard.press('e');
+  const box=await page.locator(image).boundingBox(); assert.ok(box);
+  const at=p=>({x:box.x+p.x/512*box.width,y:box.y+p.y/384*box.height});
+  let p=at({x:20,y:100}); await page.mouse.move(p.x,p.y); await page.mouse.down();
+  p=at({x:80,y:200}); await page.mouse.move(p.x,p.y,{steps:4}); await page.mouse.up();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#ai-image-panel').dataset.aiEditDraft==='true');
+  assert.equal(await unsaved(),true,'초안이 있으면 저장 안 한 편집으로 본다');
+  await panel.locator('[data-tab-id="task-1"] .ai-task-tab-select').click(); await selected(page,'candidate-1');
+  await panel.locator('[data-tab-id="task-0"]').click({button:'right'});
+  await page.locator('[role=menu] [role=menuitem]',{hasText:'삭제'}).first().click();
+  await page.locator('dialog[open]').getByRole('button',{name:/삭제/}).last().click();
+  await page.waitForFunction(()=>!document.querySelector('#ai-image-panel [data-tab-id="task-0"]'));
+  assert.equal(await unsaved(),false,'지운 작업의 초안은 저장 안 한 편집으로 남지 않는다');
+  let prompted=false; page.on('dialog',async dialog=>{prompted=dialog.type();await dialog.dismiss();});
+  await page.close({runBeforeUnload:true}); await new Promise(resolve=>setTimeout(resolve,500));
+  assert.equal(prompted,false,'창을 닫을 때 떠나기 경고가 뜨지 않는다');
+  assert.deepEqual(errors,[]);
+});

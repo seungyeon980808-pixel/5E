@@ -9093,6 +9093,7 @@ ${chatText}` : ''}`;
   commentController=createImageCommentController({panel,getImages:()=>[...attachments.filter(isInputReference),...generatedImages],getSelectedId:()=>selectedCandidateId||generatedImages.at(-1)?.id,isBusy:()=>busy,selectedTaskCount,selectedTaskBlocked,isTextCreation:()=>isExamBrief(taskTabs.get(activeTaskTabId)),areaOnlyForSelected:true,changed:()=>{scopedSelectionRevision += 1;captureActiveTaskTab();persistTasks();},viewChanged:()=>{captureActiveTaskTab();persistTasks();},controlsChanged:()=>{if(panel.dataset.aiCreateUi==='true')scheduleCreateSync();}});
   input.addEventListener('input', () => commentController.refreshControls(), { signal: lifecycle.signal });
   localEraseController = createLocalImageEraseController({ panel, getTarget: () => isGraphWorkflow(conversionKind) ? null : selectedOutputItem(),
+    findItem: id => generatedImages.find(item => item.id === id) || [...taskTabs.values()].flatMap(tab => tab.generated || []).find(item => item.id === id) || null,
     isBusy: () => busy || isLocalSavePending(selectedOutputItem()),
     isSaving: () => isLocalSavePending(selectedOutputItem()), resolveSource: item => resolveOutputVariant(item), status: setStatus,
     previewChanged: async item => {
