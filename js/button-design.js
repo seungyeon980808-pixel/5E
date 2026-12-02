@@ -1,3 +1,4 @@
+import { withoutCanvasRecords } from './canvas-mutations.js?v=1.7.0-four-session-integration';
 // Effects belong to workflow entries, never to arbitrary HTML buttons or overlays.
 const CORE_IDS = new Set(['exam-library-open', 'ai-image-install-open', 'graph-tool-open']);
 const WORKFLOW_SURFACES = {
@@ -36,7 +37,10 @@ export function initButtonDesign(doc = document) {
     }
   };
   decorate(doc.body);
-  const observer = new MutationObserver(records => {
+  const observer = new MutationObserver(all => {
+    // 12-02: 캔버스 장면을 다시 그린 기록은 단추와 관계없다 — 노드마다 decorate하지 않는다.
+    const records = withoutCanvasRecords(all);
+    if (!records.length) return;
     for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1) decorate(node);
     syncOpenStates();
   });

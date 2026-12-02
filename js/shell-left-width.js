@@ -1,3 +1,4 @@
+import { isCanvasRecord } from './canvas-mutations.js?v=1.7.0-four-session-integration';
 // 세 앱(그림·출제·한글) 왼쪽 칸 폭 하나 (10-22 시안 shell-layout-1022 B-1).
 // 기본 160px, 칸 오른쪽 경계를 끌어 160~320, 경계를 두 번 누르면 160, 경계에 초점을 두고 ←/→ 8px씩.
 // 폭은 세 앱이 함께 쓰고(localStorage 한 값) 다시 열어도 남는다. 900px 이하 화면은 끈 폭을 쓰지 않고 160(손잡이도 숨김).
@@ -115,7 +116,8 @@ export function installLeftWidth(doc, selectors) {
     // 접기·모드 바꾸기·화면 바꾸기는 class·hidden·data-*로 일어난다 → 그때 손잡이 자리를 다시 본다.
     let queued = false;
     new doc.defaultView.MutationObserver(records => {
-      if (queued || records.every(r => r.target.classList?.contains('shell-left-grip'))) return; queued = true;
+      // 12-02: 캔버스 장면을 다시 그린 기록도 손잡이 자리와 관계없다(매 갱신마다 rAF·getBoundingClientRect를 걸지 않는다).
+      if (queued || records.every(r => r.target.classList?.contains('shell-left-grip') || isCanvasRecord(r))) return; queued = true;
       requestAnimationFrame(() => { queued = false; for (const s of selectors) for (const p of doc.querySelectorAll(s)) attachGrip(doc, entry, p); placeGrips(entry); });
     }).observe(doc.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'data-tool-mode'] });
   }

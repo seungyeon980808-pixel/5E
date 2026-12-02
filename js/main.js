@@ -35,7 +35,7 @@ import { initAiSharing } from './ai-sharing-ui.js?v=1.7.0-four-session-integrati
 // ?v= matches index.html so a version bump reloads every module, not just main.
 import { state } from "./state.js?v=1.7.0-four-session-integration";
 import { render, setSmartGuides } from "./render.js?v=1.7.0-four-session-integration";
-import { initViewport, getZoom, screenToWorld, centerView, setCanvasLockMode, zoomPercent, zoomByStep, fitArtboard, fitDefault, setZoomPercent, fitBounds } from "./viewport.js?v=1.7.0-four-session-integration";
+import { initViewport, primeCanvasBox, getZoom, screenToWorld, centerView, setCanvasLockMode, zoomPercent, zoomByStep, fitArtboard, fitDefault, setZoomPercent, fitBounds } from "./viewport.js?v=1.7.0-four-session-integration";
 import { initZoomReadoutLifecycle } from "./zoom-readout-lifecycle.js?v=1.7.0-four-session-integration";
 import { initTools } from "./tools.js?v=1.7.0-four-session-integration";
 import { initLabApparatusEditing } from "./tools/lab-apparatus.js?v=1.7.0-four-session-integration";
@@ -295,12 +295,25 @@ function applyViewBox(s, change) {
   if (change === 'native-text-input' && s.draftText?.nativeEditor) return;
   const { x, y, w, h } = s.viewBox;
   svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
-  if (zoomReadout) zoomReadout.textContent = `${zoomPercent(state)}%`;
+  // 12-02: 배율 글자는 다음 프레임에 한 번만, 값이 바뀌었을 때만 쓴다. 장면을 갈아 끼운 직후 바로 재면
+  // getBoundingClientRect·getScreenCTM이 갱신마다 레이아웃을 강제했다(끌기 한 걸음 비용의 약 1/3).
+  if (zoomReadout && !zoomReadoutFrame) zoomReadoutFrame = requestAnimationFrame(syncZoomReadout);
+}
+let zoomReadoutFrame = 0;
+function syncZoomReadout() {
+  zoomReadoutFrame = 0;
+  const text = `${zoomPercent(state)}%`;
+  if (zoomReadout.textContent !== text) zoomReadout.textContent = text;
 }
 
 /* ----- subscribe: every state.update() repaints + re-projects viewBox ----- */
 // render runs automatically on data change (data-as-truth, DESIGN 1-1).
-state.subscribe(render);
+// 12-02: 장면을 바꾸기 전에 캔버스 상자를 한 번 재 둔다 — 바로 뒤 viewport 구독자가 장면을 갈아 끼운 뒤
+// 다시 재며 레이아웃을 강제하지 않게(캔버스 상자 크기는 장면 내용·viewBox와 관계없다).
+state.subscribe((s, change) => {
+  if (!(change === 'native-text-input' && s.draftText?.nativeEditor)) primeCanvasBox(svg);
+  render(s, change);
+});
 state.subscribe(applyViewBox);
 
 /* ----- viewport: zoom/pan mutate viewBox through the store ----- */

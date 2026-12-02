@@ -1,3 +1,4 @@
+import { withoutCanvasRecords } from './canvas-mutations.js?v=1.7.0-four-session-integration';
 const providers = new Map();
 export function registerBugReportContext(key, provider) {
   providers.set(key, provider);
@@ -33,6 +34,7 @@ export function initBugReporter() {
     if (graphTitle) mount(graphTitle, 'gm-bug', graphTitle.querySelector('#gm-cancel'));
   };
   mountLibrary();
-  new MutationObserver(mountLibrary).observe(document.body, {childList: true, subtree: true});
+  // 12-02: 캔버스 장면을 다시 그린 기록만 왔으면 라이브러리·그래프 창을 다시 찾지 않는다.
+  new MutationObserver(records => { if (withoutCanvasRecords(records).length) mountLibrary(); }).observe(document.body, {childList: true, subtree: true});
   window.addEventListener('5e:bug-report-open', () => window.open(destination, '_blank', 'noopener,noreferrer'));
 }

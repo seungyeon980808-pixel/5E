@@ -106,16 +106,19 @@ function cycleMode(backward = false) {
 function syncModeTabs() {
   if (!_modeTabs) return;
   const visible = isCropTool() || isDelayedActive();
-  _modeTabs.hidden = !visible;
+  // 12-02: 매 갱신마다 불리므로 값이 다를 때만 쓴다.
+  const setAttr = (node, name, value) => { if (node.getAttribute(name) !== value) node.setAttribute(name, value); };
+  if (_modeTabs.hidden !== !visible) _modeTabs.hidden = !visible;
   const title = _modeTabs.querySelector(".cut-mode-tabs-title");
-  if (title) title.textContent = isDelayedActive() ? "지연 자르기 · 모양 (Tab)" : "자르기 · 모양 (Tab)";
-  _modeTabs.setAttribute("aria-hidden", String(!visible));
+  const titleText = isDelayedActive() ? "지연 자르기 · 모양 (Tab)" : "자르기 · 모양 (Tab)";
+  if (title && title.textContent !== titleText) title.textContent = titleText;
+  setAttr(_modeTabs, "aria-hidden", String(!visible));
   const mode = modeForActiveTool();
   _modeTabs.querySelectorAll("[data-cut-mode]").forEach((b) => {
     const on = b.dataset.cutMode === mode;
     b.classList.toggle("is-active", on);
-    b.setAttribute("aria-selected", String(on));
-    b.tabIndex = visible ? 0 : -1;
+    setAttr(b, "aria-selected", String(on));
+    setAttr(b, "tabindex", visible ? "0" : "-1");
   });
 }
 function ensureModeTabs() {
@@ -300,23 +303,26 @@ function updateDelayedAction() {
   if (!_delayedAction) return;
   if (_modeTabs?.isConnected && _delayedAction.previousElementSibling !== _modeTabs) _modeTabs.after(_delayedAction);
   const has = _pendingCuts.length > 0;
+  // 12-02: 매 갱신마다 불리므로 값이 다를 때만 쓴다(같은 값도 변경 기록을 남겨 body 관찰자들을 깨웠다).
+  const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
   // 남아 있는 자를 선이 있으면 다른 도구에서도 보인다(잊고 남겨 두지 않게).
-  _delayedAction.hidden = !has && !isDelayedActive();
+  const hidden = !has && !isDelayedActive();
+  if (_delayedAction.hidden !== hidden) _delayedAction.hidden = hidden;
   const label = _delayedAction.querySelector(".delayed-cut-confirm-label");
   const btn = _delayedAction.querySelector(".delayed-cut-confirm");
   const status = _delayedAction.querySelector(".delayed-cut-action-status");
   if (!has) {
-    status.textContent = "자를 곳을 상자·직선·곡선으로 여러 개 그려 두고, 확정을 누르면 한꺼번에 잘립니다";
-    label.textContent = "자르기 확정";
-    btn.disabled = true;
+    setText(status, "자를 곳을 상자·직선·곡선으로 여러 개 그려 두고, 확정을 누르면 한꺼번에 잘립니다");
+    setText(label, "자르기 확정");
+    if (!btn.disabled) btn.disabled = true;
     return;
   }
   const valid = _pendingCuts.filter((c) => delayedStatus(delayedPath(c)) === "valid").length;
-  status.textContent = valid === _pendingCuts.length
+  setText(status, valid === _pendingCuts.length
     ? `자를 곳 ${_pendingCuts.length}개`
-    : `자를 곳 ${_pendingCuts.length}개 · ${_pendingCuts.length - valid}개는 지나가는 것이 없어 남습니다`;
-  label.textContent = `자르기 확정 (${valid})`;
-  btn.disabled = valid === 0;
+    : `자를 곳 ${_pendingCuts.length}개 · ${_pendingCuts.length - valid}개는 지나가는 것이 없어 남습니다`);
+  setText(label, `자르기 확정 (${valid})`);
+  if (btn.disabled !== (valid === 0)) btn.disabled = valid === 0;
 }
 function applyDelayedCuts() {
   if (!_pendingCuts.length) return;

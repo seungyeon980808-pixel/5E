@@ -35,6 +35,22 @@ export function screenToWorld(svg, vb, sx, sy) {
   return { x: w.x, y: w.y };
 }
 
+/* ----- 12-02: 갱신 한 번 동안 캔버스 상자 재 두기 ----- */
+// 캔버스(svg#canvas) 상자는 CSS로 정해져 장면 내용·viewBox 속성과 관계없다. 장면을 갈아 끼우기 전에 재 두면
+// (레이아웃이 깨끗해 싸다) 바로 뒤 viewport 구독자가 갈아 끼운 장면 때문에 레이아웃을 강제하지 않는다.
+// 같은 갱신의 viewport 구독자만 한 번 쓰고 버린다. 못 쓰고 남으면 이번 차례가 끝날 때 버린다.
+let primedCanvasBox = null;
+export function primeCanvasBox(svg) {
+  const entry = { svg, rect: svg.getBoundingClientRect() };
+  primedCanvasBox = entry;
+  queueMicrotask(() => { if (primedCanvasBox === entry) primedCanvasBox = null; });
+}
+function takePrimedCanvasBox(svg) {
+  const entry = primedCanvasBox;
+  primedCanvasBox = null;
+  return entry?.svg === svg ? entry.rect : null;
+}
+
 /* ----- public: current zoom factor (will feed handleSize / zoom later) ----- */
 let _svgRef = null;
 let _stateRef = null;
@@ -179,8 +195,7 @@ export function initViewport(svg, state, onChange) {
   // notify caller (main) that viewBox changed → it writes SVG + re-renders
   const commit = () => onChange();
 
-  const readProjection = () => {
-    const rect = svg.getBoundingClientRect();
+  const readProjection = (rect = svg.getBoundingClientRect()) => {
     const vb = state.get().viewBox;
     const scale = Math.min(rect.width / vb.w, rect.height / vb.h);
     return { left: rect.left, top: rect.top, width: rect.width, height: rect.height,
@@ -199,13 +214,15 @@ export function initViewport(svg, state, onChange) {
   const sameBox = (a, b) => a.left === b.left && a.top === b.top
     && a.width === b.width && a.height === b.height;
   state.subscribe((s, change) => {
+    // 12-02: 이번 갱신에서 장면을 바꾸기 전에 재 둔 캔버스 상자(main.js primeCanvasBox)를 쓴다 — 한 번만.
+    const primed = takePrimedCanvasBox(svg);
     if (change === "native-text-input" && s.draftText?.nativeEditor) return;
     const vb = state.get().viewBox;
     if (liteMode() && !retainModeProjection && (Math.abs(vb.x + vb.w / 2) > 1e-8 || Math.abs(vb.y + vb.h / 2) > 1e-8)) {
       centerView(state);
       return;
     }
-    const next = readProjection();
+    const next = readProjection(primed ?? undefined);
     if (sameBox(projection, next)) projection = next;
   });
   let layoutAnimation = null;

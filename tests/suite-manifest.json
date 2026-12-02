@@ -2876,6 +2876,15 @@
       "findingIds": [
         "F050"
       ]
+    },
+    {
+      "path": "tests/test-render-perf-browser.cjs",
+      "findingIds": [
+        "RENDER-PERF-HIDDEN-LENS-MIRROR",
+        "RENDER-PERF-SELECTION-BBOX",
+        "RENDER-PERF-CANVAS-MUTATIONS",
+        "RENDER-PERF-ZOOM-READOUT-LAYOUT"
+      ]
     }
   ],
   "deferred": [
