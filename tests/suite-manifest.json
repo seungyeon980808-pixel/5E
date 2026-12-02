@@ -2869,6 +2869,12 @@
       "findingIds": [
         "F046"
       ]
+    },
+    {
+      "path": "tests/test-clip-store-incremental-browser.cjs",
+      "findingIds": [
+        "F050"
+      ]
     }
   ],
   "deferred": [
