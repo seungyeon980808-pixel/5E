@@ -522,7 +522,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     }
     else { paintedKey = ''; refresh(); }
   }
-  async function change(fn, { growPaper = false } = {}) {
+  async function change(fn, { growPaper = false, group = null } = {}) {
     if (!editable()) return;
     const item = getTarget(), plan = structuredClone(getPlan(item));
     try {
@@ -530,7 +530,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       // Validate before adding an undo entry. 판 늘리기 표시도 같은 실행 취소 한 단계에 들어간다(⌘Z 한 번에 라벨 자리·판 크기가 함께 돌아옴).
       syncPaperGrow(plan,labelEditObjects(plan,frame),frame,growPaper);
       applying = true;
-      await apply(item,plan);
+      await apply(item,plan,{ group });
     } catch (error) { status(error.message,'error'); }
     finally { applying = false; paintedKey = ''; refresh(); }
   }
@@ -547,7 +547,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     }, options);
   }
   // 글씨 크기 [ / ] ±1pt, 자간 Shift+[ / Shift+] ±0.01em(시안 v6 nudgeProperty).
-  function nudge(key,delta) {
+  function nudge(key,delta,group = null) {
     if (!selection.length || !editable()) return;
     if (key === 'spacing' && selectedLabels(getPlan(getTarget())).every(label => label.contentMode === 'formula')) return;
     return changeSelected(label => {
@@ -556,7 +556,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
         const now = Number.isFinite(label.typography.letterSpacing) ? label.typography.letterSpacing : objectOf(label.id)?.letterSpacing || 0;
         label.typography.letterSpacing = Math.min(.5,Math.max(-.1,Math.round((now+delta*.01)*100)/100));
       }
-    });
+    }, { group });
   }
   function align(axis) {
     if (selection.length < 2 || !editable()) return;
@@ -993,12 +993,12 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       take(); if (!event.repeat) void align(key === 'w' ? 'y' : 'x');
     }
     else if (plain && selection.length && ['BracketLeft','BracketRight'].includes(event.code)) {
-      take(); void nudge(event.shiftKey ? 'spacing' : 'size',event.code === 'BracketLeft' ? -1 : 1);
+      take(); void nudge(event.shiftKey ? 'spacing' : 'size',event.code === 'BracketLeft' ? -1 : 1,`nudge:${event.shiftKey ? 'spacing' : 'size'}:${selection.join(',')}`);
     }
     else if (selection.length && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
       take(); const step = event.shiftKey ? 10 : 1;
       void changeSelected(label => moveLabel(label,event.key === 'ArrowLeft' ? -step/image.naturalWidth : event.key === 'ArrowRight' ? step/image.naturalWidth : 0,
-        event.key === 'ArrowUp' ? -step/image.naturalHeight : event.key === 'ArrowDown' ? step/image.naturalHeight : 0), { growPaper:true });
+        event.key === 'ArrowUp' ? -step/image.naturalHeight : event.key === 'ArrowDown' ? step/image.naturalHeight : 0), { growPaper:true, group:`move:${selection.join(',')}` });
     } else if (selection.length && ['Delete','Backspace'].includes(event.key)) { take(); void deleteSelected(); }
     else if (event.key === 'Escape' && panel.contains(t)) { take(); setActive(false); }
   },{capture:true});

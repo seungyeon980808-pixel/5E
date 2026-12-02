@@ -308,7 +308,7 @@ export function createLocalImageEraseController({ panel, getTarget, findItem = n
           const history = historyFor(item, true);
           history.past.push(existing || null);
           if (history.past.length > 30) history.past.shift();
-          history.future = [];
+          history.future = []; history.group = null;
           drafts.set(item.id, { ...existing, baseData: item.data, data, width: result.width, height: result.height, pieces: [],
             operations: [...(existing?.operations || []), operation] });
           if (await showPreview(item)) status('편집 중 · 모두 끝나면 수정 저장을 누르세요.', 'ok');
@@ -358,6 +358,7 @@ export function createLocalImageEraseController({ panel, getTarget, findItem = n
     if (!source?.length || pending || isSaving() || panel.hidden || panel.inert || panel.dataset.aiSharingMode === 'view') return;
     cancel();
     const destination = direction === 'undo' ? history.future : history.past;
+    history.group = null; // 되돌린 뒤 이어 누른 방향키는 새 단계다
     destination.push(getDraft(item) || null);
     // History only changes the local preview draft. The saved candidate and
     // any immutable input snapshot of an ongoing AI request stay untouched.
@@ -432,13 +433,15 @@ export function createLocalImageEraseController({ panel, getTarget, findItem = n
     const source = patch.data || existing?.data || await resolveSource(item);
     if (destroyed || item !== getTarget() || item.data !== data || getDraft(item) !== existing || pending || isBusy()) return false;
     const history = historyFor(item, true);
-    history.past.push(existing || null); if (history.past.length > 30) history.past.shift(); history.future = [];
+    history.past.push(existing || null); if (history.past.length > 30) history.past.shift(); history.future = []; history.group = null;
     drafts.set(item.id, { ...existing, baseData: data, data: source, width: image.naturalWidth, height: image.naturalHeight,
       operations: existing?.operations || [], ...patch });
     if (await showPreview(item) && getDraft(item) && message) status(message, 'ok');
     return true;
   }
-  async function editLabels(item, labelPlan) {
+  // group: 이어 누른 방향키·[ ] 조절처럼 같은 라벨을 짧은 간격으로 거듭 바꾸면 실행 취소 한 단계로 묶는다(F033).
+  // 캔버스가 누르고 있는 동안 한 단계인 것과 같게 — 묶지 않으면 30단계 기록이 방향키로 다 차 앞의 자르기 등을 되돌릴 수 없었다.
+  async function editLabels(item, labelPlan, { group = null } = {}) {
     if (item !== getTarget() || !eligible(item) || pending || isBusy() || panel.dataset.aiSharingMode === 'view') return false;
     cancel();
     const data = item.data, existing = getDraft(item);
@@ -449,8 +452,10 @@ export function createLocalImageEraseController({ panel, getTarget, findItem = n
     // 1.7.3 밤샘 점검: 확대 편집기 「적용」은 닫으면서 같은 글자를 한 번 더 적용한다 — 바뀐 것 없는 라벨 계획은 되돌리기 단계를
     // 만들지 않는다(⌘Z를 한 번 눌러도 아무것도 안 바뀌고 두 번 눌러야 돌아가던 것).
     if (existing?.labelPlan && JSON.stringify(existing.labelPlan) === JSON.stringify(labelPlan)) return true;
-    const history = historyFor(item, true);
-    history.past.push(existing || null); if (history.past.length > 30) history.past.shift(); history.future = [];
+    const history = historyFor(item, true), now = Date.now();
+    const joined = !!group && !!existing && history.past.length > 0 && history.group === group && now - (history.groupAt || 0) < 1000;
+    if (!joined) { history.past.push(existing || null); if (history.past.length > 30) history.past.shift(); }
+    history.future = []; history.group = group; history.groupAt = now;
     drafts.set(item.id, { ...existing, baseData: data, data: source, width: image.naturalWidth, height: image.naturalHeight,
       operations: existing?.operations || [], labelPlan: structuredClone(labelPlan) });
     if (await showPreview(item) && getDraft(item)) status('라벨 편집 중 · 모두 끝나면 수정 저장을 누르세요.', 'ok');
