@@ -185,6 +185,13 @@ function syncPendingCuts(objects = _state.get().objects) {
     .map((o) => known.get(o.id) || { id: `delayed-cut-${++_pendingSeq}`, objectId: o.id });
   if (_delayedEdit && !_pendingCuts.some((c) => c.id === _delayedEdit.id)) _delayedEdit = null;
 }
+// 자를 수 있는 대상: 자르기 · 상자(crop-tool.js croppable)·지우개와 같게 — 텍스트·지연 자르기 선·잠긴 것·
+// 밑그림 잠금 그림·숨긴 레이어는 뺀다.
+function isCutTarget(o, s = _state.get()) {
+  if (!o || o.delayedCut || o.locked || o.imageSelectionLocked) return false;
+  if ((s.layers || []).some((l) => l.id === (o.layerId ?? 1) && l.visible === false)) return false;
+  return isCuttable(o) || isBoxCuttable(o);
+}
 function delayedObject(cut) {
   return _state.get().objects.find((o) => o.id === cut.objectId) || null;
 }
@@ -223,10 +230,9 @@ function boxPieces(o, r) {
 function delayedStatus(path, source = _state.get().objects) {
   const rect = rectOfPath(path);
   for (const o of source) {
-    if (rect && !o.delayedCut && !o.locked && (isCuttable(o) || isBoxCuttable(o))) { if (boxPieces(o, rect)) return "valid"; continue; }
-    // 지연 자르기 가이드 자체는 절단 대상이 아니므로 유효성 판정에서 제외합니다.
-    if (o.delayedCut) continue;
-    if (!isCuttable(o) && !isBoxCuttable(o)) continue;
+    // 지연 자르기 가이드 자체·숨긴 것·잠긴 것은 절단 대상이 아니므로 유효성 판정에서 제외합니다.
+    if (!isCutTarget(o)) continue;
+    if (rect) { if (boxPieces(o, rect)) return "valid"; continue; }
     try { if (cutCrossingPoints(o, path).length === 2) return "valid"; } catch (_) { /* ignore */ }
   }
   return "empty";
@@ -326,7 +332,7 @@ function applyDelayedCuts() {
     let changed = false;
     for (const o of working) {
       const boxy = isBoxCuttable(o);
-      if ((!isCuttable(o) && !boxy) || o.locked) { out.push(o); continue; }
+      if (!isCutTarget(o)) { out.push(o); continue; }
       const pieces = rect ? boxPieces(o, rect) : boxy ? cutBoxObject(o, path) : cutObject(o, "freehand", { path });
       if (!pieces || !pieces.length) { out.push(o); continue; }
       changed = true;
@@ -469,7 +475,7 @@ function renderOverlay(path) {
   // 실제 잘리는 지점: 채운 빨간 점
   const dotR = worldPerPx() * 3.2;
   for (const o of _state.get().objects) {
-    if (!isCuttable(o) && !isBoxCuttable(o)) continue;
+    if (!isCutTarget(o)) continue;   // 실제로 자르는 대상(applyCut의 pool)에만 점을 찍는다
     let crossings = [];
     try { crossings = cutCrossingPoints(o, path); } catch (_) { crossings = []; }
     // cutFreehand(cut-geometry.js)는 교차점이 정확히 2개(관통)일 때만 실제로 자른다.
@@ -653,7 +659,7 @@ function applyCut(path) {
   const results = [];
   const selected = new Set(_state.get().selectedIds || []);
   // 고른 것이 있으면 그것만, 없으면 지나가는 것 전부(텍스트·지연 자르기 선·잠긴 것은 빼고).
-  const pool = objs.filter((o) => !o.delayedCut && !o.locked && (isCuttable(o) || isBoxCuttable(o)));
+  const pool = objs.filter((o) => isCutTarget(o));
   const picked = pool.filter((o) => selected.has(o.id));
   const targets = new Set((picked.length ? picked : pool).map((o) => o.id));
   for (const o of objs) {
