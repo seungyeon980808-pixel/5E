@@ -2939,6 +2939,12 @@
       ]
     },
     {
+      "path": "tests/test-ai-edit-lane-browser.cjs",
+      "findingIds": [
+        "F037"
+      ]
+    },
+    {
       "path": "tests/test-ai-edit-keys-focus-browser.cjs",
       "findingIds": [
         "F031",

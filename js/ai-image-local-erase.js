@@ -4,6 +4,7 @@ import { createImageEraseProcessor } from './ai-image-erase-processor.js?v=1.7.0
 export { eraseImagePolygon, eraseImageRegion } from './ai-image-erase-core.js?v=1.7.0-four-session-integration';
 import { getImageStageGeometry } from './ai-image-comments.js?v=1.7.0-four-session-integration';
 import { flattenPieces } from './ai-image-pieces-core.js?v=1.7.0-four-session-integration';
+import { erasePieces } from './ai-image-erase-pieces.js?v=1.7.0-four-session-integration';
 import { squareBrushSegments } from './image-erase-mask.js?v=1.7.0-four-session-integration';
 import { createPointerMagnifier, rasterMagnifierSample, trackedImageSource, cropMagnifierEnabled, mountCropMagnifierToggle } from './tools/pointer-magnifier.js?v=1.7.0-four-session-integration';
 import { registerUnsavedCheck } from './unsaved-work.js?v=1.7.0-four-session-integration';
@@ -297,19 +298,22 @@ export function createLocalImageEraseController({ panel, getTarget, findItem = n
       const current = () => sequence === revision && valid(g) && !controller.signal.aborted;
       void (async () => {
         const existing = getDraft(item);
-        // 11-26: 떼어 낸 조각이 있으면 바탕에 합친 뒤 지운다(조각도 함께 지워지게).
-        const source = existing?.pieces?.length ? await flattenPieces(existing.data, existing.pieces) : existing?.data || await resolveSource(item);
+        // 1.7.3 F037: 조각을 바탕에 합치지 않는다 — 바탕과 조각에서 문지른 곳만 지운다(조각은 조각으로 남는다).
+        const source = existing?.data || await resolveSource(item);
         if (!current()) return;
-        const result = await processor.erase(source, { mode: g.mode, points: g.points, diameter: g.diameter, tip: g.tip, background: g.background }, { signal: controller.signal });
+        const erase = { mode: g.mode, points: g.points, diameter: g.diameter, tip: g.tip, background: g.background };
+        const result = await processor.erase(source, erase, { signal: controller.signal });
         if (!current()) return;
         if (result && (result.width !== g.img.naturalWidth || result.height !== g.img.naturalHeight)) throw new Error('이미지 크기가 변경되어 지우기를 취소했습니다. 다시 영역을 지정하세요.');
-        if (result) {
-          const { data, ...operation } = result;
+        const cut = existing?.pieces?.length ? await erasePieces(existing.pieces, erase, { signal: controller.signal, doc }) : { pieces: existing?.pieces, changed: 0 };
+        if (!current()) return;
+        if (result || cut.changed) {
+          const { data = source, ...operation } = result || { ...erase, width: g.img.naturalWidth, height: g.img.naturalHeight };
           const history = historyFor(item, true);
           history.past.push(existing || null);
           if (history.past.length > 30) history.past.shift();
           history.future = []; history.group = null;
-          drafts.set(item.id, { ...existing, baseData: item.data, data, width: result.width, height: result.height, pieces: [],
+          drafts.set(item.id, { ...existing, baseData: item.data, data, width: g.img.naturalWidth, height: g.img.naturalHeight, ...(cut.pieces ? { pieces: cut.pieces } : {}),
             operations: [...(existing?.operations || []), operation] });
           if (await showPreview(item)) status('편집 중 · 모두 끝나면 수정 저장을 누르세요.', 'ok');
         } else status('변경할 그림 픽셀이 없습니다. 라벨은 별도로 유지됩니다.', 'ok');
