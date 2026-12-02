@@ -79,3 +79,24 @@ test('F007) AI 자르기 Esc 사다리: 직선 첫 점 취소 → 도구 나가�
   await page.waitForFunction(P => document.querySelector(P)?.dataset.aiCropActive !== 'true', P);
   assert.deepEqual(errors, []);
 });
+
+test('F040) AI 자르기: ⇧Tab은 거꾸로 돌고, Ctrl+↩·⌘↩ 둘 다 확정한다', { timeout: 150000 }, async t => {
+  const { page, errors } = await fixture(t, 1, evidence, { selectedPartial: true, unlabeled: true });
+  await openManual(page);
+  await page.keyboard.press('e');
+  await page.waitForFunction(P => document.querySelector(P)?.dataset.aiCropMode === 'now', P);
+  await pickShape(page, 'line');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await shape(page), 'box', '⇧Tab = 이전 모양');
+  await page.keyboard.press('Tab');
+  assert.equal(await shape(page), 'line', 'Tab = 다음 모양');
+  await page.keyboard.press('ControlOrMeta+e');
+  await page.waitForFunction(P => document.querySelector(P)?.dataset.aiCropMode === 'defer', P);
+  const at = await stage(page);
+  await dragTo(page, at(200, 3), at(200, 381));
+  await until(page, () => marks(page), 1, '자르기 선 하나');
+  await page.keyboard.press('Control+Enter');
+  await until(page, () => marks(page), 0, 'Ctrl+↩로 확정(맥에서도)');
+  assert.ok(await pieces(page) >= 2, '잘렸다');
+  assert.deepEqual(errors, []);
+});

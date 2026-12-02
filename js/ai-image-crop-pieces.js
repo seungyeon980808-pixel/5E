@@ -11,16 +11,16 @@
 //   라벨은 완전히 다른 층이다 — 자르기는 라벨을 옮기거나 자르지 않는다. 자르기마다 수정본(초안) 기록 한 단계라 ⌘Z 한 번으로 돌아온다.
 import { getImageStageGeometry } from './ai-image-comments.js?v=1.7.0-four-session-integration';
 import { cropImageRegion, cropPixelRect, cutOutRegion, eraseRegion, flattenPieces, splitAlongPath } from './ai-image-pieces-core.js?v=1.7.0-four-session-integration';
-import { bboxOf, extendToEdges, isClosedPath, markHandles, markWorldPoints, moveMark, nextCutShape, distanceToMark, rectPoints, resizeMark, rotateMark, rotatePoint, markCenter, CUT_SHAPE_IDS } from './ai-image-cut-geometry.js?v=1.7.0-four-session-integration';
+import { bboxOf, extendToEdges, isClosedPath, markHandles, markWorldPoints, moveMark, nextCutShape, prevCutShape, distanceToMark, rectPoints, resizeMark, rotateMark, rotatePoint, markCenter, CUT_SHAPE_IDS } from './ai-image-cut-geometry.js?v=1.7.0-four-session-integration';
 import { createPiecesLayer } from './ai-image-cut-pieces-layer.js?v=1.7.0-four-session-integration';
 import { createCropRegion, cropMagnifierOn } from './crop-region.js?v=1.7.0-four-session-integration';
+import { IS_MAC } from './platform.js?v=1.7.0-four-session-integration';// 단축키 기준(맥/윈도우 설정)은 platform.js 하나를 따른다(밤샘 F011)
 import { readCutShape, writeCutShape } from './cut-shape-memory.js?v=1.7.0-four-session-integration';
 import { CUT_CONFIRM_ICON, CUT_SHAPES } from './cut-confirm-icon.js?v=1.7.0-four-session-integration';
 import { createPointerMagnifier, rasterMagnifierSample } from './tools/pointer-magnifier.js?v=1.7.0-four-session-integration';
 import { registerEscapeLayer, escapeLadder } from './escape-layers.js?v=1.7.0-four-session-integration';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const IS_MAC = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '');
 const MOD = IS_MAC ? '⌘' : 'Ctrl+';
 const MAG_KEY = '5e.crop.magnifier';// 공통 영역 부품의 확대경 단추와 같은 기억
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
@@ -488,14 +488,14 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
     if (doc.querySelector('dialog[open],.modal-overlay:not([hidden]):not(#ai-image-panel)')) return;
     const mod = IS_MAC ? event.metaKey : event.ctrlKey;
     if (event.key === 'Tab' && !mod && !event.altKey && !event.ctrlKey && !event.metaKey) {
-      event.preventDefault(); event.stopImmediatePropagation(); setShape(nextCutShape(shape())); return;
+      event.preventDefault(); event.stopImmediatePropagation(); setShape(event.shiftKey ? prevCutShape(shape()) : nextCutShape(shape())); return;
     }
     if (gesture?.kind === 'poly' && !mod && !event.altKey) {
       if (event.key === 'Enter') { event.preventDefault(); event.stopImmediatePropagation(); finishPoly(false); return; }
       if (event.key === 'Backspace' || event.key === 'Delete') { event.preventDefault(); event.stopImmediatePropagation(); popPoly(); return; }
     }
     if (mode !== 'defer') return;
-    if (event.key === 'Enter' && mod && !event.altKey) { event.preventDefault(); event.stopImmediatePropagation(); void confirmMarks(); return; }
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.altKey) { event.preventDefault(); event.stopImmediatePropagation(); void confirmMarks(); return; }// 캔버스처럼 ⌘↩·Ctrl+↩ 둘 다 확정(밤샘 F040)
     if ((event.key === 'Delete' || event.key === 'Backspace') && selectedMark && !mod && !event.altKey) {
       event.preventDefault(); event.stopImmediatePropagation();
       const item = getTarget(); recordMarks(item); setMarks(item, marksOf(item).filter(m => m.id !== selectedMark)); selectedMark = null; paint(); syncOptions();

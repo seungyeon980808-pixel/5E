@@ -15,6 +15,7 @@ import { cropUsesBox } from "./cut-tool.js?v=1.7.0-four-session-integration";
 import { copyVisibleRegion } from "./quick-capture.js?v=1.7.0-four-session-integration";
 import { worldToScreen } from "./viewport.js?v=1.7.0-four-session-integration";
 import { simplifyRDP } from "./geometry.js?v=1.7.0-four-session-integration";
+import { inheritGroup, syncGroupsAfterCut } from "./cut-groups.js?v=1.7.0-four-session-integration";
 import { escapeLadder } from "./escape-layers.js?v=1.7.0-four-session-integration";
 import { hasBlockingModal } from "./platform.js?v=1.7.0-four-session-integration";
 import { createPointerMagnifier, svgMagnifierSample, cropMagnifierEnabled } from "./tools/pointer-magnifier.js?v=1.7.0-four-session-integration";
@@ -167,7 +168,7 @@ function splitTargets(region) {
 // 바꾼 조각들을 원래 자리(순서·레이어)에 넣는다. 그림은 나머지가 원래 id를 이어받는다(라벨 연결 등 유지).
 function placeRest(o, hit, stamp) {
   if (hit.whole) return [];
-  return hit.rests.map((r, i) => ({ ...r, id: hit.keepId && i === 0 ? o.id : `obj_${stamp}_rest${++_pieceSeq}`, layerId: o.layerId, order: o.order }));
+  return hit.rests.map((r, i) => inheritGroup({ ...r, id: hit.keepId && i === 0 ? o.id : `obj_${stamp}_rest${++_pieceSeq}`, layerId: o.layerId, order: o.order }, o));
 }
 let _pieceSeq = 0;
 // 주 단추 「잘라내기」: 영역 부분을 떼어 내 같은 자리에 따로 움직이는 조각으로. 원본은 그 부분만 빈 채로 남는다.
@@ -194,6 +195,7 @@ function cutOutRegion(region) {
     s.objects = next;
     s.selectedIds = pieceIds; s.targetedId = null;
     s.activeTool = "V"; s.draft = null;
+    syncGroupsAfterCut(s);
   });
   return true;
 }
@@ -210,6 +212,7 @@ function eraseRegion(region) {
       return hit ? placeRest(o, hit, stamp) : [o];
     });
     s.selectedIds = (s.selectedIds || []).filter((id) => s.objects.some((o) => o.id === id));
+    syncGroupsAfterCut(s);
   });
   return true;
 }

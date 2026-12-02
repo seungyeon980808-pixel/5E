@@ -144,6 +144,51 @@ for (const engine of ['chromium', 'webkit']) {
     });
   });
 
+  test(`F133·F168·F011) 그룹 기록 맞춤, 지연 자르기 선 ⌘Z, 단축키 기준 설정 (${engine})`, { timeout: 180000 }, async () => {
+    await h.withServer(async origin => {
+      const { browser, page, errors, mod } = await open(engine, origin);
+      try {
+        // F133: 그룹 안 그림·도형 위에서 상자 지우기 → 그룹 기록이 실제 조각과 맞는다
+        await page.evaluate(() => localStorage.setItem('5e.cut.shape', 'box'));
+        await page.reload(); await h.ready(page);
+        await seed(page, mod);
+        await run(page, async m => (await import(m)).state.update(s => { s.objects.forEach(o => { o.groupId = 'grp'; }); s.groups = [{ id: 'grp', memberIds: s.objects.map(o => o.id) }]; s.selectedIds = []; }), mod('state.js'));
+        await page.locator('#canvas').focus(); await press(page, 'e');
+        await drag(page, { x: 5, y: 3 }, { x: 20, y: 12 }); await press(page, 'Delete');
+        const g = await run(page, async m => { const s = (await import(m)).state.get(); return { ids: s.objects.map(o => o.id), groups: s.groups, gids: s.objects.map(o => o.groupId || null) }; }, mod('state.js'));
+        for (const grp of g.groups) for (const id of grp.memberIds) assert.ok(g.ids.includes(id), `그룹 기록이 없는 id(${id})를 가리키지 않는다`);
+        const grouped = g.ids.filter((_, i) => g.gids[i] === 'grp');
+        assert.deepEqual([...g.groups.find(x => x.id === 'grp').memberIds].sort(), grouped.sort(), '그룹 기록 = 실제 groupId');
+        assert.ok(g.gids[g.ids.indexOf('img')] === 'grp', '원래 id를 이은 그림은 그룹에 남는다');
+
+        // F168: 지연 자르기 선을 ⌘Z로 되돌리면 자를 목록·빨간 선도 같이 사라진다
+        await seed(page, mod); await page.locator('#canvas').focus();
+        await press(page, 'Escape'); await press(page, 'Escape');
+        await press(page, 'ControlOrMeta+e');
+        await page.locator('#cut-mode-tabs [data-cut-mode=line]').click();
+        await click(page, { x: 5, y: -4 }); await click(page, { x: 5, y: 24 });
+        const redLines = () => page.evaluate(() => [...document.querySelectorAll('#canvas polyline[stroke="#e0313c"], #canvas polyline[stroke="#8c959f"]')].length);
+        assert.equal(await redLines(), 1);
+        await page.locator('#canvas').focus(); await press(page, 'ControlOrMeta+z');
+        assert.equal(await redLines(), 0, '되돌리면 안내선이 사라진다');
+        assert.match(await page.locator('.delayed-cut-action-status').textContent(), /여러 개 그려 두고/, '패널도 빈 상태');
+        assert.equal(await page.locator('.delayed-cut-confirm').isDisabled(), true);
+
+        // F011: 단축키 기준을 윈도우로 바꾸면 막대·확정 단추 설명이 Ctrl 기준
+        await run(page, async m => (await import(m)).state.update(s => { s.activeTool = 'V'; }), mod('state.js'));
+        await page.evaluate(m => import(m).then(x => { x.setShortcutPlatform('windows'); localStorage.setItem('5e.cut.shape', 'box'); }), mod('platform.js'));
+        await seed(page, mod); await page.locator('#canvas').focus(); await press(page, 'e');
+        await page.locator('#cut-mode-tabs [data-cut-mode=box]').click(); await page.locator('#canvas').focus();
+        await drag(page, { x: 5, y: 3 }, { x: 20, y: 12 });
+        const titles = await page.evaluate(() => [...document.querySelectorAll('.crop-region-bar button')].map(b => b.title));
+        assert.ok(titles.some(t => /복사 \(Ctrl\+C\)/.test(t)), `막대 복사 설명이 Ctrl 기준 ${titles}`);
+        assert.ok(!titles.some(t => t.includes('⌘')), '막대에 ⌘가 남지 않는다');
+        await page.evaluate(m => import(m).then(x => x.setShortcutPlatform('auto')), mod('platform.js'));
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    });
+  });
+
   test(`확정 단추: 오므린 가위 + 연한 벽돌 바탕·벽돌 글자·테두리, ⌘ 누를 때만 키 표시, 세 테마 (${engine})`, { timeout: 180000 }, async () => {
     await h.withServer(async origin => {
       const { browser, page, errors, mod } = await open(engine, origin);

@@ -24,6 +24,7 @@ import { getObjectBBox } from "./pick.js?v=1.7.0-four-session-integration";
 import { resolveEndpointSnap } from "./snap.js?v=1.7.0-four-session-integration";
 import { setSnapPreview } from "./render.js?v=1.7.0-four-session-integration";
 
+import { inheritGroup, syncGroupsAfterCut } from "./cut-groups.js?v=1.7.0-four-session-integration";
 import { escapeLadder } from "./escape-layers.js?v=1.7.0-four-session-integration";
 import { readCutShape, writeCutShape, toCanvasShape } from "./cut-shape-memory.js?v=1.7.0-four-session-integration";
 import { snapKey, blocksCanvasShortcut, IS_MAC } from "./platform.js?v=1.7.0-four-session-integration";
@@ -451,7 +452,7 @@ function applyDelayedCuts() {
       changed = true;
       for (const piece of pieces) {
         piece.id = `obj_${stamp}_delayed${++_idc}`;
-        piece.layerId = o.layerId; piece.order = o.order;
+        piece.layerId = o.layerId; piece.order = o.order; inheritGroup(piece, o);
         out.push(piece); addedIds.push(piece.id);
       }
     }
@@ -468,6 +469,7 @@ function applyDelayedCuts() {
     s.objects = working;
     s.selectedIds = addedIds;
     s.targetedId = null;
+    syncGroupsAfterCut(s);
   });
   _delayedEdit = null;
   syncPendingCuts();
@@ -858,7 +860,7 @@ function applyCutOut(poly) {
       if (!pieces) { out.push(o); continue; }
       pieces.forEach((piece, i) => {
         piece.id = `obj_${stamp}_cut${++_idc}`;
-        piece.layerId = o.layerId; piece.order = o.order;
+        piece.layerId = o.layerId; piece.order = o.order; inheritGroup(piece, o);
         out.push(piece);
         if (i >= pieces.insideFrom) inside.push(piece.id);
       });
@@ -868,6 +870,7 @@ function applyCutOut(poly) {
     s.redoStack = [];
     s.selectedIds = inside;
     s.targetedId = null;
+    syncGroupsAfterCut(s);
   });
 }
 
@@ -902,6 +905,7 @@ function applyCut(path) {
         piece.id = `obj_${stamp}_cut${++_idc}`;
         piece.layerId = o.layerId;
         piece.order = o.order;
+        inheritGroup(piece, o);
         out.push(piece);
         addedPieces.push(piece);
       }
@@ -911,6 +915,7 @@ function applyCut(path) {
     s.redoStack = [];
     s.selectedIds = preferredCutSelectionIds(addedPieces);
     s.targetedId = null;
+    syncGroupsAfterCut(s);
   });
 }
 

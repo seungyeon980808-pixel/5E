@@ -14,11 +14,12 @@
 // onAction(id, region) — region = {shape:'rect'|'free', rect:{x,y,w,h}, points?:[{x,y}]}(대상 단위). true를 돌려주면 영역을 지운다.
 // onExit() — 영역이 없을 때 Esc. magnifier(on) — 확대경 켜기·끄기(없으면 단추를 숨김).
 
+import { IS_MAC } from './platform.js?v=1.7.0-four-session-integration';// 단축키 기준(맥/윈도우 설정)은 platform.js 하나를 따른다(밤샘 F011)
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const DIRS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 const MAG_KEY = '5e.crop.magnifier';
 const SHAPE_KEY = '5e.crop.shape';
-const IS_MAC = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '');
 const ICON = {
   cut: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.6 7.6 20 18M8.6 16.4 20 6"/></svg>',
   copy: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
