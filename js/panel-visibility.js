@@ -16,7 +16,8 @@ try {
 } catch { /* 저장소가 막혀 있으면 기본(펼침) */ }
 const saveImagePanels = () => { try { localStorage.setItem(IMAGE_PANEL_STORE, JSON.stringify({ left: preferences.image.left, right: preferences.image.right })); } catch { /* 기억만 못 함 */ } };
 const isMacShortcut = () => /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || '');
-const bothPanelsShortcut = () => (isMacShortcut() ? '⇧⌘\\' : 'Ctrl+Shift+\\');
+// 1.7.3 시안 28: 두 패널은 ⌘\(피그마 「화면 정리」와 같음). 옛 ⇧⌘\도 1.8까지 받는다.
+const bothPanelsShortcut = () => (isMacShortcut() ? '⌘\\' : 'Ctrl+\\');
 const initialized = new WeakSet();
 let serial = 0;
 
@@ -338,10 +339,10 @@ narrow.addEventListener('change', () => {
   refresh();
   for (const layout of layouts) if (layout.kind === 'image') placeImageToggles(layout);
 });
-// ⇧⌘\(윈도우 Ctrl+Shift+\): AI 작업대가 떠 있으면 편집기처럼 두 칸을 함께 접거나 편다 — 하나라도 펼쳐져 있으면 둘 다 접음.
+// ⌘\(윈도우 Ctrl+\, 옛 ⇧⌘\도 1.8까지): AI 작업대가 떠 있으면 편집기처럼 두 칸을 함께 접거나 편다 — 하나라도 펼쳐져 있으면 둘 다 접음.
 // 편집기 쪽 같은 단축키(panel-heads.js)보다 먼저 받아 뒤의 편집기 칸은 건드리지 않는다.
 window.addEventListener('keydown', event => {
-  if (fixedLite() || narrow.matches || event.code !== 'Backslash' || !event.shiftKey || event.altKey) return;
+  if (fixedLite() || narrow.matches || event.code !== 'Backslash' || event.altKey) return;
   if (!(isMacShortcut() ? event.metaKey : event.ctrlKey)) return;
   const layout = [...layouts].find(item => item.kind === 'image' && item.root.isConnected && !item.root.hidden && !item.root.inert);
   if (!layout || document.querySelector('dialog[open]')) return;
