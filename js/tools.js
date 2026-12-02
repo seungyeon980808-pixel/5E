@@ -487,6 +487,8 @@ let spaceHeld = false; // mirror viewport's Space-pan so we never draw while pan
 // Exposed as a getter (setupDrawing owns the keydown/keyup tracker) so the editor
 // never keeps a divergent copy.
 export function isSpaceHeld() { return spaceHeld; }
+// 12-03 Esc 사다리(canvas-escape.js) ①: 도형을 끌어 그리는 중이거나 빈 곳 상자 고르기를 끄는 중인가.
+export function isCanvasGestureActive() { return drawing || !!_marqueeStart; }
 
 let _marqueeStart = null; // world {x,y} of marquee drag start, or null
 let _marqueeEl = null;    // temporary SVG <rect> shown during marquee drag

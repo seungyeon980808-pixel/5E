@@ -36,6 +36,15 @@ async function run(engineName, engine, origin) {
     rows = await options(page);
     for (const want of ['격자 간격 늘리기 · 보기', '격자 간격 줄이기 · 보기', "격자 보이기 ⌘' · 보기"]) if (!rows.some(r => r.endsWith(want))) bad.push(`격자: ${want} 없음 (${rows.slice(0, 6).join(' | ')})`);
     if (engineName === 'chromium') await page.locator('#command-palette-title').locator('..').screenshot({ path: path.join(process.env.SHOT_DIR || require('node:os').tmpdir(), 'command-palette-grid.png') });
+    // 이름과 키 칸이 나뉜다: 「확대⌘+」처럼 이름에 키가 붙어 보이지 않게(대조 검수 12-03)
+    await input(page).fill('확대');
+    const zoomRow = await page.evaluate(() => [...document.querySelectorAll('#command-palette-results .object-search-row')]
+      .map(r => ({ name: r.children[1]?.textContent.trim(), key: r.querySelector('[data-command-key]')?.textContent.trim() || '' }))
+      .find(r => r.name === '확대'));
+    if (!zoomRow || !zoomRow.key) bad.push(`확대: 이름·키 칸이 안 나뉨 (${JSON.stringify(zoomRow)})`);
+    const glued = await page.evaluate(() => [...document.querySelectorAll('#command-palette-results .object-search-row')]
+      .map(r => r.children[1]?.textContent.trim() || '').filter(n => /[⌘⌥⇧⌃]/.test(n)));
+    if (glued.length) bad.push(`이름에 키 기호가 붙음: ${glued.join(', ')}`);
     for (const name of ['화면 색 바꾸기', 'AI 작업 링크 공유', '백업 만들기', '백업에서 복원', '단축키 늘 보이기', '도구 기본값', '기본 글꼴', '도구 패널 접기·펴기', '속성 패널 접기·펴기', '가운데 고정', '맨 위로(맨 앞으로)', '한 겹 위로']) {
       await input(page).fill(name);
       rows = await options(page);

@@ -12,12 +12,16 @@ import { previewStorage } from "../preview-storage.js?v=1.7.0-four-session-integ
 export const MODE_KEY = "5e.inspector.mode";
 export const MODES = ["detail", "icons"];
 
-/* 이름표 → 아이콘(아이콘만 모드). 없으면 이름표 첫 글자. */
+/* 이름표 → 아이콘(아이콘만 모드). 표에 없으면 한 글자(「라·파·진」처럼 뜻이 안 보이는 것) 대신
+ * 작은 점만 두고 이름은 말풍선으로만 보인다(1.7.3 대조 검수 12-03). */
 const LABEL_ICONS = {
   "선 색": "▭", "면 색": "▣", "진하기": "◐", "선 굵기": "≡", "채우기 없음": "⊘", "채우기 종류": "▦",
   "글꼴": "Aa", "크기": "pt", "굵게": "B", "기울임": "I", "흰 테두리": "◌", "세로쓰기": "⇣", "자간": "↔", "장평": "⇔",
-  "위치 고정": "⌖", "오브젝트 잠금": "🔒︎", "화살표 종류": "→", "각도": "∠", "선 종류": "┄",
+  "위치 고정": "⌖", "오브젝트 잠금": "🔒︎", "화살표 종류": "→", "화살표": "→", "각도": "∠", "선 종류": "┄",
+  "라벨": "ⓐ", "라벨 크기": "ⓐ", "파장(mm)": "∿", "진폭(mm)": "↕", "직선부(파장 대비)": "⟶", "회전": "↻", "투명도": "◑",
 };
+export const LABEL_ICON_FALLBACK = "•";
+export function labelIcon(text) { return LABEL_ICONS[text] || LABEL_ICON_FALLBACK; }
 
 const TYPE_NAMES = {
   line: "직선", polyline: "꺾은선", curve: "곡선", rect: "사각형", ellipse: "타원", triangle: "삼각형",
@@ -136,7 +140,7 @@ export function initInspectorMode() {
       const text = (lbl.textContent || "").trim();
       if (!text) continue;
       if (lbl.dataset.iconFor !== text) {
-        lbl.dataset.icon = LABEL_ICONS[text] || text[0];
+        lbl.dataset.icon = labelIcon(text);
         lbl.dataset.iconFor = text;
       }
       const row = lbl.closest(".insp-row, .cp-palette, .cp-bar-row") || lbl;

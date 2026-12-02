@@ -37,7 +37,7 @@ async function scenario(engine, origin) {
       const { state } = await import(stateUrl);
       state.update(s => { s.selectedIds = ids; s.targetedId = null; });
     }, { stateUrl, ids });
-    const arrange = page.locator('#inspector-content [data-insp-arrange]');
+    const arrange = page.locator('#inspector [data-insp-arrange]');
     const rects = [
       { id: 'a', type: 'rect', x: -30, y: -10, w: 10, h: 6 },
       { id: 'b', type: 'rect', x: 0, y: 5, w: 6, h: 4, strokeWidth: 0.4 },
@@ -57,9 +57,24 @@ async function scenario(engine, origin) {
     assert.equal(await arrange.locator('[data-distribute]').count(), 2, '간격 단추 2개');
     assert.equal((await arrange.locator('summary').textContent()).trim(), '정렬');
     assert.equal(await arrange.locator('[data-arrange-spacing]').first().isVisible(), false, '2개면 간격 단추 숨김');
-    const firstVisible = await page.locator('#inspector-content > *').evaluateAll(nodes =>
-      nodes.find(n => n.offsetParent !== null && getComputedStyle(n).display !== 'none')?.matches('[data-insp-arrange]'));
-    assert.equal(firstVisible, true, '정렬 칸이 속성 칸 맨 위');
+    // 정렬 칸은 머리줄 바로 아래(「이미지 관리」보다 위). 이미지가 없으면 「이미지 관리」 칸 자체가 없다(대조 검수 12-03).
+    const firstVisibleIsArrange = () => page.locator('#inspector > *, #inspector-content > *').evaluateAll(nodes =>
+      nodes.filter(n => n.id !== 'inspector-content' && n.id !== 'inspector-empty' && !n.matches('.insp-mode-bar'))
+        .find(n => n.offsetParent !== null && getComputedStyle(n).display !== 'none')?.matches('[data-insp-arrange]'));
+    assert.equal(await firstVisibleIsArrange(), true, '정렬 칸이 속성 칸 맨 위');
+    assert.equal(await page.locator('#inspector .insp-bg-section').isVisible(), false, '이미지가 없으면 「이미지 관리」 칸 숨김');
+    assert.equal(await page.locator('#inspector').getByText('이미지 없음').filter({ visible: true }).count(), 0, '「이미지 없음」 글자 줄도 없음');
+    // 도형만 여러 개 = 선 칸은 선 색·진하기·굵기만(화살표·라벨·파장·진폭·직선부·전선 기호 없음)
+    const lineRows = () => page.locator('#inspector-content .insp-section').filter({ has: page.locator('summary', { hasText: /^선$/ }) })
+      .locator('.insp-body > *').evaluateAll(ns => ns.filter(n => n.offsetParent !== null && getComputedStyle(n).display !== 'none')
+        .map(n => [...n.querySelectorAll('.insp-field-label, .cp-label')].map(l => l.textContent.trim()).join('/')));
+    assert.deepEqual(await lineRows(), ['선 색/진하기', '선 굵기'], '도형 둘: 선 칸은 선 색·진하기·굵기만');
+    // 이미지가 있어도 정렬이 「이미지 관리」 위
+    await seed([...rects, { id: 'im', type: 'image', x: 30, y: 10, w: 10, h: 10, src: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' }], ['a', 'b']);
+    await arrange.waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#inspector .insp-bg-section').isVisible(), true, '이미지가 있으면 「이미지 관리」 보임');
+    assert.equal(await firstVisibleIsArrange(), true, '이미지가 있어도 정렬 칸이 맨 위');
+    await seed(rects, ['a', 'b']);
     await select(['a', 'b', 'c']);
     assert.equal(await arrange.locator('[data-arrange-spacing]').first().isVisible(), true, '3개면 간격 단추 보임');
 
@@ -111,7 +126,12 @@ async function scenario(engine, origin) {
     assert.equal((await arrange.locator('summary').textContent()).trim(), '종이에 맞춤');
     const singleVisible = await arrange.locator('[data-align]').evaluateAll(ns => ns.filter(n => n.offsetParent).map(n => n.dataset.align));
     assert.deepEqual(singleVisible, ['hcenter', 'vcenter'], '하나면 가운데 두 단추만(시안)');
-    assert.equal((await arrange.locator('[data-align="hcenter"] .insp-arrange-text').textContent()), '가로 가운데로');
+    assert.equal((await arrange.locator('[data-align="hcenter"] .insp-arrange-text').textContent()), '가로 가운데');
+    assert.equal(await arrange.locator('[data-align="hcenter"]').getAttribute('title'), '종이 가로 가운데로', '전문은 말풍선');
+    for (const key of ['hcenter', 'vcenter']) {
+      const cut = await arrange.locator('[data-align="' + key + '"] .insp-arrange-text').evaluate(n => n.scrollWidth > n.clientWidth + 0.5);
+      assert.equal(cut, false, '종이에 맞춤 「' + key + '」 글이 잘리지 않음');
+    }
 
     // 묶음은 한 덩어리로 움직인다
     await page.evaluate(async ({ stateUrl }) => {
@@ -212,6 +232,11 @@ async function scenario(engine, origin) {
     assert.equal(await protect.locator('[data-protect-all="lock"]').getAttribute('title'), '모두 잠그기 · K', '말풍선 「이름 · 키」');
     assert.equal(await arrange.locator('[data-align="left"] .insp-arrange-text').isVisible(), false, '정렬 단추도 아이콘만');
     assert.equal(await arrange.locator('summary').isVisible(), false, '칸 제목 숨김');
+    // 아이콘만: 뜻 없는 한 글자 이름표(라·파·진…)가 없다 — 표에 없는 이름표는 작은 점 + 말풍선
+    const oneLetter = await page.locator('#panel-right .insp-field-label').evaluateAll(ns => ns
+      .filter(n => n.offsetParent !== null)
+      .map(n => [n.textContent.trim(), n.dataset.icon]).filter(([t, i]) => t.length > 1 && i === t[0] && /[가-힣]/.test(i)));
+    assert.deepEqual(oneLetter, [], '한 글자 이름표 없음');
     if (shotDir) await panel.screenshot({ path: path.join(shotDir, engine.name() + '-mode-icons.png') });
     await page.reload(); await h.ready(page);
     assert.equal(await page.locator('#panel-right').getAttribute('data-insp-mode'), 'icons', '고른 모드 기억');

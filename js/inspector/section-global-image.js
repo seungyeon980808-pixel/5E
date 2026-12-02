@@ -45,7 +45,8 @@ export function buildGlobalImageSection(ctx) {
 
   function renderGlobalImagePanel(s) {
     const images = (s.objects || []).filter((o) => o.type === "image");
-    bgSection.style.display = "";
+    // 1.7.3 대조 검수(12-03): 이미지가 없으면 「이미지 관리」 칸 자체를 숨긴다(두 모드 모두 — 「이미지 없음」 글자 줄도 안 보임).
+    bgSection.style.display = images.length ? "" : "none";
     if (_bgOpacityDragId) return;
     bgBody.innerHTML = "";
 

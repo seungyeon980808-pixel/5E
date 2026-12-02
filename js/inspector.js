@@ -153,7 +153,6 @@ export function initInspector(state) {
    * groupDiv → groupBtnDiv → sec1 → secText → sec2 → sec3 → sec4, then
    * imageSection inserted before sec3, then secPend; abSection + layerDetails
    * appended to the inspector root and bgSection pinned at its top). ---- */
-  contentEl.appendChild(secArrange); // 정렬(맞춤·간격) — 속성 칸 맨 위
   contentEl.appendChild(groupDiv);
   contentEl.appendChild(groupBtnDiv);
   contentEl.appendChild(sec1);
@@ -182,6 +181,9 @@ export function initInspector(state) {
   if (root) root.appendChild(abSection);
   if (root) root.appendChild(layerDetails);
   if (root) root.insertBefore(bgSection, root.firstChild);
+  // 정렬(맞춤·간격)은 머리줄 바로 아래 — 「이미지 관리」보다 위(1.7.3 대조 검수, 승인 시안 속성칸두모드).
+  if (root) root.insertBefore(secArrange, root.firstChild);
+  else contentEl.prepend(secArrange);
   // 묶기 단추는 여러 개 골랐을 때만 보이므로 「오브젝트 보호」 칸 안(잠그기·풀기 아래)에 둔다(시안 속성칸두모드).
   sec4Body.appendChild(groupBtnDiv);
   const inspectorMode = initInspectorMode();
@@ -219,9 +221,29 @@ export function initInspector(state) {
     centerLineSel.disabled = disabled || locked;
   }
 
+  /* 1.7.3 대조 검수(12-03): 여러 개·묶음을 골랐을 때 선 칸은 선 색·진하기·굵기만.
+   * 하나를 골랐을 때만 정하는 줄(화살표 종류·라벨·파장·진폭·직선부·전선 기호…)이 앞 상태 그대로 따라 나오던 것.
+   * 여기서 숨긴 줄은 다음 populate 첫머리에 되돌려, 하나 고른 갈래가 늘 하던 대로 정하게 둔다. */
+  const sec1Body = sec1.querySelector(".insp-body");
+  const sec1Keep = new Set([strokeCP.el, widthRange.closest(".insp-row")]);
+  function restoreSec1Extras() {
+    for (const el of sec1Body?.querySelectorAll(":scope > [data-multi-hidden]") || []) {
+      el.style.display = el.dataset.multiHidden === "-" ? "" : el.dataset.multiHidden;
+      delete el.dataset.multiHidden;
+    }
+  }
+  function hideSec1Extras() {
+    for (const el of sec1Body?.children || []) {
+      if (sec1Keep.has(el) || "multiHidden" in el.dataset) continue;
+      el.dataset.multiHidden = el.style.display || "-";
+      el.style.display = "none";
+    }
+  }
+
   /* ---- Subscribe: populate controls on every state change ---- */
   function populate(s, change) {
     if (change === "native-text-input" && s.draftText?.nativeEditor) return;
+    restoreSec1Extras();
     renderBgSection(s);
     renderLayerPanel(s);
     const ids = s.selectedIds || [];
@@ -362,6 +384,7 @@ export function initInspector(state) {
       roundRow.style.display = "none";
       radiusRow.style.display = "none";
       angleRow.style.display = "none";
+      hideSec1Extras();
       // A group always uses the box rows (W/H + rotation); never the arc rows,
       // even if the prior single selection was an anglearc.
       whPair.style.display  = "grid";
@@ -441,6 +464,7 @@ export function initInspector(state) {
       roundRow.style.display = "none";
       radiusRow.style.display = "none";
       angleRow.style.display = "none";
+      hideSec1Extras();
       syncMultiFont(selectedObjects);
 
       // 보호: 여러 개면 「모두 잠그기 · 풀기」 단추(시안 속성칸두모드). 위치 고정은 섞이면 반쯤 표시.
