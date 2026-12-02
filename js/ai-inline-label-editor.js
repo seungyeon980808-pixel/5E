@@ -174,26 +174,52 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     refresh();
     void Promise.resolve(displayChanged(getTarget())).finally(() => { if (!destroyed && displayEpoch === epoch) { applying = false; refresh(); } });
   }
-  function paint(plan) {
+  function labelGroup({ id, object, extras }) {
+    const group = doc.createElementNS(NS,'g'); group.dataset.aiLabelId = id;
+    group.dataset.aiCommentDragPreview = ''; group.setAttribute('role','button'); group.setAttribute('tabindex','0');
+    group.setAttribute('aria-label',`라벨 ${object.text}`); group.append(renderObject(object));
+    const b = labelEditBounds(object), pad = frame.h * .005;
+    const hit = doc.createElementNS(NS,'rect'); hit.classList.add('ai-label-edit-hit');
+    for (const [key,value] of Object.entries({x:b.x-pad,y:b.y-pad,width:Math.max(b.w+pad*2,frame.w*.015),height:Math.max(b.h+pad*2,frame.h*.025)})) hit.setAttribute(key,value);
+    hit.setAttribute('vector-effect','non-scaling-stroke'); group.append(hit);
+    // 길이 표시 선은 같은 라벨 묶음에 글자 뒤로 넣는다(선택·끌기는 글자 묶음 하나로).
+    for (const extra of extras) group.prepend(renderObject(extra));
+    return group;
+  }
+  // 12-02(F062·F066): 끌기·그 자리 고치기(incremental)에서는 지난 그리기와 객체가 같은 라벨 묶음은 그대로 두고
+  // 바뀐 묶음만 새로 만들어 바꿔 끼운다. 결과 SVG는 전부 다시 만든 것과 같다.
+  let paintedUnits = null; const magnifierClones = new WeakMap();
+  function paint(plan, { incremental = false, prepared = null } = {}) {
     if (!svg || !frame) return;
-    const fragment = doc.createDocumentFragment();
-    objects = labelEditObjects(plan,frame);
-    const groups = new Map();
+    objects = prepared || labelEditObjects(plan,frame);
+    const units = [], byId = new Map();
     for (const object of objects) {
       const id = object.aiSourceLabelId;
-      // 길이 표시 선은 같은 라벨 묶음에 글자 뒤로 넣는다(선택·끌기는 글자 묶음 하나로).
-      if (object.aiDimensionLine && groups.has(id)) { groups.get(id).prepend(renderObject(object)); continue; }
-      const group = doc.createElementNS(NS,'g'); group.dataset.aiLabelId = id; groups.set(id,group);
-      group.dataset.aiCommentDragPreview = ''; group.setAttribute('role','button'); group.setAttribute('tabindex','0');
-      group.setAttribute('aria-label',`라벨 ${object.text}`); group.append(renderObject(object));
-      const b = labelEditBounds(object), pad = frame.h * .005;
-      const hit = doc.createElementNS(NS,'rect'); hit.classList.add('ai-label-edit-hit');
-      for (const [key,value] of Object.entries({x:b.x-pad,y:b.y-pad,width:Math.max(b.w+pad*2,frame.w*.015),height:Math.max(b.h+pad*2,frame.h*.025)})) hit.setAttribute(key,value);
-      hit.setAttribute('vector-effect','non-scaling-stroke'); group.append(hit);
-      fragment.append(group);
+      if (object.aiDimensionLine && byId.has(id)) { byId.get(id).extras.push(object); continue; }
+      const unit = { id, object, extras:[] }; byId.set(id,unit); units.push(unit);
     }
-    // A selection change updates handles only; it must not rebuild glyphs.
-    svg.replaceChildren(fragment); if (drawPreview) svg.append(drawPreview);
+    let keys = null;
+    try { const size = `${frame.w}:${frame.h}`; keys = units.map(unit => JSON.stringify([size,unit.object,unit.extras])); } catch { keys = null; }
+    const previous = paintedUnits;
+    const reuse = incremental && keys && previous?.svg === svg && previous.units.length === units.length
+      && previous.units.every((old,i) => old.id === units[i].id && old.group.parentNode === svg);
+    const keepDefs = reuse && endpointDragging() && previous.defs?.parentNode === svg ? previous.defs : null;
+    if (reuse) {
+      const kept = new Set(previous.units.map(old => old.group)); if (keepDefs) kept.add(keepDefs);
+      for (const child of [...svg.children]) if (!kept.has(child)) child.remove();
+      units.forEach((unit,i) => {
+        const old = previous.units[i];
+        if (old.key === keys[i]) { unit.group = old.group; return; }
+        unit.group = labelGroup(unit); old.group.replaceWith(unit.group);
+      });
+      if (drawPreview) svg.append(drawPreview);
+    } else {
+      const fragment = doc.createDocumentFragment();
+      for (const unit of units) { unit.group = labelGroup(unit); fragment.append(unit.group); }
+      // A selection change updates handles only; it must not rebuild glyphs.
+      svg.replaceChildren(fragment); if (drawPreview) svg.append(drawPreview);
+    }
+    paintedUnits = keys ? { svg, units:units.map((unit,i) => ({ id:unit.id, key:keys[i], group:unit.group })), defs:null } : null;
     // 1.7.3 판 늘리기: 라벨을 그림 밖으로 끄는 동안 판이 따라 늘어난다(끝나면 그 판으로 저장·복사·삽입).
     const dragging = Boolean(gesture?.moved && gesture.part === 'position');
     if (dragging) syncPaperGrow(plan,objects,frame,true);
@@ -201,12 +227,25 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     if (endpointDragging()) {
       // Reuse the live SVG scene rather than encoding the full image on every
       // pointer move. The sample contains the image and labels, never handles.
-      const defs = doc.createElementNS(NS,'defs'), sample = doc.createElementNS(NS,'g');
-      sample.id = magnifierSceneId;
-      const bitmap = doc.createElementNS(NS,'image'); bitmap.setAttribute('href',image.currentSrc || image.src);
-      bitmap.setAttribute('width',frame.w); bitmap.setAttribute('height',frame.h); sample.append(bitmap);
-      for (const group of [...svg.children]) sample.append(group.firstElementChild.cloneNode(true));
-      defs.append(sample); svg.prepend(defs);
+      // 12-02(F062): 끄는 동안에는 지난 확대경 장면을 두고 바뀐 라벨 묶음의 복제본만 바꾼다(첫 자식 자리 그대로).
+      const cloneOf = group => { let clone = magnifierClones.get(group); if (!clone) magnifierClones.set(group,clone = group.firstElementChild.cloneNode(true)); return clone; };
+      if (keepDefs && svg.firstElementChild === keepDefs) {
+        const sample = keepDefs.firstElementChild, bitmap = sample.firstElementChild;
+        for (const [key,value] of [['href',image.currentSrc || image.src],['width',String(frame.w)],['height',String(frame.h)]]) if (bitmap.getAttribute(key) !== value) bitmap.setAttribute(key,value);
+        const wanted = [...svg.children].filter(child => child !== keepDefs).map(cloneOf), keep = new Set(wanted);
+        for (const child of [...sample.children]) if (child !== bitmap && !keep.has(child)) child.remove();
+        let cursor = bitmap.nextElementSibling;
+        for (const clone of wanted) { if (cursor === clone) cursor = cursor.nextElementSibling; else sample.insertBefore(clone,cursor); }
+      } else {
+        keepDefs?.remove();
+        const defs = doc.createElementNS(NS,'defs'), sample = doc.createElementNS(NS,'g');
+        sample.id = magnifierSceneId;
+        const bitmap = doc.createElementNS(NS,'image'); bitmap.setAttribute('href',image.currentSrc || image.src);
+        bitmap.setAttribute('width',frame.w); bitmap.setAttribute('height',frame.h); sample.append(bitmap);
+        for (const group of [...svg.children]) sample.append(cloneOf(group));
+        defs.append(sample); svg.prepend(defs);
+      }
+      if (paintedUnits) paintedUnits.defs = svg.firstElementChild;
     }
     paintedSelection = ''; paintSelection(plan);
   }
@@ -456,10 +495,11 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       try {
         preserveLabelPresentation(next,objects,frame); changeLabelText(target,input.value || BLANK);
         applyInPlaceKind(target,inPlace,input.value,input.selectionEnd);
-        const grown = labelEditObjects(next,frame).find(object => object.aiSourceLabelId === id);
+        // 12-02(F066): 결과를 버리던 전체 계산을 빼고, 옮길 필요가 없으면 잰 객체를 그대로 그리기에 쓴다.
+        const measured = labelEditObjects(next,frame), grown = measured.find(object => object.aiSourceLabelId === id);
         inPlace.shift = inPlace.left == null || !grown ? 0 : (inPlace.left - labelEditBounds(grown).x) / frame.w;
         if (inPlace.shift) moveLabel(target,inPlace.shift,0);
-        labelEditObjects(next,frame); paint(next); place();
+        paint(next,{incremental:true,prepared:inPlace.shift ? null : measured}); place();
       } catch {}
       if (doc.activeElement !== q('text')) q('text').value = input.value;
     });
@@ -906,7 +946,9 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       selection = [g.id]; g.ids = [g.id]; paintedSelection = ''; paintSelection(g.plan); syncFields(g.plan);
     }
     g.moved = true;
-    const plan = structuredClone(g.plan);
+    // 12-02(F062): 계획 전체를 프레임마다 복제하지 않는다 — 옮기는 라벨만 새로 복제하고 나머지는 시작 때 복제본(g.plan)을 같이 쓴다.
+    const moving = new Set(g.ids.length === 1 ? [g.id] : g.ids);
+    const plan = { ...g.plan, labels:g.plan.labels.map(label => moving.has(label.id) ? structuredClone(label) : label) };
     if (g.ids.length === 1) {
       const label = plan.labels.find(item => item.id === g.id);
       if ((snapKey(event) || event.ctrlKey || event.altKey) && (label.mode === 'leader' || label.dimension && g.part.startsWith('dim:'))) ({dx,dy} = snappedLeaderDelta(label,g.part,dx,dy,frame));
@@ -914,7 +956,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       else moveLeaderHandle(label,g.part,dx,dy);
     } else for (const label of plan.labels) if (g.ids.includes(label.id)) moveLabel(label,dx,dy);
     g.next = plan;
-    if (!paintFrame) paintFrame = win.requestAnimationFrame(() => { paintFrame = 0; if (gesture === g) paint(g.next); });
+    if (!paintFrame) paintFrame = win.requestAnimationFrame(() => { paintFrame = 0; if (gesture === g) paint(g.next,{incremental:true}); });
     if (endpointDragging()) magnifier.move({x:event.clientX,y:event.clientY});
   },{capture:true});
   function finishGesture(event,accept) {

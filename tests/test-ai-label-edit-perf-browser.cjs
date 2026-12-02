@@ -100,6 +100,25 @@ test('F061: 그림만 바뀐 합성은 라벨 층을 다시 재지 않고 처음
   assert.deepEqual(errors, []);
 });
 
+test('F062: 라벨 끌기는 끄는 묶음만 바꾸고, 놓은 뒤 전체 그리기와 같다', { timeout: 180_000 }, async t => {
+  const { page, errors } = await open(t);
+  await enterManual(page);
+  // 그림 안에서 끌기: 프레임마다 새로 붙는 요소는 끄는 라벨 묶음 하나 몫이다.
+  {
+    const b = await labelBox(page, 'L5'); const x = b.x + b.width / 2, y = b.y + b.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down(); await raf2(page);
+    await countAdded(page);
+    for (let i = 1; i <= 20; i++) { await page.mouse.move(x + i * 2, y + i); await raf2(page); }
+    const perFrame = await added(page) / 20, during = await overlayHtml(page);
+    await page.evaluate(() => { window.__keptGroup = document.querySelector('#ai-image-panel .ai-label-edit-overlay [data-ai-label-id="L40"]'); });
+    await page.mouse.up(); await page.waitForTimeout(300); await raf2(page);
+    assert.equal(await page.evaluate(() => window.__keptGroup.isConnected), false, '놓은 뒤에는 전체를 다시 그린다');
+    assert.ok(perFrame < 20, `끄는 프레임마다 라벨 층 전체를 다시 만들지 않는다(프레임당 ${perFrame})`);
+    assert.equal(await overlayHtml(page), during, '끄는 동안 그린 SVG가 놓은 뒤 전체 그리기와 같다');
+  }
+  assert.deepEqual(errors, []);
+});
+
 test('F063: 판이 늘어난 채 끌어도 판 목록을 다시 만들지 않는다', { timeout: 180_000 }, async t => {
   const { page, errors } = await open(t);
   await enterManual(page);
@@ -131,5 +150,23 @@ test('F064: 확대해도 아무도 안 읽는 --ai-pending-width/height를 패�
     return [panel.style.getPropertyValue('--ai-pending-width'), panel.style.getPropertyValue('--ai-pending-height')];
   });
   assert.deepEqual(written, ['', '']);
+  assert.deepEqual(errors, []);
+});
+
+test('F066: 그 자리 고치기는 한 글자마다 라벨 층 전체를 다시 만들지 않는다', { timeout: 120_000 }, async t => {
+  const { page, errors } = await open(t);
+  await enterManual(page);
+  const b = await labelBox(page, 'L13');
+  await page.mouse.dblclick(b.x + b.width / 2, b.y + b.height / 2);
+  await page.waitForSelector('#ai-image-panel .ai-label-inplace');
+  await page.keyboard.press('End');
+  // 첫 글자는 그려진 모습 고정(preserveLabelPresentation)으로 모든 라벨 객체가 바뀌므로 전체를 다시 그린다 — 그 뒤부터 센다.
+  await page.keyboard.type('w'); await raf2(page);
+  await countAdded(page);
+  for (const ch of 'xyz') { await page.keyboard.type(ch); await raf2(page); }
+  const perKey = await added(page) / 3;
+  assert.ok(perKey < 20, `한 글자마다 라벨 층 전체를 다시 만들지 않는다(글자당 ${perKey})`);
+  assert.match(await page.locator('#ai-image-panel .ai-label-edit-overlay [data-ai-label-id="L13"]').textContent(), /wxyz/);
+  await page.keyboard.press('Enter'); await raf2(page);
   assert.deepEqual(errors, []);
 });
