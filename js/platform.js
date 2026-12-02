@@ -78,6 +78,8 @@ function isComposingKey(e) {
 function hasBlockingModal() {
   if (coveringApp()) return true;
   if (document.getElementById('start-screen')) return true; // 시작 창이 떠 있는 동안 그림 단축키 막기
+  // 오브젝트 창(.ow-back)은 modal-overlay 모양을 쓰지 않지만 화면을 덮는 창이다 — 떠 있으면 뒤 그림 단축키(E·Delete·⌘Z…)를 막는다(F072).
+  if ([...document.querySelectorAll('.ow-back:not([hidden])')].some((back) => back.getClientRects().length > 0)) return true;
   const persistentLiteEditor = document.documentElement?.dataset.mode === 'lite'
     && document.documentElement?.dataset.liteResultMode === 'edit';
   return [...document.querySelectorAll('.modal-overlay:not([hidden]):not([inert])')]

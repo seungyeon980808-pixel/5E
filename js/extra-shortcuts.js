@@ -2,7 +2,7 @@
 // 키를 누르면 그 단추를 누른 것과 똑같이 동작한다(단추의 동작을 그대로 쓴다). 표시는 shortcut-table.js와 같은 꼴로
 // 단추 설명(title)에 「이름 (키)」, 메뉴 줄에는 오른쪽 키 글(menu-kbd)로 붙인다.
 // 키 적는 법은 shortcut-table.js와 같다: 'Mod' = 맥 ⌘·윈도우 Ctrl. 문장부호는 자판 자리(code)로 받는다(⌥를 누르면 글자가 바뀌므로).
-import { IS_MAC } from './platform.js?v=1.7.0-four-session-integration';
+import { IS_MAC, hasBlockingModal } from './platform.js?v=1.7.0-four-session-integration';
 import { formatShortcut } from './shortcut-table.js?v=1.7.0-four-session-integration';
 
 export const EXTRA_SHORTCUTS = [
@@ -49,6 +49,8 @@ function blocked(event) {
   if (event.defaultPrevented || event.isComposing || event.repeat || typing(event.target)) return true;
   const shown = sel => { const n = document.querySelector(sel); return !!n && !n.hidden && n.getClientRects().length > 0; };
   if (shown('#ai-image-panel') || shown('#rhwp-exam-workspace') || shown('#exampool-sheet-workspace') || shown('#start-screen')) return true;
+  if (hasBlockingModal()) return true; // 오브젝트 창 등 그림 단축키 공통 판정(platform.js)도 따른다
+
   return [...document.querySelectorAll('.modal-overlay:not([hidden]), .unified-library-overlay:not([hidden]), .cd-overlay:not([hidden])')]
     .some(n => n.getClientRects().length > 0 && !n.classList.contains('quick-capture-overlay'));
 }

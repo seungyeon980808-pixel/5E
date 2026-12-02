@@ -28,7 +28,7 @@ import { insertImageFromSrc } from "./image-paste.js?v=1.7.0-four-session-integr
 import { addPage } from "./pages.js?v=1.7.0-four-session-integration";
 
 import { initProjectStatus, captureProjectStatus, markProjectStatus } from "./project-status.js?v=1.7.0-four-session-integration";
-import { modKey, shortcutKey, isEditingTarget, isComposingKey } from "./platform.js?v=1.7.0-four-session-integration";
+import { modKey, shortcutKey, isEditingTarget, isComposingKey, hasBlockingModal } from "./platform.js?v=1.7.0-four-session-integration";
 import { initProjectLaunch } from './project-launch.js?v=1.7.0-four-session-integration';
 import { extractWindowsProjectSource } from './windows-project-source.mjs?v=1.7.0-four-session-integration';
 
@@ -911,7 +911,8 @@ function initProjectShortcuts(state, fileInput) {
     if (key !== "o" && key !== "s") return;
     const handled = e.defaultPrevented;
     e.preventDefault();
-    if (handled || e.repeat || isComposingKey(e) || document.querySelector(".modal-overlay:not([hidden])")) return;
+    // 오브젝트 창·5E_hwp(조판 창) 등 그림 화면을 덮은 창이 있으면 그림 프로젝트를 열거나 저장하지 않는다(F072·F089).
+    if (handled || e.repeat || isComposingKey(e) || document.querySelector(".modal-overlay:not([hidden])") || hasBlockingModal()) return;
     // Commit the focused editor field before capturing the project snapshot.
     if (isEditingTarget(e.target)) e.target.blur?.();
     if (document.querySelector(".modal-overlay:not([hidden])")) return;

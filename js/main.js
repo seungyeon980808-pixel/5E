@@ -96,7 +96,7 @@ import { initElectrodeSection } from "./inspector/section-electrode.js?v=1.7.0-f
 import { initPeriodicSection } from "./inspector/section-periodic.js?v=1.7.0-four-session-integration";
 import { initAutosave } from "./autosave.js?v=1.7.0-four-session-integration";
 import { initPages, switchPage, resetPageHistory } from "./pages.js?v=1.7.0-four-session-integration";
-import { localizeShortcutLabels, blocksCanvasShortcut, IS_MAC as IS_MAC_ZOOM } from "./platform.js?v=1.7.0-four-session-integration";
+import { localizeShortcutLabels, blocksCanvasShortcut, isEditingTarget, isComposingKey, IS_MAC as IS_MAC_ZOOM } from "./platform.js?v=1.7.0-four-session-integration";
 import { initModalDrag } from "./modal-drag.js?v=1.7.0-four-session-integration";
 import { initSteppers } from "./stepper.js?v=1.7.0-four-session-integration";
 import { initRangeFill } from "./range-fill.js?v=1.7.0-four-session-integration";
@@ -235,6 +235,8 @@ const zoomReadout = document.getElementById("zoom-readout");
   }
   window.addEventListener("keydown", (e) => {
     if (!e.altKey || e.key !== "Enter" || e.repeat) return;
+    // 글 칸 안·한글 조합 중·이미 다른 처리기가 받은 ⌥↩는 전체 화면으로 바꾸지 않는다.
+    if (e.defaultPrevented || isComposingKey(e) || isEditingTarget(e.target)) return;
     e.preventDefault();
     toggleFullscreen();
   });
