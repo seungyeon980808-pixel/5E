@@ -2745,6 +2745,12 @@
       ]
     },
     {
+      "path": "tests/test-merged-tool-icon-browser.cjs",
+      "findingIds": [
+        "MERGED-TOOL-ICON-1201"
+      ]
+    },
+    {
       "path": "tests/test-clipboard-hub-browser.cjs",
       "findingIds": [
         "CLIPBOARD-HUB-1114"
