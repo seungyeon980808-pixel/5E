@@ -2788,6 +2788,21 @@
         "DECISION-11-29-EDIT-UNIFY"
       ],
       "reason": "1.7.3 사용자 11-29: 편집 가능한 클립보드 항목은 5E_hwp·5E_exam에 원본째 들어가고, 고치기는 두 곳에서 같은 길(5E 객체 → 5E 편집기, 보통 그림 → 직접 편집)."
+    },
+    {
+      "path": "tests/test-delayed-cut-sync-browser.cjs",
+      "findingIds": [
+        "DELAYED-CUT-NOT-DOCUMENT",
+        "DELAYED-CUT-PENDING-SYNC",
+        "DELAYED-CUT-HIDDEN-LOCKED",
+        "DELAYED-CUT-KEY-FOCUS"
+      ]
+    },
+    {
+      "path": "tests/test-ai-delayed-cut-undo-browser.cjs",
+      "findingIds": [
+        "AI-DELAYED-CUT-UNDO"
+      ]
     }
   ],
   "deferred": [

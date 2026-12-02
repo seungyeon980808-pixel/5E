@@ -97,6 +97,11 @@ test('serialization retains active edits and inactive pages with guides layers a
   assert.deepEqual(saved.pages[0].artboard, state.artboard);
   assert.equal(saved.pages[1].objects[0].id, 'other');
   assert.equal(saved.activePageId, 'a');
+  // 12-02: 지연 자르기의 자를 선(delayedCut)은 문서 내용이 아니다 — 저장에 넣지 않는다.
+  const withGuide = { ...state, objects: [activeImage, { id: 'guide', type: 'line', delayedCut: true }] };
+  withGuide.pages = [state.pages[0], { ...state.pages[1], objects: [{ id: 'other' }, { id: 'guide2', delayedCut: true }] }];
+  const stripped = JSON.parse(JSON.stringify(context.serialize(withGuide)));
+  assert.deepEqual(stripped.pages.map(p => p.objects.map(o => o.id)), [['image'], ['other']]);
 });
 test('workflow shortcuts preserve browser keys and removed four-key chords stay inactive', () => {
   const code = fs.readFileSync(path.join(root, 'js/settings-shortcuts.js'), 'utf8').replace(/^import .*\n/, '').replaceAll('export ', '');

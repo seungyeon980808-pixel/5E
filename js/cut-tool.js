@@ -23,7 +23,7 @@ import { getObjectBBox } from "./pick.js?v=1.7.0-four-session-integration";
 import { resolveEndpointSnap } from "./snap.js?v=1.7.0-four-session-integration";
 import { setSnapPreview } from "./render.js?v=1.7.0-four-session-integration";
 
-import { snapKey } from "./platform.js?v=1.7.0-four-session-integration";
+import { snapKey, blocksCanvasShortcut } from "./platform.js?v=1.7.0-four-session-integration";
 const SVG_NS = "http://www.w3.org/2000/svg";
 const CUT_CURSOR = "crosshair";
 const MIN_STEP_PX = 2;   // 화면 2px 이상 움직여야 새 자유점 기록
@@ -177,6 +177,21 @@ function drawBBoxes() {
 function scheduleBBoxes() { clearTimeout(_bboxRaf); _bboxRaf = setTimeout(drawBBoxes, 0); }
 
 /* ----- 지연 자르기: 임시 절단선 ----------------------------------------- */
+// 「자를 곳」 목록은 따로 들지 않고 문서의 delayedCut 객체에서 만든다 — 실행 취소·다시 실행·삭제·
+// 페이지 바꾸기·파일 열기 뒤에도 목록과 문서가 어긋나지 않게(유령 「자를 곳 1개」, 안 보이는 고아 선).
+function syncPendingCuts(objects = _state.get().objects) {
+  const known = new Map(_pendingCuts.map((c) => [c.objectId, c]));
+  _pendingCuts = (objects || []).filter((o) => o?.delayedCut === true)
+    .map((o) => known.get(o.id) || { id: `delayed-cut-${++_pendingSeq}`, objectId: o.id });
+  if (_delayedEdit && !_pendingCuts.some((c) => c.id === _delayedEdit.id)) _delayedEdit = null;
+}
+// 자를 수 있는 대상: 자르기 · 상자(crop-tool.js croppable)·지우개와 같게 — 텍스트·지연 자르기 선·잠긴 것·
+// 밑그림 잠금 그림·숨긴 레이어는 뺀다.
+function isCutTarget(o, s = _state.get()) {
+  if (!o || o.delayedCut || o.locked || o.imageSelectionLocked) return false;
+  if ((s.layers || []).some((l) => l.id === (o.layerId ?? 1) && l.visible === false)) return false;
+  return isCuttable(o) || isBoxCuttable(o);
+}
 function delayedObject(cut) {
   return _state.get().objects.find((o) => o.id === cut.objectId) || null;
 }
@@ -215,10 +230,9 @@ function boxPieces(o, r) {
 function delayedStatus(path, source = _state.get().objects) {
   const rect = rectOfPath(path);
   for (const o of source) {
-    if (rect && !o.delayedCut && !o.locked && (isCuttable(o) || isBoxCuttable(o))) { if (boxPieces(o, rect)) return "valid"; continue; }
-    // 지연 자르기 가이드 자체는 절단 대상이 아니므로 유효성 판정에서 제외합니다.
-    if (o.delayedCut) continue;
-    if (!isCuttable(o) && !isBoxCuttable(o)) continue;
+    // 지연 자르기 가이드 자체·숨긴 것·잠긴 것은 절단 대상이 아니므로 유효성 판정에서 제외합니다.
+    if (!isCutTarget(o)) continue;
+    if (rect) { if (boxPieces(o, rect)) return "valid"; continue; }
     try { if (cutCrossingPoints(o, path).length === 2) return "valid"; } catch (_) { /* ignore */ }
   }
   return "empty";
@@ -318,7 +332,7 @@ function applyDelayedCuts() {
     let changed = false;
     for (const o of working) {
       const boxy = isBoxCuttable(o);
-      if ((!isCuttable(o) && !boxy) || o.locked) { out.push(o); continue; }
+      if (!isCutTarget(o)) { out.push(o); continue; }
       const pieces = rect ? boxPieces(o, rect) : boxy ? cutBoxObject(o, path) : cutObject(o, "freehand", { path });
       if (!pieces || !pieces.length) { out.push(o); continue; }
       changed = true;
@@ -342,15 +356,23 @@ function applyDelayedCuts() {
     s.selectedIds = addedIds;
     s.targetedId = null;
   });
-  _pendingCuts = remaining;
   _delayedEdit = null;
+  syncPendingCuts();
   renderDelayedCuts(); updateDelayedAction();
 }
 
+// 「모두 취소」도 다른 편집처럼 실행 취소 한 단계로 남긴다.
 function cancelDelayedCuts() {
-  const ids = new Set(_pendingCuts.map((c) => c.objectId));
-  _state.update((s) => { s.objects = s.objects.filter((o) => !ids.has(o.id)); s.selectedIds = []; });
-  _pendingCuts = []; _delayedEdit = null; _delayedDraft = null;
+  _delayedEdit = null; _delayedDraft = null;
+  if (_state.get().objects.some((o) => o.delayedCut === true)) {
+    _state.update((s) => {
+      s.undoStack.push(jsonClone(s.objects));
+      s.redoStack = [];
+      s.objects = s.objects.filter((o) => o.delayedCut !== true);
+      s.selectedIds = [];
+    });
+  }
+  syncPendingCuts();
   renderDelayedCuts(); updateDelayedAction();
 }
 
@@ -428,7 +450,7 @@ function commitDelayedDraft() {
       : { type: "curve", points: path.map((p) => ({ ...p })), closed: false };
   Object.assign(obj, { id: `obj_${Date.now().toString(36)}_delayed${++_idc}`, rotation: 0, strokeLevel: 0, strokeWidth: 0.35, fillNone: true, dashLength: 0, dashGap: 0, arrowHead: "none", locked: false, positionLocked: false, delayedCut: true, layerId: _state.get().activeLayerId, order: _state.get().objects.length });
   _state.update((s) => { s.undoStack.push(jsonClone(s.objects)); s.redoStack = []; s.objects.push(obj); s.selectedIds = [obj.id]; s.targetedId = null; });
-  _pendingCuts.push({ id: `delayed-cut-${++_pendingSeq}`, objectId: obj.id });
+  syncPendingCuts();
   _delayedDraft = null; renderDelayedCuts(); updateDelayedAction();
 }
 
@@ -453,7 +475,7 @@ function renderOverlay(path) {
   // 실제 잘리는 지점: 채운 빨간 점
   const dotR = worldPerPx() * 3.2;
   for (const o of _state.get().objects) {
-    if (!isCuttable(o) && !isBoxCuttable(o)) continue;
+    if (!isCutTarget(o)) continue;   // 실제로 자르는 대상(applyCut의 pool)에만 점을 찍는다
     let crossings = [];
     try { crossings = cutCrossingPoints(o, path); } catch (_) { crossings = []; }
     // cutFreehand(cut-geometry.js)는 교차점이 정확히 2개(관통)일 때만 실제로 자른다.
@@ -637,7 +659,7 @@ function applyCut(path) {
   const results = [];
   const selected = new Set(_state.get().selectedIds || []);
   // 고른 것이 있으면 그것만, 없으면 지나가는 것 전부(텍스트·지연 자르기 선·잠긴 것은 빼고).
-  const pool = objs.filter((o) => !o.delayedCut && !o.locked && (isCuttable(o) || isBoxCuttable(o)));
+  const pool = objs.filter((o) => isCutTarget(o));
   const picked = pool.filter((o) => selected.has(o.id));
   const targets = new Set((picked.length ? picked : pool).map((o) => o.id));
   for (const o of objs) {
@@ -674,6 +696,12 @@ function applyCut(path) {
   });
 }
 
+const CUT_TAB_FOCUS = ".canvas-wrap, #tool-list, #chooser-cut, #cut-mode-tabs, #delayed-cut-action";
+function tabBelongsToCut(t) {
+  if (!t || t === document.body || t === document.documentElement || t === window || t === document) return true;
+  return !!t.closest?.(CUT_TAB_FOCUS);
+}
+
 export function initCutTool(svg, state) {
   _state = state; _svg = svg;
   ensureDelayedAction();
@@ -684,7 +712,8 @@ export function initCutTool(svg, state) {
     sample: pointer => svgMagnifierSample(svg, pointer),
   });
   state.subscribe(magnifier.refresh);
-  state.subscribe((s) => { syncUI(s.activeTool); renderDelayedCuts(); updateDelayedAction(); syncModeTabs(); });
+  state.subscribe((s) => { syncPendingCuts(s.objects); syncUI(s.activeTool); renderDelayedCuts(); updateDelayedAction(); syncModeTabs(); });
+  syncPendingCuts();
   syncUI(state.get().activeTool);
   svg.addEventListener("mousedown", onDown);
   // 기존 직선(L)·꺾은선(P)과 같은 click-to-click 입력 경로입니다.
@@ -711,8 +740,8 @@ export function initCutTool(svg, state) {
   window.addEventListener("keydown", (e) => {
     if (e.code === "Space") _space = true;
     if ((!isCropTool() && !isDelayedActive()) || e.repeat) return;
-    const t = e.target;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    // 덮은 창·입력 칸·글자 조합 중에는 받지 않는다(창 뒤에서 확정되거나 모양이 바뀌지 않게).
+    if (blocksCanvasShortcut(e)) return;
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && isDelayedActive()) {
       e.preventDefault(); e.stopPropagation();
       if (_delayedDraft) commitDelayedDraft();
@@ -721,6 +750,8 @@ export function initCutTool(svg, state) {
     }
     if (e.key === "Tab") {
       // Tab = 모양 바꾸기(상자 → 직선 → 자유곡선). 자르기의 상자 모양일 때도 여기서 받는다.
+      // 초점이 캔버스·도구 단추·자르기 칸에 있을 때만 — 다른 칸 단추에서는 Tab이 초점을 옮긴다.
+      if (!tabBelongsToCut(e.target)) return;
       e.preventDefault(); e.stopPropagation();
       cycleMode(e.shiftKey);
       return;

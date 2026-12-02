@@ -319,7 +319,8 @@ export function render(state, change) {
     const _isDelayedGuide = obj.delayedCut === true;
     if (_isDelayedGuide) el.setAttribute("opacity", "0");
     const _isActive = _layerId === state.activeLayerId;
-    if (!_isActive) el.setAttribute("opacity", "0.5");
+    // 지연 자르기 가이드는 다른 레이어여도 0 그대로(0.5로 덮으면 검은 선이 비쳐 보인다).
+    if (!_isActive && !_isDelayedGuide) el.setAttribute("opacity", "0.5");
     if (isLockedTracingImage(obj)) el.setAttribute("pointer-events", "none");
     if (!_isActive) el.setAttribute("pointer-events", "none");
     scene.appendChild(el);
