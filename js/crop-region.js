@@ -180,11 +180,19 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
     const mod = IS_MAC ? event.metaKey : event.ctrlKey;
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); if (region) clear(); else onExit(); return; }
     if (event.key === 'Tab' && shapes.length > 1 && !mod && !event.altKey) { event.preventDefault(); event.stopPropagation(); setShape(shapes[(shapes.indexOf(shape) + 1) % shapes.length]); return; }
-    if (!region) return;
+    // 상자가 없을 때 Delete·⌘X는 아무 일도 하지 않는다 — 막지 않으면 편집기가 고른 그림 통째로 지우거나 잘라 낸다(밤샘 F006).
+    if (!region) {
+      if ((!mod && !event.altKey && (event.key === 'Backspace' || event.key === 'Delete')) || (mod && !event.altKey && event.code === 'KeyX')) { event.preventDefault(); event.stopPropagation(); }
+      return;
+    }
     if (event.key === 'Enter') { const primary = actions.find(a => a.primary) || actions[0]; if (primary) { event.preventDefault(); event.stopPropagation(); void run(primary.id); } return; }
     if (mod && !event.altKey && (event.key === 'c' || event.key === 'C' || event.code === 'KeyC')) { const copy = actions.find(a => a.id === 'copy'); if (copy) { event.preventDefault(); event.stopPropagation(); void run('copy'); } return; }
     if (!mod && !event.altKey && (event.key === 'Backspace' || event.key === 'Delete')) { const erase = actions.find(a => a.id === 'erase'); if (erase) { event.preventDefault(); event.stopPropagation(); void run('erase'); } return; }
-    if (mod && !event.altKey && (event.code === 'KeyX')) { const cut = actions.find(a => a.id === 'cut'); if (cut) { event.preventDefault(); event.stopPropagation(); void run('cut'); } return; }
+    if (mod && !event.altKey && (event.code === 'KeyX')) {
+      // ⌘X = 상자 안만 잘라내기(주 단추 「잘라내기」와 같다). 단추 id는 화면마다 'cut'·'cutout'으로 달랐다. 잘라낼 단추가 없는 화면(라이브러리)도 그림 통째로 새지 않게 삼킨다.
+      const cut = actions.find(a => a.id === 'cutout') || actions.find(a => a.id === 'cut');
+      event.preventDefault(); event.stopPropagation(); if (cut) void run(cut.id); return;
+    }
     const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, a = arrows[event.key];
     if (!a) return;
     event.preventDefault(); event.stopPropagation();
