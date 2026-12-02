@@ -2849,7 +2849,8 @@
     {
       "path": "tests/test-cut-cleanup-browser.cjs",
       "findingIds": [
-        "CUT-CLEANUP-NO-SEAM-STROKE"
+        "CUT-CLEANUP-NO-SEAM-STROKE",
+        "CUT-CLEANUP-DELAYED-ENDPOINT"
       ]
     }
   ],

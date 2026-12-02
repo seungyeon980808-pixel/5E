@@ -248,6 +248,92 @@ function delayedHit(p) {
   }
   return best && best.cut;
 }
+// 누른 자리의 지연 자르기 손잡이: 화면에 그려진 선택 손잡이(data-handle)가 먼저, 없으면 끝점·꼭짓점 가까이.
+// 돌려주는 handle: "p0"/"p1"(직선 끝) · "pN"(꺾은선·상자 꼭짓점, 자유곡선은 두 끝만) · "nw"…"w"(테두리 상자).
+function delayedHandleAt(e, p) {
+  const el = e.target?.closest?.("[data-handle]");
+  if (el?.dataset.id) {
+    const cut = _pendingCuts.find((c) => c.objectId === el.dataset.id);
+    if (cut && /^(p\d+|nw|n|ne|e|se|s|sw|w)$/.test(el.dataset.handle)) return { cut, handle: el.dataset.handle };
+  }
+  const tol = DELAYED_HIT_PX * worldPerPx();
+  let best = null;
+  for (const cut of _pendingCuts) {
+    const o = delayedObject(cut);
+    if (!o) continue;
+    const pts = o.type === "line" ? [o.p1, o.p2] : (o.points || []);
+    pts.forEach((q, i) => {
+      if (o.type === "curve" && i !== 0 && i !== pts.length - 1) return;   // 자유곡선은 두 끝만
+      const d = Math.hypot(p.x - q.x, p.y - q.y);
+      if (d <= tol && (!best || d < best.d)) best = { cut, handle: `p${i}`, d };
+    });
+  }
+  return best;
+}
+const BOX_DIRS = new Set(["nw", "n", "ne", "e", "se", "s", "sw", "w"]);
+function bboxOfPts(pts) {
+  const xs = pts.map((q) => q.x), ys = pts.map((q) => q.y);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+// 손잡이를 끄는 동안 움직이지 않는 점(⌃ 각도 맞춤의 기준). 직선·자유곡선은 반대쪽 끝, 꺾은선은 앞 꼭짓점.
+function delayedAnchor(edit) {
+  const h = edit.handle, pts = edit.p1 ? [edit.p1, edit.p2] : edit.points;
+  if (/^p\d+$/.test(h)) {
+    const i = +h.slice(1);
+    if (edit.p1) return pts[i === 0 ? 1 : 0];
+    return pts[i > 0 ? i - 1 : Math.min(1, pts.length - 1)];
+  }
+  return edit.start;
+}
+// 손잡이로 모양 고치기 — 원래 모양(edit)에서 새로 계산한다(끄는 동안 쌓이는 오차 없음).
+function reshapeDelayed(obj, edit, p) {
+  const h = edit.handle;
+  if (obj.type === "line") {
+    // 끝 손잡이 = 그 끝만 옮긴다(반대 끝은 제자리 — 돌리기·늘이기).
+    if (h === "p0") obj.p1 = { x: p.x, y: p.y };
+    else if (h === "p1") obj.p2 = { x: p.x, y: p.y };
+    return;
+  }
+  const orig = edit.points;
+  const rect = obj.closed ? rectOfPath(orig) : null;
+  if (BOX_DIRS.has(h) || (rect && /^p\d+$/.test(h))) {
+    // 테두리 상자 손잡이(또는 상자의 모서리): 반대쪽을 고정하고 늘이거나 줄인다.
+    const b = bboxOfPts(orig);
+    let dir = h;
+    if (!BOX_DIRS.has(h)) {
+      const q = orig[+h.slice(1)];
+      dir = (Math.abs(q.y - b.y) < 1e-9 ? "n" : "s") + (Math.abs(q.x - b.x) < 1e-9 ? "w" : "e");
+    }
+    const ax = dir.includes("w") ? b.x + b.w : dir.includes("e") ? b.x : null;
+    const ay = dir.includes("n") ? b.y + b.h : dir.includes("s") ? b.y : null;
+    const min = worldPerPx() * 4;
+    const sx = ax === null || !(b.w > 0) ? 1 : Math.max(min, dir.includes("e") ? p.x - ax : ax - p.x) / b.w;
+    const sy = ay === null || !(b.h > 0) ? 1 : Math.max(min, dir.includes("s") ? p.y - ay : ay - p.y) / b.h;
+    obj.points = orig.map((q) => ({ x: ax === null ? q.x : ax + (q.x - ax) * sx, y: ay === null ? q.y : ay + (q.y - ay) * sy }));
+    if (rect) { const r = bboxOfPts(obj.points); obj.points = rectanglePath({ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y + r.h }); }
+    return;
+  }
+  if (!/^p\d+$/.test(h)) return;
+  const i = +h.slice(1), n = orig.length;
+  if (obj.type === "curve") {
+    // 자유곡선의 끝 = 반대 끝을 축으로 곡선 전체를 돌리고 늘인다(모양은 그대로).
+    const fixed = orig[i === 0 ? n - 1 : 0], moving = orig[i === 0 ? 0 : n - 1];
+    const vx = moving.x - fixed.x, vy = moving.y - fixed.y, wx = p.x - fixed.x, wy = p.y - fixed.y;
+    const L2 = vx * vx + vy * vy;
+    if (!(L2 > 1e-12)) return;
+    const a = (wx * vx + wy * vy) / L2, bb = (wy * vx - wx * vy) / L2;   // 복소수 w/v = 돌리기·늘이기
+    obj.points = orig.map((q) => { const dx = q.x - fixed.x, dy = q.y - fixed.y; return { x: fixed.x + a * dx - bb * dy, y: fixed.y + bb * dx + a * dy }; });
+    return;
+  }
+  // 꺾은선: 그 꼭짓점만. 닫힌 모양에서 첫 점과 끝 점이 겹쳐 있으면 둘 다.
+  const next = orig.map((q) => ({ ...q }));
+  next[i] = { x: p.x, y: p.y };
+  const dup = n > 2 && Math.hypot(orig[0].x - orig[n - 1].x, orig[0].y - orig[n - 1].y) < 1e-9;
+  if (dup && i === 0) next[n - 1] = { x: p.x, y: p.y };
+  if (dup && i === n - 1) next[0] = { x: p.x, y: p.y };
+  obj.points = next;
+}
 function clearDelayedLayer() {
   if (_delayedLayer) { _delayedLayer.remove(); _delayedLayer = null; }
 }
@@ -531,14 +617,17 @@ function onDown(e) {
   if (e.button !== 0 || _space) return;
   const p = worldPos(e);
   if (isDelayedActive()) {
-    const hit = delayedHit(p);
+    // 손잡이(선택 손잡이·끝점·꼭짓점)를 누르면 그 점만 옮기고, 선 가운데를 누르면 통째로 옮긴다(12-02 사용자 지적).
+    const grab = delayedHandleAt(e, p);
+    const hit = grab?.cut || delayedHit(p);
     if (hit) {
       const hitObj = delayedObject(hit);
       _suppressNextClick = true;
-      _delayedEdit = { id: hit.id, start: p,
+      _delayedEdit = { id: hit.id, start: p, handle: grab?.handle || null,
         p1: hitObj?.p1 ? { ...hitObj.p1 } : null,
         p2: hitObj?.p2 ? { ...hitObj.p2 } : null,
         points: hitObj?.points ? hitObj.points.map((q) => ({ ...q })) : [] };
+      if (_delayedDraft?.kind === "polyline") _delayedDraft = null;
       return;
     }
     if (_delayedMode === "freehand") _delayedDraft = { kind: "freehand", start: p, current: p, free: [p], dragged: false };
@@ -556,7 +645,8 @@ function onMove(e) {
     const cut = _pendingCuts.find((c) => c.id === _delayedEdit.id);
     const obj = cut && delayedObject(cut);
     if (obj) {
-      if (obj.type === "line") { obj.p1 = { x: _delayedEdit.p1.x + dx, y: _delayedEdit.p1.y + dy }; obj.p2 = { x: _delayedEdit.p2.x + dx, y: _delayedEdit.p2.y + dy }; }
+      if (_delayedEdit.handle) reshapeDelayed(obj, _delayedEdit, e.ctrlKey && /^p\d+$/.test(_delayedEdit.handle) && obj.type !== "curve" && !obj.closed ? snapAngle(delayedAnchor(_delayedEdit), p) : p);
+      else if (obj.type === "line") { obj.p1 = { x: _delayedEdit.p1.x + dx, y: _delayedEdit.p1.y + dy }; obj.p2 = { x: _delayedEdit.p2.x + dx, y: _delayedEdit.p2.y + dy }; }
       else obj.points = _delayedEdit.points.map((q) => ({ x: q.x + dx, y: q.y + dy }));
       _state.update(() => {});
     }

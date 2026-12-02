@@ -1,6 +1,7 @@
 // 12-02 안정화 2차 ⑩ 자르기 정리(캔버스 5E_image).
 //  A) 채운 사각형을 지연 자르기 두 선으로 4조각 → 안쪽 자른 자리에 테두리(stroke)가 없다. 다시 맞대 놓으면 흰 틈이 없다.
 //     저장·열기·SVG 내보내기에도 자른 변 표시가 남는다(복사는 객체 JSON 그대로라 같이 간다).
+//  C) 지연 자르기 선의 끝 손잡이 = 그 끝만 옮긴다(반대 끝 고정). 가운데를 끌면 통째로. 상자 모서리는 반대 모서리 고정.
 const test = require('node:test'), assert = require('node:assert/strict');
 const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const h = require('./helpers/rhwp-exam.cjs');
@@ -29,6 +30,10 @@ async function screen(page, pts) {
   return page.evaluate(ps => { const m = document.querySelector('#canvas').getScreenCTM(); return ps.map(p => { const q = new DOMPoint(p.x, p.y).matrixTransform(m); return { x: q.x, y: q.y }; }); }, pts);
 }
 async function clickAt(page, pt) { const [s] = await screen(page, [pt]); await page.mouse.click(s.x, s.y); }
+async function drag(page, a, b) {
+  const [s, e] = await screen(page, [a, b]);
+  await page.mouse.move(s.x, s.y); await page.mouse.down(); await page.mouse.move(e.x, e.y, { steps: 8 }); await page.mouse.up();
+}
 async function armDelayed(page, shape) {
   await page.locator('#canvas').focus();
   await page.keyboard.press('ControlOrMeta+e');
@@ -96,6 +101,47 @@ for (const engine of ['chromium', 'webkit']) {
           return { borders: svg.querySelectorAll('[data-cut-border]').length, strokedPolys: [...svg.querySelectorAll('polygon')].filter(p => p.getAttribute('stroke') && p.getAttribute('stroke') !== 'none').length };
         }, { exp: mod('svg-export.js'), st: mod('state.js') });
         assert.equal(exported.borders, 4); assert.equal(exported.strokedPolys, 0, '내보낸 SVG에도 테두리 붙은 다각형이 없다');
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    });
+  });
+}
+
+for (const engine of ['chromium', 'webkit']) {
+  test(`C) 지연 자르기 선의 끝 손잡이는 그 끝만 옮긴다 (${engine})`, { timeout: 180000 }, async () => {
+    await h.withServer(async origin => {
+      const { browser, page, errors, mod } = await open(engine, origin);
+      try {
+        await scene(page, mod, [filledRect]);
+        await armDelayed(page, 'line');
+        await clickAt(page, { x: 20, y: -6 }); await clickAt(page, { x: 20, y: 46 });
+        const guide = () => getObjects(page, mod).then(list => list.find(o => o.delayedCut));
+        // 끝 손잡이(아래 끝)를 오른쪽으로 → 위 끝은 그대로(돌리기·늘이기)
+        const g0 = await guide();
+        await drag(page, g0.p2, { x: 34, y: 50 });
+        let g = await guide();
+        assert.deepEqual(g.p1, g0.p1, `반대 끝은 제자리 ${JSON.stringify(g.p1)}`);
+        assert.ok(Math.abs(g.p2.x - 34) < 0.6 && Math.abs(g.p2.y - 50) < 0.6, `끈 끝만 옮겨졌다 ${JSON.stringify(g.p2)}`);
+        // 가운데를 끌면 통째로 옮겨진다
+        const mid = { x: (g.p1.x + g.p2.x) / 2, y: (g.p1.y + g.p2.y) / 2 };
+        await drag(page, mid, { x: mid.x - 5, y: mid.y });
+        const g2 = await guide();
+        assert.ok(Math.abs(g2.p1.x - (g.p1.x - 5)) < 0.6 && Math.abs(g2.p2.x - (g.p2.x - 5)) < 0.6, `통째 이동 ${JSON.stringify([g2.p1, g2.p2])}`);
+        // 위 끝 손잡이도 그 끝만
+        await drag(page, g2.p1, { x: g2.p1.x, y: g2.p1.y - 3 });
+        const g3 = await guide();
+        assert.ok(Math.abs(g3.p2.x - g2.p2.x) < 1e-6 && Math.abs(g3.p2.y - g2.p2.y) < 1e-6, '아래 끝은 그대로');
+
+        // 상자: 모서리 손잡이는 반대 모서리를 고정하고 늘인다
+        await scene(page, mod, [filledRect]);
+        await armDelayed(page, 'box');
+        await drag(page, { x: 5, y: 5 }, { x: 15, y: 15 });
+        await drag(page, { x: 15, y: 15 }, { x: 25, y: 22 });
+        const box = await guide();
+        const xs = box.points.map(p => p.x), ys = box.points.map(p => p.y);
+        assert.ok(Math.abs(Math.min(...xs) - 5) < 0.6 && Math.abs(Math.min(...ys) - 5) < 0.6, `반대 모서리 고정 ${JSON.stringify(box.points)}`);
+        assert.ok(Math.abs(Math.max(...xs) - 25) < 0.6 && Math.abs(Math.max(...ys) - 22) < 0.6, `끈 모서리만 늘어났다 ${JSON.stringify(box.points)}`);
+        assert.equal(box.points.length, 5, '상자 모양 그대로');
         assert.deepEqual(errors, []);
       } finally { await browser.close(); }
     });
