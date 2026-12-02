@@ -71,8 +71,8 @@ export function insertPngPhys(buffer, dpi) {
   out.set(src.subarray(insertAt), insertAt + chunk.length);
   return out.buffer;
 }
-// PNG blob에 DPI를 새겨 새 blob으로 반환(실패 시 원본).
-async function pngBlobWithDpi(blob, dpi) {
+// PNG blob에 DPI를 새겨 새 blob으로 반환(실패 시 원본). 일괄 내보내기(export-batch.js)도 같은 것을 쓴다.
+export async function pngBlobWithDpi(blob, dpi) {
   try {
     const buf = await blob.arrayBuffer();
     return new Blob([insertPngPhys(buf, dpi)], { type: "image/png" });

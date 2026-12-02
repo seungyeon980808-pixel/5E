@@ -16,7 +16,7 @@ import { escapeHtml } from "./html-escape.js?v=1.7.0-four-session-integration";
  * 쓴다. 페이지별로 그 페이지의 4필드를 담은 스냅샷 상태를 만들어 넘긴다.
  */
 
-import { rasterizeExportCanvas } from "./svg-export.js?v=1.7.0-four-session-integration";
+import { rasterizeExportCanvas, pngBlobWithDpi } from "./svg-export.js?v=1.7.0-four-session-integration";
 import { commitActivePage } from "./pages.js?v=1.7.0-four-session-integration";
 import { showAlert } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
 import {
@@ -219,8 +219,10 @@ export async function openBatchExport({ state, dpi, options, baseName }) {
         const snap = { ...s, objects: p.objects, guides: p.guides, layers: p.layers, artboard: p.artboard };
         const name = fileNames[idx];
         const result = await rasterizeExportCanvas(snap, { dpi, bounds: null, options });
-        const blob = await new Promise((res) => result.canvas.toBlob(res, "image/png"));
-        if (!blob) continue;
+        const rawBlob = await new Promise((res) => result.canvas.toBlob(res, "image/png"));
+        if (!rawBlob) continue;
+        // 단일 내보내기처럼 실제 해상도(pHYs)를 적는다 — 없으면 한글·워드가 96dpi로 보아 몇 배 크게 들어간다(F091).
+        const blob = await pngBlobWithDpi(rawBlob, dpi);
         if (FS_SUPPORTED && currentDir()) {
           const fh = await currentDir().getFileHandle(name, { create: true });
           const w = await fh.createWritable();
