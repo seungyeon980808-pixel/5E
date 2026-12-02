@@ -173,6 +173,21 @@ function saveSnapshot(db, data) {
   });
 }
 
+/* ----- 마지막 자동 저장을 복구 기록(checkpoints)으로 옮기기 -----
+ * 12-02 F163: 복구 후보는 snapshots의 마지막 한 줄뿐이라, 「새 그림 만들기」·「나중에」를 고른 뒤 한 번만 그려도
+ * 이전 작업이 다시는 안 나왔다. 되살리지 않은 마지막 자동 저장은 「이어서 하기」 목록(checkpoints)으로 옮기고
+ * snapshots는 비운다(한 트랜잭션 — 옮기지 못하면 지우지도 않는다). */
+function preserveLatestSnapshot(db, row, reason) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([STORE, CHECKPOINT_STORE], "readwrite");
+    tx.objectStore(CHECKPOINT_STORE).add({ ts: row.ts || Date.now(), reason, ...snapshotSummary(row.data), data: row.data });
+    tx.objectStore(STORE).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new DOMException("이전 작업 보관이 중단되었습니다.", "AbortError"));
+  });
+}
+
 // Preserve document setup even before the first object is drawn.
 function snapshotHasWork(data) {
   if (!Array.isArray(data.pages)) return false;
@@ -229,6 +244,11 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
       if (choice?.kind === "checkpoint") { await restoreRecoveryCheckpoint(state, choice.checkpoint); recoveryChoice = "restore"; }
       else if (choice?.kind === "latest") { applyLoaded(state, migrate(latestRow.data)); markProjectStatus(state, captureProjectStatus(state), "recovery"); recoveryChoice = "restore"; }
       else recoveryChoice = "fresh";
+      if (latest && choice?.kind !== "latest") {
+        // 시작 창에서 그 줄을 × 로 지웠으면(자동 저장 비움) 옮기지 않는다 — 다시 읽어 본다.
+        const unchosen = await getLatest(db);
+        if (unchosen?.data && snapshotHasWork(unchosen.data)) await preserveLatestSnapshot(db, unchosen, recoveryChoice === "restore" ? "other-restored" : "fresh-start");
+      }
       checkpointRecovered = true;
     }
     if (!checkpointRecovered && typeof selectRecoveryCheckpoint === "function") {
@@ -244,6 +264,8 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
         await restoreRecoveryCheckpoint(state, selected);
         recoveryChoice = "restore";
         checkpointRecovered = true;
+        const latest = await getLatest(db);
+        if (latest?.data && snapshotHasWork(latest.data)) await preserveLatestSnapshot(db, latest, "other-restored");
       }
     }
 
@@ -256,6 +278,8 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
             extra: [{ label: "새로 시작", value: false, role: "discard" }] }
         );
         recoveryChoice = ok === "deferred" ? "deferred" : ok ? "restore" : "fresh";
+        // 「나중에」는 다음에 다시 고를 수 있게 복구 기록으로 옮긴다(「새로 시작」은 복구하지 않는다는 문구대로 그대로 둔다).
+        if (ok === "deferred") await preserveLatestSnapshot(db, latest, "deferred");
         if (ok === true) {
           applyLoaded(state, migrate(latest.data));
           markProjectStatus(state, captureProjectStatus(state), "recovery");
