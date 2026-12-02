@@ -992,3 +992,15 @@
 .desktop-account-card .dac-ver-pct { min-width: 32px; text-align: right; }
 .desktop-account-card .dac-limit-lbl b.is-credit { color: #d29922; }
 .desktop-account-card .dac-credit { margin: 10px 0 0; }
+
+/* ===== 1.7.3 시안 29 · 위 막대 「⋯ 더 보기」(js/header-overflow.js) ===== */
+.app-shell-header .hdr-folded { display: none !important; }
+.app-shell-header .hdr-more[hidden] { display: none; }
+.app-shell-header .hdr-more-list { left: auto; right: 0; min-width: 232px; z-index: 300; }
+.app-shell-header .hdr-more-item { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 16px; align-items: center; gap: 8px; width: 100%; }
+.app-shell-header .hdr-more-ico { display: grid; place-items: center; width: 22px; height: 22px; color: var(--ds-ink-2, currentColor); }
+.app-shell-header .hdr-more-ico svg { width: 18px; height: 18px; }
+.app-shell-header .hdr-more-key { font: 500 11px/1 var(--ds-font, inherit); color: var(--ds-ink-3, #7d8590); }
+.app-shell-header .hdr-more-check { visibility: hidden; color: var(--ds-focus, #6ba4f8); font-size: 12px; text-align: center; grid-column: 4; }
+.app-shell-header .hdr-more-item[aria-checked="true"] .hdr-more-check { visibility: visible; }
+.app-shell-header .hdr-more-sep { height: 1px; margin: 4px 6px; background: var(--ds-line, #30363d); }

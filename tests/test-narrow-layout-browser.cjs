@@ -17,6 +17,28 @@ async function open(engine, origin, { width = 1024, height = 700, query = '?mode
 const shot = async (page, name) => { const dir = process.env.NARROW_SHOTS; if (dir) await page.screenshot({ path: `${dir}/${name}.png` }); };
 
 
+// 위 막대 안 눌리는 것들이 서로 포개지는 쌍을 찾는다(보이는 것만, 안고 있는 쌍은 제외).
+const headerOverlaps = page => page.evaluate(() => {
+  const els = [...document.querySelectorAll('.app-shell-header button, .app-shell-header a[href], .app-shell-header input, .app-shell-header select')].filter(el => {
+    const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    if (el.closest('[hidden], .hdr-folded, [role="menu"], .canvas-zoom-menu, .canvas-lock-menu, .file-menu-list')) return false;
+    const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0;
+  });
+  const out = [], name = el => el.id || el.getAttribute('aria-label') || el.className || el.tagName;
+  for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
+    const a = els[i], b = els[j]; if (a.contains(b) || b.contains(a)) continue;
+    const r = a.getBoundingClientRect(), q = b.getBoundingClientRect();
+    const w = Math.min(r.right, q.right) - Math.max(r.left, q.left), h = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
+    if (w > 2 && h > 2) out.push(`${name(a)} x ${name(b)} (${Math.round(w)}x${Math.round(h)})`);
+  }
+  return out;
+});
+const dragEdge = async (page, selector, dx) => {
+  const b = await page.locator(selector).boundingBox();
+  const x = b.x + b.width / 2, y = b.y + Math.min(b.height / 2, 200);
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(250);
+};
+
 // 라이브러리: 실제 자료 없이 가짜 공급자로 창만 띄운다(page-scroll 검사와 같은 방식).
 async function libraryFixture(engine, origin, { width = 1280, height = 800, screen = null, folders = 0 } = {}) {
   const browser = await engine.launch();
@@ -180,6 +202,54 @@ const scenes = {
           assert.ok(r.shown && r.tr[0] >= r.side[0] && r.tr[2] <= r.side[1], `${w} ${mode}: toggle inside left panel ${JSON.stringify(r)}`);
           await shot(page, `F155-${engine.name()}-${w}-${mode}`);
         }
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    }
+  },
+  // F147: 창이 좁아도 위 막대 단추가 서로 덮지 않는다 — 모자라는 만큼 오른쪽부터 「⋯」로 접힌다(되돌리기·설정·파일·배율은 그대로).
+  async headerFoldsWhenNarrow(engine, origin) {
+    for (const [w, hgt] of [[853, 533], [968, 700], [1024, 700], [1280, 800]]) {
+      const { browser, page, errors } = await open(engine, origin, { width: w, height: hgt });
+      try {
+        await page.waitForTimeout(400);
+        const ov = await headerOverlaps(page);
+        assert.deepEqual(ov, [], `${w}: header controls overlap`);
+        const info = await page.evaluate(() => ({ folded: +document.querySelector('.toolbar-document').dataset.hdrFolded, more: !document.querySelector('[data-hdr-more]').hidden, undo: !!document.querySelector('#undo-btn')?.getClientRects().length, zoom: !!document.querySelector('#zoom-readout').getClientRects().length }));
+        if (w <= 968) assert.ok(info.folded > 0 && info.more, `${w}: something folded into the more menu ${JSON.stringify(info)}`);
+        assert.ok(info.zoom, `${w}: zoom chip stays`);
+        if (info.folded) {
+          await page.locator('#header-more-btn').click();
+          const items = await page.locator('#header-more-list [role^="menuitem"]').count();
+          assert.ok(items >= info.folded, `${w}: menu lists the folded buttons (${items}/${info.folded})`);
+          await shot(page, `F147-${engine.name()}-${w}x${hgt}-open`);
+          await page.keyboard.press('Escape');
+        }
+        await shot(page, `F147-${engine.name()}-${w}x${hgt}`);
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    }
+  },
+  // F101·F102: 속성 패널을 끝까지 넓히거나 줄여도(왼쪽 칸도 끝까지) 위 막대가 겹치지 않고, 패널은 정해진 폭을 넘나들지 않는다.
+  async panelLimitsKeepHeader(engine, origin) {
+    for (const [w, hgt] of [[1024, 700], [1280, 800]]) {
+      const { browser, page, errors } = await open(engine, origin, { width: w, height: hgt });
+      try {
+        const rightW = () => page.evaluate(() => Math.round(document.querySelector('.panel-right').getBoundingClientRect().width));
+        const leftW = () => page.evaluate(() => Math.round(document.querySelector('.panel-left').getBoundingClientRect().width));
+        await dragEdge(page, '.shell-left-grip:not([hidden])', 400);
+        const lw = await leftW();
+        await dragEdge(page, '#inspector-resize', -600);
+        const rw = await rightW();
+        assert.ok(rw <= 480 && w - lw - rw >= 380 - 1, `${w}: center keeps 380px (left ${lw}, right ${rw})`);
+        if (w === 1024) assert.ok(lw === 320 ? rw <= 324 : true, `${w}: right max with left ${lw} is ${rw}`);
+        assert.deepEqual(await headerOverlaps(page), [], `${w}: header overlap with widest panels (left ${lw}, right ${rw})`);
+        await shot(page, `F101-${engine.name()}-${w}x${hgt}-wide`);
+        await dragEdge(page, '.shell-left-grip:not([hidden])', -600);
+        await dragEdge(page, '#inspector-resize', 900);
+        const rmin = await rightW();
+        assert.equal(rmin, 212, `${w}: narrowest right panel is 212 (got ${rmin})`);
+        assert.deepEqual(await headerOverlaps(page), [], `${w}: header overlap with narrowest right panel`);
+        await shot(page, `F102-${engine.name()}-${w}x${hgt}-narrow`);
         assert.deepEqual(errors, []);
       } finally { await browser.close(); }
     }

@@ -13,6 +13,7 @@ import {
   SHAPE_TYPES, LINE_TYPES, CIRCUIT_HEIGHT_ELEMENTS, supportsDash, isColorDragging,
 } from "./inspector/widgets.js?v=1.7.0-four-session-integration";
 import { nodeDiameterFromBox } from "./tools/node-placement.js?v=1.7.0-four-session-integration";
+import { setLeftWidthCap } from "./shell-left-width.js?v=1.7.0-four-session-integration";
 import { createInspectorContext } from "./inspector/context.js?v=1.7.0-four-session-integration";
 import { buildLineSection } from "./inspector/section-line.js?v=1.7.0-four-session-integration";
 import { buildGroupSection } from "./inspector/section-group.js?v=1.7.0-four-session-integration";
@@ -34,6 +35,10 @@ import { buildArtboardSection } from "./inspector/section-artboard.js?v=1.7.0-fo
 import { buildLayersSection } from "./inspector/section-layers.js?v=1.7.0-four-session-integration";
 import { buildGlobalImageSection } from "./inspector/section-global-image.js?v=1.7.0-four-session-integration";
 
+// 속성 패널(오른쪽 칸) 폭 한계(시안 29): 가장 좁게 212(머리줄 오른쪽 조작 묶음의 실제 폭), 가장 넓게 480.
+// 위 막대 가운데 칸은 단추를 다 접어도 380px은 있어야 겹치지 않는다(1024 창 + 왼쪽 320 → 오른쪽은 324까지).
+const RIGHT_PANEL_MIN = 212, RIGHT_PANEL_MAX = 480, CENTER_MIN_WIDTH = 380;
+
 /* ===== PUBLIC ===== */
 export function initInspector(state) {
   const ctx = createInspectorContext(state);
@@ -50,6 +55,16 @@ export function initInspector(state) {
   // Wire left-edge resize handle
   const resizeHandle = document.getElementById("inspector-resize");
   const panelRight = document.querySelector(".panel-right");
+  const panelLeft = document.querySelector(".panel-left");
+  const appRoot = panelRight?.closest(".app");
+  const centerRoom = () => (appRoot?.clientWidth || window.innerWidth) - (panelLeft?.offsetWidth || 0) - CENTER_MIN_WIDTH;
+  const rightWidthMax = () => Math.max(RIGHT_PANEL_MIN, Math.min(RIGHT_PANEL_MAX, centerRoom()));
+  if (panelRight) {
+    // 왼쪽 칸을 넓힐 때도 오른쪽 칸을 빼고 가운데 칸이 380px 밑으로 줄지 않게(shell-left-width가 이 값으로 상한을 둔다).
+    setLeftWidthCap(() => (appRoot?.clientWidth || window.innerWidth) - panelRight.offsetWidth - CENTER_MIN_WIDTH);
+    // 창을 줄였을 때 이미 넓혀 둔 오른쪽 칸이 가운데 칸을 짓누르면 줄인다.
+    window.addEventListener("resize", () => { const max = rightWidthMax(); if (panelRight.offsetWidth > max + 1 && appRoot?.style.getPropertyValue("--panel-right-w")) appRoot.style.setProperty("--panel-right-w", max + "px"); });
+  }
   if (resizeHandle && panelRight) {
     resizeHandle.addEventListener("mousedown", (e) => {
       e.preventDefault();
@@ -57,7 +72,8 @@ export function initInspector(state) {
       const startW = panelRight.offsetWidth;
       const displayScale = panelRight.getBoundingClientRect().width / startW;
       function onMove(e2) {
-        const newW = Math.min(480, Math.max(180, startW + (startX - e2.clientX) / displayScale));
+        // F101·F102(시안 29): 가장 좁게 212, 가장 넓게 480 — 다만 위 막대 가운데 칸이 380px 밑으로 줄지 않게 창·왼쪽 칸에 맞춰 묶는다.
+        const newW = Math.min(rightWidthMax(), Math.max(RIGHT_PANEL_MIN, startW + (startX - e2.clientX) / displayScale));
         panelRight.closest(".app").style.setProperty("--panel-right-w", newW + "px");
       }
       function onUp() {
