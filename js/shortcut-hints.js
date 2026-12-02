@@ -60,7 +60,11 @@ function decorate(doc) {
     }
     if (tool) {
       const name = doc.createElement('span'); name.className = 'ui-tool-name'; name.setAttribute('aria-hidden', 'true');
-      name.textContent = button.dataset.liteLabel || first.replace(KEY_RE, '').trim();
+      // 이름과 키 표를 따로 둔다: 이름만 말줄임으로 줄고 키 표는 늘 보인다(F105 — 직각삼각형·자유 그리기의 Y·D가 가려졌다).
+      const label = doc.createElement('span'); label.className = 'ui-tool-label';
+      label.textContent = button.dataset.liteLabel || first.replace(KEY_RE, '').trim();
+      if (label.textContent.replace(/\s/g, '').length >= 5) label.classList.add('is-long');
+      name.append(label);
       if (key) { const k = doc.createElement('span'); k.className = 'ui-tool-key'; k.textContent = key; name.append(k); }
       button.append(name);
     }

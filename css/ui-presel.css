@@ -89,11 +89,13 @@
   background: rgb(31 42 58 / .96); border: 1px solid #3d5a80; border-radius: 3px; padding: 2px 3px; white-space: nowrap; }
 :root[data-show-shortcuts] .ui-kbd-auto { display: block; }
 .ui-tool-name { display: none; }
-:root[data-shortcuts-always]:not([data-mode="lite"]) #tool-list .tool-btn { height: auto !important; min-height: 56px !important; flex-direction: column; gap: 3px; padding: 6px 2px !important; }
+:root[data-shortcuts-always]:not([data-mode="lite"]) #tool-list .tool-btn { height: auto !important; min-height: 56px !important; flex-direction: column; gap: 3px; padding: 6px 0 !important; }
 :root[data-shortcuts-always]:not([data-mode="lite"]) #tool-list .tool-btn > .ui-kbd-auto { display: none; }
-:root[data-shortcuts-always]:not([data-mode="lite"]) #tool-list .tool-btn > .ui-tool-name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+:root[data-shortcuts-always]:not([data-mode="lite"]) #tool-list .tool-btn > .ui-tool-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; row-gap: 2px; max-width: 100%; min-width: 0;
   font: 500 10.5px/1.15 "IBM Plex Sans KR", -apple-system, "Apple SD Gothic Neo", sans-serif; color: var(--ds-ink-3, #aeb7c2); white-space: nowrap; text-align: center; }
-.ui-tool-name .ui-tool-key { display: inline-block; margin-left: 3px; font: 600 10px/1 "IBM Plex Sans KR", sans-serif; color: #c9d6e8;
+.ui-tool-name .ui-tool-label.is-long { font-size: 9px; letter-spacing: -.02em; }
+.ui-tool-name .ui-tool-label { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-tool-name .ui-tool-key { display: inline-block; flex: none; margin-left: 3px; font: 600 10px/1 "IBM Plex Sans KR", sans-serif; color: #c9d6e8;
   border: 1px solid #3d5a80; border-radius: 3px; padding: 1px 3px; background: rgb(31 42 58 / .9); }
 :root[data-theme="light"] .ui-kbd-auto, :root[data-theme="light"] .ui-tool-name .ui-tool-key { color: #1d2b40; background: #eef2f8; border-color: #8fa6c6; }
 /* 늘 보이기에서 머리줄 단추는 키를 아이콘 아래에 둔다(왼쪽 도구와 같은 꼴) — 단추 폭이 그대로라 옆 단추와 겹치지 않는다(11-30 사용자: 「⇧1」이 클립보드 단추와 겹침). */
