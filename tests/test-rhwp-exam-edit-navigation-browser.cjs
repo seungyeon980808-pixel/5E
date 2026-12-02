@@ -100,8 +100,9 @@ h.withServer(async origin=>{
    assert.equal(await page.locator('#exam-source-region').isVisible(),true,'failed replacement keeps the source recoverable');
    assert.equal((await h.pictures(page))[0].figure.id,applied.figure.id,'failed export preserves the document');
    // Wait for a real passive autosave, rather than an explicit save action.
+   // 12-02(F023): 자동 저장은 내용이 바뀌었을 때만 쓴다 — 알림만 보내지 않고 시험지 이름을 실제로 바꾼다.
    const savedAt=await page.evaluate(async()=>{const {listExamDrafts}=await import('/js/rhwp-exam-project.js?v=1.7.0-four-session-integration');return (await listExamDrafts())[0]?.updatedAt;});
-   await page.evaluate(()=>window.dispatchEvent(new Event('5e:exam-workspace-changed')));
+   await page.evaluate(()=>{const name=document.querySelector('#exam-name');name.value=`${name.value} `;name.dispatchEvent(new Event('input',{bubbles:true}));window.dispatchEvent(new Event('5e:exam-workspace-changed'));});
    await h.waitForState(page,async previous=>{const {listExamDrafts}=await import('/js/rhwp-exam-project.js?v=1.7.0-four-session-integration');return (await listExamDrafts())[0]?.updatedAt>previous;},savedAt);
    assert.equal(await page.locator('#exam-status').getAttribute('data-error'),'true');
    await page.locator('[data-source-apply]').click();await h.idle(page);
