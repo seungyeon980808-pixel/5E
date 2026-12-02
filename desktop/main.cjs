@@ -2399,7 +2399,11 @@ function guardWindowClose(target, nativeOptions) {
     state.asking = true;
     const quitting = appQuitting;
     const timeout = ms => new Promise(resolve => setTimeout(() => resolve('timeout'), ms));
-    const probe = contents.executeJavaScript('typeof window.fiveEHasUnsaved === "function" ? Boolean(window.fiveEHasUnsaved()) : null', true).catch(() => 'timeout');
+    // 12-02 F167: 그림 미저장은 묻지 않는다(자동 저장·「이어서 하기」를 믿음) — 대신 묻기 전에 기다리던 자동 저장을 바로 쓴다(최대 1.2초).
+    const probe = contents.executeJavaScript(`(async () => {
+      try { await Promise.race([window.fiveEFlushAutosave?.(), new Promise(resolve => setTimeout(resolve, 1200))]); } catch {}
+      return typeof window.fiveEHasUnsaved === "function" ? Boolean(window.fiveEHasUnsaved()) : null;
+    })()`, true).catch(() => 'timeout');
     void Promise.race([probe, timeout(2000)]).then(async unsaved => {
       if (unsaved === false) return 'close';
       if (unsaved === true) return contents.executeJavaScript('window.fiveEAskClose()', true).catch(() => 'native');

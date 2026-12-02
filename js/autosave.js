@@ -468,6 +468,9 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
   // 경고를 띄우지 않고 쓰기만 먼저 시작한다(이미 시작했으면 뒤의 pagehide는 할 일이 없다).
   window.addEventListener("beforeunload", flush);
   window.addEventListener("pagehide", flush);
+  // 12-02 F167: 설치판은 그림 미저장을 닫을 때 묻지 않는다(자동 저장·「이어서 하기」를 믿음). 창을 닫기 직전에 주 프로그램
+  // (desktop/main.cjs guardWindowClose)이 이것을 불러, 기다리던 자동 저장을 바로 쓰고 끝날 때까지 기다린다.
+  window.fiveEFlushAutosave = () => { flush(); return writeQueue.catch(() => {}); };
   return recoveryChoice;
 }
 

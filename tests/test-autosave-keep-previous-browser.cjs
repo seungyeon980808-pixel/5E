@@ -152,6 +152,21 @@ for (const engineName of engines) test(`${engineName}: 고친 직후 탭을 닫�
   assert.deepEqual(await restored(['WARM', 'CLOSE-200', 'RELOAD-200']), ['WARM', 'CLOSE-200', 'RELOAD-200'], '새로 고치기 0.2초 전 편집도 복구된다');
 });
 
+// F167: 설치판은 창을 닫을 때 묻지 않는다 — 대신 닫기 직전에 주 프로그램이 부르는 fiveEFlushAutosave()가 기다리지 않고 바로 자동 저장을 쓴다.
+for (const engineName of engines) test(`${engineName}: 창 닫기 직전 자동 저장 비우기는 2.5초를 기다리지 않고 바로 쓴다(F167)`, { timeout: 240000 }, async t => {
+  const context = await open(t, engineName), page = await context.newPage();
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0`); await h.ready(page);
+  await addRect(page, 'WARM'); await savedWith(page, 'WARM');
+  await addRect(page, 'BEFORE-CLOSE');
+  const flushed = await page.evaluate(async () => {
+    if (typeof window.fiveEFlushAutosave !== 'function') return 'missing';
+    const started = performance.now(); await window.fiveEFlushAutosave(); return performance.now() - started;
+  });
+  assert.notEqual(flushed, 'missing', '닫기 직전 자동 저장 비우기가 있다');
+  assert.ok(flushed < 2000, `기다리지 않고 바로 쓴다: ${flushed}ms`);
+  assert.ok((await storedIds(page)).some(ids => ids.includes('BEFORE-CLOSE')), '비운 뒤 마지막 편집이 자동 저장에 있다');
+});
+
 // F166: 같은 브라우저에서 탭 두 개로 번갈아 그려도 두 작업이 모두 「이어서 하기」에 남는다(한 저장소를 나눠 써 한쪽이 밀려나던 문제).
 for (const engineName of engines) test(`${engineName}: 탭 두 개에서 번갈아 그려도 두 탭의 작업이 모두 「이어서 하기」에 남는다(F166)`, { timeout: 300000 }, async t => {
   const context = await open(t, engineName);

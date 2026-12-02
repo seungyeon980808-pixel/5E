@@ -16,7 +16,6 @@ import { screenToWorld } from "./viewport.js?v=1.7.0-four-session-integration";
 import { isLabApparatus, labSettings } from "./lab-apparatus.js?v=1.7.0-four-session-integration";
 import { opticalBenchSettings } from "./optical-bench.js?v=1.7.0-four-session-integration";
 import { applyNewObjectStyleDefaults, migrateObjectStyleMode } from "./style-mode.js?v=1.7.0-four-session-integration";
-import { showProjectCloseDialog } from "./project-close-dialog.js?v=1.7.0-four-session-integration";
 import { showAlert, showConfirm } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
 import { downscaleIfNeeded } from "./image-paste.js?v=1.7.0-four-session-integration";
 import { DEFAULT_TEXT_SIZE_MM, DEFAULT_TEXT_FONT, normalizeTextRuns, textRunsToText } from "./state.js?v=1.7.0-four-session-integration";
@@ -1117,30 +1116,4 @@ export function initProjectIO(state, svg) {
       readImageFile(file, pos, state);
     });
   }
-}
-
-export function initDesktopProjectCloseGuard(state, getAiCloseStatus) {
-  const desktopClose = window.fiveEDesktop?.projectClose;
-  if (!desktopClose) return;
-  desktopClose.onRequest(async (requestId, promptSnapshot) => {
-    if (promptSnapshot) {
-      const choice = await showProjectCloseDialog(promptSnapshot);
-      desktopClose.respond(requestId, { choice });
-      return;
-    }
-    let ai = { recovered: true, hasWork: false };
-    try {
-      ai = await getAiCloseStatus?.() || ai;
-    } catch {
-      ai = { recovered: false, hasWork: true };
-    }
-    const controller = initProjectStatus(state, serialize);
-    const projectDirty = controller.isFileDirty();
-    desktopClose.respond(requestId, {
-      projectDirty,
-      projectJson: projectDirty ? JSON.stringify(serialize(state.get()), null, 2) : "",
-      aiRecovered: ai.recovered === true,
-      aiHasWork: ai.hasWork === true,
-    });
-  });
 }
