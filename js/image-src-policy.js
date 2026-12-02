@@ -27,14 +27,22 @@ export function loadableImageSrc(src, base) {
 }
 
 // 밖에서 들어온 객체 목록에서 바깥 그림 주소를 비운다. 객체는 남긴다(빈 그림). 비운 개수를 돌려준다.
+// 1.7.3 시안 30 2절: 비운 객체에는 blockedSrc 표시를 남겨(원래 빈 그림과 구분) 편집 화면에 빗금 칸을 그리고
+// (js/render/blocked-image-marks.js), 비운 수를 「5e:outside-images-blocked」로 알린다(js/outside-image-notice.js가 모아 한 번 띄움).
 export function blankOutsideImageSources(objects, base) {
   if (!Array.isArray(objects)) return 0;
   let blanked = 0;
+  const ids = [];
   for (const obj of objects) {
     if (!obj || (obj.type !== "image" && obj.type !== "svgAsset") || obj.src == null) continue;
     if (isLoadableImageSrc(obj.src, base)) continue;
     obj.src = "";
+    obj.blockedSrc = true;
     blanked += 1;
+    if (obj.id != null) ids.push(String(obj.id));
+  }
+  if (blanked > 0) {
+    try { globalThis.dispatchEvent?.(new CustomEvent("5e:outside-images-blocked", { detail: { count: blanked, ids } })); } catch {}
   }
   return blanked;
 }

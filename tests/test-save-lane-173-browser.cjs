@@ -261,3 +261,51 @@ for (const engineName of engines) test(`${engineName}: 「이어서 하기」 �
   assert.ok(!labels.includes('기록 21'), `20개를 넘는 오래된 것은 지운다: ${labels}`);
   assert.equal(labels.filter(l => l !== '고정한 옛 기록').length, 20);
 });
+
+// 시안 30 2절(안 B): 보안 때문에 바깥 그림을 불러오지 않았으면 빗금 칸 + 「바깥 그림 · 불러오지 않음」 꼬리표 + 알림 한 번.
+// 빗금은 편집 화면에만(내보내기 SVG에는 없음), 객체를 지우면 표시도 없어진다. 뺀 수가 0이면 알림이 없다.
+const blockedMarks = page => page.locator('#scene [data-ui="blocked-image"]');
+for (const engineName of engines) test(`${engineName}: 바깥 그림을 불러오지 않았으면 빗금 칸과 꼬리표를 보이고 한 번 알린다(시안 30 2절)`, { timeout: 180000 }, async t => {
+  const context = await open(t, engineName), page = await context.newPage();
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0`); await h.ready(page);
+  const json = await page.evaluate(async V => {
+    const { serialize } = await import('/js/project-io.js' + V);
+    const { state } = await import('/js/state.js' + V);
+    const data = serialize(state.get());
+    data.pages[0].objects = [
+      { id: 'OK', type: 'rect', x: -40, y: -25, w: 10, h: 10, layerId: 1 },
+      { id: 'EXT1', type: 'image', src: 'https://example.invalid/a.png', x: 0, y: -25, w: 30, h: 20, layerId: 1 },
+      { id: 'EXT2', type: 'image', src: '//example.invalid/b.png', x: -20, y: 5, w: 30, h: 20, layerId: 1 },
+    ];
+    return JSON.stringify(data);
+  }, V);
+  await page.setInputFiles('#project-source-file', { name: '바깥그림.json', mimeType: 'application/json', buffer: Buffer.from(json) });
+  const confirm = page.locator('.cd-overlay').getByRole('button', { name: /열기|바꾸기|확인/ }).last();
+  if (await confirm.waitFor({ timeout: 3000 }).then(() => true, () => false)) await confirm.click();
+  await waitUntil(async () => (await blockedMarks(page).count()) === 2, '빗금 칸 두 개가 보이지 않습니다.');
+  assert.match(await blockedMarks(page).first().textContent(), /바깥 그림 · 불러오지 않음/);
+  const toast = page.locator('.cbs-toast');
+  await waitUntil(async () => /바깥 그림 2개를 불러오지 않았습니다/.test(await toast.textContent()), '알림이 뜨지 않았습니다.');
+  assert.match(await toast.textContent(), /보안을 위해 · 빗금 칸에 다른 그림을 넣어 바꾸세요/);
+  const exported = await page.evaluate(async V => {
+    const { buildExportSvg } = await import('/js/svg-export.js' + V);
+    const { state } = await import('/js/state.js' + V);
+    const svg = buildExportSvg(state.get());
+    return typeof svg === 'string' ? svg : new XMLSerializer().serializeToString(svg.svg || svg);
+  }, V);
+  assert.doesNotMatch(exported, /바깥 그림|blocked-image/, '내보내기에는 빗금·꼬리표가 없다');
+  await page.evaluate(async V => { const { state } = await import('/js/state.js' + V); state.update(s => { s.objects = s.objects.filter(o => o.id !== 'EXT1'); }); }, V);
+  await waitUntil(async () => (await blockedMarks(page).count()) === 1, '지운 객체의 빗금이 남아 있습니다.');
+});
+
+for (const engineName of engines) test(`${engineName}: 뺀 바깥 그림이 없으면(0개) 알림이 없다(시안 30 2절)`, { timeout: 120000 }, async t => {
+  const context = await open(t, engineName), page = await context.newPage();
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0`); await h.ready(page);
+  const shown = await page.evaluate(async V => {
+    const { blankOutsideImageSources } = await import('/js/image-src-policy.js' + V);
+    blankOutsideImageSources([{ id: 'a', type: 'image', src: 'data:image/png;base64,AAAA' }, { id: 'b', type: 'image', src: '' }]);
+    await new Promise(r => setTimeout(r, 400));
+    return document.querySelector('.cbs-toast')?.classList.contains('show') && /바깥 그림/.test(document.querySelector('.cbs-toast').textContent);
+  }, V);
+  assert.ok(!shown);
+});
