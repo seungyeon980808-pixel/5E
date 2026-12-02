@@ -1,5 +1,5 @@
 import { validateWorkspaceCandidates } from './ai-candidate-snapshot.js?v=1.7.0-four-session-integration';
-import { zipStore, unzipStore, isZip } from './backup-zip.js?v=1.7.0-four-session-integration';
+import { zipStore, unzipStore, isZip, crc32 } from './backup-zip.js?v=1.7.0-four-session-integration';
 import { MAX_PROJECT_FILE_BYTES } from './project-file-policy.js?v=1.7.0-four-session-integration';
 
 const enc = new TextEncoder(), dec = new TextDecoder('utf-8', {fatal:true});
@@ -44,20 +44,36 @@ function splitForms(payload) {
   });
   return {payload:{...payload, forms}, formFiles};
 }
+// F054: 자동 저장마다 바뀌지 않은 그림까지 base64를 다시 풀고 crc를 다시 셌다. 지난 묶기의 그림 바이트·crc를
+// data URL 글자열 열쇠로 기억해 두고 이번 묶기에 쓰인 것만 남긴다(바이트는 묶은 뒤 바꾸지 않는다).
+let assetCache = new Map();
+const documentCrc = new WeakMap();
+function cachedAsset(value) {
+  const hit = assetCache.get(value);
+  if (hit) return hit;
+  const match = /^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]*)$/i.exec(value);
+  if (!match) return null;
+  const data = bytesFromBase64(match[2]);
+  return {mediaType:match[1], data, crc:crc32(data)};
+}
 export function buildFiveEProject({kind='drawing', projectId=crypto.randomUUID(), name='', documentBytes, ...input}) {
   if (!FIVE_E_PROJECT_KINDS.includes(kind) || !idPattern.test(projectId) || typeof name !== 'string' || name.length>200) throw new Error('프로젝트 정보가 올바르지 않습니다.');
   if (kind === 'exam') documentValid(documentBytes);
   if (kind === 'sheet' && (!Array.isArray(input.questions) || typeof input.format !== 'string')) throw new Error('문항 프로젝트 원본이 올바르지 않습니다.');
   const {payload, formFiles} = kind === 'sheet' ? splitForms(input) : {payload:input, formFiles:[]};
   validateWorkspaces(payload);
-  const assets=[], seen=new Map();
+  const assets=[], seen=new Map(), nextCache=new Map();
   const visit = (value, depth=0) => {
     if (depth>100) throw new Error('프로젝트 데이터가 너무 깊습니다.');
     if (typeof value === 'string') {
-      const match = /^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]*)$/i.exec(value);
-      if (!match) return value;
       let index=seen.get(value);
-      if (index===undefined) { index=assets.length; seen.set(value,index); assets.push({name:`assets/${index}`,mediaType:match[1],data:bytesFromBase64(match[2])}); }
+      if (index===undefined) {
+        if (!value.startsWith('data:')) return value;
+        const asset=cachedAsset(value);
+        if (!asset) return value;
+        index=assets.length; seen.set(value,index); nextCache.set(value,asset);
+        assets.push({name:`assets/${index}`,mediaType:asset.mediaType,data:asset.data,crc:asset.crc});
+      }
       return {[ASSET]:index};
     }
     if (Array.isArray(value)) return value.map(item=>visit(item,depth+1));
@@ -69,8 +85,13 @@ export function buildFiveEProject({kind='drawing', projectId=crypto.randomUUID()
   };
   const data=enc.encode(JSON.stringify(visit(payload)));
   const manifest={format:'5e-project',version:1,kind,projectId,name,assets:assets.map(({name,mediaType})=>({name,mediaType}))};
-  const entries=[{name:'manifest.json',data:enc.encode(JSON.stringify(manifest))},{name:'project.json',data},...assets.map(({name,data})=>({name,data}))];
-  if (kind==='exam') entries.push({name:'document.hwpx',data:documentBytes});
+  assetCache=nextCache;
+  const entries=[{name:'manifest.json',data:enc.encode(JSON.stringify(manifest))},{name:'project.json',data},...assets.map(({name,data,crc})=>({name,data,crc}))];
+  if (kind==='exam') {
+    let crc=documentCrc.get(documentBytes);
+    if (crc===undefined) { crc=crc32(documentBytes); documentCrc.set(documentBytes,crc); }
+    entries.push({name:'document.hwpx',data:documentBytes,crc});
+  }
   entries.push(...formFiles);
   const blob=zipStore(entries);
   if(blob.size>MAX_PROJECT_FILE_BYTES) throw new Error('프로젝트 파일은 최대 128 MiB까지 저장할 수 있습니다.');

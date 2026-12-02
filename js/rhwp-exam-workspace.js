@@ -31,8 +31,18 @@ import { syncAppLock } from './app-lock.js?v=1.7.0-four-session-integration';
 import { installGapCaret } from './rhwp-exam-gap-caret.js?v=1.7.0-four-session-integration';
 import { clipPhysicalSize } from './clip-physical-size.js?v=1.7.0-four-session-integration';
 import { openQuickConvert } from './rhwp-exam-quick-convert.js?v=1.7.0-four-session-integration';
+import { jsonClone } from './json-clone.js?v=1.7.0-four-session-integration';
 
 const clone = value => JSON.parse(JSON.stringify(value));
+// 자동 저장 단계 사이에 주 스레드를 한 번 돌려준다(입력·그리기가 저장 한 덩어리 뒤에 줄 서지 않게).
+const yieldToMain = () => new Promise(resolve => setTimeout(resolve, 0));
+// 자동 저장 내용 지문: 긴 글자열(그림 data URL 등)은 옮겨 적지 않고 참조로만 든다. 지문이 같으면 JSON 결과도 같다.
+const contentFingerprint = value => {
+  const sources = [];
+  const json = JSON.stringify(value, (key, item) => typeof item === 'string' && item.length > 4096 ? (sources.push(item), ['$long', sources.length - 1]) : item);
+  return {json, sources};
+};
+const sameContent = (a, b) => !!a && !!b && a.json === b.json && a.sources.length === b.sources.length && a.sources.every((source, index) => source === b.sources[index]);
 // base64 → 바이트. Uint8Array.from(문자열, 함수)는 8MB에 0.5초쯤 걸려 for 루프로 푼다(약 18배 빠름).
 const base64Bytes=value=>{const s=atob(value),out=new Uint8Array(s.length);for(let i=0;i<s.length;i++)out[i]=s.charCodeAt(i);return out;};
 const safeName = name => (name.trim() || '새 시험지').replace(/[\\/:*?"<>|]/g, '_').slice(0, 120);
@@ -56,6 +66,9 @@ export function initRhwpExamWorkspace(state, services) {
   let projectId = crypto.randomUUID(), documentGeneration, restoringWorkspace=false, workspaceStamp=0;
   let figures = new Map(), savedToken = '', saveQueue = Promise.resolve();
   let composing = false, figureFrame = 0, maintenanceTimer, maintenancePending = false;
+  // F023·F055: 5E_hwp를 한 번도 열거나 고치지 않았으면 그림 화면의 변경은 시험지 초안을 부르지 않는다.
+  // lastExport는 한글 문서 판이 그대로일 때 HWPX를 다시 내보내지 않게, lastSavedContent는 내용이 그대로일 때 초안을 다시 쓰지 않게 한다.
+  let hwpUsed = false, lastExport = null, lastSavedContent = null;
   const compositionActive = () => composing || !!bridge?.input?.isComposing;
   const panel = document.createElement('section');
   panel.id = 'rhwp-exam-workspace';
@@ -400,8 +413,9 @@ export function initRhwpExamWorkspace(state, services) {
   async function captureWorkspace() {
     if (window.fiveEExam?.snapshot) {const workspace=await window.fiveEExam.snapshot();return {...workspace,...(inlineRecoveries.size?{annotationDrafts:clone([...inlineRecoveries.values()])}:{})};}
     await services.whenReady?.();await aiReady;
-    const drawing=clone(serialize(state.get()));
-    const viewBox=clone(state.get().viewBox),selectedIds=[...state.get().selectedIds];
+    // 그림 data URL은 옮겨 적지 않고 함께 쓴다(저장 한 번에 수십 MB를 JSON으로 왕복하던 것, F023).
+    const drawing=jsonClone(serialize(state.get()));
+    const viewBox=jsonClone(state.get().viewBox),selectedIds=[...state.get().selectedIds];
     const ai=await connectedAi?.sharingSnapshot?.();
     return {drawing,viewBox,selectedIds,...(ai?{ai}:{}),...(inlineRecoveries.size?{annotationDrafts:clone([...inlineRecoveries.values()])}:{})};
   }
@@ -432,17 +446,20 @@ export function initRhwpExamWorkspace(state, services) {
   }
   function scheduleSave() {
     if (!bridge?.input || initializing || restoringWorkspace) return;
+    if (!panel.hidden) hwpUsed = true;
+    // 시작 창이 조판 엔진만 미리 띄웠고 5E_hwp를 열지도 그림을 넣지도 않았으면 남길 것이 없다(F023).
+    if (!hwpUsed) { savedToken = token(); return; }
     clearTimeout(timer);
     if (compositionActive()) return;
     timer = setTimeout(() => {
       if (busy) { scheduleSave(); return; }
-      void saveNow().catch(error => message(`자동 저장 실패: ${error.message}`, true));
+      void saveNow({auto:true}).catch(error => message(`자동 저장 실패: ${error.message}`, true));
     // 조판 창을 닫아 둔 동안에도 그림 화면의 변경이 시험지 자동 저장(HWPX 내보내기·zip·IndexedDB)을 0.9초마다 돌려
     // 그림을 끌다 멈출 때 버벅였다(M5). 닫혀 있을 때는 한참 쉰 뒤에만 저장한다(닫기 직전 변경도 결국 저장된다).
     }, panel.hidden ? 8000 : 900);
   }
-  function changed() { stamp++; renderFigures(); scheduleSave(); }
-  async function saveNow() {
+  function changed() { stamp++; hwpUsed = true; renderFigures(); scheduleSave(); }
+  async function saveNow({auto=false}={}) {
     const capture = async () => {
       if (!bridge?.input) return null;
       if (compositionActive()) {scheduleSave();return null;}
@@ -454,12 +471,27 @@ export function initRhwpExamWorkspace(state, services) {
       // 1.7.3 2차 점검: 여기서 목록을 강제로 통째 다시 만들지 않는다 — 「수정」 점(draft)은 목록 지문에 이미 들어 있어 바뀔 때만 다시 그린다.
       const workspace = await captureWorkspace();latestWorkspace=workspace;renderFigures();
       const title = nameInput.value.trim() || '새 시험지';
-      const documentBytes = new Uint8Array(await bridge.exportDraftHwpx());
+      // 한글 문서 판(generation·revision)과 그림 목록 판(stamp)이 같으면 문서 바이트도 같다.
+      const documentKey = `${projectId}:${bridge.generation}:${bridge.revision}:${stamp}`;
+      // 화면 위치(viewBox)·고른 것은 내용이 아니다 — 그것만 바뀌었으면 자동 저장은 쓰지 않는다(다음 저장에 함께 들어간다).
+      const {viewBox:_viewBox,selectedIds:_selectedIds,...content} = workspace;
+      const contentPrint = contentFingerprint({documentKey,title,content,figures:[...figures.values()]});
+      if (auto && lastSavedContent && sameContent(contentPrint,lastSavedContent)) {
+        if (start === token()) savedToken = start; else scheduleSave();
+        return null;
+      }
+      await yieldToMain();
+      if (start !== token()) { scheduleSave(); return null; }
+      const documentBytes = lastExport?.key === documentKey ? lastExport.bytes : new Uint8Array(await bridge.exportDraftHwpx());
+      if (start !== token()) { scheduleSave(); return null; }
+      lastExport = {key:documentKey,bytes:documentBytes};
+      await yieldToMain();
       if (start !== token()) { scheduleSave(); return null; }
       // 그림 원본은 복제하지 않고 그대로 넘긴다(저장마다 원본 전체를 JSON으로 한 번 더 돌렸다).
       // 내보내기를 기다린 뒤 같은 판인 것을 확인하고 바로 묶으며, buildExamProject는 받은 값을 바꾸지 않는다.
       const blob = buildExamProject({ projectId, name:title, documentBytes, figures:[...figures.values()], workspace });
       await writeExamDraft(blob,projectId,title);
+      lastSavedContent = contentPrint;
       savedToken = start;panel.querySelector('[data-exam-action="restore"]').hidden=false;
       if (start === token()) {
         await bridge.editor.notifySaved();
