@@ -4055,11 +4055,10 @@ ${chatText}` : ''}`;
   let workspaceReady = Promise.resolve();
   const taskStore = typeof indexedDB !== "undefined" ? new IndexedDBOutputCacheBackend({databaseName:clientScope ? `5e-ai-image-tasks-${clientScope}` : "5e-ai-image-tasks",storeName:"tasks"}) : null;
   restrictSharedWorkspace(panel, { signal: lifecycle.signal });
-  // 12-02 F174: 작업을 되살리는 동안에는 담지 않는다. restoreTaskTab은 activeTaskTabId를 먼저 새 작업으로 바꾸고
-  // 5e:ai-task-change를 보내는데, 그 알림에 닫히는 편집 도구(라벨 편집기·코멘트 도구)가 담기를 부르면 아직 되살리기 전인
-  // 앞 작업의 결과 목록이 새 작업에 덮어써졌다(직접 편집 중 보던 작업을 지우면 남은 작업의 결과가 영구히 바뀜).
-  let restoringTaskTab = false;
   const captureActiveTaskTab = () => {
+    // 12-02 F174: 작업을 되살리는 동안에는 담지 않는다. restoreTaskTab은 activeTaskTabId를 먼저 새 작업으로 바꾸고
+    // 5e:ai-task-change를 보내는데, 그 알림에 닫히는 편집 도구(라벨 편집기·코멘트 도구)가 담기를 부르면 아직 되살리기 전인
+    // 앞 작업의 결과 목록이 새 작업에 덮어써졌다(직접 편집 중 보던 작업을 지우면 남은 작업의 결과가 영구히 바뀜).
     if (restoringTaskTab) return;
     const tab = taskTabs.get(activeTaskTabId);
     if (!tab) return;
@@ -4111,6 +4110,7 @@ ${chatText}` : ''}`;
       };
     }
   };
+  let restoringTaskTab = false;
   const taskPersistence = createTaskPersistence({
     store: taskStore,
     capture: captureActiveTaskTab,
