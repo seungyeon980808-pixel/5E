@@ -344,3 +344,31 @@ test('chromium: 일괄 내보내기 중 Esc를 누르면 남은 페이지를 내
   assert.equal(await page.locator('#batch-export-overlay').isHidden(), true);
   assert.equal(await page.locator('[role=dialog], [role=alertdialog]').filter({ hasText: /페이지를 내보냈습니다|폴더에 저장했습니다/ }).count(), 0, '다 끝났다는 알림이 뜨지 않는다');
 });
+
+// F143: 내보내기 글꼴(Latin Modern Roman 정자체) 받기가 한 번 끊기면 그 세션 내내 글꼴 없이 내보냈다 — 다음 내보내기에서 다시 받는다.
+for (const engineName of engines) test(`${engineName}: 내보내기 글꼴 받기가 한 번 끊겨도 다음 내보내기에서 다시 받는다(F143)`, { timeout: 120000 }, async t => {
+  const context = await open(t, engineName), page = await context.newPage();
+  let aborted = 0;
+  await page.route('**/fonts/lmroman10-regular.woff2*', route => { if (aborted++ === 0) return route.abort(); return route.continue(); });
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0`); await h.ready(page);
+  const css = () => page.evaluate(async V => { const { ensureEmbeddedFonts } = await import('/js/svg-export.js' + V); return ensureEmbeddedFonts(); }, V);
+  const regular = text => /font-family:"Latin Modern Roman";font-style:normal/.test(text);
+  // 앱을 열 때 미리 받기가 끊겼다(aborted). 내보낼 때 다시 받아 정자체가 들어가야 한다.
+  const first = await css();
+  assert.ok(aborted >= 1, '미리 받기가 한 번 끊겼다');
+  assert.equal(regular(first) || regular(await css()), true, '다음 내보내기에서 다시 받아 정자체가 들어간다');
+});
+
+// F169: 모두 지운 뒤 새로 고치면 지운 그림이 복구로 다시 나왔다(빈 도면은 자동 저장하지 않아 마지막 「있던」 상태가 남음).
+for (const engineName of engines) test(`${engineName}: 모두 지운 뒤 새로 고치면 지운 그림이 복구로 다시 나오지 않는다(F169)`, { timeout: 180000 }, async t => {
+  const context = await open(t, engineName), page = await context.newPage();
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0`); await h.ready(page);
+  await page.evaluate(async V => { const { state } = await import('/js/state.js' + V); state.update(s => { s.objects.push({ id: 'GONE', type: 'rect', x: 0, y: 0, w: 5, h: 5, layerId: 1 }); }); }, V);
+  await waitUntil(async () => (await snapshotCount(page)) > 0, '자동 저장이 쓰이지 않았습니다.');
+  await page.evaluate(async V => { const { state } = await import('/js/state.js' + V); state.update(s => { s.objects = []; }); }, V);
+  await waitUntil(async () => (await snapshotCount(page)) === 0, '모두 지운 뒤에도 지운 그림이 자동 저장에 남아 있습니다.', 15000);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await h.ready(page);
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator('.recovery-checkpoint-dialog, .cd-overlay').count(), 0, '지운 그림을 복구하자고 묻지 않는다');
+});

@@ -100,6 +100,17 @@ async function preserveOtherSessions(db, live) {
   return { latestKey };
 }
 
+// F169: 이 작업(ownSessions)의 자동 저장 줄을 모두 지운다.
+function clearSessionSnapshots(db, ownSessions) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    const keysReq = store.getAllKeys();
+    keysReq.onsuccess = () => { for (const key of keysReq.result || []) if (ownSessions.has(sessionOfKey(key))) store.delete(key); };
+    tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
+  });
+}
+
 // 한 작업(가장 최근 줄의 작업)의 자동 저장 줄만 지운다 — 열려 있는 다른 탭의 줄은 건드리지 않는다.
 function deleteSessionRows(store, latestKey) {
   const sid = sessionOfKey(latestKey);
@@ -468,9 +479,20 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
     }, Math.max(0, due - now));
   };
 
+  // 12-03 F169: 이 작업에 그림이 있었다가(되살렸거나 그렸다가) 모두 지우면, 남아 있던 이 작업의 자동 저장 줄도 지운다 —
+  // 예전에는 빈 도면을 저장하지 않아 지운 그림이 다음에 켤 때 복구로 다시 나왔다. 다른 탭의 줄·「이어서 하기」 기록은 그대로.
+  let hadWork = recoveryChoice === "restore";
   const captureAndQueue = ({ urgent = false } = {}) => {
     const snap = serialize(state.get());
-    if (!snapshotHasWork(snap)) return;
+    if (!snapshotHasWork(snap)) {
+      if (!hadWork) return;
+      hadWork = false; lastSavedPrint = null; lastQueuedPrint = null;
+      const clear = () => clearSessionSnapshots(db, ownSessions).catch(() => {});
+      if (urgent) { const done = clear(); writeQueue = writeQueue.then(() => done, () => done); }
+      else writeQueue = writeQueue.then(clear, clear);
+      return;
+    }
+    hadWork = true;
     const print = snapshotFingerprint(snap);
     if (sameFingerprint(print, lastSavedPrint) || sameFingerprint(print, lastQueuedPrint)) return;
     const statusToken = captureProjectStatus(state);
