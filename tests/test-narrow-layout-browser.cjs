@@ -128,6 +128,38 @@ const scenes = {
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   },
+  // F148: 시작 창 「이어서 하기」 기록 지우기 확인 — 긴 이름만 「…」로 줄고 경고 글은 늘 다 보인다.
+  async startAskKeepsWarning(engine, origin) {
+    const V = '?v=1.7.0-four-session-integration';
+    const long = '이차전지 양극재 결정구조와 전기화학적 특성 비교 실험 보고서 최종';
+    const browser = await engine.launch();
+    const page = await browser.newPage({ viewport: { width: 1024, height: 700 } });
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    try {
+      const url = new URL('/?mode=pro&mobile=0&exam=0&start=1', origin).href;
+      await h.navigate(page, url);
+      await page.waitForSelector('[data-ss-new="image"]', { state: 'visible', timeout: 90000 });
+      await page.click('[data-ss-new="image"]');
+      await page.evaluate(async ([V, long]) => { const { state } = await import('/js/state.js' + V); state.update(s => { s.pages.find(p => p.id === s.activePageId).name = long; s.objects.push({ id: 'ASK1', type: 'rect', x: 0, y: 0, w: 5, h: 5 }); }); }, [V, long]);
+      const until = Date.now() + 30000; let saved = false;
+      while (!saved && Date.now() < until) {
+        saved = await page.evaluate(() => new Promise(resolve => { const rq = indexedDB.open('5e-preview-autosave', 1); rq.onsuccess = () => { const db = rq.result; if (!db.objectStoreNames.contains('snapshots')) { db.close(); return resolve(false); } const r = db.transaction('snapshots').objectStore('snapshots').getAll(); r.onsuccess = () => { db.close(); resolve(r.result.some(row => JSON.stringify(row.data || {}).includes('ASK1'))); }; r.onerror = () => { db.close(); resolve(false); }; }; rq.onerror = () => resolve(false); }));
+        if (!saved) await page.waitForTimeout(300);
+      }
+      assert.ok(saved, 'autosaved');
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('[data-ss-item]', { timeout: 60000 });
+      const row = page.locator('.ss-row').first(); await row.hover(); await row.locator('.ss-del').click();
+      const r = await page.evaluate(() => { const ask = document.querySelector('.ss-ask'), warn = ask.querySelector('.ss-ask-warn'), name = ask.querySelector('.ss-ask-name'); const a = ask.getBoundingClientRect(), w = warn?.getBoundingClientRect(); return warn ? { warnText: warn.textContent, warnFull: warn.scrollWidth <= warn.clientWidth + 1, inside: w.left >= a.left && w.right <= a.right, color: getComputedStyle(warn).color, nameEllipsis: name.scrollWidth > name.clientWidth, h: a.height } : null; });
+      assert.ok(r, 'ask has a separate warning span');
+      assert.equal(r.warnText, '기록을 지우면 되돌릴 수 없습니다.');
+      assert.ok(r.warnFull && r.inside, `warning fully visible ${JSON.stringify(r)}`);
+      assert.ok(r.nameEllipsis, 'long name is the one that shrinks');
+      assert.ok(r.h <= 40, 'stays one line');
+      await shot(page, `F148-${engine.name()}`);
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  },
 };
 
 (async () => h.withServer(async origin => {

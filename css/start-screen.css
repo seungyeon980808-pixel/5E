@@ -101,7 +101,9 @@ html.ss-boot body::after{content:"";position:fixed;inset:0;z-index:29999;backgro
 .ss-row:hover .ss-del,.ss-del:focus-visible{opacity:1}
 .ss-del:hover{background:#2a1d22;color:#f0a5a5}
 .ss-ask{display:flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 12px;border-radius:8px;background:#1d1517;box-shadow:inset 0 0 0 1px #4a2a30;font-size:12.5px;color:#e8c4c4}
-.ss-ask span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ss-ask span{white-space:nowrap}
+.ss-ask .ss-ask-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ss-ask .ss-ask-warn{flex:none;color:#ff8a8a}
 .ss-ask button{height:26px;padding:0 10px;border:0;border-radius:6px;font-size:12px;cursor:pointer}
 .ss-ask .ss-ask-yes{background:#c2454f;color:#fff}.ss-ask .ss-ask-yes:hover{background:#d4505b}
 .ss-ask .ss-ask-no{background:transparent;color:#b1bac4;box-shadow:inset 0 0 0 1px #3a4350}
