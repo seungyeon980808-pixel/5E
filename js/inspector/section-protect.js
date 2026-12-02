@@ -4,6 +4,9 @@
  * inspector panel happens in js/inspector.js (the orchestrator). */
 
 import { makeSection } from "./widgets.js?v=1.7.0-four-session-integration";
+import { decorateKeyButton } from "./inspector-mode.js?v=1.7.0-four-session-integration";
+
+const LOCK_SVG = (open) => `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.2"/><path d="${open ? "M5.5 7V5a2.5 2.5 0 0 1 5-.6" : "M5.5 7V5a2.5 2.5 0 0 1 5 0v2"}"/></svg>`;
 
 export function buildProtectSection(ctx) {
   const { state, snapBefore } = ctx;
@@ -71,7 +74,40 @@ export function buildProtectSection(ctx) {
     });
   });
 
+  /* 여러 개 골랐을 때(승인 시안 속성칸두모드): 「🔒 모두 잠그기 K」「🔓 풀기」 —
+   * 체크 상자 대신 단추 둘로 한꺼번에 잠그고 푼다. 하나만 골랐을 때는 위 체크 상자 그대로. */
+  const lockAllRow = document.createElement("div");
+  lockAllRow.className = "insp-row insp-protect-multi";
+  lockAllRow.style.display = "none";
+  const lockAllBtn = document.createElement("button");
+  lockAllBtn.type = "button";
+  lockAllBtn.dataset.protectAll = "lock";
+  decorateKeyButton(lockAllBtn, { iconSvg: LOCK_SVG(false), text: "모두 잠그기", key: "K" });
+  const unlockAllBtn = document.createElement("button");
+  unlockAllBtn.type = "button";
+  unlockAllBtn.dataset.protectAll = "unlock";
+  decorateKeyButton(unlockAllBtn, { iconSvg: LOCK_SVG(true), text: "풀기" });
+  lockAllRow.append(lockAllBtn, unlockAllBtn);
+  sec4Body.appendChild(lockAllRow);
+  const setAll = (val) => {
+    const s = state.get();
+    if (!(s.selectedIds || []).length) return;
+    const snap = snapBefore();
+    state.update((s2) => {
+      let changed = false;
+      (s2.selectedIds || []).forEach(id => {
+        const o = s2.objects.find((o) => o.id === id);
+        if (o && !!o.locked !== val) { o.locked = val; changed = true; }
+      });
+      if (!changed) return;
+      s2.undoStack.push(snap);
+      s2.redoStack = [];
+    });
+  };
+  lockAllBtn.addEventListener("click", () => setAll(true));
+  unlockAllBtn.addEventListener("click", () => setAll(false));
+
   const sec4 = makeSection("오브젝트 보호", sec4Body);
 
-  return { sec4, lockCb, positionLockCb };
+  return { sec4, sec4Body, lockCb, lockRow, positionLockCb, lockAllRow, lockAllBtn, unlockAllBtn };
 }

@@ -21,7 +21,6 @@ export const EXTRA_SHORTCUTS = [
   ['#zoom-readout', 'Alt+Z', '배율 고르기'],
   ['.web-account-status', 'Alt+A', 'AI 연결'],
   ['#image-objectify-open', 'Alt+B', '이미지 객체화'],
-  ['#bulk-edit-open', 'Alt+U', '전체 통일/수정'],
 ];
 
 const CODE = { "'": 'Quote', ';': 'Semicolon', '/': 'Slash', ',': 'Comma', '.': 'Period', '[': 'BracketLeft', ']': 'BracketRight' };

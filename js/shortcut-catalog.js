@@ -30,7 +30,7 @@ export const SHORTCUT_GROUPS = [
   ]],
   ['창 열기', [
     ['기능 찾기', 'Mod+K'], ['그림 찾기', 'Mod+F'], ['단축키 목록', 'Mod+/'], ['환경 설정', 'Mod+,'], ['Pro ↔ Lite', 'Alt+M'], ['AI 연결', 'Alt+A'],
-    ['이미지 객체화 / 전체 통일', [['Alt+B', 'Alt+U']]], ['클립보드 (⚙에서 키 고름)', 'Alt+V'],
+    ['이미지 객체화', 'Alt+B'], ['클립보드 (⚙에서 키 고름)', 'Alt+V'],
     ['오브젝트 · 라이브러리 · AI 그래프 · AI 이미지', ['Alt+O', 'Alt+L', 'Alt+G', 'Alt+I']],
     ['5E_exam 열기 / 문항 설계', [['Alt+E', 'Alt+D']]], ['5E 세 프로그램 바꾸기', ['Mod+Alt+1', 'Mod+Alt+2', 'Mod+Alt+3']],
   ]],

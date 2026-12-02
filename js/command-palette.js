@@ -88,7 +88,7 @@ const COMMANDS = [
   { id: "imageExport", label: "이미지로 내보내기", category: "파일", keywords: ["export", "내보내기", "png", "svg"], keys: "Alt+P",       run: () => clickById("image-export") },
   { id: "objectSearch", label: "그림 찾기(오브젝트 검색)", category: "창 열기", keywords: ["object", "오브젝트", "검색", "찾기"], keys: "Mod+F", run: () => clickById("object-search-trigger") },
   { id: "examSearch",  label: "라이브러리 열기", category: "창 열기", keywords: ["exam", "기출", "문항", "검색", "라이브러리"], keys: "Alt+L", run: () => clickById("exam-library-open") },
-  { id: "bulkEdit",    label: "전체 통일 수정 열기", category: "창 열기", keywords: ["bulk", "통일", "일괄", "전체수정"], keys: "Alt+U",       run: () => clickById("bulk-edit-open") },
+  { id: "inspectorMode", label: "속성 칸 자세히/아이콘만 바꾸기", category: "보기", keywords: ["inspector", "속성", "아이콘", "자세히", "모드"], keys: "", run: () => window.dispatchEvent(new CustomEvent("5e:inspector-mode-toggle")) },
   // 10-22: 아래 막대 「도식 만들기」 대신 — AI 없는 흐름도·측정값 그래프는 명령 팔레트에서만 연다.
   { id: "flowchart",   label: "흐름도 만들기",     category: "기능", keywords: ["flow", "흐름도", "순서도", "과정", "도식"], keys: "",         run: () => window.dispatchEvent(new CustomEvent("5e:figure-studio-open", { detail: { mode: "flow" } })) },
   { id: "dataPlot",    label: "데이터 그래프 만들기", category: "기능", keywords: ["plot", "데이터", "측정", "그래프", "표", "csv", "엑셀"], keys: "", run: () => window.dispatchEvent(new CustomEvent("5e:figure-studio-open", { detail: { mode: "plot" } })) },

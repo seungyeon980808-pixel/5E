@@ -617,12 +617,11 @@ body { zoom: var(--ui-zoom, 1); }
    구조는 그대로 두고 CSS로만 숨기거나 키운다(display:none / 크기 조정). */
 /* 좌측 패널을 조금 넓혀 큰 도구 버튼이 들어갈 공간 확보 */
 :root[data-mode="lite"] { --panel-left-w: var(--shell-left-panel-size); }
-/* Lite 숨김 항목: 과목별/퍼스널 오브젝트(+저장) · 전체 통일/수정 · 오브젝트 검색 */
+/* Lite 숨김 항목: 과목별/퍼스널 오브젝트(+저장) · 오브젝트 검색 */
 :root[data-mode="lite"] #subject-section,
 :root[data-mode="lite"] #personal-section,
 :root[data-mode="lite"] #advanced-section,
 :root[data-mode="lite"] #personal-object-save,
-:root[data-mode="lite"] #bulk-edit-open,
 :root[data-mode="lite"] #object-search-trigger,
 :root[data-mode="lite"] #image-objectify-open { display: none !important; }
 /* 레이어: 1만 표시(활성 레이어 고정은 view-mode.js가 처리) */
@@ -2917,10 +2916,6 @@ textarea.unified-text-input {
 #export-confirm { background: transparent; color: var(--c-text); border-color: var(--c-border); }
 #export-confirm:hover { background: var(--control-selected-bg); border-color: var(--accent); color: var(--control-selected-text); }
 
-/* 전체 통일/수정: [적용] 버튼도 평소 무색, hover 시에만 강조색 */
-#bulk-apply { background: transparent; color: var(--c-text); border-color: var(--c-border); }
-#bulk-apply:hover { background: var(--control-selected-bg); border-color: var(--accent); color: var(--control-selected-text); }
-
 /* 기본값 설정 모달: 인쇄 비교 이미지 섹션 */
 .defaults-pbg { grid-column: 1 / -1; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-muted); }
 .defaults-pbg-desc { margin: 4px 0 8px; font-size: 11px; color: var(--text-secondary); line-height: 1.5; }
@@ -3725,7 +3720,7 @@ textarea.unified-text-input {
 #graph-modal-overlay .gm-inline-text { position:absolute; z-index:20; box-sizing:border-box; height:34px; padding:6px 8px; border:1px solid var(--accent); border-radius:6px; background:var(--bg-input); color:var(--text-primary); font:inherit; font-size:14px; box-shadow:0 4px 12px #0003; }
 #graph-modal-overlay .gm-inline-text:focus { outline:2px solid var(--accent); outline-offset:1px; }
 
-#personal-object-save, #image-objectify-open, #bulk-edit-open { text-align:center; justify-content:center; }
+#personal-object-save, #image-objectify-open { text-align:center; justify-content:center; }
 
 /* ===== 화면 확대 단추(11-04): 맨 위 줄 가운데 칸 오른쪽 끝, 다른 막대 단추와 같은 결 ===== */
 .canvas-zoom { position: relative; margin-left: auto; flex: none; display: flex; align-items: center; gap: 0; }

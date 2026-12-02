@@ -1,4 +1,5 @@
 import { jsonClone } from "../json-clone.js?v=1.7.0-four-session-integration";
+import { decorateKeyButton, keyLabel } from "./inspector-mode.js?v=1.7.0-four-session-integration";
 /* ===== INSPECTOR SECTION — 그룹 (개체 풀기 / 묶기 buttons) =====
  * Extracted verbatim from initInspector() in js/inspector.js (v0.44.0
  * split). Builds the section DOM and wires its events; mounting into the
@@ -12,8 +13,7 @@ export function buildGroupSection(ctx) {
   groupDiv.className = "insp-body";
   groupDiv.style.cssText = "padding: 6px 8px;";
   const ungroupBtn = document.createElement("button");
-  ungroupBtn.textContent = "오브젝트 분리(Shift+G)";
-  ungroupBtn.title = "오브젝트 분리 (Shift+G)";
+  decorateKeyButton(ungroupBtn, { icon: "⇱", text: "오브젝트 분리", key: keyLabel("G", { shift: true }) });
   ungroupBtn.style.cssText = "padding:4px 10px;font-size: 11px;cursor:pointer;border:1px solid var(--border);border-radius:6px;background:var(--bg-input);color:var(--text-primary);width:100%;";
   ungroupBtn.addEventListener("click", () => {
     const s = state.get();
@@ -42,8 +42,7 @@ export function buildGroupSection(ctx) {
   groupBtnDiv.style.cssText = "padding: 6px 8px;";
   groupBtnDiv.style.display = "none";
   const groupBtn = document.createElement("button");
-  groupBtn.textContent = "오브젝트 묶기(G)";
-  groupBtn.title = "오브젝트 묶기 (G)";
+  decorateKeyButton(groupBtn, { icon: "⇲", text: "오브젝트 묶기", key: "G" });
   groupBtn.style.cssText = "padding:4px 10px;font-size: 11px;cursor:pointer;border:1px solid var(--border);border-radius:6px;background:var(--bg-input);color:var(--text-primary);width:100%;";
   groupBtn.addEventListener("click", () => {
     // Mirrors the G-key group-creation logic in transform.js.

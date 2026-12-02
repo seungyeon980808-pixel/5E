@@ -34,6 +34,9 @@ import { buildFuncgraphSection } from "./inspector/section-funcgraph.js?v=1.7.0-
 import { buildArtboardSection } from "./inspector/section-artboard.js?v=1.7.0-four-session-integration";
 import { buildLayersSection } from "./inspector/section-layers.js?v=1.7.0-four-session-integration";
 import { buildGlobalImageSection } from "./inspector/section-global-image.js?v=1.7.0-four-session-integration";
+import { buildArrangeSection } from "./inspector/section-arrange.js?v=1.7.0-four-session-integration";
+import { initInspectorMode, headTitle } from "./inspector/inspector-mode.js?v=1.7.0-four-session-integration";
+import { buildMultiFontSection, multiApplies, sameValue, MIXED, MIXED_MARK } from "./inspector/section-multi.js?v=1.7.0-four-session-integration";
 
 // 속성 패널(오른쪽 칸) 폭 한계(시안 29): 가장 좁게 212(머리줄 오른쪽 조작 묶음의 실제 폭), 가장 넓게 480.
 // 위 막대 가운데 칸은 단추를 다 접어도 380px은 있어야 겹치지 않는다(1024 창 + 왼쪽 320 → 오른쪽은 324까지).
@@ -123,7 +126,7 @@ export function initInspector(state) {
     appLengthF, appAngleF, appThicknessF, appNeedleF,
     pulleyVariantRow, pulleyVariantSel, clampFlipRow, clampFlipCb, scaleTextRow, scaleTextInp,
   } = buildGeometrySection(ctx);
-  const { sec4, lockCb, positionLockCb } = buildProtectSection(ctx);
+  const { sec4, sec4Body, lockCb, lockRow, positionLockCb, lockAllRow } = buildProtectSection(ctx);
   const {
     imageSection, imgOpacityRow, imgOpacityRange, imgOpacityOut,
     imgAspectRow, imgAspectCb, imgLockRow, imgLockCb, imgExportNote,
@@ -143,16 +146,20 @@ export function initInspector(state) {
   const { abSection, refreshArtboard } = buildArtboardSection(ctx);
   const { layerDetails, renderLayerPanel } = buildLayersSection(ctx);
   const { bgSection, renderBgSection } = buildGlobalImageSection(ctx);
+  const { secArrange, syncArrange } = buildArrangeSection(ctx);
+  const { secMultiFont, syncMultiFont } = buildMultiFontSection(ctx);
 
   /* ---- Mount (replicates the original inline mounting: appendChild order
    * groupDiv → groupBtnDiv → sec1 → secText → sec2 → sec3 → sec4, then
    * imageSection inserted before sec3, then secPend; abSection + layerDetails
    * appended to the inspector root and bgSection pinned at its top). ---- */
+  contentEl.appendChild(secArrange); // 정렬(맞춤·간격) — 속성 칸 맨 위
   contentEl.appendChild(groupDiv);
   contentEl.appendChild(groupBtnDiv);
   contentEl.appendChild(sec1);
   contentEl.appendChild(secText);
   contentEl.appendChild(sec2);
+  contentEl.appendChild(secMultiFont); // 여러 개 골랐을 때 글꼴(글꼴·크기)
   contentEl.appendChild(sec3);
   contentEl.appendChild(sec4);
   contentEl.insertBefore(imageSection, sec3);
@@ -175,6 +182,9 @@ export function initInspector(state) {
   if (root) root.appendChild(abSection);
   if (root) root.appendChild(layerDetails);
   if (root) root.insertBefore(bgSection, root.firstChild);
+  // 묶기 단추는 여러 개 골랐을 때만 보이므로 「오브젝트 보호」 칸 안(잠그기·풀기 아래)에 둔다(시안 속성칸두모드).
+  sec4Body.appendChild(groupBtnDiv);
+  const inspectorMode = initInspectorMode();
 
   function setStyleControlsDisabled(disabled, fillNone = false, locked = false) {
     strokeCP.setDisabled(disabled);
@@ -227,6 +237,17 @@ export function initInspector(state) {
         : liteObject.type === "text" ? "text"
         : liteObject.type === "apparatus" && liteObject.kind === "optical_bench" ? "optical-bench" : isLabApparatus(liteObject) ? "lab-apparatus" : "none")
       : "empty";
+    syncArrange(s.imageEditSession || s.targetedId ? [] : selectedObjects);
+    syncMultiFont([]); // 묶지 않은 여러 개 선택에서만 아래에서 다시 보인다
+    inspectorMode.setTitle(s.imageEditSession ? "이미지 편집" : headTitle(selectedObjects, {
+      grouped: selectedObjects.length > 1 && !!selectedObjects[0].groupId
+        && selectedObjects.every((o) => o.groupId === selectedObjects[0].groupId),
+    }));
+    lockRow.style.display = "";
+    lockAllRow.style.display = "none";
+    lockCb.indeterminate = false;
+    positionLockCb.indeterminate = false;
+    fnCb.indeterminate = false;
 
     if (s.imageEditSession) {
       emptyEl.style.display = "none";
@@ -411,7 +432,7 @@ export function initInspector(state) {
       sec1.style.display = "";
       sec2.style.display = allLineFamily ? "none" : ""; // no fill for line family
       sec3.style.display = "none";
-      sec4.style.display = "none";
+      sec4.style.display = ""; // 여러 개도 한꺼번에 잠그기·풀기
       arrowRow.style.display = "none";
       dashRow.style.display = "none";
       dashSliders.style.display = "none";
@@ -420,21 +441,46 @@ export function initInspector(state) {
       roundRow.style.display = "none";
       radiusRow.style.display = "none";
       angleRow.style.display = "none";
+      syncMultiFont(selectedObjects);
+
+      // 보호: 여러 개면 「모두 잠그기 · 풀기」 단추(시안 속성칸두모드). 위치 고정은 섞이면 반쯤 표시.
+      const lockAll = sameValue(selectedObjects, (o) => !!o.locked);
+      lockRow.style.display = "none";
+      lockAllRow.style.display = "";
+      const posAll = sameValue(selectedObjects, (o) => !!o.positionLocked);
+      positionLockCb.checked = posAll === true;
+      positionLockCb.indeterminate = posAll === MIXED;
+      positionLockCb.disabled = lockAll === true;
 
       if (isColorDragging()) return;
 
       if (!firstObj) return;
 
+      // 값이 서로 다르면 「–」(첫 번째 것의 값을 보여 모두 같다고 오해하지 않게).
+      // 비교 대상은 그 값을 실제로 받는 종류만 — 선은 선이 있는 것, 면은 면이 있는 것.
       const multiStyleDisabled = false; // style mode removed — never disabled by mode
-      const firstStyleObj = resolveObjectStyle(firstObj);
-      strokeCP.setValue(firstStyleObj.strokeLevel ?? 0);
-      const sw = firstStyleObj.strokeWidth ?? 0.2;
-      widthRange.value = sw;
-      widthNum.value =sw.toFixed(1);
+      const styled = selectedObjects.map((o) => resolveObjectStyle(o));
+      const strokeObjs = styled.filter((o) => multiApplies({ ...o, locked: false }, "stroke", ids));
+      const fillObjs = styled.filter((o) => multiApplies({ ...o, locked: false }, "fill", ids));
+      const firstStyleObj = fillObjs[0] || strokeObjs[0] || resolveObjectStyle(firstObj);
+      const strokeLv = sameValue(strokeObjs, (o) => o.strokeLevel ?? 0);
+      if (strokeLv === MIXED) strokeCP.setMixed(); else strokeCP.setValue(strokeLv);
+      const sw = sameValue(strokeObjs, (o) => o.strokeWidth ?? 0.2);
+      widthNum.placeholder = MIXED_MARK;
+      if (sw === MIXED) {
+        widthRange.value = strokeObjs[0]?.strokeWidth ?? 0.2;
+        if (document.activeElement !== widthNum) widthNum.value = "";
+      } else {
+        widthRange.value = sw;
+        widthNum.value = sw.toFixed(1);
+      }
 
-      const fn = !!(firstStyleObj.fillNone);
+      const fnAll = sameValue(fillObjs, (o) => !!o.fillNone);
+      const fn = fnAll === true;
       fnCb.checked = fn;
-      fillCP.setValue(firstStyleObj.fillLevel ?? 255);
+      fnCb.indeterminate = fnAll === MIXED;
+      const fillLv = sameValue(fillObjs, (o) => o.fillLevel ?? 255);
+      if (fillLv === MIXED) fillCP.setMixed(); else fillCP.setValue(fillLv);
       syncFillStyle(firstStyleObj);
       setStyleControlsDisabled(multiStyleDisabled, fn, false);
       return;

@@ -4,6 +4,7 @@
  * inspector panel happens in js/inspector.js (the orchestrator). */
 
 import { makeColorPicker, makeSection } from "./widgets.js?v=1.7.0-four-session-integration";
+import { multiApplies } from "./section-multi.js?v=1.7.0-four-session-integration";
 
 export function buildFillSection(ctx) {
   const { state, snapBefore, pushSnap } = ctx;
@@ -33,12 +34,13 @@ export function buildFillSection(ctx) {
       state.update((s2) => {
         (s2.selectedIds || []).forEach(id => {
           const o = s2.objects.find((o) => o.id === id);
-          if (o) o.fillLevel = lv;
+          if (multiApplies(o, "fill", s2.selectedIds)) o.fillLevel = lv;
         });
       });
     },
     () => { _fillSnap = snapBefore(); },
-    () => { pushSnap(_fillSnap); _fillSnap = null; }
+    () => { pushSnap(_fillSnap); _fillSnap = null; },
+    { swatch: "면 색", bar: "진하기" }
   );
   sec2Body.appendChild(fillCP.el);
 
@@ -141,7 +143,7 @@ export function buildFillSection(ctx) {
         s2.redoStack = [];
         (s2.selectedIds || []).forEach(id => {
           const o = s2.objects.find((o) => o.id === id);
-          if (o) o.fillStyle = value;
+          if (multiApplies(o, "fill", s2.selectedIds)) o.fillStyle = value;
         });
       });
       setMenuOpen(false);
@@ -182,7 +184,7 @@ export function buildFillSection(ctx) {
       s2.redoStack = [];
       (s2.selectedIds || []).forEach(id => {
         const o = s2.objects.find((o) => o.id === id);
-        if (o) o.fillNone = val;
+        if (multiApplies(o, "fill", s2.selectedIds)) o.fillNone = val;
       });
     });
   });

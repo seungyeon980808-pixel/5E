@@ -43,7 +43,7 @@ export function levelToHex(v) {
  * onStart()      — fires at drag/click start, before any state change (for snapshot)
  * onCommit()     — fires at drag end / swatch click end (push undo snapshot here)
  */
-export function makeColorPicker(onInput, onStart, onCommit) {
+export function makeColorPicker(onInput, onStart, onCommit, labels = null) {
   const root = document.createElement("div");
   root.className = "cp-root";
 
@@ -74,6 +74,16 @@ export function makeColorPicker(onInput, onStart, onCommit) {
 
   barRow.appendChild(barWrap);
   barRow.appendChild(numInput);
+  // 이름표(승인 시안 속성칸두모드: 「선 색」「진하기」). 아이콘만 모드에서는 아이콘으로 바뀐다.
+  if (labels) {
+    for (const [host, text] of [[palette, labels.swatch], [barRow, labels.bar]]) {
+      if (!text) continue;
+      const lbl = document.createElement("span");
+      lbl.className = "insp-field-label cp-label";
+      lbl.textContent = text;
+      host.prepend(lbl);
+    }
+  }
 
   root.appendChild(palette);
   root.appendChild(barRow);
@@ -82,6 +92,7 @@ export function makeColorPicker(onInput, onStart, onCommit) {
 
   function setLevel(v, fire) {
     _level = Math.round(Math.max(0, Math.min(255, v)));
+    handle.style.opacity = "";
     const pct = (1 - _level / 255) * 100; // left=white=255, right=black=0
     handle.style.left = `${pct}%`;
     // Don't clobber the field while the user is typing in it.
@@ -145,6 +156,12 @@ export function makeColorPicker(onInput, onStart, onCommit) {
   return {
     el: root,
     setValue(v) { setLevel(v, false); },
+    // 여러 개를 골랐는데 값이 서로 다를 때: 숫자 칸은 비우고 「–」, 손잡이는 흐리게.
+    setMixed() {
+      handle.style.opacity = "0.35";
+      if (document.activeElement !== numInput) numInput.value = "";
+      numInput.placeholder = "\u2013";
+    },
     setDisabled(flag) {
       root.style.opacity = flag ? "0.4" : "";
       root.style.pointerEvents = flag ? "none" : "";
