@@ -1162,6 +1162,9 @@ export function commitGroupGeometry(state, prop, value, svg) {
   return true;
 }
 
+// ⌘D 복제본을 원본에서 비켜 놓는 거리(세계 단위, ⌘방향키 크게 옮기기 두 번 정도).
+const DUPLICATE_OFFSET = 10;
+
 /* ===== PUBLIC: wire all event listeners ===== */
 export function initTransform(svg, state) {
   initObjectClipboard(state, objects => {
@@ -1199,6 +1202,26 @@ export function initTransform(svg, state) {
 
     const s = state.get();
     const selectedIds = s.selectedIds || [];
+    // 1.7.3 시안 28: 다른 디자인 프로그램 손버릇 키 — ⌘D 복제 · ⌘G/⇧⌘G 묶기·풀기 · ⌘]/⌘[ 한 겹 위로·아래로.
+    // modOnly = 맥 ⌘(⌃ 없이) / 윈도우 Ctrl(⊞ 없이). 브라우저의 책갈피(⌘D)·다음 찾기(⌘G)·뒤로 가기(⌘[)는 그림 화면에서 막는다.
+    const modOnly = modKey(e) && !e.altKey && !(IS_MAC ? e.ctrlKey : e.metaKey);
+    const plainOrMod = (!e.ctrlKey && !e.metaKey) || modOnly;
+    const layerStep = modOnly && !e.shiftKey && (e.code === "BracketRight" || e.code === "BracketLeft")
+      ? (e.code === "BracketRight" ? "up" : "down") : null;
+    if (modOnly && (layerStep || (shortcutKey(e) === "g") || (!e.shiftKey && shortcutKey(e) === "d"))) e.preventDefault();
+
+    // ⌘D — 고른 것을 조금 옆에 하나 더(붙여넣기와 같은 길: 새 id·묶음, 되돌리기 한 번, 새 것이 골라짐).
+    if (modOnly && !e.shiftKey && shortcutKey(e) === "d") {
+      if (!selectedIds.length) return;
+      const picked = new Set(selectedIds);
+      const planes = new Set(s.objects.filter((o) => picked.has(o.id) && o.type === "coordplane").map((o) => o.id));
+      const src = s.objects.filter((o) => picked.has(o.id) || planes.has(o.planeId));
+      if (!src.length) return;
+      const box = clipboardBBox(src);
+      if (!box) return;
+      instantiateObjectsAt(state, src, { x: box.x + box.w / 2 + DUPLICATE_OFFSET, y: box.y + box.h / 2 + DUPLICATE_OFFSET });
+      return;
+    }
 
     // Shift+C — 선택 1개의 스타일 속성 + 각도를 복사 (외부 레이아웃/내용 제외)
     if (!e.ctrlKey && !e.metaKey && !e.altKey && e.shiftKey && shortcutKey(e) === "c") {
@@ -1357,10 +1380,11 @@ export function initTransform(svg, state) {
     }
 
     // PageUp ??bring selected objects forward one step in z-order
-    if (e.key === "PageUp" || e.code === "PageUp") {
+    // ⌘]도 같은 「한 겹 위로」 — 회전 도구를 쥐고 있어도 ⌘]는 겹침 순서만(PageUp은 회전에 씀).
+    if (layerStep === "up" || e.key === "PageUp" || e.code === "PageUp") {
       if (!selectedIds.length) return;
       e.preventDefault();
-      if (s.activeTool === "rotate") {
+      if (s.activeTool === "rotate" && !layerStep) {
         // Chrome reserves Ctrl+PageUp/Down for tab switching. Shift is delivered
         // to the canvas reliably, so it is the 30° rotation modifier.
         const rotationStep = e.shiftKey ? 30 : 5;
@@ -1466,10 +1490,11 @@ export function initTransform(svg, state) {
     }
 
     // PageDown ??send selected objects backward one step in z-order
-    if (e.key === "PageDown" || e.code === "PageDown") {
+    // ⌘[도 같은 「한 겹 아래로」.
+    if (layerStep === "down" || e.key === "PageDown" || e.code === "PageDown") {
       if (!selectedIds.length) return;
       e.preventDefault();
-      if (s.activeTool === "rotate") {
+      if (s.activeTool === "rotate" && !layerStep) {
         // See the matching PageUp handler: Shift is the browser-safe 30° modifier.
         const rotationStep = e.shiftKey ? 30 : 5;
         const selected = selectedIds.map(id => s.objects.find((o) => o.id === id)).filter(Boolean);
@@ -1612,7 +1637,8 @@ export function initTransform(svg, state) {
     }
 
     // G ??group selected objects (V tool, ?? selected)
-    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && shortcutKey(e) === "g") {
+    // G · ⌘G 묶기(한글 G · 피그마·어도비 ⌘G)
+    if (plainOrMod && !e.shiftKey && shortcutKey(e) === "g") {
       if (s.activeTool !== "V" || selectedIds.length < 2) return;
       e.preventDefault();
       const snap = jsonClone(s.objects);
@@ -1634,7 +1660,8 @@ export function initTransform(svg, state) {
     }
 
     // Shift+G ??ungroup (V tool, all selected objects share the same groupId)
-    if (!e.ctrlKey && !e.metaKey && e.shiftKey && shortcutKey(e) === "g") {
+    // ⇧G · ⇧⌘G 묶음 풀기
+    if (plainOrMod && e.shiftKey && shortcutKey(e) === "g") {
       if (s.activeTool !== "V" || !selectedIds.length) return;
       const _refId = s.targetedId || selectedIds[0];
       const _refObj = s.objects.find((o) => o.id === _refId);

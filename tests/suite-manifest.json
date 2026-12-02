@@ -1833,6 +1833,12 @@
       ]
     },
     {
+      "path": "tests/test-shortcut-reshape-173-browser.cjs",
+      "findingIds": [
+        "DECISION-12-02-SHORTCUT-RESHAPE"
+      ]
+    },
+    {
       "path": "tests/test-shortcut-simplification-browser.cjs",
       "findingIds": [
         "TPK-005"
