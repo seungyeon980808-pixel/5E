@@ -101,13 +101,37 @@ export async function createEditableLabelComposite({ plan, placement, candidateD
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, normalizeGeometry(item)]));
   };
   const image = { id: 'composite-image', type: 'image', x: 0, y: 0, w: width * scale, h: height * scale, rotation: 0 };
+  // 12-02 안정화(F061): 라벨은 그림과 따로 된 층이다. 라벨 계획·그림 크기·판 크기가 같으면 라벨 층(측정·보고·라벨 그림)은
+  // 바탕 그림이 바뀌어도(잘라내기·지우개) 같으므로 다시 재지 않고 바탕 그림과의 합치기·바탕 잉크 검사만 다시 한다.
+  const [{ renderObject }, { ensureEmbeddedFonts }] = await Promise.all([import('./render/scene.js?v=1.7.0-four-session-integration'), import('./svg-export.js?v=1.7.0-four-session-integration')]);
+  const css = await ensureEmbeddedFonts(); abort(signal);
+  const layerKey = placement ? null : `${width}x${height}|${artboard.w}x${artboard.h}|${css.length}|${planJson}`;
+  let layer = layerKey ? labelLayerCache.get(layerKey) : null;
+  if (layer) { labelLayerCache.delete(layerKey); labelLayerCache.set(layerKey, layer); }
+  else {
+    layer = await buildLabelLayer({ plan, snapshot, image, width, height, normalizeGeometry, renderObject, css, signal });
+    if (layerKey) { labelLayerCache.set(layerKey, layer); while (labelLayerCache.size > LABEL_LAYER_CACHE_LIMIT) labelLayerCache.delete(labelLayerCache.keys().next().value); }
+  }
+  abort(signal);
+  const objects = structuredClone(layer.objects), report = structuredClone(layer.report), measurements = report.measurements, overlay = layer.overlay;
+  const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+  const context = canvas.getContext('2d'); context.fillStyle = '#fff'; context.fillRect(0, 0, width, height); context.drawImage(raster, 0, 0);
+  const rawPixels = context.getImageData(0, 0, width, height);
+  report.finalPlacement = assessFinalLabelPlacement({ plan: snapshot, measurements, raster: rawPixels });
+  if (report.finalPlacement.issues.length) { report.issues.push(...report.finalPlacement.issues); report.status = 'needs-attention'; }
+  context.drawImage(overlay, 0, 0, width, height);
+  const dataUrl = canvas.toDataURL('image/png'); canvas.width = canvas.height = 0;
+  const [candidateSha256, planSha256, compositeSha256] = await Promise.all([digest(candidateDataUrl), digest(planJson), digest(dataUrl)]); abort(signal);
+  return { attachment: { name: 'editable-label-final-composite.png', data: dataUrl, dataUrl, mimeType: 'image/png' }, report, objects, bindings: { candidateSha256, planSha256, compositeSha256, ...(placement ? { placementSha256: await labelBindingHash(JSON.stringify(placement)) } : {}), width, height, imageSize: { w: image.w, h: image.h } } };
+}
+const labelLayerCache = new Map(), LABEL_LAYER_CACHE_LIMIT = 3;
+// 라벨 층: 라벨 객체·측정·보고(바탕 잉크 검사 전)·투명 라벨 그림. 바탕 그림과 무관하다.
+async function buildLabelLayer({ plan, snapshot, image, width, height, normalizeGeometry, renderObject, css, signal }) {
   await prepareEditableLabelFonts(snapshot.labels); await document.fonts.ready; abort(signal);
   let serial = 0;
   // 11-09: 원본에서 잰 글자 비율이 든 결과 명세면 AI 창 「라벨 ON」 미리보기도 캔버스 넣기와 같은 크기로(전에는 기본 3.7이라 두 배쯤 커 보였다).
   const measured = Number.isFinite(plan?.measuredLabelSize) && plan.measuredLabelSize > 0 ? { labelSizeMm: Math.min(8, Math.max(1.8, plan.measuredLabelSize * image.h)) } : {};
   const objects = createEditableImageLabelObjects({ labels: snapshot.labels, relationGroups: snapshot.relationGroups, image, ...measured, idFactory: () => `composite-label-${++serial}` });
-  const [{ renderObject }, { ensureEmbeddedFonts }] = await Promise.all([import('./render/scene.js?v=1.7.0-four-session-integration'), import('./svg-export.js?v=1.7.0-four-session-integration')]);
-  const css = await ensureEmbeddedFonts(); abort(signal);
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); svg.setAttribute('width', width); svg.setAttribute('height', height); svg.setAttribute('viewBox', `0 0 ${image.w} ${image.h}`);
   const style = document.createElementNS(svg.namespaceURI, 'style'); style.textContent = css; svg.appendChild(style);
@@ -134,15 +158,6 @@ export async function createEditableLabelComposite({ plan, placement, candidateD
     if (measurements.some(m => !m.glyphBounds)) { report.issues.push({ code: 'unmeasurable-rendered-glyphs' }); report.status = 'needs-attention'; }
     const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
     let overlay; try { overlay = await loadImage(url, signal); } finally { URL.revokeObjectURL(url); }
-    abort(signal);
-    const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
-    const context = canvas.getContext('2d'); context.fillStyle = '#fff'; context.fillRect(0, 0, width, height); context.drawImage(raster, 0, 0);
-    const rawPixels = context.getImageData(0, 0, width, height);
-    report.finalPlacement = assessFinalLabelPlacement({ plan: snapshot, measurements, raster: rawPixels });
-    if (report.finalPlacement.issues.length) { report.issues.push(...report.finalPlacement.issues); report.status = 'needs-attention'; }
-    context.drawImage(overlay, 0, 0, width, height);
-    const dataUrl = canvas.toDataURL('image/png'); canvas.width = canvas.height = 0;
-    const [candidateSha256, planSha256, compositeSha256] = await Promise.all([digest(candidateDataUrl), digest(planJson), digest(dataUrl)]); abort(signal);
-    return { attachment: { name: 'editable-label-final-composite.png', data: dataUrl, dataUrl, mimeType: 'image/png' }, report, objects, bindings: { candidateSha256, planSha256, compositeSha256, ...(placement ? { placementSha256: await labelBindingHash(JSON.stringify(placement)) } : {}), width, height, imageSize: { w: image.w, h: image.h } } };
+    return { objects, report, overlay };
   } finally { host.remove(); }
 }

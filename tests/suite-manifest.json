@@ -1270,6 +1270,17 @@
       ]
     },
     {
+      "path": "tests/test-ai-label-edit-perf-browser.cjs",
+      "findingIds": [
+        "F061",
+        "F062",
+        "F063",
+        "F064",
+        "F066"
+      ],
+      "reason": "AI 결과 편집 속도: 라벨 층 합성 다시 쓰기, 끌기·그 자리 고치기 부분 그리기, 판 크기 표 감시 제외, 안 읽는 CSS 변수 쓰기 없애기."
+    },
+    {
       "path": "tests/test-library-space-flow-browser.cjs",
       "findingIds": [
         "LIBRARY-SPACE-FLOW",

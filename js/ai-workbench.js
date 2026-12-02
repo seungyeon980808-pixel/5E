@@ -302,11 +302,6 @@ export function setupAiWorkbench(panel = document.getElementById("ai-image-panel
       item.stage.dataset.aiFitHeight = String(geometry.bounds.height * geometry.scale);
       applyStageSize(item.stage);
     }
-    const source = cardFit(activeSource());
-    if (source) {
-      panel.style.setProperty('--ai-pending-width', source.stage.style.width);
-      panel.style.setProperty('--ai-pending-height', source.stage.style.height);
-    }
   }
 
   const stageResizeObserver = typeof ResizeObserver === "function"
@@ -405,10 +400,6 @@ export function setupAiWorkbench(panel = document.getElementById("ai-image-panel
     if (stage) {
       stage.dataset.aiZoom = String(paneZoom[pane]);
       applyStageSize(stage);
-      if (pane === 'source') {
-        panel.style.setProperty('--ai-pending-width', stage.style.width);
-        panel.style.setProperty('--ai-pending-height', stage.style.height);
-      }
     }
     const controls = paneZoomControls.find((item) => item.dataset.aiPaneZoom === pane
       || item.dataset.aiPaneZoom === 'shared' && zoomPane() === pane);
@@ -990,7 +981,8 @@ export function setupAiWorkbench(panel = document.getElementById("ai-image-panel
     // version menu for each marker repaint makes its options impossible to click.
     const overlay = node => node.nodeType === 1 && node.matches('[data-ai-comment-marker], [data-ai-comment-drag-preview]');
     // 11-22: 로딩 띠의 글자 바뀜(reveal-status)도 결과 변화가 아니다 — 이것 때문에 판 목록을 다시 그려 키보드 초점이 날아갔다.
-    if (records.every(record => record.target.closest?.('.ai-label-edit-overlay, [data-ai-loading-frame]') || record.type === 'childList'
+    // 12-02(F063): 라벨 끌기 중 판 크기 표의 글자 바뀜도 결과 변화가 아니다(프레임마다 판 목록을 다시 그렸다).
+    if (records.every(record => record.target.closest?.('.ai-label-edit-overlay, .ai-label-paper-chip, [data-ai-loading-frame]') || record.type === 'childList'
       && [...record.addedNodes, ...record.removedNodes].length > 0
       && [...record.addedNodes, ...record.removedNodes].every(overlay))) return;
     const nextCount = generatedCards().length;
