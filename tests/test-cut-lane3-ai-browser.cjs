@@ -61,3 +61,21 @@ test('F039) AI 직선 자르기: 끌기와 두 번 누르기 둘 다, 고른 모
   await until(page, () => marks(page), 2, '지연 자르기 두 번 누르기');
   assert.deepEqual(errors, []);
 });
+
+test('F007) AI 자르기 Esc 사다리: 직선 첫 점 취소 → 도구 나가기', { timeout: 150000 }, async t => {
+  const { page, errors } = await fixture(t, 1, evidence, { selectedPartial: true, unlabeled: true });
+  await openManual(page);
+  await page.keyboard.press('e');
+  await page.waitForFunction(P => document.querySelector(P)?.dataset.aiCropMode === 'now', P);
+  await pickShape(page, 'line');
+  const at = await stage(page);
+  await page.mouse.click(at(200, 3).x, at(200, 3).y);
+  await page.mouse.move(at(200, 200).x, at(200, 200).y);
+  assert.equal(await page.locator(`${P} .ai-cut-path.is-drawing`).count(), 1, '두 번 누르기 중 미리보기 선');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator(`${P} .ai-cut-path.is-drawing`).count(), 0, '첫 Esc는 그리던 선만 버린다');
+  assert.equal(await page.locator(P).getAttribute('data-ai-crop-active'), 'true', '도구는 그대로');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(P => document.querySelector(P)?.dataset.aiCropActive !== 'true', P);
+  assert.deepEqual(errors, []);
+});

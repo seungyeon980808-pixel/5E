@@ -15,6 +15,7 @@ import { cropUsesBox } from "./cut-tool.js?v=1.7.0-four-session-integration";
 import { copyVisibleRegion } from "./quick-capture.js?v=1.7.0-four-session-integration";
 import { worldToScreen } from "./viewport.js?v=1.7.0-four-session-integration";
 import { simplifyRDP } from "./geometry.js?v=1.7.0-four-session-integration";
+import { escapeLadder } from "./escape-layers.js?v=1.7.0-four-session-integration";
 import { hasBlockingModal } from "./platform.js?v=1.7.0-four-session-integration";
 import { createPointerMagnifier, svgMagnifierSample, cropMagnifierEnabled } from "./tools/pointer-magnifier.js?v=1.7.0-four-session-integration";
 
@@ -79,7 +80,7 @@ function mount() {
     shapes: ["rect"],   // 자유곡선은 「자르기 · 자유곡선」 모양이 맡는다. Tab은 cut-tool.js가 모양 바꾸기로 받는다.
     onAction: (id, region) => (id === "copy" ? copyRegion(toWorld(region)) : id === "erase" ? eraseRegion(toWorld(region)) : cutOutRegion(toWorld(region))),
     onChange: (region) => { if (!_syncing) _world = region ? toWorld(region) : null; },
-    onExit: exitTool,
+    onExit: escapeCrop,
   });
   const signal = _abort.signal;
   // host가 캔버스를 덮으므로 화면 옮기기(가운데 단추)·휠은 캔버스로 넘긴다. Space 끌기는 layout()이 host를 비켜 준다.
@@ -221,6 +222,11 @@ function copyRegion(region) {
   return false;
 }
 function exitTool() { _state.update((s) => { s.activeTool = "V"; s.draft = null; }); }
+// 12-03 Esc 사다리(밤샘 F007): 영역 버리기는 부품이 먼저 한다. 영역이 없으면 ② 선택 해제 → ③ 선택 도구로(한 번에 한 겹).
+const escapeCrop = escapeLadder([
+  { when: () => (_state.get().selectedIds || []).length > 0, run: () => _state.update((s) => { s.selectedIds = []; s.targetedId = null; }) },
+  { when: () => true, run: exitTool },
+]);
 
 export function initCropTool(svg, state) {
   _state = state; _svg = svg; _wrap = svg.closest(".canvas-wrap");
@@ -237,7 +243,7 @@ export function initCropTool(svg, state) {
     if ((_crop && !_host.hidden) || e.key !== "Escape" || hasBlockingModal()) return;
     const t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-    e.preventDefault(); exitTool();   // 고른 그림이 없을 때: Esc 한 번에 선택 도구
+    e.preventDefault(); escapeCrop();   // 상자가 안 보일 때도 같은 사다리(선택 해제 → 선택 도구)
   }, true);
   const release = () => { _space = false; if (_host) _host.style.pointerEvents = ""; };
   window.addEventListener("keyup", (e) => { if (e.code === "Space") release(); }, true);

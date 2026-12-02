@@ -100,6 +100,50 @@ for (const engine of ['chromium', 'webkit']) {
     });
   });
 
+  test(`F007) 자르기 묶음 Esc 사다리: 그리던 것 취소 → 선택 해제 → 선택 도구로 (${engine})`, { timeout: 180000 }, async () => {
+    await h.withServer(async origin => {
+      const { browser, page, errors, mod } = await open(engine, origin);
+      try {
+        const ready = async (key, shapeId) => {
+          await seed(page, mod); await page.locator('#canvas').focus(); await setSel(page, mod, ['img']);
+          await press(page, key);
+          if (shapeId) await page.locator(`#cut-mode-tabs [data-cut-mode=${shapeId}]`).click();
+          await page.locator('#canvas').focus();
+        };
+        const ladder = async (label, expectTool, expectObjects = 2) => {
+          let s = await st(page, mod);
+          assert.equal(s.tool, expectTool, `${label}: 그리던 것 취소 뒤에도 도구 유지`);
+          assert.deepEqual(s.sel, ['img'], `${label}: 첫 Esc는 선택을 건드리지 않는다`);
+          assert.equal(s.n, expectObjects, `${label}: 아무것도 잘리지 않았다`);
+          await press(page, 'Escape'); s = await st(page, mod);
+          assert.equal(s.tool, expectTool, `${label}: 두 번째 Esc는 선택만 푼다`); assert.deepEqual(s.sel, []);
+          await press(page, 'Escape'); s = await st(page, mod);
+          assert.equal(s.tool, 'V', `${label}: 세 번째 Esc는 선택 도구로`);
+        };
+        // 상자: 영역 → 선택 → 도구
+        await ready('e', 'box'); await drag(page, { x: 5, y: 3 }, { x: 20, y: 12 }); assert.ok(await hasRegion(page));
+        await press(page, 'Escape'); assert.equal(await hasRegion(page), false, '상자: 첫 Esc는 영역만 버린다');
+        await ladder('상자', 'CROP');
+        // 직선: 첫 점만 누른 채
+        await ready('e', 'line'); await click(page, { x: 10, y: -4 }); await press(page, 'Escape'); await ladder('직선', 'CROP');
+        // 꺾은선: 점 두 개 찍은 채
+        await ready('e', 'polyline'); await click(page, { x: 5, y: -4 }); await click(page, { x: 15, y: 24 }); await press(page, 'Escape'); await ladder('꺾은선', 'CROP');
+        // 자유곡선: 끌던 중
+        await ready('e', 'freehand');
+        { const [a, b] = await w2s(page, [{ x: 10, y: -4 }, { x: 10, y: 24 }]); await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 5 }); await press(page, 'Escape'); await page.mouse.up(); await page.waitForTimeout(100); }
+        await ladder('자유곡선', 'CROP');
+        // 지연 자르기: 긋던 중
+        await ready('ControlOrMeta+e', 'line'); await click(page, { x: 10, y: -4 }); await press(page, 'Escape'); await ladder('지연 자르기', 'DELAYED_CUT');
+        // 지우개: 문지르던 중
+        await seed(page, mod); await page.locator('#canvas').focus(); await setSel(page, mod, ['img']); await press(page, 'Shift+e');
+        assert.equal((await st(page, mod)).tool, 'ERASE');
+        { const [a, b] = await w2s(page, [{ x: 5, y: 5 }, { x: 30, y: 5 }]); await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 5 }); await press(page, 'Escape'); await page.mouse.up(); await page.waitForTimeout(100); }
+        await ladder('지우개', 'ERASE');
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    });
+  });
+
   test(`확정 단추: 오므린 가위 + 연한 벽돌 바탕·벽돌 글자·테두리, ⌘ 누를 때만 키 표시, 세 테마 (${engine})`, { timeout: 180000 }, async () => {
     await h.withServer(async origin => {
       const { browser, page, errors, mod } = await open(engine, origin);

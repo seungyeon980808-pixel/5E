@@ -17,7 +17,7 @@ import { createCropRegion, cropMagnifierOn } from './crop-region.js?v=1.7.0-four
 import { readCutShape, writeCutShape } from './cut-shape-memory.js?v=1.7.0-four-session-integration';
 import { CUT_CONFIRM_ICON, CUT_SHAPES } from './cut-confirm-icon.js?v=1.7.0-four-session-integration';
 import { createPointerMagnifier, rasterMagnifierSample } from './tools/pointer-magnifier.js?v=1.7.0-four-session-integration';
-import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
+import { registerEscapeLayer, escapeLadder } from './escape-layers.js?v=1.7.0-four-session-integration';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const IS_MAC = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '');
@@ -60,12 +60,13 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
   // Esc는 창 단계의 Esc 층(js/escape-layers.js)이 먼저 받는다 — 층으로 올려 두지 않으면 AI 창 전체가 닫힌다(지우개와 같은 방법).
   // 한 번 = 그리던 것·영역·고른 선만 버림, 아무것도 없을 때 한 번 더 = 도구 나가기.
   const unregisterEscape = registerEscapeLayer(options, () => escape());
-  function escape() {
-    if (gesture) { gesture = null; paint(); return; }
-    if (view?.crop.region) { view.crop.clear(); return; }
-    if (selectedMark) { selectedMark = null; paint(); return; }
-    leave();
-  }
+  // 12-03 Esc 사다리(밤샘 F007): ① 그리던 것·영역 취소 → ② 고른 선 해제 → ③ 도구 나가기.
+  const escape = escapeLadder([
+    { when: () => !!gesture, run: () => { gesture = null; paint(); } },
+    { when: () => !!view?.crop.region, run: () => view.crop.clear() },
+    { when: () => !!selectedMark, run: () => { selectedMark = null; paint(); } },
+    { when: () => true, run: leave },
+  ]);
 
   const eligible = item => item?.kind === 'generated' && !item.graphResult && !item.sceneResult && typeof item.data === 'string' && item.data.startsWith('data:image/png;base64,');
   const stageOf = item => item?.card?.querySelector('.ai-preview-stage');

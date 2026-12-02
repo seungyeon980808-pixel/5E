@@ -24,6 +24,7 @@ import { getObjectBBox } from "./pick.js?v=1.7.0-four-session-integration";
 import { resolveEndpointSnap } from "./snap.js?v=1.7.0-four-session-integration";
 import { setSnapPreview } from "./render.js?v=1.7.0-four-session-integration";
 
+import { escapeLadder } from "./escape-layers.js?v=1.7.0-four-session-integration";
 import { readCutShape, writeCutShape, toCanvasShape } from "./cut-shape-memory.js?v=1.7.0-four-session-integration";
 import { snapKey, blocksCanvasShortcut, IS_MAC } from "./platform.js?v=1.7.0-four-session-integration";
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -919,6 +920,18 @@ function tabBelongsToCut(t) {
   return !!t.closest?.(CUT_TAB_FOCUS);
 }
 
+// 12-03 Esc 사다리(밤샘 F007): ① 그리던 것 취소 → ② 선택 해제 → ③ 선택 도구로. 한 번에 한 겹만 벗긴다(escape-layers.js escapeLadder).
+const hasSelection = () => (_state.get().selectedIds || []).length > 0;
+const escapeCutTool = escapeLadder([
+  { when: () => !!(_lineDrag || _drawing || _delayedDraft || _delayedEdit),
+    run: () => {
+      _lineDrag = null; _drawing = null; _delayedDraft = null; _delayedEdit = null;
+      setSnapPreview(null); clearOverlay(); renderDelayedCuts(); updateDelayedAction();
+    } },
+  { when: hasSelection, run: () => _state.update((s) => { s.selectedIds = []; s.targetedId = null; }) },
+  { when: () => true, run: () => _state.update((s) => { s.activeTool = "V"; s.draft = null; }) },
+]);
+
 export function initCutTool(svg, state) {
   _state = state; _svg = svg;
   ensureDelayedAction();
@@ -982,9 +995,7 @@ export function initCutTool(svg, state) {
     if (!isActive() && !isDelayedActive()) return;   // 자르기 · 상자의 Esc·Enter는 crop-tool.js 몫
     if (e.key === "Escape") {
       e.preventDefault();
-      if (_lineDrag) { _lineDrag = null; clearOverlay(); if (_delayedDraft?.fromDrag) _delayedDraft = null; renderDelayedCuts(); return; }
-      if (isDelayedActive()) { _delayedDraft = null; _delayedEdit = null; renderDelayedCuts(); updateDelayedAction(); }
-      else { _drawing = null; clearOverlay(); }
+      escapeCutTool();
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (isDelayedActive()) {
