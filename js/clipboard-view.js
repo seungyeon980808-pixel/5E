@@ -9,6 +9,7 @@
 // 손잡이를 끌어 내리거나 「크게」 → 크게 보기(누르면 하나, ⌘누르면 더하기, ⇧누르면 이어서, ⌘A 모두) + 아래 단추 줄.
 // 넣는 자리는 지금 화면이 정한다(hosts).
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
+import { withoutCanvasRecords } from './canvas-mutations.js?v=1.7.0-four-session-integration';
 import { clipList, clipAdd, clipRemove, clipRemoveMany, clipPin, clipConsume, onClipChange, clipThumbSrc, clipEnsureThumbs, clipOsId, CLIP_MIME } from './drawer.js?v=1.7.0-four-session-integration';
 
 export const CLIP_ICON = '<svg class="clip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.6 4.6H6.6a2.1 2.1 0 0 0-2.1 2.1v12.2a2.1 2.1 0 0 0 2.1 2.1h10.8a2.1 2.1 0 0 0 2.1-2.1V6.7a2.1 2.1 0 0 0-2.1-2.1h-2"/><rect x="8.6" y="2.8" width="6.8" height="3.6" rx="1.2"/></svg>';
@@ -136,7 +137,9 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   const zOf = b => { for (let n = b; n && n !== doc.body; n = n.parentElement) { const z = parseInt(getComputedStyle(n).zIndex, 10); if (z > 0) return z; } return 0; };
   function syncButtons() {
     const on = clipHeaderButtonOn(), n = items.length ? String(items.length) : '';
-    for (const b of buttons()) { const badge = b.querySelector('.clip-hbtn-n'); if (badge.textContent !== n) badge.textContent = n; b.hidden = !on; if (b.matches('[data-clip-hbtn]')) b.setAttribute('aria-pressed', String(open)); b.title = `클립보드${openKeyNote()}`; }
+    // 12-02: 값이 다를 때만 쓴다 — 같은 값도 변경 기록을 남겨 hidden 관찰자(위)와 단축키 붙이기 관찰자를 다시 깨웠다.
+    const title = `클립보드${openKeyNote()}`, pressed = String(open);
+    for (const b of buttons()) { const badge = b.querySelector('.clip-hbtn-n'); if (badge.textContent !== n) badge.textContent = n; if (b.hidden !== !on) b.hidden = !on; if (b.matches('[data-clip-hbtn]') && b.getAttribute('aria-pressed') !== pressed) b.setAttribute('aria-pressed', pressed); if (b.title !== title) b.title = title; }
   }
   // 라이브러리는 5E_image 머리줄 단추를 비춰 그린다 — 다시 그린 뒤 배지·감춤을 맞춘다.
   // 12-01: 한 프레임에 한 번만 — hidden이 바뀔 때마다 rAF를 하나씩 걸지 않는다.
@@ -514,7 +517,8 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   const bringsFrame = node => node.nodeType === 1 && (node.tagName === 'IFRAME' || (node.firstElementChild && node.querySelector('iframe')));
   let framesQueued = false;
   new MutationObserver(records => {
-    if (framesQueued || !records.some(r => [...r.addedNodes].some(bringsFrame))) return;
+    // 12-02: 캔버스 장면을 다시 그린 기록(노드 수백 개)에는 iframe이 없다 — 훑지 않는다.
+    if (framesQueued || !withoutCanvasRecords(records).some(r => [...r.addedNodes].some(bringsFrame))) return;
     framesQueued = true; requestAnimationFrame(() => { framesQueued = false; watchFrames(); });
   }).observe(doc.body, { childList: true, subtree: true });
   watchFrames();

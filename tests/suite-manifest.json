@@ -2847,7 +2847,8 @@
       "path": "tests/test-render-perf-browser.cjs",
       "findingIds": [
         "RENDER-PERF-HIDDEN-LENS-MIRROR",
-        "RENDER-PERF-SELECTION-BBOX"
+        "RENDER-PERF-SELECTION-BBOX",
+        "RENDER-PERF-CANVAS-MUTATIONS"
       ]
     }
   ],

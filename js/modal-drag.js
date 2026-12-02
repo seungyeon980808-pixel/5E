@@ -1,5 +1,6 @@
 import { initPopupFocus } from "./popup-focus.js?v=1.7.0-four-session-integration";
 import { initEscapeLayers } from "./escape-layers.js?v=1.7.0-four-session-integration";
+import { withoutCanvasRecords } from "./canvas-mutations.js?v=1.7.0-four-session-integration";
 
 /* ===== MODAL DRAG =====
  * 모달(그래프 만들기, 함수 입력, 내보내기 …)을 화면 안에서 자유롭게 옮긴다.
@@ -125,7 +126,10 @@ function initModalDrag(root = document.body) {
     node.querySelectorAll?.(".modal-overlay > .modal").forEach(makeModalDraggable);
   };
   scan(root);
-  new MutationObserver((muts) => {
+  new MutationObserver((all) => {
+    // 12-02: 캔버스 장면을 다시 그린 기록에는 모달이 없다.
+    const muts = withoutCanvasRecords(all);
+    if (!muts.length) return;
     muts.forEach((m) => m.addedNodes.forEach(scan));
     activeDrags.forEach((endDrag, modal) => {
       if (!modal.isConnected || modal.closest("[hidden]")) endDrag();

@@ -278,13 +278,15 @@ function renderScene(state) {
   releaseUnusedImageUrls(state);
   // Simplest correct projection: wipe and rebuild. Fine at this scale; a
   // keyed/diffing pass can replace this once object counts grow.
-  scene.replaceChildren();
+  // 12-02: 객체 층은 조각(fragment)에 다 만든 뒤 한 번에 갈아 끼운다. 노드마다 붙이면 body 전체를 보는
+  // MutationObserver들이 렌더 한 번에 기록 수백 개를 받았다. 그리는 결과·순서는 같다.
+  const built = document.createDocumentFragment();
 
   // ----- per-object fill patterns: regenerated every render into a fresh <defs> -----
   // (matches the wipe-and-rebuild model ??each object's pattern carries its own
   // fillLevel as the mark color, so different levels never collide).
   const defs = document.createElementNS(SVG_NS, "defs");
-  scene.appendChild(defs);
+  built.appendChild(defs);
   for (const obj of state.objects) {
     const pat = makeFillPattern(obj);
     if (pat) defs.appendChild(pat);
@@ -316,11 +318,11 @@ function renderScene(state) {
   artboard.setAttribute("stroke-width", "1");
   artboard.setAttribute("vector-effect", "non-scaling-stroke");
   artboard.setAttribute("pointer-events", "none");
-  scene.appendChild(artboard);
+  built.appendChild(artboard);
 
   // ----- grid layer (between artboard and objects; never exported) -----
   if (state.grid && state.grid.visible) {
-    scene.appendChild(renderGrid(state));
+    built.appendChild(renderGrid(state));
   }
 
   // ----- committed objects (z-order = array order, DESIGN 1-1) -----
@@ -333,7 +335,7 @@ function renderScene(state) {
     // The object being re-edited is drawn by the draftText preview instead, so
     // skip its committed render to avoid double text while editing.
     if (_editingId && obj.id === _editingId) {
-      if (obj.type === 'labeler') scene.appendChild(renderLabeler(obj, { leadersOnly: true }));
+      if (obj.type === 'labeler') built.appendChild(renderLabeler(obj, { leadersOnly: true }));
       continue;
     }
     // A formula being re-edited is replaced by its inline editor overlay; skip
@@ -355,7 +357,7 @@ function renderScene(state) {
     if (!_isActive && !_isDelayedGuide) el.setAttribute("opacity", "0.5");
     if (isLockedTracingImage(obj)) el.setAttribute("pointer-events", "none");
     if (!_isActive) el.setAttribute("pointer-events", "none");
-    scene.appendChild(el);
+    built.appendChild(el);
     // Open-path hit twin: only on the active layer (other layers stay non-interactive).
     // The twin width is HIT_PX / getZoom(), so a zoom/viewBox change recomputes it via
     // the store subscribe → render path (main.js: state.subscribe(render)).
@@ -363,7 +365,7 @@ function renderScene(state) {
       const twin = makeHitTwin(obj, zoom);
       if (twin) {
         el.setAttribute("pointer-events", "none"); // only the twin receives events
-        scene.appendChild(twin);
+        built.appendChild(twin);
       }
     }
   }
@@ -374,12 +376,13 @@ function renderScene(state) {
     const temp = renderImage({ ...state.imageEditSession, id: IMAGE_EDIT_SESSION_ID, opacity: 1 });
     if (temp) {
       temp.dataset.ui = "image-edit-session";
-      scene.appendChild(temp);
+      built.appendChild(temp);
     }
   }
 
   } finally {
     setImageHrefResolver(null);
+    scene.replaceChildren(built);
   }
 
   // ----- ruler guides: editing aids only; export builds from objects separately -----

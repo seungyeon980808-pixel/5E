@@ -1,3 +1,4 @@
+import { withoutCanvasRecords } from "./canvas-mutations.js?v=1.7.0-four-session-integration";
 /* ===== RANGE FILL =====
  * 슬라이더(input[type=range])의 채운 부분을 그리기 위한 CSS 변수(--ds-range-p)를 맞춘다.
  *
@@ -44,7 +45,8 @@ function initRangeFill(root = document) {
   const touchesRange = records => records.some(r => r.type === 'attributes'
     ? r.target.nodeType === 1 && (r.target.matches?.('input[type="range"]') || r.target.querySelector?.('input[type="range"]'))
     : [...r.addedNodes].some(n => n.nodeType === 1 && (n.matches?.('input[type="range"]') || n.querySelector?.('input[type="range"]'))));
-  new MutationObserver(records => { if (touchesRange(records)) schedule(); }).observe(document.documentElement, {
+  // 12-02: 캔버스 장면 기록은 슬라이더가 없으니 먼저 뺀다.
+  new MutationObserver(records => { if (touchesRange(withoutCanvasRecords(records))) schedule(); }).observe(document.documentElement, {
     childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'],
   });
   syncAll();

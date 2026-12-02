@@ -42,7 +42,8 @@ function isErasable(o) { return !!o && (o.type === "image" || o.type === "svgAss
 function syncUI(tool) {
   const on = tool === "ERASE";
   mountControls();
-  if (_controls) { _controls.hidden = !on; _controls.toggleAttribute('data-escape-layer', on); }
+  // 12-02: 매 갱신마다 불리므로 hidden은 값이 다를 때만 쓴다(toggleAttribute는 같으면 쓰지 않는다).
+  if (_controls) { if (_controls.hidden !== !on) _controls.hidden = !on; _controls.toggleAttribute('data-escape-layer', on); }
   syncCursorStyle();
   if (on) { scheduleBBoxes(); drawCursor(); }
   else { clearOverlay(); clearBBoxes(); hideCursor(); _drawing = null; _magnifier?.hide(); }

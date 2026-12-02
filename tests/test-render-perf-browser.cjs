@@ -2,6 +2,8 @@
 //  1) 확대경을 숨기면 <use href="#scene">(장면 거울)를 떼고, 다시 보이면 붙인다. 보이는 동안 장면을 다시 그려도 거울은 그대로 붙어 있다.
 //  2) 라벨 도구를 한 번 쓰고 선택 도구로 돌아온 뒤의 장면 사진이 쓰기 전과 한 픽셀도 다르지 않다.
 //  3) 글자를 많이 고른 채 그려도 글자마다 getBBox를 한 번만 읽고, 선택 테두리 위치는 직접 잰 값과 같다.
+//  4) 빈 갱신 한 번이 body 관찰자에게 남기는 캔버스 기록은 몇 개뿐이고(장면은 한 번에 갈아 끼움),
+//     도구 단추·자르기 칸·클립보드 단추에 같은 값을 다시 쓴 기록은 없다. 장면 사진은 그대로다.
 const test = require('node:test'), assert = require('node:assert/strict');
 const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const h = require('./helpers/rhwp-exam.cjs');
@@ -94,6 +96,41 @@ for (const engine of ['chromium', 'webkit']) {
         }, mod('state.js'));
         assert.equal(result.missing, 0, '모든 고른 글자에 직접 잰 bbox와 같은 테두리가 있다');
         assert.ok(result.calls <= result.texts, `getBBox ${result.calls}번(글자 ${result.texts}개) — 글자마다 한 번만`);
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    });
+  });
+
+  test(`${engine}: 빈 갱신은 캔버스 기록 몇 개만 남기고, 같은 값을 다시 쓰지 않는다`, async () => {
+    await h.withServer(async origin => {
+      const { browser, page, errors, mod } = await open(engine, origin);
+      try {
+        await seed(page, mod, 20);
+        await page.mouse.move(5, 895);
+        const canvas = page.locator('#canvas');
+        const before = await canvas.screenshot();
+        const counts = await run(page, async m => {
+          const { state } = await import(m);
+          const scene = document.getElementById('scene'), nodes = scene.childNodes.length;
+          let canvasRecords = 0; const sameValue = [];
+          const watched = '#delayed-cut-action, #cut-mode-tabs, #canvas-erase-options, [id^="tool-"][id$="-merged"], [id^="chooser-"], [data-clip-hbtn]';
+          const observer = new MutationObserver(records => {
+            for (const r of records) {
+              const el = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+              if (el?.closest('svg#canvas')) canvasRecords++;
+              else if (el?.closest(watched)) sameValue.push(`${r.type}:${el.id || el.className}:${r.attributeName || ''}`);
+            }
+          });
+          observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+          for (let i = 0; i < 5; i++) { state.update(() => {}); await new Promise(r => requestAnimationFrame(r)); }
+          await new Promise(r => setTimeout(r, 50));
+          observer.disconnect();
+          return { perUpdate: canvasRecords / 5, nodes, sameValue: [...new Set(sameValue)] };
+        }, mod('state.js'));
+        assert.ok(counts.nodes > 50, `장면 노드가 충분하다(${counts.nodes})`);
+        assert.ok(counts.perUpdate <= 5, `빈 갱신 한 번의 캔버스 기록 ${counts.perUpdate}개(장면 노드 ${counts.nodes}개)`);
+        assert.deepEqual(counts.sameValue, [], '도구 단추·자르기 칸·클립보드 단추에 같은 값을 다시 쓰지 않는다');
+        assert.ok((await canvas.screenshot()).equals(before), '빈 갱신 뒤 장면 사진이 같다');
         assert.deepEqual(errors, []);
       } finally { await browser.close(); }
     });

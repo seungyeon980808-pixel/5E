@@ -1,4 +1,5 @@
 import { logo5eSvg } from './loading/logo5e.js';
+import { withoutCanvasRecords } from './canvas-mutations.js?v=1.7.0-four-session-integration';
 import { applyPictureFit, detectFitMode, nextFitMode, FIT_LABELS } from './rhwp-exam-picture-fit.js?v=1.7.0-four-session-integration';
 import { initPaletteWorkspace } from './hwp-palette/ui.js?v=1.7.0-four-session-integration';
 import { installExamModes } from './rhwp-exam-modes.js?v=1.7.0-four-session-integration';
@@ -783,7 +784,9 @@ export function initRhwpExamWorkspace(state, services) {
   function scheduleSourcePosition(){if(editing&&!sourcePositionFrame)sourcePositionFrame=requestAnimationFrame(()=>{sourcePositionFrame=0;syncSourceControls();});}
   window.addEventListener('resize',scheduleSourcePosition);
   // Modal creation and dismissal must immediately suspend the source handles.
-  new MutationObserver(records=>{
+  // 12-02: 캔버스 장면을 다시 그린 기록(노드 수백 개)은 모달과 관계없다 — 노드마다 matches·querySelector를 돌지 않는다.
+  new MutationObserver(all=>{
+    const records=withoutCanvasRecords(all);
     if(records.some(record=>record.type==='childList'
       ? [...record.addedNodes,...record.removedNodes].some(node=>node.nodeType===1 && (node.matches(sourceBlockers) || node.querySelector(sourceBlockers)))
       : record.target.matches(sourceBlockers)))scheduleSourcePosition();

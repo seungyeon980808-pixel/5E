@@ -335,9 +335,10 @@ function syncButtons(activeTool) {
     if (group.tools.includes(activeTool)) continue;
     const chooser = document.getElementById(group.chooser);
     const button = document.getElementById(group.btn);
-    if (chooser) chooser.hidden = true;
-    button?.classList.remove("is-open");
-    button?.setAttribute("aria-expanded", "false");
+    // 12-02: 매 갱신마다 불리므로 값이 다를 때만 쓴다(같은 값도 변경 기록을 남겨 관찰자들을 깨웠다).
+    if (chooser && !chooser.hidden) chooser.hidden = true;
+    if (button?.classList.contains("is-open")) button.classList.remove("is-open");
+    if (button && button.getAttribute("aria-expanded") !== "false") button.setAttribute("aria-expanded", "false");
   }
   // Plain tool buttons: one button ↔ one tool (unchanged behavior).
   document.querySelectorAll("[data-tool]").forEach((btn) => {
