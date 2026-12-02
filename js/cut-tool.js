@@ -177,6 +177,14 @@ function drawBBoxes() {
 function scheduleBBoxes() { clearTimeout(_bboxRaf); _bboxRaf = setTimeout(drawBBoxes, 0); }
 
 /* ----- 지연 자르기: 임시 절단선 ----------------------------------------- */
+// 「자를 곳」 목록은 따로 들지 않고 문서의 delayedCut 객체에서 만든다 — 실행 취소·다시 실행·삭제·
+// 페이지 바꾸기·파일 열기 뒤에도 목록과 문서가 어긋나지 않게(유령 「자를 곳 1개」, 안 보이는 고아 선).
+function syncPendingCuts(objects = _state.get().objects) {
+  const known = new Map(_pendingCuts.map((c) => [c.objectId, c]));
+  _pendingCuts = (objects || []).filter((o) => o?.delayedCut === true)
+    .map((o) => known.get(o.id) || { id: `delayed-cut-${++_pendingSeq}`, objectId: o.id });
+  if (_delayedEdit && !_pendingCuts.some((c) => c.id === _delayedEdit.id)) _delayedEdit = null;
+}
 function delayedObject(cut) {
   return _state.get().objects.find((o) => o.id === cut.objectId) || null;
 }
@@ -342,15 +350,23 @@ function applyDelayedCuts() {
     s.selectedIds = addedIds;
     s.targetedId = null;
   });
-  _pendingCuts = remaining;
   _delayedEdit = null;
+  syncPendingCuts();
   renderDelayedCuts(); updateDelayedAction();
 }
 
+// 「모두 취소」도 다른 편집처럼 실행 취소 한 단계로 남긴다.
 function cancelDelayedCuts() {
-  const ids = new Set(_pendingCuts.map((c) => c.objectId));
-  _state.update((s) => { s.objects = s.objects.filter((o) => !ids.has(o.id)); s.selectedIds = []; });
-  _pendingCuts = []; _delayedEdit = null; _delayedDraft = null;
+  _delayedEdit = null; _delayedDraft = null;
+  if (_state.get().objects.some((o) => o.delayedCut === true)) {
+    _state.update((s) => {
+      s.undoStack.push(jsonClone(s.objects));
+      s.redoStack = [];
+      s.objects = s.objects.filter((o) => o.delayedCut !== true);
+      s.selectedIds = [];
+    });
+  }
+  syncPendingCuts();
   renderDelayedCuts(); updateDelayedAction();
 }
 
@@ -428,7 +444,7 @@ function commitDelayedDraft() {
       : { type: "curve", points: path.map((p) => ({ ...p })), closed: false };
   Object.assign(obj, { id: `obj_${Date.now().toString(36)}_delayed${++_idc}`, rotation: 0, strokeLevel: 0, strokeWidth: 0.35, fillNone: true, dashLength: 0, dashGap: 0, arrowHead: "none", locked: false, positionLocked: false, delayedCut: true, layerId: _state.get().activeLayerId, order: _state.get().objects.length });
   _state.update((s) => { s.undoStack.push(jsonClone(s.objects)); s.redoStack = []; s.objects.push(obj); s.selectedIds = [obj.id]; s.targetedId = null; });
-  _pendingCuts.push({ id: `delayed-cut-${++_pendingSeq}`, objectId: obj.id });
+  syncPendingCuts();
   _delayedDraft = null; renderDelayedCuts(); updateDelayedAction();
 }
 
@@ -684,7 +700,8 @@ export function initCutTool(svg, state) {
     sample: pointer => svgMagnifierSample(svg, pointer),
   });
   state.subscribe(magnifier.refresh);
-  state.subscribe((s) => { syncUI(s.activeTool); renderDelayedCuts(); updateDelayedAction(); syncModeTabs(); });
+  state.subscribe((s) => { syncPendingCuts(s.objects); syncUI(s.activeTool); renderDelayedCuts(); updateDelayedAction(); syncModeTabs(); });
+  syncPendingCuts();
   syncUI(state.get().activeTool);
   svg.addEventListener("mousedown", onDown);
   // 기존 직선(L)·꺾은선(P)과 같은 click-to-click 입력 경로입니다.
