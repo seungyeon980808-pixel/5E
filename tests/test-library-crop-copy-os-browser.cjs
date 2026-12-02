@@ -46,7 +46,7 @@ const clipItems = page => page.evaluate(async () => {
       const items = await clipItems(page);
       assert.equal(items.length, before + 2, '5E 클립보드에도 둘 다 들어간다');
       const latest = items[0];
-      assert.equal(latest.source, 'library');
+      assert.equal(latest.source, '라이브러리'); // 12-02 합침: 클립보드 띠에 그대로 보이는 출처 이름 — 옛 자르기 복사와 같은 「라이브러리」
       assert.ok(latest.mm?.w > 0 && latest.mm?.h > 0, `실제 크기(mm)를 적는다: ${JSON.stringify(latest)}`);
       assert.ok(latest.w > 0 && latest.h > 0, '화소 크기를 적는다');
       assert.equal(await ui.locator('[data-unilib-crop]').isVisible(), true, '자르기 창은 열어 둔다');

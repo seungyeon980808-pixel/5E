@@ -4536,7 +4536,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       const srcPromise = new Promise((resolve, reject) => { giveSrc = resolve; failSrc = reject; });
       srcPromise.catch(() => {});
       const originPromise = Promise.race([new Promise((resolve) => { giveOrigin = resolve; }), srcPromise.then(() => null, () => null)]);
-      copying = clipCopyReady.copyToClipboard({ dataUrl: srcPromise, label: cropName, name: cropName, from: "library", origin: originPromise,
+      copying = clipCopyReady.copyToClipboard({ dataUrl: srcPromise, label: cropName, name: cropName, from: "라이브러리", origin: originPromise,
         ...(outline?.width > 0 ? { sourceRect: { left: outline.left, top: outline.top, width: outline.width, height: outline.height } } : {}) });
     }
     cropActionBusy = true; syncSpaceAction();
