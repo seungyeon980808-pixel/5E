@@ -749,6 +749,9 @@
       "path": "tests/test-crop-box-region-173.mjs"
     },
     {
+      "path": "tests/test-cut-edges-173.mjs"
+    },
+    {
       "path": "tests/test-erase-cutouts.mjs"
     },
     {
@@ -2841,6 +2844,12 @@
       "path": "tests/test-ai-delayed-cut-undo-browser.cjs",
       "findingIds": [
         "AI-DELAYED-CUT-UNDO"
+      ]
+    },
+    {
+      "path": "tests/test-cut-cleanup-browser.cjs",
+      "findingIds": [
+        "CUT-CLEANUP-NO-SEAM-STROKE"
       ]
     }
   ],

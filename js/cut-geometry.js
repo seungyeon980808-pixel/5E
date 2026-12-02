@@ -106,10 +106,14 @@ function objPoints(o) {
   return null;
 }
 // 분할 조각(점 배열) → 원본 스타일을 물려받은 새 객체. line도 3점 이상이면 polyline로.
+// 채운 닫힌 조각은 「자른 변」 번호(cutEdges: i = points[i]→points[i+1] 변)를 들고 다닌다 —
+// 렌더러가 그 변에는 테두리를 긋지 않아, 자른 자리에 원래 없던 경계선이 생기지 않는다(12-02 사용자 지적).
 function makePiece(o, pts, closed) {
   const nativeShape = o.type === "ellipse" || o.type === "rect" || o.type === "triangle";
+  // 채운 곡선 조각은 샘플점을 그대로 꺾은선으로 — 곡선으로 다시 이으면 자른 곧은 변이 휘어진다.
+  const filledCurve = o.type === "curve" && closed && !o.fillNone;
   const base = JSON.parse(JSON.stringify(o));
-  delete base.id; delete base.groupId;
+  delete base.id; delete base.groupId; delete base.cutEdges;
   const P = pts.map((p) => ({ x: round3(p.x), y: round3(p.y) }));
   if (o.type === "line" && P.length === 2 && !closed) {
     base.p1 = P[0]; base.p2 = P[1];
@@ -117,7 +121,7 @@ function makePiece(o, pts, closed) {
   }
   // line·네이티브 도형 조각은 polyline로(반쪽 타원은 타원이 아니므로). 도형의
   // 위치/크기/회전 필드는 버리고 절대 점 좌표만 사용. fill/stroke는 원본 상속.
-  if (o.type === "line" || nativeShape) {
+  if (o.type === "line" || nativeShape || filledCurve) {
     base.type = "polyline";
     base.arrowHead = base.arrowHead ?? "none";
     base.rounded = base.rounded ?? false;
@@ -131,7 +135,41 @@ function makePiece(o, pts, closed) {
   base.points = P;
   base.closed = !!closed;
   if ((base.type === "polyline" || base.type === "curve") && !closed) base.fillNone = true;
+  if (closed && base.type === "polyline" && !base.fillNone) {
+    const cutEdges = pieceCutEdges(o, P);
+    if (cutEdges.length) base.cutEdges = cutEdges;
+  }
   return base;
+}
+// 원본 o의 「진짜 테두리」 변들(이미 자른 변은 뺀다). 월드 좌표 선분 목록.
+function borderSegments(o) {
+  const pts = objPoints(o);
+  if (!pts || pts.length < 2) return [];
+  const closed = objClosed(o);
+  const N = closed ? pts.length : pts.length - 1;
+  const skip = new Set(Array.isArray(o.cutEdges) ? o.cutEdges : []);
+  const out = [];
+  for (let i = 0; i < N; i++) if (!skip.has(i)) out.push([pts[i], pts[(i + 1) % pts.length]]);
+  return out;
+}
+// 조각 P(닫힌 점 배열)의 변 중 원본 테두리 위에 놓이지 않은 변 = 자른 변. 변의 가운데·양 끝 근처가
+// 모두 테두리 선분 위에 있으면 테두리 변이다(점 좌표는 0.001 단위로 반올림되어 있다).
+const CUT_EDGE_EPS = 0.02;
+export function pieceCutEdges(o, P) {
+  const border = borderSegments(o);
+  const onBorder = (x, y) => border.some(([a, b]) => {
+    const c = segClosest(x, y, a.x, a.y, b.x, b.y);
+    return dist2(x, y, c.x, c.y) <= CUT_EDGE_EPS * CUT_EDGE_EPS;
+  });
+  const out = [];
+  const n = P.length;
+  for (let i = 0; i < n; i++) {
+    const a = P[i], b = P[(i + 1) % n];
+    if (dist2(a.x, a.y, b.x, b.y) < 1e-9) continue;
+    const probes = [0.5, 0.25, 0.75].map((t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }));
+    if (!probes.every((q) => onBorder(q.x, q.y))) out.push(i);
+  }
+  return out;
 }
 // 연속 중복점 제거(0길이 세그먼트 방지).
 function dedupe(pts) {

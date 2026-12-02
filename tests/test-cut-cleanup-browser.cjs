@@ -1,0 +1,103 @@
+// 12-02 안정화 2차 ⑩ 자르기 정리(캔버스 5E_image).
+//  A) 채운 사각형을 지연 자르기 두 선으로 4조각 → 안쪽 자른 자리에 테두리(stroke)가 없다. 다시 맞대 놓으면 흰 틈이 없다.
+//     저장·열기·SVG 내보내기에도 자른 변 표시가 남는다(복사는 객체 JSON 그대로라 같이 간다).
+const test = require('node:test'), assert = require('node:assert/strict');
+const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const h = require('./helpers/rhwp-exam.cjs');
+
+async function open(engine, origin) {
+  const browser = await playwright[engine].launch();
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0`); await h.ready(page);
+  const rt = h.runtime(page);
+  const mod = name => new URL(`${rt.moduleBase}${name}${rt.moduleQuery}`, origin).href;
+  return { browser, page, errors, mod };
+}
+const run = (page, fn, arg) => page.evaluate(([src, arg]) => (new Function('arg', `return (${src})(arg)`))(arg), [fn.toString(), arg]);
+const getObjects = (page, mod) => run(page, async m => JSON.parse(JSON.stringify((await import(m)).state.get().objects)), mod('state.js'));
+async function scene(page, mod, objs, extra = {}) {
+  await run(page, async ([m, objs, extra]) => (await import(m)).state.update(s => {
+    s.objects = objs; s.selectedIds = []; s.groups = []; s.artboard = { w: 100, h: 70 }; s.undoStack = []; s.redoStack = [];
+    s.activeTool = 'V'; s.viewBox = { x: -10, y: -10, w: 110, h: 75 };
+    s.layers = [{ id: 1, name: '레이어 1', visible: true }]; s.activeLayerId = 1;
+    Object.assign(s, extra);
+  }), [mod('state.js'), objs, extra]);
+}
+async function screen(page, pts) {
+  return page.evaluate(ps => { const m = document.querySelector('#canvas').getScreenCTM(); return ps.map(p => { const q = new DOMPoint(p.x, p.y).matrixTransform(m); return { x: q.x, y: q.y }; }); }, pts);
+}
+async function clickAt(page, pt) { const [s] = await screen(page, [pt]); await page.mouse.click(s.x, s.y); }
+async function armDelayed(page, shape) {
+  await page.locator('#canvas').focus();
+  await page.keyboard.press('ControlOrMeta+e');
+  await page.locator(`#cut-mode-tabs [data-cut-mode=${shape}]`).click();
+}
+const filledRect = { id: 'r1', type: 'rect', x: 0, y: 0, w: 40, h: 40, rotation: 0, strokeLevel: 0, strokeWidth: 0.8, fillLevel: 40, layerId: 1, order: 0 };
+
+// 자른 조각의 그려진 모습: 테두리 경로가 지나가는 선분들(월드 좌표).
+const strokedSegments = page => page.evaluate(() => {
+  const out = [];
+  for (const g of document.querySelectorAll('#canvas [data-id^="obj_"]')) {
+    for (const el of g.querySelectorAll('[data-cut-border], polygon[stroke]:not([stroke="none"])')) {
+      if (el.tagName === 'polygon') {
+        const p = el.getAttribute('points').trim().split(/\s+/).map(s => s.split(',').map(Number));
+        p.forEach((a, i) => out.push([a, p[(i + 1) % p.length]]));
+        continue;
+      }
+      const parts = el.getAttribute('d').match(/[ML][^ML]+/g) || [];
+      let prev = null;
+      for (const part of parts) { const xy = part.slice(1).trim().split(/[\s,]+/).map(Number); if (part[0] === 'L' && prev) out.push([prev, xy]); prev = xy; }
+    }
+  }
+  return out;
+});
+
+for (const engine of ['chromium', 'webkit']) {
+  test(`A) 채운 사각형을 지연 자르기 두 선으로 4조각 — 안쪽 자른 자리에 테두리가 없다 (${engine})`, { timeout: 180000 }, async () => {
+    await h.withServer(async origin => {
+      const { browser, page, errors, mod } = await open(engine, origin);
+      try {
+        await scene(page, mod, [filledRect]);
+        await armDelayed(page, 'line');
+        await clickAt(page, { x: 20, y: -6 }); await clickAt(page, { x: 20, y: 46 });
+        await clickAt(page, { x: -6, y: 20 }); await clickAt(page, { x: 46, y: 20 });
+        await page.keyboard.press('ControlOrMeta+Enter');
+        const pieces = (await getObjects(page, mod)).filter(o => !o.delayedCut);
+        assert.equal(pieces.length, 4, '4조각');
+        const segs = await strokedSegments(page);
+        assert.ok(segs.length >= 8, `바깥 테두리는 그대로 그어진다 ${segs.length}`);
+        const inner = segs.filter(([a, b]) => (Math.abs(a[0] - 20) < 1e-6 && Math.abs(b[0] - 20) < 1e-6) || (Math.abs(a[1] - 20) < 1e-6 && Math.abs(b[1] - 20) < 1e-6));
+        assert.deepEqual(inner, [], '안쪽 자른 자리(x=20, y=20)에는 테두리가 없다');
+
+        // 맞닿은 자리에 흰 틈이 없다: 자른 선 위 화소가 채움 색과 같다.
+        await run(page, async m => (await import(m)).state.update(s => { s.selectedIds = []; s.activeTool = 'V'; }), mod('state.js'));
+        const [c] = await screen(page, [{ x: 20, y: 10 }]);
+        const [f] = await screen(page, [{ x: 10, y: 10 }]);
+        const shot = await page.screenshot({ clip: { x: Math.round(c.x) - 3, y: Math.round(c.y) - 1, width: 7, height: 2 } });
+        const ref = await page.screenshot({ clip: { x: Math.round(f.x) - 3, y: Math.round(f.y) - 1, width: 7, height: 2 } });
+        const { PNG } = require('pngjs');
+        const lum = buf => { const p = PNG.sync.read(buf); let max = 0; for (let i = 0; i < p.data.length; i += 4) max = Math.max(max, (p.data[i] + p.data[i + 1] + p.data[i + 2]) / 3); return max; };
+        assert.ok(lum(shot) <= lum(ref) + 6, `자른 자리가 채움보다 밝지 않다(흰 틈 없음) ${lum(shot)} vs ${lum(ref)}`);
+
+        // 저장·열기 뒤에도 자른 변 표시가 남는다.
+        const reopened = await run(page, async m => {
+          const io = await import(m.io), { state } = await import(m.st);
+          const data = JSON.parse(JSON.stringify(io.serialize(state.get())));
+          io.applyLoaded(state, data);
+          return state.get().objects.map(o => o.cutEdges || null);
+        }, { io: mod('project-io.js'), st: mod('state.js') });
+        assert.ok(reopened.every(e => Array.isArray(e) && e.length === 2), `열어도 자른 변 표시 ${JSON.stringify(reopened)}`);
+        // 내보내기 SVG도 같은 규칙.
+        const exported = await run(page, async m => {
+          const x = await import(m.exp), { state } = await import(m.st);
+          const svg = x.buildExportSvg(state.get());
+          return { borders: svg.querySelectorAll('[data-cut-border]').length, strokedPolys: [...svg.querySelectorAll('polygon')].filter(p => p.getAttribute('stroke') && p.getAttribute('stroke') !== 'none').length };
+        }, { exp: mod('svg-export.js'), st: mod('state.js') });
+        assert.equal(exported.borders, 4); assert.equal(exported.strokedPolys, 0, '내보낸 SVG에도 테두리 붙은 다각형이 없다');
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    });
+  });
+}
