@@ -12,7 +12,7 @@ const ROOT=path.resolve(__dirname,'../..');
 const {chromium}=require(require.resolve('playwright',{paths:[ROOT]}));
 const h=require(path.join(ROOT,'tests/helpers/rhwp-exam.cjs'));
 const args=Object.fromEntries(process.argv.slice(2).map((a,i,all)=>a.startsWith('--')?[a.slice(2),all[i+1]&&!all[i+1].startsWith('--')?all[i+1]:true]:null).filter(Boolean));
-const PDF_ROOT=process.env.KICE_PDF_ROOT||'/Users/parkseungyeon/Library/CloudStorage/GoogleDrive-park49174332@gmail.com/내 드라이브/1. 개인작업/5E_공유폴더테스트_0916';
+const PDF_ROOT=require('./pdf-root.cjs')();
 const corpus=JSON.parse(fs.readFileSync(path.join(__dirname,'corpus.json'),'utf8'));
 let items=corpus;
 if(args.ids)items=items.filter(i=>String(args.ids).split(',').includes(i.id));

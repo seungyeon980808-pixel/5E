@@ -151,3 +151,40 @@ for (const engineName of engines) test(`${engineName}: 고친 직후 탭을 닫�
   await page.reload({ waitUntil: 'domcontentloaded' });
   assert.deepEqual(await restored(['WARM', 'CLOSE-200', 'RELOAD-200']), ['WARM', 'CLOSE-200', 'RELOAD-200'], '새로 고치기 0.2초 전 편집도 복구된다');
 });
+
+// F167: 설치판은 창을 닫을 때 묻지 않는다 — 대신 닫기 직전에 주 프로그램이 부르는 fiveEFlushAutosave()가 기다리지 않고 바로 자동 저장을 쓴다.
+for (const engineName of engines) test(`${engineName}: 창 닫기 직전 자동 저장 비우기는 2.5초를 기다리지 않고 바로 쓴다(F167)`, { timeout: 240000 }, async t => {
+  const context = await open(t, engineName), page = await context.newPage();
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0`); await h.ready(page);
+  await addRect(page, 'WARM'); await savedWith(page, 'WARM');
+  await addRect(page, 'BEFORE-CLOSE');
+  const flushed = await page.evaluate(async () => {
+    if (typeof window.fiveEFlushAutosave !== 'function') return 'missing';
+    const started = performance.now(); await window.fiveEFlushAutosave(); return performance.now() - started;
+  });
+  assert.notEqual(flushed, 'missing', '닫기 직전 자동 저장 비우기가 있다');
+  assert.ok(flushed < 2000, `기다리지 않고 바로 쓴다: ${flushed}ms`);
+  assert.ok((await storedIds(page)).some(ids => ids.includes('BEFORE-CLOSE')), '비운 뒤 마지막 편집이 자동 저장에 있다');
+});
+
+// F166: 같은 브라우저에서 탭 두 개로 번갈아 그려도 두 작업이 모두 「이어서 하기」에 남는다(한 저장소를 나눠 써 한쪽이 밀려나던 문제).
+for (const engineName of engines) test(`${engineName}: 탭 두 개에서 번갈아 그려도 두 탭의 작업이 모두 「이어서 하기」에 남는다(F166)`, { timeout: 300000 }, async t => {
+  const context = await open(t, engineName);
+  const url = `${origin}/?mode=pro&mobile=0&exam=0`;
+  const A = await context.newPage(); await h.navigate(A, url); await h.ready(A);
+  const B = await context.newPage(); await h.navigate(B, url); await h.ready(B);
+  // 한 탭의 자동 저장(8개)이 넘치도록 번갈아 6번씩 고친다.
+  for (let i = 1; i <= 6; i++) {
+    await addRect(A, `A${i}`, 'A 탭 작업'); await savedWith(A, `A${i}`);
+    await addRect(B, `B${i}`, 'B 탭 작업'); await savedWith(B, `B${i}`);
+  }
+  await A.close({ runBeforeUnload: true }); await B.close({ runBeforeUnload: true });
+  const page = await context.newPage();
+  await h.navigate(page, `${url}&start=1`);
+  const rows = await startRows(page);
+  assert.ok(rows.includes('B 탭 작업'), `마지막에 저장한 탭 작업: ${rows}`);
+  assert.ok(rows.includes('A 탭 작업'), `다른 탭 작업도 목록에 남는다: ${rows}`);
+  await page.locator('[data-ss-item]', { hasText: 'A 탭 작업' }).click();
+  await objectsInclude(page, 'A6');
+  assert.deepEqual(await objectIds(page), ['A1', 'A2', 'A3', 'A4', 'A5', 'A6']);
+});

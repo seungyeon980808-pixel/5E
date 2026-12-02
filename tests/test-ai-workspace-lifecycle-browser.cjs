@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 
 const playwrightPath = process.env.PLAYWRIGHT_MODULE
-  || '/Users/parkseungyeon/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright';
+  || 'playwright';
 const { chromium, webkit } = require(playwrightPath);
 const root = path.resolve(__dirname, '..');
 const { loadForHostedCi, timingCheck } = require('./helpers/performance-reference.cjs');

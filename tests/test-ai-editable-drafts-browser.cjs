@@ -206,7 +206,7 @@ test('general draft-first UI offers native editing and optional verification wit
   assert.deepEqual(errors,[]);
   fs.writeFileSync(path.join(evidence,'result.json'),JSON.stringify({scope:'synthetic transport; real product UI',newPaidAiCalls:0,mandatoryRequests:2,optionalRequests:1,draftEdit,models,candidate},null,2));
 });
-const retained="/Users/parkseungyeon/.codex/worktrees/5e-170-auto-labeler/5E/.omo/evidence/labeler-removal-fix-20261008/final-candidates/cases";
+const retained=process.env.LUNA_RETAINED_CASES||path.join(require('node:os').homedir(),'.codex/worktrees/5e-170-auto-labeler/5E/.omo/evidence/labeler-removal-fix-20261008/final-candidates/cases');
 for(const [id,count] of [['holdout-exam-2004-physics-q11',5],['holdout-exam-2004-biology-q07',4],['holdout-exam-2004-physics-q07',5]]){
   test(`annotated retained Luna fixture preserves only removed labels as overlays: ${id}`,{timeout:90000,skip:fs.existsSync(path.join(retained,id,'original.png'))?false:'보존된 Luna 응답 fixture(맥 밖 codex 작업 폴더)가 이 저장소·CI에 없어 건너뜀 — 1.7.1 T 갈래 기록 참고'},async t=>{
     const evidence=dir(id);const {page,errors}=await fixture(t,1,evidence);

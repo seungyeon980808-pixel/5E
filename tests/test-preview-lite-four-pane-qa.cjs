@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || '/Users/parkseungyeon/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const BASE_URL = process.env.PREVIEW_URL || 'http://127.0.0.1:8798/?mode=lite';
 const EVIDENCE = path.resolve(process.env.EVIDENCE_DIR || '.omo/evidence/lite-four-pane-0924');

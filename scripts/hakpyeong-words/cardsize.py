@@ -1,6 +1,6 @@
 # 학평 문항 카드(webp) 머리 64바이트만 받아 가로·세로 픽셀을 읽는다 → cardsize.json {id:[w,h]}
 import json,gzip,struct,urllib.request,concurrent.futures as cf,os
-R='/Users/parkseungyeon/Desktop/project/5e-170-integration/assets/exampool/convert/data/hakpyeong'
+R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','assets','exampool','convert','data','hakpyeong')
 ids=[r[0] for c in ['p1','p2','c1','c2','b1','b2','e1','e2'] for r in json.load(gzip.open(f'{R}/{c}.json.gz'))]
 done=json.load(open('cardsize.json')) if os.path.exists('cardsize.json') else {}
 def dims(b):

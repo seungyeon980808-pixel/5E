@@ -46,7 +46,7 @@ import { initCropTool } from "./crop-tool.js?v=1.7.0-four-session-integration";
 import { initTransform, undo, redo, rebuildGroups, objectsBBox, translateObject } from "./transform.js?v=1.7.0-four-session-integration";
 import { initArtboardResize } from "./artboard-resize.js?v=1.7.0-four-session-integration";
 import { initInspector } from "./inspector.js?v=1.7.0-four-session-integration";
-import { initDesktopProjectCloseGuard, initProjectIO, initProjectFileOpening, configurePortableProjectIO, saveProject, serialize, applyLoaded, prepareLoadedProject } from "./project-io.js?v=1.7.0-four-session-integration";
+import { initProjectIO, initProjectFileOpening, configurePortableProjectIO, saveProject, serialize, applyLoaded, prepareLoadedProject } from "./project-io.js?v=1.7.0-four-session-integration";
 import { ensureEmbeddedFonts, getContentBounds, rasterizeExportCanvas, insertPngPhys } from "./svg-export.js?v=1.7.0-four-session-integration";
 import { initExportDialog, runAreaCapture } from "./export-dialog.js?v=1.7.0-four-session-integration";
 import { initRuler, setRulerVisible } from "./ruler.js?v=1.7.0-four-session-integration";
@@ -454,7 +454,6 @@ window.addEventListener('5e:lite-ai-open', async () => {
 });
 initMobileImage(aiPanel);
 initAiSharing(aiPanel);
-initDesktopProjectCloseGuard(state, () => aiPanel?.checkpointForClose());
 const aiEntryButton = document.getElementById("ai-image-install-open");
 // 11-07 G2: 「AI 이미지」 단추는 이미지 작업으로 연다(그래프 작업은 아래 「그래프」에서).
 const openSelectedAi = () => {

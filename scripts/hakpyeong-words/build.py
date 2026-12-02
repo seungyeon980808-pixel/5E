@@ -1,7 +1,7 @@
 # 학평 OCR 낱말(out/*.json)을 문항 상자별로 나눠 hakpyeong/words/<과목>.json.gz로 만든다.
 # 형식: {"v":1,"scale":10000,"items":{"<문항 id>":[["낱말",x,y,w,h], ...]},"cardHeight":{"<문항 id>":카드 높이÷문항 칸 높이}}  (x,y,w,h = 쪽 비율 × 10000 정수, 왼쪽 위 원점)
 import json, gzip, os, sys
-REPO = '/Users/parkseungyeon/Desktop/project/5e-170-integration/assets/exampool/convert/data/hakpyeong'
+REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'exampool', 'convert', 'data', 'hakpyeong')
 OUT = sys.argv[1] if len(sys.argv) > 1 else REPO + '/words'
 os.makedirs(OUT, exist_ok=True)
 index = json.load(open(REPO + '/index.json'))

@@ -1,7 +1,7 @@
 // 기출 원본 PDF에서 문항 자리(색인 page·box, 글자 좌표로 경계)를 3배로 잘라 PNG로. node origshots.cjs <ids,> <pdf 상대경로> <출력 폴더>
 const R=require('path').resolve(__dirname,'../../..');
 const fs=require('fs'),path=require('path');const pw=require(R+'/node_modules/playwright');const h=require(R+'/tests/helpers/rhwp-exam.cjs');
-const [ids,out]=process.argv.slice(2);const PDF_ROOT=process.env.KICE_PDF_ROOT||'/Users/parkseungyeon/Library/CloudStorage/GoogleDrive-park49174332@gmail.com/내 드라이브/1. 개인작업/5E_공유폴더테스트_0916';fs.mkdirSync(out,{recursive:true});
+const [ids,out]=process.argv.slice(2);const PDF_ROOT=require('../pdf-root.cjs')();fs.mkdirSync(out,{recursive:true});
 const corpus=JSON.parse(fs.readFileSync(R+'/tools/kice-convert/corpus.json','utf8')),items=ids.split(',').map(id=>corpus.find(c=>c.id===id));
 (async()=>{await h.withServer(async origin=>{
  const b=await pw.chromium.launch();const page=await b.newPage();page.setDefaultTimeout(120000);

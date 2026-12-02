@@ -32,6 +32,18 @@ test("주 창과 시험지 창은 닫을 때 앱 안 확인 창을 먼저 묻는
   assert.match(main, /examClose\.approved \|\| confirmLeave\(window, examLeave\)/);
 });
 
+// 12-02 F167(정한 것): 그림 미저장은 닫을 때 묻지 않는다(자동 저장·이어서 하기를 믿음). 대신 닫기 직전에 자동 저장을 바로 쓴다.
+test("창을 닫기 전에 화면의 자동 저장을 먼저 비우고, 끊긴 그림 닫기 확인 연결은 남아 있지 않다", () => {
+  assert.match(main, /window\.fiveEFlushAutosave/);
+  assert.ok(main.indexOf("window.fiveEFlushAutosave") < main.indexOf("window.fiveEHasUnsaved()"), "자동 저장을 비운 뒤 미저장 편집을 묻는다");
+  const projectIo = fs.readFileSync(path.join(root, "js", "project-io.js"), "utf8");
+  const appMain = fs.readFileSync(path.join(root, "js", "main.js"), "utf8");
+  assert.doesNotMatch(projectIo, /initDesktopProjectCloseGuard|projectClose|showProjectCloseDialog/);
+  assert.doesNotMatch(appMain, /initDesktopProjectCloseGuard/);
+  assert.equal(fs.existsSync(path.join(root, "js", "project-close-dialog.js")), false);
+  assert.match(fs.readFileSync(path.join(root, "js", "autosave.js"), "utf8"), /window\.fiveEFlushAutosave = /);
+});
+
 test("종료를 취소할 수 있으므로 서버는 before-quit이 아니라 will-quit에서 멈춘다", () => {
   assert.doesNotMatch(main, /app\.on\("before-quit", stopServer\)/);
   assert.match(main, /app\.on\("will-quit", stopServer\)/);

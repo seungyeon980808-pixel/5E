@@ -5,7 +5,7 @@
 //
 //   node tools/kice-convert/run.cjs [--ids a,b] [--subject p1] [--form combo] [--struct small] [--limit N] [--sample N]
 //        [--workers 4] [--out _work/kice/<이름>] [--paper B4] [--no-shots] [--convert-only]
-//   KICE_PDF_ROOT=<공유 폴더> (기본: 구글 드라이브 5E_공유폴더테스트_0916)
+//   KICE_PDF_ROOT=<공유 폴더> (필수, 없으면 안내 후 끝남)
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
 const ROOT=path.resolve(__dirname,'../..');
@@ -13,7 +13,7 @@ const {chromium}=require(require.resolve('playwright',{paths:[ROOT]}));
 const h=require(path.join(ROOT,'tests/helpers/rhwp-exam.cjs'));
 const {score,summarize}=require('./score.cjs');
 const args=Object.fromEntries(process.argv.slice(2).map((a,i,all)=>a.startsWith('--')?[a.slice(2),all[i+1]&&!all[i+1].startsWith('--')?all[i+1]:true]:null).filter(Boolean));
-const PDF_ROOT=process.env.KICE_PDF_ROOT||'/Users/parkseungyeon/Library/CloudStorage/GoogleDrive-park49174332@gmail.com/내 드라이브/1. 개인작업/5E_공유폴더테스트_0916';
+const PDF_ROOT=require('./pdf-root.cjs')();
 const corpus=JSON.parse(fs.readFileSync(path.join(__dirname,'corpus.json'),'utf8'));
 const reference=JSON.parse(fs.readFileSync(path.join(__dirname,'reference.json'),'utf8'));
 let items=corpus;

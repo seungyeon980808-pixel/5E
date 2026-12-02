@@ -19,7 +19,7 @@ async function installAiMain(page, root, options) {
   await page.addInitScript(value => { window.__runtime = value; }, {base:runtime.moduleBase,query:runtime.moduleQuery});
   await page.route(`**${runtime.moduleBase}main.js*`, route => route.fulfill({contentType:'text/javascript',body:instrumentAiMain(root,options).body}));
 }
-const playwright = require(process.env.PLAYWRIGHT_MODULE || '/Users/parkseungyeon/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 // 11-27: 변환에도 「AI와 대화 / 직접 편집」이 생겨 지우개·라벨 편집 단추가 직접 편집 칸으로 옮겨졌다 — 먼저 직접 편집으로 들어간다.
 async function toolClick(scope, sel) {

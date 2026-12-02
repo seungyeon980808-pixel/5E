@@ -1,7 +1,7 @@
 // 원본 PDF에서 문항마다 ①~⑤ 글자 위치(pt)를 뽑는다. node choicepos.cjs <개수> > out.jsonl
 const R=require('path').resolve(__dirname,'../../..');const fs=require('fs'),path=require('path');
 const pw=require(R+'/node_modules/playwright');const h=require(R+'/tests/helpers/rhwp-exam.cjs');
-const PDF_ROOT=process.env.KICE_PDF_ROOT||'/Users/parkseungyeon/Library/CloudStorage/GoogleDrive-park49174332@gmail.com/내 드라이브/1. 개인작업/5E_공유폴더테스트_0916';
+const PDF_ROOT=require('../pdf-root.cjs')();
 const corpus=JSON.parse(fs.readFileSync(R+'/tools/kice-convert/corpus.json','utf8'));const n=+process.argv[2]||200,step=corpus.length/n;
 const items=Array.from({length:n},(_,k)=>corpus[Math.floor(k*step)]);
 (async()=>{await h.withServer(async origin=>{const b=await pw.chromium.launch();const ctx=await b.newContext();
