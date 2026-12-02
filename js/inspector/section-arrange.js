@@ -136,7 +136,9 @@ const SHORT = { left: "왼쪽 맞춤", hcenter: "가로 가운데", right: "오�
 const DETAIL_ORDER = { left: 1, top: 2, hcenter: 3, vcenter: 4, right: 5, bottom: 6 };
 // 하나만 골랐을 때(종이에 맞춤)는 시안대로 가운데 두 가지만.
 const SINGLE_KEYS = new Set(["hcenter", "vcenter"]);
-const SINGLE_TEXT = { hcenter: "가로 가운데로", vcenter: "세로 가운데로" };
+// 기본 폭(224px)에서 잘리지 않게 짧게, 전문(「종이 가로 가운데로」)은 말풍선(1.7.3 대조 검수 12-03).
+const SINGLE_TEXT = { hcenter: "가로 가운데", vcenter: "세로 가운데" };
+const SINGLE_FULL = { hcenter: "가로 가운데로", vcenter: "세로 가운데로" };
 
 export function buildArrangeSection(ctx) {
   const { state } = ctx;
@@ -229,7 +231,7 @@ export function buildArrangeSection(ctx) {
       btn.style.display = !single || SINGLE_KEYS.has(def.key) ? "" : "none";
       const text = single ? SINGLE_TEXT[def.key] || SHORT[def.key] : SHORT[def.key];
       btn.querySelector(".insp-arrange-text").textContent = text;
-      const label = single ? `종이 ${text}` : def.label;
+      const label = single ? `종이 ${SINGLE_FULL[def.key] || text}` : def.label;
       btn.title = label;
       btn.setAttribute("aria-label", label);
     });
