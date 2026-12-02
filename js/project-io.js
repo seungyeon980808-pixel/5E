@@ -383,9 +383,9 @@ export function migrate(data) {
 /* ----- serialize: build the saved-file object from live state ----- */
 // Emits pages[]; the active page's live top-level 4 fields are substituted in so
 // unsaved edits on the current page are captured without a prior write-back call.
-const withoutDelayedCuts = (objects) => Array.isArray(objects) && objects.some((o) => o?.delayedCut === true)
-  ? objects.filter((o) => o?.delayedCut !== true) : objects;
 export function serialize(s) {
+  const withoutDelayedCuts = (objects) => Array.isArray(objects) && objects.some((o) => o?.delayedCut === true)
+    ? objects.filter((o) => o?.delayedCut !== true) : objects;
   const pages = (s.pages || []).map((p) => {
     const isActive = p.id === s.activePageId;
     return {
