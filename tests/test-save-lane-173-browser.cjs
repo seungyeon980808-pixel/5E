@@ -151,3 +151,113 @@ for (const engineName of engines) test(`${engineName}: 그림을 통째로 담�
   await waitUntil(async () => (await imageSrc(page)) !== null, '옛 저장본 그림이 없습니다.');
   assert.equal(await imageSrc(page), src);
 });
+
+// 시안 30 1절: 「이어서 하기」 — 복구 창은 한 번(자동 저장이 맨 위), 기록 종류 이름, 최근 20개·30일 보관, 시작 창 「모두 보기」.
+const DAY = 864e5;
+const seedRecovery = (page, { latest = true, checkpoints = [] } = {}) => page.evaluate(([latest, checkpoints]) => new Promise((resolve, reject) => {
+  const doc = (name, id) => ({ version: '0.17', activePageId: 'p1', pages: [{ id: 'p1', name, objects: [{ id, type: 'rect', x: 0, y: 0, w: 5, h: 5 }] }] });
+  const request = indexedDB.open('5e-preview-autosave', 1);
+  request.onsuccess = () => {
+    const db = request.result, tx = db.transaction(['snapshots', 'checkpoints'], 'readwrite');
+    const snaps = tx.objectStore('snapshots'), cps = tx.objectStore('checkpoints');
+    snaps.clear(); cps.clear();
+    const now = Date.now();
+    if (latest) snaps.add({ id: [now - 3 * 60e3, 'seed-session', 1], ts: now - 3 * 60e3, data: doc('열의 이동 실험', 'LATEST') });
+    for (const c of checkpoints) cps.add({ ts: now - c.ago, reason: c.reason, label: c.label, pageCount: 1, ...(c.pinned ? { pinned: true } : {}), data: doc(c.label, c.id || c.label) });
+    tx.oncomplete = () => { db.close(); resolve(); }; tx.onerror = () => reject(tx.error);
+  };
+  request.onerror = () => reject(request.error);
+}), [latest, checkpoints]);
+const checkpointLabels = page => page.evaluate(() => new Promise(resolve => {
+  const request = indexedDB.open('5e-preview-autosave', 1);
+  request.onsuccess = () => { const db = request.result, r = db.transaction('checkpoints').objectStore('checkpoints').getAll(); r.onsuccess = () => { db.close(); resolve(r.result.map(row => row.label)); }; };
+}));
+const SEVEN = [
+  { reason: 'deferred', label: '세포 분열 그림', ago: 40 * 60e3 },
+  { reason: 'other-tab', label: '렌즈 굴절 도식', ago: 2 * 3600e3 },
+  { reason: 'open-exam', label: '전기 회로', ago: 3 * 3600e3 },
+  { reason: 'mode-switch', label: '물의 상태 변화', ago: 1.2 * DAY },
+  { reason: 'fresh-start', label: '지층 단면', ago: 3 * DAY },
+  { reason: 'other-restored', label: '빛의 합성', ago: 4 * DAY },
+];
+
+for (const engineName of engines) test(`${engineName}: 켤 때 복구 창이 한 번만 뜨고 자동 저장이 맨 위에 있다(시안 30 1절)`, { timeout: 180000 }, async t => {
+  const context = await open(t, engineName), page = await context.newPage();
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0`); await h.ready(page);
+  await seedRecovery(page, { checkpoints: SEVEN.slice(0, 3) });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const dialog = page.locator('.recovery-checkpoint-dialog [role="dialog"]');
+  await dialog.waitFor({ timeout: 60000 });
+  assert.equal((await dialog.locator('.modal-title').textContent()).trim(), '이어서 할 작업 고르기');
+  assert.match(await dialog.textContent(), /자동 저장된 작업과 보관해 둔 작업입니다\. 골라서 이어서 하세요\./);
+  assert.match(await dialog.textContent(), /최근 20개를 30일 동안 보관합니다\. 더 오래된 것은 저절로 지워집니다\./);
+  const rows = await dialog.locator('.recovery-checkpoint-row').evaluateAll(rows => rows.map(r => r.textContent.replace(/\s+/g, ' ').trim()));
+  assert.equal(rows.length, 4);
+  assert.match(rows[0], /^열의 이동 실험 자동 저장 · 1쪽 · 3분 전$/);
+  assert.match(rows[1], /^세포 분열 그림 나중에로 미룬 작업 · 1쪽 · 40분 전$/);
+  assert.match(rows[2], /^렌즈 굴절 도식 다른 탭에서 하던 작업 · 1쪽 · (오늘|어제) \d\d:\d\d$/);
+  assert.match(rows[3], /^전기 회로 시험지를 열기 전 그림 · 1쪽 /);
+  assert.equal(await dialog.locator('.recovery-kind-auto').count(), 1, '자동 저장 이름은 파란 글');
+  assert.ok(await dialog.locator('[data-recovery-checkpoint]').first().isChecked(), '자동 저장이 처음 골라져 있다');
+  const buttons = await dialog.locator('.modal-actions button').allTextContents();
+  assert.deepEqual(buttons.map(s => s.trim()), ['나중에 (목록에 남김)', '이어서 하기']);
+  await dialog.getByRole('button', { name: '나중에 (목록에 남김)' }).click();
+  await page.waitForTimeout(2500);
+  assert.equal(await page.locator('.cd-overlay, .recovery-checkpoint-dialog').count(), 0, '두 번째 창이 뜨지 않는다');
+  assert.ok((await checkpointLabels(page)).includes('열의 이동 실험'), '「나중에」를 고른 자동 저장은 목록에 남는다');
+});
+
+for (const engineName of engines) test(`${engineName}: 복구 창에서 자동 저장 줄을 골라 이어서 하면 그 작업이 열린다(시안 30 1절)`, { timeout: 180000 }, async t => {
+  const context = await open(t, engineName), page = await context.newPage();
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0`); await h.ready(page);
+  await seedRecovery(page, { checkpoints: SEVEN.slice(0, 1) });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const dialog = page.locator('.recovery-checkpoint-dialog [role="dialog"]');
+  await dialog.waitFor({ timeout: 60000 });
+  await dialog.getByRole('button', { name: '이어서 하기' }).click();
+  await waitUntil(async () => (await page.evaluate(async V => { const { state } = await import('/js/state.js' + V); return state.get().objects.map(o => o.id).join(','); }, V)) === 'LATEST', '자동 저장이 열리지 않았습니다.');
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator('.cd-overlay, .recovery-checkpoint-dialog').count(), 0);
+});
+
+for (const engineName of engines) test(`${engineName}: 시작 창 「이어서 하기」는 종류·시각 한 줄, 5개 넘으면 「모두 보기」로 그 자리에서 펼친다(시안 30 1절)`, { timeout: 180000 }, async t => {
+  const context = await open(t, engineName), page = await context.newPage();
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0`); await h.ready(page);
+  await seedRecovery(page, { checkpoints: SEVEN });
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0&start=1`);
+  await page.waitForSelector('.ss-win.is-ready [data-ss-item]', { state: 'visible', timeout: 90000 });
+  await page.waitForTimeout(900); // 고르기 칸이 들어오는 0.9초
+  const visible = () => page.locator('[data-ss-item]').evaluateAll(items => items.filter(i => i.getClientRects().length).map(i => i.querySelector('.ss-meta').textContent.trim()));
+  const metas = await visible();
+  assert.equal(metas.length, 5);
+  assert.equal(metas[0], '자동 저장 · 3분 전');
+  assert.equal(metas[1], '나중에로 미룬 작업 · 40분 전');
+  assert.match(metas[4], /^다른 모드로 가기 전 · (어제 \d\d:\d\d|\d+월 \d+일)$/);
+  assert.equal(await page.locator('[data-ss-item] .ss-meta .ss-kind-auto').count(), 1, '자동 저장 이름은 파란 글');
+  assert.match(await page.locator('[data-ss-item]').first().getAttribute('title'), /1쪽/, '쪽 수는 마우스를 올리면 보인다');
+  const more = page.locator('[data-ss-more]');
+  assert.equal((await more.textContent()).trim(), '보관된 작업 모두 보기 · 2개 더 →');
+  assert.match(await page.locator('.ss-note').textContent(), /최근 20개를 30일 동안 보관/);
+  await more.click();
+  assert.equal((await visible()).length, 7);
+  assert.equal(await more.isVisible(), false);
+  const scrolls = await page.locator('[data-ss-recent]').evaluate(el => ({ overflow: getComputedStyle(el).overflowY }));
+  assert.equal(scrolls.overflow, 'auto', '펼친 목록은 칸 안에서 굴린다');
+});
+
+for (const engineName of engines) test(`${engineName}: 「이어서 하기」 기록은 최근 20개를 30일 동안 둔다(고정한 것은 남김)`, { timeout: 180000 }, async t => {
+  const context = await open(t, engineName), page = await context.newPage();
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0`); await h.ready(page);
+  const many = Array.from({ length: 24 }, (_, i) => ({ reason: 'deferred', label: `기록 ${i + 1}`, ago: (i + 1) * 3600e3 }));
+  many.push({ reason: 'deferred', label: '아주 옛 기록', ago: 40 * DAY });
+  many.push({ reason: 'deferred', label: '고정한 옛 기록', ago: 45 * DAY, pinned: true });
+  await seedRecovery(page, { latest: false, checkpoints: many });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await h.declineRecovery(page);
+  const labels = await checkpointLabels(page);
+  assert.ok(!labels.includes('아주 옛 기록'), '30일이 지난 기록은 지운다');
+  assert.ok(labels.includes('고정한 옛 기록'), '고정한 기록은 남긴다');
+  assert.ok(labels.includes('기록 1') && labels.includes('기록 19'), `최근 것은 남긴다: ${labels}`);
+  assert.ok(!labels.includes('기록 21'), `20개를 넘는 오래된 것은 지운다: ${labels}`);
+  assert.equal(labels.filter(l => l !== '고정한 옛 기록').length, 20);
+});

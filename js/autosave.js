@@ -17,6 +17,7 @@ import { showAlert, showConfirm } from "./ui-dialogs.js?v=1.7.0-four-session-int
 
 import { captureProjectStatus, markProjectStatus, snapshotFingerprint, sameFingerprint } from "./project-status.js?v=1.7.0-four-session-integration";
 import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
+import { RECOVERY_KEEP_COUNT, RECOVERY_KEEP_DAYS } from "./recovery-labels.js?v=1.7.0-four-session-integration";
 import { packAssets, packAssetsSync, unpackAssets, warmAssetStore, collectUnusedAssets } from "./autosave-assets.js?v=1.7.0-four-session-integration";
 
 const DB_NAME = "5e-preview-autosave";
@@ -287,6 +288,24 @@ function snapshotHasWork(data) {
   ));
 }
 
+/* ----- 1.7.3 「이어서 하기」 보관: 최근 20개를 30일 동안(시안 30 1-3) -----
+ * 예전에는 기록(checkpoints)이 끝없이 쌓였다. 켤 때 30일이 지난 것과 최근 20개를 넘는 오래된 것을 지운다.
+ * 고정한 기록(pinned)은 세지도 지우지도 않는다. 지우면 되돌릴 수 없다 — 줄의 시각(ts)만 보고 고른다. */
+async function pruneRecoveryCheckpoints(db, now = Date.now()) {
+  const rows = (await getAll(db, CHECKPOINT_STORE)).filter(row => row && row.pinned !== true);
+  const cutoff = now - RECOVERY_KEEP_DAYS * 864e5;
+  const newestFirst = rows.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  const doomed = newestFirst.filter((row, index) => index >= RECOVERY_KEEP_COUNT || !((row.ts || 0) >= cutoff));
+  if (!doomed.length) return 0;
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(CHECKPOINT_STORE, "readwrite");
+    const store = tx.objectStore(CHECKPOINT_STORE);
+    for (const row of doomed) store.delete(row.id);
+    tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
+  });
+  return doomed.length;
+}
+
 /* ----- F027: 아무 줄도 가리키지 않는 그림 지우기 ----- */
 const SWEEP_EVERY = 10;
 async function sweepUnusedAssets(db) {
@@ -332,6 +351,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
   try {
     live = await liveSessionLocks();
     ({ latestKey } = await preserveOtherSessions(db, live));
+    await pruneRecoveryCheckpoints(db);
   } catch {}
 
   // (1) 부팅 복구: 남아 있는 스냅샷이 있으면 복원 여부를 묻는다. 아직 자동 저장
@@ -357,22 +377,33 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
       }
       checkpointRecovered = true;
     }
+    // 1.7.3 시안 30 1절: 시작 창이 없을 때의 복구 창도 한 번만 — 마지막 자동 저장을 목록 맨 위에 넣는다
+    // (예전에는 보관 기록 창을 닫으면 「이전 작업을 복구할까요?」가 또 떴다). 「나중에」를 고르면 자동 저장은 목록에 남긴다.
     if (!checkpointRecovered && typeof selectRecoveryCheckpoint === "function") {
-      const [previewCheckpoints, legacy] = await Promise.all([
+      const [previewCheckpoints, legacy, latestRow] = await Promise.all([
         listRecoveryCheckpoints({ includeLegacy: false }),
         inspectLegacyRecovery(),
+        getLatest(db),
       ]);
       const checkpoints = [...previewCheckpoints, ...legacy.checkpoints]
         .sort((a, b) => (b.ts || 0) - (a.ts || 0));
-      const selected = await selectRecoveryCheckpoint(checkpoints, { legacyStatus: legacy.status });
-      if (selected === "deferred") recoveryChoice = "deferred";
-      else if (selected) {
-        await restoreRecoveryCheckpoint(state, selected);
-        recoveryChoice = "restore";
-        checkpointRecovered = true;
-        const latest = await getLatest(db);
-        if (latest?.data && snapshotHasWork(latest.data)) await preserveLatestSnapshot(db, latest, "other-restored");
+      const latest = latestRow?.data && snapshotHasWork(latestRow.data) ? { ts: latestRow.ts, ...snapshotSummary(latestRow.data) } : null;
+      if (checkpoints.length || latest) {
+        const selected = await selectRecoveryCheckpoint(checkpoints, { legacyStatus: legacy.status, latest });
+        if (selected?.kind === "latest" && latest) {
+          applyLoaded(state, migrate(await unpackAssets(latestRow)));
+          markProjectStatus(state, captureProjectStatus(state), "recovery");
+          recoveryChoice = "restore";
+        } else if (selected && selected !== "deferred" && selected.kind !== "latest") {
+          await restoreRecoveryCheckpoint(state, selected);
+          recoveryChoice = "restore";
+          if (latest) await preserveLatestSnapshot(db, latestRow, "other-restored");
+        } else {
+          recoveryChoice = "deferred";
+          if (latest) await preserveLatestSnapshot(db, latestRow, "deferred");
+        }
       }
+      checkpointRecovered = true;
     }
 
     if (!checkpointRecovered) {
@@ -392,6 +423,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
         }
       }
     }
+    await pruneRecoveryCheckpoints(db);
   } catch {
     void showAlert("이전 자동 저장 작업을 복구하지 못했습니다. 새 작업은 계속할 수 있습니다.", {
       title: "자동 저장 복구 실패",

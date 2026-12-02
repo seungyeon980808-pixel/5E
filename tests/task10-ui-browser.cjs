@@ -204,13 +204,14 @@ async function run() {
     const recoveryDialog = page.locator('.recovery-checkpoint-dialog [role="dialog"]');
     await recoveryDialog.waitFor();
     report.accessibility.recoveryDialog = await recoveryDialog.ariaSnapshot();
-    assert.match(report.accessibility.recoveryDialog, /보관된 작업 복구/);
+    assert.match(report.accessibility.recoveryDialog, /이어서 할 작업 고르기/);
     assert.match(report.accessibility.recoveryDialog, /복구할 도면 A/);
     assert.match(report.accessibility.recoveryDialog, /2쪽/);
     assert.equal(await recoveryDialog.locator('input:checked').count(), 1);
     await page.waitForTimeout(320);
     await page.screenshot({ path: path.join(evidenceDir, 'recovery-dialog.png') });
-    await page.getByRole('button', { name: '선택한 작업 복구', exact: true }).click();
+    await recoveryDialog.locator('.recovery-checkpoint-row', { hasText: '복구할 도면 A' }).locator('input').check();
+    await page.getByRole('button', { name: '이어서 하기', exact: true }).click();
     await page.waitForFunction(() => !document.querySelector('.recovery-checkpoint-dialog'));
     await page.waitForTimeout(350);
     assert.equal(await page.getByText('작업 복구', { exact: true }).count(), 0);

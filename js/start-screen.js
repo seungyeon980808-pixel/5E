@@ -6,6 +6,7 @@
 //  검사 브라우저(navigator.webdriver)·출제/조판 안쪽 화면·모바일에서는 띄우지 않는다(?start=1이면 강제로, ?start=0이면 끔).
 import { IS_MAC } from './platform.js?v=1.7.0-four-session-integration';
 import { mountStartUpdateButton } from './app-update-ui.js?v=1.7.0-four-session-integration';
+import { recoveryKindName, recoveryWhen, RECOVERY_KEEP_TEXT } from './recovery-labels.js?v=1.7.0-four-session-integration';
 
 const WORDS = [['sci', 'nce'], ['', 'ducational'], ['', 'valuation'], ['', 'xam'], ['', 'ditor']];
 // 11-14 사용자: 로딩을 6초 → 7초로(「조금 더 늘려도 된다」) — 미리 준비할 시간을 주고, 할 일이 적어도 들어간 뒤 버벅임의 완충지대가 되게. 단계마다 무엇을 하는지 보인다.
@@ -91,16 +92,6 @@ function appVersion() {
 }
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 
-function when(ts) {
-  if (!ts) return '';
-  const d = new Date(ts), now = new Date(), day = 864e5;
-  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  if (ts >= start) return `오늘 ${hm}`;
-  if (ts >= start - day) return `어제 ${hm}`;
-  return `${d.getMonth() + 1}월 ${d.getDate()}일`;
-}
-
 function drawBigFiveE(big) {
   if (!big || reducedMotion()) return;
   try {
@@ -157,11 +148,11 @@ export function createStartScreen({ desktopReleaseUrl = '', lite = false } = {})
      <button type="button" class="ss-card" data-ss-new="exam"><span class="tg">NEW</span><span class="go">시작 →</span><span class="en">exam</span><span class="ko">새 시험지 만들기</span><ul class="guide"><li>기출·내 문항 담기</li><li>변형 문항 만들기</li><li>쪽 배치·정답표·인쇄</li></ul></button>
      <button type="button" class="ss-card" data-ss-new="hwp"><span class="tg">OPEN</span><span class="go">열기 →</span><span class="en">hwp</span><span class="ko">한글 파일 열기</span><ul class="guide"><li>.hwp·.hwpx 열기</li><li>인쇄 전 조판 다듬기</li><li>PDF·한글로 저장</li></ul></button>
     </div></div>
-    <div style="min-height:0"><p class="ss-lbl">이어서 하기</p><div class="ss-list">
+    <div class="ss-cont"><p class="ss-lbl">이어서 하기</p><div class="ss-list">
      <button type="button" class="ss-o1" data-ss-open><span class="ss-k">open</span><span class="ss-nm">다른 파일 열기…</span><span class="ss-meta">${mod}O</span><span></span></button>
      <div data-ss-recent></div>
     </div></div>
-    <div class="ss-note"><i></i>자동 저장은 ${globalThis.fiveEDesktop ? '이 컴퓨터의 5E 안에만' : '이 브라우저에만'} 남습니다 · 끄기 전에 ${mod}S로 파일에 저장하세요</div>
+    <div class="ss-note"><i></i>자동 저장은 ${globalThis.fiveEDesktop ? '이 컴퓨터의 5E 안에만' : '이 브라우저에만'} 남습니다 · ${RECOVERY_KEEP_TEXT} · 끄기 전에 ${mod}S로 파일에 저장하세요</div>
    </div></div>`;
   document.body.append(root);
   document.documentElement.classList.remove('ss-boot');
@@ -287,16 +278,33 @@ export function createStartScreen({ desktopReleaseUrl = '', lite = false } = {})
     const skipped = new Promise(resolve => { onSkip = resolve; });
     const orSkip = work => Promise.race([work, skipped]);
     const list = root.querySelector('[data-ss-recent]');
+    // 1.7.3 시안 30 1절(안 A): 한 줄 그대로, 오른쪽 회색 글은 「종류 · 시각」(자동 저장은 파란 글), 쪽 수는 마우스를 올리면.
+    // 5개를 넘으면 「보관된 작업 모두 보기 · N개 더 →」 — 누르면 목록이 그 자리에서 길어지고 칸 안에서 굴린다(새 창 없음).
     const rows = [];
-    if (latest) rows.push({ label: latest.label, meta: `${latest.pageCount || 1}쪽 · ${when(latest.ts)}`, choice: { kind: 'latest' } });
-    for (const checkpoint of checkpoints) rows.push({ label: checkpoint.label || '이전 작업', meta: `${checkpoint.pageCount || 1}쪽 · ${when(checkpoint.ts)}${checkpoint.source === 'legacy' ? ' · 이전 버전' : ''}`, choice: { kind: 'checkpoint', checkpoint } });
-    list.className = 'ss-list';
-    list.style.display = 'contents';
+    const row = (item, label, choice) => ({ label, auto: item.kind === 'latest', kind: recoveryKindName(item), when: recoveryWhen(item.ts), pages: Number(item.pageCount) || 1, choice });
+    if (latest) rows.push(row({ kind: 'latest', ts: latest.ts, pageCount: latest.pageCount }, latest.label, { kind: 'latest' }));
+    for (const checkpoint of checkpoints) rows.push(row(checkpoint, checkpoint.label || '이전 작업', { kind: 'checkpoint', checkpoint }));
+    list.className = 'ss-list ss-recent';
     if (!rows.length) list.innerHTML = '<div class="ss-empty">자동 저장된 작업이 없습니다.</div>';
-    for (const row of rows.slice(0, 5)) {
+    const SHOWN = 5;
+    let more = null;
+    // 줄을 지우면 숨어 있던 다음 줄이 올라오고 「N개 더」 수도 바뀐다.
+    const refreshMore = () => {
+      const wraps = [...list.querySelectorAll('.ss-row')];
+      const expanded = list.classList.contains('is-expanded');
+      wraps.forEach((wrap, index) => { wrap.hidden = !expanded && index >= SHOWN; });
+      if (!more) return;
+      const rest = expanded ? 0 : Math.max(0, wraps.length - SHOWN);
+      more.hidden = rest === 0;
+      list.closest('.ss-cont')?.classList.toggle('has-more', rest > 0);
+      more.textContent = `보관된 작업 모두 보기 · ${rest}개 더 →`;
+    };
+    rows.forEach((row, index) => {
       const button = document.createElement('button');
       button.type = 'button'; button.dataset.ssItem = '';
-      button.innerHTML = `<span class="ss-k">image</span><span class="ss-nm">${esc(row.label)}</span><span class="ss-meta">${esc(row.meta)}</span><span class="ss-open">열기 →</span>`;
+      button.title = `${row.label} · ${row.pages}쪽`;
+      const kind = row.auto ? `<span class="ss-kind-auto">${esc(row.kind)}</span>` : esc(row.kind);
+      button.innerHTML = `<span class="ss-k">image</span><span class="ss-nm">${esc(row.label)}</span><span class="ss-meta">${kind} · ${esc(row.when)}</span><span class="ss-open">열기 →</span>`;
       button._choice = row.choice;
       // 마우스를 올리면 오른쪽 끝에 × — 누르면 그 줄이 「지우면 되돌릴 수 없습니다 [지우기] [취소]」로 바뀐다
       const wrap = document.createElement('div');
@@ -314,14 +322,27 @@ export function createStartScreen({ desktopReleaseUrl = '', lite = false } = {})
         ask.querySelector('.ss-ask-no').addEventListener('click', e => { e.stopPropagation(); wrap.replaceChildren(button, del); });
         ask.querySelector('.ss-ask-yes').addEventListener('click', async e => {
           e.stopPropagation();
-          try { await remove(row.choice); wrap.remove(); if (!list.querySelector('.ss-row')) list.innerHTML = '<div class="ss-empty">자동 저장된 작업이 없습니다.</div>'; }
+          try { await remove(row.choice); wrap.remove(); refreshMore(); if (!list.querySelector('.ss-row')) list.innerHTML = '<div class="ss-empty">자동 저장된 작업이 없습니다.</div>'; }
           catch { ask.querySelector('span').textContent = '지우지 못했습니다. 다시 해 보세요.'; }
         });
         ask.querySelector('.ss-ask-no').focus();
       });
       wrap.append(button, del);
       list.append(wrap);
+    });
+    if (rows.length > SHOWN) {
+      more = document.createElement('button');
+      more.type = 'button'; more.className = 'ss-more'; more.dataset.ssMore = '';
+      more.addEventListener('click', event => {
+        event.stopPropagation();
+        list.classList.add('is-expanded');
+        list.closest('.ss-cont')?.classList.remove('has-more');
+        refreshMore();
+      });
+      list.after(more);
+      list.closest('.ss-cont')?.classList.add('has-more');
     }
+    refreshMore();
     // 11-09: 들어가기 전에 무거운 준비(라이브러리 자료·검색 색인)를 끝낸다 — 들어간 뒤 멈칫하지 않게.
     // 너무 오래 걸리면(네트워크 등) 15초에서 끊고 들어간다(준비는 뒤에서 계속).
     // 단계마다 이름을 보이고, 최소 시간(MIN_INTRO)을 단계 무게대로 나눠 머문다 — 일이 빨리 끝나도 무엇을 준비하는지 읽을 수 있게.

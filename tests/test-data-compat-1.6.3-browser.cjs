@@ -133,10 +133,11 @@ async function storageUpdate(browser, origin, engine) {
     await openApp(page, origin);
 
     // 자동 저장 복구: 1.6.3이 남긴 스냅샷을 알아보고 묻는다.
-    const recovery = modal(page, '이전에 작업하던 도해가 남아 있습니다');
+    // 1.7.3 시안 30: 복구 창 하나(「이어서 할 작업 고르기」) — 자동 저장이 맨 위에 골라져 있다.
+    const recovery = modal(page, '이어서 할 작업 고르기');
     await recovery.waitFor({ timeout: 20_000 });
     await page.screenshot({ path: path.join(evidence, `${engine}-1-recovery-prompt.png`) });
-    await recovery.getByRole('button', { name: '복구', exact: true }).click();
+    await recovery.getByRole('button', { name: '이어서 하기', exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll('#scene [data-id]').length >= 6, null, { timeout: 15_000 });
     const restored = await assertDrawing(page, autosaved, '자동 저장 복구');
     await page.screenshot({ path: path.join(evidence, `${engine}-2-recovered.png`) });
@@ -250,8 +251,8 @@ async function filesUpdate(browser, origin, engine) {
     // 다시 열면 과목·화면 크기·내 오브젝트가 백업 값으로 시작한다.
     await page.reload({ waitUntil: 'load' });
     await page.locator('#canvas').waitFor({ state: 'visible' });
-    const recovery = modal(page, '이전에 작업하던 도해가 남아 있습니다');
-    if (await recovery.isVisible().catch(() => false)) await recovery.getByRole('button', { name: '새로 시작', exact: true }).click();
+    const recovery = modal(page, '이어서 할 작업 고르기');
+    if (await recovery.isVisible().catch(() => false)) await recovery.getByRole('button', { name: '나중에 (목록에 남김)', exact: true }).click();
     // 내 오브젝트는 IndexedDB를 읽은 뒤 그려진다.
     await page.locator('#personal-parts .personal-item-btn').first().waitFor({ state: 'attached', timeout: 15_000 });
     const settings = await page.evaluate(() => ({

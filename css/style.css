@@ -1398,6 +1398,9 @@ body { zoom: var(--ui-zoom, 1); }
 .recovery-checkpoint-copy span,
 .recovery-checkpoint-note { color: var(--text-secondary); font-size: 11px; }
 .recovery-checkpoint-note { margin: 0; }
+/* 1.7.3 시안 30: 자동 저장 이름은 파란 글, 아래 보관 안내 한 줄 */
+.recovery-checkpoint-copy .recovery-kind-auto { color: var(--accent); font-size: inherit; }
+.recovery-checkpoint-keep { margin: 4px 0 0; color: var(--text-secondary); font-size: 11px; }
 
 /* ===== GRAPH MODAL (그래프 틀 삽입/설정: 미리보기 좌 · 설정 우) ===== */
 /* 폭은 여기서만 정한다 — 종전엔 마크업에 인라인 width가 박혀 있어 이 값이 무시됐다.

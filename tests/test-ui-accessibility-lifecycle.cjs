@@ -113,8 +113,9 @@ if (!characterizeOnly) {
     const source = read('js/ui-dialogs.js');
     assert.match(source, /export function showRecoveryCheckpointDialog\(/);
     assert.match(source, /data-recovery-checkpoint/);
-    assert.match(source, /checkpoint\.label/);
-    assert.match(source, /checkpoint\.pageCount/);
+    // 1.7.3 시안 30: 자동 저장(latest)과 기록을 한 목록(item)으로 보인다.
+    assert.match(source, /item\.label/);
+    assert.match(source, /item\.pageCount/);
     assert.match(source, /source:\s*selected\.source/);
     assert.match(source, /id:\s*Number\(selected\.id\)/);
     assert.match(read('js/main.js'), /selectRecoveryCheckpoint:\s*showRecoveryCheckpointDialog/);
