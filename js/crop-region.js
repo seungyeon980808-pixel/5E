@@ -96,15 +96,31 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
   function positionBar(box) {
     bar.hidden = !box;
     if (!box) return;
-    const s = size(), hr = host.getBoundingClientRect(), barH = bar.offsetHeight || 34;
+    const s = size(), hr = host.getBoundingClientRect(), barH = bar.offsetHeight || 34, barW = bar.offsetWidth || 0;
     // 화면 크기 설정(body zoom)이 걸려 있으면 화면 px와 CSS px가 다르다 — 자리는 CSS px로 잡는다.
     const hostW = host.offsetWidth || hr.width, hostH = host.offsetHeight || hr.height, zoom = hr.width / (hostW || 1) || 1;
-    const bottomPx = (box.y + box.h) / s.h * hostH, topPx = box.y / s.h * hostH;
-    const below = bottomPx + 8 + barH <= hostH + 40;// 밑이 모자라면 위로
-    bar.style.left = pct(box.x, s.w);
-    bar.style.top = below ? `${bottomPx + 8}px` : `${Math.max(0, topPx - barH - 8)}px`;
-    // 오른쪽 끝을 넘으면 왼쪽으로 당긴다
-    requestAnimationFrame(() => { const br = bar.getBoundingClientRect(); const over = br.right - Math.max(hr.right, win.innerWidth - 8); if (over > 0) bar.style.left = `${box.x / s.w * hostW - over / zoom}px`; });
+    // 1.7.3 F117·F118: 막대는 「보이는 칸」(결과 카드, 없으면 창) 안에만 둔다 — 그림이 칸보다 크거나 칸 가운데에 있어도 잘리거나 오른쪽 칸 밑으로 가지 않게.
+    // 보이는 칸 = 창 ∩ 위로 올라가며 만나는 잘라 보이는 칸(overflow가 숨김·스크롤인 조상)들.
+    const vis = { l: 0, t: 0, r: win.innerWidth, b: win.innerHeight };
+    for (let el = host.parentElement, n = 0; el && el !== doc.body && n < 8; el = el.parentElement, n++) {
+      const cs = win.getComputedStyle(el);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const q = el.getBoundingClientRect();
+      vis.l = Math.max(vis.l, q.left); vis.t = Math.max(vis.t, q.top); vis.r = Math.min(vis.r, q.right); vis.b = Math.min(vis.b, q.bottom);
+    }
+    const lx = x => (x - hr.left) / zoom, ly = y => (y - hr.top) / zoom, M = 4;
+    const visL = lx(vis.l) + M, visR = lx(vis.r) - M, visT = ly(vis.t) + M, visB = ly(vis.b) - M;
+    const bx = box.x / s.w * hostW, bxr = (box.x + box.w) / s.w * hostW, top = box.y / s.h * hostH, bottom = (box.y + box.h) / s.h * hostH;
+    // 세로: 밑 → 위 → 상자 안쪽 아래
+    let y;
+    if (bottom + 8 + barH <= visB) y = bottom + 8;
+    else if (top - 8 - barH >= visT) y = top - 8 - barH;
+    else y = clamp(bottom - barH - 6, visT, Math.max(visT, visB - barH));
+    // 가로: 상자 왼쪽에 붙이고, 오른쪽이 모자라면 뒤집어 상자 오른쪽에 붙인 뒤 보이는 칸 안으로 당긴다
+    let x = bx;
+    if (x + barW > visR) x = bxr - barW;
+    x = clamp(x, visL, Math.max(visL, visR - barW));
+    bar.style.left = `${x}px`; bar.style.top = `${y}px`;
   }
   const set = next => { region = next; paint(); onChange(region); };
   function normRect(a, b, { square = false, center = false } = {}) {

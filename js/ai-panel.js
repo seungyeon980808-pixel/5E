@@ -13,6 +13,7 @@ import { createEditTools } from './ai-edit-tools.js?v=1.7.0-four-session-integra
 import { FS_DIR_SUPPORTED, loadSavedDir, currentDirName, pickDir, clearDir, writeToDir } from './export-dir.js?v=1.7.0-four-session-integration';
 import { createCropPieces } from './ai-image-crop-pieces.js?v=1.7.0-four-session-integration';
 import { createInlineLabelEditor } from './ai-inline-label-editor.js?v=1.7.0-four-session-integration';
+import { mountAiToolbarFit } from './ai-toolbar-fit.js?v=1.7.0-four-session-integration';
 import { visibleImagePng } from './ai-visible-image-output.js?v=1.7.0-four-session-integration';
 import { markResultReady, pendingResult, acknowledgeResult, syncResultEntry, isQuietLabelReadResult, isQuietSkippedReviewResult } from './ai-result-attention.js?v=1.7.0-four-session-integration';
 import { createGraphReconstructionWorkflow, graphSourceHash } from './graph/reconstruction-workflow.js?v=1.7.0-four-session-integration';
@@ -1109,6 +1110,7 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     high: "높음 · 정밀", xhigh: "매우 높음", max: "최대", ultra: "울트라",
   };
 
+  mountAiToolbarFit(panel, { signal: lifecycle.signal });
   const errorLog = mountAiErrorLog(panel, () => {
     const preparing = requestStates.snapshot(activeTaskTabId)?.phase === 'preparing';
     const selection = !preparing && busy && currentRunInput ? currentRunInput : modelSelection();

@@ -1,0 +1,43 @@
+/* 1.7.3 AI 결과 편집 화면 넘침·겹침 정리(시안 29-좁은화면). 맨 마지막에 읽혀 앞 규칙을 덮는다. */
+
+/* F115 「N개 선택」 윗줄 / 「전체 선택 · 삭제」 아랫줄 — 글자는 그대로, 단추는 글자 폭 아래로 줄지 않는다 */
+#ai-image-panel .ai-task-rail .ai-rail-selection-row,
+#ai-image-panel .ai-rail-heading > .ai-rail-selection-row { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-width: 0; }
+#ai-image-panel .ai-task-rail .ai-rail-selection-row .ai-rail-actions { display: flex; flex: none; grid-template-columns: none; width: auto; max-width: 100%; }
+#ai-image-panel .ai-task-rail .ai-rail-selection-row .ai-rail-actions > button { width: auto; min-width: max-content; flex: none; white-space: nowrap; }
+
+/* F121 간단 편집기(가·A·f(x))가 그림 칸보다 넓으면 줄을 바꿔 칸 안에 들어오게 */
+#ai-image-panel .ai-preview-stage .lfi-simple { max-width: calc(100% - 8px); box-sizing: border-box; }
+#ai-image-panel .ai-preview-stage .lfi-simple .lfi-simple-bar { flex-wrap: wrap; }
+
+/* F116 가운데 도구 줄 — 칸이 모자라면(js/ai-toolbar-fit.js가 data-ai-fit="compact"를 단다) 한 줄을 지킨다:
+   「좌우맞춤」은 아이콘만, 「라벨·코멘트 표시」는 눈 아이콘 하나(누르면 「보이기」 메뉴) */
+#ai-image-panel .ai-compare-heading .ai-visibility-seg { display: none; position: relative; }
+#ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] .ai-visibility-seg { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--ds-panel); }
+#ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] .ai-annotation-toolbar { gap: 6px; }
+#ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] .ai-annotation-toolbar .ai-label-view,
+#ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] .ai-annotation-toolbar .ai-label-view[hidden],
+#ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] .ai-annotation-toolbar .ai-tool-seg:has([data-ai-comment-visibility]) { display: none !important; }
+#ai-image-panel .ai-compare-heading .ai-visibility-seg > button { display: inline-grid; place-items: center; width: 28px; height: 24px; min-height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--ds-ink-2); cursor: pointer; }
+#ai-image-panel .ai-compare-heading .ai-visibility-seg > button:hover, #ai-image-panel .ai-compare-heading .ai-visibility-seg > button[aria-expanded="true"] { background: var(--ds-hover); color: var(--ds-ink); }
+#ai-image-panel .ai-compare-heading .ai-visibility-seg > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#ai-image-panel .ai-visibility-menu { position: absolute; right: -2px; top: calc(100% + 8px); z-index: 40; min-width: 168px; padding: 6px; display: grid; gap: 1px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-panel); box-shadow: 0 10px 28px rgba(0, 0, 0, .4); }
+#ai-image-panel .ai-visibility-menu[hidden] { display: none; }
+#ai-image-panel .ai-visibility-title { margin: 0; padding: 3px 8px 5px; font-size: 11px; color: var(--text-secondary); }
+#ai-image-panel .ai-visibility-menu .ai-visibility-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 30px; min-height: 0; padding: 0 8px; border: 0 !important; border-radius: 6px; background: transparent !important; color: var(--text-primary) !important; font: inherit; font-size: 13px; text-align: left; cursor: pointer; box-shadow: none !important; }
+#ai-image-panel .ai-visibility-menu .ai-visibility-item:hover:not(:disabled) { background: var(--bg-panel-hover, rgba(127, 127, 127, .14)) !important; }
+#ai-image-panel .ai-visibility-menu .ai-visibility-item:disabled { opacity: .45; cursor: default; }
+#ai-image-panel .ai-visibility-menu .ai-visibility-item i { width: 14px; font-style: normal; color: var(--accent, #358cff); visibility: hidden; }
+#ai-image-panel .ai-visibility-menu .ai-visibility-item[aria-checked="true"] i { visibility: visible; }
+#ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] [data-ai-zoom-action="fit"] { position: relative; width: 28px; padding: 0; font-size: 0 !important; }
+#ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] [data-ai-zoom-action="fit"]::before { content: ""; position: absolute; inset: 0; margin: auto; width: 14px; height: 14px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4'/%3E%3C/svg%3E") center/contain no-repeat; }
+
+/* F122 내보내기 줄: 칸이 좁으면 2×2(저장 | 클립보드에 복사 / 캔버스에 삽입 | exam/hwp로 보내기). 톱니는 「저장」 칸 안, 구분선은 가운데 한 줄 */
+#ai-image-panel .ai-create-result-footer { container-type: inline-size; container-name: ai-export-footer; }
+@container ai-export-footer (max-width: 520px) {
+  #ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]):not([data-ai-workflow="graph"]):not([data-ai-workflow="graph-create"]) .ai-create-result-footer .ai-output-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 0; justify-content: normal; }
+  #ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]):not([data-ai-workflow="graph"]):not([data-ai-workflow="graph-create"]) .ai-create-result-footer .ai-output-actions > button { flex: none; width: 100%; }
+  #ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]):not([data-ai-workflow="graph"]):not([data-ai-workflow="graph-create"]) .ai-create-result-footer .ai-output-actions > button::before { display: none !important; }
+  #ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]):not([data-ai-workflow="graph"]):not([data-ai-workflow="graph-create"]) .ai-create-result-footer .ai-output-actions::before { content: ""; position: absolute; left: 50%; top: 7px; bottom: 7px; width: 1px; background: var(--border); }
+  #ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]):not([data-ai-workflow="graph"]):not([data-ai-workflow="graph-create"]) .ai-create-result-footer .ai-save-where.ai-save-where-gear { top: 14px; left: calc(25% + 22px); }
+}
