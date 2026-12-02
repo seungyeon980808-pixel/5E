@@ -102,25 +102,42 @@ function blocksCanvasShortcut(e) {
 
 /** "Ctrl+S"·"Alt+P" 같은 구조화된 단축키 문자열을 현재 플랫폼 표기로 바꾼다.
  *  Mac 관례대로 ⌘·⌥ 뒤의 '+'는 떼고 붙여 쓴다(⌘S, ⌥P). */
+// 12-03 F095: 키 조합을 한 덩어리로 읽어 한 가지 표기로 — 맥 ⌃⌥⇧⌘ 기호(애플 순서), 윈도우 Ctrl+Alt+Shift+.
+// 예전에는 기호를 하나씩 바꿔 「⌥⌘4」가 맥에서 「Alt+⌘4」, 「⇧⌘Z」가 윈도우에서 「⇧Ctrl+Z」로 섞여 나왔다.
+const KEY_MOD_SYMBOL = { "⌘": "cmd", "⌥": "alt", "⇧": "shift", "⌃": "ctrl" };
+const KEY_MOD_WORD = { ctrl: "cmd", control: "cmd", cmd: "cmd", command: "cmd", alt: "alt", option: "alt", opt: "alt", shift: "shift" };
+const KEY_COMBO_RE = /((?:(?:⌘|⌥|⇧|⌃)\s*\+?\s*|(?:Ctrl|Control|Cmd|Command|Alt|Option|Opt|Shift)\s*\+\s*)+)(F\d{1,2}(?![\p{L}\p{N}])|Space|Enter|Return|Tab|Esc|Escape|PageUp|PageDown|Delete|Backspace|Home|End|[A-Za-z0-9](?![\p{L}\p{N}])|[↩⌫⌦↑↓←→\[\]\\\/,.;'=\-−+`])/gu;
+function formatKeyCombo(mods, key) {
+  if (IS_MAC) {
+    const order = [["ctrl", "⌃"], ["alt", "⌥"], ["shift", "⇧"], ["cmd", "⌘"]];
+    const k = key === "Enter" || key === "Return" ? "↩" : key;
+    return order.filter(([m]) => mods.has(m)).map(([, c]) => c).join("") + k;
+  }
+  const order = [["cmd", "Ctrl"], ["ctrl", "Ctrl"], ["alt", "Alt"], ["shift", "Shift"]];
+  const seen = new Set(), parts = [];
+  for (const [m, w] of order) if (mods.has(m) && !seen.has(w)) { seen.add(w); parts.push(w); }
+  const k = key === "↩" || key === "Return" ? "Enter" : key;
+  return [...parts, k].join("+");
+}
 function keyLabel(text) {
   if (!text) return text;
   const source = String(text);
-  let neutral = source
-    .replace(/⌘\s*(?:\+\s*)?(?=[\p{L}\p{N}])/gu, "Ctrl+")
-    .replace(/⌥\s*(?:\+\s*)?(?=[\p{L}\p{N}])/gu, "Alt+")
-    .replace(/⌘(?=\s*:)/g, "Ctrl")
-    .replace(/⌥(?=\s*:)/g, "Alt");
-  if (source.trim() === "⌘") neutral = source.replace("⌘", "Ctrl");
-  if (source.trim() === "⌥") neutral = source.replace("⌥", "Alt");
-  if (!IS_MAC) return neutral;
-  let localized = neutral
-    .replace(/\bCtrl\s*\+\s*(?=[\p{L}\p{N}])/gu, "⌘")
-    .replace(/\bAlt\s*\+\s*(?=[\p{L}\p{N}])/gu, "⌥")
-    .replace(/\bCtrl(?=\s*:)/g, "⌘")
-    .replace(/\bAlt(?=\s*:)/g, "⌥");
-  if (neutral.trim() === "Ctrl") localized = neutral.replace("Ctrl", "⌘");
-  if (neutral.trim() === "Alt") localized = neutral.replace("Alt", "⌥");
-  return localized;
+  const trimmed = source.trim();
+  if (trimmed === "⌘" || trimmed === "Ctrl") return source.replace(trimmed, IS_MAC ? "⌘" : "Ctrl");
+  if (trimmed === "⌥" || trimmed === "Alt") return source.replace(trimmed, IS_MAC ? "⌥" : "Alt");
+  let out = source.replace(KEY_COMBO_RE, (all, modRun, key) => {
+    const mods = new Set();
+    for (const m of modRun.matchAll(/⌘|⌥|⇧|⌃|Ctrl|Control|Cmd|Command|Alt|Option|Opt|Shift/gu)) {
+      const t = m[0];
+      const v = KEY_MOD_SYMBOL[t] || KEY_MOD_WORD[t.toLowerCase()];
+      // 맥 ⌃는 진짜 Control 키 — 윈도우에서도 Ctrl.
+      if (v) mods.add(t === "⌃" ? "ctrl" : v);
+    }
+    return mods.size ? formatKeyCombo(mods, key) : all;
+  });
+  // 「⌘:」「Ctrl:」처럼 뒤에 키가 없는 설명 글
+  out = out.replace(/(⌘|\bCtrl)(?=\s*:)/g, IS_MAC ? "⌘" : "Ctrl").replace(/(⌥|\bAlt)(?=\s*:)/g, IS_MAC ? "⌥" : "Alt");
+  return out;
 }
 
 /** 문서 전체를 훑어 눈에 보이는 Ctrl/Alt/⌘/⌥ 단축키 표기를 현재 플랫폼으로 바꾼다.
