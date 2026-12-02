@@ -172,3 +172,50 @@ test('8번) 글자 라벨만 고르면 「글자 복사」 — 글자로, 띠에
   await until(page, async () => (await copy.textContent()).trim(), '클립보드에 복사', '지시선이 섞이면 「클립보드에 복사」(그림으로 띠에)');
   assert.deepEqual(errors, []);
 });
+
+//  우선순위 4) AI 결과 가운데 그림이 브라우저 선택(파란 반투명 칠)으로 덮이지 않는다 — 두 번 누르기·끌기·⌘A·Shift+누르기.
+//  그림 쪽 ⌘A = 조각 전체 고르기(조각 없으면 아무 일 없음). 입력 칸 글자 선택은 그대로.
+const imageSelected = page => page.evaluate(P => {
+  const sel = document.getSelection(), panel = document.querySelector(P);
+  const imgs = [...panel.querySelectorAll('img, canvas')].filter(n => n.getBoundingClientRect().width > 60);
+  return { hit: imgs.filter(n => sel.rangeCount && sel.containsNode(n, true)).map(n => n.localName + '.' + (n.getAttribute('class') || '')).slice(0, 4), text: String(sel).trim().slice(0, 40) };
+}, P);
+test('4) AI 결과 그림이 파랗게 선택되지 않고, 그림 쪽 ⌘A는 조각 전체 고르기', { timeout: 150000 }, async t => {
+  const { page, errors } = await open(t);
+  const at = await stage(page);
+  const clear = () => page.evaluate(() => document.getSelection().removeAllRanges());
+  await page.mouse.dblclick(at(256, 192).x, at(256, 192).y);
+  assert.deepEqual((await imageSelected(page)).hit, [], '두 번 누르기');
+  await page.mouse.click(at(256, 192).x, at(256, 192).y, { clickCount: 3 });
+  assert.deepEqual((await imageSelected(page)).hit, [], '세 번 누르기');
+  await clear();
+  // 그림 위 머리글(「수정본 · …」 글자)에서 그림 가운데로 끈다 — 글자 선택이 그림까지 번지면 그림이 파랗게 칠해진다.
+  const head = await page.locator(`${P} .ai-pane-metadata`).last().boundingBox();
+  const from = { x: head.x + 4, y: head.y + head.height / 2 };
+  await page.mouse.move(from.x, from.y); await page.mouse.down();
+  await page.mouse.move(at(500, 380).x, at(500, 380).y, { steps: 10 }); await page.mouse.up();
+  assert.deepEqual((await imageSelected(page)).hit, [], '끌기');
+  await clear();
+  await page.mouse.click(at(256, 192).x, at(256, 192).y);
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.waitForTimeout(200);
+  const all = await imageSelected(page);
+  assert.deepEqual(all.hit, [], `⌘A ${JSON.stringify(all)}`);
+  await clear();
+  await page.mouse.click(at(100, 100).x, at(100, 100).y);
+  await page.mouse.click(at(400, 300).x, at(400, 300).y, { modifiers: ['Shift'] });
+  assert.deepEqual((await imageSelected(page)).hit, [], 'Shift+누르기');
+  // 그림 쪽 ⌘A = 조각 전체 고르기
+  await cutPiece(page);
+  await page.keyboard.press('v');
+  await page.mouse.click(at(300, 200).x, at(300, 200).y);
+  await page.keyboard.press('ControlOrMeta+a');
+  await until(page, () => page.locator(`${P} .ai-cut-piece-selected`).count(), 1, '⌘A로 조각을 모두 골랐다');
+  // 입력 칸 글자 선택은 그대로
+  const input = page.locator(`${P} textarea:visible, ${P} input[type=text]:visible`).first();
+  if (await input.count()) {
+    await input.fill('글자 선택 확인'); await input.focus(); await page.keyboard.press('ControlOrMeta+a');
+    assert.equal(await input.evaluate(n => n.selectionEnd - n.selectionStart), '글자 선택 확인'.length, '입력 칸 ⌘A는 글자 전체 선택');
+  }
+  assert.deepEqual(errors, []);
+});

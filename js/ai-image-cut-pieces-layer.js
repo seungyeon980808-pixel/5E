@@ -2,12 +2,14 @@
 // 잘라내기·선으로 가르기가 만든 조각을 그림 위에 겹쳐 보이고, 선택 도구일 때 끌어 옮기거나 ⌫로 지운다(각각 실행 취소 한 단계).
 // 조각은 그림 층에만 있다 — 라벨은 따로 있는 층이라 조각을 옮겨도 따라 움직이지 않는다.
 import { getImageStageGeometry } from './ai-image-comments.js?v=1.7.0-four-session-integration';
+import { isTextEntryTarget } from './platform.js?v=1.7.0-four-session-integration';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export function createPiecesLayer({ panel, getTarget, eraser, eligible, movable, signal }) {
   const doc = panel.ownerDocument;
-  let layer = null, selected = null, drag = null;
+  // 1.7.3: 고른 조각은 여럿일 수 있다(그림 쪽 ⌘A = 조각 전체 고르기). ⌫는 고른 조각을 모두 지운다.
+  let layer = null, selected = new Set(), drag = null;
   const stageOf = item => item?.card?.querySelector('.ai-preview-stage');
   const imageOf = item => stageOf(item)?.querySelector(':scope > img');
   const pieces = item => (eraser.getDraft(item)?.pieces || []).filter(piece => !piece.deleted);
@@ -33,7 +35,7 @@ export function createPiecesLayer({ panel, getTarget, eraser, eligible, movable,
   function render() {
     const item = getTarget();
     const list = eligible(item) && !panel.hidden ? pieces(item) : [];
-    if (!list.length) { drop(); selected = null; return; }
+    if (!list.length) { drop(); selected.clear(); return; }
     const L = ensure(item); if (!L) return;
     const W = L.img.naturalWidth, H = L.img.naturalHeight;
     for (const el of [...L.root.querySelectorAll('img[data-ai-piece]')]) if (!list.some(p => p.id === el.dataset.aiPiece)) el.remove();
@@ -44,18 +46,19 @@ export function createPiecesLayer({ panel, getTarget, eraser, eligible, movable,
       if (el.getAttribute('src') !== piece.data) el.src = piece.data;
       Object.assign(el.style, { left: `${piece.x / W * 100}%`, top: `${piece.y / H * 100}%`, width: `${piece.w / W * 100}%`, height: `${piece.h / H * 100}%`, transform: '' });
     });
-    if (selected && !list.some(p => p.id === selected)) selected = null;
+    for (const id of selected) if (!list.some(p => p.id === id)) selected.delete(id);
     L.root.classList.toggle('is-movable', movable());
     paintOutline();
   }
   function paintOutline() {
     if (!layer) return;
     layer.svg.replaceChildren();
-    const piece = pieces(getTarget()).find(p => p.id === selected);
-    if (!piece) return;
-    const r = doc.createElementNS(SVG_NS, 'rect'); r.classList.add('ai-cut-piece-selected'); r.setAttribute('vector-effect', 'non-scaling-stroke');
-    for (const [k, v] of Object.entries({ x: piece.x, y: piece.y, width: piece.w, height: piece.h })) r.setAttribute(k, v);
-    layer.svg.append(r);
+    for (const piece of pieces(getTarget()).filter(p => selected.has(p.id))) {
+      const r = doc.createElementNS(SVG_NS, 'rect'); r.classList.add('ai-cut-piece-selected'); r.setAttribute('vector-effect', 'non-scaling-stroke');
+      r.dataset.aiPieceOutline = piece.id;
+      for (const [k, v] of Object.entries({ x: piece.x, y: piece.y, width: piece.w, height: piece.h })) r.setAttribute(k, v);
+      layer.svg.append(r);
+    }
   }
   const pointOf = (event, img) => { const r = img.getBoundingClientRect(); return { x: (event.clientX - r.left) / r.width * img.naturalWidth, y: (event.clientY - r.top) / r.height * img.naturalHeight }; };
   async function commitMove(item, id, dx, dy) {
@@ -63,10 +66,10 @@ export function createPiecesLayer({ panel, getTarget, eraser, eligible, movable,
     await eraser.updateDraft(item, { pieces: draft.pieces.map(p => p.id === id ? { ...p, x: Math.round(p.x + dx), y: Math.round(p.y + dy) } : p) }, '조각을 옮겼습니다. 모두 끝나면 수정 저장을 누르세요.');
     render();
   }
-  async function remove(item, id) {
+  async function remove(item, ids) {
     const draft = eraser.getDraft(item); if (!draft) return;
-    selected = null;
-    await eraser.updateDraft(item, { pieces: draft.pieces.filter(p => p.id !== id) }, '조각을 지웠습니다.');
+    selected = new Set();
+    await eraser.updateDraft(item, { pieces: draft.pieces.filter(p => !ids.has(p.id)) }, ids.size > 1 ? `조각 ${ids.size}개를 지웠습니다.` : '조각을 지웠습니다.');
     render();
   }
   panel.addEventListener('pointerdown', event => {
@@ -74,7 +77,7 @@ export function createPiecesLayer({ panel, getTarget, eraser, eligible, movable,
     const el = event.target.closest?.('img[data-ai-piece]'); if (!el || !layer.root.contains(el)) return;
     const item = getTarget(), piece = pieces(item).find(p => p.id === el.dataset.aiPiece); if (!piece) return;
     event.preventDefault(); event.stopImmediatePropagation();
-    selected = piece.id; paintOutline(); announce();
+    selected = new Set([piece.id]); paintOutline(); announce();
     drag = { id: piece.id, el, start: pointOf(event, layer.img), dx: 0, dy: 0, pointerId: event.pointerId };
     try { layer.root.setPointerCapture(event.pointerId); } catch { }
   }, { capture: true, signal });
@@ -84,7 +87,7 @@ export function createPiecesLayer({ panel, getTarget, eraser, eligible, movable,
     const p = pointOf(event, layer.img), r = layer.root.getBoundingClientRect();
     drag.dx = p.x - drag.start.x; drag.dy = p.y - drag.start.y;
     drag.el.style.transform = `translate(${drag.dx / layer.img.naturalWidth * r.width}px, ${drag.dy / layer.img.naturalHeight * r.height}px)`;
-    layer.svg.querySelector('.ai-cut-piece-selected')?.setAttribute('transform', `translate(${drag.dx} ${drag.dy})`);
+    layer.svg.querySelector(`[data-ai-piece-outline="${drag.id}"]`)?.setAttribute('transform', `translate(${drag.dx} ${drag.dy})`);
   }, { capture: true, signal });
   const finish = (event, accept) => {
     if (!drag || drag.pointerId !== event.pointerId) return;
@@ -95,13 +98,23 @@ export function createPiecesLayer({ panel, getTarget, eraser, eligible, movable,
   panel.addEventListener('pointercancel', event => finish(event, false), { capture: true, signal });
   // 조각 밖을 누르면 선택 점선을 지운다. 라벨 편집기가 같은 누름을 먼저 가져가도 놓치지 않게 문서 단계에서 본다.
   doc.addEventListener('pointerdown', event => {
-    if (selected && !event.target.closest?.('img[data-ai-piece]')) { selected = null; paintOutline(); }
+    if (selected.size && !event.target.closest?.('img[data-ai-piece]')) { selected.clear(); paintOutline(); }
   }, { capture: true, signal });
   doc.addEventListener('keydown', event => {
-    if (!selected || !movable() || panel.hidden || panel.inert || panel.dataset.aiResultMode !== 'manual' || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (!selected.size || !movable() || panel.hidden || panel.inert || panel.dataset.aiResultMode !== 'manual' || event.metaKey || event.ctrlKey || event.altKey) return;
     if (!['Delete', 'Backspace'].includes(event.key) || event.target.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
-    event.preventDefault(); event.stopImmediatePropagation(); void remove(getTarget(), selected);
+    event.preventDefault(); event.stopImmediatePropagation(); void remove(getTarget(), new Set(selected));
+  }, { capture: true, signal });
+  // 그림 쪽 ⌘A(Ctrl+A) = 조각 전체 고르기(조각이 없으면 라벨 편집기·다른 처리에 그대로 넘긴다). 입력 칸에서는 글자 전체 선택 그대로.
+  doc.defaultView.addEventListener('keydown', event => {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.isComposing || String(event.key).toLowerCase() !== 'a' && event.code !== 'KeyA') return;
+    if (!movable() || panel.hidden || panel.inert || panel.dataset.aiResultMode !== 'manual' || isTextEntryTarget(event.target)) return;
+    if (doc.querySelector('dialog[open],.modal-overlay:not([hidden]):not(#ai-image-panel)')) return;
+    const list = eligible(getTarget()) ? pieces(getTarget()) : [];
+    if (!list.length) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    selected = new Set(list.map(p => p.id)); render(); announce();
   }, { capture: true, signal });
   signal?.addEventListener('abort', drop, { once: true });
-  return { render, select(id) { selected = id; render(); if (id) announce(); }, selected: () => selected };
+  return { render, select(id) { selected = new Set(id ? [id] : []); render(); if (id) announce(); }, selected: () => [...selected][0] || null };
 }
