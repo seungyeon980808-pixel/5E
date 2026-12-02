@@ -2857,6 +2857,13 @@
         "F090",
         "F142"
       ]
+    },
+    {
+      "path": "tests/test-hwp-shortcut-focus-browser.cjs",
+      "findingIds": [
+        "F089",
+        "F092"
+      ]
     }
   ],
   "deferred": [
