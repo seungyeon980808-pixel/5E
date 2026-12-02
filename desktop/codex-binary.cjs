@@ -152,12 +152,12 @@ function createCodexResolver({
     const bare = normal.length > pathApi.parse(normal).root.length ? normal.replace(/[\\/]+$/, "") : normal;
     return platform === "win32" ? bare.toLowerCase() : bare;
   };
-  const inUntrustedDir = file => {
+  const untrustedKeys = () => {
     let dirs = [];
     try { dirs = untrustedDirs() || []; } catch {}
-    const own = dirKey(pathApi.dirname(file));
-    return dirs.some(dir => typeof dir === "string" && pathApi.isAbsolute(dir) && dirKey(dir) === own);
+    return new Set(dirs.filter(dir => typeof dir === "string" && pathApi.isAbsolute(dir)).map(dirKey));
   };
+  const inUntrustedDir = file => untrustedKeys().has(dirKey(pathApi.dirname(file)));
 
   function searchDirs(dirs, via) {
     for (const raw of dirs) {
@@ -281,13 +281,24 @@ function createCodexResolver({
     const extra = [resolved?.path ? pathApi.dirname(resolved.path) : null, ...dirsOf()]
       .filter(dir => dir && (platform === "win32" || fsImpl.existsSync?.(dir) !== false));
     const seen = new Set();
-    const merged = [...extra, ...current].filter(dir => { const key = platform === "win32" ? dir.toLowerCase() : dir; if (seen.has(key)) return false; seen.add(key); return true; });
+    // 12-03: 윈도우에서는 PATH의 상대 항목(「.」 등 — 작업 폴더로 풀림)과 믿지 않는 폴더(두 번 눌러 연 파일 폴더)를 뺀다.
+    // codex.cmd 안의 「node」가 그 폴더에 놓인 가짜 node로 풀리지 않게.
+    const untrusted = platform === "win32" ? untrustedKeys() : new Set();
+    const merged = [...extra, ...current].filter(dir => {
+      if (platform === "win32" && (!pathApi.isAbsolute(dir) || untrusted.has(dirKey(dir)))) return false;
+      const key = platform === "win32" ? dir.toLowerCase() : dir; if (seen.has(key)) return false; seen.add(key); return true;
+    });
     const base = { ...env };
     if (platform === "win32") { for (const key of Object.keys(base)) if (key.toUpperCase() === "PATH" && key !== "Path" && key !== "PATH") delete base[key]; }
     const pathKey = platform === "win32" ? (Object.keys(base).find(key => key.toUpperCase() === "PATH") || "Path") : "PATH";
     base[pathKey] = merged.join(delimiter);
+    // cmd.exe·CreateProcess가 이름만 받은 프로그램(node 등)을 작업 폴더에서 먼저 찾지 않게 한다(윈도우 문서의 환경 변수).
+    if (platform === "win32") base.NoDefaultCurrentDirectoryInExePath = "1";
     return base;
   }
+  // 12-03: 자식은 믿는 폴더(홈)에서 띄운다 — .5e를 두 번 눌러 켜면 앱의 작업 폴더가 그 파일 폴더라, 그대로 물려주면
+  // codex.cmd가 부르는 「node」가 거기 놓인 가짜로 풀릴 수 있었다. 대화는 thread/start의 cwd(사용자 데이터)로 따로 정한다.
+  const launchOptions = extra => (platform === "win32" && homedir ? { cwd: homedir, ...extra } : extra);
 
   function invocationFor(resolved, args) {
     const childEnvironment = childEnv(resolved);
@@ -295,9 +306,9 @@ function createCodexResolver({
       // cmd /d /s /c ""C:\경로 띄어쓰기\codex.cmd" app-server --stdio" — /s가 바깥 따옴표만 벗긴다.
       const comspec = env.ComSpec || env.COMSPEC || "C:\\Windows\\System32\\cmd.exe";
       const line = [`"${resolved.path}"`, ...args.map(arg => /[\s"]/.test(arg) ? `"${String(arg).replace(/"/g, '""')}"` : arg)].join(" ");
-      return { file: comspec, args: ["/d", "/s", "/c", `"${line}"`], options: { windowsVerbatimArguments: true, env: childEnvironment }, resolved };
+      return { file: comspec, args: ["/d", "/s", "/c", `"${line}"`], options: launchOptions({ windowsVerbatimArguments: true, env: childEnvironment }), resolved };
     }
-    return { file: resolved.path, args: [...args], options: { env: childEnvironment }, resolved };
+    return { file: resolved.path, args: [...args], options: launchOptions({ env: childEnvironment }), resolved };
   }
 
   async function invocation(args = []) {
