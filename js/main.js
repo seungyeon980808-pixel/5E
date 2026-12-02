@@ -69,7 +69,6 @@ import { initViewMode, loadMode } from "./view-mode.js?v=1.7.0-four-session-inte
 import { initPersonalObjects } from "./personal-objects.js?v=1.7.0-four-session-integration";
 import { initAssetLibrary } from "./asset-library.js?v=1.7.0-four-session-integration";
 import { initObjectWindow } from "./object-window.js?v=1.7.0-four-session-integration";
-import { initBulkEdit } from "./bulk-edit.js?v=1.7.0-four-session-integration";
 import { initDataPlot } from "./data-plot.js?v=1.7.0-four-session-integration";
 import { initGaugeSection } from "./inspector/section-gauge.js?v=1.7.0-four-session-integration";
 import { initSolid3dSection } from "./inspector/section-solid3d.js?v=1.7.0-four-session-integration";
@@ -641,7 +640,6 @@ initAssetLibrary(state);
 initObjectWindow(state);  // 10-24 시안 20: 아래 「오브젝트」 탭 → 도구 · 그림 · 내 오브젝트 창
 
 /* ----- 전체 수정: 선택(없으면 전체) 오브젝트 속성 일괄 통일/증감 ----- */
-initBulkEdit(state);
 
 /* ----- 데이터 표 → 산점도: x·y 표 붙여넣기 → 좌표평면 위 점 + 연결선 ----- */
 initDataPlot();

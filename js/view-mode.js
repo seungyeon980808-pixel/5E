@@ -12,7 +12,7 @@ import { shortcutKey } from './platform.js?v=1.7.0-four-session-integration';
  *     글씨 색·크기는 과목별 5E(브랜드)와 같은 톤을 따른다.
  *   · Lite: 좌측 도구 버튼이 커지고 단축키를 함께 표시(CSS).
  *   · Lite에서 숨기는 기능(구조는 그대로, 보이지만 않음 — CSS display:none):
- *       과목별 오브젝트 · 퍼스널 오브젝트(+오브젝트 저장) · 전체 통일/수정 ·
+ *       과목별 오브젝트 · 퍼스널 오브젝트(+오브젝트 저장) ·
  *       오브젝트 검색 · 레이어(1만 표시, 활성 레이어 1로 고정).
  *
  * 실제 숨김/확대 스타일은 css/style.css의 :root[data-mode="lite"] 규칙이 담당한다.

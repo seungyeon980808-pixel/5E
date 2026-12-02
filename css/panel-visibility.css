@@ -140,7 +140,6 @@
 #ai-image-panel [data-panel-toggle="left"] { grid-column:1; margin-left:8px; }
 #ai-image-panel [data-panel-toggle="right"] { grid-column:3; margin-right:8px; }
 #ai-image-panel .panel-utility-bar { margin: 4px 6px; }
-.modal-overlay:has(> .bulk-modal),
 #graph-modal-overlay {
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);

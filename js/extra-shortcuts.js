@@ -31,7 +31,6 @@ export const EXTRA_SHORTCUTS = [
   ['#drawer-left-toggle', "Mod+Alt+[", '도구 패널 접기/펴기'],
   ['#drawer-right-toggle', "Mod+Alt+]", '속성 패널 접기/펴기'],
   ['#image-objectify-open', 'Alt+B', '이미지 객체화'],
-  ['#bulk-edit-open', 'Alt+U', '전체 통일/수정'],
 ];
 
 const CODE = { "'": 'Quote', ';': 'Semicolon', '/': 'Slash', ',': 'Comma', '.': 'Period', '[': 'BracketLeft', ']': 'BracketRight' };

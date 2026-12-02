@@ -2206,6 +2206,13 @@
       "reason": "Replays native Safari same-MIME string/file clipboard order through canvas paste, undo/redo, objectify isolation and the AI reader without system fallback or live AI in root/preview Chromium/WebKit."
     },
     {
+      "path": "tests/test-inspector-arrange-browser.cjs",
+      "findingIds": [
+        "INSPECTOR-ARRANGE-REPLACES-BULK-EDIT"
+      ],
+      "reason": "Checks the removed bulk-edit window, the inspector align/distribute bar (selection bounds, artboard for one, groups, locks, single undo), multi-selection summary/font/protect sections with mixed values, and removed ruler/protractor tools in root Chromium/WebKit."
+    },
+    {
       "path": "tests/test-inspector-image-aspect-browser.cjs",
       "findingIds": [
         "INSPECTOR-IMAGE-NUMERIC-ASPECT-LOCK"

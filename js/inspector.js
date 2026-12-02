@@ -33,6 +33,7 @@ import { buildFuncgraphSection } from "./inspector/section-funcgraph.js?v=1.7.0-
 import { buildArtboardSection } from "./inspector/section-artboard.js?v=1.7.0-four-session-integration";
 import { buildLayersSection } from "./inspector/section-layers.js?v=1.7.0-four-session-integration";
 import { buildGlobalImageSection } from "./inspector/section-global-image.js?v=1.7.0-four-session-integration";
+import { buildArrangeSection } from "./inspector/section-arrange.js?v=1.7.0-four-session-integration";
 
 /* ===== PUBLIC ===== */
 export function initInspector(state) {
@@ -127,11 +128,13 @@ export function initInspector(state) {
   const { abSection, refreshArtboard } = buildArtboardSection(ctx);
   const { layerDetails, renderLayerPanel } = buildLayersSection(ctx);
   const { bgSection, renderBgSection } = buildGlobalImageSection(ctx);
+  const { secArrange, syncArrange } = buildArrangeSection(ctx);
 
   /* ---- Mount (replicates the original inline mounting: appendChild order
    * groupDiv → groupBtnDiv → sec1 → secText → sec2 → sec3 → sec4, then
    * imageSection inserted before sec3, then secPend; abSection + layerDetails
    * appended to the inspector root and bgSection pinned at its top). ---- */
+  contentEl.appendChild(secArrange); // 정렬(맞춤·간격) — 속성 칸 맨 위
   contentEl.appendChild(groupDiv);
   contentEl.appendChild(groupBtnDiv);
   contentEl.appendChild(sec1);
@@ -211,6 +214,7 @@ export function initInspector(state) {
         : liteObject.type === "text" ? "text"
         : liteObject.type === "apparatus" && liteObject.kind === "optical_bench" ? "optical-bench" : isLabApparatus(liteObject) ? "lab-apparatus" : "none")
       : "empty";
+    syncArrange(s.imageEditSession || s.targetedId ? [] : selectedObjects);
 
     if (s.imageEditSession) {
       emptyEl.style.display = "none";
