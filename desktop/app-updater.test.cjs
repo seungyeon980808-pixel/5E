@@ -57,6 +57,7 @@ function fakeAutoUpdater({ version = "1.8.0", available = true, failDownload = n
     setTimeout(tick, 5);
   });
   au.quitAndInstall = (...args) => au.calls.push(["quitAndInstall", ...args]);
+  au.install = (...args) => { au.calls.push(["install", ...args]); return true; };
   return au;
 }
 
@@ -93,7 +94,8 @@ test("check: 새 판 있음 / 없음 / 오프라인 / 설치판 아님", async (
 test("윈도우 start → 받는 중 → 준비됨 → 지금 설치", async () => {
   const rec = recorder();
   const au = fakeAutoUpdater();
-  const up = createAppUpdater({ app: fakeApp(), shell: fakeShell(), platform: "win32", env: {}, send: rec.send, autoUpdaterImpl: au, fetchImpl: () => json(release("v1.8.0", ["latest.yml"])) });
+  const app = fakeApp();
+  const up = createAppUpdater({ app, shell: fakeShell(), platform: "win32", env: {}, send: rec.send, autoUpdaterImpl: au, fetchImpl: () => json(release("v1.8.0", ["latest.yml"])) });
   const final = await up.start();
   assert.equal(final.state, "ready");
   assert.equal(au.autoDownload, false);
@@ -108,7 +110,30 @@ test("윈도우 start → 받는 중 → 준비됨 → 지금 설치", async () 
   assert.equal(rec.states.at(-1).latest, "1.8.0");
   assert.deepEqual(await up.installNow(), { ok: true });
   await new Promise((r) => setImmediate(r));
-  assert.deepEqual(au.calls.at(-1), ["quitAndInstall", true, true]);
+  // 12-02 F190: 설치기는 종료가 확정된 뒤(will-quit)에만 띄운다 — 먼저 띄우면 닫기 확인에서 「계속 편집」을 골라도 설치기가 앱을 강제로 껐다.
+  assert.equal(app.quitCalls, 1, "먼저 앱을 끄기(닫기 확인을 거침)");
+  assert.equal(au.calls.some((c) => c[0] === "install" || c[0] === "quitAndInstall"), false, "종료가 확정되기 전에는 설치기를 띄우지 않는다");
+  assert.equal(rec.names().at(-1), "installing");
+  app.emit("will-quit");
+  assert.deepEqual(au.calls.at(-1), ["install", true, true], "끌 때 조용히 설치하고 다시 연다");
+});
+
+test("윈도우 F190: 「다시 시작해 업데이트」 뒤 닫기 확인에서 「계속 편집」이면 설치기를 띄우지 않고 준비됨으로 돌아간다", async () => {
+  const rec = recorder();
+  const au = fakeAutoUpdater();
+  const app = fakeApp();
+  const up = createAppUpdater({ app, shell: fakeShell(), platform: "win32", env: {}, send: rec.send, autoUpdaterImpl: au, fetchImpl: () => json(release("v1.8.0", ["latest.yml"])) });
+  await up.start();
+  assert.deepEqual(await up.installNow(), { ok: true });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(up.quitCancelled(), true);
+  assert.equal(rec.names().at(-1), "ready", "단추가 다시 보이게 준비됨으로");
+  assert.equal(au.calls.some((c) => c[0] === "install" || c[0] === "quitAndInstall"), false, "설치기가 앱을 끄지 않는다");
+  // 다시 누르면 다시 시작해 설치한다.
+  assert.deepEqual(await up.installNow(), { ok: true });
+  await new Promise((r) => setImmediate(r));
+  app.emit("will-quit");
+  assert.deepEqual(au.calls.filter((c) => c[0] === "install"), [["install", true, true]]);
 });
 
 test("윈도우: latest.yml 없는 릴리스는 릴리스 페이지를 연다", async () => {
@@ -262,6 +287,9 @@ test("맥 installNow: 쓸 수 있는 자리면 도우미를 떼어 실행하고 
   await new Promise((r) => setImmediate(r));
   assert.equal(app.quitCalls, 1);
   assert.equal(rec.names().at(-1), "installing");
+  // 12-02 F191: 도우미는 종료가 확정된 뒤(will-quit)에 띄운다.
+  assert.equal(fakes.spawned.length, 0, "종료가 확정되기 전에는 도우미를 띄우지 않는다");
+  app.emit("will-quit");
   assert.equal(fakes.spawned.length, 1);
   assert.equal(fakes.spawned[0].file, "/bin/sh");
   assert.equal(fakes.spawned[0].options.detached, true);
@@ -274,6 +302,46 @@ test("맥 installNow: 쓸 수 있는 자리면 도우미를 떼어 실행하고 
   assert.doesNotMatch(script, /\brm\b/);
   app.emit("will-quit");
   assert.equal(fakes.spawned.length, 1, "끌 때 두 번 실행하지 않음");
+});
+
+test("맥 F191: 「다시 시작해 업데이트」 뒤 종료가 취소되면 준비됨으로 돌아가고, 다음에 끌 때 설치된다", async (t) => {
+  const root = sandbox(t);
+  const apps = path.join(root, "Applications");
+  fs.mkdirSync(path.join(apps, "5E.app", "Contents", "MacOS"), { recursive: true });
+  const fakes = macFakes(root);
+  const app = fakeApp();
+  const rec = recorder();
+  const up = createAppUpdater({ app, shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: root, send: rec.send, homedir: root, pid: 4242,
+    execPath: path.join(apps, "5E.app", "Contents", "MacOS", "5E"), fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip"])), ...fakes });
+  await up.start();
+  assert.deepEqual(await up.installNow(), { ok: true });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(up.quitCancelled(), true);
+  assert.equal(rec.names().at(-1), "ready", "「다시 시작하는 중…」에 멈추지 않고 단추가 다시 보인다");
+  assert.equal(fakes.spawned.length, 0, "취소된 종료에는 도우미가 없다(60초 뒤 포기하는 도우미가 남지 않음)");
+  // 다시 누르면 다시 열기 도우미로 바꾼다.
+  assert.deepEqual(await up.installNow(), { ok: true });
+  await new Promise((r) => setImmediate(r));
+  app.emit("will-quit");
+  assert.equal(fakes.spawned.length, 1);
+  assert.match(fs.readFileSync(fakes.spawned[0].args[0], "utf8"), /\/usr\/bin\/open/);
+});
+
+test("맥 F191: 종료가 취소된 뒤 그냥 끄면 다시 열지 않는 도우미로 설치된다", async (t) => {
+  const root = sandbox(t);
+  const apps = path.join(root, "Applications");
+  fs.mkdirSync(path.join(apps, "5E.app", "Contents", "MacOS"), { recursive: true });
+  const fakes = macFakes(root);
+  const app = fakeApp();
+  const up = createAppUpdater({ app, shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: root, homedir: root,
+    execPath: path.join(apps, "5E.app", "Contents", "MacOS", "5E"), fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip"])), ...fakes });
+  await up.start();
+  await up.installNow();
+  await new Promise((r) => setImmediate(r));
+  up.quitCancelled();
+  app.emit("will-quit");
+  assert.equal(fakes.spawned.length, 1);
+  assert.doesNotMatch(fs.readFileSync(fakes.spawned[0].args[0], "utf8"), /\/usr\/bin\/open/);
 });
 
 test("맥 installNow: 쓸 수 없는 자리면 새 앱 폴더를 열고 UPDATE_NEEDS_MANUAL", async (t) => {
