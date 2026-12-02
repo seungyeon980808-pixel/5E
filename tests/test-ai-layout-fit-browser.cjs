@@ -43,3 +43,78 @@ for (const engine of ['chromium', 'webkit']) {
     }
   });
 }
+
+const IMG = `${P} .is-ai-active-candidate .ai-preview-stage > img`;
+async function drag(page, from, to) {
+  await page.mouse.move(...from); await page.mouse.down();
+  await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, { steps: 4 }); await page.mouse.move(...to, { steps: 6 }); await page.mouse.up();
+  await page.waitForTimeout(350);
+}
+// 보이는 그림 칸(그림 ∩ 잘라 보이는 칸) 안의 모서리
+async function visibleBox(page) {
+  return page.locator(IMG).evaluate(img => {
+    const g = img.getBoundingClientRect(); let L = g.left, T = g.top, R = g.right, B = g.bottom;
+    for (let el = img.parentElement; el && el !== document.body; el = el.parentElement) {
+      const cs = getComputedStyle(el); if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const q = el.getBoundingClientRect(); L = Math.max(L, q.left); T = Math.max(T, q.top); R = Math.min(R, q.right); B = Math.min(B, q.bottom);
+    }
+    return { L, T, R, B };
+  });
+}
+
+for (const engine of ['chromium', 'webkit']) {
+  for (const zoomed of [false, true]) {
+    test(`${engine}: F117·F118 자르기 상자 막대가 보이는 칸 안에 있고 단추를 누를 수 있다 (${zoomed ? '확대' : '맞춤'})`, { timeout: 180000 }, async t => {
+      for (const size of SIZES.slice(0, 2)) {
+        const { page, evidence } = await open(t, engine, size, { manual: true });
+        if (zoomed) for (let i = 0; i < 6; i++) await page.locator(`${P} [data-ai-zoom-action="in"]`).click();
+        await page.locator(`${P} [data-ai-edit-tool="crop"]`).click(); await page.waitForTimeout(300);
+        const v = await visibleBox(page);
+        await drag(page, [zoomed ? v.L + (v.R - v.L) * .6 : v.R - 60, zoomed ? v.T + (v.B - v.T) * .6 : v.B - 50], [v.R - 4, v.B - 4]);
+        const r = await page.evaluate(() => {
+          const bar = document.querySelector('#ai-image-panel .crop-region-bar'); if (!bar || bar.hidden) return { none: true };
+          const host = bar.closest('.ai-crop-host'); let L = 0, T = 0, R = innerWidth, B = innerHeight;
+          for (let el = host.parentElement; el && el !== document.body; el = el.parentElement) { const cs = getComputedStyle(el); if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue; const q = el.getBoundingClientRect(); L = Math.max(L, q.left); T = Math.max(T, q.top); R = Math.min(R, q.right); B = Math.min(B, q.bottom); }
+          const conv = document.querySelector('#ai-image-panel .ai-conversation').getBoundingClientRect();
+          const vis = { L, T, R: Math.min(R, conv.left), B };
+          const b = bar.getBoundingClientRect();
+          const btns = [...bar.querySelectorAll('button')].map(x => { const q = x.getBoundingClientRect(); const top = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); return top === x || x.contains(top); });
+          return { b: [b.left, b.top, b.right, b.bottom], vis, btns };
+        });
+        await page.screenshot({ path: path.join(evidence, `F117-${zoomed ? 'zoom' : 'fit'}-${size.width}.png`) });
+        assert.ok(!r.none, '막대가 보인다');
+        assert.ok(r.btns.length >= 4 && r.btns.every(Boolean), `막대 단추를 모두 누를 수 있다 @${size.width} ${JSON.stringify(r)}`);
+        assert.ok(r.b[0] >= r.vis.L - 1 && r.b[2] <= r.vis.R + 1 && r.b[1] >= r.vis.T - 1 && r.b[3] <= r.vis.B + 1, `막대가 보이는 칸 안 @${size.width} ${JSON.stringify(r)}`);
+      }
+    });
+  }
+
+  test(`${engine}: F119·F120 창 크기·패널 접기·보기 바꾸기 뒤 조각 층과 자르기 덮개가 그림을 따라간다`, { timeout: 180000 }, async t => {
+    const { page, evidence } = await open(t, engine, SIZES[2], { manual: true });
+    await page.locator(`${P} [data-ai-edit-tool="crop"]`).click(); await page.waitForTimeout(300);
+    const b = await page.locator(IMG).boundingBox();
+    await drag(page, [b.x + b.width * .03, b.y + b.height * .3], [b.x + b.width * .2, b.y + b.height * .6]);
+    const hostGap = () => page.evaluate(() => {
+      const img = document.querySelector('#ai-image-panel .is-ai-active-candidate .ai-preview-stage > img').getBoundingClientRect(), h = document.querySelector('#ai-image-panel .ai-crop-host').getBoundingClientRect();
+      return [h.x - img.x, h.y - img.y, h.width - img.width, h.height - img.height].map(Math.round);
+    });
+    for (const step of ['left', 'resize']) {
+      if (step === 'left') await page.locator(`${P} [data-panel-toggle="left"]`).first().click(); else await page.setViewportSize(SIZES[1]);
+      await page.waitForTimeout(700);
+      const g = await hostGap(); assert.ok(g.every(n => Math.abs(n) <= 1), `자르기 덮개가 그림과 어긋남(${step}) ${JSON.stringify(g)}`);
+    }
+    await page.setViewportSize(SIZES[2]); await page.waitForTimeout(500);
+    await page.locator(`${P} [data-crop-action="cutout"]`).click();
+    await page.waitForSelector(`${P} img[data-ai-piece]`, { timeout: 20000 });
+    const gap = () => page.evaluate(() => {
+      const img = document.querySelector('#ai-image-panel .is-ai-active-candidate .ai-preview-stage > img').getBoundingClientRect(), l = document.querySelector('#ai-image-panel .ai-cut-pieces').getBoundingClientRect();
+      return [l.x - img.x, l.y - img.y, l.width - img.width, l.height - img.height].map(Math.round);
+    });
+    const steps = [() => page.setViewportSize(SIZES[1]), () => page.locator(`${P} [data-panel-toggle="right"]`).first().click(), () => page.locator(`${P} [data-ai-layout-mode="result"]`).click()];
+    for (const [i, go] of steps.entries()) {
+      await go(); await page.waitForTimeout(700);
+      const g = await gap(); assert.ok(g.every(n => Math.abs(n) <= 1), `조각 층이 그림과 어긋남(단계 ${i}) ${JSON.stringify(g)}`);
+    }
+    await page.screenshot({ path: path.join(evidence, 'F119-after.png') });
+  });
+}
