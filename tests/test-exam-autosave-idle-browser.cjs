@@ -63,10 +63,10 @@ h.withServer(async origin => {
       assert.equal(await drafts(), opened, `${name}: 화면 이동만으로는 초안을 다시 쓰지 않는다`);
       assert.equal(await exports(), exportedOnce, `${name}: 화면 이동만으로는 HWPX를 다시 내보내지 않는다`);
 
-      // 4) 그림을 고친다 → 초안은 새로 쓰고, 한글 문서는 그대로라 다시 내보내지 않는다.
+      // 4) 그림을 고친다 → 시험지가 빈 새 문서(그림 없음·문서 그대로)라 초안을 다시 쓰지 않는다(12-03 F056 — 그림은 자동 저장이 맡음).
       await edit('draw');
       await page.waitForTimeout(CLOSED_SAVE_WAIT);
-      assert.notEqual(await drafts(), opened, `${name}: 그림이 바뀌면 초안을 새로 쓴다`);
+      assert.equal(await drafts(), opened, `${name}: 빈 시험지면 그림이 바뀌어도 초안을 다시 쓰지 않는다(F056)`);
       assert.equal(await exports(), exportedOnce, `${name}: 한글 문서가 그대로면 HWPX를 다시 내보내지 않는다`);
       assert.deepEqual(errors, [], `${name}: 페이지 오류 없음`);
       console.log(`${name}: exam autosave idle ok (exports ${exportedOnce})`);
