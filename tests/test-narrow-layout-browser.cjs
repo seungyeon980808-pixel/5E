@@ -276,6 +276,73 @@ const scenes = {
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   },
+  // F094: 내보내기 「영역 지정」·「미리보기」도 자르기 상자와 같은 부품 — 손잡이 8개, 방향키 이동, Esc 한 번=영역만 버림·두 번=나가기,
+  //       크기 글을 눌러 숫자로 입력, 막대 주 단추는 글자(「이 영역 내보내기」·「이 영역 미리보기」).
+  async areaCaptureIsCropBox(engine, origin) {
+    const { browser, page, errors } = await open(engine, origin, { width: 1280, height: 800 });
+    try {
+      await page.evaluate(async () => { const { state } = await import('/js/state.js?v=1.7.0-four-session-integration'); state.update(s => { s.objects = [{ id: 'area-rect', type: 'rect', x: -20, y: -12, w: 40, h: 24, layerId: 1, order: 0, rotation: 0 }]; }); });
+      const ensureOpen = async (buttonId, label) => {
+        await page.evaluate(() => { document.querySelector('#image-export')?.click?.(); });
+        await page.locator('#export-overlay').waitFor({ state: 'visible' });
+        await page.locator(buttonId).click();
+        await page.locator('.capture-overlay').waitFor();
+        assert.equal(await page.locator('.capture-overlay .crop-region').count(), 1, 'uses the crop-region part');
+        assert.equal(await page.locator('.capture-overlay [data-crop-handle]').count(), 8, 'eight handles exist');
+        const box = await page.locator('#canvas').boundingBox();
+        await page.mouse.move(box.x + box.width * .3, box.y + box.height * .3); await page.mouse.down();
+        await page.mouse.move(box.x + box.width * .6, box.y + box.height * .6, { steps: 6 }); await page.mouse.up();
+        const primary = page.locator('#capture-confirm');
+        await primary.waitFor();
+        assert.match(await primary.textContent(), new RegExp(label), 'primary button has text');
+        assert.equal(await page.locator('.capture-overlay .crop-region-btn').count(), 2, 'bar = primary + cancel only');
+        // 방향키 이동
+        const before = await page.locator('.capture-overlay .crop-region-size-text').textContent();
+        const outline = () => page.evaluate(() => document.querySelector('.capture-overlay .crop-region-outline').getAttribute('d'));
+        const d0 = await outline(); await page.keyboard.press('ArrowRight'); assert.notEqual(await outline(), d0, 'arrow key moves the region');
+        // 크기 글을 눌러 숫자 입력
+        await page.locator('.capture-overlay .crop-region-size').click();
+        const w = page.locator('.capture-overlay .capture-size-input').first(); await w.fill('25'); await w.press('Enter');
+        const after = await page.locator('.capture-overlay .crop-region-size-text').textContent();
+        assert.ok(parseFloat(after) === 25, `typed width applied: ${before} -> ${after}`);
+        await shot(page, `F094-${engine.name()}-${buttonId.slice(1)}`);
+        // Esc 한 번 = 영역만 버림, 두 번 = 나가기
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('.capture-overlay').count(), 1, 'first Esc keeps the capture screen');
+        assert.equal(await page.locator('#capture-confirm').isVisible(), false, 'first Esc drops only the region');
+        await page.keyboard.press('Escape');
+        await page.locator('.capture-overlay').waitFor({ state: 'detached' });
+        await page.locator('#export-overlay').waitFor({ state: 'visible' });
+        await page.keyboard.press('Escape').catch(() => {});
+        await page.evaluate(() => { document.querySelector('#export-overlay').hidden = true; });
+      };
+      await ensureOpen('#export-area', '이 영역 내보내기');
+      await ensureOpen('#export-preview', '이 영역 미리보기');
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  },
+  // F156: 왼쪽 칸을 접어 둔 채 「한글에 넣기」 위치 고르기에 들어가도 펴기 단추가 시험지 이름 칸을 가리지 않는다.
+  async hwpPlacingToggleClear(engine, origin) {
+    const { browser, page, errors } = await open(engine, origin, { width: 1024, height: 700, query: '?mode=pro&mobile=0&exam=0' });
+    try {
+      await page.evaluate(() => { document.querySelector('#rhwp-exam-workspace').classList.add('exam-left-collapsed'); });
+      await page.evaluate(async () => { const { state } = await import('/js/state.js?v=1.7.0-four-session-integration'); state.update(s => { s.objects = [{ id: 'pl-line', type: 'line', p1: { x: -15, y: -10 }, p2: { x: 15, y: 10 }, layerId: 1, order: 0, rotation: 0, strokeWidth: .3, strokeLevel: 0, lineMode: 'solid', arrowHead: 'none' }]; s.selectedIds = []; }); });
+      await h.crop(page);
+      const dialog = page.locator('[data-dialog-purpose="hwp"]');
+      await Promise.race([dialog.waitFor({ timeout: 20000 }), page.locator('.exam-placement:not([hidden])').waitFor({ timeout: 20000 })]).catch(() => {});
+      if (await dialog.isVisible()) { await page.waitForTimeout(400); await page.keyboard.press('Enter'); }
+      await page.locator('#rhwp-exam-workspace[data-placing]').waitFor({ state: 'attached', timeout: 30000 });
+      await page.waitForTimeout(400);
+      const r = await page.evaluate(() => {
+        const t = document.querySelector('#rhwp-exam-workspace [data-exam-panel]').getBoundingClientRect(), n = document.querySelector('#exam-name').getBoundingClientRect();
+        const hit = document.elementFromPoint(n.left + 8, n.top + n.height / 2);
+        return { t: [t.left, t.right].map(Math.round), n: [n.left, n.right].map(Math.round), hitIsToggle: !!hit?.closest('[data-exam-panel]') };
+      });
+      assert.ok(!r.hitIsToggle && (r.t[0] >= r.n[1] - 1 || r.t[1] <= r.n[0] + 1), `toggle does not cover the exam name ${JSON.stringify(r)}`);
+      await shot(page, `F156-${engine.name()}`);
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  },
 };
 
 (async () => h.withServer(async origin => {

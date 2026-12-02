@@ -195,12 +195,6 @@ body.exam-editing #ai-image-panel .modal-ai.ai-workbench {
 /* Narrow layouts scroll the bar; its upward menu must stay outside that clip. */
 .canvas-bottom-bar:has(.exam-document-entry > .file-menu-list:not([hidden])) { position:relative; z-index:500; overflow:visible; }
 
-/* A document capture is yellow outlined; ordinary export keeps its own theme. */
-.capture-overlay[data-capture-purpose="hwp"] .capture-box { border-color:var(--ds-soft-line, #6ba4f8)!important; background:rgba(107,164,248,.08)!important; }
-.capture-overlay[data-capture-purpose="hwp"] .capture-dim { border:1px solid var(--ds-soft-line, #6ba4f8); background:var(--bg-panel)!important; color:var(--text-primary)!important; }
-.capture-overlay[data-capture-purpose="hwp"] .capture-size-input { color:var(--text-primary)!important; background:var(--bg-input)!important; }
-.capture-overlay[data-capture-purpose="hwp"] #capture-confirm { border:1px solid var(--ds-soft-line, #6ba4f8)!important; background:var(--bg-input)!important; color:var(--text-primary)!important; }
-.capture-overlay[data-capture-purpose="hwp"] .capture-handle { border-color:var(--ds-soft-line, #6ba4f8)!important; }
 .modal-overlay[data-dialog-purpose="hwp"] .modal-btn-primary { border-color:var(--ds-soft-line, #6ba4f8); background:var(--bg-input); color:var(--text-primary); }
 .modal-overlay[data-dialog-purpose="hwp"] .modal-btn-primary:hover { background:var(--bg-panel-hover); }
 #rhwp-exam-workspace .structure-lock .lock-off,#rhwp-exam-workspace .structure-lock[aria-pressed=false] .lock-on{display:none}#rhwp-exam-workspace .structure-lock[aria-pressed=false] .lock-off{display:block}

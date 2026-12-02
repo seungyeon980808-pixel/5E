@@ -35,3 +35,17 @@
 /* 12-01 사용자 「아이콘만」: 이름 글은 숨기고(읽기 도구용으로만 남김) 정사각 아이콘 단추로. 키는 ui-kbd-hint가 단축키 보이기일 때만 보인다. */
 .crop-region-btn .crop-region-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .crop-region-btn { position: relative; min-width: 30px; justify-content: center; padding: 0 7px; }
+
+/* 1.7.3 시안 30 · 영역 잡기 통일 — 내보내기·한글에 넣기 등 막대의 주 단추가 하나뿐인 곳은 글자를 보인다(자르기는 아이콘만). */
+.crop-region-btn.is-text { min-width: 0; padding: 0 11px; gap: 7px; }
+.crop-region-btn.is-text .crop-region-name { position: static; width: auto; height: auto; overflow: visible; clip: auto; font: 600 12.5px/1 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+.crop-region-btn.is-text kbd.crop-region-key { display: inline; }
+/* 크기 글을 누르면 숫자 입력 칸 두 개(가로 × 세로) */
+.crop-region-size[data-editable] { pointer-events: auto; cursor: text; }
+.crop-region-size.is-editing { padding: 2px 4px; }
+.crop-region-size .capture-size-input { width: 46px; box-sizing: border-box; text-align: right; font: inherit; color: #fff; border: 0; border-radius: 3px; background: rgb(255 255 255 / .22); padding: 1px 4px; outline: none; }
+.crop-region-size .capture-size-input:focus { background: rgb(255 255 255 / .4); }
+/* 영역 지정 덮개(js/export-dialog.js runAreaCapture): 화면 전체를 덮고 자르기 상자와 같은 부품을 얹는다. 영역 밖만 옅게 어둡다. */
+.capture-overlay { position: fixed; inset: 0; z-index: 100011; cursor: crosshair; user-select: none; background: transparent; font-family: var(--shell-control-font-family, system-ui, sans-serif); }
+.capture-overlay .crop-region { z-index: 1; }
+.capture-overlay .capture-hint { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 2; max-width: calc(100% - 32px); padding: 6px 14px; border-radius: 6px; background: rgb(20 20 22 / .92); color: #fff; font: 500 13px/1.3 var(--shell-control-font-family, system-ui, sans-serif); pointer-events: none; box-shadow: 0 1px 6px rgb(0 0 0 / .4); text-align: center; }

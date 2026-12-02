@@ -180,7 +180,7 @@ async function crop(page,button=null) {
   const box=await page.locator('#canvas').boundingBox();
   await page.mouse.move(box.x+box.width*.35,box.y+box.height*.35);await page.mouse.down();
   await page.mouse.move(box.x+box.width*.65,box.y+box.height*.65);await page.mouse.up();
-  assert.equal(await page.locator('#capture-confirm').textContent(),'확인');
+  assert.match(await page.locator('#capture-confirm').textContent(),/넣기/);
   await page.locator('#capture-confirm').click();
 }
 async function point(page,which='body',index=0) {

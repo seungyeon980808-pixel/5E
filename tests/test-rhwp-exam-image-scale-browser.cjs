@@ -130,7 +130,7 @@ async function workflow(origin,browser,name,surface){
  await h.originalEdit(p);await p.locator('#exam-edit-bar').waitFor();
  await p.locator('[data-source-recrop]').click();await p.locator('#capture-confirm').waitFor();
  // Explicitly change crop dimensions through the shipped capture dialog.
- const width=p.locator('.capture-overlay [data-dim] input').first();await width.fill('60');await width.press('Tab');
+ await p.locator('.capture-overlay .crop-region-size').click();const width=p.locator('.capture-overlay .capture-size-input').first();await width.fill('60');await width.press('Tab');
  await p.locator('#capture-confirm').click();await h.idle(p);await p.locator('[data-source-apply]').click();await h.recrop(p);
  let after=(await h.pictures(p))[0];assert.deepEqual(after.figure.link,link);assert.equal((await h.pictures(p)).length,1);near(after.props.width/after.figure.render.bounds.w,before.props.width/before.figure.render.bounds.w,'recrop preserves source output scale',.02);assert.notEqual(after.figure.render.bounds.w,before.figure.render.bounds.w);
  ref={sec:after.control.secIdx,ppi:after.control.paraIdx,ci:after.control.controlIdx,type:'image'};await shown(p,ref,name+'/'+surface+'recrop',{pixels:false});

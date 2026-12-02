@@ -102,6 +102,9 @@
   #rhwp-exam-workspace[data-tool-mode="none"] .exam-panel-toggle { display: none; }
   #rhwp-exam-workspace[data-tool-mode="none"].exam-left-collapsed:not([data-placing]) .exam-sidebar { display: none; }
   #rhwp-exam-workspace.exam-left-collapsed .exam-panel-toggle { left: 8px; background: var(--ds-selected); color: var(--ds-selected-ink, var(--ds-ink)); }
+  /* F156: 위치 고르기 중에는 접어 둔 왼쪽 칸이 다시 펴지므로 접기 단추도 펼친 자리(칸 안 오른쪽 끝)로 — 시험지 이름 칸을 가리지 않게. */
+  #rhwp-exam-workspace.exam-left-collapsed[data-placing] .exam-panel-toggle { left: calc(var(--ds-panel-left, 192px) - 46px); background: transparent; color: var(--ds-ink-3); }
+  #rhwp-exam-workspace.exam-left-collapsed[data-placing][data-tool-mode="focus"] .exam-panel-toggle { left: calc(max(var(--ds-panel-left, 192px), 288px) - 46px); }
   #rhwp-exam-workspace.exam-left-collapsed:not([data-placing]) .exam-sidebar { display: flex; width: 44px; min-width: 44px; overflow: hidden; }
   #rhwp-exam-workspace.exam-left-collapsed:not([data-placing]) .exam-sidebar > * { visibility: hidden; }
   #rhwp-exam-workspace .exam-sidebar #exam-name { width: calc(100% - 38px) !important; }

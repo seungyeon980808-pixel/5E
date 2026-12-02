@@ -34,7 +34,7 @@ export function initArtboardResize(svg, state) {
       captureOpen = false;
       if (bounds) applyArtboardBounds(state, bounds);
       else state.update((s) => { s.artboardResizeMode = false; });
-    }, "새 아트보드로 사용할 영역을 드래그하십시오");
+    }, "새 아트보드로 사용할 영역을 드래그하십시오", { confirmText: "이 영역으로 정하기" });
   }
   state.subscribe((s) => {
     if (s.artboardResizeMode === true && !captureOpen) queueMicrotask(startCapture);

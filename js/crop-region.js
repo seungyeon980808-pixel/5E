@@ -37,12 +37,12 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 function ensureCss(doc) {
   if (doc.querySelector('link[data-crop-region-css]')) return;
   const l = doc.createElement('link'); l.rel = 'stylesheet'; l.dataset.cropRegionCss = '';
-  try { l.href = new URL('../css/crop-region.css?v=1.7.3-1201', import.meta.url).href; } catch { l.href = '/css/crop-region.css?v=1.7.3-1201'; }
+  try { l.href = new URL('../css/crop-region.css?v=1.7.3-1203', import.meta.url).href; } catch { l.href = '/css/crop-region.css?v=1.7.3-1203'; }
   doc.head.append(l);
 }
 
 export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.round(w)} × ${Math.round(h)}`, actions = [], onAction = () => false,
-  onExit = () => {}, onChange = () => {}, onShape = () => {}, magnifier = null, shapes = ['rect', 'free'], shapesInBar = true, signal } = {}) {
+  onExit = () => {}, onChange = () => {}, onShape = () => {}, magnifier = null, shapes = ['rect', 'free'], shapesInBar = true, sizeEditor = null, barLabel = '자르기 영역', signal } = {}) {
   const doc = host.ownerDocument, win = doc.defaultView;
   ensureCss(doc);
   let shape = shapes.includes(storage.get(SHAPE_KEY)) ? storage.get(SHAPE_KEY) : shapes[0];
@@ -55,12 +55,16 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
   const handles = doc.createElement('div'); handles.className = 'crop-region-handles';
   handles.innerHTML = DIRS.map(d => `<span class="crop-region-handle" data-crop-handle="${d}"></span>`).join('');
   const label = doc.createElement('div'); label.className = 'crop-region-size';
-  const bar = doc.createElement('div'); bar.className = 'crop-region-bar'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', '자르기 영역');
+  const labelText = doc.createElement('span'); labelText.className = 'crop-region-size-text'; label.append(labelText);
+  // sizeEditor — 크기 글을 눌러 숫자로 영역 크기를 입력한다(내보내기·한글 영역 등 mm 단위 화면). { toInput(rect) → {w,h}, fromInput(w, h, rect) → {w,h}(대상 단위), unit }
+  if (sizeEditor) { label.dataset.editable = ''; label.title = '눌러서 숫자로 크기 입력'; label.setAttribute('role', 'button'); label.tabIndex = 0; }
+  let editing = false;
+  const bar = doc.createElement('div'); bar.className = 'crop-region-bar'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', barLabel);
   const modKey = IS_MAC ? '⌘' : 'Ctrl+';
   // shapesInBar:false — 모양 고르기를 막대 대신 다른 곳(5E_image는 오른쪽 속성 패널)에 둔다. Tab은 그대로.
   const modeHtml = shapes.length > 1 && shapesInBar ? `<span class="crop-region-modes" role="group" aria-label="모양 (Tab)">${shapes.map(s => `<button type="button" data-crop-shape="${s}" aria-pressed="false" title="${s === 'rect' ? '사각형' : '자유형'} (Tab)">${s === 'rect' ? '사각형' : '자유형'}</button>`).join('')}</span><span class="crop-region-sep"></span>` : '';
   // 12-01 사용자 「심플하게 — 단축키 보이기가 아니면 아이콘만」: 막대는 아이콘만. 이름은 마우스를 올리면(title), 키는 「단축키 늘 보이기」·⌘를 누르는 동안만(ui-kbd-hint).
-  bar.innerHTML = modeHtml + actions.map(a => `<button type="button" class="crop-region-btn${a.primary ? ' is-primary' : ''}" data-crop-action="${esc(a.id)}" aria-label="${esc(a.label)}" title="${esc(a.label)}${a.key ? ` (${esc(a.key.replace('⌘', modKey))})` : ''}">${ICON[a.icon] || ''}<span class="crop-region-name">${esc(a.label)}</span>${a.key ? `<kbd class="ui-kbd-hint">${esc(a.key.replace('⌘', modKey))}</kbd>` : ''}</button>`).join('')
+  bar.innerHTML = modeHtml + actions.map(a => `<button type="button" class="crop-region-btn${a.primary ? ' is-primary' : ''}${a.text ? ' is-text' : ''}" data-crop-action="${esc(a.id)}" aria-label="${esc(a.label)}" title="${esc(a.label)}${a.key ? ` (${esc(a.key.replace('⌘', modKey))})` : ''}">${ICON[a.icon] || ''}<span class="crop-region-name">${esc(a.label)}</span>${a.key ? `<kbd class="${a.text ? 'crop-region-key' : 'ui-kbd-hint'}">${esc(a.key.replace('⌘', modKey))}</kbd>` : ''}</button>`).join('')
     + `<button type="button" class="crop-region-btn is-cancel" data-crop-cancel aria-label="취소" title="취소 (Esc)">${ICON.cancel}<span class="crop-region-name">취소</span><kbd class="ui-kbd-hint">Esc</kbd></button>`
     + (magnifier ? `<span class="crop-region-sep"></span><button type="button" class="crop-region-mag" data-crop-mag aria-pressed="false" title="확대경 켜기·끄기">${ICON.mag}</button>` : '');
   root.append(svg, handles, label, bar);
@@ -77,7 +81,7 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
     const s = size(), box = regionBox();
     svg.setAttribute('viewBox', `0 0 ${s.w} ${s.h}`);
     root.classList.toggle('has-region', !!box && box.w > 0 && box.h > 0);
-    if (!box || !(box.w > 0 && box.h > 0)) { dim.setAttribute('d', ''); outline.setAttribute('d', ''); handles.hidden = true; label.hidden = true; bar.classList.add('is-empty'); positionBar(null); return; }
+    if (!box || !(box.w > 0 && box.h > 0)) { if (editing) endEdit(); dim.setAttribute('d', ''); outline.setAttribute('d', ''); handles.hidden = true; label.hidden = true; bar.classList.add('is-empty'); positionBar(null); return; }
     const shapePath = region.shape === 'free' ? `M${region.points.map(p => `${p.x} ${p.y}`).join('L')}Z` : `M${box.x} ${box.y}h${box.w}v${box.h}h${-box.w}Z`;
     dim.setAttribute('d', `M0 0H${s.w}V${s.h}H0Z${shapePath}`);
     outline.setAttribute('d', shapePath);
@@ -87,7 +91,7 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
       const d = h.dataset.cropHandle, x = d.includes('w') ? box.x : d.includes('e') ? box.x + box.w : box.x + box.w / 2, y = d.includes('n') ? box.y : d.includes('s') ? box.y + box.h : box.y + box.h / 2;
       h.style.left = pct(x, s.w); h.style.top = pct(y, s.h);
     }
-    label.hidden = false; label.textContent = formatSize(box.w, box.h);
+    label.hidden = false; labelText.textContent = formatSize(box.w, box.h); syncEditInputs(box);
     label.style.left = pct(box.x, s.w); label.style.top = pct(box.y, s.h);
     bar.classList.toggle('is-empty', false);
     positionBar(drawing ? null : box);
@@ -115,6 +119,51 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
     requestAnimationFrame(() => { const br = bar.getBoundingClientRect(); const over = br.right - Math.max(hr.right, win.innerWidth - 8); if (over > 0) bar.style.left = `${box.x / s.w * hostW - over / zoom}px`; });
   }
   const set = next => { region = next; paint(); onChange(region); };
+  // ── 크기 글 눌러 숫자 입력(sizeEditor가 있을 때) ──
+  let editW = null, editH = null;
+  const fmtNum = v => (Math.round(v * 10) / 10).toFixed(1);
+  function syncEditInputs(box) {
+    if (!editing || !editW || !box || region?.shape !== 'rect') return;
+    const v = sizeEditor.toInput(box);
+    if (doc.activeElement !== editW) editW.value = fmtNum(v.w);
+    if (doc.activeElement !== editH) editH.value = fmtNum(v.h);
+  }
+  function applyTyped(which) {
+    if (!region || region.shape !== 'rect') return;
+    const val = parseFloat((which === 'w' ? editW : editH).value.trim());
+    if (!isFinite(val) || val <= 0) return;
+    const r = region.rect, cur = sizeEditor.toInput(r), next = sizeEditor.fromInput(which === 'w' ? val : cur.w, which === 'h' ? val : cur.h, r), s0 = size();
+    set({ shape: 'rect', rect: { x: r.x, y: r.y, w: clamp(next.w, 1, Math.max(1, s0.w - r.x)), h: clamp(next.h, 1, Math.max(1, s0.h - r.y)) } });
+  }
+  function startEdit() {
+    if (!sizeEditor || editing || !region || region.shape !== 'rect') return;
+    editing = true; label.classList.add('is-editing');
+    const mk = () => { const i = doc.createElement('input'); i.type = 'text'; i.inputMode = 'decimal'; i.className = 'capture-size-input'; return i; };
+    editW = mk(); editH = mk();
+    const x = doc.createElement('span'); x.textContent = ' × '; const u = doc.createElement('span'); u.textContent = ` ${sizeEditor.unit || ''}`;
+    label.replaceChildren(editW, x, editH, u);
+    syncEditInputs(region.rect);
+    for (const [inp, which] of [[editW, 'w'], [editH, 'h']]) {
+      inp.addEventListener('focus', () => inp.select());
+      inp.addEventListener('input', () => applyTyped(which));
+      inp.addEventListener('keydown', e => {
+        e.stopPropagation();
+        if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); endEdit(); }
+      });
+      inp.addEventListener('blur', () => setTimeout(() => { if (editing && !label.contains(doc.activeElement)) endEdit(); }, 0));
+    }
+    editW.focus();
+  }
+  function endEdit() {
+    if (!editing) return;
+    editing = false; editW = editH = null; label.classList.remove('is-editing');
+    label.replaceChildren(labelText);
+    const box = regionBox(); if (box) labelText.textContent = formatSize(box.w, box.h);
+  }
+  label.addEventListener('pointerdown', event => event.stopPropagation(), { signal });
+  label.addEventListener('click', event => { if (sizeEditor && !editing && !event.target.closest('input')) startEdit(); }, { signal });
+  label.addEventListener('keydown', event => { if (sizeEditor && !editing && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); event.stopPropagation(); startEdit(); } }, { signal });
+
   function normRect(a, b, { square = false, center = false } = {}) {
     let w = b.x - a.x, h = b.y - a.y;
     if (square) { const side = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * side; h = Math.sign(h || 1) * side; }
@@ -125,7 +174,7 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
     return { x: x0, y: y0, w: Math.max(0, Math.min(w - (x0 - x), s0.w - x0)), h: Math.max(0, Math.min(h - (y0 - y), s0.h - y0)) };
   }
   host.addEventListener('pointerdown', event => {
-    if (!enabled || event.button !== 0 || event.target.closest('.crop-region-bar')) return;
+    if (!enabled || event.button !== 0 || event.target.closest('.crop-region-bar') || event.target.closest('.crop-region-size[data-editable]')) return;
     const p = toLocal(event), box = regionBox(), handle = event.target.closest('[data-crop-handle]')?.dataset.cropHandle;
     event.preventDefault(); event.stopPropagation();
     try { host.setPointerCapture(event.pointerId); } catch { }
