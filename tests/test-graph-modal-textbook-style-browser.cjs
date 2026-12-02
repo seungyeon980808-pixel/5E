@@ -95,7 +95,7 @@ fs.mkdirSync(evidence, { recursive: true });
       else await page.getByRole('button', { name: '저장', exact: true }).click();
       const projectPath = path.join(evidence, browserName + '-editable-graph.5e');
       await (await downloading).saveAs(projectPath);
-      await page.reload({ waitUntil: 'networkidle' });
+      await page.reload({ waitUntil: 'networkidle' }); await require('./helpers/rhwp-exam.cjs').declineRecovery(page); /* 12-02 F165: 새로 고치기 직전 편집이 자동 저장에 남아 켤 때 그림 복구를 묻는다 — 빈 캔버스로 넘긴다 */
       await page.locator('#file-menu-btn').click();
       const chooser = page.waitForEvent('filechooser');
       await page.locator('#project-open').click();

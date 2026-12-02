@@ -165,7 +165,7 @@ h.withServer(async (origin) => {
 
       // 다시 열기: 새로 고쳐도 작업·결과·설계가 남고, 그 설계로 AI 없이 다시 그리면 같은 그림
       await page.reload();
-      await h.ready(page);
+      await h.ready(page); await h.declineRecovery(page); /* 12-02 F165: 새로 고치기 직전 편집이 자동 저장에 남아 켤 때 그림 복구를 묻는다 — 빈 캔버스로 넘긴다 */
       await openAiWorkflow(page, 'graph-create');
       await page.waitForFunction((p) => document.querySelectorAll(`${p} .ai-previews .ai-image-card`).length >= 1, PANEL, { timeout: 20000 });
       const graphObject = await insertSelected(page);

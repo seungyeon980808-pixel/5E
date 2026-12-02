@@ -328,6 +328,19 @@ module.exports.openFile=async function(page,action,file){
  await picker.setFiles(file);await module.exports.idle(page);
 };
 module.exports.nativeOpen=async function(page,file){await module.exports.openFile(page,'open-hwp',file);};
+// 12-02 F165: 고친 직후 새로 고쳐도 그 편집이 자동 저장에 남아(떠나기 직전 바로 쓰기), 다시 켤 때 그림 복구를 묻는다.
+// 복구를 보는 검사가 아니면 예전처럼 빈 캔버스로 넘긴다(「나중에」 — 그림은 복구 기록에 남는다 / 보관된 작업 창은 「지금은 복구하지 않음」).
+// 창이 뜨지 않으면 quietMs 동안 기다린 뒤 그냥 돌아온다.
+module.exports.declineRecovery=async function(page,{quietMs=3000,timeout=30000}={}){
+ const later=page.getByRole('button',{name:'나중에',exact:true}),skip=page.locator('.recovery-checkpoint-dialog [data-act="cancel"]');
+ const start=Date.now();let lastSeen=start,answered=false;
+ while(Date.now()-start<timeout&&Date.now()-lastSeen<quietMs){
+  if(await skip.isVisible().catch(()=>false)){await skip.click().catch(()=>{});lastSeen=Date.now();continue;}
+  if(await later.isVisible().catch(()=>false)){await later.click().catch(()=>{});answered=true;lastSeen=Date.now();continue;}
+  await page.waitForTimeout(150);
+ }
+ return answered;
+};
 
 // Seed a caption in the full source editor, then publish through its real Apply
 // action. The document's simple editor only changes existing captions.
