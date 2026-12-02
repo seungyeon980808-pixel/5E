@@ -67,6 +67,39 @@ const added = page => page.evaluate(() => window.__added);
 const overlayHtml = page => page.evaluate(() => document.querySelector('#ai-image-panel .ai-label-edit-overlay').innerHTML);
 const labelBox = (page, id) => page.locator(`#ai-image-panel .ai-label-edit-overlay [data-ai-label-id="${id}"] .ai-label-edit-hit`).boundingBox();
 
+test('F061: 그림만 바뀐 합성은 라벨 층을 다시 재지 않고 처음부터 만든 결과와 같다', { timeout: 180_000 }, async t => {
+  const { page, errors } = await open(t);
+  const result = await page.evaluate(async ({ W, H }) => {
+    const mod = await import(new URL('ai-label-composite.js?v=1.7.0-four-session-integration', new URL(window.__runtime.base, location.href)).href);
+    const img = document.querySelector('#ai-image-panel .is-ai-active-candidate .ai-preview-stage > img');
+    const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; const draw = canvas.getContext('2d');
+    const base = new Image(); base.src = img.src; await base.decode(); draw.drawImage(base, 0, 0);
+    const A = canvas.toDataURL('image/png');
+    draw.fillStyle = '#fff'; draw.fillRect(100, 100, 400, 300); draw.fillStyle = '#c33'; draw.fillRect(700, 80, 120, 120);
+    const B = canvas.toDataURL('image/png');
+    const plan = window.__task5Expected[0].generated[0].labelPlan, artboard = { w: 297, h: 210 };
+    const summary = r => JSON.stringify({ png: r.attachment.data, report: r.report, objects: r.objects, bindings: r.bindings });
+    const coldB = summary(await mod.createEditableLabelComposite({ plan, candidateDataUrl: B, artboard }));
+    const coldA = summary(await mod.createEditableLabelComposite({ plan, candidateDataUrl: A, artboard }));
+    const serialize = XMLSerializer.prototype.serializeToString; let serialized = 0;
+    XMLSerializer.prototype.serializeToString = function (...args) { serialized += 1; return serialize.apply(this, args); };
+    try {
+      const warmB = summary(await mod.createEditableLabelComposite({ plan, candidateDataUrl: B, artboard }));
+      const warmA = summary(await mod.createEditableLabelComposite({ plan, candidateDataUrl: A, artboard }));
+      // 계획이 바뀌면(라벨 하나 옮김) 다시 잰다.
+      const moved = structuredClone(plan); moved.labels[1].position.x += .01;
+      const before = serialized; await mod.createEditableLabelComposite({ plan: moved, candidateDataUrl: A, artboard });
+      return { sameB: warmB === coldB, sameA: warmA === coldA, differs: coldA !== coldB, warmSerialized: before, movedSerialized: serialized - before };
+    } finally { XMLSerializer.prototype.serializeToString = serialize; }
+  }, { W, H });
+  assert.equal(result.differs, true, '바탕이 다르면 결과도 다르다');
+  assert.equal(result.sameB, true, '다시 쓴 라벨 층 결과가 처음부터 만든 것과 같다(B)');
+  assert.equal(result.sameA, true, '다시 쓴 라벨 층 결과가 처음부터 만든 것과 같다(A)');
+  assert.equal(result.warmSerialized, 0, '그림만 바뀐 합성은 라벨을 다시 재지 않는다');
+  assert.ok(result.movedSerialized > N, '라벨 계획이 바뀌면 다시 잰다');
+  assert.deepEqual(errors, []);
+});
+
 test('F063: 판이 늘어난 채 끌어도 판 목록을 다시 만들지 않는다', { timeout: 180_000 }, async t => {
   const { page, errors } = await open(t);
   await enterManual(page);
