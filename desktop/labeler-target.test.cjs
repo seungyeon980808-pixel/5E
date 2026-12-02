@@ -36,7 +36,7 @@ const picking = load('pick.js', ['getObjectBBox', 'hitTest'], {
   getRenderScale: () => 1, estimateLabelBlock: (text, size, pad) => ({ hw: size + pad, hh: size / 2 + pad }),
 });
 const io = load('project-io.js', ['prepareLoadedProject', 'serialize'], {
-  ...types, migrateObjectStyleMode() {}, DEFAULT_TEXT_FONT: 'sans-serif', DEFAULT_TEXT_SIZE_MM: 3.7,
+  ...types, ...load('image-src-policy.js', ['blankOutsideImageSources']), migrateObjectStyleMode() {}, DEFAULT_TEXT_FONT: 'sans-serif', DEFAULT_TEXT_SIZE_MM: 3.7,
 });
 const plain = x => JSON.parse(JSON.stringify(x));
 const label = props => ({ id: 'label', type: 'labeler', p1: { x: 0, y: 0 }, p2: { x: 40, y: 0 }, text: 'O', strokeLevel: 0, strokeWidth: 0.2, ...props });

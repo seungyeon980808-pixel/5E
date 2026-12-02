@@ -38,6 +38,7 @@ import {
 } from './export-dir.js?v=1.7.0-four-session-integration';
 import { projectFileSizeError } from "./project-file-policy.js?v=1.7.0-four-session-integration";
 import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
+import { blankOutsideImageSources } from "./image-src-policy.js?v=1.7.0-four-session-integration";
 let savingProject = false;
 
 // Schema version of the saved file. Distinct from the app UI version.
@@ -106,6 +107,8 @@ function migrateObjectList(objects) {
         next.labelOuterType = "label";
       }
       migrateObjectStyleMode(next);
+      // 남이 준 파일의 바깥 그림 주소는 비운다(객체는 남는다) — 열기만 해도 그 서버로 요청이 나가므로.
+      blankOutsideImageSources([next]);
       if (next.type === "text") {
         next.italic = next.italic ?? false;
         if (Array.isArray(next.textRuns) && next.textRuns.length) {
