@@ -883,6 +883,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* F160: 한글에서 연 직접 편집 창은 머리줄에 여유가 있어 안내를 더 넓게 보인다(전문은 말풍선). */
+#ai-image-panel[data-ai-hwp-direct="true"] .ai-status { max-width: min(340px, 32vw); }
 #ai-image-panel .ai-runtime-summary {
   padding-left: 9px;
   color: var(--text-label);
