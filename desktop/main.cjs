@@ -112,7 +112,7 @@ let examServerPromise, examWindow, examWindowReady, examOrigin, examEdit;
 let examTabNames = [];
 
 async function openExamWindow(payload = {}) {
-  if (!examServerPromise) examServerPromise = startExamServer({root:path.join(__dirname,'..'), port:Number(process.env.FIVE_E_EXAM_PORT || 39821)}).catch(error => { examServerPromise = null; throw error; });
+  if (!examServerPromise) examServerPromise = startExamServer({root:path.join(__dirname,'..'), port:require('./exam-server.cjs').examServerPort(process.env)}).catch(error => { examServerPromise = null; throw error; });
   const host = await examServerPromise, seed = host.seed(payload); examOrigin = host.origin;
   if (examWindow && !examWindow.isDestroyed()) {
     await examWindowReady;

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const {startExamServer} = require('./exam-server.cjs');
+const {startExamServer, examServerPort} = require('./exam-server.cjs');
 test('desktop exam serves product assets, bounds source access and rejects external paths',async()=>{
   const directory=await fs.mkdtemp(path.join(os.tmpdir(),'5e-exam-'));
   const root=path.join(directory,'app'); await fs.mkdir(path.join(root,'vendor'),{recursive:true});
@@ -22,4 +22,13 @@ test('desktop exam serves product assets, bounds source access and rejects exter
     assert.equal((await fetch(url)).status,410,'source is delivered once');
     assert.throws(()=>host.seed({pages:[]}),/원본/);
   } finally { await host.close(); await fs.rm(directory,{recursive:true,force:true}); }
+});
+
+// 12-03 F221: 시험지 창 서버가 고정 포트 하나만 써서, 설치판과 개발 앱을 같이 띄우면 둘째의 시험지 창이 열리지 않았다(EADDRINUSE).
+// 개발 앱(검사용 사용자 데이터 폴더)은 다른 고정 포트를 쓴다. 설치판은 그대로(시험지 창 저장소가 그 주소에 묶임).
+test('exam server port: 설치판 39821, 개발·검사 앱은 다른 포트, FIVE_E_EXAM_PORT가 있으면 그것(F221)',()=>{
+  assert.equal(examServerPort({}),39821);
+  assert.equal(examServerPort({FIVE_E_DEV_USER_DATA:'/tmp/dev'}),39831);
+  assert.equal(examServerPort({FIVE_E_SMOKE_USER_DATA:'/tmp/smoke'}),39831);
+  assert.equal(examServerPort({FIVE_E_DEV_USER_DATA:'/tmp/dev',FIVE_E_EXAM_PORT:'40000'}),40000);
 });
