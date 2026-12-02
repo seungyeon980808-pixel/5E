@@ -67,6 +67,24 @@ const added = page => page.evaluate(() => window.__added);
 const overlayHtml = page => page.evaluate(() => document.querySelector('#ai-image-panel .ai-label-edit-overlay').innerHTML);
 const labelBox = (page, id) => page.locator(`#ai-image-panel .ai-label-edit-overlay [data-ai-label-id="${id}"] .ai-label-edit-hit`).boundingBox();
 
+test('F063: 판이 늘어난 채 끌어도 판 목록을 다시 만들지 않는다', { timeout: 180_000 }, async t => {
+  const { page, errors } = await open(t);
+  await enterManual(page);
+  // 그림 밖으로 끌어 판을 늘린 채 끌기: 판 목록(#ai-version-list)은 그대로다.
+  {
+    const b = await labelBox(page, 'L0'); const x = b.x + b.width / 2, y = b.y + b.height / 2;
+    const img = await page.locator('#ai-image-panel .is-ai-active-candidate .ai-preview-stage > img').boundingBox();
+    await page.mouse.move(x, y); await page.mouse.down();
+    await page.mouse.move(img.x - 30, y, { steps: 4 }); await raf2(page);
+    assert.equal(await page.locator('.ai-label-paper-chip').count(), 1, '판 크기 표가 보인다');
+    await page.evaluate(() => { window.__versionNodes = 0; new MutationObserver(list => { for (const m of list) window.__versionNodes += m.addedNodes.length; }).observe(document.querySelector('#ai-version-list'), { childList: true, subtree: true }); });
+    for (let i = 1; i <= 10; i++) { await page.mouse.move(img.x - 30 - i * 3, y + i); await raf2(page); }
+    assert.equal(await page.evaluate(() => window.__versionNodes), 0, '판 크기 표가 바뀌어도 판 목록을 다시 만들지 않는다');
+    await page.mouse.up(); await raf2(page);
+  }
+  assert.deepEqual(errors, []);
+});
+
 test('F064: 확대해도 아무도 안 읽는 --ai-pending-width/height를 패널에 쓰지 않는다', { timeout: 120_000 }, async t => {
   const { page, errors } = await open(t);
   await enterManual(page);

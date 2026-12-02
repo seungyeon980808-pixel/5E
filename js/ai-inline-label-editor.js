@@ -232,10 +232,12 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
   function placePaperChip(paper) {
     if (!paper || !stage || !image) { paperChip?.remove(); paperChip = null; return; }
     const g = getImageStageGeometry(stage,image); if (!g) return;
-    if (!paperChip) { paperChip = doc.createElement('div'); paperChip.className = 'ai-label-paper-chip'; paperChip.setAttribute('aria-live','polite'); }
-    paperChip.textContent = `${Math.round(paper.w)} × ${Math.round(paper.h)} mm`;
-    paperChip.style.left = `${g.left + paper.x/frame.w*g.width}px`;
-    paperChip.style.top = `${g.top + paper.y/frame.h*g.height - 26}px`;
+    if (!paperChip) { paperChip = doc.createElement('div'); paperChip.className = 'ai-label-paper-chip'; paperChip.setAttribute('aria-live','polite'); paperChip.dataset.aiCommentDragPreview = ''; }
+    // 12-02(F063): 끄는 프레임마다 같은 값을 다시 쓰지 않는다(글자를 다시 쓰면 작업대가 결과가 바뀐 줄 안다).
+    const text = `${Math.round(paper.w)} × ${Math.round(paper.h)} mm`, left = `${g.left + paper.x/frame.w*g.width}px`, top = `${g.top + paper.y/frame.h*g.height - 26}px`;
+    if (paperChip.textContent !== text) paperChip.textContent = text;
+    if (paperChip.style.left !== left) paperChip.style.left = left;
+    if (paperChip.style.top !== top) paperChip.style.top = top;
     if (paperChip.parentNode !== stage) stage.append(paperChip);
   }
   function paintSelection(plan) {
