@@ -19,6 +19,7 @@ import {
 import { showAlert } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
 import { consumeConfirmationPress } from './ui-confirm-key.js?v=1.7.0-four-session-integration';
 import { registerTopMenu } from "./top-menu.js?v=1.7.0-four-session-integration";
+import { createCropRegion } from "./crop-region.js?v=1.7.0-four-session-integration";
 import { screenToWorld, worldToScreen } from "./viewport.js?v=1.7.0-four-session-integration";
 import { openExamPreview } from "./exam-preview.js?v=1.7.0-four-session-integration";
 import { installShortcutHints } from "./shortcut-hints.js?v=1.7.0-four-session-integration";
@@ -161,284 +162,115 @@ function segValue(group, attr) {
   return active ? active.getAttribute(attr) : null;
 }
 
-/* ----- selected-area capture: 그리기 → 크기 조절 → Enter 확정 -----
- * 화면을 어둡게 덮고 사용자가 사각형을 그린다. 마우스업 후에도 바로 끝나지 않고,
- * 8개 핸들로 크기를 조절하거나 본체를 끌어 이동할 수 있으며 드래그·조절 내내 실제
- * 크기(mm)가 실시간 표시된다. Enter로 확정(화면 사각형 → world 좌표 → onDone(bounds)),
- * Esc/우클릭으로 취소(onDone(null)). world 1단위=1mm이므로 라벨은 mm.
- * 미리보기·영역지정(export) 둘 다 이 한 함수를 쓴다. */
+/* ----- selected-area capture: 자르기 상자 한 부품(js/crop-region.js)으로 -----
+ * 1.7.3 시안 30(영역 잡기 통일): 내보내기 「영역 지정」·「미리보기」, 인쇄 비교, 5E_hwp 그림 넣기 영역, 아트보드 영역이
+ * 5E_image 자르기(E)와 같은 모양·같은 손동작이다 — 끌면 영역만 생기고, 손잡이 8개로 크기, 안쪽을 끌어 이동, 밖에서 끌면 새 영역,
+ * ⇧ 비율 고정, 방향키 이동, Enter·Space = 막대 주 단추, Esc 한 번 = 영역만 버림 · 두 번 = 나가기.
+ * 영역 위 크기 글(mm)을 누르면 숫자로 가로·세로를 입력한다. 막대는 주 단추 하나(글자)와 취소뿐.
+ * 영역은 화면 px로 다루다가 확정할 때 world(1단위=1mm) 좌표로 바꿔 onDone(bounds)로 돌려준다. 취소는 onDone(null).
+ * options: { confirmText(주 단추 글), purpose('hwp'면 표시만), initialBounds(처음부터 잡혀 있는 영역, world) } */
 export function runAreaCapture(svg, state, onDone, hintText, options = {}) {
   window.dispatchEvent(new Event('5e:canvas-interaction-cancel'));
   const overlay = document.createElement("div");
   overlay.className = "capture-overlay";
   if (options.purpose === "hwp") overlay.dataset.capturePurpose = "hwp";
-  /* ⚠ z-index 는 튜토리얼 흐림(100010)보다 위여야 한다.
-   *   9000 이던 시절엔 튜토리얼이 도는 동안 흐림 4장이 마우스를 먼저 먹어
-   *   '영역 지정'을 눌러도 **캔버스에서 드래그가 되지 않았다**(사용자 지적).
+  // 부품 CSS는 비동기로 읽힌다 — 그동안 부품이 host를 position:relative로 바꿔 버리지 않게 자리 규칙은 직접 건다.
+  overlay.style.cssText = "position:fixed;inset:0;z-index:100011;";
+  /* ⚠ z-index 는 튜토리얼 흐림(100010)보다 위여야 한다(css/crop-region.css .capture-overlay = 100011).
    *   설명 창(100012)보다는 아래에 둬서 안내는 계속 읽히게 한다. */
-  overlay.style.cssText =
-    "position:fixed;inset:0;z-index:100011;cursor:crosshair;" +
-    "background:rgba(0,0,0,0.35);user-select:none;font-family:var(--shell-control-font-family,system-ui,sans-serif);";
-
-  const HINT_DRAW = hintText || "저장할 영역을 드래그하십시오";
-  const HINT_ADJUST = `핸들로 크기 조절 · 드래그로 이동 · [${options.confirmText || '지정'}] 또는 Enter로 확정 · Esc 취소`;
   const hint = document.createElement("div");
+  hint.className = "capture-hint";
+  const HINT_DRAW = hintText || "저장할 영역을 드래그하십시오";
   hint.textContent = HINT_DRAW;
-  hint.style.cssText =
-    "position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:2;" +
-    "padding:6px 14px;border-radius:4px;background:rgba(20,20,22,0.92);white-space:nowrap;" +
-    "color:#fff;font-size: 13px;font-weight:500;pointer-events:none;" +
-    "box-shadow:0 1px 6px rgba(0,0,0,0.4);";
   overlay.appendChild(hint);
-
-  const rect = document.createElement("div");
-  rect.style.cssText =
-    "position:absolute;border:1.5px solid #4aa3ff;background:rgba(74,163,255,0.18);" +
-    "display:none;box-sizing:border-box;";
-  rect.className = "capture-box";
-  overlay.appendChild(rect);
-
-  // 실제 크기(mm) 라벨 — 클릭해 숫자를 직접 입력할 수 있다: 가로 입력 → Tab → 세로,
-  // Enter로 확정. 입력을 위해 pointer-events를 켠다(overlay onDown은 이 영역 클릭을 통과시킴).
-  const dim = document.createElement("div");
-  dim.dataset.dim = "1";
-  dim.className = "capture-dim";
-  dim.style.cssText =
-    "position:absolute;display:none;z-index:3;padding:2px 6px;border-radius:3px;cursor:text;" +
-    "background:var(--accent);color:#fff;font-size: 12px;font-weight:600;" +
-    "white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,0.4);";
-  const INP =
-    "width:46px;text-align:right;font:inherit;color:#fff;border:0;border-radius:3px;" +
-    "background:rgba(255,255,255,0.18);padding:1px 4px;outline:none;";
-  const wInput = document.createElement("input");
-  wInput.className = "capture-size-input";
-  wInput.type = "text"; wInput.inputMode = "decimal"; wInput.style.cssText = INP;
-  const hInput = document.createElement("input");
-  hInput.className = "capture-size-input";
-  hInput.type = "text"; hInput.inputMode = "decimal"; hInput.style.cssText = INP;
-  const sepX = document.createElement("span"); sepX.textContent = " × "; sepX.style.pointerEvents = "none";
-  const sepU = document.createElement("span"); sepU.textContent = " mm"; sepU.style.pointerEvents = "none";
-  /* 확정 단추 — 크기 표시 바로 옆.
-   * Enter 로만 확정하게 두면 "다 골라 놓고 어떻게 끝내는지 몰라" 멈춘다(사용자 지적).
-   * 눌러서 끝내는 길을 눈에 보이게 둔다. Enter 는 그대로 살려 둔다(빠른 길). */
-  const okBtn = document.createElement("button");
-  okBtn.type = "button";
-  okBtn.id = "capture-confirm";
-  okBtn.textContent = "내보내기";
-  okBtn.style.cssText =
-    "margin-left:8px;padding:2px 10px;border:0;border-radius:3px;cursor:pointer;" +
-    "background:#fff;color:var(--accent);font:inherit;font-weight:700;pointer-events:auto;";
-  okBtn.textContent = options.confirmText || "지정";
-  okBtn.addEventListener("mousedown", (e) => { e.preventDefault(); e.stopPropagation(); });
-  okBtn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); confirm(); });
-  dim.append(wInput, sepX, hInput, sepU, okBtn);
-  overlay.appendChild(dim);
-  [wInput, hInput].forEach((inp) => {
-    inp.addEventListener("focus", () => { inp.select(); inp.style.background = "rgba(255,255,255,0.40)"; });
-    inp.addEventListener("blur", () => { inp.style.background = "rgba(255,255,255,0.18)"; });
-  });
-  wInput.addEventListener("input", () => applyTypedSize("w"));
-  hInput.addEventListener("input", () => applyTypedSize("h"));
-  // 라벨의 숫자 아닌 부분(× / mm / 여백)을 눌러도 가로 입력으로 포커스.
-  dim.addEventListener("mousedown", (e) => {
-    if (e.target === dim || e.target === sepX || e.target === sepU) { e.preventDefault(); wInput.focus(); }
-  });
-
-  // 8개 리사이즈 핸들: [id, x비율, y비율] (0=좌/상, .5=중앙, 1=우/하).
-  const HANDLES = [
-    ["nw", 0, 0], ["n", 0.5, 0], ["ne", 1, 0],
-    ["w", 0, 0.5],               ["e", 1, 0.5],
-    ["sw", 0, 1], ["s", 0.5, 1], ["se", 1, 1],
-  ];
-  const CURSORS = { nw: "nwse-resize", ne: "nesw-resize", se: "nwse-resize", sw: "nesw-resize", n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize" };
-  const handleEls = {};
-  for (const [id] of HANDLES) {
-    const h = document.createElement("div");
-    h.dataset.h = id;
-    h.className = "capture-handle";
-    h.style.cssText =
-      "position:absolute;width:11px;height:11px;margin:-6px 0 0 -6px;display:none;z-index:4;" +
-      "background:#fff;border:1.5px solid var(--accent);border-radius:2px;box-sizing:border-box;cursor:" + CURSORS[id] + ";";
-    overlay.appendChild(h);
-    handleEls[id] = h;
-  }
-
   /* ⚠ body 가 아니라 documentElement 에 붙인다.
-   *   css/style.css 가 body{zoom:var(--ui-zoom)} 를 걸어 두어(화면 배율), body 밑에
-   *   붙이면 이 오버레이만 배율이 곱해진 좌표계에서 그려진다. 반면 아래 계산은 전부
-   *   clientX/clientY(뷰포트 실측 px)라서, 배율이 1이 아닌 화면에서는 **끄는 자리와
-   *   그려지는 사각형이 어긋났다**(사용자 지적: 배율 1.12에서 12% 어긋남).
+   *   css/style.css 가 body{zoom:var(--ui-zoom)} 를 걸어 두어(화면 배율), body 밑에 붙이면 이 오버레이만 배율이 곱해진 좌표계에서
+   *   그려진다. 아래 계산은 전부 clientX/clientY(뷰포트 실측 px)라서 배율이 1이 아닌 화면에서 끄는 자리와 그려지는 사각형이 어긋난다.
    *   js/tutorial.js 가 레이어를 documentElement 에 붙이는 것과 같은 이유다. */
   document.documentElement.appendChild(overlay);
 
-  let box = null;      // { l, t, r, b } client px (그리는 중엔 비정규화 가능)
-  let phase = "draw";  // "draw" | "adjust"
-  let mode = null;     // null | "draw" | "move" | "resize"
-  let dragH = null;    // 리사이즈 중 핸들 id
-  let anchor = null;   // move 시작 스냅샷
-
-  function normBox() {
-    if (!box) return;
-    if (box.l > box.r) { const t = box.l; box.l = box.r; box.r = t; }
-    if (box.t > box.b) { const t = box.t; box.t = box.b; box.b = t; }
-  }
-  function worldSize() {
-    const vb = state.get().viewBox;
-    const w1 = screenToWorld(svg, vb, box.l, box.t);
-    const w2 = screenToWorld(svg, vb, box.r, box.b);
-    return { w: Math.abs(w2.x - w1.x), h: Math.abs(w2.y - w1.y) };
-  }
-  // 화면 px ↔ world(mm) 배율(현재 줌). 타이핑한 mm를 박스 화면 크기로 되돌릴 때 쓴다.
-  function screenPerMm() {
-    const vb = state.get().viewBox;
-    const a = screenToWorld(svg, vb, 0, 0);
-    const b = screenToWorld(svg, vb, 200, 200);
+  const vb = () => state.get().viewBox;
+  const toWorld = rect => {
+    const a = screenToWorld(svg, vb(), rect.x, rect.y), b = screenToWorld(svg, vb(), rect.x + rect.w, rect.y + rect.h);
+    return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+  };
+  // 화면 px ↔ world(mm) 배율(현재 줌). 타이핑한 mm를 영역 화면 크기로 되돌릴 때 쓴다.
+  const screenPerMm = () => {
+    const a = screenToWorld(svg, vb(), 0, 0), b = screenToWorld(svg, vb(), 200, 200);
     const dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y);
     return { x: dx > 1e-6 ? 200 / dx : 1, y: dy > 1e-6 ? 200 / dy : 1 };
-  }
-  // 입력한 mm로 박스 크기를 맞춘다(좌상단 고정). 입력 중인 필드는 render가 덮어쓰지 않음.
-  function applyTypedSize(which) {
-    if (!box) return;
-    const val = parseFloat((which === "w" ? wInput.value : hInput.value).trim());
-    if (!isFinite(val) || val <= 0) return;
-    normBox();
-    const s = screenPerMm();
-    if (which === "w") box.r = box.l + val * s.x;
-    else box.b = box.t + val * s.y;
-    render();
-  }
-  function render() {
-    if (!box) {
-      rect.style.display = "none"; dim.style.display = "none";
-      for (const id in handleEls) handleEls[id].style.display = "none";
-      return;
-    }
-    const l = Math.min(box.l, box.r), t = Math.min(box.t, box.b);
-    const w = Math.abs(box.r - box.l), h = Math.abs(box.b - box.t);
-    rect.style.display = "block";
-    rect.style.left = l + "px"; rect.style.top = t + "px";
-    rect.style.width = w + "px"; rect.style.height = h + "px";
-    rect.style.cursor = phase === "adjust" ? "move" : "crosshair";
-    rect.style.pointerEvents = phase === "adjust" ? "auto" : "none";
-    const showH = phase === "adjust";
-    for (const [id, ex, ey] of HANDLES) {
-      const el = handleEls[id];
-      el.style.display = showH ? "block" : "none";
-      if (showH) { el.style.left = (l + ex * w) + "px"; el.style.top = (t + ey * h) + "px"; }
-    }
-    const ws = worldSize();
-    if (document.activeElement !== wInput) wInput.value = ws.w.toFixed(1);
-    if (document.activeElement !== hInput) hInput.value = ws.h.toFixed(1);
-    dim.style.display = "block";
-    let dy = t - 26; if (dy < 4) dy = t + 4;
-    // 상자가 화면 가장자리에 붙으면 크기 표시와 확정 단추가 화면 밖으로 나가 누를 수 없었다 — 넘칠 때만 안으로 당긴다.
-    const ov = overlay.getBoundingClientRect();
-    const dl = Math.max(4, Math.min(l, ov.width - dim.offsetWidth - 4));
-    const dt = Math.max(4, Math.min(dy, ov.height - dim.offsetHeight - 4));
-    dim.style.left = dl + "px"; dim.style.top = dt + "px";
-  }
+  };
 
-  function cleanup() {
-    overlay.removeEventListener("mousedown", onDown);
-    window.removeEventListener("mousemove", onMove);
-    window.removeEventListener("mouseup", onUp);
-    window.removeEventListener("keydown", onKey, true);
-    overlay.removeEventListener("contextmenu", onCtx);
-    overlay.remove();
-  }
-  let finished = false;
-  function finish(bounds) {
+  const ac = new AbortController();
+  let finished = false, crop = null;
+  const finish = bounds => {
     if (finished) return;
-    finished = true; cleanup();
+    finished = true;
+    ac.abort();
+    window.removeEventListener("keydown", onKey, true);
+    overlay.remove();
     window.dispatchEvent(new Event('5e:canvas-interaction-cancel'));
     onDone(bounds);
-  }
-  function cancel() { finish(null); }
-  function confirm() {
-    if (!box) return;
-    normBox();
-    if ((box.r - box.l) < 4 || (box.b - box.t) < 4) return; // 너무 작으면 무시
-    // 처음 받은 영역을 손대지 않고 확인하면 그 값을 그대로 돌려준다 — 화면 좌표를 거쳐 다시 셈하면 소수 끝자리가 달라져
-    // 「다시 보내기는 이전 자른 영역에서 시작」이 어긋났다(그래프 확대 검사, 10-26).
-    if (initialWorld && initialBox && box.l === initialBox.l && box.t === initialBox.t && box.r === initialBox.r && box.b === initialBox.b) { finish({ ...initialWorld }); return; }
-    const vb = state.get().viewBox;
-    const w1 = screenToWorld(svg, vb, box.l, box.t);
-    const w2 = screenToWorld(svg, vb, box.r, box.b);
-    finish({
-      x: Math.min(w1.x, w2.x), y: Math.min(w1.y, w2.y),
-      w: Math.abs(w2.x - w1.x), h: Math.abs(w2.y - w1.y),
-    });
-  }
+  };
+  let initialRect = null, initialWorld = null;
+  const confirmText = options.confirmText || "확인";
+  crop = createCropRegion({
+    host: overlay,
+    size: () => ({ w: overlay.clientWidth || window.innerWidth, h: overlay.clientHeight || window.innerHeight }),
+    formatSize: (w, h) => { const ws = toWorld({ x: 0, y: 0, w, h }); return `${ws.w.toFixed(1)} × ${ws.h.toFixed(1)} mm`; },
+    shapes: ['rect'],
+    barLabel: '영역 지정',
+    actions: [{ id: 'confirm', label: confirmText, key: '↩', icon: '', primary: true, text: true }],
+    sizeEditor: {
+      unit: 'mm',
+      toInput: rect => { const ws = toWorld({ x: 0, y: 0, w: rect.w, h: rect.h }); return { w: ws.w, h: ws.h }; },
+      fromInput: (wmm, hmm) => { const s = screenPerMm(); return { w: wmm * s.x, h: hmm * s.y }; },
+    },
+    onAction: id => {
+      if (id !== 'confirm') return false;
+      const r = crop.region?.rect;
+      if (!r || r.w < 4 || r.h < 4) return false; // 너무 작으면 무시
+      // 처음 받은 영역을 손대지 않고 확인하면 그 값을 그대로 돌려준다 — 화면 좌표를 거쳐 다시 셈하면 소수 끝자리가 달라져
+      // 「다시 보내기는 이전 자른 영역에서 시작」이 어긋났다(그래프 확대 검사, 10-26).
+      if (initialWorld && initialRect && r.x === initialRect.x && r.y === initialRect.y && r.w === initialRect.w && r.h === initialRect.h) { finish({ ...initialWorld }); return false; }
+      finish(toWorld(r));
+      return false;
+    },
+    onExit: () => finish(null),
+    onChange: region => { hint.textContent = region ? "손잡이로 크기 · 안쪽을 끌어 이동 · 크기 글을 눌러 숫자 입력 · Enter 확정 · Esc 취소" : HINT_DRAW; },
+    signal: ac.signal,
+  });
+  overlay.querySelector('[data-crop-action="confirm"]')?.setAttribute('id', 'capture-confirm');
+  overlay.addEventListener('contextmenu', e => e.preventDefault());
 
-  function onDown(e) {
-    if (e.button !== 0) return; // 좌클릭만; 우클릭은 onCtx로 취소
-    if (e.target && e.target.closest && e.target.closest("[data-dim]")) return; // 숫자 입력 클릭 → 포커스만
-    e.preventDefault();
-    const hEl = e.target && e.target.closest ? e.target.closest("[data-h]") : null;
-    if (phase === "adjust" && hEl) {                 // 핸들 → 리사이즈
-      mode = "resize"; dragH = hEl.dataset.h;
-    } else if (phase === "adjust" && e.target === rect) { // 본체 → 이동
-      mode = "move";
-      anchor = { x: e.clientX, y: e.clientY, l: box.l, t: box.t, r: box.r, b: box.b };
-    } else {                                          // 빈 곳 → 새로 그리기
-      mode = "draw"; phase = "draw"; hint.textContent = HINT_DRAW;
-      box = { l: e.clientX, t: e.clientY, r: e.clientX, b: e.clientY };
-    }
-    render();
-  }
-  function onMove(e) {
-    if (!mode) return;
-    if (mode === "draw") {
-      box.r = e.clientX; box.b = e.clientY;
-    } else if (mode === "move") {
-      const dx = e.clientX - anchor.x, dy = e.clientY - anchor.y;
-      box.l = anchor.l + dx; box.r = anchor.r + dx;
-      box.t = anchor.t + dy; box.b = anchor.b + dy;
-    } else if (mode === "resize") {
-      const id = dragH;
-      if (id.includes("w")) box.l = e.clientX;
-      if (id.includes("e")) box.r = e.clientX;
-      if (id.includes("n")) box.t = e.clientY;
-      if (id.includes("s")) box.b = e.clientY;
-    }
-    render();
-  }
-  function onUp() {
-    if (!mode) return;
-    if (mode === "draw") {
-      normBox();
-      if ((box.r - box.l) < 4 || (box.b - box.t) < 4) { box = null; phase = "draw"; }
-      else { phase = "adjust"; hint.textContent = HINT_ADJUST; }
-    } else {
-      normBox();
-    }
-    mode = null; dragH = null; anchor = null;
-    render();
-  }
-  function onKey(e) {
-    if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-    // 캡처 단계 + stopPropagation: 뒤의 다이얼로그/앱 단축키가 함께 발동하지 않게.
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancel(); }
-    else if (e.key === 'Enter' || e.key === ' ' && !e.target.closest?.('input,textarea,select,[contenteditable="true"]')) {
-      consumeConfirmationPress(e);
-      if (!e.repeat) confirm();
-    }
-  }
-  function onCtx(e) { e.preventDefault(); cancel(); }
-
-  let initialBox = null, initialWorld = null;
   if (options.initialBounds) {
-    const b=options.initialBounds;
-    if ([b.x,b.y,b.w,b.h].every(Number.isFinite) && b.w>0 && b.h>0) {
-      const vb=state.get().viewBox, a=worldToScreen(svg,vb,b.x,b.y), z=worldToScreen(svg,vb,b.x+b.w,b.y+b.h);
-      box={l:a.x,t:a.y,r:z.x,b:z.y};initialBox={...box};initialWorld={x:b.x,y:b.y,w:b.w,h:b.h};phase="adjust";hint.textContent=HINT_ADJUST;render();
+    const b = options.initialBounds;
+    if ([b.x, b.y, b.w, b.h].every(Number.isFinite) && b.w > 0 && b.h > 0) {
+      const a = worldToScreen(svg, vb(), b.x, b.y), z = worldToScreen(svg, vb(), b.x + b.w, b.y + b.h);
+      initialRect = { x: Math.min(a.x, z.x), y: Math.min(a.y, z.y), w: Math.abs(z.x - a.x), h: Math.abs(z.y - a.y) };
+      initialWorld = { x: b.x, y: b.y, w: b.w, h: b.h };
+      crop.region = { shape: 'rect', rect: { ...initialRect } };
+      initialRect = { ...crop.region.rect }; // 화면 밖으로 잘린 값까지 부품이 쥔 값으로
     }
   }
-  overlay.addEventListener("mousedown", onDown);
-  window.addEventListener("mousemove", onMove);
-  window.addEventListener("mouseup", onUp);
+
+  // 키: 뒤의 다이얼로그·앱 단축키가 함께 발동하지 않게 창 캡처 단계에서 먼저 받는다.
+  //   Esc = 영역 있으면 영역만 버림, 없으면 나가기. Enter·Space = 주 단추(글을 쓰는 중이면 입력 칸이 받는다).
+  function onKey(e) {
+    if (finished) return;
+    if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    const typing = !!e.target?.closest?.('input,textarea,select,[contenteditable="true"]');
+    if (e.key === "Escape") {
+      if (typing) return; // 크기 입력 칸의 Esc는 입력만 끝낸다
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (crop.region) crop.clear(); else finish(null);
+    } else if (e.key === 'Enter' || (e.key === ' ' && !typing)) {
+      if (typing) return;
+      consumeConfirmationPress(e);
+      if (!e.repeat) overlay.querySelector('[data-crop-action="confirm"]')?.click();
+    }
+  }
   window.addEventListener("keydown", onKey, true);
-  overlay.addEventListener("contextmenu", onCtx);
 }
 
 /* ----- initExportDialog: wire dropdown + modal to the export functions ----- */
@@ -637,7 +469,7 @@ export function initExportDialog(state, svg) {
         const dpi = parseInt(segValue(dpiGroup, "data-dpi"), 10) || DEFAULT_EXPORT_DPI;
         const options = { includeReferenceImages: includeReferenceImagesInput?.checked !== false };
         openExamPreview({ state, dpi, options, bounds });
-      }, "미리볼 영역을 드래그하십시오");
+      }, "미리볼 영역을 드래그하십시오", { confirmText: "이 영역 미리보기" });
     });
   }
 
@@ -664,7 +496,7 @@ export function initExportDialog(state, svg) {
       runAreaCapture(svg, state, (bounds) => {
         if (bounds) doExport(bounds);
         else showModal(true); // cancelled → reopen the dialog where we left off(입력값 유지)
-      });
+      }, "내보낼 영역을 드래그하십시오", { confirmText: "이 영역 내보내기" });
     });
   }
 }

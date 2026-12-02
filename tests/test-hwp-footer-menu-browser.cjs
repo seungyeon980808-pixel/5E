@@ -69,7 +69,7 @@ h.withServer(async origin => {
         await page.locator('.exam-inspector .ei-pane:not([hidden]) [data-ei-more]').click();
         await page.getByRole('button',{name:'그림 화면에서 넣기',exact:true}).click();
         await page.locator('.capture-overlay').waitFor({state:'visible'});
-        await page.keyboard.press('Escape'); await page.locator('.capture-overlay').waitFor({state:'detached'});
+        await page.keyboard.press('Escape'); if(await page.locator('.capture-overlay').isVisible())await page.keyboard.press('Escape'); await page.locator('.capture-overlay').waitFor({state:'detached'});
         await page.locator('#rhwp-exam-workspace').waitFor({state:'visible'}); await h.idle(page);
         await h.action(page,'close');
       }

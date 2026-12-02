@@ -44,12 +44,12 @@ h.withServer(async origin=>{fs.mkdirSync(path.resolve(process.env.EVIDENCE_DIR||
  assert.equal(saved.figures[0].source.pages[0].objects[0].x,registered.objects[0].x);
  assert.equal(saved.workspace.drawing.pages.find(p=>p.id===registered.activePageId).objects[0].x,registered.objects[0].x+7);
  await p.locator('[data-source-recrop]').click();await p.locator('#capture-confirm').waitFor();
- const w=await p.locator('.capture-overlay [data-dim] input').first().inputValue();assert.ok(Number(w)>0,'previous crop shown immediately');
- const handle=await p.locator('.capture-overlay [data-h="e"]').boundingBox();await p.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);await p.mouse.down();await p.mouse.move(handle.x+handle.width/2-40,handle.y+handle.height/2);await p.mouse.up();
- assert.notEqual(await p.locator('.capture-overlay [data-dim] input').first().inputValue(),w,'handle resizes previous crop');
- await p.keyboard.press('Escape');await h.idle(p);assert.equal(await p.locator('#exam-edit-bar').isVisible(),true,'cancel retains editor draft');
+ const w=await p.locator('.capture-overlay .crop-region-size').textContent();assert.ok(parseFloat(w)>0,'previous crop shown immediately');
+ const handle=await p.locator('.capture-overlay [data-crop-handle="e"]').boundingBox();await p.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);await p.mouse.down();await p.mouse.move(handle.x+handle.width/2-40,handle.y+handle.height/2);await p.mouse.up();
+ assert.notEqual(await p.locator('.capture-overlay .crop-region-size').textContent(),w,'handle resizes previous crop');
+ await p.keyboard.press('Escape');if(await p.locator('.capture-overlay').isVisible())await p.keyboard.press('Escape');await h.idle(p);assert.equal(await p.locator('#exam-edit-bar').isVisible(),true,'cancel retains editor draft');
  await p.locator('[data-source-recrop]').click();await p.locator('#capture-confirm').waitFor();
- const move=await p.locator('.capture-overlay [data-h="n"]').boundingBox(),south=await p.locator('.capture-overlay [data-h="s"]').boundingBox();
+ const move=await p.locator('.capture-overlay [data-crop-handle="n"]').boundingBox(),south=await p.locator('.capture-overlay [data-crop-handle="s"]').boundingBox();
  await p.mouse.move(move.x+5,(move.y+south.y)/2);await p.mouse.down();await p.mouse.move(move.x+25,(move.y+south.y)/2+15);await p.mouse.up();
  await p.locator('#capture-confirm').click();await h.idle(p);await p.locator('[data-source-apply]').click();await h.recrop(p);
  const updated=(await h.pictures(p))[0];assert.equal(updated.props.width,before.props.width);assert.equal(updated.props.rotationAngle,before.props.rotationAngle);assert.equal(updated.props.cropLeft,0);assert.equal(updated.props.cropTop,0);assert.ok(updated.props.height>0);

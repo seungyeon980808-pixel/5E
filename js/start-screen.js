@@ -309,13 +309,14 @@ export function createStartScreen({ desktopReleaseUrl = '', lite = false } = {})
         event.stopPropagation();
         const ask = document.createElement('div');
         ask.className = 'ss-ask';
-        ask.innerHTML = `<span>「${esc(row.label)}」 기록을 지우면 되돌릴 수 없습니다.</span><button type="button" class="ss-ask-yes">지우기</button><button type="button" class="ss-ask-no">취소</button>`;
+        // F148: 긴 이름만 「…」로 줄고, 경고는 빨간 글자로 늘 다 보인다.
+        ask.innerHTML = `<span class="ss-ask-name" title="${esc(row.label)}">「${esc(row.label)}」</span><span class="ss-ask-warn">기록을 지우면 되돌릴 수 없습니다.</span><button type="button" class="ss-ask-yes">지우기</button><button type="button" class="ss-ask-no">취소</button>`;
         wrap.replaceChildren(ask);
         ask.querySelector('.ss-ask-no').addEventListener('click', e => { e.stopPropagation(); wrap.replaceChildren(button, del); });
         ask.querySelector('.ss-ask-yes').addEventListener('click', async e => {
           e.stopPropagation();
           try { await remove(row.choice); wrap.remove(); if (!list.querySelector('.ss-row')) list.innerHTML = '<div class="ss-empty">자동 저장된 작업이 없습니다.</div>'; }
-          catch { ask.querySelector('span').textContent = '지우지 못했습니다. 다시 해 보세요.'; }
+          catch { ask.querySelector('.ss-ask-name').hidden = true; ask.querySelector('.ss-ask-warn').textContent = '지우지 못했습니다. 다시 해 보세요.'; }
         });
         ask.querySelector('.ss-ask-no').focus();
       });

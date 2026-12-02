@@ -2802,7 +2802,7 @@ async function rhwpNegatives(ctx){
     const h=require('./rhwp-exam.cjs'),label=await makeLabel(ctx,page,{verification:'full'}),rich=await richUnion(ctx,page,label);
     await sendAiFigure(ctx,page,'cross-label-task');await sendAiFigure(ctx,page,'cross-graph-task');
     const before=await h.pictures(page);await h.action(page,'close');await openAI(page);await selectTask(ctx,page,'cross-label-task');
-    await page.locator(panel+' [data-ai-exam-send]').click();await page.locator('.capture-overlay').waitFor({state:'visible'});await page.keyboard.press('Escape');
+    await page.locator(panel+' [data-ai-exam-send]').click();await page.locator('.capture-overlay').waitFor({state:'visible'});await page.keyboard.press('Escape');if(await page.locator('.capture-overlay').isVisible())await page.keyboard.press('Escape');
     await ctx.check('actual capture Escape cancels before document mutation',async()=>assert.deepEqual(await h.pictures(page),before));
     await h.crop(page,panel+' [data-ai-exam-send]');await page.locator('.exam-placement').waitFor({state:'visible'});
     await page.locator('[data-exam-action="cancel-placement"]').click();await h.idle(page);

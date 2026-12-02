@@ -14,7 +14,7 @@
 
 .panel-right {
   width: var(--panel-right-w);
-  min-width: 180px;
+  min-width: 212px;
   max-width: 480px;
   flex-shrink: 0;
   border-left: 1px solid var(--border-strong);

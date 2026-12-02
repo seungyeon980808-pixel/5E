@@ -89,7 +89,7 @@ async function scenario(origin, engine, surface) {
     await h.sendCanvas(page);await page.locator('.capture-overlay').waitFor();
     // 축 이름까지 담기게 그래프(축 이름 포함) 둘레보다 조금 넓게 고른다.
     {const s=captionBounds.screen;await page.mouse.move(s.left-12,s.top-12);await page.mouse.down();await page.mouse.move(s.right+12,s.bottom+12,{steps:6});await page.mouse.up();}
-    assert.equal(await page.locator('#capture-confirm').textContent(),'확인');
+    assert.match(await page.locator('#capture-confirm').textContent(),/넣기/);
     await page.locator('#capture-confirm').click();await h.place(page);
     const first=(await h.pictures(page))[0];
     assert.equal(first.figure.source.pages[0].objects.filter(object=>object.type==='funcgraph')[0].expr,'x');

@@ -243,5 +243,5 @@ export function startImageCompare(state, imageObj) {
     if (!_overlay) buildModal();
     _overlay.hidden = false;
     renderCompare(state, imageObj, bounds);
-  }, "비교할 영역을 드래그하십시오");
+  }, "비교할 영역을 드래그하십시오", { confirmText: "이 영역 비교" });
 }

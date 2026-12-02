@@ -9,7 +9,7 @@ for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!proc
   await h.sendCanvas(page);await page.locator('.capture-overlay').waitFor();
   await page.keyboard.press(key);assert.equal(await page.locator('.capture-overlay').isVisible(),true,'an empty crop cannot be confirmed');
   const box=await page.locator('#canvas').boundingBox();await page.mouse.move(box.x+box.width*.35,box.y+box.height*.35);await page.mouse.down();await page.mouse.move(box.x+box.width*.65,box.y+box.height*.65);await page.mouse.up();
-  const size=page.locator('.capture-size-input').first();await size.focus();await page.keyboard.press('Space');assert.equal(await page.locator('.capture-overlay').isVisible(),true,'Space edits the dimension input');await size.fill('30');await size.blur();
+  await page.locator('.capture-overlay .crop-region-size').click();const size=page.locator('.capture-size-input').first();await size.focus();await page.keyboard.press('Space');assert.equal(await page.locator('.capture-overlay').isVisible(),true,'Space edits the dimension input');await size.fill('30');await size.blur();
   await page.locator('.capture-overlay').dispatchEvent('keydown',{key:'Enter',code:'Enter',isComposing:true});assert.equal(await page.locator('.capture-overlay').isVisible(),true);
   await page.keyboard.down(key);await page.locator('[data-dialog-purpose="hwp"]').waitFor();
   await page.locator('[data-dialog-purpose="hwp"] [role="alertdialog"]').dispatchEvent('keydown',{key:key==='Space'?' ':key,code:key,repeat:true});assert.equal(await page.locator('[data-dialog-purpose="hwp"]').isVisible(),true,'held confirmation does not accept the next surface');

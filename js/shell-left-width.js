@@ -54,8 +54,13 @@ function applyAll() {
   requestAnimationFrame(() => { for (const entry of docs.values()) placeGrips(entry); });
 }
 
+// 가운데 칸이 너무 좁아지지 않게 왼쪽 칸 상한을 정하는 쪽(그림 화면 속성 패널 코드)이 넣는다. 없으면 LEFT_MAX 그대로.
+let leftCap = null;
+export function setLeftWidthCap(fn) { leftCap = typeof fn === 'function' ? fn : null; }
 export function setLeftWidth(value, { save = true } = {}) {
   width = clampLeftWidth(value);
+  const cap = leftCap?.();
+  if (Number.isFinite(cap)) width = Math.max(LEFT_MIN, Math.min(width, Math.floor(cap)));
   if (save) saveWidth(width);
   applyAll();
   return width;

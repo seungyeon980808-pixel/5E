@@ -2215,6 +2215,26 @@
       "reason": "Exercises keyboard recovery before exam startup in isolated Chromium/WebKit profiles for root and preview."
     },
     {
+      "path": "tests/test-narrow-layout-browser.cjs",
+      "findingIds": [
+        "F094",
+        "F101",
+        "F102",
+        "F104",
+        "F147",
+        "F148",
+        "F155",
+        "F156",
+        "F179",
+        "F180",
+        "F181",
+        "F183",
+        "F184",
+        "F186"
+      ],
+      "reason": "Narrow-window overlap/overflow and area-capture unification (page tab scroll, header fold, panel width limits, start-screen confirm, hwp toggle, library zoom/popups/crop bar/tablet layout, export area = crop box) in Chromium/WebKit."
+    },
+    {
       "path": "tests/test-library-crop-confirm-browser.cjs",
       "findingIds": [
         "LIBRARY-CROP-PENDING-CONFIRMATION"

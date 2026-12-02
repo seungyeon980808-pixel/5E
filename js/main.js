@@ -46,6 +46,7 @@ import { initCropTool } from "./crop-tool.js?v=1.7.0-four-session-integration";
 import { initTransform, undo, redo, rebuildGroups, objectsBBox, translateObject } from "./transform.js?v=1.7.0-four-session-integration";
 import { initArtboardResize } from "./artboard-resize.js?v=1.7.0-four-session-integration";
 import { initInspector } from "./inspector.js?v=1.7.0-four-session-integration";
+import { initHeaderOverflow } from "./header-overflow.js?v=1.7.0-four-session-integration";
 import { initProjectIO, initProjectFileOpening, configurePortableProjectIO, saveProject, serialize, applyLoaded, prepareLoadedProject } from "./project-io.js?v=1.7.0-four-session-integration";
 import { ensureEmbeddedFonts, getContentBounds, rasterizeExportCanvas, insertPngPhys } from "./svg-export.js?v=1.7.0-four-session-integration";
 import { initExportDialog, runAreaCapture } from "./export-dialog.js?v=1.7.0-four-session-integration";
@@ -347,6 +348,7 @@ initArtboardResize(svg, state);
 
 /* ----- inspector: right-panel controls wired to selected object ----- */
 initInspector(state);
+initHeaderOverflow();// 시안 29 · 위 막대가 좁으면 오른쪽 단추부터 「⋯」로 접기
 
 /* ----- 자·각도기(gauge) 전용 인스펙터 섹션(자체 구독형; initInspector 뒤에 마운트) ----- */
 initGaugeSection(state);
