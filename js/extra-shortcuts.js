@@ -5,31 +5,21 @@
 import { IS_MAC, hasBlockingModal } from './platform.js?v=1.7.0-four-session-integration';
 import { formatShortcut } from './shortcut-table.js?v=1.7.0-four-session-integration';
 
+// 1.7.3 시안 28(12-02 결정 「모두 빼기」): 가끔 쓰는 셋·넷 키 11개(격자 간격 ±·단축키 늘 보이기·도구 기본값·기본 글꼴·
+// 백업 만들기·복원·화면 색·공유·도구/속성 패널 하나씩)와 톱니 ⌥,(환경 설정 ⌘, 하나로)는 키를 뺐다 — 단추·메뉴는 그대로, ⌘K에서 이름으로 찾는다.
 export const EXTRA_SHORTCUTS = [
   ['#project-open', 'Mod+O', '프로젝트 불러오기'],
   ['.file-submenu-item[data-mode="single-page"]', 'Mod+Shift+O', '이미지 불러오기(한 페이지에)'],
   ['#grid-btn', "Mod+'", '격자 켜기/끄기'],
-  ['.gm-step-btns [data-step="1"]', "Mod+Alt+'", '격자 간격 늘리기'],
-  ['.gm-step-btns [data-step="-1"]', "Mod+Alt+Shift+'", '격자 간격 줄이기'],
   ['#auto-snap-btn', 'Mod+Shift+;', '자동 정렬(스냅) 켜기/끄기'],
   ['#open-shortcuts', 'Mod+/', '키보드 단축키 목록'],
-  ['#shortcut-hints-btn', 'Mod+Shift+/', '단축키 늘 보이기'],
-  ['#open-defaults', 'Mod+Alt+,', '도구 기본값'],
-  ['#open-font-defaults', 'Mod+Shift+,', '기본 글꼴'],
-  ['#settings-export', 'Mod+Alt+B', '백업 파일 만들기'],
-  ['#settings-import', 'Mod+Alt+Shift+B', '백업에서 복원'],
   ['#mode-toggle-btn', 'Alt+M', 'Pro ↔ Lite'],
-  ['#theme-toggle', 'Mod+Alt+T', '화면 색 바꾸기'],
   ['#exam-pool-open', 'Alt+E', '5E_exam 열기'],
   ['#exampool-open', 'Alt+D', '문항 설계'],
-  ['#sharing-btn', 'Alt+Shift+S', 'AI 작업 링크 공유'],
   // 12-01 둘째 묶음(사용자 「단축키 반영 안 된 애들은 뭐야」): 머리줄·왼쪽 작업 도구에 남아 있던 단추.
-  ['#settings-menu-btn', 'Alt+,', '설정'],
   ['#file-menu-btn', 'Alt+F', '파일'],
   ['#zoom-readout', 'Alt+Z', '배율 고르기'],
   ['.web-account-status', 'Alt+A', 'AI 연결'],
-  ['#drawer-left-toggle', "Mod+Alt+[", '도구 패널 접기/펴기'],
-  ['#drawer-right-toggle', "Mod+Alt+]", '속성 패널 접기/펴기'],
   ['#image-objectify-open', 'Alt+B', '이미지 객체화'],
   ['#bulk-edit-open', 'Alt+U', '전체 통일/수정'],
 ];

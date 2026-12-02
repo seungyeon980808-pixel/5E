@@ -9,12 +9,12 @@ export const IMAGE_SHORTCUTS = [
   ['[data-tool="RECT"]', 'S'], ['[data-tool="L"]', 'L'], ['[data-tool="P"]', 'P'], ['[data-tool="C"]', 'C'],
   ['[data-tool="F"]', 'D'], ['[data-tool="T"]', 'T'], ['[data-tool="CROP"]', 'E'], ['[data-tool="DELAYED_CUT"]', 'Mod+E'],
   ['[data-tool="ERASE"]', 'Shift+E'],
-  // 1.7.3(사용자 11-30): 아래 줄 네 기능 — 키 두 개로 ⌥ + 첫 글자(옛 ⇧⌘ + 첫 글자도 그대로 된다)
+  // 1.7.3(사용자 11-30): 아래 줄 네 기능 — 키 두 개로 ⌥ + 첫 글자(옛 ⇧⌘ + 첫 글자는 시안 28에서 뺐다)
   ['[data-bottom-feature="object"]', 'Alt+O'], ['[data-bottom-feature="library"]', 'Alt+L'],
   ['[data-bottom-feature="graph"]', 'Alt+G'], ['[data-bottom-feature="image"]', 'Alt+I'],
   ['[data-symbol="node"]', 'N'], ['[data-symbol="labeler"]', 'Shift+T'], ['[data-symbol="anglearc"]', 'A'], ['[data-symbol="rightangle"]', 'Shift+A'],
   ['[data-graph-entry="direct"]', 'F'],
-  ['#center-view-btn', 'Mod+Space'], ['#fullscreen-toggle', 'Alt+Enter'],
+  ['#fullscreen-toggle', 'Alt+Enter'],
   ['#function-search-btn', 'Mod+K'], ['#object-search-trigger', 'Mod+F'], ['#quick-capture-btn', 'Alt+C'],
   ['#project-save', 'Mod+S'], ['#image-export', 'Alt+P'],
   ['[data-canvas-zoom="out"]', 'Mod+-'], ['[data-canvas-zoom="in"]', 'Mod+='], ['[data-canvas-zoom="fit"]', 'Shift+1'], ['[data-canvas-zoom="default"]', 'Mod+0'],

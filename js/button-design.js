@@ -59,8 +59,7 @@ export function initButtonDesign(doc = document) {
     graph.title = 'AI 그래프 — 사진에서 복원 (대화로 만들기·직접은 AI 창 위 줄에서)'; graph.setAttribute('aria-label', 'AI 그래프');
     ai.before(graph);
   }
-  // 11-11 사용자: 아래 줄 네 기능 모두 단축키 — ⇧⌘ + 첫 글자(윈도우 Ctrl+Shift).
-  // O 오브젝트 · L 라이브러리 · G AI 그래프 · I AI 이미지. AI 창이 열려 있으면 ⇧⌘L은 AI 창이 처리한다(라이브러리에서 불러오기).
+  // 아래 줄 네 기능 단축키 — ⌥ + 첫 글자(윈도우 Alt). O 오브젝트 · L 라이브러리 · G AI 그래프 · I AI 이미지.
   if (hub && !doc.documentElement.dataset.libraryShortcut) {
     doc.documentElement.dataset.libraryShortcut = 'on';
     const FEATURES = { o: ['object-window-open', 'object'], l: ['exam-library-open', 'library'], g: ['graph-tool-open', 'graph'], i: ['ai-image-install-open', 'image'] };
@@ -70,15 +69,14 @@ export function initButtonDesign(doc = document) {
       // 1.7.3(사용자 11-30): ⌥ + 글자(키 두 개). 맥에서 ⌥ 글자는 특수 문자를 치므로 글자 대신 키 자리(code)로 보고, 글 칸 안에서는 받지 않는다.
       const alt = event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey;
       const letter = /^Key[A-Z]$/.test(event.code || '') ? event.code.slice(3).toLowerCase() : event.key?.toLowerCase();
-      // 12-01부터 ⇧⌘O는 「이미지 불러오기(한 페이지에)」(extra-shortcuts.js) — 오브젝트 창은 ⌥O만 받는다(F004·F074·F090).
-      const old = (event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey && letter !== 'o';
-      if (!alt && !old) return;
+      // 1.7.3 시안 28: 옛 ⇧⌘ + 글자(⇧⌘L·⇧⌘G·⇧⌘I)는 뺐다 — ⌥ + 글자만 받는다. ⇧⌘G는 다른 프로그램처럼 「묶음 풀기」(transform.js).
+      if (!alt) return;
       if (event.defaultPrevented || event.repeat) return;
       if (alt && event.target?.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable=""], .text-editor-overlay')) return;
       const feature = FEATURES[letter];
       if (!feature) return;
       const ai = doc.getElementById('ai-image-panel');
-      if (ai && !ai.hidden && (alt || letter === 'l')) return;// AI 창이 열려 있으면 그 창이 받는다
+      if (ai && !ai.hidden) return;// AI 창이 열려 있으면 그 창이 받는다
       // 다른 창(오브젝트 창·라이브러리·확인 창·5E_hwp 등)이 떠 있으면 그 뒤에 새 창을 열지 않는다(F072·F076·F089).
       if (hasBlockingModal()) return;
       const target = doc.getElementById(feature[0]);
