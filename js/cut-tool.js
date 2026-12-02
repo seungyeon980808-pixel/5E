@@ -505,11 +505,13 @@ function publishMode(mode, delayed) {
         : (delayed ? "경로를 끌어 자를 선 만들기" : "경로를 끌면 바로 자르기");
   const keys = (mode === "line" ? "Ctrl: 각도 스냅 · Shift: 끝점 스냅 · " : mode === "box" ? "Shift: 정사각형 · "
     : mode === "polyline" ? "↩/두 번 누르기: 끝 · ⌫: 마지막 점 빼기 · Ctrl: 각도 스냅 · " : "")
-    + (delayed ? "⌘Enter: 자르기 확정 · " : "") + "Tab: 모양 · Esc: 취소";
+    + "Tab: 모양 · Esc: 취소";
   window.dispatchEvent(new CustomEvent("5e:cut-mode-change"));
   window.dispatchEvent(new CustomEvent("5e:tool-mode-hint", { detail: {
     title: `${delayed ? "✂◷ 지연 자르기" : "✂ 자르기"} · ${modeName}`,
-    action,
+    action: mode === "box" ? "상자를 끌어 자를 곳 만들기" : action,
+    full: action,
+    confirm: delayed ? "⌘Enter" : "",
     keys,
     activeKeys: mode === "line" ? ["Ctrl", "Shift", "Tab"] : mode === "box" ? ["Shift", "Tab"] : mode === "polyline" ? ["Ctrl", "Tab"] : ["Tab"],
   }}));

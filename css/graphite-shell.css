@@ -310,6 +310,7 @@
     font: 600 var(--ds-text-meta)/1.4 var(--ds-font);
   }
   :root:not([data-mode="lite"]) #tool-hint .tool-hint-action { color: var(--ds-ink-2); overflow: hidden; text-overflow: ellipsis; }
+  :root:not([data-mode="lite"]) #tool-hint .tool-hint-confirm { border: 0; background: var(--ds-selected); color: var(--ds-ink); font: 600 var(--ds-text-meta)/1.4 var(--ds-font); }
   :root:not([data-mode="lite"]) #tool-hint .tool-hint-key { padding: 1px 6px; border: 0; border-radius: 4px; background: var(--ds-kbd); color: var(--ds-ink-2); }
   /* 아래 막대가 좁으면 키 안내(드래그 중 Shift…)가 글자 중간에서 잘렸다 — 다 들어갈 폭이 아니면 키 안내는 숨기고 동작 글만 …로 줄인다. */
   :root:not([data-mode="lite"]) .canvas-bottom-bar { container: canvas-bar / inline-size; }
@@ -760,6 +761,8 @@
     border: 0; border-radius: 8px; background: var(--ds-raise); box-shadow: var(--ds-shadow-float);
     font: 400 var(--ds-text-body)/1 var(--ds-font); color: var(--ds-ink-2);
   }
+  /* F110: 상자는 단추 묶음의 오른쪽 끝에 맞춰 왼쪽으로 펼쳐 가운데 칸 안에 둔다(1024에서 눈금자·속성 머리를 덮던 것) — 눈금자 아래에 뜬다. */
+  :root:not([data-mode="lite"]) .canvas-view-controls .grid-detail { left: auto; right: 0; top: calc(100% + 36px); max-width: calc(100vw - 440px); }
   :root:not([data-mode="lite"]) .canvas-view-controls .grid-detail > label { display: inline-flex; align-items: center; gap: 8px; }
   :root:not([data-mode="lite"]) .canvas-view-controls .grid-detail input[type="range"] { width: 120px; margin: 0; }
   :root:not([data-mode="lite"]) .canvas-view-controls .grid-detail :is(.grid-opacity-value, .grid-unit) {

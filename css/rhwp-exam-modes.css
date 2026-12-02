@@ -175,6 +175,8 @@ body { --hwp-shared-left: var(--ds-panel-left, 160px); }
 #rhwp-exam-workspace .ei-num button:hover { background: var(--ds-hover, #1f2630); color: var(--ds-ink, #e6edf3); }
 #rhwp-exam-workspace .ei-num span { display: grid; place-items: center; border-left: 1px solid var(--ds-line, #21262d); border-right: 1px solid var(--ds-line, #21262d); font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ds-ink, #e6edf3); white-space: nowrap; overflow: hidden; }
 #rhwp-exam-workspace .ei-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; }
+/* F157: 「첫 줄」처럼 선택칸과 숫자 칸이 한 줄인 쌍은 숫자 칸에 「00.0 pt」가 들어갈 폭을 먼저 준다(값 칸이 35px로 줄어 끝 글자가 잘리던 것). */
+#rhwp-exam-workspace .ei-pair:has(> select + .ei-num) { grid-template-columns: minmax(0, 1fr) 124px; }
 #rhwp-exam-workspace .ei-btns { display: grid; gap: 4px; }
 #rhwp-exam-workspace .ei-btns.c4 { grid-template-columns: repeat(4, 1fr); } #rhwp-exam-workspace .ei-btns.c3 { grid-template-columns: repeat(3, 1fr); } #rhwp-exam-workspace .ei-btns.c2 { grid-template-columns: repeat(2, 1fr); }
 #rhwp-exam-workspace .ei-b { height: 34px; min-height: 0; padding: 0 4px; border: 1px solid var(--ds-line-strong, #30363d); background: var(--ds-panel, #0d1117); border-radius: 6px; color: var(--ds-ink-2, #b1bac4); cursor: pointer; display: grid; place-items: center; font-size: 13px; white-space: nowrap; overflow: hidden; }

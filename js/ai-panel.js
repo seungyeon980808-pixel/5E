@@ -1224,11 +1224,17 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     ].filter(Boolean).join(" · ");
     log.scrollTop = log.scrollHeight;
   };
+  // F126: 머리줄 오른쪽 칸이 좁아 말줄임으로 잘리지 않게 짧은 글을 쓰고, 전문은 말풍선으로 보인다.
+  const STATUS_FULL = {
+    '편집 중 · 끝나면 수정 저장': '편집 중 · 모두 끝나면 수정 저장을 누르세요.',
+    '라벨 편집 중 · 끝나면 수정 저장': '라벨 편집 중 · 모두 끝나면 수정 저장을 누르세요.',
+    '한글에서 꺼낸 그림 · 고친 뒤 「한글에 넣기」(↩)': '한글에서 꺼낸 그림입니다 · 고친 뒤 「한글에 넣기」(↩)를 누르면 같은 자리·같은 크기로 바뀝니다.',
+  };
   const setStatus = (text, kind = "", cause) => {
     if (kind === "error" && batchRun) batchRun.reject(cause || new Error(text));
     if (kind === "error") { errorLog.record(text, cause); text = safeAiErrorText(text); }
     status.textContent = text;
-    status.title = text;
+    status.title = STATUS_FULL[text] || text;
     status.dataset.kind = kind;
     status.setAttribute('role', kind === 'error' ? 'button' : 'status');
     status.tabIndex = kind === 'error' ? 0 : -1;
@@ -1537,7 +1543,11 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     }
     if (view?.available) return `${view.formatted}${taskNeedsLabelReview(tab) ? ' · 확인 사항' : ''}`;
     if (taskNeedsLabelReview(tab)) return '생성 완료 · 확인 사항';
-    return (tab?.workState === "idle" && !(tab.generated?.length || tab.conversationMessages?.length)) ? "실행 전" : "시간 알 수 없음";
+    if (tab?.workState === "idle" && !(tab.generated?.length || tab.conversationMessages?.length)) return "실행 전";
+    // F160: 실행 기록이 없는 탭(한글에서 막 꺼낸 그림 등)에 「시간 알 수 없음」을 찍지 않는다 — 결과의 만든·고친 시각이 있으면 그 시각, 없으면 빈칸.
+    const stamp = (tab?.generated || []).map((g) => g.updatedAt || g.createdAt).filter(Boolean).pop();
+    const when = stamp ? new Date(stamp) : null;
+    return when && !Number.isNaN(when.getTime()) ? when.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
   };
   const updateTaskTimingLabels = (tab, label) => {
     const cachedLabel = taskRows.get(tab?.id)?.row.querySelector(".ai-task-tab-time");
@@ -5521,7 +5531,7 @@ ${chatText}` : ''}`;
           setTaskState('completed'); renderTaskTabs(); syncSelectedOutputActions();
           captureActiveTaskTab(); persistTasks(); void taskPersistence.checkpoint().catch(() => {});
           if (reveal) void hwpDirectEdit?.enterManual();
-          setStatus('한글에서 꺼낸 그림입니다 · 고친 뒤 「한글에 넣기」(↩)를 누르면 같은 자리·같은 크기로 바뀝니다.', 'ok');
+          setStatus('한글에서 꺼낸 그림 · 고친 뒤 「한글에 넣기」(↩)', 'ok');
         }
         return;
       }

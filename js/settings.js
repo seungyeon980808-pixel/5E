@@ -476,7 +476,7 @@ function openExportDialog() {
   const overlay = document.createElement("div");
   overlay.className = "modal-overlay";
   overlay.innerHTML = `
-    <div class="modal" role="dialog" aria-modal="true" style="width:min(340px, calc(100vw - 32px))">
+    <div class="modal modal-sticky-actions" role="dialog" aria-modal="true" style="width:min(340px, calc(100vw - 32px))">
       <h2 class="modal-title">전체 저장 (백업)</h2>
       <p class="objectify-description" style="margin:0 0 8px;">
         저장할 항목을 고르고 [저장]을 누르면 위치를 지정해 <b>한 파일</b>로 내려받습니다.

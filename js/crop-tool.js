@@ -57,7 +57,8 @@ function publishHint() {
   _hintKey = "box";
   window.dispatchEvent(new CustomEvent("5e:tool-mode-hint", { detail: {
     title: "✂ 자르기 · 상자",
-    action: "끌어서 영역을 정하세요(그림 밖까지 넓혀도 됩니다). 손잡이로 고친 뒤 Enter로 잘라냅니다.",
+    action: "끌어서 영역을 정하고 손잡이로 고친 뒤 Enter로 자릅니다",
+    full: "끌어서 영역을 정하세요(그림 밖까지 넓혀도 됩니다). 손잡이로 고친 뒤 Enter로 잘라냅니다.",
     keys: "Enter: 잘라내기 · Delete: 지우기 · Ctrl+C: 보이는 그대로 복사 · Tab: 모양 · Shift: 비율 고정 · 방향키: 이동 · Esc: 취소",
     activeKeys: ["Enter", "Delete", "Tab", "Shift"],
   } }));

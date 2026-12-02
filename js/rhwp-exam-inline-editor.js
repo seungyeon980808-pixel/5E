@@ -45,7 +45,7 @@ export class ExamInlineEditor {
           <button type="button" data-inline-action="revert" hidden title="복원 전의 그림으로 되돌립니다">그림으로 되돌리기</button>
           <button type="button" class="exam-inline-icon" data-inline-action="elbow" title="지시선 꺾임점" aria-label="꺾임점">${icon('<path d="M5 19V9h10V5"/>')}</button>
           <button type="button" class="exam-inline-icon" data-inline-action="delete" title="고른 라벨 지우기 (Delete)" aria-label="삭제">${icon('<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/>')}</button>
-          <button type="button" class="exam-inline-icon" data-inline-action="undo" title="되돌리기 (⌘Z)" aria-label="라벨 편집 되돌리기">${icon('<path d="M9 7 5 11l4 4M5 11h9a5 5 0 0 1 0 10h-2"/>')}</button>
+          <button type="button" class="exam-inline-icon" data-inline-action="undo" title="실행 취소 (⌘Z)" aria-label="라벨 편집 실행 취소">${icon('<path d="M9 7 5 11l4 4M5 11h9a5 5 0 0 1 0 10h-2"/>')}</button>
           <button type="button" class="exam-inline-icon" data-inline-action="redo" title="다시 실행 (⇧⌘Z)" aria-label="다시 실행">${icon('<path d="m15 7 4 4-4 4M19 11h-9a5 5 0 0 0 0 10h2"/>')}</button>
           <button type="button" class="exam-inline-more" data-inline-action="original" title="손이 많이 가는 정밀 작업은 5E_image에서 — 고친 뒤 「시험지에 반영」하면 이 자리로 돌아옵니다">5E_image에서 자세히 ↗</button>
         </div>

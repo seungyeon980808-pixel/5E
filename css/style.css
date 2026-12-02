@@ -1298,6 +1298,12 @@ body { zoom: var(--ui-zoom, 1); }
   gap: 8px;
   margin-top: 4px;
 }
+/* F149: 창이 낮아 안이 스크롤될 때도 저장·취소 단추 줄은 창 아래에 붙어 늘 보인다(백업 창). */
+.modal.modal-sticky-actions > .modal-actions {
+  position: sticky; bottom: -20px; z-index: 1;
+  margin: 0 -20px -20px; padding: 12px 20px 20px;
+  background: var(--bg-panel); border-top: 1px solid var(--border);
+}
 /* 11-29 시안 4: 아래 단추는 오른쪽에 취소·클립보드에 복사·내보내기 셋만. 드문 일은 그 위 작은 글자 줄. */
 #export-overlay .export-links {
   display: flex; flex-wrap: wrap; gap: 4px 14px;

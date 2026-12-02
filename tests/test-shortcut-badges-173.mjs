@@ -5,7 +5,7 @@ import { shortcutFromTitle, shortcutLabel } from '../js/shortcut-hints.js';
 
 test('title 끝 괄호의 키만 읽는다 — 키가 아닌 괄호는 무시', () => {
   assert.equal(shortcutFromTitle('선택 (V)'), 'V');
-  assert.equal(shortcutFromTitle('되돌리기 (Ctrl+Z)'), 'Ctrl+Z');
+  assert.equal(shortcutFromTitle('실행 취소 (Ctrl+Z)'), 'Ctrl+Z');
   assert.equal(shortcutFromTitle('다시 실행 (Ctrl+Shift+Z)'), 'Ctrl+Shift+Z');
   assert.equal(shortcutFromTitle('지시선 라벨 (⇧T)'), '⇧T');
   assert.equal(shortcutFromTitle('닫기 (Esc)'), 'Esc');

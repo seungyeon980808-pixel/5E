@@ -315,7 +315,7 @@ export function createLocalImageEraseController({ panel, getTarget, findItem = n
           history.future = []; history.group = null;
           drafts.set(item.id, { ...existing, baseData: item.data, data, width: g.img.naturalWidth, height: g.img.naturalHeight, ...(cut.pieces ? { pieces: cut.pieces } : {}),
             operations: [...(existing?.operations || []), operation] });
-          if (await showPreview(item)) status('편집 중 · 모두 끝나면 수정 저장을 누르세요.', 'ok');
+          if (await showPreview(item)) status('편집 중 · 끝나면 수정 저장', 'ok');
         } else status('변경할 그림 픽셀이 없습니다. 라벨은 별도로 유지됩니다.', 'ok');
       })().catch(error => { if (current() && error.name !== 'AbortError') status(error.message || '지우기를 완료하지 못했습니다. 저장된 버전은 유지됩니다.', 'error'); })
         .finally(() => { g.overlay.remove(); if (pending === controller) pending = null; refresh(); magnifier.refresh(); });
@@ -463,7 +463,7 @@ export function createLocalImageEraseController({ panel, getTarget, findItem = n
     history.future = []; history.group = group; history.groupAt = now;
     drafts.set(item.id, { ...existing, baseData: data, data: source, width: image.naturalWidth, height: image.naturalHeight,
       operations: existing?.operations || [], labelPlan: structuredClone(labelPlan) });
-    if (await showPreview(item) && getDraft(item)) status('라벨 편집 중 · 모두 끝나면 수정 저장을 누르세요.', 'ok');
+    if (await showPreview(item) && getDraft(item)) status('라벨 편집 중 · 끝나면 수정 저장', 'ok');
     return true;
   }
   return { bind, refresh, getDraft, editLabels, updateDraft, resolveSource, save, discard, undo: () => moveHistory('undo'), redo: () => moveHistory('redo'), cancel: () => setActive(false), destroy() { destroyed = true; cancel(); processor.destroy(); drafts.clear(); histories.clear(); observer.disconnect(); bindings.forEach(entry => entry.dispose()); bindings.clear(); cleanup.forEach(fn => fn()); removeMagnifierToggle(); delete panel.dataset.aiLocalEraseActive; delete panel.dataset.aiEditDraft; } };

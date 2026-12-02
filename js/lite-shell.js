@@ -78,7 +78,7 @@ export function initLiteShell(state) {
 
   const origins = [];
   const historyButtons = [
-    { element: document.getElementById('undo-btn'), label: '되돌리기' },
+    { element: document.getElementById('undo-btn'), label: '실행 취소' },
     { element: document.getElementById('redo-btn'), label: '다시 실행' },
   ];
   const move = (element, target) => {

@@ -25,11 +25,12 @@ const HINTS = {
   DELAYED_CUT: {
     title: "✂◷ 지연 자르기",
     action: "자를 곳을 상자·직선·꺾은선·곡선으로 여러 개 그려 두고, 오른쪽 「자르기 확정」으로 한꺼번에 자릅니다.",
-    keys: "Tab: 모양 · Ctrl+Enter: 자르기 확정 · Esc: 취소", activeKeys: ["Tab"],
+    keys: "Tab: 모양 · Esc: 취소", activeKeys: ["Tab"], confirm: "Ctrl+Enter",
   },
   ERASE: {
     title: "지우개",
-    action: "이미지나 SVG를 지웁니다. 오른쪽 패널에서 방식(문질러·사각·자유 영역)·굵기·끝 모양·지운 자리를 고릅니다.",
+    action: "이미지·SVG를 지웁니다 · 방식·굵기·끝 모양은 오른쪽 패널에서",
+    full: "이미지나 SVG를 지웁니다. 오른쪽 패널에서 방식(문질러·사각·자유 영역)·굵기·끝 모양·지운 자리를 고릅니다.",
     keys: "Shift+E: 지우개 도구 · Esc: 취소", activeKeys: ["Shift+E"],
   },
   O: {
@@ -79,7 +80,7 @@ const HINTS = {
   },
 };
 
-let _panel, _title, _action, _keys;
+let _panel, _title, _action, _confirm, _keys;
 let _modeHint = null;
 
 function injectStyles() {
@@ -102,6 +103,14 @@ function injectStyles() {
       flex:1 1 auto; min-width:0; color:var(--text-primary); font-size:12px; font-weight:600;
       white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
     }
+    /* F109·F111: 꼭 알아야 할 확정 키는 말줄임·창 폭과 상관없이 늘 보인다(속성 칸을 접어도 확정할 길이 보임). */
+    #tool-hint .tool-hint-confirm {
+      flex:none; display:inline-flex; align-items:center; min-height:19px; padding:0 6px; border-radius:4px;
+      border:1px solid color-mix(in srgb, var(--accent) 72%, var(--c-border));
+      background:color-mix(in srgb, var(--accent) 16%, var(--bg-panel)); color:var(--accent);
+      font-size:11px; font-weight:750; white-space:nowrap;
+    }
+    #tool-hint .tool-hint-confirm[hidden] { display:none; }
     #tool-hint .tool-hint-keys {
       flex:0 1 auto; display:flex; align-items:center; gap:4px; min-width:0; max-width:46%;
       color:var(--text-secondary); font-size:11px; font-weight:600; white-space:nowrap;
@@ -130,6 +139,10 @@ function renderHint(hint) {
   if (!hint) { _panel.hidden = true; return; }
   _title.textContent = hint.title || "도구 안내";
   _action.textContent = hint.action || "";
+  // 말줄임으로 잘려도 전문은 말풍선(title)으로 본다.
+  _action.title = hint.full || hint.action || "";
+  _confirm.hidden = !hint.confirm;
+  _confirm.textContent = hint.confirm ? `${keyLabel(hint.confirm)} 자르기 확정` : "";
   _keys.replaceChildren();
   const activeKeys = new Set(hint.activeKeys || []);
   const parts = String(hint.keys || "").split(/(Shift\+드래그|Shift\+E|Ctrl\+Enter|Ctrl\+E|Enter\/더블클릭|Shift|Ctrl|Enter|Esc|E)/g);
@@ -153,9 +166,12 @@ export function initToolHint(state) {
   _title.className = "tool-hint-title";
   _action = document.createElement("span");
   _action.className = "tool-hint-action";
+  _confirm = document.createElement("span");
+  _confirm.className = "tool-hint-confirm";
+  _confirm.hidden = true;
   _keys = document.createElement("span");
   _keys.className = "tool-hint-keys";
-  _panel.append(_title, _action, _keys);
+  _panel.append(_title, _action, _confirm, _keys);
   const bar = document.querySelector(".canvas-bottom-bar");
   (bar || document.body).appendChild(_panel);
 
@@ -169,6 +185,8 @@ export function initToolHint(state) {
     _modeHint = {
       title: e.detail.title || "도구 안내",
       action: e.detail.action || e.detail.text || "",
+      full: e.detail.full || "",
+      confirm: e.detail.confirm || "",
       keys: e.detail.keys || "",
       activeKeys: e.detail.activeKeys || [],
     };

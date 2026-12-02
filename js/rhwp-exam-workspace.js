@@ -78,7 +78,7 @@ export function initRhwpExamWorkspace(state, services) {
   panel.setAttribute('role', 'dialog');
   panel.innerHTML = `
     <div class="exam-topbar"><div class="exam-top-cell"><button type="button" class="exam-panel-toggle" data-exam-panel aria-pressed="true" aria-label="왼쪽 칸 접기" title="왼쪽 칸 접기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path class="exam-panel-fill" d="M3.8 4.8h5.2v14.4H3.8z"/><path d="M9 4v16"/></svg></button><span class="exam-brand app-brand" title="5E_hwp · 조판"><b class="app-brand-mark">${logo5eSvg('')}</b><span class="app-brand-name">_hwp</span></span></div><div class="exam-heading"><nav class="app-switch" aria-label="5E 프로그램">${appSwitchHtml('hwp')}</nav>
-      <span class="exam-top-sep" aria-hidden="true"></span><button type="button" class="exam-history" data-exam-action="undo" title="되돌리기 (⌘Z)" aria-label="되돌리기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><button type="button" class="exam-history" data-exam-action="redo" title="다시 실행 (⇧⌘Z)" aria-label="다시 실행"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button><span class="exam-top-sep" aria-hidden="true"></span>
+      <span class="exam-top-sep" aria-hidden="true"></span><button type="button" class="exam-history" data-exam-action="undo" title="실행 취소 (⌘Z)" aria-label="실행 취소"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><button type="button" class="exam-history" data-exam-action="redo" title="다시 실행 (⇧⌘Z)" aria-label="다시 실행"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button><span class="exam-top-sep" aria-hidden="true"></span>
       <nav class="exam-actions" aria-label="시험지 작업">
         <div class="exam-menu">
           <button type="button" data-exam-menu="file" aria-haspopup="menu" aria-expanded="false" aria-controls="exam-file-menu">파일 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"><path d="m6 8 4 4 4-4"/></svg></button>
@@ -160,7 +160,7 @@ export function initRhwpExamWorkspace(state, services) {
     onError:error=>message(error.message,true),
   });
   const regionInspector=document.createElement('section');regionInspector.id='exam-region-inspector';regionInspector.hidden=true;
-  regionInspector.innerHTML=`<h3>시험지에 보낼 영역</h3><div class="exam-region-fields">${['x','y','w','h'].map((k,i)=>`<label><span>${['X','Y','너비','높이'][i]}</span><input type="number" step="0.5" data-source-region="${k}" aria-label="보내는 영역 ${['X','Y','너비','높이'][i]}">mm</label>`).join('')}</div><div class="exam-region-fields">${['top','bottom','left','right'].map((k,i)=>`<label><span>${['위','아래','왼쪽','오른쪽'][i]} 여백</span><input type="number" step="0.5" data-source-padding="${k}" aria-label="그림 ${['위','아래','왼쪽','오른쪽'][i]} 여백">mm</label>`).join('')}</div><div class="exam-region-history"><button type="button" data-region-undo>영역 되돌리기</button><button type="button" data-region-redo>다시 실행</button></div><button type="button" data-source-recrop>영역 다시 드래그</button><button type="button" data-source-settings>문서 배치·간격</button><p>영역을 넓히면 원본 또는 빈 공간이 보입니다. 객체의 크기는 유지됩니다.</p><p data-region-status role="status" hidden></p>`;
+  regionInspector.innerHTML=`<h3>시험지에 보낼 영역</h3><div class="exam-region-fields">${['x','y','w','h'].map((k,i)=>`<label><span>${['X','Y','너비','높이'][i]}</span><input type="number" step="0.5" data-source-region="${k}" aria-label="보내는 영역 ${['X','Y','너비','높이'][i]}">mm</label>`).join('')}</div><div class="exam-region-fields">${['top','bottom','left','right'].map((k,i)=>`<label><span>${['위','아래','왼쪽','오른쪽'][i]} 여백</span><input type="number" step="0.5" data-source-padding="${k}" aria-label="그림 ${['위','아래','왼쪽','오른쪽'][i]} 여백">mm</label>`).join('')}</div><div class="exam-region-history"><button type="button" data-region-undo>영역 실행 취소</button><button type="button" data-region-redo>다시 실행</button></div><button type="button" data-source-recrop>영역 다시 드래그</button><button type="button" data-source-settings>문서 배치·간격</button><p>영역을 넓히면 원본 또는 빈 공간이 보입니다. 객체의 크기는 유지됩니다.</p><p data-region-status role="status" hidden></p>`;
   document.querySelector('#panel-right')?.prepend(regionInspector);
   let selectedRegionKey='',sourcePositionFrame=0;
   const nameInput = panel.querySelector('#exam-name');
@@ -1123,7 +1123,7 @@ export function initRhwpExamWorkspace(state, services) {
     } else nextPage.groups=clone(draft.groups || []);
     nextPage.objects=clone(objects);
     const bounds=getContentBounds({...state.get(),...nextPage,objects:nextPage.objects},session.render.options || {},2);
-    return applyInPlaceSource(session,next,bounds,plane?'inline-graph':'inline-restore',plane?'그래프를 고쳐 같은 자리에 반영했습니다 · 되돌리기 ⌘Z':'그림을 그래프 객체로 복원했습니다 · 「그림으로 되돌리기」로 돌아갈 수 있습니다 · 되돌리기 ⌘Z');
+    return applyInPlaceSource(session,next,bounds,plane?'inline-graph':'inline-restore',plane?'그래프를 고쳐 같은 자리에 반영했습니다 · 실행 취소 ⌘Z':'그림을 그래프 객체로 복원했습니다 · 「그림으로 되돌리기」로 돌아갈 수 있습니다 · 실행 취소 ⌘Z');
   }
   async function inlineRevert(session){
     await flushInline();const {source,page}=figurePageSource(session),saved=page.meta?.examRestoredFrom;
@@ -1131,7 +1131,7 @@ export function initRhwpExamWorkspace(state, services) {
     const next=clone(source),nextPage=getAnnotationPage(next);
     nextPage.objects=clone(saved.objects);nextPage.groups=clone(saved.groups || []);
     const meta={...nextPage.meta};delete meta.examRestoredFrom;nextPage.meta=meta;
-    return applyInPlaceSource(session,next,saved.bounds,'inline-revert','복원하기 전 그림으로 되돌렸습니다 · 되돌리기 ⌘Z',saved.nativeSize);
+    return applyInPlaceSource(session,next,saved.bounds,'inline-revert','복원하기 전 그림으로 되돌렸습니다 · 실행 취소 ⌘Z',saved.nativeSize);
   }
   async function inlineAi(session,kind='image'){
     // 11-06: 5E_image로 넘어가지 않는다 — 한글 위에 AI 작업대(이미지 변환 / 그래프 복원)를 이 그림을 원본으로 열고,
@@ -1199,7 +1199,7 @@ export function initRhwpExamWorkspace(state, services) {
       }
     }
     page.meta={...page.meta,examRestoredFrom:restoredFrom};
-    return applyInPlaceSource(session,source,bounds,detail.graph?'ai-restore':'ai-image',detail.graph?'AI로 복원한 그래프를 이 자리에 넣었습니다 · 「그림으로 되돌리기」로 돌아갈 수 있습니다 · 되돌리기 ⌘Z':'AI 결과를 이 자리에 같은 폭으로 넣었습니다 · 「그림으로 되돌리기」로 돌아갈 수 있습니다 · 되돌리기 ⌘Z');
+    return applyInPlaceSource(session,source,bounds,detail.graph?'ai-restore':'ai-image',detail.graph?'AI로 복원한 그래프를 이 자리에 넣었습니다 · 「그림으로 되돌리기」로 돌아갈 수 있습니다 · 실행 취소 ⌘Z':'AI 결과를 이 자리에 같은 폭으로 넣었습니다 · 「그림으로 되돌리기」로 돌아갈 수 있습니다 · 실행 취소 ⌘Z');
   }
   window.addEventListener('5e:hwp-inplace-ai',event=>{if(event.detail?.target?.examCard)return;/* 11-11: 문항 카드 그림은 5E_exam 쪽이 받는다 */const id=event.detail?.target?.figureId;void run(async()=>{const result=await applyAiInPlace(event.detail);if(id){aiJobs.delete(id);hideAiToast(id);paintAiJobs();confirmedFigures.add(result?.id||id);renderFigures();}
     // 11-12: 넣으면 그림 id가 새로 바뀐다 — AI 작업 쪽 연결도 새 id로 옮겨야 같은 그림 ✦가 그 작업을 열고, 다른 버전을 다시 넣을 수 있다.
