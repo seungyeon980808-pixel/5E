@@ -231,6 +231,21 @@ function defaultDownload(url, dest, { onProgress, signal, redirects = 0 } = {}) 
   });
 }
 
+// 12-03 F196: 새 판 확인 결과를 30분 기억한다(GitHub 공개 API 한도 시간당 60회). 단, 실패한 결과(code 있음 — 인터넷 끊김 등)는
+// 기억하지 않는다 — 예전에는 끊김 결과를 30분 동안 다시 써서 연결을 되찾아도 새 판이 보이지 않았다.
+function memoizeUpdateCheck(check, { ms = 30 * 60_000, setTimer = setTimeout } = {}) {
+  let pending = null;
+  return () => {
+    if (pending) return pending;
+    const mine = pending = Promise.resolve().then(check).then((result) => {
+      if (!result || result.code) { if (pending === mine) pending = null; }
+      else setTimer(() => { if (pending === mine) pending = null; }, ms)?.unref?.();
+      return result;
+    }, (error) => { if (pending === mine) pending = null; throw error; });
+    return mine;
+  };
+}
+
 function createAppUpdater({
   app,
   shell,
@@ -697,6 +712,7 @@ module.exports = {
   shQuote,
   updateSignatureMessage,
   readTeamIdentifier,
+  memoizeUpdateCheck,
   readYamlVersion,
   defaultDownload,
 };

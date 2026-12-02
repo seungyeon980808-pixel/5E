@@ -7,7 +7,7 @@ const path = require("node:path");
 const { EventEmitter } = require("node:events");
 const { spawnSync } = require("node:child_process");
 const {
-  createAppUpdater, UPDATE_ERROR_CODES, STATE_CHANNEL, isNewer, macBundlePath, buildMacInstallScript, shQuote, updateSignatureMessage,
+  createAppUpdater, UPDATE_ERROR_CODES, STATE_CHANNEL, isNewer, macBundlePath, buildMacInstallScript, shQuote, updateSignatureMessage, memoizeUpdateCheck,
 } = require("./app-updater.cjs");
 
 function sandbox(t) {
@@ -484,4 +484,21 @@ test("교체 도우미 sh를 실제로 돌려 본다: 옛 앱은 휴지통, 새 
   fs.writeFileSync(script, buildMacInstallScript({ pid: Number(dead.stdout.trim()), oldApp, newApp, trashDir: trash, backupName: "5E-x.app", relaunch: false }));
   assert.equal(spawnSync("/bin/sh", [script]).status, 2);
   assert.equal(fs.readFileSync(path.join(oldApp, "v"), "utf8"), "new");
+});
+
+// 12-03 F196: 인터넷이 끊겨 확인이 실패하면({code}) 그 결과를 30분 동안 다시 써서, 연결을 되찾아도 새 판이 안 보였다.
+test("업데이트 확인: 성공한 결과만 30분 기억하고, 실패한 결과는 다음 확인에서 다시 묻는다(F196)", async () => {
+  let calls = 0, online = false;
+  const check = async () => { calls += 1; return online ? { latest: "1.8.0", available: true } : { latest: null, available: false, code: UPDATE_ERROR_CODES.OFFLINE }; };
+  const timers = [];
+  const memo = memoizeUpdateCheck(check, { ms: 30 * 60_000, setTimer: (fn, ms) => { timers.push({ fn, ms }); return { unref() {} }; } });
+  assert.equal((await memo()).code, UPDATE_ERROR_CODES.OFFLINE);
+  online = true;
+  assert.equal((await memo()).latest, "1.8.0", "끊김 뒤 다시 물으면 새 판이 보인다");
+  assert.equal(calls, 2);
+  await memo();
+  assert.equal(calls, 2, "성공한 결과는 기억한다");
+  timers.at(-1).fn();
+  await memo();
+  assert.equal(calls, 3, "30분이 지나면 다시 묻는다");
 });

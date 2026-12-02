@@ -2210,8 +2210,9 @@ function appUpdater() {
 }
 handleTrustedIpc("app-update:check", async () => {
   const updater = appUpdater();
-  if (!appUpdateChecked) appUpdateChecked = updater.check().finally(() => setTimeout(() => { appUpdateChecked = null; }, 30 * 60_000).unref?.());
-  const result = await appUpdateChecked;
+  // F196: 실패한 확인은 기억하지 않는다(app-updater.cjs memoizeUpdateCheck).
+  if (!appUpdateChecked) appUpdateChecked = require("./app-updater.cjs").memoizeUpdateCheck(() => updater.check());
+  const result = await appUpdateChecked();
   return { ...result, ...(["downloading", "verifying", "ready", "opened"].includes(updater.state()?.state) ? { state: updater.state().state } : {}) };
 });
 handleTrustedIpc("app-update:start", () => appUpdater().start());
