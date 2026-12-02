@@ -713,7 +713,9 @@ async function openSheetInExam(name, bytes) {
   target.postMessage({ channel: '5e-question-sheet', action: 'open-project-file', name, bytes }, location.protocol === 'file:' ? '*' : location.origin);
 }
 
-/* ----- openProject: read a .5e (or legacy .json) file and load it into state ----- */
+/* ----- openProject: read a .5e (or legacy .json) file and load it into state -----
+ * 12-02 F192: 적용·취소·오류로 끝나면 풀리는 약속을 돌려준다 — 설치판 열기 줄(project-launch.js)이 앞 파일이 끝난 뒤 다음 파일을 연다.
+ * askReplace는 함수로도 받아 그 파일 차례가 되었을 때(앞 파일을 연 뒤의 상태로) 판단한다. */
 function openProject(state, file, { askReplace = true } = {}) {
   const png = /\.png$/i.test(file.name);
   if (png && file.size > EDITABLE_PNG_MAX_BYTES) {
@@ -730,6 +732,8 @@ function openProject(state, file, { askReplace = true } = {}) {
     }
   }
   const reader = new FileReader();
+  let settle;
+  const settled = new Promise(resolve => { settle = resolve; });
   reader.onload = async () => {
     try {
       const json = executable ? await extractWindowsProjectSource(reader.result) : null;
@@ -774,7 +778,7 @@ function openProject(state, file, { askReplace = true } = {}) {
       // .json이 캔버스에 실수로 떨어지거나 '열기'를 잘못 눌러도 아무 확인 없이
       // 현재 작업 전체가 사라지던 것을 막는다.
       // 11-17 B3: .5e를 두 번 눌러 열 때(설치판 open-file·argv)는 잃을 작업이 없으면 묻지 않는다 — 웹 열기 줄(project-launch.js)과 같게.
-      const ok = !askReplace || await showConfirm(
+      const ok = !(typeof askReplace === "function" ? askReplace() : askReplace) || await showConfirm(
         "지금 작업이 이 파일 내용으로 바뀝니다. 저장하지 않은 지금 작업은 사라집니다.",
         { title: "이 프로젝트 파일을 열까요?", okText: "열기", cancelText: "취소", tone: "danger", icon: "folder" },
       );
@@ -793,10 +797,11 @@ function openProject(state, file, { askReplace = true } = {}) {
     } catch (err) {
       // On any failure, do NOT corrupt current state — just warn.
       alert("프로젝트 파일을 열 수 없습니다.\n" + (err && err.message ? err.message : err));
-    }
+    } finally { settle(); }
   };
-  reader.onerror = () => alert("파일을 읽는 중 오류가 발생했습니다.");
+  reader.onerror = () => { alert("파일을 읽는 중 오류가 발생했습니다."); settle(); };
   reader.readAsArrayBuffer(file);
+  return settled;
 }
 
 /* ----- image import: file-picker + drag-and-drop helper ----- */
@@ -914,7 +919,7 @@ export function initProjectFileOpening(state, ready, { onReceive } = {}) {
   initProjectLaunch({ state, ready, onReceive, prepare: prepareLoadedProject, apply: applyLoaded,
     needsConfirm: () => initProjectStatus(state, serialize).hasUnsavedWork(),
     mark: () => markProjectStatus(state, captureProjectStatus(state), 'file'),
-    openFile: async payload => {if(payload.bytes) openProject(state,new File([new Uint8Array(payload.bytes)],payload.name || '프로젝트.5e'),{ askReplace: initProjectStatus(state, serialize).hasUnsavedWork() });} });
+    openFile: async payload => {if(payload.bytes) await openProject(state,new File([new Uint8Array(payload.bytes)],payload.name || '프로젝트.5e'),{ askReplace: () => initProjectStatus(state, serialize).hasUnsavedWork() });} });
 }
 
 export function initProjectIO(state, svg) {
