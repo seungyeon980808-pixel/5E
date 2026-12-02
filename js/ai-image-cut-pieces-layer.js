@@ -20,14 +20,17 @@ export function createPiecesLayer({ panel, getTarget, eraser, eligible, movable,
       const root = doc.createElement('div'); root.className = 'ai-cut-pieces'; root.dataset.aiCutPieces = ''; root.dataset.aiCommentDragPreview = '';
       const svg = doc.createElementNS(SVG_NS, 'svg'); svg.classList.add('ai-cut-pieces-outline'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('preserveAspectRatio', 'none');
       root.append(svg); stage.append(root);
-      layer = { root, svg, stage, img };
+      // 1.7.3 F119: 창 크기·패널 접기·보기 바꾸기로 그림 크기가 바뀌면 조각 층도 다시 맞춘다(라벨 층처럼).
+      const fit = doc.defaultView?.ResizeObserver ? new doc.defaultView.ResizeObserver(() => { if (layer?.root === root) render(); }) : null;
+      fit?.observe(stage); fit?.observe(img);
+      layer = { root, svg, stage, img, fit };
     }
     const g = getImageStageGeometry(layer.stage, layer.img);
     if (g) Object.assign(layer.root.style, { left: `${g.left}px`, top: `${g.top}px`, width: `${g.width}px`, height: `${g.height}px` });
     layer.svg.setAttribute('viewBox', `0 0 ${layer.img.naturalWidth} ${layer.img.naturalHeight}`);
     return layer;
   }
-  function drop() { layer?.root.remove(); layer = null; }
+  function drop() { layer?.fit?.disconnect(); layer?.root.remove(); layer = null; }
   // 조각을 고르면 라벨 층에 알린다 — 라벨 선택을 비워 한 번에 한 층만 골라져 있게(⌫가 엉뚱한 층을 지우지 않게, 12-02 F032).
   const announce = () => panel.dispatchEvent(new CustomEvent('5e:ai-cut-piece-select'));
   function render() {

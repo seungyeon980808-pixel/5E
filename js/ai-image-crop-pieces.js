@@ -148,6 +148,8 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
         magnifier: on => { syncMag(); if (on) magnifier.refresh(); else magnifier.hide(); },
         signal: abort.signal });
       img.addEventListener('load', () => win.requestAnimationFrame(place), { signal: abort.signal });
+      // 1.7.3 F120: 창 크기·패널 접기·보기 바꾸기로 그림이 커지거나 작아지면 덮개도 따라간다.
+      if (win.ResizeObserver) { const fit = new win.ResizeObserver(() => { if (view?.host === host) place(); }); fit.observe(stage); fit.observe(img); abort.signal.addEventListener('abort', () => fit.disconnect(), { once: true }); }
       host.addEventListener('pointerdown', onDown, { signal: abort.signal });
       host.addEventListener('pointermove', onMove, { signal: abort.signal });
       host.addEventListener('pointerup', event => onUp(event, true), { signal: abort.signal });
