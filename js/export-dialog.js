@@ -592,14 +592,17 @@ export function initExportDialog(state, svg) {
       const box = overlay.querySelector(".modal")?.getBoundingClientRect();
       const { undoStack, redoStack, ...drawable } = state.get();
       const scene = structuredClone(drawable), bounds = fitBounds(options);
-      const blob = (async () => {
+      // 복사는 약 24MP까지(clip-copy.js clipRasterSize) — 600dpi 전체를 먼저 그리면 큰 그림에서 캔버스 한도를 넘어 실패했다(F141).
+      const region = bounds && bounds.w > 0 && bounds.h > 0 ? bounds : scene.artboard;
+      const size = clipCopy.clipRasterSize({ widthMm: region.w, heightMm: region.h });
+      const canvas = (async () => {
         await ensureEmbeddedFonts();
-        const { canvas } = await rasterizeExportCanvas(scene, { dpi: 600, bounds, options });
-        return new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error("PNG encoding failed")), "image/png"));
+        try { return (await rasterizeExportCanvas(scene, { dpi: size.dpi, bounds, options })).canvas; }
+        catch (_) { throw new Error("그림을 PNG로 만들지 못했습니다."); }
       })();
-      blob.catch(() => {});
+      canvas.catch(() => {});
       hideModal();
-      clipCopy.copyToClipboard({ blob, dpi: 600, sourceRect: box?.width ? box : null, label: "복사됨", from: "5E 그림" });
+      clipCopy.copyToClipboard({ canvas, widthMm: region.w, heightMm: region.h, sourceRect: box?.width ? box : null, label: "복사됨", from: "5E 그림" });
       return;
     }
     copyBtn.disabled = true;
