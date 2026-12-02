@@ -118,6 +118,44 @@ for (const engine of ['chromium', 'webkit']) {
     await page.screenshot({ path: path.join(evidence, 'F119-after.png') });
   });
 
+  test(`${engine}: F116 가운데 도구 줄이 한 줄을 지키고 라벨·코멘트 표시는 눈 메뉴로 누를 수 있다`, { timeout: 240000 }, async t => {
+    const cases = [[SIZES[0], ''], [{ width: 1100, height: 800 }, ''], [SIZES[1], 'wide'], [SIZES[2], '']];
+    for (const [size, screen] of cases) {
+      const { page, evidence } = await open(t, engine, size, { manual: true, screen });
+      const r = await page.evaluate(() => {
+        const q = s => document.querySelector(`#ai-image-panel ${s}`), b = e => e.getBoundingClientRect();
+        const heading = q('.ai-compare-heading'), conv = b(q('.ai-conversation')), ann = q('.ai-annotation-toolbar');
+        const hit = el => { const x = b(el); const top = document.elementFromPoint(x.x + x.width / 2, x.y + x.height / 2); return top === el || el.contains(top); };
+        const compact = heading.dataset.aiFit === 'compact';
+        const eye = q('[data-ai-visibility-button]');
+        const kids = [...heading.children].filter(c => c.getBoundingClientRect().width > 0);
+        const right = Math.max(...kids.map(c => b(c).right));
+        return { compact, h: b(heading).height, heads: Math.round(heading.scrollWidth - heading.clientWidth), annRight: b(ann).right, convLeft: conv.left, right,
+          label: hit(q('[data-ai-label-toggle]')), comment: hit(q('[data-ai-comment-visibility]')), eye: compact ? hit(eye) : null };
+      });
+      await page.screenshot({ path: path.join(evidence, `F116-${size.width}${screen ? '-' + screen : ''}.png`), clip: { x: 0, y: 0, width: size.width, height: 160 } });
+      const tag = `@${size.width}${screen} ${JSON.stringify(r)}`;
+      assert.ok(r.heads <= 1, `머리줄이 넘친다 ${tag}`);
+      assert.ok(r.right <= r.convLeft + 1, `도구 줄이 오른쪽 칸 밑으로 들어간다 ${tag}`);
+      assert.ok(r.h < 50, `한 줄(높이 유지) ${tag}`);
+      if (r.compact) {
+        assert.ok(r.eye, `눈 아이콘을 누를 수 있다 ${tag}`);
+        await page.locator(`${P} [data-ai-visibility-button]`).click();
+        const menu = await page.evaluate(() => { const m = document.querySelector('#ai-image-panel .ai-visibility-menu'); return { open: !m.hidden, items: [...m.querySelectorAll('[role=menuitemcheckbox]')].map(i => i.textContent.replace('✓', '').trim()), r: m.getBoundingClientRect().toJSON() }; });
+        assert.ok(menu.open && menu.items.join() === '라벨,코멘트', JSON.stringify(menu));
+        assert.ok(menu.r.right <= size.width && menu.r.bottom <= size.height, `메뉴가 화면 안 ${JSON.stringify(menu)}`);
+        const before = await page.locator(`${P} [data-ai-comment-visibility]`).getAttribute('aria-pressed');
+        await page.screenshot({ path: path.join(evidence, `F116-menu-${size.width}${screen ? '-' + screen : ''}.png`), clip: { x: 0, y: 0, width: size.width, height: 260 } });
+        await page.locator(`${P} .ai-visibility-item`).nth(1).click();
+        assert.notEqual(await page.locator(`${P} [data-ai-comment-visibility]`).getAttribute('aria-pressed'), before, '메뉴의 「코멘트」가 진짜 스위치를 바꾼다');
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator(`${P} .ai-visibility-menu`).evaluate(m => m.hidden), true, 'Esc로 메뉴가 닫힌다');
+      } else {
+        assert.ok(r.label && r.comment, `라벨·코멘트 스위치를 누를 수 있다 ${tag}`);
+      }
+    }
+  });
+
   test(`${engine}: F122 내보내기 줄이 좁을 때 2×2 두 줄이고 톱니가 저장 칸 안에 있다`, { timeout: 180000 }, async t => {
     for (const size of SIZES) {
       const { page, evidence } = await open(t, engine, size, { manual: true });
