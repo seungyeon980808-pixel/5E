@@ -361,7 +361,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     if (!list.length) return;
     if (picking) { const p = picking; picking = null; setOpen(false); p.resolve(list); return; }
     if (pickOnce) { const p = pickOnce, it = list[0]; if (p.accepts && !p.accepts(it)) return; pickOnce = null; setOpen(false);
-      try { await p.fn(it); say(`${p.label}에 넣었습니다 · ${clipKey('⌘Z')}로 되돌리기`); await clipConsume(it.id); } catch (e) { say(e?.message || '넣지 못했습니다', 4000, { err: true }); } return; }
+      try { await p.fn(it); say(`${p.label}에 넣었습니다 · ${clipKey('⌘Z')}로 실행 취소`); await clipConsume(it.id); } catch (e) { say(e?.message || '넣지 못했습니다', 4000, { err: true }); } return; }
     if (ctx === 'library') { await copyOut(list[0]); return; }
     const h = host(); if (!h) { say('지금 화면에는 넣을 자리가 없습니다 — 원하는 칸으로 끌어 놓으세요', 3200, { err: true }); return; }
     let done = 0;
@@ -377,7 +377,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     } else for (const it of list) { if (h.accepts && !h.accepts(it)) continue;
       try { await h.insert(it); done++; await clipConsume(it.id); }
       catch (e) { say(e?.message || '넣지 못했습니다', 4000, { err: true }); return; } }
-    if (done) { if (keepOpen && open) requestAnimationFrame(() => body.focus({ preventScroll: true })); say(`${String(labelOf(h)).replace(/에 넣기$|로 쓰기$/, '')}에 넣었습니다 · ${clipKey('⌘Z')}로 되돌리기`); }
+    if (done) { if (keepOpen && open) requestAnimationFrame(() => body.focus({ preventScroll: true })); say(`${String(labelOf(h)).replace(/에 넣기$|로 쓰기$/, '')}에 넣었습니다 · ${clipKey('⌘Z')}로 실행 취소`); }
   }
   async function copyOut(it) {
     if (!it) return;

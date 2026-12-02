@@ -247,7 +247,7 @@ function controlsMarkup() {
     + '<label>끝 모양 <select data-canvas-erase-tip aria-label="지우개 끝 모양"><option value="round">원</option><option value="square">사각</option></select></label>'
     + '<label>지운 자리 <select data-canvas-erase-background aria-label="지운 자리 배경"><option value="white">흰색</option><option value="transparent">투명</option></select></label>'
     + '<span class="canvas-erase-magnifier"></span>'
-    + '<small>이미지·SVG 그림만 지웁니다. 한 번 지울 때마다 되돌리기 한 단계. Esc: 도구 닫기</small>';
+    + '<small>이미지·SVG 그림만 지웁니다. 한 번 지울 때마다 실행 취소 한 단계. Esc: 도구 닫기</small>';
 }
 function refreshControls() {
   if (!_controls) return;
