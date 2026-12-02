@@ -271,3 +271,42 @@ test('F038) AI 직접 편집의 Esc는 한 겹씩 벗긴다', { timeout: 150000 
   assert.deepEqual(errors, []);
 });
 
+//  우선순위 20번) 클립보드에서 여러 장을 레퍼런스·이미지 변환에 넣으면 작업대 하나에 모두 + 배치 묻는 창.
+test('20번) 클립보드 여러 장 → 작업대 하나 + 「그림 N장을 어떻게 놓을까요?」', { timeout: 150000 }, async t => {
+  const { page, errors } = await fixture(t, 1, evidence, { selectedPartial: true, unlabeled: true });
+  const tasks = () => page.locator(`${P} .ai-task-tab:not(.ai-task-add)`).count();
+  const before = await tasks();
+  const send = () => page.evaluate(async () => {
+    const make = color => { const c = document.createElement('canvas'); c.width = 60; c.height = 40; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, 60, 40); return c.toDataURL('image/png'); };
+    window.__added = window.fiveEAiAddSources([{ id: 'a', src: make('#c33'), name: '빨강' }, { id: 'b', src: make('#33c'), name: '파랑' }, { id: 'c', src: make('#3c3'), name: '초록' }]);
+  });
+  await send();
+  const dialog = page.locator('[data-ai-multi-place] .cd-dialog');
+  await dialog.waitFor();
+  assert.equal((await dialog.locator('.cd-title').textContent()).trim(), '그림 3장을 어떻게 놓을까요?');
+  assert.deepEqual((await dialog.locator('.ai-mp-choice').allTextContents()).map(s => s.trim()), ['가로 한 줄', '격자', '세로 한 줄']);
+  assert.match(await dialog.locator('.ai-mp-remember').textContent(), /다음에도 이렇게 \(묻지 않기\)/);
+  assert.deepEqual(await dialog.locator('.cd-btn').allTextContents(), ['취소', '넣기']);
+  await page.screenshot({ path: path.join(evidence, 'multi-place-dialog.png') });
+  // 취소(Esc) → 아무것도 넣지 않음
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => window.__added), 0, '취소하면 0장');
+  assert.equal(await tasks(), before, '취소하면 작업대 그대로');
+  // 격자 + 다음에도 이렇게 → 넣기
+  await send();
+  await dialog.waitFor();
+  await dialog.locator('.ai-mp-choice', { hasText: '격자' }).click();
+  await dialog.locator('[data-ai-mp-remember]').check();
+  await dialog.locator('.cd-btn', { hasText: '넣기' }).click();
+  assert.equal(await page.evaluate(() => window.__added), 3);
+  await until(page, tasks, before + 1, '작업대 하나만 더 생긴다');
+  await until(page, () => page.locator(`${P} [data-ai-attachment-list] .ai-reference-card`).count(), 3, '그 작업대에 세 장 모두');
+  assert.equal(await page.locator(`${P} [data-ai-composition-select]`).inputValue(), 'auto', '격자 배치');
+  // 기억했으므로 다음에는 묻지 않는다
+  await send();
+  await page.waitForTimeout(300);
+  assert.equal(await dialog.count(), 0, '다음에도 이렇게: 묻지 않는다');
+  assert.equal(await page.evaluate(() => window.__added), 3);
+  assert.deepEqual(errors, []);
+});

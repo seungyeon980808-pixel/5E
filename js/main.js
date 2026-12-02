@@ -891,7 +891,8 @@ if (_APP_DEBUG_ENABLED) {
     if (!rs.length) return null; const l = Math.min(...rs.map(r => r.left)), t = Math.min(...rs.map(r => r.top)); return { left: l, top: t, width: Math.max(...rs.map(r => r.right)) - l, height: Math.max(...rs.map(r => r.bottom)) - t }; };
   hosts.push({ active: () => aiOpen() && typeof window.fiveEAiAddSource === "function", label: "AI 작업에 넣기", accepts: item => !!item.src,
     insert: async item => { await window.fiveEAiAddSource(item); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-      return rectOfEl([...document.querySelectorAll("#ai-image-panel .ai-original-pane img")].find(i => i.getBoundingClientRect().width > 40)) || rectOfEl(document.querySelector("#ai-image-panel .ai-original-pane")); } });
+      return rectOfEl([...document.querySelectorAll("#ai-image-panel .ai-original-pane img")].find(i => i.getBoundingClientRect().width > 40)) || rectOfEl(document.querySelector("#ai-image-panel .ai-original-pane")); },
+    insertMany: items => typeof window.fiveEAiAddSources === "function" ? window.fiveEAiAddSources(items) : Promise.reject(new Error("AI 창을 준비하지 못했습니다.")) });// 여러 장: 작업대 하나에 + 배치 묻기
   hosts.push({ active: () => appNow() === "image" && !!window.fiveEObjectifyClip?.open(), label: "객체화 창에 넣기", accepts: item => !!item.src, insert: async item => { await window.fiveEObjectifyClip.load(item); return rectOfEl(document.getElementById("objectify-stage")); } });
   // 캔버스: 다른 창(라이브러리·그래프·내보내기 등 .modal-overlay)이 캔버스를 덮고 있으면 넣지 않는다 — 넣으면 보이지 않는 뒤쪽에 들어갔다(11-14).
   const canvasCovered = () => [...document.querySelectorAll(".modal-overlay:not([hidden]):not([inert])")].length > 0 || !!document.getElementById("start-screen");
