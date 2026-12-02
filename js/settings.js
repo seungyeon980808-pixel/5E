@@ -338,7 +338,7 @@ function openPreferencesDialog({ focusShortcut = false } = {}) {
       </section>
 
       <section class="pref-panel" data-panel="tools" role="tabpanel">
-        <p class="pref-note">새로 그리는 도형과 글자의 선·채움·글꼴을 정합니다. 자·각도기의 눈금은 고급 항목에서 설정합니다.</p>
+        <p class="pref-note">새로 그리는 도형과 글자의 선·채움·글꼴을 정합니다.</p>
         <div class="pref-actions">
           <button type="button" class="modal-btn modal-btn-primary" id="pref-open-defaults">도구 기본값 열기</button>
         </div>
@@ -777,10 +777,7 @@ function buildModal() {
     '<label class="settings-row" for="defaults-text-font"><span>글꼴</span><select id="defaults-text-font" class="modal-input">' + fontOptions + '</select></label>' +
     '<label class="settings-row" for="defaults-text-size"><span>글자 크기</span><span class="settings-number-unit"><input class="modal-input" type="number" id="defaults-text-size" min="' + MIN_TEXT_PT + '" step="any" required aria-label="기본 글자 크기 (pt)"><span>pt</span></span></label>' +
     '<label class="settings-row" for="defaults-text-style"><span>글자 모양</span><select id="defaults-text-style" class="modal-input">' + styleOptions + '</select></label></section>' +
-    '<details class="settings-advanced"><summary>자 · 각도기 눈금</summary>' +
-    '<label class="settings-row" for="defaults-ruler-tick"><span>자 눈금</span><span class="settings-number-unit"><input class="modal-input" type="number" id="defaults-ruler-tick" min="1" step="any" required aria-label="자 눈금 간격 (mm)"><span>mm</span></span></label>' +
-    '<label class="settings-row" for="defaults-protractor-tick"><span>각도기 눈금</span><span class="settings-number-unit"><input class="modal-input" type="number" id="defaults-protractor-tick" min="1" max="45" step="any" required aria-label="각도기 눈금 간격 (도)"><span>°</span></span></label>' +
-    '<p class="settings-note">저장 후 새로 만드는 자·각도기에 적용됩니다.</p></details></div>' +
+    '</div>' +
     '<figure class="defaults-preview"><figcaption class="modal-label">미리보기</figcaption><svg id="defaults-preview-svg" class="defaults-preview-svg" viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="선, 채움, 글자 기본값 미리보기"></svg></figure></div>' +
     '<p id="defaults-status" class="settings-status" role="status" hidden></p>' +
     '<div class="modal-actions"><button type="button" class="modal-btn" id="defaults-cancel">취소</button><button type="submit" class="modal-btn modal-btn-primary" id="defaults-save">저장</button></div></form>';
@@ -877,8 +874,6 @@ export function initSettings(state) {
     textSizePt: overlay.querySelector("#defaults-text-size"),
     textFont: overlay.querySelector("#defaults-text-font"),
     textStyle: overlay.querySelector("#defaults-text-style"),
-    rulerTickMm: overlay.querySelector("#defaults-ruler-tick"),
-    protractorTickDeg: overlay.querySelector("#defaults-protractor-tick"),
   };
   const preview = overlay.querySelector("#defaults-preview-svg");
   const status = overlay.querySelector("#defaults-status");
@@ -930,9 +925,6 @@ export function initSettings(state) {
     const index = TEXT_STYLES.findIndex(style => style.fontWeight === original.textWeight && style.fontStyle === original.textStyle);
     fields.textStyle.value = String(index < 0 ? 0 : index);
     originalStyleDisplay = fields.textStyle.value;
-    fields.rulerTickMm.value = finiteDefault(original.rulerTickMm, 10, 1);
-    fields.protractorTickDeg.value = finiteDefault(original.protractorTickDeg, 10, 1, 45);
-    overlay.querySelector(".settings-advanced").open = false;
     notify(""); renderPreview();
     previousFocus = document.activeElement;
     overlay.hidden = false;
@@ -965,8 +957,6 @@ export function initSettings(state) {
       textFont: fields.textFont.value,
       textWeight: unchangedStyle ? original.textWeight : style.fontWeight,
       textStyle: unchangedStyle ? original.textStyle : style.fontStyle,
-      rulerTickMm: Number(fields.rulerTickMm.value),
-      protractorTickDeg: Number(fields.protractorTickDeg.value),
     };
     if (!saveDefaults(next)) { notify("저장 공간이 부족해 저장하지 못했습니다. 입력값을 유지했으니 다시 시도해 주세요."); return; }
     window.dispatchEvent(new CustomEvent("5e:tool-defaults-saved", { detail: next }));

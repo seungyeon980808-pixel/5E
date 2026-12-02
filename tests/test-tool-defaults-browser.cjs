@@ -48,11 +48,9 @@ h.withServer(async origin => {
       assert.equal(await page.locator('#defaults-fill-level').inputValue(), '198.75');
       assert.equal(await page.locator('#defaults-overlay #defaults-grid-visible').count(), 0, 'Grid appears only in preferences');
       assert.equal(await page.locator('#defaults-overlay #defaults-pbg-file').count(), 0, 'Print comparison is outside tool defaults');
-      assert.equal(await page.locator('#defaults-overlay details').getAttribute('open'), null, 'Gauge options are collapsed');
+      assert.equal(await page.locator('#defaults-overlay #defaults-ruler-tick, #defaults-overlay #defaults-protractor-tick, #defaults-overlay details').count(), 0, 'Ruler/protractor tick defaults are gone (1.7.3)');
       await page.locator('#defaults-stroke-width').fill('.49');
       await page.locator('#defaults-text-size').fill('14');
-      await page.locator('#defaults-overlay summary').click();
-      await page.locator('#defaults-ruler-tick').fill('4');
       assert.deepEqual(await objects(), before, 'Editing a default never changes an existing gauge');
       await page.locator('#defaults-cancel').click();
       assert.deepEqual(await stored(), original, 'Cancel persists nothing');
