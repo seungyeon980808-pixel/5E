@@ -2863,6 +2863,12 @@
         "F054",
         "F055"
       ]
+    },
+    {
+      "path": "tests/test-clip-copy-big-image-browser.cjs",
+      "findingIds": [
+        "F046"
+      ]
     }
   ],
   "deferred": [

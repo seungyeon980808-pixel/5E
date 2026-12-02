@@ -933,7 +933,9 @@ if (_APP_DEBUG_ENABLED) {
       if (!bounds || !(bounds.w > 0) || !(bounds.h > 0)) { clip.say("고른 객체의 크기를 알 수 없어 그림으로는 복사하지 못했습니다", 3200, { err: true }); return; }
       const graph = objects.some(o => o.type === "funcgraph" || o.type === "coordplane");
       const size = clipRasterSize({ widthMm: bounds.w, heightMm: bounds.h });
-      const canvas = (async () => { await ensureEmbeddedFonts().catch(() => {}); return (await rasterizeExportCanvas(snap, { dpi: size.dpi, bounds })).canvas; })();
+      // 그림 그리기(rasterize)는 ⌘C 처리기를 먼저 돌려준 다음 일로 미룬다 — 글꼴이 이미 준비돼 있으면 같은 일 안(마이크로태스크)에서
+      // 바로 그려 큰 그림에서 처리기가 수백 ms 멈췄다(F046).
+      const canvas = (async () => { await ensureEmbeddedFonts().catch(() => {}); await new Promise(resolve => setTimeout(resolve, 0)); return (await rasterizeExportCanvas(snap, { dpi: size.dpi, bounds })).canvas; })();
       void copyToClipboard({ canvas, widthMm: bounds.w, heightMm: bounds.h, objects, sourceRect: screenRectOf(bounds), from: "5E_image", kind: clipKindFor(objects, graph ? "graph" : "obj"),
         name: itemNameOf(objects, graph), moving: cutting, ref: clipRef, label: cutting ? "잘라 냄" : "복사됨" });
     },
