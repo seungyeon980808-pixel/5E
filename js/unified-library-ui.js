@@ -1180,8 +1180,11 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       <form class="ufp-new"><input type="text" maxlength="40" placeholder="＋ 새 폴더 이름" aria-label="새 폴더 이름"></form>`;
     overlay.append(box); folderPicker = box;
     const r = (anchor || overlay.querySelector("[data-unilib-preview-star]"))?.getBoundingClientRect(), o = overlay.getBoundingClientRect();
-    const left = r ? Math.min(o.right - 240, Math.max(o.left + 8, r.left - 100)) : o.left + o.width / 2 - 110, top = r ? Math.min(o.bottom - 260, r.bottom + 6) : o.top + 120;
-    Object.assign(box.style, { left: `${Math.round(left - o.left)}px`, top: `${Math.round(top - o.top)}px` });
+    // F180·F184: 화면 크기(body zoom)가 100%가 아니면 화면 px와 CSS px가 다르다 — 재는 값은 zoom으로 나눠 CSS px로 넣고, 창 크기는 붙인 뒤 실제 높이로 잰다.
+    const zoom = o.width / (overlay.offsetWidth || o.width || 1) || 1, boxW = box.offsetWidth * zoom, boxH = box.offsetHeight * zoom;
+    const left = r ? Math.min(o.right - boxW - 12, Math.max(o.left + 8, r.left - 100)) : o.left + o.width / 2 - boxW / 2;
+    const top = Math.max(o.top + 8, r ? Math.min(o.bottom - boxH - 8, r.bottom + 6) : o.top + 120);
+    Object.assign(box.style, { left: `${Math.round((left - o.left) / zoom)}px`, top: `${Math.round((top - o.top) / zoom)}px` });
     const choose = (id) => { setBookmarkFolder(key, id); closeFolderPicker(); const f = loadFolders().find((x) => x.id === id); setStatus(`별표를 「${f ? f.name : "분류 안 함"}」에 넣었습니다`); };
     box.addEventListener("click", (e) => { const b = e.target.closest("[data-fold]"); if (b) choose(b.dataset.fold); });
     box.querySelector(".ufp-new").addEventListener("submit", (e) => { e.preventDefault(); const f = createFolder(e.target.querySelector("input").value); if (f) choose(f.id); });
@@ -1446,7 +1449,9 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     pdfMenu.querySelectorAll("[data-unilib-pdf-pick]").forEach((item) => item.setAttribute("aria-current", String(pdfOnly && item.dataset.unilibPdfPick === pdfDisplayMode)));
     const rect = trigger.getBoundingClientRect(), side = trigger.matches("[data-unilib-rail-type]");
     pdfMenu.classList.toggle("is-side", side);
-    Object.assign(pdfMenu.style, side ? { left: `${rect.right + 8}px`, top: `${rect.top}px` } : { left: `${rect.left}px`, top: `${rect.bottom + 8}px` });
+    const zoom = overlay.getBoundingClientRect().width / (overlay.offsetWidth || 1) || 1;// F180: 화면 크기(zoom) 보정
+    const at = (x, y) => ({ left: `${x / zoom}px`, top: `${y / zoom}px` });
+    Object.assign(pdfMenu.style, side ? at(rect.right + 8 * zoom, rect.top) : at(rect.left, rect.bottom + 8 * zoom));
     pdfMenu.classList.add("is-open");
     pdfTriggers().forEach((item) => { item.classList.toggle("is-menu-open", item === trigger); item.setAttribute("aria-expanded", String(item === trigger)); });
   };

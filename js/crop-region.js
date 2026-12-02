@@ -99,9 +99,18 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
     // 화면 크기 설정(body zoom)이 걸려 있으면 화면 px와 CSS px가 다르다 — 자리는 CSS px로 잡는다.
     const hostW = host.offsetWidth || hr.width, hostH = host.offsetHeight || hr.height, zoom = hr.width / (hostW || 1) || 1;
     const bottomPx = (box.y + box.h) / s.h * hostH, topPx = box.y / s.h * hostH;
-    const below = bottomPx + 8 + barH <= hostH + 40;// 밑이 모자라면 위로
+    // F183: 보이는 칸 기준으로 자리를 정한다 — host(캔버스)가 보이는 칸(무대)보다 길면 호스트 맨 아래가 아니라 무대 바닥에서 판단한다.
+    let limit = hostH + 40, floor = 0;
+    for (let el = host.parentElement; el && el !== doc.documentElement; el = el.parentElement) {
+      const o = win.getComputedStyle(el).overflowY;
+      if (o === 'visible') continue;
+      const cr = el.getBoundingClientRect();
+      limit = Math.min(limit, (cr.bottom - hr.top) / zoom); floor = Math.max(floor, (cr.top - hr.top) / zoom);
+    }
+    const below = bottomPx + 8 + barH <= limit;// 밑이 모자라면 위로
     bar.style.left = pct(box.x, s.w);
-    bar.style.top = below ? `${bottomPx + 8}px` : `${Math.max(0, topPx - barH - 8)}px`;
+    const wanted = below ? bottomPx + 8 : topPx - barH - 8;
+    bar.style.top = `${Math.max(floor + 4, Math.min(wanted, limit - barH - 4), 0)}px`;
     // 오른쪽 끝을 넘으면 왼쪽으로 당긴다
     requestAnimationFrame(() => { const br = bar.getBoundingClientRect(); const over = br.right - Math.max(hr.right, win.innerWidth - 8); if (over > 0) bar.style.left = `${box.x / s.w * hostW - over / zoom}px`; });
   }
@@ -196,6 +205,8 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
       set(region.shape === 'free' ? { shape: 'free', points: region.points.map(q => ({ x: q.x + mx, y: q.y + my })) } : { shape: 'rect', rect: { ...region.rect, x: region.rect.x + mx, y: region.rect.y + my } });
     }
   }, { capture: true, signal });
+  // F183: 보이는 칸을 스크롤하면 막대 자리를 다시 잡는다(무대 바닥 기준).
+  doc.addEventListener('scroll', () => { const box = regionBox(); if (box && !gesture && !bar.hidden) positionBar(box); }, { capture: true, passive: true, signal });
   const ro = new (win.ResizeObserver || class { observe() { } disconnect() { } })(() => paint());
   ro.observe(host); signal?.addEventListener('abort', () => { ro.disconnect(); root.remove(); }, { once: true });
   syncShapes(); syncMag(); paint();
