@@ -196,6 +196,14 @@ async function scenario(engine, origin) {
     await seed([{ id: 'old-ruler', type: 'gauge', kind: 'ruler', x: 0, y: 0, w: 20, h: 5, tickIntervalMm: 10, fillNone: true }], ['old-ruler']);
     assert.equal((await byId('old-ruler')).kind, 'ruler');
 
+    /* F113: 잘리는 레이어 이름은 마우스를 올리면 전체 이름이 보여야 한다 */
+    const longName = '광합성과 세포 호흡에서 에너지 전환을 보여 주는 아주 긴 레이어 이름';
+    await page.evaluate(async ({ stateUrl, longName }) => {
+      const { state } = await import(stateUrl);
+      state.update(s => { s.layers[0].name = longName; s.selectedIds = []; });
+    }, { stateUrl, longName });
+    assert.equal(await page.locator('.insp-layer-name').filter({ hasText: longName }).first().getAttribute('title'), longName, '레이어 이름 툴팁');
+
     assert.deepEqual(errors, []);
     console.log(engine.name() + ': 정렬 칸·여러 개 속성 칸·자·각도기 빼기 통과');
   } finally { await browser.close(); }

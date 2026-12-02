@@ -74,6 +74,7 @@ export function buildLayersSection(ctx) {
       const nameSpan = document.createElement("span");
       nameSpan.className = "insp-layer-name";
       nameSpan.textContent = layer.name;
+      nameSpan.title = layer.name; // 고정 폭에서 말줄임되므로 전체 이름은 툴팁으로(F113)
 
       // Click row → set active layer
       row.addEventListener("click", () => {
