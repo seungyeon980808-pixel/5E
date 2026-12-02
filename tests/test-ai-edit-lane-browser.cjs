@@ -353,3 +353,17 @@ test('F177·F178) 작은 점은 남고, 조각은 그림 밖으로 나가지 않
   assert.deepEqual(errors, []);
 });
 
+//  낮음 F065) 작업대 확대·이동(geometry-change)마다 코멘트 전체를 동기로 다시 그리지 않는다 — 한 프레임에 한 번.
+test('F065) 확대 휠마다 코멘트 전체를 동기로 다시 그리지 않는다', { timeout: 120000 }, async t => {
+  const { page, errors } = await open(t);
+  const reads = await page.evaluate(P => {
+    const panel = document.querySelector(P), proto = Element.prototype, orig = proto.getBoundingClientRect;
+    let n = 0; proto.getBoundingClientRect = function () { n++; return orig.call(this); };
+    try { for (let i = 0; i < 10; i++) panel.dispatchEvent(new CustomEvent('5e:ai-workbench-geometry-change')); }
+    finally { proto.getBoundingClientRect = orig; }
+    return n;
+  }, P);
+  // 고치기 전 60회(코멘트 render 40 + 결과 자리 기억 20). 코멘트 render는 다음 프레임에 한 번만.
+  assert.ok(reads <= 25, `10번 알림 동안 동기 레이아웃 읽기 ${reads}회`);
+  assert.deepEqual(errors, []);
+});

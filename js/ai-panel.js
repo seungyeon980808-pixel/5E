@@ -9683,7 +9683,9 @@ ${chatText}` : ''}`;
   syncSelectedOutputActions();
   panel.addEventListener('input',()=>persistTasks());
   panel.addEventListener('5e:ai-review',()=>{commentController.render();syncSelectedOutputActions();persistTasks();});
-  panel.addEventListener('5e:ai-workbench-geometry-change',()=>commentController.render());
+  // 12-03 F065: 확대 휠·이동마다 코멘트 전체를 동기로 다시 그리지 않는다 — 한 프레임에 한 번만.
+  let commentGeometryFrame = 0;
+  panel.addEventListener('5e:ai-workbench-geometry-change',()=>{ if (!commentGeometryFrame) commentGeometryFrame = requestAnimationFrame(()=>{ commentGeometryFrame = 0; if (!disposed) commentController.render(); }); });
   panel.querySelector('[data-ai-composition-select]')?.addEventListener('change', event => {
     const orientation = event.target.value;
     if (busy) { event.target.value = referenceComposition.orientation; return; }
