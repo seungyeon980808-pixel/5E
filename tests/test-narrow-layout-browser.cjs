@@ -208,12 +208,13 @@ const scenes = {
   },
   // F147: 창이 좁아도 위 막대 단추가 서로 덮지 않는다 — 모자라는 만큼 오른쪽부터 「⋯」로 접힌다(되돌리기·설정·파일·배율은 그대로).
   async headerFoldsWhenNarrow(engine, origin) {
-    for (const [w, hgt] of [[853, 533], [968, 700], [1024, 700], [1280, 800]]) {
+    for (const [w, hgt, screen] of [[853, 533], [968, 700], [1024, 700], [1280, 800], [1280, 800, 'wide'], [1024, 700, 'wide']]) {
       const { browser, page, errors } = await open(engine, origin, { width: w, height: hgt });
       try {
-        await page.waitForTimeout(400);
+        if (screen) await page.evaluate(sc => document.documentElement.setAttribute('data-screen', sc), screen);
+        await page.waitForTimeout(500);
         const ov = await headerOverlaps(page);
-        assert.deepEqual(ov, [], `${w}: header controls overlap`);
+        assert.deepEqual(ov, [], `${w} ${screen || ''}: header controls overlap`);
         const info = await page.evaluate(() => ({ folded: +document.querySelector('.toolbar-document').dataset.hdrFolded, more: !document.querySelector('[data-hdr-more]').hidden, undo: !!document.querySelector('#undo-btn')?.getClientRects().length, zoom: !!document.querySelector('#zoom-readout').getClientRects().length }));
         if (w <= 968) assert.ok(info.folded > 0 && info.more, `${w}: something folded into the more menu ${JSON.stringify(info)}`);
         assert.ok(info.zoom, `${w}: zoom chip stays`);
@@ -221,10 +222,10 @@ const scenes = {
           await page.locator('#header-more-btn').click();
           const items = await page.locator('#header-more-list [role^="menuitem"]').count();
           assert.ok(items >= info.folded, `${w}: menu lists the folded buttons (${items}/${info.folded})`);
-          await shot(page, `F147-${engine.name()}-${w}x${hgt}-open`);
+          await shot(page, `F147-${engine.name()}-${w}x${hgt}${screen ? '-' + screen : ''}-open`);
           await page.keyboard.press('Escape');
         }
-        await shot(page, `F147-${engine.name()}-${w}x${hgt}`);
+        await shot(page, `F147-${engine.name()}-${w}x${hgt}${screen ? '-' + screen : ''}`);
         assert.deepEqual(errors, []);
       } finally { await browser.close(); }
     }
