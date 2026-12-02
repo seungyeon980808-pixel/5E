@@ -306,7 +306,14 @@ function renderTabs(state) {
     return tab;
   });
   _tabsEl.replaceChildren(...tabs);
+  // F104: 탭이 많아 줄을 넘치면 지금 페이지 탭이 보이는 자리로 스크롤한다(지금 페이지가 바뀐 때만 — 사용자가 밀어 둔 자리를 흔들지 않게).
+  if (_lastScrolledActive !== active) {
+    _lastScrolledActive = active;
+    const current = tabs.find(t => t.classList.contains('is-active'));
+    if (current) requestAnimationFrame(() => current.isConnected && current.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }));
+  }
 }
+let _lastScrolledActive = null;
 
 /* ===== 우클릭 컨텍스트 메뉴 (복제·순서·삭제) ===== */
 let _menuEl = null;

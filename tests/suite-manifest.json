@@ -2171,6 +2171,18 @@
       "reason": "Exercises keyboard recovery before exam startup in isolated Chromium/WebKit profiles for root and preview."
     },
     {
+      "path": "tests/test-narrow-layout-browser.cjs",
+      "findingIds": [
+        "F101",
+        "F102",
+        "F104",
+        "F147",
+        "F148",
+        "F155"
+      ],
+      "reason": "Narrow-window overlap/overflow regressions (page tab scroll, header fold, panel width limits, start-screen confirm, hwp toggle) in Chromium/WebKit."
+    },
+    {
       "path": "tests/test-library-crop-confirm-browser.cjs",
       "findingIds": [
         "LIBRARY-CROP-PENDING-CONFIRMATION"
