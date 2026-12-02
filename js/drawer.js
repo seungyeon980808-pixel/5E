@@ -3,6 +3,8 @@
 // 바뀌면 BroadcastChannel로 알려 5E_image·5E_exam(iframe)·5E_hwp의 클립보드가 모두 다시 그린다.
 // 항목: {id, src(그림 data:URL), thumb?(작은 그림, 11-29), name, w, h, at, kind(img·graph·eq·text·obj), source(5E_image·5E_exam·5E_hwp·라이브러리·밖에서), pinned, moving, objects?(5E 객체 원본), text?, origin?(문서 출처, 12-01)}
 // moving = ⌘X로 넣은 것: 한 번 넣으면 클립보드에서 빠진다(옮기기). 고정하지 않은 것은 50개를 넘으면 오래된 것부터 빠진다.
+import { jsonClone } from './json-clone.js?v=1.7.0-four-session-integration';
+
 export const DRAWER_MIME = 'application/x-5e-drawer';
 export const CLIP_MIME = DRAWER_MIME;
 const DB = 'fivee-drawer', STORE = 'items', LIMIT = 50;
@@ -35,8 +37,9 @@ const listeners = new Set();
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('5e-drawer') : null;
 // Node(검사)에서는 이 채널이 프로세스를 붙잡아 검사가 끝나지 않는다 — 브라우저엔 unref가 없어 그대로.
 try { channel?.unref?.(); } catch {}
-channel?.addEventListener('message', () => { forgetLight(); listeners.forEach(f => f()); });
-const changed = () => { listeners.forEach(f => f()); channel?.postMessage('change'); };
+// 12-02(F050): 알림에 바뀐 항목 id를 싣는다 — 받는 쪽은 그 항목만 다시 읽는다(id가 없는 알림이면 목록을 통째로 다시 읽는다).
+channel?.addEventListener('message', event => { const ids = event?.data?.ids; if (Array.isArray(ids)) markDirty(ids); else forgetAll(); listeners.forEach(f => f()); });
+const changed = (ids = []) => { markDirty(ids); listeners.forEach(f => f()); channel?.postMessage({ type: 'change', ids: [...ids] }); };
 const KINDS = new Set(['img', 'graph', 'eq', 'text', 'obj']);
 // 1.7.3(사용자 11-29 「완전 같은 그림인데 하나는 편집 가능 그림」): 속성은 들어 있는 객체로 정한다.
 // 그래프(좌표평면·함수) → graph, 그림 객체 하나뿐(사진·캡처) → img(다시 붙여도 그림 한 장), 수식만 → eq, 글만 → text, 그 밖(라벨·도형·화살표…) → obj.
@@ -86,14 +89,14 @@ export async function makeThumb(src, edge = THUMB_EDGE) {
 }
 // 옛 항목(thumb 없음)의 작은 그림을 만들어 둔다. 바뀐 것이 있으면 한 번만 알린다.
 export async function clipEnsureThumbs(list) {
-  let n = 0;
+  let n = 0; const ids = [];
   for (const it of list || []) {
     if (!it || typeof it.thumb === 'string') continue;
     const thumb = await makeThumb(it.src); if (thumb == null) continue;
     const cur = await tx('readonly', s => s.get(it.id)); if (!cur || typeof cur.thumb === 'string') continue;
-    await tx('readwrite', s => s.put({ ...cur, thumb })); n++;
+    await tx('readwrite', s => s.put({ ...cur, thumb })); n++; ids.push(it.id);
   }
-  if (n) changed();
+  if (n) changed(ids);
   return n;
 }
 
@@ -141,7 +144,33 @@ function clipNow() { lastClipAt = Math.max(Date.now(), lastClipAt + 1); return l
 // 항목마다 {id, at, pinned, moving, ref, fp(같은 그림 견주기용 지문)}만 기억해 두고, 같은 그림 후보·넘친 항목만 낱개로 읽는다.
 // 다른 창·iframe이 바꾸면(BroadcastChannel) 버리고 다음에 한 번 다시 읽는다. 목록을 읽을 때마다(clipList) 새로 맞춘다.
 let light = null, lightEpoch = 0;
-function forgetLight() { light = null; lightEpoch++; }
+// 12-02(F050): 목록 기억 — 원본까지 든 항목을 id별로 기억해 두고, 바뀐 항목(dirty)만 낱개로 다시 읽는다.
+// 예전에는 항목 하나가 바뀔 때마다(띠가 닫혀 있어도, 다른 창 알림에도) 목록 전체를 getAll로 다시 읽었다(큰 그림 12개면 수백 ms).
+let full = null;
+const dirty = new Set();
+function forgetAll() { full = null; light = null; dirty.clear(); lightEpoch++; }
+function markDirty(ids) { for (const id of ids || []) if (typeof id === 'string' && id) dirty.add(id); }
+async function syncFull() {
+  if (!full) {
+    const epoch = lightEpoch; dirty.clear();// 읽는 동안 바뀐 것은 다시 dirty에 들어와 다음에 낱개로 읽힌다
+    const all = await tx('readonly', s => s.getAll());
+    const map = new Map((all || []).filter(Boolean).map(it => [it.id, it]));
+    if (epoch === lightEpoch) { full = map; light = new Map([...map.values()].map(it => [it.id, lightOf(it)])); }
+    return map;
+  }
+  // 알림 없이 저장소가 바뀐 경우(다른 판의 창·직접 쓰기)도 놓치지 않게 id 목록(가벼움)만 견주어 새로 생기거나 없어진 것을 dirty로.
+  { const epoch = lightEpoch, cache = full, keys = await tx('readonly', s => s.getAllKeys());
+    if (epoch === lightEpoch && cache === full) { const have = new Set(keys || []);
+      for (const id of have) if (!full.has(id)) dirty.add(id);
+      for (const id of full.keys()) if (!have.has(id)) dirty.add(id); } }
+  if (dirty.size && full) {
+    const ids = [...dirty], epoch = lightEpoch, cache = full; dirty.clear();
+    const rows = await tx('readonly', s => ids.map(id => s.get(id)));
+    if (epoch === lightEpoch && cache === full) ids.forEach((id, i) => { const it = rows[i]?.result;
+      if (it) { full.set(id, it); light?.set(id, lightOf(it)); } else { full.delete(id); light?.delete(id); } });
+  }
+  return full;
+}
 // 지문: 길이 + 앞·뒤 48자 + 고르게 뽑은 48자. 지문이 같을 때만 원본을 읽어 통째로 견준다(달라도 같다고 하지 않는다).
 export function clipFingerprint(key) {
   if (typeof key !== 'string' || !key) return '';
@@ -154,17 +183,15 @@ const clipBytesOf = it => { let n = (typeof it.src === 'string' ? it.src.length 
   if (Array.isArray(it.objects)) for (const o of it.objects) n += typeof o?.src === 'string' ? o.src.length : 200; return n; };
 const lightOf = it => ({ id: it.id, at: +it.at || 0, pinned: !!it.pinned, moving: !!it.moving, ref: typeof it.ref === 'string' ? it.ref : '', fp: clipFingerprint(pictureKey(it)), bytes: clipBytesOf(it) });
 async function lightList() {
-  if (light) return light;
-  const epoch = lightEpoch, all = await tx('readonly', s => s.getAll());
-  const map = new Map((all || []).filter(Boolean).map(it => [it.id, lightOf(it)]));
-  if (epoch === lightEpoch) light = map;
-  return map;
+  const map = await syncFull();
+  if (light && full === map) return light;
+  return new Map([...map.values()].map(it => [it.id, lightOf(it)]));
 }
 const getMany = async ids => ids.length ? (await tx('readonly', s => ids.map(id => s.get(id)))).map(r => norm(r.result)).filter(Boolean) : [];
+// 돌려주는 항목은 기억과 나누지 않는다(구조는 새로 만들고 그림 글자열만 함께 쓴다) — 받는 쪽이 고쳐도 기억이 바뀌지 않게.
 export async function clipList() {
-  const epoch = lightEpoch, all = await tx('readonly', s => s.getAll());
-  if (epoch === lightEpoch) light = new Map((all || []).filter(Boolean).map(it => [it.id, lightOf(it)]));
-  return (all || []).map(norm).sort((a, b) => b.at - a.at);
+  const map = await syncFull();
+  return [...map.values()].map(it => norm(jsonClone(it))).sort((a, b) => b.at - a.at);
 }
 export async function clipGet(id) { return norm(await tx('readonly', s => s.get(id))); }
 // 1.7.3: 맥·윈도우 클립보드에도 들어 있는 항목(띠의 초록 점) — 마지막으로 5E가 쓰거나 밖에서 받아 온 것 하나.
@@ -213,7 +240,7 @@ export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img'
   const keep = !clipItemEditable(item) && before.find(clipItemEditable);
   if (keep) { const next = { ...keep, at: clipNow() }; if (!next.origin && item.origin) next.origin = item.origin;
     await tx('readwrite', s => s.put(next)); light?.set(next.id, lightOf(next));
-    if (onOS) { try { globalThis.localStorage?.setItem(OS_ID_KEY, next.id); } catch { } } changed(); return next; }
+    if (onOS) { try { globalThis.localStorage?.setItem(OS_ID_KEY, next.id); } catch { } } changed([next.id]); return next; }
   if (before.length) { if (before.some(x => x.pinned)) item.pinned = true; if (before.some(x => x.id === clipOsId())) onOS = true;
     // 같은 그림이면 출처도 이어받는다(새로 넣은 쪽이 출처를 모를 때만).
     if (!item.origin) { const known = before.find(x => x.origin)?.origin; if (known) item.origin = known; }
@@ -240,11 +267,11 @@ export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img'
     settle.forEach(id => { const m = metas.get(id); if (m) m.moving = false; });
     extra.filter(id => !removed.includes(id)).forEach(id => { const m = metas.get(id); if (m) m.pinned = true; });
     metas.set(item.id, mine); }
-  changed(); return item;
+  changed([...gone, item.id, ...extra, ...settle]); return item;
 }
-export async function clipRemove(id) { await tx('readwrite', s => s.delete(id)); light?.delete(id); changed(); }
-export async function clipRemoveMany(ids) { await tx('readwrite', s => ids.forEach(id => s.delete(id))); ids.forEach(id => light?.delete(id)); changed(); }
-export async function clipPin(id, on) { const it = await clipGet(id); if (!it) return; const next = { ...it, pinned: on == null ? !it.pinned : !!on }; await tx('readwrite', s => s.put(next)); light?.set(id, lightOf(next)); changed(); }
+export async function clipRemove(id) { await tx('readwrite', s => s.delete(id)); light?.delete(id); changed([id]); }
+export async function clipRemoveMany(ids) { await tx('readwrite', s => ids.forEach(id => s.delete(id))); ids.forEach(id => light?.delete(id)); changed(ids); }
+export async function clipPin(id, on) { const it = await clipGet(id); if (!it) return; const next = { ...it, pinned: on == null ? !it.pinned : !!on }; await tx('readwrite', s => s.put(next)); light?.set(id, lightOf(next)); changed([id]); }
 // 넣은 뒤 부른다: 잘라 낸(옮기는 중) 항목이면 클립보드에서 뺀다.
 export async function clipConsume(id) { const it = await clipGet(id); if (it?.moving) await clipRemove(id); }
 // ⌘X로 잘라 낸 5E 객체를 ⌘V로 붙였을 때: 같은 복사 표(ref)의 옮기는 중 항목을 뺀다.

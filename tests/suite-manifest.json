@@ -1186,6 +1186,19 @@
       "findingIds": [
         "DECISION-11-29-CLIP-KIND"
       ]
+    },
+    {
+      "path": "tests/test-document-history-shared-src.mjs",
+      "findingIds": [
+        "F022",
+        "F045"
+      ]
+    },
+    {
+      "path": "tests/test-fivee-project-asset-cache.mjs",
+      "findingIds": [
+        "F054"
+      ]
     }
   ],
   "browser": [
@@ -2842,6 +2855,26 @@
       "path": "tests/test-ai-delayed-cut-undo-browser.cjs",
       "findingIds": [
         "AI-DELAYED-CUT-UNDO"
+      ]
+    },
+    {
+      "path": "tests/test-exam-autosave-idle-browser.cjs",
+      "findingIds": [
+        "F023",
+        "F054",
+        "F055"
+      ]
+    },
+    {
+      "path": "tests/test-clip-copy-big-image-browser.cjs",
+      "findingIds": [
+        "F046"
+      ]
+    },
+    {
+      "path": "tests/test-clip-store-incremental-browser.cjs",
+      "findingIds": [
+        "F050"
       ]
     }
   ],

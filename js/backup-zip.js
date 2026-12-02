@@ -19,7 +19,7 @@ const CRC_TABLE = (() => {
   }
   return t;
 })();
-function crc32(bytes) {
+export function crc32(bytes) {
   let c = 0xFFFFFFFF;
   for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
   return (c ^ 0xFFFFFFFF) >>> 0;
@@ -44,7 +44,7 @@ function bytesToB64(bytes) {
 /* ---------- STORE ZIP writer ---------- */
 const ZIP_UTF8_FLAG = 0x0800;
 
-// entries: [{ name:string, data:Uint8Array }] → Blob (application/zip)
+// entries: [{ name:string, data:Uint8Array, crc?:number }] → Blob (application/zip)
 export function zipStore(entries) {
   const enc = new TextEncoder();
   const locals = [];
@@ -52,7 +52,8 @@ export function zipStore(entries) {
   let offset = 0;
   for (const e of entries) {
     const nameBytes = enc.encode(e.name);
-    const crc = crc32(e.data);
+    // 부르는 쪽이 같은 바이트의 crc를 이미 알면(바뀌지 않은 그림) 다시 세지 않는다.
+    const crc = Number.isInteger(e.crc) ? e.crc >>> 0 : crc32(e.data);
     const size = e.data.length;
     // local file header (30) + name + data
     const lh = new Uint8Array(30 + nameBytes.length);

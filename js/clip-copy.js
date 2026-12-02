@@ -147,7 +147,10 @@ export async function renderClipPng({ dataUrl, blob, svg, canvas, widthMm, heigh
 const bytesToDataUrl = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return `data:image/png;base64,${btoa(s)}`; };
 
 // ── 맥·윈도우 클립보드 쓰기 ── 설치판은 IPC(물리 크기 그대로 + 5E 형식), 웹은 navigator.clipboard(+웹 전용 형식).
-function writeOS(pngPromise, dataPromise, webDataText, nav = null) {
+// dataPromise: 5E 형식 글(없으면 null). 큰 그림이 든 객체는 이 글이 수십 MB라, ⌘C 처리기 안에서 바로 만들지 않고
+// 그림이 다 된 뒤에 한 번만 만들어 설치판·웹 형식에 함께 쓴다(F046). 웹은 ClipboardItem에 Promise를 넘겨
+// 사용자 동작 안에서 쓰기를 시작하는 것은 그대로다(Safari).
+function writeOS(pngPromise, dataPromise, hasWebData, nav = null) {
   const w = topWin(), desktop = w.fiveEDesktop || globalThis.fiveEDesktop;
   if (typeof desktop?.writeClipboardImage === 'function') {
     return { via: 'desktop', done: Promise.all([pngPromise, dataPromise]).then(([r, data]) => desktop.writeClipboardImage({ png: r.bytes, data })).then(res => { if (!res?.ok) throw new Error(res?.message || '클립보드에 쓰지 못했습니다.'); return res; }) };
@@ -156,7 +159,7 @@ function writeOS(pngPromise, dataPromise, webDataText, nav = null) {
   const clip = nav?.clipboard || globalThis.navigator?.clipboard, Item = nav?.ClipboardItem || globalThis.ClipboardItem;
   if (!clip?.write || typeof Item !== 'function') return { via: null, done: Promise.reject(new Error('이 브라우저는 그림 복사를 지원하지 않습니다.')) };
   const entries = { 'image/png': pngPromise.then(r => new Blob([r.bytes], { type: 'image/png' })) };
-  try { if (webDataText && Item.supports?.(WEB_CLIP_MIME)) entries[WEB_CLIP_MIME] = new Blob([webDataText], { type: WEB_CLIP_MIME }); } catch { }// 크롬: 「web …」 형식은 Blob의 type이 같은 이름이어야 쓴다(text/plain이면 복사 전체가 실패했다)
+  try { if (hasWebData && Item.supports?.(WEB_CLIP_MIME)) entries[WEB_CLIP_MIME] = dataPromise.then(text => new Blob([text || ''], { type: WEB_CLIP_MIME })); } catch { }// 크롬: 「web …」 형식은 Blob의 type이 같은 이름이어야 쓴다(text/plain이면 복사 전체가 실패했다)
   // 사용자 동작 안에서 바로 부른다(Safari는 동작 밖 쓰기를 막는다).
   let done; try { done = clip.write([new Item(entries)]).then(() => ({ ok: true })); } catch (e) { done = Promise.reject(e); }
   return { via: 'web', done };
@@ -175,8 +178,8 @@ export function copyToClipboard(opts = {}) {
   const pngPromise = renderClipPng(opts);
   pngPromise.catch(() => {});
   const dataPromise = pngPromise.then(r => encodeClipData({ objects, widthMm: r.widthMm, heightMm: r.heightMm, name, from }), () => null);
-  // 웹은 동작 안에서 바로 써야 해서 크기를 기다리지 않는다(객체가 있을 때만 담는다).
-  const os = writeOS(pngPromise, dataPromise, objects?.length ? encodeClipData({ objects, widthMm: opts.widthMm, heightMm: opts.heightMm, name, from }) : null, opts.nav);
+  // 웹은 동작 안에서 바로 쓰기를 시작한다 — 5E 형식은 객체가 있을 때만, 글은 그림과 함께 나중에 채운다.
+  const os = writeOS(pngPromise, dataPromise, !!objects?.length, opts.nav);
   const ui = clipUi();
   ui.fly(toTopRect(sourceRect), pngPromise);
   return (async () => {
