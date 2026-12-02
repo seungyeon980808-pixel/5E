@@ -14,6 +14,7 @@ import { FS_DIR_SUPPORTED, loadSavedDir, currentDirName, pickDir, clearDir, writ
 import { createCropPieces } from './ai-image-crop-pieces.js?v=1.7.0-four-session-integration';
 import { installCutMarksSaveGuard } from './ai-cut-marks-save-guard.js?v=1.7.0-four-session-integration';
 import { installTextCopy } from './ai-text-copy.js?v=1.7.0-four-session-integration';
+import { installAiEditEscape } from './ai-edit-escape.js?v=1.7.0-four-session-integration';
 import { createInlineLabelEditor } from './ai-inline-label-editor.js?v=1.7.0-four-session-integration';
 import { visibleImagePng } from './ai-visible-image-output.js?v=1.7.0-four-session-integration';
 import { markResultReady, pendingResult, acknowledgeResult, syncResultEntry, isQuietLabelReadResult, isQuietSkippedReviewResult } from './ai-result-attention.js?v=1.7.0-four-session-integration';
@@ -9412,6 +9413,8 @@ ${chatText}` : ''}`;
     } });
   editTools = createEditTools({ panel, labelEditor:inlineLabelEditor, eraser:localEraseController, crop:cropPieces, signal:lifecycle.signal });
   installCutMarksSaveGuard({ panel, crop:cropPieces, signal:lifecycle.signal });// F035 남은 자를 곳 묻기
+  installAiEditEscape({ panel, host:editTools.grid, labelEditor:inlineLabelEditor, crop:cropPieces, chooseSelect:() => editTools.choose('select'),
+    hasUnsaved:() => Boolean(localEraseController.getDraft(selectedOutputItem())), close:() => close(), status:setStatus, signal:lifecycle.signal });// F038 Esc 한 겹씩
   // 1.7.3(시안 3의 10장): 고친 것이 있으면 「수정 저장」을 누르고 저장이 끝날 때까지 기다린다(한글에 넣기·AI로 넘기기 앞).
   saveDirectDraft = async () => {
     const pending = () => localEraseController.getDraft(selectedOutputItem()) || isLocalSavePending(selectedOutputItem());

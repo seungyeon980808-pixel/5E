@@ -515,5 +515,5 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
     try { await confirmMarks(); } finally { if (marksOf(getTarget()).length) cancelMarks(); if (!wasActive) close(); else if (wasMode !== mode) open(wasMode); }
   }
   return { open, close, active: () => active, mode: () => mode, shape, render, region: () => view?.crop.region || null,
-    pendingMarks: () => marksOf(getTarget()).length, cutPendingMarks, dropPendingMarks: cancelMarks };
+    pendingMarks: () => marksOf(getTarget()).length, cutPendingMarks, dropPendingMarks: cancelMarks, pieces };
 }

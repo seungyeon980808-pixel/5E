@@ -116,5 +116,6 @@ export function createPiecesLayer({ panel, getTarget, eraser, eligible, movable,
     selected = new Set(list.map(p => p.id)); render(); announce();
   }, { capture: true, signal });
   signal?.addEventListener('abort', drop, { once: true });
-  return { render, select(id) { selected = new Set(id ? [id] : []); render(); if (id) announce(); }, selected: () => [...selected][0] || null };
+  return { render, select(id) { selected = new Set(id ? [id] : []); render(); if (id) announce(); }, selected: () => [...selected][0] || null,
+    clearSelection() { if (!selected.size) return false; selected.clear(); paintOutline(); return true; } };
 }

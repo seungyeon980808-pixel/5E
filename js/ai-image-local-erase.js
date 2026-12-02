@@ -375,7 +375,8 @@ export function createLocalImageEraseController({ panel, getTarget, findItem = n
         : '직접 편집을 다시 실행했습니다. 편집을 끝내면 수정 저장을 누르세요.', 'ok');
     } finally { if (pending === controller) pending = null; refresh(); }
   }
-  if (button) cleanup.push(registerEscapeLayer(options || button, () => setActive(false)));
+  // Esc 한 겹씩(F038): 문지르는 중이면 그 획만 버리고, 아니면 지우개를 끈다(선택 도구로).
+  if (button) cleanup.push(registerEscapeLayer(options || button, () => { if (gesture) { clearGesture(); return; } setActive(false); }));
   listen(button, 'click', () => setActive(!active));
   listen(saveButton, 'click', () => void save());
   listen(discardButton, 'click', () => void discard());

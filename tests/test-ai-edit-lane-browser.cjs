@@ -219,3 +219,55 @@ test('4) AI 결과 그림이 파랗게 선택되지 않고, 그림 쪽 ⌘A는 �
   }
   assert.deepEqual(errors, []);
 });
+
+//  F038) AI 결과 편집 창의 Esc = 한 겹씩: 그리던 것 취소 → 선택 해제 → 선택 도구 → 창 닫기.
+//  고른 것·저장 안 한 편집이 있으면 한 번에 창이 닫히지 않는다.
+test('F038) AI 직접 편집의 Esc는 한 겹씩 벗긴다', { timeout: 150000 }, async t => {
+  const { page, errors } = await fixture(t, 1, evidence, { selectedPartial: true, beforeNavigate: seedPlan(textPlan()) });
+  const panel = page.locator(P);
+  await panel.locator('[data-result-mode="manual"]').click();
+  await page.waitForFunction(P => document.querySelectorAll(P + ' .ai-label-edit-overlay [data-ai-label-id]').length >= 2, P);
+  await page.waitForTimeout(600);
+  const open = () => panel.isVisible();
+  const at = await cutPiece(page);   // 조각 하나 · 저장 안 한 편집
+  // 지우개: 문지르는 중 Esc = 그 획만 버림 → 한 번 더 = 지우개 끔
+  await page.keyboard.press('Shift+E');
+  await page.waitForFunction(P => document.querySelector(P)?.dataset.aiLocalEraseActive === 'true', P);
+  await page.mouse.move(at(440, 300).x, at(440, 300).y); await page.mouse.down();
+  await page.mouse.move(at(470, 330).x, at(470, 330).y, { steps: 5 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  assert.equal(await page.evaluate(P => document.querySelector(P).dataset.aiLocalEraseActive, P), 'true', '① 문지르던 획만 버리고 지우개는 그대로');
+  assert.equal(await page.locator(`${P} .ai-local-erase-overlay`).count(), 0, '획은 버려졌다');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(P => document.querySelector(P).dataset.aiLocalEraseActive, P), 'false', '③ 지우개를 끈다');
+  assert.equal(await open(), true, '창은 그대로');
+  // 텍스트 도구 → Esc = 선택 도구
+  await page.keyboard.press('v');
+  await page.keyboard.press('t');
+  await page.waitForFunction(P => document.querySelector(P)?.dataset.aiLabelTool === 'text', P);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(P => document.querySelector(P).dataset.aiLabelTool, P), 'select', '③ 텍스트 도구 → 선택 도구');
+  assert.equal(await open(), true, '창은 그대로');
+  // 라벨을 고르고(그림을 누른 뒤 초점이 본문) Esc = 선택 해제
+  await page.locator(`${P} .ai-label-edit-overlay [data-ai-label-id="text-label"] .ai-label-edit-hit`).click();
+  await until(page, () => page.locator(`${P} .ai-label-edit-overlay [data-ai-label-id].is-selected`).count(), 1, '라벨 골라짐');
+  await page.keyboard.press('Escape');
+  await until(page, () => page.locator(`${P} .ai-label-edit-overlay [data-ai-label-id].is-selected`).count(), 0, '② 라벨 선택 해제');
+  assert.equal(await open(), true, '고른 것이 있으면 창이 닫히지 않는다');
+  // 조각을 고르고 Esc = 선택 해제
+  const pb = await page.locator(`${P} img[data-ai-piece]`).first().boundingBox();
+  await page.mouse.click(pb.x + pb.width * 0.5, pb.y + 3);
+  await until(page, () => page.locator(`${P} .ai-cut-piece-selected`).count(), 1, '조각 골라짐');
+  await page.keyboard.press('Escape');
+  await until(page, () => page.locator(`${P} .ai-cut-piece-selected`).count(), 0, '② 조각 선택 해제');
+  assert.equal(await open(), true, '창은 그대로');
+  // 저장 안 한 편집이 있으면 한 번에 닫지 않는다 → 한 번 더 누르면 닫는다
+  await page.keyboard.press('Escape');
+  assert.equal(await open(), true, '④ 저장 안 한 편집: 첫 Esc는 알림만');
+  assert.match(await panel.locator('[data-ai-status]').first().textContent(), /저장하지 않은 편집/);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(P => document.querySelector(P)?.hidden, P);
+  assert.deepEqual(errors, []);
+});
+
