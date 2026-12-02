@@ -508,5 +508,12 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
   const observer = new win.MutationObserver(() => render());
   observer.observe(panel, { attributes: true, attributeFilter: ['data-ai-result-mode', 'hidden'] });
   signal?.addEventListener('abort', () => { observer.disconnect(); unmount(); unregisterEscape(); options.remove(); }, { once: true });
-  return { open, close, active: () => active, mode: () => mode, shape, render, region: () => view?.crop.region || null };
+  // 1.7.3 F035: 「수정 저장」 앞에서 남은 지연 자르기 선을 묻는다(js/ai-cut-marks-save-guard.js). 자르기 도구가 꺼져 있어도 잠깐 켜서 자른다.
+  async function cutPendingMarks() {
+    const wasActive = active, wasMode = mode;
+    if (!active || mode !== 'defer') open('defer');
+    try { await confirmMarks(); } finally { if (marksOf(getTarget()).length) cancelMarks(); if (!wasActive) close(); else if (wasMode !== mode) open(wasMode); }
+  }
+  return { open, close, active: () => active, mode: () => mode, shape, render, region: () => view?.crop.region || null,
+    pendingMarks: () => marksOf(getTarget()).length, cutPendingMarks, dropPendingMarks: cancelMarks };
 }

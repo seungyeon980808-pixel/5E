@@ -72,3 +72,49 @@ test('F037) 지우개는 조각을 바탕에 합치지 않고 문지른 곳만 �
   assert.ok(kept > 0, '조각의 나머지 선은 그대로');
   assert.deepEqual(errors, []);
 });
+
+//  F035) 지연 자르기 선을 남긴 채 「수정 저장」 → 「자를 곳 n개가 남아 있어요」 · 버리고 저장 / 자르고 저장(기본).
+async function markAndLeave(page, at) {
+  // 저장할 편집(초안)을 하나 만든다: 먼 곳을 지우개로 한 번
+  await page.keyboard.press('Shift+E');
+  await page.waitForFunction(P => document.querySelector(P)?.dataset.aiLocalEraseActive === 'true', P);
+  await rub(page, at, [440, 320], [460, 340]);
+  await page.waitForFunction(P => document.querySelector(P)?.dataset.aiEditDraft === 'true', P);
+  await page.mouse.move(at(256, 192).x, at(256, 192).y);
+  await page.keyboard.press('ControlOrMeta+e');
+  await page.waitForFunction(P => document.querySelector(P)?.dataset.aiCropMode === 'defer', P);
+  for (let i = 0; i < 4 && await shape(page) !== 'box'; i++) await page.keyboard.press('Tab');
+  await rub(page, at, [15, 25], [150, 150]);
+  await until(page, () => page.locator(`${P} .ai-cut-path.is-mark`).count(), 1, '지연 자르기 선 하나');
+  await page.keyboard.press('v');
+  await page.waitForFunction(P => !document.querySelector(P)?.dataset.aiCropActive, P);
+  await page.evaluate(P => { window.__maxPieces = 0; new MutationObserver(() => { window.__maxPieces = Math.max(window.__maxPieces, document.querySelectorAll(`${P} img[data-ai-piece]`).length); }).observe(document.querySelector(P), { childList: true, subtree: true }); }, P);
+}
+for (const [choice, label] of [['cut', '자르고 저장'], ['discard', '버리고 저장']]) {
+  test(`F035) 남은 자를 곳을 묻고 「${label}」`, { timeout: 150000 }, async t => {
+    const { page, errors } = await open(t);
+    const at = await stage(page);
+    await markAndLeave(page, at);
+    await page.keyboard.press('ControlOrMeta+s');
+    const dialog = page.locator('.cd-dialog');
+    await dialog.waitFor();
+    assert.equal((await dialog.locator('.cd-title').textContent()).trim(), '자를 곳 1개가 남아 있어요');
+    assert.deepEqual(await dialog.locator('.cd-btn').allTextContents(), ['취소', '버리고 저장', '자르고 저장']);
+    assert.equal(await dialog.locator('.cd-btn.is-preselected').textContent(), '자르고 저장', '기본(가선택)은 자르고 저장');
+    if (choice === 'cut') await page.screenshot({ path: path.join(evidence, 'f035-dialog.png') });
+    // Esc = 취소 → 저장 안 함, 선 그대로
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    assert.equal(await page.evaluate(P => document.querySelector(P).dataset.aiEditDraft, P), 'true', '취소하면 저장하지 않는다');
+    assert.equal(await page.locator(P).isVisible(), true, 'Esc는 확인 창만 닫는다');
+    await page.locator(`${P} [data-ai-edit-save]`).click();
+    await dialog.waitFor();
+    await page.waitForTimeout(200);
+    if (choice === 'cut') await page.keyboard.press('Enter'); else await dialog.locator('.cd-btn', { hasText: '버리고 저장' }).click();
+    await page.waitForFunction(P => document.querySelector(P)?.dataset.aiEditDraft === 'false', P, { timeout: 15000 });
+    const max = await page.evaluate(() => window.__maxPieces);
+    if (choice === 'cut') assert.ok(max >= 1, '자르고 저장: 선으로 자른 뒤 저장했다');
+    else assert.equal(max, 0, '버리고 저장: 자르지 않고 저장했다');
+    assert.deepEqual(errors, []);
+  });
+}

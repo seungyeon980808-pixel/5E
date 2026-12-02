@@ -2941,7 +2941,8 @@
     {
       "path": "tests/test-ai-edit-lane-browser.cjs",
       "findingIds": [
-        "F037"
+        "F037",
+        "F035"
       ]
     },
     {

@@ -12,6 +12,7 @@ import { createResultWorkspace } from './ai-create-result-workspace.js?v=1.7.0-f
 import { createEditTools } from './ai-edit-tools.js?v=1.7.0-four-session-integration';
 import { FS_DIR_SUPPORTED, loadSavedDir, currentDirName, pickDir, clearDir, writeToDir } from './export-dir.js?v=1.7.0-four-session-integration';
 import { createCropPieces } from './ai-image-crop-pieces.js?v=1.7.0-four-session-integration';
+import { installCutMarksSaveGuard } from './ai-cut-marks-save-guard.js?v=1.7.0-four-session-integration';
 import { createInlineLabelEditor } from './ai-inline-label-editor.js?v=1.7.0-four-session-integration';
 import { visibleImagePng } from './ai-visible-image-output.js?v=1.7.0-four-session-integration';
 import { markResultReady, pendingResult, acknowledgeResult, syncResultEntry, isQuietLabelReadResult, isQuietSkippedReviewResult } from './ai-result-attention.js?v=1.7.0-four-session-integration';
@@ -9408,6 +9409,7 @@ ${chatText}` : ''}`;
       if (result && (result.ok === false || result.error)) throw new Error(result.error?.message || result.error || result.message || '복사하지 못했습니다.');
     } });
   editTools = createEditTools({ panel, labelEditor:inlineLabelEditor, eraser:localEraseController, crop:cropPieces, signal:lifecycle.signal });
+  installCutMarksSaveGuard({ panel, crop:cropPieces, signal:lifecycle.signal });// F035 남은 자를 곳 묻기
   // 1.7.3(시안 3의 10장): 고친 것이 있으면 「수정 저장」을 누르고 저장이 끝날 때까지 기다린다(한글에 넣기·AI로 넘기기 앞).
   saveDirectDraft = async () => {
     const pending = () => localEraseController.getDraft(selectedOutputItem()) || isLocalSavePending(selectedOutputItem());
