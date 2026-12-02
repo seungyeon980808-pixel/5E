@@ -2215,7 +2215,9 @@
     {
       "path": "tests/test-autosave-keep-previous-browser.cjs",
       "findingIds": [
-        "NIGHT-F163"
+        "NIGHT-F163",
+        "NIGHT-F164",
+        "NIGHT-F165"
       ]
     },
     {

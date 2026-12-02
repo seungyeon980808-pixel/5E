@@ -97,6 +97,27 @@ for (const engineName of engines) test(`${engineName}: 복구 창에서 「나�
   assert.deepEqual(await objectIds(page), ['OLD']);
 });
 
+// F164: 그림 작업 중 시험지(.5e exam)를 열면 확인 문구(「지금 작업은 먼저 자동 저장한 뒤 바꿉니다」)대로 지금 그림을 복구 기록에 남긴다.
+for (const engineName of engines) test(`${engineName}: 그림 작업 중 시험지를 열어도 지금 그림이 복구 기록에 남는다(F164)`, { timeout: 240000 }, async t => {
+  const context = await open(t, engineName), page = await context.newPage();
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0`); await h.ready(page);
+  await addRect(page, 'MYWORK'); await savedWith(page, 'MYWORK');
+  const examBytes = await page.evaluate(async V => {
+    const { buildExamProject } = await import('/js/rhwp-exam-project.js' + V);
+    const doc = new Uint8Array(await (await fetch('/assets/exampool/forms/middle-a4.hwpx')).arrayBuffer());
+    const drawing = { version: '0.17', activePageId: 'xp', pages: [{ id: 'xp', name: '시험지 그림', objects: [{ id: 'EXAMFIG', type: 'ellipse', x: 0, y: 0, w: 5, h: 5 }] }] };
+    const blob = buildExamProject({ projectId: 'keep-previous-exam', name: '검사 시험지', documentBytes: doc, figures: [], workspace: { drawing } });
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  }, V);
+  await page.setInputFiles('#project-source-file', { name: 'exam.5e', mimeType: 'application/zip', buffer: Buffer.from(examBytes) });
+  await page.getByRole('button', { name: '열기', exact: true }).click();
+  const until = Date.now() + 60000;
+  while (Date.now() < until && (await objectIds(page)).includes('MYWORK')) await page.waitForTimeout(250);
+  assert.equal((await objectIds(page)).includes('MYWORK'), false, '시험지가 열렸다');
+  const kept = await storedIds(page, 'checkpoints');
+  assert.ok(kept.some(ids => ids.includes('MYWORK')), `시험지를 열기 전 그림이 복구 기록에 남는다: ${JSON.stringify(kept)}`);
+});
+
 // F165: 고친 직후(자동 저장 2.5초 전) 새로 고치거나 탭을 닫아도 마지막 편집이 자동 저장에 남는다.
 for (const engineName of engines) test(`${engineName}: 고친 직후 탭을 닫거나 새로 고쳐도 마지막 편집이 자동 저장에 남는다(F165)`, { timeout: 240000 }, async t => {
   const context = await open(t, engineName);

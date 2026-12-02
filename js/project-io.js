@@ -760,6 +760,10 @@ function openProject(state, file, { askReplace = true } = {}) {
           { title: "이 시험지 프로젝트를 열까요?", okText: "열기", cancelText: "취소", icon: "folder" },
         );
         if (!okExam) return;
+        // 12-02 F164: 문구대로 지금 그림을 복구 기록(「이어서 하기」)에 먼저 남긴다 — 남기지 못하면 열지 않는다(아래 catch가 알림).
+        // autosave.js가 이 파일을 불러오므로 고리를 피해 누를 때 불러온다.
+        const { createRecoveryCheckpoint } = await import("./autosave.js?v=1.7.0-four-session-integration");
+        await createRecoveryCheckpoint(state, { reason: "open-exam" });
         await portableProjectIO.openExam(new Uint8Array(reader.result));return;
       }
       const data = png ? figure.source : executable ? JSON.parse(json) : portable.drawing;
