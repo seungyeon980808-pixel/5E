@@ -32,6 +32,12 @@ const addRect = (page, id, pageName) => page.evaluate(async ([V, id, pageName]) 
   });
 }, [V, id, pageName]);
 const objectIds = page => page.evaluate(async V => { const { state } = await import('/js/state.js' + V); return state.get().objects.map(o => o.id); }, V);
+// waitForFunction에 async 함수를 주면 약속(참) 자체로 바로 통과하므로 직접 돈다(test-171-desktop-b3-browser.cjs와 같은 까닭).
+const objectsInclude = async (page, id) => {
+  const until = Date.now() + 30000;
+  while (Date.now() < until) { if ((await objectIds(page)).includes(id)) return; await page.waitForTimeout(200); }
+  throw new Error(`그림에 ${id}가 들어오지 않았습니다.`);
+};
 // 자동 저장(2.5초 뒤 한 번)이 그 물체를 담아 IndexedDB에 쓸 때까지 기다린다.
 const storedIds = (page, store = 'snapshots') => page.evaluate(store => new Promise(resolve => {
   const request = indexedDB.open('5e-preview-autosave', 1);
@@ -74,7 +80,7 @@ for (const engineName of engines) test(`${engineName}: 시작 창 「새 그림 
   assert.ok(rows.includes('오늘 작업'), `오늘 작업이 목록에 있다: ${rows}`);
   assert.ok(rows.includes('어제 작업'), `어제 작업도 목록에 남는다: ${rows}`);
   await page.locator('[data-ss-item]', { hasText: '어제 작업' }).click();
-  await page.waitForFunction(async V => { const { state } = await import('/js/state.js' + V); return state.get().objects.some(o => o.id === 'YESTERDAY'); }, V);
+  await objectsInclude(page, 'YESTERDAY');
   assert.deepEqual(await objectIds(page), ['YESTERDAY']);
 });
 
@@ -93,7 +99,7 @@ for (const engineName of engines) test(`${engineName}: 복구 창에서 「나�
   await restore.waitFor({ timeout: 60000 });
   await page.locator('.recovery-checkpoint-dialog [data-recovery-checkpoint]').first().check();
   await restore.click();
-  await page.waitForFunction(async V => { const { state } = await import('/js/state.js' + V); return state.get().objects.some(o => o.id === 'OLD'); }, V, { timeout: 30000 });
+  await objectsInclude(page, 'OLD');
   assert.deepEqual(await objectIds(page), ['OLD']);
 });
 
