@@ -4,6 +4,8 @@
 //   · 지우기(eraseRegion)   = 영역 부분만 비운다(조각 없음).
 //   · 선으로 가르기(splitAlongPath) = 열린 선(직선·자유곡선)을 따라 바탕·조각을 나눠, 나뉜 덩어리마다 조각이 된다.
 //   비운 자리는 바탕이면 흰색(시험지 종이, 지우개의 지운 자리와 같다), 조각이면 투명. 조각은 거의 흰 화소(245 이상)를 투명하게 해 그림만 옮겨진다.
+//   단, 바탕에 투명한 곳이 있으면(지우개 「지운 자리: 투명」 등) 비운 자리도 투명으로 둔다 — 투명이 흰색으로 메워지지 않게(12-02 F176).
+//   선으로 가르기는 조각으로 옮겨 간 그림 화소만 바탕에서 비운다(나머지 바탕은 그대로).
 //   라벨은 다른 층이라 여기서 건드리지 않는다. 저장·지우개 전에 조각을 바탕에 합친다(flattenPieces).
 import { growLabels, labelRegions } from './ai-image-cut-geometry.js?v=1.7.0-four-session-integration';
 
@@ -16,6 +18,13 @@ const isInk = (d, i) => d[i + 3] > INK_ALPHA && !(d[i] >= WHITE && d[i + 1] >= W
 const newId = () => `piece-${globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)}`;
 const live = pieces => (pieces || []).filter(piece => !piece.deleted);
 const boxOf = pts => { const xs = pts.map(p => p.x), ys = pts.map(p => p.y), x = Math.min(...xs), y = Math.min(...ys); return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }; };
+// 바탕 종이: 투명한 화소가 조금이라도(0.1% 넘게) 있으면 투명 바탕 그림으로 본다.
+function paperIsClear(ctx, w, h) {
+  const d = ctx.getImageData(0, 0, w, h).data, limit = Math.max(1, Math.floor(w * h * 0.001));
+  let clear = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] === 0 && ++clear >= limit) return true;
+  return false;
+}
 const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 // 영역(그림 화소 {x,y,w,h})을 그림 안의 정수 사각형으로.
@@ -55,7 +64,11 @@ const inkCount = (g, w, h) => { const d = g.getImageData(0, 0, w, h).data; let n
 async function clearRegion(img, pieces, polygon) {
   const W = img.naturalWidth, H = img.naturalHeight, area = boxOf(polygon);
   const base = canvasOf(W, H), bg = base.getContext('2d');
-  bg.drawImage(img, 0, 0); tracePolygon(bg, polygon); bg.fillStyle = '#fff'; bg.fill();
+  bg.drawImage(img, 0, 0);
+  const clear = paperIsClear(bg, W, H);
+  tracePolygon(bg, polygon);
+  if (clear) { bg.globalCompositeOperation = 'destination-out'; bg.fill(); bg.globalCompositeOperation = 'source-over'; }
+  else { bg.fillStyle = '#fff'; bg.fill(); }
   const next = [];
   for (const piece of live(pieces)) {
     if (!overlaps(piece, area)) { next.push(piece); continue; }
@@ -104,7 +117,8 @@ export async function eraseRegion(source, pieces, polygon) {
 }
 
 // 캔버스 하나를 선(path, 이 캔버스 좌표)으로 나눈다. 그림이 있는 덩어리가 둘 이상일 때만 [{x,y,w,h,data}](덩어리 테두리 상자) — 아니면 null.
-function splitCanvas(canvas, path, lineWidth) {
+// moved(선택)를 주면 조각으로 옮겨 간 화소 자리에 1을 적는다(바탕에서 그 화소만 비우려고).
+function splitCanvas(canvas, path, lineWidth, moved = null) {
   const w = canvas.width, h = canvas.height, n = w * h;
   const mask = canvasOf(w, h), mg = mask.getContext('2d');
   mg.strokeStyle = '#000'; mg.lineWidth = lineWidth; mg.lineCap = 'round'; mg.lineJoin = 'round';
@@ -125,6 +139,7 @@ function splitCanvas(canvas, path, lineWidth) {
   }
   const keep = []; for (let k = 1; k <= count; k++) if (ink[k] >= MIN_INK) keep.push(k);
   if (keep.length < 2) return null;
+  if (moved) { const kept = new Uint8Array(count + 1); for (const k of keep) kept[k] = 1; for (let i = 0; i < n; i++) if (kept[labels[i]] && isInk(src, i * 4)) moved[i] = 1; }
   return keep.map(k => {
     const bw = x1[k] - x0[k] + 1, bh = y1[k] - y0[k] + 1, out = canvasOf(bw, bh), og = out.getContext('2d'), data = og.createImageData(bw, bh), d = data.data;
     for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) {
@@ -142,12 +157,20 @@ export async function splitAlongPath(source, pieces, path, lineWidth = 2) {
   const img = await loadImage(source), W = img.naturalWidth, H = img.naturalHeight, area = boxOf(path);
   let base = source, split = 0;
   const next = [], created = [];
-  const baseCanvas = canvasOf(W, H); baseCanvas.getContext('2d').drawImage(img, 0, 0);
-  const parts = splitCanvas(baseCanvas, path, lineWidth);
+  const baseCanvas = canvasOf(W, H), bctx = baseCanvas.getContext('2d'); bctx.drawImage(img, 0, 0);
+  const moved = new Uint8Array(W * H);
+  const parts = splitCanvas(baseCanvas, path, lineWidth, moved);
   if (parts) {
     split++;
-    const white = canvasOf(W, H), wg = white.getContext('2d'); wg.fillStyle = '#fff'; wg.fillRect(0, 0, W, H);
-    base = white.toDataURL('image/png');
+    // 조각으로 옮겨 간 그림 화소만 비운다 — 흰 바탕이면 흰색, 투명 바탕이면 투명(원래 투명한 곳은 그대로 투명).
+    const clear = paperIsClear(bctx, W, H), data = bctx.getImageData(0, 0, W, H), d = data.data;
+    for (let i = 0; i < moved.length; i++) {
+      if (!moved[i]) continue;
+      const o = i * 4;
+      if (clear) d[o + 3] = 0; else { d[o] = 255; d[o + 1] = 255; d[o + 2] = 255; d[o + 3] = 255; }
+    }
+    bctx.putImageData(data, 0, 0);
+    base = baseCanvas.toDataURL('image/png');
     for (const part of parts) { const piece = { id: newId(), ...part }; next.push(piece); created.push(piece); }
   }
   for (const piece of live(pieces)) {

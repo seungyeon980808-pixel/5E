@@ -128,3 +128,35 @@ test('F032) 라벨을 고른 뒤 조각을 누르면 라벨 선택이 풀리고 
   assert.deepEqual(errors, []);
 });
 
+test('F176) 투명하게 지운 자리는 자르기 뒤에도 투명이다', { timeout: 120000 }, async t => {
+  const { page, errors } = await fixture(t, 1, evidence, { selectedPartial: true, unlabeled: true });
+  const r = await page.evaluate(async () => {
+    const src = [...document.querySelectorAll('script[type=module]')].map(s => s.src).find(Boolean) || location.href;
+    const q = new URL(document.querySelector('script[type=module][src*="main.js"]')?.src || src).search;
+    const m = await import(new URL(`js/ai-image-pieces-core.js${q}`, document.baseURI).href);
+    const make = (fn, w = 200, h = 100) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); return c.toDataURL('image/png'); };
+    const px = async (src, pts) => { const img = new Image(); img.src = src; await img.decode(); const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return pts.map(p => [...g.getImageData(p.x, p.y, 1, 1).data]); };
+    const line = g => { g.fillStyle = '#000'; g.fillRect(10, 48, 180, 4); };
+    const clear = make(line), white = make(g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 200, 100); line(g); });
+    const box = [{ x: 20, y: 30 }, { x: 60, y: 30 }, { x: 60, y: 70 }, { x: 20, y: 70 }];
+    const out = {};
+    out.clearHole = (await px((await m.cutOutRegion(clear, [], box)).base, [{ x: 40, y: 50 }, { x: 40, y: 35 }, { x: 5, y: 5 }]));
+    const s1 = await m.splitAlongPath(clear, [], [{ x: 100, y: -2 }, { x: 100, y: 102 }], 2);
+    out.clearSplit = { split: s1.split, base: await px(s1.base, [{ x: 5, y: 5 }, { x: 50, y: 50 }]) };
+    out.whiteHole = (await px((await m.cutOutRegion(white, [], box)).base, [{ x: 40, y: 50 }, { x: 5, y: 5 }]));
+    const s2 = await m.splitAlongPath(white, [], [{ x: 100, y: -2 }, { x: 100, y: 102 }], 2);
+    out.whiteSplit = { split: s2.split, base: await px(s2.base, [{ x: 5, y: 5 }, { x: 50, y: 50 }]) };
+    // 다시 합친 모습은 원래 그림과 같다(선 화소는 조각으로, 바탕은 투명 그대로)
+    out.clearFlat = await px(await m.flattenPieces(s1.base, s1.pieces), [{ x: 50, y: 50 }, { x: 5, y: 5 }]);
+    return out;
+  });
+  assert.equal(r.clearHole[0][3], 0, `투명 바탕: 잘라낸 자리(선이 있던 곳)는 투명 ${JSON.stringify(r.clearHole)}`);
+  assert.equal(r.clearHole[1][3], 0, '투명 바탕: 잘라낸 자리의 빈 곳도 투명(흰 네모가 생기지 않는다)');
+  assert.equal(r.clearHole[2][3], 0, '바깥 투명 그대로');
+  assert.equal(r.clearSplit.split, 1);
+  assert.deepEqual(r.clearSplit.base, [[0, 0, 0, 0], [0, 0, 0, 0]], `가르기 뒤에도 바탕은 투명 ${JSON.stringify(r.clearSplit)}`);
+  assert.deepEqual(r.whiteHole, [[255, 255, 255, 255], [255, 255, 255, 255]], '흰 바탕 그림은 예전처럼 흰색으로 비운다');
+  assert.deepEqual(r.whiteSplit.base, [[255, 255, 255, 255], [255, 255, 255, 255]], '흰 바탕 가르기도 흰색');
+  assert.equal(r.clearFlat[0][3], 255, '합치면 선은 그대로'); assert.equal(r.clearFlat[1][3], 0, '합쳐도 투명은 투명');
+  assert.deepEqual(errors, []);
+});
