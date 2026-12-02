@@ -61,7 +61,8 @@ const { chromium, webkit } = require('playwright');
     // 12-01 시안 23: 「추가」·「N개」 모음이 없어졌다 — 영역 막대의 「복사」로 그 영역 하나가 5E 클립보드에 들어간다(창은 열린 채 영역만 지움).
     await ui.locator('[data-unilib-crop] .crop-region.has-region .crop-region-bar:not([hidden]) [data-crop-action="copy"]').click();
     await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({ state: 'attached' });
-    await ui.locator('[data-unilib-status]').evaluate(el => new Promise(done => { const ok = () => el.textContent.includes('클립보드에 넣었습니다'); if (ok()) return done(); const o = new MutationObserver(() => { if (ok()) { o.disconnect(); done(); } }); o.observe(el, { childList: true, characterData: true, subtree: true }); }));
+    // 12-02 ⑤: 맥 클립보드 쓰기가 막힌 검사 브라우저에서는 「5E 클립보드에는 넣었습니다」
+    await ui.locator('[data-unilib-status]').evaluate(el => new Promise(done => { const ok = () => /클립보드에(는)? 넣었습니다/.test(el.textContent); if (ok()) return done(); const o = new MutationObserver(() => { if (ok()) { o.disconnect(); done(); } }); o.observe(el, { childList: true, characterData: true, subtree: true }); }));
     if (process.env.EVIDENCE_DIR) {
       fs.mkdirSync(process.env.EVIDENCE_DIR, { recursive: true });
       await page.screenshot({ path: path.join(process.env.EVIDENCE_DIR, 'actual-provider-scrolled-crop.png') });

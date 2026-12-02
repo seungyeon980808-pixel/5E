@@ -380,7 +380,8 @@ test('keyboard creates first crop then moves and resizes it with an announcement
  await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({state:'attached'});
  assert.equal(await box.boundingBox(),null);
  const status=await ui.locator('[data-unilib-status]').textContent();
- assert.match(status,/클립보드에 넣었습니다/,'Enter on a region copies it to the 5E clipboard');
+ // 12-02 ⑤: 「복사」가 맥 클립보드에도 쓰게 되어, 검사 브라우저(클립보드 권한 없음)에서는 「…5E 클립보드에는 넣었습니다」가 뜬다.
+ assert.match(status,/5E 클립보드에(는)? 넣었습니다|클립보드에 넣었습니다/,'Enter on a region copies it to the 5E clipboard');
  assert.equal(await ui.locator('[data-unilib-crop]').isVisible(),true,'the crop window stays open after copying');
  await stage.focus();await page.keyboard.press('Enter');
  const second=await box.boundingBox();assert.ok(second&&second.width>0&&second.height>0);

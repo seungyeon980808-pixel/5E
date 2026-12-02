@@ -144,7 +144,8 @@ async function runPdfRuntimeRetryCases({ origin, evidence, sourceRoot = path.res
           // 12-01 시안 23: 「모음」이 없어졌다 — 영역 아래 막대의 「복사」로 그 영역 하나를 원본 PDF에서 떠 5E 클립보드에 넣는다.
           await ui.locator('[data-unilib-crop] .crop-region.has-region .crop-region-bar:not([hidden]) [data-crop-action="copy"]').click();
           await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({ state: 'attached' });
-      await ui.locator('[data-unilib-status]').evaluate(el => new Promise(done => { const ok = () => el.textContent.includes('클립보드에 넣었습니다'); if (ok()) return done(); const o = new MutationObserver(() => { if (ok()) { o.disconnect(); done(); } }); o.observe(el, { childList: true, characterData: true, subtree: true }); }));
+      // 12-02 ⑤: 맥 클립보드 쓰기가 막힌 검사 브라우저에서는 「5E 클립보드에는 넣었습니다」
+      await ui.locator('[data-unilib-status]').evaluate(el => new Promise(done => { const ok = () => /클립보드에(는)? 넣었습니다/.test(el.textContent); if (ok()) return done(); const o = new MutationObserver(() => { if (ok()) { o.disconnect(); done(); } }); o.observe(el, { childList: true, characterData: true, subtree: true }); }));
           assert.deepEqual(errors, []);
           await page.screenshot({ path: path.join(evidence, `${name}-${scenario}-original-crop.png`) });
           results.push({ engine: name, scenario, originalWidth, moduleRequests, realPdfJsRender: true, crop: true, errors, passed: true });
