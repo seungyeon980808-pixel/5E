@@ -1,0 +1,7 @@
+/* 1.7.3 AI 결과 편집 화면 넘침·겹침 정리(시안 29-좁은화면). 맨 마지막에 읽혀 앞 규칙을 덮는다. */
+
+/* F115 「N개 선택」 윗줄 / 「전체 선택 · 삭제」 아랫줄 — 글자는 그대로, 단추는 글자 폭 아래로 줄지 않는다 */
+#ai-image-panel .ai-task-rail .ai-rail-selection-row,
+#ai-image-panel .ai-rail-heading > .ai-rail-selection-row { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-width: 0; }
+#ai-image-panel .ai-task-rail .ai-rail-selection-row .ai-rail-actions { display: flex; flex: none; grid-template-columns: none; width: auto; max-width: 100%; }
+#ai-image-panel .ai-task-rail .ai-rail-selection-row .ai-rail-actions > button { width: auto; min-width: max-content; flex: none; white-space: nowrap; }
