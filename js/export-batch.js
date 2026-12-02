@@ -173,7 +173,11 @@ export async function openBatchExport({ state, dpi, options, baseName }) {
   const off = [];
   const on = (el, ev, fn) => { el.addEventListener(ev, fn); off.push(() => el.removeEventListener(ev, fn)); };
 
+  // 12-03 F139: 내보내는 동안 Esc·바깥 누르기로 창을 닫으면 남은 페이지도 멈춘다(예전에는 창만 닫히고 끝까지 내보냈다).
+  // 하던 한 장은 마치고, 다 끝났다는 알림은 띄우지 않는다.
+  let exporting = false, stopped = false;
   function close() {
+    if (exporting) stopped = true;
     overlay.hidden = true;
     off.forEach((f) => f());
     off.length = 0;
@@ -213,8 +217,10 @@ export async function openBatchExport({ state, dpi, options, baseName }) {
     // 실제로 쓴 개수와 PNG를 못 만든 페이지(캔버스 한도 초과)를 따로 센다(F138).
     let saved = 0;
     const skipped = [];
+    exporting = true; stopped = false;
     try {
       for (let i = 0; i < targets.length; i++) {
+        if (stopped) break;
         const p = targets[i];
         const idx = pages.indexOf(p);
         confirmBtn.textContent = `${i + 1}/${targets.length}…`;
@@ -238,18 +244,23 @@ export async function openBatchExport({ state, dpi, options, baseName }) {
         }
         saved++;
       }
-      close();
-      const done = currentDir()
-        ? `${saved}개 페이지를 '${currentDir().name}' 폴더에 저장했습니다.`
-        : `${saved}개 페이지를 내보냈습니다.`;
-      showAlert(
-        skipped.length
-          ? `${done}\n그림이 너무 커서 PNG로 만들지 못한 페이지: ${skipped.join(", ")}\n해상도를 낮추거나 아트보드를 줄여 주세요.`
-          : done,
-        { title: "일괄 내보내기" },
-      );
+      exporting = false;
+      if (!stopped) {
+        close();
+        const done = currentDir()
+          ? `${saved}개 페이지를 '${currentDir().name}' 폴더에 저장했습니다.`
+          : `${saved}개 페이지를 내보냈습니다.`;
+        showAlert(
+          skipped.length
+            ? `${done}\n그림이 너무 커서 PNG로 만들지 못한 페이지: ${skipped.join(", ")}\n해상도를 낮추거나 아트보드를 줄여 주세요.`
+            : done,
+          { title: "일괄 내보내기" },
+        );
+      }
     } catch (_) {
-      showAlert("일괄 내보내기 중 오류가 발생했습니다.", { title: "일괄 내보내기" });
+      if (!stopped) showAlert("일괄 내보내기 중 오류가 발생했습니다.", { title: "일괄 내보내기" });
+    } finally {
+      exporting = false;
     }
     confirmBtn.textContent = origLabel;
     confirmBtn.disabled = false;

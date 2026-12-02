@@ -309,3 +309,38 @@ for (const engineName of engines) test(`${engineName}: 뺀 바깥 그림이 없�
   }, V);
   assert.ok(!shown);
 });
+
+// F139: 일괄 내보내기 중 Esc를 누르면 창만 닫히고 남은 페이지를 끝까지 내보냈다 — 다음 페이지 전에 멈춘다.
+test('chromium: 일괄 내보내기 중 Esc를 누르면 남은 페이지를 내보내지 않는다(F139)', { timeout: 240000 }, async t => {
+  const context = await open(t, 'chromium'), page = await context.newPage();
+  await h.navigate(page, `${origin}/?mode=pro&mobile=0&exam=0`); await h.ready(page);
+  const dirName = 'batch-esc';
+  await page.evaluate(async ([V, dirName]) => {
+    window.showSaveFilePicker = undefined;
+    const root = await navigator.storage.getDirectory();
+    try { await root.removeEntry(dirName, { recursive: true }); } catch { }
+    const dir = await root.getDirectoryHandle(dirName, { create: true });
+    const { idbSet } = await import('/js/idb-store.js' + V);
+    await idbSet('export-dir-handle', dir);
+    const { state } = await import('/js/state.js' + V);
+    const layers = [{ id: 1, name: '레이어 1', visible: true }];
+    const list = Array.from({ length: 6 }, (_, i) => ({ id: 'pg' + (i + 1), name: '페이지 ' + (i + 1), meta: { number: '', points: '' },
+      objects: [{ id: 'r' + i, type: 'rect', x: -10, y: -10, w: 20, h: 20, strokeWidth: 0.5, layerId: 1 }], guides: [], layers, artboard: { w: 210, h: 297 } }));
+    state.update(s => { s.pages = list; s.activePageId = 'pg1'; s.objects = list[0].objects; s.guides = []; s.layers = layers; s.artboard = list[0].artboard; });
+    const { openBatchExport } = await import('/js/export-batch.js' + V);
+    void openBatchExport({ state, dpi: 600, options: { includeReferenceImages: true }, baseName: '검사' });
+  }, [V, dirName]);
+  await page.waitForSelector('#batch-export-overlay:not([hidden])');
+  await page.waitForFunction(() => !document.querySelector('#batch-confirm').disabled);
+  const count = () => page.evaluate(async dirName => { const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(dirName); let n = 0; for await (const _ of dir.keys()) if (!_.endsWith('.crswap')) n++; return n; }, dirName);
+  await page.click('#batch-confirm');
+  await waitUntil(async () => (await count()) >= 1, '첫 페이지가 내보내지지 않았습니다.', 60000);
+  await page.keyboard.press('Escape');
+  const atEsc = await count();
+  await page.waitForTimeout(8000);
+  const after = await count();
+  assert.ok(after <= atEsc + 1, `Esc 뒤로는 하던 한 장까지만: Esc 때 ${atEsc}개 → ${after}개`);
+  assert.ok(after < 6, `남은 페이지를 끝까지 내보내지 않는다: ${after}개`);
+  assert.equal(await page.locator('#batch-export-overlay').isHidden(), true);
+  assert.equal(await page.locator('[role=dialog], [role=alertdialog]').filter({ hasText: /페이지를 내보냈습니다|폴더에 저장했습니다/ }).count(), 0, '다 끝났다는 알림이 뜨지 않는다');
+});
