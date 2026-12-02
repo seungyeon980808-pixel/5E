@@ -9,3 +9,13 @@
 /* F121 간단 편집기(가·A·f(x))가 그림 칸보다 넓으면 줄을 바꿔 칸 안에 들어오게 */
 #ai-image-panel .ai-preview-stage .lfi-simple { max-width: calc(100% - 8px); box-sizing: border-box; }
 #ai-image-panel .ai-preview-stage .lfi-simple .lfi-simple-bar { flex-wrap: wrap; }
+
+/* F122 내보내기 줄: 칸이 좁으면 2×2(저장 | 클립보드에 복사 / 캔버스에 삽입 | exam/hwp로 보내기). 톱니는 「저장」 칸 안, 구분선은 가운데 한 줄 */
+#ai-image-panel .ai-create-result-footer { container-type: inline-size; container-name: ai-export-footer; }
+@container ai-export-footer (max-width: 520px) {
+  #ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]):not([data-ai-workflow="graph"]):not([data-ai-workflow="graph-create"]) .ai-create-result-footer .ai-output-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 0; justify-content: normal; }
+  #ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]):not([data-ai-workflow="graph"]):not([data-ai-workflow="graph-create"]) .ai-create-result-footer .ai-output-actions > button { flex: none; width: 100%; }
+  #ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]):not([data-ai-workflow="graph"]):not([data-ai-workflow="graph-create"]) .ai-create-result-footer .ai-output-actions > button::before { display: none !important; }
+  #ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]):not([data-ai-workflow="graph"]):not([data-ai-workflow="graph-create"]) .ai-create-result-footer .ai-output-actions::before { content: ""; position: absolute; left: 50%; top: 7px; bottom: 7px; width: 1px; background: var(--border); }
+  #ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]):not([data-ai-workflow="graph"]):not([data-ai-workflow="graph-create"]) .ai-create-result-footer .ai-save-where.ai-save-where-gear { top: 14px; left: calc(25% + 22px); }
+}

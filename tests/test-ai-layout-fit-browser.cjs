@@ -118,6 +118,26 @@ for (const engine of ['chromium', 'webkit']) {
     await page.screenshot({ path: path.join(evidence, 'F119-after.png') });
   });
 
+  test(`${engine}: F122 내보내기 줄이 좁을 때 2×2 두 줄이고 톱니가 저장 칸 안에 있다`, { timeout: 180000 }, async t => {
+    for (const size of SIZES) {
+      const { page, evidence } = await open(t, engine, size, { manual: true });
+      const r = await page.evaluate(() => {
+        const q = s => document.querySelector(`#ai-image-panel ${s}`), b = e => e.getBoundingClientRect();
+        const save = q('[data-ai-save-selected]'), copy = q('[data-ai-copy-selected]'), ins = q('[data-ai-insert-selected]'), exam = q('[data-ai-exam-send]'), gear = q('.ai-save-where-gear');
+        const over = (a, c) => Math.min(a.right, c.right) - Math.max(a.left, c.left) > 1 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 1;
+        const btns = [save, copy, ins, exam].map(b);
+        const copyText = copy.querySelector('span');
+        return { rows: new Set(btns.map(x => Math.round(x.top))).size, gearInSave: b(gear).left >= b(save).left && b(gear).right <= b(save).right, gearOverlap: [copy, ins, exam].some(x => over(b(gear), b(x))),
+          copyClipped: copyText ? copyText.scrollWidth > copyText.clientWidth + 1 : false, examClipped: exam.scrollWidth > exam.clientWidth + 1, saveClipped: save.scrollWidth > save.clientWidth + 1, widthCols: new Set(btns.map(x => Math.round(x.left))).size };
+      });
+      await page.screenshot({ path: path.join(evidence, `F122-${size.width}.png`) });
+      assert.ok(!r.gearOverlap, `톱니가 다른 단추와 겹침 @${size.width} ${JSON.stringify(r)}`);
+      assert.ok(r.gearInSave, `톱니는 저장 칸 안 @${size.width} ${JSON.stringify(r)}`);
+      assert.ok(!r.copyClipped && !r.examClipped && !r.saveClipped, `단추 글자가 잘리지 않는다 @${size.width} ${JSON.stringify(r)}`);
+      assert.ok(r.rows <= 2 && (r.rows === 2 ? r.widthCols === 2 : true), `한 줄 또는 2×2 @${size.width} ${JSON.stringify(r)}`);
+    }
+  });
+
   test(`${engine}: F121 텍스트 도구로 가장자리를 눌러도 그림 칸이 밀리지 않고 간단 편집기 단추가 보인다`, { timeout: 180000 }, async t => {
     for (const size of [SIZES[0], SIZES[2]]) {
       const { page, evidence } = await open(t, engine, size, { manual: true });
