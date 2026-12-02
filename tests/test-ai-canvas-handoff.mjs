@@ -76,3 +76,14 @@ test('panning while a single image renders preserves the current image handoff',
  s.update(v=>v.viewBox={x:50,y:50,w:90,h:60});gate.resolve(data);
  assert.equal((await pending).status,'opened');assert.equal(calls.length,1);
 });
+// 12-03(밤샘 미확인 → 확인): 캔버스를 「이어서 하기」로 되살리면 고른 것이 없어, 넣어 두었던 AI 결과 그림만 있는 캔버스가
+// 「캔버스 조합」으로 새 작업이 되어 AI 판 단추가 「생성 결과 없음」으로 보였다. 캔버스가 한 AI 작업에서 넣은 것뿐이면 그 작업을 연다.
+test('with nothing selected, a canvas holding only one AI task\'s inserted result reopens that task', async () => {
+ const s=createStore({activePageId:'page',pages:[{id:'page'}],artboard:{w:90,h:60},layers:[{id:1,visible:true}],selectedIds:[],
+  objects:[{id:'img',type:'image',layerId:1,src:data,x:0,y:0,w:10,h:10,aiTaskId:'task-0',aiCandidateId:'c0'},{id:'lbl',type:'text',layerId:1,text:'A',x:1,y:1,aiTaskId:'task-0',aiCandidateId:'c0'}]});
+ const calls=[];
+ const result=await handSelectedCanvasImageToAi(s,{renderComposition:async()=>data,openPanel:async options=>calls.push(options)});
+ assert.equal(result.status,'linked');assert.equal(result.taskId,'task-0');assert.deepEqual(calls,[undefined]);
+ s.update(v=>v.objects.push({id:'mine',type:'rect',layerId:1,x:20,y:0,w:5,h:5}));
+ assert.equal((await handSelectedCanvasImageToAi(s,{renderComposition:async()=>data,openPanel:async options=>calls.push(options)})).status,'opened','다른 것이 섞이면 예전처럼 캔버스 조합');
+});
