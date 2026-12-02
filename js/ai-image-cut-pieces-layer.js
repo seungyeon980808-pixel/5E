@@ -28,6 +28,8 @@ export function createPiecesLayer({ panel, getTarget, eraser, eligible, movable,
     return layer;
   }
   function drop() { layer?.root.remove(); layer = null; }
+  // 조각을 고르면 라벨 층에 알린다 — 라벨 선택을 비워 한 번에 한 층만 골라져 있게(⌫가 엉뚱한 층을 지우지 않게, 12-02 F032).
+  const announce = () => panel.dispatchEvent(new CustomEvent('5e:ai-cut-piece-select'));
   function render() {
     const item = getTarget();
     const list = eligible(item) && !panel.hidden ? pieces(item) : [];
@@ -72,7 +74,7 @@ export function createPiecesLayer({ panel, getTarget, eraser, eligible, movable,
     const el = event.target.closest?.('img[data-ai-piece]'); if (!el || !layer.root.contains(el)) return;
     const item = getTarget(), piece = pieces(item).find(p => p.id === el.dataset.aiPiece); if (!piece) return;
     event.preventDefault(); event.stopImmediatePropagation();
-    selected = piece.id; paintOutline();
+    selected = piece.id; paintOutline(); announce();
     drag = { id: piece.id, el, start: pointOf(event, layer.img), dx: 0, dy: 0, pointerId: event.pointerId };
     try { layer.root.setPointerCapture(event.pointerId); } catch { }
   }, { capture: true, signal });
@@ -101,5 +103,5 @@ export function createPiecesLayer({ panel, getTarget, eraser, eligible, movable,
     event.preventDefault(); event.stopImmediatePropagation(); void remove(getTarget(), selected);
   }, { capture: true, signal });
   signal?.addEventListener('abort', drop, { once: true });
-  return { render, select(id) { selected = id; render(); }, selected: () => selected };
+  return { render, select(id) { selected = id; render(); if (id) announce(); }, selected: () => selected };
 }

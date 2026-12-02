@@ -749,6 +749,9 @@
       "path": "tests/test-crop-box-region-173.mjs"
     },
     {
+      "path": "tests/test-cut-edges-173.mjs"
+    },
+    {
       "path": "tests/test-erase-cutouts.mjs"
     },
     {
@@ -2884,6 +2887,22 @@
         "RENDER-PERF-SELECTION-BBOX",
         "RENDER-PERF-CANVAS-MUTATIONS",
         "RENDER-PERF-ZOOM-READOUT-LAYOUT"
+      ]
+    },
+    {
+      "path": "tests/test-cut-cleanup-browser.cjs",
+      "findingIds": [
+        "CUT-CLEANUP-NO-SEAM-STROKE",
+        "CUT-CLEANUP-DELAYED-ENDPOINT",
+        "CUT-CLEANUP-POLYLINE"
+      ]
+    },
+    {
+      "path": "tests/test-ai-cut-cleanup-browser.cjs",
+      "findingIds": [
+        "CUT-CLEANUP-POLYLINE",
+        "F032",
+        "F176"
       ]
     }
   ],

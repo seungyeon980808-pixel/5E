@@ -2999,7 +2999,7 @@ textarea.unified-text-input {
 
 /* 가르기/지연 가르기의 입력 모드는 키 충돌 없이 탭으로 선택한다. */
 #cut-mode-tabs {
-  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px;
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px;
   margin:8px 10px 10px; padding:4px; border:1px solid var(--border); border-radius:7px;
   background:var(--btn-tool-bg);
 }

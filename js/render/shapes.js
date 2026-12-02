@@ -530,6 +530,60 @@ function renderLine(obj) {
   return withLineLabel(g, obj);
 }
 
+/* ----- 자른 조각(닫힌 polyline + cutEdges): 자른 변에는 테두리를 긋지 않는다 -----
+ * 채우기는 <polygon> 하나(테두리 없음), 테두리는 자른 변을 뺀 열린 <path>로 따로 긋는다.
+ * 자른 변에는 채우기 색으로 아주 가는 선(화면 1px)을 덧그어, 조각을 다시 맞대 놓았을 때
+ * 맞닿은 자리에 흰 틈(앤티에일리어싱 이음매)이 보이지 않게 한다. (12-02 사용자 지적: 자른 자리 경계선) */
+function closedCutEdges(obj, n) {
+  if (!Array.isArray(obj.cutEdges) || !obj.cutEdges.length || n < 3) return null;
+  const set = new Set(obj.cutEdges.filter((i) => Number.isInteger(i) && i >= 0 && i < n));
+  return set.size ? set : null;
+}
+function renderCutPiece(obj, pts, cutEdges, color, sw) {
+  const n = pts.length;
+  const g = document.createElementNS(SVG_NS, "g");
+  if (obj.id) g.dataset.id = obj.id;
+  const fill = resolveFill(obj);
+  const poly = document.createElementNS(SVG_NS, "polygon");
+  poly.setAttribute("points", pts.map((p) => `${p.x},${p.y}`).join(" "));
+  poly.setAttribute("fill", fill);
+  poly.setAttribute("stroke", "none");
+  g.appendChild(poly);
+  if (fill !== "transparent" && fill !== "none") {
+    const seam = document.createElementNS(SVG_NS, "path");
+    seam.setAttribute("d", [...cutEdges].map((i) => `M${pts[i].x} ${pts[i].y}L${pts[(i + 1) % n].x} ${pts[(i + 1) % n].y}`).join(""));
+    seam.setAttribute("fill", "none");
+    seam.setAttribute("stroke", fill);
+    seam.setAttribute("stroke-width", "1");
+    seam.setAttribute("vector-effect", "non-scaling-stroke");
+    seam.dataset.cutSeam = "";
+    g.appendChild(seam);
+  }
+  // 테두리: 자른 변이 아닌 변들을 이어진 토막마다 하나의 열린 하위 경로로(꺾이는 곳 이음이 원래 모양과 같게).
+  let start = 0;
+  while (start < n && !cutEdges.has((start - 1 + n) % n)) start++;   // 자른 변 바로 다음 변에서 시작
+  if (start >= n) start = 0;
+  let d = "", open = false;
+  for (let k = 0; k < n; k++) {
+    const i = (start + k) % n;
+    if (cutEdges.has(i)) { open = false; continue; }
+    const a = pts[i], b = pts[(i + 1) % n];
+    if (!open) { d += `M${a.x} ${a.y}`; open = true; }
+    d += `L${b.x} ${b.y}`;
+  }
+  if (d) {
+    const border = document.createElementNS(SVG_NS, "path");
+    border.setAttribute("d", d);
+    border.setAttribute("fill", "none");
+    border.setAttribute("stroke", color);
+    border.setAttribute("stroke-width", sw);
+    applyDash(border, obj);
+    border.dataset.cutBorder = "";
+    g.appendChild(border);
+  }
+  return g;
+}
+
 /* ----- polyline: many connected points, black stroke, no fill (click-to-click) ----- */
 // Arrowheads use the SAME single arrowHead field + makeArrowHead() as renderLine
 // (one setting for the whole line, no per-segment array):
@@ -581,6 +635,8 @@ function renderPolyline(obj) {
       if (obj.id) path.dataset.id = obj.id;
       return path;
     }
+    const cutEdges = closedCutEdges(obj, n);
+    if (cutEdges) return renderCutPiece(obj, pts, cutEdges, color, sw);
     const poly = document.createElementNS(SVG_NS, "polygon");
     poly.setAttribute("points", pts.map((p) => `${p.x},${p.y}`).join(" "));
     poly.setAttribute("fill", resolveFill(obj));
