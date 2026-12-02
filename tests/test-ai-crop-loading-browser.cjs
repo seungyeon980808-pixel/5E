@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || '/Users/parkseungyeon/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '..');
 const { installCropFixture, pointerOnImage, captureCropEvidence, releaseCropFixture, libraryMagnifier } = require('./helpers/crop-loading-fixture.cjs');
 const verifyToolLenses = require('./helpers/crop-tool-lenses.cjs');

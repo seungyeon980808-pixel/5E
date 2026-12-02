@@ -5,7 +5,7 @@ const path = require('node:path');
 const test = require('node:test');
 
 const playwrightPath = process.env.PLAYWRIGHT_MODULE
-  || '/Users/parkseungyeon/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright';
+  || 'playwright';
 const { chromium } = require(playwrightPath);
 const root = path.resolve(__dirname, '..');
 const evidenceDir = process.env.TASK7_RELEASE_EVIDENCE || process.env.EVIDENCE_DIR || path.join(root, '.omo/evidence/ai-workbench-polish-0928/task7/release');

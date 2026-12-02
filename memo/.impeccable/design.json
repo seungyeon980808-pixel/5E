@@ -55,7 +55,7 @@
         "memo/app.js",
         "memo/cloud.js"
       ],
-      "incumbent": "/Users/parkseungyeon/.codex/visualizations/2026/10/08/01a11b20-6c56-7672-84d5-d451f196441a/memo-concept",
+      "incumbent": "~/.codex/visualizations/2026/10/08/01a11b20-6c56-7672-84d5-d451f196441a/memo-concept",
       "seed": "661c54bf",
       "scope": "Bounded extension; preserve incumbent canon. Paths are relative to worktree root except incumbent."
     },

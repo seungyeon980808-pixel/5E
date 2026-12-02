@@ -2,13 +2,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-let chromium;
-try { ({ chromium } = require('playwright')); }
-catch { ({ chromium } = require('/Users/parkseungyeon/Documents/Codex/2026-09-06/x20/5E/.omo/worktrees/5e-170-development/node_modules/playwright')); }
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const worktree = path.resolve(__dirname, '..');
 const evidence = process.env.TEXTBOOK_EVIDENCE_DIR || path.join(worktree, '.omo/evidence/textbook-label-live');
-const candidatesPath = process.env.TEXTBOOK_CANDIDATES || '/Users/parkseungyeon/.codex/visualizations/2026/09/30/01a0f1d3-b288-75f0-9f2c-c279cdcf15ed/textbook-label-candidates-20261001/candidates.json';
+const candidatesPath = process.env.TEXTBOOK_CANDIDATES || path.join(require('node:os').homedir(), '.codex/visualizations/2026/09/30/01a0f1d3-b288-75f0-9f2c-c279cdcf15ed/textbook-label-candidates-20261001/candidates.json');
 const previewUrl = process.env.PREVIEW_URL || process.env.RELEASE_URL || 'http://127.0.0.1:8830/';
 const moduleBase = process.env.APP_MODULE_BASE || '/js/';
 const moduleQuery = process.env.APP_MODULE_QUERY ?? '?v=1.7.0-four-session-integration';

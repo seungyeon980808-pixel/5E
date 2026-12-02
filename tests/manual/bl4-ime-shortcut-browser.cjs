@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const playwright = require(process.env.PLAYWRIGHT_MODULE
-  || '/Users/parkseungyeon/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+  || 'playwright');
 
 const root = path.resolve(__dirname, '..', '..');
 const version = '?v=1.7.0-four-session-integration';

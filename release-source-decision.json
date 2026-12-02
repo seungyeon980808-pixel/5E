@@ -5,16 +5,16 @@
     "auditedHead": "9f22fb5dfbb0036979e14de8f557a53f0a58545e",
     "preservedBaselineCommit": "f731414c",
     "branch": "codex/release-160-remediation",
-    "worktree": "/Users/parkseungyeon/Documents/Codex/2026-09-06/x20/5E/.omo/worktrees/5e-160-release-source"
+    "worktree": ".omo/worktrees/5e-160-release-source"
   },
   "preservation": {
-    "inventory": "/Users/parkseungyeon/Documents/Codex/2026-09-06/x20/5E/.omo/preservation/20260926-160/inventory.json",
-    "archive": "/Users/parkseungyeon/Documents/Codex/2026-09-06/x20/5E/.omo/preservation/20260926-160/archives/worktree-38.tar.zst",
+    "inventory": ".omo/preservation/20260926-160/inventory.json",
+    "archive": ".omo/preservation/20260926-160/archives/worktree-38.tar.zst",
     "archiveSha256": "e1fcef43d40ec8bf2a83d9f2215af2237d1d5838584d3eca779597e41b074ee3",
     "statusSha256": "6635d6722f59e5f3fe3a6abb4635cfd374ae7b017c0f5a5b4109cc024a4ae17c"
   },
   "auditManifest": {
-    "path": "/Users/parkseungyeon/Documents/Codex/2026-09-06/x20/5E/docs/audits/1.6.0-2026-09-26/evidence/source-manifest.json",
+    "path": "docs/audits/1.6.0-2026-09-26/evidence/source-manifest.json",
     "sha256": "4316c969198893acade40b35bff07bff705734dfefe61075f9f34a28c90ca215",
     "expected": 457,
     "matchedBeforeBaselineCommit": 457,
