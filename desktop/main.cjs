@@ -819,6 +819,8 @@ async function autoFinalizeImageTurn(renderThreadId, completedTurnId, acceptedIn
 const codexBinary = createCodexResolver({
   settingsFile: () => path.join(app.getPath("userData"), "codex-path.json"),
   log: entry => appendAiTurnLog(entry),
+  // F213: 작업 폴더와 두 번 눌러 연 .5e의 폴더에 놓인 codex는 받지 않는다(받은 자료에 끼워 넣은 codex.cmd — codex-binary.cjs).
+  untrustedDirs: () => [process.cwd(), ...require("./project-open-file.cjs").projectPathsFromArgv(process.argv).map(file => path.dirname(file))],
 });
 function codexInvocation(args) { return codexBinary.invocation(args); }
 // 11-22: Codex가 없으면 묻지 않고 공식 설치 명령으로 설치한다(로그인·AI 기능을 누를 때). 끝나면 다시 찾아 결과를 돌려준다.

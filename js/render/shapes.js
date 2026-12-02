@@ -22,6 +22,7 @@ import { resolveFill } from "./fill.js?v=1.7.0-four-session-integration";
 import { getSvgAsset } from "../svg-assets.js?v=1.7.0-four-session-integration";
 import { normalizeSrcRect } from "../cut-geometry.js?v=1.7.0-four-session-integration";
 import { DEFAULT_TEXT_SIZE_MM } from "../state.js?v=1.7.0-four-session-integration";
+import { loadableImageSrc } from "../image-src-policy.js?v=1.7.0-four-session-integration";
 
 // 직선/폴리라인 끝 화살표(요구): 원래 makeArrowHead 기본값(4.5/1.8/0.3)보다 더 크고, 아래쪽
 // (홈) 각도가 더 넓게. 위쪽(끝) 각도는 lenMul:widthMul 비율(0.4)을 그대로 유지해 그대로 둔다.
@@ -815,7 +816,8 @@ function makeSrcRectViewport(obj, sr, href, preserveAspectRatio) {
 // 편집 화면을 그리는 동안에만 scene.js가 넣어 주는 그림 주소 바꾸기(data URL → 재사용 blob URL). 내보내기는 null이라 obj.src 그대로.
 let imageHrefResolver = null;
 export function setImageHrefResolver(resolve) { imageHrefResolver = resolve; }
-const imageHref = (src) => imageHrefResolver ? imageHrefResolver(src) : src;
+// 바깥 주소(http·file 등)는 어느 길로 문서에 들어왔든 여기서 빈 주소가 된다 — 그리기만 해도 요청이 나가므로(image-src-policy.js).
+const imageHref = (src) => { const safe = loadableImageSrc(src); return imageHrefResolver ? imageHrefResolver(safe) : safe; };
 
 /* ----- image: embedded raster via SVG <image> (href = base64 data URL) ----- */
 function renderImage(obj) {
@@ -985,7 +987,7 @@ function cutoutContent(image, obj) {
 /* ----- svgAsset: one selectable, image-like built-in SVG asset ----- */
 function renderSvgAsset(obj) {
   const asset = getSvgAsset(obj.assetId);
-  const href = obj.src || asset?.dataUri || "";
+  const href = loadableImageSrc(obj.src) || asset?.dataUri || "";
   const g = document.createElementNS(SVG_NS, "g");
   if (obj.id) g.dataset.id = obj.id;
 

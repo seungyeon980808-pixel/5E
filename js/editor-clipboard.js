@@ -3,6 +3,7 @@ import { blocksCanvasShortcut } from "./platform.js?v=1.7.0-four-session-integra
 import { showAlert } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
 import { ownObjectsForPaste } from "./clip-copy.js?v=1.7.0-four-session-integration";
 import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
+import { blankOutsideImageSources } from "./image-src-policy.js?v=1.7.0-four-session-integration";
 
 const MIME = "application/x-5e-objects+json";
 const FORMAT = "5e-clipboard";
@@ -21,6 +22,8 @@ export function cloneClipboardObjects(objects) {
   const groups = new Map();
   return objects.map((source) => {
     const obj = JSON.parse(JSON.stringify(source));
+    // 붙여 넣은 글자·가져온 「내 오브젝트」로 들어온 바깥 그림 주소는 비운다(객체는 남는다).
+    blankOutsideImageSources([obj]);
     obj.id = ids.get(source.id);
     if (source.groupId) {
       if (!groups.has(source.groupId)) groups.set(source.groupId, `grp_${stamp}_${groups.size}`);

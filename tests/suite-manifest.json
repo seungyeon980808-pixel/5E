@@ -631,6 +631,13 @@
       ]
     },
     {
+      "path": "tests/test-image-src-policy.mjs",
+      "findingIds": [
+        "F198",
+        "F205"
+      ]
+    },
+    {
       "path": "tests/test-stable-library-speed.mjs"
     },
     {
@@ -1652,6 +1659,13 @@
       "path": "tests/test-project-file-size-browser.cjs",
       "findingIds": [
         "A1"
+      ]
+    },
+    {
+      "path": "tests/test-outside-image-src-browser.cjs",
+      "findingIds": [
+        "F198",
+        "F205"
       ]
     },
     {

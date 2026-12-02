@@ -7,7 +7,9 @@
 //   3. 알려진 폴더(Homebrew·/usr/local·~/.local/bin·mise·asdf·volta·npm-global·bun·nvm, 윈도우 npm·scoop 등)
 //   4. 지난번에 찾은 경로(설정 파일 lastFound)
 //   5. 로그인 셸 `$SHELL -ilc 'command -v codex'`(3초 제한, 마지막 줄이 절대 경로이고 실행 가능할 때만) — 맥·리눅스
-//      윈도우는 레지스트리의 지금 PATH(사용자·시스템) → `where codex`(.exe는 바로, .cmd·.bat은 cmd를 거쳐)
+//      윈도우는 레지스트리의 지금 PATH(사용자·시스템) → `where $PATH:codex`(.exe는 바로, .cmd·.bat은 cmd를 거쳐)
+// F213: 작업 폴더와 두 번 눌러 연 .5e의 폴더(untrustedDirs)에 놓인 codex는 받지 않는다. 윈도우에서 .5e를 두 번 눌러 열면
+// 작업 폴더가 그 파일의 폴더가 되는데, 그냥 `where codex`는 작업 폴더부터 찾아 받은 자료에 끼워 넣은 codex.cmd를 집었다.
 // 찾은 경로는 메모리에 기억하고 설정 파일에 lastFound로 남긴다. ENOENT가 나면 invalidate() 뒤 한 번 다시 찾는다.
 // 자식에게는 codex 폴더·알려진 폴더를 앞에 붙인 넓힌 PATH를 넘긴다(mise 심이 mise를, npm 판 codex가 node를 찾도록).
 const fs = require("node:fs");
@@ -121,6 +123,8 @@ function createCodexResolver({
   // 검사에서 이 맥의 실제 /opt/homebrew 등을 보지 않게 바꿀 수 있다.
   systemDirs = SYSTEM_DIRS,
   caskRoots = CASK_ROOTS,
+  // 여기에 놓인 codex는 where·지난번 기록으로 받지 않는다(F213). main.cjs가 두 번 눌러 연 파일의 폴더를 더한다.
+  untrustedDirs = () => [process.cwd()],
 } = {}) {
   const dirsOf = () => knownDirs({ platform, env, homedir, fsImpl, systemDirs, caskRoots });
   const pathApi = platform === "win32" ? path.win32 : path.posix;
@@ -142,6 +146,18 @@ function createCodexResolver({
   };
   const usable = file => typeof file === "string" && pathApi.isAbsolute(file) && isExecutableFile(fsImpl, file, platform);
   const found = (file, via) => ({ path: file, via, kind: kindOf(file, platform) });
+  // 폴더 비교용 꼴: 끝의 구분자를 떼고, 윈도우는 대소문자를 가리지 않는다.
+  const dirKey = dir => {
+    const normal = pathApi.normalize(String(dir));
+    const bare = normal.length > pathApi.parse(normal).root.length ? normal.replace(/[\\/]+$/, "") : normal;
+    return platform === "win32" ? bare.toLowerCase() : bare;
+  };
+  const inUntrustedDir = file => {
+    let dirs = [];
+    try { dirs = untrustedDirs() || []; } catch {}
+    const own = dirKey(pathApi.dirname(file));
+    return dirs.some(dir => typeof dir === "string" && pathApi.isAbsolute(dir) && dirKey(dir) === own);
+  };
 
   function searchDirs(dirs, via) {
     for (const raw of dirs) {
@@ -204,9 +220,11 @@ function createCodexResolver({
   }
 
   async function fromWhere() {
-    const where = env.SystemRoot ? pathApi.join(env.SystemRoot, "System32", "where.exe") : "where";
-    const { stdout } = await runQuiet(where, ["codex"], { timeout: shellTimeoutMs, windowsHide: true, env });
-    const lines = stdout.split(/\r?\n/).map(line => line.trim()).filter(line => line && pathApi.isAbsolute(line) && usable(line));
+    const system32 = env.SystemRoot ? pathApi.join(env.SystemRoot, "System32") : null;
+    const where = system32 ? pathApi.join(system32, "where.exe") : "where";
+    // `$PATH:codex` = PATH만 찾는다(그냥 `codex`는 작업 폴더부터). PATH의 상대 항목(.)도 연 파일의 폴더로 풀리지 않게 시스템 폴더에서 돌린다.
+    const { stdout } = await runQuiet(where, ["$PATH:codex"], { timeout: shellTimeoutMs, windowsHide: true, env, ...(system32 ? { cwd: system32 } : {}) });
+    const lines = stdout.split(/\r?\n/).map(line => line.trim()).filter(line => line && pathApi.isAbsolute(line) && usable(line) && !inUntrustedDir(line));
     const pick = lines.find(line => /\.exe$/i.test(line)) || lines.find(line => /\.(cmd|bat)$/i.test(line));
     return pick ? found(pick, "where") : null;
   }
@@ -226,7 +244,7 @@ function createCodexResolver({
     const known = searchDirs(dirsOf(), "known-dir");
     if (known) return known;
     // 4. 지난번에 찾은 경로
-    if (usable(settings.lastFound)) return found(settings.lastFound, "last-found");
+    if (usable(settings.lastFound) && !inUntrustedDir(settings.lastFound)) return found(settings.lastFound, "last-found");
     // 5. 로그인 셸 / where
     if (platform === "win32") return (await fromRegistryPath()) || fromWhere();
     return fromLoginShell();
