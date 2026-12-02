@@ -13,6 +13,7 @@ import { createEditTools } from './ai-edit-tools.js?v=1.7.0-four-session-integra
 import { FS_DIR_SUPPORTED, loadSavedDir, currentDirName, pickDir, clearDir, writeToDir } from './export-dir.js?v=1.7.0-four-session-integration';
 import { createCropPieces } from './ai-image-crop-pieces.js?v=1.7.0-four-session-integration';
 import { installCutMarksSaveGuard } from './ai-cut-marks-save-guard.js?v=1.7.0-four-session-integration';
+import { installTextCopy } from './ai-text-copy.js?v=1.7.0-four-session-integration';
 import { createInlineLabelEditor } from './ai-inline-label-editor.js?v=1.7.0-four-session-integration';
 import { visibleImagePng } from './ai-visible-image-output.js?v=1.7.0-four-session-integration';
 import { markResultReady, pendingResult, acknowledgeResult, syncResultEntry, isQuietLabelReadResult, isQuietSkippedReviewResult } from './ai-result-attention.js?v=1.7.0-four-session-integration';
@@ -9383,6 +9384,7 @@ ${chatText}` : ''}`;
   // 공용 클립보드 모듈은 단추에 손이 갈 때 미리 불러 둔다 — Safari는 누르는 순간 안에 복사를 시작해야 한다.
   copySelected.addEventListener('pointerenter', () => void loadAiClipCopy(), { signal:lifecycle.signal });
   copySelected.addEventListener('focus', () => void loadAiClipCopy(), { signal:lifecycle.signal });
+  installTextCopy({ panel, button:copySelected, labels:() => inlineLabelEditor?.selectedLabels?.() || [], restoreLabel:() => setCopyLabel(copySelected), status:setStatus, signal:lifecycle.signal });// 글자만 고르면 「글자 복사」
   const moreOutputs = document.createElement('details'); moreOutputs.className = 'ai-output-more';
   moreOutputs.innerHTML = '<summary>결과 다듬기</summary>';// 11-14(시안 review-1114 2-5): 출력이 아니라 결과를 다듬는 도구들
   moreOutputs.append(editableGroups,separatedRecovery,outputDetails,selectedOutputNote);

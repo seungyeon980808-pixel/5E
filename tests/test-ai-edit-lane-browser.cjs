@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { fixture } = require('./fixtures/ai-image-label-workflow.cjs');
+const { fixture, verifiedPlan } = require('./fixtures/ai-image-label-workflow.cjs');
 
 const P = '#ai-image-panel';
 const evidence = path.resolve(process.env.EVIDENCE_DIR || '_work/feedback/parts/ai-edit-lane');
@@ -118,3 +118,57 @@ for (const [choice, label] of [['cut', '자르고 저장'], ['discard', '버리�
     assert.deepEqual(errors, []);
   });
 }
+
+//  우선순위 8번 B) 글자 라벨만 고르면 복사 단추가 「글자 복사」 — 글자로 복사, 클립보드 띠에는 안 넣음. 지시선이 섞이면 그대로 「클립보드에 복사」.
+const seedPlan = plan => async page => {
+  await page.addInitScript(plan => {
+    window.__seedReady = window.__seedReady.then(() => new Promise((resolve, reject) => {
+      const r = indexedDB.open('5e.preview:5e-ai-image-tasks', 1);
+      r.onsuccess = () => {
+        const db = r.result, tx = db.transaction('tasks', 'readwrite'), store = tx.objectStore('tasks'), read = store.get('workspace');
+        read.onsuccess = () => { const record = read.result, item = record.tabs[0].generated[0]; item.data = window.__task2.modified; item.labelPlan = plan; record.tabs[0].labelPreviewIncluded = { [item.id]: true }; store.put(record); };
+        tx.oncomplete = () => { db.close(); resolve(); }; tx.onerror = () => reject(tx.error);
+      };
+      r.onerror = () => reject(r.error);
+    }));
+  }, plan);
+};
+function textPlan() {
+  const plan = { ...structuredClone(verifiedPlan), frozen: true, status: 'review' };
+  const leader = plan.labels[0];
+  leader.anchor = { ...leader.leaderRoutes[0].target };
+  const text = structuredClone(leader);
+  Object.assign(text, { id: 'text-label', text: 'F = ma', mode: 'text', leaderPresence: 'absent', position: { x: 120 / 512, y: 120 / 384 },
+    anchor: { x: 120 / 512, y: 120 / 384 }, typography: { role: 'text', bounds: { x: 100 / 512, y: 110 / 384, w: 50 / 512, h: 17 / 384 } } });
+  delete text.leaderRoutes;
+  plan.labels.push(text);
+  return plan;
+}
+test('8번) 글자 라벨만 고르면 「글자 복사」 — 글자로, 띠에는 안 넣음', { timeout: 150000 }, async t => {
+  const { page, errors } = await fixture(t, 1, evidence, { selectedPartial: true, beforeNavigate: seedPlan(textPlan()),
+    browserContextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } });
+  const panel = page.locator(P);
+  await panel.locator('[data-result-mode="manual"]').click();
+  await page.waitForFunction(P => document.querySelectorAll(P + ' .ai-label-edit-overlay [data-ai-label-id]').length >= 2, P);
+  await page.waitForTimeout(600);
+  const copy = panel.locator('[data-ai-copy-selected]');
+  assert.equal((await copy.textContent()).trim(), '클립보드에 복사', '아무것도 안 고르면 원래 이름');
+  await page.locator(`${P} .ai-label-edit-overlay [data-ai-label-id="text-label"] .ai-label-edit-hit`).click();
+  await until(page, async () => (await copy.textContent()).trim(), '글자 복사', '글자 라벨만 고르면 「글자 복사」');
+  await page.screenshot({ path: path.join(evidence, 'text-copy-button.png') });
+  const before = await page.evaluate(async () => (await (await import(new URL('js/drawer.js', document.baseURI).href)).clipList()).length).catch(() => null);
+  await copy.click();
+  await page.waitForTimeout(800);
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'F = ma', '글자로 복사');
+  const after = await page.evaluate(async () => (await (await import(new URL('js/drawer.js', document.baseURI).href)).clipList()).length).catch(() => null);
+  assert.notEqual(before, null); assert.equal(after, before, '클립보드 띠에는 넣지 않는다');
+  // ⌘C도 같다
+  await page.evaluate(() => navigator.clipboard.writeText('-'));
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'F = ma', '⌘C도 글자로 복사');
+  // 지시선 라벨(도형)도 함께 고르면 원래대로
+  await page.keyboard.press('ControlOrMeta+a');
+  await until(page, async () => (await copy.textContent()).trim(), '클립보드에 복사', '지시선이 섞이면 「클립보드에 복사」(그림으로 띠에)');
+  assert.deepEqual(errors, []);
+});

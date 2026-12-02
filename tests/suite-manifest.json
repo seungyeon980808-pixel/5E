@@ -2942,7 +2942,8 @@
       "path": "tests/test-ai-edit-lane-browser.cjs",
       "findingIds": [
         "F037",
-        "F035"
+        "F035",
+        "AI-TEXT-COPY"
       ]
     },
     {
