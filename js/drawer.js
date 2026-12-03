@@ -7,6 +7,8 @@ import { jsonClone } from './json-clone.js?v=1.7.0-four-session-integration';
 
 export const DRAWER_MIME = 'application/x-5e-drawer';
 export const CLIP_MIME = DRAWER_MIME;
+// 12-03: 띠에서 고른 묶음을 끌 때 함께 싣는 id 목록(JSON 배열, 끈 카드가 맨 앞). 없으면 CLIP_MIME 한 장.
+export const CLIP_IDS_MIME = 'application/x-5e-drawer-ids';
 const DB = 'fivee-drawer', STORE = 'items', LIMIT = 50;
 // 1.7.3(사용자 12-01): 개수(50)만 보면 큰 그림이 쌓여 수백 MB가 됐다 — 고정하지 않은 것의 합이 200MB를 넘으면 오래된 것부터 뺀다(가장 새 것은 남김).
 const BYTE_LIMIT = 200 * 1024 * 1024;
@@ -217,7 +219,7 @@ export function clipAiReference(it) {
   const origin = clipOrigin(it?.origin);
   return { dataUrl: it?.src, name: it?.name || '클립보드 그림', sourceKind: origin?.sourceKind || 'clipboard', ...(origin?.source ? { source: origin.source } : {}) };
 }
-export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img', source = '5E', objects = null, text = null, moving = false, ref = null, mm = null, onOS = false, origin = null } = {}) {
+export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img', source = '5E', objects = null, text = null, moving = false, ref = null, mm = null, canvasMm = false, onOS = false, origin = null } = {}) {
   src = await srcToDataUrl(src);
   // 크기를 알고 이미 작으면 그림을 다시 읽지 않는다(⌘C 직후 바로 들어가게).
   const thumb = w > 0 && h > 0 && !thumbSize(w, h) ? '' : await makeThumb(src);
@@ -229,6 +231,8 @@ export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img'
   if (typeof ref === 'string' && ref) item.ref = ref.slice(0, 40);
   // 물리 크기(mm) — 띠에서 맥 클립보드로 다시 복사할 때 같은 크기로(1.7.3).
   if (mm && mm.w > 0 && mm.h > 0) item.mm = { w: +mm.w, h: +mm.h };
+  // 12-03(사용자): 캔버스에서 나온 그림(⌥C 상자 복사·⌘C·내보내기 복사)은 캔버스로 돌아올 때 이 mm 그대로 넣는다 — clipCanvasMm.
+  if (item.mm && canvasMm) item.canvasMm = true;
   origin = clipOrigin(origin); if (origin) item.origin = origin;
   // 같은 그림이 이미 있으면 새 카드를 하나 더 만들지 않는다 — 옛 카드를 빼고 새 것을 맨 앞에(고정·맥 클립보드 표시는 이어받음).
   // 옮기는 중(⌘X) 항목은 견주지 않는다.
@@ -269,6 +273,8 @@ export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img'
     metas.set(item.id, mine); }
   changed([...gone, item.id, ...extra, ...settle]); return item;
 }
+// 캔버스에 다시 넣을 실제 크기(mm). 캔버스에서 나온 항목만 — 밖에서 온 그림·옛 항목(표시 없음)은 null(예전처럼 화소로 맞춘다).
+export function clipCanvasMm(it) { const m = it?.canvasMm ? it.mm : null; return m && m.w > 0 && m.h > 0 ? { w: +m.w, h: +m.h } : null; }
 export async function clipRemove(id) { await tx('readwrite', s => s.delete(id)); light?.delete(id); changed([id]); }
 export async function clipRemoveMany(ids) { await tx('readwrite', s => ids.forEach(id => s.delete(id))); ids.forEach(id => light?.delete(id)); changed(ids); }
 export async function clipPin(id, on) { const it = await clipGet(id); if (!it) return; const next = { ...it, pinned: on == null ? !it.pinned : !!on }; await tx('readwrite', s => s.put(next)); light?.set(id, lightOf(next)); changed([id]); }
@@ -279,6 +285,8 @@ export async function clipConsumeRef(ref) { if (!ref) return; const it = [...(aw
 export function onClipChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 export const isClipDrag = dt => !!dt && [...(dt.types || [])].includes(CLIP_MIME);
 export async function clipFromDrop(dt) { const id = dt?.getData(CLIP_MIME); return id ? clipGet(id) : null; }
+export function clipIdsFromDrop(dt) { let ids = []; try { ids = JSON.parse(dt?.getData(CLIP_IDS_MIME) || '[]'); } catch { } if (!Array.isArray(ids) || !ids.length) { const id = dt?.getData(CLIP_MIME); ids = id ? [id] : []; } return ids.filter(x => typeof x === 'string'); }
+export async function clipListFromDrop(dt) { return (await Promise.all(clipIdsFromDrop(dt).map(id => clipGet(id)))).filter(Boolean); }
 
 // 옛 서랍 이름(받는 곳 코드가 그대로 쓴다).
 export const drawerList = clipList, drawerGet = clipGet, drawerRemove = clipRemove, onDrawerChange = onClipChange;

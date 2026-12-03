@@ -1,5 +1,5 @@
 import { buildFiveEProject, parseFiveEProject } from './fivee-project.js?v=1.7.0-four-session-integration';
-import { isDrawerDrag, drawerFromDrop } from "./drawer.js?v=1.7.0-four-session-integration";
+import { isDrawerDrag, drawerGet, clipIdsFromDrop, clipCanvasMm } from "./drawer.js?v=1.7.0-four-session-integration";
 import { validateAnnotationPatch } from "./rhwp-exam-annotations.js?v=1.7.0-four-session-integration";
 import { readEditablePng, validateFigureRender, EDITABLE_PNG_MAX_BYTES } from "./editable-png.js?v=1.7.0-four-session-integration";
 /* ===== PROJECT I/O (save / open editable 5E project source) ===== */
@@ -17,7 +17,7 @@ import { isLabApparatus, labSettings } from "./lab-apparatus.js?v=1.7.0-four-ses
 import { opticalBenchSettings } from "./optical-bench.js?v=1.7.0-four-session-integration";
 import { applyNewObjectStyleDefaults, migrateObjectStyleMode } from "./style-mode.js?v=1.7.0-four-session-integration";
 import { showAlert, showConfirm } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
-import { downscaleIfNeeded } from "./image-paste.js?v=1.7.0-four-session-integration";
+import { downscaleIfNeeded, pngDataUrlPhysicalMm } from "./image-paste.js?v=1.7.0-four-session-integration";
 import { DEFAULT_TEXT_SIZE_MM, DEFAULT_TEXT_FONT, normalizeTextRuns, textRunsToText } from "./state.js?v=1.7.0-four-session-integration";
 import {
   ENDPOINT_HANDLE_TYPES, LABEL_CAPABLE_TYPES, OBJECT_TYPE_IDS,
@@ -851,8 +851,10 @@ function readImageFile(file, dropPos, state) {
         (artboardW * 0.9) / img.naturalWidth,
         (artboardH * 0.9) / img.naturalHeight
       );
-      const w = img.naturalWidth * scale;
-      const h = img.naturalHeight * scale;
+      // 12-03: 5E가 저장한 PNG(150 dpi 이상 pHYs)는 적힌 실제 크기(mm)로 — 화소 수로 맞추면 크게 들어왔다.
+      const physical = pngDataUrlPhysicalMm(rawSrc, { w: img.naturalWidth, h: img.naturalHeight }, state.get().artboard);
+      const w = physical ? physical.w : img.naturalWidth * scale;
+      const h = physical ? physical.h : img.naturalHeight * scale;
       const center = dropPos || { x: 0, y: 0 };
       const minX = -artboardW / 2;
       const minY = -artboardH / 2;
@@ -1014,7 +1016,7 @@ export function initProjectIO(state, svg) {
     for (const file of files) {
       try {
         const src = await fileToDataURL(file);
-        await insertImageFromSrc(state, src, { at: { x: 0, y: 0 }, offset: { dx: i * OFF, dy: i * OFF } });
+        await insertImageFromSrc(state, src, { at: { x: 0, y: 0 }, offset: { dx: i * OFF, dy: i * OFF }, physicalSize: true });
       } catch (_) { /* 디코드 실패 파일은 건너뜀 */ }
       i++;
     }
@@ -1028,7 +1030,7 @@ export function initProjectIO(state, svg) {
       try {
         const src = await fileToDataURL(file);
         if (!(i === 0 && startEmpty)) addPage(state);
-        await insertImageFromSrc(state, src, { at: { x: 0, y: 0 } });
+        await insertImageFromSrc(state, src, { at: { x: 0, y: 0 }, physicalSize: true });
       } catch (_) { /* 디코드 실패 파일은 건너뜀 */ }
       i++;
     }
@@ -1094,14 +1096,21 @@ export function initProjectIO(state, svg) {
       if (!file && isDrawerDrag(e.dataTransfer)) {
         // 서랍(11-13)에서 끌어 온 그림: 놓은 자리에 그림 객체로.
         const pos = screenToWorld(svg, state.get().viewBox, e.clientX, e.clientY);
-        drawerFromDrop(e.dataTransfer).then(async (it) => {
+        // 12-03: 띠에서 고른 묶음을 끌어 오면 여러 장 — 놓은 자리부터 조금씩 비켜 차례로 넣는다(id는 놓기 처리 안에서 읽어 둔다).
+        const ids = clipIdsFromDrop(e.dataTransfer);
+        // 차례로 넣는다 — mm 그대로 넣는 길(insertImageFromSrc)은 그림을 읽는 동안 다른 객체가 들어오면 멈춘다.
+        let chain = Promise.resolve();
+        ids.forEach((id, n) => { const at = { x: pos.x + n * 6, y: pos.y + n * 6 }; chain = chain.then(() => drawerGet(id)).then(async (it) => {
           if (!it) return;
           // 클립보드(11-14): 5E 객체 원본이 있으면 객체로, ⌘X로 넣은 것은 놓은 뒤 클립보드에서 뺀다.
           if (it.moving) void import("./drawer.js?v=1.7.0-four-session-integration").then(m => m.clipConsume(it.id)).catch(() => {});
           if (it.objects?.length) { const { insertClipObjects } = await import("./editor-clipboard.js?v=1.7.0-four-session-integration"); insertClipObjects(it.objects); return; }
+          // 12-03(사용자): 캔버스에서 나온 그림은 놓은 자리에 그때의 mm 그대로(대지 90%로 늘리지 않는다).
+          const sizeMm = clipCanvasMm(it);
+          if (sizeMm) { await insertImageFromSrc(state, it.src, { at, sizeMm }); return; }
           const blob = await (await fetch(it.src)).blob();
-          readImageFile(new File([blob], `${it.name || "서랍 그림"}.png`, { type: blob.type || "image/png" }), pos, state);
-        }).catch(() => {});
+          readImageFile(new File([blob], `${it.name || "서랍 그림"}.png`, { type: blob.type || "image/png" }), at, state);
+        }).catch(() => {}); });// 한 장이 실패해도 다음 장은 넣는다(catch까지 사슬에 넣었다)
         return;
       }
       if (!file) return;

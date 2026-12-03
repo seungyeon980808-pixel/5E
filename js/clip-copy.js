@@ -92,6 +92,13 @@ export function ownObjectsForPaste(data) {
   if (!hasImage) return null;
   return { objects: r.objects, clipRef: r.ref || null };
 }
+// 붙이기(paste) 처리에서 부른다: 5E가 방금 캔버스에서 복사한 그림(객체 원본 없음, 예: ⌥C 상자 복사)이면 그때의 mm·화소 수를 돌려준다.
+// 붙일 그림의 화소 수가 같을 때만 그 mm로 넣는다(insertImageFromSrc의 sizeMm·sizeMmPx).
+export function ownImageSizeForPaste(data) {
+  const r = own().rec; if (!r?.valid || !r.mm || r.objects?.length) return null;
+  const hasImage = [...(data?.items || [])].some(i => i.kind === 'file' && /^image\//.test(i.type)) || [...(data?.types || [])].includes('Files');
+  return hasImage ? { sizeMm: { ...r.mm }, sizeMmPx: { ...r.px } } : null;
+}
 let ownWatch = false;
 function watchOwnCopy() {
   if (ownWatch || typeof window === 'undefined') return; ownWatch = true;
@@ -175,7 +182,7 @@ function toTopRect(r) {
 }
 export function copyToClipboard(opts = {}) {
   watchOwnCopy();
-  const { objects = null, sourceRect = null, label = '', from = '5E', name, kind, moving = false, ref = null, addToClip = true } = opts;
+  const { objects = null, sourceRect = null, label = '', from = '5E', name, kind, moving = false, ref = null, addToClip = true, canvasSize = false } = opts;
   const pngPromise = renderClipPng(opts);
   pngPromise.catch(() => {});
   const dataPromise = pngPromise.then(r => encodeClipData({ objects, widthMm: r.widthMm, heightMm: r.heightMm, name, from }), () => null);
@@ -186,11 +193,13 @@ export function copyToClipboard(opts = {}) {
   return (async () => {
     let item = null, error = null;
     const osResult = await os.done.catch(e => { error = e; return null; });
-    if (osResult) { markOSClipboardOwn(osResult.sig); rememberOwnCopy({ objects, ref, sig: osResult.sig || null }); }
+    // canvasSize(12-03): 캔버스에서 나온 그림 — ⌘V로 다시 붙일 때 같은 mm로 넣도록 크기·화소 수를 기억한다(ownImageSizeForPaste).
+    if (osResult) { const r = canvasSize ? await pngPromise.catch(() => null) : null;
+      markOSClipboardOwn(osResult.sig); rememberOwnCopy({ objects, ref, sig: osResult.sig || null, ...(r?.widthMm > 0 ? { mm: { w: r.widthMm, h: r.heightMm }, px: { w: r.width, h: r.height } } : {}) }); }
     try {
       if (addToClip) {
         const r = await pngPromise;
-        item = await clipAdd({ src: bytesToDataUrl(r.bytes), w: r.width, h: r.height, name: name || label || from || '그림', kind: clipKindFor(objects, kind || 'img'), source: from, objects, moving, ref, mm: { w: r.widthMm, h: r.heightMm }, onOS: !!osResult,
+        item = await clipAdd({ src: bytesToDataUrl(r.bytes), w: r.width, h: r.height, name: name || label || from || '그림', kind: clipKindFor(objects, kind || 'img'), source: from, objects, moving, ref, mm: { w: r.widthMm, h: r.heightMm }, canvasMm: !!canvasSize, onOS: !!osResult,
           origin: await Promise.resolve(opts.origin).catch(() => null) });
       }
     } catch (e) { error ||= e; }

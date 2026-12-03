@@ -1,5 +1,5 @@
 import { initFigureStudio } from './figure-studio.js?v=1.7.0-four-session-integration';
-import { clipConsumeRef, clipKindFor, clipAiReference, clipList, clipThumbSrc } from "./drawer.js?v=1.7.0-four-session-integration";
+import { clipConsumeRef, clipKindFor, clipAiReference, clipList, clipThumbSrc, clipCanvasMm } from "./drawer.js?v=1.7.0-four-session-integration";
 import { mountClipboard, mountClipHeaderButton, makeOSFollower, clipKey, clipOpenKey } from "./clipboard-view.js?v=1.7.0-four-session-integration";
 import { copyToClipboard, clipRasterSize } from "./clip-copy.js?v=1.7.0-four-session-integration";
 import { setClipboardHook, insertClipObjects } from "./editor-clipboard.js?v=1.7.0-four-session-integration";
@@ -895,7 +895,8 @@ if (_APP_DEBUG_ENABLED) {
   // 캔버스: 다른 창(라이브러리·그래프·내보내기 등 .modal-overlay)이 캔버스를 덮고 있으면 넣지 않는다 — 넣으면 보이지 않는 뒤쪽에 들어갔다(11-14).
   const canvasCovered = () => [...document.querySelectorAll(".modal-overlay:not([hidden]):not([inert])")].length > 0 || !!document.getElementById("start-screen");
   hosts.push({ active: () => appNow() === "image" && !canvasCovered(), label: "캔버스에 넣기",
-    insert: async item => { if (item.objects?.length) insertClipObjects(item.objects); else await insertImageFromSrc(state, item.src, { at: viewCenter() });
+    insert: async item => { const sizeMm = clipCanvasMm(item);// 12-03: 캔버스에서 나온 그림은 그때의 mm 그대로
+      if (item.objects?.length) insertClipObjects(item.objects); else await insertImageFromSrc(state, item.src, { at: viewCenter(), ...(sizeMm ? { sizeMm } : {}) });
       await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return selectionRect(); } });
   hosts.push({ active: () => appNow() === "hwp" && !!window.fiveEClipHostHwp?.ready(), label: "한글에 넣기", accepts: item => !!item.src, insert: item => window.fiveEClipHostHwp.insert(item) });// 넣은 그림 자리를 돌려준다(rhwp-exam-workspace.js)
   const desktop = window.fiveEDesktop;
@@ -947,7 +948,7 @@ if (_APP_DEBUG_ENABLED) {
       // 바로 그려 큰 그림에서 처리기가 수백 ms 멈췄다(F046).
       const canvas = (async () => { await ensureEmbeddedFonts().catch(() => {}); await new Promise(resolve => setTimeout(resolve, 0)); return (await rasterizeExportCanvas(snap, { dpi: size.dpi, bounds })).canvas; })();
       void copyToClipboard({ canvas, widthMm: bounds.w, heightMm: bounds.h, objects, sourceRect: screenRectOf(bounds), from: "5E_image", kind: clipKindFor(objects, graph ? "graph" : "obj"),
-        name: itemNameOf(objects, graph), moving: cutting, ref: clipRef, label: cutting ? "잘라 냄" : "복사됨" });
+        name: itemNameOf(objects, graph), moving: cutting, ref: clipRef, label: cutting ? "잘라 냄" : "복사됨", canvasSize: true });
     },
     pasted: ref => void clipConsumeRef(ref),
   });

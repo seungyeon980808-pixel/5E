@@ -438,7 +438,7 @@ export function initExportDialog(state, svg) {
       })();
       canvas.catch(() => {});
       hideModal();
-      clipCopy.copyToClipboard({ canvas, widthMm: region.w, heightMm: region.h, sourceRect: box?.width ? box : null, label: "복사됨", from: "5E 그림" });
+      clipCopy.copyToClipboard({ canvas, widthMm: region.w, heightMm: region.h, sourceRect: box?.width ? box : null, label: "복사됨", from: "5E 그림", canvasSize: true });
       return;
     }
     copyBtn.disabled = true;

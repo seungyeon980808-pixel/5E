@@ -16,6 +16,17 @@ import { installCutMarksSaveGuard } from './ai-cut-marks-save-guard.js?v=1.7.0-f
 import { installTextCopy } from './ai-text-copy.js?v=1.7.0-four-session-integration';
 import { installAiEditEscape } from './ai-edit-escape.js?v=1.7.0-four-session-integration';
 import { askMultiPlacement } from './ai-clip-multi-place.js?v=1.7.0-four-session-integration';
+// 클립보드 「넣기」가 넣을 작업대 창: 창(작업 공간)마다 등록하고, 지금 보이는 창(#ai-image-panel, 보이는 것) → 마지막 것 순으로 고른다.
+const aiClipSourceHosts = new Map();
+const activeAiClipSourceHost = () => {
+  const entries = [...aiClipSourceHosts.entries()];
+  const shown = entries.find(([panel]) => panel.id === 'ai-image-panel' && !panel.hidden)
+    || entries.find(([panel]) => !panel.hidden && !panel.inert)
+    || entries.find(([panel]) => panel.id === 'ai-image-panel')
+    || entries.at(-1);
+  if (!shown) throw new Error('AI 창을 준비하지 못했습니다.');
+  return shown[1];
+};
 import { createInlineLabelEditor } from './ai-inline-label-editor.js?v=1.7.0-four-session-integration';
 import { mountAiToolbarFit } from './ai-toolbar-fit.js?v=1.7.0-four-session-integration';
 import { visibleImagePng } from './ai-visible-image-output.js?v=1.7.0-four-session-integration';
@@ -4572,7 +4583,10 @@ ${chatText}` : ''}`;
     setStatus(`레퍼런스는 최대 ${CREATION_REFERENCE_LIMIT}개까지 넣을 수 있습니다. ${refusedReferences}개는 넣지 않았습니다.`, 'warn');
     refusedReferences = 0; return true;
   };
-  const addReferencesAsTasks = (references, { prompt = "", placement = "separate", groups = null, kind = conversionKind } = {}) => {
+  // placement를 넘기지 않으면 예전 그대로(생성 작업대는 지금 작업에 더한다). 'separate'를 분명히 넘기면 따로가 이긴다 —
+  // 12-03(사용자 시험): 목록에 끌어 놓기·배치 창 「장마다 따로」인데 생성 작업대 하나에 모두 들어갔다.
+  const addReferencesAsTasks = (references, { prompt = "", placement: requestedPlacement, groups = null, kind = conversionKind } = {}) => {
+    const placement = requestedPlacement || "separate", forceSeparate = requestedPlacement === "separate";
     refusedReferences = 0;
     if (panel.dataset.aiSharingMode === 'view') return [];
     if (busy) {
@@ -4586,7 +4600,7 @@ ${chatText}` : ''}`;
     }
     const taskActions = {
       // 생성 탭(이미지 생성·그래프 생성)은 레퍼런스를 지금 작업에 더한다 — 결과가 있어도 새 작업을 만들지 않는다(10-22 A-3).
-      canUseActiveTask: () => Boolean(activeTaskTabId) && conversionKind === kind && (isCreationWorkflow(kind) || (attachments.length === 0 && generatedImages.length === 0)),
+      canUseActiveTask: () => Boolean(activeTaskTabId) && conversionKind === kind && ((!forceSeparate && isCreationWorkflow(kind)) || (attachments.length === 0 && generatedImages.length === 0)),
       createTask: () => createTaskTab({kind}),
       addSource: reference => {
         if (isCreationWorkflow(conversionKind) && attachments.length >= CREATION_REFERENCE_LIMIT) { refusedReferences++; return; }
@@ -4616,7 +4630,7 @@ ${chatText}` : ''}`;
       persistTasks();
       return taskIds;
     }
-    if ((placement === "together" || (isCreationWorkflow(kind) && kind === conversionKind && activeTaskTabId)) && references.length) {
+    if ((placement === "together" || (!forceSeparate && isCreationWorkflow(kind) && kind === conversionKind && activeTaskTabId)) && references.length) {
       groupSourcesInTaskTab(references, taskActions, { prompt });
       persistTasks();
       return [activeTaskTabId];
@@ -9005,14 +9019,25 @@ ${chatText}` : ''}`;
   const clipReferenceFor = item => { const origin = item?.origin && typeof item.origin === 'object' ? item.origin : null;
     return { data: item.src, name: item.name || '클립보드 그림', sourceKind: typeof origin?.sourceKind === 'string' && origin.sourceKind ? origin.sourceKind : 'clipboard', ...(origin?.source && typeof origin.source === 'object' ? { source: origin.source } : {}) }; };
   // 1.7.3(우선순위 20번): 레퍼런스·이미지 변환에 여러 장 = 작업대 하나에 모두 + 배치 묻기(js/ai-clip-multi-place.js). 한 장이면 묻지 않는다.
-  const addClipReferencesTogether = async references => {
+  // 돌려줌: 넣은 장 수(취소면 0). lastClipPlacement에 고른 것('separate' 또는 배치)을 남겨 안내 말을 고른다.
+  let lastClipPlacement = null;
+  const addClipReferencesTogether = async (references, { force = false } = {}) => {
+    lastClipPlacement = null;
     if (references.length < 2) { addReferencesAsTasks(references); return references.length; }
-    const orientation = await askMultiPlacement(references.length);
+    let remembered = false;
+    const orientation = await askMultiPlacement(references.length, { force, onRemembered: () => { remembered = true; } });
     if (!orientation) { setStatus('그림 넣기를 취소했습니다.', 'ok'); return 0; }
     if (disposed || busy || panel.dataset.aiSharingMode === 'view') return 0;
+    lastClipPlacement = { value: orientation, remembered };
+    if (orientation === 'separate') { addReferencesAsTasks(references, { placement: 'separate' }); return references.length; }
     addReferencesAsTasks(references, { placement: 'together' });
     panel.dispatchEvent(new CustomEvent('5e:ai-composition-orientation-change', { detail: { orientation } }));
     return references.length;
+  };
+  // 넣은 뒤 알림: 기억한 배치를 썼으면 ⌥로 다시 묻는 길을 함께 알린다(「다음에도 이렇게」를 되돌리는 길).
+  const clipPlacementStatus = count => {
+    const where = lastClipPlacement?.value === 'separate' ? `작업대 ${count}개에 한 장씩` : '작업대 하나에';
+    return `클립보드 그림 ${count}장을 ${where} 넣었습니다.${lastClipPlacement?.remembered ? ` 배치를 다시 고르려면 ${AI_IS_MAC ? '⌥' : 'Alt'}를 누른 채 넣으세요.` : ''}`;
   };
   // together: 레퍼런스(생성)·원본 빈 칸(변환)에서 고르면 작업대 하나에. 「소스 추가」(작업대 목록)에서 고르면 한 장에 작업대 하나씩.
   const pickFromClipboard = async ({ together = false } = {}) => {
@@ -9023,7 +9048,7 @@ ${chatText}` : ''}`;
     if (!picked?.length || disposed) return;
     const references = picked.map(item => clipReferenceFor(item));
     if (together && references.length > 1) {
-      if (await addClipReferencesTogether(references)) setStatus(`클립보드에서 그림 ${references.length}장을 작업대 하나에 넣었습니다.`, 'ok');
+      if (await addClipReferencesTogether(references)) setStatus(clipPlacementStatus(references.length), 'ok');
       return;
     }
     addReferencesAsTasks(references);
@@ -9078,21 +9103,55 @@ ${chatText}` : ''}`;
   }, { capture: true, signal: lifecycle.signal });
   // 11-14 5E 클립보드: 클립보드 항목(application/x-5e-drawer)을 끌어 놓아도 원본이 된다. 「넣기」도 AI 창이 열려 있으면 원본으로(window.fiveEAiAddSource).
   const isClipDrag = event => [...(event.dataTransfer?.types || [])].includes('application/x-5e-drawer');
-  window.fiveEAiAddSource = item => {
+  const addClipSource = item => {
     if (disposed || busy || preflightRun || panel.dataset.aiSharingMode === 'view') throw new Error('AI 작업이 끝난 뒤 다시 넣으세요.');
     if (!item?.src) throw new Error('넣을 그림이 없습니다.');
     addReferencesAsTasks([clipReferenceFor(item)]);
     setStatus('클립보드 그림을 원본으로 가져왔습니다.', 'ok');
   };
   // 클립보드 띠에서 여러 장을 한 번에 「넣기」: 작업대 하나에 모두 + 배치 묻기. 넣은 장 수(취소면 0)를 돌려준다.
-  window.fiveEAiAddSources = async items => {
+  const addClipSources = async (items, { force = false } = {}) => {
     if (disposed || busy || preflightRun || panel.dataset.aiSharingMode === 'view') throw new Error('AI 작업이 끝난 뒤 다시 넣으세요.');
     const references = (items || []).filter(item => item?.src).map(item => clipReferenceFor(item));
     if (!references.length) throw new Error('넣을 그림이 없습니다.');
-    const added = await addClipReferencesTogether(references);
-    if (added) setStatus(`클립보드 그림 ${added}장을 작업대 하나에 넣었습니다.`, 'ok');
+    const added = await addClipReferencesTogether(references, { force });
+    if (added) setStatus(clipPlacementStatus(added), 'ok');
     return added;
   };
+  // 12-03(사용자 시험): 작업대 창(작업 공간)마다 이 함수가 돌아 전역이 「마지막에 만든」 숨은 창을 가리켰다 —
+  // 그림이 보이지 않는 창에 들어가거나 「AI 작업이 끝난 뒤…」가 떴다. 창마다 등록해 두고, 전역은 지금 보이는 창으로 보낸다.
+  aiClipSourceHosts.set(panel, { addOne: addClipSource, addMany: addClipSources });
+  lifecycle.signal.addEventListener('abort', () => aiClipSourceHosts.delete(panel), { once: true });
+  window.fiveEAiAddSource = item => activeAiClipSourceHost().addOne(item);
+  window.fiveEAiAddSources = (items, options) => activeAiClipSourceHost().addMany(items, options);
+  // 12-03(사용자 시험): 왼쪽 작업대 목록에 클립보드 그림을 끌어 놓으면 묻지 않고 한 장에 작업대 하나씩(「소스 추가」와 같은 뜻).
+  // 전에는 목록에 놓을 곳이 없어 창 전체 놓기로 올라가 작업대 하나에 모두 들어갔다. 놓을 자리는 목록 테두리로 보인다.
+  const tabsNav = panel.querySelector('[data-ai-tabs]');
+  if (tabsNav) {
+    const dropOn = on => tabsNav.classList.toggle('is-clip-drop-over', on);
+    tabsNav.addEventListener('dragover', event => {
+      if (!isClipDrag(event) || event.dataTransfer.files?.length) return;
+      event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; dropOn(true);
+    });
+    tabsNav.addEventListener('dragleave', event => { if (!tabsNav.contains(event.relatedTarget)) dropOn(false); });
+    tabsNav.addEventListener('drop', event => {
+      dropOn(false);
+      if (!isClipDrag(event) || event.dataTransfer.files?.length) return;
+      event.preventDefault(); event.stopPropagation();
+      let ids = []; try { ids = JSON.parse(event.dataTransfer.getData('application/x-5e-drawer-ids') || '[]'); } catch { }
+      if (!Array.isArray(ids) || !ids.length) ids = [event.dataTransfer.getData('application/x-5e-drawer')];
+      void import('./drawer.js?v=1.7.0-four-session-integration').then(async m => {
+        const list = (await Promise.all(ids.filter(Boolean).map(id => m.clipGet(id)))).filter(item => item?.src);
+        if (!list.length) throw new Error('넣을 그림이 없습니다.');
+        if (disposed || busy || preflightRun || panel.dataset.aiSharingMode === 'view') throw new Error('AI 작업이 끝난 뒤 다시 넣으세요.');
+        const taskIds = addReferencesAsTasks(list.map(item => clipReferenceFor(item)), { placement: 'separate' });
+        if (!taskIds?.length) return;
+        for (const item of list) await m.clipConsume(item.id);
+        setStatus(list.length > 1 ? `클립보드 그림 ${list.length}장을 작업대 ${list.length}개에 한 장씩 넣었습니다.` : '클립보드 그림으로 새 작업대를 만들었습니다.', 'ok');
+      }).catch(error => setStatus(error?.message || '클립보드 그림을 가져오지 못했습니다.', 'warn'));
+    });
+    for (const type of ['dragend', 'drop']) document.addEventListener(type, () => dropOn(false), { capture: true, signal: lifecycle.signal });
+  }
   panel.addEventListener("dragover", (event) => {
     if (isClipDrag(event) || Array.from(event.dataTransfer?.items || []).some((item) => item.kind === "file")) event.preventDefault();
   });
@@ -9102,8 +9161,14 @@ ${chatText}` : ''}`;
   panel.addEventListener("drop", (event) => {
     if (isClipDrag(event) && !event.dataTransfer.files?.length) {
       event.preventDefault();
-      const id = event.dataTransfer.getData('application/x-5e-drawer');
-      void import('./drawer.js?v=1.7.0-four-session-integration').then(async m => { const item = await m.clipGet(id); window.fiveEAiAddSource(item); if (item?.moving) await m.clipConsume(item.id); })
+      // 12-03: 띠에서 고른 묶음을 끌어 오면 여러 장 — 「넣기」와 같은 길(작업대 하나에 모두 + 배치 묻기).
+      // dataTransfer는 놓기 처리 안에서만 읽힌다 — id는 지금 읽어 둔다.
+      let ids = []; try { ids = JSON.parse(event.dataTransfer.getData('application/x-5e-drawer-ids') || '[]'); } catch { }
+      if (!Array.isArray(ids) || !ids.length) ids = [event.dataTransfer.getData('application/x-5e-drawer')];
+      const force = event.altKey === true;
+      void import('./drawer.js?v=1.7.0-four-session-integration').then(async m => { const list = (await Promise.all(ids.map(id => m.clipGet(id)))).filter(Boolean);
+        if (list.length > 1) { const added = await addClipSources(list, { force }); if (added) for (const item of list) await m.clipConsume(item.id); return; }
+        const item = list[0]; addClipSource(item); if (item?.moving) await m.clipConsume(item.id); })
         .catch(error => setStatus(error?.message || '클립보드 그림을 가져오지 못했습니다.', 'warn'));
       return;
     }

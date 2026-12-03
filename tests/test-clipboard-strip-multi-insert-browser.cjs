@@ -1,0 +1,66 @@
+// 12-03(사용자 「띠로 되어 있는 경우에도 여러 개 넣기가 가능해야 한다」): 클립보드 띠에서도 여러 장을 넣는다.
+// 띠에서 2장 이상 고르면 크게 보기와 같은 아래 줄(「N개 고름」·넣기)이 보이고, 넣기·카드 위 넣기·더블클릭·끌어 놓기가 고른 것 모두를 넣는다.
+// AI 창이 열려 있으면 크게 보기와 같은 길(작업대 하나에 + 「어떻게 놓을까요?」 배치 창).
+const test=require('node:test'),assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const h=require('./helpers/rhwp-exam.cjs');
+const MOD=process.platform==='darwin'?'Meta':'Control';
+const noOSWrite=page=>page.addInitScript(()=>{const c=navigator.clipboard;if(c)c.write=async items=>{for(const it of items)for(const t of it.types)await it.getType(t);};});
+test('5E clipboard strip: select several and insert them all (bar, card put, dblclick, drag, AI batch)',{timeout:600000},async t=>{
+  await h.withServer(async origin=>{
+    const browser=await chromium.launch();t.after(()=>browser.close());
+    const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];page.setDefaultTimeout(60000);page.on('pageerror',e=>errors.push(e.message));await noOSWrite(page);
+    await h.navigate(page,origin+'/?mode=pro&mobile=0');await h.ready(page);
+    await page.evaluate(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');for(let i=0;i<3;i++){const c=document.createElement('canvas');c.width=120;c.height=80;const g=c.getContext('2d');g.fillStyle=['#36c','#3a3','#c33'][i];g.fillRect(0,0,120,80);await m.clipAdd({src:c.toDataURL('image/png'),name:'띠 시험 '+i,w:120,h:80,source:'라이브러리'});}});
+    const images=()=>page.evaluate(()=>document.querySelectorAll('#canvas image').length);
+    const grew=async(n,by)=>{await page.waitForFunction(([n,by])=>document.querySelectorAll('#canvas image').length>=n+by,[n,by]);await page.waitForTimeout(300);assert.equal(await images(),n+by);};
+    const barShown=()=>page.evaluate(()=>getComputedStyle(document.querySelector('.cbs-bar')).display!=='none');
+    const pick2=async()=>{await page.locator('.cbs-card').nth(0).click();await page.locator('.cbs-card').nth(1).click({modifiers:[MOD]});};
+
+    await page.click('.app-shell-header [data-clip-hbtn]');await page.waitForSelector('.cbs.show');
+    assert.equal(await page.locator('.cbs.big').count(),0,'띠 보기');
+    const h0=await page.evaluate(()=>document.querySelector('.cbs').getBoundingClientRect().height);
+    assert.equal(await barShown(),false,'아무것도 안 고르면 아래 줄 없음');
+    await page.locator('.cbs-card').nth(0).click();assert.equal(await barShown(),false,'1장이면 아래 줄 없음');
+    await page.locator('.cbs-card').nth(1).click({modifiers:[MOD]});
+    assert.equal(await barShown(),true,'2장 고르면 아래 줄');assert.match(await page.locator('.cbs-cnt').textContent(),/^2개 고름/);
+    // 아래 줄은 띠 안(카드 아래)에 있고 카드를 덮지 않는다.
+    const geo=await page.evaluate(()=>{const s=document.querySelector('.cbs').getBoundingClientRect(),b=document.querySelector('.cbs-bar').getBoundingClientRect(),c=document.querySelector('.cbs-card').getBoundingClientRect();return {in:b.top>=s.top&&b.bottom<=s.bottom,below:b.top>=c.bottom,h:s.height};});
+    assert.ok(geo.in&&geo.below,JSON.stringify(geo));assert.ok(geo.h-h0<=48,`띠가 아래 줄만큼만 늘어남: ${h0}→${geo.h}`);
+    assert.equal((await page.locator('[data-cbs="put"]').textContent()).replace('↩','').trim(),'캔버스에 넣기');
+
+    // 1) 아래 줄 넣기 → 2장. 띠는 열려 있다.
+    let n=await images();await page.locator('[data-cbs="put"]').click();await grew(n,2);
+    assert.equal(await page.locator('.cbs.show').count(),1,'띠는 넣어도 열려 있다');
+    // 2) 고른 묶음 안 카드의 「캔버스에 넣기」 → 2장, 묶음 밖 카드 → 그 한 장.
+    await pick2();n=await images();
+    { const c=page.locator('.cbs-card').nth(1);await c.hover();await c.locator('[data-cbs-put]').click(); }await grew(n,2);
+    await pick2();n=await images();
+    { const c=page.locator('.cbs-card').nth(2);await c.hover();await c.locator('[data-cbs-put]').click(); }await grew(n,1);
+    // 3) 묶음 안 카드 더블클릭 → 2장.
+    await pick2();n=await images();await page.locator('.cbs-card').nth(0).locator('.cbs-im').dblclick();await grew(n,2);
+    assert.equal(await page.locator('.cbs-card[aria-selected="true"]').count(),2,'더블클릭해도 묶음이 그대로');
+    // 4) 끌어 놓기: 묶음 안 카드를 끌면 고른 id가 모두 실린다 → 캔버스에 2장.
+    await pick2();
+    const drag=sel=>page.evaluate(sel=>{const card=document.querySelectorAll('.cbs-card')[0],dt=new DataTransfer();card.dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:dt}));
+      const el=document.querySelector(sel),r=el.getBoundingClientRect(),o={bubbles:true,cancelable:true,composed:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2,dataTransfer:dt};
+      el.dispatchEvent(new DragEvent('dragover',o));el.dispatchEvent(new DragEvent('drop',o));card.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer:dt}));return JSON.parse(dt.getData('application/x-5e-drawer-ids')||'[]').length;},sel);
+    n=await images();assert.equal(await drag('#canvas'),2,'고른 2장의 id');await grew(n,2);
+
+    // 5) AI 창이 열려 있으면 넣기 = 작업대 하나에 + 배치 창(크게 보기와 같은 길).
+    await page.evaluate(()=>window.fiveEClipboard.close());
+    await page.click('#ai-image-install-open');await page.waitForSelector('#ai-image-panel:not([hidden])');
+    await page.keyboard.press('Alt+KeyV');await page.waitForSelector('.cbs.show');assert.equal(await page.locator('.cbs.big').count(),0);
+    await pick2();assert.equal(await barShown(),true);
+    assert.equal((await page.locator('[data-cbs="put"]').textContent()).replace('↩','').trim(),'AI 작업에 넣기');
+    await page.locator('[data-cbs="put"]').click();
+    await page.waitForSelector('#ai-mp-title');assert.match(await page.locator('#ai-mp-title').textContent(),/그림 2장을 어떻게 놓을까요/);
+    await page.locator('[data-ai-multi-place] .cd-btn[data-role="cancel"]').click();await page.waitForFunction(()=>!document.querySelector('[data-ai-multi-place]'));
+    // AI 창에 묶음을 끌어 놓아도 같은 배치 창.
+    if(!(await page.locator('.cbs.show').count())){await page.keyboard.press('Alt+KeyV');await page.waitForSelector('.cbs.show');}
+    await pick2();assert.equal(await drag('#ai-image-panel'),2);
+    await page.waitForSelector('#ai-mp-title');assert.match(await page.locator('#ai-mp-title').textContent(),/그림 2장을/);
+    await page.locator('[data-ai-multi-place] .cd-btn[data-role="cancel"]').click();
+    assert.deepEqual(errors,[]);
+  });
+});

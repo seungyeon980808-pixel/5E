@@ -2310,6 +2310,13 @@
       "reason": "Exercises whole-group numeric geometry, rotated shading frames, labels, keyboard guides, undo/redo and locks in root/preview Chromium/WebKit."
     },
     {
+      "path": "tests/test-group-selection-color-labeler-resize-browser.cjs",
+      "findingIds": [
+        "GROUP-SELECTION-COLOR-LABELER-RESIZE-1203"
+      ],
+      "reason": "Checks green outline for a whole selected group, blue for plain/partial multi-select, and labeler labelSize/dot scaling with the 2.6mm floor plus undo in Chromium/WebKit."
+    },
+    {
       "path": "tests/test-point-group-rotation-browser.cjs",
       "findingIds": [
         "POINT-ONLY-GROUP-ABSOLUTE-ROTATION"
@@ -2866,12 +2873,6 @@
       ]
     },
     {
-      "path": "tests/test-elapsed-clock-browser.cjs",
-      "findingIds": [
-        "BL3-B13-ELAPSED-CLOCK"
-      ]
-    },
-    {
       "path": "tests/test-clipboard-strip-multi-insert-browser.cjs",
       "findingIds": [
         "CLIPBOARD-STRIP-MULTI-1203"
@@ -2887,6 +2888,12 @@
       "path": "tests/test-ai-clip-workbench-drop-browser.cjs",
       "findingIds": [
         "AI-CLIP-WORKBENCH-DROP-1203"
+      ]
+    },
+    {
+      "path": "tests/test-elapsed-clock-browser.cjs",
+      "findingIds": [
+        "BL3-B13-ELAPSED-CLOCK"
       ]
     },
     {

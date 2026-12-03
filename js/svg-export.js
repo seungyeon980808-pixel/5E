@@ -485,7 +485,7 @@ export async function copyPngToClipboard(state, dpi = 300, bounds = null, option
   const size = clipRasterSize({ widthMm: w, heightMm: h, dpi: Math.max(CLIP_DPI, Number(dpi) || 0) });
   const { sourceRect = null, from = "5E_image", name = "내보내기", ...renderOptions } = options || {};
   const canvas = (async () => { await ensureEmbeddedFonts(); return (await rasterizeExportCanvas(snapshot, { dpi: size.dpi, bounds, options: renderOptions })).canvas; })();
-  const result = await copyToClipboard({ canvas, widthMm: w, heightMm: h, sourceRect, from, name });
+  const result = await copyToClipboard({ canvas, widthMm: w, heightMm: h, sourceRect, from, name, canvasSize: true });
   return result.ok;
 }
 export async function exportPng(state, filename, dpi, bounds = null, options = {}) {

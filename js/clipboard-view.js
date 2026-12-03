@@ -10,7 +10,7 @@
 // 넣는 자리는 지금 화면이 정한다(hosts).
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
 import { withoutCanvasRecords } from './canvas-mutations.js?v=1.7.0-four-session-integration';
-import { clipList, clipAdd, clipRemove, clipRemoveMany, clipPin, clipConsume, onClipChange, clipThumbSrc, clipEnsureThumbs, clipOsId, CLIP_MIME } from './drawer.js?v=1.7.0-four-session-integration';
+import { clipList, clipAdd, clipRemove, clipRemoveMany, clipPin, clipConsume, onClipChange, clipThumbSrc, clipEnsureThumbs, clipOsId, CLIP_MIME, CLIP_IDS_MIME } from './drawer.js?v=1.7.0-four-session-integration';
 
 export const CLIP_ICON = '<svg class="clip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.6 4.6H6.6a2.1 2.1 0 0 0-2.1 2.1v12.2a2.1 2.1 0 0 0 2.1 2.1h10.8a2.1 2.1 0 0 0 2.1-2.1V6.7a2.1 2.1 0 0 0-2.1-2.1h-2"/><rect x="8.6" y="2.8" width="6.8" height="3.6" rx="1.2"/></svg>';
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
@@ -183,6 +183,8 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   const frontId = () => items[0]?.id || '';
   function syncBar() {
     const n = chosen().length, put = el.querySelector('[data-cbs="put"]'), h = host();
+    // 12-03(사용자 「띠로 되어 있는 경우에도 여러 개 넣기가 가능해야 한다」): 띠에서도 2장 이상 고르면 크게 보기와 같은 아래 줄을 보인다.
+    el.classList.toggle('multi', n > 1);
     el.querySelector('.cbs-cnt').innerHTML = `${n ? `<b>${n}개 고름</b>` : '카드를 눌러 고르기'} <small>${clipKey('⌘')}클릭 더하기 · ⇧클릭 이어서 · ${clipKey('⌘A')} 모두</small>`;
     put.innerHTML = `${E(putLabel())}<kbd>↩</kbd>`;
     put.disabled = !n || (!picking && ctx !== 'library' && (!h || (h.accepts && chosen().some(i => !h.accepts(i)))));
@@ -383,7 +385,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     if (!it) return;
     if (typeof copyItem === 'function') { await copyItem(it); return; }
     const { copyToClipboard } = await import('./clip-copy.js?v=1.7.0-four-session-integration');
-    await copyToClipboard({ dataUrl: it.src, widthMm: it.mm?.w, heightMm: it.mm?.h, objects: it.objects || null, from: it.source, name: it.name, kind: it.kind, addToClip: false });
+    await copyToClipboard({ dataUrl: it.src, widthMm: it.mm?.w, heightMm: it.mm?.h, objects: it.objects || null, from: it.source, name: it.name, kind: it.kind, addToClip: false, canvasSize: !!it.canvasMm });
   }
   // ⧉: 동작 안에서 바로 쓴다(Safari). 이미 맥 클립보드에 있는 것도 다시 쓴다.
   const copyNow = it => { const p = copyOut(it); void Promise.resolve(p).then(() => void import('./drawer.js?v=1.7.0-four-session-integration').then(m => m.setClipOsId(it.id))).catch(() => {}); };
@@ -420,12 +422,16 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenus(); body.focus({ preventScroll: true }); } });
 
   // ── 고르기 ──
+  // 고른 묶음 안의 카드를 두 번 누르면(더블클릭) 첫 클릭이 묶음을 풀어 버린다 — 풀기 전 묶음을 잠깐 기억해 더블클릭이 묶음째 넣게 한다.
+  let lastMulti = null;
+  // 카드가 고른 묶음(2장 이상) 안에 있으면 그 묶음 전체, 아니면 그 한 장.
+  const groupFor = id => sel.size > 1 && sel.has(id) ? chosen() : null;
   function pickCard(id, e) {
     const list = visible().map(i => i.id);
     if (picking && !picking.multiple) { sel = new Set([id]); }
     else if (e?.shiftKey && anchorId && list.includes(anchorId)) { const a = list.indexOf(anchorId), b = list.indexOf(id); sel = new Set(list.slice(Math.min(a, b), Math.max(a, b) + 1)); }
     else if (e && (IS_MAC ? e.metaKey : e.ctrlKey)) { sel.has(id) ? sel.delete(id) : sel.add(id); anchorId = id; }
-    else { sel = new Set([id]); anchorId = id; }
+    else { if (sel.size > 1 && sel.has(id)) lastMulti = { ids: [...sel], at: Date.now() }; sel = new Set([id]); anchorId = id; }
     focusId = id; syncSel();
   }
   function moveFocus(d) {
@@ -441,11 +447,13 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
 
   body.addEventListener('click', e => {
     const c = e.target.closest('.cbs-card'); if (!c) return; const id = c.dataset.clpId, it = items.find(i => i.id === id); if (!it) return;
-    if (e.target.closest('[data-cbs-put]')) { sel = new Set([id]); focusId = id; void insert([it]); return; }
+    if (e.target.closest('[data-cbs-put]')) { const g = !pickOnce && groupFor(id); if (g) { focusId = id; syncSel(); void insert(g); return; } sel = new Set([id]); focusId = id; void insert([it]); return; }
     if (pickOnce) { void insert([it]); return; }
     pickCard(id, e);
   });
-  body.addEventListener('dblclick', e => { const c = e.target.closest('.cbs-card'); if (!c || e.target.closest('button')) return; const it = items.find(i => i.id === c.dataset.clpId); if (it) void insert([it]); });
+  body.addEventListener('dblclick', e => { const c = e.target.closest('.cbs-card'); if (!c || e.target.closest('button')) return; const it = items.find(i => i.id === c.dataset.clpId); if (!it) return;
+    if (!pickOnce && lastMulti && lastMulti.ids.includes(it.id) && Date.now() - lastMulti.at < 800) { sel = new Set(lastMulti.ids); lastMulti = null; syncSel(); void insert(chosen()); return; }
+    void insert([it]); });
   let dragOut = false;
   const watchDragOut = ev => { if (dragOut) return; const r = el.getBoundingClientRect();
     if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) { dragOut = true; el.classList.add('is-dragging-out'); } };
@@ -454,7 +462,10 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     // 12-01(사용자 「AI 칸으로 끌려는데 바로 밖으로 나가는 동작이 된다」): 끄는 동안은 창을 그대로 두고(카드·AI 칸이 보임),
     // 포인터가 창 밖으로 나갈 때(예: 위 머리줄로 끌어 올림)만 투명하게 해 캔버스·문서에 놓게 한다.
     if (big) { dragOut = false; doc.addEventListener('dragover', watchDragOut, true); }
-    e.dataTransfer.setData(CLIP_MIME, c.dataset.clpId); e.dataTransfer.effectAllowed = 'copy'; const img = c.querySelector('img'); if (img) e.dataTransfer.setDragImage(img, 20, 20); });
+    e.dataTransfer.setData(CLIP_MIME, c.dataset.clpId);
+    // 고른 묶음 안의 카드를 끌면 고른 것 모두를 싣는다(받는 곳: 캔버스·AI 창). CLIP_MIME에는 끈 카드 하나 — 한 장만 받는 곳은 그대로.
+    { const g = groupFor(c.dataset.clpId); if (g) e.dataTransfer.setData(CLIP_IDS_MIME, JSON.stringify([c.dataset.clpId, ...g.map(i => i.id).filter(x => x !== c.dataset.clpId)])); }
+    e.dataTransfer.effectAllowed = 'copy'; const img = c.querySelector('img'); if (img) e.dataTransfer.setDragImage(img, 20, 20); });
   // 띠 밖(캔버스·문서)에 놓으면 닫고, 오른쪽 AI 칸에 놓았으면 그대로 둔다.
   body.addEventListener('dragend', e => { hotLane = null; doc.removeEventListener('dragover', watchDragOut, true); dragOut = false; el.classList.remove('is-dragging-out'); if (droppedInLane) { droppedInLane = false; return; } if (big && e.dataTransfer?.dropEffect !== 'none') setOpen(false); });// 띠는 끌어 놓아도 열어 둔다(여러 장 넣기)
   body.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });

@@ -130,6 +130,11 @@
 .cbs-bar { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 2; height: 44px; box-sizing: border-box; border: 1px solid var(--cbs-line); border-radius: 10px; background: var(--cbs-bg-2);
   display: none; align-items: center; gap: 8px; padding: 0 10px; font-size: 12px; }
 .cbs.big .cbs-bar { display: flex; }
+/* 12-03(사용자 「띠로 되어 있는 경우에도 여러 개 넣기가 가능해야 한다」): 띠에서 2장 이상 고르면 같은 아래 줄을 띠 안(카드 아래·손잡이 위)에 둔다.
+   카드를 덮지 않게 흐름 안에 두고, 늘어나는 높이를 줄이려 카드 아래 여백만 줄인다. */
+.cbs.multi:not(.big) .cbs-bar { display: flex; position: relative; left: auto; right: auto; bottom: auto; order: 1; flex: none; margin: 0 16px 2px; }
+.cbs.multi:not(.big) .cbs-body { padding-bottom: 8px; }
+.cbs.multi:not(.big) .cbs-grip { order: 2; }
 .cbs.big.has-lanes .cbs-bar { right: 314px; }
 .cbs-cnt { color: var(--cbs-ink-3); margin-right: 4px; white-space: nowrap; }
 .cbs-cnt b { color: var(--cbs-ink); font-weight: 600; }

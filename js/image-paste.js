@@ -7,6 +7,8 @@ import { createEditableImageLabelObjects } from "./ai-editable-image-labels.js?v
 import { prepareEditableLabelFonts, nativeLabelBounds, measureLabelTypography } from "./ai-label-typography.js?v=1.7.0-four-session-integration";
 import { validateLabelTargetPlacement } from './ai-label-target-placement.js?v=1.7.0-four-session-integration';
 import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
+import { ownImageSizeForPaste } from "./clip-copy.js?v=1.7.0-four-session-integration";
+import { pngPhysicalSize } from "./clip-physical-size.js?v=1.7.0-four-session-integration";
 
 // 왜: png/jpeg만 허용하면 webp/gif/bmp를 클립보드로 붙여넣을 때 조용히 무시된다.
 const ACCEPTED_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp"]);
@@ -66,6 +68,21 @@ function loadImageSize(src) {
 
 // room: 그림 둘레에 남길 자리(그림 크기 대비 비율 {left,right,top,bottom}). 11-29 시안 3: 축 이름 같은 라벨이
 // 그림 밖으로 나가는 만큼을 남기고 「그림+라벨」 덩어리를 대지 90%에 맞춘다. dx·dy = 덩어리 가운데에서 그림 가운데까지.
+// 12-03(사용자): 5E가 저장한 PNG(300·600 dpi, pHYs에 해상도를 적음)를 파일로 다시 넣으면 화소 수를 mm로 보고 커졌다.
+// 150 dpi 이상이 적힌 PNG만 그 실제 크기(mm)로 — 맥 스크린샷(144 dpi)·웹 그림(72 dpi)은 예전처럼 둔다. 대지 90%보다 크면 줄인다.
+const PHYSICAL_MIN_PPM = 150 / 0.0254;
+export function pngDataUrlPhysicalMm(src, natural, artboard) {
+  const m = /^data:image\/png;base64,/i.exec(String(src || ""));
+  if (!m) return null;
+  let bytes;
+  try { const bin = atob(String(src).slice(m[0].length, m[0].length + 4096)); bytes = Uint8Array.from(bin, c => c.charCodeAt(0)); } catch { return null; }
+  const mm = pngPhysicalSize(bytes, natural.w, natural.h);
+  if (!mm || !(mm.widthMm > 0 && mm.heightMm > 0)) return null;
+  if (natural.w / mm.widthMm * 1000 < PHYSICAL_MIN_PPM || natural.h / mm.heightMm * 1000 < PHYSICAL_MIN_PPM) return null;
+  const k = artboard ? Math.min(1, artboard.w * 0.9 / mm.widthMm, artboard.h * 0.9 / mm.heightMm) : 1;
+  return { w: mm.widthMm * k, h: mm.heightMm * k };
+}
+
 function fitToArtboard(natural, artboard, room = null) {
   const r = { left: 0, right: 0, top: 0, bottom: 0 };
   for (const k of Object.keys(r)) if (Number.isFinite(room?.[k]) && room[k] > 0) r[k] = room[k];
@@ -288,7 +305,9 @@ export async function prepareImageCandidateRevision(image, src, options) {
 
 function insertImageObject(state, src, size, place) {
   const s0 = state.get();
-  let fitted = fitToArtboard(size, s0.artboard, place?.axisTitleRoom);
+  // 12-03(사용자): 캔버스에서 나온 그림(place.sizeMm)은 그때의 실제 크기(mm) 그대로 — 화소 수를 mm로 보고 대지 90%에 맞추면
+  // 600 dpi로 그린 그림이 훨씬 크게(예: 20 mm → 81 mm) 들어왔다. 밖에서 온 그림은 예전처럼 맞춘다.
+  let fitted = place?.sizeMm ? { w: place.sizeMm.w, h: place.sizeMm.h, dx: 0, dy: 0 } : fitToArtboard(size, s0.artboard, place?.axisTitleRoom);
   // place.at 지정 시 그 지점(예: 아트보드 원점)을 기준으로, 아니면 마지막 마우스/뷰포트 중앙.
   const target = place?.centerArtboard
     ? { x: 0, y: 0 }
@@ -440,6 +459,16 @@ export async function insertImageFromSrc(state, src, opts = {}) {
   });
   try {
     const natural = await loadImageSize(src);
+    // sizeMm(캔버스에서 나온 그림의 mm): sizeMmPx가 있으면 화소 수가 같을 때만 쓴다(⌘V로 들어온 그림이 그 그림인지 확인).
+    if (!(options.sizeMm?.w > 0 && options.sizeMm?.h > 0)
+      || (options.sizeMmPx && (options.sizeMmPx.w !== natural.w || options.sizeMmPx.h !== natural.h))) delete options.sizeMm;
+    delete options.sizeMmPx;
+    // physicalSize: 파일로 들어온 그림 — PNG에 적힌 해상도가 있으면 그 mm로(5E가 저장한 그림이 커지지 않게).
+    if (options.physicalSize && !options.sizeMm) {
+      const mm = pngDataUrlPhysicalMm(src, natural, state.get().artboard);
+      if (mm) options.sizeMm = mm;
+    }
+    delete options.physicalSize;
     if (options.editableLabelPlan?.targetPlacement) {
       await validateLabelTargetPlacement({ plan: options.editableLabelPlan.sourcePlan, placement: options.editableLabelPlan.targetPlacement, candidateDataUrl: src });
     }
@@ -492,6 +521,8 @@ export function initImagePaste(state, svg) {
     const page = initial.pages?.find(record => record.id === initial.activePageId);
     const pageId = initial.activePageId;
     const at = getLastMouseWorld() || { x: initial.viewBox.x + initial.viewBox.w / 2, y: initial.viewBox.y + initial.viewBox.h / 2 };
+    // 5E가 방금 캔버스에서 복사한 그림(⌥C 상자 복사 등)이면 그 mm로(12-03). 붙이기 처리 안에서 바로 읽는다.
+    const own = ownImageSizeForPaste(event.clipboardData);
     let stale = false;
     const changedPage = current => current.activePageId !== pageId ||
       current.pages?.find(record => record.id === pageId) !== page;
@@ -505,7 +536,7 @@ export function initImagePaste(state, svg) {
     reader.onload = async () => {
       try {
         if (stale || changedPage(state.get())) throw new Error("페이지가 바뀌어 붙여넣기를 취소했습니다. 원하는 페이지에서 다시 붙여넣어 주세요.");
-        await insertImageFromSrc(state, String(reader.result || ""), { at });
+        await insertImageFromSrc(state, String(reader.result || ""), { at, ...(own || {}) });
         // 5E 클립보드(11-14): 밖에서 가져온 그림을 ⌘V로 붙이면 클립보드에도 넣는다. 설치판은 맥 클립보드 따라 넣기가 같은 그림을 한 번만 넣는다.
         if (typeof window.fiveEDesktop?.readClipboardImageInfo === "function") window.dispatchEvent(new Event("5e:clip-os-sync"));
         else void import("./drawer.js?v=1.7.0-four-session-integration").then(m => m.clipAdd({ src: String(reader.result || ""), name: "붙여 넣은 그림", source: "밖에서" })).catch(() => {});

@@ -12,7 +12,7 @@ export function copyVisibleRegion(state, region, sourceRect = null) {
   const snapshot = structuredClone(drawable);
   const size = clipRasterSize({ widthMm: region.w, heightMm: region.h });
   const canvas = (async () => { await ensureEmbeddedFonts(); return (await rasterizeExportCanvas(snapshot, { dpi: size.dpi, bounds: region, options: { includeReferenceImages: true } })).canvas; })();
-  return copyToClipboard({ canvas, widthMm: region.w, heightMm: region.h, sourceRect, from: '5E_image', name: '영역 복사', label: '복사됨' });
+  return copyToClipboard({ canvas, widthMm: region.w, heightMm: region.h, sourceRect, from: '5E_image', name: '영역 복사', label: '복사됨', canvasSize: true });
 }
 
 export function initQuickCapture() {

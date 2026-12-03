@@ -3583,3 +3583,10 @@ body:has(> #ai-image-panel:not([hidden])) .app-shell-header { visibility: hidden
 #ai-image-panel .ai-comparison-grid { -webkit-user-select: none; user-select: none; }
 #ai-image-panel .ai-comparison-grid :is(img, canvas, svg) { -webkit-user-drag: none; }
 #ai-image-panel .ai-comparison-grid :is(input, textarea, [contenteditable]:not([contenteditable="false"])) { -webkit-user-select: text; user-select: text; }
+/* 12-03: 클립보드 그림을 왼쪽 작업대 목록에 끌어 올 때 — 놓으면 한 장에 작업대 하나씩 생긴다는 자리 표시 */
+.ai-task-tabs.is-clip-drop-over,
+#ai-image-panel .ai-task-tabs.is-clip-drop-over {
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent, #2f81f7) 55%, transparent);
+  background: color-mix(in srgb, var(--accent, #2f81f7) 8%, transparent);
+}
