@@ -39,8 +39,7 @@ flow.runEngines('library-send', {
     await ui.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
     assert.deepEqual(await visibleActions(ui), ['PDF에서 자르기', '클립보드에 복사', 'AI 이미지/그래프'], '「보내기 ▾」 없이 세 단추');
     assert.equal(await ui.locator('[data-unilib-send]').count(), 0);
-    // 12-01 밤샘 기준: 여기서 실패 — 자르기 창을 닫을 때(closeCrop·dismissCrop, 남은 영역 없음) syncSpaceAction을 다시 부르지 않아
-    // 가선택 표시가 비어 있다(제품 쪽 확인 필요, 검사는 그대로 둠).
+    // 12-03: 자르기 창을 닫을 때(closeCrop) 가선택 표시를 다시 붙인다(전에는 비어 있었다).
     assert.equal(await ui.locator('[data-unilib-adjust]').getAttribute('data-space-next'), '', '그냥 열면 「PDF에서 자르기」가 가선택');
     await shot('1-buttons');
     await page.keyboard.press('Escape');

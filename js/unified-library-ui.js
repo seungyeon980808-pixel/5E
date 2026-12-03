@@ -4213,6 +4213,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     cropTitle.textContent = "여러 영역 자르기";
     if (restoreFocus && !overlay.hidden) cropReturnFocus?.focus?.({ preventScroll: true });
     cropReturnFocus = null;
+    // 자르기 창이 열린 동안 아래 단추의 가선택 표시를 비워 두었다 — 닫으면 다시 「PDF에서 자르기」 등에 붙인다.
+    if (!overlay.hidden) syncSpaceAction();
     if (refreshSelection) void renderPreview();
     if (catalogUpdates.length || pendingCatalogRefresh) {
       const updates = catalogUpdates; catalogUpdates = []; pendingCatalogRefresh = false;
@@ -4478,7 +4480,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       if (receivedPage != null && Number(receivedPage) !== page) throw new Error("PDF 미리보기 쪽이 일치하지 않습니다.");
       return resultImage(file, asset);
     },
-    onPage: (page) => changeCropPage(page, true),
+    // 12-03: 「다음 쪽」으로 가는 중(cropPageTarget)에는 스크롤로 잡힌 다른 쪽으로 되돌아가지 않는다 — 느린 쪽을 기다리는 동안 앞 쪽이 다시 열렸다.
+    onPage: (page) => { if (cropPageTarget != null && page !== cropPageTarget) return; return changeCropPage(page, true); },
   });
   // 빨리 연달아 누르면 앞 쪽을 그리는 동안 쪽 번호가 아직 그대로라 넘김이 빠졌다(10-28) — 가려는 쪽을 따로 기억해 그 쪽에서 센다.
   let cropPageTarget = null;
