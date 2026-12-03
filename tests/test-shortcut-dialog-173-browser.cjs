@@ -26,7 +26,7 @@ async function run(engineName, engine, origin) {
     }
     const want = {
       '직각삼각형': 'Y', '자유 그리기': 'D', '점': 'N', '각도 호 / 직각 표시': 'A / ⇧A', '지시선 라벨': '⇧T', '잠금': 'K',
-      '다시 실행': '⇧⌘Z', '복제': '⌘D', '묶기': 'G · ⌘G', '묶음 풀기': '⇧G · ⇧⌘G', '한 겹 위로 / 한 겹 아래로': '⌘] / ⌘[ · PageUp / PageDown',
+      '다시 실행': '⇧⌘Z', '복제': '⌘D', '묶기': '⌘G', '묶음 풀기': '⇧⌘G', '한 겹 위로 / 한 겹 아래로': '⌘] / ⌘[ · PageUp / PageDown',
       '스타일 복사 / 붙이기': '⇧C / ⇧V', '도화지에 맞춤 / 고른 것에 맞춤': '⇧1 / ⇧2', '확대 / 축소': '⌘= / ⌘−', '두 패널 한꺼번에 접기 · 펴기': '⌘\\',
       '지연 자르기 / 확정': '⌘E / ⌘↩', '오브젝트 · 라이브러리 · AI 그래프 · AI 이미지': '⌥O · ⌥L · ⌥G · ⌥I', '환경 설정': '⌘,', '원본 · 수정본 · 비교': '⌥1 · ⌥2 · ⌥3',
     };
@@ -44,7 +44,7 @@ async function run(engineName, engine, origin) {
     await page.locator('.shortcut-modal').waitFor();
     const win = Object.fromEntries(await rows(page));
     for (const [name, key] of Object.entries(win)) if (/[⌘⌥⇧]/.test(key)) bad.push(`윈도우 표기에 맥 기호: ${name}=${key}`);
-    for (const [name, key] of Object.entries({ '다시 실행': 'Ctrl+Shift+Z', '복제': 'Ctrl+D', '묶음 풀기': 'Shift+G · Ctrl+Shift+G', '5E 세 프로그램 바꾸기': 'Ctrl+Alt+1 · Ctrl+Alt+2 · Ctrl+Alt+3' })) {
+    for (const [name, key] of Object.entries({ '다시 실행': 'Ctrl+Shift+Z', '복제': 'Ctrl+D', '묶음 풀기': 'Ctrl+Shift+G', '5E 세 프로그램 바꾸기': 'Ctrl+Alt+1 · Ctrl+Alt+2 · Ctrl+Alt+3' })) {
       if (win[name] !== key) bad.push(`윈도우 ${name}: ${JSON.stringify(win[name])} ≠ ${key}`);
     }
     await page.locator('select[data-shortcut-platform]').selectOption('mac');

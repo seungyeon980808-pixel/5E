@@ -11,7 +11,7 @@ import { modKey, shortcutKey, isEditingTarget, isComposingKey, keyLabel, IS_MAC,
  * 설계 원칙(요청 준수): 명령의 run은 "신규 로직을 만들지 않고" 이미 있는 버튼 클릭/
  * 키보드 단축키/공개 함수만 호출한다.
  *   - 대부분의 기능은 상단바/드롭다운 버튼에 이미 핸들러가 있으므로 element.click().
- *   - 그룹묶기(G)/그룹해제(Shift+G)/잠금토글(K)은 버튼이 없고 transform.js의 전역
+ *   - 그룹묶기(⌘G)/그룹해제(⇧⌘G)/잠금토글(K)은 버튼이 없고 transform.js의 전역
  *     keydown 단축키로만 동작한다 → 동일 키 이벤트를 window에 dispatch해 그대로 탄다.
  *   - 오브젝트는 search.js와 동일한 데이터(TEMPLATES/퍼스널)를 재사용해 생성한다.
  */
@@ -73,10 +73,10 @@ function runIfSelectionOk(check, failMsg, key, opts) {
  * run은 기존 기능을 "연결만" 한다. 키(keys, shortcut-catalog 꼴)와 묶음(category)은 항목 옆에 「⌘D · 편집」처럼 보인다.
  * 1.7.3(시안 17): 이 표 + command-index.js(고정 표·지금 화면의 모든 단추·메뉴·설정 칸)를 함께 찾는다. */
 const COMMANDS = [
-  { id: "group",       label: "묶기",              category: "편집", keywords: ["group", "그룹 묶기", "그룹화"],   keys: ["G", "Mod+G"],        run: () => runIfSelectionOk(
+  { id: "group",       label: "묶기",              category: "편집", keywords: ["group", "그룹 묶기", "그룹화"],   keys: "Mod+G",               run: () => runIfSelectionOk(
     (s) => s.activeTool === "V" && (s.selectedIds || []).length >= 2,
     "선택 도구(V)에서 오브젝트 2개 이상을 선택해야 묶을 수 있어요.", "g") },
-  { id: "ungroup",     label: "묶음 풀기",         category: "편집", keywords: ["ungroup", "그룹 해제", "그룹풀기"], keys: ["Shift+G", "Mod+Shift+G"], run: () => runIfSelectionOk(
+  { id: "ungroup",     label: "묶음 풀기",         category: "편집", keywords: ["ungroup", "그룹 해제", "그룹풀기"], keys: "Mod+Shift+G", run: () => runIfSelectionOk(
     (s) => s.activeTool === "V" && (s.selectedIds || []).length >= 1,
     "선택 도구(V)에서 묶음을 선택해야 풀 수 있어요.", "g", { shift: true }) },
   { id: "lockToggle",  label: "잠금 켜기·끄기",    category: "편집", keywords: ["lock", "잠금 토글", "고정", "unlock"], keys: "K", run: () => runIfSelectionOk(

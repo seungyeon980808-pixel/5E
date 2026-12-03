@@ -1205,7 +1205,6 @@ export function initTransform(svg, state) {
     // 1.7.3 시안 28: 다른 디자인 프로그램 손버릇 키 — ⌘D 복제 · ⌘G/⇧⌘G 묶기·풀기 · ⌘]/⌘[ 한 겹 위로·아래로.
     // modOnly = 맥 ⌘(⌃ 없이) / 윈도우 Ctrl(⊞ 없이). 브라우저의 책갈피(⌘D)·다음 찾기(⌘G)·뒤로 가기(⌘[)는 그림 화면에서 막는다.
     const modOnly = modKey(e) && !e.altKey && !(IS_MAC ? e.ctrlKey : e.metaKey);
-    const plainOrMod = (!e.ctrlKey && !e.metaKey && !e.altKey) || modOnly;
     const layerStep = modOnly && !e.shiftKey && (e.code === "BracketRight" || e.code === "BracketLeft")
       ? (e.code === "BracketRight" ? "up" : "down") : null;
     if (modOnly && (layerStep || (shortcutKey(e) === "g") || (!e.shiftKey && shortcutKey(e) === "d"))) e.preventDefault();
@@ -1638,8 +1637,8 @@ export function initTransform(svg, state) {
     }
 
     // G ??group selected objects (V tool, ?? selected)
-    // G · ⌘G 묶기(한글 G · 피그마·어도비 ⌘G)
-    if (plainOrMod && !e.shiftKey && shortcutKey(e) === "g") {
+    // ⌘G 묶기(12-03 사용자: 맨 G는 빼고 ⌘G로 통일)
+    if (modOnly && !e.shiftKey && shortcutKey(e) === "g") {
       if (s.activeTool !== "V" || selectedIds.length < 2) return;
       e.preventDefault();
       const snap = jsonClone(s.objects);
@@ -1661,8 +1660,8 @@ export function initTransform(svg, state) {
     }
 
     // Shift+G ??ungroup (V tool, all selected objects share the same groupId)
-    // ⇧G · ⇧⌘G 묶음 풀기
-    if (plainOrMod && e.shiftKey && shortcutKey(e) === "g") {
+    // ⇧⌘G 묶음 풀기(12-03: 맨 ⇧G는 뺌)
+    if (modOnly && e.shiftKey && shortcutKey(e) === "g") {
       if (s.activeTool !== "V" || !selectedIds.length) return;
       const _refId = s.targetedId || selectedIds[0];
       const _refObj = s.objects.find((o) => o.id === _refId);

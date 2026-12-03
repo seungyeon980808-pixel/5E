@@ -14,7 +14,7 @@ export const SHORTCUT_GROUPS = [
   ]],
   ['편집', [
     ['실행 취소', 'Mod+Z'], ['다시 실행', 'Mod+Shift+Z'], ['복사 / 붙여넣기 / 오려 두기', [['Mod+C', 'Mod+V', 'Mod+X']]], ['모두 고르기', 'Mod+A'],
-    ['지우기', '~Delete · ⌫'], ['복제', 'Mod+D'], ['묶기', ['G', 'Mod+G']], ['묶음 풀기', ['Shift+G', 'Mod+Shift+G']],
+    ['지우기', '~Delete · ⌫'], ['복제', 'Mod+D'], ['묶기', 'Mod+G'], ['묶음 풀기', 'Mod+Shift+G'],
     ['한 겹 위로 / 한 겹 아래로', [['Mod+]', 'Mod+['], ['PageUp', 'PageDown']]], ['잠금', 'K'],
     ['스타일 복사 / 붙이기', [['Shift+C', 'Shift+V']]], ['조금 / 크게 옮기기', [['방향키', 'Mod+방향키']]],
     ['선 굵기 0.1 늘이기 / 줄이기', [['Shift+↑', 'Shift+↓']]], ['고른 것 풀기 / 도구 끝내기', 'Escape'],

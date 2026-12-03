@@ -77,11 +77,9 @@ async function run(engineName, engine, origin) {
     s = await snap(page);
     if (s.groups.some(g => g)) bad.push(`⇧⌘G 풀기 안 됨 ${JSON.stringify(s.groups)}`);
     if (await page.locator('#graph-modal-overlay:not([hidden])').count()) bad.push('⇧⌘G(고른 것 있음)가 AI 그래프 창을 엶');
-    // G · ⇧G도 그대로
+    // 12-03 사용자: 맨 G · ⇧G는 묶지 않는다(⌘G로 통일)
     await page.keyboard.press('KeyG'); s = await snap(page);
-    if (!s.groups.every(g => g)) bad.push('G 묶기가 안 됨');
-    await page.keyboard.press('Shift+KeyG'); s = await snap(page);
-    if (s.groups.some(g => g)) bad.push('⇧G 풀기가 안 됨');
+    if (s.groups.some(g => g)) bad.push('맨 G가 아직 묶음');
 
     // 3) ⌘] 한 겹 위로 · ⌘[ 한 겹 아래로 (첫 도형 하나 고름)
     const first = (await snap(page)).ids[0];

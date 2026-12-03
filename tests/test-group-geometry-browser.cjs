@@ -29,7 +29,7 @@ async function scenario(engine, origin, surface) {
         rotation: 0, fillLevel: 0, layerId, locked: !!locked };
       state.update(s => { s.objects = [plane, curve, text]; s.selectedIds = s.objects.map(o => o.id); s.undoStack = []; s.redoStack = []; });
     }, { stateUrl, locked });
-    await seed(false); await page.keyboard.press('g');
+    await seed(false); await page.keyboard.press('Meta+g');
     const original = await read();
     const pivot = { x: Number(await field('X').inputValue()), y: -Number(await field('Y').inputValue()) };
     const rot = p => { const a = Math.PI / 6, dx = p.x - pivot.x, dy = p.y - pivot.y;

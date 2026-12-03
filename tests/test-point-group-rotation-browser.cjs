@@ -23,7 +23,7 @@ async function scenario(engine, origin, surface) {
           strokeWidth: .3, strokeLevel: 0 }));
         state.update(s => { s.objects = objects; s.selectedIds = objects.map(o => o.id); s.undoStack = []; s.redoStack = []; });
       }, { stateUrl, type });
-      await page.keyboard.press('v'); await page.keyboard.press('g'); const original = await read();
+      await page.keyboard.press('v'); await page.keyboard.press('Meta+g'); const original = await read();
       await commit(20); const turned = await read();
       assert.equal(Number(await field.inputValue()), 20, type + ': rotation display must reflect the actual geometry');
       await commit(20); assert.deepEqual(await read(), turned, type + ': repeating an absolute angle must not rotate again or add undo');
