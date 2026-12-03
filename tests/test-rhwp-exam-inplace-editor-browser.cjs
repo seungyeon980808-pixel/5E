@@ -123,7 +123,7 @@ async function scenario(browser, origin, name) {
 
     // ② 그래프 복원 단추 → AI 그래프 창(이 그림을 원본으로, 한글 위에서 — 5E_image로 넘어가지 않음).
     await selectPicture(page);
-    await page.locator('#exam-picture-controls [data-exam-action="picture-ai-graph"]').click();
+    await page.locator('#exam-picture-controls [data-picture-modify]').click();await h.directTo(page, 'graph');// 12-03 시안 38: 고치기 → 수정 화면에서 그래프로
     await aiOpened(page, 'graph');
     assert.equal(await page.evaluate(() => document.body.classList.contains('exam-editing')), false, 'restore does not jump to 5E_image');
     assert.equal(await page.locator('#rhwp-exam-workspace').isVisible(), true, 'the exam stays open under the AI workbench');
@@ -143,7 +143,7 @@ async function scenario(browser, origin, name) {
     await page.screenshot({ path: path.join(evidence, name + '-3-restored.png') });
 
     // ③ 그래프 그림을 두 번 누르면 편집 창(「그래프 편집」 강조) → 눌러서 그래프 창 → 고쳐서 적용
-    await h.doubleClick(page, 0);
+    await h.openGraphEditor(page, 0);// 12-03 시안 38: 두 번 누르기 → 수정 화면 → 「그래프 편집」
     // 11-11 사용자: 그래프 그림을 열어도 그래프 창을 저절로 띄우지 않는다 — 눈에 띄는 「그래프 편집」을 직접 누른다.
     await root(page).waitFor({ state: 'visible' }); assert.equal(await button(page, 'restore').evaluate(b => b.classList.contains('is-suggested')), true, 'the graph edit button is highlighted');
     assert.equal(await page.locator('#graph-modal-overlay').isVisible(), false, 'no automatic graph window');
@@ -161,7 +161,7 @@ async function scenario(browser, origin, name) {
     fitsBox(edited, 'graph edit');
 
     // ④ 그래프 창을 닫으면 편집기가 남고, 「그림으로 되돌리기」로 원래 그림
-    await h.doubleClick(page, 0);
+    await h.openGraphEditor(page, 0);// 12-03 시안 38
     // 11-11 사용자: 그래프 그림을 열어도 그래프 창을 저절로 띄우지 않는다 — 눈에 띄는 「그래프 편집」을 직접 누른다.
     await root(page).waitFor({ state: 'visible' }); assert.equal(await button(page, 'restore').evaluate(b => b.classList.contains('is-suggested')), true, 'the graph edit button is highlighted');
     assert.equal(await page.locator('#graph-modal-overlay').isVisible(), false, 'no automatic graph window');
@@ -183,7 +183,7 @@ async function scenario(browser, origin, name) {
     // ⑥ 이미지 변환 단추 → 한글 위에 AI 이미지 창, 결과를 「한글 파일에 넣기」하면 같은 자리·같은 폭의 그림으로
     const texted = reverted;
     await selectPicture(page);
-    await page.locator('#exam-picture-controls [data-exam-action="picture-ai-image"]').click();
+    await page.locator('#exam-picture-controls [data-picture-modify]').click();await h.directTo(page, 'image');// 12-03 시안 38: 고치기 → 수정 화면 「⋯」 → AI 이미지로
     const opened = await aiOpened(page, 'image');
     assert.equal(await page.evaluate(() => document.body.classList.contains('exam-editing')), false, 'AI conversion does not jump to 5E_image');
     await page.screenshot({ path: path.join(evidence, name + '-7-ai.png') });

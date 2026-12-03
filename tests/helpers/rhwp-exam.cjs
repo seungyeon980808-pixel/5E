@@ -151,7 +151,11 @@ async function action(page,name) {
     await page.waitForTimeout(50);
     if (await graph.isVisible()) { await page.locator('#gm-cancel').click(); await graph.waitFor({state:'hidden'}); }
     if (await page.locator('#exam-inline-editor').isVisible()) await page.locator('#exam-inline-editor [data-inline-action="original"]').click();
-    else if (await page.evaluate(() => document.querySelector('#ai-image-panel:not([hidden])')?.dataset.aiHwpDirect === 'true')) await page.locator('#ai-image-panel [data-ai-hwp-original]').click();
+    else if (await page.evaluate(() => document.querySelector('#ai-image-panel:not([hidden])')?.dataset.aiHwpDirect === 'true')) {
+      // 12-03 시안 38: 그래프 그림이면 「그림 편집」은 「⋯」 안에 있다.
+      const shown = page.locator('#ai-image-panel [data-ai-hwp-original]:not([hidden])');
+      if (await shown.count()) await shown.click(); else { await page.locator('#ai-image-panel [data-ai-hwp-more]').click(); await page.locator('#ai-image-panel [data-ai-hwp-menu-original]').click(); }
+    }
     return;
   }
   const button = page.locator(`[data-exam-action="${name}"]`);
@@ -226,7 +230,9 @@ async function openFloatEditor(page,timeout=30000) {
   const floatOpen=()=>document.body.classList.contains('exam-float-edit')&&!!document.querySelector('#exam-edit-bar:not([hidden])')?.getClientRects().length;
   await page.waitForFunction(()=>(document.body.classList.contains('exam-float-edit')&&!!document.querySelector('#exam-edit-bar:not([hidden])')?.getClientRects().length)
     ||document.querySelector('#ai-image-panel:not([hidden])')?.dataset.aiHwpDirect==='true',null,{timeout});
-  if (!await page.evaluate(floatOpen)) await page.locator('#ai-image-panel [data-ai-hwp-original]').click({timeout});
+  // 12-03 시안 38: 「그림 편집」은 수정 화면 아래 줄에, 그래프 그림이면 「⋯」 안에 있다.
+  if (!await page.evaluate(floatOpen)) { const shown=page.locator('#ai-image-panel [data-ai-hwp-original]:not([hidden])');
+    if (await shown.count()) await shown.click({timeout}); else { await page.locator('#ai-image-panel [data-ai-hwp-more]').click({timeout}); await page.locator('#ai-image-panel [data-ai-hwp-menu-original]').click({timeout}); } }
   await page.waitForFunction(floatOpen,null,{timeout});await idle(page);
 }
 let originalEditDiagnosticSequence=0;
@@ -367,3 +373,9 @@ module.exports.pickIntoExam=async function(sheet,ids,count=1){
     await sheet.waitForFunction(id=>document.querySelector(`.ep-card[data-ep-key="q:${id}"]`)?.classList.contains('in'),id);}
   await sheet.click('.ef-foot [data-ef-step="3"]');await sheet.waitForSelector('#examd-view .ex-s3');
 };
+
+// 12-03 시안 38: 두 번 누르기·「고치기」는 언제나 수정(직접 편집) 화면 하나로 간다. 그래프 편집·그림 편집·AI로 바꾸기는 그 화면 아래에서 고른다.
+module.exports.waitDirect=async function(page,timeout=30000){await page.waitForFunction(()=>document.querySelector('#ai-image-panel:not([hidden])')?.dataset.aiHwpDirect==='true'&&!!document.querySelector('#ai-image-panel .ai-hwp-direct-row:not([hidden])'),null,{timeout});};
+module.exports.openGraphEditor=async function(page,index=0){await doubleClick(page,index);await module.exports.waitDirect(page);await page.locator('#ai-image-panel [data-ai-hwp-graph-edit]').click();await page.locator('#exam-inline-editor:not([hidden])').waitFor();};
+// 수정 화면에서 AI 이미지로/AI 그래프로 넘기기: 줄에 보이면(보통 그림의 「그래프로 다시 그리기」) 그것을, 아니면 「⋯」 안의 것을 누른다.
+module.exports.directTo=async function(page,to){await module.exports.waitDirect(page);const shown=page.locator(`#ai-image-panel .ai-hwp-direct-row > [data-ai-hwp-to="${to}"]:not([hidden])`);if(await shown.count()&&await shown.first().isVisible()){await shown.first().click();return;}await page.locator('#ai-image-panel [data-ai-hwp-more]').click();await page.locator(`#ai-image-panel .ai-hwp-direct-menu [data-ai-hwp-to="${to}"]`).click();};

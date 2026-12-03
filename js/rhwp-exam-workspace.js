@@ -141,7 +141,7 @@ export function initRhwpExamWorkspace(state, services) {
   const bar=sourceRegion.heading;bar.id='exam-edit-bar';bar.hidden=true;
   bar.querySelector('.exam-edit-badge').id='exam-edit-name';
   const applySource=document.createElement('button');applySource.type='button';
-  applySource.dataset.sourceApply='';applySource.className='exam-primary';applySource.textContent='문서에 반영';
+  applySource.dataset.sourceApply='';applySource.className='exam-primary';applySource.textContent='한글에 넣기';// 12-03 시안 38: 수정 화면과 같은 이름
   applySource.addEventListener('click',()=>void run(applyEdit));
   const returnSource=document.createElement('button');returnSource.type='button';returnSource.textContent='돌아가기';
   returnSource.addEventListener('click',()=>void run(returnFromEdit));
@@ -1407,12 +1407,13 @@ export function initRhwpExamWorkspace(state, services) {
     // 아직 등록되지 않았어도 그림 PNG에 5E 원본이 들어 있으면(5E에서 복사해 붙인 그림) 그 원본으로 되살린다.
     if(!figure && target?.type==='image'){try{const recovered=readEditablePng(bridge.pictureBytes(target),prepareLoadedProject);
       if(recovered){figure=normalizeExamFigure(recovered);figures.set(figure.id,figure);if(id!==figure.id){const image=await imageFor(figure.source,figure);bridge.writeFigure(target,image,figure.id);}id=figure.id;changed();}}catch{}}
-    if(figure){try{if(getAnnotationPage(normalizeExamFigure(figure).source).objects.some(object=>object.type==='coordplane'))return beginInline(id,target);}catch{}}
-    // 직접 편집으로 고치던 그림(그 작업이 남아 있음)은 같은 작업으로 다시 연다 — 그 안에서 단 라벨도 거기서 고친다.
-    if(figure && connectedAi?.hwpTaskForFigure?.(id,'direct'))return pictureDirectEdit(id,target);
-    if(figure && !figure.context?.ai && editableFigure(figure)){await flushInline(true);await closeInline();pictureSettings.close();return beginEdit(id,target,{float:true});}
+    // 12-03 시안 38(사용자 「수정으로 들어간 다음 그래프나 그림으로 보내 고치고, 편집 가능한 객체가 되면 수정으로만 열려야」):
+    // 두 번 누르기는 그림 종류와 상관없이 언제나 「수정」(직접 편집) 화면 하나로 연다. 그래프 편집·그림 편집(5E_image)은 그 화면 아래 단추로 고른다.
+    // 예전에는 그래프는 곧장 한글 위 그래프 편집, 5E 객체 그림은 곧장 5E_image 창이 떠서 「프로그램이 하나 더 열린」 것처럼 보였다.
     return pictureDirectEdit(id,target);
   }
+  const figureKindOf=figure=>{try{const objects=getAnnotationPage(normalizeExamFigure(figure).source).objects;if(objects.some(object=>object.type==='coordplane'))return 'graph';}catch{}return editableFigure(figure)?'editable':'plain';};
+  window.fiveEHwpFigureKind=id=>{const figure=id&&figures.get(id);return figure?figureKindOf(figure):null;};// 수정 화면 단추를 지금 그림 종류에 맞춘다(ai-hwp-direct-edit.js)
   async function pictureDirectEdit(id,ref=null){
     if(editing)return;
     const target=ref || (id&&bridge.findFigure(id)) || bridge.input.cursor.getSelectedPictureRef();
@@ -1428,10 +1429,12 @@ export function initRhwpExamWorkspace(state, services) {
     const session={id,figure:prepared,ref:target,generation:bridge.generation,render:{...figure.render,bounds:figureBounds(figure,target),options:figure.render?.options || {includeReferenceImages:true,excludeAllImages:false}}};
     const reference=await figureRaster(session,clone(prepared.source));
     nativeRegion.hide();
-    window.dispatchEvent(new CustomEvent('5e:ai-open-reference',{detail:{reference:{dataUrl:reference.data,name:reference.name,sourceKind:'exam-figure'},conversionKind:'image',directEdit:true,hwpTarget:{figureId:id,generation:bridge.generation,label:tabs.pageForLink(figure.link)?.name || figure.name || '그림'}}}));
+    window.dispatchEvent(new CustomEvent('5e:ai-open-reference',{detail:{reference:{dataUrl:reference.data,name:reference.name,sourceKind:'exam-figure'},conversionKind:'image',directEdit:true,hwpTarget:{figureId:id,figureKind:figureKindOf(figure),generation:bridge.generation,label:tabs.pageForLink(figure.link)?.name || figure.name || '그림'}}}));
     message('그림을 직접 편집으로 열었습니다 · 고친 뒤 「한글에 넣기」(↩)를 누르면 같은 자리·같은 크기로 바뀝니다.');
   }
   // 직접 편집의 「5E_image에서 자세히 ↗」: 한글 위에 뜨는 5E_image 창(「문서에 반영」으로 이 자리에 돌아옴).
+  // 수정 화면의 「그래프 편집」: 한글 위에서 그 자리 그래프 편집(예전 두 번 누르기와 같은 화면).
+  window.addEventListener('5e:hwp-open-graph',event=>{const id=event.detail?.figureId;if(!id||busy)return;void run(async()=>{const target=bridge.findFigure(id);if(!target||!figures.get(id))throw new Error('이 그림을 문서에서 찾지 못했습니다. 그림을 다시 선택해주세요.');await beginInline(id,target);});});
   window.addEventListener('5e:hwp-open-original',event=>{const id=event.detail?.figureId;if(!id||busy)return;void run(async()=>{const target=bridge.findFigure(id);if(!target||!figures.get(id))throw new Error('이 그림을 문서에서 찾지 못했습니다. 그림을 다시 선택해주세요.');await beginEdit(id,target,{float:true});});});
   async function beginEdit(id, ref = null, {float = false} = {}) {
     if (editing) return;

@@ -35,12 +35,16 @@ h.withServer(async origin => {
 
     const pt = await h.point(page, 'image', 0); await page.mouse.click(pt.x, pt.y); await h.idle(page);
     await page.locator('#exam-picture-controls [data-picture-modify]').click();
+    // 12-03 시안 38: 고치기는 언제나 수정 화면으로 — 5E 객체 그림은 「그림 편집」 하나가 보이고, 누르면 한글 위 5E 편집기(객체 그대로).
+    await h.waitDirect(page);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#ai-image-panel .ai-hwp-direct-row > button')].filter(b => b.getClientRects().length).map(b => b.textContent.trim())), ['그림 편집'], '5E 객체 그림은 「그림 편집」 하나');
+    await page.locator('#ai-image-panel [data-ai-hwp-original]').click();
     await page.waitForFunction(() => document.body.classList.contains('exam-editing'), null, { timeout: 30000 });
-    assert.equal(await page.evaluate(() => document.querySelector('#ai-image-panel')?.hidden !== false), true, 'AI 직접 편집(이미지 변환)으로 가지 않는다');
+    await page.waitForFunction(() => document.querySelector('#ai-image-panel')?.hidden !== false, null, { timeout: 10000 });// 그림 편집으로 넘어가면 수정 화면은 닫힌다
     const editable = await page.evaluate(async () => { const { state } = await import('/js/state.js?v=1.7.0-four-session-integration'); return state.get().objects.map(object => object.type); });
     assert.ok(editable.includes('text'), `5E 편집기에 객체가 그대로: ${editable}`);
     assert.deepEqual(errors, []);
     await context.close();
-    console.log('chromium: 5E 객체 그림의 고치기 = 한글 위 5E 편집기, 객체 그대로 통과');
+    console.log('chromium: 5E 객체 그림의 고치기 = 수정 화면 → 그림 편집 → 한글 위 5E 편집기, 객체 그대로 통과');
   } finally { await browser.close(); }
 }).catch(error => { console.error(error); process.exitCode = 1; });

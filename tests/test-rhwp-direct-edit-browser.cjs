@@ -41,7 +41,7 @@ h.withServer(async origin => {
       // ① 이름 줄
       const pt = await h.point(page, 'image', 0); await page.mouse.click(pt.x, pt.y); await h.idle(page);
       await page.locator('#exam-picture-controls .exam-picture-tools').waitFor({ state: 'visible' });
-      assert.deepEqual(await page.locator('#exam-picture-controls .exam-picture-tool-label').allTextContents(), ['고치기', 'AI 변환', '그래프', '맞춤', '설정']);
+      assert.deepEqual(await page.locator('#exam-picture-controls .exam-picture-tool-label').allTextContents(), ['고치기', '맞춤', '설정']);
       assert.equal(await page.locator('#exam-picture-controls [data-picture-modify] .exam-picture-tool-label').getAttribute('class'), 'exam-picture-tool-label is-main');
 
       // ② 고치기 → 직접 편집
@@ -58,7 +58,7 @@ h.withServer(async origin => {
         };
       });
       assert.deepEqual(screen.tools, ['select', 'erase', 'crop', 'dimension', 'text', 'leader', 'align-y', 'align-x']);
-      assert.deepEqual(screen.row, ['✦ AI 이미지로', '⌇ AI 그래프로', '5E_image에서 자세히 ↗']);
+      assert.deepEqual(screen.row, ['그림 편집', '그래프로 다시 그리기', '⋯']);// 12-03 시안 38: 보통 그림 — AI 이미지로 바꾸기는 「⋯」 안
       assert.ok(screen.cancel, '취소 단추');
       assert.match(screen.send, /^한글에 넣기/);
       assert.ok(screen.hiddenOutputs, '저장·캔버스 삽입·복사는 이 화면에서 숨긴다');

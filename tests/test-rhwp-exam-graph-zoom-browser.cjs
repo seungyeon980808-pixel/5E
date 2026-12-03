@@ -107,7 +107,7 @@ async function scenario(origin, engine, surface) {
       bridge.insertParagraph();bridge.insertText('② 그래프의 라벨과 본문 글자 크기를 비교하시오.');
     });
     const before=await view(page);
-    await h.doubleClick(page);await page.locator('#exam-inline-editor:not([hidden])').waitFor();await graphWindowClosed(page);await h.idle(page);
+    await h.openGraphEditor(page);await graphWindowClosed(page);await h.idle(page);
     // 11-06: 문서를 확대하지 않고 그림이 떠올라 따로 창에서 크게 보인다(어두운 막 뒤 문서는 그대로).
     const editing=await view(page);
     assert.ok(Math.abs(editing.zoom-before.zoom)<.001,'the document keeps its zoom while the picture floats');
@@ -128,7 +128,7 @@ async function scenario(origin, engine, surface) {
     assert.ok(Math.abs((await view(page)).zoom-before.zoom)<.001,'apply restores previous view zoom');
     const labeled=(await h.pictures(page))[0];assert.equal(labeled.figure.source.pages[0].objects.find(object=>object.type==='labeler').text,'가속 구간');
     // Native manual zoom remains a preference after leaving inline editing.
-    await h.doubleClick(page);await page.locator('#exam-inline-editor:not([hidden])').waitFor();await graphWindowClosed(page);await h.idle(page);
+    await h.openGraphEditor(page);await graphWindowClosed(page);await h.idle(page);
     await page.evaluate(()=>document.querySelector('#exam-studio iframe').contentWindow.rhwpStudio.plugins.deps.getInputHandler().viewportManager.setZoom(1.25));
     await page.locator('[data-inline-action="close"]').click();await h.idle(page);
     assert.equal((await view(page)).zoom,1.25,'manual zoom is not undone on close');

@@ -1,5 +1,5 @@
 // 1.7.3(시안 3의 10장 ②): 한글(5E_hwp) 그림 「고치기」·두 번 누르기 = 생성·변환과 같은 「직접 편집」 화면.
-// 한글에서 꺼낸 그림을 그대로 결과로 두고 직접 편집을 연다. 아래 줄에 「✦ AI 이미지로」「⌇ AI 그래프로」「5E_image에서 자세히 ↗」,
+// 한글에서 꺼낸 그림을 그대로 결과로 두고 직접 편집을 연다. 아래 줄에 그림 종류에 맞는 「그림 편집」「그래프 편집」「그래프로 다시 그리기」와 「⋯」(AI로 바꾸기),
 // 오른쪽에 「취소 Esc」「한글에 넣기 ↩」. 한글에 넣기 = 같은 자리·같은 크기로 바꿔 넣고 닫기(고친 것은 먼저 저장).
 // ai-panel.js가 install을 부르고, 그 작업이 한글 직접 편집인지(getTarget().direct)·고른 결과·닫기·수정 저장을 넘겨준다.
 
@@ -16,15 +16,30 @@ export function installHwpDirectEdit({ panel, getTarget, selectedItem, close, sa
       row = doc.createElement('div');
       row.className = 'ai-hwp-direct-row';
       row.hidden = true;
-      row.innerHTML = `<button type="button" data-ai-hwp-to="image" title="고치던 그림(직접 고친 것 포함)을 AI 이미지 작업으로 넘깁니다. 결과는 같은 한글 그림 자리에 넣을 수 있습니다.">${AI_ICON} AI 이미지로</button>`
-        + `<button type="button" data-ai-hwp-to="graph" title="고치던 그림을 AI 그래프 작업으로 넘깁니다. 결과는 같은 한글 그림 자리에 넣을 수 있습니다.">${GRAPH_ICON} AI 그래프로</button>`
-        + `<button type="button" class="ai-hwp-direct-original" data-ai-hwp-original title="5E_image 화면에서 자세히 고칩니다(「문서에 반영」으로 이 자리에 돌아옵니다).">5E_image에서 자세히 ↗</button>`;
+      // 12-03 시안 38: 그림 종류에 맞는 단추만 크게 — 보통 그림 「그림 편집」「그래프로 다시 그리기」, 5E 그림 「그림 편집」, 그래프 「그래프 편집」.
+      // 나머지 길(AI 이미지로·AI 그래프로 바꾸기)은 「⋯」 안에. 종류는 한글 쪽이 알려 준다(window.fiveEHwpFigureKind, 없으면 target.figureKind).
+      row.innerHTML = `<button type="button" class="ai-hwp-direct-main" data-ai-hwp-original title="5E_image에서 라벨·선·도형을 객체 그대로 고칩니다(「한글에 넣기」로 이 자리에 돌아옵니다).">그림 편집</button>`
+        + `<button type="button" class="ai-hwp-direct-main" data-ai-hwp-graph-edit title="한글 위에서 그래프(좌표·곡선)를 고칩니다." hidden>그래프 편집</button>`
+        + `<button type="button" data-ai-hwp-to="graph" data-ai-hwp-redraw title="그림 속 그래프를 AI 그래프 작업으로 다시 그립니다. 결과는 같은 한글 그림 자리에 넣을 수 있습니다.">그래프로 다시 그리기</button>`
+        + `<span class="ai-hwp-direct-more"><button type="button" class="ai-hwp-direct-more-toggle" data-ai-hwp-more aria-haspopup="menu" aria-expanded="false" aria-label="다른 방법" title="다른 방법">⋯</button><div class="ai-hwp-direct-menu" role="menu" hidden>`
+        + `<button type="button" role="menuitem" data-ai-hwp-menu-original title="5E_image에서 그래프에 단 라벨·선을 객체 그대로 고칩니다.">그림 편집</button>`
+        + `<button type="button" role="menuitem" data-ai-hwp-to="image" title="고치던 그림(직접 고친 것 포함)을 AI 이미지 작업으로 넘깁니다.">${AI_ICON} AI 이미지로 바꾸기</button>`
+        + `<button type="button" role="menuitem" data-ai-hwp-to="graph" data-ai-hwp-menu-graph title="고치던 그림을 AI 그래프 작업으로 넘깁니다.">${GRAPH_ICON} AI 그래프로 바꾸기</button>`
+        + `</div></span>`;
       footer.prepend(row);
+      const menu = row.querySelector('.ai-hwp-direct-menu'), more = row.querySelector('[data-ai-hwp-more]');
+      const setMenu = open => { menu.hidden = !open; more.setAttribute('aria-expanded', String(open)); };
       row.addEventListener('click', event => {
+        if (event.target.closest('[data-ai-hwp-more]')) { setMenu(menu.hidden); return; }
         const to = event.target.closest('[data-ai-hwp-to]')?.dataset.aiHwpTo;
+        if (to || event.target.closest('[data-ai-hwp-original],[data-ai-hwp-menu-original],[data-ai-hwp-graph-edit]')) setMenu(false);
         if (to) { void handOff(to); return; }
-        if (event.target.closest('[data-ai-hwp-original]')) void openOriginal();
+        if (event.target.closest('[data-ai-hwp-original],[data-ai-hwp-menu-original]')) void openOriginal();
+        if (event.target.closest('[data-ai-hwp-graph-edit]')) void openGraph();
       }, { signal });
+      // 「⋯」 밖을 누르거나 Esc면 닫는다(Esc는 메뉴만 닫고 화면은 그대로).
+      doc.addEventListener('pointerdown', event => { if (!menu.hidden && !row.querySelector('.ai-hwp-direct-more').contains(event.target)) setMenu(false); }, { capture: true, signal });
+      doc.addEventListener('keydown', event => { if (event.key === 'Escape' && !menu.hidden) { setMenu(false); more.focus(); event.preventDefault(); event.stopImmediatePropagation(); } }, { capture: true, signal });
     }
     if (!cancel) {
       const send = panel.querySelector('[data-ai-exam-send]');
@@ -60,6 +75,13 @@ export function installHwpDirectEdit({ panel, getTarget, selectedItem, close, sa
       conversionKind: kind === 'graph' ? 'graph' : 'image', hwpTarget: structuredClone(hwpTarget) } }));
   }
 
+  async function openGraph() {
+    const target = getTarget();
+    if (!target?.direct) return;
+    close();
+    window.dispatchEvent(new CustomEvent('5e:hwp-open-graph', { detail: { figureId: target.figureId } }));
+  }
+
   async function openOriginal() {
     const target = getTarget();
     if (!target?.direct) return;
@@ -72,9 +94,17 @@ export function installHwpDirectEdit({ panel, getTarget, selectedItem, close, sa
     const target = getTarget(), on = Boolean(target?.direct) && !panel.hidden;
     panel.dataset.aiHwpDirect = String(on);
     if (row.hidden === on) row.hidden = !on;
-    // 문항 카드(5E_exam)에서 연 직접 편집에는 「5E_image에서 자세히」가 돌아갈 한글 그림이 없다 — 감춘다.
-    const original = row.querySelector('[data-ai-hwp-original]'), card = Boolean(target?.examCard);
-    if (original && original.hidden !== card) original.hidden = card;
+    // 문항 카드(5E_exam)에서 연 직접 편집에는 「그림 편집」이 돌아갈 한글 그림이 없다 — 감춘다.
+    const card = Boolean(target?.examCard);
+    let figureKind = target?.figureKind || 'plain';
+    try { figureKind = (target?.figureId && window.fiveEHwpFigureKind?.(target.figureId)) || figureKind; } catch { }
+    const show = (selector, visible) => { const el = row.querySelector(selector); if (el && el.hidden === visible) el.hidden = !visible; };
+    show('[data-ai-hwp-original]', !card && figureKind !== 'graph');
+    show('[data-ai-hwp-menu-original]', !card && figureKind === 'graph');// 그래프에 단 라벨·선은 「⋯」 안 「그림 편집」으로
+    show('[data-ai-hwp-graph-edit]', !card && figureKind === 'graph');
+    show('[data-ai-hwp-redraw]', figureKind === 'plain');
+    show('[data-ai-hwp-menu-graph]', figureKind !== 'plain');
+    if (row.dataset.figureKind !== figureKind) row.dataset.figureKind = figureKind;
     if (cancel.hidden === on) cancel.hidden = !on;
   };
 

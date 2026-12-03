@@ -668,7 +668,16 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 #ai-image-panel .ai-hwp-direct-row { display:flex; align-items:center; gap:2px; flex:none; }
 #ai-image-panel .ai-hwp-direct-row[hidden] { display:none !important; }
 #ai-image-panel .ai-hwp-direct-row button { min-height:28px; padding:4px 10px; white-space:nowrap; color:var(--text-primary); }
-#ai-image-panel .ai-hwp-direct-row .ai-hwp-direct-original { color:var(--text-secondary); text-decoration:underline; text-underline-offset:3px; }
+/* 12-03 시안 38: 그림 종류에 맞는 주 단추(그림 편집·그래프 편집)는 주 실행 단추 색(DESIGN 13-3), 나머지는 「⋯」 안에. */
+#ai-image-panel .ai-hwp-direct-row .ai-hwp-direct-main { background:#24344d; border:1px solid #4d6c96; color:#e3ebf6; border-radius:6px; font-weight:600; }
+#ai-image-panel .ai-hwp-direct-row .ai-hwp-direct-main:hover { background:#2b3d59; }
+#ai-image-panel .ai-hwp-direct-more { position:relative; display:inline-flex; }
+#ai-image-panel .ai-hwp-direct-row .ai-hwp-direct-more-toggle { min-width:28px; padding:4px 6px; color:var(--text-secondary); border-radius:6px; }
+#ai-image-panel .ai-hwp-direct-row .ai-hwp-direct-more-toggle[aria-expanded="true"] { background:rgba(255,255,255,.06); color:var(--text-primary); }
+#ai-image-panel .ai-hwp-direct-menu { position:absolute; left:0; bottom:calc(100% + 6px); z-index:20; min-width:180px; display:flex; flex-direction:column; padding:4px; background:var(--bg-panel); border:1px solid var(--border); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.35); }
+#ai-image-panel .ai-hwp-direct-menu > button { justify-content:flex-start; text-align:left; border:0; background:transparent; border-radius:6px; }
+#ai-image-panel .ai-hwp-direct-menu > button:hover { background:var(--bg-hover, rgba(255,255,255,.06)); }
+#ai-image-panel .ai-hwp-direct-menu[hidden], #ai-image-panel .ai-hwp-direct-menu > button[hidden] { display:none !important; }
 #ai-image-panel[data-ai-hwp-direct="true"] .ai-create-result-footer > .ai-output-more,
 #ai-image-panel[data-ai-hwp-direct="true"] .ai-create-result-footer .ai-output-actions > :not([data-ai-exam-send]):not([data-ai-hwp-cancel]) { display:none !important; }
 #ai-image-panel[data-ai-hwp-in-place="true"][data-ai-hwp-direct="true"] .ai-create-result-footer .ai-output-actions > [data-ai-hwp-cancel]:not([hidden]) { display:inline-flex !important; align-items:center; }

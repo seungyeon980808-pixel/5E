@@ -61,7 +61,7 @@ h.withServer(async origin=>{
    assert.equal(await page.locator('#exam-edit-bar').isVisible(),false,'source controls do not protrude through dialogs');
    await page.evaluate(()=>{document.querySelector('#region-occlusion-check').remove();document.activeElement?.blur();});
    await page.locator('#exam-source-region').waitFor({state:'visible'});
-   assert.equal(await page.locator('[data-source-apply]').textContent(),'문서에 반영');
+   assert.equal(await page.locator('[data-source-apply]').textContent(),'한글에 넣기');// 12-03 시안 38: 이름 통일
    assert.equal(await page.locator('[data-edit-apply],[data-edit-cancel]').count(),0,'duplicate source actions are removed');
    const draftLabel=async text=>{
     await page.evaluate(async url=>{const {openLabelerTextEditor}=await import(url);openLabelerTextEditor('navigation-label');},textUrl);

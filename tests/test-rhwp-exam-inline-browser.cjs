@@ -38,7 +38,7 @@ async function waitLabel(page, stateUrl, link, id, expected) {
 }
 
 async function openInline(page, index = 0) {
-  await h.doubleClick(page, index);
+  await h.openGraphEditor(page, index);// 12-03 시안 38: 두 번 누르기 → 수정 화면 → 「그래프 편집」
   await root(page).waitFor({ state: 'visible' });
   await canvas(page).waitFor({ state: 'visible' });
   await h.idle(page);
