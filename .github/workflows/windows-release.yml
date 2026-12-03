@@ -103,7 +103,7 @@ jobs:
       - name: Sign macOS update assets
         env:
           FIVE_E_UPDATE_SIGNING_KEY: ${{ secrets.FIVE_E_UPDATE_SIGNING_KEY }}
-        run: node scripts/sign-update-assets.cjs release-assets
+        run: node scripts/sign-update-assets.cjs release-assets --require
       - name: Write SHA-256 checksums
         shell: bash
         run: |
