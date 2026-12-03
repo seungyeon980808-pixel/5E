@@ -59,8 +59,7 @@ async function lensCoordinates(page, ui) {
       await toggle.check();
       await lensCoordinates(page, ui);
       const touch = await pointerOnImage(page, ui);
-      // 12-01 밤샘 기준: 여기서 실패 — 공통 자르기 영역(js/crop-region.js)이 host의 pointerdown을 stopPropagation해서
-      // 확대경(createPointerMagnifier)의 surface pointerdown 숨김이 닿지 않는다(제품 쪽 확인 필요, 검사는 그대로 둠).
+      // 12-03: 손가락으로 누르면 확대경이 숨는다(확대경이 pointerdown을 잡는 단계에서 받는다).
       await page.touchscreen.tap(touch.point.x, touch.point.y);
       await page.locator('#library-crop-magnifier').waitFor({ state: 'hidden' });
       await lensCoordinates(page, ui);

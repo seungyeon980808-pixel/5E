@@ -213,6 +213,9 @@ export function createPointerMagnifier({ surface, sample, available, id = "crop-
   listen(surface, "pointerleave", event => { const hit = document.elementFromPoint?.(event.clientX, event.clientY); if (!(hit && surface.contains(hit))) hide(); });
   listen(surface, "pointercancel", hide);
   listen(surface, "pointerdown", hide);
+  // 12-03: 공통 자르기 영역(crop-region.js)이 안쪽에서 pointerdown을 멈춰(stopPropagation) 손가락으로 눌러도 확대경이 남았다 —
+  // 손가락만 잡는 단계(capture)에서 숨긴다. 마우스는 그대로(11-26 지우개를 누를 때 확대경이 깜빡이지 않게).
+  listen(surface, "pointerdown", event => { if (event.pointerType === "touch") hide(); }, { capture: true });
   listen(window, "blur", () => { panning = false; hide(); });
   listen(window, "resize", hide);
   listen(window, "scroll", hide, { capture: true, passive: true });
