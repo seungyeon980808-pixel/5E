@@ -284,7 +284,7 @@ test('20번) 클립보드 여러 장 → 작업대 하나 + 「그림 N장을 �
   const dialog = page.locator('[data-ai-multi-place] .cd-dialog');
   await dialog.waitFor();
   assert.equal((await dialog.locator('.cd-title').textContent()).trim(), '그림 3장을 어떻게 놓을까요?');
-  assert.deepEqual((await dialog.locator('.ai-mp-choice').allTextContents()).map(s => s.trim()), ['가로 한 줄', '격자', '세로 한 줄']);
+  assert.deepEqual((await dialog.locator('.ai-mp-choice').allTextContents()).map(s => s.trim()), ['한 작업대에 함께', '장마다 따로', '가로 한 줄', '격자', '세로 한 줄']);// 12-03 B3: 함께/따로 줄이 맨 위
   assert.match(await dialog.locator('.ai-mp-remember').textContent(), /다음에도 이렇게 \(묻지 않기\)/);
   assert.deepEqual(await dialog.locator('.cd-btn').allTextContents(), ['취소', '넣기']);
   await page.screenshot({ path: path.join(evidence, 'multi-place-dialog.png') });

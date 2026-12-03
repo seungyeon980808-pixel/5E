@@ -222,6 +222,10 @@ function autosaveContext(indexedDB) {
     snapshotFingerprint: value => ({ json: JSON.stringify(value), sources: [] }),
     sameFingerprint: (a, b) => !!a && !!b && a.json === b.json,
     jsonClone: value => JSON.parse(JSON.stringify(value)),
+    // 1.7.3: 같은 그림 한 번 저장(autosave-assets.js)과 보관 개수(recovery-labels.js) — 여기서는 그림을 따로 두지 않는다.
+    packAssets: async data => ({ data, refs: [] }), packAssetsSync: data => ({ data, refs: [] }),
+    unpackAssets: async row => row?.data, warmAssetStore: async () => {}, collectUnusedAssets: async () => {},
+    RECOVERY_KEEP_COUNT: 20, RECOVERY_KEEP_DAYS: 30,
     showAlert: async () => {}, showConfirm: async () => false,
     document: { visibilityState: 'visible', addEventListener() {} },
     window: { addEventListener() {} },
@@ -270,7 +274,8 @@ async function testAutosaveServices() {
   const declinedChoice = await autosaveContext(indexedDB).ctx.initAutosave(declined, {
     selectRecoveryCheckpoint: async () => null,
   });
-  assert.equal(declinedChoice, 'fresh');
+  // fe81c26f부터: 고르지 않고 닫으면(나중에) 「deferred」 — 이전 작업은 이어서 하기에 남긴다.
+  assert.equal(declinedChoice, 'deferred');
   assert.deepEqual(declined.project, project('blank'),
     'declining a checkpoint preserves the existing rolling autosave cancel path');
 
@@ -284,7 +289,8 @@ async function testAutosaveServices() {
     },
   });
   assert.equal(recoveryChoice, 'restore');
-  assert.equal(selectorInput.items[0].label, 'A');
+  // 앞에서 「나중에」로 닫아 B가 이어서 하기에 남았으므로 A는 맨 앞이 아닐 수 있다 — 목록에 있으면 된다.
+  assert.ok(selectorInput.items.some(item => item.id === checkpoint.id && item.label === 'A'));
   assert.equal(selectorInput.options.legacyStatus, 'empty');
   assert.deepEqual(selectedA.project, project('A'),
     'selected checkpoint A is not overwritten by rolling autosave B');
@@ -296,7 +302,8 @@ async function testAutosaveServices() {
   const keptA = checkpoints.find(item => item.id === checkpoint.id);
   assert.ok(keptA, 'checkpoint A remains');
   const keptB = checkpoints.find(item => item.id !== checkpoint.id);
-  assert.equal(keptB.reason, 'other-restored');
+  // B는 앞의 「나중에」 때 이미 남겨졌으면 'deferred', 아니면 A를 복구할 때 'other-restored' — 어느 쪽이든 한 번만 남는다.
+  assert.ok(['deferred', 'other-restored'].includes(keptB.reason), keptB.reason);
   assert.equal(keptB.label, 'B');
   const blank = autosaveState(project('blank'));
   await reopened.ctx.restoreRecoveryCheckpoint(blank, keptA);

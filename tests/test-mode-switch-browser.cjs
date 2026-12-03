@@ -102,7 +102,7 @@ async function confirm(page, name) {
       });
       await confirm(page, '새 작업으로 전환');
       await page.reload();
-      await page.getByRole('button', { name: '선택한 작업 복구', exact: true }).click();
+      await page.getByRole('button', { name: '이어서 하기', exact: true }).click();// 1.7.3 복구 창 하나(d68c7021): 「선택한 작업 복구」 → 「이어서 하기」
       await page.waitForTimeout(1000);
       assert.deepEqual(await page.evaluate(async () => {
         const { state } = await import('/js/state.js?v=1.7.0-four-session-integration');

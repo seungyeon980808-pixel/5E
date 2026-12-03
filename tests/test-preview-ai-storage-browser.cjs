@@ -60,11 +60,13 @@ for (const engine of ['chromium', 'webkit']) test(`${engine}: preview AI edits p
       previewExpanded:String(!!ui.element.querySelector('.unilib.preview-open')),// 11-05: 미리보기 접기 단추를 뺐다 — 미리보기는 늘 열림
       stableFolders:localStorage.getItem('5e.unified-library.search-pane-open.v1'),
       stablePreview:localStorage.getItem('5e.unified-library.preview-pane-open.v1'),
-      previewFolders:localStorage.getItem('5e.preview:5e.unified-library.search-pane-open.v1'),
+      // 33fa659f부터 검색 칸 펼침은 사용자가 단추를 누를 때만 저장한다 — 두 번 눌러(접기→펼치기) preview 키에만 쓰이는지 본다.
+      previewFolders:(()=>{const b=ui.element.querySelector('[data-unilib-folders-open]');b.click();b.click();return localStorage.getItem('5e.preview:5e.unified-library.search-pane-open.v1');})(),
+      stableFoldersAfterToggle:localStorage.getItem('5e.unified-library.search-pane-open.v1'),
       previewPreview:localStorage.getItem('5e.preview:5e.unified-library.preview-pane-open.v1'),
     };
   });
-  assert.deepEqual(library,{foldersExpanded:'true',previewExpanded:'true',stableFolders:'false',stablePreview:'false',previewFolders:'true',previewPreview:'true'});
+  assert.deepEqual(library,{foldersExpanded:'true',previewExpanded:'true',stableFolders:'false',stablePreview:'false',previewFolders:'true',stableFoldersAfterToggle:'false',previewPreview:'true'});
   fs.writeFileSync(path.join(evidence,'library-settings.json'),JSON.stringify(library,null,2));
   await page.evaluate(() => window.__task2Manager.checkpointForClose());
   await page.reload({waitUntil:'domcontentloaded'});

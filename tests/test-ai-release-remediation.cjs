@@ -3,6 +3,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+// 1.7.3: ai-panel.js 조각 안에 새로 들어온 바깥 이름(그림 칸 Tab 키 initAiViewKeys, 상태 말풍선 전문 STATUS_FULL)은
+// 이 검사가 보는 동작과 상관없다 — 조각을 돌리는 맥락에 빈 대역을 넣는다(이미 있으면 그대로).
+const AI_PANEL_SLICE_DEFAULTS = { initAiViewKeys: () => {}, STATUS_FULL: {} };
+const withSliceDefaults = context => { if (context && typeof context === 'object') for (const [k, v] of Object.entries(AI_PANEL_SLICE_DEFAULTS)) if (!(k in context)) context[k] = v; return context; };
+{ const runNew = vm.runInNewContext, create = vm.createContext;
+  vm.runInNewContext = (code, context = {}, ...rest) => runNew(code, withSliceDefaults(context), ...rest);
+  vm.createContext = (context = {}, ...rest) => create(withSliceDefaults(context), ...rest); }
 const { pathToFileURL } = require('node:url');
 
 const root = path.resolve(__dirname, '..');
