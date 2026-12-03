@@ -274,7 +274,9 @@ export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img'
   changed([...gone, item.id, ...extra, ...settle]); return item;
 }
 // 캔버스에 다시 넣을 실제 크기(mm). 캔버스에서 나온 항목만 — 밖에서 온 그림·옛 항목(표시 없음)은 null(예전처럼 화소로 맞춘다).
-export function clipCanvasMm(it) { const m = it?.canvasMm ? it.mm : null; return m && m.w > 0 && m.h > 0 ? { w: +m.w, h: +m.h } : null; }
+// 12-03 고치기 전에 넣어 둔 캔버스 그림(표시 없음)도 출처(5E_image·5E 그림)와 mm가 있으면 캔버스 그림으로 본다.
+const CANVAS_CLIP_SOURCES = new Set(['5E_image', '5E 그림']);
+export function clipCanvasMm(it) { const m = it?.canvasMm || CANVAS_CLIP_SOURCES.has(it?.source) ? it?.mm : null; return m && m.w > 0 && m.h > 0 ? { w: +m.w, h: +m.h } : null; }
 export async function clipRemove(id) { await tx('readwrite', s => s.delete(id)); light?.delete(id); changed([id]); }
 export async function clipRemoveMany(ids) { await tx('readwrite', s => ids.forEach(id => s.delete(id))); ids.forEach(id => light?.delete(id)); changed(ids); }
 export async function clipPin(id, on) { const it = await clipGet(id); if (!it) return; const next = { ...it, pinned: on == null ? !it.pinned : !!on }; await tx('readwrite', s => s.put(next)); light?.set(id, lightOf(next)); changed([id]); }

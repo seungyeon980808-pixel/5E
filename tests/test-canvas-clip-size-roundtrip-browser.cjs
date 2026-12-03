@@ -117,6 +117,13 @@ for (const engine of ['chromium', 'webkit']) {
         before = await images();
         { const c = card(outside); await c.hover(); await c.locator('[data-cbs-put]').click(); }
         { const got = (await newImages(before, 1))[0], s = Math.min(1, ab.w * 0.9 / 120, ab.h * 0.9 / 80); near(got.w, 120 * s, '밖 그림 W(예전대로)'); near(got.h, 80 * s, '밖 그림 H(예전대로)'); }
+        // 7-2) 고치기 전에 넣어 둔 캔버스 그림(canvasMm 표시 없음, 출처 5E_image)도 적힌 mm로.
+        const oldItem = await run(page, async m => { const c = document.createElement('canvas'); c.width = 472; c.height = 236; c.getContext('2d').fillRect(0, 0, 472, 236);
+          return (await (await import(m)).clipAdd({ src: c.toDataURL('image/png'), name: '옛 상자 복사', w: 472, h: 236, source: '5E_image', mm: { w: 20, h: 10 } })).id; }, mod('drawer.js'));
+        await page.evaluate(() => window.fiveEClipboard.close()); await page.click('.app-shell-header [data-clip-hbtn]'); await page.waitForSelector('.cbs.show');
+        before = await images();
+        { const c = card(oldItem); await c.hover(); await c.locator('[data-cbs-put]').click(); }
+        expectMm((await newImages(before, 1))[0], { w: 20, h: 10 }, '옛 캔버스 항목');
         // 8) 5E가 저장한 PNG 파일(600 dpi, pHYs)을 「그림 불러오기」로 다시 넣으면 적힌 mm로. 144 dpi(맥 스크린샷)·정보 없음은 예전대로.
         await page.evaluate(() => window.fiveEClipboard?.close?.());
         const PPM600 = Math.round(600 / 0.0254), PPM144 = Math.round(144 / 0.0254);
