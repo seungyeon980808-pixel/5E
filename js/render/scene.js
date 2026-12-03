@@ -73,6 +73,7 @@ import { renderFormula } from "../formula.js?v=1.7.0-four-session-integration";
 import { IMAGE_EDIT_SESSION_ID } from "../image-cutout.js?v=1.7.0-four-session-integration";
 import {
   SELECTION_COLOR,
+  GROUP_SELECTION_COLOR,
   SELECTION_DASH_PX,
   SELECTION_HANDLE_COUNT,
   SELECTION_STROKE_PX,
@@ -461,6 +462,17 @@ function renderScene(state) {
   if (_selIds.length) selectionBBoxMemo = { scene, elements: new Map(), boxes: new Map() };
 
   const _groupMembers = _selIds.map((id) => renderObjectById(state, id)).filter(Boolean);
+  // 12-03 묶음 표시 색 되살리기: 선택이 정확히 묶음 하나 전체이면(모두 같은 groupId이고
+  // 그 묶음의 구성원이 빠짐없이 골라졌으면) 바깥 상자와 구성원 점선을 초록으로 그린다.
+  // 그냥 여러 개 고른 것은 파랑 그대로. 손잡이·잠금·지정(주황) 색은 바꾸지 않는다.
+  const _wholeGroupId = (() => {
+    const gid = _groupMembers[0]?.groupId;
+    if (_selIds.length < 2 || !gid || _groupMembers.length !== _selIds.length) return null;
+    if (!_groupMembers.every((o) => o.groupId === gid)) return null;
+    const total = (state.objects || []).filter((o) => o.groupId === gid).length;
+    return total === _selIds.length ? gid : null;
+  })();
+  const _frameColor = _wholeGroupId ? GROUP_SELECTION_COLOR : SELECTION_COLOR;
   if (_selIds.length > 1) {
     const _gbox = combinedGroupBBox(_groupMembers, scene);
     if (_gbox) {
@@ -469,7 +481,8 @@ function renderScene(state) {
       _grect.setAttribute("y", _gbox.y);
       _grect.setAttribute("width", _gbox.w);
       _grect.setAttribute("height", _gbox.h);
-      styleSelectionFrame(_grect, "multi-outer");
+      styleSelectionFrame(_grect, "multi-outer", _frameColor);
+      if (_wholeGroupId) _grect.setAttribute("data-selection-group", _wholeGroupId);
       scene.appendChild(_grect);
     }
   }
@@ -480,7 +493,7 @@ function renderScene(state) {
     const _selLayer = (state.layers || []).find(l => l.id === (sel.layerId ?? 1));
     if (_selLayer && _selLayer.visible === false) continue;
     if (sel.positionLocked) renderPositionLockMarker(sel, scene, zoom);
-    const _selColor = state.targetedId === _sid ? "#e67700" : SELECTION_COLOR;
+    const _selColor = state.targetedId === _sid ? "#e67700" : _frameColor;
     const _frameKind = _selIds.length > 1 ? "multi-member" : "single";
     if (sel.type === 'labeler') {
       const guide = renderLabeler(sel, { leadersOnly: true });

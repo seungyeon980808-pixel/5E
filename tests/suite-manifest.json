@@ -2872,6 +2872,24 @@
       ]
     },
     {
+      "path": "tests/test-clipboard-strip-multi-insert-browser.cjs",
+      "findingIds": [
+        "CLIPBOARD-STRIP-MULTI-1203"
+      ]
+    },
+    {
+      "path": "tests/test-canvas-clip-size-roundtrip-browser.cjs",
+      "findingIds": [
+        "CANVAS-CLIP-SIZE-ROUNDTRIP-1203"
+      ]
+    },
+    {
+      "path": "tests/test-ai-clip-workbench-drop-browser.cjs",
+      "findingIds": [
+        "AI-CLIP-WORKBENCH-DROP-1203"
+      ]
+    },
+    {
       "path": "tests/test-memory-feedback-recheck-browser.cjs",
       "findingIds": [
         "X3-1114-1-RELABEL-DOWN-TO-ONE",

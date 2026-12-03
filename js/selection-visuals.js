@@ -1,4 +1,7 @@
 export const SELECTION_COLOR = "#0969da";
+// 묶음(⌘G) 전체가 선택됐을 때 바깥 상자·구성원 점선 색(12-03 되살림). 캔버스는 늘 흰 종이라
+// SELECTION_COLOR처럼 어두운 화면용 색은 따로 두지 않는다.
+export const GROUP_SELECTION_COLOR = "#2f9e44";
 export const SELECTION_MARQUEE_FILL = "rgba(9,105,218,0.08)";
 export const SELECTION_HANDLE_COUNT = 8;
 export const SELECTION_STROKE_PX = 1;

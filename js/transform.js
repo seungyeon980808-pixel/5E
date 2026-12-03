@@ -24,6 +24,8 @@ import { IMAGE_EDIT_SESSION_ID } from "./image-cutout.js?v=1.7.0-four-session-in
 import { SHAPE_TYPES, SIZE_TYPES, FLIP_TYPES, POINT_ARRAY_TYPES,
          ENDPOINT_HANDLE_TYPES, TEXT_MEASURED_TYPES } from "./object-types.js?v=1.7.0-four-session-integration";
 
+import { DEFAULT_TEXT_SIZE_MM } from "./state.js?v=1.7.0-four-session-integration";
+import { labelerDotDiameter } from "./labeler-target.js?v=1.7.0-four-session-integration";
 import { isPageHistoryEntry, inversePageHistoryEntry, restorePageHistoryEntry } from "./page-history.js?v=1.7.0-four-session-integration";
 import { initObjectClipboard, cloneClipboardObjects } from "./editor-clipboard.js?v=1.7.0-four-session-integration";
 import { snapKey, modKey, IS_MAC, shortcutKey, blocksCanvasShortcut, hasBlockingModal } from "./platform.js?v=1.7.0-four-session-integration";
@@ -996,6 +998,27 @@ function resolveSmartAlignment(moveObjIds, origObjs, raw, scale, state, svg) {
  * object path, but aspect ratio is FORCED unconditionally (DESIGN 6-2, Shift-
  * independent). Every member is then remapped by the box0 ??newBox affine, so
  * the relative layout the grouping preserves is kept intact. */
+/* 묶음 크기를 바꿀 때 지시선 라벨 글자도 같이(12-03). text의 fontSize처럼 배율 s를 곱하되,
+ * 줄일 때는 인쇄에서 읽히는 최소 2.6mm 아래로 내리지 않는다(원래 더 작았으면 원래 값 유지 —
+ * 줄이기가 글자를 키우지는 않는다). 선 굵기는 text 갈래처럼 그대로 둔다. */
+const MIN_LABELER_SIZE_MM = 2.6;
+function scaleLabelSizeMm(value, s) {
+  const scaled = value * s;
+  if (s < 1 && scaled < MIN_LABELER_SIZE_MM) return Math.min(value, MIN_LABELER_SIZE_MM);
+  return scaled;
+}
+function scaleLabelerTypography(obj, orig, s) {
+  if (!(Number.isFinite(s) && s > 0) || Math.abs(s - 1) < 1e-12) return;
+  // labelSize가 없던 라벨은 기본 글자 크기에서 출발한다(그리는 쪽과 같은 기본값).
+  const baseSize = Number.isFinite(orig.labelSize) && orig.labelSize > 0 ? orig.labelSize : DEFAULT_TEXT_SIZE_MM;
+  obj.labelSize = scaleLabelSizeMm(baseSize, s);
+  // 글꼴 정보가 있는 라벨은 fontSize를 먼저 쓰므로 같이 맞춘다.
+  if (Number.isFinite(orig.fontSize) && orig.fontSize > 0) obj.fontSize = scaleLabelSizeMm(orig.fontSize, s);
+  if (Number.isFinite(orig.labelGap) && orig.labelGap >= 0) obj.labelGap = orig.labelGap * s;
+  // 대상 점은 위치를 따라가는 도형이므로 최소값 없이 같은 배율로.
+  if (orig.targetMarker === "dot") obj.targetDotDiameter = labelerDotDiameter(orig) * s;
+}
+
 function applyGroupResize(objs, origObjs, box0, handle, dx, dy) {
   const ratio = box0.w / box0.h;
   let { x, y, w, h } = box0;
@@ -1065,6 +1088,7 @@ function applyGroupResize(objs, origObjs, box0, handle, dx, dy) {
         if (orig.p3) obj.p3 = mapPt(orig.p3.x, orig.p3.y);
         if (orig.extraAnchors) obj.extraAnchors = orig.extraAnchors.map(point => mapPt(point.x, point.y));
         if (orig.leaderRoutes) obj.leaderRoutes = mapLeaderRoutes(orig.leaderRoutes, point => mapPt(point.x, point.y));
+        scaleLabelerTypography(obj, orig, sx); // 강제 비율이라 sx == sy(글자 상자와 같은 배율)
       }
     } else if (orig.type === "pendulum") {
       obj.p1 = mapPt(orig.p1.x, orig.p1.y);
