@@ -4583,10 +4583,11 @@ ${chatText}` : ''}`;
     setStatus(`레퍼런스는 최대 ${CREATION_REFERENCE_LIMIT}개까지 넣을 수 있습니다. ${refusedReferences}개는 넣지 않았습니다.`, 'warn');
     refusedReferences = 0; return true;
   };
-  // placement를 넘기지 않으면 예전 그대로(생성 작업대는 지금 작업에 더한다). 'separate'를 분명히 넘기면 따로가 이긴다 —
-  // 12-03(사용자 시험): 목록에 끌어 놓기·배치 창 「장마다 따로」인데 생성 작업대 하나에 모두 들어갔다.
-  const addReferencesAsTasks = (references, { prompt = "", placement: requestedPlacement, groups = null, kind = conversionKind } = {}) => {
-    const placement = requestedPlacement || "separate", forceSeparate = requestedPlacement === "separate";
+  // eachOwnTask(12-03 사용자 시험): 목록에 끌어 놓기·배치 창 「장마다 따로」는 생성 작업대여도 그림마다 새 작업대 —
+  // 전에는 생성 작업대 하나에 모두 들어갔다. placement 'separate'만으로는 따로를 강제하지 않는다(라이브러리·캔버스 넘기기가
+  // 예전 뜻으로 'separate'를 넘긴다 — 생성 작업대에서는 지금 작업에 더한다).
+  const addReferencesAsTasks = (references, { prompt = "", placement = "separate", groups = null, kind = conversionKind, eachOwnTask = false } = {}) => {
+    const forceSeparate = eachOwnTask === true;
     refusedReferences = 0;
     if (panel.dataset.aiSharingMode === 'view') return [];
     if (busy) {
@@ -9029,7 +9030,7 @@ ${chatText}` : ''}`;
     if (!orientation) { setStatus('그림 넣기를 취소했습니다.', 'ok'); return 0; }
     if (disposed || busy || panel.dataset.aiSharingMode === 'view') return 0;
     lastClipPlacement = { value: orientation, remembered };
-    if (orientation === 'separate') { addReferencesAsTasks(references, { placement: 'separate' }); return references.length; }
+    if (orientation === 'separate') { addReferencesAsTasks(references, { placement: 'separate', eachOwnTask: true }); return references.length; }
     addReferencesAsTasks(references, { placement: 'together' });
     panel.dispatchEvent(new CustomEvent('5e:ai-composition-orientation-change', { detail: { orientation } }));
     return references.length;
@@ -9144,7 +9145,7 @@ ${chatText}` : ''}`;
         const list = (await Promise.all(ids.filter(Boolean).map(id => m.clipGet(id)))).filter(item => item?.src);
         if (!list.length) throw new Error('넣을 그림이 없습니다.');
         if (disposed || busy || preflightRun || panel.dataset.aiSharingMode === 'view') throw new Error('AI 작업이 끝난 뒤 다시 넣으세요.');
-        const taskIds = addReferencesAsTasks(list.map(item => clipReferenceFor(item)), { placement: 'separate' });
+        const taskIds = addReferencesAsTasks(list.map(item => clipReferenceFor(item)), { placement: 'separate', eachOwnTask: true });
         if (!taskIds?.length) return;
         for (const item of list) await m.clipConsume(item.id);
         setStatus(list.length > 1 ? `클립보드 그림 ${list.length}장을 작업대 ${list.length}개에 한 장씩 넣었습니다.` : '클립보드 그림으로 새 작업대를 만들었습니다.', 'ok');
