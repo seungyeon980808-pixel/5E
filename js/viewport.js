@@ -40,8 +40,25 @@ export function screenToWorld(svg, vb, sx, sy) {
 // (레이아웃이 깨끗해 싸다) 바로 뒤 viewport 구독자가 갈아 끼운 장면 때문에 레이아웃을 강제하지 않는다.
 // 같은 갱신의 viewport 구독자만 한 번 쓰고 버린다. 못 쓰고 남으면 이번 차례가 끝날 때 버린다.
 let primedCanvasBox = null;
+// 12-03: 캔버스의 레이아웃 자리. 패널을 접고 펼 때 도는 translate 애니메이션(preserveProjection)은
+// getBoundingClientRect에 섞여 나오므로 빼고 잰다 — 섞이면 애니메이션 첫 틀에 「상자가 바뀌었다」로 보고
+// 다시 맞추면서 애니메이션을 취소해, 도화지가 미끄러지지 않고 한 번에 튀었다.
+function cssTranslate(el) {
+  const t = getComputedStyle(el).translate;
+  if (!t || t === "none") return [0, 0];
+  const [tx = 0, ty = 0] = t.split(/\s+/).map((v) => parseFloat(v) || 0);
+  return [tx, ty];
+}
+function layoutRect(svg) {
+  const rect = svg.getBoundingClientRect();
+  const [tx, ty] = cssTranslate(svg);
+  if (!tx && !ty) return rect;
+  const k = svg.clientWidth > 0 ? rect.width / svg.clientWidth : 1;
+  return { left: rect.left - tx * k, top: rect.top - ty * k, width: rect.width, height: rect.height };
+}
+
 export function primeCanvasBox(svg) {
-  const entry = { svg, rect: svg.getBoundingClientRect() };
+  const entry = { svg, rect: layoutRect(svg) };
   primedCanvasBox = entry;
   queueMicrotask(() => { if (primedCanvasBox === entry) primedCanvasBox = null; });
 }
@@ -64,7 +81,9 @@ export function getRenderScale() {
   const m = _svgRef.getScreenCTM();
   return (m && m.a) ? m.a : getZoom();
 }
-let canvasLock = { mode: "free", worldX: 0, worldY: 0, screenX: 0, screenY: 0 };
+// 12-03: 잠근 기준점의 화면 자리는 픽셀이 아니라 캔버스 안의 비율(fx, fy)로 둔다. 픽셀로 두면 패널 접기·창 크기 바꾸기 뒤
+// 확대·축소할 때 기준점이 옛 캔버스 가운데로 되돌아갔다.
+let canvasLock = { mode: "free", worldX: 0, worldY: 0, fx: 0.5, fy: 0.5 };
 
 function liteMode() {
   return document.documentElement.dataset.mode === "lite";
@@ -76,13 +95,13 @@ function canvasLocked() {
 
 function placeLockAnchor(state, scale = getRenderScale()) {
   if (!_svgRef || !canvasLocked() || !(scale > 0)) return;
-  const rect = _svgRef.getBoundingClientRect();
+  const rect = layoutRect(_svgRef);
   state.update((s) => {
     const vb = s.viewBox;
     vb.w = rect.width / scale;
     vb.h = rect.height / scale;
-    vb.x = canvasLock.worldX - (canvasLock.screenX - rect.left) / scale;
-    vb.y = canvasLock.worldY - (canvasLock.screenY - rect.top) / scale;
+    vb.x = canvasLock.worldX - canvasLock.fx * vb.w;
+    vb.y = canvasLock.worldY - canvasLock.fy * vb.h;
   });
 }
 
@@ -95,7 +114,7 @@ export function setCanvasLockMode(mode, state, point = { x: 0, y: 0 }, tries = 0
     return;
   }
   const vb = state.get().viewBox;
-  const rect = _svgRef.getBoundingClientRect();
+  const rect = layoutRect(_svgRef);
   // 11-17(1.7.1 BL7): WebKit(Safari)은 창이 자리 잡는 중(시작 화면이 끝날 때 등)에 캔버스 높이를 0으로 잠깐 보고하고
   // getScreenCTM 배율도 1로 준다. 그 크기로 기준을 잡으면 viewBox 높이가 0(「-502 0 1004 0」)이 되어
   // 그림 자르기 확인 → 배치 칸, 두 번 눌러 편집 등이 모두 막힌다. 크기가 잡힐 때까지 다음 그림 틀에서 다시 잡는다(최대 약 1초).
@@ -107,15 +126,15 @@ export function setCanvasLockMode(mode, state, point = { x: 0, y: 0 }, tries = 0
     const worldX = vb.x + vb.w / 2;
     const worldY = vb.y + vb.h / 2;
     const screen = worldToScreen(_svgRef, vb, worldX, worldY);
-    canvasLock = { mode, worldX, worldY, screenX: screen.x, screenY: screen.y };
+    canvasLock = { mode, worldX, worldY, fx: (screen.x - rect.left) / rect.width, fy: (screen.y - rect.top) / rect.height };
     return;
   }
   canvasLock = {
     mode,
     worldX: Number(point.x) || 0,
     worldY: Number(point.y) || 0,
-    screenX: rect.left + rect.width / 2,
-    screenY: rect.top + rect.height / 2,
+    fx: 0.5,
+    fy: 0.5,
   };
   placeLockAnchor(state);
 }
@@ -195,7 +214,7 @@ export function initViewport(svg, state, onChange) {
   // notify caller (main) that viewBox changed → it writes SVG + re-renders
   const commit = () => onChange();
 
-  const readProjection = (rect = svg.getBoundingClientRect()) => {
+  const readProjection = (rect = layoutRect(svg)) => {
     const vb = state.get().viewBox;
     const scale = Math.min(rect.width / vb.w, rect.height / vb.h);
     return { left: rect.left, top: rect.top, width: rect.width, height: rect.height,
@@ -241,10 +260,17 @@ export function initViewport(svg, state, onChange) {
       s.viewBox.h = next.height / previous.scale;
       // "Keep work" retains the actual screen projection even when the mode
       // changes the tool panel width. Ordinary layout changes still center.
-      s.viewBox.x = modeProjection ? (next.left - previous.x) / previous.scale : -s.viewBox.w / 2;
-      s.viewBox.y = modeProjection ? (next.top - previous.y) / previous.scale : -s.viewBox.h / 2;
+      // 12-03: 잠금(기준 좌표·현재 위치)은 잠근 점을 새 캔버스의 같은 비율 자리(기준 좌표면 가운데)에 둔다.
+      const locked = !modeProjection && canvasLocked() && !liteMode();
+      s.viewBox.x = modeProjection ? (next.left - previous.x) / previous.scale
+        : locked ? canvasLock.worldX - canvasLock.fx * s.viewBox.w : -s.viewBox.w / 2;
+      s.viewBox.y = modeProjection ? (next.top - previous.y) / previous.scale
+        : locked ? canvasLock.worldY - canvasLock.fy * s.viewBox.h : -s.viewBox.h / 2;
     });
     reapplyPendingFit();
+    // 12-03: 미끄러지는 중에 배치가 한 번 더 바뀌면(WebKit은 접은 뒤 한 틀 늦게 상자를 다시 잰다) 지금 보이는 자리에서
+    // 이어 미끄러지게 한다 — 취소만 하면 남은 거리를 한 번에 튀었다.
+    const [carryX, carryY] = layoutAnimation?.playState === "running" ? cssTranslate(svg) : [0, 0];
     layoutAnimation?.cancel();
     projection = readProjection();
     commit();
@@ -252,7 +278,7 @@ export function initViewport(svg, state, onChange) {
     // scene is never rebuilt on each frame of a panel/fullscreen transition.
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && svg.animate) {
       const cssScale = projection.width / (svg.clientWidth || projection.width);
-      const dx = (previous.x - projection.x) / cssScale, dy = (previous.y - projection.y) / cssScale;
+      const dx = (previous.x - projection.x) / cssScale + carryX, dy = (previous.y - projection.y) / cssScale + carryY;
       if (Math.hypot(dx, dy) > .5) layoutAnimation = svg.animate([
         {translate: `${dx}px ${dy}px`}, {translate:'0px 0px'},
       ], {duration:300, easing:'cubic-bezier(.22,1,.36,1)'});
@@ -329,12 +355,12 @@ export function initViewport(svg, state, onChange) {
         const newH = vb.h * k;
 
         if (canvasLocked()) {
-          const rect = svg.getBoundingClientRect();
+          const rect = layoutRect(svg);
           const newScale = getRenderScale() / k;
           vb.w = rect.width / newScale;
           vb.h = rect.height / newScale;
-          vb.x = liteMode() ? -vb.w / 2 : canvasLock.worldX - (canvasLock.screenX - rect.left) / newScale;
-          vb.y = liteMode() ? -vb.h / 2 : canvasLock.worldY - (canvasLock.screenY - rect.top) / newScale;
+          vb.x = liteMode() ? -vb.w / 2 : canvasLock.worldX - canvasLock.fx * vb.w;
+          vb.y = liteMode() ? -vb.h / 2 : canvasLock.worldY - canvasLock.fy * vb.h;
         } else {
           const before = screenToWorld(svg, vb, e.clientX, e.clientY);
           // rect 기준 fx/fy는 preserveAspectRatio="xMidYMid meet"의 레터박스를 무시해

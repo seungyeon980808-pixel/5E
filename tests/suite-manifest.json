@@ -1931,6 +1931,12 @@
       ]
     },
     {
+      "path": "tests/test-canvas-lock-panel-slide-browser.cjs",
+      "findingIds": [
+        "CANVAS-LOCK-PANEL-SLIDE-1203"
+      ]
+    },
+    {
       "path": "tests/test-rightangle-selection-browser.cjs",
       "findingIds": [
         "TPK-005"
