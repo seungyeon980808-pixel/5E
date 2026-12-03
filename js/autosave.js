@@ -399,7 +399,14 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
       const checkpoints = [...previewCheckpoints, ...legacy.checkpoints]
         .sort((a, b) => (b.ts || 0) - (a.ts || 0));
       const latest = latestRow?.data && snapshotHasWork(latestRow.data) ? { ts: latestRow.ts, ...snapshotSummary(latestRow.data) } : null;
-      if (checkpoints.length || latest) {
+      // 12-03 사용자: 시작 창을 끈 경우 복구 창은 「지난번에 본 뒤 새로 생긴 기록」이 있을 때만 띄운다(켤 때마다 X).
+      const SEEN_KEY = "5e.recovery.seenTs";
+      let seenTs = 0;
+      try { seenTs = Number(localStorage.getItem(SEEN_KEY)) || 0; } catch {}
+      const hasNew = !!latest || checkpoints.some((c) => (c.ts || 0) > seenTs);
+      if (hasNew) {
+        const newest = Math.max(seenTs, latest?.ts || 0, ...checkpoints.map((c) => c.ts || 0));
+        try { localStorage.setItem(SEEN_KEY, String(newest)); } catch {}
         const selected = await selectRecoveryCheckpoint(checkpoints, { legacyStatus: legacy.status, latest });
         if (selected?.kind === "latest" && latest) {
           applyLoaded(state, migrate(await unpackAssets(latestRow)));
