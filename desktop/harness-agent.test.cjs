@@ -199,3 +199,27 @@ test("등록하지 않은 도구 부름은 success:false로 답하고 화면에 
   assert.match(answer.result.contentItems[0].text, /등록되지 않은 도구/);
   assert.equal(h.events.some(e => e.kind === "tool"), false);
 });
+
+// 12-01: 사용자 Codex 설정의 MCP 서버(컴퓨터 조작 node_repl 등)는 하네스 대화에서 모두 꺼야 한다 — 안 끄면 대화마다 하나씩 남아 맥 프로세스 한도에 닿았다.
+test("사용자 MCP 서버를 서버마다 꺼진 정의로 덮어 띄운다", async () => {
+  let launched = null;
+  const agent = createHarnessAgent({
+    invocation: async args => ({ file: "fake-codex", args }),
+    emit: () => {}, cwd: path.join(os.tmpdir(), "5e-harness-agent-test"),
+    mcpNames: async () => ["node_repl", "cua_repl"],
+    spawnProcess: (file, args) => { launched = args; const child = fakeChild(); child.waiters.push({ match: m => m.method === "initialize", resolve: m => child.push({ id: m.id, result: {} }) }); child.waiters.push({ match: m => m.method === "thread/start", resolve: m => child.push({ id: m.id, result: { thread: { id: "t" } } }) }); child.waiters.push({ match: m => m.method === "turn/start", resolve: m => child.push({ id: m.id, result: { turn: { id: "u" } } }) }); return child; },
+  });
+  await agent.call({ action: "start", conversation: "c1", text: "안녕", instructions: "도구로만.", tools: [TOOL], toolsVersion: "v1" }).catch(() => {});
+  await until(() => launched);
+  assert.deepEqual(launched, ["-c", 'mcp_servers.node_repl={command="false",enabled=false}', "-c", 'mcp_servers.cua_repl={command="false",enabled=false}', "app-server", "--stdio"]);
+  agent.stop?.();
+});
+
+test("MCP 목록은 이름 꼴이 맞는 것만, 못 읽으면 빈 목록", async () => {
+  const { listMcpServerNames } = require("./harness-agent.cjs");
+  const inv = async args => ({ file: "x", args });
+  const ok = (out) => ({ execFile: (f, a, o, cb) => cb(null, out) });
+  assert.deepEqual(await listMcpServerNames(inv, ok(JSON.stringify([{ name: "node_repl" }, { name: "bad name" }, { name: "a.b" }, { name: "node_repl" }]))), ["node_repl"]);
+  assert.deepEqual(await listMcpServerNames(inv, ok("not json")), []);
+  assert.deepEqual(await listMcpServerNames(inv, { execFile: (f, a, o, cb) => cb(new Error("없음")) }), []);
+});

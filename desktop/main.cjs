@@ -1003,7 +1003,7 @@ function startServer() {
   serverStarting = (async () => {
     for (let attempt = 0; ; attempt += 1) {
       let launch;
-      try { launch = await codexInvocation(["app-server", "--stdio"]); }
+      try { const offs = await require("./harness-agent.cjs").mcpOffArgs(codexInvocation).catch(() => []); launch = await codexInvocation([...offs, "app-server", "--stdio"]); } // 12-01: 사용자 MCP는 끈다(대화마다 node_repl이 남아 프로세스 한도·느린 시작)
       catch (error) {
         appendAiTurnLog({ event: "codex-start-failed", code: error.code || null, message: String(error.message || error).slice(0, 300) });
         send("codex:state", { state: "missing", code: error.code || null, message: error.message });

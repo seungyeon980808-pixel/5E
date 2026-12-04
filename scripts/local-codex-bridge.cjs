@@ -22,7 +22,9 @@ function createLocalCodexBridge({binary,spawnProcess=spawn,takeoverWaitMs=8000,l
   async function start() {
     if(closed)throw Error('로컬 AI 서버가 종료됐습니다.');
     if(!ready)ready=(async()=>{
-      child=spawnProcess(binary,['app-server','--listen','stdio://'],{cwd:dir,stdio:['pipe','pipe','pipe']});
+      // 12-01: 사용자 MCP(컴퓨터 조작 node_repl 등)는 끈다 — 안 끄면 대화마다 하나씩 남고, 시작을 최대 120초 기다려 출제가 5분 제한에 걸렸다.
+      const offs=spawnProcess===require('node:child_process').spawn?await require('../desktop/harness-agent.cjs').mcpOffArgs(async a=>({file:binary,args:a})).catch(()=>[]):[];
+      child=spawnProcess(binary,[...offs,'app-server','--listen','stdio://'],{cwd:dir,stdio:['pipe','pipe','pipe']});
       child.on('error',error=>{log({event:'codex-error',message:String(error?.message||error).slice(0,300)});rejectAll(error);});child.on('exit',(code,signal)=>{log({event:'codex-exit',code,signal});rejectAll(Error('로컬 Codex가 종료됐습니다. 서버를 다시 실행하세요.'));for(const s of scopes.values()){s.active=false;s.events.push({clientScope:s.id,method:'error',params:{turnId:s.turnId,error:{message:'로컬 Codex 연결 종료'}}});}});
       child.stdin.on('error',rejectAll);child.stderr.resume();
       createInterface({input:child.stdout}).on('line',line=>{let m;try{m=JSON.parse(line);}catch{return;}
