@@ -5,6 +5,8 @@
   kice/phrases.json          평가원 발문·조건·〈보기〉·선지 문장(출처 id) + 학평에만 나오는 틀의 횟수
   curriculum-map-2015-2022.json  2015→2022 과학과 성취기준 대응(같음·일부·없음, AI가 원문으로 만든 것)
   kice/samples-2028.json     2028 수능 통합과학 예시문항(평가원 안내 책자 2024-09·2025-04, 문항 정보·정답·배점) + 25문항 정답표·성취기준
+  kice/std-terms.json        (11-30) 성취기준 → 그 성취기준으로 출제된 평가원 문항의 개념·핵심(find2015 낱말 찾기에 덧붙임)
+  kice/frames.json · combo-suggest.json · vec-<과목>.json  (11-30) 근거 DB 파생/out에서 복사 — 출제 틀 묶음(군집)·안 쓴 조합(행렬 분해)·카드 임베딩(e5-small int8). 다시 만드는 법은 파생/README.md
 사용: SRC=~/Work/2026-11-29_근거DB python3 scripts/build-harness-kice.py
 원문 문항은 앱에 싣지 않는다 — 5e-exam-pdf 정적 주소(/q/<id>.json)에서 받는다.
 """
@@ -123,4 +125,15 @@ def extras():
 
 
 curriculum(); cards(); phrases(); extras()
+def derived():
+    D = collections.defaultdict(list)
+    for code in SUBJ:
+        for c in json.load(open(OUT / f'kice/cards-{code}.json'))['cards']:
+            if c.get('std'): D[c['std']].append([c['id'], ' '.join(c['concepts']) + ' ' + (c.get('keyIdea') or '')])
+    json.dump({'note': '성취기준(2015) → 그 성취기준으로 출제된 평가원 문항의 개념·핵심 생각(분석 카드에서). find2015가 낱말 찾기에 덧붙여 씀.', 'std': D}, open(OUT / 'kice/std-terms.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    import shutil
+    for f in sorted((SRC / '파생/out').glob('*.json')): shutil.copy(f, OUT / 'kice' / f.name)
+
+
+derived()
 for f in sorted(OUT.rglob('*.json')): print(f.relative_to(OUT), round(f.stat().st_size / 1e6, 2), 'MB')

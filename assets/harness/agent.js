@@ -31,6 +31,7 @@ export function createAgentEngine({client,conversation,tools,toolsVersion,instru
     // 차례가 이미 끝났으면(멈춤·시간 초과) 늦게 끝난 도구 결과는 돌려보내지 않는다.
     if(active===turn)await reply(event.callId,result??{ok:true},ok);
     turn.toolLog.push({tool:event.tool,args,ok,ms:Date.now()-t0});
+    if(Array.isArray(globalThis.__5eEvalCapture))globalThis.__5eEvalCapture.push({tool:event.tool,args,ok,result});// 평가 실행 때만(run.cjs): 근거 정확도 채점용
     hooks.onToolDone?.({tool:event.tool,args,result,ok,ms:Date.now()-t0,late:active!==turn});}
   function onEvent(event){const turn=active;if(!turn)return;if(event.turnId&&turn.turnId&&event.turnId!==turn.turnId)return;
     if(event.kind==='delta'){turn.text+=event.text;hooks.onDelta?.(event.text,turn.text);return;}
