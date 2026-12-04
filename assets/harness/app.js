@@ -9,11 +9,12 @@ import {newQuestion,applyForm,clone,block} from '../exampool/sheet/model.js';
 import {explanationParts} from '../exampool/sheet/explanation.js';
 import {proposalChanges,ensureAuthoring,recordReview} from '../exampool/authoring/session.js';
 import {applyChanges,checkAnswerStructure} from '../exampool/authoring/contract.js';
+import {freshIds} from '../exampool/sheet/preconverted.js';
 import {buildSheetProject,readSheetFile} from '../exampool/sheet/sheet-file.js';
 import {peekKind} from './model/file.js';
 import {readFolder,searchFolder,folderPrompt,ocrImages} from './folder.js';
 import {createAgentClient,createAgentEngine} from './agent.js';
-import {createTools,newTurnState,undoTurn} from './tools.js';
+import {createTools,newTurnState,undoTurn,subjectCode,lengthCheck,SUNEUNG_LEN,EXPLANATION_MEMO,explanationAnswerIssue,missingMaterial} from './tools.js';
 import {find2015,notes2022,standardStats,findKice,checkPhrases,citeHtml,kiceTitle,originalUrl,cardById,mapEditions,samples2028,sampleById,sampleTitle} from './evidence.js';
 import {PERMISSIONS,PERMISSION_LABEL,relTime,mdLines,eulReul,pickFigureSlot} from './guard.js';
 import {loadCurriculum,findStandards,standardLabel} from './curriculum.js';
@@ -197,7 +198,7 @@ async function examTurn(text){
 // ── 새 엔진(11-29 기본값): AI가 5E 도구를 직접 부른다(계획-엔진전환). 도구는 tools.js, 권한·안전망은 guard.js.
 //    옛 엔진으로 돌아가려면 localStorage 5e.harness.engine=legacy. ──
 const agentOn=()=>{try{return localStorage.getItem('5e.harness.engine')!=='legacy';}catch{return true;}};
-const AGENT_TOOLS_VERSION='a5-1128-ev1130b';
+const AGENT_TOOLS_VERSION='a6-1203-card';
 // 권한(11-27): ask = 제안 후 받기(기본), direct = 바로 고침. 대화마다 고르고, 기본값은 앱 설정에.
 const PERM_KEY='5e.harness.permission';
 const permission=()=>{const v=work?.ui?.permission||(()=>{try{return localStorage.getItem(PERM_KEY);}catch{return null;}})();return PERMISSIONS.includes(v)?v:'ask';};
@@ -229,14 +230,31 @@ const AGENT_RULES=`너는 5E(과학 교사용 출제·수업 프로그램) 안�
 - 발문·조건·〈보기〉·선지 표현을 판단하거나 고치거나 새로 쓸 때는 check_phrase로 평가원 횟수를 먼저 센다. 「평가원 ○회(학평 ○회)」처럼 숫자를 그대로 말하고(평가원 0회면 「평가원에 같은 꼴은 없어요」), 여러 문장은 texts에 모아 한 번만 부르고(과목을 알면 subject도), 가장 비슷한 평가원 문장을 [기출:ref]와 함께 예시로 든다.
 - 같은 도구를 같은 뜻으로 거듭 부르지 않는다. 경향·횟수·분포는 find_kice 한 번의 summary로 답한다. 근거 찾기는 보통 2~3번 안에 끝낸다.
 - 선생님이 말에 문항을 붙여 넣었으면 그 문항이 대상이다. 시험지가 비어 있다고 「무엇을 도와드릴까요」로 끝내지 않는다.
+[붙여 넣은 문항·기출 변형 — 12-03]
+- 선생님이 문항을 붙여 넣고 변형·바꾸기·비슷한 문항을 시키면 묻지 말고 끝까지 한다. 과목·배점·형식·난이도는 붙여 넣은 문항에서 정한다(과목을 묻지 않는다). 「자료 형식을 바꿔」처럼 방법을 맡기면 네가 골라 정하고 「알아서 정한 것」으로 알린다.
+- 순서: 평가원 기출로 보이면 find_kice(핵심 낱말+과목)로 ref를 찾아 import_kice로 원문·정답·원본 그림을 받는다. 그다음 put_question으로 변형을 새 카드에 쓴다. 기출이 아니면 붙여 넣은 글로 바로 put_question. 원문 카드는 선생님이 원문 자체를 고치라고 할 때만 import_kice asCard:true로 넣는다.
+- 변형·문항 글을 답에 쓰지 않는다(카드에 쓴다). 답에는 바꾼 것(원문 → 변형), 풀이 단계 수(원문 ○단계 → 변형 ○단계), 정답만 짧게. 해설(explanation)은 학생이 읽는 풀이만 — 원문과 비교·바꾼 내용·단계 수 같은 작업 메모는 넣지 않는다.
+- 변형 정도를 먼저 정한다(12-03 선생님): 아이디어만 살리기(개념·발상만, 소재·상황·자료·그림 모두 새로) · 그림·자료 바꾸기(같은 개념·풀이 흐름, 자료 형식과 그림 배치·모양 새로) · 수치·조건만 바꾸기(그림은 새 값으로 다시 그림) · 일부만 바꾸기. 선생님 말에 정도가 없으면 ask_teacher로 이 네 보기를 한 번 묻고 멈춘다. put_question의 variation에 넣는다. 일부만 바꾸기 말고는 원본 그림을 그대로 쓰지 않는다.
+- 「ㄷ만 바꿔」처럼 일부만 시키면 나머지 글은 원문 그대로 두고 그 부분과 정답·해설만 바꾼 새 카드를 쓴다.
+- 그림이 있는 기출: import_kice로 원본 그림을 본다. 변형에서는 원본 그림을 그대로 쓰지 않는다(그대로 쓰면 변형이 아니다 — 12-03 선생님). 원본은 양식(흑백·선·글꼴·이름표 다는 법)만 참고하고, 배치·모양·방향·개수·값을 바꾼 새 그림을 request에 자세히 적는다(예: 정삼각형 도선 → 평행 도선 셋, 원 위의 점 → 축 위의 점). 글·표·〈보기〉도 새 그림에 맞춘다. 선생님이 「그림은 그대로」라고 할 때만 figureFrom(ref)로 원본을 쓴다. 그림을 못 받았다고 멈추지 않는다.
+- 길이·그림(수능처럼): 글(지문·조건·〈보기〉·발문)은 그 과목 수능 문항 길이(대개 150~270자, 생명과학 ~380자)에 맞춘다. 상황·배치·운동·장치·그래프는 글로 길게 풀지 말고 figure 칸(request+figureKind)에 그릴 것을 적어 그림으로 준다 — 5E가 바로 그려 넣는다. 수치 여럿은 표로. 새 문항(물리·지구과학)은 그림이나 표가 반드시 있다. put_question이 길다고 돌려보내면 줄여서 다시 부른다.
+  · request(그릴 것)에는 그림 안 글자로 축 이름·단위·눈금·계열/물체 이름표·(가)(나)만 적는다(제목·「~ 기준」·설명 문장 금지, 범주 이름은 6자 이내). 구성 이온·조건처럼 풀이에 필요한데 그림에 안 들어가는 정보는 반드시 글이나 표에 쓴다. 이름표는 「선 오른쪽 끝 옆」처럼 자리를 적는다. 기호가 든 눈금은 모두 수식 꼴로 적는다($n$, $n+2$, $2B_0$, $-V_0$ — 섞어 쓰면 한 눈금만 정자로 나옴). 값이 가까운 눈금 둘(−70과 −80처럼)은 겹치니 풀이에 필요한 것만 적는다. 가운데를 생략한 축(이중 사선, 예: 0~80과 3900~4000)은 그래프 엔진이 못 그리니 쓰지 말고, 값 크기가 크게 다른 자료는 표로 준다.
+- 표기(12-04 반복 연습): 물리량 기호만 기울임($v$, $m$, $H$, $\frac{4h}{3}$, $\sqrt{3}v$ — 분수·근호·식은 모두 $…$ 수식으로). 화학식·원소 기호·이온·단위는 정자($\mathrm{HCl}(aq)$, $\mathrm{H^+}$, $\mathrm{atm}$). 그림 「그릴 것」에도 같은 기호를 같은 꼴로 적는다. 해설의 풀이 단계는 1. 2. 3.으로 매기고 ①~⑤(선지 번호)를 쓰지 않으며, 끝에 「따라서 정답은 ○이다.」를 쓴다.
+- 넣기 전 품질 검사(스스로 끝까지 푼 뒤):
+  · 정답이 하나로 닫힌다. 가능한 경우를 다 따져 다른 경우가 없음을 확인한다.
+  · 지문의 조건이 모두 풀이에 쓰인다. 쓰이지 않는 조건·답을 맞추려고 덧붙인 억지 조건(「두 번째 충돌 뒤 속력이 절반」 같은 근거 없는 지정)은 두지 않는다.
+  · 상황이 실제로 일어날 수 있다. 운동 방향·부호, 보존 법칙, 에너지 증가 여부, 원소·이온의 실재, 단위를 확인한다(예: 벽에 부딪혀 튕긴 물체가 같은 방향으로 계속 가면 안 된다).
+  · 〈보기〉·선지는 평가원식으로 참거짓이 단정된다. 조건에 따라 달라지는 애매한 진술(「~이 많으면 증가한다」)은 쓰지 않는다. 거짓은 find_kice의 거짓 수법(비교 방향 뒤집기·대상 바꾸기·수치 바꾸기)처럼 정확한 문장 안에 숨긴다.
+  · 같은 난이도면 풀이 단계 수가 원문과 같고, 「더 어렵게」면 단계가 실제로 하나 이상 는다.
 - 선생님이 말하지 않은 학년·과목·교육과정·용도(예: 「중학교용이라면」)를 가정해 지적하지 않는다. 그 정보가 있어야 판정할 수 있는 항목은 「학년을 알려 주시면 범위도 볼게요」처럼 한 줄로만 말한다.
 - 문항을 검토할 때는 항목마다 「그대로 / 고치면 좋음 / 꼭 고침」으로 단정하고 근거를 하나씩 댄다. 「수업에서 다뤘는지 확인하세요」처럼 판단을 선생님께 넘기지 않는다.
   · 범위: 「범위 밖」은 그 과목 해설·범위(limits)에 그 내용을 「다루지 않는다」고 적혀 있을 때만 판정한다(꼭 고침, 원문 인용). 다른 과목 성취기준에 더 자세히 나온다는 이유만으로 범위 밖이라 하지 않는다. 같은 과목 평가원 기출(find_kice)에 같은 내용이 나오면 범위 안의 근거로 쓴다. 근거가 어느 쪽에도 없으면 「범위: 그대로(제한 문장 없음)」로 둔다. 학년이 주어지면 그 학년 교육과정으로 판정한다.
   · 배점·난도: 풀이 단계를 세어 말하고(예: 「개념 확인 1단계」), find_kice summary의 같은 배점 분포·난이도와 비교해 맞지 않으면 「고치면 좋음」(예: 「1단계 회상 문항에 3점 — 2점이 맞음」).
   · 문체: check_phrase의 ending(끝맺음 횟수)으로 판단 어미(「~을 알 수 있다」 「~라고 볼 수 있다」)가 평가원에 드물면 「고치면 좋음」.
+  · 정답: 〈보기〉·선지마다 계산한 값과 문장의 방향(크다·작다·같다)을 끝에서 한 번 더 맞대어 본 뒤 정답을 판정한다. 평가원 관례 밖 반례(0의 배수, 없는 이온, 문항에 없는 세포 종류 등)로 정답 오류를 주장하지 않고, 적힌 정답에 맞추려고 문장을 넓게 해석하지도 않는다.
 - 문항을 고친 뒤 「난도가 올랐다」고 말하려면 고치기 전과 후의 풀이 단계를 세어 비교해 말한다(예: 「2단계 → 3단계」). 세지 못했으면 「난도 변화는 확인 필요」라고 한다.
 - check_phrase 결과를 말할 때: 같은 꼴이 없는 문장이 여럿이면 한 줄로 묶어 말하고, 「부적절하다는 뜻은 아니다」 같은 단서는 한 번만 쓴다. 문장마다 같은 말을 되풀이하지 않는다.
-- 근거를 먼저, 짧게: 결론 한 줄 → 근거(원문·기출 예시) → 제안. 근거를 찾지 못했으면 「근거 없음」이라고 말한다.
+- 근거를 먼저, 짧게: 결론 한 줄 → 근거(원문·기출 예시) → 제안. 결론은 풀이를 마친 뒤 정하고, 풀이와 어긋나면 첫 줄을 고친다. 근거를 찾지 못했으면 「근거 없음」이라고 말한다.
 - 교과 지식만 묻는 짧은 질문(공식·뜻·계산)은 도구 없이 바로 답한다. 그때는 근거 칩을 붙이지 않는다.
 - 그 밖의 근거는 find_material로 등록된 자료를 찾고, 없으면 「근거 없음」이라고 말한다. 지어내지 않는다.
 [시험지 만드는 흐름 — 선생님이 정한 순서]
@@ -251,7 +269,7 @@ const AGENT_RULES=`너는 5E(과학 교사용 출제·수업 프로그램) 안�
 8. 선생님이 다음에도 지킬 출제 규칙(표기·금지 등)을 말하면 save_rule로 저장할지 묻는다. 저장했다고 말하지 않는다.
 - 도구가 refused·error를 돌려주면 하지 않은 것이다. 그 이유(why)를 그대로 말하고, 했다고 말하지 않는다.`;
 // 작업 종류마다 더하는 규칙(도구 묶음도 다르다 — agentToolsFor).
-const AGENT_MODE_RULES={q:'\n[작업 종류: 문항 하나] 시험지 정보의 문항 수는 1, 설계표는 1행으로 잡는다. 과목·범위만 묻고 나머지(총점은 그 문항 배점)는 알아서 정한다. 설계표가 정해지면 같은 차례에 바로 write_questions를 부른다.',
+const AGENT_MODE_RULES={q:'\n[작업 종류: 문항 하나] 시험지 정보의 문항 수는 1, 설계표는 1행으로 잡는다. 과목·범위만 묻고 나머지(총점은 그 문항 배점)는 알아서 정한다. 설계표가 정해지면 같은 차례에 바로 write_questions를 부른다. 선생님이 문항을 붙여 넣었거나 기출 변형을 시키면 set_info·set_plan·write_questions를 거치지 않고 위 「붙여 넣은 문항·기출 변형」 순서대로 put_question으로 바로 쓴다.',
   lesson:'\n[작업 종류: 수업 구상] 시험지·설계표·문항을 만들지 않는다(그 도구도 없다). 차시 흐름·활동·발문·학습지 문항 안을 교육과정(find_standard)·자료(find_material) 근거와 함께 글로 정리한다.',
   chat:'\n[작업 종류: 그냥 대화] 시험지·설계표·문항을 만들지 않는다(그 도구도 없다). 묻는 말에 근거를 들어 답한다.'};
 const AGENT_TALK_TOOLS=['read_exam','read_question','read_comments','find_standard','find_kice','check_phrase','find_material','ask_teacher','save_rule'];
@@ -276,6 +294,9 @@ const agentApi={work:()=>work,X,CIRCLED,permission,plainBlocks,cellLabel:(q,key)
   summarizeRow:r=>summarizeRow(r),applyPlanProposals:list=>applyPlanProposals(list),drafting:()=>drafting,rules:()=>rulesFor(),
   startDraft:()=>{void draftAll().catch(failMsg);},// 뒤에서 쓴다 — 끝나면 draftAll이 스스로 알린다
   drawingQ:qid=>drawingQ.has(qid),drawInto:(qid,o)=>agentDrawInto(qid,o),
+  kiceOriginal:ref=>kiceOriginal(ref),figureBlocks:q=>figureBlocks(q),kiceFigureCount:ref=>figureBlocks(kiceOriginals.get(ref)?.q).length,cardFromSpec:s=>cardFromSpec(s),addCard:(q,o)=>addAgentCard(q,o),
+  drawCardFigures:qid=>{void drawCardFigures(qid).catch(e=>note('card-figure-fail',{error:e.message})).then(()=>solveCard(qid));},solveCard:qid=>{void solveCard(qid);},
+  answerProblems:q=>(checkAnswerStructure(q).problems||[]).map(p=>p.text).slice(0,4),
   bumpVersion:why=>bumpVersion(why,{solve:false,quiet:true}),
   // 판에 안 들어간 문항 변경이 정말 있는가: 쌓인 고침이 있거나, 문항 글이 지금 판의 사본과 다를 때만(제안·코멘트만 늘어난 「dirty」는 치지 않음).
   unversioned:()=>{if(pendingCount())return true;const head=work.versions.find(v=>v.label===work.head);if(!head?.snapshot)return work.questions.length>0;
@@ -285,6 +306,59 @@ const agentApi={work:()=>work,X,CIRCLED,permission,plainBlocks,cellLabel:(q,key)
   // 대장 카드(ledger)·시험지 카드는 AI 답 하나에 붙인다 — 같은 말이 두 번 나오지 않게(11-28).
   rebalanceAnswers:()=>absorbSay(()=>rebalanceAnswers(),m=>m.ledger||/^지금 정답 분포에서 바꿀 문항이 없어요/.test(m.text)),
   triageComments:()=>absorbSay(()=>triageComments(''),m=>m.ledger)};
+// 12-03 변형 시험: 붙여 넣은 기출이 문항 카드로 들어오지 않아 변형 결과가 대화 글로만 남았다(검토·시험지로 못 감) → 기출 원문(미리 변환한 5E 문항, 원본 그림 포함)을 받고, 새 카드를 넣는 길.
+// 원문은 이 창에서만 기억한다(ref → 문항). put_question이 그 그림을 그대로 가져다 쓴다.
+const kiceOriginals=new Map();
+async function kiceOriginal(ref){if(kiceOriginals.has(ref))return kiceOriginals.get(ref);const url=originalUrl(ref);if(!url)return null;
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),15000);let d=null;try{const r=await fetch(url,{credentials:'omit',signal:ctl.signal});d=r.ok?await r.json():null;}catch{}finally{clearTimeout(t);}
+  if(!d?.question||d.id!==ref)return null;const q=freshIds(d.question),card=await cardById(ref);
+  if(card){const a=[].concat(card.answer||[])[0];if(Number.isInteger(a)&&a>=1&&a<=5&&q.type!=='서술형')q.answer=a-1;if(Number(card.points))q.points=Number(card.points);}
+  q.source=q.source||kiceTitle(ref);const v={q,card};kiceOriginals.set(ref,v);return v;}
+// put_question이 넣은 카드의 빈 그림 칸을 바로 뒤에서 그린다(12-03: 그림 없는 카드로는 평가가 안 됨). 대화는 막지 않고, 끝나면 한 줄 알린다.
+// 12-04 반복 연습 9바퀴: 변형 카드(put_question)는 두 모델 풀이를 거치지 않아 정답이 틀린 카드(R9-1)가 그대로 남았다 → 새 카드도 판에 넣고 두 모델이 푼다(초안과 같은 길). 그림이 있으면 다 그린 뒤.
+async function solveCard(qid){const q=work.questions.find(x=>x.id===qid);if(!q||q.type==='서술형')return;
+  try{const v=commit(`${q.number}번 새 카드`,{changed:[qid]});say('ai',`${q.number}번 카드를 ${v.label}로 올렸어요. 두 모델이 정답을 따로 풀어 볼게요.`,{stats:v.stats});await solveChanged(v);}
+  catch(e){note('card-solve-fail',{no:q.number,error:e.message});}}
+async function drawCardFigures(qid){const q=work.questions.find(x=>x.id===qid);const jobs=(q?.figureSpecs||[]).map((f,i)=>f.done?-1:i).filter(i=>i>=0);if(!jobs.length)return;
+  const a=act(`${q.number}번 그림 ${jobs.length}장 그리는 중 (그동안 대화해도 돼요)`,{onStop:()=>cancelGroup('figure')});let ok=0;
+  try{for(const i of jobs){if(!work.questions.includes(q))break;if(await drawFigure(qid,i,{bg:true}))ok++;}}finally{a.done();}
+  if(!work.questions.includes(q))return;
+  if(ok){work.pendingEdits=[...(work.pendingEdits||[]),{qid,key:'figure',label:`그림 ${ok}장 넣음`,at:nowIso()}];save();render();}
+  say('ai',ok===jobs.length?`${q.number}번 그림 ${ok}장을 그려 넣었어요.`:`${q.number}번 그림 ${jobs.length}장 중 ${ok}장만 그렸어요. 「문항 검토」 → ${q.number}번 「그림」에서 다시 「그리기」를 누르거나 image에서 직접 넣을 수 있어요.`,ok===jobs.length?{}:{error:true});}
+const figureBlocks=q=>(q?.blocks||[]).filter(b=>b.kind==='figure'&&b.figure?.data);
+// 문항 카드로 시험지에 넣는다(새 카드만 — 있던 카드는 건드리지 않음). 문항 하나 작업이면 비어 있는 설계표 행에 잇는다.
+function addAgentCard(q,{subject=null}={}){const nos=work.questions.map(x=>Number(x.number)).filter(Number.isFinite);q.number=String(nos.length?Math.max(...nos)+1:1);
+  const row=workMode()==='q'?work.plan.find(r=>!r.qid):null;if(row)q.number=String(row.no);X.addQuestion(work,q,{planNo:row?row.no:null});
+  ensureAuthoring(q);work.pendingEdits=[...(work.pendingEdits||[]),{qid:q.id,key:'add',label:'새 카드',at:nowIso()}];work.dirty=true;
+  if(subject&&!work.meta.subject?.value)X.setMeta(work,'subject',subject,'ai');return q;}
+// put_question의 blocks → 5E 문항 칸. 그림은 시험지 카드(번호)나 받아 둔 기출(ref)의 그림을 그대로 쓰거나, 빈 칸 + 그릴 것.
+function cardFromSpec(s){const form=['combo','single','essay','pair','talk'].includes(s.form)?s.form:((s.blocks||[]).some(b=>b?.kind==='bogi')?'combo':'single');
+  const q=newQuestion('0',FORM_TYPE[form]);try{applyForm(q,form);}catch{}q.blocks=[];q.points=Number(s.points)||3;q.ask=String(s.ask||'').trim();q.source=String(s.source||'').slice(0,200);
+  const errs=[],specs=[];let bogiSeen=false;
+  for(const b of (Array.isArray(s.blocks)?s.blocks:[]).slice(0,12)){if(!b||typeof b!=='object')continue;
+    if(b.kind==='text'){const x=block('text',null,b.label||'지문');x.text=String(b.text||'').trim();if(x.text)q.blocks.push(x);}
+    else if(b.kind==='bogi'){const x=block('bogi');const lines=(Array.isArray(b.lines)?b.lines:[]).filter(l=>String(l?.text||'').trim()).slice(0,6);if(!lines.length){errs.push('〈보기〉 줄이 비었어요');continue;}
+      x.lines=lines.map((l,i)=>({id:crypto.randomUUID(),label:String(l.label||'ㄱㄴㄷㄹㅁㅂ'[i]).replace(/[.\s]/g,''),text:String(l.text).trim()}));q.blocks.push(x);bogiSeen=true;}
+    else if(b.kind==='table'){const rows=(Array.isArray(b.rows)?b.rows:[]).filter(Array.isArray).slice(0,30);const cols=rows.length?Math.max(...rows.map(r=>r.length)):0;if(!rows.length||!cols||cols>12){errs.push('표 rows가 비었거나 열이 너무 많아요');continue;}
+      const x=block('table',null,b.label||'자료');x.table={rows:rows.length,cols,headerRows:Math.min(rows.length,Math.max(0,Number.isInteger(b.headerRows)?b.headerRows:1)),role:'자료표',cells:rows.map(r=>Array.from({length:cols},(_,c)=>({value:String(r[c]??'')}))),merges:[],note:'',diagonal:null};
+      for(const m of (Array.isArray(b.merges)?b.merges:[]).slice(0,40)){if(![m?.r,m?.c,m?.rs,m?.cs].every(Number.isInteger)||m.r<0||m.c<0||m.rs<1||m.cs<1||m.r+m.rs>x.table.rows||m.c+m.cs>cols)continue;
+        if(x.table.merges.some(o=>m.r<o.r+o.rs&&o.r<m.r+m.rs&&m.c<o.c+o.cs&&o.c<m.c+m.cs))continue;for(let r=m.r;r<m.r+m.rs;r++)for(let c=m.c;c<m.c+m.cs;c++)if(r!==m.r||c!==m.c)x.table.cells[r][c].value='';x.table.merges.push({r:m.r,c:m.c,rs:m.rs,cs:m.cs});}
+      q.blocks.push(x);}
+    else if(b.kind==='figure'){const x=block('figure',null,b.label||'그림');const from=b.figureFrom!=null?String(b.figureFrom).trim():'';
+      if(from){const src=/^[pcbe][12]_\d{4}_\d{2}_\d{2}$/.test(from)?kiceOriginals.get(from)?.q:work.questions.find(y=>String(y.number)===from.replace(/번$/,''));const figs=figureBlocks(src),f=figs[Math.max(0,(Number(b.figureIndex)||1)-1)];
+        if(!src)errs.push(`그림을 가져올 곳 「${from}」을 찾지 못했어요${/_/.test(from)?' — 먼저 import_kice로 그 기출을 받으세요':''}`);else if(!f)errs.push(`「${from}」에 그림이 없어요`);else x.figure=clone(f.figure);}
+      if(!x.figure&&String(b.request||'').trim())specs.push({kind:['graph','figure'].includes(b.figureKind)?b.figureKind:/그래프|축|눈금/.test(b.request)?'graph':'figure',description:String(b.request).trim().slice(0,2000),mustNot:[],slot:x.label,by:'agent'});
+      if(x.figure||String(b.request||'').trim())q.blocks.push(x);}}
+  const choices=(Array.isArray(s.choices)?s.choices:[]).map(c=>String(c??'').trim());
+  if(form!=='essay'){if(choices.length!==5||choices.some(c=>!c))errs.push('선지는 5개를 모두 채워야 해요');q.choices.forEach((c,i)=>{c.text=choices[i]||'';});
+    const a=Number(s.answer);if(!(Number.isInteger(a)&&a>=1&&a<=5))errs.push('정답(answer)은 1~5예요');else q.answer=a-1;}
+  else if(String(s.modelAnswer||'').trim())q.modelAnswer=String(s.modelAnswer).trim();
+  if(form==='combo'&&!bogiSeen)errs.push('합답형은 〈보기〉 줄이 있어야 해요');
+  if(!q.ask)errs.push('발문(ask)이 비었어요');
+  q.explanation=String(s.explanation||'').trim();if(!q.explanation)errs.push('해설(explanation)이 비었어요 — 정답 근거와 오답마다 틀린 까닭을 쓰세요');
+  // 12-03 반복 연습 1바퀴: 해설에 「원문은 4단계, 변형은 5단계」·「기출 분석으로 확인」 같은 작업 메모가 섞였다 → 해설은 학생이 읽는 풀이만.
+  else if(EXPLANATION_MEMO.test(q.explanation))errs.push('해설에 작업 메모(원문과 비교·변형 내용·단계 수 등)가 있어요 — 해설은 학생이 읽는 풀이와 〈보기〉·선지마다 참거짓 까닭만 쓰고, 바꾼 것·단계 수는 선생님께 하는 답에만 쓰세요');
+  if(specs.length)q.figureSpecs=specs;return {q,errors:errs};}
 async function absorbSay(fn,mine){const list=sub?subThread(sub):work.chat,n0=list.length;await fn();
   const got=list.slice(n0).filter(m=>m.role==='ai'&&!m.agent&&mine(m));for(const m of got)list.splice(list.indexOf(m),1);
   if(got.length){save();renderThread();}return got.map(({text,ledger,art,counts})=>({text,ledger:!!ledger,art:art||null,counts:counts||null}));}
@@ -312,7 +386,9 @@ const TOOL_LABEL={read_exam:['시험지 읽는 중','시험지 읽음'],read_que
   run_solve_check:(a,r)=>['풀이 검사 시작하는 중',r?.started?`풀이 검사 시작 · ${r.questions?.length||0}문항`:'풀이 검사 안 함'],
   rebalance_answers:(a,r)=>['정답 분포 안 만드는 중',r?.proposals?`정답 분포 안 · ${r.proposals.length}문항`:'정답 분포 안 안 만듦'],
   triage_comments:(a,r)=>['코멘트 읽는 중',r?.comments?`코멘트 읽음 · ${r.comments}개`:'새 코멘트 없음'],
-  save_rule:(a,r)=>['규칙 정리 중',r?.queued?'규칙 저장 물음':'규칙 안 물음']};
+  save_rule:(a,r)=>['규칙 정리 중',r?.queued?'규칙 저장 물음':'규칙 안 물음'],
+  import_kice:(a,r)=>[`기출 원문 받는 중 · ${String(a.ref||'')}`,r?.question?`기출 원문 받음 · ${r.title||a.ref}${r.figures?` · 그림 ${r.figures}장`:''}`:'기출 원문 못 받음'],
+  put_question:(a,r)=>['문항 카드 쓰는 중',r?.added?`${r.no}번 카드 넣음`:'카드 안 넣음']};
 const toolLabel=(t,args,done,result)=>{let l=TOOL_LABEL[t];if(typeof l==='function')l=l(args||{},result);return Array.isArray(l)?l[done?1:0]:t;};
 // 작업 종류마다 도구 묶음: 시험지·문항 하나 = 모두 · 수업 구상·대화 = 읽기·근거·묻기·규칙만(그림만은 지금 figureChat 길).
 const agentToolKind=()=>['lesson','chat'].includes(workMode())?workMode():workMode()==='q'?'q':'exam';
@@ -334,7 +410,7 @@ async function agentSend(text){if(!sub&&workMode()==='img'&&!work.questions.leng
   const effort=(()=>{let v=null;try{v=localStorage.getItem('5e.harness.effort');}catch{}if(v)return v==='default'?null:v;return ['chat','lesson'].includes(workMode())&&!sub?'medium':null;})();
   // 11-30 평가: 붙여 넣은 문항을 도구로 살펴보고도 「시험지가 비었다」며 일반 안내로 끝낸 적이 있다(60문항 중 1~2회) → 감지해 상태 안내에 적는다.
   const pasted=/(<보기>|〈보기〉|[ㄱㄴㄷ]\.\s)/.test(text)&&/[①②③④⑤]|고른 것은\?|것은\?/.test(text);
-  try{r=await eng.send(text,{context:agentContext()+(pasted?'\n· 선생님 말 안에 문항(발문·〈보기〉·선지)이 붙어 있음 — 이것이 이번 차례의 대상이다. 시험지가 비어 있어도 이 문항을 그대로 다룬다.':''),state:turn,...(effort?{effort}:{})});}
+  try{r=await eng.send(text,{context:agentContext()+(pasted?'\n· 선생님 말 안에 문항(발문·〈보기〉·선지)이 붙어 있음 — 이것이 이번 차례의 대상이다. 시험지가 비어 있어도 이 문항을 그대로 다룬다. 과목·배점은 이 문항에서 정하고 묻지 않는다. 변형·새 문항은 put_question으로 카드에 쓴다(기출이면 먼저 find_kice → import_kice).':''),state:turn,...(effort?{effort}:{})});}
   catch(e){err=e;}
   // 진행 줄을 먼저 닫아야 작업 기록이 이 답에 붙는다.
   finally{agentLive.onTool=agentLive.onToolDone=agentLive.onDelta=null;a.done({stopped:r?.status==='interrupted',changed:turn.changes.length>0});if(agentRun===a)agentRun=null;renderComposer();}
@@ -477,9 +553,12 @@ async function draftRow(row){
     level=`\n난도 기준(평가원): ${pts>=3?'3점 = 자료 해석과 계산·추론을 2단계 이상 이어야 풀리고, 〈보기〉 가운데 적어도 하나는 중간 결론(값·대소)을 먼저 구해야 판단된다. 개념 확인만으로 풀리면 안 된다.':'2점 = 개념 확인이나 자료 한 단계 읽기로 풀린다.'}${row.difficulty?` 설계표 난이도 「${row.difficulty}」를 지킨다.`:''}${same.length?`\n같은 배점 평가원 기출의 출제 틀(이 수준으로, 소재·자료는 새로): ${same.map(c=>`${c.title} 「${c.template}」${c.trap?` 함정: ${c.trap}`:''}`).join(' / ')}`:''}`;}catch{}
   const text=`새 문항 초안을 써 줘. 시험: ${[m.subject?.value,m.grade?.value,m.examName?.value].filter(Boolean).join(' ')} · 범위: ${[].concat(m.range?.value||[]).join(', ')}.
 설계표 ${row.no}번: 소단원 ${row.unit||''} · 난이도 ${row.difficulty||''} · 배점 ${row.points||''}점 · 유형 ${row.form||''} · 자료 구조 ${row.structure||''} · 평가할 사고 ${row.twist||''} · 그림 ${row.figure||''}.
-${rules?`출제 규칙:\n${rules}\n`:''}근거(교과서 쪽·학습지·기출)를 evidenceUsed에 대고${level}\n${needFigure?`, 이 문항은 그림이 있는 문항이니 빈 「${row.figure==='code'?'그래프':'그림'}」 칸의 제작 명세를 figures에 꼭 1개 이상 써 줘(slot은 그 칸 이름, ${row.figure==='convert'?'기출 그림을 바탕으로 바꿔 그리는 명세':row.figure==='code'?'kind=graph, 축·단위·값을 정확히':'kind=image'})`:''}. ${row.answerTarget?`정답은 ${'①②③④⑤'[row.answerTarget-1]}이 되게 써 줘(시험지 전체 정답 분포를 고르게 맞춘 것). 합답형이면 옳은 보기 조합이 ${'①②③④⑤'[row.answerTarget-1]} 자리 선지가 되게.`:''}`;
+${rules?`출제 규칙:\n${rules}\n`:''}근거(교과서 쪽·학습지·기출)를 evidenceUsed에 대고${level}\n${needFigure?`, 이 문항은 그림이 있는 문항이니 빈 「${row.figure==='code'?'그래프':'그림'}」 칸의 제작 명세를 figures에 꼭 1개 이상 써 줘(slot은 그 칸 이름, ${row.figure==='convert'?'기출 그림을 바탕으로 바꿔 그리는 명세':row.figure==='code'?'kind=graph, 축·단위·값을 정확히':'kind=image'}). 장치·상황 모식도와 그래프가 함께 필요하면 명세를 둘로 나눠(kind=image 모식도 하나, kind=graph 그래프 하나) 한 명세에 섞지 마`:''}. ${row.answerTarget?`정답은 ${'①②③④⑤'[row.answerTarget-1]}이 되게 써 줘(시험지 전체 정답 분포를 고르게 맞춘 것). 합답형이면 옳은 보기 조합이 ${'①②③④⑤'[row.answerTarget-1]} 자리 선지가 되게.`:''}`;
+  const code=subjectCode(m.subject?.value),LEN=SUNEUNG_LEN[code];
+  const lenLine=LEN?`\n글 길이(수능 ${m.subject.value} 기준): 지문·조건·〈보기〉·발문을 합쳐 공백·수식 기호 빼고 ${LEN[0]}자 안팎, ${LEN[1]}자를 넘지 않게. 상황·배치·운동·장치·그래프는 글로 길게 풀지 말고 그림 칸 명세(figures)로 주고, 수치 여럿은 표로.${LEN[3]<.1?' 이 과목은 그림이나 표가 반드시 있다.':''}`:'';
+  const figLine=needFigure?'\n'+GRAPH_TEXT_RULES:'';
   const fh=await folderHits(`${row.unit||''} ${row.twist||''} ${[].concat(m.range?.value||[]).join(' ')}`);
-  const r=await call('author',{packet:packetFor(q,{kind:'draft',text:text+(fh.length?'\n\n'+folderPrompt(fh):'')})},{group:'draft'});const resp=r.response;
+  const r=await call('author',{packet:packetFor(q,{kind:'draft',text:text+lenLine+figLine+(fh.length?'\n\n'+folderPrompt(fh):'')})},{group:'draft'});const resp=r.response;
   const changes=proposalChanges(q,resp.proposal);const {question,errors}=applyChanges(q,changes);
   Object.assign(q,question);
   // 생명과학 시나리오: 합답형 칸으로 만들었는데 AI가 객관식으로 써서 빈 〈보기〉 상자가 남았다 → 합답형이 아니면 빈 보기 상자는 뺀다(빈 칸 정리).
@@ -488,6 +567,21 @@ ${rules?`출제 규칙:\n${rules}\n`:''}근거(교과서 쪽·학습지·기출)
   // 밤샘 규칙 시험(rule3): 발문·글이 모두 빈 문항 3개가 「초안」으로 들어갔다 → 빈 문항은 넣지 않고 다시 쓴다.
   const blank=!String(q.ask||'').trim()&&!q.blocks.some(b=>String(b.text||'').trim()||(b.lines||[]).some(l=>String(l.text||'').trim()))&&!q.choices.some(c=>String(c.text||'').trim());
   if(blank){note('draft-blank',{no:row.no,changes:changes.length,errors:errors.map(e=>String(e).slice(0,120))});throw Error('AI가 빈 문항을 돌려줬어요');}
+  // 12-03: 초안을 넣기 전에 한 번 다듬는다 — 글이 그 과목 수능 길이를 넘음·해설의 정답 번호가 정답 칸과 다름·해설에 작업 메모(반복 연습 1바퀴).
+  // 한 번만 부탁하고, 나아지지 않으면 초안 그대로 둔다(실패로 끝내지 않음).
+  {const lc=lengthCheck({...q,blocks:q.blocks},code,0),long=lc.error&&/너무 길어요/.test(lc.error),mis=explanationAnswerIssue(q),memo=EXPLANATION_MEMO.test(String(q.explanation||'')),miss=missingMaterial({...q,figureSpecs:resp.figures||[]});
+   const asks=[long?`글(지문·조건·〈보기〉·발문)이 ${lc.len}자로 수능 ${m.subject.value} 문항보다 길어. ${lc.cap}자 이하로 줄여(같은 말 되풀이·쓰이지 않는 조건·그림에 이미 있는 정보를 글에서 뺌).`:'',mis?mis+' 정답 칸과 해설이 같은 답을 가리키게 맞춰(어느 쪽이 맞는지 다시 풀어서).':'',memo?'해설에 원문 비교·단계 수 같은 작업 메모가 있어. 해설은 학생이 읽는 풀이만 남겨.':'',(!/정답은/.test(String(q.explanation||''))&&q.type!=='서술형')?'해설 끝에 「따라서 정답은 ○이다.」 문장을 넣어.':'',miss.length?miss.join(' / ')+'. 글이 말하는 자료를 칸으로 넣어(표는 표 칸에 행·열 값을 모두).':''].filter(Boolean);
+   if(asks.length){try{const r2=await call('author',{packet:packetFor(q,{kind:'chat',text:`이 초안을 고쳐서 proposal.changes에 넣어 줘.\n- ${asks.join('\n- ')}\n정답·풀이 단계·〈보기〉 참거짓은 바꾸지 말고(정답 번호가 어긋난 경우는 맞게), 해설도 맞춰.`})},{group:'draft'});
+      const ch=proposalChanges(q,r2.response?.proposal),out=ch.length?applyChanges(q,ch):null;
+      if(out&&!out.errors.length){const nq={...out.question,blocks:out.question.blocks||[]},after=lengthCheck(nq,code,0);
+        const better=(!long||(after.len||Infinity)<lc.len)&&(!mis||!explanationAnswerIssue(nq))&&(!memo||!EXPLANATION_MEMO.test(String(nq.explanation||'')))&&(!miss.length||missingMaterial({...nq,figureSpecs:resp.figures||[]}).length<miss.length);
+        if(better){Object.assign(q,out.question);note('draft-polish',{no:row.no,long,mis:!!mis,memo,miss:miss.length,from:lc.len,to:after.len});}else note('draft-polish-skip',{no:row.no,long,mis:!!mis,memo});}
+      else note('draft-polish-skip',{no:row.no,long,mis:!!mis,memo});}catch(e){note('draft-polish-fail',{no:row.no,error:e.message});}}}
+  // 12-04 10바퀴 R10-8: 다듬기 뒤에도 해설 끝 「정답은 ①」이 정답 칸 ③과 달랐다. 해설이 고른 〈보기〉 조합(「옳은 것은 ㄱ, ㄷ」)이 정답 칸 선지와 같으면 번호만 바로잡는다(내용이 엇갈리면 그대로 두고 두 모델 풀이가 가린다).
+  {const mis=explanationAnswerIssue(q);if(mis){const ex=String(q.explanation||''),pick=[...ex.matchAll(/옳은\s*(?:것|보기)(?:은|는)\s*([ㄱ-ㄷ](?:\s*,\s*[ㄱ-ㄷ])*)/g)].at(-1)?.[1]?.replace(/\s+/g,''),want=String(q.choices?.[q.answer]?.text||'').replace(/\s+/g,'');
+    if(pick&&pick===want){q.explanation=ex.replace(/(정답은\s*)([①②③④⑤]|[1-5]\s*번)(?![\s\S]*정답은)/,`$1${'①②③④⑤'[q.answer]}`);note('draft-answer-fix',{no:row.no});}else note('draft-answer-mismatch',{no:row.no,pick:pick||null});}}
+  // 12-04 12~14바퀴: 새 문항 해설 끝 「정답은 ○」이 자주 빠짐(다듬기 부탁으로도 안 됨) → 정답 칸으로 한 문장 붙인다(정답 칸이 틀리면 두 모델 풀이가 가린다).
+  if(q.type!=='서술형'&&Number.isInteger(q.answer)&&q.explanation&&!/정답은/.test(q.explanation)){q.explanation=q.explanation.replace(/\s*$/,'')+`\n따라서 정답은 ${'①②③④⑤'[q.answer]}이다.`;note('draft-answer-line',{no:row.no});}
   q.figureSpecs=(resp.figures||[]).slice(0,6);X.addQuestion(work,q,{planNo:row.no});X.linkItem(work,row.no,q.id);
   subThread(q.id).push({role:'ai',text:resp.reply,at:nowIso(),model:r.meta?.model,ms:r.meta?.ms});
   note('draft',{no:row.no,ms:r.meta?.ms,changes:changes.length,errors:errors.length,figures:q.figureSpecs.length});
@@ -600,16 +694,62 @@ const drawingQ=new Set();
 function tidyWork(w){if(!w?.questions)return w;let n=X.sortItems(w)?1:0;for(const q of w.questions)n+=X.pipeTablesToBlocks(q);if(n)w.dirty=true;return w;}
 // 그림 요청: 문항 본문에 표가 있으면 그림 안에 표를 다시 그리지 않게 한다(13번처럼 표가 두 번 나옴). 그림(image)만, 그래프는 그대로.
 const TABLE_LINE=/(\d+\s*열\s*표|표\s*의?\s*(첫|둘|셋|넷|다섯|여섯|마지막)\s*째?\s*(행|줄|열)|표로\s*(그린|나타낸|제작)|표를\s*(그린|그려|넣)|(가로|세로)\s*행.*표)/;
+// 12-03 시험: 새로 그린 그래프에 (그래프 엔진 설명에 직접 붙이면 엔진이 시간 초과로 실패 → 「그릴 것」을 쓰는 AI에게 준다: AGENT_RULES·초안 지시) 「각 화합물 1 mol 기준」 같은 설명 글·제목이 들어가고, 긴 범주 이름 두 줄이 겹치고, 선 이름표(A·B)가 원점 쪽에 지시선과 함께 붙었다 → 그래프 요청마다 평가원 그래프 글자 규칙을 붙인다.
+const GRAPH_TEXT_RULES='그림·그래프 「그릴 것」 규칙(평가원 그림처럼): 그림 안 글자는 축 이름(물리량, 단위는 괄호), 눈금 값, 계열·물체 이름표, (가)·(나) 같은 짧은 이름만 적는다. 제목·「~ 기준」·설명 문장은 적지 않는다. 가로축 범주 이름은 6자 이내((가), (나), A, B처럼). 구성 이온·조건처럼 풀이에 필요한데 그림에 안 들어가는 정보는 반드시 문항 글이나 표에 쓴다. 눈금으로 읽히는 값을 막대·점 위에 또 적지 않는다. 기호가 든 눈금은 모두 수식 꼴($n$, $n+2$, $2B_0$)로 적는다. 값이 가까운 눈금 둘(−70과 −80처럼)은 겹치니 풀이에 필요한 것만 적는다. 가운데를 생략한 축(이중 사선, 예: 0~80과 3900~4000)은 그래프 엔진이 못 그리니 쓰지 말고, 값 크기가 크게 다른 자료는 표로 준다. 계열 이름표(A, B 등)는 그 선의 오른쪽 끝이나 가장 떨어진 부분 바로 옆에 지시선 없이 붙이고, 원점·축 근처나 다른 선 위에 두지 않는다. 글자끼리, 글자와 선·눈금이 겹치지 않게 한다.';
 function figureRequest(q,kind,description,mustNot=[]){if(kind!=='image'||!q?.blocks?.some(b=>b.kind==='table'))return {description,mustNot};
   const lines=String(description||'').split('\n'),kept=lines.filter(l=>!TABLE_LINE.test(l));if(kept.length===lines.length)return {description,mustNot:[...new Set([...(mustNot||[]),'본문에 따로 있는 표(그림 안에 표를 그리지 않음)'])]};
   // 표 줄을 뺐으면 표 자리를 비워 둔 「좌우로 배치」 지시도 뺀다(13번: 왼쪽 절반이 빈 그림).
   const rest=kept.filter(l=>!/(좌우|나란히|양옆|왼쪽.*오른쪽).{0,12}배치/.test(l)).map(l=>l.replace(/^\s*(오른쪽|왼쪽)\s*/,''));
   rest.push('표는 본문에 따로 있으니 그리지 말고, 나머지 장면만 그림 칸을 꽉 채워 그린다.');
   return {description:rest.join('\n'),mustNot:[...new Set([...(mustNot||[]),'본문에 따로 있는 표(그림 안에 표를 그리지 않음)','표가 있던 빈 자리'])]};}
+// 12-03 시험: 그려진 그래프에 눈금 값(4v₀·t₀)·계열 이름표(A·B)가 하나도 없어 풀 수 없었고, 다른 그래프는 글자가 겹쳤다 → 그린 뒤 AI가 문항과 대조해 검사하고, 문제가 있으면 고친 「그릴 것」으로 한 번 다시 그린다.
+// 검사·다시 그리기가 실패하면 처음 그림을 그대로 쓴다(그림 넣기를 실패로 끝내지 않음).
+async function figureIssues(q,spec,data){const body=plainBlocks(q).join('\n'),orig=spec.origRef?figureBlocks(kiceOriginals.get(spec.origRef)?.q)[0]?.figure?.data:null;
+  const text=`너는 평가원 과학탐구 시험지 그림 검수자다. 첨부 그림은 아래 문항의 「${spec.slot||'그림'}」 칸에 넣을 ${spec.kind==='graph'?'그래프':'그림'}이다. JSON만 답한다(problems·redraw는 반드시 한국어): {"ok":true|false,"problems":["…"],"redraw":"고쳐 그릴 때 줄 그릴 것 전체(ok면 빈 문자열)"}.
+ok=false인 경우(이것만 본다):
+1) 문항 글·해설의 풀이에 필요한데 그림에서 읽어야 하는 값·이름이 그림에 없다(예: 눈금 값 4v₀·t₀·2t₀, 계열/물체 이름 A·B, (가)(나), 축 이름).
+2) 글자끼리 또는 글자와 선·눈금이 조금이라도 겹치거나 잘렸다(예: 「-70」과 「-80」이 붙어 겹침, 축 이름 위에 (나)가 겹침). 글자 하나하나를 확인한다.
+2-1) 풀이에 쓰는 값의 눈금 숫자가 빠졌다(예: 해설이 0 mV를 쓰는데 0 눈금 숫자가 없음).
+2-2) (가)·(나) 같은 칸 이름이 그림 안 축 근처에 있다(칸 이름은 그림 아래 가운데에만).
+3) 제목·「~ 기준」·설명 문장처럼 평가원 그림에 없는 글이 있다.
+5) 같은 물리량 기호의 글꼴이 섞였다(예: v₀는 기울임인데 −v₀만 정자).${orig?'\n6) 두 번째 첨부는 바탕이 된 기출의 원본 그림이다. 새 그림의 배치·모양·방향·개수가 원본과 거의 같다(양식이 같은 것은 괜찮다). 이때 redraw에는 배치를 어떻게 바꿀지 구체적으로 적는다(글과 맞게).':''}
+4) 그림이 문항 조건·해설과 모순된다(값·순서·방향·개수).
+선 굵기·회색 정도 같은 사소한 모양, 각도·길이의 정확한 작도(글자로 적힌 값이 맞고 대략 비슷하면 됨)는 문제 삼지 않는다. redraw는 처음 요청을 그대로 옮겨 쓰고(좌표계·칸 수·선 모양·값은 바꾸지 않음) 빠진 값·이름표와 그 자리, 빼야 할 글만 더해 적는다. 처음 요청이 좌표계 하나면 redraw도 좌표계 하나다.
+[처음 요청] ${String(spec.description||'').slice(0,1500)}
+[문항] ${String(body).slice(0,2500)}
+발문: ${q.ask||''}
+[해설] ${String(q.explanation||'').slice(0,2000)}`;
+  const r=await call('turn',{scope:'figure-check:'+q.id,text,attachments:[{name:'그림.png',data},...(orig?[{name:'원본 기출 그림.png',data:orig}]:[])]},{group:'figure'});
+  const m=String(r.text||'').match(/\{[\s\S]*\}/);if(!m)return null;const v=JSON.parse(m[0]);
+  return v&&v.ok===false?{problems:(Array.isArray(v.problems)?v.problems:[]).map(String).slice(0,6),redraw:String(v.redraw||'').trim().slice(0,2000)}:null;}
+async function checkedFigure(q,spec){const draw=desc=>call('figure',{qid:q.id,kind:spec.kind,...figureRequest(q,spec.kind,desc,spec.mustNot),graphMode:graphMode()},{group:'figure'});
+  // 그래프 엔진이 가끔 시간 초과로 실패한다(12-03 T1) → 한 번 더 그려 본다.
+  let r;try{r=await draw(spec.description);}catch(e){if(e?.cancelled)throw e;note('figure-retry',{no:q.number,error:e.message});
+    // 그래프 엔진은 모식도·여러 칸 그림을 못 그린다(12-03 R1-4: 「모식도 (가) + 그래프 (나)」를 거절) → 그런 요청이면 그림 엔진으로 그린다.
+    try{r=await draw(spec.description);}catch(e2){if(e2?.cancelled||spec.kind!=='graph'||!/모식도|장치|도선|고리|실린더|용기|단면|(그림|칸)\s*\(가\)/.test(spec.description||''))throw e2; // 12-04 R14-4: 순수 정량 그래프를 그림 엔진으로 넘기니 값이 틀린 그림이 됨 → 모식도가 섞인 요청만 넘김note('figure-as-image',{no:q.number,error:e2.message});
+      r=await call('figure',{qid:q.id,kind:'image',...figureRequest(q,'image',spec.description,spec.mustNot),graphMode:graphMode()},{group:'figure'});}}
+  if(!String(r?.data||'').startsWith('data:image'))return r;
+  // 검사 → 고쳐 다시 그리기를 두 번까지(다시 그린 그림도 다시 검사, 검사는 많아야 세 번). 문제가 남으면 마지막 그림을 쓰고 남은 문제를 spec.checked에 적는다.
+  let best=r,desc=spec.description;for(let round=1;round<=3;round++){
+    // 검사 자체가 실패(시간 초과·JSON 깨짐)하면 한 번 더 검사한다 — 12-03 5바퀴 R5-7: 검사가 시간 초과로 빠져 눈금이 모두 「B₀」인 그래프가 그대로 들어감.
+    let issue=null,checked=false;for(let k=0;k<2&&!checked;k++){try{issue=await figureIssues(q,{...spec,description:desc},best.data);checked=true;}catch(e){if(e?.cancelled)throw e;note('figure-check-fail',{no:q.number,round,try:k+1,error:e.message});}}
+    if(!checked){spec.checked={unchecked:true,rounds:round};break;}
+    if(!issue){note('figure-check',{no:q.number,round,ok:true});spec.checked={ok:true,rounds:round};break;}
+    note('figure-check',{no:q.number,round,ok:false,problems:issue.problems});spec.checked={problems:issue.problems,rounds:round};if(round===3)break;
+    // 고친 요청이 엔진에 맞지 않으면(12-03 T1: 두 칸 그래프로 바꿔 거절됨) 처음 요청에 빠진 것만 덧붙여 다시 그린다.
+    const plain=`${desc}\n반드시 고칠 것: ${issue.problems.join(' / ')}`;let r2=null,used=issue.redraw||plain;
+    try{r2=await draw(used);}catch(e){if(e?.cancelled)throw e;note('figure-redraw-fail',{no:q.number,round,error:e.message});if(used===plain)break;try{r2=await draw(plain);used=plain;}catch(e2){if(e2?.cancelled)throw e2;note('figure-redraw-fail',{no:q.number,round,plain:true,error:e2.message});break;}}
+    if(!String(r2?.data||'').startsWith('data:image'))break;best=r2;desc=used;spec.description=desc;note('figure-redraw',{no:q.number,round,plain:used===plain});}
+  return best;}
 async function drawFigure(qid,i,{bg=false}={}){const q=work.questions.find(x=>x.id===qid),spec=q?.figureSpecs?.[i];if(!spec)return false;drawingQ.add(qid);render();if(!bg)busy++;const a=bg?{set(){},done(){}}:act(`${q.number}번 그림 그리는 중…`);
-  try{const r=await call('figure',{qid,kind:spec.kind,...figureRequest(q,spec.kind,spec.description,spec.mustNot),graphMode:graphMode()},{group:'figure'});
+  try{const r=await checkedFigure(q,spec);
+    // 12-04 11·12바퀴: 검사가 세 번 다 실패하거나 다시 그려도 남은 문제가 말없이 카드에 실렸다 → 선생님께 한 줄 알린다.
+    {const c=spec.checked||{};if(c.problems)c.problems=c.problems.filter(t=>!/[\u4e00-\u9fff]/.test(t)||/[가-힣]{4}/.test(t)&&!/[\u4e00-\u9fff]{2}/.test(t)); // 검사 답에 중국어가 섞여 선생님께 나갔다(R15-5)
+    if(c.unchecked||c.problems?.length){const wasSub=sub;sub=null;say('ai',c.unchecked?`${q.number}번 ${spec.kind==='graph'?'그래프':'그림'}은 자동 검사를 끝내지 못했어요 — 눈으로 한 번 봐 주세요.`:`${q.number}번 ${spec.kind==='graph'?'그래프':'그림'}에 남은 문제: ${c.problems.slice(0,3).join(' / ')} — 「문항 검토」 → 「그림」에서 다시 그리거나 image에서 고칠 수 있어요.`,{error:true});sub=wasSub;}}
     let slot=q.blocks.find(b=>b.kind==='figure'&&!b.figure?.data);
-    if(!slot){toast('빈 그림 칸이 없어 새 그림 칸을 만들었어요');slot={id:crypto.randomUUID(),parent:null,kind:'figure',label:spec.kind==='graph'?'그래프':'그림',text:'',layout:'세로',figure:null};q.blocks.push(slot);}
+    if(!slot){toast('빈 그림 칸이 없어 새 그림 칸을 만들었어요');slot={id:crypto.randomUUID(),parent:null,kind:'figure',label:spec.kind==='graph'?'그래프':'그림',text:'',layout:'세로',figure:null};
+      // 12-04 13·14바퀴: 새 칸을 맨 끝에 붙여 「그래프 → 〈보기〉 → 그림」처럼 순서가 뒤섞였다 → 마지막 그림 칸 바로 뒤, 없으면 〈보기〉 앞에.
+      const lastFig=q.blocks.map(b=>b.kind).lastIndexOf('figure'),bogi=q.blocks.findIndex(b=>b.kind==='bogi'),at=lastFig>=0?lastFig+1:bogi>=0?bogi:q.blocks.length;q.blocks.splice(at,0,slot);}
     slot.figure={name:`${spec.kind==='graph'?'그래프':'그림'}.png`,data:r.data,...(r.width?{width:r.width,height:r.height}:{})};spec.done=true;linkFigure(q,slot,spec,r);work.dirty=true;save();render();note('figure',{no:q.number,ms:r.ms,bg,engine:r.engine||null,warning:r.warning||null,fellBack:r.fellBack||false});if(!bg)toast(`${q.number}번 그림을 넣었어요`);return true;}
   catch(e){note('figure-fail',{no:q?.number,error:e.message});const wasSub=sub;sub=null;if(!bg)say('ai',`${q?.number}번 ${spec.kind==='graph'?'그래프':'그림'}을 그리지 못했어요: ${e.message} · 문항의 그림 칸은 그대로예요. 「문항 검토」 → ${q?.number}번 「그림」에서 다시 「그리기」를 누르거나, image에서 직접 그려 넣을 수 있어요.`,{error:true});sub=wasSub;render();return false;}finally{drawingQ.delete(qid);a.done();if(!bg)busy--;}}
 // 그래프 하나를 다른 방식으로 다시 그리거나(mode), 객체 그래프를 5E 그래프 편집기로 고친다(edit). 그린 칸(spec.blockId)을 바꾸고 판에 안 들어간 고침으로 남긴다.
@@ -835,12 +975,14 @@ document.addEventListener('click',async e=>{const t=e.target;if(!t.closest)retur
     let rows=[];try{rows=(await findStandards(await loadCurriculum(),{code,limit:1})).map(x=>({ed:'2022 개정',label:standardLabel(x),text:x.text,code:x.code}));}catch{}
     if(!rows.length)rows=(await find2015({code,limit:1})).map(x=>({ed:'2015 개정',label:`2015 개정 · ${x.course}${x.unit?' · '+x.unit:''} · ${x.code}`,text:x.text,commentary:x.commentary,limits:x.limits,code:x.code}));
     else{const n=await notes2022(code);if(n)Object.assign(rows[0],n);}
-    const x=rows[0];citePop(x?`<p class="note2">${E(x.label)}</p><p class="cp-std">${E(x.text)}</p>${(x.commentary||[]).length?`<p class="note2">성취기준 해설</p>${x.commentary.map(t=>`<p>${E(t)}</p>`).join('')}`:''}${(x.limits||[]).length?`<p class="note2">범위·고려 사항</p>${x.limits.map(t=>`<p>${E(t)}</p>`).join('')}`:''}`:`<p>${E(code)} — 앱에 실린 교육과정에서 찾지 못했어요.</p>`,c);return;}
+    // 11-30: 같은 코드가 2015·2022 두 판에 다 있으면(191개) 둘 다 보여 준다(판을 잘못 고르지 않게)
+    if(rows[0]?.ed==='2022 개정'){const o=(await find2015({code,limit:1}))[0];if(o&&o.text!==rows[0].text)rows[0].also2015=o;}
+    const x=rows[0];citePop(x?`<p class="note2">${E(x.label)}</p><p class="cp-std">${E(x.text)}</p>${(x.commentary||[]).length?`<p class="note2">성취기준 해설</p>${x.commentary.map(t=>`<p>${E(t)}</p>`).join('')}`:''}${(x.limits||[]).length?`<p class="note2">범위·고려 사항</p>${x.limits.map(t=>`<p>${E(t)}</p>`).join('')}`:''}${x.also2015?`<p class="note2">같은 코드의 2015 개정 성취기준 · ${E(x.also2015.course)}</p><p class="cp-std">${E(x.also2015.text)}</p>`:''}`:`<p>${E(code)} — 앱에 실린 교육과정에서 찾지 못했어요.</p>`,c);return;}
   if(c.dataset.sample){const x=await sampleById(c.dataset.sample);citePop(x?`<p class="note2"><b>${E(sampleTitle(x.id))}</b>${x.points?` · ${E(x.points)}점`:''}${x.answer?` · 정답 ${E(x.answer)}`:''} · 평가원 공개</p><div class="cq"><p>${E(x.stem)}</p>${x.figure?`<p class="note2">${E(x.figure)}(그림은 책자에서)</p>`:''}${(x.bogi||[]).length?`<div class="cq-bogi"><b>〈보기〉</b>${x.bogi.map(b=>`<div>${E(b)}</div>`).join('')}</div>`:''}<div class="cq-ch">${(x.choices||[]).map(c=>`<span>${E(c)}</span>`).join('')}</div></div><div class="cp-card"><p>${(x.standards||[]).map(s=>E(s.code)).join(' ')} · ${E(x.behavior||'')}</p>${x.intent?`<p>출제 의도: ${E(x.intent)}</p>`:''}${x.teaching?`<p>교수·학습: ${E(x.teaching)}</p>`:''}</div>`:'<p>예시문항을 찾지 못했어요.</p>',c);return;}
   if(c.dataset.kice){const id=c.dataset.kice;citePop(`<p class="note2">${E(kiceTitle(id))} · 원문 받는 중…</p>`,c);
     const [orig,card]=await Promise.all([fetch(originalUrl(id),{credentials:'omit'}).then(r=>r.ok?r.json():null).catch(()=>null),cardById(id)]);
     const q=orig?.question;const sum=card?`<div class="cp-card"><p class="note2">분석 요지(AI 분석 · 참고용)</p>${card.std?`<p>성취기준 ${E(card.std)}${card.diff?` · 난이도 ${E(card.diff)}`:''}${card.template?` · 출제 틀 「${E(card.template)}」`:''}</p>`:''}${card.trap?`<p>함정: ${E(card.trap)}</p>`:''}${(card.statements||[]).length?`<p>${card.statements.map(s=>`${E(s.label)} ${s.truth?'참':'거짓'}${s.truth===false&&s.technique?`(${E(s.technique)})`:''}`).join(' · ')}</p>`:''}</div>`:'';
-    citePop(`<p class="note2"><b>${E(kiceTitle(id))}</b>${card?.points?` · ${E(card.points)}점`:''}${card?.answer?` · 정답 ${(card.answer||[]).map(n=>CIRCLED[n-1]).join(',')}`:''}</p>${q?`<div class="cq">${kiceQuestionHtml(q)}</div>`:'<p>원문을 받지 못했어요(인터넷 연결을 확인해 주세요).</p>'}${sum}`,c);}
+    citePop(`<p class="note2"><b>${E(kiceTitle(id))}</b>${card?.points?` · ${E(card.points)}점`:''}${card?.answer?` · 정답 ${(card.answer||[]).map(n=>CIRCLED[n-1]).join(',')}`:''}</p>${q?`<div class="cq">${kiceQuestionHtml(q)}</div>`:(card?'<p>원문을 받지 못했어요(인터넷 연결을 확인해 주세요).</p>':'<p>이 번호의 평가원 문항을 앱 자료에서 찾지 못했어요. 없는 번호일 수 있으니 그대로 믿지 마세요.</p>')}${sum}`,c);}
 });
 
 document.addEventListener('click',e=>{const u=e.target.closest?.('[data-undo]');if(!u)return;if(!agentTurns.get(u.dataset.undo)?.undo){toast('이 묶음은 이제 되돌릴 수 없어요');render();return;}undoAgentTurn(u.dataset.undo);});

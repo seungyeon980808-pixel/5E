@@ -14,14 +14,16 @@ export const DIRECT_CELL_CAP=8;// 한 차례에 바로 고칠 수 있는 칸 수
 
 const norm=s=>String(s??'').normalize('NFC').replace(/\s+/g,' ').trim();
 // 상의만 하자는 말(지금 엔진 ai.js wantsDiscussOnly와 같은 뜻, 조금 넓힘).
-const DISCUSS=/고치지\s*(말|마)|바꾸지\s*(말|마)|건드리지\s*(말|마)|반영(은|하지)?\s*(말|마|하지\s*마)|아직\s*(고치|바꾸|반영)|의논|상의|얘기(만|해\s*보)|이야기(만|해\s*보)|안만\s|제안만|생각(만|해\s*보)|검토만|의견(만|을\s*말)|(그냥|그대로|가만)\s*(둬|두세요|놔\s*둬)/;
+const DISCUSS=/고치지\s*(말|마)|바꾸지\s*(말|마)|건드리지\s*(말|마)|반영(은|하지)?\s*(말|마|하지\s*마)|아직\s*(고치|바꾸|반영)|의논|(^|[\s,.])상의(하|해|할|드|좀|를|만)|얘기(만|해\s*보)|이야기(만|해\s*보)|안만\s|제안만|생각(만|해\s*보)|검토만|의견(만|을\s*말)|(그냥|그대로|가만)\s*(둬|두세요|놔\s*둬)/;
 const SCOPE_ONLY=/(다른|나머지|그\s*외(의)?|그\s*밖의?)\s*[^.!?。]{0,16}?(고치지|바꾸지|건드리지)\s*(말|마)(고|라|아|요)?/g;
 // 묻는 말: 물음표로 끝나거나, 묻는 끝말로 끝난다. 「…바꿔 줄래?」「…고쳐 줄 수 있어?」 같은 부탁은 묻는 말로 치지 않는다.
 const ASKS=/(\?|？)\s*$|(까요|을까|ㄹ까|일까|나요|는지|은지|인가요?|어때요?|어떨까요?|어떻게\s*생각[^\s]*|괜찮(아|을까|나)요?|맞(아|나)요?|않(아|니|나)요?)\s*[.!]?\s*$/;
 const REQUEST=/(해|줘|줘요|주세요|줄래|주겠어|줄\s*수\s*있(어|나|을까)|바꿔|고쳐|교체|넣어|빼|지워|써|만들어|올려|반영)\s*(줄래|주겠어|줄\s*수\s*있(어|나요?|을까요?))?\s*(\?|？)?\s*$/;
 // 선생님 말의 뜻(막는 쪽 판정에만 쓴다).
 export function teacherIntent(text){
-  const t=norm(text);
+  // 12-03 반복 연습 R4-5: 붙여 넣은 기출의 「x축상의」를 「상의(의논)」로 읽어 변형을 막았다 → 붙여 넣은 문항 본문은 빼고 선생님 말만 본다.
+  const raw=String(text||''),cut=raw.search(/\n\s*\n/),pasted=cut>0&&/[①②③④⑤]|<보기>|〈보기〉/.test(raw.slice(cut));
+  const t=norm(pasted?raw.slice(0,cut):raw);
   // 「1·3번」「2, 5번」「1~3번」처럼 묶어 말한 번호도 모두 뽑는다(범위는 펼침).
   const numbers=[];for(const m of t.matchAll(/@?\s*((?:\d{1,3}\s*[·,、~∼–-]\s*)*\d{1,3})\s*번/g)){const parts=m[1].split(/\s*([·,、~∼–-])\s*/);
     for(let i=0;i<parts.length;i+=2){const n=Number(parts[i]),sep=parts[i-1];if(i>0&&/[~∼–-]/.test(sep)){const from=Number(parts[i-2]);for(let k=Math.min(from,n);k<=Math.max(from,n)&&k-Math.min(from,n)<60;k++)if(!numbers.includes(k))numbers.push(k);}else if(!numbers.includes(n))numbers.push(n);}}
