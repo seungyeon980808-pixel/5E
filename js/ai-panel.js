@@ -5772,7 +5772,8 @@ ${chatText}` : ''}`;
       const [left, right] = [...comparisonHost.querySelectorAll('.ai-comparison-choice select')].map(select => select.value);
       return { mode: 'slider', leftId: left || null, rightId: right || null };
     }
-    if (['side-by-side', 'stacked'].includes(panel.dataset.aiLayout) && panel.dataset.aiResultOnly === 'true') {
+    // 12-04 시안 39: 생성도 늘 두 칸 — 왼쪽 칸에 다른 결과를 띄웠으면(결과만 보기가 아니어도) 나란히 비교 중이다.
+    if (['side-by-side', 'stacked'].includes(panel.dataset.aiLayout)) {
       const leftId = panel.aiWorkbench?.compareSourceId?.() || null;
       if (leftId && leftId !== selectedCandidateId) return { mode: 'side', leftId, rightId: selectedCandidateId };
     }
@@ -5866,7 +5867,8 @@ ${chatText}` : ''}`;
         <label title="라벨 없이 그림만 그립니다"><input type="radio" name="figure-label-mode-${clientScope || 'main'}" data-ai-figure-label-mode value="none"><span>없음</span></label>
         <label title="라벨 글자를 그림에 함께 그립니다(기본)"><input type="radio" name="figure-label-mode-${clientScope || 'main'}" data-ai-figure-label-mode value="embedded" checked><span>그림 속 글자</span></label>
         <label title="그림은 글자 없이 그리고 라벨을 따로 올려 바로 고칠 수 있게 합니다"><input type="radio" name="figure-label-mode-${clientScope || 'main'}" data-ai-figure-label-mode value="editable"><span>편집 라벨</span></label>
-      </div>`;
+      </div>
+      <span class="ai-create-label-note" data-ai-create-label-note hidden></span>`;
     labelOptions.addEventListener('change', event => {
       // 11-25 밤샘 검수: 단추 이름이 모든 작업 공간에서 같아 새 작업 공간이 생기면 다른 공간의 선택 표시가 풀렸다 — 공간마다 이름을 나눈다.
       if (event.target.matches('[data-ai-figure-label-mode]')) createLabelMode = event.target.value;
@@ -6102,7 +6104,9 @@ ${chatText}` : ''}`;
     const on = isFigureCreate();
     panel.dataset.aiCreateUi = String(on);
     const dom = ensureCreateDom();
-    const resultOnly = on && attachments.length === 0;
+    // 12-04 시안 39(사용자 「생성 쪽만 창 생긴 게 다르다 · 생성에서는 왼쪽이 레퍼런스」): 생성도 변환처럼 언제나 두 칸 —
+    // 왼쪽 「레퍼런스(선택 사항)」, 오른쪽 「결과」. 예전에는 레퍼런스가 없으면 결과 한 칸만 크게 보이고 대화 칸이 넓어져 변환과 틀이 달랐다.
+    const resultOnly = false;
     panel.dataset.aiResultOnly = String(resultOnly);
     panel.aiWorkbench?.setResultOnly?.(resultOnly);
     // 11-27 사용자: 변환에서도 결과가 있으면 「AI와 대화 / 직접 편집」을 고르고 생성 화면과 같은 직접 편집 도구를 쓴다.
@@ -6117,8 +6121,14 @@ ${chatText}` : ''}`;
     const refs = attachments.map(item => userReferenceRole(item, chatInput?.value || ''));
     const labelRoute = figureRoute({ desktop, storage:channelStorage, hasUserReferences:refs.length > 0, userRoles:refs });
     // 1.7.3 시안 21 ⑤(11-30 사용자 「라벨을 어떻게 할지 단추가 어디로 갔냐」): 결과가 있어도 라벨 방식을 남긴다 — 이름은 「다음 그림 라벨」(새로 그리기·다음 생성에 쓰임).
-    const hideLabelOptions = !labelRoute.use || panel.dataset.aiSharingMode === 'view';
+    // 12-04 시안 39 / DESIGN 13-3(못 쓰는 건 감추고, 감출 수 없으면 이유를 쓴다): 라벨 방식을 고를 수 없는 길이면 고르기 단추 대신 까닭 한 줄.
+    const labelReason = labelRoute.use ? '' : labelRoute.reason === 'user-references' ? '레퍼런스가 있으면 라벨은 그림 속 글자로 그립니다'
+      : labelRoute.reason === 'web' ? '웹에서는 라벨을 그림 속 글자로 그립니다' : '라벨은 그림 속 글자로 그립니다';
+    const hideLabelOptions = panel.dataset.aiSharingMode === 'view';
     if (!running && dom.labelOptions.hidden !== hideLabelOptions) dom.labelOptions.hidden = hideLabelOptions;
+    const labelChoice = dom.labelOptions.querySelector('.ai-create-label-choice'), labelNote = dom.labelOptions.querySelector('[data-ai-create-label-note]');
+    if (labelChoice && labelChoice.hidden !== Boolean(labelReason)) labelChoice.hidden = Boolean(labelReason);
+    if (labelNote) { if (labelNote.textContent !== labelReason) labelNote.textContent = labelReason; if (labelNote.hidden !== !labelReason) labelNote.hidden = !labelReason; }
     const labelName = dom.labelOptions.querySelector('.ai-create-label-name'), labelText = editing ? '다음 그림 라벨' : '라벨';
     if (labelName && labelName.textContent !== labelText) labelName.textContent = labelText;
     if (dom.labelOptions.disabled !== (busy || running)) dom.labelOptions.disabled = busy || running;
@@ -6175,7 +6185,8 @@ ${chatText}` : ''}`;
     } else if (createCompareNote) setCompareNote(null);
     dom.addRef.disabled = busy;
     const leftTitle = panel.querySelector('.ai-original-pane .ai-pane-metadata > strong');
-    const leftName = resultOnly ? '비교 대상' : '레퍼런스';
+    // 12-04 시안 39: 생성도 늘 두 칸 — 결과끼리 비교하는 동안만 왼쪽 이름이 「비교 대상」, 그 밖에는 「레퍼런스」.
+    const leftName = resultOnly || compareNow ? '비교 대상' : '레퍼런스';
     if (leftTitle && leftTitle.textContent !== leftName) leftTitle.textContent = leftName;
     refreshChatResults();
   }

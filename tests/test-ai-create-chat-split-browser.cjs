@@ -125,7 +125,8 @@ h.withServer(async (origin) => {
   for (const [name, engine] of Object.entries({ chromium, webkit }).filter(([k]) => !process.env.BROWSER_ENGINE || k === process.env.BROWSER_ENGINE)) {
     const browser = await engine.launch({ headless: true });
     try {
-      const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+      // 12-04 시안 39: 대화 칸 처음 폭 424px은 1500px 이상 창에서 — 그 폭을 보려고 1600px 창으로 연다.
+      const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, serviceWorkers: 'block' });
       await fakeDesktop(context);
       const page = await context.newPage();
       const errors = [];
@@ -147,22 +148,22 @@ h.withServer(async (origin) => {
       const send = page.locator(`${PANEL} [data-ai-send]`);
       assert.equal((await send.textContent()).trim(), '이미지 생성');
       assert.equal(await send.evaluate((el) => getComputedStyle(el, '::after').content), 'none', `${name}: no ✈ on 이미지 생성`);
-      // V5 태그 1·2·6: 한 줄 — 📎 · 안내 · [이미지 생성] · │ ✈ 모두 입력칸 안, 입력칸 밖 줄·미리 말하는 줄 없음
+      // V5 태그 1·2·6: 📎 · 안내 · │ ✈는 입력칸 안. 12-04 시안 39: 「이미지 생성」은 변환의 「변환하기」처럼 입력칸 바로 아래 큰 단추.
       const frame = await page.locator(`${PANEL} .ai-composer-frame`).boundingBox(), sendBox = await send.boundingBox(), plane = await page.locator(`${PANEL} [data-ai-chat-send]`).boundingBox();
       const clipBox = await page.locator(`${PANEL} [data-ai-create-clip]`).boundingBox(), hintBox = await page.locator(`${PANEL} [data-ai-create-hint]`).boundingBox() || await page.locator(`${PANEL} .ai-chat-composer .ai-create-label-options`).boundingBox(); // 11-27: 라벨 방식이 보이면 안내 자리를 쓴다
       const inside = (b) => b.y > frame.y && b.y + b.height <= frame.y + frame.height + 1;
-      for (const [label, b] of [['이미지 생성', sendBox], ['✈', plane], ['📎', clipBox], ['안내', hintBox]]) assert.ok(inside(b), `${name}: ${label} sits inside the composer (${JSON.stringify(b)} in ${JSON.stringify(frame)})`);
+      for (const [label, b] of [['✈', plane], ['📎', clipBox], ['안내', hintBox]]) assert.ok(inside(b), `${name}: ${label} sits inside the composer (${JSON.stringify(b)} in ${JSON.stringify(frame)})`);
+      assert.ok(sendBox.y >= frame.y + frame.height - 1 && sendBox.y - (frame.y + frame.height) <= 16, `${name}: 이미지 생성 sits right below the composer (${JSON.stringify(sendBox)} under ${JSON.stringify(frame)})`);
       const mid = (b) => b.y + b.height / 2;
-      assert.ok(Math.abs(mid(sendBox) - mid(plane)) <= 2 && Math.abs(mid(clipBox) - mid(plane)) <= 2, `${name}: one row (${mid(clipBox)}, ${mid(sendBox)}, ${mid(plane)})`);
-      assert.ok(clipBox.x < hintBox.x && hintBox.x < sendBox.x && sendBox.x + sendBox.width <= plane.x, `${name}: order 📎 · 안내 · 이미지 생성 · ✈`);
-      // 입력칸 안 A(11-21): 단추 높이 32px, ✈ 앞 세로 구분선 없음, 단추와 ✈가 오른쪽 끝 한 묶음(사이 12px 이하), 단추 테두리 없음
-      assert.equal(Math.round(sendBox.height), 32, `${name}: draw button is 32px tall`);
+      assert.ok(Math.abs(mid(clipBox) - mid(plane)) <= 2, `${name}: one row in the composer (${mid(clipBox)}, ${mid(plane)})`);
+      assert.ok(clipBox.x < hintBox.x && hintBox.x < plane.x, `${name}: order 📎 · 안내 · ✈ (이미지 생성은 아래 큰 단추)`);
+      // 12-04 시안 39: 「이미지 생성」은 「변환하기」처럼 입력칸 아래 큰 주 실행 단추(36px, 짙은 남색 바탕 · 흐린 파랑 테두리). ✈ 앞 세로 구분선은 그대로 없음.
+      assert.equal(Math.round(sendBox.height), 36, `${name}: draw button is 36px tall`);
       assert.equal(await page.locator(`${PANEL} [data-ai-chat-send]`).evaluate((el) => getComputedStyle(el, '::before').content), 'none', `${name}: no divider before ✈`);
-      assert.ok(plane.x - (sendBox.x + sendBox.width) <= 12, `${name}: 이미지 생성 and ✈ sit together (${plane.x - sendBox.x - sendBox.width}px)`);
-      assert.equal(await send.evaluate((el) => getComputedStyle(el).borderTopWidth), '0px', `${name}: draw button has no outline border`);
+      assert.equal(await send.evaluate((el) => getComputedStyle(el).borderTopWidth), '1px', `${name}: draw button is the primary button`);
       assert.equal(await page.locator(`${PANEL} [data-ai-create-preview], ${PANEL} .ai-create-preview`).count(), 0, `${name}: no preview line`);
       const dockBottom = await page.locator(`${PANEL} .ai-dock`).evaluate((el) => el.getBoundingClientRect().bottom);
-      assert.ok(dockBottom - (frame.y + frame.height) <= 16, `${name}: nothing below the composer (${dockBottom - frame.y - frame.height}px)`);
+      assert.ok(dockBottom - (sendBox.y + sendBox.height) <= 16, `${name}: nothing below the draw button (${dockBottom - sendBox.y - sendBox.height}px)`);
       assert.equal(await page.locator(`${PANEL} [data-ai-create-more]`).isVisible(), false, `${name}: no ▾ before a result`);
       // V5 태그 7: 머리줄 「새 대화」(끊을 대화가 없으면 꺼짐)
       const newChat = page.locator(`${PANEL} [data-ai-create-newchat]`);
@@ -171,18 +172,18 @@ h.withServer(async (origin) => {
       assert.ok(await newChat.isDisabled(), `${name}: 새 대화 is off with no conversation`);
       assert.ok(await newChat.evaluate(button => button.parentElement.matches('.ai-conversation-caption')));
       assert.equal(await page.locator(`${PANEL} .ai-compact-settings`).isVisible(),false);
-      // V5 태그 4·5: 대화 칸 598px · 경계 끌기 420~820 · 저장 · 두 번 누르면 598 · ←/→ 8px
+      // V5 태그 4·5 → 12-04 시안 39: 대화 칸 처음 폭은 변환과 같은 424px(1500px 이상 창) · 경계 끌기 420~820 · 저장 · 두 번 누르면 424 · ←/→ 8px
       const conv = () => page.locator(`${PANEL} .ai-conversation`).boundingBox();
       const grip = page.locator(`${PANEL} [data-ai-chat-grip]`);
-      assert.ok(Math.abs((await conv()).width - 598) <= 2, `${name}: chat panel 598px (${(await conv()).width})`);
+      assert.ok(Math.abs((await conv()).width - 424) <= 2, `${name}: chat panel 424px like 변환 (${(await conv()).width})`);
       assert.ok(await grip.isVisible(), `${name}: splitter grip shown`);
       let g = await grip.boundingBox(), c = await conv();
       assert.ok(Math.abs(g.x + g.width / 2 - c.x) <= 2, `${name}: grip sits on the boundary`);
       assert.match(await grip.getAttribute('title'), /끌어서 폭 바꾸기 · 두 번 누르면 처음 폭/);
       const dragBy = async (dx) => { const b = await grip.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + 200); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + dx / 2, b.y + 200, { steps: 3 }); await page.mouse.move(b.x + b.width / 2 + dx, b.y + 200, { steps: 3 }); await page.mouse.up(); await page.waitForTimeout(120); };
       await dragBy(-100);
-      assert.ok(Math.abs((await conv()).width - 698) <= 2, `${name}: dragging left widens (${(await conv()).width})`);
-      assert.equal(await page.evaluate(() => localStorage.getItem('5e.aiCreate.chatWidth')), '698', `${name}: width remembered`);
+      assert.ok(Math.abs((await conv()).width - 524) <= 2, `${name}: dragging left widens (${(await conv()).width})`);
+      assert.equal(await page.evaluate(() => localStorage.getItem('5e.aiCreate.chatWidth')), '524', `${name}: width remembered`);
       g = await grip.boundingBox(); c = await conv();
       assert.ok(Math.abs(g.x + g.width / 2 - c.x) <= 2, `${name}: grip follows the boundary`);
       await dragBy(-600);
@@ -192,14 +193,14 @@ h.withServer(async (origin) => {
       await grip.focus(); await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(80);
       assert.ok(Math.abs((await conv()).width - 428) <= 2, `${name}: ← widens by 8 (${(await conv()).width})`);
       await grip.dblclick(); await page.waitForTimeout(120);
-      assert.ok(Math.abs((await conv()).width - 598) <= 2, `${name}: double-click resets to 598 (${(await conv()).width})`);
+      assert.ok(Math.abs((await conv()).width - 424) <= 2, `${name}: double-click resets to 424 (${(await conv()).width})`);
       assert.equal(await page.evaluate(() => localStorage.getItem('5e.aiCreate.chatWidth')), null, `${name}: reset forgets the width`);
       await dragBy(-50);
       await page.reload(); await h.ready(page);
       await openAiWorkflow(page, 'image-create');
       await page.waitForFunction((p) => document.querySelector(p).dataset.aiCreateUi === 'true', PANEL);
       await page.waitForTimeout(400);
-      assert.ok(Math.abs((await conv()).width - 648) <= 2, `${name}: dragged width survives a reload (${(await conv()).width})`);
+      assert.ok(Math.abs((await conv()).width - 474) <= 2, `${name}: dragged width survives a reload (${(await conv()).width})`);
       await grip.dblclick(); await page.waitForTimeout(120);
       await shot(page, `${name}-1-empty.png`);
 

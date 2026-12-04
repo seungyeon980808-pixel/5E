@@ -122,9 +122,9 @@ h.withServer(async origin => {
       await page.waitForFunction(p => document.querySelector(p).dataset.rightCollapsed === 'false' && document.querySelector(p).dataset.leftCollapsed === 'false', PANEL);
       await page.waitForTimeout(450);
 
-      // 1) 결과만 보기 + 그림 설정 한 줄 + 대화 칸 598px(V5: 460의 30%↑)
+      // 1) 12-04 시안 39: 생성도 변환처럼 두 칸(왼쪽 레퍼런스 · 오른쪽 결과) + 그림 설정 한 줄 + 대화 칸은 변환과 같은 폭
       let s = await state(page);
-      assert.equal(s.resultOnly, 'true'); assert.equal(s.layout, 'result'); assert.equal(s.send, '이미지 생성');
+      assert.equal(s.resultOnly, 'false'); assert.equal(s.layout, 'side-by-side'); assert.equal(s.send, '이미지 생성');
       const outputButtons = page.locator(`${PANEL} :is(.ai-output-actions,.ai-output-more):visible`);
       // 11-29: 생성 전에도 내보내기 줄은 결과 칸 아래 그 자리에 두고, 쓸 수 없는 단추는 흐리게(오른쪽 대화 칸에는 두지 않는다).
       assert.equal(await page.locator(`${PANEL} .ai-dock :is(.ai-output-actions,.ai-output-more)`).count(),0,'생성 전에도 출력 단추는 대화 칸에 없다');
@@ -132,10 +132,11 @@ h.withServer(async origin => {
       assert.equal(await page.locator(`${PANEL} .ai-create-result-footer .ai-output-actions > button:visible:enabled`).count(),0,'생성 전 내보내기 단추는 흐리게');
       assert.equal(await page.locator(`${PANEL} .ai-output-more:visible`).count(),0,'생성 전에는 빈 「결과 다듬기」를 숨긴다');
       // 11-27 사용자: 생성 화면은 결과 전에도 도구줄 한 줄 — 결과 이름 줄 없음, 「코멘트 점 박스」, 라벨·코멘트 켜기는 늘 자리에(쓸 수 없으면 흐리게)
-      assert.equal(await page.locator(PANEL).getAttribute('data-ai-create-one-row'), '');
-      assert.equal(await page.locator(`${PANEL} .ai-result-pane > .ai-pane-head`).isVisible(), false, '결과 이름 줄 없음');
-      assert.ok(await page.locator(`${PANEL} .ai-compare-heading > .ai-version-picker`).isVisible());
-      assert.ok(await page.locator(`${PANEL} .ai-compare-heading > [data-ai-create-add-ref]`).isVisible());
+      // 12-04 시안 39: 생성만 쓰던 한 줄 도구·「＋ 레퍼런스」는 없앴다 — 변환과 같은 도구 줄(레퍼런스 · 결과 · 좌우 비교).
+      assert.equal(await page.locator(PANEL).getAttribute('data-ai-create-one-row'), null);
+      assert.ok(await page.locator(`${PANEL} .ai-compare-controls`).isVisible(), '레퍼런스/결과/좌우 비교 탭');
+      assert.equal(await page.locator(`${PANEL} [data-ai-create-add-ref]`).isVisible(), false, '「＋ 레퍼런스」 없음 — 왼쪽 레퍼런스 칸에서 넣는다');
+      assert.ok(await page.locator(`${PANEL} .ai-original-pane`).isVisible(), '왼쪽 레퍼런스 칸');
       assert.equal(await page.locator(`${PANEL} [data-ai-comment-tool="pan"]`).isVisible(), false);
       assert.equal(await page.locator(`${PANEL} [data-ai-comment-tool="free"]`).isVisible(), false);
       assert.ok(await page.locator(`${PANEL} .ai-annotation-toolbar [data-ai-label-toggle]`).isVisible(), '라벨 켜기는 처음부터 보인다');
@@ -154,7 +155,8 @@ h.withServer(async origin => {
       await conditions.locator('label').nth(1).click();
       assert.equal(await embedded.isChecked(),true);
       const right = await page.locator(`${PANEL} .ai-conversation`).boundingBox();
-      assert.ok(Math.abs(right.width - 598) <= 2, `${name}: chat panel is 598px in result-only view (${right.width})`);
+      const chatW = await page.evaluate(() => innerWidth >= 1500 ? 424 : 326);// 12-04 시안 39: 변환·생성 같은 폭(좁은 창 326)
+      assert.ok(Math.abs(right.width - chatW) <= 2, `${name}: chat panel is ${chatW}px like 변환 (${right.width})`);
 
       // 2·3) 생성: 말풍선 → 진행 줄 + 새 로딩 창 → 멈추기 → 결과 카드
       await page.evaluate(() => { window.__engineFake.hold = true; });
@@ -178,7 +180,8 @@ h.withServer(async origin => {
       const footer = page.locator(`${PANEL} .ai-result-pane .ai-create-result-footer`);
       assert.ok(await footer.getByRole('button',{name:'클립보드에 복사'}).isVisible());
       const rows = await footer.locator('button:visible').evaluateAll(buttons => buttons.map(b => b.getBoundingClientRect().top)); const dims = await footer.locator('button:visible').evaluateAll(bs => bs.map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), getComputedStyle(b).height, b.className]; }));
-      assert.ok(rows.every(y => Math.abs(y-rows[0])<1),'데스크톱 출력 도구는 그림 아래 한 줄 '+JSON.stringify(dims));
+      // 12-04 시안 39: 변환과 같이 두 칸 화면이라 결과 칸 아래 내보내기는 2×2(폭이 넓으면 한 줄) — 줄은 둘을 넘지 않는다.
+      assert.ok(new Set(rows.map(y => Math.round(y))).size <= 2,'데스크톱 출력 도구는 그림 아래 한두 줄 '+JSON.stringify(dims));
       const manual = page.locator(`${PANEL} [data-result-mode="manual"]`);
       await manual.click();
       // 1.7.3(11-29 시안 3장) 도구 격자: 선택·지우개·자르기·길이 표시 / 텍스트·지시선 라벨·좌우 정렬·상하 정렬(예전 탭 단추는 숨김)
@@ -319,7 +322,7 @@ h.withServer(async origin => {
       await page.waitForFunction(([p, n]) => document.querySelectorAll(p + ' .ai-generated-card').length === n, [PANEL, cards0]);
       await page.locator(`${PANEL} [data-result-mode="chat"]`).click();
       assert.ok(await page.locator(`${PANEL} [data-ai-chat-input]`).isVisible());
-      assert.equal(s.send, '이 그림 고치기'); assert.equal(s.layout, 'result');
+      assert.equal(s.send, '이 그림 고치기'); assert.ok(['side-by-side', 'result'].includes(s.layout));
       assert.ok(!s.log.some(m => /이미지가 완성되었습니다/.test(m.text)), `${name}: the old completion line is gone`);
       const card1 = page.locator(`${PANEL} .ai-msg.result .ai-chat-result`).last();
       assert.match(await card1.textContent(), /생성 결과 1/); assert.match(await card1.textContent(), /보는 중/);
@@ -329,9 +332,9 @@ h.withServer(async origin => {
       assert.ok(!(await page.locator(`${PANEL} [data-ai-log]`).textContent()).includes('기출'), `${name}: 11-20 chat does not mention 기출`);
       // 11-26 시안(생성 화면 정리 5): 결과가 생기면 결과 이름 줄이 없어지고 판 고르기·라벨 켜기가 도구줄 한 줄로 올라간다.
       // 참고 그림은 입력칸의 📎에서 붙인다(「＋ 레퍼런스」 줄은 결과가 없을 때만).
-      assert.ok(await page.locator(`${PANEL} .ai-compare-heading > [data-ai-create-add-ref]`).isVisible(), '＋ 레퍼런스는 도구줄에');
-      assert.ok(await page.locator(`${PANEL} .ai-compare-heading > .ai-version-picker [data-ai-version-button]`).isVisible(), 'version picker sits in the one-row toolbar');
-      assert.equal(await page.locator(`${PANEL} .ai-compare-controls`).isVisible(), false, 'no 레퍼런스/결과/비교 switch in 생성');
+      // 12-04 시안 39: 판 고르기는 결과 칸 머리에(변환과 같은 자리), 보기 탭은 변환과 같게.
+      assert.ok(await page.locator(`${PANEL} .ai-result-pane .ai-version-picker [data-ai-version-button]`).isVisible(), 'version picker sits in the result pane head');
+      assert.ok(await page.locator(`${PANEL} .ai-compare-controls`).isVisible(), '레퍼런스/결과/좌우 비교 탭');
       await shot(page, `${name}-2-result.png`);
       // 칩은 입력칸에 말만 넣는다(바로 실행하지 않음)
       const sendsBefore = await page.evaluate(() => window.__engineFake.sends.length);
@@ -362,6 +365,9 @@ h.withServer(async origin => {
       await page.waitForFunction(p => document.querySelector(`${p} [data-ai-version-button]`).textContent === '생성 결과 2', PANEL);
 
       // 5) 비교: 카드 「비교」 → 슬라이더(왼쪽·오른쪽) → 좌우 비교 왼쪽 = 비교 대상 → 비교 닫기
+      // 12-04 시안 39: 생성도 처음 보기는 좌우 두 칸(좌우 비교 중 「비교」는 왼쪽만 바꾼다) — 슬라이더 비교는 「결과」 한 칸 보기에서 본다.
+      await page.locator(`${PANEL} .ai-compare-controls [data-ai-layout-mode="result"]`).click();
+      await page.waitForFunction(p => document.querySelector(p).dataset.aiLayout === 'result', PANEL);
       await page.locator(`${PANEL} [data-ai-chat-compare]`).click();
       await page.waitForFunction(p => document.querySelector(`${p} .ai-results`).classList.contains('is-wipe-comparing'), PANEL);
       await page.waitForTimeout(300);

@@ -39,17 +39,13 @@ h.withServer(async origin => {
           roles: [...root.querySelectorAll('.ai-reference-card')].map(c => c.dataset.aiReferenceRole), status: text('[data-ai-status]') };
       }, panel);
       let v = await look();
-      // 11-19(시안 그림생성화면 v4 태그 1·2): 레퍼런스를 넣지 않은 생성 작업은 결과만 크게 — 레퍼런스 칸은 결과 머리줄의 「＋ 레퍼런스」로 접힌다.
-      assert.equal(await page.evaluate(p => document.querySelector(p).dataset.aiResultOnly, panel), 'true', `${name}: no references → result-only view`);
-      assert.equal(await page.evaluate(p => document.querySelector(p).dataset.aiLayout, panel), 'result');
-      assert.ok(await page.locator(`${panel} [data-ai-create-add-ref]`).isVisible(), `${name}: 「＋ 레퍼런스」 in the result header`);
-      assert.equal(v.left, '비교 대상', `${name}: without references the left pane is the comparison target`); assert.equal(v.right, '결과');
+      // 12-04 시안 39: 레퍼런스가 없어도 변환처럼 두 칸 — 왼쪽 「레퍼런스(선택 사항)」 칸에서 바로 넣는다(「＋ 레퍼런스」 없음).
+      assert.equal(await page.evaluate(p => document.querySelector(p).dataset.aiResultOnly, panel), 'false', `${name}: no references → still two panes`);
+      assert.equal(await page.evaluate(p => document.querySelector(p).dataset.aiLayout, panel), 'side-by-side');
+      assert.equal(await page.locator(`${panel} [data-ai-create-add-ref]`).isVisible(), false, `${name}: no 「＋ 레퍼런스」 chip`);
+      assert.equal(v.left, '레퍼런스', `${name}: the left pane is the reference pane`); assert.equal(v.right, '결과');
       assert.equal(v.viewSource, '레퍼런스'); assert.equal(v.viewResult, '결과');
       assert.match(v.add, /레퍼런스 추가/); assert.match(v.empty, /최대 4개/);
-      // 「＋ 레퍼런스」는 지금의 레퍼런스 추가 메뉴(라이브러리·파일·클립보드)를 연다.
-      await page.locator(`${panel} [data-ai-create-add-ref]`).click();
-      assert.equal(await page.locator(`${panel} .ai-create-ref-menu:not([hidden]) [data-ai-create-ref]`).count(), 3, `${name}: add-reference menu`);
-      await page.keyboard.press('Escape');
       // 「레퍼런스」 보기로 바꾸면 빈 레퍼런스 칸(불러오기)이 그대로 있다.
       await page.locator(`${panel} .ai-compare-controls [data-ai-layout-mode="side-by-side"]`).evaluate(b => b.click());
       await page.waitForFunction(p => document.querySelector(p).dataset.aiLayout === 'side-by-side', panel);

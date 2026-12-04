@@ -82,7 +82,8 @@ export function createResultWorkspace({panel, stopEditing, signal, hasUnsavedEdi
   queueMicrotask(syncLayerRow);
   let rowOn = false;
   function syncCreateRow() {
-    const on = panel.dataset.aiCreateUi === 'true';
+    // 12-04 시안 39: 생성도 변환과 같은 틀(왼쪽 레퍼런스 · 오른쪽 결과, 같은 도구 줄)로 — 생성만 쓰던 「한 줄 도구·결과 한 창」 배치는 끈다.
+    const on = false;
     if (on && rowWanted.length) { const before = rowPlacements.length; claimRowControls(); if (rowOn) for (const {control,destination,first} of rowPlacements.slice(before)) { const anchor = heading.querySelector(':scope > .ai-annotation-toolbar'); if (first) destination.prepend(control); else if (anchor) anchor.before(control); else destination.append(control); } }
     if (on !== rowOn) {
       rowOn = on;

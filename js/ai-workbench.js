@@ -1055,7 +1055,8 @@ export function setupAiWorkbench(panel = document.getElementById("ai-image-panel
     /** 결과만 보기(레퍼런스 0개인 생성 작업). 사용자가 보기를 고르기 전까지 「결과」로 둔다. */
     setResultOnly(on) {
       const next = Boolean(on);
-      if (next === resultOnly) return;
+      // 12-04 시안 39: 생성도 언제나 두 칸 — 예전 「결과만」으로 저장돼 돌아온 보기(사용자가 고른 것이 아님)는 좌우 두 칸으로 되돌린다.
+      if (next === resultOnly) { if (!next && !userChoseLayout && panel.dataset.aiLayout === 'result') updateResponsiveLayout(); return; }
       resultOnly = next;
       userChoseLayout = false; userPickedSource = false;
       updateResponsiveLayout();
@@ -1068,6 +1069,7 @@ export function setupAiWorkbench(panel = document.getElementById("ai-image-panel
         selectedSourceId: activeSourceKey,
         zoom: { ...paneZoom },
         layout: panel.dataset.aiLayout,
+        layoutRev: 2,
         // 11-21: 사용자가 직접 고른 보기인지 함께 저장 — 고르지 않은 보기(비교 등)가 다시 들어올 때 살아나지 않게.
         userChoseLayout,
         userPickedSource,
@@ -1083,7 +1085,10 @@ export function setupAiWorkbench(panel = document.getElementById("ai-image-panel
       // Tracking is always enabled, including old workspaces saved with it off.
       // 11-21 사용자: 결과를 보고 나갔다 들어오면 고르지도 않은 좌우 비교(왼쪽에 같은 결과)로 바뀌어 있었다.
       // 「내가 조작하지 않은 것은 변하면 안 된다」 → 사용자가 직접 고른 보기·비교 대상만 되살리고, 나머지는 기본 보기로.
-      if (state.layout && state.userChoseLayout === true) setLayout(state.layout, true);
+      // 12-04 시안 39: 예전 생성 화면은 들어올 때 「결과」 한 창을 단추로 눌러 골라 두어(사용자가 고른 것처럼 저장됨) 생성이 늘 한 칸으로 남았다 —
+      // 그때(layoutRev 없음) 저장된 「결과」 한 창은 되살리지 않고 기본(좌우 두 칸)으로. 이제부터 사용자가 고른 보기는 layoutRev 2로 저장된다.
+      const legacyForcedResult = state.layout === 'result' && state.layoutRev !== 2;
+      if (state.layout && state.userChoseLayout === true && !legacyForcedResult) setLayout(state.layout, true);
       else updateResponsiveLayout();
       if (state.selectedCandidateId) panel.dataset.aiSelectedCandidateId = state.selectedCandidateId;
       const savedSource = typeof state.selectedSourceId === 'string' ? state.selectedSourceId : '';

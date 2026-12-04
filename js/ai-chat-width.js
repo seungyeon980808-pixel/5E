@@ -4,7 +4,8 @@
 // 1000px 이하 화면·생성 탭이 아닐 때·대화 칸을 접었을 때는 손잡이를 숨기고 끈 폭을 쓰지 않는다(CSS가 그 조건에서만 폭 변수를 읽음).
 export const CHAT_WIDTH_KEY = '5e.aiCreate.chatWidth';
 export const CHAT_MIN = 420, CHAT_MAX = 820, CHAT_STEP = 8;
-export const CHAT_DEFAULT = 598, CHAT_DEFAULT_WITH_REFS = 424;
+// 12-04 시안 39: 생성도 언제나 두 칸(결과만 보기 없음)이고 변환도 같은 폭 — 처음 폭은 424px 하나.
+export const CHAT_DEFAULT = 424, CHAT_DEFAULT_WITH_REFS = 424;
 const NARROW = 1000;
 const VAR = '--ai-create-chat-w';
 
@@ -42,7 +43,7 @@ export function installChatWidth(panel, { signal } = {}) {
   grip.title = '끌어서 폭 바꾸기 · 두 번 누르면 처음 폭';
   workspace.append(grip);
 
-  const shown = () => panel.dataset.aiCreateUi === 'true' && panel.dataset.rightCollapsed !== 'true' && (view.innerWidth || 0) > NARROW;
+  const shown = () => (panel.dataset.aiCreateUi === 'true' || panel.dataset.aiWorkflow === 'image') && panel.dataset.rightCollapsed !== 'true' && (view.innerWidth || 0) > NARROW;
   function place() {
     const box = conversation.getBoundingClientRect(), host = workspace.getBoundingClientRect();
     const show = shown() && box.width > 0 && box.height > 0;
@@ -93,7 +94,7 @@ export function installChatWidth(panel, { signal } = {}) {
   const ro = new view.ResizeObserver(place);
   ro.observe(conversation); ro.observe(workspace);
   const mo = new view.MutationObserver(placeSoon);
-  mo.observe(panel, { attributes: true, attributeFilter: ['data-ai-create-ui', 'data-right-collapsed', 'data-ai-result-only', 'hidden', 'class'] });
+  mo.observe(panel, { attributes: true, attributeFilter: ['data-ai-create-ui', 'data-ai-workflow', 'data-right-collapsed', 'data-ai-result-only', 'hidden', 'class'] });
   view.addEventListener('resize', placeSoon, { signal });
   // 다른 창에서 바꾼 폭도 따라간다.
   view.addEventListener('storage', (event) => { if (event.key === CHAT_WIDTH_KEY) { saved = event.newValue == null ? null : clampChatWidth(event.newValue); apply(saved); placeSoon(); } }, { signal });

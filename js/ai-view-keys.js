@@ -9,7 +9,8 @@ import { previewStorage as localStorage } from './preview-storage.js?v=1.7.0-fou
 
 const LAST_KEY = '5e.ai.lastCompareMode';
 const COMPARE_MODES = ['side-by-side', 'stacked', 'slider'];
-const CONTROL = 'input, textarea, select, button, summary, a[href], [contenteditable]:not([contenteditable="false"]), [role="button"], [role="menuitem"], [role="tab"], [role="option"], [role="slider"]';
+// 12-04: 칸 폭 손잡이(role="separator", 변환에도 생김)도 원래 Tab — 그림 칸 보기 바꾸기가 Tab을 가져가 초점이 손잡이에 갇혔다.
+const CONTROL = 'input, textarea, select, button, summary, a[href], [contenteditable]:not([contenteditable="false"]), [role="button"], [role="menuitem"], [role="tab"], [role="option"], [role="slider"], [role="separator"]';
 
 const panelEl = () => document.getElementById('ai-image-panel');
 const readLast = () => { try { const v = localStorage.getItem(LAST_KEY); return COMPARE_MODES.includes(v) ? v : 'side-by-side'; } catch { return 'side-by-side'; } };
