@@ -172,12 +172,14 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
     options.querySelectorAll('[data-ai-cut-shape]').forEach(b => set(b, 'aria-pressed', String(b.dataset.aiCutShape === shape())));
     const deferBox = $('[data-ai-cut-defer]'), count = marksOf(getTarget()).length;
     if (deferBox.hidden !== (mode !== 'defer')) deferBox.hidden = mode !== 'defer';
-    $('[data-ai-cut-count]').textContent = String(count);
-    $('[data-ai-cut-confirm]').disabled = !count || working;
-    $('[data-ai-cut-cancel-all]').disabled = !count || working;
+    // 12-03 성능: 값이 같으면 손대지 않는다 — 글자를 매번 새로 쓰면 작업대를 고를 때마다 화면을 다시 재서 작업대가 많을수록 느려졌다(30개 75→121ms).
+    const countEl = $('[data-ai-cut-count]'), off = !count || working;
+    if (countEl.textContent !== String(count)) countEl.textContent = String(count);
+    if ($('[data-ai-cut-confirm]').disabled !== off) $('[data-ai-cut-confirm]').disabled = off;
+    if ($('[data-ai-cut-cancel-all]').disabled !== off) $('[data-ai-cut-cancel-all]').disabled = off;
     const noteEl = $('[data-ai-cut-note]');
     if (noteEl.textContent !== note) noteEl.textContent = note;
-    noteEl.hidden = !note;
+    if (noteEl.hidden !== !note) noteEl.hidden = !note;
     const hint = HINT[mode === 'defer' ? 'defer' : `now:${shape()}`];
     if ($('[data-ai-cut-hint]').textContent !== hint) $('[data-ai-cut-hint]').textContent = hint;
     syncMag();
@@ -185,7 +187,8 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
   function syncMag() {
     const on = cropMagnifierOn(), box = $('[data-ai-cut-mag]');
     if (box.checked !== on) box.checked = on;
-    view?.host.querySelector('[data-crop-mag]')?.setAttribute('aria-pressed', String(on));
+    const magButton = view?.host.querySelector('[data-crop-mag]');
+    if (magButton && magButton.getAttribute('aria-pressed') !== String(on)) magButton.setAttribute('aria-pressed', String(on));
   }
   // mode: 'now'(자르기 E) · 'defer'(지연 자르기 ⌘E). 켜진 채로 다른 쪽을 부르면 바꾼다.
   function open(next = 'now') {
@@ -530,8 +533,11 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
     shapes.now = shapes.defer = next;
     if (active) { gesture = null; view?.crop.clear(); render(); }
   }, { signal });
-  for (const name of ['5e:ai-edit-draft-change', '5e:ai-workbench-geometry-change', '5e:ai-candidate-select', '5e:ai-local-erase-tool-change']) panel.addEventListener(name, () => win.requestAnimationFrame(render), { signal });
-  const observer = new win.MutationObserver(() => render());
+  // 12-03 성능: 작업대를 고르면 알림 여러 개와 속성 바뀜이 한꺼번에 온다 — 한 화면 틀에 한 번만 다시 그린다.
+  let renderQueued = false;
+  const scheduleRender = () => { if (renderQueued) return; renderQueued = true; win.requestAnimationFrame(() => { renderQueued = false; if (!signal?.aborted) render(); }); };
+  for (const name of ['5e:ai-edit-draft-change', '5e:ai-workbench-geometry-change', '5e:ai-candidate-select', '5e:ai-local-erase-tool-change']) panel.addEventListener(name, scheduleRender, { signal });
+  const observer = new win.MutationObserver(scheduleRender);
   observer.observe(panel, { attributes: true, attributeFilter: ['data-ai-result-mode', 'hidden'] });
   signal?.addEventListener('abort', () => { observer.disconnect(); unmount(); unregisterEscape(); options.remove(); }, { once: true });
   // 1.7.3 F035: 「수정 저장」 앞에서 남은 지연 자르기 선을 묻는다(js/ai-cut-marks-save-guard.js). 자르기 도구가 꺼져 있어도 잠깐 켜서 자른다.
