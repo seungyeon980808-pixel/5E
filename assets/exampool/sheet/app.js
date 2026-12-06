@@ -840,7 +840,13 @@ async function loadPastLibrary(){try{$('#source-content').innerHTML='<p class="m
 function openRef(ref){sourceTarget=ref.target;if(ref.documentId){doc=data.documents.find(d=>d.id===ref.documentId);page=ref.page;sourceTab=doc?.kind==='textbooks'?'textbooks':'references';}else{sourceTab='standards';selectedStandard=(standards?.standards||[]).find(s=>s.code===ref.standardCode)||null;}showSources();}
 let typesetter=null,typesetRequest,typesetTransition=null;
 // 조판 기준(10-22): 문항 → 시험지 → 수능 틀. 간격 보기의 값 바꾸기와 기준 메뉴가 여기로 온다.
-const typesetStandardOf=q=>q?standardFor(q,{exam:examOf(data,q.id),standards:typesetStandards}):KICE_STANDARD;
+// 12-05 신고: 「⚙ 조판 설정」을 모든 문항에 적용하면 「수능 틀 (내 설정)」이 수능 틀을 대신한다. 틀이 정해지지 않은 문항(적용 뒤 새로 만들거나 불러온 문항)도
+// 그 틀을 쓴다 — 전엔 매번 기본값으로 돌아갔다. 틀 고르기에서 「수능 틀」을 다시 고르면 그 뒤로는 수능 틀(이 브라우저에 기억).
+const DEFAULT_STD='5e.typeset.defaultStandard';
+const rememberDefaultStd=id=>{try{localStorage.setItem(DEFAULT_STD,id);}catch{}};
+const ownKiceId=()=>{let k='';try{k=localStorage.getItem(DEFAULT_STD)||'';}catch{}if(k===KICE_ID)return '';
+  const own=typesetStandards.find(x=>x.id===k&&x.source?.kind!=='hwp'&&x.source?.kind!=='exception')||typesetStandards.find(x=>x.name==='수능 틀 (내 설정)');return own?.id||'';};
+const typesetStandardOf=q=>{if(!q)return KICE_STANDARD;const exam=examOf(data,q.id),own=!q.standardId&&!exam?.standardId&&ownKiceId();return standardFor(own?{...q,standardId:own}:q,{exam,standards:typesetStandards});};
 function refreshTypeset(){if(current&&typesetter){$('#typeset-refresh').hidden=false;void requestTypeset(current);}}
 async function onTypesetGap(target,value,scope,stdKey,shown){const q=current;if(!q)return;
   try{
@@ -877,7 +883,7 @@ async function onTypesetSetting(a){const q=current;if(!q)return;
         mutate(()=>{if(shared.id===KICE_ID)delete q.standardId;else q.standardId=shared.id;},{render:false});}
       const fromKice=shared.id===KICE_ID,target=fromKice?(typesetStandards.find(x=>x.name==='수능 틀 (내 설정)')||copyStandard(KICE_STANDARD,{name:'수능 틀 (내 설정)'})):shared,s=values(target);
       await saveTypesetStandards([...typesetStandards.filter(x=>x.id!==s.id&&!drop.includes(x.id)),s]);
-      if(fromKice)mutate(()=>{for(const x of data.questions)if(!x.standardId&&typesetStandardOf(x).id===KICE_ID)x.standardId=s.id;},{render:false});else refreshTypeset();
+      if(fromKice){rememberDefaultStd(s.id);mutate(()=>{for(const x of data.questions)if(!x.standardId&&typesetStandardOf(x).id===KICE_ID)x.standardId=s.id;},{render:false});}else refreshTypeset();
       status(`틀 「${s.name}」에 적용했습니다 · 이 틀을 쓰는 모든 문항에 걸립니다.`);return true;
     }
     if(a.exception!==undefined){
@@ -892,7 +898,7 @@ async function onTypesetSetting(a){const q=current;if(!q)return;
       const fromKice=now.id===KICE_ID;let s=fromKice?(typesetStandards.find(x=>x.name==='수능 틀 (내 설정)')||copyStandard(KICE_STANDARD,{name:'수능 틀 (내 설정)'})):structuredClone(now);
       s=structuredClone(s);setPath(s,a.path,a.value);s.version=(s.version||1)+1;validateStandard(s);
       await saveTypesetStandards([...typesetStandards.filter(x=>x.id!==s.id),s]);
-      if(fromKice)mutate(()=>{for(const x of data.questions)if(!x.standardId&&typesetStandardOf(x).id===KICE_ID)x.standardId=s.id;},{render:false});else refreshTypeset();
+      if(fromKice){rememberDefaultStd(s.id);mutate(()=>{for(const x of data.questions)if(!x.standardId&&typesetStandardOf(x).id===KICE_ID)x.standardId=s.id;},{render:false});}else refreshTypeset();
       status(own?`${q.number}번만 바꿨습니다.`:`틀 「${s.name}」을 바꿨습니다 · 이 틀을 쓰는 모든 문항에 적용`);
     }
   }catch(e){status(e.message,true);return false;}
@@ -933,7 +939,7 @@ async function onTypesetStandard(action){const q=current;
     if(action.saveAs){const s=copyStandard(typesetStandardOf(q),{name:action.saveAs});await saveTypesetStandards([...typesetStandards,s]);if(q)mutate(()=>{q.standardId=s.id;},{render:false});status(`조판 기준 「${s.name}」으로 저장했습니다.`);return;}
     // 학교 기준을 고르면 문항 기준 용지도 그 기준 용지로(단 폭이 기준을 따르게). 수능 틀로 돌아가면 용지는 그대로 둔다.
     // 틀 고르기(10-23): 틀은 모든 문항에 건다 — 「이 문항만 예외」로 둔 문항만 빼고.
-    if(action.pick&&q){const s=typesetStandards.find(x=>x.id===action.pick);mutate(()=>{for(const x of data.questions){if(typesetStandardOf(x).source?.kind==='exception')continue;if(action.pick===KICE_ID)delete x.standardId;else{x.standardId=action.pick;if(s?.paper?.size)x.paper=s.paper.size;}}},{render:false});status(`틀 「${s?.name||'수능 틀'}」을 모든 문항에 걸었습니다.`);}
+    if(action.pick&&q){const s=typesetStandards.find(x=>x.id===action.pick);if(action.pick===KICE_ID||(s&&s.source?.kind!=='hwp'&&s.source?.kind!=='exception'))rememberDefaultStd(action.pick);mutate(()=>{for(const x of data.questions){if(typesetStandardOf(x).source?.kind==='exception')continue;if(action.pick===KICE_ID)delete x.standardId;else{x.standardId=action.pick;if(s?.paper?.size)x.paper=s.paper.size;}}},{render:false});status(`틀 「${s?.name||'수능 틀'}」을 모든 문항에 걸었습니다.`);}
   }catch(e){status(e.message,true);}
 }
 // 학교 양식에서 기준 만들기: 파일 → 엔진으로 읽기 → 찾은 값 표 → 이름 붙여 저장하고 이 문항에 쓴다.
