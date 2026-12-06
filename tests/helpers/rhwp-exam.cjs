@@ -134,6 +134,16 @@ async function ready(page) {
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))).catch(()=>{});
   assertLoadedRuntime(runtimes.get(page),resources.get(page));
 }
+// 11-29: 새로 고친 뒤 자동 저장 복구가 끝날 때까지 기다린다(js/autosave.js의 html[data-autosave-recovery]).
+// 복구 창이 뜨면 사용자처럼 「복구」를 누른다 — 느린 컴퓨터에서 창이 늦게 떠 다음 단추를 가리던 흔들림(test-ai-engines-connect).
+async function settleRecovery(page) {
+  await page.waitForFunction(() => ['asking', 'done'].includes(document.documentElement.dataset.autosaveRecovery), null, { timeout: 60000 });
+  if (await page.evaluate(() => document.documentElement.dataset.autosaveRecovery) !== 'asking') return 'none';
+  const restore = page.locator('body > .modal-overlay').getByRole('button', { name: /^(복구|선택한 작업 복구)$/ }).first();
+  await restore.click();
+  await page.waitForFunction(() => document.documentElement.dataset.autosaveRecovery === 'done', null, { timeout: 30000 });
+  return 'restored';
+}
 async function idle(page) {
   await waitForState(page,()=>document.querySelector('#rhwp-exam-workspace')?.getAttribute('aria-busy')==='false');
 }
@@ -329,7 +339,7 @@ async function originalEdit(page,index=0) {
   }
 }
 async function drawing(page,stateUrl) {return page.evaluate(async url=>{const {state}=await import(url);const s=state.get();return{activePageId:s.activePageId,objects:JSON.parse(JSON.stringify(s.objects)),pages:JSON.parse(JSON.stringify(s.pages)),undo:s.undoStack.length,viewBox:s.viewBox};},stateUrl);}
-module.exports={navigate,ready,idle,action,crop,sendCanvas,point,place,pictures,doubleClick,openFloatEditor,originalEdit,drawing,withServer,waitForState,runtime:page=>runtimes.get(page)};
+module.exports={navigate,ready,settleRecovery,idle,action,crop,sendCanvas,point,place,pictures,doubleClick,openFloatEditor,originalEdit,drawing,withServer,waitForState,runtime:page=>runtimes.get(page)};
 
 module.exports.recrop=async function(page){await module.exports.idle(page);assert.equal(await page.locator('.capture-overlay').count(),0,'Apply uses the continuously editable export region');assert.equal(await page.locator('#exam-status').getAttribute('data-error'),'false',await page.locator('#exam-status').textContent());};
 module.exports.openFile=async function(page,action,file){

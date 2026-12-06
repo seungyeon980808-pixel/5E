@@ -1,15 +1,29 @@
 name: Test
 
 on:
+  # PR이 있는 갈래는 pull_request 한 번만 — push까지 같이 돌면 같은 커밋을 두 번(각 3시간 반) 검사하고 둘 다 통과해야 합쳐진다(11-29).
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
+# 11-29: 같은 PR에 새 커밋을 올리면 앞 커밋 검사는 멈춘다 — 맥 5대 자리를 앞뒤 검사가 나눠 먹지 않게. main 푸시 검사는 멈추지 않는다.
+concurrency:
+  group: test-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  test:
-    name: Test
+  # 11-29 나눠 돌리기: 브라우저 검사(약 2시간 40분)를 GitHub 맥 5대에 걸린 시간 기준으로 고르게 나눠 동시에 돈다(대당 약 35분).
+  # 1번 몫은 단위 검사·필수 묶음(약 13분)도 맡으므로 브라우저 묶음을 그만큼 덜 받는다(BROWSER_SHARD1_EXTRA_SECONDS).
+  # main 보호 규칙이 요구하는 이름 「Test」는 맨 아래 모으기 단계가 그대로 쓴다.
+  browser:
+    name: Browser ${{ matrix.shard }}/5
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
     # Native WebKit is the reference for the existing rendering/performance gate.
     # This suite also exercises headed browser interactions.
     runs-on: macos-latest
@@ -23,8 +37,9 @@ jobs:
       TASK9_HEADED: '1'
       # 한 검사가 멈춰도 전체가 무한정 걸리지 않게 검사마다 10분 제한.
       BROWSER_SUITE_TIMEOUT_MS: '600000'
-      # 느린 GitHub 컴퓨터의 타이밍 흔들림은 한 번 다시 돌려 보고, 그래도 실패할 때만 새 실패로 본다.
-      BROWSER_SUITE_RETRIES: '1'
+      # 느린 GitHub 컴퓨터의 타이밍 흔들림은 두 번까지 다시 돌려 보고, 그래도 실패할 때만 새 실패로 본다(11-29: 한 번으로는 242개 중 7개가 흔들릴 때 1개가 남았다).
+      BROWSER_SUITE_RETRIES: '2'
+      BROWSER_SHARD1_EXTRA_SECONDS: '780'
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -36,8 +51,10 @@ jobs:
       # 실제 Mac 성능 기준값(.github/browser-performance-reference.json)은 코드가 바뀔 때마다
       # 다시 재야 맞기 때문에 이 검사를 막지 않는다. 성능은 수동 Browser Performance Diagnostics로 잰다.
       - run: npm run test:unit
+        if: matrix.shard == 1
       # 필수 묶음: 프리뷰 배포 검사와 같은 5묶음(두 엔진)과 버튼 디자인. 하나라도 실패하면 막는다.
       - name: Required browser suites
+        if: matrix.shard == 1
         run: |
           # 느린 GitHub 컴퓨터의 타이밍 흔들림은 엔진마다 한 번만 다시 돌려 본다. 두 번 다 실패하면 막는다.
           suites="tests/test-ai-inline-label-editor-browser.cjs tests/test-library-space-flow-browser.cjs tests/test-library-crop-confirm-browser.cjs tests/test-ai-local-edit-browser.cjs tests/test-ai-library-transfer-browser.cjs"
@@ -52,13 +69,25 @@ jobs:
       # 목록에 없는 새 실패만 막는다. 목록에 있던 검사가 통과하면 경고로 알린다.
       - name: All browser suites (new failures only)
         if: always()
-        run: npm run test:browser -- --known-failures tests/known-failures.json --report _work/ci/evidence/browser-report.json
+        run: npm run test:browser -- --known-failures tests/known-failures.json --shard ${{ matrix.shard }}/5 --report _work/ci/evidence/browser-report.json
       - name: Preserve regression diagnostics
         uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: ci-browser-${{ github.sha }}-${{ github.run_attempt }}
+          name: ci-browser-${{ github.sha }}-${{ github.run_attempt }}-${{ matrix.shard }}
           path: |
             _work/ci/evidence
             .omo/evidence
           if-no-files-found: ignore
+
+  # 다섯 몫이 모두 통과해야 통과. main 보호 규칙의 필수 검사 이름이 「Test」라 이 이름은 바꾸지 않는다.
+  test:
+    name: Test
+    needs: browser
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All browser shards passed
+        run: |
+          echo "browser shards: ${{ needs.browser.result }}"
+          test "${{ needs.browser.result }}" = "success"

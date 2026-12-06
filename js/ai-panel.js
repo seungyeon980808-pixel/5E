@@ -86,7 +86,7 @@ import { createEditableLabelComposite } from './ai-label-composite.js?v=1.7.0-fo
 import { createLocalImageEraseController, DEFAULT_ERASE_DIAMETER } from './ai-image-local-erase.js?v=1.7.0-four-session-integration';
 import { normalizeImageLabelWorkflow, defaultLabelResultFor, labelResultAfterKindChange } from './ai-image-label-workflow.js?v=1.7.0-four-session-integration';
 import { createImageLabelRasterController, executeImageLabelRun, createExamLocalRestore, imageLabelDigest, AI_RETRY_FALLBACK_MODEL, AI_LABEL_READ_MODEL, labelPlanFromRead, measuredLabelSizes } from './ai-image-label-run.js?v=1.7.0-four-session-integration';
-import { toTransportImage, figureRoute, graphRoute, createDesktopEngineAi, engineModels, imageModelOrder, runFigureEngine, runFigureRedraw, attachGeneratedFigureLabels, userReferenceRole, runFigureEdit, figureLabelHints, pickOtherFigureRefs, loadFigureRefImages, figureRefIds, figureRefTags, figureRefLabel, figureRefContextText, wantsFigureRefImages, runGraphPicture, figurePhaseCopy, graphPhaseCopy, runAgainHint } from './ai-engines.js?v=1.7.0-four-session-integration';
+import { toTransportImage, bridgeCan, figureRoute, graphRoute, createDesktopEngineAi, engineModels, imageModelOrder, runFigureEngine, runFigureRedraw, attachGeneratedFigureLabels, userReferenceRole, runFigureEdit, figureLabelHints, pickOtherFigureRefs, loadFigureRefImages, figureRefIds, figureRefTags, figureRefLabel, figureRefContextText, wantsFigureRefImages, runGraphPicture, figurePhaseCopy, graphPhaseCopy, runAgainHint } from './ai-engines.js?v=1.7.0-four-session-integration';
 import { advanceStatusRows, settleStatusRows, statusRowText, clockText, resultNumber, resultSubline, resultChips, labelHintsFallback, labelHintPrompt, eraseGlyphsInBoxes } from './ai-create-chat.js?v=1.7.0-four-session-integration';
 import { enterAction, isImeEnter, isBlankInspection, gatherDrawRequest, drawPlanNote, drawPreviewLine, composerHint, looksLikeDrawSummary, drawScope, resetIsLast, resultActionText, RESULT_MARK, RESET_MARK } from './ai-create-flow.js?v=1.7.0-four-session-integration';
 import { installChatWidth } from './ai-chat-width.js?v=1.7.0-four-session-integration';
@@ -3346,10 +3346,16 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
       if (!desktop?.send) throw new Error('AI 연결을 확인해 주세요.');
       // PATHFIX(11-20): 복원·생성 모두 시작 전에 Codex 설치·로그인부터 본다 — 없으면 모델 목록에서 영어 원문으로 끝나지 않고
       // 연결 화면(설치 안내 또는 로그인)으로 데려간 뒤 「다시 찾기」·로그인하면 같은 요청으로 이어 간다.
-      if (!desktop.web && typeof desktop.status === 'function' && !options.batchContext) {
+      if (typeof desktop.status === 'function' && !options.batchContext) {
         let connection = null;
         try { connection = await desktop.status(); } catch (error) { reportAiError('graph:status', error); connection = null; }
         if (!isCurrent()) return;
+        // 11-29: 웹도 시작 전에 로그인을 본다 — 없으면 막다른 실패 대신 로그인 창을 열고, 로그인하면 같은 요청으로 이어 간다.
+        if (desktop.web && connection?.login?.loggedIn === false) {
+          addLog('ChatGPT 로그인이 없어 그래프 작업을 시작하지 않았습니다. 로그인하면 이어서 합니다.');
+          window.dispatchEvent(new CustomEvent('5e:web-login-request', { detail: { resumeAi: () => { void again(); } } }));
+          return;
+        }
         const login = connection?.login || null;
         if (connection && (codexMissing(connection) || login?.loggedIn === false)) {
           addLog(codexMissing(connection) ? 'Codex 프로그램을 찾지 못해 그래프 작업을 시작하지 않았습니다. 설치한 뒤 「다시 찾기」를 누르면 이어서 합니다.' : 'Codex 로그인이 없어 그래프 작업을 시작하지 않았습니다. 로그인하면 이어서 합니다.');
@@ -3456,6 +3462,7 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
         // 생성이 인터넷·로그인 때문에 멈췄으면 막다른 실패 대신 이어 갈 길로(그림으로 생성과 같음).
         // PATHFIX: Codex가 없음(install)·로그인 없음은 복원도 막다른 실패 대신 연결 화면 → 이어 하기.
         if (!options.batchContext && ((creating && reason === 'offline') || ((reason === 'login' || reason === 'install') && !desktop?.web))) { addLog(failure.detail, 'error'); parkGraphCreate(reason, again); return; }
+        if (!options.batchContext && reason === 'login' && desktop?.web) { addLog(failure.detail, 'error'); window.dispatchEvent(new CustomEvent('5e:web-login-request', { detail: { resumeAi: () => { void again(); } } })); return; }
         // 앞 결과 카드가 있으면 그것을 그대로 두고 끝난 것이다(작업 목록 「완료 · 앞 결과를 그대로 두었습니다」).
         const kept = generatedImages.length > 0;
         advanceGenerationClock('turn-terminal', 'failed');
@@ -4777,7 +4784,7 @@ ${chatText}` : ''}`;
         sourceLabelControllers.add(job.labelController); sourceLabelControllers.add(job.rasterController);
         const onPhase = phase => updateBatchCard(job, `${job.name} · ${phase}`);
         const tab = taskTabs.get(job.taskTabId), sourceHash = await imageLabelDigest(job.source.data);
-        const result = await executeImageLabelRun({ legacyLabelPipeline: globalThis.__5eLegacyLabelPipeline === true, /* 11-10: 내부 시험용 예전 파이프라인 */ examSolCircled: convertExamSolCircledFlag(), textbookEdgeGuide: convertTextbookEdgeGuideFlag(), photoSource: convertPhotoNoteFlag(), /* 11-23 앱 반영 후보: 변환 우승안(플래그로 끔) */ source: job.source, workflow, request: job.request, observer: job.labelController, raster: job.rasterController, readText: async payload => desktop.readImageText({ ...payload, attachments: await Promise.all((payload?.attachments || []).map(toTransportImage)) }) /* 12-06: 큰 사진(PNG 22MB)이 「8MB 이하만」으로 실패 — 한도를 넘는 첨부만 줄여 보낸다 */,
+        const result = await executeImageLabelRun({ legacyLabelPipeline: globalThis.__5eLegacyLabelPipeline === true, /* 11-10: 내부 시험용 예전 파이프라인 */ examSolCircled: convertExamSolCircledFlag(), textbookEdgeGuide: convertTextbookEdgeGuideFlag(), photoSource: convertPhotoNoteFlag(), /* 11-23 앱 반영 후보: 변환 우승안(플래그로 끔) */ source: job.source, workflow, request: job.request, observer: job.labelController, raster: job.rasterController, readText: async payload => desktop.readImageText({ ...payload, attachments: await Promise.all((payload?.attachments || []).map(toTransportImage)) }) /* 12-06: 큰 사진(PNG 22MB)이 「8MB 이하만」으로 실패 — 한도를 넘는 첨부만 줄여 보낸다 */, activity: callback => (typeof desktop?.onEvent === 'function' ? desktop.onEvent(callback) : null), /* 11-29: 「응답 없음」은 진행 신호 기준 */ 
           selection: { model: job.model, effort: job.effort, serviceTier: job.serviceTier, models: availableModels }, artboard: { ...state.get().artboard }, signal: abort.signal,
           observation: tab?.sourceLabelObservations?.[sourceHash], onObservation: async observation => {
             if (abort.signal.aborted) throw new DOMException('작업이 취소되었습니다.', 'AbortError');
@@ -5513,6 +5520,8 @@ ${chatText}` : ''}`;
     }
   };
   if (desktop?.web) window.addEventListener('5e:web-ai-status', () => { void refresh(); }, { signal: lifecycle.signal });
+  // 11-29: 서버의 기능 목록이 늦게 오거나 바뀌면(로그인·로그아웃) 라벨 방식 줄 등 생성 화면을 다시 맞춘다.
+  if (desktop?.web) window.addEventListener('5e:web-ai-capabilities', () => { if (!disposed) scheduleCreateSync(); }, { signal: lifecycle.signal });
   // 11-06: 한글 그림 편집 창에서 연 작업(AI 변환·복원)은 결과를 그 그림 자리로 돌려보낸다 — 작업 탭 id → 한글 그림.
   // (11-07: 맨 위로 옮김 — 처음 그릴 때부터 그래프 결과 단추·창 제목이 이 표를 본다.)
   // 11-06 D3~D5: 한글 그림에서 연 AI 작업은 창을 닫아도 계속 돈다. 상태가 바뀔 때마다 한글 칸에 알린다(그림 테두리·시간·끝 알림).
@@ -6365,9 +6374,9 @@ ${chatText}` : ''}`;
   // --- 확정하고 라벨 살리기(태그 27~32): 그림은 다시 그리지 않고 글자만 5E 라벨로 ---
   async function runLabelRestoreTurn(base) {
     if (busy || preflightRun || !base?.data) return;
-    if (!desktop || desktop.web || typeof desktop.readImageText !== 'function') {
-      // 막다른 경고 대신 라벨 편집으로 데려간다(웹은 글자 읽기 연결이 없다).
-      setStatus('라벨 자동 살리기는 설치판에서 됩니다 · 라벨 편집으로 직접 넣을 수 있게 열었습니다.', 'warn');
+    if (!desktop || !bridgeCan(desktop, 'readText') || typeof desktop.readImageText !== 'function') {
+      // 막다른 경고 대신 라벨 편집으로 데려간다. 11-29: 웹도 서버가 글 읽기를 지원하면 설치판과 같이 자동으로 살린다.
+      setStatus(desktop?.web ? '연결된 AI 서버가 아직 라벨 자동 살리기를 지원하지 않습니다 · 라벨 편집으로 직접 넣을 수 있게 열었습니다.' : '라벨 자동 살리기는 설치판에서 됩니다 · 라벨 편집으로 직접 넣을 수 있게 열었습니다.', 'warn');
       panel.querySelector('[data-ai-label-edit]')?.click();
       return;
     }
@@ -6747,7 +6756,7 @@ ${chatText}` : ''}`;
       const generationSource = workflow.imageKind === 'general' && !options.verifyOnly
         ? await prepareApprovedFirstAttachment({ ...sources[0] }) : undefined;
       if (!isCurrent()) throw new DOMException('이전 작업 결과입니다.', 'AbortError');
-      const result = await executeImageLabelRun({ legacyLabelPipeline: globalThis.__5eLegacyLabelPipeline === true, /* 11-10: 내부 시험용 예전 파이프라인 */ examSolCircled: convertExamSolCircledFlag(), textbookEdgeGuide: convertTextbookEdgeGuideFlag(), photoSource: convertPhotoNoteFlag(), /* 11-23 앱 반영 후보: 변환 우승안(플래그로 끔) */ source: sources[0], workflow, request: `${request}${commentPrompt(sources)}`, observer, raster: imageLabelRaster, selection, readText: async payload => desktop.readImageText({ ...payload, attachments: await Promise.all((payload?.attachments || []).map(toTransportImage)) }) /* 12-06: 큰 사진(PNG 22MB)이 「8MB 이하만」으로 실패 — 한도를 넘는 첨부만 줄여 보낸다 */, // 11-10: 원본 글자 읽기(라벨 복원)
+      const result = await executeImageLabelRun({ legacyLabelPipeline: globalThis.__5eLegacyLabelPipeline === true, /* 11-10: 내부 시험용 예전 파이프라인 */ examSolCircled: convertExamSolCircledFlag(), textbookEdgeGuide: convertTextbookEdgeGuideFlag(), photoSource: convertPhotoNoteFlag(), /* 11-23 앱 반영 후보: 변환 우승안(플래그로 끔) */ source: sources[0], workflow, request: `${request}${commentPrompt(sources)}`, observer, raster: imageLabelRaster, selection, readText: async payload => desktop.readImageText({ ...payload, attachments: await Promise.all((payload?.attachments || []).map(toTransportImage)) }) /* 12-06: 큰 사진(PNG 22MB)이 「8MB 이하만」으로 실패 — 한도를 넘는 첨부만 줄여 보낸다 */, activity: callback => (typeof desktop?.onEvent === 'function' ? desktop.onEvent(callback) : null), /* 11-29: 「응답 없음」은 진행 신호 기준 */  // 11-10: 원본 글자 읽기(라벨 복원)
         generationSource, generationInstructions: [generationInstructions, separationInstructions, commentPrompt(sources)].filter(Boolean).join('\n\n'),
         artboard: { ...state.get().artboard }, signal: abort.signal, observation: tab?.sourceLabelObservation, graphLabels: tab?.graphKeepOriginal ? 'keep' : 'route',
         onObservation: async observation => {

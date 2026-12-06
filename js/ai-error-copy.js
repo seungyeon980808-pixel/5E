@@ -56,10 +56,10 @@ export function codexMissing(status) {
   return status?.installed === false || login?.installed === false;
 }
 
-/** 실패를 설치판 오류 기록(ai-turns.log, 도움말 > AI 오류 기록 열기)에 남긴다. 웹·검사 환경에서는 조용히 넘긴다. */
+/** 실패를 오류 기록에 남긴다. 설치판은 ai-turns.log, 웹은 이 브라우저에 최근 200건(AI 오류 기록 열기로 내려받기). 검사 환경에서는 조용히 넘긴다. */
 export function reportAiError(where, value, context = '') {
   try {
-    const bridge = globalThis.fiveEDesktop?.diagnostics;
+    const bridge = (globalThis.fiveEDesktop || globalThis.fiveEWebAI)?.diagnostics;
     if (typeof bridge?.logError !== 'function') return;
     const described = describeAiError(value);
     void Promise.resolve(bridge.logError({ where: String(where || ''), code: described.code || (typeof value?.code === 'string' ? value.code : ''),

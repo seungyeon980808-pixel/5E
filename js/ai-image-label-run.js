@@ -182,8 +182,12 @@ const waitMs = (ms, signal) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, ms);
   signal?.addEventListener('abort', onAbort, { once: true });
 });
+// 11-29 웹·설치판 같게: 「응답 없음」 시간은 벽시계가 아니라 마지막 진행 신호부터 잰다. 웹 서버는 일하는 동안 10초마다 진행 신호를
+// 보내므로, 오래 걸려도 일하는 요청을 끊고 다시 보내지(예전: 240초에 끊어 7분) 않는다. 진행 신호가 계속 와도 제한 시간의 2.5배에서는 멈춘다.
+// activity(callback)는 이벤트를 받을 때마다 callback을 부르고 해제 함수를 돌려준다(작업 칸 다리의 onEvent). 없으면 예전처럼 벽시계.
+export const AI_ACTIVITY_HARD_FACTOR = 2.5;
 export async function runAiWithRetry({ stage, selection = {}, attempts = AI_RETRY_POLICY.attempts, timeoutsMs = [], backoffMs = AI_RETRY_POLICY.backoffMs,
-  run, cancel, signal, onFailure = () => {}, onRetry = () => {} } = {}) {
+  run, cancel, signal, onFailure = () => {}, onRetry = () => {}, activity = null } = {}) {
   const total = Math.max(1, Math.floor(Number(attempts)) || 1);
   let lastError = null;
   const luna = selection.model === AI_RETRY_FALLBACK_MODEL ? selection : { ...selection, model: AI_RETRY_FALLBACK_MODEL, effort: 'medium' };
@@ -199,16 +203,22 @@ export async function runAiWithRetry({ stage, selection = {}, attempts = AI_RETR
     cancelled(signal);
     const choice = choiceFor(attempt);
     const startedAt = Date.now(), limit = Number(timeoutsMs[attempt - 1]) || 0;
-    let timer = null;
+    let timer = null, stopWatching = null;
     try {
       const work = Promise.resolve().then(() => run(choice, attempt));
       if (!(limit > 0)) return await work;
       return await Promise.race([work, new Promise((_, reject) => {
-        timer = setTimeout(() => {
-          const error = new Error(`AI 응답 없음 ${Math.round(limit / 1000)}초`); error.code = 'AI_NO_RESPONSE';
+        const hardAt = startedAt + limit * AI_ACTIVITY_HARD_FACTOR;
+        const fire = () => {
+          const error = new Error(`AI 응답 없음 ${Math.round((Date.now() - startedAt) / 1000)}초`); error.code = 'AI_NO_RESPONSE';
           try { cancel?.(); } catch {}
           reject(error);
-        }, limit);
+        };
+        const arm = () => { clearTimeout(timer); timer = setTimeout(fire, Math.max(0, Math.min(limit, hardAt - Date.now()))); };
+        arm();
+        if (typeof activity === 'function') {
+          try { const off = activity(() => arm()); stopWatching = typeof off === 'function' ? off : null; } catch {}
+        }
       })]);
     } catch (error) {
       if (signal?.aborted) throw error;
@@ -220,7 +230,7 @@ export async function runAiWithRetry({ stage, selection = {}, attempts = AI_RETR
         await waitMs(backoffMs[attempt - 1] ?? backoffMs.at(-1) ?? 0, signal);
         try { const next = choiceFor(attempt + 1); onRetry({ ...record, nextAttempt: attempt + 1, nextModel: next.model || null, switchedModel: (next.model || null) !== (choice.model || null) }); } catch {}
       }
-    } finally { clearTimeout(timer); }
+    } finally { clearTimeout(timer); try { stopWatching?.(); } catch {} }
   }
   if (lastError && typeof lastError === 'object') lastError.aiAttempts = total;
   throw lastError;
@@ -408,7 +418,7 @@ async function executeBoundImageLabelRun({ source, workflow: rawWorkflow, reques
   generationInstructions = request, generationSource, backgroundCache, previousCandidates = [], graphLabels = 'route',
   progress = null, onAiFailure = () => {}, onAiRetry = () => {}, retryPolicy = AI_RETRY_POLICY, regenerate = false,
   readText = null, legacyLabelPipeline = false, grayscale = grayscaleGeneratedPng,
-  textbookEdgeGuide = false, examSolCircled = false, photoSource = false } = {}) { // 11-23 실험 선택 옵션(기본 꺼짐): textbookEdgeGuide=교과서 그리기에 원본 윤곽 밑그림 첨부, examSolCircled=기출 다시 그리기를 Sol + 원문자 한 줄로 // 11-10: legacyLabelPipeline=true면 예전 계약 프롬프트·관찰·검수 경로(내부용)
+  textbookEdgeGuide = false, examSolCircled = false, photoSource = false, activity = null } = {}) { // 11-23 실험 선택 옵션(기본 꺼짐): textbookEdgeGuide=교과서 그리기에 원본 윤곽 밑그림 첨부, examSolCircled=기출 다시 그리기를 Sol + 원문자 한 줄로 // 11-10: legacyLabelPipeline=true면 예전 계약 프롬프트·관찰·검수 경로(내부용)
   const started = performance.now();
   const labelSelection = { ...selection, model: 'gpt-6-luna', effort: 'medium' };
   const workflow = normalizeImageLabelWorkflow(rawWorkflow, { requireExplicit: true });
@@ -507,7 +517,7 @@ async function executeBoundImageLabelRun({ source, workflow: rawWorkflow, reques
         const drawOnce = async (text, attempts) => {
         const result = await runAiWithRetry({ stage: 'generation', selection: { model: generationPayload.model, effort: generationPayload.effort }, signal,
           attempts, timeoutsMs: retryPolicy.generationTimeoutMs, backoffMs: retryPolicy.backoffMs, // 11-10: 고른 모델 → 반대 모델
-          cancel: () => raster.cancel?.(), onFailure: onAiFailure, onRetry: onAiRetry,
+          cancel: () => raster.cancel?.(), onFailure: onAiFailure, onRetry: onAiRetry, activity,
           run: choice => {
             metrics.attempts.fullGeneration++;
             return raster.generate({ ...generationPayload, text: edgeNote && !text.includes(edgeNote) ? `${text}\n\n${edgeNote}` : text, model: choice.model, effort: choice.effort }, { imageKind: workflow.imageKind, examRedraw, signal });
@@ -605,7 +615,7 @@ async function executeBoundImageLabelRun({ source, workflow: rawWorkflow, reques
     if (verifyOnly) throw new Error('최종 검수에는 같은 원본의 보존된 관찰이 필요합니다.');
     plan = await phase('sourceAnalysis', () => runAiWithRetry({ stage: 'sourceAnalysis', selection: labelSelection, signal,
       attempts: retryPolicy.attempts, timeoutsMs: retryPolicy.analysisTimeoutMs, backoffMs: retryPolicy.backoffMs,
-      cancel: () => observer.cancel?.('라벨 읽기 응답이 없어 다시 보냅니다.'), onFailure: onAiFailure, onRetry: onAiRetry,
+      cancel: () => observer.cancel?.('라벨 읽기 응답이 없어 다시 보냅니다.'), onFailure: onAiFailure, onRetry: onAiRetry, activity,
       run: choice => {
         metrics.calls.sourceAnalysis++;
         return observer.analyze({ ...choice, attachments:[{...attachments[0],sourceTextCandidates:source.sourceTextCandidates}], request, workflow,signal,

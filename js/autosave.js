@@ -342,7 +342,11 @@ function formatTime(ts) {
 }
 
 /* ----- initAutosave: 부팅 복구 → 디바운스 자동 저장 구독 ----- */
+// 11-29: 부팅 복구 단계를 화면 속성(html[data-autosave-recovery])에 남긴다 — checking → asking(복구 창을 띄움) → done.
+// 새로 고친 직후 검사가 「복구 창이 뜰지」를 시간으로 짐작하지 않고 이 신호를 기다린다(느린 컴퓨터에서 창이 늦게 떠 단추를 가리던 흔들림).
+const recoveryStage = stage => { try { document.documentElement.dataset.autosaveRecovery = stage; } catch {} };
 export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStart } = {}) {
+  recoveryStage("checking");
   let db;
   try {
     db = await openDB();
@@ -350,6 +354,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
     void showAlert("이 환경에서는 자동 저장을 사용할 수 없습니다. 작업이 끝나면 파일로 저장해 주세요.", {
       title: "자동 저장을 사용할 수 없음",
     });
+    recoveryStage("done");
     return;
   }
 
@@ -376,6 +381,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
         listRecoveryCheckpoints({ includeLegacy: false }), inspectLegacyRecovery(), getLatest(db)]);
       const checkpoints = [...previewCheckpoints, ...legacy.checkpoints].sort((a, b) => (b.ts || 0) - (a.ts || 0));
       const latest = latestRow?.data && snapshotHasWork(latestRow.data) ? { ts: latestRow.ts, ...snapshotSummary(latestRow.data) } : null;
+      recoveryStage("asking");
       const choice = await chooseStart({ checkpoints, latest,
         remove: item => item.kind === "latest" ? clearAutosaveSnapshots({ key: latestRow?.id }) : deleteRecoveryCheckpoint(item.checkpoint) });
       if (choice?.kind === "checkpoint") { await restoreRecoveryCheckpoint(state, choice.checkpoint); recoveryChoice = "restore"; }
@@ -407,6 +413,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
       if (hasNew) {
         const newest = Math.max(seenTs, latest?.ts || 0, ...checkpoints.map((c) => c.ts || 0));
         try { localStorage.setItem(SEEN_KEY, String(newest)); } catch {}
+        recoveryStage("asking");
         const selected = await selectRecoveryCheckpoint(checkpoints, { legacyStatus: legacy.status, latest });
         if (selected?.kind === "latest" && latest) {
           applyLoaded(state, migrate(await unpackAssets(latestRow)));
@@ -427,6 +434,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
     if (!checkpointRecovered) {
       const latest = await getLatest(db);
       if (latest && latest.data && snapshotHasWork(latest.data)) {
+        recoveryStage("asking");
         const ok = await showConfirm(
           `이전에 작업하던 도해가 남아 있습니다(${formatTime(latest.ts)}).\n「새로 시작」을 고르면 이 작업은 복구하지 않습니다.`,
           { title: "이전 작업을 복구할까요?", okText: "복구", cancelText: "나중에", cancelValue: "deferred", icon: "restore",
@@ -447,6 +455,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
       title: "자동 저장 복구 실패",
     });
   }
+  recoveryStage("done");
 
   // F166: 가장 최근 줄의 작업이 아직 남아 있고(되살렸거나 「새로 시작」) 다른 탭에서 열려 있지 않으면 그 작업을 이어 쓴다 —
   // 같은 작업 id로 저장하고 그 줄도 제 것으로 정리해, 다음에 켤 때 「다른 탭 작업」으로 따로 남지 않게.

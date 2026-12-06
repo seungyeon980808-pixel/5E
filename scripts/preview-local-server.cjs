@@ -18,7 +18,7 @@ const requestedPort = Number(process.env.PORT || 8795);
 let port = requestedPort;
 let origin = `http://127.0.0.1:${port}`;
 const types = { '.html':'text/html', '.mjs':'text/javascript', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.svg':'image/svg+xml', '.png':'image/png', '.webp':'image/webp', '.woff2':'font/woff2', '.wasm':'application/wasm', '.pdf':'application/pdf' };
-const api = /^\/api\/(web-login-(start|status|cancel)|bridge-(status|models|account|send|events|interrupt|read-text))$/;
+const api = /^\/api\/(web-login-(start|status|cancel)|bridge-(status|models|account|send|events|interrupt|read-text|exam-evidence|logout))$/;
 async function previewRevision() {
   try {
     const read = async args => (await runFile('git', ['-C', root, ...args], { timeout:2000, maxBuffer:1024*1024 })).stdout.trim();
@@ -137,7 +137,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(response.statusCode, { 'Content-Type':response.headers['content-type'] || 'application/json' });
       response.pipe(res);
     });
-    upstream.setTimeout(120000, () => upstream.destroy(new Error('Authentication server timeout')));
+    upstream.setTimeout(/bridge-(read-text|exam-evidence)$/.test(pathname) ? 185000 : 120000, () => upstream.destroy(new Error('Authentication server timeout')));
     upstream.on('error', () => { if (!res.headersSent) fail(502, '인증 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'); else res.destroy(); });
     req.pipe(upstream);
     return;

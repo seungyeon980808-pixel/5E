@@ -18,6 +18,14 @@ export const FIGURE_ENGINE_VERSION = '1.0.0';
 export const ENGINE_TEXT_MODEL = 'gpt-6.1-sol';
 export const ENGINE_IMAGE_MODEL = 'gpt-6-luna';
 export const DESKTOP_ONLY_NOTE = '새 그림 엔진은 설치판에서 됩니다.';
+// 11-29 웹·설치판 같게: 웹 연결은 「웹이라서」 끄지 않고, 연결된 AI 서버가 알려 준 기능 목록(bridge-status capabilities)으로 판단한다.
+export const WEB_SERVER_OLD_NOTE = '연결된 AI 서버가 아직 이 기능을 지원하지 않습니다 · 잠시 뒤 다시 연결해 주세요.';
+/** 이 연결이 기능을 할 수 있는지. 설치판은 늘 됨, 웹은 서버가 된다고 알린 것만. */
+export function bridgeCan(desktop, feature) {
+  if (!desktop) return false;
+  if (!desktop.web) return true;
+  return desktop.capabilities?.[feature] === true;
+}
 const IMAGE_MODELS = ['gpt-6-luna', 'gpt-6.1-sol'];
 const IMAGE_URL = /^data:image\/(png|jpeg|webp);base64,/;
 
@@ -40,7 +48,7 @@ const isAbort = (error) => error?.name === 'AbortError' || ['ABORTED', 'DIRECT_A
 /** 지금 이 화면에서 새 엔진을 쓸 수 있는지. 웹은 연결만 있고 꺼져 있다. */
 export function engineAvailability(desktop) {
   if (!desktop) return { available: false, reason: 'AI 연결이 없습니다.' };
-  if (desktop.web) return { available: false, reason: DESKTOP_ONLY_NOTE, web: true };
+  if (desktop.web && !(bridgeCan(desktop, 'readText') && bridgeCan(desktop, 'scene') && bridgeCan(desktop, 'image'))) return { available: false, reason: WEB_SERVER_OLD_NOTE, web: true };
   if (typeof desktop.readImageText !== 'function' || typeof desktop.send !== 'function') return { available: false, reason: 'AI 연결이 오래된 판입니다.' };
   return { available: true, reason: null };
 }
@@ -112,7 +120,7 @@ export function graphRoute({ desktop, storage, picture = null } = {}) {
   const chosen = picture === null ? flag : picture && flag;
   if (!chosen) return { use: false, reason: 'objects' };
   const a = engineAvailability(desktop);
-  if (!a.available) return { use: false, reason: a.web ? 'web' : 'unavailable', note: a.web ? '그래프 「그림으로 생성」은 설치판에서 됩니다 · 이번에는 기본 그래프로 만들었습니다.' : a.reason };
+  if (!a.available) return { use: false, reason: a.web ? 'web' : 'unavailable', note: a.web ? '연결된 AI 서버가 아직 「그림으로 생성」을 지원하지 않아 이번에는 기본 그래프로 만들었습니다.' : a.reason };
   return { use: true, reason: null };
 }
 

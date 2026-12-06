@@ -525,10 +525,10 @@ if (projectTransferButton && window.fiveEDesktop) {
   projectTransferButton.hidden = false;
   projectTransferButton.addEventListener("click", () => desktopHandoff.openProjectChooser());
 }
-window.addEventListener("5e:ai-output-success", () => {
-  // 1.7.3 시안 21: 5E_hwp 빠른 변환이 도는 동안에는 성공해도 AI 창을 앞으로 열지 않는다(카드가 「✦ 확인」으로 알린다).
-  if (document.documentElement.dataset.hwpQuickConvert === "running") return;
-  if (!document.documentElement.classList.contains("mobile-image-mode")) desktopHandoff.reportAiSuccess();
+// 11-29 사용자: 웹은 처음에 쉽게 쓰게 — AI가 성공할 때마다 설치형을 권하던 창은 띄우지 않는다.
+// 웹 AI 서버가 붐벼 차례를 기다릴 때만 권한다(한 번 닫으면 「나중에」 규칙대로 쉰다).
+window.addEventListener("5e:web-ai-queued", () => {
+  if (!document.documentElement.classList.contains("mobile-image-mode")) desktopHandoff.reportQueued();
 });
 window.addEventListener("5e:local-folder-intent", () => desktopHandoff.reportLocalFolderIntent());
 
