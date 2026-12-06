@@ -4,7 +4,7 @@
 // 1.7.3 시안 23(12-01): 자르기는 5E_image와 같은 E. ⌥C는 빠른 캡처만 쓴다.
 // 1.7.3(사용자 12-01 「자르기 다시」): ⌘E(Ctrl+E) = 지연 자르기. 격자의 자르기 칸 하나가 둘 다 맡고, 지연 자르기가 켜지면 칸 이름이 「지연 자르기」로 바뀐다.
 import { CUT_OPEN_SCISSORS_INNER } from './cut-confirm-icon.js?v=1.7.0-four-session-integration';
-import { shortcutKey, isComposingKey, isTextEntryTarget } from './platform.js?v=1.7.0-four-session-integration';
+import { shortcutKey, isComposingKey, isTextEntryTarget, keyLabel } from './platform.js?v=1.7.0-four-session-integration';
 
 const SVG = (path, inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner || `<path d="${path}"/>`}</svg>`;
 export const EDIT_TOOLS = [
@@ -28,8 +28,8 @@ export function createEditTools({ panel, labelEditor, eraser, crop, signal }) {
   grid.className = 'ai-edit-tools'; grid.setAttribute('role','toolbar'); grid.setAttribute('aria-label','편집 도구');
   grid.innerHTML = EDIT_TOOLS.map(t => {
     const align = t.id.startsWith('align');
-    const name = `${t.label}${t.key ? ` (${t.key})` : ''}`;
-    return `<button type="button" data-ai-edit-tool="${t.id}" ${align ? 'aria-disabled="true"' : 'aria-pressed="false"'} aria-label="${name}"${t.key ? ` aria-keyshortcuts="${t.key.replace('⇧','Shift+').replace('⌥','Alt+')}"` : ''} data-tip="${align ? `${name} · 라벨 두 개 이상 선택` : name}">${SVG(t.path, t.inner)}<span>${t.label}</span>${t.key ? `<kbd class="ai-edit-key ui-kbd-hint" aria-hidden="true">${t.key}</kbd>` : ''}</button>`;
+    const name = `${t.label}${t.key ? ` (${keyLabel(t.key)})` : ''}`;
+    return `<button type="button" data-ai-edit-tool="${t.id}" ${align ? 'aria-disabled="true"' : 'aria-pressed="false"'} aria-label="${name}"${t.key ? ` aria-keyshortcuts="${t.key.replace('⇧','Shift+').replace('⌥','Alt+')}"` : ''} data-tip="${align ? `${name} · 라벨 두 개 이상 선택` : name}">${SVG(t.path, t.inner)}<span>${t.label}</span>${t.key ? `<kbd class="ai-edit-key ui-kbd-hint" aria-hidden="true">${keyLabel(t.key)}</kbd>` : ''}</button>`;
   }).join('') + `<p class="ai-edit-keynote ui-kbd-hint"><kbd>${isMacLike() ? '⌘' : 'Ctrl'}</kbd> 누르는 동안만 보입니다 · 늘 보이게: 설정 <b>「단축키 늘 보이기」</b></p>`;
   host.prepend(grid);
   const button = id => grid.querySelector(`[data-ai-edit-tool="${id}"]`);
@@ -46,7 +46,7 @@ export function createEditTools({ panel, labelEditor, eraser, crop, signal }) {
     const now = current();
     for (const t of EDIT_TOOLS) {
       const b = button(t.id);
-      const name = `${t.label}${t.key ? ` (${t.key})` : ''}`;
+      const name = `${t.label}${t.key ? ` (${keyLabel(t.key)})` : ''}`;
       if (t.id.startsWith('align')) {
         const ok = labelLayerOn() && panel.dataset.aiLabelEditing === 'true' && labelEditor.alignAvailable();
         b.setAttribute('aria-disabled',String(!ok));

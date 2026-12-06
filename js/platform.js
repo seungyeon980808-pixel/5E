@@ -149,14 +149,14 @@ function localizeShortcutLabels(root = document.body) {
     if (el.closest?.("[data-shortcut-label-fixed]")) return;
     ATTRS.forEach((a) => {
       const v = el.getAttribute && el.getAttribute(a);
-      const localized = v && /(Ctrl|⌘|Alt|⌥)/.test(v) ? keyLabel(v) : v;
+      const localized = v && /(Ctrl|⌘|Alt|⌥|⇧)/.test(v) ? keyLabel(v) : v;
       if (localized && localized !== v) el.setAttribute(a, localized);
     });
   });
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const hits = [];
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if (n.nodeValue && /(Ctrl|⌘|Alt|⌥)/.test(n.nodeValue) && !n.parentElement?.closest?.("[data-shortcut-label-fixed]")) hits.push(n);
+    if (n.nodeValue && /(Ctrl|⌘|Alt|⌥|⇧)/.test(n.nodeValue) && !n.parentElement?.closest?.("[data-shortcut-label-fixed]")) hits.push(n);
   }
   hits.forEach((n) => {
     const localized = keyLabel(n.nodeValue);

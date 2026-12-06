@@ -25,7 +25,7 @@ const MOD = IS_MAC ? '⌘' : 'Ctrl+';
 const MAG_KEY = '5e.crop.magnifier';// 공통 영역 부품의 확대경 단추와 같은 기억
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
 const HINT = {
-  'now:box': '끌어서 영역 · 손잡이로 고치기 · ↩ 잘라내기(따로 옮기는 조각) · ⌫ 지우기 · ⌘C 복사 · Esc 취소',
+  'now:box': `끌어서 영역 · 손잡이로 고치기 · ↩ 잘라내기(따로 옮기는 조각) · ⌫ 지우기 · ${MOD}C 복사 · Esc 취소`,
   'now:line': '시작점에서 끝점까지 끌거나 시작점·끝점을 두 번 누르면 그 선을 따라 조각으로 나뉩니다 · Esc 취소',
   'now:polyline': '누를 때마다 꼭짓점 · 두 번 누르기·↩로 끝(그 선을 따라 나뉩니다) · 첫 점을 다시 누르면 안쪽이 조각 · ⌫ 마지막 점 빼기 · Esc 취소',
   'now:free': '끝에서 끝까지 그으면 그 선을 따라 나뉘고, 그림 안에서 한 바퀴 닫으면 안쪽이 조각이 됩니다',
