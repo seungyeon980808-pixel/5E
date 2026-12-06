@@ -43,6 +43,7 @@
 
   <!-- ?v= 캐시버스트: CSS도 버전 범프 시 함께 올려 새 스타일이 즉시 반영되게 함(하드리프레시 불필요) -->
   <script>/* 시작 창이 뜨기 전 앱 화면이 잠깐 비치지 않게 어두운 덮개(js/start-screen.js가 걷음, 늦어도 10초 뒤 걷힘) */(()=>{try{if(navigator.webdriver||!matchMedia("(min-width:760px)").matches||/[?&](start=0|exam=1|sheet=1|mobile=1)/.test(location.search))return;const h=document.documentElement;h.classList.add("ss-boot");setTimeout(()=>h.classList.remove("ss-boot"),10000)}catch{}})();</script>
+  <script>(()=>{try{const c=localStorage.getItem("5e.contrast");document.documentElement.setAttribute("data-contrast",c==="strong"||c==="normal"?c:(/win/i.test(navigator.userAgentData?.platform||navigator.platform||"")?"strong":"normal"))}catch{}})();</script>
   <script>(()=>{try{const p=localStorage.getItem("5e.palette");document.documentElement.setAttribute("data-palette",p==="graphite"?"graphite":"classic")}catch{document.documentElement.setAttribute("data-palette","classic")}})();</script>
   <link rel="stylesheet" href="/css/style.css?v=1.7.0-four-session-integration-footer-20261011" />
   <link rel="stylesheet" href="/css/design-tokens.css?v=1.7.0-graphite" />

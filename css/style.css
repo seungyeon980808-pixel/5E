@@ -3781,3 +3781,19 @@ textarea.unified-text-input {
 .desktop-shell.platform-darwin :is(.app-shell-header, #rhwp-exam-workspace .exam-topbar, #ai-image-panel .ai-head) * { -webkit-app-region: no-drag; }
 /* 로고·제목 칸(신호등이 뜨는 왼쪽)은 끌기 자리에서 뺀다 — 끌기 자리에서는 마우스 움직임이 앱에 오지 않아 신호등·로고 목록이 꺼졌다(11-14 2차 26). */
 .desktop-shell.platform-darwin :is(.app-shell-header :is(.toolbar-canvas, .toolbar-inspector-controls), #rhwp-exam-workspace .exam-topbar .exam-heading, #ai-image-panel .ai-head .ai-head-status) { -webkit-app-region: drag; }
+
+/* 12-05 윈도우 시험 ④: 설치판에서 화면 글자(단추·제목·목록)가 끌어서 파랗게 선택되던 것 — 앱처럼 막는다.
+   입력칸·글 고치는 칸·AI 대화 글·코드 칸은 그대로 골라 복사할 수 있게 둔다. 웹판은 그대로. */
+html.desktop-shell body { -webkit-user-select: none; user-select: none; }
+html.desktop-shell :is(input, textarea, [contenteditable]:not([contenteditable="false"]), [contenteditable]:not([contenteditable="false"]) *, pre, code, .ai-log, .ai-log *) { -webkit-user-select: text; user-select: text; }
+
+/* 12-05 화면 색 단추(◑) 드롭다운: 모드 · 선명도. 색은 테마 토큰만(그라파이트에서 파란색 없음). */
+.appearance-menu { position: fixed; z-index: 4000; width: 264px; padding: 8px; border: 1px solid var(--ds-line-strong, #3d444d); border-radius: 10px; background: var(--ds-raise, #161b22); color: var(--ds-ink, #e6edf3); box-shadow: 0 12px 30px rgba(0,0,0,.4); font-size: 13px; }
+.appearance-menu[hidden] { display: none; }
+.appearance-menu-title { margin: 4px 4px 6px; font-size: 11.5px; color: var(--ds-ink-3, #8b949e); }
+.appearance-menu-row { display: flex; gap: 4px; margin-bottom: 8px; }
+.appearance-menu-row:last-child { margin-bottom: 0; }
+.appearance-menu-row button { flex: 1; height: 30px; padding: 0 6px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--ds-ink-2, #c9d1d9); font: inherit; cursor: pointer; white-space: nowrap; }
+.appearance-menu-row button:hover { background: var(--ds-hover, rgba(255,255,255,.06)); }
+.appearance-menu-row button[aria-checked="true"] { background: var(--ds-selected-strong, rgba(255,255,255,.16)); border-color: var(--ds-line-strong, #3d444d); color: var(--ds-ink, #fff); font-weight: 600; }
+.appearance-menu-row button:focus-visible { outline: 2px solid var(--ds-focus, rgba(255,255,255,.55)); outline-offset: 1px; }

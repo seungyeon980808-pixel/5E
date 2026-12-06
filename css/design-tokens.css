@@ -266,3 +266,17 @@
   --control-radius: var(--ds-radius);
   --footer-h: var(--ds-h-footer);
 }
+
+/* =====================================================================
+   12-05 선명도 「선명하게」(data-contrast="strong", 윈도우 처음 값 · 화면 색 단추 드롭다운에서 고름).
+   경계 조절판에서 고른 값: 선명도 +45% · 굵기 2px · 층 차이 16 · 작업 칸 #181818 · 고른 것 12%.
+   「보통」(맥 처음 값)은 위 팔레트 값 그대로 — 1.7.2까지의 원래 값(12-05 사용자: 원래 세팅이 사라지면 안 됨).
+   ===================================================================== */
+:root[data-contrast="strong"][data-theme="dark"]:not([data-palette="classic"]) {
+  --ds-app: #202020; --ds-panel: #282828; --ds-bar: #282828; --ds-raise: #383838; --ds-field: #151515;
+  --ds-bench: #181818; --ds-line: #4e4e4e; --ds-line-strong: #727272; --bg-panel-hover: #323232;
+  --ds-selected: rgba(255, 255, 255, .12); --ds-selected-strong: rgba(255, 255, 255, .20); --ds-soft-bg: rgba(255, 255, 255, .09); --ds-soft-line: rgba(255, 255, 255, .55);
+}
+:root[data-contrast="strong"][data-theme="dark"][data-palette="classic"] { --ds-line: #40474e; --ds-line-strong: #535b65; }
+/* 경계선·칸 테두리 2px(조절판과 같은 세기 — :where로 세기를 올리지 않는다). 화면 글·그림(SVG)은 그대로. */
+:where(:root[data-contrast="strong"]) *:not(svg):not(svg *) { border-width: 2px; }

@@ -1006,3 +1006,36 @@
 .app-shell-header .hdr-more-check { visibility: hidden; color: var(--ds-focus, #6ba4f8); font-size: 12px; text-align: center; grid-column: 4; }
 .app-shell-header .hdr-more-item[aria-checked="true"] .hdr-more-check { visibility: visible; }
 .app-shell-header .hdr-more-sep { height: 1px; margin: 4px 6px; background: var(--ds-line, #30363d); }
+
+/* =====================================================================
+   12-05 시안 47(승인): 그라파이트에서 남색·파랑이 박혀 있던 곳을 테마 토큰으로 — 앱 메뉴·클립보드·이미지 객체화·라이브러리
+   ===================================================================== */
+/* 앱 메뉴 */
+:root[data-theme="dark"]:not([data-palette="classic"]) .app-menu { background: var(--ds-raise) !important; border-color: var(--ds-line-strong) !important; }
+:root[data-theme="dark"]:not([data-palette="classic"]) .app-menu button[aria-current="true"] { background: var(--ds-selected-strong) !important; box-shadow: none !important; }
+:root[data-theme="dark"]:not([data-palette="classic"]) .app-menu button:hover { background: var(--ds-selected) !important; }
+:root[data-theme="dark"]:not([data-palette="classic"]) .app-menu :is(span, kbd) { color: var(--ds-ink-3) !important; }
+:root[data-theme="dark"]:not([data-palette="classic"]) .app-menu-guide { border-top-color: var(--ds-line) !important; color: var(--ds-ink-3) !important; }
+:root[data-theme="dark"]:not([data-palette="classic"]) .app-beta-chip { color: var(--ds-ink-2) !important; border-color: var(--ds-line-strong) !important; }
+/* 클립보드 띠·크게 */
+:root[data-theme="dark"]:not([data-palette="classic"]) {
+  --cbs-bg: var(--ds-raise); --cbs-bg-2: var(--ds-panel); --cbs-menu: var(--ds-raise); --cbs-line: var(--ds-line-strong); --cbs-hover: var(--ds-selected);
+  --cbs-ink: var(--ds-ink); --cbs-ink-2: var(--ds-ink-2); --cbs-ink-3: var(--ds-ink-3); --cbs-ink-4: var(--ds-ink-3);
+  --cbs-badge: #5c5c5c; --cbs-ring: #bdbdbd; --cbs-sel-tint: rgba(255,255,255,.08); --cbs-on-bg: var(--ds-selected-strong); --cbs-on-ink: var(--ds-ink);
+}
+:root[data-theme="dark"]:not([data-palette="classic"]) .cbs-card { background: var(--ds-panel) !important; border-color: var(--ds-line) !important; }
+:root[data-theme="dark"]:not([data-palette="classic"]) .cbs-card :is(.cbs-k, .cbs-k *) { color: var(--ds-ink-3) !important; }
+:root[data-theme="dark"]:not([data-palette="classic"]) .clip-hbtn[aria-pressed="true"], :root[data-theme="dark"]:not([data-palette="classic"]) .clip-hbtn.is-on { background: var(--ds-selected-strong) !important; color: var(--ds-ink) !important; }
+/* 이미지 객체화 */
+:root[data-theme="dark"]:not([data-palette="classic"]) :is(#objectify-stage, #objectify-dropzone) { border-color: var(--ds-line-strong) !important; color: var(--ds-ink-2) !important; }
+:root[data-theme="dark"]:not([data-palette="classic"]) #objectify-dropzone { background: var(--ds-bench) !important; }
+/* 라이브러리: 실행 단추(「PDF에서 자르기」)는 그라파이트 테두리 단추, 불러오기 줄은 흰색, 종류 아이콘은 회색 */
+:root[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-button[data-space-next], :root[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-primary { background: var(--ds-soft-bg) !important; border-color: var(--ds-soft-line) !important; color: var(--ds-ink) !important; }
+:root[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .ll-bar-fill { background: #ffffff !important; }
+:root[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-kind-icon { color: var(--ds-ink-3) !important; }
+:root[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay :is(input[type="search"], input[type="text"]):focus { border-color: var(--ds-soft-line) !important; box-shadow: none !important; outline: none !important; }
+/* 라이브러리: 세기가 높은 규칙을 이기도록 */
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-button[data-space-next] { background: var(--ds-soft-bg) !important; border-color: var(--ds-soft-line) !important; color: var(--ds-ink) !important; outline: none !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-switch { background: var(--ds-field) !important; border-color: var(--ds-line-strong) !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-switch[aria-checked="true"], :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-switch[aria-pressed="true"] { border-color: #d0d0d0 !important; }
+:root[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-group-icon { color: var(--ds-ink-3) !important; }

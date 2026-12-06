@@ -7,7 +7,7 @@ import './ai-label-background.js?v=1.7.0-four-session-integration';
 import { initVisitorStats } from './visitor-stats.js?v=1.7.0-four-session-integration';
 import { initBugReporter } from './bug-report.js?v=1.7.0-four-session-integration';
 import { initLiteShell } from "./lite-shell.js?v=1.7.0-four-session-integration";
-import { getColorMode, nextColorMode, setColorMode, syncThemeButton } from './color-mode.js?v=1.7.0-four-session-integration';
+import { CONTRAST_KEY, attachAppearanceMenu, defaultContrast, getColorMode, nextColorMode, setColorMode, syncThemeButton } from './color-mode.js?v=1.7.0-four-session-integration';
 import { initButtonDesign } from './button-design.js?v=1.7.0-four-session-integration';
 import { initGraphEntryMenu } from './graph-entry-menu.js?v=1.7.0-four-session-integration';
 import { initAppSwitch } from './app-switch.js?v=1.7.0-four-session-integration';
@@ -282,15 +282,10 @@ let graphEntryMenu = null;
   root.setAttribute("data-theme", saved === "light" || saved === "dark" ? saved : "dark");
 
   const btn = document.getElementById("theme-toggle");
-  // 누를 때마다 다크네이비(기본) → 그라파이트 → 화이트 순서로 바뀐다(color-mode.js).
   syncThemeButton(root);
-
-  if (btn) {
-    btn.addEventListener("click", () => {
-      if (root.dataset.mode === "lite") return;
-      setColorMode(nextColorMode(getColorMode(root)), root);
-    });
-  }
+  // 12-05: 누르면 드롭다운 — 모드(화이트·다크네이비·그라파이트)와 선명도(보통·선명하게). 선명도 처음 값: 맥 보통 · 윈도우 선명하게.
+  if (!root.hasAttribute("data-contrast")) { let c = null; try { c = localStorage.getItem(CONTRAST_KEY); } catch {} root.setAttribute("data-contrast", c === "strong" || c === "normal" ? c : defaultContrast()); }
+  attachAppearanceMenu(btn, root);
 })();
 
 /* ----- projection of viewBox onto the SVG element ----- */
@@ -896,7 +891,8 @@ if (_APP_DEBUG_ENABLED) {
   const canvasCovered = () => [...document.querySelectorAll(".modal-overlay:not([hidden]):not([inert])")].length > 0 || !!document.getElementById("start-screen");
   hosts.push({ active: () => appNow() === "image" && !canvasCovered(), label: "캔버스에 넣기",
     insert: async item => { const sizeMm = clipCanvasMm(item);// 12-03: 캔버스에서 나온 그림은 그때의 mm 그대로
-      if (item.objects?.length) insertClipObjects(item.objects); else await insertImageFromSrc(state, item.src, { at: viewCenter(), ...(sizeMm ? { sizeMm } : {}) });
+      // 12-05 윈도우 시험: 라이브러리에서 온 그림은 출처(origin.source)를 그림 객체에 남긴다 — 캔버스에서 다시 복사해도 기출 그림인 줄 안다.
+      if (item.objects?.length) insertClipObjects(item.objects); else await insertImageFromSrc(state, item.src, { at: viewCenter(), ...(sizeMm ? { sizeMm } : {}), ...(item.origin?.source ? { sourceMetadata: { ...item.origin.source, ...(item.origin.sourceKind && !item.origin.source.sourceKind ? { sourceKind: item.origin.sourceKind } : {}) } } : {}) });
       await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return selectionRect(); } });
   hosts.push({ active: () => appNow() === "hwp" && !!window.fiveEClipHostHwp?.ready(), label: "한글에 넣기", accepts: item => !!item.src, insert: item => window.fiveEClipHostHwp.insert(item) });// 넣은 그림 자리를 돌려준다(rhwp-exam-workspace.js)
   const desktop = window.fiveEDesktop;
@@ -947,8 +943,11 @@ if (_APP_DEBUG_ENABLED) {
       // 그림 그리기(rasterize)는 ⌘C 처리기를 먼저 돌려준 다음 일로 미룬다 — 글꼴이 이미 준비돼 있으면 같은 일 안(마이크로태스크)에서
       // 바로 그려 큰 그림에서 처리기가 수백 ms 멈췄다(F046).
       const canvas = (async () => { await ensureEmbeddedFonts().catch(() => {}); await new Promise(resolve => setTimeout(resolve, 0)); return (await rasterizeExportCanvas(snap, { dpi: size.dpi, bounds })).canvas; })();
+      // 12-05 윈도우 시험: 라이브러리 그림 하나를 캔버스에서 복사하면 출처를 함께 넘긴다(AI 변환이 기출·교과서 길을 바로 고른다).
+      const meta = objects.length === 1 && objects[0].type === "image" && objects[0].sourceMetadata && typeof objects[0].sourceMetadata === "object" ? objects[0].sourceMetadata : null;
+      const origin = meta ? { sourceKind: typeof meta.sourceKind === "string" && meta.sourceKind ? meta.sourceKind : "unified-library", source: meta } : null;
       void copyToClipboard({ canvas, widthMm: bounds.w, heightMm: bounds.h, objects, sourceRect: screenRectOf(bounds), from: "5E_image", kind: clipKindFor(objects, graph ? "graph" : "obj"),
-        name: itemNameOf(objects, graph), moving: cutting, ref: clipRef, label: cutting ? "잘라 냄" : "복사됨", canvasSize: true });
+        name: itemNameOf(objects, graph), moving: cutting, ref: clipRef, label: cutting ? "잘라 냄" : "복사됨", canvasSize: true, ...(origin ? { origin } : {}) });
     },
     pasted: ref => void clipConsumeRef(ref),
   });
