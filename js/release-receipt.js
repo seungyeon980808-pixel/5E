@@ -1,5 +1,5 @@
 const release = Object.freeze({
-  version: '1.7.2',
+  version: '1.7.3',
   releasedAt: '2026.11',
   // Publication stamps the validated commit after copying its tracked source.
   sourceCommit: null,
