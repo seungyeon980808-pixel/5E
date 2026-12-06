@@ -9,8 +9,33 @@ permissions:
   contents: write
 
 jobs:
+  # 12-07: 웹 배포(web-release.yml)와 같이 — 태그가 가리키는 커밋이 이미 「Test」(브라우저 전체 회귀 포함)를 통과했으면 다시 돌리지 않는다.
+  # 전엔 태그를 올릴 때마다 맥 한 대로 전체 회귀를 처음부터 다시 돌려 약 3시간이 더 걸렸다.
+  prior-test:
+    name: Same commit already passed Test
+    runs-on: ubuntu-latest
+    permissions:
+      checks: read
+    outputs:
+      passed: ${{ steps.check.outputs.passed }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          count=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs?check_name=Test" --jq '[.check_runs[] | select(.conclusion == "success")] | length' || echo 0)
+          echo "Test passed runs for ${{ github.sha }}: $count"
+          if [ "${count:-0}" -gt 0 ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; else echo "passed=false" >> "$GITHUB_OUTPUT"; fi
+
+  # 다시 돌려야 할 때는 test.yml과 같이 GitHub 맥 5대에 나눠 돈다.
   test:
-    name: Test
+    name: Test ${{ matrix.shard }}/5
+    needs: prior-test
+    if: ${{ needs.prior-test.outputs.passed != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
     runs-on: macos-latest
     env:
       TASK9_HEADED: '1'
@@ -24,9 +49,10 @@ jobs:
       - run: npm ci --no-audit
       - run: npx playwright install --with-deps chromium webkit
       - run: node scripts/check-browser-performance-reference.cjs
-      - run: npm run test:unit
+      - if: ${{ matrix.shard == 1 }}
+        run: npm run test:unit
       # 1.7.0(2026-11-15 사용자 출시 승인): test.yml과 같이 이미 실패하던 검사는 이유와 함께 목록으로 — 새 실패만 막는다.
-      - run: npm run test:browser -- --known-failures tests/known-failures.json
+      - run: npm run test:browser -- --known-failures tests/known-failures.json --shard ${{ matrix.shard }}/5
 
   release-identity:
     name: Release Identity
@@ -39,7 +65,9 @@ jobs:
       - run: npm run verify:release-identity -- --sha "${{ github.sha }}" --tag "${{ github.ref_name }}"
 
   build-windows:
-    needs: [test, release-identity]
+    needs: [prior-test, test, release-identity]
+    # 회귀를 건너뛴 것(skipped)은 같은 커밋이 이미 Test를 통과했을 때만 통과로 본다. 실패·취소면 그대로 막힌다.
+    if: ${{ !cancelled() && needs.release-identity.result == 'success' && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.prior-test.outputs.passed == 'true')) }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -61,7 +89,9 @@ jobs:
           if-no-files-found: error
 
   build-macos:
-    needs: [test, release-identity]
+    needs: [prior-test, test, release-identity]
+    # 회귀를 건너뛴 것(skipped)은 같은 커밋이 이미 Test를 통과했을 때만 통과로 본다. 실패·취소면 그대로 막힌다.
+    if: ${{ !cancelled() && needs.release-identity.result == 'success' && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.prior-test.outputs.passed == 'true')) }}
     runs-on: macos-latest
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
