@@ -108,7 +108,7 @@ test('actual settings delegate refuses a modern or locked choice before dispatch
   const fs=await import('node:fs/promises');const vm=await import('node:vm');
   const {canChooseLocalOutput}=await import('../js/ai-output-processing.js');
   const source=await fs.readFile(new URL('../js/ai-settings-panel.js',import.meta.url),'utf8');
-  const complete=source.replace(/^import .*registerEscapeLayer.*\n/m,'').replace('export function initAISettingsPanel','function initAISettingsPanel').replace('export function sourceImageKind','function sourceImageKind');
+  const complete=source.replace(/^import .*registerEscapeLayer.*\r?\n/m,'').replace('export function initAISettingsPanel','function initAISettingsPanel').replace('export function sourceImageKind','function sourceImageKind');
   const build=(item,mode='pro',readOnly=false)=>{
     const events=[],listeners={};
     const control={value:'preserve',disabled:false,options:[{value:'preserve'},{value:'connected'},{value:'all-near-white'}],dispatchEvent:event=>events.push(event.type)};

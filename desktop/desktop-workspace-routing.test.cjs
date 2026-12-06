@@ -39,7 +39,7 @@ function harness(options = {}) {
   };
   const original = Module._load;
   Module._load = function(name, ...args) {
-    if (name === 'electron') return { app: { getVersion:()=> '1.6.0', getPath:()=> options.userData || '/tmp', on(){}, dock:{setIcon(){}}, whenReady:()=>({then(cb){ready=cb;}}) }, BrowserWindow:Window, ipcMain:{handle:(n,f)=>handlers.set(n,f)}, Menu:{setApplicationMenu(){}}, nativeImage:{createFromPath:()=>({isEmpty:()=>false})} };
+    if (name === 'electron') return { app: { getVersion:()=> '1.6.0', getPath:()=> options.userData || '/tmp', on(){}, dock:{setIcon(){}}, setAppUserModelId(){}, whenReady:()=>({then(cb){ready=cb;}}) }, BrowserWindow:Window, ipcMain:{handle:(n,f)=>handlers.set(n,f)}, Menu:{setApplicationMenu(){}}, nativeImage:{createFromPath:()=>({isEmpty:()=>false})} };
     if (name === 'node:child_process') return {...original.call(this,name,...args),spawn};
     return original.call(this,name,...args);
   };

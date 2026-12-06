@@ -109,7 +109,7 @@ test('current root loads one canonical /js runtime backed by the actual candidat
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   for (const match of html.matchAll(/(?:src|href)=["'](\/(?:js|css)\/[^"']+)["']/g)) {
     const url = new URL(match[1], primaryUrl);
-    assert.equal(api.resolveDesktopEntryResource(url.href), fs.realpathSync(path.join(root, url.pathname.slice(1))), match[1]);
+    assert.equal(api.resolveDesktopEntryResource(url.href), fs.realpathSync(path.join(root, match[1].slice(1).split(/[?#]/)[0])), match[1]);
   }
 });
 

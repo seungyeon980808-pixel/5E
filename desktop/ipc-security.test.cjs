@@ -71,7 +71,7 @@ function harness(t) {
       return {origin:'http://127.0.0.1:39821',seed(payload) { assert.ok(payload.source.pages.length); effects.push('exam-source'); return 'a'.repeat(48); },async close() {}};
     }};
     if (name === 'electron') return {
-      app: { getVersion: () => '1.6.0', getPath: () => folder, on() {}, dock: { setIcon() {} }, whenReady: () => ({ then(callback) { ready = callback; } }) },
+      app: { getVersion: () => '1.6.0', getPath: () => folder, on() {}, dock: { setIcon() {} }, setAppUserModelId() {}, whenReady: () => ({ then(callback) { ready = callback; } }) },
       BrowserWindow: Window, ipcMain: { handle: (name, handler) => handlers.set(name, handler) },
       Menu: { setApplicationMenu() {} },
       shell: { openExternal(url) { effects.push(url); }, async openPath() { effects.push('open-log'); return ''; }, showItemInFolder() {} },

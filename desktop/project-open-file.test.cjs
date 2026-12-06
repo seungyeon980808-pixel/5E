@@ -7,7 +7,7 @@ const { projectPathsFromArgv, createProjectOpenQueue, installProjectOpenFile } =
 
 test('argv에서 실제로 있는 .5e만 고른다(옵션·다른 확장자·없는 파일 제외)', () => {
   const exists = f => f.endsWith('a.5e') || f.endsWith('B.5E') || f.endsWith('c.json');
-  assert.deepEqual(projectPathsFromArgv(['5E.exe', '--flag', '/x/a.5e', 'rel/B.5E', '/x/c.json', '/x/missing.5e', '/x/a.5e'], { cwd: '/w', exists }), ['/x/a.5e', path.resolve('/w', 'rel/B.5E')]);
+  assert.deepEqual(projectPathsFromArgv(['5E.exe', '--flag', '/x/a.5e', 'rel/B.5E', '/x/c.json', '/x/missing.5e', '/x/a.5e'], { cwd: '/w', exists }), [path.resolve('/x/a.5e'), path.resolve('/w', 'rel/B.5E')]);
 });
 
 test('화면이 준비될 때까지 기다렸다가 하나씩 차례로 보내고, 128 MiB 넘는 파일은 알림만', async t => {

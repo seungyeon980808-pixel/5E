@@ -1,3 +1,9 @@
+# 어느 컴퓨터에서 받아도 줄 끝은 LF로 둔다(Windows의 core.autocrlf=true여도). 코드·검사가 LF를 전제로 하고,
+# Windows 설치 파일도 GitHub의 Windows 서버에서 받은 소스로 만들기 때문이다. Windows 전용 실행 파일만 CRLF.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
 # Preserve whitespace in the upstream font license.
 memo/FONT-LICENSE.txt whitespace=-blank-at-eol
 

@@ -10,7 +10,7 @@ async function setup(removal) {
   const source = fs.readFileSync(file,'utf8');
   const dependencies = {};
   for (const match of source.matchAll(/^import \{ ([^}]+) \} from '([^']+)';$/gm)) {
-    const module = await import(path.resolve(path.dirname(file),match[2].split('?')[0]));
+    const module = await import(require('node:url').pathToFileURL(path.resolve(path.dirname(file),match[2].split('?')[0])).href);
     for (const name of match[1].split(',').map(s=>s.trim())) dependencies[name]=module[name];
   }
   const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==';

@@ -229,7 +229,7 @@ test('an interrupted POST body leaves the server healthy without recording a vis
   assert.equal((await (await visit(instance)).json()).total, 1);
 });
 
-test('CLI on Node 24 starts, shuts down cleanly and retains counts on a new process', async t => {
+test('CLI on Node 24 starts, shuts down cleanly and retains counts on a new process', { skip: process.platform === 'win32' && 'Windows에는 SIGTERM으로 정상 종료하는 길이 없다(바로 끝남). 방문자 통계 서버는 리눅스에서 돈다.' }, async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), '5e-visitor-cli-'));
   const children = [];
   t.after(async () => {

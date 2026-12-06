@@ -3,5 +3,7 @@
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
 module.exports=function engineKey(root=path.join(__dirname,'..','..','assets/exampool/convert')){
   const files=[];(function walk(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,e.name);if(e.isDirectory()){if(!['vendor','data'].includes(e.name))walk(p);}else if(/\.(m?js)$/.test(e.name))files.push(p);}})(root);
-  const h=crypto.createHash('sha256');for(const f of files.sort())h.update(path.relative(root,f)).update(fs.readFileSync(f));return h.digest('hex').slice(0,12);
+  // Windows에서도 맥과 같은 열쇠: 경로는 / 로, 줄바꿈은 LF로 맞춰 해시한다(git autocrlf 체크아웃 대비).
+  const rel=f=>path.relative(root,f).split(path.sep).join('/');
+  const h=crypto.createHash('sha256');for(const f of files.sort((a,b)=>rel(a)<rel(b)?-1:rel(a)>rel(b)?1:0))h.update(rel(f)).update(fs.readFileSync(f,'utf8').replace(/\r\n/g,'\n'));return h.digest('hex').slice(0,12);
 };

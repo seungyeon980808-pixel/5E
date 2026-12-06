@@ -9,7 +9,8 @@ const workspace = createHash('sha256').update(root).digest('hex');
 
 async function previewAt(origin) {
   try {
-    const response = await fetch(`${origin}/api/local-preview`, { signal:AbortSignal.timeout(600) });
+    const response = await fetch(`${origin}/api/local-preview`, { signal:AbortSignal.timeout(5000) });
+    // 5초: 이 응답은 git status를 함께 읽어 Windows(파일 많은 NTFS)에서 1초 넘게 걸린다. 서버가 없으면 곧바로 ECONNREFUSED라 기다리지 않는다.
     const identity = response.ok ? await response.json() : null;
     if (identity?.app === '5e-local-preview' && identity.workspace === workspace) return 'ours';
     return 'other';

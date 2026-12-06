@@ -65,7 +65,8 @@ function runtimeConfiguration(config, entryUrl, mainUrl, mainSource) {
   const moduleBase = config.moduleBase ?? new URL(".", main).pathname;
   const moduleQuery = config.moduleQuery ?? state.search;
   assert.equal(main.origin, new URL(entryUrl).origin, "Main module must be same-origin");
-  assert.equal(main.pathname, `${moduleBase}main.js`, "APP_MODULE_BASE differs from loaded main");
+  // pathname 대신 주소 전체로 비교한다: Windows의 file 주소는 pathname에 드라이브(/C:)가 붙는다.
+  assert.equal(main.href.split(/[?#]/)[0], new URL(`${moduleBase}main.js`, entryUrl).href, "APP_MODULE_BASE differs from loaded main");
   assert.equal(state.href, new URL(`${moduleBase}state.js${moduleQuery}`, entryUrl).href,
     "Requested state module differs from the entry runtime; refusing a second instance");
   return { ...config, entryUrl, moduleBase, moduleQuery, mainUrl: main.href, stateUrl: state.href };

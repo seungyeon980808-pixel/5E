@@ -3,8 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 const WT=process.cwd(),req=createRequire(path.join(WT,'x.js'));
-const {forHancom,forHancomHwp,hancomSectionXml,hancomSectionRecords}=await import(path.join(WT,'assets/exampool/sheet/hancom-file.js'));
+const {forHancom,forHancomHwp,hancomSectionXml,hancomSectionRecords}=await import(pathToFileURL(path.join(WT,'assets/exampool/sheet/hancom-file.js')).href);
 const JSZip=req('./assets/exampool/sheet/vendor/jszip.min.js'),{CFB}=req('./assets/exampool/sheet/vendor/xlsx.full.min.js');
 
 test('HWPX 수식 스크립트의 LaTeX를 한글 수식으로, 한글 수식·같은 글은 그대로', () => {

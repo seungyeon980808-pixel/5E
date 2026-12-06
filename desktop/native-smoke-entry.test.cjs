@@ -11,7 +11,7 @@ function loadMainTestSeam() {
   Module._load = function load(request, parent, isMain) {
     if (request === "electron") {
       return {
-        app: { whenReady: () => ({ then() {} }), on() {} },
+        app: { whenReady: () => ({ then() {} }), on() {}, setAppUserModelId() {} },
         BrowserWindow: function BrowserWindow() {},
         ipcMain: { handle() {} },
         shell: {},
@@ -62,6 +62,7 @@ async function captureDesktopSmokeScript() {
       return {
         app: {
           dock: { setIcon() {} },
+          setAppUserModelId() {},
           exit() {},
           on() {},
           whenReady: () => ({ then(callback) { readyCallback = callback; } }),

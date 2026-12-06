@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+// 맥 앱 경로(…/5E.app/Contents/MacOS/5E)는 / 로 이어 준다: 업데이트 코드가 맥 경로를 / 로 가르므로 Windows에서 이 검사를 돌려도 같게.
+const macPath = (...parts) => path.join(...parts).split(path.sep).join("/");
 const { EventEmitter } = require("node:events");
 const { spawnSync } = require("node:child_process");
 const {
@@ -291,7 +293,7 @@ test("맥 F214: 5E 서명이 아니면(서명 파일 없음·다른 열쇠·다�
     const fakes = macFakes(root, options);
     const rec = recorder();
     const up = createAppUpdater({ app: fakeApp(), shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: root, send: rec.send,
-      execPath: path.join(apps, "5E.app", "Contents", "MacOS", "5E"),
+      execPath: macPath(apps, "5E.app", "Contents", "MacOS", "5E"),
       fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes, ...extra });
     const final = await up.start();
     assert.equal(final.code, UPDATE_ERROR_CODES.VERIFY_FAILED, JSON.stringify(options));
@@ -307,7 +309,7 @@ test("맥 F214: 같은 팀 ID로 서명한 새 판은 서명 파일 없이도 �
   fs.mkdirSync(path.join(apps, "5E.app", "Contents", "MacOS"), { recursive: true });
   const fakes = macFakes(root, { currentTeam: "5ETEAM1234", newTeam: "5ETEAM1234", signature: "missing" });
   const up = createAppUpdater({ app: fakeApp(), shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: root,
-    execPath: path.join(apps, "5E.app", "Contents", "MacOS", "5E"),
+    execPath: macPath(apps, "5E.app", "Contents", "MacOS", "5E"),
     fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
   assert.equal((await up.start()).state, "ready");
 });
@@ -352,7 +354,7 @@ test("맥 installNow: 쓸 수 있는 자리면 도우미를 떼어 실행하고 
   const app = fakeApp();
   const rec = recorder();
   const up = createAppUpdater({ app, shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: root, send: rec.send, homedir: root, pid: 4242,
-    execPath: path.join(apps, "5E.app", "Contents", "MacOS", "5E"), now: () => new Date(2026, 10, 22, 9, 5, 7),
+    execPath: macPath(apps, "5E.app", "Contents", "MacOS", "5E"), now: () => new Date(2026, 10, 22, 9, 5, 7),
     fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
   await up.start();
   assert.deepEqual(await up.installNow(), { ok: true });
@@ -367,7 +369,7 @@ test("맥 installNow: 쓸 수 있는 자리면 도우미를 떼어 실행하고 
   assert.equal(fakes.spawned[0].options.detached, true);
   const script = fs.readFileSync(fakes.spawned[0].args[0], "utf8");
   assert.match(script, /^PID=4242$/m);
-  assert.match(script, new RegExp(`^OLD=${shQuote(path.join(apps, "5E.app")).replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}$`, "m"));
+  assert.match(script, new RegExp(`^OLD=${shQuote(macPath(apps, "5E.app")).replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}$`, "m"));
   assert.match(script, /BACKUP="\$TRASH"\/'5E-1\.7\.2-20261122-090507\.app'/);
   assert.match(script, new RegExp(`TRASH='${path.join(root, ".Trash").replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}'`));
   assert.match(script, /\/usr\/bin\/open "\$OLD"/);
@@ -384,7 +386,7 @@ test("맥 F191: 「다시 시작해 업데이트」 뒤 종료가 취소되면 �
   const app = fakeApp();
   const rec = recorder();
   const up = createAppUpdater({ app, shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: root, send: rec.send, homedir: root, pid: 4242,
-    execPath: path.join(apps, "5E.app", "Contents", "MacOS", "5E"), fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
+    execPath: macPath(apps, "5E.app", "Contents", "MacOS", "5E"), fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
   await up.start();
   assert.deepEqual(await up.installNow(), { ok: true });
   await new Promise((r) => setImmediate(r));
@@ -406,7 +408,7 @@ test("맥 F191: 종료가 취소된 뒤 그냥 끄면 다시 열지 않는 도�
   const fakes = macFakes(root);
   const app = fakeApp();
   const up = createAppUpdater({ app, shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: root, homedir: root,
-    execPath: path.join(apps, "5E.app", "Contents", "MacOS", "5E"), fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
+    execPath: macPath(apps, "5E.app", "Contents", "MacOS", "5E"), fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
   await up.start();
   await up.installNow();
   await new Promise((r) => setImmediate(r));
@@ -447,7 +449,7 @@ test("맥: 준비된 채로 그냥 끄면 다시 열지 않는 도우미를 돌�
   const fakes = macFakes(root);
   const app = fakeApp();
   const up = createAppUpdater({ app, shell: fakeShell(), platform: "darwin", arch: "arm64", env: {}, tempDir: root, homedir: root,
-    execPath: path.join(apps, "5E.app", "Contents", "MacOS", "5E"), fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
+    execPath: macPath(apps, "5E.app", "Contents", "MacOS", "5E"), fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
   await up.start();
   app.emit("will-quit");
   assert.equal(fakes.spawned.length, 1);

@@ -13,7 +13,7 @@ const { runtime, inspectEntry } = fixtureContext(root);
 async function fixture(t, engine = 'chromium') {
   const server = http.createServer((req, res) => {
     let file = path.join(root, new URL(req.url, 'http://localhost').pathname);
-    if (file.endsWith('/')) file += 'index.html';
+    if (file.endsWith('/') || file.endsWith(path.sep)) file = path.join(file, 'index.html');
     fs.readFile(file, (err, body) => { res.writeHead(err ? 404 : 200, { 'Content-Type': ({'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml'})[path.extname(file)] || 'application/octet-stream' }); res.end(err ? '' : body); });
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
