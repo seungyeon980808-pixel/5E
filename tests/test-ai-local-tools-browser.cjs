@@ -228,7 +228,7 @@ for (const engine of ['chromium','webkit']) test(`${engine}: label switch, scope
   assert.equal(result.scopedEditHistory.at(-1).operation,'local-rect-erase');assert.equal(result.reviewState,'scoped-applied');
   assert.notEqual(result.data,before[0].generated[0].data);
   // 11-11(js/ai-image-comments.js:453): 실행 단추는 [data-ai-send]이고, 박스·대화가 없으면 「다시 그리기 · 정밀」로 눌러 쓸 수 있다(옛 「코멘트 반영」 단추는 숨김).
-  assert.equal((await page.locator(`${active} [data-ai-send][data-ai-comments-apply]`).textContent()).trim(),'다시 그리기 · 정밀');
+  assert.equal((await page.locator(`${active} [data-ai-send][data-ai-comments-apply]`).textContent()).trim(),'다시 그리기');
   assert.equal(await page.locator(`${active} [data-ai-send][data-ai-comments-apply]`).isDisabled(),false);
   assert.match(await page.locator(`${active} [data-ai-scoped-apply-hint]`).textContent(),/영역/);
   // Cancel a gesture by changing the selected version. The old captured pointer

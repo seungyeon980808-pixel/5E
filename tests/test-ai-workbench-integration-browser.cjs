@@ -471,7 +471,7 @@ for (const engine of ['chromium', 'webkit']) {
     const singlePage=singleFixture.page;await chooseRevision(singlePage,'candidate-0');
     assert.equal(await singlePage.locator(`${active} [data-ai-background-policy]`).inputValue(),'preserve');
     assert.equal(await singlePage.locator(`${active} [data-ai-background-policy]`).isEnabled(),true);
-    assert.equal(await singlePage.locator(`${active} [data-ai-insert-selected]`).textContent(),'캔버스에 삽입');
+    assert.equal(await singlePage.locator(`${active} [data-ai-insert-selected]`).textContent(),'캔버스');
     await singlePage.click(`${active} [data-ai-insert-selected]`);
     await singlePage.locator(active).waitFor({state:'hidden'});
     const single=await objects(singlePage); assert.equal(single.length,1); assert.equal(single[0].aiCandidateId,'candidate-0');

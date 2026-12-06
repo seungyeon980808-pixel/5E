@@ -10,7 +10,7 @@ import { localEditableLabelPlan } from './ai-local-label-plan.js?v=1.7.0-four-se
 import { manualLabelPlan } from './ai-label-edit-model.js?v=1.7.0-four-session-integration';
 import { createResultWorkspace } from './ai-create-result-workspace.js?v=1.7.0-four-session-integration';
 import { createEditTools } from './ai-edit-tools.js?v=1.7.0-four-session-integration';
-import { FS_DIR_SUPPORTED, loadSavedDir, currentDirName, pickDir, clearDir, writeToDir } from './export-dir.js?v=1.7.0-four-session-integration';
+import { FS_DIR_SUPPORTED, loadSavedDir, currentDirName, writeToDir } from './export-dir.js?v=1.7.0-four-session-integration';
 import { createCropPieces } from './ai-image-crop-pieces.js?v=1.7.0-four-session-integration';
 import { installCutMarksSaveGuard } from './ai-cut-marks-save-guard.js?v=1.7.0-four-session-integration';
 import { installTextCopy } from './ai-text-copy.js?v=1.7.0-four-session-integration';
@@ -56,7 +56,7 @@ import { aiErrorText, aiErrorCode, codexMissing, reportAiError } from './ai-erro
 import { openAiCompositionEditor } from './ai-composition-editor.js?v=1.7.0-four-session-integration';
 import { restrictSharedWorkspace } from './ai-sharing-access.js?v=1.7.0-four-session-integration';
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
-import { AI_ENGINE_FLAG_KEYS, figureLocalReplaceFlag, figureBlankSceneOnlyFlag, convertExamSolCircledFlag, convertTextbookEdgeGuideFlag } from './ai-engine-flags.js?v=1.7.0-four-session-integration';
+import { AI_ENGINE_FLAG_KEYS, figureLocalReplaceFlag, figureBlankSceneOnlyFlag, convertExamSolCircledFlag, convertTextbookEdgeGuideFlag, convertPhotoNoteFlag } from './ai-engine-flags.js?v=1.7.0-four-session-integration';
 import { clearTaskWorkspaces, taskHasReviewNotice, createTaskPersistence, createTaskWorkspaces, recoverTaskWorkspaceSnapshot } from './ai-task-workspaces.js?v=1.7.0-four-session-integration';
 import {
   advanceGenerationTiming,
@@ -86,7 +86,7 @@ import { createEditableLabelComposite } from './ai-label-composite.js?v=1.7.0-fo
 import { createLocalImageEraseController, DEFAULT_ERASE_DIAMETER } from './ai-image-local-erase.js?v=1.7.0-four-session-integration';
 import { normalizeImageLabelWorkflow, defaultLabelResultFor, labelResultAfterKindChange } from './ai-image-label-workflow.js?v=1.7.0-four-session-integration';
 import { createImageLabelRasterController, executeImageLabelRun, createExamLocalRestore, imageLabelDigest, AI_RETRY_FALLBACK_MODEL, AI_LABEL_READ_MODEL, labelPlanFromRead, measuredLabelSizes } from './ai-image-label-run.js?v=1.7.0-four-session-integration';
-import { figureRoute, graphRoute, createDesktopEngineAi, engineModels, imageModelOrder, runFigureEngine, runFigureRedraw, attachGeneratedFigureLabels, userReferenceRole, runFigureEdit, figureLabelHints, pickOtherFigureRefs, loadFigureRefImages, figureRefIds, figureRefTags, figureRefLabel, figureRefContextText, wantsFigureRefImages, runGraphPicture, figurePhaseCopy, graphPhaseCopy, runAgainHint } from './ai-engines.js?v=1.7.0-four-session-integration';
+import { toTransportImage, figureRoute, graphRoute, createDesktopEngineAi, engineModels, imageModelOrder, runFigureEngine, runFigureRedraw, attachGeneratedFigureLabels, userReferenceRole, runFigureEdit, figureLabelHints, pickOtherFigureRefs, loadFigureRefImages, figureRefIds, figureRefTags, figureRefLabel, figureRefContextText, wantsFigureRefImages, runGraphPicture, figurePhaseCopy, graphPhaseCopy, runAgainHint } from './ai-engines.js?v=1.7.0-four-session-integration';
 import { advanceStatusRows, settleStatusRows, statusRowText, clockText, resultNumber, resultSubline, resultChips, labelHintsFallback, labelHintPrompt, eraseGlyphsInBoxes } from './ai-create-chat.js?v=1.7.0-four-session-integration';
 import { enterAction, isImeEnter, isBlankInspection, gatherDrawRequest, drawPlanNote, drawPreviewLine, composerHint, looksLikeDrawSummary, drawScope, resetIsLast, resultActionText, RESULT_MARK, RESET_MARK } from './ai-create-flow.js?v=1.7.0-four-session-integration';
 import { installChatWidth } from './ai-chat-width.js?v=1.7.0-four-session-integration';
@@ -188,11 +188,12 @@ const AI_IMPORT_ICONS = {
   clip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4.5" width="12" height="16" rx="2"/><path d="M9.5 4.5V3h5v1.5"/></svg>',
 };
 // 1.7.3(11-29 시안 3장) 출력 줄: 「저장 ⚙ · 클립보드에 복사 · 캔버스에 삽입 · exam/hwp로 보내기」(그래프는 끝에 「편집기로 가져오기」).
-const AI_GEAR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+// 12-06 시안 54: 한 줄로 짧게 「저장 ⚙ · 클립보드 · 캔버스 · exam/hwp」 — 긴 뜻은 title로.
 function setCopyLabel(button) {
   if (button.dataset.aiCopyLabel === 'clipboard') return;
   button.dataset.aiCopyLabel = 'clipboard';
-  button.innerHTML = `${AI_IMPORT_ICONS.clip.replace('<svg ', '<svg class="ai-output-icon" ')}<span>클립보드에 복사</span>`;
+  button.innerHTML = '<span>클립보드</span>';
+  button.title = '고른 결과를 클립보드에 복사합니다(한글·PPT에 붙여 넣기).';
 }
 // 1.7.3: 공용 클립보드 모듈(js/clip-copy.js)은 쓸 때만 불러온다. 없으면(옛 판) 원래 방식으로 복사한다.
 let aiClipCopyModule = null, aiClipCopyLoading = null;
@@ -685,6 +686,41 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
   const elapsedTime = panel.querySelector("[data-ai-elapsed]");
   const eCount = panel.querySelector("[data-ai-e-count]");
   const sendButton = panel.querySelector("[data-ai-send]");
+  // 12-06 시안 52·54: 오른쪽 위 설정 칸을 없애고 — 라벨은 오른쪽 맨 아래 「라벨 + 실행 단추」 한 줄(왼쪽 내보내기 줄과 같은 높이),
+  // 배경·나누기는 결과가 나온 뒤 결과 칸 머리줄에서 고른다(AI 없이 기기에서). 둘 다 숨은 select를 그대로 바꾼다(js/ai-settings-panel.js).
+  const runRow = document.createElement('div'); runRow.className = 'ai-run-row'; runRow.dataset.aiRunRow = '';
+  const runLabel = document.createElement('div'); runLabel.className = 'ai-run-label'; runLabel.dataset.aiSettingsExtra = '';
+  runLabel.innerHTML = '<span class="ai-run-label-name">라벨</span><div class="ai-run-seg" data-ai-setting-key="labels" role="group" aria-label="라벨">'
+    + '<button type="button" data-ai-setting-value="remove" aria-pressed="false" title="라벨 없이 그림만 변환합니다">없음</button>'
+    + '<button type="button" data-ai-setting-value="restore-editable" aria-pressed="false" title="원본 라벨을 고칠 수 있는 글자·지시선으로 살립니다">편집 라벨</button></div>'
+    + '<small class="ai-run-label-note" data-ai-run-label-note hidden>다시 변환할 때 적용</small>';
+  if (sendButton) { sendButton.before(runRow); runRow.append(runLabel, sendButton); }
+  // 12-06: 출처(교과서/기출) 줄은 없앤 오른쪽 위 설정 칸 안에 있어서, 출처를 모르는 그림이면 「출처를 골라 주세요」만 뜨고 고를 곳이 없었다.
+  // 아래 줄 맨 앞으로 옮긴다 — 출처를 골라야 할 때만 보이고(hidden은 그대로 js가 정함), 그동안 라벨 묶음은 감춘다.
+  const sourceRow = panel.querySelector('[data-ai-source-kind-row]');
+  if (sourceRow && sendButton) { sourceRow.dataset.aiSettingsExtra = ''; sourceRow.classList.add('ai-run-source'); sourceRow.title = '교과서는 평가원 스타일로 새로 그리고, 기출은 원본 그대로 두고 글자를 편집 라벨로 살립니다. 고르면 바로 변환합니다.'; runRow.prepend(sourceRow); }
+  // 12-07 시안 56: 머리줄에는 고른 값 요약 한 줄만 두고, 누르면 고르는 칸이 펼쳐진다. 나누기는 [한 장 | 자동]만(격자·직접은 화면에서 뺌 — 손으로 나누기는 자르기).
+  const postBar = document.createElement('div'); postBar.className = 'ai-post-bar'; postBar.dataset.aiSettingsExtra = ''; postBar.dataset.aiPostBar = ''; postBar.hidden = true;
+  postBar.innerHTML = '<button type="button" class="ai-post-summary" data-ai-post-summary aria-haspopup="true" aria-expanded="false" title="저장된 그림 처리(AI 없이 바로 바뀝니다)">'
+    + '<span class="ai-post-k">배경</span><span data-ai-post-summary-background>그대로</span><span class="ai-post-dot" aria-hidden="true">·</span>'
+    + '<span class="ai-post-k">나누기</span><span data-ai-post-summary-objects>한 장</span><span class="ai-post-caret" aria-hidden="true">▾</span></button>'
+    + '<div class="ai-post-pop" data-ai-post-pop data-escape-layer role="group" aria-label="저장된 그림 처리" hidden>'
+    + '<span class="ai-post-name">배경</span><div class="ai-run-seg" data-ai-setting-key="background" role="group" aria-label="배경">'
+    + '<button type="button" data-ai-setting-value="preserve" aria-pressed="false" title="AI가 그린 그대로">그대로</button>'
+    + '<button type="button" data-ai-setting-value="connected" aria-pressed="false" title="그림 바깥의 흰 배경을 투명하게(안쪽 흰색은 그대로)">흰색 지우기</button>'
+    + '<button type="button" data-ai-setting-value="all-near-white" data-ai-legacy-pro-choice aria-pressed="false" title="고리·비커 안쪽처럼 둘러싸인 흰색까지 투명하게">안쪽까지</button></div>'
+    + '<span class="ai-post-name">나누기</span><div class="ai-run-seg" data-ai-setting-key="objects" role="group" aria-label="나누기">'
+    + '<button type="button" data-ai-setting-value="off" aria-pressed="false" title="한 장 그대로">한 장</button>'
+    + '<button type="button" data-ai-setting-value="auto" aria-pressed="false" title="떨어져 있는 물체를 하나씩 나눕니다(닿거나 겹친 물체는 함께)">자동</button></div></div>';
+  {
+    const summary = postBar.querySelector('[data-ai-post-summary]'), pop = postBar.querySelector('[data-ai-post-pop]');
+    const setOpen = open => { pop.hidden = !open; summary.setAttribute('aria-expanded', String(open)); postBar.classList.toggle('is-open', open); };
+    summary.addEventListener('click', () => setOpen(pop.hidden));
+    registerEscapeLayer(pop, () => { setOpen(false); summary.focus(); });
+    document.addEventListener('pointerdown', event => { if (!pop.hidden && !postBar.contains(event.target)) setOpen(false); }, true);
+    new MutationObserver(() => { if (postBar.hidden && !pop.hidden) setOpen(false); }).observe(postBar, { attributes: true, attributeFilter: ['hidden'] });
+  }
+  panel.querySelector('.ai-result-pane .ai-pane-head-controls')?.append(postBar);
   const scopedPromptMode = panel.querySelector("[data-ai-scoped-prompt-mode]");
   // Upgrade the incumbent template without requiring an index.html mutation.
   // Keep the legacy selectors as programmatic adapters, outside the tab order.
@@ -1298,10 +1334,12 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     return `${background} · ${selectedImageOutputOptions.examPalette ? '평가원용 무채색으로 단순화' : '원본 색상 유지'} · ${thickness} · ${separation}`;
   };
   const applySeparationMode = mode => {
+    // 12-06 시안 52: 이미지 생성 결과도 결과 뒤에 배경·나누기를 고른다(기기에서 처리). 생성 요청 자체는 늘 한 장.
     if (conversionKind === 'image-create') {
-      selectedSeparationMode = AI_SEPARATION_MODES.OFF;
-      singleBackgroundPolicy = 'preserve';
-      selectedImageOutputOptions = { ...selectedImageOutputOptions, backgroundPolicy:'preserve' };
+      const created = transitionSeparationMode({ separationMode: selectedSeparationMode, outputOptions: selectedImageOutputOptions, singleBackgroundPolicy }, mode);
+      selectedSeparationMode = created.separationMode;
+      selectedImageOutputOptions = created.outputOptions;
+      singleBackgroundPolicy = created.singleBackgroundPolicy;
       selectedAssetGenerationMode = AI_ASSET_GENERATION_MODES.SINGLE;
       return;
     }
@@ -1314,7 +1352,7 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     selectedImageOutputOptions = next.outputOptions;
     singleBackgroundPolicy = next.singleBackgroundPolicy;
   };
-  const outputChoiceAllowed = (key, value) => conversionKind !== 'image-create' && canChooseLocalOutput(selectedOutputItem(), key, value, {
+  const outputChoiceAllowed = (key, value) => canChooseLocalOutput(selectedOutputItem(), key, value, {
     mode: document.documentElement.dataset.mode, busy,
     readOnly: panel.dataset.aiSharingMode === 'view' || isGraphWorkflow(conversionKind),
     separationMode: selectedSeparationMode,
@@ -1799,7 +1837,7 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     // 11-09: 출처를 모르는 그림이면 변환 단추 자리에서 「출처를 골라 주세요」라고 알린다(누르면 출처 줄로 데려가고, 고르면 바로 변환).
     const needsSource = !boxEdit && !brief && !isGraphWorkflow(conversionKind) && !isCreationWorkflow(conversionKind)
       && attachments.some(item => item.referenceRole !== 'STYLE_REFERENCE') && Boolean(imageKindSelect) && !['exam', 'general'].includes(imageKindSelect.value);
-    sendButton.textContent = boxEdit ? "다시 그리기 · 정밀" : brief ? '이미지 생성' : needsSource ? "출처를 골라 주세요" : "변환하기"; // 11-11: 결과가 있으면 다시 그리기(정밀)
+    sendButton.textContent = boxEdit ? "다시 그리기" : brief ? '이미지 생성' : needsSource ? "출처를 골라 주세요" : "변환하기"; // 11-11: 결과가 있으면 다시 그리기(정밀)
     panel.dataset.aiNeedsSource = String(needsSource);
     commentController?.render();
     syncGraphWorkbenchUi();
@@ -2846,7 +2884,7 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
       const examCardTarget = Boolean(hwpInPlaceTargets.get(activeTaskTabId)?.examCard);
       // 1.7.3(시안 3의 10장): 한글 그림 「고치기」로 연 직접 편집은 「한글에 넣기 ↩」(Enter로도 넣는다).
       const directTarget = Boolean(hwpInPlaceTargets.get(activeTaskTabId)?.direct);
-      const sendLabel = inPlace ? (examCardTarget ? '문항 카드에 넣기' : directTarget ? '한글에 넣기' : '한글 파일에 넣기') : 'exam/hwp로 보내기';
+      const sendLabel = inPlace ? (examCardTarget ? '문항 카드에 넣기' : directTarget ? '한글에 넣기' : '한글 파일에 넣기') : 'exam/hwp';
       if (directTarget) { if (examSend.textContent !== sendLabel + ' ↩') examSend.innerHTML = `${sendLabel} <kbd class="ui-kbd-hint">↩</kbd>`; }
       else if (examSend.textContent !== sendLabel) examSend.textContent = sendLabel;
       examSend.classList.toggle('modal-btn-primary', directTarget);
@@ -2924,7 +2962,7 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
       const includeLabels = !item || labelPreviewStates.get(item)?.included !== false;
       const labelCount = includeLabels ? item?.labelPlan?.labels?.length || 0 : 0;
       const labelReview = includeLabels && item?.labelPlan?.reviewRequired === true;
-      insert.textContent = '캔버스에 삽입';
+      insert.textContent = '캔버스';
       insert.hidden = false;
       if (graphToEditor(item) || (!item && isGraphWorkflow(conversionKind))) {
         insert.textContent = GRAPH_TO_EDITOR_LABEL; insert.title = GRAPH_TO_EDITOR_TITLE;
@@ -3837,6 +3875,8 @@ ${chatText}` : ''}`;
       const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
       kind = detectImageSourceKind(pixels.data, canvas.width, canvas.height).kind;
     } catch { kind = 'ambiguous'; }
+    // 12-05 윈도우 시험: 애매하면 묻지 않고 교과서로 정한다(「교과서로 판단 · 바꾸기」 한 줄) — 잘못 골랐을 때 손해가 교과서 쪽이 훨씬 작다.
+    if (kind === 'ambiguous') kind = 'general';
     applyDetectedSourceKind(item, kind);
   }
   function applyDetectedSourceKind(item, kind) {
@@ -4461,10 +4501,10 @@ ${chatText}` : ''}`;
     if (imageKindSelect) imageKindSelect.value = tab.imageLabelWorkflow?.imageKind || '';
     // 11-22: 출처가 비어 있는 작업을 열면, 그 원본 그림을 넣을 때 해 둔 자동 판단을 넣는다(애매하면 출처 줄을 보여 준다).
     if (imageKindSelect && !imageKindSelect.value && (tab.conversionKind || 'image') === 'image') {
-      const detected = (tab.attachments || []).find(item => item?.detectedSourceKind)?.detectedSourceKind;
+      const found = (tab.attachments || []).find(item => item?.detectedSourceKind)?.detectedSourceKind;
+      const detected = found === 'ambiguous' ? 'general' : found;// 12-05: 예전에 「애매」로 저장된 작업도 교과서로
       const row = panel.querySelector('[data-ai-source-kind-row]');
       if (['exam', 'general'].includes(detected)) { imageKindSelect.value = detected; autoSourceDecision = detected; if (row) row.hidden = true; }
-      else if (detected === 'ambiguous' && row) row.hidden = false;
     }
     if (labelResultSelect) labelResultSelect.value = tab.imageLabelWorkflow?.labelResult || '';
     if (labelVerificationSelect) labelVerificationSelect.value = normalizeImageLabelWorkflow(tab.imageLabelWorkflow).verificationMode;
@@ -4609,8 +4649,11 @@ ${chatText}` : ''}`;
           && ["unified-library", "pdf-library", "pdf-crop"].includes(reference.sourceKind);
         if (freshLibraryTask) referenceComposition = normalizeReferenceComposition({ orientation: "free" }, []);
         addReferenceData(reference);
-        if (attachments.length === 1 && generatedImages.length === 0 && imageKindSelect) {
+        // 12-05 윈도우 시험: 새 원본이 들어오면 결과가 있는 작업이어도 출처(기출·교과서)를 새로 정한다 —
+        // 앞 그림의 「기출」이 이어져 교과서 그림이 「원본 그대로 다시 그리기」로 가던 것. 모르면 비워 두고 색 판단(detectReferenceSourceKind)이 채운다.
+        if (imageKindSelect && !isCreationWorkflow(conversionKind) && (attachments.length === 1 || generatedImages.length > 0)) {
           sourceChoicePending = false;
+          autoSourceDecision = null;
           imageKindSelect.value = sourceImageKind(reference);
           // 11-10: 기출은 라벨 복원(켬), 교과서는 라벨 삭제가 기본이다. 새 원본을 불러올 때만 정한다.
           if (labelResultSelect && taskTabs.get(activeTaskTabId)?.labelResultTouched !== true) labelResultSelect.value = defaultLabelResultFor(imageKindSelect.value);
@@ -4734,7 +4777,7 @@ ${chatText}` : ''}`;
         sourceLabelControllers.add(job.labelController); sourceLabelControllers.add(job.rasterController);
         const onPhase = phase => updateBatchCard(job, `${job.name} · ${phase}`);
         const tab = taskTabs.get(job.taskTabId), sourceHash = await imageLabelDigest(job.source.data);
-        const result = await executeImageLabelRun({ legacyLabelPipeline: globalThis.__5eLegacyLabelPipeline === true, /* 11-10: 내부 시험용 예전 파이프라인 */ examSolCircled: convertExamSolCircledFlag(), textbookEdgeGuide: convertTextbookEdgeGuideFlag(), /* 11-23 앱 반영 후보: 변환 우승안(플래그로 끔) */ source: job.source, workflow, request: job.request, observer: job.labelController, raster: job.rasterController, readText: payload => desktop.readImageText(payload),
+        const result = await executeImageLabelRun({ legacyLabelPipeline: globalThis.__5eLegacyLabelPipeline === true, /* 11-10: 내부 시험용 예전 파이프라인 */ examSolCircled: convertExamSolCircledFlag(), textbookEdgeGuide: convertTextbookEdgeGuideFlag(), photoSource: convertPhotoNoteFlag(), /* 11-23 앱 반영 후보: 변환 우승안(플래그로 끔) */ source: job.source, workflow, request: job.request, observer: job.labelController, raster: job.rasterController, readText: async payload => desktop.readImageText({ ...payload, attachments: await Promise.all((payload?.attachments || []).map(toTransportImage)) }) /* 12-06: 큰 사진(PNG 22MB)이 「8MB 이하만」으로 실패 — 한도를 넘는 첨부만 줄여 보낸다 */,
           selection: { model: job.model, effort: job.effort, serviceTier: job.serviceTier, models: availableModels }, artboard: { ...state.get().artboard }, signal: abort.signal,
           observation: tab?.sourceLabelObservations?.[sourceHash], onObservation: async observation => {
             if (abort.signal.aborted) throw new DOMException('작업이 취소되었습니다.', 'AbortError');
@@ -5873,7 +5916,8 @@ ${chatText}` : ''}`;
       // 11-25 밤샘 검수: 단추 이름이 모든 작업 공간에서 같아 새 작업 공간이 생기면 다른 공간의 선택 표시가 풀렸다 — 공간마다 이름을 나눈다.
       if (event.target.matches('[data-ai-figure-label-mode]')) createLabelMode = event.target.value;
     });
-    composer?.append(clip, hint, more, moreMenu);
+    composer?.append(clip, hint, moreMenu);
+    (panel.querySelector('[data-ai-run-row]') || composer)?.append(more);
     // 「＋ 레퍼런스」(결과 칸 머리줄) — 레퍼런스 0개인 생성 작업에서만(태그 2).
     const addRef = document.createElement('button'); addRef.type = 'button'; addRef.className = 'ai-create-add-ref'; addRef.dataset.aiCreateAddRef = '';
     addRef.setAttribute('aria-haspopup', 'menu'); addRef.textContent = '＋ 레퍼런스'; addRef.title = '레퍼런스 추가 · 파일·클립보드·자료 라이브러리';
@@ -5888,7 +5932,9 @@ ${chatText}` : ''}`;
     newChat.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8.5v3.5a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 12V4A1.5 1.5 0 0 1 4 2.5h3.5"/><path d="m11.2 2.3 2.5 2.5-5.4 5.4-2.9.4.4-2.9z"/></svg>새 대화';
     caption?.querySelector('strong')?.after(newChat);
     // 11-27 사용자: 머리줄의 라벨 방식 자리가 어정쩡했다 — 새 그림의 선택이니 입력칸 아래 줄(클립 옆)에 둔다.
-    hint.after(labelOptions);
+    // 12-06 시안 54: 라벨 고르기는 입력 카드 밖, 실행 단추와 같은 줄(왼쪽 내보내기 줄과 같은 높이).
+    const runRowHere = panel.querySelector('[data-ai-run-row]');
+    if (runRowHere) runRowHere.prepend(labelOptions); else hint.after(labelOptions);
     newChat.addEventListener('click', () => startNewChat());
     const menus = [[clip, refMenu], [addRef, refMenu], [more, moreMenu]];
     let menuAnchor = null;
@@ -6701,7 +6747,7 @@ ${chatText}` : ''}`;
       const generationSource = workflow.imageKind === 'general' && !options.verifyOnly
         ? await prepareApprovedFirstAttachment({ ...sources[0] }) : undefined;
       if (!isCurrent()) throw new DOMException('이전 작업 결과입니다.', 'AbortError');
-      const result = await executeImageLabelRun({ legacyLabelPipeline: globalThis.__5eLegacyLabelPipeline === true, /* 11-10: 내부 시험용 예전 파이프라인 */ examSolCircled: convertExamSolCircledFlag(), textbookEdgeGuide: convertTextbookEdgeGuideFlag(), /* 11-23 앱 반영 후보: 변환 우승안(플래그로 끔) */ source: sources[0], workflow, request: `${request}${commentPrompt(sources)}`, observer, raster: imageLabelRaster, selection, readText: payload => desktop.readImageText(payload), // 11-10: 원본 글자 읽기(라벨 복원)
+      const result = await executeImageLabelRun({ legacyLabelPipeline: globalThis.__5eLegacyLabelPipeline === true, /* 11-10: 내부 시험용 예전 파이프라인 */ examSolCircled: convertExamSolCircledFlag(), textbookEdgeGuide: convertTextbookEdgeGuideFlag(), photoSource: convertPhotoNoteFlag(), /* 11-23 앱 반영 후보: 변환 우승안(플래그로 끔) */ source: sources[0], workflow, request: `${request}${commentPrompt(sources)}`, observer, raster: imageLabelRaster, selection, readText: async payload => desktop.readImageText({ ...payload, attachments: await Promise.all((payload?.attachments || []).map(toTransportImage)) }) /* 12-06: 큰 사진(PNG 22MB)이 「8MB 이하만」으로 실패 — 한도를 넘는 첨부만 줄여 보낸다 */, // 11-10: 원본 글자 읽기(라벨 복원)
         generationSource, generationInstructions: [generationInstructions, separationInstructions, commentPrompt(sources)].filter(Boolean).join('\n\n'),
         artboard: { ...state.get().artboard }, signal: abort.signal, observation: tab?.sourceLabelObservation, graphLabels: tab?.graphKeepOriginal ? 'keep' : 'route',
         onObservation: async observation => {
@@ -9439,51 +9485,12 @@ ${chatText}` : ''}`;
   copySelected.dataset.aiCopySelected = ''; setCopyLabel(copySelected); copySelected.disabled = true;
   const hwpSelected = panel.querySelector('[data-ai-exam-send]') || document.createElement('button');
   hwpSelected.type = 'button'; hwpSelected.dataset.aiExamSend = '';
-  hwpSelected.textContent = 'exam/hwp로 보내기'; hwpSelected.className = '';
+  hwpSelected.textContent = 'exam/hwp'; hwpSelected.className = '';
   hwpSelected.title = '5E_exam 문항이나 5E_hwp 그림에서 연 작업만 되돌려 보낼 수 있습니다.';
-  // 1.7.3(11-29 시안 3장): 「저장」 글자 바로 옆 작은 ⚙ — 저장 위치(폴더) 연결·해제. 폴더 연결을 못 하는 브라우저(Safari 웹)에서는
-  // 메뉴에 「내려받기 폴더」만 보이고 이유를 한 줄 적는다(단추가 있다 없다 하지 않게).
-  // 버튼 목록(.ai-output-actions > button)은 바꾸지 않게 ⚙는 span 역할 단추로 둔다.
-  const saveWhere = document.createElement('span'); saveWhere.setAttribute('role','button'); saveWhere.tabIndex = 0; saveWhere.className = 'ai-save-where ai-save-where-gear';
-  saveWhere.dataset.aiSaveWhere = ''; saveWhere.setAttribute('aria-haspopup','menu'); saveWhere.setAttribute('aria-expanded','false'); saveWhere.setAttribute('aria-label','저장 위치');
-  saveWhere.innerHTML = AI_GEAR_ICON;
-  const saveWhereMenu = document.createElement('div'); saveWhereMenu.className = 'ai-save-where-menu'; saveWhereMenu.setAttribute('role','menu'); saveWhereMenu.hidden = true;
-  const syncSaveWhere = () => {
-    const name = currentDirName();
-    saveWhere.dataset.tip = name ? `저장 위치: ${name}` : '저장 위치: 내려받기 폴더';
-    saveWhereMenu.innerHTML = `<p>저장 위치</p><button type="button" role="menuitemradio" aria-checked="${!name}" data-ai-save-where-${name ? 'clear' : 'current'}><i aria-hidden="true">${name ? '' : '✓'}</i>내려받기 폴더</button>${name ? `<button type="button" role="menuitemradio" aria-checked="true" data-ai-save-where-current><i aria-hidden="true">✓</i><b></b></button>` : ''}<hr>${FS_DIR_SUPPORTED ? `<button type="button" role="menuitem" data-ai-save-where-pick><i aria-hidden="true"></i>${name ? '다른 폴더 고르기…' : '저장 폴더 연결…'}</button>` : '<p class="ai-save-where-note">이 브라우저에서는 내려받기 폴더에만 저장합니다.</p>'}`;
-    if (name) saveWhereMenu.querySelector('b').textContent = name;
-  };
-  const toggleSaveWhere = open => { saveWhereMenu.hidden = !open; saveWhere.classList.toggle('is-open',open); saveWhere.setAttribute('aria-expanded',String(open)); if (open) placeSaveWhereMenu(); };
-  saveWhere.addEventListener('click', event => { event.stopPropagation(); syncSaveWhere(); toggleSaveWhere(saveWhereMenu.hidden); }, { signal:lifecycle.signal });
-  saveWhere.addEventListener('keydown', event => { if (['Enter',' '].includes(event.key)) { event.preventDefault(); saveWhere.click(); } }, { signal:lifecycle.signal });
-  saveWhereMenu.addEventListener('click', async event => {
-    if (event.target.closest('[data-ai-save-where-pick]')) { toggleSaveWhere(false); if (await pickDir()) setStatus(`이제 PNG를 「${currentDirName()}」 폴더에 저장합니다.`, 'ok'); syncSaveWhere(); }
-    else if (event.target.closest('[data-ai-save-where-clear]')) { toggleSaveWhere(false); await clearDir(); setStatus('PNG를 내려받기 폴더로 저장합니다.', 'ok'); syncSaveWhere(); }
-    else if (event.target.closest('[data-ai-save-where-current]')) toggleSaveWhere(false);
-  }, { signal:lifecycle.signal });
-  document.addEventListener('pointerdown', event => { if (!saveWhereMenu.hidden && !saveWhereMenu.contains(event.target) && !saveWhere.contains(event.target)) toggleSaveWhere(false); }, { capture:true, signal:lifecycle.signal });
-  if (FS_DIR_SUPPORTED) void loadSavedDir().then(syncSaveWhere); else syncSaveWhere();
-  outputActions?.replaceChildren(panel.querySelector('[data-ai-save-selected]'),saveWhere,saveWhereMenu,copySelected,
+  // 12-06: 「저장」 옆 ⚙(저장 위치)는 뺐다. 내려받기 폴더는 나중에 다른 곳(설정)에서 고른다. 이미 연결한 폴더가 있으면 저장은 그대로 그 폴더를 쓴다.
+  outputActions?.replaceChildren(panel.querySelector('[data-ai-save-selected]'),copySelected,
     panel.querySelector('[data-ai-insert-selected]'),hwpSelected);
-  // ⚙는 「저장」 글자 바로 오른쪽에 둔다(단추 칸은 넓고 글자는 가운데라 글자 폭을 재어 놓는다). 크기가 바뀔 때만 다시 잰다.
-  function placeSaveWhere() {
-    const save = panel.querySelector('[data-ai-save-selected]');
-    if (!outputActions || !save || saveWhere.hidden || !save.isConnected || save.hidden) return;
-    const range = document.createRange(); range.selectNodeContents(save);
-    const text = range.getBoundingClientRect(), box = outputActions.getBoundingClientRect();
-    if (!text.width || !box.width) return;
-    const left = `${Math.round(text.right - box.left + 6)}px`;
-    if (saveWhere.style.left !== left) saveWhere.style.left = left;
-  }
-  function placeSaveWhereMenu() {
-    const box = outputActions?.getBoundingClientRect(), gear = saveWhere.getBoundingClientRect();
-    if (box?.width) saveWhereMenu.style.left = `${Math.max(0, Math.round(gear.left - box.left - 8))}px`;
-  }
-  if (typeof ResizeObserver === 'function' && outputActions) {
-    const observer = new ResizeObserver(() => placeSaveWhere()); observer.observe(outputActions);
-    lifecycle.signal.addEventListener('abort', () => observer.disconnect(), { once:true });
-  }
+  if (FS_DIR_SUPPORTED) void loadSavedDir();
   // 「exam/hwp로 보내기」를 쓸 수 없을 때 누르면 앱 판 모양 말풍선으로 이유를 4초 보인다.
   let examBubble = null, examBubbleTimer = 0;
   const hideExamBubble = () => { clearTimeout(examBubbleTimer); examBubble?.remove(); examBubble = null; };
@@ -9675,9 +9682,29 @@ ${chatText}` : ''}`;
   panel.querySelector('[data-ai-insert-selected]')?.addEventListener('click', () => {
     if (!busy) selectedOutputItem()?.card?.querySelector('.ai-canvas-output')?.click();
   });
+  // 12-05 시안 45: 그래프의 「편집기로 가져오기」는 결과를 고치는 일이라 내보내기 줄(이미지와 같은 4개)에서 빼고,
+  // 결과 칸 머리줄(지우개·라벨 편집 옆) 「그래프 편집」으로 옮긴다. 하는 일·켜짐은 원래 단추를 그대로 따른다.
+  try {
+    const footerEditor = panel.querySelector('[data-ai-insert-selected]');
+    const tools = panel.querySelector('[data-ai-result-tools]');
+    const doc = panel.ownerDocument || globalThis.document;
+    if (footerEditor && tools && doc?.createElement) {
+      const graphEdit = doc.createElement('button');
+      graphEdit.type = 'button'; graphEdit.className = 'ai-label-edit-entry'; graphEdit.dataset.aiGraphEditEntry = ''; graphEdit.textContent = '그래프 편집';
+      graphEdit.title = '결과 그래프를 그래프 편집기로 엽니다(축·눈금·곡선·표기 고치기). 결과를 두 번 눌러도 열립니다.';
+      tools.append(graphEdit);
+      graphEdit.addEventListener('click', () => { if (!footerEditor.disabled) footerEditor.click(); });
+      const syncGraphEdit = () => { const hide = !isGraphWorkflow(conversionKind); if (graphEdit.hidden !== hide) graphEdit.hidden = hide; if (graphEdit.disabled !== footerEditor.disabled) graphEdit.disabled = footerEditor.disabled; };
+      if (typeof MutationObserver === 'function') {
+        observeUntilDisposed(new MutationObserver(syncGraphEdit), footerEditor, { attributes: true, attributeFilter: ['disabled'] });
+        observeUntilDisposed(new MutationObserver(syncGraphEdit), panel, { attributes: true, attributeFilter: ['data-ai-workflow'] });
+      }
+      syncGraphEdit();
+    }
+  } catch {}
   // 11-11: 그래프 결과도 편집기를 거치지 않고 바로 캔버스에 넣는 단추(사용자 「그래프에 캔버스로 내보내기가 없다」).
   const graphCanvasButton = (panel.ownerDocument || globalThis.document)?.createElement?.('button') || { dataset: {}, addEventListener() {}, set hidden(v) {}, set disabled(v) {} };
-  graphCanvasButton.type = 'button'; graphCanvasButton.dataset.aiGraphCanvas = ''; graphCanvasButton.textContent = '캔버스에 삽입';
+  graphCanvasButton.type = 'button'; graphCanvasButton.dataset.aiGraphCanvas = ''; graphCanvasButton.textContent = '캔버스';
   graphCanvasButton.title = '그래프를 편집 가능한 그래프 객체로 캔버스에 바로 넣습니다.';
   try { panel.querySelector('[data-ai-insert-selected]')?.after?.(graphCanvasButton); } catch {}
   const syncGraphCanvasButton = () => { const item = selectedOutputItem(); const hide = !isGraphWorkflow(conversionKind), off = busy || !item?.graphResult; if (graphCanvasButton.hidden !== hide) graphCanvasButton.hidden = hide; if (graphCanvasButton.disabled !== off) graphCanvasButton.disabled = off; };
@@ -9856,7 +9883,9 @@ ${chatText}` : ''}`;
   syncReferenceSummary();
   syncSourceShortcutHints();
   compactSettings = initAISettingsPanel(panel, { signal: lifecycle.signal,
-    canChoose: (key, value) => ['background','objects'].includes(key) ? outputChoiceAllowed(key, value) : true });
+    canChoose: (key, value) => ['background','objects'].includes(key) ? outputChoiceAllowed(key, value) : true,
+    hasResult: () => !isGraphWorkflow(conversionKind) && Boolean(selectedOutputItem()),
+    isExamResult: () => (selectedOutputItem()?.imageLabelWorkflow || selectedOutputItem()?.workflow)?.imageKind === 'exam' });
   disposalCallbacks.push(() => compactSettings.dispose());
   setBusy(false);
   // 12-01: 앱을 켤 때는 처음 창 하나만 연결을 확인한다(AI 서버 미리 켜기는 그대로). 나머지 숨은 작업 공간은 보일 때 읽는다.
@@ -9869,7 +9898,8 @@ ${chatText}` : ''}`;
     const tab=taskTabs.get(id);if(!tab)throw new Error('작업을 찾을 수 없습니다.');
     // 11-22: 한꺼번에 변환 — 한 번도 열지 않은 작업은 원본을 넣을 때 해 둔 출처 자동 판단으로 채운다(지금 보는 작업과 같은 규칙).
     if ((tab.conversionKind || 'image') === 'image' && !['exam', 'general'].includes(tab.imageLabelWorkflow?.imageKind)) {
-      const detected = (tab.attachments || []).find(item => item?.detectedSourceKind)?.detectedSourceKind;
+      const found = (tab.attachments || []).find(item => item?.detectedSourceKind)?.detectedSourceKind;
+      const detected = found === 'ambiguous' ? 'general' : found;// 12-05: 애매하면 교과서
       if (['exam', 'general'].includes(detected)) tab.imageLabelWorkflow = normalizeImageLabelWorkflow({ ...(tab.imageLabelWorkflow || {}), imageKind: detected,
         labelResult: tab.imageLabelWorkflow?.labelResult || labelResultSelect?.value || 'remove' });
     }

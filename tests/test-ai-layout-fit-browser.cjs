@@ -161,16 +161,15 @@ for (const engine of ['chromium', 'webkit']) {
       const { page, evidence } = await open(t, engine, size, { manual: true });
       const r = await page.evaluate(() => {
         const q = s => document.querySelector(`#ai-image-panel ${s}`), b = e => e.getBoundingClientRect();
-        const save = q('[data-ai-save-selected]'), copy = q('[data-ai-copy-selected]'), ins = q('[data-ai-insert-selected]'), exam = q('[data-ai-exam-send]'), gear = q('.ai-save-where-gear');
+        const save = q('[data-ai-save-selected]'), copy = q('[data-ai-copy-selected]'), ins = q('[data-ai-insert-selected]'), exam = q('[data-ai-exam-send]');
         const over = (a, c) => Math.min(a.right, c.right) - Math.max(a.left, c.left) > 1 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 1;
         const btns = [save, copy, ins, exam].map(b);
         const copyText = copy.querySelector('span');
-        return { rows: new Set(btns.map(x => Math.round(x.top))).size, gearInSave: b(gear).left >= b(save).left && b(gear).right <= b(save).right, gearOverlap: [copy, ins, exam].some(x => over(b(gear), b(x))),
+        return { rows: new Set(btns.map(x => Math.round(x.top))).size, noGear: !q('.ai-save-where-gear'),
           copyClipped: copyText ? copyText.scrollWidth > copyText.clientWidth + 1 : false, examClipped: exam.scrollWidth > exam.clientWidth + 1, saveClipped: save.scrollWidth > save.clientWidth + 1, widthCols: new Set(btns.map(x => Math.round(x.left))).size };
       });
       await page.screenshot({ path: path.join(evidence, `F122-${size.width}.png`) });
-      assert.ok(!r.gearOverlap, `톱니가 다른 단추와 겹침 @${size.width} ${JSON.stringify(r)}`);
-      assert.ok(r.gearInSave, `톱니는 저장 칸 안 @${size.width} ${JSON.stringify(r)}`);
+      assert.ok(r.noGear, `저장 옆 톱니는 12-06에 뺐다 @${size.width} ${JSON.stringify(r)}`);
       assert.ok(!r.copyClipped && !r.examClipped && !r.saveClipped, `단추 글자가 잘리지 않는다 @${size.width} ${JSON.stringify(r)}`);
       assert.ok(r.rows <= 2 && (r.rows === 2 ? r.widthCols === 2 : true), `한 줄 또는 2×2 @${size.width} ${JSON.stringify(r)}`);
     }

@@ -280,3 +280,9 @@
 :root[data-contrast="strong"][data-theme="dark"][data-palette="classic"] { --ds-line: #40474e; --ds-line-strong: #535b65; }
 /* 경계선·칸 테두리 2px(조절판과 같은 세기 — :where로 세기를 올리지 않는다). 화면 글·그림(SVG)은 그대로. */
 :where(:root[data-contrast="strong"]) *:not(svg):not(svg *) { border-width: 2px; }
+
+/* 12-06 시안 51: 「고른 것」 표시는 테마마다 이 두 이름 하나로(칠 + 1px 테두리). 고르기 단추는 모두 이것을 부른다.
+   네이비는 물 빠진 남색(DESIGN 13-3, 원색 파랑 금지), 그라파이트·화이트는 중립 회색. 키보드 포커스 고리도 같은 색. */
+:root[data-theme="dark"]:not([data-palette="classic"]) { --ds-selected-ring: rgba(255, 255, 255, .5); --ds-selected-fill: rgba(255, 255, 255, .10); }
+:root[data-theme="dark"][data-palette="classic"] { --ds-selected-ring: #6f8cb5; --ds-selected-fill: rgba(77, 108, 150, .26); }
+:root[data-theme="light"] { --ds-selected-ring: rgba(43, 47, 53, .5); --ds-selected-fill: rgba(0, 0, 0, .07); }

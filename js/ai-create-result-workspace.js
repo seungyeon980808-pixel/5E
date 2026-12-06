@@ -149,7 +149,8 @@ export function createResultWorkspace({panel, stopEditing, signal, hasUnsavedEdi
     // 11-29: 내보내기 줄은 결과가 있든 없든(쓸 수 없으면 흐리게), 그래프에서도 결과 칸 아래 한 줄.
     const want = enabled || footerOn;
     if (footer.hidden === want) footer.hidden = !want;
-    const hideSpacer = !want || panel.dataset.aiCreateUi === 'true';
+    // 12-05 시안 45: 생성 화면도 왼쪽 칸 아래에 같은 높이의 빈 줄 — 좌우 점선 칸이 같은 높이에서 끝난다.
+    const hideSpacer = !want;
     if (spacer.hidden !== hideSpacer) spacer.hidden = hideSpacer;
     if (want === footerPlaced) { placeMore(); return; }
     footerPlaced = want;

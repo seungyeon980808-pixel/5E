@@ -13,8 +13,9 @@ const IMAGE_PANEL_STORE = '5e.aiWorkbench.panels.v1';
 try {
   const saved = JSON.parse(localStorage.getItem(IMAGE_PANEL_STORE) || 'null');
   if (saved && typeof saved === 'object') for (const side of ['left', 'right']) if (typeof saved[side] === 'boolean') preferences.image[side] = saved[side];
+  if (saved?.leftManual === true) preferences.image.leftManual = true;
 } catch { /* 저장소가 막혀 있으면 기본(펼침) */ }
-const saveImagePanels = () => { try { localStorage.setItem(IMAGE_PANEL_STORE, JSON.stringify({ left: preferences.image.left, right: preferences.image.right })); } catch { /* 기억만 못 함 */ } };
+const saveImagePanels = () => { try { localStorage.setItem(IMAGE_PANEL_STORE, JSON.stringify({ left: preferences.image.left, right: preferences.image.right, ...(preferences.image.leftManual ? { leftManual: true } : {}) })); } catch { /* 기억만 못 함 */ } };
 const isMacShortcut = () => /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || '');
 // 1.7.3 시안 28: 두 패널은 ⌘\(피그마 「화면 정리」와 같음). 옛 ⇧⌘\도 1.8까지 받는다.
 const bothPanelsShortcut = () => (isMacShortcut() ? '⌘\\' : 'Ctrl+\\');
@@ -108,8 +109,23 @@ function mountTaskMini(root) {
   const head = document.createElement('div'); head.className = 'ai-task-mini-head'; head.dataset.aiTaskMiniHead = '';
   const list = document.createElement('div'); list.className = 'ai-task-mini-list'; list.setAttribute('role', 'list');
   mini.append(head, list); workspace.append(mini);
+  // 12-05 시안 45: 작업이 하나면 작업 목록을 44px 줄로 접어 가운데 칸을 넓히고, 둘 이상이면 편다.
+  // 사용자가 직접 접거나 편 뒤에는(leftManual) 그 선택을 그대로 둔다.
+  const autoFold = count => {
+    const preference = preferences.image;
+    if (preference.leftManual || fixedLite() || narrow.matches) return;
+    const want = count >= 2;
+    if (preference.left === want) return;
+    const layout = [...layouts].find(item => item.root === root);
+    if (!layout) return;
+    preference.left = want;
+    layout.left.motion.setExpanded(want);
+    saveImagePanels();
+    syncPeerLayouts(layout);
+  };
   const render = () => {
     const tabs = [...root.querySelectorAll('[data-ai-tab-list] > .ai-task-tab[data-tab-id]')];
+    queueMicrotask(() => autoFold(tabs.length));
     const add = root.querySelector('[data-ai-task-add]');
     const key = JSON.stringify([tabs.map(tab => [tab.dataset.tabId, tab.classList.contains('is-on'), tab.dataset.workState, tab.title]), !!add]);
     if (list.dataset.renderKey === key) return;
@@ -307,6 +323,7 @@ function setup(root, kind) {
       } else {
         preference[side] = !preference[side];
         layout[side].motion.setExpanded(preference[side]);
+        if (kind === 'image' && side === 'left') preference.leftManual = true;// 12-05: 손으로 접거나 펴면 그 뒤로는 자동 접기를 하지 않는다
         if (kind === 'image') saveImagePanels();
       }
       syncPeerLayouts(layout);
@@ -355,6 +372,7 @@ window.addEventListener('keydown', event => {
     preference[side] = expand;
     layout[side].motion.setExpanded(expand);
   }
+  preference.leftManual = true;
   saveImagePanels();
   syncPeerLayouts(layout);
 }, true);

@@ -178,7 +178,7 @@ h.withServer(async origin => {
       s = await state(page);
       assert.equal(await outputButtons.count(),1,'결과가 생기면 그림 아래에 내보내기를 표시한다');
       const footer = page.locator(`${PANEL} .ai-result-pane .ai-create-result-footer`);
-      assert.ok(await footer.getByRole('button',{name:'클립보드에 복사'}).isVisible());
+      assert.ok(await footer.getByRole('button',{name:'클립보드'}).isVisible());
       const rows = await footer.locator('button:visible').evaluateAll(buttons => buttons.map(b => b.getBoundingClientRect().top)); const dims = await footer.locator('button:visible').evaluateAll(bs => bs.map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), getComputedStyle(b).height, b.className]; }));
       // 12-04 시안 39: 변환과 같이 두 칸 화면이라 결과 칸 아래 내보내기는 2×2(폭이 넓으면 한 줄) — 줄은 둘을 넘지 않는다.
       assert.ok(new Set(rows.map(y => Math.round(y))).size <= 2,'데스크톱 출력 도구는 그림 아래 한두 줄 '+JSON.stringify(dims));
@@ -413,7 +413,7 @@ h.withServer(async origin => {
       await page.waitForFunction(p => document.querySelector(`${p} [data-ai-label-toggle]`).getAttribute('aria-checked') === 'true', PANEL);
       await shot(page, `${name}-5-labels.png`);
       const before = (await objects(page)).length;
-      assert.match(await page.locator(`${PANEL} [data-ai-insert-selected]`).textContent(), /캔버스에 삽입/);
+      assert.match(await page.locator(`${PANEL} [data-ai-insert-selected]`).textContent(), /캔버스/);
       await page.locator(`${PANEL} [data-ai-insert-selected]`).click();
       await page.waitForFunction(async n => (await import('/js/state.js?v=1.7.0-four-session-integration')).state.get().objects.length > n, before, { timeout: 20000 });
       await page.waitForTimeout(500);

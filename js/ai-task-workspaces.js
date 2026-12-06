@@ -418,6 +418,8 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
     const deleteSelected = active.panel.querySelector('[data-ai-tab-clear]');
     if (deleteSelected) deleteSelected.disabled = !restored || clearing || !selectedTasks.values().length || active.panel.dataset.aiSharingMode === 'view';
     const total = workflowRows().length;
+    // 12-06 시안 50①: 작업이 하나면 「1개 선택 · 전체 선택 · 삭제」 줄을 뺀다(지우기는 Delete 키·오른쪽 클릭).
+    if (active.panel.hasAttribute('data-ai-single-task') !== (total <= 1)) active.panel.toggleAttribute('data-ai-single-task', total <= 1);
     const selectAll = active.panel.querySelector('[data-ai-tab-select-all]');
     if (selectAll) {
       const allSelected = total > 0 && selectedTasks.values().length === total;

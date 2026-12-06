@@ -234,7 +234,7 @@ test('workflow selected scoped edit: explicit apply preserves source observation
   assert.equal(await page.locator('#ai-image-panel [data-ai-comments-apply]:not([data-ai-send])').isVisible(),false,'Selected PNG uses the approved box-edit UI (옛 코멘트 반영 단추는 숨김, 11-11 js/ai-panel.js:2789)');
   const apply=page.locator('#ai-image-panel [data-ai-send][data-ai-comments-apply]');
   // 11-11(js/ai-image-comments.js:453): 박스가 없으면 단추는 「다시 그리기 · 정밀」(결과 전체를 Sol로 다시 그림)로 눌러 쓸 수 있다. 박스가 생기기 전에는 누르지 않아 요청이 늘지 않는다.
-  assert.equal(await apply.isVisible(),true);assert.equal(await apply.isDisabled(),false);assert.equal((await apply.textContent()).trim(),'다시 그리기 · 정밀');
+  assert.equal(await apply.isVisible(),true);assert.equal(await apply.isDisabled(),false);assert.equal((await apply.textContent()).trim(),'다시 그리기');
   await page.locator('#ai-image-panel [data-ai-comment-tool="area"]').click();
   const image=page.locator('#ai-image-panel .ai-generated-card .ai-preview-stage > img').first();
   const rect=await image.boundingBox();assert.ok(rect);

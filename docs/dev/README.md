@@ -10,6 +10,7 @@
 | [decisions.md](decisions.md) | 확정된 결정 (날짜·결정·이유 한 줄) |
 | [roadmap.md](roadmap.md) | 1.7.1 / 1.7.2 / 1.8.0 / 1.9.0 / 2.0.0 범위와 뒤로 미룬 것, 구조 부채 |
 | 루트 `DESIGN.md` | 화면·디자인 규칙 |
+| [design-checklist.md](design-checklist.md) | 시안·구현 전에 볼 것: 일하는 순서, 테마별 색, AI 작업대 배치, 찍을 상태, 자동 검사 |
 | 루트 `AGENTS.md` | AI 작업자(Codex·Claude) 규칙 |
 
 ## 주제별

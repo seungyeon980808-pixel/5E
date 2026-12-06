@@ -71,7 +71,7 @@ h.withServer(async origin => {
       const direct = ai.locator('[data-ai-exam-send]');
       assert.equal(await direct.count(), 1, 'The output row keeps one exam/hwp send action');
       assert.equal(await direct.isVisible(), true);
-      assert.equal((await direct.textContent()).trim(), 'exam/hwp로 보내기');
+      assert.equal((await direct.textContent()).trim(), 'exam/hwp');
       assert.equal(await direct.getAttribute('aria-disabled'), 'true', 'An unlinked task cannot send back to exam/hwp');
       await direct.click({ force:true });
       const bubble = ai.locator('.ai-output-bubble');

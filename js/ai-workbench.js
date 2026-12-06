@@ -590,7 +590,10 @@ export function setupAiWorkbench(panel = document.getElementById("ai-image-panel
       const add = empty.querySelector('[data-ai-add-file]');
       const titleText = '생성 결과 없음';
       // 11-22: 생성 탭에서도 「변환하면」이라 나오던 것 — 지금 작업 종류(생성/변환)에 맞춘다.
-      const detailText = /create/.test(panel.dataset.aiConversionKind || panel.dataset.conversionKind || '') || panel.dataset.aiCreateUi === 'true' ? '그리면 결과가 여기에 표시됩니다.' : '변환하면 결과가 여기에 표시됩니다.';
+      // 12-05 시안 45: 그래프 대화로 만들기는 「그리면」, 그래프 복원은 「복원하면」.
+      const flow = panel.dataset.aiWorkflow || '';
+      const detailText = flow === 'graph' ? '복원하면 결과가 여기에 표시됩니다.'
+        : flow === 'graph-create' || /create/.test(panel.dataset.aiConversionKind || panel.dataset.conversionKind || '') || panel.dataset.aiCreateUi === 'true' ? '그리면 결과가 여기에 표시됩니다.' : '변환하면 결과가 여기에 표시됩니다.';
       if (title && title.textContent !== titleText) title.textContent = titleText;
       if (detail && detail.textContent !== detailText) detail.textContent = detailText;
       if (add && !add.hidden) add.hidden = true;

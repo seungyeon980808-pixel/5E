@@ -57,10 +57,10 @@
    경계를 끌어 420~820px로 바꾸면 js/ai-chat-width.js가 --ai-create-chat-w를 패널에 둔다(저장 · 두 번 누르면 처음 폭). */
 @media (min-width: 1001px) {
   /* 12-04 시안 39: 변환·생성 같은 대화 칸 폭(처음 424px, 끌어서 바꾼 폭도 함께). 1500px보다 좁은 창은 326px(위 도구 줄·아래 단추가 넘치지 않고, 확대 묶음이 가운데 선 왼쪽에 남게). */
-  #ai-image-panel[data-panel-layout]:is([data-ai-create-ui="true"], [data-ai-workflow="image"]) { --workbench-right-width: var(--ai-create-chat-w, 326px); }
+  #ai-image-panel[data-panel-layout]:is([data-ai-create-ui="true"], [data-ai-workflow="image"], [data-ai-workflow="graph"], [data-ai-workflow="graph-create"]) { --workbench-right-width: var(--ai-create-chat-w, 326px); }
 }
 @media (min-width: 1500px) {
-  #ai-image-panel[data-panel-layout]:is([data-ai-create-ui="true"], [data-ai-workflow="image"]) { --workbench-right-width: var(--ai-create-chat-w, 424px); }
+  #ai-image-panel[data-panel-layout]:is([data-ai-create-ui="true"], [data-ai-workflow="image"], [data-ai-workflow="graph"], [data-ai-workflow="graph-create"]) { --workbench-right-width: var(--ai-create-chat-w, 424px); }
 }
 #ai-image-panel .ai-workspace { position: relative; }
 #ai-image-panel .ai-chat-grip { position: absolute; z-index: 30; width: 8px; margin-left: -4px; cursor: col-resize; touch-action: none; outline: none; }
@@ -632,6 +632,10 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 /* 그래픽 셸의 #아이디 묶음 단추 규칙(!important)을 이기려고 우선순위를 올린다(ui-presel.css와 같은 방법) */
 :is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-stage-import.ai-stage-import-three > button { position:relative; justify-content:center; gap:8px; width:124px; height:38px; padding:0; border:1px solid var(--border) !important; border-radius:7px; background:var(--bg-input) !important; }
 :is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-stage-import.ai-stage-import-three > button:hover:not(:disabled) { background:var(--bg-panel-hover) !important; }
+/* 그라파이트: 점선이 바탕(#35373b)에 묻히고 단추가 검은 덩어리로 보였다 — 다크네이비처럼 점선은 보이게, 단추는 바탕보다 조금 밝은 테두리 단추로 */
+:root[data-theme="dark"]:not([data-palette="classic"]) #ai-image-panel :is(.ai-stage-empty, .ai-previews > .ai-empty) { border-color:#56585d !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"]:not([data-palette="classic"]) #ai-image-panel .ai-stage-import.ai-stage-import-three > button { background:#3b3d41 !important; border-color:#57595e !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"]:not([data-palette="classic"]) #ai-image-panel .ai-stage-import.ai-stage-import-three > button:hover:not(:disabled) { background:#45474c !important; }
 #ai-image-panel .ai-stage-import.ai-stage-import-three > button:focus-visible { outline:1px solid var(--ui-presel-ring,#6f8cb5) !important; outline-offset:1px; }
 #ai-image-panel .ai-stage-import.ai-stage-import-three kbd { position:absolute; top:calc(100% + 4px); left:0; right:0; text-align:center; padding:0; border:0; background:none; font:500 10.5px/1 "IBM Plex Sans KR",sans-serif; color:var(--text-secondary); }
 
@@ -731,3 +735,133 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 #ai-image-panel[data-ai-create-ui="true"] .ai-dock:not(:has(.ai-create-more:not([hidden]))) [data-ai-send] { grid-column: 1 / 6; }
 /* 12-04 시안 39: 두 칸에서 결과끼리 비교할 때 왼쪽 칸의 비교 카드가 칸 높이를 다 쓴다(예전에는 결과만 보기에서만). */
 #ai-image-panel[data-ai-create-ui="true"] .ai-original-pane .ai-reference-section:has(.ai-compare-result-card) { height: 100%; }
+
+/* =====================================================================
+   12-05 시안 45: AI 네 화면(이미지 생성·변환, 그래프 대화로 만들기·복원)을 한 모양으로.
+   좌우 대칭(왼쪽 칸 아래 빈 줄은 js/ai-create-result-workspace.js), 내보내기 4개 2×2, 같은 실행 단추·입력 카드,
+   테마별 실행 단추(다크네이비 남색 채움 · 그라파이트/화이트 테두리 단추), 그라파이트·화이트 선택은 파란색 없이.
+   ===================================================================== */
+/* 그래프 입력 카드·실행 단추를 이미지와 같게 */
+#ai-image-panel:is([data-ai-workflow="graph"],[data-ai-workflow="graph-create"]) .ai-chat-composer { align-items: end; padding: 4px 6px 6px 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-input); }
+#ai-image-panel:is([data-ai-workflow="graph"],[data-ai-workflow="graph-create"]) .ai-chat-composer textarea { padding: 10px 12px 4px; border: 0 !important; border-radius: 0; background: transparent !important; box-shadow: none !important; outline: none; resize: none; font-size: 13px; }
+#ai-image-panel:is([data-ai-workflow="graph"],[data-ai-workflow="graph-create"]) .ai-chat-composer [data-ai-chat-send] { border: 0 !important; background: transparent !important; color: var(--text-secondary); border-radius: 6px; }
+#ai-image-panel:is([data-ai-workflow="graph"],[data-ai-workflow="graph-create"]) .ai-dock [data-ai-send] { justify-content: center; width: 100%; height: 36px; margin-top: 10px; border-radius: 7px; }
+/* 내보내기는 칸 폭과 관계없이 2×2 · 4개(저장 | 클립보드에 복사 / 캔버스에 삽입 | exam/hwp로 보내기). 그래프의 「편집기로 가져오기」는 결과 칸 머리줄 「그래프 편집」으로 */
+#ai-image-panel:is([data-ai-workflow="graph"],[data-ai-workflow="graph-create"]) .ai-create-result-footer [data-ai-insert-selected] { display: none !important; }
+#ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]) .ai-create-result-footer .ai-output-actions { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 0; justify-content: normal; position: relative; }
+#ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]) .ai-create-result-footer .ai-output-actions > button { flex: none; width: 100%; }
+#ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]) .ai-create-result-footer .ai-output-actions > button::before { display: none !important; }
+#ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]) .ai-create-result-footer .ai-output-actions::before { content: ""; position: absolute; left: 50%; top: 7px; bottom: 7px; width: 1px; background: var(--border); }
+#ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]) .ai-create-result-footer .ai-save-where.ai-save-where-gear { top: 14px; left: calc(25% + 22px) !important; }
+/* 실행 단추: 다크네이비 = 남색 채움(DESIGN.md 13-3) */
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"][data-palette="classic"]:not([data-mode="lite"]) #ai-image-panel .ai-dock [data-ai-send]:not([data-ai-create-state="stop"]):not(:disabled) { background: #24344d !important; border: 1px solid #4d6c96 !important; outline: none !important; color: #e3ebf6 !important; }
+/* 그라파이트·화이트 = 테두리 있는 은은한 단추(graphite-shell 「실행(주) 버튼」, docs/dev/design-checklist.md 2절) */
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3):is([data-theme="light"],[data-theme="dark"]:not([data-palette="classic"])):not([data-mode="lite"]) #ai-image-panel .ai-dock [data-ai-send]:not([data-ai-create-state="stop"]) { background: var(--ds-soft-bg) !important; border: 0 !important; outline: 1px solid var(--ds-soft-line) !important; outline-offset: -1px !important; box-shadow: none !important; color: var(--ds-ink) !important; opacity: 1 !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3):is([data-theme="light"],[data-theme="dark"]:not([data-palette="classic"])):not([data-mode="lite"]) #ai-image-panel .ai-dock [data-ai-send]:not([data-ai-create-state="stop"]):disabled { background: transparent !important; outline-color: var(--ds-line-strong) !important; color: var(--ds-ink-3) !important; }
+/* 그라파이트·화이트 선택 = 옅은 면, 테두리 없음(파란 면·파란 테두리 금지) */
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3):is([data-theme="light"],[data-theme="dark"]:not([data-palette="classic"])) #ai-image-panel .ai-task-tab:is(.is-on,.is-batch-selected) { background: var(--ds-selected) !important; outline: none !important; box-shadow: none !important; border-color: transparent !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3):is([data-theme="light"],[data-theme="dark"]:not([data-palette="classic"])) #ai-image-panel .ai-task-mini-tab.is-on { background: var(--ds-selected-strong) !important; color: var(--ds-selected-ink) !important; outline: none !important; box-shadow: none !important; border-color: transparent !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3):is([data-theme="light"],[data-theme="dark"]:not([data-palette="classic"])) .clip-hbtn-n { background: var(--ds-selected-strong) !important; color: var(--ds-ink) !important; }
+/* 화이트: 점선 칸이 바탕에 묻혀 안 보이던 것 */
+:root[data-theme="light"] #ai-image-panel :is(.ai-stage-empty, .ai-previews > .ai-empty) { border-color: #a3a8b0 !important; }
+
+/* =====================================================================
+   12-06 시안 50①·51·52·54 (사용자 승인): AI 작업대 정리
+   ===================================================================== */
+/* 51: 고른 것 = 테마마다 한 모양(--ds-selected-fill 칠 + --ds-selected-ring 1px 테두리). 포커스 고리도 같은 색(원색 파랑 없음). */
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel#ai-image-panel :is(.ai-workflow-switch > button, .ai-setting-pair > button, .ai-run-seg > button, .ai-post-menu button, .ai-task-tab, [data-result-mode], .ai-compare-controls > button):is([aria-pressed="true"], [aria-selected="true"], .is-on),
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel#ai-image-panel .ai-compare-controls > .ai-compare-menu:has([aria-pressed="true"]) > summary,
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel#ai-image-panel .ai-create-label-choice label:has(input:checked) {
+  outline: none !important; border-color: transparent !important; box-shadow: inset 0 0 0 1px var(--ds-selected-ring) !important; background: var(--ds-selected-fill) !important; color: var(--ds-ink) !important;
+}
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel#ai-image-panel :is(button, summary, [role="tab"]):focus-visible { outline: 2px solid var(--ds-selected-ring) !important; outline-offset: 1px !important; }
+
+/* 50①: 작업이 하나면 「1개 선택 · 전체 선택 · 삭제」 줄을 뺀다(js/ai-task-workspaces.js가 data-ai-single-task를 단다). */
+#ai-image-panel[data-ai-single-task] .ai-rail-selection-row { display: none !important; }
+
+/* 52: 오른쪽 위 설정 칸과 「저장된 그림 처리」 칸은 없앤다 — 라벨은 아래 줄, 배경·나누기는 결과 머리줄. */
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel#ai-image-panel :is([data-ai-compact-settings], [data-ai-legacy-result-settings]) { display: none !important; }
+#ai-image-panel [data-ai-scoped-apply-hint] { display: none !important; }
+
+/* 고르기 묶음(라벨·배경·나누기) 공통 모양 */
+#ai-image-panel .ai-run-seg { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--ds-line-strong, var(--border)); border-radius: 8px; flex: none; }
+#ai-image-panel .ai-run-seg > button { height: 24px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--ds-ink-3, var(--text-secondary)); font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+#ai-image-panel .ai-run-seg > button:hover:enabled { color: var(--ds-ink, var(--text-primary)); }
+#ai-image-panel .ai-run-seg > button:disabled { opacity: .45; cursor: default; }
+
+/* 54: 오른쪽 맨 아래 한 줄 = 「라벨 [고르기] + 실행 단추」 — 왼쪽 내보내기 줄과 같은 52px, 같은 위 선 */
+#ai-image-panel .ai-dock { padding-bottom: 0 !important; }
+#ai-image-panel .ai-run-row { display: flex; align-items: center; gap: 10px; height: 52px; margin: 10px -14px 0; padding: 0 14px; border-top: 1px solid var(--border); box-sizing: border-box; min-width: 0; }
+#ai-image-panel[data-ai-create-ui="true"] .ai-run-row { grid-area: 5 / 1 / 6 / 6; }
+#ai-image-panel .ai-run-label { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; font-size: 13px; color: var(--ds-ink-2, var(--text-secondary)); }
+#ai-image-panel:not([data-ai-workflow="image"]) .ai-run-label, #ai-image-panel[data-ai-create-ui="true"] .ai-run-label { display: none; }
+#ai-image-panel .ai-run-label-note { display: none !important; } /* 줄이 좁아 글은 숨기고, 결과 뒤에는 라벨 묶음 설명(title)으로 「다시 변환할 때 적용」 */
+#ai-image-panel .ai-run-row > .ai-create-label-options { margin: 0 !important; flex: none; flex-wrap: nowrap; gap: 8px; grid-area: auto !important; }
+#ai-image-panel .ai-run-row > .ai-create-label-options .ai-create-label-choice { flex-wrap: nowrap; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel .ai-run-row > [data-ai-send] { flex: 1 1 auto !important; width: auto !important; min-width: 0 !important; height: 36px !important; margin: 0 !important; grid-area: auto !important; }
+#ai-image-panel[data-ai-create-ui="true"] .ai-run-row > .ai-create-more { grid-area: auto; height: 36px; margin: 0 0 0 -10px; }
+#ai-image-panel:is([data-ai-workflow="graph"],[data-ai-workflow="graph-create"]) .ai-run-row { margin-top: 10px; }
+
+/* 54: 왼쪽 결과 칸 아래 내보내기 = 「저장⚙ · 클립보드 · 캔버스 · exam/hwp」 한 줄, 52px(원본 칸 아래 빈 줄도 같은 높이) */
+#ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]) .ai-create-result-footer { height: 52px; box-sizing: border-box; padding: 0 8px; align-items: center; flex-wrap: nowrap; }
+#ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]) .ai-create-result-footer .ai-output-actions { grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0 !important; height: 36px; align-items: stretch; }
+#ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]) .ai-create-result-footer .ai-output-actions::before { display: none !important; }
+#ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]) .ai-create-result-footer .ai-output-actions > button { height: 36px; border-radius: 0; }
+#ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]) .ai-create-result-footer .ai-output-actions > button:not([hidden]) ~ button:not([hidden]) { border-inline-start: 1px solid var(--ds-line, var(--border)) !important; }
+#ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]) .ai-create-result-footer .ai-save-where.ai-save-where-gear { top: 50% !important; transform: translateY(-50%); left: calc(12.5% + 16px) !important; }
+#ai-image-panel:is([data-ai-workflow="graph"],[data-ai-workflow="graph-create"]):not([data-ai-hwp-direct="true"]) .ai-create-result-footer .ai-save-where.ai-save-where-gear { left: calc(16.667% + 16px) !important; }
+#ai-image-panel .ai-create-result-footer .ai-output-actions > button:disabled { opacity: .38; }
+
+/* 52: 결과가 나온 뒤 결과 칸 머리줄 오른쪽 「배경 · 나누기 · 더 보기」(AI 없이 기기에서 바로) */
+#ai-image-panel .ai-result-pane .ai-pane-head-controls { display: flex; align-items: center; min-width: 0; }
+#ai-image-panel .ai-post-bar { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding-right: 4px; font-size: 12.5px; color: var(--ds-ink-3, var(--text-secondary)); white-space: nowrap; flex: none; }
+#ai-image-panel .ai-post-bar[hidden] { display: none !important; }
+#ai-image-panel .ai-post-bar .ai-post-name { margin-left: 4px; }
+#ai-image-panel .ai-post-bar.is-exam { opacity: .5; }
+#ai-image-panel:is([data-ai-workflow="graph"],[data-ai-workflow="graph-create"]) .ai-post-bar { display: none !important; }
+/* 12-07 시안 56: 머리줄에는 요약 한 줄(「배경 그대로 · 나누기 한 장 ▾」), 누르면 아래로 칸이 펼쳐진다. */
+#ai-image-panel .ai-post-bar { position: relative; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel .ai-post-summary { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 6px; border: 0 !important; border-radius: 6px !important; background: transparent !important; color: var(--ds-ink-2, var(--text-primary)); font: inherit; font-size: 12.5px; cursor: pointer; box-shadow: none !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel .ai-post-summary:hover { color: var(--ds-ink, var(--text-primary)); }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel .ai-post-summary:focus-visible { outline: 2px solid var(--ds-selected-ring); outline-offset: 1px; }
+#ai-image-panel .ai-post-summary .ai-post-k { color: var(--ds-ink-3, var(--text-secondary)); }
+#ai-image-panel .ai-post-summary .ai-post-k + span { margin-left: 1px; }
+#ai-image-panel .ai-post-summary .ai-post-dot { margin: 0 3px; color: var(--ds-ink-3, var(--text-secondary)); opacity: .6; }
+#ai-image-panel .ai-post-summary .ai-post-caret { font-size: 10px; color: var(--ds-ink-3, var(--text-secondary)); }
+#ai-image-panel .ai-post-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 12px; width: 300px; padding: 12px; border: 1px solid var(--ds-line-strong, var(--border)); border-radius: 10px; background: var(--ds-raise, var(--bg-panel)); box-shadow: 0 10px 30px rgba(0,0,0,.3); color: var(--ds-ink-3, var(--text-secondary)); font-size: 12.5px; white-space: nowrap; }
+#ai-image-panel .ai-post-pop[hidden] { display: none !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel .ai-post-bar :is(.ai-post-summary, .ai-post-summary span, .ai-post-pop .ai-post-name) { font-weight: 400 !important; letter-spacing: 0 !important; text-transform: none !important; }
+/* 버튼 안 span에 걸린 단축키 표시 스타일(고정폭 10px)을 끊는다. */
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel .ai-post-bar .ai-post-summary span { font-family: inherit !important; font-size: 12.5px !important; color: var(--ds-ink-2, var(--text-primary)); padding: 0 !important; border: 0 !important; background: none !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel .ai-post-bar .ai-post-summary .ai-post-k { font-size: 12px !important; color: var(--ds-ink-3, var(--text-secondary)); }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel .ai-post-bar .ai-post-summary :is(.ai-post-dot, .ai-post-caret) { font-size: 10px !important; color: var(--ds-ink-3, var(--text-secondary)); }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel .ai-post-bar .ai-post-pop .ai-post-name { font-size: 12.5px; color: var(--ds-ink-3, var(--text-secondary)); }
+#ai-image-panel .ai-post-bar .ai-post-pop .ai-post-name { margin-left: 0; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel .ai-post-pop .ai-run-seg { display: flex !important; width: 100%; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel .ai-post-pop .ai-run-seg > button { flex: 1 1 0 !important; justify-content: center !important; text-align: center; white-space: nowrap; padding: 0 6px !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel .ai-post-pop .ai-run-seg > button[hidden] { display: none !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel:not([data-ai-hwp-direct="true"]):not([data-ai-hwp-in-place="true"]) .ai-create-result-footer .ai-output-actions > button:not([hidden]) ~ button:not([hidden]) { border-left: 1px solid var(--ds-line, var(--border)) !important; border-radius: 0 !important; }
+
+/* 12-06: 생성 화면의 라벨 고르기(.ai-create-label-choice)가 변환 화면의 라벨 묶음(.ai-run-seg)과 달라 보였다
+   (고른 칸이 모서리 없는 네모 + 안쪽 글자 칸에 칠이 한 번 더). 아래 줄에서는 두 화면이 같은 모양을 쓴다. */
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-run-row .ai-create-label-choice { gap: 2px; padding: 2px; border: 1px solid var(--ds-line-strong, var(--border)) !important; border-radius: 8px; align-items: center; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-run-row .ai-create-label-choice label { border-radius: 6px; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-run-row .ai-create-label-choice span { display: flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 6px; background: transparent !important; color: var(--ds-ink-3, var(--text-secondary)); font-size: 12.5px; font-weight: 400 !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-run-row .ai-create-label-choice label:hover span { color: var(--ds-ink, var(--text-primary)); }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-run-row .ai-create-label-choice input:checked + span { color: var(--ds-ink, var(--text-primary)); }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-run-row .ai-create-label-choice input:focus-visible + span { outline: 2px solid var(--ds-selected-ring); outline-offset: 1px; }
+/* 실행 단추 모서리도 두 화면이 같게 */
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel .ai-run-row > [data-ai-send] { border-radius: 8px !important; }
+
+/* 12-06: 출처(교과서/기출) 고르기는 아래 줄 맨 앞 — 고를 때만 보이고, 그동안 라벨 묶음은 감춘다. 모양은 라벨 묶음과 같다. */
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-run-row > .ai-run-source { display: flex; align-items: center; gap: 8px; margin: 0; flex: none; font-size: 13px; color: var(--ds-ink-2, var(--text-secondary)); }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-run-row > .ai-run-source[hidden] { display: none !important; }
+#ai-image-panel .ai-run-row:has(> .ai-run-source:not([hidden])) > .ai-run-label { display: none !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-run-source > span { font-size: 13px; color: var(--ds-ink-2, var(--text-secondary)); }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-run-source .ai-setting-pair { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--ds-line-strong, var(--border)); border-radius: 8px; background: transparent; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-run-source .ai-setting-pair > button { height: 24px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--ds-ink-3, var(--text-secondary)); font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-run-source .ai-setting-pair > button:hover { color: var(--ds-ink, var(--text-primary)); }
+#ai-image-panel .ai-run-source .ai-setting-help { display: none; }
+#ai-image-panel .ai-run-source.ai-needs-choice { outline-color: var(--ds-selected-ring); outline-offset: 3px; }
+@keyframes ai-source-choice-pulse { 50% { outline-color: transparent; } }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) #ai-image-panel:is(:not([data-ai-workflow="image"]), [data-ai-create-ui="true"]) .ai-run-row > .ai-run-source { display: none !important; }

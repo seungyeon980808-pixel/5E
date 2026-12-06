@@ -17,7 +17,8 @@ export function hasBoundImageOutput(item) {
 // 작업이 끝난 뒤에도 배경 제거·객체 분리를 할 수 있다. 그래프·장면·시험지 묶음·영역 수정 결과와 기출 그대로(exam) 그림은 계속 원본 그대로.
 export function isGeneralImageLabelResult(item) {
   const workflow = item?.imageLabelWorkflow || item?.workflow;
-  return workflow?.imageKind === 'general'
+  // 12-06 시안 52: 이미지 생성 결과(figureLabelMode가 있는 새 그림)도 결과 뒤에 배경·나누기를 고른다.
+  return (workflow?.imageKind === 'general' || (item?.meta?.figureLabelMode != null && workflow?.imageKind !== 'exam'))
     && item?.graphResult == null && item?.nativeGraph == null && item?.sceneResult == null && item?.examBriefProfile == null
     && item?.reviewState !== 'scoped-applied'
     && !(item?.scopedEditHistory != null && (!Array.isArray(item.scopedEditHistory) || item.scopedEditHistory.length > 0));

@@ -143,13 +143,26 @@ function raceAbort(promise, signal) {
 
 // 직접 호출이 받는 첨부는 PNG·JPEG·WebP만. 기출 그림이 다른 형식(SVG·GIF 등)이면 화면 캔버스로 PNG로 바꾼다.
 export async function toTransportImage(dataUrl) {
-  if (typeof dataUrl !== 'string' || IMAGE_URL.test(dataUrl)) return dataUrl;
+  if (typeof dataUrl !== 'string' || (IMAGE_URL.test(dataUrl) && dataUrl.length <= TRANSPORT_MAX_CHARS)) return dataUrl;
   if (typeof document === 'undefined' || typeof Image !== 'function') return dataUrl;
   const img = new Image(); img.src = dataUrl; await img.decode();
-  const c = document.createElement('canvas'); c.width = img.naturalWidth || 800; c.height = img.naturalHeight || 600;
-  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0);
-  return c.toDataURL('image/png');
+  const draw = (scale) => {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.floor((img.naturalWidth || 800) * scale)); c.height = Math.max(1, Math.floor((img.naturalHeight || 600) * scale));
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  };
+  const full = draw(1).toDataURL('image/png');
+  if (full.length <= TRANSPORT_MAX_CHARS) return full;
+  // 12-06: 휴대폰 사진(2992×2992)은 PNG로 22MB가 되어 설치판 글 읽기가 「8MB 이하만」으로 바로 실패했다(라벨 0개).
+  // 한도를 넘을 때만 긴 변 TRANSPORT_LONG_EDGE로 줄이고, 그래도 크면 JPEG로 보낸다. 라벨 읽기 좌표는 0~1 비율이라 줄여도 맞는다.
+  const small = draw(Math.min(1, TRANSPORT_LONG_EDGE / Math.max(img.naturalWidth || 1, img.naturalHeight || 1)));
+  const png = small.toDataURL('image/png');
+  return png.length <= TRANSPORT_MAX_CHARS ? png : small.toDataURL('image/jpeg', 0.9);
 }
+// 설치판 main.cjs의 첨부 상한(data URL 11,000,000자)보다 조금 작게.
+export const TRANSPORT_MAX_CHARS = 10_000_000;
+export const TRANSPORT_LONG_EDGE = 2048;
 
 // E9(11-19) 고장 나눔. 설치판 main(ai-direct-image.cjs)은 시간 초과·429·5xx·연결 끊김을 이미 두 번 더 시도한 뒤 오류를 넘기고,
 // IPC를 건너오면 code가 사라져 글만 남는다(「Error invoking remote method …: Error: <글>」). 그래서 글로 나눈다.

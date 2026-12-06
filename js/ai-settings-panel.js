@@ -1,8 +1,9 @@
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
 
 /** Compact choices delegate to the existing request and output controllers. */
-export function initAISettingsPanel(panel, { signal, canChoose = () => true } = {}) {
-  const roots = [...panel.querySelectorAll('[data-ai-compact-settings], [data-ai-legacy-result-settings]')];
+export function initAISettingsPanel(panel, { signal, canChoose = () => true, hasResult = () => false, isExamResult = () => false } = {}) {
+  // 12-06 시안 52·54: [data-ai-settings-extra] = 오른쪽 맨 아래 「라벨」 줄과 결과 칸 머리줄 「배경·나누기」. 같은 숨은 select를 함께 바꾼다.
+  const roots = [...panel.querySelectorAll('[data-ai-compact-settings], [data-ai-legacy-result-settings], [data-ai-settings-extra]')];
   const root = roots.find(node => node.hasAttribute('data-ai-compact-settings'));
   if (!root) return { sync() {}, dispose() {} };
   let popup = null, helpButton = null, disposeEscape = null;
@@ -58,6 +59,27 @@ export function initAISettingsPanel(panel, { signal, canChoose = () => true } = 
         if (button.dataset.aiModelChoice) button.title = value === null ? '연결 서버의 모델 목록에 이 모델이 없습니다.' : '';
       }
     }
+    // 결과 뒤 줄: 결과가 있을 때만 「배경·나누기」, 라벨 줄에는 「다시 변환할 때 적용」. 기출 결과는 원본 그대로라 흐리게 두고 까닭을 적는다.
+    const result = hasResult(), exam = result && isExamResult();
+    const marked = (selector, key) => [...(panel.querySelectorAll?.(selector) || [])].filter(node => node?.dataset && key in node.dataset);
+    for (const bar of marked('[data-ai-post-bar]', 'aiPostBar')) {
+      if (bar.hidden !== !result) bar.hidden = !result;
+      bar.classList.toggle('is-exam', exam);
+      const tip = exam ? '기출 그림은 원본을 그대로 씁니다.' : objectsOn() ? '나누면 바깥 흰색은 늘 지워집니다.' : '';
+      if ((bar.dataset.aiPostReason || '') !== tip) { if (tip) bar.dataset.aiPostReason = tip; else delete bar.dataset.aiPostReason; bar.title = tip; }
+      // 12-07 시안 56: 머리줄 요약 글자는 지금 고른 값. 예전 작업의 「격자·직접」도 이름 그대로 보인다(펼친 칸에는 그 칸이 없어 아무것도 고르지 않은 상태).
+      const words = { preserve: '그대로', connected: '흰색 지우기', 'all-near-white': '안쪽까지 지우기', off: '한 장', auto: '자동', grid: '격자', manual: '직접' };
+      for (const key of ['background', 'objects']) {
+        const slot = bar.querySelector?.(`[data-ai-post-summary-${key}]`);
+        const word = words[controlFor(key)?.value] || '';
+        if (slot && word && slot.textContent !== word) slot.textContent = word;
+      }
+    }
+    for (const note of marked('[data-ai-run-label-note]', 'aiRunLabelNote')) {
+      if (note.hidden !== !result) note.hidden = !result;
+      const tip = result ? '라벨 선택은 다시 변환할 때 적용됩니다.' : '';
+      if (note.parentElement && note.parentElement.title !== tip) note.parentElement.title = tip;
+    }
     const note = root.querySelector('[data-ai-settings-summary]');
     const summary = controlFor('labels')?.value === 'restore-editable'
       ? `Luna medium 라벨 복원 · ${controlFor('verification')?.value === 'draft-first' ? '편집 초안 먼저' : '자동 검수'}` : '라벨 없이 그림만 변환';
@@ -79,6 +101,7 @@ export function initAISettingsPanel(panel, { signal, canChoose = () => true } = 
       control.value = value;
       control.dispatchEvent(new Event('change', { bubbles: true }));
       if (group.dataset.aiSettingKey === 'objects') syncBackgroundForObjects(value);
+      button.closest('details')?.removeAttribute?.('open');
       sync();
       return;
     }

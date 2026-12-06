@@ -152,7 +152,7 @@ test('8번) 글자 라벨만 고르면 「글자 복사」 — 글자로, 띠에
   await page.waitForFunction(P => document.querySelectorAll(P + ' .ai-label-edit-overlay [data-ai-label-id]').length >= 2, P);
   await page.waitForTimeout(600);
   const copy = panel.locator('[data-ai-copy-selected]');
-  assert.equal((await copy.textContent()).trim(), '클립보드에 복사', '아무것도 안 고르면 원래 이름');
+  assert.equal((await copy.textContent()).trim(), '클립보드', '아무것도 안 고르면 원래 이름');
   await page.locator(`${P} .ai-label-edit-overlay [data-ai-label-id="text-label"] .ai-label-edit-hit`).click();
   await until(page, async () => (await copy.textContent()).trim(), '글자 복사', '글자 라벨만 고르면 「글자 복사」');
   await page.screenshot({ path: path.join(evidence, 'text-copy-button.png') });
@@ -169,7 +169,7 @@ test('8번) 글자 라벨만 고르면 「글자 복사」 — 글자로, 띠에
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'F = ma', '⌘C도 글자로 복사');
   // 지시선 라벨(도형)도 함께 고르면 원래대로
   await page.keyboard.press('ControlOrMeta+a');
-  await until(page, async () => (await copy.textContent()).trim(), '클립보드에 복사', '지시선이 섞이면 「클립보드에 복사」(그림으로 띠에)');
+  await until(page, async () => (await copy.textContent()).trim(), '클립보드', '지시선이 섞이면 「클립보드에 복사」(그림으로 띠에)');
   assert.deepEqual(errors, []);
 });
 

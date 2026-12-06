@@ -453,7 +453,10 @@ export function createImageCommentController({ panel, getImages, getSelectedId, 
         // 11-11: 수정 박스가 없으면 「다시 그리기 · 정밀」(결과 전체를 Sol로 다시 그림)로 바로 누를 수 있다.
         // 11-11: 박스가 없어도 대화 칸에 고칠 말을 쓰면 「수정하기」(그림 전체를 원본과 함께 읽고 고침).
         const chatText = q('[data-ai-chat-input]')?.value.trim();
-        apply.textContent = allEntries.length || chatText ? '수정하기' : '다시 그리기 · 정밀';
+        // 12-06 시안 52③: 단추 밑 설명 줄을 없애고 단추 글자가 할 일을 말한다 — 비어 있으면 「다시 그리기」, 글이면 「고치기」,
+        // 박스면 「박스 N개 고치기」, 박스에 고칠 말이 비면 「박스에 고칠 내용 적기」(눌리지 않음).
+        const emptyBox = areas.some(({comment}) => !commentText(comment).trim() || !normalizeCommentBox(comment));
+        apply.textContent = areas.length ? (emptyBox ? '박스에 고칠 내용 적기' : `박스 ${areas.length}개 고치기`) : allEntries.length || chatText ? '고치기' : '다시 그리기';
         apply.disabled = busy || panel.dataset.aiSharingMode === 'view' || (allEntries.length > 0 && (!areas.length || areas.some(({comment}) => !commentText(comment).trim() || !normalizeCommentBox(comment))));
       } else if (panel.dataset.aiWorkflow === 'graph-create') {
         // 11-11: 그래프 생성은 원본 그림 없이 설명(대화)만으로 실행한다.
@@ -471,7 +474,7 @@ export function createImageCommentController({ panel, getImages, getSelectedId, 
     const applyHint = q('[data-ai-scoped-apply-hint]');
     if (applyHint) {
       const areas = allEntries.filter(({comment}) => comment.type === 'area');
-      applyHint.hidden = !scopedTarget() || selectedTaskCount() >= 2;
+      applyHint.hidden = true; // 12-06 시안 52③: 설명 줄 대신 단추 글자로(아래 글은 화면 읽기 프로그램용으로만 남긴다)
       applyHint.textContent = !areas.length ? (q('[data-ai-chat-input]')?.value.trim() ? '그림 전체를 원본과 함께 읽고 고칩니다 · 박스를 그리면 그 안만' : '고칠 내용을 대화로 쓰거나 박스로 영역을 정하세요 · 비우면 처음부터 다시 그리기')
         : areas.some(({comment}) => !commentText(comment).trim()) ? '각 박스에 바꿀 내용을 적으세요.' : `박스 ${areas.length}개 · 밖은 그대로 유지`;
     }

@@ -43,7 +43,8 @@ export function installChatWidth(panel, { signal } = {}) {
   grip.title = '끌어서 폭 바꾸기 · 두 번 누르면 처음 폭';
   workspace.append(grip);
 
-  const shown = () => (panel.dataset.aiCreateUi === 'true' || panel.dataset.aiWorkflow === 'image') && panel.dataset.rightCollapsed !== 'true' && (view.innerWidth || 0) > NARROW;
+  // 12-05 시안 45: 그래프(복원·대화로 만들기)도 이미지와 같은 대화 칸 폭
+  const shown = () => (panel.dataset.aiCreateUi === 'true' || ['image', 'graph', 'graph-create'].includes(panel.dataset.aiWorkflow)) && panel.dataset.rightCollapsed !== 'true' && (view.innerWidth || 0) > NARROW;
   function place() {
     const box = conversation.getBoundingClientRect(), host = workspace.getBoundingClientRect();
     const show = shown() && box.width > 0 && box.height > 0;
