@@ -21,11 +21,12 @@
 // | (1.7.3 ⑫) 그림 고치기: 고친 그림에서 바뀐 덩어리만 앞 그림에 붙임(나머지는 앞 그림 픽셀 — 연속 고치기 누적 변화 막기) | `5e.aiEngine.figureEditMerge` | **켜짐** | '0'이면 고친 그림 그대로(1.7.2) | 없음 |
 // | 기출 그림 변환: 첫 그림 모델 Sol + 「동그라미 문자는 동그라미까지 지움」「화살촉 화살표는 남김」 두 줄 | `5e.aiEngine.convertExamSolCircled` | **켜짐** | '0'이면 Luna·두 줄 없음(1.7.2) | 없음 |
 // | 교과서 그림 변환: 원본 윤곽 밑그림(AI 없이 뽑은 선화)을 두 번째 첨부로 | `5e.aiEngine.convertTextbookEdgeGuide` | **켜짐** | '0'이면 끔(1.7.2) | 없음 |
+// | 교과서(색 있는 그림·사진) 변환: 「사진이면 물체만 시험지 그림으로·명암은 회색 여러 단계로」를 늘 붙이고 다시 그리기도 Luna(12-05) | `5e.aiEngine.convertPhotoNote` | **켜짐** | '0'이면 끔(예전 지시·다시 그리기 Sol) | 없음 |
 //
 // 새 열쇠가 있으면 새 열쇠가 이긴다. 저장소를 읽지 못하면(사생활 보호 창 등) 기본값.
 export const AI_ENGINE_FLAG_KEYS = Object.freeze({ figure: '5e.aiEngine.figure', graphPicture: '5e.aiEngine.graphPicture', figureImageModel: '5e.aiEngine.figureImageModel', figureSpeed: '5e.aiEngine.figureSpeed', figureLocalReplace: '5e.aiEngine.figureLocalReplace', figureSkipStripCheck: '5e.aiEngine.figureSkipStripCheck', figureUserRefs: '5e.aiEngine.figureUserRefs', figureBlankSceneOnly: '5e.aiEngine.figureBlankSceneOnly',
   figureG4: '5e.aiEngine.figureG4', figureStyleDirective: '5e.aiEngine.figureStyleDirective', figureMultiCombined: '5e.aiEngine.figureMultiCombined', figureSketchSpec: '5e.aiEngine.figureSketchSpec',
-  figureEditRetryOnError: '5e.aiEngine.figureEditRetryOnError', figureFlattenWhite: '5e.aiEngine.figureFlattenWhite', figureEditMerge: '5e.aiEngine.figureEditMerge', figureVerify: '5e.aiEngine.figureVerify', convertExamSolCircled: '5e.aiEngine.convertExamSolCircled', convertTextbookEdgeGuide: '5e.aiEngine.convertTextbookEdgeGuide' });
+  figureEditRetryOnError: '5e.aiEngine.figureEditRetryOnError', figureFlattenWhite: '5e.aiEngine.figureFlattenWhite', figureEditMerge: '5e.aiEngine.figureEditMerge', figureVerify: '5e.aiEngine.figureVerify', convertExamSolCircled: '5e.aiEngine.convertExamSolCircled', convertTextbookEdgeGuide: '5e.aiEngine.convertTextbookEdgeGuide', convertPhotoNote: '5e.aiEngine.convertPhotoNote' });
 export const AI_ENGINE_LEGACY_KEYS = Object.freeze({ figure: '5e.aiFigureEngine', graphPicture: '5e.aiGraph.pictureEngine' });
 
 function read(storage, key) {
@@ -107,6 +108,8 @@ export const figureEditMergeFlag = onUnlessZero(AI_ENGINE_FLAG_KEYS.figureEditMe
 export const figureVerifyFlag = onUnlessZero(AI_ENGINE_FLAG_KEYS.figureVerify);
 export const convertExamSolCircledFlag = onUnlessZero(AI_ENGINE_FLAG_KEYS.convertExamSolCircled);
 export const convertTextbookEdgeGuideFlag = onUnlessZero(AI_ENGINE_FLAG_KEYS.convertTextbookEdgeGuide);
+// 12-05 사용자: 교과서(색 있는 그림·사진) 변환에 「사진이면 물체만 시험지 그림으로, 명암은 회색 여러 단계로」를 늘 붙이고 다시 그리기도 Luna로. '0'이면 예전 그대로.
+export const convertPhotoNoteFlag = onUnlessZero(AI_ENGINE_FLAG_KEYS.convertPhotoNote);
 
 /** 고침 E2: 빈 장면만 다시 그리기. 이 갈래 기본 true, '0'이면 전체 다시(옛 길). */
 export function figureBlankSceneOnlyFlag(scope = globalThis) {

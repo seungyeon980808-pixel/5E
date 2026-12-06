@@ -337,13 +337,23 @@ test('default redraw prompts are the short approved texts and only the user requ
  for(const text of texts) assert.doesNotMatch(text,/INPUT_SOURCE|스타일 계약|사용자 수정 요청/);
 });
 
-// 11-10: 첫 생성은 Luna, 사용자가 다시 그리기를 요청한 생성은 Sol.
+// 11-10: 첫 생성은 Luna, 사용자가 다시 그리기를 요청한 생성은 Sol(사진이 아닌 그림은 전과 같다).
 test('first generation uses Luna and an explicit regenerate uses Sol',async()=>{
  const {executeImageLabelRun}=await api,f=await setup();const models=[];
  const gen=f.options.raster.generate;f.options.raster.generate=async(payload,opts)=>{models.push(payload.model);return gen(payload,opts);};
  await executeImageLabelRun({...f.options,selection:{model:'gpt-6.1-sol',effort:'high'}});
  await executeImageLabelRun({...f.options,regenerate:true});
  assert.deepEqual(models,['gpt-6-luna','gpt-6.1-sol']);
+});
+// 12-05: 출처를 「사진」으로 고른 작업은 다시 그리기도 Luna(Sol은 흑백 사진이 됐다), 지시문에 사진 단락이 붙는다.
+test('photo source keeps Luna on regenerate and adds the photo note only for photos',async()=>{
+ const {executeImageLabelRun,redrawRequestText,REDRAW_PHOTO_NOTE}=await api,f=await setup();const models=[];
+ const gen=f.options.raster.generate;f.options.raster.generate=async(payload,opts)=>{models.push(payload.model);return gen(payload,opts);};
+ await executeImageLabelRun({...f.options,regenerate:true,photoSource:true});
+ assert.deepEqual(models,['gpt-6-luna']);
+ assert.ok(redrawRequestText({imageKind:'general',photo:true}).includes(REDRAW_PHOTO_NOTE));
+ assert.ok(!redrawRequestText({imageKind:'general'}).includes(REDRAW_PHOTO_NOTE));
+ assert.ok(!redrawRequestText({imageKind:'exam',photo:true}).includes(REDRAW_PHOTO_NOTE));
 });
 
 // 11-10 실패 금지: 그림 생성이 Luna에서 실패하면 Sol로 한 번 더 보내고, 그것도 실패하면 원본 그림을 결과로 돌려준다(실패 화면 없음).

@@ -34,9 +34,11 @@ function waitForBackground(promise, signal) {
 
 /** RAW storage is independent of the approval cache: retaining a completed PNG
  * does not approve its picture quality or its editable labels. */
-export async function resolveImageLabelBackground({ contract, candidates = [], cache, signal, generate }) {
+// fresh: 「다시 그리기」는 앞 결과·저장된 결과를 꺼내 쓰지 않고 새로 그린다(새 그림은 저장해 둔다).
+// 12-06 사진 지시 비교 시험: 다시 그리기도 첫 변환과 같은 모델·지시문이면 열쇠가 같아 AI를 부르지 않고 같은 그림을 돌려줬다.
+export async function resolveImageLabelBackground({ contract, candidates = [], cache, signal, generate, fresh = false }) {
   cancelled(signal);
-  for (const candidate of candidates.filter(Boolean)) {
+  for (const candidate of fresh ? [] : candidates.filter(Boolean)) {
     if (candidate.imageLabelWorkflow?.imageKind !== 'general' && candidate.workflow?.imageKind !== 'general') continue;
     const saved = { version: VERSION, key: candidate.workflowMetrics?.generationHarness?.key || candidate.metrics?.generationHarness?.key,
       harness: candidate.workflowMetrics?.generationHarness || candidate.metrics?.generationHarness,
@@ -44,7 +46,7 @@ export async function resolveImageLabelBackground({ contract, candidates = [], c
       data: candidate.data, rendererPrompt: candidate.rendererPrompt || '' };
     if (await validBackground(saved, contract)) { cancelled(signal); return { ...saved, reused: 'candidate' }; }
   }
-  if (cache?.get) {
+  if (!fresh && cache?.get) {
     let hit;
     try { hit = await cache.get(contract.key); } catch { /* A saved task is still usable without IndexedDB. */ }
     cancelled(signal);

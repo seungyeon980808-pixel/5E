@@ -52,12 +52,16 @@ export const EXAM_CIRCLED_LETTER_NOTE = '동그라미 문자(㉠·㉡·ⓐ처럼
 // 11-23 실험: 글자 옆 화살촉 화살표(「자극」처럼 자리를 가리키는 표시)를 지시선으로 보고 지우는 일(Sol 2/3·Luna 3/3)을 막는 한 줄 — 붙이면 0/2, 지시선 많은 문제 부작용 0/14.
 export const EXAM_ARROWHEAD_KEEP_NOTE = '글자 옆에 있어도 끝에 화살촉이 달린 화살표(자극·빛·힘이 들어가는 자리를 가리키는 표시)는 지시선이 아니므로 같은 자리에 남긴다. 화살촉 없는 가는 선만 지시선으로 보고 지운다.';
 export const redrawPromptFor = imageKind => imageKind === 'exam' ? REDRAW_EXAM_PROMPT : REDRAW_TEXTBOOK_PROMPT;
+// 12-05 사용자: 실물 사진을 시험지 그림으로 — 사진이면 흑백 사진이 되지 않게 물체만 다시 그리고 명암은 회색 여러 단계로 살린다.
+// 사진인지는 자동으로 가를 수 없어서(교과서 삽화도 명암·그라데이션이 많음) 출처를 「사진」으로 고른 작업에만 붙인다. 그 밖의 그림은 전과 같다.
+export const REDRAW_PHOTO_NOTE = '[사진이면] 첨부가 사진(실물·책상·조명·그림자·나뭇결이 보이는 사진)이면 사진을 흑백으로만 바꾸지 말고, 물체를 평가원 시험지 그림으로 다시 그린다: 선명한 검정 윤곽선에, 물체의 밝고 어두운 차이는 회색 진하기 여러 단계로 살린다(검은 자판·어두운 화면·짙은 천은 진회색~검정, 밝은 몸체는 흰색~연회색, 무늬는 무늬대로). 면은 고르게 칠하고 빗금·점묘·사진 같은 반사와 그라데이션은 쓰지 않는다. 책상·바닥·벽 같은 배경과 그림자는 그리지 않는다. 물체의 자리·크기·개수와 그림의 가로세로 비율은 사진과 같게 둔다.';
 // 11-10: 기본 그림 경로에서도 사용자가 고른 「화살표 제거」를 지킨다. 짧은 지시문에는 이 선택이 빠져 있었다(무시되던 결함).
 export const REDRAW_SCIENTIFIC_ARROW_NOTE = '사용자가 화살표 제거를 켰습니다. 이번 작업에서는 과학적 힘·운동·혈류·전류 화살표도 제거하세요. 실제 관·혈관·도선·물체 윤곽·눈금은 보존하세요.';
 // 사용자가 직접 쓴 수정·댓글 요청만 「사용자 요청:」으로 뒤에 붙인다.
-export function redrawRequestText({ imageKind, userRequest = '' } = {}) {
+export function redrawRequestText({ imageKind, userRequest = '', photo = false } = {}) {
   const request = String(userRequest || '').trim();
-  return request ? `${redrawPromptFor(imageKind)}\n\n사용자 요청: ${request}` : redrawPromptFor(imageKind);
+  const base = redrawPromptFor(imageKind) + (photo && imageKind !== 'exam' ? `\n\n${REDRAW_PHOTO_NOTE}` : '');
+  return request ? `${base}\n\n사용자 요청: ${request}` : base;
 }
 // 11-10: 라벨 복원(기본)은 그림을 「라벨 삭제」와 같은 요청으로 새로 그리고, 원본 글자는 글 읽기 호출로 따로 읽는다(그림 생성과 병렬).
 export const AI_LABEL_READ_MODEL = 'gpt-6.1-sol';
@@ -404,7 +408,7 @@ async function executeBoundImageLabelRun({ source, workflow: rawWorkflow, reques
   generationInstructions = request, generationSource, backgroundCache, previousCandidates = [], graphLabels = 'route',
   progress = null, onAiFailure = () => {}, onAiRetry = () => {}, retryPolicy = AI_RETRY_POLICY, regenerate = false,
   readText = null, legacyLabelPipeline = false, grayscale = grayscaleGeneratedPng,
-  textbookEdgeGuide = false, examSolCircled = false } = {}) { // 11-23 실험 선택 옵션(기본 꺼짐): textbookEdgeGuide=교과서 그리기에 원본 윤곽 밑그림 첨부, examSolCircled=기출 다시 그리기를 Sol + 원문자 한 줄로 // 11-10: legacyLabelPipeline=true면 예전 계약 프롬프트·관찰·검수 경로(내부용)
+  textbookEdgeGuide = false, examSolCircled = false, photoSource = false } = {}) { // 11-23 실험 선택 옵션(기본 꺼짐): textbookEdgeGuide=교과서 그리기에 원본 윤곽 밑그림 첨부, examSolCircled=기출 다시 그리기를 Sol + 원문자 한 줄로 // 11-10: legacyLabelPipeline=true면 예전 계약 프롬프트·관찰·검수 경로(내부용)
   const started = performance.now();
   const labelSelection = { ...selection, model: 'gpt-6-luna', effort: 'medium' };
   const workflow = normalizeImageLabelWorkflow(rawWorkflow, { requireExplicit: true });
@@ -430,7 +434,10 @@ async function executeBoundImageLabelRun({ source, workflow: rawWorkflow, reques
   // 11-10: 예전 파이프라인(legacyLabelPipeline)은 라벨 삭제도 검수를 한다(내부 시험용).
   const reviewSkipped = workflow.labelResult === 'remove' && !verifyOnly && !legacyLabelPipeline;
   // 11-10: 사용자가 다시 그리기(새 변형·재생성·정밀 복원)를 요청한 생성은 Sol, 나머지(첫 생성·라벨 켬끔 전환)는 Luna. 라벨 켬끔은 같은 그림을 재사용해야 하므로 이전 결과로 바꾸지 않는다.
-  const generationModel = !verifyOnly && (preciseRestore || regenerate === true) ? AI_GENERATION_REGENERATE_MODEL : AI_GENERATION_PRIMARY_MODEL;
+  // 12-05 사용자(사진 → 시험지 그림): 사진을 다시 그릴 때 Sol은 사진 질감을 흑백으로만 바꿔 「흑백 사진」이 됐다 —
+  // 출처를 「사진」으로 고른 작업은 다시 그리기도 Luna로. 그 밖의 그림은 전과 같다(다시 그리기·정밀 복원 = Sol).
+  const photo = photoSource === true && workflow.imageKind !== 'exam';
+  const generationModel = !verifyOnly && (preciseRestore || (regenerate === true && !photo)) ? AI_GENERATION_REGENERATE_MODEL : AI_GENERATION_PRIMARY_MODEL;
   // 11-23 실험(기본 꺼짐): 기출 다시 그리기를 Sol로 — 밤샘 실험에서 Luna는 글자 옆 선(빛 화살표·확대 잇는 선·치수선)을 함께 지우는 일이 잦았다(처음 보는 문제 24장 중 구조 손실 7 vs Sol 3).
   const examSol = examSolCircled && examRedraw && !legacyLabelPath;
   const firstModel = examSol ? AI_GENERATION_REGENERATE_MODEL : generationModel;
@@ -466,7 +473,7 @@ async function executeBoundImageLabelRun({ source, workflow: rawWorkflow, reques
     baseUserRequest = [generationInstructions, arrowNote, preciseNote, circledNote].filter(Boolean).join('\n\n');
     const text = legacyLabelPath
       ? approvedFirstRequestText({ prompt:generationPrompt, instructions: [generationInstructions, selectedMarkInstructions(workflow), examRedraw ? EXAM_REDRAW_INSTRUCTION : '', preciseNote].filter(Boolean).join('\n\n') })
-      : redrawRequestText({ imageKind: workflow.imageKind, userRequest: baseUserRequest });
+      : redrawRequestText({ imageKind: workflow.imageKind, userRequest: baseUserRequest, photo });
     // 11-23 실험(기본 꺼짐): 교과서는 원본 윤곽 밑그림을 두 번째 첨부로(못 만들면 없이 진행). 다시 그리기(목록 대조 고침)에도 같이 간다.
     const edgeGuide = textbookEdgeGuide && workflow.imageKind === 'general' && !legacyLabelPath && !preciseRestore ? await edgeGuideDataUrl(imageSource.data, { signal }) : null;
     edgeNote = edgeGuide ? EDGE_GUIDE_NOTE : '';
@@ -494,7 +501,7 @@ async function executeBoundImageLabelRun({ source, workflow: rawWorkflow, reques
   }
   // 11-10: 그림 생성 한 번. 라벨 삭제와 라벨 복원(기본)이 같은 요청을 쓰므로 배경 캐시에서 같은 그림을 다시 쓴다.
   const generateBackground = () => phase('generation', () => resolveImageLabelBackground({ contract: backgroundContract,
-      candidates: [previousCandidate, ...previousCandidates], cache: backgroundCache, signal,
+      candidates: [previousCandidate, ...previousCandidates], cache: backgroundCache, signal, fresh: (regenerate === true || preciseRestore === true) && !verifyOnly,
       generate: async () => {
         // 11-21: 그림 한 장 그리기(첫 그림·다시 그리기 공용). attempts 2 = 고른 모델 → 반대 모델.
         const drawOnce = async (text, attempts) => {
@@ -521,7 +528,7 @@ async function executeBoundImageLabelRun({ source, workflow: rawWorkflow, reques
           ? await runConvertCheckDual({ readText, sourceData: source.data, imageKind: workflow.imageKind, signal, onPhase: checkPhase, generate: () => drawOnce(generationPayload.text, 2) })
           : await runConvertCheck({ readText, sourceData: source.data, imageKind: workflow.imageKind, signal, frameOf: imageFrame,
           generateFirst: () => drawOnce(generationPayload.text, 2),
-          redraw: fix => drawOnce(redrawRequestText({ imageKind: workflow.imageKind, userRequest: [baseUserRequest, fix].filter(Boolean).join('\n\n') }), 1),
+          redraw: fix => drawOnce(redrawRequestText({ imageKind: workflow.imageKind, userRequest: [baseUserRequest, fix].filter(Boolean).join('\n\n'), photo }), 1),
           onPhase: (name, info) => { cancelled(signal); if (progress) progress.phase = name; try { onPhase(name, info); } catch {} } });
         convertCheckResult = check;
         metrics.calls.convertCheck = check.calls;

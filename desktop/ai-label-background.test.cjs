@@ -121,3 +121,16 @@ test('off → on → off uses one RAW despite workflow-cache bypass', async () =
   assert.equal(separateTask.data, results[0].data); assert.equal(separateTask.metrics.backgroundReused, 'storage');
   assert.equal(generations, 1);
 });
+
+test('regenerate (fresh) draws again even when the same key is saved as a candidate or in storage', async () => {
+  const { resolveImageLabelBackground } = await api, c = await contract(), store = await cache();
+  let calls = 0;
+  const generate = async () => ({ data: png(++calls) });
+  const first = await resolveImageLabelBackground({ contract: c, cache: store, generate });
+  const candidate = { data: first.data, sourceSha256: first.sourceSha256, candidateSha256: first.candidateSha256,
+    imageLabelWorkflow: { imageKind: 'general', labelResult: 'remove' }, workflowMetrics: { generationHarness: first.harness } };
+  const again = await resolveImageLabelBackground({ contract: c, candidates: [candidate], cache: store, generate, fresh: true });
+  assert.equal(calls, 2); assert.notEqual(again.data, first.data); assert.equal(again.reused, false);
+  const later = await resolveImageLabelBackground({ contract: c, cache: store, generate });
+  assert.equal(later.reused, 'storage'); assert.equal(later.data, again.data); assert.equal(calls, 2);
+});
