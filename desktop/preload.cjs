@@ -77,7 +77,8 @@ window.addEventListener("DOMContentLoaded", () => {
 });
 contextBridge.exposeInMainWorld("fiveEDesktop", {
   // 5E 클립보드(11-14): 맥·윈도우 클립보드 그림 읽기 — {dataUrl,width,height,sig} 또는 null. readClipboardImage는 AI 붙여넣기용(data:URL).
-  readClipboardImageInfo: () => ipcRenderer.invoke("clipboard:read-image"),
+  // knownSig: 이미 본 그림의 서명 — 같으면 그림을 다시 보내지 않고 {sig, same: true}만 돌려받는다(12-04).
+  readClipboardImageInfo: ({ knownSig } = {}) => ipcRenderer.invoke("clipboard:read-image", typeof knownSig === "string" ? { knownSig } : undefined),
   readClipboardImage: () => ipcRenderer.invoke("clipboard:read-image").then(r => r?.dataUrl || null),
   // 1.7.3 5E 복사: {png(Uint8Array, pHYs 포함), data(5E 전용 형식 글)} → {ok, sig}. 붙였을 때 물리 크기가 그대로다.
   writeClipboardImage: ({ png, data } = {}) => ipcRenderer.invoke("clipboard:write-image", { png, data: typeof data === "string" ? data : null }),

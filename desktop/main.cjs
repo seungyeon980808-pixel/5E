@@ -2151,7 +2151,7 @@ require("./exam-files.cjs").registerExamFilesIpc({ handle: handleTrustedIpc, she
 // ExamPool 출제 대화의 근거 검색(읽기 전용). 입력은 종류·검색어·한도로 제한하고 경로·SQL·명령은 받지 않는다.
 // 5E 클립보드(11-14): 5E로 돌아올 때 맥·윈도우 클립보드의 그림을 「밖에서 · 캡처」로 넣는다. 서명(sig)으로 같은 그림은 한 번만.
 // Electron 44부터 clipboard는 W3C 꼴(비동기 read() → ClipboardItem.getType)이다. 옛 readImage()가 있으면 그것을 쓴다.
-handleTrustedIpc("clipboard:read-image", async () => {
+handleTrustedIpc("clipboard:read-image", async (_event, request) => {
   const { clipboard } = require("electron");
   let png = null;
   if (typeof clipboard.readImage === "function") { const image = clipboard.readImage(); if (image && !image.isEmpty()) png = image.toPNG(); }
@@ -2159,6 +2159,9 @@ handleTrustedIpc("clipboard:read-image", async () => {
   if (!png || !png.length || png.length > 40 * 1024 * 1024) return null;
   const size = nativeImage.createFromBuffer(png).getSize();
   const sig = require("node:crypto").createHash("sha1").update(png).digest("hex");
+  // 12-04(사용자 「복사가 버벅인다」): 5E로 돌아올 때마다 같은 그림(큰 사진은 수십 MB)을 통째로 글자로 바꿔 보냈다 — 이미 본 그림이면 서명만.
+  const knownSig = request && typeof request.knownSig === "string" ? request.knownSig : "";
+  if (knownSig && knownSig === sig) return { sig, same: true };
   // 1.7.3: 5E가 쓴 그림이면(5E 전용 형식이 함께 있음) own — 「밖에서」로 다시 넣지 않는다.
   const data = typeof clipboard.read === "function" ? await require("./clipboard-write.cjs").readClipData(clipboard) : null;
   return { dataUrl: `data:image/png;base64,${png.toString("base64")}`, width: size.width, height: size.height, sig, own: !!data, data };

@@ -106,7 +106,7 @@ function watchOwnCopy() {
   // 5E 안의 iframe(5E_exam·5E_hwp 편집기)으로 초점이 옮겨 간 것은 떠난 것이 아니다.
   w.addEventListener('blur', () => setTimeout(() => { if (!w.document.hasFocus() || !(w.document.activeElement instanceof w.HTMLIFrameElement)) forgetOwnCopy(); }, 0));
   w.addEventListener('focus', () => { const r = own().rec, read = w.fiveEDesktop?.readClipboardImageInfo; if (!r?.sig || typeof read !== 'function') return;
-    void read().then(info => { if (info?.sig && info.sig === r.sig) r.valid = true; }).catch(() => {}); });
+    void read({ knownSig: r.sig }).then(info => { if (info?.sig && info.sig === r.sig) r.valid = true; }).catch(() => {}); });// 같은 그림이면 서명만 받는다(12-04)
 }
 
 // ── 그림 만들기 ──
@@ -124,7 +124,7 @@ function svgSizeMm(svg) {
 // dpi: 래스터(blob·dataUrl·canvas)를 몇 dpi로 그렸는지 — 주면 그것으로 실제 크기를 정한다(예: 600 dpi로 그린 그림).
 export async function renderClipPng({ dataUrl, blob, svg, canvas, widthMm, heightMm, dpi } = {}) {
   [dataUrl, blob, svg, canvas] = await Promise.all([dataUrl, blob, svg, canvas]);
-  let source, nativeW = 0, nativeH = 0, vector = false, srcDpi = null;
+  let source, bitmap = null, nativeW = 0, nativeH = 0, vector = false, srcDpi = null;
   if (canvas) { source = canvas; nativeW = canvas.width; nativeH = canvas.height; }
   else if (svg) {
     vector = true; const size = svgSizeMm(svg);
@@ -136,9 +136,13 @@ export async function renderClipPng({ dataUrl, blob, svg, canvas, widthMm, heigh
     if (!blob) throw new Error('복사할 그림이 없습니다.');
     if (/svg/.test(blob.type)) return renderClipPng({ svg: await blob.text(), widthMm, heightMm });
     srcDpi = readPngDpi(await blobToBytes(blob));
-    const url = URL.createObjectURL(blob);
-    try { source = await loadImage(url); } finally { setTimeout(() => URL.revokeObjectURL(url), 0); }
-    nativeW = source.naturalWidth; nativeH = source.naturalHeight;
+    // 12-04: 큰 사진은 createImageBitmap으로 화면을 막지 않고 푼다(웹킷은 <img>를 그릴 때 풀어 0.15초 넘게 멈췄다). 못 쓰면 예전처럼.
+    if (typeof createImageBitmap === 'function') { try { bitmap = source = await createImageBitmap(blob); nativeW = source.width; nativeH = source.height; } catch { bitmap = source = null; } }
+    if (!source) {
+      const url = URL.createObjectURL(blob);
+      try { source = await loadImage(url); } finally { setTimeout(() => URL.revokeObjectURL(url), 0); }
+      nativeW = source.naturalWidth; nativeH = source.naturalHeight;
+    }
   }
   if (!(widthMm > 0) && !vector && dpi > 0 && nativeW > 0) { widthMm = nativeW / dpi * 25.4; heightMm = nativeH / dpi * 25.4; }
   if (!(widthMm > 0) && srcDpi?.x > 0) { widthMm = nativeW / srcDpi.x * 25.4; heightMm = nativeH / srcDpi.y * 25.4; }
@@ -148,10 +152,15 @@ export async function renderClipPng({ dataUrl, blob, svg, canvas, widthMm, heigh
   const g = out.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, size.width, size.height);
   g.imageSmoothingQuality = 'high'; g.drawImage(source, 0, 0, size.width, size.height);
   // 12-01: PNG를 뽑은 뒤 캔버스 화소 버퍼를 바로 놓는다(크기 0). 받은 canvas(source)는 부른 쪽 것이라 건드리지 않는다.
+  try { bitmap?.close?.(); } catch { }
   let bytes; try { bytes = writePngDpi(await blobToBytes(await toBlob(out)), size.dpi); } finally { out.width = 0; out.height = 0; }
   return { bytes, width: size.width, height: size.height, dpi: size.dpi, widthMm: size.widthMm, heightMm: size.heightMm };
 }
-const bytesToDataUrl = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return `data:image/png;base64,${btoa(s)}`; };
+// 12-04(사용자 「라이브러리 복사가 버벅인다」): 큰 사진(수십 MB)을 글자로 한 번에 바꾸면(btoa) 화면이 0.2~0.6초 멈췄다 —
+// FileReader는 화면을 막지 않고 바꾼다(재 보니 4000×2800에서 442ms → 29ms). 없으면 예전처럼 한다.
+const bytesToDataUrlSync = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return `data:image/png;base64,${btoa(s)}`; };
+const bytesToDataUrl = bytes => typeof FileReader !== 'function' || typeof Blob !== 'function' ? Promise.resolve(bytesToDataUrlSync(bytes))
+  : new Promise(res => { const fr = new FileReader(); fr.onload = () => res(typeof fr.result === 'string' && fr.result.startsWith('data:image/png') ? fr.result : bytesToDataUrlSync(bytes)); fr.onerror = () => res(bytesToDataUrlSync(bytes)); fr.readAsDataURL(new Blob([bytes], { type: 'image/png' })); });
 
 // ── 맥·윈도우 클립보드 쓰기 ── 설치판은 IPC(물리 크기 그대로 + 5E 형식), 웹은 navigator.clipboard(+웹 전용 형식).
 // dataPromise: 5E 형식 글(없으면 null). 큰 그림이 든 객체는 이 글이 수십 MB라, ⌘C 처리기 안에서 바로 만들지 않고
@@ -199,7 +208,7 @@ export function copyToClipboard(opts = {}) {
     try {
       if (addToClip) {
         const r = await pngPromise;
-        item = await clipAdd({ src: bytesToDataUrl(r.bytes), w: r.width, h: r.height, name: name || label || from || '그림', kind: clipKindFor(objects, kind || 'img'), source: from, objects, moving, ref, mm: { w: r.widthMm, h: r.heightMm }, canvasMm: !!canvasSize, onOS: !!osResult,
+        item = await clipAdd({ src: await bytesToDataUrl(r.bytes), w: r.width, h: r.height, name: name || label || from || '그림', kind: clipKindFor(objects, kind || 'img'), source: from, objects, moving, ref, mm: { w: r.widthMm, h: r.heightMm }, canvasMm: !!canvasSize, onOS: !!osResult,
           origin: await Promise.resolve(opts.origin).catch(() => null) });
       }
     } catch (e) { error ||= e; }

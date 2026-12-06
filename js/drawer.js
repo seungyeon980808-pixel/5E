@@ -80,6 +80,18 @@ export const clipThumbSrc = it => (it && typeof it.thumb === 'string' && it.thum
 // 작은 그림을 만든다(브라우저). 만들 수 없으면(그림을 못 읽음) null — 그때는 원본을 그대로 보인다.
 export async function makeThumb(src, edge = THUMB_EDGE) {
   if (typeof document === 'undefined' || typeof Image !== 'function') return null;
+  // 12-04(사용자 「라이브러리 복사가 버벅인다」): 큰 사진은 <img>로 읽으면 화면 쪽에서 풀어 0.1~0.35초 멈췄다 —
+  // createImageBitmap은 화면을 막지 않고 푼다. 못 쓰면(옛 브라우저·읽지 못함) 아래 예전 길로.
+  if (typeof createImageBitmap === 'function' && typeof src === 'string' && src.startsWith('data:image/') && !src.startsWith('data:image/svg')) {
+    let bmp = null, c = null;
+    try {
+      bmp = await createImageBitmap(await (await fetch(src)).blob());
+      const size = thumbSize(bmp.width, bmp.height, edge);
+      if (!size) return '';
+      c = document.createElement('canvas'); c.width = size.w; c.height = size.h; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(bmp, 0, 0, size.w, size.h);
+      return c.toDataURL('image/png');
+    } catch { /* 아래 예전 길 */ } finally { try { bmp?.close?.(); } catch { } if (c) { c.width = 0; c.height = 0; } }
+  }
   const img = new Image(); img.decoding = 'async';
   try { await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('그림을 읽지 못했습니다.')); img.src = src; }); } catch { return null; }
   const size = thumbSize(img.naturalWidth, img.naturalHeight, edge);

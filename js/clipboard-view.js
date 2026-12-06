@@ -581,7 +581,7 @@ export function makeOSFollower(readImage) {
   let busy = false;
   return async ({ force = false } = {}) => {
     if (busy || (!force && !clipFollowOn())) return; busy = true;
-    try { const r = await readImage(); if (!r?.dataUrl || !r.sig) return; const seen = store.get(SIG_KEY, ''); if (r.sig === seen) return; store.set(SIG_KEY, r.sig);
+    try { const seen = store.get(SIG_KEY, ''); const r = await readImage(seen ? { knownSig: seen } : {}); if (r?.same || !r?.dataUrl || !r.sig) return; if (r.sig === seen) return; store.set(SIG_KEY, r.sig);
       if (r.own) return; await clipAdd({ src: r.dataUrl, name: '밖에서 · 캡처', w: r.width || 0, h: r.height || 0, source: '밖에서', onOS: true }); }
     catch { } finally { busy = false; }
   };
