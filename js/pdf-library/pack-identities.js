@@ -1,5 +1,11 @@
 import { createDocumentRecord } from "./contract.js?v=1.7.0-four-session-integration";
 
+// 12-05 사용자 결정(저작권): 교과서 PDF는 기본 제공 자료실에서 뺀다. 공개 묶음 목록에 남아 있어도 앱에는 보이지 않게 한다.
+export const WITHHELD_PACK_PATH = /(^|\/)교과서\//u;
+export function isWithheldPackDocument(document) {
+  return WITHHELD_PACK_PATH.test(String(document?.source?.locator || ""));
+}
+
 function namespaced(packId, id) {
   return `${packId}::${id}`;
 }

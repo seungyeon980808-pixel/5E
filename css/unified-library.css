@@ -1658,3 +1658,7 @@
   .unified-library-overlay .unilib[data-active-tab="image"] .unilib-result-list,
   .unified-library-overlay .unilib[data-active-tab="pdf"][data-pdf-display="page"] .unilib-result-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* 12-05 사용자 제보: 왼쪽 「로컬 폴더 · ＋ 폴더 연결」 메뉴가 좁은 칸 폭(100%)을 따라 글자가 한 낱말씩 꺾였다 — 메뉴는 글 길이만큼 넓게. */
+.unified-library-overlay .unilib-local-add .unilib-location-add-menu { left: 0; width: max-content; min-width: 13rem; max-width: 20rem; }
+.unified-library-overlay .unilib-local-add .unilib-location-add-menu :is(.unilib-button, .unilib-drive-settings-open) { white-space: nowrap; }

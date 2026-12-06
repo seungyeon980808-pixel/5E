@@ -1,5 +1,5 @@
 import { PackValidationError, sha256Hex } from "./pack-store.js?v=1.7.0-four-session-integration";
-import { materializePackDocument, materializePackSearchEntry } from "./pack-identities.js?v=1.7.0-four-session-integration";
+import { isWithheldPackDocument, materializePackDocument, materializePackSearchEntry } from "./pack-identities.js?v=1.7.0-four-session-integration";
 import { SEARCH_INDEX_PARTS_PATH, searchIndexPartPaths } from "./search-index-parts.js?v=1.7.0-four-session-integration";
 
 const MAX_MANIFEST_BYTES = 1024 * 1024;
@@ -191,7 +191,7 @@ export async function loadRemotePack({ baseUrl, fetcher = globalThis.fetch, asse
         const searchIndex = parsedIndex(bytes, searchPath);
         const entries = [searchIndex, ...partIndexes].flatMap((index) => index.entries);
         if (partsFailed && pendingSearch === pending) pendingSearch = null;
-        return Object.freeze({ ...searchIndex, entries: Object.freeze(entries.map((entry) => materializePackSearchEntry(pack.id, entry))) });
+        return Object.freeze({ ...searchIndex, entries: Object.freeze(entries.filter((entry) => !withheldIds.has(entry.documentId)).map((entry) => materializePackSearchEntry(pack.id, entry))) });
       }).catch((error) => { pendingSearch = null; throw error; });
     }
     return pendingSearch;
@@ -205,6 +205,9 @@ export async function loadRemotePack({ baseUrl, fetcher = globalThis.fetch, asse
     return materializePackDocument(pack.id, catalog, document, sourceSha256);
   }));
   if (documents.reduce((sum, document) => sum + document.pageCount, 0) !== pack.pageCount) throw new PackValidationError(catalogPath, "page count mismatch");
+  // 12-05 사용자 결정(저작권): 교과서 PDF는 기본 제공에서 뺀다 — 묶음 검증은 그대로 하고, 앱에 보이는 목록·검색에서만 걷어 낸다.
+  const withheldIds = new Set(catalog.documents.filter(isWithheldPackDocument).map((document) => document.id));
+  const shownDocuments = Object.freeze(documents.filter((_, index) => !withheldIds.has(catalog.documents[index].id)));
   if (catalogFirst && onSnapshot) {
     void remoteCatalogSnapshot(root.href, pack, checksums, catalog).then(onSnapshot).catch(() => {});
   }
@@ -244,10 +247,10 @@ export async function loadRemotePack({ baseUrl, fetcher = globalThis.fetch, asse
     title: pack.title,
     academicYears: Object.freeze([...(pack.academicYears || [])]),
     subjects: Object.freeze([...(pack.subjects || [])]),
-    documentCount: pack.documentCount,
-    pageCount: pack.pageCount,
+    documentCount: shownDocuments.length,
+    pageCount: shownDocuments.reduce((sum, document) => sum + document.pageCount, 0),
     bytes: Number(pack.bytes) || null,
-    documents,
+    documents: shownDocuments,
     searchIndex: catalogFirst ? Object.freeze({ schemaVersion: "pdf-search-index-v1", entries: Object.freeze([]) }) : await loadSearchIndex(),
     ...(catalogFirst ? { loadSearchIndex, catalogChecksum: checksums.files[catalogPath], searchChecksum: checksums.files[searchPath] } : {}),
     async downloadDocument(document) {

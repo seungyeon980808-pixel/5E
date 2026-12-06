@@ -5,6 +5,16 @@ const MAX_IMPORT_FILES = 512;
 const MAX_IMPORT_FILE_BYTES = 256 * 1024 * 1024;
 const MAX_IMPORT_TOTAL_BYTES = 768 * 1024 * 1024;
 
+// 12-05 사용자 제보: 「Invalid PDF pack pack.json: HTTP 404」처럼 영어 오류만 보였다 — 무엇이 문제이고 어떻게 하면 되는지 한국어로.
+// 이 칸은 5E 자료 묶음(pack.json·catalog.json·검색 색인)이 들어 있는 공개 폴더만 연결한다. PDF만 든 폴더는 「내 컴퓨터 폴더 연결」로.
+export function driveConnectMessage(error) {
+  const message = error instanceof Error ? error.message : String(error || "");
+  if (/pack\.json/i.test(message) && /404/.test(message)) return "이 폴더에는 5E 자료 묶음(pack.json)이 없어 연결할 수 없습니다. PDF만 들어 있는 폴더는 「내 컴퓨터 폴더 연결」로 연결하세요 — 구글 드라이브 폴더도 컴퓨터에 동기화해 두면 그 폴더를 고르면 됩니다.";
+  if (/403|401/.test(message)) return "이 폴더를 읽을 수 없습니다. 폴더 공유가 「링크가 있는 모든 사용자」로 되어 있는지 확인하세요.";
+  if (/Failed to fetch|NetworkError|network/i.test(message)) return "인터넷 연결을 확인한 뒤 다시 눌러 주세요.";
+  return message;
+}
+
 function frozenSnapshot(status, packs, error = null) {
   return Object.freeze({ status, packs: Object.freeze([...packs]), error });
 }
@@ -206,7 +216,7 @@ export function mountPackManagement({
       driveUrl.value = driveConnection.folder.folderUrl;
       renderDrive();
     } catch (error) {
-      renderDrive(error instanceof Error ? error.message : String(error), true);
+      renderDrive(driveConnectMessage(error), true);
     } finally {
       driveConnect.disabled = false;
     }

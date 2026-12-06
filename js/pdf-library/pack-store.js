@@ -1,7 +1,7 @@
 import { createIndexedDbPackAdapter, createMemoryPackAdapter } from "./pack-adapters.js?v=1.7.0-four-session-integration";
 import { createDocumentRecord } from "./contract.js?v=1.7.0-four-session-integration";
 import { PackNotInstalledError, PackValidationError } from "./pack-errors.js?v=1.7.0-four-session-integration";
-import { materializePackDocument, materializePackSearchEntry } from "./pack-identities.js?v=1.7.0-four-session-integration";
+import { isWithheldPackDocument, materializePackDocument, materializePackSearchEntry } from "./pack-identities.js?v=1.7.0-four-session-integration";
 import { SEARCH_INDEX_PARTS_PATH, searchIndexPartPaths } from "./search-index-parts.js?v=1.7.0-four-session-integration";
 
 export { createIndexedDbPackAdapter, createMemoryPackAdapter, PackNotInstalledError, PackValidationError };
@@ -259,11 +259,13 @@ export function createPackStore({ adapter, limits = {} }) {
           ? searchIndexPartPaths(parseJsonAsset(await adapter.readAsset(record.id, SEARCH_INDEX_PARTS_PATH), SEARCH_INDEX_PARTS_PATH))
           : [];
         const parts = await Promise.all(partPaths.map(async (partPath) => parseJsonAsset(await adapter.readAsset(record.id, partPath), partPath)));
+        const withheld = new Set();
         for (const document of catalog.documents) {
+          if (isWithheldPackDocument(document)) { withheld.add(document.id); continue; }// 12-05: 교과서는 기본 제공에서 뺌
           const prefix = `${record.id}/`; const relative = document.source?.locator?.startsWith(prefix) ? document.source.locator.slice(prefix.length) : "";
           documents.push(materializePackDocument(record.id, catalog, document, record.fileChecksums?.[relative] ?? record.checksumFingerprint));
         }
-        for (const index of [searchIndex, ...parts]) entries.push(...index.entries.map((entry) => materializePackSearchEntry(record.id, entry)));
+        for (const index of [searchIndex, ...parts]) entries.push(...index.entries.filter((entry) => !withheld.has(entry.documentId)).map((entry) => materializePackSearchEntry(record.id, entry)));
       }
       return Object.freeze({
         documents: Object.freeze(documents),
