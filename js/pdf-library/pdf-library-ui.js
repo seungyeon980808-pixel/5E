@@ -1445,6 +1445,14 @@ export function createPdfLibraryUi({ state, host, loadRuntime, searchDocuments, 
     },
     recognizeScans,
     syncDesktopConnections,
+    // 12-07(1.7.3): 라이브러리를 열 때 내 자료(설치판 연결 폴더) PDF를 뒤에서 미리 연다 — 첫 검색의 첫 카드가
+    // 파일 열기·엔진 띄우기(약 2초)를 기다리지 않게. 다른 그리기보다 늦은 순서(우선순위 -1)로, 몇 개만.
+    async prewarmDesktopDocuments(limit = 2) {
+      const ids = desktopRecords.map((record) => record.documentId).filter((id) => documentOpeners.has(id) && docs.some((value) => value.id === id)).slice(0, limit);
+      for (const id of ids) {
+        try { await withRuntimeLock(() => ensureDocumentOpen(id), { priority: -1 }); } catch { /* 미리 열기는 실패해도 그만 — 검색할 때 다시 연다 */ }
+      }
+    },
     cropForResult(result) {
       return storedCropForResult(cropOverrides, result);
     },

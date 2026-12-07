@@ -1662,3 +1662,35 @@
 /* 12-05 사용자 제보: 왼쪽 「로컬 폴더 · ＋ 폴더 연결」 메뉴가 좁은 칸 폭(100%)을 따라 글자가 한 낱말씩 꺾였다 — 메뉴는 글 길이만큼 넓게. */
 .unified-library-overlay .unilib-local-add .unilib-location-add-menu { left: 0; width: max-content; min-width: 13rem; max-width: 20rem; }
 .unified-library-overlay .unilib-local-add .unilib-location-add-menu :is(.unilib-button, .unilib-drive-settings-open) { white-space: nowrap; }
+
+/* 12-07(1.7.3) 배지 검색 — 시안 2026-12-07_PDF느림/배지시안/theme.html(승인).
+   검색칸 = AI 작업대 대화 입력칸과 같은 바탕(--bg-input)·흐린 1px 선(--border) 하나, 누르면 「고른 것」 선(--ds-selected-ring:
+   네이비 푸른 선, 그라파이트 흰 선). 배지는 22px 알약, 은은한 테두리, 왼쪽 점이 그 낱말의 형광 색.
+   배지 아무 곳이나 누르면 빠지고, 마우스를 올리면 점 자리에 ×(폭 그대로). 오른쪽 끝 ×는 없앴다.
+   (그래픽 셸 규칙이 #아이디 묶음이라 우선순위가 높아 같은 묶음 + !important로 덮는다) */
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay .unilib .unilib-mid-head .unilib-search { display: flex; align-items: center; gap: 0; height: 36px; min-height: 36px; padding: 0 10px 0 calc(var(--unilib-space-7) + var(--unilib-space-4)); border: 1px solid var(--border) !important; border-radius: 8px; background: var(--bg-input) !important; box-shadow: none !important; outline: none !important; cursor: text; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay .unilib .unilib-mid-head .unilib-search:focus-within { border-color: var(--ds-selected-ring) !important; box-shadow: none !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay input[data-unilib-query-draft],
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay input[data-unilib-query-draft]:is(:focus, :focus-visible) { flex: 1 0 64px; min-width: 64px; width: auto; height: 100%; padding: 0 !important; border: 0 !important; border-radius: 0; background: transparent !important; box-shadow: none !important; outline: none !important; }
+.unified-library-overlay .unilib-chips { display: flex; align-items: center; gap: 8px; min-width: 0; margin-right: 12px; padding-right: 2px; overflow-x: auto; scrollbar-width: none; flex: 0 1 auto; }
+.unified-library-overlay .unilib-chips:empty { display: none; }
+.unified-library-overlay .unilib-chips::-webkit-scrollbar { display: none; }
+.unified-library-overlay .unilib-chips.is-over { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent); }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay .unilib-chip { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 22px; min-height: 22px; margin: 0; padding: 0 12px 0 10px; border: 1px solid color-mix(in srgb, var(--ds-ink) 14%, transparent) !important; border-radius: 999px; background: color-mix(in srgb, var(--ds-ink) 4%, transparent) !important; box-shadow: none !important; outline: none !important; color: var(--ds-ink) !important; font: inherit; font-size: 12.5px; font-weight: 400; line-height: 1; white-space: nowrap; flex: none; cursor: pointer; transition: border-color .12s; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay .unilib-chip:hover { border-color: color-mix(in srgb, var(--ds-ink) 32%, transparent) !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay .unilib-chip:focus-visible { border-color: var(--ds-selected-ring) !important; }
+.unified-library-overlay .unilib-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--unilib-chip-color, var(--unilib-muted)); flex: none; transition: opacity .12s; }
+.unified-library-overlay .unilib-chip-x { position: absolute; left: 6px; top: 50%; width: 15px; height: 15px; margin-top: -7.5px; display: grid; place-items: center; color: var(--ds-ink); font-size: 13px; line-height: 1; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.unified-library-overlay .unilib-chip:is(:hover, :focus-visible)::before { opacity: 0; }
+.unified-library-overlay .unilib-chip:is(:hover, :focus-visible) .unilib-chip-x { opacity: 1; }
+.unified-library-overlay .unilib-enter-hint { flex: none; margin-left: 8px; padding: 1px 6px; border: 1px solid var(--ds-line, var(--unilib-border)); border-radius: 4px; color: var(--ds-ink-3, var(--unilib-muted)); font: 11px/16px var(--ds-font, inherit); white-space: nowrap; }
+.unified-library-overlay .unilib-enter-hint[hidden] { display: none; }
+
+/* 12-07(1.7.3) 라이브러리 단추·「고른 것」을 AI 작업대 규칙으로(12-06 시안 51 토큰, 위 시안).
+   고른 것 = --ds-selected-fill 칠 + --ds-selected-ring 1px 안쪽 선(네이비 푸른 · 그라파이트 흰). 예전 --ds-soft-* 바깥선을 덮는다.
+   보통 단추 = 작업대 불러오기 단추(1px --border, --bg-input, 모서리 7px). 가선택([data-space-next]) 표시는 그대로 둔다. */
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay :is(.unilib-rail-button[aria-pressed="true"], .unilib-rail-button.is-on, .unilib-sort button[aria-pressed="true"], .unilib-result-card[aria-selected="true"]) { outline: none !important; border-color: transparent !important; box-shadow: inset 0 0 0 1px var(--ds-selected-ring) !important; background: var(--ds-selected-fill) !important; color: var(--ds-ink) !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay :is(button, [role="button"]):focus-visible { outline: 1px solid var(--ds-selected-ring) !important; outline-offset: 1px !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay .unilib-button:not(.unilib-primary):not([data-space-next]) { border: 1px solid var(--border) !important; background: var(--bg-input) !important; border-radius: 7px !important; font-weight: 600 !important; outline: none !important; box-shadow: none !important; color: var(--ds-ink) !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-button:not(.unilib-primary):not([data-space-next]) { background: #3b3d41 !important; border-color: #57595e !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-palette="classic"] .unified-library-overlay .unilib-primary { outline: none !important; border: 1px solid var(--ui-primary-border) !important; background: var(--ui-primary-bg) !important; color: var(--ui-primary-ink) !important; border-radius: 8px !important; }

@@ -14,7 +14,7 @@ import { createContinuousCropPages } from "./library/continuous-crop-pages.js?v=
 import { registerEscapeLayer } from "./escape-layers.js?v=1.7.0-four-session-integration";
 import { DESKTOP_RELEASE_URL } from "./ai-install-guide.js?v=1.7.0-four-session-integration";
 import { safeExternalSourceUrl } from "./library-import-policy.js?v=1.7.0-four-session-integration";
-import { queryHighlightTerms } from "./pdf-library/search.js?v=1.7.0-four-session-integration";
+import { queryHighlightTerms, highlightColorAt } from "./pdf-library/search.js?v=1.7.0-four-session-integration";
 import { markSpaceAction, loadSpaceActionStyle } from "./library/space-action.js?v=1.7.0-four-session-integration";
 import { compareExamResults } from "./library/provider.js?v=1.7.0-four-session-integration";
 import { croppedPastImage } from "../assets/exampool/sheet/past-crop.js?v=1.7.0-four-session-integration";
@@ -485,9 +485,17 @@ export function answerHighlights(result, keys) {
   return marks;
 }
 
+// 12-07(1.7.3): 낱말 형광 자리. 쪽·문항 결과는 matchContext에, 내 자료 PDF(파일 결과·쪽 카드)는 matches[쪽]에 들어 있다 —
+// 예전에는 matchContext만 봐서 내 자료 PDF에는 형광이 하나도 안 그려졌다.
+export function resultTermHighlights(result) {
+  if (result?.matchContext?.highlights?.length) return result.matchContext.highlights;
+  if (result?.kind !== "pdf" || !Array.isArray(result.matches)) return [];
+  const pageNumber = result.provenance?.pageNumber ?? result.firstMatchingPage;
+  return (result.matches.find((match) => match.pageNumber === pageNumber) ?? (result.matches.length === 1 ? result.matches[0] : null))?.highlights ?? [];
+}
 function paintHighlightLayer(host, image, result, crop) {
   host.querySelector(".unilib-highlight-layer")?.remove();
-  const highlights = [...highlightRectsInCrop(result?.matchContext?.highlights, crop), ...highlightRectsInCrop(result?.answerHighlights, crop)];
+  const highlights = [...highlightRectsInCrop(resultTermHighlights(result), crop), ...highlightRectsInCrop(result?.answerHighlights, crop)];
   if (!highlights.length) return;
   const layer = document.createElement("span");
   layer.className = "unilib-highlight-layer";
@@ -937,7 +945,7 @@ function buildShell() {
         </aside>
         <section class="unilib-pane unilib-results" aria-label="라이브러리 검색 결과">
           <div class="unilib-mid-head"><div class="unilib-search-row library-search-row">
-              <label class="unilib-search library-search">${ICONS.search}<input data-unilib-query type="search" autocomplete="off" spellcheck="false" aria-label="라이브러리 통합 검색" placeholder="문항 코드, PDF 본문, 이미지 파일명 검색"><button type="button" data-unilib-clear aria-label="검색어 지우기">×</button></label>
+              <label class="unilib-search library-search">${ICONS.search}<span class="unilib-chips" data-unilib-chips role="list" aria-label="검색 낱말"></span><input data-unilib-query-draft type="search" autocomplete="off" spellcheck="false" aria-label="라이브러리 통합 검색 — 낱말을 치고 Enter" placeholder="낱말을 치고 Enter" title="문항 코드, PDF 본문, 이미지 파일명 · Enter로 검색, 배지가 여러 개면 모두 들어간 것만"><input data-unilib-query type="hidden"><kbd class="unilib-enter-hint" data-unilib-enter-hint hidden aria-hidden="true">Enter ↵</kbd></label>
               <strong class="unilib-result-count library-result-count" data-unilib-count>0개</strong>
               <details class="unilib-help library-help" data-unilib-help><summary aria-label="검색 도움말">?</summary><p>여러 단어는 같은 페이지에 모두 있는 자료를 찾습니다. 결과 종류는 하나씩 선택하며, 전체는 문항·이미지·PDF를 모두 포함합니다.</p></details>
         </div>
@@ -1136,7 +1144,11 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   });
   const list = overlay.querySelector("[data-unilib-results]");
   const libraryLoading = createLibraryLoading({ header: overlay.querySelector('.unilib-mid-head'), grid: overlay.querySelector('.unilib-result-scroll') });
+  // 12-07(1.7.3 배지 검색, 시안 2026-12-07_PDF느림/배지시안): 보이는 칸(draft)에 치고 Enter → 배지. 검색은 그때만.
+  // 숨은 query 칸에는 배지를 이은 검색어만 담는다 — 검색·형광·글자 강조는 예전처럼 query.value를 읽는다.
   const query = overlay.querySelector("[data-unilib-query]");
+  const draft = overlay.querySelector("[data-unilib-query-draft]");
+  const chipHost = overlay.querySelector("[data-unilib-chips]");
   const stage = overlay.querySelector("[data-unilib-stage]");
   const partOptionsHost = overlay.querySelector("[data-unilib-part-options]");
   const driveSettings = overlay.querySelector("[data-unilib-drive-settings]");
@@ -2857,6 +2869,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       frame.dataset.pageState = "ready";
       frame.replaceChildren(image);
       pageLoading.complete(frame, image);
+      // 12-07: 연속 보기 쪽에도 낱말 형광(배지 색) — 예전에는 한 장 미리보기에만 칠했다.
+      paintHighlightLayer(frame, image, pdfFilePageResult(result, pageNumber), [0, 0, 1, 1]);
     } catch (error) {
       if (continuousView !== session || !frame.isConnected) return;
       continuousPageCache.delete(cacheKey);
@@ -3129,7 +3143,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     const legend = overlay.querySelector("[data-unilib-highlight-legend]");
     const legendTerms = result?.matchContext?.terms ?? [];
     const misses = new Set(result?.matchContext?.misses ?? []);
-    legend.hidden = legendTerms.length === 0;
+    legend.hidden = true; // 12-07: 배지 점이 범례를 대신한다(배지 검색)
     legend.querySelector("ul").replaceChildren(...legendTerms.map((term) => {
       const item = document.createElement("li");
       const swatch = document.createElement("span");
@@ -3354,13 +3368,14 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         pendingIndexCount = (snapshot?.documents || []).filter((record) => ["reading", "unindexed", "indexing"].includes(record.indexState?.state)).length;
         onDesktopSnapshot?.(snapshot);
         followBackgroundIndexing(snapshot, isCurrentOpen);
+        void pdfUi?.prewarmDesktopDocuments?.(); // 12-07: 내 자료 PDF를 뒤에서 미리 열어 첫 카드 그림을 빨리
         if (desktopWarnings.length) setStatus(`${desktopWarnings.length}개 파일을 안전 제한으로 건너뛰었습니다.`, true);
       }
       if (!await renderSources(isCurrentOpen)) return;
       if (!isCurrentOpen()) return;
       setFolderLoading("ready");
       await runSearch({ preservePreview: true, retainedViewport });
-      if (isCurrentOpen()) { restoringResultViewport = null; query.focus({ preventScroll: true }); }
+      if (isCurrentOpen()) { restoringResultViewport = null; draft.focus({ preventScroll: true }); }
     } catch (error) {
       if (!isCurrentOpen()) return;
       const message = error instanceof Error ? error.message : String(error);
@@ -3579,17 +3594,76 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   // A deferred search must not invalidate an accepted-crop handoff when its
   // selected source is unchanged. runSearch still invalidates a new selection.
   const searchScheduler = createSearchScheduler(() => runSearch({ preservePreview: true }));
-  query.addEventListener("compositionstart", searchScheduler.compositionStart);
-  query.addEventListener("compositionend", searchScheduler.compositionEnd);
-  query.addEventListener("input", (event) => { cancelSpacePress(); leaveBookmarks(); searchScheduler.input(event); });
-  query.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    void Promise.resolve(searchScheduler.enter()).then(() => {
-      if (!overlay.hidden && results.length) focusResultCard(results[0].id);
+  // 배지: 낱말 하나 = 배지 하나. 색은 검색 형광과 같은 순서(하늘부터)로, 배지 점이 곧 범례다.
+  const chipWords = () => query.value.trim() ? [...new Set(query.value.trim().split(/\s+/u))] : [];
+  // 12-07: 배지는 바뀐 것만 넣고 뺀다(통째로 다시 그리면 누를 때 깜박였다). 배지 아무 곳이나 누르면 빠지고,
+  // 마우스를 올리면 색 점 자리에 ×가 떠서 「누르면 빠진다」를 보여 준다(폭이 그대로라 옆 배지가 흔들리지 않음).
+  const chipNodes = new Map();
+  const DRAFT_PLACEHOLDER = draft.placeholder;
+  function renderChips() {
+    const words = chipWords();
+    const terms = queryHighlightTerms(query.value);
+    for (const [word, node] of chipNodes) if (!words.includes(word)) { node.remove(); chipNodes.delete(word); }
+    words.forEach((word, index) => {
+      let chip = chipNodes.get(word);
+      if (!chip) {
+        // <button>이면 바깥 <label>이 칸 빈 곳 클릭을 첫 배지로 넘겨 배지가 빠졌다 → 일반 요소 + 키보드(Enter·Space)로.
+        chip = document.createElement("span"); chip.className = "unilib-chip"; chip.setAttribute("role", "button"); chip.tabIndex = 0;
+        chip.dataset.unilibChip = word; chip.title = "눌러서 빼기"; chip.setAttribute("aria-label", `${word} 빼기`);
+        const label = document.createElement("span"); label.textContent = word;
+        const mark = document.createElement("span"); mark.className = "unilib-chip-x"; mark.setAttribute("aria-hidden", "true"); mark.textContent = "×";
+        chip.append(mark, label);
+        chipNodes.set(word, chip);
+      }
+      const first = queryHighlightTerms(word)[0];
+      chip.style.setProperty("--unilib-chip-color", terms.find((term) => term.term === first?.term)?.color ?? highlightColorAt(index));
+      if (chipHost.children[index] !== chip) chipHost.insertBefore(chip, chipHost.children[index] || null);
     });
+    draft.placeholder = words.length ? "" : DRAFT_PLACEHOLDER;
+    chipHost.classList.toggle("is-over", chipHost.scrollWidth > chipHost.clientWidth + 6);
+  }
+  const searchNow = () => { renderChips(); return searchScheduler.enter(); };
+  function commitDraft() {
+    const words = draft.value.trim().split(/\s+/u).filter(Boolean);
+    if (!words.length) return false;
+    const next = chipWords(); for (const word of words) if (!next.includes(word)) next.push(word);
+    query.value = next.join(" "); draft.value = ""; enterHint.hidden = true;
+    leaveBookmarks();
+    void searchNow();
+    return true;
+  }
+  let enterAfterComposition = false;
+  draft.addEventListener("compositionend", () => { if (enterAfterComposition) { enterAfterComposition = false; setTimeout(commitDraft, 0); } });
+  // 12-07: 칠 때는 검색하지 않으니, 치는 동안 칸 안 오른쪽에 「Enter ↵」만 작게(설명 줄을 결과 위에 띄우면 로딩 막대·카드 제목과 겹쳤다).
+  const enterHint = overlay.querySelector("[data-unilib-enter-hint]");
+  draft.addEventListener("input", () => { cancelSpacePress(); enterHint.hidden = !draft.value.trim(); });
+  draft.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      // 한글 조합 중 Enter는 조합이 끝난 뒤 배지로(반쪽 글자 배지를 만들지 않음).
+      if (event.isComposing || event.keyCode === 229) { enterAfterComposition = true; return; }
+      if (commitDraft()) return;
+      // 칠 낱말이 없으면 예전처럼 검색하고 첫 결과로.
+      void Promise.resolve(searchNow()).then(() => { if (!overlay.hidden && results.length) focusResultCard(results[0].id); });
+      return;
+    }
+    if (event.key === "Backspace" && !draft.value && !event.isComposing) {
+      const words = chipWords(); if (!words.length) return;
+      event.preventDefault();
+      words.pop(); query.value = words.join(" ");
+      void searchNow();
+    }
   });
-  overlay.querySelector("[data-unilib-clear]").addEventListener("click", () => { query.value = ""; searchScheduler.enter(); query.focus(); });
+  const removeChip = (chip) => { query.value = chipWords().filter((word) => word !== chip.dataset.unilibChip).join(" "); void searchNow(); draft.focus(); };
+  chipHost.addEventListener("click", (event) => {
+    const chip = event.target.closest("[data-unilib-chip]"); if (!chip) return;
+    event.preventDefault(); removeChip(chip);
+  });
+  chipHost.addEventListener("keydown", (event) => {
+    const chip = event.target.closest("[data-unilib-chip]"); if (!chip || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault(); event.stopPropagation(); removeChip(chip);
+  });
+  renderChips();
   const updateTypeControls = () => {
     const all = activeTypes.length === LIBRARY_TYPES.length;
     overlay.querySelectorAll("[data-unilib-type]").forEach((item) => item.setAttribute("aria-pressed", String(item.dataset.unilibType === "all" ? all : !all && activeTypes.includes(item.dataset.unilibType))));

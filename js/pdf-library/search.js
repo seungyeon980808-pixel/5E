@@ -18,7 +18,9 @@ function searchableText(entry) {
 }
 const wordRunsCache = new WeakMap();
 
-const BASE_HIGHLIGHT_COLORS = Object.freeze(["#ffcf4a", "#5fd3ff", "#ff7ab8", "#83e377", "#b59cff", "#ff9866", "#63e6be", "#f783ff"]);
+// 12-07(1.7.3 배지 검색): 노랑은 뺀다 — 정답 선지 형광과 교과서에 원래 인쇄된 노란 형광과 헷갈린다. 하늘부터.
+export const BASE_HIGHLIGHT_COLORS = Object.freeze(["#5fd3ff", "#ff7ab8", "#83e377", "#b59cff", "#ff9866", "#63e6be", "#f783ff"]);
+export const highlightColorAt = (index) => BASE_HIGHLIGHT_COLORS[index] ?? `hsl(${Math.round((index * 137.508) % 360)}deg ${68 + index % 3 * 4}% ${48 + index % 4 * 3}%)`;
 
 function stableTermId(term) {
   let hash = 2166136261;
@@ -32,8 +34,8 @@ export function queryHighlightTerms(query) {
     const term = raw.replace(/\s+/gu, "");
     if (term && !labels.has(term)) labels.set(term, raw);
   }
-  const ordered = [...labels.keys()].sort((left, right) => left.localeCompare(right, "ko"));
-  const colors = new Map(ordered.map((term, index) => [term, BASE_HIGHLIGHT_COLORS[index] ?? `hsl(${Math.round((index * 137.508) % 360)}deg ${68 + index % 3 * 4}% ${48 + index % 4 * 3}%)`]));
+  // 12-07: 색은 친 순서대로(배지 순서와 같게) — 예전에는 가나다순이라 배지 점과 형광 색이 어긋났다.
+  const colors = new Map([...labels.keys()].map((term, index) => [term, highlightColorAt(index)]));
   return Object.freeze([...labels].map(([term, label]) => Object.freeze({ termId: stableTermId(term), term, label, color: colors.get(term) })));
 }
 
