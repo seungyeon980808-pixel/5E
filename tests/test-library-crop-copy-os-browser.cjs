@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const flow = require('./helpers/teacher-flow.cjs');
 const { withServer } = require('./helpers/rhwp-exam.cjs');
+const { setLibraryQuery } = require('./helpers/library-query.cjs');
 
 function install() {
   window.__clipWrites = 0;
@@ -28,7 +29,7 @@ const clipItems = page => page.evaluate(async () => {
       const ui = page.locator('.unified-library-overlay').last();
       await page.waitForFunction(() => document.querySelector('.unified-library-overlay')?.dataset.searchReadiness === 'ready', null, { timeout: 30000 });
       await ui.locator('[data-unilib-type="pdf"]').click();
-      await ui.locator('[data-unilib-query]').fill('circuit');
+      await setLibraryQuery(ui, 'circuit');
       await ui.locator('[data-result-id*="teacher-flow-textbook"]').first().click();
       await ui.locator('[data-unilib-adjust]').click();
       await ui.locator('[data-unilib-crop-image]').waitFor();

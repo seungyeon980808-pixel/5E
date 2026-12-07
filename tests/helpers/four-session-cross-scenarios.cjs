@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { setLibraryQuery } = require('./library-query.cjs');
 // 2026-10-16(83201a54)부터 이미지 작업의 실행은 아래 「변환하기」([data-ai-comments-apply]) 하나다. 그래프 작업의 준비 단계만 [data-ai-send]를 쓴다.
 const primarySend = async (page, panel) => {
   const root = page.locator(panel).first();
@@ -1899,7 +1900,7 @@ async function pdfRetry(ctx, page, controls) {
   await arm(page, 'pdf-library-ready', () => document.querySelector('.unified-library-overlay')?.dataset.searchReadiness === 'ready', null, 60000);
   await page.locator('#exam-library-open').click(); await arrived(page, 'pdf-library-ready');
   const library = page.locator('.unified-library-overlay').last();
-  await library.locator('[data-unilib-query]').fill('MODULE RETRY'); await library.locator('[data-unilib-query]').press('Enter');
+  await setLibraryQuery(library, 'MODULE RETRY');
   await library.locator('[data-unilib-type="question"]').click(); await library.locator('[data-result-kind="crop"]').first().click();
   const stage = library.locator('[data-unilib-stage]'), retry = stage.getByRole('button', { name: '다시 시도', exact: true });
   await retry.waitFor({ state: 'visible' });
@@ -2946,7 +2947,7 @@ async function latePdf(ctx){
   await app(ctx,'late-distinct-PDF-preserves-current-reader',async page=>{
     const label=await makeLabel(ctx,page),rich=await richUnion(ctx,page,label);await selectTask(ctx,page,'cross-label-task');await insertSelected(ctx,page);await closeAI(page);const drawing=await fullState(page);
     await page.locator('#exam-library-open').click();await arm(page,'distinct-pdf-ready',()=>document.querySelector('.unified-library-overlay')?.dataset.searchReadiness==='ready',null,60000);await arrived(page,'distinct-pdf-ready');
-    const ui=page.locator('.unified-library-overlay').last();await ui.locator('[data-unilib-query]').fill('CROSS PDF');await ui.locator('[data-unilib-query]').press('Enter');await ui.locator('[data-unilib-type=question]').click();
+    const ui=page.locator('.unified-library-overlay').last();await setLibraryQuery(ui, 'CROSS PDF');await ui.locator('[data-unilib-type=question]').click();
     const a=ui.locator('[data-result-kind=crop][data-result-id*="cross-pdf-A"]').first(),b=ui.locator('[data-result-kind=crop][data-result-id*="cross-pdf-B"]').first();await a.waitFor();await b.waitFor();
     const aId=await a.getAttribute('data-result-id');
     ctx.input('js/pdf-library/pack-identities.js','actual registered pack document identities; exact namespace retained, no unqualified ID fallback');

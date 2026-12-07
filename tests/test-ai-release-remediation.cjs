@@ -980,7 +980,7 @@ function fixture() {
   const newJob = { phase: 'generating', failures: [], rejected: [] };
   let statusText = 'new job untouched', statusTitle = 'new job untouched';
   const status = { dataset: { kind: 'busy' },
-    setAttribute() {},
+    setAttribute() {}, toggleAttribute() {},
     get textContent() { return statusText; }, set textContent(value) { statusText = value; statuses.push(value); },
     get title() { return statusTitle; }, set title(value) { statusTitle = value; },
   };

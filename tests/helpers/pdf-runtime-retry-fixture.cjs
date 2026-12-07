@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { chromium, webkit } = require('playwright');
+const { setLibraryQuery } = require('./library-query.cjs');
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const json = value => JSON.stringify(value);
@@ -95,7 +96,7 @@ async function runPdfRuntimeRetryCases({ origin, evidence, sourceRoot = path.res
           await page.waitForFunction(() => document.querySelector('.unified-library-overlay')?.dataset.searchReadiness === 'ready');
           await ui.locator('[data-unilib-type="question"]').click();
           // 11-15: 라이브러리에 학평이 들어와 맨 앞 결과가 학평 문항(가짜 자료 밖)이 되었다 — 가짜 평가원 문항을 찾아 고른다.
-          await ui.locator('[data-unilib-query]').fill('module retry');
+          await setLibraryQuery(ui, 'module retry');
           await ui.locator('[data-result-kind="crop"][data-result-id*="5e.shared.drive"]').first().click();
           const stage = ui.locator('[data-unilib-stage]');
           if (scenario === 'manual-retry') {

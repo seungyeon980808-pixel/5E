@@ -4,6 +4,7 @@
 // 고정 교과서 PDF(teacher-flow 자료집)와 실제 pdf.js를 그대로 쓴다.
 const assert = require('node:assert/strict');
 const flow = require('./helpers/teacher-flow.cjs');
+const { setLibraryQuery } = require('./helpers/library-query.cjs');
 
 const visibleActions = ui => ui.locator('.unilib-actions > button').evaluateAll(list => list
   .filter(b => !b.hidden && getComputedStyle(b).display !== 'none')
@@ -22,7 +23,7 @@ async function openFromExam(page) {
   await ui.waitFor();
   await page.waitForFunction(() => document.querySelector('.unified-library-overlay')?.dataset.searchReadiness === 'ready', null, { timeout: flow.T(30_000) });
   await ui.locator('[data-unilib-type="pdf"]').click();
-  await ui.locator('[data-unilib-query]').fill('circuit');
+  await setLibraryQuery(ui, 'circuit');
   await ui.locator('[data-result-id*="teacher-flow-textbook"]').first().click();
   return ui;
 }

@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const h = require('./helpers/rhwp-exam.cjs');
+const { setLibraryQuery } = require('./helpers/library-query.cjs');
 
 const evidence = path.resolve(process.env.EVIDENCE_DIR || '_work/feedback/parts/library-reopen-scroll');
 fs.mkdirSync(evidence, { recursive: true });
@@ -112,7 +113,7 @@ h.withServer(async origin => {
         assert.equal(interrupted.selectedVisible, true, 'interrupted entrance does not discard the retained viewport');
         assert.ok(Math.abs(interrupted.selectedTop - before.selectedTop) <= 1);
 
-        await page.locator('[data-unilib-query]').fill('Image 42');
+        await setLibraryQuery(page, 'Image 42');
         await page.keyboard.press('Enter');
         await page.waitForFunction(() => document.querySelector('[data-unilib-result-state]')?.dataset.state === 'ready'
           && document.querySelector('[data-unilib-count]')?.textContent === '11개'

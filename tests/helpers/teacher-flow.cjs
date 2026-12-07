@@ -7,9 +7,11 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const { withServer } = require('./rhwp-exam.cjs');
+const { setLibraryQuery } = require('./library-query.cjs');
 
 const GATEWAY_HOST = '5e-google-drive-gateway.5e-desktop.workers.dev';
-const TEXTBOOK_PATH = '교과서/통합과학/circuit-textbook.pdf';
+// 12-07: 교과서 PDF는 기본 제공 자료실에서 빠지므로(b8ef8127, 저작권) 검사용 자료는 기출문제 칸에 둔다.
+const TEXTBOOK_PATH = '기출문제/통합과학/circuit-textbook.pdf';
 const hash = value => createHash('sha256').update(value).digest('hex');
 const json = value => JSON.stringify(value);
 
@@ -250,7 +252,7 @@ async function cropTextbookFigure(page) {
   await ui.locator('[data-unilib-type="pdf"]').click();
   // 라이브러리는 연 뒤 한가할 때 학평 PDF(기본 물리Ⅰ·Ⅱ, 약 140개)를 미리 붙인다(js/exam-library.js openLibrary preload, 11-08).
   // 그게 먼저 끝나면(느린 CI) 교과서가 첫 60줄 밖으로 밀려 목록에 안 그려진다 — 교사처럼 이름으로 찾는다.
-  await ui.locator('[data-unilib-query]').fill('circuit');
+  await setLibraryQuery(ui, 'circuit');
   await ui.locator('[data-result-id*="teacher-flow-textbook"]').first().click();
   await ui.locator('[data-unilib-adjust]').click();
   await ui.locator('[data-unilib-crop-image]').waitFor();

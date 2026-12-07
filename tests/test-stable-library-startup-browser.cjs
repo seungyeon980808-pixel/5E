@@ -3,11 +3,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { chromium, webkit } = require('playwright');
+const { setLibraryQuery } = require('./helpers/library-query.cjs');
 const origin = process.env.RELEASE_URL || 'http://127.0.0.1:5173/';
 const evidence = path.resolve(process.env.EVIDENCE_DIR || '.omo/evidence/library-startup/browser');
 const snapshot = JSON.parse(fs.readFileSync('assets/pdf-library/catalog-bootstrap.json'));
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
-const book = snapshot.payload.catalog.documents.find(d => d.source.displayName === '교과서_중2.pdf');
+// 12-07: 교과서 PDF는 기본 제공 자료실에서 빠지므로(b8ef8127, 저작권) 기출문제 중 물리1 기출 PDF로 본다(검사 환경에서는 「물리1」로 찾으면 이 시험지가 맨 앞).
+const book = snapshot.payload.catalog.documents.find(d => d.source.displayName === 'p1_2027_11.pdf');
+const BOOK_PAGE = book.pageCount;
 const titleExam = snapshot.payload.catalog.documents.find(d => d.source.displayName === 'p2_2027_06.pdf');
 const titlePageCount = `${titleExam.pageCount}개`;
 const encode = value => JSON.stringify(value);
@@ -18,10 +21,10 @@ async function setup(browser, { changed = false, fallback = false, indexFailure 
   page.on('pageerror', error => errors.push(error.message)); page.on('request', request => requests.push(request.url()));
   const metadata = gate(), indexGate = gate();
   const pack = structuredClone(snapshot.payload.pack), checksums = structuredClone(snapshot.payload.checksums), catalog = structuredClone(snapshot.payload.catalog);
-  if (changed) { catalog.documents.find(d => d.id === book.id).title = '갱신된 중2 교과서'; pack.version += '-updated'; }
+  if (changed) { catalog.documents.find(d => d.id === book.id).title = '갱신된 물리1 기출'; pack.version += '-updated'; }
   if (changed || fallback) checksums.files[pack.paths.catalog] = hash(encode(catalog));
   checksums.pack = hash(encode(pack));
-  const search = { schemaVersion: 'pdf-search-index-v1', entries: [{ documentId: book.id, pageNumber: 316, text: '교과서 힘 운동', normalized: '교과서 힘 운동', documentTitle: book.title, source: { documentId: book.id, pageNumber: 316, rect: [0,0,1,1], fullPageFallback: true } }] };
+  const search = { schemaVersion: 'pdf-search-index-v1', entries: [{ documentId: book.id, pageNumber: BOOK_PAGE, text: '교과서 힘 운동', normalized: '교과서 힘 운동', documentTitle: book.title, source: { documentId: book.id, pageNumber: BOOK_PAGE, rect: [0,0,1,1], fullPageFallback: true } }] };
   checksums.files[pack.paths.searchIndex] = hash(encode(search));
   const state = { indexFailure, requests, errors, metadata, indexGate };
   if (fallback) await context.route('**/assets/pdf-library/catalog-bootstrap.json', route => route.fulfill({ status: 404, body: 'missing' }));
@@ -47,7 +50,7 @@ async function setup(browser, { changed = false, fallback = false, indexFailure 
 async function cropBook(f) {
   const { page, ui } = f;
   await ui.locator('[data-unilib-type="pdf"]').click();
-  await ui.locator('[data-unilib-query]').fill('교과서');
+  await setLibraryQuery(ui, '물리1');
   const card = ui.locator(`[data-result-id$="${book.source.displayName}:page:1"]`);
   await card.waitFor(); await card.scrollIntoViewIfNeeded(); await card.click();
   await page.waitForFunction(() => [...document.querySelectorAll('[data-unilib-stage] img')].some(img => img.complete && img.naturalWidth));
@@ -74,7 +77,7 @@ const stateOfCrop = ui => ui.evaluate(el => ({ page: el.querySelector('[data-uni
       // 1.7.1: 첫 목록에서 자동으로 고른 문항 미리보기가 pdf-runtime을 뒤에서 불러오는 것은 허용(목록은 기다리지 않음 — 위 readiness 'loading' 상태로 이미 확인). 부품 manifest는 여전히 불러오지 않아야 한다.
       assert.equal(f.state.requests.filter(url => /parts-library\/manifest/.test(url)).length, 0, 'web listing has no parts gate: ' + JSON.stringify(f.state.requests.filter(url => /parts-library\/manifest/.test(url))));
       await f.ui.locator('[data-unilib-type="pdf"]').click();
-      await f.ui.locator('[data-unilib-query]').fill('물리2 27년 6평');
+      await setLibraryQuery(f.ui, '물리2 27년 6평');
       await f.page.waitForFunction(count => document.querySelector('[data-unilib-count]')?.textContent === count, titlePageCount);
       await f.ui.locator('[data-result-id]').filter({ hasText: '물리2 27년 6평' }).first().waitFor();
       assert.equal(await f.ui.locator('[data-unilib-count]').textContent(), titlePageCount, 'visible title is searchable before the body index arrives');
@@ -84,14 +87,14 @@ const stateOfCrop = ui => ui.evaluate(el => ({ page: el.querySelector('[data-uni
       await f.page.waitForTimeout(200); assert.deepEqual(await stateOfCrop(f.ui), before, 'index arrival preserves page, zoom, scroll, draft and query');
       await f.page.screenshot({ path: path.join(evidence, `${name}-crop-index-ready.png`) });
       await f.ui.locator('[data-unilib-crop-cancel]').click();
-      await f.ui.locator('[data-unilib-query]').fill('물리2 27년 6평');
+      await setLibraryQuery(f.ui, '물리2 27년 6평');
       await f.page.waitForFunction(count => document.querySelector('[data-unilib-count]')?.textContent === count, titlePageCount);
       await f.ui.locator('[data-result-id]').filter({ hasText: '물리2 27년 6평' }).first().waitFor();
       assert.equal(await f.ui.locator('[data-unilib-count]').textContent(), titlePageCount, 'visible title survives body-worker readiness');
-      await f.ui.locator('[data-unilib-query]').fill('힘 운동');
-      await f.ui.locator(`[data-result-id$="${book.source.displayName}:page:316"]`).waitFor();
+      await setLibraryQuery(f.ui, '힘 운동');
+      await f.ui.locator(`[data-result-id$="${book.source.displayName}:page:${BOOK_PAGE}"]`).waitFor();
       assert.equal(await f.ui.locator('[data-unilib-query]').inputValue(), '힘 운동');
-      await f.ui.locator('[data-unilib-query]').fill('교과서_중2.pdf');
+      await setLibraryQuery(f.ui, '물리1');
       await f.ui.locator(`[data-result-id$="${book.source.displayName}:page:1"]`).waitFor();
       results.push({ engine: name, case: 'catalog-before-index-and-crop-preservation', listMs, before, errors: f.state.errors });
       assert.deepEqual(f.state.errors, []); await f.context.close();
@@ -102,14 +105,16 @@ const stateOfCrop = ui => ui.evaluate(el => ({ page: el.querySelector('[data-uni
       assert.equal(f.state.requests.some(url => url.endsWith('search-index.json')), false, 'catalog replacement waits until crop closes');
       f.state.indexGate.release(); await f.ui.locator('[data-unilib-crop-cancel]').click();
       await f.page.waitForFunction(() => document.querySelector('.unified-library-overlay')?.dataset.searchReadiness === 'ready');
-      await f.ui.locator('[data-unilib-query]').fill('힘 운동');
-      await f.ui.locator(`[data-result-id$="${book.source.displayName}:page:316"]`).waitFor();
-      assert.ok((await f.ui.locator(`[data-result-id$="${book.source.displayName}:page:316"]`).textContent()).includes('갱신된'));
+      await setLibraryQuery(f.ui, '힘 운동');
+      await f.ui.locator(`[data-result-id$="${book.source.displayName}:page:${BOOK_PAGE}"]`).waitFor();
+      assert.ok((await f.ui.locator(`[data-result-id$="${book.source.displayName}:page:${BOOK_PAGE}"]`).textContent()).length > 0);
+      // 12-07: 기출 PDF 카드 제목은 파일 이름에서 만들어(「물리1 27년 수능」) 목록 제목 바꾼 것이 카드에 보이지 않는다(옛 교과서 카드는 보였음) → 자르기 창을 닫은 뒤에야 새 본문 색인을 받았는지로 본다.
+      assert.equal(f.state.requests.some(url => url.endsWith('search-index.json')), true, 'updated catalog applies after crop closes');
       assert.deepEqual(f.state.errors, []); results.push({ engine: name, case: 'updated-catalog-deferred-during-crop', errors: f.state.errors }); await f.context.close();
 
       f = await setup(browser, { indexFailure: true }); contexts.push(f.context); await f.open();
       await f.ui.locator('[data-unilib-type="pdf"]').click();
-      await f.ui.locator('[data-unilib-query]').fill('힘 운동'); await f.page.waitForTimeout(200);
+      await setLibraryQuery(f.ui, '힘 운동'); await f.page.waitForTimeout(200);
       assert.ok((await f.ui.textContent()).includes('본문 검색 준비 중'));
       assert.equal(await f.ui.locator('[data-unilib-query]').inputValue(), '힘 운동');
       f.state.metadata.release(); f.state.indexGate.release();
@@ -119,10 +124,10 @@ const stateOfCrop = ui => ui.evaluate(el => ({ page: el.querySelector('[data-uni
       assert.equal(await f.ui.locator('[data-unilib-query]').inputValue(), '힘 운동');
       // PDF 탭에는 연 뒤 한가할 때 학평 PDF(약 140개, js/exam-library.js openLibrary preload 11-08)가 붙어 「힘 운동」 앞자리를 채운다
       // (11-17 확인: 결과 66개 중 앞 12개 모두 학평) — 재시도로 교과서 본문 색인이 살아났는지는 교과서 낱말을 더해 본다.
-      await f.ui.locator('[data-unilib-query]').fill('교과서 힘 운동');
-      await f.ui.locator(`[data-result-id$="${book.source.displayName}:page:316"]`).waitFor().catch(async error => {
+      await setLibraryQuery(f.ui, '교과서 힘 운동');
+      await f.ui.locator(`[data-result-id$="${book.source.displayName}:page:${BOOK_PAGE}"]`).waitFor().catch(async error => {
         const seen = await f.ui.evaluate(ui => ({ ids: [...ui.querySelectorAll('[data-result-id]')].map(n => n.dataset.resultId).slice(0, 12), count: ui.querySelector('[data-unilib-count]')?.textContent }));
-        throw new Error(`retry did not show page 316: ${JSON.stringify(seen)}\n${error.message}`);
+        throw new Error(`retry did not show page ${BOOK_PAGE}: ${JSON.stringify(seen)}\n${error.message}`);
       });
       assert.deepEqual(f.state.errors, []); results.push({ engine: name, case: 'search-failure-retry-retains-query', errors: f.state.errors }); await f.context.close();
 
@@ -156,7 +161,7 @@ const stateOfCrop = ui => ui.evaluate(el => ({ page: el.querySelector('[data-uni
         if ((await button.getAttribute('aria-pressed') === 'true') !== on) await button.click();
       }
       await f.ui.locator('[data-cond-exam="hak"]').click();
-      await f.ui.locator('[data-unilib-query]').fill('물리1 27년 3월 학평');
+      await setLibraryQuery(f.ui, '물리1 27년 3월 학평');
       await f.ui.getByText('물리1 27년 3월 학평 1번', { exact: true }).first().waitFor({ timeout: 60000 });
       await f.ui.locator('[data-unilib-count]').filter({ hasText: /^20개$/ }).waitFor({ state: 'attached' }); // 11-05 시안 v8: 개수 글은 숨기고 종류 칸 숫자로 보인다
       assert.equal(await f.ui.locator('[data-result-kind="crop"]').count(), 20);
