@@ -1021,7 +1021,7 @@ const escapeAttr = escapeHtml;
 const LIBRARY_SUBJECTS = Object.freeze([["p1", "물리Ⅰ", "물리학Ⅰ"], ["p2", "물리Ⅱ", "물리학Ⅱ"], ["c1", "화학Ⅰ", "화학Ⅰ"], ["c2", "화학Ⅱ", "화학Ⅱ"],
   ["b1", "생명Ⅰ", "생명과학Ⅰ"], ["b2", "생명Ⅱ", "생명과학Ⅱ"], ["e1", "지구Ⅰ", "지구과학Ⅰ"], ["e2", "지구Ⅱ", "지구과학Ⅱ"]]);
 const LIBRARY_ROOT_GROUPS = Object.freeze([["provided", "5E 제공", "공용"], ["drive", "내 구글 드라이브", "공유 폴더"],
-  ["local", "로컬 폴더", "연결한 폴더"]]);
+  ["local", "내 자료", "연결한 폴더"]]);
 const GROUP_ICONS = Object.freeze({ provided: ICONS.provided, drive: ICONS.cloud, local: ICONS.laptop });
 const KIND_ICONS = Object.freeze({ all: ICONS.kindAll, question: ICONS.kindQuestion, pdf: ICONS.kindPdf, image: ICONS.kindImage });
 // 최신순: 기출은 학년도·시험 순(provider와 같은 비교), 그 밖의 자료는 원래 순서 그대로 뒤에.
@@ -1129,7 +1129,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       await runSearch();
       localFolderAdd.closest("details").open = false;
     } catch (error) {
-      setStatus(`로컬 폴더 연결 실패: ${error instanceof Error ? error.message : error}`, true);
+      setStatus(`내 자료 폴더 연결 실패: ${error instanceof Error ? error.message : error}`, true);
     } finally {
       localFolderAdd.disabled = false;
     }
@@ -1232,7 +1232,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     const folderRow = (id, name, count, editable) => `<li><button type="button" class="unilib-bm-folder${on(id) ? " is-on" : ""}" data-unilib-bm-folder="${escapeAttr(id ?? "*")}"${editable ? ` data-unilib-bm-rename="${escapeAttr(id)}" title="눌러서 이 폴더만 보기 · 두 번 눌러 이름 고치기"` : ' title="폴더에 넣지 않은 별표"'}><span class="unilib-bm-ficon" aria-hidden="true">▸</span><span class="unilib-bm-fname">${escapeHtml(name)}</span><span class="unilib-bm-fcount">${count}</span></button></li>`;
     host.innerHTML = `<div class="unilib-bm-head"><span class="unilib-bm-icon" aria-hidden="true">★</span><strong>별표</strong><span class="unilib-bm-count">${marks.length}</span>${marks.length ? `<button type="button" class="unilib-link-button" data-unilib-bm-all aria-pressed="${Boolean(bookmarkView)}">${bookmarkView ? "별표 보기 나가기" : "모두 보기 ›"}</button>` : ""}</div>`
       + (marks.length || folders.length ? `<ul class="unilib-bm-folders">${folders.map((f) => folderRow(f.id, f.name, f.count, true)).join("")}${loose ? folderRow("", "분류 안 함", loose, false) : ""}<li><button type="button" class="unilib-bm-newfolder" data-unilib-bm-newfolder>＋ 새 폴더</button></li></ul>` : "")
-      + (shown.length ? `<p class="unilib-bm-sub">최근</p><ul class="unilib-bm-list">${shown.map((mark) => `<li><button type="button" class="unilib-bm-row" data-unilib-bm-open="${escapeAttr(mark.key)}" title="${escapeAttr(bookmarkPath(mark))}">${chip(mark.level)}<span class="unilib-bm-path">${escapeHtml(bookmarkPath(mark))}</span>${mark.origin === "local" && localOff ? '<small class="unilib-bm-off">꺼 둔 로컬 폴더에 있음</small>' : ""}</button><button type="button" class="unilib-bm-remove" data-unilib-bm-remove="${escapeAttr(mark.key)}" aria-label="별표 빼기" title="별표 빼기">×</button></li>`).join("")}</ul>`
+      + (shown.length ? `<p class="unilib-bm-sub">최근</p><ul class="unilib-bm-list">${shown.map((mark) => `<li><button type="button" class="unilib-bm-row" data-unilib-bm-open="${escapeAttr(mark.key)}" title="${escapeAttr(bookmarkPath(mark))}">${chip(mark.level)}<span class="unilib-bm-path">${escapeHtml(bookmarkPath(mark))}</span>${mark.origin === "local" && localOff ? '<small class="unilib-bm-off">꺼 둔 내 자료에 있음</small>' : ""}</button><button type="button" class="unilib-bm-remove" data-unilib-bm-remove="${escapeAttr(mark.key)}" aria-label="별표 빼기" title="별표 빼기">×</button></li>`).join("")}</ul>`
         : `<p class="unilib-bm-empty">카드나 미리보기의 ☆(S)를 누르면 여기 모입니다. 별표할 때 폴더를 고를 수 있습니다.</p>`);
   }
   function openBookmarks(focusKey = null, folder = undefined) {
@@ -2020,8 +2020,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     head.classList.toggle("is-off", !on && roots.length > 0);
     head.classList.toggle("is-open", open);
     const summary = roots.length ? `연결한 폴더 ${roots.length}개` : desktopLibrary?.pickFolder ? "연결한 폴더 없음" : "설치형 5E에서 연결";
-    head.innerHTML = `<button type="button" class="unilib-group-open" data-source-group-open="local" aria-expanded="${open}" title="로컬 폴더 — 안의 폴더 켜고 끄기"><span class="unilib-group-icon">${ICONS.folder}</span><span class="unilib-group-text"><strong>로컬 폴더</strong><small>${escapeHtml(summary)}</small></span><span class="unilib-chevron" aria-hidden="true">›</span></button>`
-      + (roots.length ? `<button type="button" class="unilib-switch" role="switch" data-source-group-switch="local" aria-checked="${on}" aria-label="로컬 폴더 ${on ? "끄기" : "켜기"}" title="로컬 폴더 ${on ? "끄기 — 끄면 연결한 폴더의 자료를 검색하지 않습니다" : "켜기"}"><i></i></button>` : "");
+    head.innerHTML = `<button type="button" class="unilib-group-open" data-source-group-open="local" aria-expanded="${open}" title="내 자료 — 연결한 폴더 켜고 끄기"><span class="unilib-group-icon">${ICONS.folder}</span><span class="unilib-group-text"><strong>내 자료</strong><small>${escapeHtml(summary)}</small></span><span class="unilib-chevron" aria-hidden="true">›</span></button>`
+      + (roots.length ? `<button type="button" class="unilib-switch" role="switch" data-source-group-switch="local" aria-checked="${on}" aria-label="내 자료 ${on ? "끄기" : "켜기"}" title="내 자료 ${on ? "끄기 — 끄면 연결한 폴더의 자료를 검색하지 않습니다" : "켜기"}"><i></i></button>` : "");
     const rows = [head];
     roots.forEach((root, index) => {
       const row = document.createElement("li");
@@ -2456,7 +2456,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     const missing = marks.length - results.length;
     setResultState(results.length ? "ready" : "empty", results.length ? "" : "별표한 자료가 없습니다.");
     const localMissing = readLocalGroup(storage).on === false ? marks.filter((mark) => mark.origin === "local" && !pool.has(mark.resultId)).length : 0;
-    setStatus(localMissing > 0 ? `별표 ${localMissing}개는 꺼 둔 로컬 폴더에 있음 · 「로컬 폴더」를 켜면 보입니다` : missing > 0 ? `별표 ${missing}개는 지금 꺼 둔 파일 위치에 있어 보이지 않습니다.` : "★ 별표만 보는 중 · 종류를 누르거나 검색하면 나갑니다");
+    setStatus(localMissing > 0 ? `별표 ${localMissing}개는 꺼 둔 내 자료에 있음 · 「내 자료」를 켜면 보입니다` : missing > 0 ? `별표 ${missing}개는 지금 꺼 둔 파일 위치에 있어 보이지 않습니다.` : "★ 별표만 보는 중 · 종류를 누르거나 검색하면 나갑니다");
   }
 
   function updateResultSelection() {
@@ -3444,7 +3444,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         renderBookmarkBox();
         await runSearch();
       } catch (error) {
-        setStatus(`로컬 폴더를 바꾸지 못했습니다: ${error instanceof Error ? error.message : error}`, true);
+        setStatus(`내 자료 폴더를 바꾸지 못했습니다: ${error instanceof Error ? error.message : error}`, true);
         control.disabled = false;
       }
       return;

@@ -51,7 +51,7 @@ function createLocalImageAccess({ maxBytes = LOCAL_IMAGE_MAX_BYTES } = {}) {
 
   function requireRoot(value) {
     const root = canonical(value);
-    if (!roots.has(root)) throw new Error("먼저 폴더 선택 창에서 로컬 폴더를 연결하세요.");
+    if (!roots.has(root)) throw new Error("먼저 폴더 선택 창에서 내 자료 폴더를 연결하세요.");
     return root;
   }
 
