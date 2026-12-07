@@ -739,13 +739,16 @@ export function setupAiWorkbench(panel = document.getElementById("ai-image-panel
     const cards = sourceCards();
     const wasCombined = Boolean(combinedCard);
     prepareCombined(cards);
-    const results = isCreation() ? generatedCards().filter(card => card.querySelector('.ai-preview-stage > img')?.src) : [];
+    // 12-07: 왼쪽 비교 대상에서 지금 오른쪽에 보는 결과는 뺀다 — 레퍼런스 없이 결과가 하나면 같은 그림이 양쪽에
+    // (높이가 조금 어긋난 채) 떠서 「레퍼런스를 안 골랐는데 좌우 비교」·「그림이 비틀림」으로 보였다.
+    const allResults = isCreation() ? generatedCards().filter(card => card.querySelector('.ai-preview-stage > img')?.src) : [];
+    const results = allResults.filter(card => candidateKey(card) !== activeCandidateKey);
     const keys = [...(combinedCard ? ['__combined__'] : []), ...cards.map(sourceKey), ...results.map(resultKey)];
     if (!keys.includes(activeSourceKey) || (!wasCombined && combinedCard)) activeSourceKey = keys[0] || '';
     // 레퍼런스가 없으면 비교 대상은 보는 결과 바로 앞 결과(사용자가 고르기 전까지).
-    if (!cards.length && !combinedCard && results.length > 1 && (!userPickedSource || !keys.includes(activeSourceKey))) {
-      const at = results.findIndex(card => candidateKey(card) === activeCandidateKey);
-      const pick = results[at + 1] || results[at - 1] || results[0];
+    if (!cards.length && !combinedCard && results.length && (!userPickedSource || !keys.includes(activeSourceKey))) {
+      const at = allResults.findIndex(card => candidateKey(card) === activeCandidateKey);
+      const pick = allResults[at + 1] || allResults[at - 1] || results[0];
       if (pick) activeSourceKey = resultKey(pick);
     }
     const comparing = prepareCompare();

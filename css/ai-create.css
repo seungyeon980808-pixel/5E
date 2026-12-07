@@ -190,8 +190,10 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 #ai-image-panel[data-ai-create-ui="true"] .ai-dock [data-ai-send][data-ai-create-state="stop"]::before { display: none !important; }
 #ai-image-panel[data-ai-create-ui="true"][data-blur-loading="true"] .ai-previews > .ai-image-card { visibility: hidden; }
 #ai-image-panel[data-ai-create-ui="true"] .ai-original-pane .ai-reference-list:has(.ai-compare-result-card) { display: flex !important; flex-direction: column; height: 100%; padding: 0; }
-#ai-image-panel[data-ai-create-ui="true"] .ai-original-pane .ai-compare-result-card { flex: 1 1 auto; width: 100%; min-width: 0; min-height: 0; margin: 0; }
-#ai-image-panel[data-ai-create-ui="true"] .ai-original-pane .ai-compare-result-card > .ai-image-card-head { display: none; }
+#ai-image-panel[data-ai-create-ui="true"] .ai-original-pane .ai-compare-result-card { flex-direction: column; flex: 1 1 auto; width: 100%; min-width: 0; min-height: 0; margin: 0; }
+/* 12-07: 왼쪽에 앞 결과를 띄울 때도 머리 줄 자리(24px)는 남긴다. 오른쪽 결과 카드에는 × 줄이 있어 그림이 그만큼 아래에서
+   가운데 맞춤되므로, 왼쪽만 머리를 없애면 두 그림 높이가 13px 어긋났다. 내용만 숨기고 높이는 같게. */
+#ai-image-panel[data-ai-create-ui="true"] .ai-original-pane .ai-compare-result-card > .ai-image-card-head { display: flex !important; height: 24px; min-height: 24px; flex: 0 0 24px; visibility: hidden; pointer-events: none; }
 #ai-image-panel[data-ai-create-ui="true"][data-ai-result-only="true"] .ai-original-pane .ai-reference-section { height: 100%; }
 /* 작업대 단추는 테두리를 지우는 공통 규칙(graphite-shell 10절)이 있어, 시안의 알약 테두리는 겉선 한 겹으로 그린다. */
 #ai-image-panel :is(.ai-chat-chip, .ai-create-add-ref) { position: relative; }
