@@ -177,6 +177,12 @@
       ]
     },
     {
+      "path": "tests/test-exampool-whole-convert-fixes.mjs",
+      "findingIds": [
+        "EXAMPOOL-WHOLE-CONVERT-1207"
+      ]
+    },
+    {
       "path": "tests/test-exampool-live-patch.mjs",
       "findingIds": [
         "EXAMPOOL-SHEET-TO-HWP-LIVE",

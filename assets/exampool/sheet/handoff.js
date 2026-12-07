@@ -286,6 +286,9 @@ export async function buildQuestionHtml(value,prepareFigure=async f=>f,width=540
     // 평가원 표기대로 반각 < >로 바꿔 넣는다 — 카드에 적힌 글(segment.value)은 그대로 둔다.
     // 거북 괄호 〔 〕(U+3014·3015)도 같은 문제로 「〔실험」이 「칠험」처럼 겹쳤다(10-24 11번) — 이 글꼴에서 비슷하게 그려지는 [ ]로 넣는다.
     value=value.replace(/\u3008/g,'<').replace(/\u3009/g,'>').replace(/\u3014/g,'[').replace(/\u3015/g,']');
+    // 12-07(2027 수능 물리학Ⅱ 17번): 옴 Ω(U+2126)·옹스트롬 Å(U+212B)·켈빈 K(U+212A) 호환 글자가 표 칸에 있으면 한글 엔진이 HTML을 읽다가
+    // 칸을 하나 건너 하나씩 빠뜨리거나(그 칸 수식 자리표시가 사라져 「수식의 원래 입력 위치」 오류) 멈춘다. 같은 모양의 표준 글자(Ω·Å·K)로 넣는다.
+    value=value.replace(/[\u2126\u212A\u212B]/g,c=>c.normalize('NFC'));
     if(native&&!kiceFrame)value=joinTildeEquations(value);
     if(native)value=mathParts(value).map((part,i,all)=>{if(!part.math){if(part.text.replace(/\u200b/g,'').trim())texts.push(part.text.replace(/\u0332/g,''));return part.text;}math=true;const marker=`EXAMPOOL_EQ_${equations.length}_END`;equations.push({marker,script:eqScript(part.text)+(kiceFrame?kiceTailOf(part.text,all[i+1]?.text):tailOf(part.text,all[i+1]?.text)),fontSize:Math.round(fontSize*100*eqScale(part.text))});return marker;}).join('');
     else if(value.replace(/\u200b/g,'').trim())texts.push(value.replace(/\u0332/g,''));
@@ -716,7 +719,10 @@ export async function buildQuestionHtml(value,prepareFigure=async f=>f,width=540
         if(boxed)recordTable(1,1,[],{kind:'box',id:b.id},boxSlot);
         // 끝의 1pt 빈 문단(0.58mm)은 마지막 줄이 아래 여백을 넘지 않게 받쳐 준다(10-19). 그만큼 아래 여백에서 뺀다.
         // 글자 크기는 문단(p)이 아니라 글(span)에 걸어야 엔진이 따른다 — p에 걸면 10pt 빈 줄(약 5.6mm)이 되어 상자 아래가 넓었다(10-23 실측).
-        html+=boxed?`<table style="border-collapse:collapse;width:${width}px"><tr><td style="border:${RULE};width:${width}px;height:32px;padding:${L.boxTop}px ${L.boxSide}px ${L.boxBottom+Math.round((b.pad||0)*96/25.4)}px">${b.label?p(b.label,null,FS,{kind:'label',id:b.id}):''}${body}</td></tr></table>`:body;
+        // 12-07(2027 9월 지구과학Ⅰ 4번 [실험 결과] 상자): 칸이 표로 바로 시작하면 한글 엔진이 안쪽 표를 바깥 상자 자리로 알려 표 하나가 사라진 것처럼 보이고
+        // (「표의 행·열 또는 병합이 달라졌습니다」), 학교 틀에서는 「셀 인덱스 범위 초과」로 멈췄다. 표 앞에 1pt 빈 문단을 둔다.
+        const lead=!b.label&&/^\s*<table\b/.test(body)?'<p style="margin:0;line-height:100%"><span style="font-size:1pt">\u2060</span></p>':'';
+        html+=boxed?`<table style="border-collapse:collapse;width:${width}px"><tr><td style="border:${RULE};width:${width}px;height:32px;padding:${L.boxTop}px ${L.boxSide}px ${L.boxBottom+Math.round((b.pad||0)*96/25.4)}px">${b.label?p(b.label,null,FS,{kind:'label',id:b.id}):''}${lead}${body}</td></tr></table>`:body;
       }else if(b.lines){
         if(b.kind==='bogi'){
           // <보기> 너비: 구성 시트 '크기'(단 폭 대비 %)로 줄이면 가운데에 둔다. ㄷ 아래 여백은 '아래 여백'(mm).

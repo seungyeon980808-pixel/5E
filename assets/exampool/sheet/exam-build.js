@@ -388,7 +388,9 @@ export function alignFormTop(doc,{bodyStart,columns,gap=8}){
 // 단 나누기 계획(10-31): 그린 결과로 문항마다 높이와 문항 사이 간격을 재고, 차례대로 단을 채워 새 단에서 시작할 문항을 한꺼번에 정한다.
 // 문항은 통째로 넣는다(한 단에 다 들어가지 않으면 다음 단). 한 단보다 긴 문항은 단 맨 위에서 시작해 흘러가게 두고 tall로 알린다.
 // 단 바닥: 오른쪽 단은 「다음 면에 계속」 자리(stripTop) 위, 왼쪽 단은 본문 끝. forced: 앞 계획대로 묶었는데도 걸쳐서 반드시 새 단에서 시작할 문항.
-export function planFormBreaks(doc,items,boxes,{columns,stripTop=Infinity,forced=new Set(),firstStart=0}){
+// asked(12-07): 시험지가 「다음 단에서 시작」을 단 문항(통째 변환은 원본 쪽·단 배치). 넘침으로 이미 새 단에 들어선 뒤라면(그 단을 넘침이 열었으면)
+// 그 문항이 지금 단에 들어갈 때 한 번 건너뛴다 — 안 그러면 한 문항이 넘칠 때마다 뒤 단 나눔이 하나씩 밀려 쪽이 늘었다(9월 모평 물리학Ⅰ 4쪽 → 5쪽).
+export function planFormBreaks(doc,items,boxes,{columns,stripTop=Infinity,forced=new Set(),firstStart=0,asked=new Set()}){
   const pd=parse(doc.getPageDef(0)),top=(pd.marginTop+pd.marginHeader)/75,bottom=(pd.height-pd.marginBottom-pd.marginFooter)/75;
   const span=b=>b?[...b.values()].reduce((a,p)=>a+p.bottom-p.top,0):0,firstAt=b=>Math.min(...b.keys()),lastAt=b=>Math.max(...b.keys());
   const heights=items.map(x=>{const b=boxes.get(x.id);return b?span(b):(Number(x.height)||0)*96/25.4;});
@@ -398,7 +400,7 @@ export function planFormBreaks(doc,items,boxes,{columns,stripTop=Infinity,forced
     if(prev&&lastAt(prev)===at)gaps[i]=b.get(at).top-prev.get(at).bottom;else starts.set(at,Math.min(starts.get(at)??Infinity,b.get(at).top));});
   const known=gaps.filter(Number.isFinite).sort((a,b)=>a-b),gap=known.length?known[known.length>>1]:12;
   const topOf=at=>at<columns?(starts.get(at)??top):top,bottomOf=at=>(at%columns===columns-1?Math.min(stripTop,bottom):bottom)-1;
-  const breaks=new Set(),tall=new Set();let at=firstStart,y=topOf(at),first=true;
+  const breaks=new Set(),tall=new Set();let at=firstStart,y=topOf(at),first=true,byOverflow=false;
   items.forEach((x,i)=>{
     const h=heights[i],g=first?0:(Number.isFinite(gaps[i])?gaps[i]:gap);
     // OmO 작성: 첫 문항 시작 단을 재조립 사이에 보존한다. 옆 단에서도 걸치면 처음 자리로 되돌리지 않고 다음 쪽에서 전체 문항을 다시 배치한다.
@@ -410,8 +412,9 @@ export function planFormBreaks(doc,items,boxes,{columns,stripTop=Infinity,forced
       }
       firstStart=at;if(at>0)breaks.add(x.id);
     }
-    else if(i>0&&(forced.has(x.id)||!first&&y+g+h>bottomOf(at))){at++;y=topOf(at);breaks.add(x.id);first=true;}
-    else y+=first?0:g;
+    else if(i>0&&(forced.has(x.id)||asked.has(x.id)&&!(byOverflow&&!first&&y+g+h<=bottomOf(at))||!first&&y+g+h>bottomOf(at))){
+      const want=asked.has(x.id)&&!(byOverflow&&!first&&y+g+h<=bottomOf(at));at++;y=topOf(at);breaks.add(x.id);first=true;byOverflow=!want;}
+    else{y+=first?0:g;if(asked.has(x.id))byOverflow=false;}// 건너뛴 원본 나눔은 한 번만 — 다음 원본 나눔부터 다시 맞춘다.
     // 단 높이가 1px도 안 되면(양식의 여백이 용지보다 크거나 「다음 면에 계속」 자리가 본문 위 끝에 붙은 경우) 남은 높이가 줄지 않아
     // 끝없이 돌았다(12-01 점검 C) — 그런 단을 만나면 멈추고 남은 높이는 그 단에 둔다. 넘김 횟수에도 상한을 둔다.
     let rest=h;if(y+rest>bottomOf(at)){tall.add(x.id);let turns=0;while(y+rest>bottomOf(at)){rest-=bottomOf(at)-y;at++;y=topOf(at);if(!(bottomOf(at)-y>1)||++turns>2000)break;}}
@@ -419,18 +422,26 @@ export function planFormBreaks(doc,items,boxes,{columns,stripTop=Infinity,forced
   });
   return {breaks,tall,firstStart};
 }
-// 단 아래 채우기(10-31 사용자 지적 「하단을 똑바로 채우라」): 엔진은 단 구분선을 단 내용 끝까지만 긋는다 — 마지막 단을 뺀 단마다
-// 그 단 마지막 문항 끝 문단에 「문단 아래」 간격을 더해 단 끝을 본문 바닥 가까이로 내린다(보이는 글·개체는 그대로, 원래 양식처럼 선이 바닥까지).
+// 단 아래 채우기(10-31 사용자 지적 「하단을 똑바로 채우라」): 엔진은 단 구분선을 단 내용 끝까지만 긋는다 — 단마다
+// 남는 높이를 문항 끝 문단의 「문단 아래」 간격으로 넣어 단 끝을 본문 바닥 가까이로 내린다(보이는 글·개체는 그대로, 원래 양식처럼 선이 바닥까지).
+// 12-07(사용자 「왜 빈 공간을 하나도 안 만들어 놨냐」): 남는 높이를 단 마지막 문항에 몰지 않고 그 단 문항마다 고르게 나눠
+// 수능 문제지처럼 문항 사이에 풀이 여백을 둔다. 마지막 쪽 마지막 단도 나눈다(예전에는 건너뜀).
+// slack 참(5E_hwp·한글에서 고칠 파일, fill 거짓): 단 마지막 문항 몫은 넣지 않고 바닥 여유로 남긴다 — 고쳐서 줄이 늘어도 바로 다음 단으로 밀리지 않게.
 // only: 채울 단 번호(at) 모음 — 없으면 채울 수 있는 단 전부. 돌려주는 값은 채운 단 번호 목록.
-export function fillColumns(doc,items,ranges,boxes,{columns,pad=16,only=null}){
-  const pd=parse(doc.getPageDef(0)),bottom=(pd.height-pd.marginBottom-pd.marginFooter)/75,lastIn=new Map();
-  for(const x of items){const b=boxes.get(x.id);if(!b)continue;for(const [at,piece] of b){const o=lastIn.get(at);if(!o||piece.bottom>o.piece.bottom)lastIn.set(at,{id:x.id,piece,whole:b.size===1});}}
-  if(!lastIn.size)return [];
-  const end=Math.max(...lastIn.keys()),n=[];
-  for(const [at,{id,piece,whole}] of lastIn){
-    if(at>=end||!whole||only&&!only.has(at))continue;const need=bottom-pad-piece.bottom;if(need<2)continue;
-    const p=ranges.get(id)[1]-1,pp=parse(doc.getParaPropertiesAt(0,p,0));
-    doc.applyParaFormat(0,p,JSON.stringify({spacingAfter:Math.round(((pp.spacingAfter||0)+need)*150)}));n.push(at);
+export function fillColumns(doc,items,ranges,boxes,{columns,pad=16,only=null,slack=false}){
+  const pd=parse(doc.getPageDef(0)),bottom=(pd.height-pd.marginBottom-pd.marginFooter)/75,cols=new Map();
+  for(const x of items){const b=boxes.get(x.id);if(!b)continue;for(const [at,piece] of b){if(!cols.has(at))cols.set(at,[]);cols.get(at).push({id:x.id,piece,whole:b.size===1});}}
+  if(!cols.size)return [];
+  const n=[];
+  for(const [at,list] of cols){
+    if(only&&!only.has(at))continue;
+    list.sort((a,b)=>a.piece.bottom-b.piece.bottom);const last=list.at(-1);if(!last.whole)continue;
+    const need=bottom-pad-last.piece.bottom;if(need<2)continue;
+    // 앞 단에서 넘어온 문항 조각(whole 거짓)은 몫을 받지 않는다 — 그 문항 끝 문단은 이 단에 없다.
+    const whole=list.filter(e=>e.whole),share=need/whole.length,to=slack?whole.slice(0,-1):whole;if(!to.length)continue;
+    for(const e of to){const p=ranges.get(e.id)[1]-1,pp=parse(doc.getParaPropertiesAt(0,p,0));
+      doc.applyParaFormat(0,p,JSON.stringify({spacingAfter:Math.round(((pp.spacingAfter||0)+share)*150)}));}
+    n.push(at);
   }
   if(n.length)doc.reflowLinesegs?.();
   return n;
@@ -482,23 +493,25 @@ export async function assembleFormChecked(Document,{items,openTemplate,bodyStart
     return items.filter(x=>{const p=b.boxes.get(x.id);return p&&(p.size>1||hits.has(x.id))&&!tall.has(x.id);});};
   const ids=new Set(items.map(x=>x.id)),okSeed=seed&&[...(seed.breaks||[]),...(seed.forced||[]),...(seed.anchors||[])].every(id=>ids.has(id))?seed:null;
   if(okSeed)for(const id of okSeed.anchors||[])tableAnchors.add(id);
-  const forced=new Set(okSeed?.forced||[]);let breaks=new Set(okSeed?.breaks||[]),tall=new Set(),firstStart=Number(okSeed?.firstStart)||0;onPhase?.('place');let b=await build(breaks,firstStart);
+  // 12-07: 시험지 「다음 단에서 시작」(exam.breaks — 통째 변환은 원본 시험지 쪽·단 배치에서 정함)을 학교 양식에서도 지킨다(첫 문항은 빼고).
+  const asked=new Set(items.filter((x,i)=>i>0&&x.breakBefore).map(x=>x.id));
+  const forced=new Set(okSeed?.forced||[]);let breaks=new Set([...(okSeed?.breaks||[]),...asked]),tall=new Set(),firstStart=Number(okSeed?.firstStart)||0;onPhase?.('place');let b=await build(breaks,firstStart);
   for(let round=0;round<8;round++){
     const bad=badOf(b,tall);
         if(round>0&&!bad.length)break;
     for(const x of bad)if(breaks.has(x.id)||round>0)forced.add(x.id);
     for(const x of bad)if(breaks.has(x.id)&&b.boxes.get(x.id).size>1)tableAnchors.add(x.id);
-    const plan=planFormBreaks(b.doc,items,b.boxes,{columns,stripTop:b.stripTop,forced,firstStart});
+    const plan=planFormBreaks(b.doc,items,b.boxes,{columns,stripTop:b.stripTop,forced,firstStart,asked});
     if(!bad.length&&plan.firstStart===firstStart&&plan.breaks.size===breaks.size&&[...plan.breaks].every(id=>breaks.has(id)))break;
     breaks=plan.breaks;tall=plan.tall;firstStart=plan.firstStart;b.doc.free();onPhase?.('check');b=await build(breaks,firstStart);
   }
   // 단 아래 채우기 — 채운 뒤 쪽 수·문항 자리가 바뀌거나 새로 걸치는 문항이 생기면 그 채우기는 버린다(11-01 사용자 사진: 채움 간격이
   // 커서 〈보기〉 뒤 선지만 다음 쪽으로 밀렸다). 한꺼번에 채워 안 되면 단마다 하나씩 채워 보고 되는 단만 남긴다.
-  if(settle&&fill){onPhase?.('fill');
+  if(settle){onPhase?.('fill');
     const key=m=>JSON.stringify(items.map(x=>[...(m.get(x.id)?.keys()||[])])),before=new Set(badOf(b,new Set()).map(x=>x.id));
     // 단마다 채워 볼 때 바탕 문서(b.doc)는 받아들인 채우기가 없는 한 그대로다 — 그 사본 바이트를 한 번만 만들어 다시 연다(11-03: 시험지 전체를 매번 HWPX로 썼다 열어 40초 걸린 시험지).
     let base=null;const copyOf=()=>{if(!settleOpen)return settle(b.doc);if(base?.doc!==b.doc){const r=settleOpen(b.doc);base={doc:b.doc,bytes:r.bytes};return r.doc||new Document(r.bytes);}return new Document(base.bytes);};
-    const tryFill=only=>{const copy=copyOf(),done=fillColumns(copy,items,b.ranges,b.boxes,{columns,only});if(!done.length){copy.free();return null;}
+    const tryFill=only=>{const copy=copyOf(),done=fillColumns(copy,items,b.ranges,b.boxes,{columns,only,slack:!fill});if(!done.length){copy.free();return null;}
       const filled=again(copy),boxes=itemBoxes(filled,b.measure,columns,b.skip),next={...b,doc:filled,boxes};
       if(filled.pageCount()===b.doc.pageCount()&&key(boxes)===key(b.boxes)&&badOf(next,new Set()).every(x=>before.has(x.id)))return {next,done};
       filled.free();return {next:null,done};};
@@ -541,6 +554,7 @@ export async function buildExamDocument(Document,data,exam=data.exams?.[0],{betw
   // 학교 양식 위에서는 양식이 흘리는 대로(「다음 문단과 함께」만), 빈 시험지는 그린 결과로 확인해 문항을 통째로 넘긴다.
   // fill 거짓(11-15, 5E_hwp·한글에서 고칠 파일): 「단 아래 채우기」의 큰 문단 아래 간격을 넣지 않는다 — 고쳐서 한 줄만 늘어도 그 간격이 다음 단으로 밀려
   // 뒤 단·쪽이 줄줄이 무너졌다. 단 나눔은 같다(채우기는 쪽·단 나눔이 그대로일 때만 넣는 꾸밈이었음). 인쇄·미리보기는 그대로 채운다.
+  // 12-07: 이제 fill 거짓이어도 문항 사이 풀이 여백은 넣고, 단 마지막 문항 몫만 바닥 여유로 남긴다(fillColumns slack).
   if(openTemplate){const built=await assembleFormChecked(Document,{items,openTemplate,bodyStart,tailStart,columns,open,between,structure,keep,settle,settleOpen,fill,seed});try{fillFormPageCount(built.document);}catch{}return {document:built.document,ranges:built.ranges,pages,moved:built.moved,tall:built.tall,marks:built.marks,count:items.length};}
   if(template){const {document,ranges}=await assembleExamDocument(Document,{items,pages,sheet,template,bodyStart,tailStart,open,between});return {document,ranges,pages,count:items.length};}
   const built=await assembleExamChecked(Document,{items,sheet,open,between});

@@ -586,8 +586,18 @@ function wholeAt(run,exam,no){const k=exam.items.findIndex(id=>(run.nos.get(id)?
 function placeWhole(whole,q,row){const run=whole.run,exam=examById(data,run.examId),old=row?.imageQid&&data.questions.find(x=>x.id===row.imageQid);
   if(exam){let at=old&&exam.items.includes(old.id)?exam.items.indexOf(old.id):wholeAt(run,exam,whole.no);
     if(old){removeFromExam(data,old.id);data.questions=data.questions.filter(x=>x!==old);run.nos.delete(old.id);}
-    addToExam(data,exam.id,q.id,at);run.nos.set(q.id,whole.no);renumberExam(data,exam.id);}
+    addToExam(data,exam.id,q.id,at);run.nos.set(q.id,whole.no);renumberExam(data,exam.id);wholeBreaks(run,exam,whole.no,row?.item);}
   else if(old)data.questions=data.questions.filter(x=>x!==old);}
+// 12-07(사용자 「실제 수능 문제지처럼」): 원본 시험지에서 문항이 놓인 쪽·단(기출 목록의 page·box)을 기억해, 원본에서 새 단·쪽을 시작한 문항에
+// 「다음 단에서 시작」(exam.breaks)을 단다 — 묶을 때 원본과 같은 쪽·단 배치를 따른다(안 들어가면 묶기가 알아서 더 넘긴다).
+// 단: 상자 가운데가 쪽 왼쪽 300pt 안이면 왼쪽 단(기출 PDF는 A3·B4·A4 — 왼쪽 단 가운데는 어느 용지든 300pt 안, 오른쪽 단은 밖).
+function wholeBreaks(run,exam,no,item){
+  const box=Array.isArray(item?.box)?item.box:null;if(box&&Number.isFinite(item.page))(run.where||=new Map()).set(no,`${item.page}:${(box[0]+box[2])/2>300?1:0}`);
+  if(!run.where?.size)return;const breaks={...(exam.breaks||{})};let prev=null;
+  for(const id of exam.items){const n=run.nos.get(id);if(n===undefined){prev=null;continue;}
+    const here=run.where.get(n),before=prev===null?undefined:run.where.get(prev);
+    if(here&&before&&here!==before)breaks[id]=true;else if(here&&before)delete breaks[id];prev=n;}
+  if(Object.keys(breaks).length)exam.breaks=breaks;else delete exam.breaks;}
 const WHOLE_IMAGE_RE=/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]*={0,2}$/;
 // 문항 그림을 시험지 보관 규칙(png·jpeg·webp, 8MB 미만)에 맞춘다. 못 맞추면 ''.
 async function wholeFigureData(url){if(!url)return '';if(WHOLE_IMAGE_RE.test(url)&&url.length<6*1024*1024)return url;
@@ -619,6 +629,18 @@ async function wholeImage(row,reason){const run=row.whole.run;
   const figure=await wholeFigureData(row.whole.data)||await wholeFigureData(await pastQuestionData(row.item));const q=wholeImageQuestion(run,row,figure);
   const ok=mutate(()=>{q.number=nextNumber();data.questions.push(q);placeWhole(row.whole,q,null);});
   row.state=ok?'image':'fail';row.error=ok?reason:'시험지에 넣지 못했습니다';if(ok){row.qid=q.id;row.imageQid=q.id;row.number=String(row.whole.no);}showBatch();}
+// 12-07(사용자 「한 문항 오류가 한 부 전체를 막지 않게」): 통째 변환 시험지(exam.whole)에서 한글 조판이 안 되는 기출 변환 문항은
+// 그 자리에 원본 문항 그림(wholeImageQuestion)을 넣고 계속 묶는다. 바꾼 문항은 보관함에 남겨 나중에 고칠 수 있다. 바꿨으면 설명 글, 못 바꾸면 null.
+async function wholeFallback(exam,q,reason){
+  if(!exam?.whole||!q?.kice?.id||q.figureOnly)return null;
+  let item=null;try{item=(await loadPast()).find(x=>x.id===q.kice.id)||null;}catch{}
+  const no=item?.no??Number(String(q.kice.id).split('_').pop()),title=item?.title||`${exam.title} ${no}번`;
+  const figure=await wholeFigureData(await pastQuestionData(item));if(!figure)return null;
+  const img=wholeImageQuestion({title:exam.title},{title,whole:{no}},figure);
+  const ok=mutate(()=>{const at=exam.items.indexOf(q.id);if(at<0)return;img.number=q.number;data.questions.push(img);exam.items.splice(at,1,img.id);
+    for(const k of ['breaks','after'])if(exam[k]&&Object.hasOwn(exam[k],q.id)){exam[k][img.id]=exam[k][q.id];delete exam[k][q.id];}
+    renumberExam(data,exam.id);},{render:false});
+  return ok?{text:`${img.number}번(${String(reason||'').replace(/\s+/g,' ').slice(0,80)})`,q:img}:null;}
 function retryWhole(list){if(!list.length||!pastBatch)return;for(const row of list){row.state='wait';row.stage='';pastQueue.push({item:row.item,from:'',row,whole:row.whole});}
   pastBatch.ended=false;const run=list[0].whole.run;run.panel=true;run.total=pastBatch.rows.filter(r=>r.whole?.run===run).length;
   if(!pastRunning)void runPastQueue();markQueued();showBatch();}
@@ -629,6 +651,8 @@ async function receiveWhole(whole){
   if(data.questions.length+rows.length>500){status(`문항은 500개까지 만들 수 있어 ${rows.length}문항을 담지 못했습니다 · 휴지통·안 쓰는 문항을 정리해 주세요.`,true);return;}
   let all=[];if(rows.some(r=>r.id))try{all=await loadPast();}catch(error){status(`기출 목록을 불러오지 못해 그림 문항으로 넣습니다 · ${error.message}`,true);}
   const exam=createExam(String(whole.title||'').trim().slice(0,200)||undefined);if(!exam)return;
+  // 12-07: 통째 변환 시험지 표시 — 보낼 때 조판하지 못한 문항을 원본 그림 문항으로 대신 넣고 시험지는 만든다(wholeFallback).
+  mutate(()=>{exam.whole=true;},{render:false});
   const run={examId:exam.id,title:exam.title,total:rows.length,nos:new Map(),panel:true};
   if(!pastBatch||pastBatch.ended)pastBatch={rows:[],moved:false,ended:false};
   pastBatch.whole=run;
@@ -1458,13 +1482,14 @@ async function sendExam(exam,options={}){
 async function sendExamNow(exam,{download:asFile=false,variant=false,print=false}={}){
   if(!exam.items.length){status('시험지에 문항을 넣은 뒤 보내세요.',true);return;}
   // 조판 자동 저장(10-23 A2): 조판이 없거나 낡은 문항은 여기서 새로 조판해 저장한다(교사가 「조판 저장」을 누를 일 없음).
+  const swapped=[];// 통째 변환 시험지에서 원본 그림으로 바꿔 넣은 문항(12-07)
   {const {typesetMatches}=await import('./typeset-model.js?v=1014-compact-panel'),need=[],form=exam.formId?findById(typesetForms,exam.formId):null;typesetter||=makeTypesetter();
     // 1.7.3: 빈 칸 문항은 학교 양식이어도 여기서 막는다(autoTypeset이 기본 틀과 같은 말로 알리고 카드를 연다).
     for(const id of exam.items){const q=data.questions.find(x=>x.id===id);if(q&&(skeletonKey(q)||!(form&&typesetter.retypesForForm(q,form))&&!(q.typeset?.verified&&await typesetMatches(q.typeset,q))))need.push(q);}
     if(need.length){typesetter||=makeTypesetter();
       for(const [i,q] of need.entries()){status(`조판 만드는 중 ${i+1}/${need.length} · ${q.number}번`);sendProgress.step('typeset',`${q.number}번 조판 만드는 중 · ${i+1}/${need.length}`,i/need.length);
         await new Promise(r=>setTimeout(r,0));// 문항 사이 숨 쉴 틈 — 시간 숫자·안내가 문항마다 바뀐다
-        try{const t=await typesetter.autoTypeset(q);mutate(()=>{q.typeset=t;},{render:false});}catch(e){const why=`${q.number}번 문항을 조판하지 못해 시험지를 만들지 않았습니다: ${e.message} — 카드에서 고친 뒤 다시 보내세요.`;typesetFailed={id:q.id,key:typesetFailKey(q),message:why};status(why,true);current=q;openCard(q.id);cardEditor.showHwp?.();return;}}
+        try{const t=await typesetter.autoTypeset(q);mutate(()=>{q.typeset=t;},{render:false});}catch(e){const swap=await wholeFallback(exam,q,e.message);if(swap){swapped.push(swap.text);try{const t2=await typesetter.autoTypeset(swap.q);mutate(()=>{swap.q.typeset=t2;},{render:false});}catch{}continue;}const why=`${q.number}번 문항을 조판하지 못해 시험지를 만들지 않았습니다: ${e.message} — 카드에서 고친 뒤 다시 보내세요.`;typesetFailed={id:q.id,key:typesetFailKey(q),message:why};status(why,true);current=q;openCard(q.id);cardEditor.showHwp?.();return;}}
       await saveQueue;}}
   // 순서를 바꾸면 문항 번호가 바뀌어 저장한 조판과 맞지 않게 된다. 예전에는 만드는 도중 번호 없는 오류로 실패했다(M9). 먼저 모두 확인해 알린다.
 
@@ -1476,11 +1501,14 @@ async function sendExamNow(exam,{download:asFile=false,variant=false,print=false
       // 한 번에 파일 하나만(사파리는 연달아 내려받기를 막거나 허락을 묻는다) — 가·나형 대응은 이원목적분류표·정답표 엑셀의 세 번째 시트.
       const bytes=await forHancom(await buildExamBytes(exam,{order}));const saved=await download(bytes,`${exam.title} (나형).hwpx`,'application/vnd.hancom.hwpx',{open:true});
       status(savedText(saved,'나형 시험지(HWPX)')+' · 가·나형 정답 대응은 「이원목적분류표·정답표(엑셀)」의 세 번째 시트에 있습니다.');return;}
-    const bytes=await buildExamBytes(exam,{fill:!!print});
-    if(print){await printExam(bytes,exam.title,print==='A4'?'A4':null);return;}
-    if(asFile||!embedded){const saved=await download(await forHancom(bytes),`${exam.title}.hwpx`,'application/vnd.hancom.hwpx',{open:true});status(saved.desktop?savedText(saved,'시험지 HWPX'):asFile?'시험지 HWPX를 내려받았습니다.':'5E 밖에서는 HWPX로 내려받았습니다.');return;}
+    let bytes;for(let round=0;;round++){try{bytes=await buildExamBytes(exam,{fill:!!print});break;}catch(e){
+      const qid=e.questionId||e.examQuestionId,bad=round<exam.items.length&&qid&&data.questions.find(x=>x.id===qid),swap=bad&&await wholeFallback(exam,bad,e.message);if(!swap)throw e;swapped.push(swap.text);
+      status(`${swap.text} — 원본 그림으로 바꿔 다시 묶는 중…`);}}
+    const tell=()=>{if(swapped.length)status(`한글로 조판하지 못한 ${swapped.length}문항은 원본 그림으로 넣었습니다: ${swapped.join(', ')} · 원래 변환 문항은 보관함에 있습니다.`,true);};
+    if(print){await printExam(bytes,exam.title,print==='A4'?'A4':null);tell();return;}
+    if(asFile||!embedded){const saved=await download(await forHancom(bytes),`${exam.title}.hwpx`,'application/vnd.hancom.hwpx',{open:true});status(saved.desktop?savedText(saved,'시험지 HWPX'):asFile?'시험지 HWPX를 내려받았습니다.':'5E 밖에서는 HWPX로 내려받았습니다.');tell();return;}
     sendProgress.step('open','5E_hwp에서 시험지를 여는 중…',.4);
-    examRequest=uid();window.parent.postMessage({channel:'5e-question-sheet',action:'exam-handoff',requestId:examRequest,bytes,title:exam.title,qid:exam.id},OWN);
+    examRequest=uid();window.parent.postMessage({channel:'5e-question-sheet',action:'exam-handoff',requestId:examRequest,bytes,title:exam.title,qid:exam.id},OWN);tell();
   }catch(e){
     // 학교 양식 단에서 넘친 문항(10-30): 경고로 끝내지 않고 그 문항을 학교 틀로 열어 고치게 한다(저장하면 다음 보내기부터 그 조판을 쓴다).
     const q=e.questionId&&data.questions.find(x=>x.id===e.questionId);

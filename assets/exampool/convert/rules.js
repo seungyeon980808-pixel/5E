@@ -83,7 +83,9 @@ export function paragraphs(lines,{B}={}){
   for(const l of lines){
     const t=l.text,d=Number.isFinite(base)&&l.geo?l.left-base:0;
     // (가)·(나)로 시작하는 줄은 앞 줄이 문장 끝이거나 들여쓰기가 바뀔 때만 새 문단(줄바꿈으로 줄 머리에 온 (나)는 잇는다).
-    const markStart=MARK.test(t)&&(/^[◦○•ㆍ※*\[〔]/.test(t)||!prev||!prev.geo||!l.geo||/([.:?!)\]〕]|다)$/.test(prev.text)||(cur?.mark&&Math.abs(l.left-cur.firstLeft)<=2));
+    // 12-07(2024 수능 생명과학Ⅰ 17번): 「(가)의 유전자는 …」처럼 (가) 뒤에 조사가 바로 붙으면 문장의 주어이지 목록 머리가 아니다 — 앞 ◦ 문단의 이어진 줄.
+    const subject=/^\((?:가|나|다|라|마|바|사)\)(?:의|는|은|와|과|에|에서|에게|를|을|가|이|도|로|으로|보다|만|부터|까지)/.test(t);
+    const markStart=MARK.test(t)&&!subject&&(/^[◦○•ㆍ※*\[〔]/.test(t)||!prev||!prev.geo||!l.geo||/([.:?!)\]〕]|다)$/.test(prev.text)||(cur?.mark&&Math.abs(l.left-cur.firstLeft)<=2));
     // 매달린 들여쓰기: ◦·(가)로 시작한 문단의 다음 줄은 더 들여 써도 잇는다.
     const hanging=cur&&cur.mark&&!cur.display&&l.geo&&l.left>cur.firstLeft+3&&(cur.lines.length===1||Math.abs(l.left-prev.left)<2.5)&&!markStart&&!HEAD.test(t);
     const display=d>INDENT[1]&&!hanging&&!(prev&&prev.geo&&Math.abs(l.left-prev.left)<2&&cur?.display);

@@ -1,6 +1,6 @@
 import {saveOut,savedText} from './save-out.js';
 import {safeSvg} from './svg-safe.js';
-import {guardErrors} from './engine-error.js';
+import {guardErrors,asError} from './engine-error.js';
 import {renumberDocument} from '../../../js/rhwp-exam-layout-tools.js?v=1.7.0-four-session-integration';
 import {attachGapView,questionElements} from './typeset-gaps.js';
 import {attachTypesetSettings} from './typeset-settings.js';
@@ -18,7 +18,7 @@ import {applyTableCommand} from './table-ops.js';
 import {snapshotTableAt,tableFromSnapshot} from './table-read.js';
 import {PictureSettings} from '../../../js/rhwp-exam-picture-controls.js?v=1.7.0-four-session-integration';
 import {buildQuestionHtml,verifyNativeQuestion,skeletonKey,decodeNativeText} from './handoff.js';
-import {applyTightBogi,applyKiceTallLines,questionFingerprint,typesetMatches,contentKey,toBase64,fromBase64,materializeEquations,normalizeQuestionImport,applyQuestionIndent,applyReferenceBogiIndent,applyCellEquationLines,applyFloatingPictures,growCellsToContent,applyCellFloatingPictures,settleFloatingPictures,applyFloatingTable,centerBogiBoxes,applyLiftTallEquations,anchorRaisedTables,anchorRaisedTablesOpen,widenBelowPictures,resettleBesidePictures,LAYOUT_VERSION,centerCellPictures,fixedLabelSpaces} from './typeset-model.js?v=1014-compact-panel';
+import {applyTightBogi,equationDrop,applyKiceTallLines,questionFingerprint,typesetMatches,contentKey,toBase64,fromBase64,materializeEquations,normalizeQuestionImport,applyQuestionIndent,applyReferenceBogiIndent,applyCellEquationLines,applyFloatingPictures,growCellsToContent,applyCellFloatingPictures,settleFloatingPictures,applyFloatingTable,centerBogiBoxes,applyLiftTallEquations,anchorRaisedTables,anchorRaisedTablesOpen,widenBelowPictures,resettleBesidePictures,LAYOUT_VERSION,centerCellPictures,fixedLabelSpaces} from './typeset-model.js?v=1014-compact-panel';
 import {QUESTION_PAGE_MODE,frameProfile,questionPageProfile,fitQuestionPage,questionPageMetrics,validateQuestionPage,resizeQuestionDocument} from './question-page.js?v=1014-compact-panel';
 import {applyTableAlignment,applyHangingIndent} from '../../../js/rhwp-exam-table-controls.js?v=1.7.0-four-session-integration';
 import {nativeLayoutSignature,nativeImageSignature} from './native-transfer.js?v=1014-compact-panel';
@@ -224,7 +224,8 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
       if(stdv.source?.kind==='hwp')bytes=onePage(Document,bytes,prof);
       // 수능 틀: 〈보기〉 분수 줄 사이를 원본처럼(잉크 기준) — 11-06 applyTightBogi.
       // 수능 틀: 본문·선지 키 큰 수식 줄 위 빈틈을 원본처럼 — 11-07 applyKiceTallLines.
-      else bytes=await applyTightBogi(await applyKiceTallLines(bytes,JSZip,Document),JSZip);
+      // 12-07: 〈보기〉도 분수가 아닌 키 큰 수식(핵종 ³₁H 등)은 엔진 실측 내려감(equationDrop)으로 잉크 자리를 잡는다.
+      else bytes=await applyTightBogi(await applyKiceTallLines(bytes,JSZip,Document),JSZip,{dropOf:(script,unit)=>equationDrop(Document,script,unit)});
       if(plan.warnings.length&&!quiet)message(plan.warnings.join(' '));
     }finally{d.free();}
     return {bytes,owners};
@@ -468,7 +469,7 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
     let rewidth=null,structure=null;
     if(!template){const plan=examPlan(data,examSet);
       if(plan.mixed){rewidth=new Map();
-        for(const x of plan.items)if((x.q.typeset?.profile?.paper||x.q.paper||'B4')!==plan.page.paper){await pause();const e=await sheetEntry(Document,x.q,plan.page.paper);rewidth.set(x.id,{bytes:e.bytes,height:Number.isFinite(e.height)?e.height:60});}}}
+        for(const x of plan.items)if((x.q.typeset?.profile?.paper||x.q.paper||'B4')!==plan.page.paper){await pause();let e;try{e=await sheetEntry(Document,x.q,plan.page.paper);}catch(raw){const err=asError(raw);if(!err.examQuestionId)err.examQuestionId=x.id;throw err;}rewidth.set(x.id,{bytes:e.bytes,height:Number.isFinite(e.height)?e.height:60});}}}
     else{
       // 학교 양식(10-29): 양식 구조는 지금 코드로 다시 읽는다(예전에 등록한 양식도 문단 번호 문항·꼬리를 알아보게).
       // 이 양식 틀로 조판하지 않은 문항(수능 틀 문항, 기출 등)은 양식 틀로 새로 조판해 넣는다 — 문항에 저장한 조판은 그대로 둔다.
@@ -478,7 +479,9 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
         for(const x of examPlan(data,examSet).items){if(std(x.q).id===fstd.id&&x.q.typeset?.verified&&x.q.typeset?.profile?.paper===fstd.paper.size){const saved=fromBase64(x.q.typeset.bytes),one=onePage(Document,saved,x.q.typeset.profile);if(one!==saved)rewidth.set(x.id,{bytes:one,height:Number.isFinite(x.q.typeset.metrics?.usedHeightMm)?x.q.typeset.metrics.usedHeightMm:60});continue;}
           // 1.7.3: 빈 칸 문항은 학교 양식에서도 막는다(기본 틀의 autoTypeset과 같은 말). 안 막으면 회색 틀 글이 시험지에 그대로 묶였다.
           if(skeletonKey(x.q))throw blankSlotError(x.q);
-          await pause();let e=await sheetEntry(Document,x.q,fstd.paper.size,fstd);
+          await pause();// 12-07: 어느 문항에서 났는지 붙여 보낸다(통째 변환 시험지는 그 문항만 원본 그림으로 바꾼다 — app.js wholeFallback).
+          const tag=raw=>{const err=asError(raw);if(!err.examQuestionId)err.examQuestionId=x.id;return err;};
+          let e;try{e=await sheetEntry(Document,x.q,fstd.paper.size,fstd);}catch(err){throw tag(err);}
           // 보낼 때는 저장 조판과 같은 기준으로 검사한다(10-30): 학교 틀로 새로 조판한 문항이 넘치면 그 문항을 학교 틀로 열어 고치게 한다.
           // 그 전에 스스로 고쳐 본다(11-01 밤샘 「조판 스트레스 0」): 좁은 단(B5·3단·1단 학습지)에서 표 칸 글이 넘치면 표를 단 폭 가득 넓혀 다시 조판한다.
           const layoutError=bytes=>{const d=new Document(bytes);try{assertNativeLayout(d,{lenient:true});return null;}catch(err){return err;}finally{d.free();}};
@@ -487,20 +490,23 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
             // 상자·〈보기〉 좌우 안 여백도 반으로(긴 수식 뒤 「이다.」처럼 끊을 수 없는 줄이 칸 여백을 몇 px 넘는 경우).
             if(err){const wide=structuredClone(x.q);for(const b of wide.blocks)if(b.kind==='table')b.size=100;const half=v=>Math.max(.3,(Number(v)||1)/2),g=fstd.gaps||{};
               const tight={...structuredClone(fstd),parts:{...fstd.parts,cellPad:half(fstd.parts?.cellPad)},gaps:{...g,boxPadSide:half(g.boxPadSide),bogiPadLeft:half(g.bogiPadLeft),bogiPadRight:half(g.bogiPadRight)}};
-              for(const s of x.q.blocks.some(b=>b.kind==='table')?[fstd,tight]:[tight]){const e2=await sheetEntry(Document,wide,fstd.paper.size,s);if(!layoutError(e2.bytes)){e=e2;err=null;break;}}}
+              for(const s of x.q.blocks.some(b=>b.kind==='table')?[fstd,tight]:[tight]){let e2;try{e2=await sheetEntry(Document,wide,fstd.paper.size,s);}catch(err){throw tag(err);}if(!layoutError(e2.bytes)){e=e2;err=null;break;}}}
+            if(err&&globalThis.__5eKeepBytesDebug)globalThis.__5eKeepBytesDebug.push({bytes:e.bytes,issue:{reason:err.message},ranges:[]});/*TEMPDEBUG*/
             if(err){const failed=Error(`${x.q.number}번 문항이 학교 양식 단에서 ${err.message}`);failed.questionId=x.id;failed.frameId=fstd.id;throw failed;}}
           // 그림 아래로 내려간 줄은 단 폭으로(widenBelowPictures, 11-02). 문항이 짧아지기만 해서 쪽 나눔 계획은 그대로 안전하다.
           rewidth.set(x.id,{bytes:onePage(Document,widenForForm(Document,e.bytes,fstd),{paper:fstd.paper.size,columns:2,...frameProfile(fstd)}),height:Number.isFinite(e.height)?e.height:60});}}
     }
     // 학교 양식은 묶을 때마다 새로 연다(걸친 문항을 넘겨 다시 묶기). 처음 연 문서는 구조를 읽는 데만 쓴다.
-    template?.free();    const skey='form|'+(examSet?.id||'')+'|'+(form?.id||'');const {document:exam}=await buildExamDocument(Document,data,examSet,{fill,seed:form&&!order?planSeed.get(skey):null,between:pause,openTemplate:form?()=>openForm(form.bytes,password):null,columns:structure?.columns||2,bodyStart:structure?.firstQuestion??form?.structure?.firstQuestion??-1,tailStart:structure?.tailStart??-1,rewidth,structure,keep:form?.keep||{},settleOpen:d=>anchorRaisedTablesOpen(exportLayoutHwpx(d,XLSX.CFB),XLSX.CFB,Document)});
+    template?.free();    const skey='form|'+(examSet?.id||'')+'|'+(form?.id||'');const {document:exam,ranges:examRanges}=await buildExamDocument(Document,data,examSet,{fill,seed:form&&!order?planSeed.get(skey):null,between:pause,openTemplate:form?()=>openForm(form.bytes,password):null,columns:structure?.columns||2,bodyStart:structure?.firstQuestion??form?.structure?.firstQuestion??-1,tailStart:structure?.tailStart??-1,rewidth,structure,keep:form?.keep||{},settleOpen:d=>anchorRaisedTablesOpen(exportLayoutHwpx(d,XLSX.CFB),XLSX.CFB,Document)});
     try{if(order)renumberDocument(exam);let bytes=exportLayoutHwpx(exam,XLSX.CFB);
       // 학교 양식: 묶을 때 엔진이 줄 배치를 다시 계산해 문항에서 끌어올린 수식 줄이 되돌아간다 — 보낼 파일에서 한 번 더(이 뒤 최종 검사도 이 파일로).
       if(form)bytes=await applyLiftTallEquations(bytes,JSZip,Document);
       if(form)bytes=anchorRaisedTables(bytes,XLSX.CFB,Document);
       // 학교 양식 최종 검사(10-31): 보낼 파일을 다시 열어 글 겹침·칸 넘침이 있으면 깨진 시험지를 내보내지 않는다(양식 머리 표처럼 쪽 너비인 양식 자체 표는 빼고).
       if(form){const check=new Document(bytes);try{const head=structure?.firstQuestion??form.structure?.firstQuestion??0,issue=nativeLayoutIssues(check).find(i=>!/단 너비나 인쇄 영역/.test(i.reason)&&!(Number.isInteger(i.para)&&i.para<head)&&!i.withinBorder&&!i.graze);/*학교 양식 자체 머리 부분(배점·안내 상자 글)은 우리가 만든 글이 아니라 검사에서 뺀다(11-01 중학교 원안지 양식).*/
-        if(issue)throw Error(`시험지 ${issue.page}쪽에서 ${issue.reason}${issue.text?` (「${issue.text}」)`:''}. 배치·점검 화면에서 그 쪽을 확인하세요.`);}finally{check.free();}}
+        // 12-07: 문제 문단이 든 문항을 알려 준다(통째 변환 시험지는 그 문항을 원본 그림으로 바꿔 다시 묶는다 — app.js wholeFallback).
+        if(issue){const failed=Error(`시험지 ${issue.page}쪽에서 ${issue.reason}${issue.text?` (「${issue.text}」)`:''}. 배치·점검 화면에서 그 쪽을 확인하세요.`);
+          const at=Number.isInteger(issue.para)?issue.para:issue.owner,hit=Number.isInteger(at)&&[...(examRanges||[])].find(([,r])=>at>=r[0]&&at<r[1]);if(hit)failed.examQuestionId=hit[0];throw failed;}}finally{check.free();}}
       return bytes;}finally{exam.free();}
   }
   // 인쇄·PDF: 묶은 시험지를 쪽마다 엔진 SVG로(화면 그림과 같음).
@@ -515,7 +521,7 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
   // 11-15(사용자 승인 2): 조판 결과를 이 기기에 저장 — 문항 조판(틀·용지·조판 기준별)과 묶은 시험지 문서. 껐다 켜도 다시 조판하지 않는다.
   // 열쇠 = 문항 지면 내용(contentKey)·용지·조판 기준 전체 + 저장 판(TYPESET_CACHE_VERSION). 하나라도 다르면 새로 조판한다(옛 결과를 쓰지 않게).
   // ※ 조판 엔진·조판 규칙(handoff·exam-build 등)을 고치면 TYPESET_CACHE_VERSION을 올려 저장한 결과를 모두 버린다.
-  const TYPESET_CACHE_VERSION='1.7.3-1128|'+LAYOUT_VERSION;// 11-28: 학교 틀 칸 안 수식 끌어올리기·두 쪽 문항을 고쳐 옛 기억 칸을 버린다
+  const TYPESET_CACHE_VERSION='1.7.3-1207c|'+LAYOUT_VERSION;// 12-07b: 학교 양식 문항 사이 여백 고르게 나누기·원본 단 나눔 · 12-07: 키 큰 수식 첫 줄 아래 넓히기·〈보기〉 핵종 수식 잉크 실측으로 옛 기억 칸을 버린다 · (11-28): 학교 틀 칸 안 수식 끌어올리기·두 쪽 문항을 고쳐 옛 기억 칸을 버린다
   const tcache=(()=>{let dbp=null;const open=()=>dbp||=new Promise(res=>{try{const r=indexedDB.open('5e-typeset-cache',1);r.onupgradeneeded=()=>{for(const n of ['q','a'])if(!r.result.objectStoreNames.contains(n))r.result.createObjectStore(n);};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);}catch{res(null);}});
     const tx=async(store,mode,fn)=>{const db=await open();if(!db)return null;return new Promise(res=>{try{const t=db.transaction(store,mode),st=t.objectStore(store),r=fn(st);t.oncomplete=()=>res(r?.result??null);t.onerror=t.onabort=()=>res(null);}catch{res(null);}});};
     const LIMIT={q:600,a:8};let writes=0;

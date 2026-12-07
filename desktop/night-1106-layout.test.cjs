@@ -130,3 +130,30 @@ test('수능 틀 선지 표: 모든 칸이 분수인 한 줄 선지만 당기고
   assert.equal(Number(out.match(/<hp:sz [^>]*height="(\d+)"/)[1]), 3600 - cut);
   assert.deepEqual([...out.matchAll(/vertsize="(\d+)"/g)].map(m => Number(m[1])), [2806 - L, 2806 - L]);
 });
+
+// 12-07 2027 수능 물Ⅰ 8·17번: 문단 첫 줄 분수는 끌어올리지 않고, 수식 아래가 다음 줄에 붙으면 그만큼 줄 사이를 넓힌다.
+test('수능 틀 본문 첫 줄 분수: 다음 줄이 수식 아래에 붙으면 줄 사이를 넓히고 뒤 문단도 내린다', async () => {
+  const { tightenKiceTallLines } = await import('../assets/exampool/sheet/typeset-model.js');
+  const xml = '<hs:sec>' + top([seg(0, 2852, 2424, 516), seg(3368, 1150, 978, 516)], feq(2852)) + top([seg(5034, 1150, 978, 516)]) + '</hs:sec>';
+  const out = tightenKiceTallLines(xml, () => 712, (para, line) => para === 0 && line === 0 ? { gap: 517, above: NaN, below: 290 } : null);
+  const segs = [...out.matchAll(/<hp:lineseg\b[^>]*>/g)].map(m => ({ pos: Number(m[0].match(/vertpos="(-?\d+)"/)[1]), size: Number(m[0].match(/vertsize="(\d+)"/)[1]), sp: Number(m[0].match(/spacing="(-?\d+)"/)[1]) }));
+  assert.equal(segs[0].size, 2852, '첫 줄 높이는 그대로(끌어올리지 않음)');
+  assert.equal(segs[0].sp, 516 + 227, '모자란 만큼(517−290) 줄 사이를 넓힘');
+  assert.equal(segs[1].pos, 3368 + 227, '같은 문단 다음 줄이 내려감');
+  assert.equal(segs[2].pos, 5034 + 227, '다음 문단도 내려감');
+  const roomy = tightenKiceTallLines(xml, () => 712, (para, line) => para === 0 && line === 0 ? { gap: 517, above: NaN, below: 600 } : null);
+  assert.equal(roomy, xml, '이미 넉넉하면 그대로');
+});
+// 12-07 2027 수능 물Ⅰ 3번: 〈보기〉 ㄱ 줄 핵종 ³₁H는 분수 짐작보다 아래로 더 내려간다 — 실측(dropOf)을 주면 상자 그대로 잡아 ㄴ을 내린다.
+test('〈보기〉 핵종 수식 줄: 실측 drop으로 잉크를 잡아 모자라면 넓히고, 분수 줄·실측 없음은 예전 그대로', async () => {
+  const { tightenBogiTallLines } = await import('../assets/exampool/sheet/typeset-model.js');
+  const neq = `<hp:equation id="1" baseLine="85" baseUnit="1150"><hp:script>{}^{3}_{1}H</hp:script><hp:sz width="1227" widthRelTo="ABSOLUTE" height="1725" heightRelTo="ABSOLUTE"/></hp:equation>`;
+  const a = para('ㄱ. 중성자수는 가 같다.', [seg(0, 1725, 1466, 516)], neq), b = para('ㄴ. (나)는 핵분열 반응이다.', [seg(2241, 1150, 978, 516)]), c = para('ㄷ. 질량 결손은 작다.', [seg(3907, 1150, 978, 516)]);
+  const xml = bogi(a + b + c, 5200, 6300);
+  const out = tightenBogiTallLines(xml, { dropOf: () => 540 });
+  const pos = [...out.matchAll(/<hp:lineseg\b[^>]*>/g)].map(m => Number(m[0].match(/vertpos="(-?\d+)"/)[1]));
+  // 잉크: ㄱ 아래 = 540+1725−1466 = 799, ㄴ 위 = 0.8×1150 = 920, 사이 0.4×1150 = 460 → 기준선 사이 2179 (지금 2241+978−1466 = 1753).
+  assert.equal(pos[1], 2241 + (2179 - 1753), 'ㄴ이 모자란 만큼 내려감');
+  assert.equal(Number(out.match(/<hp:cellSz [^>]*height="(\d+)"/)[1]), 5200 + (2179 - 1753), '칸도 그만큼 커짐');
+  assert.equal(tightenBogiTallLines(xml), tightenBogiTallLines(xml, { dropOf: null }), '실측이 없으면 예전 짐작 그대로');
+});

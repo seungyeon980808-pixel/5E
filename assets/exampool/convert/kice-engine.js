@@ -158,7 +158,10 @@ export async function toQuestion(structure,item,{number='1'}={}){
   // 자료 바로 아래 이름 줄 '(가)'·'(가) 아세트산 (나) 뷰테인'과 범례 '(＋: …)'를 그 자료 칸에 붙인다(x 위치로 짝).
   // 그림: 이름은 label, 뒤 글은 text(조판기가 그림 아래에 찍음). 표: 이름은 label, 범례는 table.note.
   // 범례 판정은 수식 표시($)를 뺀 글로 한다 — 「$(○$: 발병함, $×$: 발병 안 함)」처럼 기호가 수식으로 읽혀 범례를 놓쳤다(10-25 6번).
-  const CAPLINE=/^\([가-하]\)(?!.*다\.$)/u,LEGEND_RE=/^\(.*[:：].*\)$/u,LEGEND={test:t=>LEGEND_RE.test(String(t).replace(/\$/g,'').trim())},legendText=t=>String(t).replace(/\$/g,'').trim();
+  // 12-07(2026 수능 생명과학Ⅰ 8번): 범례는 글 전체가 괄호 하나여야 한다 — 「(나) … 결과는 표와 같다. (○: 있음, ×: 없음)」을 범례로 보고 표 아래 작은 글로 넣었고,
+  // 이름 줄로도 보아 (나) 과정 글이 사라졌다. 끝에 붙은 범례를 떼고 「…다.」로 끝나면 이름 줄도 아니다.
+  const wholeParen=t=>{if(!/^\(/u.test(t)||!/\)$/u.test(t))return false;let d=0;for(const [k,c] of [...t].entries()){if(c==='(')d++;else if(c===')'){d--;if(d===0&&k<[...t].length-1)return false;}}return d===0;};
+  const CAPLINE={test:t=>{const u=String(t).replace(/\s*\([^()]*[:：][^()]*\)$/u,'');return /^\([가-하]\)/u.test(u)&&!/다\.$/u.test(u);}},LEGEND={test:t=>{const u=String(t).replace(/\$/g,'').trim();return wholeParen(u)&&/[:：]/u.test(u);}},legendText=t=>String(t).replace(/\$/g,'').trim();
   const attachCaptions=(seq,i,run,made)=>{
     const xs=run.map(m=>m.box);if(!xs.every(Boolean))return i;
     const bottom=Math.max(...xs.map(b=>b[3]));
@@ -166,6 +169,8 @@ export async function toQuestion(structure,item,{number='1'}={}){
     if(made.length>=2&&made.every(b=>b.kind==='figure')&&ph){
       while(i<seq.length&&seq[i].k==='para'){
         const p=seq[i],pb=paraBox(p);if(!pb||pb[1]>bottom+30)break;
+        // 12-07(2027 9월 화학Ⅰ 17번): 본문 크기 글·◦ 조건 줄은 그림 설명이 아니다 — 두 단에 걸친 본문 문장(「◦실린더 속 기체의 … 비는 …이다.」)을 그림마다 잘라 붙였다.
+        if(/^\s*[◦○•●]/u.test(p.text||'')||A.bodyH&&p.lines.some(l=>l.h>=A.bodyH*.92))break;
         const cells=p.lines.map(l=>(structure.lineCells||[]).find(c=>Math.abs(ph-c.y-l.base)<1.6));if(cells.some(c=>!c?.words?.length))break;
         const mid=b=>(b[0]+b[2])/2,colOf=x=>{let k=0,d=Infinity;xs.forEach((b,j)=>{const e=Math.abs(mid(b)-x);if(e<d){d=e;k=j;}});return k;};
         const per=made.map(()=>[]);let spread=false;

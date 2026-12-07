@@ -11,6 +11,7 @@ const snippet=text=>String(text).trim().slice(0,22);
 export function nativeLayoutIssues(document){
   const issues=[],seen=new Set();
   // para: 문제 글이 속한 본문 문단(칸 안 글은 그 표의 문단) — 학교 양식 자체 머리 부분 문제를 가려낼 때 쓴다(11-01).
+  // owner: 수식·그림 겹침에서 겹친 글의 본문 문단 — 머리 부분 거르기에는 쓰지 않고, 어느 문항인지 알릴 때만 쓴다(12-07).
   const add=(page,text,reason,cell,para,extra={})=>{
     const key=JSON.stringify([page,text,reason,cell?.row,cell?.col]);if(seen.has(key))return;seen.add(key);
     issues.push({page:page+1,text:snippet(text),reason,...cell?{row:cell.row+1,col:cell.col+1}:{},...Number.isInteger(para)?{para}:{},...extra});
@@ -60,7 +61,7 @@ export function nativeLayoutIssues(document){
       const ink=control.type==='equation'&&runs.some(r=>control.h>(r.fontSize||r.h)*1.8)?{...control,y:control.y+control.h*.25,h:control.h*.75}:control;
       // 키 큰 수식(분수)의 분모 아래도 상자 끝까지 꽉 차지 않는다 — 옆 줄 글자에 2.5px 이하로 스치는 것은 겹침이 아니다(11-06 기출 〈보기〉 ㄴ→ㄷ, 실제 획 사이 1~2px).
       const tall=ink!==control;
-      for(const run of runs){const r=glyph(run);if(intersects(ink,r)&&!(tall&&Math.min(ink.y+ink.h,r.y+r.h)-Math.max(ink.y,r.y)<=2.5))add(page,run.text,`${control.type==='equation'?'수식':'그림'}과 글자가 겹칩니다. 크기와 어울림을 확인하세요`,null,null,{graze:control.type==='equation'&&Math.min(ink.y+ink.h,r.y+r.h)-Math.max(ink.y,r.y)<=2});}
+      for(const run of runs){const r=glyph(run);if(intersects(ink,r)&&!(tall&&Math.min(ink.y+ink.h,r.y+r.h)-Math.max(ink.y,r.y)<=2.5))add(page,run.text,`${control.type==='equation'?'수식':'그림'}과 글자가 겹칩니다. 크기와 어울림을 확인하세요`,null,null,{graze:control.type==='equation'&&Math.min(ink.y+ink.h,r.y+r.h)-Math.max(ink.y,r.y)<=2,owner:(run.cellPath||[]).length?run.parentParaIdx:run.paraIdx});}
     }
     const sec=runs[0]?.secIdx??controls[0]?.secIdx??0,definition=parse(document.getPageDef(sec)),columns=parse(document.getColumnDef(sec));
     const left=(definition.marginLeft+definition.marginGutter)/75,right=(definition.width-definition.marginRight)/75,top=definition.marginTop/75,bottom=(definition.height-definition.marginBottom)/75;

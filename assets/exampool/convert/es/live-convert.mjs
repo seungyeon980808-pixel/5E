@@ -143,14 +143,15 @@ export function attachTextCharges(items) {
   const superscript = { '+': '⁺', '＋': '⁺', '-': '⁻', '−': '⁻', '－': '⁻',
     '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
   return items.map((item) => {
-    if (item.math || !/^[0-9]{0,2}[+＋−－-]$/u.test(item.value.trim())) return item;
+    // 12-07 (2027 수능 생명과학Ⅱ 16번): 대립유전자 A*처럼 글자 뒤에 올려 쓴 별표도 같은 줄로 붙인다(별표만 한 줄로 떨어졌다). 별표는 그대로 둔다.
+    if (item.math || !/^(?:[0-9]{0,2}[+＋−－-]|\*{1,2})$/u.test(item.value.trim())) return item;
     const base = items.filter((other) => other !== item && !other.math
       && /(?:[A-Z][a-z]?[0-9₀-₉]*)+$/u.test(other.value.trim())
       && item.height > 0 && item.height <= other.height * 0.8
       && item.y - other.y >= other.height * 0.2 && item.y - other.y <= other.height * 0.7
-      && item.x - other.x - other.width >= -0.8 && item.x - other.x - other.width <= 1.5)
+      && item.x - other.x - other.width >= (/^\*/u.test(item.value.trim()) ? -1.5 : -0.8) && item.x - other.x - other.width <= 1.5)
       .sort((a, b) => Math.abs(item.x - a.x - a.width) - Math.abs(item.x - b.x - b.width))[0];
-    return base ? { ...item, y: base.y, value: [...item.value.trim()].map((char) => superscript[char]).join('') } : item;
+    return base ? { ...item, y: base.y, value: [...item.value.trim()].map((char) => superscript[char] ?? char).join('') } : item;
   });
 }
 

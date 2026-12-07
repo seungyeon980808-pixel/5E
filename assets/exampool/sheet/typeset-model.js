@@ -384,8 +384,12 @@ export function liftTallEquations(xml,dropOf,roomOf=()=>Infinity){
         const compact=!p.depth&&i>0&&near.some(e=>/\\(?:frac|dfrac|tfrac)\b|\bover\b/.test(e.script));
         // 자동 줄바꿈·그림 어울림에서는 같은 수식도 독립 측정 때보다 아래에 놓일 수 있다.
         // 실제 다음 줄까지 남은 공간에서 0.15em를 남긴 만큼만 줄인다. 수식 크기나 검사 기준은 바꾸지 않는다.
-        const clear=Math.round(floor*.15),room=roomOf(p.para,i,segs.length)+(v-next)*.85-clear;
-        const reduce=compact?Math.max(0,Math.min(gap-clear,Math.floor(room))):0,spacing=gap-reduce;shift+=reduce;
+        const clear=Math.round(floor*.15),measured=roomOf(p.para,i,segs.length),room=measured+(v-next)*.85-clear;
+        // 12-07(2027 수능 지구과학Ⅰ 17번 「자원소 함량/방사성 원소 함량」): 실제 그린 자리에서 수식 아래가 다음 줄 글 위 끝보다 아래로 나오면
+        // (엔진은 키 큰 수식을 줄 위 끝보다 아래에 그리고, 줄 높이는 수식 높이뿐이다) 모자란 만큼 + 0.15em 이 줄 아래 간격을 넓힌다 — 본문 문단만.
+        // 끌어올리기(vertsize를 줄이고 같은 만큼 간격으로 돌려줌)는 줄 사이 합을 그대로 두어 이 겹침을 풀지 못했다.
+        const widen=!p.depth&&Number.isFinite(measured)&&measured<clear?Math.ceil(clear-measured):0;
+        const reduce=compact&&!widen?Math.max(0,Math.min(gap-clear,Math.floor(room))):0,spacing=gap-reduce+widen;shift+=reduce-widen;
         if(next<v)tag=tag.replace(/\bvertsize="-?\d+"/,`vertsize="${next}"`).replace(/\btextheight="-?\d+"/,`textheight="${next}"`).replace(/\bbaseline="-?\d+"/,`baseline="${Math.round(next*.85)}"`);
         // 수식 끌어올리기로 줄인 높이는 여백으로 돌려준다. 실제 간격 감소량은 위에서 고른 추가 여백 차이뿐이다.
         tag=tag.replace(/\bspacing="-?\d+"/,`spacing="${spacing+v-next}"`);
@@ -763,7 +767,10 @@ export function fixedLabelSpaces(document,section=0){
 // 줄인 만큼 〈보기〉 칸·표 높이도 줄인다. 상자 안에 든 〈보기〉(겹친 표)와 학교 양식(applyLiftTallEquations가 따로 맡음)은 건드리지 않는다.
 // itemGap(시안용, 기본 끔): 여러 줄 항목 다음 항목(ㄴ→ㄷ)은 그 항목 안 줄 사이 간격보다 itemGap×보통 글자 높이만큼 더 띄운다
 // (11-07 사용자: ㄴ 안이 분수 두 줄이라 벌어지고 ㄷ 앞은 붙어서 ㄴ 둘째 줄이 ㄷ에 붙어 보임).
-export function tightenBogiTallLines(xml,{itemGap=null}={}){
+// dropOf(12-07, 선택): 엔진 실측 수식 내려감(equationDrop). 주면 분수가 아닌 키 큰 수식(왼쪽 위·아래 첨자 핵종 ³₁H 등)은 분수 모양 짐작 대신
+// 엔진이 그린 수식 상자 그대로 잉크 위·아래를 잡는다 — 분수 짐작(기준선 아래 0.35h−0.25em)은 아래 첨자가 기준선 밑으로 더 내려가는 수식에서
+// 실제보다 4~6px 작아, ㄱ 줄의 ₁이 ㄴ 줄에 붙었다(2027 수능 물Ⅰ 3번). 그런 줄은 잉크 간격이 모자라면 넓히기도 한다(분수 줄은 예전 그대로).
+export function tightenBogiTallLines(xml,{itemGap=null,dropOf=null}={}){
   const num=(tag,key)=>Number(tag.match(new RegExp(`\\b${key}="(-?\\d+)"`))?.[1]);
   const edits=[];
   for(const m of xml.matchAll(/<hp:tc\b(?:(?!<hp:tc\b|<\/hp:tc>)[\s\S])*<\/hp:tc>/g)){
@@ -775,27 +782,34 @@ export function tightenBogiTallLines(xml,{itemGap=null}={}){
     const before=xml.slice(0,m.index),tbl=before.lastIndexOf('<hp:tbl');if(tbl<0)continue;
     if((before.slice(0,tbl).match(/<hp:tc\b/g)||[]).length>(before.slice(0,tbl).match(/<\/hp:tc>/g)||[]).length)continue;
     const lines=[];
-    for(const [pi,p] of paras.entries())for(const [li,s] of [...p[0].matchAll(/<hp:lineseg\b[^>]*>/g)].entries())
-      lines.push({pi,li,tag:s[0],at:m.index+p.index+s.index,pos:num(s[0],'vertpos'),h:num(s[0],'vertsize'),b:num(s[0],'baseline'),sp:num(s[0],'spacing')});
+    const eqsOf=p=>[...p.matchAll(/<hp:equation\b[^>]*>[\s\S]*?<\/hp:equation>/g)].map(e=>({unit:num(e[0].match(/^<hp:equation\b[^>]*>/)[0],'baseUnit')||1100,h:num(e[0].match(/<hp:sz\b[^>]*>/)?.[0]||'','height'),script:(e[0].match(/<hp:script>([\s\S]*?)<\/hp:script>/)?.[1]||'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&')})).filter(e=>Number.isFinite(e.h));
+    for(const [pi,p] of paras.entries()){const eqs=eqsOf(p[0]);for(const [li,s] of [...p[0].matchAll(/<hp:lineseg\b[^>]*>/g)].entries())
+      lines.push({pi,li,eqs,tag:s[0],at:m.index+p.index+s.index,pos:num(s[0],'vertpos'),h:num(s[0],'vertsize'),b:num(s[0],'baseline'),sp:num(s[0],'spacing')});}
     if(lines.length<2||lines.some(l=>![l.pos,l.h,l.b,l.sp].every(Number.isFinite)))continue;
     const hn=Math.min(...lines.map(l=>l.h));if(!lines.some(l=>l.h>hn*1.4))continue;
     // 지금 기준선 자리(엔진과 같게 쌓는다).
     let top=lines[0].pos;for(const [k,l] of lines.entries()){if(k&&l.li===0)top=l.pos;else if(k)top=lines[k-1].top+lines[k-1].h+lines[k-1].sp;l.top=top;l.base=top+l.b;}
     const normal=lines.find(l=>l.h<=hn*1.1),pn=(normal?normal.h+normal.sp:hn*1.45);
-    const ink=l=>{if(l.h<=hn*1.4)return {up:.8*hn,down:.2*hn};const half=l.h*.35,axis=.25*hn;return {up:half+axis,down:half-axis};};
-    let cut=0;const out=lines.map(l=>({...l}));
+    // 분수가 아닌 키 큰 수식 줄: 엔진은 수식을 줄 맨 위보다 drop 아래에 그리므로 상자는 기준선(b) 위로 b−drop, 아래로 drop+수식 높이−b.
+    const FRAC=/\\(?:d|t)?frac\b|\bover\b/;
+    for(const l of lines){if(!dropOf||l.h<=hn*1.4)continue;const near=l.eqs.filter(e=>Math.abs(e.h-l.h)<=40&&!FRAC.test(e.script));if(!near.length)continue;
+      const drops=near.map(e=>({e,d:Number(dropOf(e.script,e.unit))||0}));l.box={up:l.b-Math.min(...drops.map(x=>x.d)),down:Math.max(...drops.map(x=>x.d+x.e.h))-l.b};}
+    const ink=l=>{if(l.box)return l.box;if(l.h<=hn*1.4)return {up:.8*hn,down:.2*hn};const half=l.h*.35,axis=.25*hn;return {up:half+axis,down:half-axis};};
+    let cut=0,widened=false;const out=lines.map(l=>({...l}));
     const inner=new Map();// 문단마다 안쪽 줄 사이 잉크 간격(당긴 뒤) 최댓값
     for(let k=1;k<lines.length;k++)if(lines[k].li>0){const now=lines[k].base-lines[k-1].base,d=ink(lines[k-1]).down,u=ink(lines[k]).up,w=Math.max(pn,d+u+.4*hn);inner.set(lines[k].pi,Math.max(inner.get(lines[k].pi)||0,Math.min(now,w)-d-u));}
     for(let k=1;k<lines.length;k++){
       let want=Math.max(pn,ink(lines[k-1]).down+ink(lines[k]).up+.4*hn),grow=false;
       if(itemGap!=null&&lines[k].li===0&&inner.has(lines[k-1].pi)){want=Math.max(want,inner.get(lines[k-1].pi)+ink(lines[k-1]).down+ink(lines[k]).up)+itemGap*hn;grow=true;}
       // 항목 경계(grow)는 엔진 간격보다 넓힐 수도 있다(ㄴ 안 줄 사이보다 ㄷ 앞이 좁아 보이지 않게).
-      const now=lines[k].base-lines[k-1].base,r=grow?Math.round(now-want):Math.max(0,Math.round(now-want));
+      // 실측 상자로 잰 줄(l.box) 사이는 모자라면 넓힌다(12-07) — 짐작이 아니라 엔진이 그린 자리라 붙어 보이는 것이 실제다.
+      const measured=!!(lines[k-1].box||lines[k].box),now=lines[k].base-lines[k-1].base,r=grow||measured?Math.round(now-want):Math.max(0,Math.round(now-want));
+      if(measured&&r<0)widened=true;
       cut+=r;
       if(lines[k].li===0)out[k].pos=lines[k].pos-cut;else out[k-1].sp-=r;
       // 같은 문단 안 다음 줄들은 엔진이 쌓으므로 vertpos만 맞춰 둔다(값이 어긋나지 않게).
     }
-    if(cut<=0)continue;
+    if(cut===0||cut<0&&!widened)continue;
     // 새 vertpos를 엔진처럼 다시 쌓아 적는다.
     let t2=out[0].pos;for(const [k,l] of out.entries()){if(k&&l.li===0)t2=l.pos;else if(k)t2=out[k-1].top2+out[k-1].h+out[k-1].sp;l.top2=t2;}
     for(const l of out){const tag=l.tag.replace(/\bvertpos="-?\d+"/,`vertpos="${l.top2}"`).replace(/\bspacing="-?\d+"/,`spacing="${l.sp}"`);if(tag!==l.tag)edits.push([l.at,l.tag,tag]);}
@@ -807,9 +821,9 @@ export function tightenBogiTallLines(xml,{itemGap=null}={}){
 }
 // 11-07 사용자 「안 1」: 여러 줄 항목 다음 항목 앞은 그 항목 안 줄 사이만큼(ㄴ 둘째 줄이 ㄷ에 붙어 보이지 않게).
 export const BOGI_ITEM_GAP=0;
-export async function applyTightBogi(bytes,JSZip,{itemGap=BOGI_ITEM_GAP}={}){
+export async function applyTightBogi(bytes,JSZip,{itemGap=BOGI_ITEM_GAP,dropOf=null}={}){
   const zip=await JSZip.loadAsync(new Uint8Array(bytes));let changed=false;
-  for(const name of Object.keys(zip.files).filter(n=>/^Contents\/section\d+\.xml$/.test(n))){const xml=await zip.file(name).async('string'),next=tightenBogiTallLines(xml,{itemGap});if(next!==xml){zip.file(name,next);changed=true;}}
+  for(const name of Object.keys(zip.files).filter(n=>/^Contents\/section\d+\.xml$/.test(n))){const xml=await zip.file(name).async('string'),next=tightenBogiTallLines(xml,{itemGap,dropOf});if(next!==xml){zip.file(name,next);changed=true;}}
   return changed?zip.generateAsync({type:'uint8array',compression:'DEFLATE'}):bytes;
 }
 // 11-07 사용자: 수능 틀 본문·선지에서 분수 같은 키 큰 수식 줄 위가 원본보다 2배 넘게 벌어졌다(17번 「p와 / y축」 2.1→5.1mm, 발문→선지 3.8→6.6mm).
@@ -843,14 +857,24 @@ export function tightenKiceTallLines(xml,dropOf,planOf=()=>null){
         // 본문: 엔진이 그린 자리(실측)로 수식 위·아래 빈 곳을 보통 줄 사이(G)에 맞춘다. 줄 높이를 L 줄이면 수식이 0.85L 올라오고,
         // 줄 사이를 L−y 늘리면 다음 줄은 y만 올라온다. 문단 끝 줄은 다음 줄이 다른 문단이라 줄인 만큼 그대로 올린다(y=L).
         const plan=planOf(p.para,i,segs.length),sp=num(m[0],'spacing')||0;
+        // 보통 줄 사이(G): 같은 문단 안 보통 줄끼리 잰 값. 본문에 여러 줄 문단이 없어 못 재면(12-07 화Ⅰ 10번) 이 줄의 줄 사이(문단 줄 간격)로 — 이때는 아래 넓히기만 한다(끌어올리기는 예전처럼 잰 값이 있을 때만).
+        const G=plan&&Number.isFinite(plan.gap)?plan.gap:sp;
         // 문단 첫 줄은 엔진이 문단 모양으로 줄 자리를 다시 잡아 손대면 아래만 벌어지거나(올리면) 다음 줄과 겹쳤다(11-07 p2_2024_07_13 등) — 그대로 둔다.
-        if(i>0&&plan&&Number.isFinite(plan.above)&&plan.above>plan.gap){
+        if(i>0&&plan&&Number.isFinite(plan.gap)&&Number.isFinite(plan.above)&&plan.above>G){
           // 수식은 줄 맨 위보다 더 올라가지 않는다(엔진) — 그 이상 줄이면 글자만 올라가 수식과 어긋난다. drop(엔진 실측)까지만.
           const drop=Math.min(...near.map(e=>dropOf(e.script,e.unit)));
-          const L=Math.max(0,Math.min(v-floor,Math.round(drop/0.85),Math.round((plan.above-plan.gap)/0.85)));
+          const L=Math.max(0,Math.min(v-floor,Math.round(drop/0.85),Math.round((plan.above-G)/0.85)));
           // 다음 줄은 수식 아래가 보통 줄 사이만큼 남도록 올린다(지금보다 좁아지면 그대로 둔다).
-          let y=Number.isFinite(plan.below)?Math.round(plan.below+L*.85-plan.gap):L;y=Math.max(0,Math.min(y,sp+L));
-          if(L>0||y>0){tag=tag.replace(/\bvertsize="-?\d+"/,`vertsize="${v-L}"`).replace(/\btextheight="-?\d+"/,`textheight="${v-L}"`).replace(/\bbaseline="-?\d+"/,`baseline="${Math.round((v-L)*.85)}"`).replace(/\bspacing="-?\d+"/,`spacing="${sp+L-y}"`);r=y;}
+          // 12-07: 끌어올려도 수식 아래가 보통 줄 사이보다 좁으면(y<0, drop 실측이 작은 첨자 수식 — 2027 수능 화Ⅰ 10번 HXO₂ₙ⁻) 다음 줄을 그만큼 내린다.
+          let y=Number.isFinite(plan.below)?Math.round(plan.below+L*.85-G):L;y=Math.min(y,sp+L);
+          if(L>0||y!==0){tag=tag.replace(/\bvertsize="-?\d+"/,`vertsize="${v-L}"`).replace(/\btextheight="-?\d+"/,`textheight="${v-L}"`).replace(/\bbaseline="-?\d+"/,`baseline="${Math.round((v-L)*.85)}"`).replace(/\bspacing="-?\d+"/,`spacing="${sp+L-y}"`);r=y;}
+        }
+        // 12-07(2027 수능 물Ⅰ 8·17번 「…무시한다.) [3점]」): 끌어올리지 않은 줄(문단 첫 줄 등)의 키 큰 수식은 엔진이 줄 맨 위보다 drop만큼 아래에 그려
+        // 줄 상자 아래로 삐져나온다 — B4 줄 간격(≈0.45em)보다 더 나와 다음 줄이 분모에 붙고 수식 상자와 겹쳐 시험지 보내기가 막혔다.
+        // 끌어올리기는 첫 줄에서 깨지므로(위 11-07) 대신 그 줄 뒤 줄 사이를 넓혀, 수식 잉크 아래와 다음 줄 사이가 보통 줄 사이(gap)가 되게 한다.
+        // 줄 높이·수식 크기는 그대로, 붙은 만큼만 넓힌다(이미 넉넉하면 손대지 않음). 엔진은 줄 배치의 spacing을 그대로 쓴다(실측, 시험지에 넣은 뒤도 같음).
+        else if(plan&&Number.isFinite(plan.below)&&plan.below<G){
+          const y=Math.round(plan.below-G);tag=tag.replace(/\bspacing="-?\d+"/,`spacing="${sp-y}"`);r=y;
         }}
       cuts.push(r);if(tag!==m[0])edits.push([at+m.index,m[0],tag]);shift+=r;
     }
@@ -915,12 +939,13 @@ export async function applyKiceTallLines(bytes,JSZip,Document){
       const gaps=[];for(let k=1;k<flow.length;k++){const a=flow[k-1],b=flow[k];if(a.page===b.page&&a.para===b.para&&a.h<a.f*1.4&&b.h<b.f*1.4)gaps.push(b.y-a.y-a.f);}
       gaps.sort((a,b)=>a-b);const gap=gaps.length?gaps[gaps.length>>1]:null;
       const planOf=(para,line,count)=>{
-        const at=flow.findIndex(l=>l.para===para&&l.i===line);if(at<0||gap===null||flow[at].count!==count)return null;
-        const here=flow[at],prev=flow[at-1],next=line+1<count?flow[at+1]:null;if(!prev||prev.page!==here.page||prev.h>=prev.f*1.4)return null;
+        const at=flow.findIndex(l=>l.para===para&&l.i===line);if(at<0||flow[at].count!==count)return null;
+        const here=flow[at],prev=flow[at-1],next=line+1<count?flow[at+1]:null,prevOk=prev&&prev.page===here.page&&prev.h<prev.f*1.4;
         const own=equations.filter(e=>e.secIdx===section&&e.paraIdx===para&&e.page===here.page&&e.y>=here.y-.8&&(!next||e.y<next.y-.8)&&e.h>here.f*1.4);if(!own.length)return null;
         // 키 큰 수식(분수) 잉크는 상자 높이의 6%~83%(11-07 화면 실측: 2023 6월 물Ⅰ 14번 ¼mg, 2026 수능 물Ⅱ 17번 1/(2√3)).
         const top=Math.min(...own.map(e=>e.y+e.h*.06)),bottom=Math.max(...own.map(e=>e.y+e.h*.83));
-        return {gap:gap*75,above:(top-(prev.y+prev.f))*75,below:next&&next.page===here.page?(next.y-bottom)*75:-Infinity};
+        // 앞 줄이 없거나 키 큰 줄이면 위 빈틈(above)은 재지 않는다(끌어올리기 안 함) — 아래(below)는 다음 줄 넓히기(12-07)에 쓴다.
+        return {gap:gap===null?NaN:gap*75,above:prevOk?(top-(prev.y+prev.f))*75:NaN,below:next&&next.page===here.page?(next.y-bottom)*75:-Infinity};
       };
       const xml=await zip.file(name).async('string'),next=tightenKiceTallLines(xml,(script,unit)=>equationDrop(Document,script,unit),planOf);
       if(next!==xml){zip.file(name,next);changed=true;}
