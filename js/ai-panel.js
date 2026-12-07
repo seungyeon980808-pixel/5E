@@ -698,7 +698,7 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
   // 12-06: 출처(교과서/기출) 줄은 없앤 오른쪽 위 설정 칸 안에 있어서, 출처를 모르는 그림이면 「출처를 골라 주세요」만 뜨고 고를 곳이 없었다.
   // 아래 줄 맨 앞으로 옮긴다 — 출처를 골라야 할 때만 보이고(hidden은 그대로 js가 정함), 그동안 라벨 묶음은 감춘다.
   const sourceRow = panel.querySelector('[data-ai-source-kind-row]');
-  if (sourceRow && sendButton) { sourceRow.dataset.aiSettingsExtra = ''; sourceRow.classList.add('ai-run-source'); sourceRow.title = '교과서는 평가원 스타일로 새로 그리고, 기출은 원본 그대로 두고 글자를 편집 라벨로 살립니다. 고르면 바로 변환합니다.'; runRow.prepend(sourceRow); }
+  if (sourceRow && sendButton) { sourceRow.dataset.aiSettingsExtra = ''; sourceRow.classList.add('ai-run-source'); sourceRow.title = '교과서·사진은 시험지 흑백 그림으로 정리하고, 기출은 글자·지시선만 지우고 그대로 다시 그립니다. 고르면 바로 변환합니다.'; runRow.prepend(sourceRow); }
   // 12-07 시안 56: 머리줄에는 고른 값 요약 한 줄만 두고, 누르면 고르는 칸이 펼쳐진다. 나누기는 [한 장 | 자동]만(격자·직접은 화면에서 뺌 — 손으로 나누기는 자르기).
   const postBar = document.createElement('div'); postBar.className = 'ai-post-bar'; postBar.dataset.aiSettingsExtra = ''; postBar.dataset.aiPostBar = ''; postBar.hidden = true;
   postBar.innerHTML = '<button type="button" class="ai-post-summary" data-ai-post-summary aria-haspopup="true" aria-expanded="false" title="저장된 그림 처리(AI 없이 바로 바뀝니다)">'
@@ -1283,6 +1283,9 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     status.textContent = text;
     status.title = STATUS_FULL[text] || text;
     status.dataset.kind = kind;
+    // 12-07 머리줄 정리: 「준비됨」·「…중」 같은 진행 글은 작업 목록에 작업마다 이미 보이므로 머리줄에서는 숨긴다.
+    // 알림(warn)·오류·안내 글은 그대로 보인다.
+    status.toggleAttribute('data-ai-status-quiet', kind === 'busy' || /^(준비됨|상태 확인 중…?)$/.test(String(text)));
     status.setAttribute('role', kind === 'error' ? 'button' : 'status');
     status.tabIndex = kind === 'error' ? 0 : -1;
     if (kind === 'error') status.title = `${text} · 클릭하여 문제 신고`;
@@ -3882,8 +3885,10 @@ ${chatText}` : ''}`;
       const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
       kind = detectImageSourceKind(pixels.data, canvas.width, canvas.height).kind;
     } catch { kind = 'ambiguous'; }
-    // 12-05 윈도우 시험: 애매하면 묻지 않고 교과서로 정한다(「교과서로 판단 · 바꾸기」 한 줄) — 잘못 골랐을 때 손해가 교과서 쪽이 훨씬 작다.
-    if (kind === 'ambiguous') kind = 'general';
+    // 12-05: 애매하면 묻지 않고 정한다. 12-07 사용자 결정: 기출도 이제 새로 그리므로 애매하면 「기출」 —
+    // 교과서를 기출로 잘못 정하면 색·모양이 거의 그대로 나와 바로 알아채지만, 기출을 교과서로 정하면 보조선이 조용히 빠질 수 있다.
+    // 판단 원본값(ambiguous 포함)은 그림에 남겨 출처 단추가 까닭을 말할 수 있게 한다.
+    if (kind === 'ambiguous' && item && typeof item === 'object') { item.detectedSourceKind = 'ambiguous'; kind = 'exam'; applyDetectedSourceKind(item, kind); item.detectedSourceKind = 'ambiguous'; return; }
     applyDetectedSourceKind(item, kind);
   }
   function applyDetectedSourceKind(item, kind) {
@@ -3901,22 +3906,64 @@ ${chatText}` : ''}`;
     if (row) row.hidden = true;
     syncSourceDecision();
   }
-  // 11-11: 머리글 상태 줄「이미지 N개 · 기출로 판단 바꾸기」. 자동으로 정한 출처일 때만 보인다.
+  // 12-07(시안 AI머리줄-시안/real2.html): 출처 단추 — 원본 칸 머리「출처 기출 [자동] ▾」. 그림 변환에 원본이 있으면 늘 보이고,
+  // 자동으로 정한 쪽이면 「자동」을 붙인다. 누르면 기출 / 교과서·사진 / 실사 그대로(1.7.4, 막힘)와 정한 까닭 한 줄.
+  const SOURCE_REASON = {
+    source: '자동: 가져온 곳(라이브러리·시험지)을 보고 정했습니다.',
+    ambiguous: '자동: 흑백인지 색 그림인지 애매해서 기출로 정했습니다. 원래 모습을 지키는 쪽이 안전합니다.',
+    exam: '자동: 흑백 그림이라 기출로 정했습니다.',
+    general: '자동: 색이 있는 그림이라 교과서·사진으로 정했습니다.',
+  };
+  const sourceChip = panel.querySelector('[data-ai-source-decision]');
+  const sourcePop = panel.querySelector('[data-ai-source-pop]');
+  const sourceChipButton = panel.querySelector('[data-ai-source-chip]');
+  const setSourcePopOpen = open => {
+    if (!sourcePop || !sourceChipButton) return;
+    sourcePop.hidden = !open;
+    sourceChipButton.setAttribute('aria-expanded', String(open));
+    if (open) { // 머리 줄은 가로로 넘치면 잘리므로 펼침은 화면 고정 자리에 둔다(단추 아래, 오른쪽 끝 맞춤).
+      const r = sourceChipButton.getBoundingClientRect(), w = sourcePop.offsetWidth || 260;
+      sourcePop.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w))}px`;
+      sourcePop.style.top = `${Math.round(r.bottom + 6)}px`;
+      sourcePop.querySelector('[aria-checked="true"]')?.focus({ preventScroll: true });
+    }
+  };
   function syncSourceDecision() {
-    const box = panel.querySelector('[data-ai-source-decision]');
-    if (!box) return;
+    if (!sourceChip) return;
     const kind = imageKindSelect?.value;
-    const show = Boolean(autoSourceDecision) && conversionKind === 'image' && attachments.length > 0 && ['exam', 'general'].includes(kind);
-    box.hidden = !show;
-    if (show) box.querySelector('[data-ai-source-decision-text]').textContent = `${kind === 'exam' ? '기출' : '교과서'}로 판단 `;
+    const show = conversionKind === 'image' && attachments.length > 0 && ['exam', 'general'].includes(kind);
+    sourceChip.hidden = !show;
+    if (!show) { setSourcePopOpen(false); return; }
+    // 자동 여부는 그릴 때마다 원본에서 다시 센다: 가져온 곳으로 아는 출처 → 색 판단(애매하면 기출). 지금 출처가 그것과 같으면 「자동」.
+    const known = attachments.map(item => sourceImageKind(item)).find(Boolean);
+    const detected = attachments.find(item => item?.detectedSourceKind)?.detectedSourceKind;
+    const guess = known || (detected === 'ambiguous' ? 'exam' : detected) || '';
+    const auto = Boolean(guess) && guess === kind;
+    const reason = known ? 'source' : detected === 'ambiguous' ? 'ambiguous' : 'color';
+    sourceChip.querySelector('[data-ai-source-decision-text]').textContent = kind === 'exam' ? '기출' : '교과서·사진';
+    const autoMark = sourceChip.querySelector('[data-ai-source-auto]'); if (autoMark) autoMark.hidden = !auto;
+    sourceChip.querySelectorAll('[data-ai-source-choice]').forEach(button => button.setAttribute('aria-checked', String(button.dataset.aiSourceChoice === kind)));
+    const why = sourceChip.querySelector('[data-ai-source-why]');
+    // 직접 고른 때만 「직접 골랐습니다」. 저장된 작업처럼 까닭을 모르면 줄을 비운다(빈 줄은 숨김).
+    if (why) why.textContent = auto ? (reason === 'source' ? SOURCE_REASON.source : reason === 'ambiguous' ? SOURCE_REASON.ambiguous : SOURCE_REASON[kind]) : guess ? '직접 골랐습니다. 이 작업에만 적용됩니다.' : '';
   }
-  panel.querySelector('[data-ai-source-flip]')?.addEventListener('click', () => {
-    if (!imageKindSelect) return;
-    imageKindSelect.value = imageKindSelect.value === 'exam' ? 'general' : 'exam';
-    autoSourceDecision = imageKindSelect.value;
-    imageKindSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  sourceChipButton?.addEventListener('click', () => { syncSourceDecision(); setSourcePopOpen(sourcePop?.hidden !== false); });
+  sourcePop?.addEventListener('click', event => {
+    const choice = event.target.closest('[data-ai-source-choice]')?.dataset.aiSourceChoice;
+    if (!choice || !imageKindSelect) return;
+    setSourcePopOpen(false);
+    if (imageKindSelect.value !== choice) {
+      imageKindSelect.value = choice;
+      autoSourceDecision = null;
+      imageKindSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    }
     syncSourceDecision();
+    sourceChipButton?.focus();
   });
+  if (sourcePop) {
+    registerEscapeLayer(sourcePop, () => { setSourcePopOpen(false); sourceChipButton?.focus(); });
+    document.addEventListener('pointerdown', event => { if (!sourcePop.hidden && !sourceChip.contains(event.target)) setSourcePopOpen(false); }, { capture: true, signal: lifecycle.signal });
+  }
   panel.querySelector('[data-ai-separation-manual]')?.addEventListener('click', () => panel.querySelector('[data-ai-editable-groups]')?.click());
 
   const addReferenceData = ({ data, name = "참고 이미지", sourceKind = "auto", source = null, sourceTextCandidates, referenceRole }) => {
@@ -4509,7 +4556,7 @@ ${chatText}` : ''}`;
     // 11-22: 출처가 비어 있는 작업을 열면, 그 원본 그림을 넣을 때 해 둔 자동 판단을 넣는다(애매하면 출처 줄을 보여 준다).
     if (imageKindSelect && !imageKindSelect.value && (tab.conversionKind || 'image') === 'image') {
       const found = (tab.attachments || []).find(item => item?.detectedSourceKind)?.detectedSourceKind;
-      const detected = found === 'ambiguous' ? 'general' : found;// 12-05: 예전에 「애매」로 저장된 작업도 교과서로
+      const detected = found === 'ambiguous' ? 'exam' : found;// 12-05: 예전에 「애매」로 저장된 작업도 정해 둔다. 12-07: 애매하면 기출
       const row = panel.querySelector('[data-ai-source-kind-row]');
       if (['exam', 'general'].includes(detected)) { imageKindSelect.value = detected; autoSourceDecision = detected; if (row) row.hidden = true; }
     }
@@ -4543,6 +4590,8 @@ ${chatText}` : ''}`;
     syncOutputEngine();
     syncLiteModeUi();
     syncReferenceSummary();
+    // 12-07: 작업을 바꿔 열면 원본 칸 머리 출처 단추도 그 작업에 맞춘다.
+    syncSourceDecision();
     selectedCandidateId = tab.selectedCandidateId || generatedImages.at(-1)?.id || null;
     panel.dataset.aiSelectedCandidateId = selectedCandidateId || "";
     panel.aiWorkbench?.restoreViewState?.({ ...tab.workbenchViewState, selectedCandidateId });
@@ -4660,8 +4709,9 @@ ${chatText}` : ''}`;
         // 앞 그림의 「기출」이 이어져 교과서 그림이 「원본 그대로 다시 그리기」로 가던 것. 모르면 비워 두고 색 판단(detectReferenceSourceKind)이 채운다.
         if (imageKindSelect && !isCreationWorkflow(conversionKind) && (attachments.length === 1 || generatedImages.length > 0)) {
           sourceChoicePending = false;
-          autoSourceDecision = null;
           imageKindSelect.value = sourceImageKind(reference);
+          // 12-07: 가져온 곳으로 정했으면 그것도 자동 판단(출처 단추에 「자동」). 모르면 비워 두고 색 판단이 채운다.
+          autoSourceDecision = imageKindSelect.value || null;
           // 11-10: 기출은 라벨 복원(켬), 교과서는 라벨 삭제가 기본이다. 새 원본을 불러올 때만 정한다.
           if (labelResultSelect && taskTabs.get(activeTaskTabId)?.labelResultTouched !== true) labelResultSelect.value = defaultLabelResultFor(imageKindSelect.value);
           imageKindSelect.dispatchEvent(new Event('change', { bubbles: true }));
@@ -8203,7 +8253,7 @@ ${chatText}` : ''}`;
     row?.classList.add('ai-needs-choice');
     row?.scrollIntoView?.({ block: 'nearest' });
     row?.querySelector('[data-ai-setting-value]:not([disabled])')?.focus?.({ preventScroll: true });
-    setStatus('출처를 골라 주세요 · 교과서는 평가원 스타일로 새로 그리고, 기출은 원본 그대로 둡니다. 고르면 바로 변환합니다.', 'warn');
+    setStatus('출처를 골라 주세요 · 교과서·사진은 시험지 흑백 그림으로 정리하고, 기출은 글자·지시선만 지우고 그대로 다시 그립니다. 고르면 바로 변환합니다.', 'warn');
   }
   imageKindSelect?.addEventListener('change', () => {
 

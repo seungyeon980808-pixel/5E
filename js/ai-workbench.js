@@ -1055,6 +1055,20 @@ export function setupAiWorkbench(panel = document.getElementById("ai-image-panel
     },
     compareSourceId() { return activeSourceKey.startsWith('__result__:') ? activeSourceKey.slice('__result__:'.length) : null; },
     setLayout(mode) { setLayout(mode, true); },
+    /** 12-07(시안 AI머리줄-시안/real2.html): 라벨을 그림 밖으로 끄는 동안 늘어난 판이 결과 칸에 다 보이게 배율을 줄인다.
+     *  over = 그림 크기에 대한 넘친 비율 { left, right, top, bottom }(0~). 키우지는 않고 줄이기만 하며, 놓은 뒤에도 그 배율에 머문다(「좌우맞춤」으로 되돌림). */
+    fitResultPaper(over = {}) {
+      const fit = cardFit(paneCard('result'));
+      if (!fit) return;
+      const base = Math.min(fit.availableWidth / fit.width, fit.availableHeight / fit.height);
+      const sx = 1 + 2 * Math.max(over.left || 0, over.right || 0), sy = 1 + 2 * Math.max(over.top || 0, over.bottom || 0);
+      const need = Math.min(fit.availableWidth / (fit.width * sx), fit.availableHeight / (fit.height * sy)) / base;
+      const next = Math.max(.25, Math.min(paneZoom.result, Math.floor(need * 100) / 100));
+      if (paneZoom.result - next < .01) return;
+      const targets = ['side-by-side', 'stacked'].includes(panel.dataset.aiLayout) ? ['source', 'result'] : ['result'];
+      for (const target of targets) { paneZoom[target] = next; applyPaneZoom(target); writePosition(target, { x: .5, y: .5 }); }
+      panel.dispatchEvent(new CustomEvent('5e:ai-workbench-geometry-change'));
+    },
     /** 결과만 보기(레퍼런스 0개인 생성 작업). 사용자가 보기를 고르기 전까지 「결과」로 둔다. */
     setResultOnly(on) {
       const next = Boolean(on);

@@ -520,11 +520,7 @@ const desktopHandoff = initAiInstallGuide({
   openDesktopPanel: () => aiPanel?.open(),
   openProjectChooser: () => document.getElementById("project-open")?.click(),
 });
-const projectTransferButton = document.querySelector("[data-ai-project-transfer]");
-if (projectTransferButton && window.fiveEDesktop) {
-  projectTransferButton.hidden = false;
-  projectTransferButton.addEventListener("click", () => desktopHandoff.openProjectChooser());
-}
+// 12-07 머리줄 정리: AI 머리줄의 「웹 프로젝트 열기」는 뺐다 — AI 작업과 상관없는 파일 일이고 「파일 › 열기」에 같은 기능이 있다.
 // 11-29 사용자: 웹은 처음에 쉽게 쓰게 — AI가 성공할 때마다 설치형을 권하던 창은 띄우지 않는다.
 // 웹 AI 서버가 붐벼 차례를 기다릴 때만 권한다(한 번 닫으면 「나중에」 규칙대로 쉰다).
 window.addEventListener("5e:web-ai-queued", () => {

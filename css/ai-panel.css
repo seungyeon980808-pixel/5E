@@ -3590,3 +3590,7 @@ body:has(> #ai-image-panel:not([hidden])) .app-shell-header { visibility: hidden
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent, #2f81f7) 55%, transparent);
   background: color-mix(in srgb, var(--accent, #2f81f7) 8%, transparent);
 }
+
+/* 12-07 머리줄 정리(시안 AI머리줄-시안/real.html·real2.html): 진행 글 숨김, 닫기 앞 구분선 */
+#ai-image-panel .ai-head-status .ai-status[data-ai-status-quiet] { display: none; }
+#ai-image-panel .ai-head-status .ai-head-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--border); flex: none; }

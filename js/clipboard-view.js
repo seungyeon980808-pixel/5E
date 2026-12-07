@@ -136,9 +136,10 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     .sort((a, b) => zOf(b) - zOf(a))[0] || null;
   const zOf = b => { for (let n = b; n && n !== doc.body; n = n.parentElement) { const z = parseInt(getComputedStyle(n).zIndex, 10); if (z > 0) return z; } return 0; };
   function syncButtons() {
-    const on = clipHeaderButtonOn(), n = items.length ? String(items.length) : '';
+    // 12-07 머리줄 정리: 숫자가 커지면 할 일 개수처럼 보여 9를 넘으면 「9+」(전체 개수는 단추 말풍선에).
+    const on = clipHeaderButtonOn(), n = items.length ? (items.length > 9 ? '9+' : String(items.length)) : '';
     // 12-02: 값이 다를 때만 쓴다 — 같은 값도 변경 기록을 남겨 hidden 관찰자(위)와 단축키 붙이기 관찰자를 다시 깨웠다.
-    const title = `클립보드${openKeyNote()}`, pressed = String(open);
+    const title = `클립보드${items.length > 9 ? ` · ${items.length}개` : ''}${openKeyNote()}`, pressed = String(open);
     for (const b of buttons()) { const badge = b.querySelector('.clip-hbtn-n'); if (badge.textContent !== n) badge.textContent = n; if (b.hidden !== !on) b.hidden = !on; if (b.matches('[data-clip-hbtn]') && b.getAttribute('aria-pressed') !== pressed) b.setAttribute('aria-pressed', pressed); if (b.title !== title) b.title = title; }
   }
   // 라이브러리는 5E_image 머리줄 단추를 비춰 그린다 — 다시 그린 뒤 배지·감춤을 맞춘다.

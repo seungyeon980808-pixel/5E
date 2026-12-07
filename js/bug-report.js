@@ -23,7 +23,10 @@ export function initBugReporter() {
   // 11-05: image·hwp는 맨 위 줄 오른쪽(화면 색 단추 왼쪽) — exam(맨 위 줄 ? 옆)·라이브러리·AI·그래프 창과 같은 자리.
   const top = document.querySelector('.canvas-global-controls');
   mount(top, 'topbar-btn icon-btn', top?.querySelector('#theme-toggle'));
-  mount(document.querySelector('#ai-image-panel .ai-head-status'), 'ai-header-tool modal-btn');
+  // 12-07 머리줄 정리: AI 창은 닫기(✕) 왼쪽에, 사이에 가는 구분선 — 닫기가 맨 끝.
+  { const aiHead = document.querySelector('#ai-image-panel .ai-head-status'), aiClose = aiHead?.querySelector('[data-ai-close]');
+    mount(aiHead, 'ai-header-tool modal-btn', aiClose);
+    if (aiClose && !aiHead.querySelector('.ai-head-sep')) { const sep = document.createElement('span'); sep.className = 'ai-head-sep'; sep.setAttribute('aria-hidden', 'true'); aiHead.insertBefore(sep, aiClose); } }
   const mountLibrary = () => {
     // 라이브러리에서는 위쪽 막대(닫기 옆)에 둔다.
     for (const host of document.querySelectorAll('.unified-library-overlay .unilib-header-actions')) {

@@ -249,10 +249,18 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     }
     paintedSelection = ''; paintSelection(plan);
   }
+  // 12-07: 판 한계 = 원래 그림 폭·높이의 절반(사방 각각). paperOf는 끄는 중인 계획의 판(늘리기 켠 것으로 셈).
+  const PAPER_LIMIT = .5;
+  function paperOf(plan) { if (!frame?.w || !frame?.h || !plan?.labels?.length) return null; try { return labelPaperBounds({ ...plan, paperGrow:true },frame); } catch { return null; } }
+  function paperOverLimit(paper) {
+    const lx = -PAPER_LIMIT*frame.w, ly = -PAPER_LIMIT*frame.h, rx = (1+PAPER_LIMIT)*frame.w, ry = (1+PAPER_LIMIT)*frame.h;
+    return { x:paper.x < lx ? paper.x - lx : paper.x + paper.w > rx ? paper.x + paper.w - rx : 0,
+      y:paper.y < ly ? paper.y - ly : paper.y + paper.h > ry ? paper.y + paper.h - ry : 0 };
+  }
   // 늘어난 자리만 흰 종이로 칠한다(그림 자리는 비워 그림이 그대로 보이게). 끄는 동안에는 원래 판을 점선으로, 새 판 크기를 작은 표로 보인다.
   function paintPaper(plan, host, { dragging = false } = {}) {
     if (!host || !frame) return null;
-    host.querySelectorAll(':scope > .ai-label-paper, :scope > .ai-label-paper-origin').forEach(node => node.remove());
+    host.querySelectorAll(':scope > .ai-label-paper, :scope > .ai-label-paper-origin, :scope > .ai-label-paper-limit').forEach(node => node.remove());
     let paper; try { paper = labelPaperBounds(plan,frame,objects); } catch { paper = { x:0, y:0, w:frame.w, h:frame.h, grown:false }; }
     host.classList.toggle('is-paper-grown',paper.grown);
     if (paper.grown) {
@@ -263,6 +271,14 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
         const origin = doc.createElementNS(NS,'rect'); origin.classList.add('ai-label-paper-origin');
         for (const [key,value] of Object.entries({x:0,y:0,width:frame.w,height:frame.h})) origin.setAttribute(key,value);
         origin.setAttribute('vector-effect','non-scaling-stroke'); host.append(origin);
+        // 12-07: 한계 선 — 판이 늘어난 쪽에만 주황 점선(원래 그림 폭·높이의 절반 자리).
+        const lim = { l:-PAPER_LIMIT*frame.w, t:-PAPER_LIMIT*frame.h, r:(1+PAPER_LIMIT)*frame.w, b:(1+PAPER_LIMIT)*frame.h };
+        const sides = [];
+        if (paper.x < 0) sides.push(`M${lim.l} ${lim.t}V${lim.b}`);
+        if (paper.x + paper.w > frame.w) sides.push(`M${lim.r} ${lim.t}V${lim.b}`);
+        if (paper.y < 0) sides.push(`M${lim.l} ${lim.t}H${lim.r}`);
+        if (paper.y + paper.h > frame.h) sides.push(`M${lim.l} ${lim.b}H${lim.r}`);
+        if (sides.length) { const line = doc.createElementNS(NS,'path'); line.classList.add('ai-label-paper-limit'); line.setAttribute('d',sides.join(' ')); line.setAttribute('vector-effect','non-scaling-stroke'); host.append(line); }
       }
     }
     placePaperChip(dragging && paper.grown ? paper : null);
@@ -955,13 +971,26 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     g.moved = true;
     // 12-02(F062): 계획 전체를 프레임마다 복제하지 않는다 — 옮기는 라벨만 새로 복제하고 나머지는 시작 때 복제본(g.plan)을 같이 쓴다.
     const moving = new Set(g.ids.length === 1 ? [g.id] : g.ids);
-    const plan = { ...g.plan, labels:g.plan.labels.map(label => moving.has(label.id) ? structuredClone(label) : label) };
-    if (g.ids.length === 1) {
-      const label = plan.labels.find(item => item.id === g.id);
-      if ((snapKey(event) || event.ctrlKey || event.altKey) && (label.mode === 'leader' || label.dimension && g.part.startsWith('dim:'))) ({dx,dy} = snappedLeaderDelta(label,g.part,dx,dy,frame));
-      if (['position','anchor'].includes(g.part)) moveLabel(label,dx,dy,g.part);
-      else moveLeaderHandle(label,g.part,dx,dy);
-    } else for (const label of plan.labels) if (g.ids.includes(label.id)) moveLabel(label,dx,dy);
+    const build = (mx, my) => {
+      const plan = { ...g.plan, labels:g.plan.labels.map(label => moving.has(label.id) ? structuredClone(label) : label) };
+      if (g.ids.length === 1) {
+        const label = plan.labels.find(item => item.id === g.id);
+        if ((snapKey(event) || event.ctrlKey || event.altKey) && (label.mode === 'leader' || label.dimension && g.part.startsWith('dim:'))) ({dx:mx,dy:my} = snappedLeaderDelta(label,g.part,mx,my,frame));
+        if (['position','anchor'].includes(g.part)) moveLabel(label,mx,my,g.part);
+        else moveLeaderHandle(label,g.part,mx,my);
+      } else for (const label of plan.labels) if (g.ids.includes(label.id)) moveLabel(label,mx,my);
+      return plan;
+    };
+    let plan = build(dx,dy);
+    // 12-07(시안 real2.html): 판은 원래 그림 폭·높이의 절반까지만(사방 각각) 늘어난다 — 넘으면 그 자리에서 멈춘다.
+    let paper = paperOf(plan);
+    if (paper) {
+      const over = paperOverLimit(paper);
+      if (over.x || over.y) { dx -= over.x/frame.w; dy -= over.y/frame.h; plan = build(dx,dy); paper = paperOf(plan); g.limited = true; }
+      // 끄는 동안 화면이 따라간다: 늘어난 판이 결과 칸에 다 보이게 배율을 줄인다(줄이기만, 놓은 뒤에도 그 배율).
+      if (paper && frame.w && frame.h) panel.aiWorkbench?.fitResultPaper?.({ left:Math.max(0,-paper.x)/frame.w, top:Math.max(0,-paper.y)/frame.h,
+        right:Math.max(0,paper.x+paper.w-frame.w)/frame.w, bottom:Math.max(0,paper.y+paper.h-frame.h)/frame.h });
+    }
     g.next = plan;
     if (!paintFrame) paintFrame = win.requestAnimationFrame(() => { paintFrame = 0; if (gesture === g) paint(g.next,{incremental:true}); });
     if (endpointDragging()) magnifier.move({x:event.clientX,y:event.clientY});
@@ -986,9 +1015,9 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     placePaperChip(null);
     if (accept && g.moved && editable() && getTarget() === g.item) {
       lastClick = null;
-      const grownBy = (() => { try { const p = labelPaperBounds(g.next,frame); return Math.max(p.w - frame.w, p.h - frame.h); } catch { return 0; } })();
       void change(plan => { Object.assign(plan,g.next); if (!g.next.paperGrow) delete plan.paperGrow; }, { growPaper:Boolean(g.next.paperGrow) }).then(() => {
-        if (grownBy > 30 && !warnedPaper.has(g.item)) { warnedPaper.add(g.item); status(`판이 많이 커졌습니다 · ${Math.round(grownBy)}mm 늘었습니다. 라벨을 그림 가까이로 옮기면 다시 줄어듭니다.`,'warn'); }
+        // 12-07: 30mm 알림 대신 한계 알림 — 판은 그림 폭·높이의 절반까지만 늘어난다.
+        if (g.limited && !warnedPaper.has(g.item)) { warnedPaper.add(g.item); status('판은 그림 폭·높이의 절반까지만 늘어납니다 · 주황 점선이 한계입니다.','warn'); }
       });
       return;
     }
