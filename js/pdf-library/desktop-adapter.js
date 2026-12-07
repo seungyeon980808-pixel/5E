@@ -60,7 +60,8 @@ function persistedDocument(index, document) {
 
 export function createDesktopPdfLibraryAdapter(options = {}) {
   const bridge = options.bridge || desktopBridge();
-  const runtime = options.runtime || createPdfRuntime(options.runtimeOptions);
+  // 12-07(1.7.3): 설치판(내 자료·드라이브 연결 폴더)은 쪽 그리기를 PDFium으로 — 미리 만든 쪽 그림이 없어 pdf.js로 그리면 쪽마다 1~2초 걸렸다.
+  const runtime = options.runtime || createPdfRuntime({ pdfiumRender: true, ...options.runtimeOptions });
 
   async function openDocument(document, openOptions = {}) {
     const persisted = await bridge.loadIndex?.({ documentId: document.documentId });

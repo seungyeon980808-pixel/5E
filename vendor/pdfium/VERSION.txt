@@ -1,0 +1,2 @@
+@embedpdf/pdfium 2.15.1 (npm) — PDFium WebAssembly. MIT(래퍼) · Apache-2.0(PDFium).
+5E: 설치판 라이브러리의 쪽 그리기에만 쓴다(js/pdf-library/pdfium-worker.js). 12-07 추가.

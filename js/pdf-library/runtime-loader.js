@@ -7,6 +7,8 @@ function isModuleFetchFailure(error) {
 export function createPdfRuntimeLoader({
   moduleUrl = new URL("./pdf-runtime.js?v=1.7.0-four-session-integration", import.meta.url).href,
   importModule = url => import(url),
+  // 12-07(1.7.3): 엔진 설정(객체나, 처음 만들 때 부르는 함수). 설치판은 { pdfiumRender: true }로 쪽 그리기를 PDFium에 맡긴다.
+  runtimeOptions = undefined,
 } = {}) {
   const retryId = `${Date.now()}-${++loaderSequence}`;
   let attempts = 0;
@@ -28,7 +30,7 @@ export function createPdfRuntimeLoader({
 
   return () => {
     if (!loading) {
-      loading = loadModule().then(module => module.createPdfRuntime()).catch(error => {
+      loading = loadModule().then(module => module.createPdfRuntime(typeof runtimeOptions === "function" ? runtimeOptions() : runtimeOptions)).catch(error => {
         loading = null;
         throw error;
       });

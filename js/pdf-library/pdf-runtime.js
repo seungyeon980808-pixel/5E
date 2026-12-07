@@ -8,6 +8,7 @@ import {
 } from "./contract.js?v=1.7.0-four-session-integration";
 import { collectPageGraphicMarks, detectFigureCandidates as detectGraphics } from "./figure-candidates.js?v=1.7.0-four-session-integration";
 import { trimQuestionRectAtFooter } from "./page-geometry.js?v=1.7.0-four-session-integration";
+import { createPdfiumRenderer } from "./pdfium-renderer.js?v=1.7.0-four-session-integration";
 
 const PDFJS_MODULE_URL = new URL("../../vendor/pdfjs/pdf.mjs", import.meta.url); const PDFJS_WORKER_URL = new URL("../../vendor/pdfjs/pdf.worker.mjs", import.meta.url);
 const DEFAULT_RENDER_PIXELS = 48_000_000; const DEFAULT_RENDER_DIMENSION = 16_384;
@@ -150,6 +151,14 @@ export function createPdfRuntime(options = {}) {
   const renders = new Map();
   let renderCacheBytes = 0;
   let pdfjsPromise;
+  // 12-07(1.7.3): 설치판은 쪽 그리기를 PDFium 일꾼에 맡긴다(options.pdfiumRender). 글자·그림 상자·쪽 크기는 pdf.js 그대로.
+  // PDFium이 실패하면 그 문서는 pdf.js로 그린다.
+  const pdfium = options.pdfiumRender && typeof Worker === "function" && typeof OffscreenCanvas === "function" ? createPdfiumRenderer() : null;
+  function pdfiumOpen(documentId, data) {
+    if (!pdfium?.available || data === undefined) return null;
+    let bytes; try { bytes = inputBytes(data).buffer; } catch { return null; }
+    return pdfium.open(documentId, bytes).then(() => true, () => false);
+  }
 
   async function pdfjs() {
     if (!pdfjsPromise) {
@@ -210,6 +219,7 @@ export function createPdfRuntime(options = {}) {
     const value = opened.get(documentId);
     if (!value) return false;
     opened.delete(documentId); removeCachedDocument(documentId);
+    if (value.pdfiumReady) void pdfium?.close(documentId);
     await destroyTask(value.task);
     return true;
   }
@@ -220,6 +230,7 @@ export function createPdfRuntime(options = {}) {
     const generation = (generations.get(input.id) ?? 0) + 1;
     generations.set(input.id, generation);
     const module = await pdfjs();
+    const pdfiumReady = pdfiumOpen(input.id, input.data);
     const task = loadingTask(module, {
       ...(input.data === undefined ? { url: input.url } : { data: inputBytes(input.data) }),
       cMapUrl: options.cMapUrl ?? resourceDirectory("../../vendor/pdfjs/cmaps/"), cMapPacked: true,
@@ -238,7 +249,7 @@ export function createPdfRuntime(options = {}) {
         id: input.id, title: input.title, source: input.source, pageCount: pdf.numPages,
         status: "unindexed", pages: Object.freeze([]),
       });
-      opened.set(input.id, { pdf, record: metadataRecord, task });
+      opened.set(input.id, { pdf, record: metadataRecord, task, pdfiumReady });
       await input.onMetadata?.(metadataRecord);
       const pages = [];
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
@@ -256,12 +267,13 @@ export function createPdfRuntime(options = {}) {
         status: pages.some((page) => page.text.trim()) ? "indexed" : "image-only", pages,
       });
       if (generations.get(record.id) !== generation) throw new DOMException("PDF open was superseded", "AbortError");
-      opened.set(record.id, { pdf, record, task });
+      opened.set(record.id, { pdf, record, task, pdfiumReady });
       removeCachedDocument(record.id);
       if (previous && previous.task !== task) await destroyTask(previous.task);
       while (opened.size > maxOpenDocuments) await closeDocument(opened.keys().next().value);
       return record;
     } catch (error) {
+      if (pdfiumReady) void pdfium?.close(input.id);
       const current = opened.get(input.id);
       if (current?.task === task) {
         opened.delete(input.id);
@@ -281,6 +293,7 @@ export function createPdfRuntime(options = {}) {
     const generation = (generations.get(input.id) ?? 0) + 1;
     generations.set(input.id, generation);
     const module = await pdfjs();
+    const pdfiumReady = pdfiumOpen(input.id, input.data);
     const task = loadingTask(module, {
       ...(input.data === undefined ? { url: input.url } : { data: inputBytes(input.data) }),
       cMapUrl: options.cMapUrl ?? resourceDirectory("../../vendor/pdfjs/cmaps/"), cMapPacked: true,
@@ -295,7 +308,7 @@ export function createPdfRuntime(options = {}) {
       if (pdf.numPages !== record.pageCount) throw new Error("Persisted PDF page count does not match the source resource");
       if (generations.get(record.id) !== generation) throw new DOMException("PDF open was superseded", "AbortError");
       const previous = opened.get(record.id);
-      opened.set(record.id, { pdf, record, task });
+      opened.set(record.id, { pdf, record, task, pdfiumReady });
       removeCachedDocument(record.id);
       if (previous) await destroyTask(previous.task);
       while (opened.size > maxOpenDocuments) await closeDocument(opened.keys().next().value);
@@ -331,7 +344,7 @@ export function createPdfRuntime(options = {}) {
     const cached = renders.get(key);
     if (cached) { renders.delete(key); renders.set(key, cached); return copyRenderResult(cached); }
     if (signal?.aborted) throw signal.reason ?? new DOMException("Aborted", "AbortError");
-    const { pdf } = getOpened(parsedSource.documentId);
+    const { pdf, pdfiumReady } = getOpened(parsedSource.documentId);
     const page = await pdf.getPage(parsedSource.pageNumber);
     // 12-01: 쪽을 받아 오는 사이에 취소됐으면 그리지 않는다 — 전에는 취소된 렌더도 캔버스를 만들고 그리기를 시작했다.
     if (signal?.aborted) { page.cleanup(); throw signal.reason ?? new DOMException("Aborted", "AbortError"); }
@@ -350,6 +363,28 @@ export function createPdfRuntime(options = {}) {
     if (width > maxRenderDimension || height > maxRenderDimension || width * height > maxRenderPixels) {
       page.cleanup();
       throw new RangeError(`PDF render exceeds pixel budget (${width}x${height})`);
+    }
+    // 12-07: PDFium으로 그릴 수 있으면 그쪽(일꾼에서 PNG까지). 크기·자르는 자리는 위 pdf.js 계산을 그대로 써서 결과 크기가 같다.
+    if (pdfiumReady && await pdfiumReady) {
+      try {
+        const bytes = await pdfium.render({ doc: parsedSource.documentId, page: parsedSource.pageNumber, width, height,
+          fullWidth: Math.max(1, Math.round(viewport.width)), fullHeight: Math.max(1, Math.round(viewport.height)),
+          offsetX: Math.round(viewport.width * x), offsetY: Math.round(viewport.height * y), rotate: 0 });
+        page.cleanup();
+        if (signal?.aborted) throw signal.reason ?? new DOMException("Aborted", "AbortError");
+        const result = createRenderResult({ bytes, width, height, dpi, source: parsedSource });
+        if (result.bytes.byteLength <= maxCacheBytes) {
+          while (renderCacheBytes + result.bytes.byteLength > maxCacheBytes && renders.size) {
+            const oldest = renders.keys().next().value;
+            renderCacheBytes -= renders.get(oldest).bytes.byteLength; renders.delete(oldest);
+          }
+          renders.set(key, copyRenderResult(result)); renderCacheBytes += result.bytes.byteLength;
+        }
+        return result;
+      } catch (error) {
+        if (error?.name === "AbortError") throw error;
+        console.warn("[5E] PDFium 쪽 그리기 실패 — pdf.js로 그립니다", error);
+      }
     }
     const canvas = canvasFactory.create(width, height);
     const context = canvas.getContext("2d");

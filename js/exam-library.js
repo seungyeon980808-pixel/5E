@@ -108,7 +108,8 @@ export function initExamLibrary(state, { openAi, openIndependentReferences } = {
   const pdfUi = createPdfLibraryUi({
     state,
     host: pdfPanel,
-    loadRuntime: createPdfRuntimeLoader(),
+    // 12-07(1.7.3): 설치판(내 자료·드라이브 연결)은 쪽 그리기를 PDFium으로 — 카드·쪽 그림이 pdf.js로 쪽마다 1~2초 걸렸다.
+    loadRuntime: createPdfRuntimeLoader({ runtimeOptions: () => ({ pdfiumRender: Boolean(globalThis.fiveEDesktop?.pdfLibrary) }) }),
     searchDocuments: async (documents, query, { filters = {}, prebuiltIndexes = [], limit = MAX_RENDER } = {}) => {
       const prebuiltDocumentIds = new Set(prebuiltIndexes.flatMap((source) => source.documents.map((document) => document.id)));
       const dynamicDocuments = documents.filter((document) => !prebuiltDocumentIds.has(document.id));
