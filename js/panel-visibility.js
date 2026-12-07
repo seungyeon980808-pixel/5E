@@ -111,13 +111,19 @@ function mountTaskMini(root) {
   mini.append(head, list); workspace.append(mini);
   // 12-05 시안 45: 작업이 하나면 작업 목록을 44px 줄로 접어 가운데 칸을 넓히고, 둘 이상이면 편다.
   // 사용자가 직접 접거나 편 뒤에는(leftManual) 그 선택을 그대로 둔다.
+  // 12-07: 작업 개수가 바뀔 때만 접고 편다. 매번(탭을 누를 때도) 맞추면 접기·펴기가 관찰자와 서로를 다시 불러
+  // 끝없이 되풀이되며 화면이 멈췄다(라벨 편집 중 다른 작업 탭을 누르면 응답 없음). 원인은 보이지 않는 복제 작업 칸:
+  // 작업 수가 다른 두 칸이 같은 접기 설정을 서로 반대로 맞췄다. 그래서 화면에 보이는 칸만 자동 접기를 한다.
+  let foldedForCount = null;
   const autoFold = count => {
     const preference = preferences.image;
     if (preference.leftManual || fixedLite() || narrow.matches) return;
+    if (!root.isConnected || !(root.checkVisibility ? root.checkVisibility({ visibilityProperty: true }) : root.getClientRects().length)) return;
+    const layout = [...layouts].find(item => item.root === root);
+    if (!layout || count === foldedForCount) return;
+    foldedForCount = count;
     const want = count >= 2;
     if (preference.left === want) return;
-    const layout = [...layouts].find(item => item.root === root);
-    if (!layout) return;
     preference.left = want;
     layout.left.motion.setExpanded(want);
     saveImagePanels();
