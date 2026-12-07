@@ -92,3 +92,19 @@ section.feat.wrap,.wrap.feat{max-width:calc(1320px + 2*var(--gutter))!important;
 }
 .faq-s input{min-width:0;width:100%}
 .faq-s{max-width:min(720px,100%);box-sizing:border-box}
+
+/* 12-07 소개 페이지 손보기 ─ 휴대폰 메뉴, 흐린 글자 대비 */
+@media (max-width:960px){
+  html .nav__links{display:flex!important;flex:1 1 auto;min-width:0;margin:0 6px!important;gap:14px!important;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
+  html .nav__links::-webkit-scrollbar{display:none}
+  html .nav__links a{font-size:.72rem!important;white-space:nowrap}
+}
+html[data-pal="a"]:not([data-theme="light"]){--ink-faint:#8f8a81}
+html[data-theme="light"][data-pal="a"]{--ink-faint:#6c6c74}
+@media (max-width:600px){
+  html .nav__inner{flex-wrap:wrap!important;row-gap:2px!important;height:auto!important}
+  html .nav__links{order:3;flex:1 0 100%!important;margin:0!important;padding:2px 0 4px!important;gap:16px!important;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+}
+/* 12-07 시안: 첫 화면 장면 위로 밀어 올리기(?hero=up) — 노트북 틀·그림 크기·자막은 원래 그대로, 넘기는 방식만 */
+html[data-hero] .h3mont .h3strip{position:absolute;inset:0;will-change:transform}
+html[data-hero] .h3mont .h3strip img{position:relative!important;inset:auto!important;display:block;width:100%;height:100%;opacity:1!important}

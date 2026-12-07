@@ -35,7 +35,7 @@
  "states": [
   {
    "layers": [],
-   "cap": "⇧⌘V — 5E_image에서 넣어 둔 그래프·그림"
+   "cap": "⌥V — 5E_image에서 넣어 둔 그래프·그림"
   },
   {
    "layers": [
@@ -69,7 +69,7 @@
  "timeline": [
   {
    "step": 0,
-   "cap": "⇧⌘V — 5E_image에서 넣어 둔 그래프·그림",
+   "cap": "⌥V — 5E_image에서 넣어 둔 그래프·그림",
    "hold": 1700
   },
   {

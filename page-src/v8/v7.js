@@ -346,21 +346,21 @@ scene($('#f9'),(()=>{
   function copy(i,c,anim=true){if(clip.includes(i))return;clip.unshift(i);const it=items[i];it.classList.add('picked');setTimeout(()=>it.classList.remove('picked'),700);
     if(anim&&c){const a=c.rect($('img',it)),z=c.rect(drawer);const f=document.createElement('img');f.src=$('img',it).src;Object.assign(f.style,{position:'absolute',left:a.x+'px',top:a.y+'px',width:a.w+'px',height:a.h+'px',objectFit:'contain',background:'#fff',borderRadius:'3px',zIndex:20,transition:'all .7s cubic-bezier(.65,0,.35,1)',boxShadow:'0 8px 24px rgba(0,0,0,.4)'});c.stage.append(f);void f.offsetWidth;Object.assign(f.style,{left:(z.x+z.w-40)+'px',top:(z.y+4)+'px',width:'34px',height:'24px',opacity:.4});setTimeout(()=>f.remove(),720)}
     renderList()}
-  function renderList(){list.innerHTML=clip.length?clip.map(i=>`<div class="di" data-i="${i}"><img src="${$('img',items[i]).src}" alt=""><span>${NAMES[i]}</span></div>`).join(''):'<div class="empty">복사한 것이 여기 쌓입니다</div>';dc.textContent=clip.length?clip.length+'개 · ⇧⌘V':'⇧⌘V'}
+  function renderList(){list.innerHTML=clip.length?clip.map(i=>`<div class="di" data-i="${i}"><img src="${$('img',items[i]).src}" alt=""><span>${NAMES[i]}</span></div>`).join(''):'<div class="empty">복사한 것이 여기 쌓입니다</div>';dc.textContent=clip.length?clip.length+'개 · ⌥V':'⌥V'}
   function paste(i){const d=document.createElement('div');d.className='pasted';d.innerHTML=`<img src="${$('img',items[i]).src}" alt="">`;pastes.append(d);while(pastes.children.length>2)pastes.firstChild.remove();drawer.classList.add('closed')}
   return{durs:[3600,1600,3000],hold:2800,
     reset(c){w=c.win;items=$$('.itm',w);drawer=$('.drawer',w);list=$('.list',drawer);dc=$('.dc',drawer);pastes=$('.pastes',w);key=$('.keycap',w);clip=[];renderList();pastes.innerHTML='';drawer.classList.add('closed');items.forEach(i=>i.classList.remove('hov','picked'))},
     steps:[
       async c=>{for(const i of [0,1]){await c.move(items[i],.5,.4);items[i].classList.add('hov');await c.wait(300);cap('⌘C');copy(i,c,!c.fast);await c.wait(900);items[i].classList.remove('hov')}},
-      async c=>{c.hideCursor();cap('⇧⌘V');drawer.classList.remove('closed');await c.wait(1200)},
+      async c=>{c.hideCursor();cap('⌥V');drawer.classList.remove('closed');await c.wait(1200)},
       async c=>{drawer.classList.remove('closed');const di=$('.di[data-i="0"]',drawer);if(di){await c.move(di);di.classList.add('hov');await c.click(di)}paste(0);c.hideCursor();await c.wait(1600)}
     ],
     wire(c){items.forEach((it,i)=>{it.addEventListener('click',e=>{if(!e.isTrusted)return;c.touch();cap('⌘C');copy(i,c)});it.addEventListener('pointerenter',()=>hov=i);it.addEventListener('pointerleave',()=>hov=null)});
       list.addEventListener('click',e=>{const d=e.target.closest('.di');if(!d)return;c.touch();paste(+d.dataset.i)});
       $('.dh',drawer).addEventListener('click',()=>{c.touch();drawer.classList.toggle('closed')});
       let inside=false;c.stage.addEventListener('pointerenter',()=>inside=true);c.stage.addEventListener('pointerleave',()=>inside=false);
-      addEventListener('keydown',e=>{if(!inside||!(e.metaKey||e.ctrlKey))return;const k=e.key.toLowerCase();
-        if(k==='c'&&hov!==null){e.preventDefault();c.touch();cap('⌘C');copy(hov,c)}else if(k==='v'&&e.shiftKey){e.preventDefault();c.touch();cap('⇧⌘V');drawer.classList.toggle('closed')}else if(k==='v'&&clip.length){e.preventDefault();c.touch();cap('⌘V');paste(clip[0])}});
+      addEventListener('keydown',e=>{if(!inside)return;if(e.altKey&&!e.metaKey&&!e.ctrlKey&&e.code==='KeyV'){e.preventDefault();c.touch();cap('⌥V');drawer.classList.toggle('closed');return}if(!(e.metaKey||e.ctrlKey))return;const k=e.key.toLowerCase();
+        if(k==='c'&&hov!==null){e.preventDefault();c.touch();cap('⌘C');copy(hov,c)}else if(k==='v'&&!e.shiftKey&&clip.length){e.preventDefault();c.touch();cap('⌘V');paste(clip[0])}});
     }
   };
 })());
