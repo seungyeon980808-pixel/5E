@@ -112,7 +112,10 @@ export function initExamLibrary(state, { openAi, openIndependentReferences } = {
     loadRuntime: createPdfRuntimeLoader({ runtimeOptions: () => ({ pdfiumRender: Boolean(globalThis.fiveEDesktop?.pdfLibrary) }) }),
     searchDocuments: async (documents, query, { filters = {}, prebuiltIndexes = [], limit = MAX_RENDER } = {}) => {
       const prebuiltDocumentIds = new Set(prebuiltIndexes.flatMap((source) => source.documents.map((document) => document.id)));
-      const dynamicDocuments = documents.filter((document) => !prebuiltDocumentIds.has(document.id));
+      // 12-07: 드라이브에서 아직 내려받는 중인 PDF는 쪽 수가 없다(null). 그대로 보내면 검색 일꾼이 묶음 전체를 거절해
+      // 「라이브러리 폴더를 불러오지 못했습니다 · document.pageCount is invalid」로 라이브러리가 통째로 막혔다.
+      // 쪽 수가 생기기 전 문서는 이번 검색에서만 빼고, 색인이 끝나 쪽 수가 생기면 열쇠가 바뀌어 다음 검색에 들어간다.
+      const dynamicDocuments = documents.filter((document) => !prebuiltDocumentIds.has(document.id) && Number.isInteger(document.pageCount) && document.pageCount >= 1);
       const key = [
         ...dynamicDocuments.map((document) => `${document.id}:${document.status}:${document.pageCount}`),
         ...prebuiltIndexes.map((source) => `prebuilt:${source.documents.map((document) => `${document.id}:${document.pageCount}`).join(",")}:${source.index.entries.length}`),
