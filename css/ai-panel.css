@@ -3541,7 +3541,9 @@ body:has(> #ai-image-panel:not([hidden])) .app-shell-header { visibility: hidden
 /* 1.7.3(시안 7): 오른쪽 라벨 칸은 선만 — 글자(문구·종류·글꼴·크기·서식)는 간단 편집기(그림 위)·확대 편집기(⤢)에서. 여러 개면 글자 크기만 여기서. */
 #ai-image-panel .ai-label-edit-panel .ai-label-edit-hint { display: none; }
 #ai-image-panel .ai-label-edit-panel:is([data-kind="text"],[data-kind="leader"],[data-kind="multi"],[data-kind="dim"]) :is(.ai-label-edit-text, .lfi-hint, .lfi-warns, .lfi-palette, .ai-label-edit-detail),
-#ai-image-panel .ai-label-edit-panel:is([data-kind="text"],[data-kind="leader"],[data-kind="multi"],[data-kind="dim"]) .ai-label-edit-tools:has([data-label-bold]),
+/* 12-07: 굵게·기울임·할로 줄은 오른쪽 칸에 다시 둔다(한 개·여러 개 모두). 첨자는 문구 칸을 쓰므로 확대 편집기에서만. */
+#ai-image-panel .ai-label-edit-panel:is([data-kind="text"],[data-kind="leader"],[data-kind="multi"],[data-kind="dim"]) .ai-label-edit-tools:has([data-label-bold]) :is([data-label-sub],[data-label-sup]),
+#ai-image-panel .ai-label-edit-panel[data-kind="dim"] .ai-label-edit-tools:has([data-label-bold]),
 #ai-image-panel .ai-label-edit-panel:is([data-kind="text"],[data-kind="leader"],[data-kind="dim"]) .ai-label-edit-grid,
 #ai-image-panel .ai-label-edit-panel[data-kind="multi"] .ai-label-edit-grid > :not(.ai-label-edit-stepped:has([data-label-size])),
 #ai-image-panel .ai-label-edit-panel[data-kind="dim"] :is(.ai-label-dim-row:has([data-label-dim-text]), .ai-label-dim-help) { display: none !important; }

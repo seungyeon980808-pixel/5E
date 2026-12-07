@@ -14,6 +14,8 @@ import { getFontDefaults } from './font-defaults.js?v=1.7.0-four-session-integra
 const NS = 'http://www.w3.org/2000/svg';
 const roles = [['text','일반 글자'],['name','물체·점 이름'],['quantity','물리량'],['chemical','화학식'],['unit','단위'],['number','숫자'],['symbol','기호']];
 const point = n => Math.max(0,Math.min(1,n));
+// 12-07 라벨 복사·붙여넣기(⌘C·⌘V): 편집기마다가 아니라 한 곳에 두어 다른 그림·작업·생성/변환으로도 붙인다.
+let labelClipboard = null; // { labels: [...], pastes: 0 }
 // 시안 v6: 좌우 정렬(옛 가로 정렬)은 같은 높이(y), 상하 정렬(옛 세로 정렬)은 같은 X 위치. 첫 선택 라벨이 기준.
 const alignTools = [
   {axis:'y', label:'좌우 정렬', key:'W', tip:'같은 높이에 정렬', path:'M2 12h20M5 9h4v6H5zM15 6h4v12h-4z'},
@@ -1079,6 +1081,25 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       take(); const step = event.shiftKey ? 10 : 1;
       void changeSelected(label => moveLabel(label,event.key === 'ArrowLeft' ? -step/image.naturalWidth : event.key === 'ArrowRight' ? step/image.naturalWidth : 0,
         event.key === 'ArrowUp' ? -step/image.naturalHeight : event.key === 'ArrowDown' ? step/image.naturalHeight : 0), { growPaper:true, group:`move:${selection.join(',')}` });
+    } else if (modKey(event) && !event.altKey && !event.shiftKey && key === 'c' && selection.length && editable()) {
+      // ⌘C: 고른 라벨을 라벨 클립보드에. 글자 라벨만이면 맥·윈도우 클립보드에도 글자로(전의 「글자 복사」와 같게).
+      take();
+      let labels = []; try { labels = selectedLabels(getPlan(getTarget())); } catch {}
+      if (!labels.length) return;
+      labelClipboard = { labels: labels.map(label => structuredClone(label)), pastes: 0 };
+      const text = labels.some(label => label.mode === 'leader' || label.dimension) ? '' : labels.map(label => String(label.text ?? '').trim()).filter(Boolean).join('\n');
+      if (text) { try { void win.navigator.clipboard?.writeText(text)?.catch?.(() => {}); } catch {} }
+      status(`라벨 ${labels.length}개를 복사했습니다 · ${keyLabel('Ctrl')}V로 붙여 넣습니다.`,'ok');
+    } else if (modKey(event) && !event.altKey && !event.shiftKey && key === 'v' && labelClipboard?.labels.length && editable()) {
+      // ⌘V: 복사한 라벨을 조금씩 비켜 붙이고 붙인 것을 고른다(다른 그림이면 같은 자리 비율로).
+      take();
+      const clip = labelClipboard; clip.pastes += 1;
+      const shift = Math.min(.03 * clip.pastes, .3);
+      void change(plan => {
+        if (plan.labels.length + clip.labels.length > 128) throw new Error('라벨은 128개까지 추가할 수 있습니다.');
+        const copies = clip.labels.map(source => { const label = structuredClone(source); label.id = `manual-${crypto.randomUUID()}`; moveLabel(label,shift,shift); return label; });
+        plan.labels.push(...copies); selection = copies.map(label => label.id);
+      }).then(() => status(`라벨 ${clip.labels.length}개를 붙여 넣었습니다.`,'ok'));
     } else if (selection.length && ['Delete','Backspace'].includes(event.key)) { take(); void deleteSelected(); }
     else if (event.key === 'Escape' && panel.contains(t)) { take(); setActive(false); }
   },{capture:true});

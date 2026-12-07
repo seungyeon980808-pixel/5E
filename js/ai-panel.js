@@ -8423,6 +8423,8 @@ ${chatText}` : ''}`;
     if (document.querySelector('dialog[open], .cd-overlay')) return;
     // 1.7.3 시안 23: 자르기 영역을 그려 둔 동안의 ⌘C는 그 영역만 복사한다(공통 자르기 부품이 받는다).
     if (panel.dataset.aiCropRegion === 'true') return;
+    // 12-07: 라벨을 고른 동안의 ⌘C는 라벨 복사(js/ai-inline-label-editor.js)가 받는다 — 그림 전체를 같이 넣지 않는다.
+    if (inlineLabelEditor?.hasSelection?.()) return;
     // 1.7.3(사용자 11-30): 마우스가 원본 칸 그림 위에 있으면 그 원본을 복사한다(전에는 늘 오른쪽 변환본이 들어갔다).
     const hovered = lastPointer && document.elementFromPoint(lastPointer.x, lastPointer.y);
     const originalPane = hovered?.closest?.('.ai-original-pane');
