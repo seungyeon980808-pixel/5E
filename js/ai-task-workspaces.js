@@ -956,6 +956,12 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
         activate(entry);
         await entry.controller.open({ reveal: true });
       },
+      // 완료 알림 「결과 보기」: 이 작업대를 앞으로 바꾼 뒤 연다(뒤 작업대 창이 배치 없이 뜨던 것).
+      revealWorkspace: async () => {
+        if (entry.disposed || !entries.includes(entry)) return;
+        activate(entry); rememberWorkflowTarget(entry); saveSelection();
+        await entry.controller.open({ reveal: true });
+      },
       exportCollection, clearCollection, selectCollection, launchSelected, selectedTaskCount: () => selectedTasks.values().length, selectedTaskBlocked: () => selectedTasks.values().filter(owner => { const entry=resolveOwner(owner); return entry?.controller?.taskHasSource && !entry.controller.taskHasSource(owner.taskId); }).length, cancelWorkspaceJob: context=>workspaceBatch.cancel(context.jobId).then(refreshBatch).catch(batchError),
       newWorkspace: () => {
         const kind=workflowKind(),next=add(crypto.randomUUID(),false);

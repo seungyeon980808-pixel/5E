@@ -599,7 +599,7 @@ export async function acknowledgeActiveTaskClearCancellation({ tab, activeTaskTa
   return { acknowledged: true };
 }
 
-function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, spreadTasks = null, switchWorkflow, navigationChanged, workspaceEmpty, clearCollection, selectCollection, launchSelected, selectedTaskCount, selectedTaskBlocked = () => 0, cancelWorkspaceJob, resumeAfterLogin, materializeCandidate }) {
+function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, spreadTasks = null, switchWorkflow, navigationChanged, workspaceEmpty, clearCollection, selectCollection, launchSelected, selectedTaskCount, selectedTaskBlocked = () => 0, cancelWorkspaceJob, resumeAfterLogin, revealWorkspace = null, materializeCandidate }) {
   if (!panel) return;
   const lifecycle = new AbortController();
   const disposalCallbacks = [];
@@ -1521,6 +1521,12 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, spr
     const deferred = [...deferredLabelPreviews]; deferredLabelPreviews.clear();
     for (const item of deferred) if (generatedImages.includes(item)) void renderLabelPreview(item);
   };
+  // 12-08 사용자 「완료 알림을 눌렀더니 화면이 깨졌다」: 뒤에서 돌던 작업대의 「결과 보기」가 그 작업대를 앞 작업대로 바꾸지 않고
+  // 창만 보이게 해, 앞 작업대에만 걸리는 전체 화면 배치가 빠진 채 떴다. 작업 공간 층에서 앞으로 바꾼 뒤 연다.
+  const openFromDoneNotice = () => {
+    if (typeof revealWorkspace !== 'function') { showWorkbench(); return; }
+    void Promise.resolve().then(revealWorkspace).catch(() => showWorkbench());
+  };
   const emptyReviewReport = () => ({ verdict: "uncertain", checks: [], issues: [] });
   const scopedAppliedReviewReport = () => ({
     verdict: "",
@@ -1742,7 +1748,7 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, spr
       if (phase === 'completed' && pendingLoading?.token === requestToken && (panel.hidden || panel.inert) && conversionKind !== 'graph' && !hwpInPlaceTargets.has(activeTaskTabId)) {
         const tookMs = Date.now() - pendingLoading.startedAt;
         const graphJob = isGraphWorkflow(conversionKind);
-        showDoneNotice({ title: graphJob ? '그래프가 다 만들어졌어요' : '그림 변환이 끝났어요', detail: `${Math.floor(tookMs / 60000)}:${String(Math.floor(tookMs / 1000) % 60).padStart(2, '0')} 걸림`, onOpen: () => showWorkbench(), ...(graphJob ? { anchor: document.getElementById('graph-tool-open') } : {}) });
+        showDoneNotice({ title: graphJob ? '그래프가 다 만들어졌어요' : '그림 변환이 끝났어요', detail: `${Math.floor(tookMs / 60000)}:${String(Math.floor(tookMs / 1000) % 60).padStart(2, '0')} 걸림`, onOpen: openFromDoneNotice, ...(graphJob ? { anchor: document.getElementById('graph-tool-open') } : {}) });
       }
       if (isTerminalRequestPhase(phase)) {
         const candidate = currentTurnCandidate || generatedImages.at(-1);
