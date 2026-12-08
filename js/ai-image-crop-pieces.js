@@ -470,7 +470,7 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
       let seen = flat;
       if (plan?.labels?.length) {
         // 그림 크기 그대로 그린다(라벨 때문에 늘린 판은 빼고) — 그래야 영역 좌표가 그대로 맞는다.
-        const flatPlan = structuredClone(plan); delete flatPlan.paperGrow;
+        const flatPlan = structuredClone(plan); delete flatPlan.paperGrow; delete flatPlan.paperGrowAuto;
         seen = await compose(flat, flatPlan);
       }
       const cut = await cropImageRegion(seen, box, polygon);

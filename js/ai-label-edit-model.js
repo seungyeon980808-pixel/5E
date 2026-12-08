@@ -200,7 +200,10 @@ export function moveLeaderHandle(label, part, dx, dy) {
 // 판은 라벨 위치에서 매번 계산한다(따로 저장하지 않음) — 라벨 위치를 ⌘Z로 되돌리면 판 크기도 함께 돌아온다.
 // 원래 그림보다 작아지지 않고, 그림 배율은 그대로다. plan.paperGrow는 직접 편집에서 라벨을 밖으로 옮겼을 때만 켠다
 // (AI가 그림 가장자리에 걸쳐 놓은 옛 라벨 때문에 저장 크기가 저절로 바뀌지 않게).
+// 12-08 사용자 「라벨이 그림 밖으로 삐져나가면 자동으로 늘어나야 하는데 라벨을 눌러야 늘어난다」: 새로 만든 결과(paperGrowAuto)는
+// 처음부터 늘리기를 허락한다 — 밖으로 나간 라벨이 있을 때만 실제로 늘어난다. 옛 저장 결과에는 이 표시가 없어 그대로다.
 export const PAPER_MARGIN_MM = 2;
+export const paperGrowAllowed = plan => plan?.paperGrow === true || plan?.paperGrowAuto === true;
 function paperObjectBounds(object) {
   if (object.type === 'line' && object.p1 && object.p2) {
     const pad = (object.strokeWidth || .2) * 4;
@@ -218,7 +221,7 @@ export function labelsOutsideFrame(objects, frame) {
 }
 export function labelPaperBounds(plan, frame, objects = null) {
   const base = { x:0, y:0, w:frame.w, h:frame.h, grown:false };
-  if (!plan?.paperGrow || !plan.labels?.length) return base;
+  if (!paperGrowAllowed(plan) || !plan.labels?.length) return base;
   objects ||= labelEditObjects(plan, frame);
   let x1 = 0, y1 = 0, x2 = frame.w, y2 = frame.h;
   for (const object of objects) {
@@ -234,9 +237,15 @@ export function labelPaperBounds(plan, frame, objects = null) {
 // 라벨이 그림 밖에 있으면 판을 늘리는 표시를 켜고, 모두 안으로 돌아오면 끈다. allowSet이 거짓이면 켜지는 않는다.
 export function syncPaperGrow(plan, objects, frame, allowSet = true) {
   const out = labelsOutsideFrame(objects, frame);
-  if (out && (allowSet || plan.paperGrow)) plan.paperGrow = true;
+  if (out && (allowSet || paperGrowAllowed(plan))) plan.paperGrow = true;
   else if (!out) delete plan.paperGrow;
   return plan.paperGrow === true;
+}
+// 지금 판이 늘어나 보여야 하나: 직접 늘린 것이거나, 새 결과에서 라벨이 그림 밖으로 나간 것.
+export function planPaperGrown(plan, frame, objects = null) {
+  if (plan?.paperGrow === true) return true;
+  if (plan?.paperGrowAuto !== true || !plan.labels?.length || !frame) return false;
+  try { return labelsOutsideFrame(objects || labelEditObjects(plan, frame), frame); } catch { return false; }
 }
 
 export function userOutputLabelPlan(candidate) {

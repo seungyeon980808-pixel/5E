@@ -5,7 +5,7 @@ import { renderObject } from './render/scene.js?v=1.7.0-four-session-integration
 import { prepareEditableLabelFonts } from './ai-label-typography.js?v=1.7.0-four-session-integration';
 import { getImageStageGeometry } from './ai-image-comments.js?v=1.7.0-four-session-integration';
 import { createPointerMagnifier, svgMagnifierSample, rasterMagnifierSample, cropMagnifierEnabled } from './tools/pointer-magnifier.js?v=1.7.0-four-session-integration';
-import { changeLabelText, labelEditFrame, labelEditObjects, labelEditBounds, moveLabel, moveLeaderHandle, moveLeaderWhole, leaderPoints as leaderGrabPoints, leaderSegments, snappedLeaderDelta, preserveLabelPresentation, labelPaperBounds, syncPaperGrow } from './ai-label-edit-model.js?v=1.7.0-four-session-integration';
+import { changeLabelText, labelEditFrame, labelEditObjects, labelEditBounds, moveLabel, moveLeaderHandle, moveLeaderWhole, leaderPoints as leaderGrabPoints, leaderSegments, snappedLeaderDelta, preserveLabelPresentation, labelPaperBounds, syncPaperGrow, planPaperGrown } from './ai-label-edit-model.js?v=1.7.0-four-session-integration';
 import { dimensionDefaultStroke } from './ai-editable-image-labels.js?v=1.7.0-four-session-integration';
 // 11-29: 라벨 수식 입력기(한글 수식·LaTeX, 틀·형광펜) — 캔버스 글자 입력 창과 같은 것
 import { attachFormulaInput, isFormulaInput, buildFormulaPreviewSvg } from './label-formula-input.js?v=1.7.0-four-session-integration';
@@ -456,7 +456,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       group.append(hit); svg.append(group);
     }
     // 1.7.3 판이 늘어난 결과는 합성 그림(그림 크기로 잘림) 대신 여기서 라벨을 그대로 그린다 — 그림 밖 라벨이 보이게.
-    if (plan.paperGrow) {
+    if (planPaperGrown(plan,frame,objects)) {
       if (preparedFontKey === fontKey(plan)) {
         for (const group of svg.querySelectorAll('[data-ai-label-id]')) for (const object of objects.filter(o => o.aiSourceLabelId === group.dataset.aiLabelId)) group.prepend(renderObject(object));
         paintPaper(plan,svg);
