@@ -2,8 +2,9 @@
 // 사용자: 「그림 생성은 화풍이 잘 나오는데 변환은 무너졌다 — 캡처(레퍼런스) + 검색으로 나온 기출(화풍) → 변환이 낫지 않나」.
 // 그림 생성 엔진(js/ai-figure)이 기출 2~3장을 참고 그림으로 붙이는 것과 같은 색인·받기 코드를 쓴다. 고르는 글 AI는 원본을 보고 검색 조건만 낸다(한 번).
 // 무엇이든 실패하면 빈 배열(예시 없이 지금처럼 변환한다 — 변환을 실패로 끝내지 않음).
-import { loadFigureIndex, scoreCandidates, tryParseJson } from './ai-figure/retrieve.js?v=1.7.0-four-session-integration';
-import { fetchFigure } from './ai-figure/reference-images.js?v=1.7.0-four-session-integration';
+// 그림 엔진 색인·받기는 처음 쓸 때만 불러온다(앱 시작 때 정적 import 금지 — tests/test-ai-engines-lazy-load.mjs).
+const figureRetrieve = () => import('./ai-figure/retrieve.js');
+const figureFetch = () => import('./ai-figure/reference-images.js');
 
 export const CONVERT_STYLE_REF_COUNT = 2;
 export const CONVERT_STYLE_REF_MODEL = 'gpt-6.1-sol';
@@ -24,11 +25,14 @@ export function styleRefSearchPrompt({ types = [], styles = [] }) {
 }
 
 /** 원본 → 화풍 예시 data URL 배열(최대 count장). */
-export async function findConvertStyleRefs({ readText, sourceData, signal, count = CONVERT_STYLE_REF_COUNT, loadIndex = loadFigureIndex, fetchOne = fetchFigure } = {}) {
+export async function findConvertStyleRefs({ readText, sourceData, signal, count = CONVERT_STYLE_REF_COUNT, loadIndex = null, fetchOne = null } = {}) {
   const started = performance.now();
   const meta = { ids: [], classify: null, ms: 0, error: null };
   try {
     if (typeof readText !== 'function' || !sourceData) throw new Error('글 읽기 연결 없음');
+    const { loadFigureIndex, scoreCandidates, tryParseJson } = await figureRetrieve();
+    loadIndex ||= loadFigureIndex;
+    fetchOne ||= (await figureFetch()).fetchFigure;
     const index = await loadIndex();
     const reply = await readText({ model: CONVERT_STYLE_REF_MODEL, text: styleRefSearchPrompt({ types: index.taxonomy?.types || [], styles: index.taxonomy?.styles || [] }), attachments: [sourceData] });
     if (signal?.aborted) throw new DOMException('작업이 취소되었습니다.', 'AbortError');

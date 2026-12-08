@@ -429,7 +429,7 @@ async function executeBoundImageLabelRun({ source, workflow: rawWorkflow, reques
   generationInstructions = request, generationSource, backgroundCache, previousCandidates = [], graphLabels = 'route',
   progress = null, onAiFailure = () => {}, onAiRetry = () => {}, retryPolicy = AI_RETRY_POLICY, regenerate = false,
   readText = null, legacyLabelPipeline = false, grayscale = grayscaleGeneratedPng,
-  textbookEdgeGuide = false, examSolCircled = false, photoSource = false, activity = null, convertCheck = false, checkFirst = null, convertStyle = '' } = {}) { // 11-23 실험 선택 옵션(기본 꺼짐): textbookEdgeGuide=교과서 그리기에 원본 윤곽 밑그림 첨부, examSolCircled=기출 다시 그리기를 Sol + 원문자 한 줄로 // 11-10: legacyLabelPipeline=true면 예전 계약 프롬프트·관찰·검수 경로(내부용)
+  textbookEdgeGuide = false, examSolCircled = false, photoSource = false, activity = null, convertCheck = false, checkFirst = null, convertStyle = null } = {}) { // 11-23 실험 선택 옵션(기본 꺼짐): textbookEdgeGuide=교과서 그리기에 원본 윤곽 밑그림 첨부, examSolCircled=기출 다시 그리기를 Sol + 원문자 한 줄로 // 11-10: legacyLabelPipeline=true면 예전 계약 프롬프트·관찰·검수 경로(내부용)
   const started = performance.now();
   const labelSelection = { ...selection, model: 'gpt-6-luna', effort: 'medium' };
   const workflow = normalizeImageLabelWorkflow(rawWorkflow, { requireExplicit: true });
