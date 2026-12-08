@@ -221,7 +221,8 @@ const tabs = page => page.evaluate(async () => (await (new (await import('/js/ai
       assert.equal(await page.evaluate(() => window.__stability.requests.length), 0);
       const beforeEditTask = (await tabs(page)).find(t => t.generated?.some(c => c.id === baseline.id));
       assert.equal(beforeEditTask.generated.length, 1);
-      await openAiWorkflow(page,'graph');await page.locator(ui + '[data-ai-insert-selected]').click();
+      // 12-09: 12-05 시안 45로 그래프의 아래 「편집기로 가져오기」는 숨고(css/ai-create.css) 결과 칸 머리줄 「그래프 편집」이 같은 일을 한다.
+      await openAiWorkflow(page,'graph');await page.locator(ui + '[data-ai-graph-edit-entry]').click();
       // 11-07 G9: 「편집기로 가져오기」로 연 편집기는 「캔버스로 내보내기」·「한글에 넣기」를 그대로 쓴다(한글 칸이 있을 때만 「한글에 넣기」).
       assert.equal(await page.locator('#gm-send-exam').evaluate(el=>el.hidden),!(await page.locator('#rhwp-exam-workspace').count()),'The exam action follows the shared editor rule');
       assert.equal((await page.locator('#gm-confirm').textContent()).trim(),'캔버스로 내보내기');
@@ -284,7 +285,7 @@ const tabs = page => page.evaluate(async () => (await (new (await import('/js/ai
       assert.deepEqual(recoveredTask.generated[0], beforeEditTask.generated[0]);
       assert.notEqual(recoveredTask.generated.find(c=>c.id===editedId).data,beforeEditTask.generated[0].data,'The edited version has new rendered pixels after the font gate and owner switch');
       assert.equal(recoveredTask.generated.find(c => c.id === editedId).graphResult.objects.find(o => o.type === 'coordplane').labelX, '보존된 편집');
-      await page.locator(ui + '[data-ai-insert-selected]').click();
+      await page.locator(ui + '[data-ai-graph-edit-entry]').click();
       await page.locator('#graph-modal-overlay').waitFor({state:'visible'});await page.locator('#gm-confirm').click();
       await page.locator('#graph-modal-overlay').waitFor({state:'hidden'});
       const objects = await page.evaluate(async () => (await import('/js/state.js?v=1.7.0-four-session-integration')).state.get().objects);

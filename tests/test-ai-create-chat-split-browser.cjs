@@ -153,7 +153,10 @@ h.withServer(async (origin) => {
       const clipBox = await page.locator(`${PANEL} [data-ai-create-clip]`).boundingBox(), hintBox = await page.locator(`${PANEL} [data-ai-create-hint]`).boundingBox() || await page.locator(`${PANEL} .ai-chat-composer .ai-create-label-options`).boundingBox(); // 11-27: 라벨 방식이 보이면 안내 자리를 쓴다
       const inside = (b) => b.y > frame.y && b.y + b.height <= frame.y + frame.height + 1;
       for (const [label, b] of [['✈', plane], ['📎', clipBox], ['안내', hintBox]]) assert.ok(inside(b), `${name}: ${label} sits inside the composer (${JSON.stringify(b)} in ${JSON.stringify(frame)})`);
-      assert.ok(sendBox.y >= frame.y + frame.height - 1 && sendBox.y - (frame.y + frame.height) <= 16, `${name}: 이미지 생성 sits right below the composer (${JSON.stringify(sendBox)} under ${JSON.stringify(frame)})`);
+      // 12-09: 12-06 시안 54로 「이미지 생성」은 입력칸 바로 아래 「라벨 + 실행 단추」 줄(.ai-run-row, 52px·윗줄 선) 안에 있다 — 그 줄이 입력칸 바로 아래.
+      const runRow = await page.locator(`${PANEL} .ai-run-row`).boundingBox();
+      assert.ok(runRow.y >= frame.y + frame.height - 1 && runRow.y - (frame.y + frame.height) <= 16, `${name}: run row sits right below the composer (${JSON.stringify(runRow)} under ${JSON.stringify(frame)})`);
+      assert.ok(sendBox.y >= runRow.y && sendBox.y + sendBox.height <= runRow.y + runRow.height + 1, `${name}: 이미지 생성 is in the run row (${JSON.stringify(sendBox)} in ${JSON.stringify(runRow)})`);
       const mid = (b) => b.y + b.height / 2;
       assert.ok(Math.abs(mid(clipBox) - mid(plane)) <= 2, `${name}: one row in the composer (${mid(clipBox)}, ${mid(plane)})`);
       assert.ok(clipBox.x < hintBox.x && hintBox.x < plane.x, `${name}: order 📎 · 안내 · ✈ (이미지 생성은 아래 큰 단추)`);

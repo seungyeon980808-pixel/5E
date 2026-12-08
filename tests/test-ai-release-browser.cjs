@@ -164,12 +164,14 @@ test('Task 6 browser flow binds preflight, insertion, and default share to the a
   if (await welcome.isVisible()) await welcome.click();
   await page.locator('#ai-image-install-open').click();
   await page.locator('#ai-image-panel').waitFor({ state: 'visible' });
-  await page.locator('#ai-image-panel [data-ai-status]').filter({ hasText: '준비됨' }).waitFor();
+  // 12-09: 머리줄 정리(d79f281e)로 「준비됨」 상태 글은 조용히 숨는다(data-ai-status-quiet) — 보이기 대신 붙어 있기를 기다린다.
+  await page.locator('#ai-image-panel [data-ai-status]').filter({ hasText: '준비됨' }).waitFor({ state: 'attached' });
   const chooseCurrentInput = async () => {
     const panel = page.locator('#ai-image-panel');
     // 11-09(506f30bf): 출처·라벨 단추는 늘 보이는 줄로 옮겨졌고 출처 줄은 자동 판단 때 숨는다 → 숨은 단추도 같은 상태를 바꾸도록 click 이벤트를 보낸다.
     await panel.locator('[data-ai-setting-key="kind"] [data-ai-setting-value="general"]').dispatchEvent('click');
-    await panel.locator('[data-ai-setting-key="labels"] [data-ai-setting-value="remove"]').dispatchEvent('click');
+    // 12-09: 12-06 시안 52·54로 라벨 고르기가 아래 줄(ai-run-seg)에도 생겨 같은 열쇠 단추가 둘 — 어느 쪽이든 같은 숨은 select를 바꾼다.
+    await panel.locator('[data-ai-setting-key="labels"] [data-ai-setting-value="remove"]').first().dispatchEvent('click');
   };
   await page.locator('#ai-image-panel [data-ai-source-file]').first().setInputFiles({
     name: 'source.png',

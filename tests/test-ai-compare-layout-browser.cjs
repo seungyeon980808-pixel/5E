@@ -44,20 +44,25 @@ for (const engine of ['chromium', 'webkit']) {
       const pressed = heading.querySelector('.ai-compare-controls > .ai-compare-menu > summary');
       const soft = getComputedStyle(document.documentElement).getPropertyValue('--ds-soft-bg').trim();
       const probe = document.createElement('i'); probe.style.background = soft; document.body.append(probe);
-      const softColor = getComputedStyle(probe).backgroundColor; probe.remove();
+      const softColor = getComputedStyle(probe).backgroundColor;
+      // 12-09: 12-06 시안 51 — 비교 단추(보기 메뉴·비교 단추)의 고른 것은 테마마다 하나인 --ds-selected-fill 칠이다(css/ai-create.css).
+      probe.style.background = getComputedStyle(document.documentElement).getPropertyValue('--ds-selected-fill').trim();
+      const selectedFill = getComputedStyle(probe).backgroundColor; probe.remove();
       return { frames: frames.map(el => ({ radius: getComputedStyle(el).borderTopLeftRadius, h: r(el).height })),
         center: grid.x + grid.width / 2, gridRight: grid.right, headingH: r(heading).height,
         zoomRight: r(heading.querySelector('.ai-pane-zoom .ai-tool-seg')).right, help: r(heading.querySelector('.ai-zoom-help')).right,
         annRight: r(heading.querySelector('.ai-annotation-toolbar')).right, annLeft: r(heading.querySelector('.ai-annotation-toolbar .ai-tool-seg')).left,
-        pressedBg: getComputedStyle(pressed).backgroundColor, onBg: [...heading.querySelectorAll('.ai-tool-seg button[aria-pressed="true"]:not([data-ai-comment-visibility]), .ai-compare-controls > button[aria-pressed="true"]')].map(b => getComputedStyle(b).backgroundColor), softColor };
+        pressedBg: getComputedStyle(pressed).backgroundColor, onBg: [...heading.querySelectorAll('.ai-tool-seg button[aria-pressed="true"]:not([data-ai-comment-visibility])')].map(b => getComputedStyle(b).backgroundColor),
+        compareOnBg: [...heading.querySelectorAll('.ai-compare-controls > button[aria-pressed="true"]')].map(b => getComputedStyle(b).backgroundColor), softColor, selectedFill };
     });
     fs.writeFileSync(path.join(evidence, 'toolbar.json'), JSON.stringify(toolbar, null, 2));
     assert.equal(toolbar.frames.length, 4, 'four tool groups: view, zoom, annotation, comment visibility');
     assert.ok(toolbar.frames.every(f => f.radius === '8px' && Math.abs(f.h - 30) <= 1), JSON.stringify(toolbar.frames));
     assert.ok(Math.abs(toolbar.help - (toolbar.center - 8)) <= 1.5, 'zoom group ends 8px left of the centre line: ' + JSON.stringify(toolbar));
     assert.ok(Math.abs(toolbar.annRight - (toolbar.gridRight - 8)) <= 1.5 && toolbar.annLeft > toolbar.center, 'annotation groups sit in the right half, right-aligned');
-    assert.equal(toolbar.pressedBg, toolbar.softColor, 'active compare mode uses the soft selected surface');
-    assert.ok(toolbar.onBg.length >= 1 && toolbar.onBg.every(bg => bg === toolbar.softColor), 'every pressed tool uses the soft selected surface: ' + JSON.stringify(toolbar.onBg));
+    assert.equal(toolbar.pressedBg, toolbar.selectedFill, 'active compare mode uses the theme selected fill');
+    assert.ok(toolbar.compareOnBg.every(bg => bg === toolbar.selectedFill), 'pressed compare buttons use the theme selected fill: ' + JSON.stringify(toolbar.compareOnBg));
+    assert.ok(toolbar.onBg.length >= 1 && toolbar.onBg.every(bg => bg === toolbar.softColor), 'every pressed tool uses the soft selected surface: ' + JSON.stringify(toolbar));
     // 11-11(506f30bf, 시안 v6): 머리 줄·도구 줄 높이는 --ai-row-h 43px 한 값으로 맞춘다(css/ai-panel.css).
     assert.ok(Math.abs(toolbar.headingH - 43) <= 1, 'heading keeps its 43px row height: ' + toolbar.headingH);
     await geometry('same-ratio');

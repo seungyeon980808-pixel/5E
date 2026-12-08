@@ -143,7 +143,8 @@ h.withServer(async origin => {
       assert.equal(await page.locator(`${PANEL} .ai-annotation-toolbar [data-ai-label-toggle]`).isDisabled(), true, '결과가 없으면 흐리게');
       assert.ok(await page.locator(`${PANEL} [data-ai-comment-visibility]`).isVisible());
       await shot(page, `${name}-0-before-result.png`);
-      const conditions = page.locator(`${PANEL} .ai-chat-composer .ai-create-label-options`);
+      // 12-09: 12-06 시안 54로 라벨 고르기는 입력 카드 밖 실행 단추 줄(.ai-run-row)로 옮겼다.
+      const conditions = page.locator(`${PANEL} .ai-run-row > .ai-create-label-options`);
       assert.ok(await conditions.isVisible());
       assert.equal(await page.locator(`${PANEL} .ai-compact-settings`).isVisible(), false);
       const embedded = conditions.locator('input[value="embedded"]');
@@ -164,7 +165,9 @@ h.withServer(async origin => {
       await page.waitForFunction(p => document.querySelector(p).dataset.blurLoading === 'true', PANEL, { timeout: 20000 });
       await page.waitForTimeout(400);
       s = await state(page);
-      assert.equal(await outputButtons.count(),0,'첫 결과 대기 중에도 출력 작업 줄을 숨긴다');
+      // 12-09: 11-29부터 내보내기 줄은 결과 전에도 결과 칸 아래에 늘 있다(쓸 수 없으면 흐리게) — 첫 결과 대기 중에도 같다.
+      assert.equal(await outputButtons.count(),1,'첫 결과 대기 중에도 내보내기 줄은 결과 칸 아래 그 자리');
+      assert.equal(await page.locator(`${PANEL} .ai-create-result-footer .ai-output-actions > button:visible:enabled`).count(),0,'첫 결과 대기 중 내보내기 단추는 흐리게');
       assert.equal(s.send, '그리기 멈추기'); assert.equal(s.sendState, 'stop');
       assert.equal(await page.locator(`${PANEL} [data-ai-chat-input]`).inputValue(), '', `${name}: the sent words leave the input`);
       assert.equal(s.log[0].cls, 'ai-msg user'); assert.equal(s.log[0].text, REQ);

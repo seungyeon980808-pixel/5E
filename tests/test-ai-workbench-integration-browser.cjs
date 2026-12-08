@@ -298,40 +298,7 @@ async function currentPrimaryAction(page) {
 
 const active = '#ai-image-panel';
 async function chooseModel(page, choice) { await page.locator(`${active} [data-ai-setting-key="model"] [data-ai-model-choice="${choice}"]`).dispatchEvent("click"); }
-async function setting(page, key, value) {
-  const contract = await page.evaluate(async ({ key, value }) => {
-    const panel = document.querySelector('#ai-image-panel');
-    const snapshot = await window.__task2Manager.sharingSnapshot();
-    const workspace = snapshot.workspaces[snapshot.activeWorkspace];
-    const tab = workspace?.tabs.find(tab => tab.id === workspace.activeTaskTabId);
-    if (!tab) throw new Error('Actual active workspace and task are required');
-    const selectedId = panel.dataset.aiSelectedCandidateId;
-    const item = tab.generated.find(item => item.id === selectedId);
-    const { isHistoricalPngLocalResult, canChooseLocalOutput } = await import(window.__runtime.base + 'ai-output-processing.js' + window.__runtime.query);
-    // Empty source and historical candidate are distinct real controller owners.
-    // A modern/bound result cannot be reclassified into either settings branch.
-    const source = !selectedId && tab.generated.length === 0;
-    if (!source && (!item || !isHistoricalPngLocalResult(item))) {
-      throw new Error('Local settings require a genuine empty source or historical PNG candidate');
-    }
-    return { taskId: tab.id, selectedId, source, historical: Boolean(item && isHistoricalPngLocalResult(item)),
-      allowed: canChooseLocalOutput(item || null, key, value, { mode: document.documentElement.dataset.mode,
-        busy: panel.dataset.aiBusy === 'true', readOnly: panel.dataset.aiSharingMode === 'view', separationMode: tab.separationMode }),
-      selector: source ? '[data-ai-compact-settings]' : '[data-ai-legacy-result-settings]' };
-  }, { key, value });
-  assert.equal(contract.allowed, true, 'The actual output eligibility/controller permits this choice');
-  assert.equal(contract.source !== contract.historical, true, 'Exactly one authentic settings contract applies');
-  const owner = page.locator(`${active} ${contract.selector}`);
-  assert.equal(await owner.count(), 1, 'One actual settings owner');
-  assert.equal(await owner.isVisible(), true, 'The current source or historical settings owner is physically visible');
-  const button = owner.locator(`[data-ai-setting-key="${key}"] [data-ai-setting-value="${value}"]`);
-  assert.equal(await button.count(), 1, 'One actual exposed choice');
-  assert.equal(await button.isVisible(), true, 'No hidden native/legacy choice is used');
-  assert.equal(await button.isEnabled(), true, 'The real controller enables the exposed choice');
-  await button.click();
-  const native = key === 'background' ? '[data-ai-background-policy]' : '[data-ai-separation-mode]';
-  assert.equal(await page.locator(`${active} ${native}`).inputValue(), value, 'The visible setting delegates to the original native controller');
-}
+// 12-09: 변환 전 설정 칸으로 배경·나누기를 고르던 setting() 도우미는 지웠다 — 그 칸이 12-06 시안 52·56에서 없어졌다.
 // 11-19 E10: 머리 줄 「연결 정보」 단추([data-ai-connection-open])와 그 창 안 「모델 목록 새로고침」은 24219c8a(10-12)에서 화면에서 빠졌다
 // (창은 늘 hidden, js/ai-workbench.js setupAiWorkbench). 지금 흐름은 작업대를 닫았다 다시 열면 showWorkbench → refresh() →
 // loadModels({refresh:true})로 모델 목록을 다시 읽는다. 같은 계약(목록을 다시 읽은 뒤 사라진 모델을 경고하고 보내지 않음)을 그 길로 검사한다.
@@ -363,20 +330,17 @@ for (const engine of ['chromium', 'webkit']) {
     await settingsPage.locator(`${active} .ai-image-card:not(.ai-generated-card) .ai-preview-stage > img`).first().click({position:{x:80,y:80}});
     await settingsPage.locator(`${active} [data-ai-comment-marker]`).first().waitFor();
     assert.equal(await settingsPage.locator(`${active} [data-ai-comment-marker]`).count(),1,'Actual physical point creation stays available on the input source');
-    await setting(settingsPage,'background','preserve');await setting(settingsPage,'objects','auto');
-    assert.equal(await settingsPage.locator(`${active} [data-ai-background-policy]`).inputValue(),'connected');
-    // 11-11(test-ai-settings-panel-browser 같은 줄): 객체 분리를 켜면 숨은 정책 select가 아니라 「배경 제거 끄기」 단추가 잠긴다.
-    assert.equal(await settingsPage.locator(`${active} [data-ai-setting-key="background"] [data-ai-setting-value="preserve"]`).first().isDisabled(),true);
+    // 12-09: 12-06 시안 52·56(fd2ab060) — 오른쪽 설정 칸을 없애 배경·나누기는 변환 전에 고르지 않는다.
+    // 결과 칸 머리줄 요약(.ai-post-bar)은 결과가 있을 때만 보인다(배경 잠금·작업별 기억은 아래 Lite 검사가 결과 위에서 본다).
+    assert.equal(await settingsPage.locator(`${active} [data-ai-compact-settings]`).isVisible(),false,'No source settings panel before a result');
+    assert.equal(await settingsPage.locator(`${active} [data-ai-post-bar]`).isVisible(),false,'Background/objects summary waits for a result');
+    assert.equal(await settingsPage.locator(`${active} :is([data-ai-setting-key="background"],[data-ai-setting-key="objects"]) button:visible`).count(),0);
     await task(settingsPage,1);
     assert.equal(await settingsPage.locator(`${active} [data-ai-model]`).inputValue(),'gpt-6.1-sol');
     assert.equal(await settingsPage.locator(`${active} [data-ai-speed]`).inputValue(),'priority');
     await task(settingsPage,0);
     assert.equal(await settingsPage.locator(`${active} [data-ai-effort]`).inputValue(),'medium');
     assert.equal(await settingsPage.locator(`${active} [data-ai-speed]`).inputValue(),'priority');
-    assert.equal(await settingsPage.locator(`${active} [data-ai-separation-mode]`).inputValue(),'auto');
-    await setting(settingsPage,'objects','off');
-    assert.equal(await settingsPage.locator(`${active} [data-ai-background-policy]`).inputValue(),'preserve');
-    assert.equal(await settingsPage.locator(`${active} [data-ai-background-policy]`).isEnabled(),true);
     assert.equal(await settingsPage.evaluate(()=>window.__task2.sends.length),0,'All local source settings and point creation remain provider-free');
     const {page,errors} = await requestBrowserFixture(context,2,evidence,{fixtureOptions:{separationMode:'auto',historicalPoint:true}});
     assert.deepEqual(settingsFixture.errors,[]);
@@ -536,7 +500,8 @@ for (const engine of ['chromium','webkit']) {
     await page.waitForFunction(()=>window.__task2.generationSends.length===2);
     const revision=await page.evaluate(()=>{const {model,effort,serviceTier}=window.__task2.generationSends[1].payload;return {model,effort,serviceTier};});
     assert.deepEqual(revision,payload);
-    await page.click(`${active} [data-ai-interrupt]`);
+    // 12-09: 12-07 시안(남은시안 2번) — 변환 탭은 「작업 취소」 줄 대신 「변환하기」가 그 자리에서 「■ 변환 멈추기」가 된다.
+    await page.click(`${active} :is([data-ai-interrupt]:not([hidden]), [data-ai-send][data-ai-convert-state="stop"])`);
     await page.waitForFunction(()=>document.querySelector('#ai-image-panel').dataset.aiBusy==='false');
     const callsBeforeStale=await page.evaluate(()=>window.__task2.sends.length);
     await page.evaluate(()=>localStorage.setItem('task7-drop-luna','true'));
@@ -588,22 +553,23 @@ for (const engine of ['chromium','webkit']) {
 for(const engine of ['chromium','webkit']) test(`Lite background lock, per-task preference and reload in ${engine}`,{timeout:60000},async context=>{
   process.env.TASK2_ENGINE=engine;
   const evidence=path.join(evidenceRoot,engine,'lite');fs.mkdirSync(evidence,{recursive:true});
-  const {page,errors}=await requestBrowserFixture(context,2,evidence,{mode:'lite',sourceOnly:true});
-  const sourceSettings=page.locator(`${active} [data-ai-compact-settings]`);
-  assert.equal(await sourceSettings.count(),1);
-  assert.equal(await sourceSettings.isVisible(),true,'Source-only preferences stay in the real compact source settings');
-  const background=()=>sourceSettings.locator('[data-ai-setting-key=background]');
-  const separation=()=>sourceSettings.locator('[data-ai-setting-key=objects]');
+  // 12-09: 12-06 시안 52·56(fd2ab060) — 변환 전 설정 칸([data-ai-compact-settings])이 없어지고 배경·나누기는 결과 칸 머리줄 요약
+  // (.ai-post-bar)을 눌러 펼친 칸에서 고른다. 같은 잠금·작업별 기억·다시 열기를 옛 PNG 결과가 있는 작업에서 그 칸으로 본다.
+  const {page,errors}=await requestBrowserFixture(context,2,evidence,{mode:'lite'});
+  const postBar=page.locator(`${active} [data-ai-post-bar]`),postPop=postBar.locator('[data-ai-post-pop]');
+  const openPost=async()=>{await postBar.waitFor({state:'visible'});if(!await postPop.isVisible())await postBar.locator('[data-ai-post-summary]').click();await postPop.waitFor({state:'visible'});return postPop;};
+  const background=()=>postPop.locator('[data-ai-setting-key=background]');
+  const separation=()=>postPop.locator('[data-ai-setting-key=objects]');
+  await openPost();
   await separation().locator('[data-ai-setting-value=off]').click();
   await background().locator('[data-ai-setting-value=preserve]').click();
   await separation().locator('[data-ai-setting-value=auto]').click();
   assert.equal(await page.locator(`${active} [data-ai-background-policy]`).inputValue(),'connected');
   assert.equal(await background().locator('[data-ai-setting-value=preserve]').isDisabled(),true);
-  // 11-19 E10: 시안 v6(506f30bf, 11-11)부터 간단 설정 칸의 처리 상태 글([data-ai-output-processing-status])은 늘 숨김
-  // (css/ai-panel.css .ai-compact-settings > [data-ai-output-processing-status] display:none). 대신 객체 분리가 켠 배경 줄이
-  // 흐려지고(.is-forced) 「배경 제거 끄기」가 잠긴다. 안내 문장은 화면 읽기용(aria-describedby)으로 남아 있어 글만 확인한다.
+  // 11-19 E10: 처리 상태 글([data-ai-output-processing-status])은 화면에서 숨김. 객체 분리가 배경을 잠그면 「그대로」가 잠기고
+  // 12-07 시안 56부터 머리줄 요약의 설명(title)이 까닭을 말한다. 안내 문장은 화면 읽기용으로 남아 있어 글만 확인한다.
   assert.equal(await page.locator(`${active} [data-ai-output-processing-status]`).isVisible(),false,'v6 hides the processing status line in compact settings');
-  assert.equal(await background().evaluate(node=>node.closest('.ai-setting-row')?.classList.contains('is-forced')),true,'objects=auto visibly forces the background row');
+  assert.match(await postBar.getAttribute('title'),/나누면 바깥 흰색은 늘 지워집니다/,'objects=auto visibly explains the forced background');
   // 안내 문장은 2d671587(11-09)에서 「…원본 유지」로 바꾸면 한 장으로 돌아갑니다」로 바뀌었다(js/ai-separation-mode.js SEPARATION_BACKGROUND_HINT).
   assert.match(await page.locator(`${active} [data-ai-background-lock-hint]`).textContent(),/한 장으로 돌아갑니다/);
   const disabled=await background().locator('[data-ai-setting-value=preserve]').boundingBox();
@@ -611,10 +577,12 @@ for(const engine of ['chromium','webkit']) test(`Lite background lock, per-task 
   assert.equal(await page.locator(`${active} [data-ai-background-policy]`).inputValue(),'connected');
   await page.screenshot({path:path.join(evidence,'forced-background.png')});
   await task(page,1);
+  await openPost();
   await separation().locator('[data-ai-setting-value=off]').click();
   await background().locator('[data-ai-setting-value=connected]').click();
   await task(page,0);
   assert.equal(await page.locator(`${active} [data-ai-separation-mode]`).inputValue(),'auto');
+  await openPost();
   await separation().locator('[data-ai-setting-value=off]').click();
   assert.equal(await page.locator(`${active} [data-ai-background-policy]`).inputValue(),'preserve');
   await separation().locator('[data-ai-setting-value=auto]').click();
@@ -623,6 +591,7 @@ for(const engine of ['chromium','webkit']) test(`Lite background lock, per-task 
   await page.reload({waitUntil:'networkidle'});await openPanel(page);
   await task(page,0);
   assert.equal(await page.locator(`${active} [data-ai-separation-mode]`).inputValue(),'auto');
+  await openPost();
   await separation().locator('[data-ai-setting-value=off]').click();
   assert.equal(await page.locator(`${active} [data-ai-background-policy]`).inputValue(),'preserve');
   await task(page,1);

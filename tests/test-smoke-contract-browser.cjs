@@ -305,7 +305,8 @@ test('TPK-005: current library and task workspace smoke contract has real contro
       assert.equal(await panel.locator('.ai-reference-section[open]').count(), 1, 'references are expanded after current transfer');
       // 506f30bf(v6): 출처·라벨 단추는 늘 보이는 줄에 있고 출처 줄은 자동 판단 때 숨는다 → 숨은 단추도 같은 상태를 바꾸도록 click 이벤트를 보낸다.
       await panel.locator('[data-ai-setting-key="kind"] [data-ai-setting-value="general"]').first().dispatchEvent('click');
-      await panel.locator('[data-ai-setting-key="labels"] [data-ai-setting-value="remove"]').dispatchEvent('click');
+      // 12-09: 아래 실행 줄에 라벨 「없음」 단추가 하나 더 생겼다(12-06 시안 52·54) — 둘 다 같은 숨은 select를 바꾸므로 첫 것을 누른다.
+      await panel.locator('[data-ai-setting-key="labels"] [data-ai-setting-value="remove"]').first().dispatchEvent('click');
       traceLibrary('fixture-send-click', { mode });
       // 이미지 작업에서는 준비 칸의 보내기 단추를 숨기고(10-16 83201a54) 「변환하기」([data-ai-send][data-ai-comments-apply])가 같은 보내기를 부른다.
       const send = panel.locator('[data-ai-send]');
@@ -366,7 +367,12 @@ test('TPK-005: current library and task workspace smoke contract has real contro
         // 11-27 코멘트 번호 단추: 영역 테두리는 번호를 눌러 내용이 펼쳐져 있을 때만 보인다. 닫혀 있으면(확대 단추를 누른 뒤 등) 번호를 눌러 다시 편다.
         const shown = () => page.evaluate(() => Array.from(document.querySelectorAll('#ai-image-panel .ai-result-pane .ai-comment-region'))
           .some((region) => { const bounds = region.getBoundingClientRect(); return bounds.width > 0 && bounds.height > 0; }));
-        if (!await shown()) { const marker = panel.locator('.ai-result-pane [data-ai-comment-marker]').first(); await marker.focus(); await marker.press('Enter'); }
+        // 12-09: 확대 직후 자리 다시 잡기가 늦게 끝나면서 막 다시 편 말풍선을 닫는 일이 있어(WebKit, 가끔) — 닫혔으면 몇 번 다시 편다.
+        for (let attempt = 0; attempt < 4 && !await shown(); attempt += 1) {
+          const marker = panel.locator('.ai-result-pane [data-ai-comment-marker]').first(); await marker.focus(); await marker.press('Enter');
+          await page.waitForFunction(() => Array.from(document.querySelectorAll('#ai-image-panel .ai-result-pane .ai-comment-region'))
+            .some((region) => { const bounds = region.getBoundingClientRect(); return bounds.width > 0 && bounds.height > 0; }), undefined, { timeout: 500 }).catch(() => {});
+        }
         await page.waitForFunction(() => Array.from(document.querySelectorAll('#ai-image-panel .ai-result-pane .ai-comment-region'))
           .some((region) => { const bounds = region.getBoundingClientRect(); return bounds.width > 0 && bounds.height > 0; }), undefined, { timeout: 2_000 });
         const [regionBox, imageBox] = await Promise.all([

@@ -215,7 +215,8 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   const labelSetting=page.locator('#ai-image-panel [data-ai-setting-key=labels]');
   const sourceTreatment=page.locator('#ai-image-panel .ai-source-treatment');
   if(!await sourceTreatment.evaluate(el=>el.open).catch(()=>true) && await sourceTreatment.locator('summary').isVisible()) await sourceTreatment.locator('summary').click(); // 11월: 접힌 「원본 처리 방식」 머리줄이 숨는 화면도 있다.
-  await labelSetting.getByRole('button',{name:'켜기',exact:true}).click();
+  // 12-09: 오른쪽 위 설정 칸이 없어지고(12-06 시안 52·54) 라벨은 아래 실행 줄의 「편집 라벨」 단추로 켠다(같은 restore-editable 값).
+  await page.locator('#ai-image-panel [data-ai-run-row] [data-ai-setting-key=labels] [data-ai-setting-value="restore-editable"]').click();
   await page.locator(runButton).click();
   await page.waitForFunction(()=>window.__task2.generationSends.length===1);
   await page.evaluate(()=>{window.__task2.emitGeneration(0,'image');window.__task2.emitGeneration(0,'done');});
@@ -251,11 +252,12 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   await page.locator('#ai-image-panel [data-ai-close]').click();
   await page.locator('#ai-image-panel').waitFor({state:'hidden'});
   await assertWorkflowState(page,'ai-image-install-open',false,selected);
-  // 테마 버튼은 다크네이비(기본) → 그라파이트 → 화이트 순환(js/color-mode.js). 두 번 눌러 화이트로.
-  await page.locator('#theme-toggle').click();
+  // 12-09: 테마 버튼은 이제 순환하지 않고 「화면 모양」 드롭다운을 연다(12-05 a05531a0) — 메뉴에서 그라파이트 → 화이트 → 다크네이비를 고른다.
+  const pickMode=async mode=>{if(await page.locator('.appearance-menu').isHidden())await page.locator('#theme-toggle').click();await page.locator(`.appearance-menu [data-mode="${mode}"]`).click();await page.keyboard.press('Escape');};
+  await pickMode('graphite');
   assert.equal(await page.locator('html').getAttribute('data-palette'),'graphite');
   assert.equal(await page.locator('#theme-toggle').getAttribute('aria-pressed'),'false');
-  await page.locator('#theme-toggle').click();
+  await pickMode('white');
   assert.equal(await page.locator('#theme-toggle').getAttribute('aria-pressed'),'true');
   await page.waitForFunction(()=>{
     const style=getComputedStyle(document.getElementById('graph-tool-open'));
@@ -264,7 +266,7 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   await assertOriginalAppearance(page,'.tool-btn');
   await assertOriginalAppearance(page,'.insp-layer-eye');
   await page.screenshot({path:path.join(evidence,'main-light.png')});
-  await page.locator('#theme-toggle').click();
+  await pickMode('navy');
   assert.equal(await page.locator('#theme-toggle').getAttribute('aria-pressed'),'false');
   assert.equal(await page.locator('html').getAttribute('data-palette'),'classic');
   await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark' && getComputedStyle(document.getElementById('graph-tool-open')).backgroundColor==='rgba(0, 0, 0, 0)');

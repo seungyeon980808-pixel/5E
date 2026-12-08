@@ -178,7 +178,8 @@ async function storedTabs(page) {
       await page.locator('#ai-image-panel').waitFor({state:'hidden'});
       await page.locator('#gm-cancel').click();
       await page.locator('#graph-modal-overlay').waitFor({state:'hidden'});
-      await openAiWorkflow(page,'graph');await page.locator('#ai-image-panel [data-ai-insert-selected]').click();
+      // 12-09: 12-05 시안 45로 그래프의 아래 「편집기로 가져오기」는 숨고(css/ai-create.css) 결과 칸 머리줄 「그래프 편집」이 같은 일을 한다.
+      await openAiWorkflow(page,'graph');await page.locator('#ai-image-panel [data-ai-graph-edit-entry]').click();
       const toolbar=await page.locator('.gm-preview-toolbar').evaluate(node=>{
         const selectors=['select[data-trace-view]','[data-trace-import]','[data-trace-zoom-toggle]','#gm-send-exam','#gm-confirm'];
         return selectors.map(selector=>{const element=node.querySelector(selector),b=element.getBoundingClientRect();return {selector,top:b.top,bottom:b.bottom,left:b.left,right:b.right};}).filter(b=>b.right>b.left);
@@ -191,7 +192,7 @@ async function storedTabs(page) {
       await page.locator('#gm-labelx').fill('취소할 제목');
       await page.locator('#gm-cancel').click();
       assert.equal((await objects(page)).length, 0);
-      await openAiWorkflow(page,'graph');await page.locator('#ai-image-panel [data-ai-insert-selected]').click();
+      await openAiWorkflow(page,'graph');await page.locator('#ai-image-panel [data-ai-graph-edit-entry]').click();
       await page.locator('#gm-labelx').fill('편집한 시간');
       await page.locator('#gm-tab-func-btn').click();await page.locator('#gm-chips [data-series-index="0"]').click();
       await page.locator('#gm-point-detail summary').click();
@@ -250,7 +251,7 @@ async function storedTabs(page) {
       assert.deepEqual(recoveredTask.generated, revisedTask.generated);
       assert.equal(recoveredTask.selectedCandidateId, revisedTask.selectedCandidateId);
       assert.equal(await page.evaluate(() => window.__graphWorkbench.requests.length), 0, 'Recovered results must not resend.');
-      await page.locator('#ai-image-panel [data-ai-insert-selected]').click();
+      await page.locator('#ai-image-panel [data-ai-graph-edit-entry]').click();
       await page.locator('#ai-image-panel').waitFor({state:'hidden'});
       await page.locator('#graph-modal-overlay').waitFor({state:'visible'});
       assert.equal((await page.locator('#gm-confirm').textContent()).trim(),'캔버스로 내보내기');
@@ -321,7 +322,8 @@ async function storedTabs(page) {
         { name: 'physics-one.png', mimeType: 'image/png', buffer: Buffer.from(encoded, 'base64') },
         { name: 'physics-two.png', mimeType: 'image/png', buffer: Buffer.from(encoded, 'base64') },
       ]); });
-      await batch.page.waitForGraphSignal(() => [...document.querySelectorAll('[data-ai-model]')].every(select => select.value === 'gpt-6.1-sol'));
+      // 12-09: 12-08(657d492c)부터 두 장째는 숨은 새 작업대로 나뉘고, 숨은 작업대는 모델 목록을 동시 변환 직전에 읽는다 — 보이는 창만 기다리고, 아래 batchRequests가 두 요청 모두 sol인지 본다.
+      await batch.page.waitForGraphSignal(() => [...document.querySelectorAll('#ai-image-panel [data-ai-model]')].every(select => select.value === 'gpt-6.1-sol'));
       await batch.page.locator('#ai-image-panel .ai-task-tab-select').first().click();
       await batch.page.locator('#ai-image-panel .ai-task-tab-select').nth(1).click({ modifiers: ['Meta'] });
       try { await batch.page.observeGraphSignal(() => window.__graphWorkbench.requests.length === 2, undefined, undefined, async () => { await batch.page.locator('#ai-image-panel [data-ai-send]').click(); });

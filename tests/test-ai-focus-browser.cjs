@@ -64,7 +64,9 @@ async function cycle(page, key) {
       };
     });
     await page.goto(`${origin}/?mode=pro`, { waitUntil: 'load' });
-    await page.locator('#ai-image-install-open').click();
+    // 12-09: 2ec17a19(12-08)부터 마우스로 받은 초점에서 Tab은 초점 옮기기가 아니라 보기 넘기기다(js/ai-view-keys.js) — 초점 가두기는 키보드로 연 창에서 본다.
+    await page.locator('#ai-image-install-open').focus();
+    await page.keyboard.press('Enter');
     const panel = page.locator('#ai-image-panel');
     await panel.waitFor({ state: 'visible' });
     await cycle(page, 'Tab');

@@ -705,7 +705,8 @@ async function editGraph(ctx, page, text, { held = false, beforeConfirm } = {}) 
     const layout = await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
       // 11-19 E10: 결과 위 「그래프 세부 편집」([data-ai-graph-edit])은 11-07 G9에서 한글 그림 자리 작업에만 남기고 뺐다. 같은 일을 하는
       // 지금 입구는 결과 줄의 「편집기로 가져오기」([data-ai-insert-selected]) — 그 단추가 문서 쪽 단추와 겹치지 않고 눌리는지 본다.
-      const button = document.querySelector('#ai-image-panel [data-ai-insert-selected]'); if (!button) { resolve({ clickable: false, overlap: false, missing: true }); return; } const rect = button.getBoundingClientRect();
+      // 12-09: 12-05 시안 45로 그래프의 아래 「편집기로 가져오기」는 숨고 결과 칸 머리줄 「그래프 편집」([data-ai-graph-edit-entry])이 같은 일을 한다.
+      const button = document.querySelector('#ai-image-panel [data-ai-graph-edit-entry]'); if (!button) { resolve({ clickable: false, overlap: false, missing: true }); return; } const rect = button.getBoundingClientRect();
       const heading = document.querySelector('#exam-source-region .exam-region-heading');
       const actions = heading?.getClientRects().length ? heading.getBoundingClientRect() : null;
       const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
@@ -714,7 +715,7 @@ async function editGraph(ctx, page, text, { held = false, beforeConfirm } = {}) 
     }))));
     assert.equal(layout.overlap, false); assert.equal(layout.clickable, true);
   });
-  await openAiWorkflow(page,'graph');await page.locator(panel + ' [data-ai-insert-selected]').click(); await page.locator('#gm-labelx').fill(text); await page.locator('#gm-labelx').dispatchEvent('input');
+  await openAiWorkflow(page,'graph');await page.locator(panel + ' [data-ai-graph-edit-entry]').click(); await page.locator('#gm-labelx').fill(text); // 12-09: 그래프 편집 입구(12-05 시안 45) await page.locator('#gm-labelx').dispatchEvent('input');
   if (held) await holdGraph(page);
   // For other label values subscribe to the exact persistent write instead.
   await page.evaluate(() => {
@@ -901,7 +902,8 @@ scenarios.QA1 = async ctx => {
         const before = await workspace(page); await page.evaluate(() => { for (let i = 0; i < 5; i++) loginResumeFixture.duplicateStatus(); });
         await checkpoint(ctx, page); assert.deepEqual(await workspace(page), before);
       });
-      if (variant !== 'reload') await ctx.check('nonempty library query is retained through the handoff', async () => assert.equal(await search.inputValue(), '로그인'));
+      // 12-09: 12-07 배지 검색(bdaa1166)부터 Enter를 누르면 낱말은 배지가 되고 입력 칸은 비며, 검색어는 숨은 [data-unilib-query]에 남는다.
+      if (variant !== 'reload') await ctx.check('nonempty library query is retained through the handoff', async () => assert.equal(await library.locator('[data-unilib-query]').inputValue(), '로그인'));
       // Rich label+graph fields and the new imports are checked again after a real durable reload.
       await ctx.act('reload imported rich workspaces', () => page.reload({ waitUntil: 'domcontentloaded' }), page);
       await page.locator('#ai-image-install-open').click();
@@ -1367,7 +1369,7 @@ scenarios.QA4 = async ctx => {
       () => page.locator('#gm-confirm').click()); await checkpoint(ctx, page);
     const changed = (await tabs(page)).find(t => t.id === replayTaskId);
     await ctx.check('divider-only Apply creates independent parent-linked revision', () => { assert.deepEqual(changed.generated.slice(0, -1), old.generated); assert.equal(changed.generated.at(-1).graphEdit.parentCandidateId, replayed.id); });
-    await openAiWorkflow(page,'graph');await page.locator(panel + ' [data-ai-insert-selected]').click(); await page.locator('select[data-trace-view]').selectOption('wipe');
+    await openAiWorkflow(page,'graph');await page.locator(panel + ' [data-ai-graph-edit-entry]').click(); await page.locator('select[data-trace-view]').selectOption('wipe');
     await ctx.check('comparison divider persists through actual graph reopening', async () => assert.equal(await divider.getAttribute('aria-valuenow'), position));
     await page.locator('#gm-labelx').fill('취소할 축'); await page.locator('#gm-cancel').click();
     await ctx.check('graph Cancel preserves original/new candidates, comments and review', async () => assert.deepEqual((await tabs(page)).find(t => t.id === replayTaskId), changed));
@@ -2107,7 +2109,7 @@ scenarios.QA8 = async ctx => {
       }
     } ctx.cover('layout-four-sizes-themes-motion');
     await page.setViewportSize({ width: 1440, height: 1000 }); await page.emulateMedia({ reducedMotion: 'reduce' });
-    await selectTask(ctx, page, 'cross-graph-task'); await openAiWorkflow(page,'graph'); const trigger = page.locator(panel + ' [data-ai-insert-selected]'); await trigger.click();
+    await selectTask(ctx, page, 'cross-graph-task'); await openAiWorkflow(page,'graph'); const trigger = page.locator(panel + ' [data-ai-graph-edit-entry]'); await trigger.click(); // 12-09: 그래프 편집 입구(12-05 시안 45)
     await page.locator('#graph-modal-overlay').waitFor({ state: 'visible' });
     for (const selector of ['#gm-confirm', '#gm-cancel']) await onScreen(ctx, page, selector, 'graph child topmost ' + selector);
     await page.keyboard.press('Tab');

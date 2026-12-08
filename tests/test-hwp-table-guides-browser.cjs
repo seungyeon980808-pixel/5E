@@ -5,6 +5,9 @@ h.withServer(async origin=>{for(const [name,engine]of Object.entries({chromium,w
  const browser=await engine.launch(),page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  try{await h.navigate(page,origin+'/?mode=pro&exam=1&mobile=0');await h.ready(page);await h.action(page,'new');await h.idle(page);
  assert.equal(await page.evaluate(()=>document.querySelector('#exam-studio iframe').contentDocument.querySelector('#sb-message').textContent.includes('로딩')),false,'New waits for native document initialization');
+ // 12-09: 9162eec1부터 조판 부호(투명 표 빨간 점선 포함)는 기본 꺼짐 — 꺼진 것을 본 뒤 위쪽 「조판 부호」 단추로 켜고 나머지를 본다.
+ assert.equal(await page.evaluate(()=>document.querySelector('#exam-studio iframe').contentWindow.rhwpStudio.plugins.deps.wasm.getShowTransparentBorders()),false,'transparent table guides are off by default');
+ await page.locator('#rhwp-exam-workspace .exam-marks-top').click();
  const initial=await page.evaluate(()=>{const d=document.querySelector('#exam-studio iframe').contentWindow.rhwpStudio.plugins.deps,w=d.wasm,t=w.createTable(0,0,0,2,2);window.tableFixture=t;
   for(let i=0;i<4;i++)w.setCellProperties(0,t.paraIdx,t.controlIdx,i,Object.fromEntries(['Left','Right','Top','Bottom'].map(side=>['border'+side,{type:0,width:1,color:'#000000'}])));
   d.eventBus.emit('document-changed');return{show:w.getShowTransparentBorders(),screen:w.renderPageSvg(0),print:w.renderPageSvgWithProfile(0,'print'),props:w.getCellProperties(0,t.paraIdx,t.controlIdx,0)};});

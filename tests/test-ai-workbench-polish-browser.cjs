@@ -226,7 +226,8 @@ for (const engine of ['chromium', 'webkit']) for (const count of [1, 10, 30]) {
       if (perf.longTaskSupported) assert.equal(report.longTasksOver50ms.length, 0, 'cached selection has no >50ms long tasks');
     }
     await select(page, 0);
-    await page.click(`${active} [data-ai-close]`); await page.click('#theme-toggle'); await page.click('#ai-image-install-open');
+    // 12-09: 1.7.3(12-05) 화면 색 단추는 드롭다운(모드·선명도) — 단추를 열고 「다크네이비」를 고른다.
+    await page.click(`${active} [data-ai-close]`); await page.click('#theme-toggle'); await page.click('.appearance-menu [data-mode="navy"]'); await page.click('#ai-image-install-open');
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
     assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true);
@@ -292,14 +293,17 @@ for (const engine of ['chromium', 'webkit']) test(`${engine}: dark reduced-motio
   assert.ok(Math.abs(skeleton.width / skeleton.height - 2) < .01); assert.equal(await image.isVisible(), false);
   await ui.locator('[data-unilib-crop-canvas]').evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
   await page.screenshot({ path: path.join(evidence, 'slow-neutral-landscape.png') });
-  await page.evaluate(() => window.cropGates['thumbnail-2'].release());
-  await ui.locator('.unilib-crop-load-preview').waitFor({ state: 'visible' });
-  await page.evaluate(() => { window.holdCrop('decode-2'); window.cropGates['original-2'].release(); });
-  await page.evaluate(async () => { await window.waitCropEvent({ phase: 'editor-decode-start', number: 2, kind: 'original' }, window.cropActionAfter); await window.waitCropEvent({ phase: 'decode-held', number: 2 }, window.cropActionAfter); });
+  // 12-09: 838b735c — 흐린 썸네일이 먼저 오면 덮개 미리보기(.unilib-crop-load-preview) 없이 그 쪽으로 자르기 칸이 준비되고,
+  // 원본은 「고해상도 원본 준비 중…」 동안 같은 자리에서 갈아 끼운다(tests/test-ai-crop-loading-browser.cjs와 같은 흐름).
+  await page.evaluate(() => { window.holdCrop('decode-2'); window.cropGates['thumbnail-2'].release(); });
+  await page.evaluate(async () => { await window.waitCropEvent({ phase: 'editor-decode-start', number: 2, kind: 'preview' }, window.cropActionAfter); await window.waitCropEvent({ phase: 'decode-held', number: 2 }, window.cropActionAfter); });
   assert.equal(await load.isVisible(), true);
   await ui.locator('[data-unilib-crop-canvas]').evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
   await page.screenshot({ path: path.join(evidence, 'decode-pending-target-only.png') });
   await page.evaluate(() => window.cropGates['decode-2'].release()); await load.waitFor({ state: 'hidden' });
+  assert.equal(await ui.locator('.unilib-crop-load-preview').isVisible(), false);
+  await page.evaluate(() => window.cropGates['original-2'].release());
+  await ui.locator('[data-unilib-crop-quality]').waitFor({ state: 'hidden' });
   assert.equal(await image.evaluate(img => img.naturalWidth), 800);
   await page.evaluate(() => window.cropGates['continuous-2'].release());
   await page.evaluate(() => { window.cropBrokenPage = 3; });

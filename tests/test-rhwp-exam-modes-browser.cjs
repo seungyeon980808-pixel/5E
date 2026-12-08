@@ -146,6 +146,8 @@ for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!pr
     const second = await inPage(page, `for(let p=0;p<d.getParagraphCount(0);p++){const t=d.getTextRange(0,p,0,d.getParagraphLength(0,p));if(t.startsWith('2.'))return Math.round(w.getParaPropertiesAt(0,p).spacingBefore*75/100)*100;}`);
     assert.equal(second, 2800, '14pt');
     // 9) 왼쪽 문항 목록: 마지막 문항 위로·첫 문항 아래로(번호 다시 매김), 누르면 그 문항으로. 쪽 경계에서 나뉜 문항 점검.
+    // 12-09: 37d2649b(12-08)부터 왼쪽은 「그림 | 문항」 탭이고 문항 목록은 「문항」 탭에서만 그린다.
+    await page.locator('[data-side-tab="outline"]').click();
     await inPage(page, `reset('1. 첫 문항\\n가나\\n2. 둘째 문항\\n다라\\n3. 셋째 문항');`);
     await page.locator('.exam-q').nth(2).waitFor();
     if (await page.evaluate(() => matchMedia('(hover: hover)').matches)) {

@@ -627,7 +627,8 @@ test('cancel/retry isolates late A1 events while scoped A2 and B await approval 
   }
   await page.waitForFunction(() => document.querySelector('#ai-image-panel')?.dataset.aiSelectedCandidateId === 'candidate-0');
   assert.equal(await page.locator('#ai-image-panel').getAttribute('data-ai-busy'), 'true', 'rapid switches preserve the originating request');
-  await page.locator('#ai-image-panel [data-ai-interrupt]').click();
+  // 12-09: 12-07 시안(남은시안 2번)부터 변환 탭은 「작업 취소」 대신 실행 단추가 그 자리에서 「변환 멈추기」가 된다(같은 일).
+  await page.locator('#ai-image-panel :is([data-ai-interrupt]:not([hidden]), [data-ai-send][data-ai-convert-state="stop"])').click();
   await page.waitForFunction(() => document.querySelector('#ai-image-panel').dataset.aiBusy === 'false');
   await start(2);
   await select(1);

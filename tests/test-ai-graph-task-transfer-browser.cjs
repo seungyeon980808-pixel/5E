@@ -118,7 +118,8 @@ for (const engine of ['chromium','webkit']) test(`${engine}: native graph revisi
   await page.waitForFunction(() => document.querySelector('#ai-image-panel')?.dataset.aiSelectedCandidateId === 'candidate-0');
   const original = (await snap(page)).find(tab => tab.id === 'task-0');
   assert.equal(await page.locator(panel + ' [data-ai-graph-edit]').isVisible(), false);
-  await page.locator(panel + ' [data-ai-insert-selected]').click();
+  // 12-09: 12-05 시안 45로 아래 줄 「편집기로 가져오기」(data-ai-insert-selected)는 숨고, 결과 칸 머리줄 「그래프 편집」이 같은 일을 한다.
+  await page.locator(panel + ' [data-ai-graph-edit-entry]').click();
   await page.locator('#ai-image-panel').waitFor({state:'hidden'});
   await page.locator('#gm-labelx').fill('Transferred time');
   await page.locator('#gm-labelx').dispatchEvent('change');
@@ -150,7 +151,7 @@ for (const engine of ['chromium','webkit']) test(`${engine}: native graph revisi
       const raster = await api.workbenchGraphRaster(graph); return [raster.width, raster.height]; }, candidateGraph);
     assert.deepEqual(dimensions,frameSize,'visible graph output uses the one export frame');
     if (targetKind === 'image') {
-      await page.locator(panel + ' [data-ai-insert-selected]').click();
+      await page.locator(panel + ' [data-ai-graph-edit-entry]').click();
       const graph = page.locator('#graph-modal-overlay'), selectedCurve = graph.locator('#gm-chips [data-series-index="0"]');
       assert.equal(await selectedCurve.getAttribute('aria-pressed'),'true');
       await graph.locator('[data-trace-zoom-toggle]').click();

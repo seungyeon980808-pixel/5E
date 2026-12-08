@@ -39,7 +39,8 @@ async function assertApprovedGeneration(page, indices) {
   }
 }
 async function completeVerification(page, indices, verdicts) {
-  await page.waitForFunction(n => window.__task2.sends.length === n, Math.max(...indices) + 1);
+  // 12-09: 12-08부터 고른 작업이 작업대마다 하나씩 나뉘어 동시에 돌아, 다른 작업의 검수 요청이 먼저 와 있을 수 있다 — 적어도 n개면 된다.
+  await page.waitForFunction(n => window.__task2.sends.length >= n, Math.max(...indices) + 1);
   for (const [offset, index] of indices.entries()) {
     const request = await page.evaluate(i => window.__task2.sends[i].payload, index);
     assert.equal(request.purpose, 'scene'); assert.equal(request.model, 'gpt-6-luna'); assert.equal(request.effort, 'medium');
@@ -53,7 +54,7 @@ const ids = ['object-counts','inside-outside','liquid-occupancy','connections','
 const report = verdict => JSON.stringify({ verdict, checks: ids.map(id => ({ id, label: id, status: verdict === 'fail' && id === 'raster-label-removal' ? 'fail' : 'pass', detail: id === 'raster-label-removal' && verdict === 'fail' ? '+ 기호가 원래 위치에 남아 있음' : 'Synthetic reviewer fixture; not an actual AI quality verdict' })), issues: verdict === 'fail' ? [{ message: '+ 기호 잔존', severity: 'major', bbox: { x: .2, y: .3, width: .1, height: .1 } }] : [] });
 // 83201a54: 라벨 복원 기본값은 「끄기」다. 관찰(scene) 단계를 타려면 검사가 먼저 「켜기」를 누른다(숨은 단추도 같은 상태를 바꾸도록 click 이벤트).
 const LEGACY = { beforeNavigate: p => p.addInitScript(() => { globalThis.__5eLegacyLabelPipeline = true; }) }; // 11-10(c9d1da3f): 예전 라벨 파이프라인(원본 관찰·계약 프롬프트) 계약을 보는 검사 — 내부 시험용 플래그
-const labelsOn = async page => { await page.evaluate(() => { globalThis.__5eLegacyLabelPipeline = true; }); await page.locator('#ai-image-panel [data-ai-setting-key=kind] [data-ai-setting-value=general]').first().dispatchEvent('click'); await page.locator('#ai-image-panel [data-ai-setting-key=labels] [data-ai-setting-value=restore-editable]').dispatchEvent('click'); };
+const labelsOn = async page => { await page.evaluate(() => { globalThis.__5eLegacyLabelPipeline = true; }); await page.locator('#ai-image-panel [data-ai-setting-key=kind] [data-ai-setting-value=general]').first().dispatchEvent('click'); await page.locator('#ai-image-panel [data-ai-setting-key=labels] [data-ai-setting-value=restore-editable]').first().dispatchEvent('click'); }; // 12-09: 아래 실행 줄에 같은 값 단추가 하나 더 생겼다(12-06 시안 52·54) — 둘 다 같은 숨은 select를 바꾼다.
 const sends = page => page.evaluate(() => window.__task2.sends.map(s => ({ purpose: s.payload.purpose, model: s.payload.model, effort: s.payload.effort, text: s.payload.text, attachmentCount: s.payload.attachments.length })));
 const imageSends = requests => requests.filter(request => request.purpose === 'image');
 
@@ -173,7 +174,8 @@ test('source label UI: cancellation during analysis sends no image request and i
   const evidence = path.join(evidenceRoot, 'cancel'); fs.mkdirSync(evidence, { recursive: true });
   const { page, errors } = await fixture(t, 1, evidence, { ...LEGACY, initialGeneration: true });
   await labelsOn(page); await page.locator('#ai-image-panel [data-ai-send][data-ai-comments-apply]').click(); await page.waitForFunction(() => window.__task2.sends.length === 1);
-  await page.locator('#ai-image-panel [data-ai-interrupt]').click();
+  // 12-09: 12-07 시안(남은시안 2번)부터 변환 탭은 「작업 취소」 대신 실행 단추가 그 자리에서 「변환 멈추기」가 된다(같은 일).
+  await page.locator('#ai-image-panel [data-ai-send][data-ai-convert-state="stop"]').click();
   await page.evaluate(plan => { window.__task2.emit(0, 'assistant', plan); window.__task2.emit(0, 'done'); }, plan);
   await page.waitForFunction(() => document.querySelector('#ai-image-panel').dataset.aiBusy === 'false');
   assert.equal((await sends(page)).length, 1); assert.deepEqual(errors, []);

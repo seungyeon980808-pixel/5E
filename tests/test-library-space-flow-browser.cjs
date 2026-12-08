@@ -51,7 +51,9 @@ test('Space advances one ready action per press, while other pages always open a
       await page.keyboard.press('Escape');
       await ui.locator('[data-unilib-crop]').waitFor({state:'hidden'});
       // AI: 지금 보는 쪽을 바로 보낸다(작업 나누기 창 없이 한 번).
-      await ui.locator('[data-result-id="geometry-book:page:1"]').click();
+      // 12-09: PDF 탭만 볼 때는 AI 단추를 숨긴다(9162eec1 PDF 탭 정리) — 「전체」에서 PDF를 골라 보낸다.
+      await ui.locator('[data-unilib-type="all"]').click();
+      await ui.locator('[data-result-id="geometry-book"]').click();
       await ui.locator('[data-unilib-ai]:not([disabled])').waitFor();
       await ui.locator('[data-unilib-ai]').click();
       await ui.waitFor({state:'hidden'});

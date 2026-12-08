@@ -59,7 +59,8 @@ for(const scenario of ['sharing-same-id','sharing-same-id-rejected','sharing-che
         window.addEventListener('qa:graph-render-settled',done,{once:true});
       });
     });
-    await openAiWorkflow(page,'graph');await page.locator('[data-ai-insert-selected]').click();
+    // 12-09: 12-05 시안 45로 그래프의 아래 「편집기로 가져오기」는 숨고 결과 칸 머리줄 「그래프 편집」이 같은 일을 한다.
+    await openAiWorkflow(page,'graph');await page.locator('[data-ai-graph-edit-entry]').click();
     await page.locator('#gm-labelx').fill('수정한 시간');
     await page.locator('#gm-labelx').dispatchEvent('input');
     await page.locator('#gm-confirm').click();

@@ -149,7 +149,8 @@ test('workflow cancel/retry: late analysis cannot mutate candidate; explicit ret
   const dir=evidenceFor('cancel-retry');const {page,errors}=await fixture(t,1,dir,{...LEGACY,initialGeneration:true});
   // 11-10: 늦은 관찰 응답 취소 검사는 관찰이 남아 있는 기출 편집 라벨 복원으로 유지.
   await choose(page,'exam','restore-editable');await page.locator('#ai-image-panel [data-ai-send][data-ai-comments-apply]').click();
-  await page.waitForFunction(()=>window.__task2.sends.length===1);await page.locator('#ai-image-panel [data-ai-interrupt]').click();
+  // 12-09: 12-07 시안(남은시안 2번)부터 변환 탭은 아래 「작업 취소」 줄 대신 실행 단추가 그 자리에서 「변환 멈추기」가 된다(같은 일).
+  await page.waitForFunction(()=>window.__task2.sends.length===1);await page.locator('#ai-image-panel [data-ai-send][data-ai-convert-state="stop"]').click();
   await emit(page,0,'assistant',JSON.stringify(plan));await page.waitForFunction(()=>document.querySelector('#ai-image-panel').dataset.aiBusy==='false');
   assert.equal((await snapshot(page))[0].generated.length,0);assert.equal((await sends(page)).length,1);
   await page.locator('#ai-image-panel [data-ai-send][data-ai-comments-apply]').click();await finish(page,{startIndex:1});
@@ -205,7 +206,9 @@ test('workflow recovery: choices, source plan and candidate bindings survive rel
 
 test('workflow explicit choices: legacy workspace cannot silently dispatch an image request',{timeout:30000},async t=>{
   const dir=evidenceFor('explicit-choices');const {page,errors}=await fixture(t,1,dir,{initialGeneration:true});
-  assert.equal(await page.locator('#ai-image-panel [data-ai-image-kind]').inputValue(),'');
+  // 12-09: 12-07 사용자 결정(「이제 경로 안 정하는 거 아니었나?」)으로 출처가 빈 작업은 열 때 교과서(general)로 두고 판단한다 — 출처는 더 묻지 않는다.
+  // 라벨 처리는 여전히 저장된 값이 없으면 비어 있고, 그 상태로는 이미지 요청을 보내지 않아야 한다.
+  assert.equal(await page.locator('#ai-image-panel [data-ai-image-kind]').inputValue(),'general');
   assert.equal(await page.locator('#ai-image-panel [data-ai-label-result]').inputValue(),'');
   const send=page.locator('#ai-image-panel [data-ai-send][data-ai-comments-apply]');
   const disabled=await send.isDisabled();if(!disabled)await send.click();

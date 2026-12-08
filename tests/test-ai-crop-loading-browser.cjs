@@ -77,19 +77,22 @@ async function lensCoordinates(page, ui) {
       assert.equal(await ui.locator('[data-unilib-crop-image]').isVisible(), false, 'previous page hidden');
       assert.equal(await ui.evaluate(el => getComputedStyle(el, '::after').backdropFilter), 'none', 'no crop backdrop blur');
       await page.screenshot({ path: path.join(evidence, `${name}-neutral-landscape.png`) });
-      await page.evaluate(() => { window.cropGates['thumbnail-2'].release(); });
-      await ui.locator('.unilib-crop-load-preview').waitFor({ state: 'visible' });
-      const target = await ui.locator('.unilib-crop-load-preview').boundingBox();
-      closeTo(target.width, pending.width, 'thumbnail preserves target width');
-      closeTo(target.height, pending.height, 'thumbnail preserves target height');
-      assert.equal(await ui.locator('.unilib-crop-load-preview').evaluate(el => getComputedStyle(el).filter), 'blur(1.5px)');
-      assert.equal(await ui.locator('[data-unilib-crop-canvas]').evaluate(el => getComputedStyle(el).filter), 'none');
-      await page.screenshot({ path: path.join(evidence, `${name}-target-loading.png`) });
-      await page.evaluate(() => { window.holdCrop('decode-2'); window.cropGates['original-2'].release(); });
-      await page.evaluate(async () => { await window.waitCropEvent({ phase: 'editor-decode-start', number: 2, kind: 'original' }, window.cropActionAfter); await window.waitCropEvent({ phase: 'decode-held', number: 2 }, window.cropActionAfter); });
+      // 12-09: 838b735c — 흐린 썸네일이 먼저 오면 덮개 미리보기 없이 그 쪽으로 자르기 칸이 바로 준비된다(흐린 채로 끌기).
+      // 원본은 같은 자리·크기로 갈아 끼우고, 그동안 「고해상도 원본 준비 중…」이 보인다.
+      await page.evaluate(() => { window.holdCrop('decode-2'); window.cropGates['thumbnail-2'].release(); });
+      await page.evaluate(async () => { await window.waitCropEvent({ phase: 'editor-decode-start', number: 2, kind: 'preview' }, window.cropActionAfter); await window.waitCropEvent({ phase: 'decode-held', number: 2 }, window.cropActionAfter); });
       assert.equal(await load.isVisible(), true, 'status remains during decoded readiness');
       await page.evaluate(() => window.cropGates['decode-2'].release());
       await load.waitFor({ state: 'hidden' });
+      assert.equal(await ui.locator('.unilib-crop-load-preview').isVisible(), false, 'no overlay preview: the stage itself shows the thumbnail');
+      await ui.locator('[data-unilib-crop-quality]').waitFor({ state: 'visible' });
+      const target = await ui.locator('[data-unilib-crop-image]').boundingBox();
+      closeTo(target.width, pending.width, 'thumbnail preserves target width');
+      closeTo(target.height, pending.height, 'thumbnail preserves target height');
+      assert.equal(await ui.locator('[data-unilib-crop-canvas]').evaluate(el => getComputedStyle(el).filter), 'none');
+      await page.screenshot({ path: path.join(evidence, `${name}-target-loading.png`) });
+      await page.evaluate(() => window.cropGates['original-2'].release());
+      await ui.locator('[data-unilib-crop-quality]').waitFor({ state: 'hidden' });
       await page.evaluate(() => window.cropGates['continuous-2'].release());
       const ready = await ui.locator('[data-unilib-crop-image]').boundingBox();
       closeTo(ready.width, target.width, 'ready width matches loading');

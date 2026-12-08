@@ -69,7 +69,9 @@ async function ask(page, text) {
 async function shot(page, name) { if (out) await page.screenshot({ path: path.join(out, name) }); }
 async function insertSelected(page) {
   const before = await page.evaluate(async (V) => { const { state } = await import('/js/state.js' + V); return state.get().objects.length; }, V);
-  await page.locator(`${PANEL} [data-ai-insert-selected]`).click();
+  // 12-09: 12-05 시안 45로 그래프 작업의 아래 줄 「캔버스」(data-ai-insert-selected)는 숨고, 같은 동작은 결과 머리줄 「그래프 편집」이 맡는다.
+  const graphFlow = /^graph/.test(await page.locator(PANEL).getAttribute('data-ai-workflow') || '');
+  await page.locator(`${PANEL} ${graphFlow ? '[data-ai-graph-edit-entry]' : '[data-ai-insert-selected]'}`).click();
   await page.waitForFunction(async ([V, before]) => { const { state } = await import('/js/state.js' + V); return state.get().objects.length > before; }, [V, before], { timeout: 20000 });
   return page.evaluate(async (V) => { const { state } = await import('/js/state.js' + V); const o = state.get().objects.filter((x) => x.type === 'image').at(-1); return { meta: o?.meta || null, src: o?.src || '' }; }, V);
 }

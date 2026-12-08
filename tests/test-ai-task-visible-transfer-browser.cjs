@@ -233,7 +233,10 @@ for (const engine of ['chromium', 'webkit']) test(`${engine}: transfer and clipb
     await openAiWorkflow(page,'image');
     await page.locator(active + ' [data-tab-id="task-2"] .ai-task-tab-select').click();
     await page.waitForFunction(() => document.querySelector('#ai-image-panel')?.dataset.aiSelectedCandidateId === 'candidate-2');
-    const button = page.locator(active + ` [data-ai-legacy-result-settings] [data-ai-setting-key="background"] [data-ai-setting-value="${policy}"]`);
+    // 12-09: 12-07 시안 56(fd2ab060)부터 「저장된 그림 처리」 칸 대신 결과 칸 머리줄 요약(배경·나누기)을 눌러 펼친 칸에서 고른다(같은 컨트롤러).
+    const postBar = page.locator(active + ' [data-ai-post-bar]');
+    if (!await postBar.locator('[data-ai-post-pop]').isVisible()) await postBar.locator('[data-ai-post-summary]').click();
+    const button = page.locator(active + ` [data-ai-post-bar] [data-ai-setting-key="background"] [data-ai-setting-value="${policy}"]`);
     assert.equal(await button.isVisible(),true); assert.equal(await button.isEnabled(),true);
     if (await button.getAttribute('aria-pressed') !== 'true') await button.click();
     const ready = await page.waitForFunction(policy => {
@@ -304,7 +307,9 @@ for (const engine of ['chromium', 'webkit']) test(`${engine}: transfer and clipb
     else await page.locator(`.ai-task-context-menu [data-task-action="${action}"]`).click();
     await page.waitForFunction(() => window.__historicalProcessingGate?.entered);
     if (action === 'copy') assert.equal(await page.evaluate(() => __clipboardWriteStarted),true);
-    await page.locator(active + ' [data-ai-legacy-result-settings] [data-ai-setting-key="background"] [data-ai-setting-value="preserve"]').click();
+    // 12-09: 머리줄 요약 칸(12-07 시안 56)은 바깥을 누르면 닫히므로 다시 펼쳐 고른다.
+    if (!await page.locator(active + ' [data-ai-post-pop]').isVisible()) await page.locator(active + ' [data-ai-post-summary]').click();
+    await page.locator(active + ' [data-ai-post-bar] [data-ai-setting-key="background"] [data-ai-setting-value="preserve"]').click();
     await page.evaluate(() => {window.__historicalProcessingGate.release();window.__historicalProcessingGate = null;});
     await page.waitForFunction(() => window.__lastTaskMenuError);
     const error = page.locator(active + ' [data-ai-workspace-batch] [role="alert"]');

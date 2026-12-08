@@ -55,9 +55,12 @@ async function library(t, count = 1, engine = 'chromium') {
   return { page, ui };
 }
 // 1.7.3 시안 4장: 작업대(크롭 모음 → 작업 나누기 창)가 없어졌다. 「AI 이미지/그래프」는 지금 보는 그림 하나를 바로 보낸다.
+// 12-09: PDF 탭만 볼 때는 AI 단추를 숨긴다(9162eec1 PDF 탭 정리) — 「전체」에서 PDF 파일을 골라 AI로 보낸다.
 async function closeCropDialog(page, ui) {
   await page.keyboard.press('Escape');
   await ui.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
+  await ui.locator('[data-unilib-type="all"]').click();
+  await ui.locator('[data-result-id="geometry-book"]').click();
 }
 test('AI sends the shown page directly, without the workbench assignment dialog', async t => {
   const { page, ui } = await library(t, 0);
@@ -67,7 +70,7 @@ test('AI sends the shown page directly, without the workbench assignment dialog'
   assert.equal(await page.locator('.workbench-assignment').count(), 0);
   assert.equal(await page.evaluate(() => window.__transfers), 1);
   await page.evaluate(() => window.cropFixture.open());
-  assert.equal(await ui.locator('[data-result-id="geometry-book:page:1"]').count(), 1);
+  assert.equal(await ui.locator('[data-result-id="geometry-book"]').count(), 1);
 });
 test('failed AI transfer keeps the library open', async t => {
   const { page, ui } = await library(t, 0);
@@ -131,8 +134,8 @@ async function liveHandoffLibrary(t, engine) {
     };
   });
   const ui = page.locator('.unified-library-overlay').last();
-  await ui.locator('[data-unilib-type="pdf"]').click();
-  await ui.locator('[data-result-id="handoff-book:page:1"]').click();
+  // 12-09: PDF 탭만 볼 때는 AI 단추를 숨긴다(9162eec1) — 「전체」(기본)에서 PDF 파일을 고른다.
+  await ui.locator('[data-result-id="handoff-book"]').click();
   await ui.locator('[data-unilib-ai]:not([disabled])').waitFor();
   return {page, ui};
 }
@@ -186,7 +189,7 @@ for (const engine of ['chromium', 'webkit']) test(`${engine}: library picture go
   assert.equal(await ui.isVisible(), true);
   assert.equal(await page.locator('[data-library-ai-handoff]').count(), 0);
   assert.ok(await page.evaluate(() => window.__lateral.every(({animation}) => animation.playState === 'idle')));
-  assert.equal(await ui.locator('[data-result-id="handoff-book:page:1"]').count(), 1);
+  assert.equal(await ui.locator('[data-result-id="handoff-book"]').count(), 1); // 12-09: 「전체」에서는 PDF가 파일 하나로 보인다
   await page.evaluate(() => {window.__liveLibrary.close({restoreFocus:false,aiHandoff:true}); document.getElementById('ai-image-panel').hidden=true;});
   await page.waitForFunction(() => !document.querySelector('[data-library-ai-handoff]'));
   assert.ok(await page.evaluate(() => window.__lateral.every(({animation}) => animation.playState === 'idle')), 'closing the target releases the source motion too');

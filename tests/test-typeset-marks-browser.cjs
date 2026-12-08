@@ -23,7 +23,8 @@ h.withServer(async origin => {
     page.on('pageerror', error => errors.push(error.message));
     try {
       await h.navigate(page, origin + '/?mode=pro&mobile=0'); await h.ready(page);
-      await page.evaluate(() => localStorage.removeItem('5e.typeset.marks'));
+      // 12-09: 9162eec1(12-08)부터 조판 부호는 기본 꺼짐 — 켠 사람(기억 'on')의 흐름을 본다.
+      await page.evaluate(() => localStorage.setItem('5e.typeset.marks', 'on'));
       await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b=>b.click());
       const frame = await page.waitForSelector('#exampool-sheet-workspace iframe'), sheet = await frame.contentFrame();
       await sheet.waitForSelector('.side [data-pool="drafting"]'); await sheet.waitForFunction(() => document.querySelector('#status').textContent !== '준비 중');
@@ -48,7 +49,7 @@ h.withServer(async origin => {
         const t = d.getTextRange(0, 1, 0, 4), at = t.indexOf(' ', 2); d.deleteText(0, 1, at, 1); d.insertText(0, 1, at, ' '); st.plugins.deps.eventBus.emit('document-changed'); });
       await sheet.waitForFunction(n => document.querySelector('#native-editor iframe').contentDocument.querySelectorAll('[data-exam-marks] [data-mark="space"]').length === n + 1, base);
       let m = await marks();
-      assert.equal(m.pressed, 'true', `${name}: marks are on by default`);
+      assert.equal(m.pressed, 'true', `${name}: marks stay on once turned on`);
       assert.equal(m.spaces, base + 1, `${name}: one more red V for the one fixed space`);
       assert.ok(m.indents >= 2, `${name}: green lines on wrapped hanging-indent paragraphs: ${m.indents}`);
       // 둘째 줄 시작이 초록 선 위에 온다(내어쓰기 맞음).
@@ -68,7 +69,7 @@ h.withServer(async origin => {
       await sheet.evaluate(() => document.querySelector('.typeset-view-controls [data-exam-marks]').click()); // 10-23 B: 카드 조판 칸의 단추는 숨김(설정은 팝업) — 같은 명령, 단축키 ⌥⌘8은 아래에서
       await sheet.waitForFunction(() => document.querySelector('#native-editor iframe').contentDocument.querySelector('[data-exam-marks]').hidden);
       m = await marks();
-      assert.equal(m.pressed, 'false'); assert.equal(await sheet.evaluate(() => localStorage.getItem('5e.typeset.marks')), 'off');
+      assert.equal(m.pressed, 'false'); assert.equal(await sheet.evaluate(() => localStorage.getItem('5e.typeset.marks')), null); // 12-09: 꺼짐이 기본이라 끄면 기억을 지운다
       assert.equal(await exportBytes(), withMarks, `${name}: marks are screen-only (HWPX bytes unchanged)`);
       await sheet.evaluate(() => document.querySelector('.typeset-view-controls [data-exam-marks]').click()); // 10-23 B: 카드 조판 칸의 단추는 숨김(설정은 팝업) — 같은 명령, 단축키 ⌥⌘8은 아래에서
       await sheet.waitForFunction(() => !document.querySelector('#native-editor iframe').contentDocument.querySelector('[data-exam-marks]').hidden);

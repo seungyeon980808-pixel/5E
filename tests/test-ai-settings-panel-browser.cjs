@@ -7,10 +7,15 @@ const path = require('node:path');
 const { fixture: sourceFixture, snapshot, sends, finish } = require('./helpers/label-source-browser.cjs');
 const root = process.env.EVIDENCE_DIR || path.resolve(__dirname,'../.omo/evidence/codex-continuation-20261010/label-current-contracts/ai-settings-panel');
 const panel = '#ai-image-panel';
-const pair = (page,key) => page.locator(`${panel} [data-ai-setting-key="${key}"]`).first();
+// 12-09: 결과 머리줄(배경·나누기)과 아래 실행 줄(라벨)에도 같은 열쇠 묶음이 생겨, 숨은 옛 설정 칸의 묶음을 먼저 고른다(출처만 실행 줄로 옮겨졌다).
+const pair = (page,key) => page.locator(key==='kind'?`${panel} [data-ai-setting-key="kind"]`:`${panel} [data-ai-compact-settings] [data-ai-setting-key="${key}"]`).first();
 // 11-11: 출처 줄은 자동 판단이 정하면 숨는다. 숨은 단추도 같은 설정 상태를 바꾸도록 클릭 이벤트를 보낸다.
 // 11-11: 실행 단추는 대화 아래 독의 [data-ai-send](「변환하기」)이다. 옛 「코멘트 반영하기」(data-ai-comments-apply)는 숨겼고, 두 단추는 같은 실행 경로를 탄다.
-const pickKind = (page,name) => pair(page,'kind').getByRole('button',{name,exact:true,includeHidden:true}).dispatchEvent('click');
+// 12-09: 출처 단추 글자가 「교과서」→「교과서·사진」으로 바뀌었다(출처 줄은 아래 실행 줄 맨 앞으로 옮김, fd2ab060).
+const pickKind = (page,name) => pair(page,'kind').getByRole('button',{name:name==='교과서'?'교과서·사진':name,exact:true,includeHidden:true}).dispatchEvent('click');
+// 12-09: 12-06 시안 52·54로 오른쪽 위 설정 칸(data-ai-compact-settings)과 「저장된 그림 처리」 칸은 늘 숨는다.
+// 라벨은 아래 실행 줄의 [없음 | 편집 라벨], 배경·나누기는 결과 머리줄 요약(누르면 펼침)에서 고른다. 숨은 설정 단추는 같은 select에 묶여 있어 상태 확인·dispatchEvent로만 쓴다.
+const runLabels = page => page.locator(`${panel} [data-ai-run-row] [data-ai-setting-key="labels"]`);
 async function fixture(context,count,evidence,options={}) {
   const beforeNavigate=options.beforeNavigate;
   return sourceFixture(context,count,evidence,{...options,beforeNavigate:async page=>{
@@ -157,36 +162,39 @@ test('binary AI controls: fresh defaults, equal buttons, actual persisted polici
   assert.equal(await page.locator(`${panel} [data-ai-effort]:visible, ${panel} [data-ai-speed]:visible`).count(),0);
   assert.equal(await page.locator(`${panel} [data-ai-speed]`).inputValue(),'priority');
   assert.equal(await page.locator(`${panel} [data-ai-fixed-speed], ${panel} [data-ai-help-title="속도"]`).count(),0,'fixed speed has no redundant visible UI');
-  const expected={model:'Sol 6.1',labels:'끄기',background:'끄기',objects:'끄기',arrows:'끄기',guides:'끄기'};
+  // 12-09: 12-07 밤 사용자 결정(21870f1f)으로 라벨 복원 기본은 켜기 — 그래서 검수 고르기(라벨 켤 때만 고름)도 켜져 있다.
+  const expected={model:'Sol 6.1',labels:'켜기',background:'끄기',objects:'끄기',arrows:'끄기',guides:'끄기'};
   assert.equal(await page.locator(`${panel} [data-ai-label-verification]`).inputValue(),'draft-first');
-  assert.equal(await pair(page,'verification').getByRole('button',{name:'초안 먼저',exact:true,includeHidden:true}).isDisabled(),true);
+  assert.equal(await pair(page,'verification').getByRole('button',{name:'초안 먼저',exact:true,includeHidden:true}).isDisabled(),false);
   for(const [key,name] of Object.entries(expected)) {
     assert.equal(await pair(page,key).first().getByRole('button',{includeHidden:true}).count(),2,'buttons in '+key); // background·objects는 저장된 그림 설정(index.html:766)에도 같은 이름의 줄이 있어 첫 줄만 센다
     assert.equal(await pair(page,key).getByRole('button',{name,exact:true,includeHidden:true}).getAttribute('aria-pressed'),'true');
   }
-  const sizes=await page.locator(`${panel} .ai-setting-pair`).evaluateAll(groups => groups.filter(g=>g.getBoundingClientRect().height>0).flatMap(g=>[...g.querySelectorAll('button')].map(b=>({w:b.getBoundingClientRect().width,h:b.getBoundingClientRect().height,x:g.getBoundingClientRect().left}))));
-  assert.equal(new Set(sizes.map(s=>s.h)).size,1);assert.equal(new Set(sizes.map(s=>s.w)).size,1);assert.equal(new Set(sizes.map(s=>s.x)).size,1);
-  assert.equal(await page.locator(`${panel} [data-ai-compact-settings] select:visible`).count(),0);
-  // 11-19 E10 다시 씀: 「보조선 제거」 줄은 시안 v6(506f30bf)에서 숨겼다(index.html 줄 hidden, 값은 그대로 저장됨).
-  // 도움말 계약(누르면 뜨고 Esc로 닫히며 작업대는 그대로)은 지금 보이는 「배경 제거 도움말」로 확인하고, 숨은 보조선 도움말 글은 그대로 남아 있는지만 본다.
+  // 12-09: 설정 칸이 숨었으므로(시안 52) 같은 크기 단추 계약은 지금 보이는 아래 줄 라벨 고르기 [없음 | 편집 라벨]로 본다. 설정 칸의 도움말(?) 단추는 칸과 함께 숨었다.
+  assert.equal(await page.locator(`${panel} [data-ai-compact-settings]`).isVisible(),false,'old settings box stays hidden (12-06 시안 52)');
+  const sizes=await runLabels(page).locator('button').evaluateAll(buttons=>buttons.map(b=>({h:b.getBoundingClientRect().height,y:b.getBoundingClientRect().top})));
+  assert.equal(sizes.length,2);assert.ok(sizes[0].h>0);assert.equal(new Set(sizes.map(s=>s.h)).size,1);assert.equal(new Set(sizes.map(s=>s.y)).size,1);
+  assert.equal(await runLabels(page).getByRole('button',{name:'편집 라벨',exact:true}).getAttribute('aria-pressed'),'true','visible run-row label choice follows the default');
   assert.equal(await page.getByRole('button',{name:'보조선 제거 도움말',exact:true,includeHidden:true}).isVisible(),false,'guides row stays hidden in the v6 frame');
   assert.match(await page.getByRole('button',{name:'보조선 제거 도움말',exact:true,includeHidden:true}).getAttribute('data-ai-setting-help'),/실제 관·도선·윤곽선/);
-  await page.getByRole('button',{name:'배경 제거 도움말',exact:true}).click();
-  assert.equal(await page.locator('.ai-setting-help-pop').isVisible(),true);assert.match(await page.locator('.ai-setting-help-pop').innerText(),/흰 배경을 투명하게/);
   await page.screenshot({path:path.join(evidence,'help.png')});
-  await page.keyboard.press('Escape');assert.equal(await page.locator('.ai-setting-help-pop').count(),0);assert.equal(await page.locator(panel).isVisible(),true);
-  await pair(page,'labels').getByRole('button',{name:'켜기',exact:true}).click();
+  // 보이는 아래 줄 단추로 껐다 켜서 같은 작업 설정이 바뀌는지 본다.
+  await runLabels(page).getByRole('button',{name:'없음',exact:true}).click();
+  assert.equal((await active(page)).imageLabelWorkflow.labelResult,'remove');
+  assert.equal(await pair(page,'verification').getByRole('button',{name:'초안 먼저',exact:true,includeHidden:true}).isDisabled(),true,'verification is locked while labels are off');
+  await runLabels(page).getByRole('button',{name:'편집 라벨',exact:true}).click();
   await pair(page,'arrows').getByRole('button',{name:'켜기',exact:true,includeHidden:true}).dispatchEvent('click');
   await pair(page,'guides').getByRole('button',{name:'끄기',exact:true,includeHidden:true}).dispatchEvent('click');
   await pair(page,'model').getByRole('button',{name:'Luna 6',exact:true,includeHidden:true}).dispatchEvent('click');
   assert.equal(await page.locator(`${panel} [data-ai-model]`).inputValue(),'gpt-6-luna');await assertModelChoices(page);
   const row=await active(page);assert.equal(row.imageLabelWorkflow.labelResult,'restore-editable');assert.equal(row.imageLabelWorkflow.scientificArrows,'remove');assert.equal(row.imageLabelWorkflow.auxiliaryMarks,'keep');assert.equal(row.model,'gpt-6-luna');
-  await pair(page,'background').getByRole('button',{name:'켜기',exact:true}).click();
-  await pair(page,'objects').getByRole('button',{name:'켜기',exact:true}).click();
-  assert.equal((await active(page)).separationMode,'auto');assert.equal(await pair(page,'background').getByRole('button',{name:'켜기',exact:true}).getAttribute('aria-pressed'),'true');// 11-09 사용자 원칙: 객체 분리 중에도 배경 단추는 묶이지 않는다(누르면 분리도 「한 장」으로 같이 바뀜).
+  // 12-09: 배경·나누기는 결과가 나온 뒤 결과 머리줄에서 고른다(시안 52·56). 결과 전 계약은 숨은 같은 단추에 클릭을 보내 확인한다.
+  await pair(page,'background').getByRole('button',{name:'켜기',exact:true,includeHidden:true}).dispatchEvent('click');
+  await pair(page,'objects').getByRole('button',{name:'켜기',exact:true,includeHidden:true}).dispatchEvent('click');
+  assert.equal((await active(page)).separationMode,'auto');assert.equal(await pair(page,'background').getByRole('button',{name:'켜기',exact:true,includeHidden:true}).getAttribute('aria-pressed'),'true');// 11-09 사용자 원칙: 객체 분리 중에도 배경 단추는 묶이지 않는다(누르면 분리도 「한 장」으로 같이 바뀜).
   // 11-11: 객체 분리를 켜면 배경 제거는 켜기로 잠긴다(끄기 불가). 끄면 이전 값으로 돌아가 다시 고칠 수 있다.
-  assert.equal(await pair(page,'background').getByRole('button',{name:'끄기',exact:true}).isDisabled(),true);
-  await pair(page,'objects').getByRole('button',{name:'끄기',exact:true}).click();assert.equal(await pair(page,'background').getByRole('button',{name:'끄기',exact:true}).isEnabled(),true);
+  assert.equal(await pair(page,'background').getByRole('button',{name:'끄기',exact:true,includeHidden:true}).isDisabled(),true);
+  await pair(page,'objects').getByRole('button',{name:'끄기',exact:true,includeHidden:true}).dispatchEvent('click');assert.equal(await pair(page,'background').getByRole('button',{name:'끄기',exact:true,includeHidden:true}).isEnabled(),true);
   assert.equal((await active(page)).serviceTier,'priority');
   const persisted=await active(page);
   const disk=await waitForOwnerDisk(page,persisted,evidence);
@@ -203,11 +211,13 @@ test('actual modern controller: policy payloads and exact RAW review/export/nati
   await pickKind(page,'교과서');
   await pair(page,'arrows').getByRole('button',{name:'켜기',exact:true,includeHidden:true}).dispatchEvent('click');
   await pair(page,'guides').getByRole('button',{name:'끄기',exact:true,includeHidden:true}).dispatchEvent('click');
-  await pair(page,'background').getByRole('button',{name:'켜기',exact:true}).click();
+  await pair(page,'background').getByRole('button',{name:'켜기',exact:true,includeHidden:true}).dispatchEvent('click');
   assert.equal((await active(page)).outputOptions.backgroundPolicy,'connected','live pre-generation background control reaches the actual task');
+  // 12-09: 라벨 복원 기본이 켜기(21870f1f)라, 이 검사가 보던 「라벨 삭제」 변환은 아래 줄 「없음」으로 직접 고른다.
+  await runLabels(page).getByRole('button',{name:'없음',exact:true}).click();
   await page.locator(`${panel} [data-ai-send]`).click();
   await page.waitForFunction(()=>window.__task2.sends.length>0);
-  assert.equal(await pair(page,'labels').getByRole('button',{name:'켜기',exact:true}).isDisabled(),true);
+  assert.equal(await pair(page,'labels').getByRole('button',{name:'켜기',exact:true,includeHidden:true}).isDisabled(),true);
   await finish(page);
   const row=await active(page),c=row.generated.at(-1),requests=await sends(page);
   assert.ok(c);assert.equal(c.imageLabelWorkflow.labelResult,'remove');assert.equal(c.imageLabelWorkflow.scientificArrows,'remove');assert.equal(c.imageLabelWorkflow.auxiliaryMarks,'keep');
@@ -220,8 +230,10 @@ test('actual modern controller: policy payloads and exact RAW review/export/nati
   assert.equal(await page.locator(panel).getAttribute('data-ai-box-edit'),'true');
   // 11-19 E10 다시 씀: 시안 v6(506f30bf)부터 결과를 보는 동안에도 그림 설정 → 대화 → 독 순서 그대로 설정이 보인다
   // (css: [data-ai-box-edit="true"] .ai-compact-settings { display:block !important }). 옛 「RAW 검토 중 설정 숨김」 대신, 보이는 설정이 변환 전에 고른 값을 그대로 가리키는지 본다.
-  assert.equal(await page.locator(`${panel} [data-ai-compact-settings]`).isVisible(),true,'v6: settings stay visible above the conversation while reviewing a result');
-  assert.equal(await pair(page,'background').getByRole('button',{name:'켜기',exact:true}).getAttribute('aria-pressed'),'true','visible background control shows the pre-generation value');
+  // 12-09: 12-06 시안 52·56부터 결과를 보는 동안 배경 값은 결과 머리줄 요약(「배경 흰색 지우기 · 나누기 한 장」)으로 보인다.
+  assert.equal(await page.locator(`${panel} [data-ai-post-bar]`).isVisible(),true,'result header summary is visible while reviewing a result');
+  assert.equal(await page.locator(`${panel} [data-ai-post-summary-background]`).innerText(),'흰색 지우기','visible background summary shows the pre-generation value');
+  assert.equal(await pair(page,'background').getByRole('button',{name:'켜기',exact:true,includeHidden:true}).getAttribute('aria-pressed'),'true','backing background choice keeps the pre-generation value');
   assert.equal(await page.locator(`${panel} [data-ai-background-policy]`).inputValue(),'connected','hidden policy remains the selected pre-generation value');
   // 11-08 사용자 결정: 일반 그림 변환 결과도 고른 배경 처리(여기서는 변환 전에 고른 외부 배경 제거)를 따른다.
   // 저장된 AI 원본(RAW)은 바뀌지 않고, 미리보기·PNG 저장만 처리한 그림을 쓴다.
@@ -270,7 +282,9 @@ test('historical PNG controller: background export pixels and complete original 
     return{historical:isHistoricalPngLocalResult(candidate),requiresRaw:requiresRawImageOutput(candidate),workflow:candidate.imageLabelWorkflow||null};
   },c.id);
   assert.equal(provenance.historical,true);assert.equal(provenance.requiresRaw,false);assert.equal(provenance.workflow,null);
-  const connected=page.locator(`${panel} [data-ai-legacy-result-settings] [data-ai-setting-key="background"] [data-ai-setting-value="connected"]:visible`);
+  // 12-09: 「저장된 그림 처리」 칸은 시안 52로 숨었고, 같은 처리는 결과 머리줄 요약을 눌러 펼친 칸에서 고른다.
+  await page.locator(`${panel} [data-ai-post-summary]`).click();
+  const connected=page.locator(`${panel} [data-ai-post-pop] [data-ai-setting-key="background"] [data-ai-setting-value="connected"]:visible`);
   assert.equal(await connected.count(),1);assert.equal(await connected.isEnabled(),true);await connected.click();
   await page.waitForFunction(raw=>{const image=document.querySelector('#ai-image-panel .ai-generated-card .ai-preview-stage img');return image?.complete&&image.naturalWidth&&image.src!==raw;},c.data);
   assert.equal((await snapshot(page)).find(task=>task.id===row.id)?.outputOptions.backgroundPolicy,'connected');
@@ -299,7 +313,9 @@ test('label restoration button uses Luna image generation and Luna joint verific
   // 11-10: 관찰·검수 두 요청을 보내는 것은 예전 라벨 파이프라인 계약이므로 내부 플래그를 켠다(기본 경로는 글자 읽기 통로로 따로 읽음).
   const evidence=dir('editable-labels');const {page,errors}=await fixture(t,1,evidence,{beforeNavigate:p=>p.addInitScript(()=>{globalThis.__5eLegacyLabelPipeline=true;})});await fresh(page);
   await pickKind(page,'교과서');
-  await pair(page,'labels').getByRole('button',{name:'켜기',exact:true}).click();
+  // 12-09: 라벨 복원은 아래 실행 줄 「편집 라벨」(기본 켜기, 21870f1f).
+  await runLabels(page).getByRole('button',{name:'편집 라벨',exact:true}).click();
+  assert.equal(await runLabels(page).getByRole('button',{name:'편집 라벨',exact:true}).getAttribute('aria-pressed'),'true');
   // 11-19 E10 다시 씀: 「라벨 검수」 줄은 c9d1da3f(11-10 검수 없음 기본)에서 숨겼다. 예전 파이프라인 플래그로 검수를 켜는 길은 내부에 남아 있어
   // 숨은 단추에 같은 클릭을 보낸다(다른 숨은 줄과 같은 방식). 줄이 숨어 있고 기본값이 「초안 먼저」인 것도 확인한다.
   assert.equal(await page.locator(`${panel} [data-ai-verification-row]`).isVisible(),false,'verification row hidden since c9d1da3f');

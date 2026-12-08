@@ -2,5 +2,11 @@
   "schemaVersion": 1,
   "description": "전체 브라우저 검사에서 실패해도 Test를 막지 않는 검사 목록(봐주기 명단). 11-29 비움: 7개 중 고친 것 2개(그래프 글자 폭·그래프 단추를 가리던 작업 복구 창), 이미 통과하던 것 3개는 뺐고, GitHub 실행기 WebKit에서만 그리기가 멈추는 한글 편집기 검사 2개는 GitHub에서 크롬만 돌도록 범위를 검사 파일에 적었다. 규칙: 꼭 넣어야 하면 reason과 until(YYYY-MM-DD, 고칠 기한)을 적는다. 기한이 지나면 검사 실행기가 멈춰 알린다.",
   "measuredAt": "2026-11-29",
-  "suites": []
+  "suites": [
+    {
+      "path": "tests/test-library-whole-exam-browser.cjs",
+      "reason": "12-09: 시험지 통째 변환이 5E_hwp 직행으로 바뀜(9162eec1) — 검사가 옛 exampool 작업 상자를 몬다. 5E_hwp 통째 변환 흐름으로 다시 써야 함(1.7.3 출시 뒤).",
+      "until": "2026-12-16"
+    }
+  ]
 }

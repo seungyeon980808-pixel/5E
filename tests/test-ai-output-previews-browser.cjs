@@ -46,6 +46,11 @@ function write(dir,name,value){fs.writeFileSync(path.join(dir,name),JSON.stringi
 // native controller. Never select a hidden native control or invent an option.
 async function chooseExposedOutputSetting(page, evidence, key, value) {
   const mapped = key === 'composition' ? { key: 'objects', value: value === 'single' ? 'off' : 'auto' } : { key, value };
+  // 12-09: 12-07 시안 56(fd2ab060) — 오른쪽 설정 칸과 「저장된 그림 처리」 칸은 늘 숨기고, 배경·나누기는 결과 칸 머리줄 요약
+  // (.ai-post-bar)을 눌러 펼친 칸에서 고른다. 같은 컨트롤러(js/ai-settings-panel.js → 원래 select)로 이어진다.
+  const postBar = page.locator(`${panel} [data-ai-post-bar]`);
+  if (['background', 'objects'].includes(mapped.key) && await postBar.isVisible() && !await postBar.locator('[data-ai-post-pop]').isVisible())
+    await postBar.locator('[data-ai-post-summary]').click();
   let button = page.locator(`${panel} [data-ai-setting-key="${mapped.key}"] [data-ai-setting-value="${mapped.value}"]:visible`);
   const count = await button.count();
   // 11-19 E10: 시안 v6(506f30bf, 11-11)부터 결과(옛 PNG 결과 포함)를 고른 동안의 결과 처리 설정 칸
@@ -370,8 +375,7 @@ for (const engine of ['chromium', 'webkit']) {
     assert.deepEqual(before.policies, ['preserve', 'connected']); assert.equal(before.sends, 0);
     assert.equal(await page.locator(`${panel} [data-ai-setting-value="all-near-white"]:visible`).count(), 0,
       'The fixed source UI intentionally omits interior-white removal');
-    await chooseExposedOutputSetting(page, evidence, 'background', 'connected');
-    if(sourceSeparation==='auto')await chooseExposedOutputSetting(page,evidence,'objects','auto');
+    // 12-09: 12-06 시안 52·56(fd2ab060)부터 배경·나누기는 변환 전에 고르지 않는다 — 결과가 나온 뒤 결과 칸 머리줄에서 고른다(아래).
     await page.evaluate(() => {
       const panel = document.querySelector('#ai-image-panel');
       window.__modernWorkflowDone = new Promise((resolve, reject) => {
@@ -408,6 +412,9 @@ for (const engine of ['chromium', 'webkit']) {
       const observer=new MutationObserver(finish);observer.observe(panel,{attributes:true,attributeFilter:['data-ai-busy']});
       timer=setTimeout(()=>{observer.disconnect();reject(new Error('Actual completed workflow busy-state deadline'));},15000);finish();
     }));
+    await chooseExposedOutputSetting(page, evidence, 'background', 'connected');
+    if(sourceSeparation==='auto')await chooseExposedOutputSetting(page,evidence,'objects','auto');
+    await page.waitForFunction(() => { const text = document.querySelector('#ai-image-panel [data-ai-output-processing-status]')?.textContent || ''; return text && !text.includes('처리하는 중'); });
     const result = await page.evaluate(async () => {
       const tabs = (await window.__task2Manager.sharingSnapshot()).workspaces.flatMap(w => w.tabs);
       const tab = tabs.find(tab => tab.id === 'task-0'); const candidate = tab.generated[0];
@@ -446,7 +453,7 @@ for (const engine of ['chromium', 'webkit']) {
         raw:await pixels(window.__task2.modified), stored:await pixels(candidate.data), visible:await pixels(actualImage.src),
         workflow:candidate.imageLabelWorkflow, reviewState:candidate.reviewState, counts:Object.fromEntries(tabs.map(tab=>[tab.id,tab.generated.length])),
         historicalStillOriginal:tabs.find(tab=>tab.id==='task-1').generated[0].data===window.__task2.original,
-        processing:window.__outputProcessCalls || [], separationCalls:window.__localSeparationCalls || [], legacyVisible:document.querySelector('[data-ai-legacy-result-settings]').hidden===false };
+        processing:window.__outputProcessCalls || [], separationCalls:window.__localSeparationCalls || [], legacyVisible:document.querySelector('#ai-image-panel [data-ai-post-bar]').hidden===false }; // 12-09: 「저장된 그림 처리」는 머리줄 요약으로(12-07 시안 56)
     });
     write(evidence, 'actual-modern-raw.json', { before, metrics, result, errors,
       provenance:'Real first workflow with parent controlled local transport; no provider quality claim. Encoded RAW comes from its actual generation event.' });
@@ -513,10 +520,11 @@ for (const engine of ['chromium', 'webkit']) {
         timer=setTimeout(()=>{observer.disconnect();reject(new Error('Actual mode switch completion deadline'));},15000);finish();
       }),expected);
       await page.locator('#ai-image-install-open').click();
-      await page.locator(`${panel} [data-ai-legacy-result-settings]`).waitFor({state:'visible'});
+      // 12-09: 「저장된 그림 처리」 칸은 12-07부터 늘 숨김 — 결과 칸 머리줄 「배경·나누기」 요약이 그 자리를 맡는다.
+      await page.locator(`${panel} [data-ai-post-bar]`).waitFor({state:'visible'});
     };
     await switchMode('lite');
-    assert.equal(await page.locator(`${panel} [data-ai-legacy-result-settings]`).isVisible(),true);
+    assert.equal(await page.locator(`${panel} [data-ai-post-bar]`).isVisible(),true);
     assert.equal(await page.locator(`${panel} [data-ai-setting-value="all-near-white"]:visible`).count(),0);
     assert.equal(await page.locator(`${panel} [data-ai-setting-value="grid"]:visible`).count(),0);
     assert.equal(await page.locator(`${panel} [data-ai-setting-value="manual"]:visible`).count(),0);
@@ -880,7 +888,7 @@ async function rawTransitionHistoricalPositive(page, evidence) {
   await rawTransitionSelect(page,'task-1','candidate-1');
   const before=rawTransitionTab(await rawTransitionSnapshot(page),'task-1');
   const raw=before.generated[0].data;
-  assert.equal(await page.locator(`${panel} [data-ai-legacy-result-settings]`).isVisible(),true);
+  assert.equal(await page.locator(`${panel} [data-ai-post-bar]`).isVisible(),true); // 12-09: 옛 결과 칸 대신 머리줄 요약(12-07 시안 56)
   await chooseExposedOutputSetting(page,evidence,'background','connected');await settled(page);
   const processed=await rawTransitionPreview(page,raw,'candidate-1');write(evidence,'historical-positive-preview.json',processed);
   assert.notEqual(processed.src,raw);assert.equal(processed.pixels.outside[3],0);assert.equal(processed.pixels.inside[3],255);
@@ -981,7 +989,8 @@ function rawTransitionPreserved(before, after, {history=false}={}) {
   }
 }
 async function rawTransitionCancel(page) {
-  const interrupt=page.locator(`${panel} [data-ai-interrupt]`);
+  // 12-09: 12-07 시안(남은시안 2번) — 변환 탭은 「작업 취소」 줄 대신 「변환하기」가 그 자리에서 「■ 변환 멈추기」가 된다.
+  const interrupt=page.locator(`${panel} :is([data-ai-interrupt]:not([hidden]), [data-ai-send][data-ai-convert-state="stop"])`);
   assert.equal(await interrupt.isVisible(),true);assert.equal(await interrupt.isEnabled(),true);await interrupt.click();
   await waitModernSignal(page,()=>document.querySelector('#ai-image-panel')?.dataset.aiBusy==='false',null,'actual scoped cancellation settlement');
   const snapshot=await rawTransitionSnapshot(page),tab=rawTransitionTab(snapshot,'task-0');
@@ -1130,7 +1139,7 @@ for(const engine of ['chromium','webkit'])for(const entry of ['/']){
       const configured=await rawTransitionFixture(t,2,evidence);page=configured.page;
       const before=await rawTransitionSnapshot(page),owner=rawTransitionTab(before,'task-0'),peer=rawTransitionTab(before,'task-1'),raw=owner.generated[0].data;
       const objects=await page.evaluate(()=>structuredClone(window.__integrationState.get().objects));
-      assert.equal(new URL(page.url()).pathname,entry);assert.equal(await page.locator(`${panel} [data-ai-legacy-result-settings]`).isVisible(),true);
+      assert.equal(new URL(page.url()).pathname,entry);assert.equal(await page.locator(`${panel} [data-ai-post-bar]`).isVisible(),true); // 12-09: 옛 결과 칸 대신 머리줄 요약(12-07 시안 56)
       const groups=page.locator(`${panel} [data-ai-editable-groups]`);
       for(const mode of ['auto','grid']){
         await chooseExposedOutputSetting(page,evidence,'objects',mode);
@@ -1237,9 +1246,10 @@ function lifetimeObservePanel(source) {
   };
 `;
   let observed=source.slice(0,at)+replacement+source.slice(stop);
-  const showStart='  const showWorkbench = () => {',showEnd='  const emptyReviewReport = () =>';
-  assert.equal(source.split(showStart).length-1,1);assert.equal(source.split(showEnd).length-1,1);
-  const a=source.indexOf(showStart),b=source.indexOf(showEnd,a),show=source.slice(a,b);
+  // 12-09: 12-08에 showWorkbench 바로 뒤에 openFromDoneNotice가 생겨 「다음 함수 앞까지」로 자르면 두 함수가 함께 잘렸다 — show 함수의 닫는 줄까지만 자른다.
+  const showStart='  const showWorkbench = () => {',showEnd='\n  };\n';
+  assert.equal(source.split(showStart).length-1,1);
+  const a=source.indexOf(showStart),b=source.indexOf(showEnd,a)+showEnd.length,show=source.slice(a,b);
   assert.equal(show.endsWith('  };\n'),true);
   const originalShowBody=show.slice(showStart.length,-'  };\n'.length);
   const observedShow=showStart+`

@@ -48,6 +48,8 @@ flow.runEngines('ai-image', {
     assert.equal(await panel.getAttribute('data-ai-result-count'), '0');
     // 11-10(c9d1da3f): 녹화된 세 요청(원본 관찰·그림 생성·결과 검수)은 예전 라벨 파이프라인 계약 — 내부 시험용 플래그
     await page.evaluate(() => { globalThis.__5eLegacyLabelPipeline = true; });
+    // 12-09: 12-07 밤부터 라벨 기본값이 「편집 라벨」(복원·초안 먼저 — 검수 요청 없음)이다. 녹화는 라벨 「없음」 흐름이라 아래 실행 줄에서 「없음」을 고른다.
+    await panel.locator('[data-ai-run-row] [data-ai-setting-key="labels"] [data-ai-setting-value="remove"]').click();
     await panel.locator('[data-ai-send][data-ai-comments-apply]').click();
     await page.waitForFunction(() => {
       const element = document.querySelector('#ai-image-panel');

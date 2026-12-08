@@ -111,7 +111,9 @@ test('5E clipboard: every image-accepting window takes insert and drag (AI image
     const label=async()=>{await page.evaluate(()=>window.fiveEClipboard.open());await page.locator('.cbs-card').first().click();const v=(await page.locator('[data-cbs="put"]').textContent()).replace('↩','').trim();await page.evaluate(()=>window.fiveEClipboard.close());return v;};
     // AI 이미지: 넣기 = AI 작업에 넣기, 끌어 놓기도 원본
     await page.click('#ai-image-install-open');await page.waitForSelector('#ai-image-panel:not([hidden])');
-    assert.equal(await label(),'AI 작업에 넣기');assert.equal(await dropOn(page.mainFrame(),'#ai-image-panel'),true);
+    assert.equal(await label(),'AI 작업에 넣기');
+    // 12-09: 12-07 시안(남은시안 4번) — 클립보드 카드는 창 아무 데나가 아니라 원본 칸(.ai-original-pane)·작업 목록에만 놓는다.
+    assert.equal(await dropOn(page.mainFrame(),'#ai-image-panel .ai-original-pane'),true);
     await page.waitForFunction(()=>/클립보드 그림을 원본으로/.test(document.querySelector('[data-ai-status]')?.textContent||''));
     await page.evaluate(()=>{const x=document.getElementById('ai-image-panel');x.querySelector('[data-ai-close], .ai-close, [aria-label="닫기"]')?.click();});await page.waitForFunction(()=>document.getElementById('ai-image-panel').hidden);
     // 이미지 객체화: 넣기 = 객체화 창에 넣기, 끌어 놓으면 원본이 읽힌다
@@ -145,7 +147,7 @@ test('5E clipboard: thumbnails, URL-only library images, copy failures are repor
     await until(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');return typeof (await m.clipGet('oldbig')).thumb==='string';});
     const saved=await page.evaluate(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');const it=await m.clipGet('oldbig');return {src:it.src.length,thumb:it.thumb.length};});
     assert.ok(saved.thumb>0&&saved.thumb<saved.src,JSON.stringify(saved));assert.equal(saved.src,big.length,'원본은 그대로');
-    await until(()=>/^data:image\//.test(document.querySelector('.cbs-card[data-clp-id="oldbig"] img')?.getAttribute('src')||'')&&document.querySelector('.cbs-card[data-clp-id="oldbig"] img').getAttribute('src').length<200000&&document.querySelector('.cbs-card[data-clp-id="oldbig"] img').naturalWidth<=480);
+    await until(()=>/^data:image\//.test(document.querySelector('.cbs-card[data-clp-id="oldbig"] img')?.getAttribute('src')||'')&&document.querySelector('.cbs-card[data-clp-id="oldbig"] img').getAttribute('src').length<200000&&document.querySelector('.cbs-card[data-clp-id="oldbig"] img').naturalWidth<=480&&document.querySelector('.cbs-card[data-clp-id="oldbig"] img').naturalWidth>0); // 12-09: 아직 안 읽힌 그림(0)에서 멈추지 않게
     assert.equal(await page.locator('.cbs-card[data-clp-id="oldbig"] img').evaluate(i=>i.naturalWidth),480);
     await page.evaluate(()=>{window.fiveEClipboard.close();window.fiveEClipboard.openBig();});
     await until(()=>document.querySelector('.cbs.big .cbs-card[data-clp-id="oldbig"] img')?.naturalWidth===480);
