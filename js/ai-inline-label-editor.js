@@ -657,6 +657,38 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       if (label !== base) moveLabel(label,axis === 'x' ? base.position.x-label.position.x : 0,axis === 'y' ? base.position.y-label.position.y : 0);
     }).then(() => status(`첫 선택 라벨에 맞춰 ${axis === 'y' ? '좌우' : '상하'}로 정렬했습니다.`));
   }
+  // 12-08 캔버스와 같은 키: ⇧W·⇧H 등간격(셋 이상, 양 끝 그대로), ⌃⌥W·⌃⌥H 간격 줄이기(누를 때마다 1mm, 0에서 멈춤, 첫째로 고른 라벨은 그대로).
+  // 간격은 화면에 그린 라벨 테두리 끝↔끝으로 잰다. 그림 가로 = 100mm(ptOf와 같은 기준).
+  function spacing(axis,mode) {
+    if (!editable()) return;
+    const img = image.getBoundingClientRect();
+    if (!img.width || !img.height) return;
+    const boxes = selection.map(id => {
+      const node = svg && [...svg.querySelectorAll('[data-ai-label-id]')].find(group => group.dataset.aiLabelId === id);
+      const r = node?.getBoundingClientRect();
+      if (!r || (!r.width && !r.height)) return null;
+      return axis === 'x' ? { id, s:(r.left-img.left)/img.width, n:r.width/img.width } : { id, s:(r.top-img.top)/img.height, n:r.height/img.height };
+    }).filter(Boolean);
+    if (boxes.length < (mode === 'even' ? 3 : 2)) return;
+    const order = [...boxes].sort((a,b) => (a.s+a.n/2)-(b.s+b.n/2));
+    const want = new Map(order.map(b => [b.id,b.s]));
+    if (mode === 'even') {
+      const lo = order[0].s, hi = order.at(-1).s+order.at(-1).n, gap = (hi-lo-order.reduce((sum,b) => sum+b.n,0))/(order.length-1);
+      let at = lo; for (const b of order) { want.set(b.id,at); at += b.n+gap; }
+      want.set(order.at(-1).id,order.at(-1).s);
+    } else {
+      const step = axis === 'x' ? .01 : image.naturalWidth/(100*image.naturalHeight);
+      const shrink = gap => gap > 0 ? Math.max(0,gap-step) : gap;
+      let k = order.findIndex(b => b.id === selection[0]); if (k < 0) k = 0;
+      for (let i = k+1; i < order.length; i++) want.set(order[i].id,want.get(order[i-1].id)+order[i-1].n+shrink(order[i].s-(order[i-1].s+order[i-1].n)));
+      for (let i = k-1; i >= 0; i--) want.set(order[i].id,want.get(order[i+1].id)-shrink(order[i+1].s-(order[i].s+order[i].n))-order[i].n);
+    }
+    const delta = new Map(order.map(b => [b.id,want.get(b.id)-b.s]));
+    if ([...delta.values()].every(d => Math.abs(d) < 1e-6)) return;
+    return changeSelected(label => { const d = delta.get(label.id) || 0; if (d) moveLabel(label,axis === 'x' ? d : 0,axis === 'y' ? d : 0); },
+      mode === 'tight' ? { group:`tight:${axis}:${selection.join(',')}` } : undefined)
+      .then(() => status(mode === 'even' ? `${axis === 'x' ? '좌우' : '상하'} 간격을 같게 했습니다.` : `${axis === 'x' ? '좌우' : '상하'} 간격을 1mm 줄였습니다.`));
+  }
   function setTool(next) {
     tool = ['text','leader','dimension'].includes(next) ? next : 'select';
     leaderPoints = []; leaderHover = null; clearPreview(); placeMagnifier.hide(); // 만들기를 끝내면 확대경도 닫는다
@@ -1119,6 +1151,14 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     else if (plain && !event.shiftKey && ['w','h'].includes(key)) {
       if (selection.length < 2) return;
       take(); if (!event.repeat) void align(key === 'w' ? 'y' : 'x');
+    }
+    else if (plain && event.shiftKey && ['KeyW','KeyH'].includes(event.code)) {
+      if (selection.length < 3) return;
+      take(); if (!event.repeat) void spacing(event.code === 'KeyW' ? 'x' : 'y','even');
+    }
+    else if (event.ctrlKey && event.altKey && !event.metaKey && !event.shiftKey && ['KeyW','KeyH'].includes(event.code)) {
+      if (selection.length < 2) return;
+      take(); void spacing(event.code === 'KeyW' ? 'x' : 'y','tight');
     }
     else if (plain && selection.length && ['BracketLeft','BracketRight'].includes(event.code)) {
       take(); void nudge(event.shiftKey ? 'spacing' : 'size',event.code === 'BracketLeft' ? -1 : 1,`nudge:${event.shiftKey ? 'spacing' : 'size'}:${selection.join(',')}`);

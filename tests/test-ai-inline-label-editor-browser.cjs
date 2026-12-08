@@ -625,6 +625,22 @@ test('several labels: box select, mixed size with Enter, W alignment, bracket ke
   assert.ok(Math.abs(aligned.a.y-before.a.y)<.5&&Math.abs(aligned.d.y-before.d.y)<.5,'the base and unselected labels stay');
   await page.keyboard.press('ControlOrMeta+z');await until(async()=>{const c=await centers();return Math.abs(c.b.y-before.b.y)<.5;},'undo W');await ready();
   const undone=await centers();for(const id of ['b','c'])assert.ok(Math.abs(undone[id].y-before[id].y)<.5,'one undo restores the alignment');
+  // 12-08 캔버스와 같은 키: ⇧W 좌우 등간격(양 끝 그대로), ⌃⌥W 좌우 간격 1mm씩 줄이기(첫 선택 라벨 그대로). 각각 되돌리기 한 번.
+  const spans=()=>page.evaluate(()=>{const out={};for(const g of document.querySelectorAll('#ai-image-panel [data-ai-label-id]')){const r=g.getBoundingClientRect();if(r.width)out[g.dataset.aiLabelId]={l:r.left,r:r.right};}return out;});
+  const gaps=s=>{const o=['a','b','c'].map(id=>s[id]).sort((p,q)=>(p.l+p.r)-(q.l+q.r));return [o[1].l-o[0].r,o[2].l-o[1].r];};
+  const beforeEven=await spans();
+  await page.keyboard.press('Shift+KeyW');await until(async()=>{const g=gaps(await spans());return Math.abs(g[0]-g[1])<1.5;},'Shift+W spreads evenly');await ready();
+  const even=await spans();
+  const ends=s=>{const o=['a','b','c'].map(id=>s[id]);return [Math.min(...o.map(b=>b.l)),Math.max(...o.map(b=>b.r))];};
+  assert.ok(Math.abs(ends(even)[0]-ends(beforeEven)[0])<1&&Math.abs(ends(even)[1]-ends(beforeEven)[1])<1,'outer labels stay');
+  await page.keyboard.press('ControlOrMeta+z');await until(async()=>{const s=await spans();return Math.abs(s.b.l-beforeEven.b.l)<.5;},'undo Shift+W');await ready();
+  const beforeTight=await spans();
+  await page.keyboard.press('Control+Alt+KeyW');await until(async()=>{const s=await spans();return ['b','c'].some(id=>Math.abs(s[id].l-beforeTight[id].l)>.5)||Math.abs(s.a.l-beforeTight.a.l)>.5;},'Ctrl+Alt+W tightens');await ready();
+  const tight=await spans();
+  assert.ok(Math.abs(tight.a.l-beforeTight.a.l)<.5,'the first label stays');
+  const g0=gaps(beforeTight),g1=gaps(tight);for(let i=0;i<2;i++)assert.ok(g1[i]<=g0[i]+.5,'gaps never grow');
+  assert.ok(g1.some((g,i)=>g<g0[i]-.5),'a gap shrinks');
+  await page.keyboard.press('ControlOrMeta+z');await until(async()=>{const s=await spans();return ['a','b','c'].every(id=>Math.abs(s[id].l-beforeTight[id].l)<.5);},'undo Ctrl+Alt+W');await ready();
   // [ ] 크기 ±1pt, Shift+[ ] 자간 ±0.01em — 고른 라벨 모두, 한 번에 한 단계.
   await page.keyboard.press(']');await value('size','16');await ready();
   // 12-07: ⌘↑ ±0.5pt·⇧⌘↑ ±2pt, 1초 안에 이어 누르면 실행 취소 한 단계.
