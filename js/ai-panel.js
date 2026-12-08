@@ -7,7 +7,7 @@ import { snapshotImageItem, taskItemCopy } from './ai-candidate-snapshot.js?v=1.
 import { EXAM_BRIEF_PROFILE, isExamBrief, prepareExamBriefRunInput, buildExamBriefPrompt } from './ai-exam-brief.js?v=1.7.0-four-session-integration';
 import { registerBugReportContext } from './bug-report.js?v=1.7.0-four-session-integration';
 import { localEditableLabelPlan } from './ai-local-label-plan.js?v=1.7.0-four-session-integration';
-import { manualLabelPlan } from './ai-label-edit-model.js?v=1.7.0-four-session-integration';
+import { manualLabelPlan, labelEditFrame, planPaperGrown } from './ai-label-edit-model.js?v=1.7.0-four-session-integration';
 import { createResultWorkspace } from './ai-create-result-workspace.js?v=1.7.0-four-session-integration';
 import { createEditTools } from './ai-edit-tools.js?v=1.7.0-four-session-integration';
 import { FS_DIR_SUPPORTED, loadSavedDir, currentDirName, writeToDir } from './export-dir.js?v=1.7.0-four-session-integration';
@@ -54,7 +54,7 @@ import { GENERATION_STOPPED, generationFailedText, failureReason } from './ai-ge
 import { aiErrorText, aiErrorCode, codexMissing, reportAiError } from './ai-error-copy.js?v=1.7.0-four-session-integration';
 import { restrictSharedWorkspace } from './ai-sharing-access.js?v=1.7.0-four-session-integration';
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
-import { AI_ENGINE_FLAG_KEYS, figureLocalReplaceFlag, figureBlankSceneOnlyFlag, convertExamSolCircledFlag, convertTextbookEdgeGuideFlag, convertPhotoNoteFlag } from './ai-engine-flags.js?v=1.7.0-four-session-integration';
+import { AI_ENGINE_FLAG_KEYS, figureLocalReplaceFlag, figureBlankSceneOnlyFlag, convertExamSolCircledFlag, convertTextbookEdgeGuideFlag, convertPhotoNoteFlag, convertStyleMode, convertAutoCheckFlag } from './ai-engine-flags.js?v=1.7.0-four-session-integration';
 import { clearTaskWorkspaces, taskHasReviewNotice, createTaskPersistence, createTaskWorkspaces, recoverTaskWorkspaceSnapshot } from './ai-task-workspaces.js?v=1.7.0-four-session-integration';
 import {
   advanceGenerationTiming,
@@ -2309,6 +2309,21 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, spr
   const effectiveLabelPlan = item => localEraseController?.getDraft(item)?.labelPlan
     || (localEraseController?.getDraft(item) ? localEditableLabelPlan(item) : item?.labelPlan);
   const hasPreviewLabels = item => effectiveLabelPlan(item)?.frozen && effectiveLabelPlan(item).labels?.some(label => label.scope !== 'graph');
+  // 12-08: 새 결과(paperGrowAuto)는 라벨이 그림 밖으로 나가면 처음부터 늘어난 판으로 보인다(라벨을 눌러야 늘어나던 것).
+  const autoPaperCache = new WeakMap();
+  const autoPaperGrown = async (plan, source) => {
+    if (plan?.paperGrowAuto !== true || !plan.labels?.length || !source) return false;
+    const artboard = state.get().artboard, key = `${source.length}:${source.slice(-64)}:${artboard?.w}:${artboard?.h}`;
+    const cached = autoPaperCache.get(plan);
+    if (cached?.key === key) return cached.value;
+    let value = false;
+    try {
+      const probe = new Image(); probe.src = source; await probe.decode();
+      value = planPaperGrown(plan, labelEditFrame(probe.naturalWidth, probe.naturalHeight, artboard));
+    } catch { value = false; }
+    autoPaperCache.set(plan, { key, value });
+    return value;
+  };
   function labelPreviewState(item) {
     if (!labelPreviewStates.has(item)) labelPreviewStates.set(item, { included: true, revision: 0 });
     return labelPreviewStates.get(item);
@@ -2363,7 +2378,8 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, spr
       const source = localEraseController?.getDraft(item)?.data || resolvedSource || await resolveOutputVariant(item);
       if (!current()) return;
       // 1.7.3: 라벨을 그림 밖으로 옮겨 판이 늘어난 결과는 합성 그림(그림 크기로 잘림) 대신 라벨 편집기의 겹친 그림으로 보인다.
-      const paperGrown = display.included && hasPreviewLabels(item) && plan?.paperGrow === true;
+      const paperGrown = display.included && hasPreviewLabels(item) && (plan?.paperGrow === true || await autoPaperGrown(plan, source));
+      if (!current()) return;
       if (inlineLabelEditor?.activeFor(item) || !display.included || !hasPreviewLabels(item) || paperGrown) {
         if (inlineLabelEditor?.activeFor(item) || paperGrown) {
           // Keep the composed preview until its live replacement has both fonts
@@ -4788,7 +4804,7 @@ ${chatText}` : ''}`;
     const ids = Array.isArray(distributed) ? distributed.filter(Boolean) : [];
     if (ids.length > 1 && typeof spreadTasks === 'function') {
       if (activeTaskTabId !== ids[0] && taskTabs.has(ids[0])) { captureActiveTaskTab(); restoreTaskTab(ids[0]); persistTasks(); }
-      spreadTasks(ids.slice(1));
+      spreadTasks(ids); // 첫 장을 남길지(목록 끝 작업대일 때만)는 작업 공간 층이 정한다.
     }
     return distributed;
   };
@@ -4885,7 +4901,7 @@ ${chatText}` : ''}`;
         sourceLabelControllers.add(job.labelController); sourceLabelControllers.add(job.rasterController);
         const onPhase = phase => updateBatchCard(job, `${job.name} · ${phase}`);
         const tab = taskTabs.get(job.taskTabId), sourceHash = await imageLabelDigest(job.source.data);
-        const result = await executeImageLabelRun({ legacyLabelPipeline: globalThis.__5eLegacyLabelPipeline === true, /* 11-10: 내부 시험용 예전 파이프라인 */ examSolCircled: convertExamSolCircledFlag(), textbookEdgeGuide: convertTextbookEdgeGuideFlag(), photoSource: convertPhotoNoteFlag(), /* 11-23 앱 반영 후보: 변환 우승안(플래그로 끔) */ source: job.source, workflow, request: job.request, observer: job.labelController, raster: job.rasterController, readText: async payload => desktop.readImageText({ ...payload, attachments: await Promise.all((payload?.attachments || []).map(toTransportImage)) }) /* 12-06: 큰 사진(PNG 22MB)이 「8MB 이하만」으로 실패 — 한도를 넘는 첨부만 줄여 보낸다 */, activity: callback => (typeof desktop?.onEvent === 'function' ? desktop.onEvent(callback) : null), /* 11-29: 「응답 없음」은 진행 신호 기준 */ 
+        const result = await executeImageLabelRun({ legacyLabelPipeline: globalThis.__5eLegacyLabelPipeline === true, /* 11-10: 내부 시험용 예전 파이프라인 */ examSolCircled: convertExamSolCircledFlag(), textbookEdgeGuide: convertTextbookEdgeGuideFlag(), photoSource: convertPhotoNoteFlag(), convertStyle: convertStyleMode(), /* 11-23 앱 반영 후보: 변환 우승안(플래그로 끔) */ source: job.source, workflow, request: job.request, observer: job.labelController, raster: job.rasterController, readText: async payload => desktop.readImageText({ ...payload, attachments: await Promise.all((payload?.attachments || []).map(toTransportImage)) }) /* 12-06: 큰 사진(PNG 22MB)이 「8MB 이하만」으로 실패 — 한도를 넘는 첨부만 줄여 보낸다 */, activity: callback => (typeof desktop?.onEvent === 'function' ? desktop.onEvent(callback) : null), /* 11-29: 「응답 없음」은 진행 신호 기준 */ 
           selection: { model: job.model, effort: job.effort, serviceTier: job.serviceTier, models: availableModels }, artboard: { ...state.get().artboard }, signal: abort.signal,
           observation: tab?.sourceLabelObservations?.[sourceHash], onObservation: async observation => {
             if (abort.signal.aborted) throw new DOMException('작업이 취소되었습니다.', 'AbortError');
@@ -6906,7 +6922,7 @@ ${chatText}` : ''}`;
       const generationSource = workflow.imageKind === 'general' && !options.verifyOnly
         ? await prepareApprovedFirstAttachment({ ...sources[0] }) : undefined;
       if (!isCurrent()) throw new DOMException('이전 작업 결과입니다.', 'AbortError');
-      const result = await executeImageLabelRun({ legacyLabelPipeline: globalThis.__5eLegacyLabelPipeline === true, /* 11-10: 내부 시험용 예전 파이프라인 */ examSolCircled: convertExamSolCircledFlag(), textbookEdgeGuide: convertTextbookEdgeGuideFlag(), photoSource: convertPhotoNoteFlag(), /* 11-23 앱 반영 후보: 변환 우승안(플래그로 끔) */ source: sources[0], workflow, request: `${request}${commentPrompt(sources)}`, observer, raster: imageLabelRaster, selection, readText: async payload => desktop.readImageText({ ...payload, attachments: await Promise.all((payload?.attachments || []).map(toTransportImage)) }) /* 12-06: 큰 사진(PNG 22MB)이 「8MB 이하만」으로 실패 — 한도를 넘는 첨부만 줄여 보낸다 */, activity: callback => (typeof desktop?.onEvent === 'function' ? desktop.onEvent(callback) : null), /* 11-29: 「응답 없음」은 진행 신호 기준 */  // 11-10: 원본 글자 읽기(라벨 복원)
+      const result = await executeImageLabelRun({ legacyLabelPipeline: globalThis.__5eLegacyLabelPipeline === true, /* 11-10: 내부 시험용 예전 파이프라인 */ examSolCircled: convertExamSolCircledFlag(), textbookEdgeGuide: convertTextbookEdgeGuideFlag(), photoSource: convertPhotoNoteFlag(), convertStyle: convertStyleMode(), /* 11-23 앱 반영 후보: 변환 우승안(플래그로 끔) */ source: sources[0], workflow, request: `${request}${commentPrompt(sources)}`, observer, raster: imageLabelRaster, selection, readText: async payload => desktop.readImageText({ ...payload, attachments: await Promise.all((payload?.attachments || []).map(toTransportImage)) }) /* 12-06: 큰 사진(PNG 22MB)이 「8MB 이하만」으로 실패 — 한도를 넘는 첨부만 줄여 보낸다 */, activity: callback => (typeof desktop?.onEvent === 'function' ? desktop.onEvent(callback) : null), /* 11-29: 「응답 없음」은 진행 신호 기준 */  // 11-10: 원본 글자 읽기(라벨 복원)
         generationSource, generationInstructions: [generationInstructions, separationInstructions, commentPrompt(sources)].filter(Boolean).join('\n\n'),
         artboard: { ...state.get().artboard }, signal: abort.signal, observation: tab?.sourceLabelObservation, graphLabels: tab?.graphKeepOriginal ? 'keep' : 'route',
         onObservation: async observation => {
@@ -6929,7 +6945,7 @@ ${chatText}` : ''}`;
         preciseRestore: runInput.preciseRestore === true, verifyOnly: options.verifyOnly === true, previousCandidate,
         // 11-10: 사용자가 다시 그리기(새 변형·재생성·다시 변환)를 요청한 생성만 Sol로 보낸다. 라벨 켬끔 전환은 해당 아님.
         regenerate: options.regenerate === true || /새\s*변형|다시\s*생성|다르게\s*생성|재생성|다시\s*그리기|다시\s*변환/.test(request),
-        convertCheck: options.convertCheck === true, checkFirst: options.convertCheck === true ? options.checkFirst || null : null, // 12-07: 「과학 관계 보강」을 누를 때만 대조
+        convertCheck: options.convertCheck === true || (convertAutoCheckFlag() && options.regenerate !== true && !options.preciseRestore), checkFirst: options.convertCheck === true ? options.checkFirst || null : null, // 12-07: 「과학 관계 보강」을 누를 때만 대조
         localRestore: createExamLocalRestore({ observer, raster: imageLabelRaster, onPhase }) });
       if (!isCurrent()) throw new DOMException('이전 작업 결과입니다.', 'AbortError');
       currentTurnPerformance = { ...result.metrics, elapsedMs: result.metrics.timings.total, cacheHit: result.metrics.cacheHit };
@@ -10341,7 +10357,7 @@ ${chatText}` : ''}`;
     },
     batchOwner, ownsBatchOwner: owner => taskTabs.has(owner.taskId)&&sameBatchOwner(batchOwner(owner.taskId),owner), captureBatchTask,
     // 여러 작업 실행 전 가벼운 확인: 원본(입력 그림)이 있는지. 글로 만드는 작업(시험지 그림 요청)은 원본이 필요 없다(I6, 10-25).
-    taskHasSource: id => { const tab=taskTabs.get(id); return !!tab && (isExamBrief(tab) || (tab.attachments||[]).some(isInputReference) || (tab.generated||[]).length>0); },preflightBatch,runBatch:runWorkspaceBatch,commitBatch,interruptBatch,
+    taskHasSource: id => { const tab=taskTabs.get(id); return !!tab && (isExamBrief(tab) || (tab.attachments||[]).some(isInputReference) || (tab.generated||[]).length>0); },preflightBatch,modelsReady:()=>modelsLoaded,ensureModels:async()=>{ if (!modelsLoaded) await loadModels(); },runBatch:runWorkspaceBatch,commitBatch,interruptBatch,
     open, close, attachReference, clearTasks, ready: workspaceReady,
     acknowledgeViewedResult: () => acknowledgeVisibleResult(),
     // V5: 그림 생성 탭은 위 공용 단추 글(「이미지 생성」·꺼짐)이 그리기 단추를 덮지 않게 생성 화면 맞추기를 다시 건다.

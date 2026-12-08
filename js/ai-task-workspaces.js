@@ -459,7 +459,7 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
     clearTimeout(batchTimer);
     if (batchJobs.some(job=>['running','queued'].includes(job.state))) batchTimer=setTimeout(()=>{void refreshBatch().catch(batchError);},250);
   }
-  function launchSelected() {
+  function launchSelected(modelsChecked = false) {
     if (selectedTasks.values().length < 2) {
       const owner=ownerFor(active,active.controller.activeTask());
       if(batchJobs.some(job=>['running','queued'].includes(job.state)&&ownerKey(job.sourceSnapshot.owner)===ownerKey(owner))){batchError(new Error('이 작업은 대기열에서 실행 중입니다. 취소 후 새 요청을 시작하세요.'));return true;}
@@ -469,6 +469,16 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
     if (batchLaunching || preparedLaunch) return true;
     batchIssue='';
     const chosen=selectedTasks.values();
+    // 12-08 사용자 「다섯 개를 동시에 돌리니 제대로 안 돈다」: 한 번도 열지 않은 작업 공간은 모델 목록을 아직 안 읽어(숨은 공간은 보일 때 읽음)
+    // 일괄 검사에서 「사용 가능한 모델 목록을 받지 못했습니다」로 막혔다. 고른 작업의 공간이 목록을 먼저 읽게 한 뒤 다시 시작한다(읽기는 한 번만 나감).
+    if (!modelsChecked) {
+      const unready=[...new Set(chosen.map(owner=>resolveOwner(owner)).filter(entry=>entry?.controller.modelsReady && !entry.controller.modelsReady()))];
+      if (unready.length) {
+        batchLaunching=true;
+        void Promise.allSettled(unready.map(entry=>entry.controller.ensureModels())).finally(()=>{batchLaunching=false;launchSelected(true);});
+        return true;
+      }
+    }
     const captures=chosen.map(owner=>{
       const entry=resolveOwner(owner);
       try{return entry.controller.captureBatchTask(owner.taskId);}catch(error){return {...owner,snapshot:{captureError:error.message}};}
@@ -960,12 +970,27 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
       switchWorkflow: navigateWorkflow,
       // 12-08: 한 작업대에 여러 작업이 생기면(장마다 넣기) 첫 작업만 두고 나머지를 순서대로 새 작업대로 나눈다 —
       // 누를 때마다 옮기며 버벅이던 것. 보이는 작업대는 그대로 두고 뒤에서(reveal 없이) 옮긴다.
+      // 12-08 사용자 「새로 넣은 그림이 순서대로가 아니라 섞여 들어간다」: 첫 장은 지금 작업대(목록 가운데일 수 있음)에 남고
+      // 나머지는 목록 끝 새 작업대로 가서 순서가 갈렸다. 목록은 작업대 순서대로 그리므로, 뒤에 작업이 있는 작업대면
+      // ① 이 작업대에 다른 작업이 있으면 그 작업으로 돌려 두고 첫 장까지 모두 끝으로 옮기고, ② 새로 넣은 것뿐이면 작업대째 끝으로 보낸다.
       spreadTasks: ids => {
         spreading = spreading.catch(() => {}).then(async () => {
-          for (const id of ids) {
-            if (entry.disposed || !entries.includes(entry) || !entry.controller.ownsTask(id) || entry.controller.activeTask() === id) continue;
-            try { await selectWorkspaceTask(entry, id, false); } catch (error) { batchError(error); break; }
+          if (entry.disposed || !entries.includes(entry)) return;
+          const kind = workflowKind();
+          const hasKindTask = item => (item.tabs || []).some(tab => taskKind(item, tab.dataset.tabId) === kind);
+          const index = entries.indexOf(entry);
+          let move = ids, revealFirst = false;
+          if (entries.slice(index + 1).some(hasKindTask)) {
+            const others = (entry.tabs || []).map(tab => tab.dataset.tabId).filter(id => !ids.includes(id) && taskKind(entry, id) === kind);
+            if (others.length) { revealFirst = active === entry; entry.controller.selectTask?.(others[others.length - 1]); }
+            else { entries.splice(index, 1); entries.push(entry); saveRegistry(); }
           }
+          let firstTarget = null;
+          for (const id of move) {
+            if (entry.disposed || !entries.includes(entry) || !entry.controller.ownsTask(id) || entry.controller.activeTask() === id) continue;
+            try { const target = await selectWorkspaceTask(entry, id, false); if (id === ids[0]) firstTarget = target; } catch (error) { batchError(error); break; }
+          }
+          if (revealFirst && firstTarget && !firstTarget.disposed) { activate(firstTarget); rememberWorkflowTarget(firstTarget); }
           renderNavigation(); saveSelection();
         });
         return spreading;
