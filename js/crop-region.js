@@ -13,6 +13,9 @@
 // actions: [{id, label, key, icon, primary}] — 막대 단추. key 표시는 '↩'·'⌘C' 같은 글.
 // onAction(id, region) — region = {shape:'rect'|'free', rect:{x,y,w,h}, points?:[{x,y}]}(대상 단위). true를 돌려주면 영역을 지운다.
 // onExit() — 영역이 없을 때 Esc. magnifier(on) — 확대경 켜기·끄기(없으면 단추를 숨김).
+// allowOutside(12-07, AI 결과 그림 자르기만): 영역을 대상(host) 밖, surface 요소 안까지 그리고 옮길 수 있다.
+//   누르기도 surface 어디서나 받는다(그림 밖에서 시작). 크기 글은 대상과 겹친 크기, 단추(onAction)에는 겹친 부분만 넘기고,
+//   겹친 데가 없으면 막대 단추를 막는다. 끄면(기본) 예전처럼 대상 안으로만.
 
 import { IS_MAC } from './platform.js?v=1.7.0-four-session-integration';// 단축키 기준(맥/윈도우 설정)은 platform.js 하나를 따른다(밤샘 F011)
 
@@ -38,12 +41,12 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 function ensureCss(doc) {
   if (doc.querySelector('link[data-crop-region-css]')) return;
   const l = doc.createElement('link'); l.rel = 'stylesheet'; l.dataset.cropRegionCss = '';
-  try { l.href = new URL('../css/crop-region.css?v=1.7.3-1203', import.meta.url).href; } catch { l.href = '/css/crop-region.css?v=1.7.3-1203'; }
+  try { l.href = new URL('../css/crop-region.css?v=1.7.3-1207', import.meta.url).href; } catch { l.href = '/css/crop-region.css?v=1.7.3-1207'; }
   doc.head.append(l);
 }
 
 export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.round(w)} × ${Math.round(h)}`, actions = [], onAction = () => false,
-  onExit = () => {}, onChange = () => {}, onShape = () => {}, magnifier = null, shapes = ['rect', 'free'], shapesInBar = true, sizeEditor = null, barLabel = '자르기 영역', signal } = {}) {
+  onExit = () => {}, onChange = () => {}, onShape = () => {}, magnifier = null, shapes = ['rect', 'free'], shapesInBar = true, sizeEditor = null, barLabel = '자르기 영역', allowOutside = false, surface = null, signal } = {}) {
   const doc = host.ownerDocument, win = doc.defaultView;
   ensureCss(doc);
   let shape = shapes.includes(storage.get(SHAPE_KEY)) ? storage.get(SHAPE_KEY) : shapes[0];
@@ -71,10 +74,25 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
   root.append(svg, handles, label, bar);
   if (win.getComputedStyle(host).position === 'static') host.style.position = 'relative';
   host.append(root);
+  // 누르기를 받는 곳: allowOutside면 surface(그림 칸 전체), 아니면 host.
+  const area = allowOutside && surface ? surface : host;
+  if (area !== host) root.classList.add('is-outside-ok');
 
   const unitPerPx = () => { const r = host.getBoundingClientRect(); return { x: size().w / (r.width || 1), y: size().h / (r.height || 1) }; };
-  const toLocal = event => { const r = host.getBoundingClientRect(), s = size(); return { x: clamp((event.clientX - r.left) / (r.width || 1) * s.w, 0, s.w), y: clamp((event.clientY - r.top) / (r.height || 1) * s.h, 0, s.h) }; };
+  // 영역이 갈 수 있는 범위(대상 단위). 기본은 대상 안(0~w, 0~h), allowOutside면 surface가 덮는 만큼.
+  function limits() {
+    const s = size();
+    if (area === host) return { x0: 0, y0: 0, x1: s.w, y1: s.h };
+    const r = host.getBoundingClientRect(), q = area.getBoundingClientRect(), kx = s.w / (r.width || 1), ky = s.h / (r.height || 1);
+    return { x0: Math.min(0, (q.left - r.left) * kx), y0: Math.min(0, (q.top - r.top) * ky), x1: Math.max(s.w, (q.right - r.left) * kx), y1: Math.max(s.h, (q.bottom - r.top) * ky) };
+  }
+  const toLocal = event => { const r = host.getBoundingClientRect(), s = size(), L = limits(); return { x: clamp((event.clientX - r.left) / (r.width || 1) * s.w, L.x0, L.x1), y: clamp((event.clientY - r.top) / (r.height || 1) * s.h, L.y0, L.y1) }; };
   const regionBox = () => region ? (region.shape === 'free' ? boxOf(region.points) : region.rect) : null;
+  // 영역 상자와 대상이 겹친 부분(대상 단위). 겹치지 않으면 w·h가 0.
+  const overlapOf = box => {
+    const s = size(), x = Math.max(0, box.x), y = Math.max(0, box.y), w = Math.min(s.w, box.x + box.w) - x, h = Math.min(s.h, box.y + box.h) - y;
+    return w > 0 && h > 0 ? { x, y, w, h } : { x, y, w: 0, h: 0 };
+  };
   const pct = (v, total) => `${(v / total) * 100}%`;
   function syncShapes() { bar.querySelectorAll('[data-crop-shape]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cropShape === shape))); }
   function syncMag() { const b = bar.querySelector('[data-crop-mag]'); if (b) b.setAttribute('aria-pressed', String(cropMagnifierOn())); }
@@ -84,7 +102,11 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
     root.classList.toggle('has-region', !!box && box.w > 0 && box.h > 0);
     if (!box || !(box.w > 0 && box.h > 0)) { if (editing) endEdit(); dim.setAttribute('d', ''); outline.setAttribute('d', ''); handles.hidden = true; label.hidden = true; bar.classList.add('is-empty'); positionBar(null); return; }
     const shapePath = region.shape === 'free' ? `M${region.points.map(p => `${p.x} ${p.y}`).join('L')}Z` : `M${box.x} ${box.y}h${box.w}v${box.h}h${-box.w}Z`;
-    dim.setAttribute('d', `M0 0H${s.w}V${s.h}H0Z${shapePath}`);
+    // 그림 밖으로 나간 상자: 어둡게 하는 것은 그림 위만, 구멍은 겹친 부분만(밖으로 나간 부분이 거꾸로 칠해지지 않게).
+    const lap = overlapOf(box), holeOk = lap.w > 0 && lap.h > 0;
+    const hole = region.shape === 'rect' && area !== host ? (holeOk ? `M${lap.x} ${lap.y}h${lap.w}v${lap.h}h${-lap.w}Z` : '') : shapePath;
+    dim.setAttribute('d', `M0 0H${s.w}V${s.h}H0Z${hole}`);
+    if (area !== host) bar.querySelectorAll('[data-crop-action]').forEach(b => { if (b.disabled === holeOk) b.disabled = !holeOk; });
     outline.setAttribute('d', shapePath);
     const drawing = gesture?.kind === 'draw';
     handles.hidden = region.shape !== 'rect' || drawing;
@@ -92,7 +114,7 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
       const d = h.dataset.cropHandle, x = d.includes('w') ? box.x : d.includes('e') ? box.x + box.w : box.x + box.w / 2, y = d.includes('n') ? box.y : d.includes('s') ? box.y + box.h : box.y + box.h / 2;
       h.style.left = pct(x, s.w); h.style.top = pct(y, s.h);
     }
-    label.hidden = false; labelText.textContent = formatSize(box.w, box.h); syncEditInputs(box);
+    label.hidden = false; labelText.textContent = area !== host ? formatSize(lap.w, lap.h) : formatSize(box.w, box.h); syncEditInputs(box);
     label.style.left = pct(box.x, s.w); label.style.top = pct(box.y, s.h);
     bar.classList.toggle('is-empty', false);
     positionBar(drawing ? null : box);
@@ -140,8 +162,8 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
     if (!region || region.shape !== 'rect') return;
     const val = parseFloat((which === 'w' ? editW : editH).value.trim());
     if (!isFinite(val) || val <= 0) return;
-    const r = region.rect, cur = sizeEditor.toInput(r), next = sizeEditor.fromInput(which === 'w' ? val : cur.w, which === 'h' ? val : cur.h, r), s0 = size();
-    set({ shape: 'rect', rect: { x: r.x, y: r.y, w: clamp(next.w, 1, Math.max(1, s0.w - r.x)), h: clamp(next.h, 1, Math.max(1, s0.h - r.y)) } });
+    const r = region.rect, cur = sizeEditor.toInput(r), next = sizeEditor.fromInput(which === 'w' ? val : cur.w, which === 'h' ? val : cur.h, r), L = limits();
+    set({ shape: 'rect', rect: { x: r.x, y: r.y, w: clamp(next.w, 1, Math.max(1, L.x1 - r.x)), h: clamp(next.h, 1, Math.max(1, L.y1 - r.y)) } });
   }
   function startEdit() {
     if (!sizeEditor || editing || !region || region.shape !== 'rect') return;
@@ -178,28 +200,30 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
     let x, y;
     if (center) { x = a.x - Math.abs(w); y = a.y - Math.abs(h); w = Math.abs(w) * 2; h = Math.abs(h) * 2; }
     else { x = Math.min(a.x, a.x + w); y = Math.min(a.y, a.y + h); w = Math.abs(w); h = Math.abs(h); }
-    const s0 = size(); const x0 = clamp(x, 0, s0.w), y0 = clamp(y, 0, s0.h);
-    return { x: x0, y: y0, w: Math.max(0, Math.min(w - (x0 - x), s0.w - x0)), h: Math.max(0, Math.min(h - (y0 - y), s0.h - y0)) };
+    const L = limits(); const x0 = clamp(x, L.x0, L.x1), y0 = clamp(y, L.y0, L.y1);
+    return { x: x0, y: y0, w: Math.max(0, Math.min(w - (x0 - x), L.x1 - x0)), h: Math.max(0, Math.min(h - (y0 - y), L.y1 - y0)) };
   }
-  host.addEventListener('pointerdown', event => {
+  area.addEventListener('pointerdown', event => {
     if (!enabled || event.button !== 0 || event.target.closest('.crop-region-bar') || event.target.closest('.crop-region-size[data-editable]')) return;
+    // 그림 칸 전체에서 받을 때: 칸 안의 단추·입력 칸은 제 일을 하게 둔다.
+    if (area !== host && !host.contains(event.target) && event.target.closest('button,a,input,select,textarea,label,[role="button"],[contenteditable]:not([contenteditable="false"])')) return;
     const p = toLocal(event), box = regionBox(), handle = event.target.closest('[data-crop-handle]')?.dataset.cropHandle;
     event.preventDefault(); event.stopPropagation();
-    try { host.setPointerCapture(event.pointerId); } catch { }
+    try { area.setPointerCapture(event.pointerId); } catch { }
     if (handle && region?.shape === 'rect') gesture = { kind: 'resize', dir: handle, start: p, rect: { ...region.rect }, aspect: region.rect.w / (region.rect.h || 1) };
     else if (box && (region.shape === 'free' ? insidePoly(region.points, p) : (p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h))) gesture = { kind: 'move', start: p, region: structuredClone(region) };
     else { gesture = { kind: 'draw', start: p, points: [p] }; set(shape === 'free' ? { shape: 'free', points: [p, p] } : { shape: 'rect', rect: { x: p.x, y: p.y, w: 0, h: 0 } }); }
   }, { signal });
-  host.addEventListener('pointermove', event => {
+  area.addEventListener('pointermove', event => {
     if (!gesture) return;
-    const p = toLocal(event), s = size();
+    const p = toLocal(event), L = limits();
     if (gesture.kind === 'draw') {
       if (shape === 'free') { gesture.points.push(p); set({ shape: 'free', points: gesture.points.slice() }); }
       else set({ shape: 'rect', rect: normRect(gesture.start, p, { square: event.shiftKey, center: event.altKey }) });
     } else if (gesture.kind === 'move') {
       const dx = p.x - gesture.start.x, dy = p.y - gesture.start.y, r0 = gesture.region;
       const b = r0.shape === 'free' ? boxOf(r0.points) : r0.rect;
-      const mx = clamp(dx, -b.x, s.w - b.x - b.w), my = clamp(dy, -b.y, s.h - b.y - b.h);
+      const mx = clamp(dx, L.x0 - b.x, L.x1 - b.x - b.w), my = clamp(dy, L.y0 - b.y, L.y1 - b.y - b.h);
       set(r0.shape === 'free' ? { shape: 'free', points: r0.points.map(q => ({ x: q.x + mx, y: q.y + my })) } : { shape: 'rect', rect: { ...r0.rect, x: r0.rect.x + mx, y: r0.rect.y + my } });
     } else if (gesture.kind === 'resize') {
       const r = { ...gesture.rect }, d = gesture.dir;
@@ -208,7 +232,7 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
       else { if (d.includes('w')) x1 = p.x; if (d.includes('e')) x2 = p.x; if (d.includes('n')) y1 = p.y; if (d.includes('s')) y2 = p.y; }
       let nx = Math.min(x1, x2), ny = Math.min(y1, y2), nw = Math.abs(x2 - x1), nh = Math.abs(y2 - y1);
       if (event.shiftKey && d.length === 2) { const a = gesture.aspect; if (nw / a > nh) nh = nw / a; else nw = nh * a; if (d.includes('w')) nx = x2 - nw; if (d.includes('n')) ny = y2 - nh; }
-      nx = clamp(nx, 0, s.w); ny = clamp(ny, 0, s.h); nw = Math.min(nw, s.w - nx); nh = Math.min(nh, s.h - ny);
+      nx = clamp(nx, L.x0, L.x1); ny = clamp(ny, L.y0, L.y1); nw = Math.min(nw, L.x1 - nx); nh = Math.min(nh, L.y1 - ny);
       set({ shape: 'rect', rect: { x: nx, y: ny, w: nw, h: nh } });
     }
   }, { signal });
@@ -220,8 +244,8 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
     if (was.kind === 'draw' && (!box || box.w < 4 * u.x || box.h < 4 * u.y)) { set(was.region || null); return; }
     paint();
   };
-  host.addEventListener('pointerup', end, { signal });
-  host.addEventListener('pointercancel', end, { signal });
+  area.addEventListener('pointerup', end, { signal });
+  area.addEventListener('pointercancel', end, { signal });
   bar.addEventListener('pointerdown', event => event.stopPropagation(), { signal });
   bar.addEventListener('click', event => {
     const shapeBtn = event.target.closest('[data-crop-shape]');
@@ -233,7 +257,13 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
   async function run(id) {
     if (!region) return;
     const box = regionBox(); if (!box || box.w <= 0 || box.h <= 0) return;
-    const snapshot = structuredClone(region);
+    let snapshot = structuredClone(region);
+    // 그림 밖으로 나간 상자: 겹친 부분만 넘긴다. 겹친 데가 없으면 아무것도 하지 않는다.
+    if (area !== host) {
+      const lap = overlapOf(box);
+      if (!(lap.w > 0 && lap.h > 0)) return;
+      if (snapshot.shape === 'rect') snapshot = { shape: 'rect', rect: lap };
+    }
     const done = await onAction(id, snapshot);
     if (done) set(null);
   }
@@ -262,24 +292,25 @@ export function createCropRegion({ host, size, formatSize = (w, h) => `${Math.ro
     const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, a = arrows[event.key];
     if (!a) return;
     event.preventDefault(); event.stopPropagation();
-    const u = unitPerPx(), k = event.shiftKey ? 10 : 1, s = size(), dx = a[0] * k * u.x, dy = a[1] * k * u.y;
+    const u = unitPerPx(), k = event.shiftKey ? 10 : 1, L = limits(), dx = a[0] * k * u.x, dy = a[1] * k * u.y;
     if (mod && region.shape === 'rect') {
-      const r = region.rect; set({ shape: 'rect', rect: { ...r, w: clamp(r.w + dx, u.x * 4, s.w - r.x), h: clamp(r.h + dy, u.y * 4, s.h - r.y) } });
+      const r = region.rect; set({ shape: 'rect', rect: { ...r, w: clamp(r.w + dx, u.x * 4, L.x1 - r.x), h: clamp(r.h + dy, u.y * 4, L.y1 - r.y) } });
     } else {
-      const b = regionBox(), mx = clamp(dx, -b.x, s.w - b.x - b.w), my = clamp(dy, -b.y, s.h - b.y - b.h);
+      const b = regionBox(), mx = clamp(dx, L.x0 - b.x, L.x1 - b.x - b.w), my = clamp(dy, L.y0 - b.y, L.y1 - b.y - b.h);
       set(region.shape === 'free' ? { shape: 'free', points: region.points.map(q => ({ x: q.x + mx, y: q.y + my })) } : { shape: 'rect', rect: { ...region.rect, x: region.rect.x + mx, y: region.rect.y + my } });
     }
   }, { capture: true, signal });
   // F183: 보이는 칸을 스크롤하면 막대 자리를 다시 잡는다(무대 바닥 기준).
   doc.addEventListener('scroll', () => { const box = regionBox(); if (box && !gesture && !bar.hidden) positionBar(box); }, { capture: true, passive: true, signal });
   const ro = new (win.ResizeObserver || class { observe() { } disconnect() { } })(() => paint());
-  ro.observe(host); signal?.addEventListener('abort', () => { ro.disconnect(); root.remove(); }, { once: true });
+  ro.observe(host); signal?.addEventListener('abort', () => { ro.disconnect(); root.remove(); if (area !== host) area.classList.remove('crop-region-surface'); }, { once: true });
+  if (area !== host) area.classList.add('crop-region-surface');
   syncShapes(); syncMag(); paint();
   return {
     get region() { return region; }, set region(next) { set(next); },
     get shape() { return shape; }, setShape, clear, paint,
-    setEnabled(on) { enabled = !!on; root.hidden = !on; if (!on) gesture = null; },
-    destroy() { ro.disconnect(); root.remove(); },
+    setEnabled(on) { enabled = !!on; root.hidden = !on; if (!on) gesture = null; if (area !== host) area.classList.toggle('crop-region-surface', enabled); },
+    destroy() { ro.disconnect(); root.remove(); if (area !== host) area.classList.remove('crop-region-surface'); },
     element: root,
   };
 }

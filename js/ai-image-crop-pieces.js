@@ -2,6 +2,7 @@
 //   꺾은선(12-02): 누를 때마다 꼭짓점, 두 번 누르기·↩로 끝, ⌫ 마지막 점 빼기, Esc 취소, 첫 점을 다시 누르면 닫힌 모양(안쪽 떼어 내기).
 //   자르기(E)
 //     · 상자: 공통 영역 부품(js/crop-region.js). 끌면 영역만 생기고 손잡이로 고친 뒤 영역 아래 막대에서 끝낸다.
+//         그림 밖(그림 칸 안)에서 시작하고 밖까지 끌 수 있다 — 막대 단추는 그림과 겹친 부분에만 쓴다(12-07).
 //         [잘라내기 ↩] = 영역 부분이 같은 자리의 따로 옮기는 조각이 되고 원래 그림에는 그 자리가 빈다. 그 뒤 선택 도구로 돌아가 새 조각을 고른다.
 //         [지우기 ⌫]   = 영역 부분만 지운다.   [복사 ⌘C] = 영역 부분(보이는 그대로 — 그림·조각·라벨)을 5E 클립보드에.
 //     · 직선·자유곡선: 영역·막대 없이 그어서 놓는 순간 그 선을 따라 그림이 조각으로 나뉜다(그림을 가로질러야 한다 — 끝이 가장자리 가까우면 가장자리까지 늘인다).
@@ -109,8 +110,8 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
   }
   function place() {
     if (!view) return;
-    const { stage, img, host, crop } = view;
-    const g = getImageStageGeometry(stage, img);
+    const { frame, img, host, crop } = view;
+    const g = getImageStageGeometry(frame, img);
     if (g) Object.assign(host.style, { left: `${g.left}px`, top: `${g.top}px`, width: `${g.width}px`, height: `${g.height}px` });
     view.svg.setAttribute('viewBox', `0 0 ${img.naturalWidth} ${img.naturalHeight}`);
     const key = `${img.naturalWidth}x${img.naturalHeight}`;
@@ -127,7 +128,11 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
       const abort = new AbortController();
       const host = doc.createElement('div'); host.className = 'ai-crop-host'; host.dataset.aiCropHost = ''; host.dataset.aiCommentDragPreview = '';
       const svg = doc.createElementNS(SVG_NS, 'svg'); svg.classList.add('ai-cut-svg'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('preserveAspectRatio', 'none');
-      host.append(svg); stage.append(host);
+      // 12-07: 덮개는 그림 칸(stage)이 아니라 그 바깥 결과 카드에 둔다 — stage는 그림 크기에 맞고 넘치는 것을 숨겨서,
+      // 그 안에 두면 그림 밖으로 나간 상자가 잘려 보이지 않는다. 자리는 여전히 그림 위(place).
+      const frame = stage.closest('.ai-preview-card') || stage;
+      if (frame !== stage && win.getComputedStyle(frame).position === 'static') frame.style.position = 'relative';
+      host.append(svg); frame.append(host);
       // 확대경: 고른 것을 기억(공통 부품의 막대 단추·오른쪽 칸 「확대경」이 같은 값). 그리는 영역·선도 확대경 안에 같이 보인다.
       const magnifier = createPointerMagnifier({ surface: host, id: 'ai-crop-magnifier',
         available: () => active && cropMagnifierOn() && img.isConnected && !panel.hidden,
@@ -143,6 +148,8 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
         } });
       const crop = createCropRegion({ host, size: () => ({ w: img.naturalWidth || 1, h: img.naturalHeight || 1 }),
         formatSize: (w, h) => `${Math.round(w)} × ${Math.round(h)} px`, shapes: ['rect'], shapesInBar: false,
+        // 12-07: 상자는 결과 카드(그림 둘레 빈 곳 포함) 어디서나 시작하고 그림 밖까지 끌 수 있다. 크기 글·잘라내기·지우기·복사는 그림과 겹친 부분만.
+        allowOutside: true, surface: frame,
         actions: [{ id: 'cutout', label: '잘라내기', key: '↩', icon: 'cut', primary: true }, { id: 'erase', label: '지우기', key: '⌫', icon: 'erase' }, { id: 'copy', label: '복사', key: '⌘C', icon: 'copy' }],
         onAction: (id, region) => id === 'copy' ? copyRegion(region) : id === 'erase' ? applyRegion('erase', region) : applyRegion('cutout', region),
         onExit: leave,
@@ -151,12 +158,12 @@ export function createCropPieces({ panel, getTarget, getPlan = () => null, erase
         signal: abort.signal });
       img.addEventListener('load', () => win.requestAnimationFrame(place), { signal: abort.signal });
       // 1.7.3 F120: 창 크기·패널 접기·보기 바꾸기로 그림이 커지거나 작아지면 덮개도 따라간다.
-      if (win.ResizeObserver) { const fit = new win.ResizeObserver(() => { if (view?.host === host) place(); }); fit.observe(stage); fit.observe(img); abort.signal.addEventListener('abort', () => fit.disconnect(), { once: true }); }
+      if (win.ResizeObserver) { const fit = new win.ResizeObserver(() => { if (view?.host === host) place(); }); fit.observe(stage); fit.observe(img); if (frame !== stage) fit.observe(frame); abort.signal.addEventListener('abort', () => fit.disconnect(), { once: true }); }
       host.addEventListener('pointerdown', onDown, { signal: abort.signal });
       host.addEventListener('pointermove', onMove, { signal: abort.signal });
       host.addEventListener('pointerup', event => onUp(event, true), { signal: abort.signal });
       host.addEventListener('pointercancel', event => onUp(event, false), { signal: abort.signal });
-      view = { stage, img, host, svg, crop, magnifier, abort, sizeKey: `${img.naturalWidth}x${img.naturalHeight}` };
+      view = { stage, frame, img, host, svg, crop, magnifier, abort, sizeKey: `${img.naturalWidth}x${img.naturalHeight}` };
     }
     place();
   }

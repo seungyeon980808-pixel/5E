@@ -49,3 +49,8 @@
 .capture-overlay { position: fixed; inset: 0; z-index: 100011; cursor: crosshair; user-select: none; background: transparent; font-family: var(--shell-control-font-family, system-ui, sans-serif); }
 .capture-overlay .crop-region { z-index: 1; }
 .capture-overlay .capture-hint { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 2; max-width: calc(100% - 32px); padding: 6px 14px; border-radius: 6px; background: rgb(20 20 22 / .92); color: #fff; font: 500 13px/1.3 var(--shell-control-font-family, system-ui, sans-serif); pointer-events: none; box-shadow: 0 1px 6px rgb(0 0 0 / .4); text-align: center; }
+/* 12-07 AI 결과 그림 자르기: 상자를 그림 밖(그림 칸 전체)에서 시작·밖까지 끌 수 있다(allowOutside). 그림 칸 전체가 십자 커서,
+   상자가 그림과 겹치지 않으면 막대 단추를 막는다. */
+.crop-region-surface { cursor: crosshair; }
+.crop-region-btn:disabled { opacity: .4; cursor: default; }
+.crop-region-btn:disabled:hover { background: transparent; }
