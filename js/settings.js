@@ -43,7 +43,7 @@ let _state = null;
 
 /* ----- defaults schema + localStorage load/save ----- */
 import { DEFAULTS_KEY, loadDefaults, finiteDefault } from './tool-defaults.js?v=1.7.0-four-session-integration';
-import { MULTI_PLACE_KEY, MULTI_PLACE_CHOICES, getMultiPlace, setMultiPlace } from "./ai-multi-place.js?v=1.7.3";
+import { MULTI_PLACE_KEY, MULTI_PLACE_CHOICES, getMultiPlace, setMultiPlace } from "./ai-multi-place.js?v=1.7.0-four-session-integration";
 export { loadDefaults, getToolTextDefaults, applyToolDefaultsToNewObject } from './tool-defaults.js?v=1.7.0-four-session-integration';
 
 function ensureSettingsStyles() {

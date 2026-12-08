@@ -3,7 +3,7 @@
 // 방향키 1점·⇧ 10점, ⌘↑↓ 크기 ±5%(⇧⌘ ±20%), ⌘클릭 여러 장, Tab 다음 그림.
 // 바뀐 배치는 「5e:ai-composition-layout-change」로 알린다 — 받는 곳(ai-panel.js)이 배치를 「직접」으로 바꾸고 다시 합친다.
 // 배치 단위는 원본 픽셀(합친 미리보기의 sourceRects ÷ scale)이라 AI에 보내는 그림 화질이 줄지 않는다.
-import { getMultiPlace } from './ai-multi-place.js?v=1.7.3';
+import { getMultiPlace } from './ai-multi-place.js?v=1.7.0-four-session-integration';
 
 const KEY_HINT = '끌어 옮기기 · 모서리로 크기 · 방향키 1점(⇧ 10점) · ⌘↑↓ 크기 · ⌘클릭 여러 장 · Tab 다음 그림';
 const MIN_EDGE = 12;

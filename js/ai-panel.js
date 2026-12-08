@@ -158,7 +158,7 @@ import {
 import { inspectPngDataUrl, enforcePngAcceptance } from "./ai-png-inspection.js?v=1.7.0-four-session-integration";
 import { attachConfirmKeys, confirmIconHtml, ensureConfirmCss } from './confirm-dialog.js?v=1.7.0-four-session-integration';
 import { installHwpDirectEdit } from "./ai-hwp-direct-edit.js?v=1.7.0-four-session-integration";
-import { askMultiPlace } from "./ai-multi-place.js?v=1.7.3";
+import { askMultiPlace } from "./ai-multi-place.js?v=1.7.0-four-session-integration";
 import { installCodex, codexInstallState, onCodexInstall, canAutoInstallCodex, INSTALL_STEPS, elapsedText } from "./codex-auto-install.js?v=1.7.0-four-session-integration";
 import {
   enforceKiceImageRunInput,
