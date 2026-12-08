@@ -48,7 +48,7 @@ test('parseLabelRead strips json fences and trailing prose', async () => {
 test('parseLabelRead drops invalid items, clamps numbers and tolerates bad leaders', async () => {
   const { parseLabelRead } = await modulePromise;
   const raw = [
-    { text: '광원', kind: 'ko', x: 0.9, y: 0.1, w: 0.3, h: 0.05, leader: null },        // w clamped to 0.1
+    { text: 'A', kind: 'en', x: 0.9, y: 0.1, w: 0.3, h: 0.05, leader: null },          // w clamped to 0.1
     { text: '', kind: 'ko', x: 0.1, y: 0.1, w: 0.1, h: 0.1, leader: null },           // empty text
     { text: 'C', kind: 'other', x: 0.1, y: 0.1, w: 0.1, h: 0.1, leader: null },        // bad kind
     { text: 'D', kind: 'en', x: 0.1, y: 0.1, w: 0.1, leader: null },                  // missing h
@@ -57,7 +57,7 @@ test('parseLabelRead drops invalid items, clamps numbers and tolerates bad leade
     { text: 'G', kind: 'qty', x: -0.5, y: 0.2, w: 0.1, h: 0.1, leader: null },        // x clamped to 0
   ];
   const items = parseLabelRead(JSON.stringify(raw));
-  assert.deepEqual(items.map(i => i.text), ['광원', 'F', 'G']);
+  assert.deepEqual(items.map(i => i.text), ['A', 'F', 'G']);
   assert.equal(items[0].x, 0.9);
   assert.ok(Math.abs(items[0].w - 0.1) < 1e-9);
   assert.equal(items[1].leader, null);
@@ -192,4 +192,21 @@ test('11-14: 글자 첨자 라벨(I_{직})은 수식 라벨 — 기울임 I + �
   assert.equal(labels[1].contentMode, 'plain');
   assert.equal(labels[1].typography.role, 'quantity');
   assert.equal(labels[2].typography.scriptStyles[0].role, 'number');
+});
+
+test('12-08: body-text fragments at the crop edge are not labels (leaderless only)', async () => {
+  const { parseLabelRead } = await modulePromise;
+  const box = (x, y, w = 0.1, h = 0.04) => ({ x, y, w, h });
+  const items = parseLabelRead(JSON.stringify([
+    { text: '선택한다.', kind: 'ko', ...box(0.4, 0.5), leader: null },        // 문장 끝
+    { text: '고,', kind: 'ko', ...box(0.4, 0.6), leader: null },              // 끝 쉼표
+    { text: '…가열한다', kind: 'ko', ...box(0.4, 0.7), leader: null },        // ~한다
+    { text: '커의', kind: 'ko', ...box(0.0, 0.3), leader: null },             // 왼쪽 가장자리 조각
+    { text: '가열 장치', kind: 'ko', ...box(0.4, 0.2), leader: null },        // 남김
+    { text: '바다', kind: 'ko', ...box(0.4, 0.3), leader: null },             // 「다」로 끝나도 남김
+    { text: '(가)', kind: 'ko', ...box(0.0, 0.0), leader: null },             // 가장자리 표지는 남김
+    { text: '물', kind: 'ko', ...box(0.95, 0.4, 0.05), leader: null },        // 한 글자는 남김
+    { text: '온도 센서', kind: 'ko', ...box(0.9, 0.4), leader: { x1: 0.9, y1: 0.42, x2: 0.7, y2: 0.5 } }, // 지시선 있으면 남김
+  ]));
+  assert.deepEqual(items.map(i => i.text), ['가열 장치', '바다', '(가)', '물', '온도 센서']);
 });
