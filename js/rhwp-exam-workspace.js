@@ -1734,6 +1734,8 @@ export function initRhwpExamWorkspace(state, services) {
     bridge.editor.element.contentDocument.addEventListener('drop',event=>{
       const file=event.dataTransfer?.files?.[0];if(!file || !/\.(5e|5exam|json|hwp|hwpx)$/i.test(file.name)) return;
       event.preventDefault();event.stopImmediatePropagation();
+      // 12-08: RHWP 안의 놓기 처리를 가로챘으므로 파란 점선(drag-over)을 직접 지운다.
+      bridge.editor.element.contentDocument.getElementById('scroll-container')?.classList.remove('drag-over');
       void run(()=>importFile(file));
     },true);
     bridge.editor.element.contentDocument.addEventListener('compositionstart', () => {
@@ -1917,6 +1919,7 @@ export function initRhwpExamWorkspace(state, services) {
   panel.addEventListener('dragover',event=>event.preventDefault());
   panel.addEventListener('drop',event=>{
     const file=event.dataTransfer?.files?.[0];if(!file) return;event.preventDefault();
+    bridge?.editor?.element?.contentDocument?.getElementById('scroll-container')?.classList.remove('drag-over');
     if(/\.(5e|5exam|json|hwp|hwpx)$/i.test(file.name)) void run(()=>importFile(file));
   });
   // 왼쪽 칸 접기(5E_image·5E_exam과 같은 자리·모양, 10-20): 상태는 기억한다.

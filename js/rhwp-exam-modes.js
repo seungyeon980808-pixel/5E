@@ -207,20 +207,8 @@ export function installExamModes(panel, services) {
   topMarksButton.title = '조판 보조 표시 켜기·끄기 (⌥⌘8) — 고정 띄어쓰기(빨간 V)·내어쓰기 기준선(초록 선)·투명 표 테두리';
   topMarksButton.innerHTML = '조판 부호';
   topMarksButton.style.cssText = 'height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--exam-line,#d0d7de);background:transparent;color:inherit;font:500 12px/1 var(--font-sans,sans-serif);cursor:pointer;margin-left:6px;';
-  const overlapFixBtn = document.createElement('button');
-  overlapFixBtn.type = 'button';
-  overlapFixBtn.className = 'exam-overlap-fix';
-  overlapFixBtn.textContent = '겹침 정리';
-  overlapFixBtn.title = '머리 틀(코드 번호·시행일시 등)과 본문 글자가 겹친 곳을 찾아 자동으로 아래로 내립니다 (⌘Z로 되돌림)';
-  overlapFixBtn.style.cssText = 'height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--exam-line,#d0d7de);background:transparent;color:inherit;font:500 12px/1 var(--font-sans,sans-serif);cursor:pointer;margin-left:4px;';
-  overlapFixBtn.addEventListener('click', () => {
-    void run(() => {
-      const n = fixFrameOverlaps(bridgeOrThrow());
-      message(n ? `프레임과 겹친 본문 ${n}곳을 아래로 내렸습니다 · ⌘Z로 되돌릴 수 있습니다.` : '프레임과 겹친 본문 글자가 없습니다.');
-      refocus();
-    });
-  });
-  modes.after(topMarksButton, overlapFixBtn);
+  // 12-08: 위쪽 「겹침 정리」 단추는 뺐다 — 조판 점검 결과의 「겹친 본문 바로 내리기」와 같은 일(덜어내기).
+  modes.after(topMarksButton);
   const marksButtons = () => [...panel.querySelectorAll('[data-exam-marks]')];
   const applyTransparentBorders = on => {
     const b = getBridge();
