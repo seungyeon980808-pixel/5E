@@ -248,6 +248,9 @@ let _rotDidMove      = false;
 let _propertyClipboard = null;
 let _lastMouseWorld = null; // latest pointer world coord (set on first mousemove); null until then
 const _arrowKeysHeld = new Set();
+// ⌘↑/⌘↓ 크기 조절을 이어 누를 때 되돌리기 한 칸으로 묶는 기록.
+const KEY_SCALE_COALESCE_MS = 1000;
+let _keyScaleUndo = null;
 
 export function getLastMouseWorld() {
   return _lastMouseWorld ? { ...(_lastMouseWorld) } : null;
@@ -1056,6 +1059,12 @@ function applyGroupResize(objs, origObjs, box0, handle, dx, dy) {
   }
 
   const sx = box0.w ? w / box0.w : 1, sy = box0.h ? h / box0.h : 1;
+  remapMembers(objs, origObjs, box0, x, y, sx, sy);
+}
+
+/* box0의 왼쪽 위를 (x, y)로, 배율 (sx, sy)로 각 객체를 옮겨 그린다 — 묶음 손잡이 크기 조절과
+ * ⌘↑/⌘↓ 크기 조절이 같은 타입별 분기를 쓴다(text·formula는 글자 크기도 같은 배율). */
+function remapMembers(objs, origObjs, box0, x, y, sx, sy) {
   const mapPt = (px, py) => ({ x: x + (px - box0.x) * sx, y: y + (py - box0.y) * sy });
 
   for (const obj of objs) {
@@ -1073,7 +1082,7 @@ function applyGroupResize(objs, origObjs, box0, handle, dx, dy) {
     } else if (orig.type === "text") {
       const p = mapPt(orig.x, orig.y);
       obj.x = p.x; obj.y = p.y;
-      obj.fontSize = orig.fontSize * sx; // sx == sy under forced ratio
+      obj.fontSize = (Number(orig.fontSize) || DEFAULT_TEXT_SIZE_MM) * sx; // sx == sy under forced ratio
     } else if (orig.type === "formula") {
       // formula는 text와 달리 w/h를 직접 가지므로 SIZE_TYPES처럼 박스도 함께 스케일하고,
       // 렌더 크기가 실제로 커지도록 fontSize도 같이 조절한다(강제 비율이라 sx==sy).
@@ -1104,6 +1113,46 @@ function applyGroupResize(objs, origObjs, box0, handle, dx, dy) {
       translateObject(obj, before.x - after.x, before.y - after.y);
     }
   }
+}
+
+/* ----- ⌘↑/⌘↓ 크기 조절(12-07 시안 5) -----
+ * 고른 것을 「단위」로 나눈다: 묶음(⌘G)은 한 단위, 나머지는 하나씩(좌표평면은 얹힌 그래프와 함께).
+ * 각 단위를 제 가운데를 중심으로 같은 비율(가로·세로 함께) factor배 한다. 글자(text)는 늘이지 않고
+ * 글자 크기만 같은 배율로 바뀐다(remapMembers). 잠긴 것이 낀 단위, 너무 작아질 단위는 건너뛴다.
+ * 바뀐 것이 있으면 true. */
+const KEY_SCALE_MIN_MM = 1;
+export function scaleSelectionUnits(s2, ids, factor, svg) {
+  if (!(Number.isFinite(factor) && factor > 0) || Math.abs(factor - 1) < 1e-9) return false;
+  const picked = new Set(ids || []);
+  const objects = s2.objects || [];
+  const units = new Map();
+  const used = new Set();
+  for (const id of ids || []) {
+    const o = objects.find((item) => item.id === id);
+    if (!o || used.has(o.id)) continue;
+    const key = o.groupId ? "g:" + o.groupId : "o:" + o.id;
+    if (!units.has(key)) units.set(key, []);
+    const unit = units.get(key);
+    unit.push(o); used.add(o.id);
+    if (o.type === "coordplane") {
+      for (const child of objects) {
+        if (child.planeId === o.id && !used.has(child.id) && !picked.has(child.id)) { unit.push(child); used.add(child.id); }
+      }
+    }
+  }
+  let changed = false;
+  for (const unit of units.values()) {
+    if (unit.some((o) => !isMutable(o))) continue;
+    const box0 = groupBBox(unit, svg) || clipboardBBox(unit);
+    if (!box0) continue;
+    const span = Math.max(box0.w, box0.h);
+    if (factor < 1 && span > 0 && span * factor < KEY_SCALE_MIN_MM) continue;
+    const origObjs = Object.fromEntries(unit.map((o) => [o.id, jsonClone(o)]));
+    const cx = box0.x + box0.w / 2, cy = box0.y + box0.h / 2;
+    remapMembers(unit, origObjs, box0, cx - box0.w * factor / 2, cy - box0.h * factor / 2, factor, factor);
+    changed = true;
+  }
+  return changed;
 }
 
 // Share the same box and affine operations with numeric inspector controls.
@@ -1330,20 +1379,48 @@ export function initTransform(svg, state) {
       return;
     }
 
-    // Shift+ArrowUp/Down ??nudge strokeWidth of selected object(s) by ??.1mm
-    // (min 0). Held-key tracking mirrors the plain arrow-nudge below so a single
-    // press pushes exactly one undo snapshot even under key-repeat.
-    if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey &&
-        (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+    // 방향키 묶음(12-07 시안 5): 방향키 조금 옮기기 · ⇧방향키 크게 옮기기 · ⌘↑/⌘↓ 크기 ±5%
+    // (⇧⌘↑/⇧⌘↓ ±20%) · ⌥↑/⌥↓ 선 굵기 ±0.1mm · ⌘←/⌘→는 비워 둔다(아무것도 안 함).
+    const isArrow = e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "ArrowLeft" || e.key === "ArrowRight";
+    const isVertical = e.key === "ArrowUp" || e.key === "ArrowDown";
+
+    // ⌘↑/⌘↓ — 고른 것마다 제 가운데를 중심으로 같은 비율로 키우기·줄이기. 1초 안에 이어 누르면
+    // 되돌리기 한 번으로 묶는다(바로 앞 되돌리기 칸이 이 크기 조절이 넣은 것일 때만).
+    if (isArrow && modKey(e) && !e.altKey && !(IS_MAC ? e.ctrlKey : e.metaKey)) {
+      if (!selectedIds.length) return;
+      e.preventDefault();
+      if (!isVertical) return; // ⌘←/⌘→ 비움(브라우저 뒤로 가기도 막는다)
+      const step = e.shiftKey ? 0.2 : 0.05;
+      const factor = e.key === "ArrowUp" ? 1 + step : 1 - step;
+      const now = Date.now();
+      const selKey = selectedIds.join("|");
+      const top = s.undoStack[s.undoStack.length - 1];
+      const coalesce = _keyScaleUndo && _keyScaleUndo.snap === top &&
+        _keyScaleUndo.selKey === selKey && now - _keyScaleUndo.at < KEY_SCALE_COALESCE_MS;
+      const snap = coalesce ? null : jsonClone(s.objects);
+      state.update((s2) => {
+        if (!scaleSelectionUnits(s2, s2.selectedIds || [], factor, svg)) return;
+        if (snap) {
+          s2.undoStack.push(snap); s2.redoStack = [];
+          _keyScaleUndo = { snap, selKey, at: now };
+        } else {
+          _keyScaleUndo.at = now;
+        }
+      });
+      return;
+    }
+
+    // ⌥↑/⌥↓ — 고른 것의 선 굵기 ±0.1mm(0 아래로 안 감). 꾹 누르면 되돌리기 한 번.
+    if (isVertical && e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
       if (!selectedIds.length) return;
       const selected = selectedIds.map(id => s.objects.find((o) => o.id === id)).filter(Boolean);
       const targets = selected.filter((o) => isMutable(o) && typeof o.strokeWidth === "number");
       if (!targets.length) return;
       e.preventDefault();
       const delta = e.key === "ArrowUp" ? 0.1 : -0.1;
-      const shiftArrowKey = "Shift+" + e.key;
-      const isFirst = !_arrowKeysHeld.has(shiftArrowKey);
-      if (isFirst) _arrowKeysHeld.add(shiftArrowKey);
+      const altArrowKey = "Alt+" + e.key;
+      const isFirst = !_arrowKeysHeld.has(altArrowKey);
+      if (isFirst) _arrowKeysHeld.add(altArrowKey);
       const snap = isFirst ? jsonClone(s.objects) : null;
       state.update((s2) => {
         if (snap) { s2.undoStack.push(snap); s2.redoStack = []; }
@@ -1356,9 +1433,9 @@ export function initTransform(svg, state) {
       return;
     }
 
-    // Arrow nudge (0.5 world units; Ctrl = 5 units; snapshot pushed on first keydown only)
-    if (e.key === "ArrowUp" || e.key === "ArrowDown" ||
-        e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    // Arrow nudge (0.5 world units; ⇧ = 5 units; snapshot pushed on first keydown only).
+    // ⌘·⌥·⌃가 붙은 방향키는 위에서 처리했거나 비워 둔 키라 여기 오지 않는다.
+    if (isArrow && !e.metaKey && !e.ctrlKey && !e.altKey) {
       if (!selectedIds.length) return;
       e.preventDefault();
       if (s.activeTool === "rotate") {
@@ -1381,7 +1458,7 @@ export function initTransform(svg, state) {
         });
         return;
       }
-      const nudge = modKey(e) ? 5 : 0.5;
+      const nudge = e.shiftKey ? 5 : 0.5;
       const selected = selectedIds.map(id => s.objects.find((o) => o.id === id)).filter(Boolean);
       if (selected.some((o) => !isPositionMovable(o))) return;
       const dx = e.key === "ArrowLeft" ? -nudge : e.key === "ArrowRight" ? nudge : 0;
@@ -1717,7 +1794,7 @@ export function initTransform(svg, state) {
     if (e.key === "ArrowUp" || e.key === "ArrowDown" ||
         e.key === "ArrowLeft" || e.key === "ArrowRight") {
       _arrowKeysHeld.delete(e.key);
-      _arrowKeysHeld.delete("Shift+" + e.key);
+      _arrowKeysHeld.delete("Alt+" + e.key);
     }
   });
 
