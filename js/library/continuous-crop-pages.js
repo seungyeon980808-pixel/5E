@@ -138,5 +138,5 @@ export function createContinuousCropPages({ stage, canvas, loadPage, onPage }) {
     const slot = event.target.closest(".unilib-crop-page");
     if (slot && Number(slot.dataset.page) !== activePage) { event.stopImmediatePropagation(); void request(Number(slot.dataset.page)); }
   }, true);
-  return { mount, reset, size, activate, get mounted() { return Boolean(root); } };
+  return { mount, reset, size, activate, get mounted() { return Boolean(root); }, get width() { return root ? pageWidth : 0; } };
 }

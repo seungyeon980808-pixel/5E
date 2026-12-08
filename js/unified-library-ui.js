@@ -3113,6 +3113,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       overlay.querySelector("[data-unilib-source-meta]").textContent = resultSourceText(result);
       overlay.querySelector("[data-unilib-insert]").disabled = actionBusy;
       overlay.querySelector("[data-unilib-clip]").disabled = actionBusy;
+      // 12-09: PDF 탭 전체 보기에서도 「클립보드에 복사」를 숨긴다(9162eec1 PDF 탭 정리 — 이 길만 빠져 있었다).
+      overlay.querySelector("[data-unilib-clip]").hidden = isPdfTabView();
       syncHereButton(true);
       overlay.querySelector("[data-unilib-adjust]").hidden = false;
       overlay.querySelector("[data-unilib-source-download]").hidden = !pdfUi?.canDownloadPdf?.(result);
@@ -4184,8 +4186,17 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     available: () => cropMagnifierOn() && cropReady && !cropDialog.hidden && !overlay.hidden && !cropSession?.viewOnly,
     sample: (pointer) => rasterMagnifierSample(cropImage, pointer),
   });
-  const sizePendingCrop = (geometry) => {
+  const sizePendingCrop = (geometry, keepContinuousWidth = false) => {
     if (!geometry) return;
+    // 12-09: 이어 보기에서 스크롤로 쪽을 옮길 때는 문서 전체가 한 폭이다 — 쪽마다 위아래 맞춤으로 폭이 바뀌면(가로 쪽 다음 세로 쪽) 쪽 높이가 뛰어 스크롤이 1쪽으로 튀었다.
+    const continuousWidth = keepContinuousWidth && continuousCrop.mounted ? continuousCrop.width : 0;
+    if (continuousWidth) {
+      const size = { width: continuousWidth, height: continuousWidth * geometry.height / geometry.width };
+      cropCanvas.style.width = `${size.width}px`;
+      cropCanvas.style.height = `${size.height}px`;
+      continuousCrop.size(size.width, size.height);
+      return;
+    }
     const style = getComputedStyle(cropStage);
     const available = Math.max(1, cropStage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
     const availableHeight = Math.max(1, cropStage.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom));
@@ -4420,7 +4431,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     setCropQuality(null);
     setCropLoadState("loading");
     if (continuousCrop.mounted) continuousCrop.activate(session.pageNumber, !preserveScroll);
-    sizePendingCrop(targetPageGeometry(result) || { width: 3, height: 4 });
+    sizePendingCrop(targetPageGeometry(result) || { width: 3, height: 4 }, preserveScroll);
     cropStage.focus();
     try {
       const activeProvider = await provider();
@@ -4437,7 +4448,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         ? activeProvider.search({ query: "", kinds: ["crop"], limit: Number.MAX_SAFE_INTEGER })
         : results;
       cropFitBounds = wholePage ? [0, 0, 1, 1] : cropContentBoundsForResult(result, pageResults);
-      sizePendingCrop(cropDocumentFile?.getPageGeometry?.(session.pageNumber) || targetPageGeometry(result));
+      sizePendingCrop(cropDocumentFile?.getPageGeometry?.(session.pageNumber) || targetPageGeometry(result), preserveScroll);
       cropDialog.hidden = false;
       cropStage.focus();
       setStatus("");
@@ -4494,7 +4505,9 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       if (!preserveScroll) fitCropContent();
       else {
         const inset = getComputedStyle(cropStage);
-        cropBaseScale = Math.max(1, cropStage.clientWidth - parseFloat(inset.paddingLeft) - parseFloat(inset.paddingRight)) / cropImage.naturalWidth;
+        // 12-09: 이어 보기의 한 폭(위 sizePendingCrop)을 그대로 쓴다 — 쪽 맞춤(12-08) 뒤 화면 폭으로 다시 넓히면 쪽 높이가 뛰었다.
+        const continuousWidth = continuousCrop.mounted ? continuousCrop.width / cropZoom : 0;
+        cropBaseScale = (continuousWidth || Math.max(1, cropStage.clientWidth - parseFloat(inset.paddingLeft) - parseFloat(inset.paddingRight))) / cropImage.naturalWidth;
         sizeCropCanvas();
       }
       if (quality === "preview") void upgradeCropToOriginal(session, result, originalPage);
@@ -4559,6 +4572,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   };
   cropRetry.addEventListener("click", () => {
     if (cropSession?.viewOnly) void openExpandedPreview();
+    // 12-09: 쪽 전체 자르기의 「다시 시도」는 실패한 그 쪽을 다시 연다 — 실패 뒤 뒤쪽 미리보기 스크롤이 앞 쪽으로 밀리면(사파리) 앞 쪽이 열렸다.
+    else if (cropOpenOptions.wholePage && cropDocumentFile?.kind === "pdf" && cropSession?.pageNumber) void changeCropPage(cropSession.pageNumber);
     else void openCropEditor(cropOpenOptions);
   });
   cropQuality.querySelector("[data-unilib-crop-quality-retry]").addEventListener("click", () => {
