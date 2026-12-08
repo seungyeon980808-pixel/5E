@@ -66,7 +66,7 @@ export function initRhwpExamWorkspace(state, services) {
   const inlineRecoveries=new Map();
   let projectId = crypto.randomUUID(), documentGeneration, restoringWorkspace=false, workspaceStamp=0;
   let figures = new Map(), savedToken = '', saveQueue = Promise.resolve();
-  let composing = false, figureFrame = 0, maintenanceTimer, maintenancePending = false;
+  let composing = false, figureFrame = 0, maintenanceTimer, maintenancePending = false, structuralPending = false;
   // F023·F055: 5E_hwp를 한 번도 열거나 고치지 않았으면 그림 화면의 변경은 시험지 초안을 부르지 않는다.
   // lastExport는 한글 문서 판이 그대로일 때 HWPX를 다시 내보내지 않게, lastSavedContent는 내용이 그대로일 때 초안을 다시 쓰지 않게 한다.
   let hwpUsed = false, lastExport = null, lastSavedContent = null;
@@ -823,10 +823,12 @@ export function initRhwpExamWorkspace(state, services) {
   function documentChanged(info = {}) {
     updatePlacement(); scheduleSave();
     maintenancePending = true;
-    clearTimeout(maintenanceTimer);
     // 12-08 성능 개선: 일반 글자 입력(document-mutated)마다 그림 28장 전체 WASM 스캔을 돌리지 않는다.
     // 구조/그림 변경(document-changed) 때만 450ms 디바운스로 실행하고, 글자 입력은 저장 시점에 한 번 정리한다.
+    // 12-09: 글자 입력이 앞서 잡힌 구조 변경 정리(450ms)를 지우지 않게 하고, 조합 중 미룬 구조 변경은 조합이 끝나면 다시 잡는다.
     if (info?.mutatedOnly) return;
+    structuralPending = true;
+    clearTimeout(maintenanceTimer);
     if (!compositionActive()) maintenanceTimer = setTimeout(() => void maintainDocument(), 450);
   }
   async function maintainDocument() {
@@ -834,7 +836,7 @@ export function initRhwpExamWorkspace(state, services) {
     if (compositionActive() || initializing) return;
     await repairPromise;
     if (!maintenancePending || compositionActive()) return;
-    maintenancePending = false;
+    maintenancePending = false; structuralPending = false;
     repairPromise = repairLinks().catch(error => message(error.message,true)).finally(() => {repairPromise = null;});
     await repairPromise;
     // An asynchronous image repair can overlap another native edit.
@@ -1747,7 +1749,7 @@ export function initRhwpExamWorkspace(state, services) {
       composing = false;
       // The native end handler runs after this capture listener. It can finish
       // or cancel a composition without emitting another document change.
-      queueMicrotask(() => documentChanged({ mutatedOnly: true }));
+      queueMicrotask(() => documentChanged(structuralPending ? {} : { mutatedOnly: true }));
     },true);
     // 12-08 성능 개선: 매 키 입력(keyup)과 클릭(pointerup)마다 전체 그림 목록(documentPictures)을 스캔하지 않는다.
     // 그림 선택 변경은 아래 picture-object-selection-changed 이벤트로만 갱신한다.
