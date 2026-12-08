@@ -440,7 +440,8 @@ export function createImageCommentController({ panel, getImages, getSelectedId, 
       : '그림이나 목록에서 코멘트를 선택하세요.';
     const completeCount = allEntries.filter(({ comment }) => commentText(comment).trim() && normalizeCommentBox(comment)).length;
     const apply = q('[data-ai-comments-apply]');
-    if (apply) {
+    // 12-07 시안 2번: 실행 중 변환 단추는 「변환 멈추기」로 쓰인다(ai-panel.js syncConvertStopButton) — 글자·막힘을 덮어쓰지 않는다.
+    if (apply && apply.dataset.aiConvertState !== 'stop') {
       const areas = allEntries.filter(({comment}) => comment.type === 'area');
       const selectedCount = selectedTaskCount();
       if (Number.isInteger(selectedCount) && selectedCount >= 2) {

@@ -13,6 +13,7 @@ const COMPARE_MODES = ['side-by-side', 'stacked', 'slider'];
 const CONTROL = 'input, textarea, select, button, summary, a[href], [contenteditable]:not([contenteditable="false"]), [role="button"], [role="menuitem"], [role="tab"], [role="option"], [role="slider"], [role="separator"]';
 
 const panelEl = () => document.getElementById('ai-image-panel');
+const pointerFocused = new WeakSet();
 const readLast = () => { try { const v = localStorage.getItem(LAST_KEY); return COMPARE_MODES.includes(v) ? v : 'side-by-side'; } catch { return 'side-by-side'; } };
 const writeLast = mode => { try { localStorage.setItem(LAST_KEY, mode); } catch { /* 기억만 못 함 */ } };
 
@@ -86,6 +87,13 @@ export function initAiViewKeys(doc = document) {
     writeLast(button.matches('[data-ai-compare]') ? 'slider' : button.dataset.aiLayoutMode);
   }, true);
 
+  // 마우스로 눌러 초점을 받은 단추 — Tab을 누르면 초점 옮기기 대신 보기 바꾸기.
+  let lastPointerAt = 0;
+  doc.addEventListener('pointerdown', () => { lastPointerAt = performance.now(); }, true);
+  doc.addEventListener('focusin', event => {
+    if (performance.now() - lastPointerAt < 600) pointerFocused.add(event.target); else pointerFocused.delete(event.target);
+  }, true);
+
   doc.addEventListener('keydown', event => {
     const panel = panelEl();
     if (event.key === 'Alt' && !event.metaKey && !event.ctrlKey) { if (panel && !panel.hidden) setAltHeld(true); return; }
@@ -103,7 +111,14 @@ export function initAiViewKeys(doc = document) {
     if (event.key !== 'Tab' || event.altKey || event.metaKey || event.ctrlKey) return;
     if (panel.dataset.aiCropActive === 'true') return;// 자르기 쥐었을 땐 Tab = 자르기 모양(그쪽이 받음)
     const focused = doc.activeElement;
-    if (focused && focused !== doc.body && focused !== panel && focused.matches?.(CONTROL)) return;// 입력 칸·단추: 원래 Tab
+    // 입력 칸·단추: 원래 Tab. 12-07 밤(사용자 「Tab이 옆으로 샌다」): 마우스로 누른 단추(원본·점 등)에 초점이 남아 있으면
+    // Tab이 초점 옮기기가 되어 옆 단추로 샜다 — 글자 입력 칸이거나 키보드로 옮겨 온 초점(:focus-visible)일 때만 원래 Tab.
+    // 원본 칸 낱장(role=option)은 Tab = 다음 그림(js/ai-composition-inpane.js).
+    if (focused && focused !== doc.body && focused !== panel && focused.matches?.(CONTROL)) {
+      // :focus-visible은 크롬에서 키를 누르는 순간 켜져 쓸 수 없다 — 초점이 마우스로 왔는지를 따로 기억한다(pointerFocused).
+      if (typing || focused.closest?.('.ai-composition-layer') || !pointerFocused.has(focused)) return;
+      focused.blur?.();
+    }
     if (focused && focused !== doc.body && !panel.contains(focused)) return;
     const order = ['source', 'result', 'compare'];
     const now = order.indexOf(currentView(panel));

@@ -5,6 +5,8 @@ import { comparisonGeometry } from './ai-comparison.js?v=1.7.0-four-session-inte
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
 import { GENERATION_STOPPED, generationFailedText } from './ai-generation-copy.js?v=1.7.0-four-session-integration';
 import { isCreationWorkflow } from './ai-workflow-kinds.js?v=1.7.0-four-session-integration';
+import { attachCompositionInPane } from './ai-composition-inpane.js?v=1.7.0-four-session-integration';
+import { IS_MAC } from './platform.js?v=1.7.0-four-session-integration';
 const REVIEW_STATES = new Set([
   "idle", "generating", "reviewing", "correcting", "passed",
   "first-generated", "scoped-applied", "needs-attention", "failed", "cancelled",
@@ -223,6 +225,7 @@ export function setupAiWorkbench(panel = document.getElementById("ai-image-panel
     return sourceKeys.get(card);
   };
   let combinedCard = null;
+  let combinedEditor = null;
   let combinedSignature = '';
   let composition = { orientation: 'horizontal' };
   // 생성 탭(이미지 생성·그래프 생성)에서는 왼쪽 「레퍼런스」 칸에 앞 판 결과를 띄워 오른쪽 최신 판과 나란히 비교한다(10-22 A-3).
@@ -381,17 +384,51 @@ export function setupAiWorkbench(panel = document.getElementById("ai-image-panel
     if (card === paneCard('source')) copyPosition('source', 'result');
     else if (card === paneCard('result')) copyPosition('result', 'source');
   }, { capture: true, signal: lifecycle.signal });
+  // 12-07 사용자: 스페이스 = 수정본 라벨 켜고 끄기. 원본·수정본·비교 오가기는 Tab(ai-view-keys.js)이 맡으므로 스페이스는 라벨로 옮겼다.
+  // 글자를 쓰는 칸·단추·메뉴·창이 떠 있을 때, 라벨 편집·자르기·지우개 중에는 받지 않는다.
   document.addEventListener('keydown', event => {
-    if (panel.hidden || !['source', 'result'].includes(panel.dataset.aiLayout) || event.key !== ' ') return;
-    // 11-26 사용자: 생성은 결과 한 창이 기본 — 스페이스로 레퍼런스와 맞바꾸지 않는다(직접 편집 중 화면이 다른 곳으로 넘어갔다).
-    if (panel.dataset.aiCreateUi === 'true') return;
+    if (panel.hidden || event.key !== ' ') return;
     if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    if (event.target.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),button:not([data-ai-layout-mode]),[role="button"],summary')) return;
+    if (event.target.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),button:not([data-ai-layout-mode]):not(.ai-task-tab-select),[role="button"],[role="menuitem"],summary')) return;
     if (document.querySelector('dialog[open], .modal-overlay:not([hidden]):not(#ai-image-panel)')) return;
-    if (!activeCandidate() || !sourceCards().length) return;
+    if (panel.dataset.aiLabelEditing === 'true' || panel.dataset.aiCropActive === 'true' || panel.dataset.aiLocalEraseActive === 'true') return;
+    const toggle = panel.querySelector('[data-ai-label-toggle]');
+    if (!activeCandidate() || !toggle || toggle.disabled || toggle.closest('[hidden]') || !toggle.getClientRects().length) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (!event.repeat) setLayout(panel.dataset.aiLayout === 'source' ? 'result' : 'source', true);
+    if (!event.repeat) toggle.click();
+  }, { capture: true, signal: lifecycle.signal });
+  // 12-07 시안(남은시안 3번): ⌘N = 「＋ 이미지 추가」(새 작업대), ⌘Enter = 변환 탭의 「변환하기」(실행 중이면 멈추기).
+  // 생성 탭의 ⌘Enter는 입력칸이 따로 맡는다(이미지 생성·이 그림 고치기). 창(확인 창 등)이 떠 있거나 글자를 조합 중이면 받지 않는다.
+  document.addEventListener('keydown', event => {
+    if (panel.hidden || panel.inert || event.isComposing || event.repeat) return;
+    const mod = event.metaKey || event.ctrlKey;
+    if (!mod || event.altKey || event.shiftKey) return;
+    if (document.querySelector('dialog[open], .modal-overlay:not([hidden]):not(#ai-image-panel)')) return;
+    if (event.code === 'KeyN' || event.key?.toLowerCase() === 'n') {
+      const add = panel.querySelector('[data-ai-task-add]');
+      if (!add || add.disabled) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      add.click();
+      return;
+    }
+    // 12-07 밤(사용자): AI 창에서 ⌘A가 화면 글자(대화 안내·입력칸 안내·원본 이름)를 통째로 파랗게 선택했다.
+    // 입력 칸이 아니면 글자 선택은 막고, 여러 장 원본이 보이면 원본 칸 그림을 모두 고른다.
+    // (직접 편집의 조각 ⌘A·라벨 편집기 ⌘A는 먼저 받는다 — 여기 오기 전에 멈춤.)
+    if (event.code === 'KeyA' || event.key?.toLowerCase() === 'a') {
+      if (event.defaultPrevented || panel.dataset.aiLabelEditing === 'true') return;
+      if (event.target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+      event.preventDefault();
+      if (activeSourceKey === '__combined__' && combinedEditor?.selectAll()) event.stopImmediatePropagation();
+      return;
+    }
+    if (event.key === 'Enter') {
+      if (panel.dataset.aiCreateUi === 'true' || panel.dataset.aiLabelEditing === 'true' || panel.dataset.aiCropActive === 'true') return;
+      const send = panel.querySelector('[data-ai-send]');
+      if (!send || send.disabled || send.closest('[hidden]')) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      send.click();
+    }
   }, { capture: true, signal: lifecycle.signal });
   function applyPaneZoom(pane) {
     paneZoom[pane] = Math.min(4, Math.max(.25, Math.round(paneZoom[pane] * 10000) / 10000));
@@ -685,11 +722,11 @@ export function setupAiWorkbench(panel = document.getElementById("ai-image-panel
   }
 
   function prepareCombined(cards) {
-    if (combinedCard && !combinedCard.isConnected) { combinedCard = null; combinedSignature = ''; }
+    if (combinedCard && !combinedCard.isConnected) { combinedCard = null; combinedEditor = null; combinedSignature = ''; }
     const inputs = cards.filter(card => card.dataset.aiReferenceRole !== 'STYLE_REFERENCE');
     if (inputs.length < 2) {
       combinedSignature = '';
-      combinedCard?.remove(); combinedCard = null;
+      combinedCard?.remove(); combinedCard = null; combinedEditor = null;
       return;
     }
     const sources = inputs.map(card => ({ id: sourceKey(card), dataUrl: card.querySelector('.ai-preview-stage > img')?.src }));
@@ -705,6 +742,8 @@ export function setupAiWorkbench(panel = document.getElementById("ai-image-panel
       const image = document.createElement('img'); image.alt = '연결된 전체 원본'; stage.append(image);
       combinedCard.append(head, stage);
       references.append(combinedCard);
+      // 12-07 시안(남은시안 8번): 원본 칸 위에서 바로 옮기고 크기를 바꾸는 층.
+      combinedEditor = attachCompositionInPane({ card: combinedCard, panel, signal: lifecycle.signal, isBusy: () => panel.dataset.aiBusy === 'true', isMac: IS_MAC });
       let pan = null;
       stage.addEventListener('pointerdown', event => {
         if (event.button !== 0 || panel.querySelector('[data-ai-comment-tool="pan"]')?.getAttribute('aria-pressed') !== 'true') return;
@@ -724,7 +763,7 @@ export function setupAiWorkbench(panel = document.getElementById("ai-image-panel
     composeReferenceImages({ sources, orientation: composition.orientation, layout: composition.layout, maxLongEdge: 1536 }).then(result => {
       if (signature !== combinedSignature || target !== combinedCard) return;
       const image = target.querySelector('img');
-      image.onload = () => { fitCardStage(target); applyPaneZoom('source'); };
+      image.onload = () => { fitCardStage(target); applyPaneZoom('source'); combinedEditor?.update({ result, sources, orientation: composition.orientation }); };
       image.src = result.dataUrl;
       target.setAttribute('aria-busy', 'false');
       watchCardFit(target);

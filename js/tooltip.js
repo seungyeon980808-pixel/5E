@@ -55,7 +55,9 @@ function place(el) {
   const M = 8; // 요소와의 간격
   const clampTop = (v) => Math.max(6, Math.min(v, window.innerHeight - th - 6));
 
-  const panel = el.closest && el.closest(".panel-left");
+  // 12-07 밤(사용자 「작업 목록을 건드리면 움찔거리며 위치가 바뀐다」): AI 창 왼쪽 작업 목록도 위·아래로 띄우면
+  // 바로 위·아래 작업을 덮어 목록이 흔들려 보였다 → 좌측 패널처럼 목록 오른쪽 바깥에 붙인다.
+  const panel = el.closest && el.closest(".panel-left, .ai-task-rail, .ai-task-mini");
   if (panel) {
     const pr = panel.getBoundingClientRect();
     const left = Math.max(pr.right, r.right) + M;

@@ -380,6 +380,24 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
     if (!taskListArmed || !panel || panel.hidden || panel.inert || event.isComposing || event.defaultPrevented) return;
     const t = event.target;
     if (t?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),dialog')) return;
+    // 12-07 사용자: 작업대를 누른 뒤 ↑↓로 작업대를 오간다. 작업대를 열면 그 작업 창이 바뀌며 초점이 목록에서 빠지므로
+    // (초점 자리와 상관없이) 마지막으로 누른 곳이 작업 목록이면 받는다. 다른 곳을 누르면 그쪽 방향키(라벨 옮기기 등)로 돌아간다.
+    if (['ArrowUp','ArrowDown'].includes(event.key) && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && !panel.querySelector('dialog[open]')) {
+      const list = panel.querySelector('[data-ai-tab-list]');
+      const selects = [...(list?.querySelectorAll(':scope > .ai-task-tab .ai-task-tab-select:not(:disabled)') || [])];
+      if (selects.length < 2) return;
+      const at = selects.findIndex(select => select.closest('.ai-task-tab')?.classList.contains('is-on'));
+      const next = selects[at < 0 ? 0 : Math.max(0, Math.min(selects.length - 1, at + (event.key === 'ArrowDown' ? 1 : -1)))];
+      event.preventDefault(); event.stopImmediatePropagation();
+      if (event.repeat && next === selects[at]) return;
+      // scrollIntoView는 바깥 틀까지 굴려 한 프레임 화면 전체가 비었다(12-07 「깜빡거림」) — 목록 칸만 굴린다.
+        if (next && next !== selects[at]) {
+          next.click();
+          const row = next.closest('.ai-task-tab'), box = list.getBoundingClientRect(), r = row?.getBoundingClientRect();
+          if (r) { if (r.top < box.top) list.scrollTop -= box.top - r.top; else if (r.bottom > box.bottom) list.scrollTop += r.bottom - box.bottom; }
+        }
+      return;
+    }
     if (!(t === document.body || t === document.documentElement || t?.closest?.('[data-ai-tab-list]'))) return;
     if (panel.querySelector('dialog[open]')) return;
     const mod = event.metaKey || event.ctrlKey;
@@ -553,6 +571,11 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
         const list = item.panel.querySelector('[data-ai-tab-list]');
         list?.insertBefore(item.navigationCache, list.firstChild);
       }
+      // 12-07 사용자 「방향키로 작업대를 바꿀 때 깜빡거린다」: 새 작업대 패널이 #ai-image-panel이 되면서 창 열기 효과
+      // (modal-overlay-fade, 투명→보임)가 다시 돌아 한 프레임 화면이 비었다. 창이 열린 채 작업대만 바꿀 때는 효과를 끈다.
+      // 같은 작업대를 한 번 더 여는 호출(작업 고르기가 이어 부름)에서 표시를 떼면 효과가 다시 돌므로, 창이 닫혀 있다 열릴 때만 뗀다.
+      if (visible && switchingVisible) item.panel.setAttribute('data-ai-workspace-switch', '');
+      else if (visible && (active !== entry || item.panel.hidden)) item.panel.removeAttribute('data-ai-workspace-switch');
       if (item.controller.setWorkbenchVisible) item.controller.setWorkbenchVisible(reveal && item === entry, { animate: !switchingVisible });
       else item.panel.hidden = !reveal || item !== entry;
     }
@@ -680,6 +703,7 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
     saveRegistry();
     return true;
   }
+  let spreading = Promise.resolve();
   async function selectWorkspaceTask(entry, taskId, reveal = true) {
     const sourceExists = () => !entry.disposed && entries.includes(entry) && entry.controller.ownsTask(taskId);
     if (!sourceExists()) return;
@@ -848,7 +872,8 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
             const index = controls.indexOf(select);
             const next = event.key === 'Home' ? controls[0] : event.key === 'End' ? controls.at(-1)
               : controls[(index + (['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : controls.length - 1)) % controls.length];
-            if (next) { event.preventDefault(); next.focus(); }
+            // 12-07 사용자: 작업대를 누르고 위·아래 방향키로 작업대를 오가며 바로 열어 본다(초점만 옮기지 않고 그 작업대를 연다).
+            if (next) { event.preventDefault(); next.focus(); if (next !== select && !event.shiftKey && !['ArrowUp','ArrowDown'].includes(event.key)) { next.click(); next.focus({ preventScroll: false }); } }
           };
         }
         const openTaskMenu = event => taskMenu.open(event,{entry,taskId},{
@@ -933,6 +958,18 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
         return next.scope;
       },
       switchWorkflow: navigateWorkflow,
+      // 12-08: 한 작업대에 여러 작업이 생기면(장마다 넣기) 첫 작업만 두고 나머지를 순서대로 새 작업대로 나눈다 —
+      // 누를 때마다 옮기며 버벅이던 것. 보이는 작업대는 그대로 두고 뒤에서(reveal 없이) 옮긴다.
+      spreadTasks: ids => {
+        spreading = spreading.catch(() => {}).then(async () => {
+          for (const id of ids) {
+            if (entry.disposed || !entries.includes(entry) || !entry.controller.ownsTask(id) || entry.controller.activeTask() === id) continue;
+            try { await selectWorkspaceTask(entry, id, false); } catch (error) { batchError(error); break; }
+          }
+          renderNavigation(); saveSelection();
+        });
+        return spreading;
+      },
       workspaceEmpty: () => {
         if (disposeEntry(entry)) return;
         const kind=entry.panel.dataset.aiWorkflow;
