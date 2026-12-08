@@ -147,7 +147,7 @@ export function installExamMarks(bridge, { onToggle, onIndent } = {}) {
     svg.setAttribute('width', String(container.clientWidth)); svg.setAttribute('height', String(container.clientHeight));
     svg.innerHTML = parts.join('');
   }
-  const schedule = () => { if (!frame && !disposed) frame = requestAnimationFrame(draw); };
+  const schedule = () => { if (!frame && !disposed && (on || (layer && !layer.hidden))) frame = requestAnimationFrame(draw); };
   // 그린 때의 배치 지문. 이벤트 없이 배치가 바뀌면(복원·쪽 배치 끝·칸 폭 변화) 1초 점검에서 다시 그린다(11-22).
   let drawnSig = '';
   function layoutSig() {
@@ -165,15 +165,15 @@ export function installExamMarks(bridge, { onToggle, onIndent } = {}) {
   const scrollHost = () => input()?.container;
   let hooked = null;
   const hookScroll = () => { const c = scrollHost(); if (c && c !== hooked) { hooked?.removeEventListener('scroll', schedule); c.addEventListener('scroll', schedule, { passive: true }); hooked = c; } };
-  const toggle = event => { on = event.detail?.on ?? marksEnabled(); onToggle?.(on); schedule(); };
+  const toggle = event => { on = event.detail?.on ?? marksEnabled(); if (on) hookScroll(); onToggle?.(on); schedule(); };
   window.addEventListener('5e:typeset-marks', toggle);
-  const resize = () => schedule(); window.addEventListener('resize', resize);
-  const tick = setInterval(() => { hookScroll(); if (on && !frame && layoutSig() !== drawnSig) schedule(); }, 1000);
+  const resize = () => { if (on) schedule(); }; window.addEventListener('resize', resize);
+  const tick = setInterval(() => { if (!on) return; hookScroll(); if (!frame && layoutSig() !== drawnSig) schedule(); }, 1000);
   // 문서를 불러오거나 바꾼 뒤에는 쪽 배치가 끝날 때까지 몇 번 더 그린다(이벤트가 배치 끝보다 먼저 올 때가 있다).
   // 1.7.3 2차 점검: 앞에 건 타이머는 지우고 다시 건다(글자를 칠 때마다 3개씩 쌓여 0.15~1.5초 뒤 줄줄이 다시 그렸다).
   // 그린 뒤 배치가 그대로면(layoutSig) 다시 그리지 않는다.
   let settleTimers = [];
-  const settle = () => { settleTimers.forEach(clearTimeout); settleTimers = [150, 600, 1500].map(ms => setTimeout(() => { if (layoutSig() !== drawnSig) schedule(); }, ms)); };
+  const settle = () => { settleTimers.forEach(clearTimeout); if (!on) return; settleTimers = [150, 600, 1500].map(ms => setTimeout(() => { if (on && layoutSig() !== drawnSig) schedule(); }, ms)); };
   for (const event of ['document-changed', 'document-swapped', 'document-layout-refreshed']) listen(event, settle);
   hookScroll(); schedule(); settle();
   // 단축키는 편집기 안(글 쓰는 중)과 이 문서 둘 다에서 받는다.

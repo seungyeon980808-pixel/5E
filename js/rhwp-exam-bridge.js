@@ -75,9 +75,10 @@ export class RhwpExamBridge {
     this.revision = 0;
     this.documentHistory = typeof this.deps.wasm.borrowDocumentHandle === 'function' ? installDocumentHistory(this.deps.wasm) : null;
     this.onDocumentChanged = () => { this.revision++; this.onChange?.(); };
+    this.onDocumentMutated = () => { this.revision++; this.onChange?.({ mutatedOnly: true }); };
     this.deps.eventBus.on('document-changed', this.onDocumentChanged);
     // Page-local text edits do not always emit document-changed.
-    this.deps.eventBus.on('document-mutated', this.onDocumentChanged);
+    this.deps.eventBus.on('document-mutated', this.onDocumentMutated);
     this.deps.eventBus.on('document-swapped',()=>setTimeout(()=>{this.enableEditingBorders();if(!this.loading) onReplace?.();this.onDocumentChanged();},0));
     this.deps.eventBus.on('create-new-document',()=>{const previous=this.generation;setTimeout(()=>{if(this.generation!==previous){this.enableEditingBorders();onReplace?.();this.onDocumentChanged();}},500);});
     const emit=this.deps.eventBus.emit.bind(this.deps.eventBus);

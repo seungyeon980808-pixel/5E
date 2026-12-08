@@ -3,7 +3,7 @@
 import { appKeyLabel } from './app-switch-menu.js?v=1.7.0-four-session-integration';
 import { runDocumentAction } from './rhwp-exam-shortcuts.js?v=1.7.0-four-session-integration';
 import { applyTableAlignment, applyHangingIndent } from './rhwp-exam-table-controls.js?v=1.7.0-four-session-integration';
-import { releaseIndent, fitCellPicture, centerPicturesInCells, picturesToGrid, fitTableToColumn, renumberQuestions, relayoutChoices, checkLayout, questionBlocks, moveQuestion, splitQuestions, duplicateQuestion, deleteQuestion, fitWideObjects, keepQuestionsWhole, allQuestionBlocks, fillColumns, CHOICE_COMBOS, insertChoiceCombo, questionRegion, moveQuestionTo } from './rhwp-exam-layout-tools.js?v=1.7.0-four-session-integration';
+import { releaseIndent, fitCellPicture, centerPicturesInCells, picturesToGrid, fitTableToColumn, renumberQuestions, relayoutChoices, checkLayout, questionBlocks, moveQuestion, splitQuestions, duplicateQuestion, deleteQuestion, fitWideObjects, keepQuestionsWhole, allQuestionBlocks, fillColumns, CHOICE_COMBOS, insertChoiceCombo, questionRegion, moveQuestionTo, findFrameOverlaps, fixFrameOverlaps } from './rhwp-exam-layout-tools.js?v=1.7.0-four-session-integration';
 import { showConfirm } from './ui-dialogs.js?v=1.7.0-four-session-integration';
 import { safeSvg } from '../assets/exampool/sheet/svg-safe.js?v=1.7.0-four-session-integration';
 import { installExamMarks, marksButtonHtml, marksEnabled, setMarksEnabled } from './rhwp-exam-marks.js?v=1.7.0-four-session-integration';
@@ -207,7 +207,20 @@ export function installExamModes(panel, services) {
   topMarksButton.title = '조판 보조 표시 켜기·끄기 (⌥⌘8) — 고정 띄어쓰기(빨간 V)·내어쓰기 기준선(초록 선)·투명 표 테두리';
   topMarksButton.innerHTML = '조판 부호';
   topMarksButton.style.cssText = 'height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--exam-line,#d0d7de);background:transparent;color:inherit;font:500 12px/1 var(--font-sans,sans-serif);cursor:pointer;margin-left:6px;';
-  modes.after(topMarksButton);
+  const overlapFixBtn = document.createElement('button');
+  overlapFixBtn.type = 'button';
+  overlapFixBtn.className = 'exam-overlap-fix';
+  overlapFixBtn.textContent = '겹침 정리';
+  overlapFixBtn.title = '머리 틀(코드 번호·시행일시 등)과 본문 글자가 겹친 곳을 찾아 자동으로 아래로 내립니다 (⌘Z로 되돌림)';
+  overlapFixBtn.style.cssText = 'height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--exam-line,#d0d7de);background:transparent;color:inherit;font:500 12px/1 var(--font-sans,sans-serif);cursor:pointer;margin-left:4px;';
+  overlapFixBtn.addEventListener('click', () => {
+    void run(() => {
+      const n = fixFrameOverlaps(bridgeOrThrow());
+      message(n ? `프레임과 겹친 본문 ${n}곳을 아래로 내렸습니다 · ⌘Z로 되돌릴 수 있습니다.` : '프레임과 겹친 본문 글자가 없습니다.');
+      refocus();
+    });
+  });
+  modes.after(topMarksButton, overlapFixBtn);
   const marksButtons = () => [...panel.querySelectorAll('[data-exam-marks]')];
   const applyTransparentBorders = on => {
     const b = getBridge();
@@ -233,7 +246,7 @@ export function installExamModes(panel, services) {
   syncMarksButton(marksEnabled());
   let marks = null, marksBridge = null;
   const attachMarks = () => { const b = getBridge(); if (!b?.input || b === marksBridge) return; marks?.dispose(); marksBridge = b; applyTransparentBorders(marksEnabled()); marks = installExamMarks(b, { onToggle: syncMarksButton, onIndent: (para, point) => openIndentMenu(para, point) }); };
-  setInterval(attachMarks, 800); attachMarks();
+  setInterval(attachMarks, 2500); attachMarks();
   // 11-06 사용자: 초록 선(내어쓰기 기준점)을 누르면 「들여쓰기 해제 / 이 문항 전체 해제」. ⌘Z로 되돌린다.
   function openIndentMenu(para, point) {
     pop.className = 'exam-pop exam-indentpop';
@@ -335,12 +348,14 @@ export function installExamModes(panel, services) {
   let idleSyncKey = '';
   setInterval(() => {
     if (panel.hidden || mode !== 'focus') { idleSyncKey = ''; return; }
+    const b = getBridge();
+    if (!b?.input || b.input.isComposing) return;
     inspector.follow();
     let key = '';
-    try { const b = getBridge(); key = b?.input ? [b.generation, b.revision, JSON.stringify(b.input.getCursorPosition()), JSON.stringify(b.input.cursor?.getSelectedPictureRef?.() || null), inspector.pane, studio()?.getElementById('font-name')?.options.length ?? -1, document.activeElement?.dataset?.eiFont !== undefined].join('|') : ''; } catch { key = ''; }
+    try { key = [b.generation, b.revision, JSON.stringify(b.input.getCursorPosition()), JSON.stringify(b.input.cursor?.getSelectedPictureRef?.() || null), inspector.pane, studio()?.getElementById('font-name')?.options.length ?? -1, document.activeElement?.dataset?.eiFont !== undefined].join('|'); } catch { key = ''; }
     if (key && key === idleSyncKey) return;
     idleSyncKey = key; inspector.sync();
-  }, 500);
+  }, 750);
   // ── 기호 창 ──
   let symbolTab = Object.keys(SYMBOL_TABS)[0];
   function openSymbols(anchor) {
@@ -493,6 +508,7 @@ export function installExamModes(panel, services) {
     if (event.target.closest('[data-exam-fixunit]')) { closePop(); void run(async () => message(`숫자와 단위 사이 ${fixUnitGaps(bridgeOrThrow())}곳을 띄어 썼습니다(실행 취소 ⌘Z).`)); return; }
     if (event.target.closest('[data-exam-fixeq]')) { closePop(); void run(async () => message(`수식 ${fitEquationSizes(bridgeOrThrow())}개의 크기를 둘레 글자에 맞췄습니다.`)); return; }
     if (event.target.closest('[data-exam-fixfont]')) { closePop(); void run(async () => message(`문항 ${unifyQuestionFonts(bridgeOrThrow())}개의 글꼴·크기를 대부분 문항에 맞췄습니다.`)); return; }
+    if (event.target.closest('[data-exam-fixoverlap]')) { closePop(); void run(async () => message(`머리 틀과 겹친 본문 ${fixFrameOverlaps(bridgeOrThrow())}곳을 아래로 내렸습니다(실행 취소 ⌘Z).`)); return; }
     if (event.target.closest('[data-exam-fixwide]')) { closePop(); void run(async () => message(`넓은 그림·표 ${fitWideObjects(bridgeOrThrow())}개를 단 폭에 맞췄습니다.`)); return; }
     const stem = event.target.closest('[data-exam-stem]');
     if (stem) { const text = STEMS[Number(stem.dataset.examStem)]; closePop(); void run(async () => { await ctx.insertText(text); refocus(); }); return; }
@@ -532,6 +548,7 @@ export function installExamModes(panel, services) {
   let lastIssues = [];
   // 점검 결과에 맞는 「한 번에 고치기」 단추들
   const FIXES = [
+    [/머리 틀과 본문 글자가 겹/, '<button type="button" data-exam-fixoverlap>겹친 본문 바로 내리기</button>'],
     [/단 폭보다 넓습니다/, '<button type="button" data-exam-fixwide>넓은 그림·표 모두 단 폭에 맞추기</button>'],
     [/경계에서 나뉩니다/, '<button type="button" data-exam-keepwhole>나뉜 문항 다음 단으로 넘기기</button>'],
     [/글꼴이 다릅니다/, '<button type="button" data-exam-fixfont>문항 글꼴 맞추기</button>'],
@@ -542,7 +559,9 @@ export function installExamModes(panel, services) {
   const fixButtons = issues => { const html = FIXES.filter(([re]) => issues.some(issue => re.test(issue.text))).map(([, button]) => button).join(''); return html ? `<div class="exam-form-actions">${html}</div>` : ''; };
   function openCheck(anchor) {
     let summary = '';
-    { const b = bridgeOrThrow(), d = b.wasm.borrowDocumentHandle(); lastIssues = [...checkLayout(b), ...extraChecks(d), ...splitQuestions(d)]; summary = examSummary(d); }
+    { const b = bridgeOrThrow(), d = b.wasm.borrowDocumentHandle();
+      const overlaps = findFrameOverlaps(d).map(h => ({ text: `${h.page + 1}쪽 ${h.col + 1}단 머리 틀과 본문 글자가 겹칩니다(${h.pushPx}px).`, at: { sectionIndex: h.sec, paragraphIndex: h.paraIdx, charOffset: 0 } }));
+      lastIssues = [...overlaps, ...checkLayout(b), ...extraChecks(d), ...splitQuestions(d)]; summary = examSummary(d); }
     pop.className = 'exam-pop exam-checkpop';
     pop.innerHTML = `<div class="exam-pop-head">조판 점검 <small>${lastIssues.length ? `${lastIssues.length}곳 · 누르면 그 자리로` : '고칠 곳이 없습니다'}</small></div>
       ${summary ? `<p class="exam-check-summary">${esc(summary)}</p>` : ''}
@@ -569,20 +588,44 @@ export function installExamModes(panel, services) {
   const outline = document.createElement('section');
   outline.className = 'exam-outline'; outline.setAttribute('aria-label', '문항 목록');
   const figuresHeading = [...panel.querySelectorAll('.exam-sidebar h2')].find(h => h.textContent.includes('문서의 그림'));
-  // 문항 목록 · 문서의 그림은 왼쪽 5E 칸의 묶음 자리로(시안: 「문서의 그림」 묶음).
-  { const slot = leftTools.querySelector('.el-figs-slot'), hint = panel.querySelector('.exam-sidebar .exam-hint'), figs = panel.querySelector('#exam-figures'); slot.append(...[figuresHeading, hint, figs].filter(Boolean)); leftTools.querySelector('.el-outline-slot').append(outline); { const dock = panel.querySelector('.palette-dock'); if (dock) leftTools.querySelector('.el-palette-slot').append(dock); } if (figuresHeading) { figuresHeading.innerHTML = '문서의 그림 <em>5E에서 보낸 것</em>'; figuresHeading.className = 'el-h'; } }
+  // 문항 목록 · 문서의 그림은 왼쪽 5E 칸의 묶음 자리로 + [그림 | 문항] 탭 전환(숨긴 탭은 WASM 스캔 생략).
+  const outlineSlot = leftTools.querySelector('.el-outline-slot');
+  const figsSlot = leftTools.querySelector('.el-figs-slot');
+  { const hint = panel.querySelector('.exam-sidebar .exam-hint'), figs = panel.querySelector('#exam-figures'); figsSlot.append(...[figuresHeading, hint, figs].filter(Boolean)); outlineSlot.append(outline); { const dock = panel.querySelector('.palette-dock'); if (dock) leftTools.querySelector('.el-palette-slot').append(dock); } if (figuresHeading) { figuresHeading.innerHTML = '문서의 그림 <em>5E에서 보낸 것</em>'; figuresHeading.className = 'el-h'; } }
+  let sideTab = 'figs';
+  const sideTabs = document.createElement('div');
+  sideTabs.className = 'exam-side-tabs';
+  sideTabs.setAttribute('role', 'tablist');
+  sideTabs.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:6px 0 8px;padding:3px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid var(--ds-line-strong,#30363d);';
+  sideTabs.innerHTML = `<button type="button" role="tab" data-side-tab="figs" aria-selected="true" style="min-height:0;height:26px;padding:0 8px;border:0;border-radius:6px;font:600 12px/1 var(--font-sans,sans-serif);cursor:pointer;background:#1e3252;color:#fff;">그림</button><button type="button" role="tab" data-side-tab="outline" aria-selected="false" style="min-height:0;height:26px;padding:0 8px;border:0;border-radius:6px;font:500 12px/1 var(--font-sans,sans-serif);cursor:pointer;background:transparent;color:#8b949e;">문항</button>`;
+  figsSlot.before(sideTabs);
+  const applySideTab = (next) => {
+    sideTab = next;
+    figsSlot.hidden = next !== 'figs';
+    outlineSlot.hidden = next !== 'outline';
+    for (const btn of sideTabs.querySelectorAll('[data-side-tab]')) {
+      const on = btn.dataset.sideTab === next;
+      btn.setAttribute('aria-selected', String(on));
+      btn.style.background = on ? '#1e3252' : 'transparent';
+      btn.style.color = on ? '#fff' : '#8b949e';
+      btn.style.fontWeight = on ? '600' : '500';
+    }
+    if (next === 'outline') renderOutline();
+  };
+  sideTabs.addEventListener('click', ev => { const b = ev.target.closest('[data-side-tab]'); if (b) applySideTab(b.dataset.sideTab); });
+  applySideTab('figs');
   let outlineTimer = 0, outlineHtml = null;
   function renderOutline() {
-    const b = getBridge(); if (!b?.input || panel.hidden) return;
+    const b = getBridge(); if (!b?.input || panel.hidden || sideTab !== 'outline') return;
     let blocks = [];
     try { blocks = allQuestionBlocks(b.wasm.borrowDocumentHandle()); } catch { return; }
     outline.hidden = !blocks.length;
-    // 1.7.3 2차 점검: 글을 고칠 때마다(0.45초 뒤) 목록을 통째로 다시 만들었다 — 만들 HTML이 지난번과 같으면 건너뛴다(초점·끌기 표시도 그대로 남는다).
+    // 1.7.3 2차 점검: 글을 고칠 때마다 목록을 통째로 다시 만들었다 — 만들 HTML이 지난번과 같으면 건너뛴다(초점·끌기 표시도 그대로 남는다).
     const html = `<h2>문항 <small>${blocks.length}</small></h2><ol class="exam-qlist">${blocks.map((q, i) => `<li><button type="button" class="exam-q" data-exam-q="${i}" draggable="${q.group ? 'false' : 'true'}" title="${esc(`${q.label} ${q.preview} — 끌어서 옮기기 · ⌥↑↓로 순서 바꾸기`)}">${q.group && q.start !== q.head ? `<small class="exam-qgroup" title="묶음 문항 — 지문과 함께라 순서는 그대로">[${q.group.from}~${q.group.to}]</small> ` : ''}<b>${q.essay ? `서술형 ${q.number}` : `${q.number}.`}</b> ${esc(q.preview || '(빈 문항)')}</button><button type="button" class="exam-qmove" data-exam-qmove="${i}:-1" title="위로" aria-label="${q.label} 위로" ${i && blocks[i - 1].sec === q.sec && !q.group && !blocks[i - 1].group && !!blocks[i - 1].essay === !!q.essay ? '' : 'disabled'}>↑</button><button type="button" class="exam-qmove" data-exam-qmove="${i}:1" title="아래로" aria-label="${q.label} 아래로" ${i < blocks.length - 1 && blocks[i + 1].sec === q.sec && !q.group && !blocks[i + 1].group && !!blocks[i + 1].essay === !!q.essay ? '' : 'disabled'}>↓</button><button type="button" class="exam-qmove" data-exam-qdup="${i}" title="복제(바로 뒤에 한 벌 더)" aria-label="${q.label} 복제">⧉</button><button type="button" class="exam-qmove" data-exam-qdel="${i}" title="지우기" aria-label="${q.label} 지우기">×</button></li>`).join('')}</ol>`;
     if (html === outlineHtml) return;
     outlineHtml = html; outline.innerHTML = html;
   }
-  const scheduleOutline = () => { clearTimeout(outlineTimer); outlineTimer = setTimeout(renderOutline, 450); };
+  const scheduleOutline = () => { if (sideTab !== 'outline') return; clearTimeout(outlineTimer); outlineTimer = setTimeout(renderOutline, 2000); };
   outline.addEventListener('click', event => {
     const dup = event.target.closest('[data-exam-qdup]'), del = event.target.closest('[data-exam-qdel]');
     if (dup) { void run(async () => { duplicateQuestion(bridgeOrThrow(), Number(dup.dataset.examQdup)); renderOutline(); message('문항을 바로 뒤에 복제하고 번호를 다시 매겼습니다.'); }); return; }
