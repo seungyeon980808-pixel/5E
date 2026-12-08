@@ -2308,6 +2308,13 @@
       "reason": "Checks the removed bulk-edit window, the inspector align/distribute bar (selection bounds, artboard for one, groups, locks, single undo), multi-selection summary/font/protect sections with mixed values, and removed ruler/protractor tools in root Chromium/WebKit."
     },
     {
+      "path": "tests/test-canvas-arrange-keys-browser.cjs",
+      "findingIds": [
+        "CANVAS-ARRANGE-KEYS-1208"
+      ],
+      "reason": "Checks canvas W/H align to the first selection, Shift+W/H distribute with ends fixed, and Ctrl+Alt+W/H gap tightening by 1mm (first selection fixed, stops at 0, one undo per press) in root Chromium/WebKit."
+    },
+    {
       "path": "tests/test-inspector-image-aspect-browser.cjs",
       "findingIds": [
         "INSPECTOR-IMAGE-NUMERIC-ASPECT-LOCK"
@@ -3143,6 +3150,20 @@
       "findingIds": [
         "F073"
       ]
+    },
+    {
+      "path": "tests/test-ai-crop-box-outside-browser.cjs",
+      "findingIds": [
+        "AI-CROP-BOX-OUTSIDE-IMAGE-1207"
+      ],
+      "reason": "Checks the AI result crop box can start and drag outside the image, sizes and cut/erase/copy use only the overlap, and the bar is disabled with no overlap."
+    },
+    {
+      "path": "tests/test-canvas-arrow-keys-browser.cjs",
+      "findingIds": [
+        "CANVAS-ARROW-KEYS-1207"
+      ],
+      "reason": "Checks canvas arrow nudges, Mod+Up/Down per-object scaling with one undo per burst, Alt+Up/Down stroke width, and empty Mod+Left/Right."
     }
   ],
   "deferred": [
