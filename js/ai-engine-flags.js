@@ -26,7 +26,7 @@
 // 새 열쇠가 있으면 새 열쇠가 이긴다. 저장소를 읽지 못하면(사생활 보호 창 등) 기본값.
 export const AI_ENGINE_FLAG_KEYS = Object.freeze({ figure: '5e.aiEngine.figure', graphPicture: '5e.aiEngine.graphPicture', figureImageModel: '5e.aiEngine.figureImageModel', figureSpeed: '5e.aiEngine.figureSpeed', figureLocalReplace: '5e.aiEngine.figureLocalReplace', figureSkipStripCheck: '5e.aiEngine.figureSkipStripCheck', figureUserRefs: '5e.aiEngine.figureUserRefs', figureBlankSceneOnly: '5e.aiEngine.figureBlankSceneOnly',
   figureG4: '5e.aiEngine.figureG4', figureStyleDirective: '5e.aiEngine.figureStyleDirective', figureMultiCombined: '5e.aiEngine.figureMultiCombined', figureSketchSpec: '5e.aiEngine.figureSketchSpec',
-  figureEditRetryOnError: '5e.aiEngine.figureEditRetryOnError', figureFlattenWhite: '5e.aiEngine.figureFlattenWhite', figureEditMerge: '5e.aiEngine.figureEditMerge', figureVerify: '5e.aiEngine.figureVerify', convertExamSolCircled: '5e.aiEngine.convertExamSolCircled', convertTextbookEdgeGuide: '5e.aiEngine.convertTextbookEdgeGuide', convertPhotoNote: '5e.aiEngine.convertPhotoNote' });
+  figureEditRetryOnError: '5e.aiEngine.figureEditRetryOnError', figureFlattenWhite: '5e.aiEngine.figureFlattenWhite', figureEditMerge: '5e.aiEngine.figureEditMerge', figureVerify: '5e.aiEngine.figureVerify', convertExamSolCircled: '5e.aiEngine.convertExamSolCircled', convertTextbookEdgeGuide: '5e.aiEngine.convertTextbookEdgeGuide', convertPhotoNote: '5e.aiEngine.convertPhotoNote', convertStyle: '5e.aiEngine.convertStyle', convertAutoCheck: '5e.aiEngine.convertAutoCheck' });
 export const AI_ENGINE_LEGACY_KEYS = Object.freeze({ figure: '5e.aiFigureEngine', graphPicture: '5e.aiGraph.pictureEngine' });
 
 function read(storage, key) {
@@ -109,7 +109,9 @@ export const figureVerifyFlag = onUnlessZero(AI_ENGINE_FLAG_KEYS.figureVerify);
 export const convertExamSolCircledFlag = onUnlessZero(AI_ENGINE_FLAG_KEYS.convertExamSolCircled);
 export const convertTextbookEdgeGuideFlag = onUnlessZero(AI_ENGINE_FLAG_KEYS.convertTextbookEdgeGuide);
 // 12-05 사용자: 교과서(색 있는 그림·사진) 변환에 「사진이면 물체만 시험지 그림으로, 명암은 회색 여러 단계로」를 늘 붙이고 다시 그리기도 Luna로. '0'이면 예전 그대로.
-export const convertPhotoNoteFlag = onUnlessZero(AI_ENGINE_FLAG_KEYS.convertPhotoNote);
+// 12-08 사용자 「회색 톤이 강해지고 사라지면 안 되는 것이 사라지고 그림이 너무 단순하다」: 사진 지시는 AI가 그림마다 사진인지 스스로 가려
+// 그림체가 오락가락했다(회색 칠 클립아트 ↔ 원본 따라 그리기). 기본은 끄고(12-07 전 교과서 길 그대로), '1'일 때만 켠다.
+export const convertPhotoNoteFlag = (scope = globalThis) => read(storageOf(scope), AI_ENGINE_FLAG_KEYS.convertPhotoNote) === '1';
 
 /** 고침 E2: 빈 장면만 다시 그리기. 이 갈래 기본 true, '0'이면 전체 다시(옛 길). */
 export function figureBlankSceneOnlyFlag(scope = globalThis) {
@@ -125,3 +127,12 @@ export function aiWinnerFlags(scope = globalThis) {
   return { figureUserRefsMode: figureUserRefsMode(scope), figureG4: figureG4Flag(scope), figureStyleDirective: figureStyleDirectiveFlag(scope), figureMultiCombined: figureMultiCombinedFlag(scope), figureSketchSpec: figureSketchSpecFlag(scope),
     figureEditRetryOnError: figureEditRetryOnErrorFlag(scope), figureFlattenWhite: figureFlattenWhiteFlag(scope), figureEditMerge: figureEditMergeFlag(scope), figureVerify: figureVerifyFlag(scope), convertExamSolCircled: convertExamSolCircledFlag(scope), convertTextbookEdgeGuide: convertTextbookEdgeGuideFlag(scope) };
 }
+
+// 12-08 사용자 「평가원 선화 화풍이 무너졌다 — 내 프로그램을 돌린 결과로 비교해야」: 교과서 길 화풍 실험 깃발(기본 꺼짐, 켜지 않으면 지금과 같음).
+// 'flat' = 「암석·뼈는 표면 질감을 살린 선화」 줄을 평가원 평면 규칙으로. 'kice' = 같은 종류 평가원 기출 2장을 화풍 예시로 함께 보냄(그림 생성 엔진처럼).
+export function convertStyleMode(scope = globalThis) {
+  const v = read(storageOf(scope), AI_ENGINE_FLAG_KEYS.convertStyle);
+  return v === 'flat' || v === 'kice' ? v : '';
+}
+// 12-08 실험: 11-30처럼 교과서 길 첫 변환에서 자동 대조(빠진 것만 한 번 다시 그리기)를 켠다. '1'일 때만(12-07부터 기본 끔).
+export const convertAutoCheckFlag = (scope = globalThis) => read(storageOf(scope), AI_ENGINE_FLAG_KEYS.convertAutoCheck) === '1';

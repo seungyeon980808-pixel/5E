@@ -1,4 +1,5 @@
 import { edgeGuideDataUrl, EDGE_GUIDE_NOTE } from './ai-convert-edge-guide.js?v=1.7.0-four-session-integration';
+import { findConvertStyleRefs, convertStyleRefNote, CONVERT_TEXTURE_LINE, CONVERT_FLAT_LINE, CONVERT_KICE_LINE } from './ai-convert-style-refs.js?v=1.7.0-four-session-integration';
 import { runConvertCheck, runConvertCheckDual, CONVERT_CHECK_KINDS, CONVERT_CHECK_MODE } from './ai-image-convert-check.js?v=1.7.0-four-session-integration';
 import { buildSourceTracingPrompt, SOURCE_TRACING_CONTRACT_VERSION } from './ai-source-tracing-contract.js?v=1.7.0-four-session-integration';
 import { normalizeImageLabelWorkflow, IMAGE_EMPHASIS_REMOVAL_CONTRACT } from './ai-image-label-workflow.js?v=1.7.0-four-session-integration';
@@ -18,7 +19,7 @@ import { LABEL_READ_PROMPT, parseLabelRead, labelReadToEditablePlan } from './ai
 import { externalLabelDraftIds } from './ai-label-review-draft.js?v=1.7.0-four-session-integration';
 import { imageLabelBackgroundContract, resolveImageLabelBackground } from './ai-label-background.js?v=1.7.0-four-session-integration';
 import { fitCandidateToSource, measureSourceLabelHeights } from './ai-label-reframe.js?v=1.7.0-four-session-integration';
-import { nativePresentationForLabelTypography, presentationRoleFor, prepareEditableLabelFonts } from './ai-label-typography.js?v=1.7.0-four-session-integration';
+import { nativePresentationForLabelTypography, presentationRoleFor, prepareEditableLabelFonts, isStackedFractionLabel } from './ai-label-typography.js?v=1.7.0-four-session-integration';
 import { grayscaleGeneratedPng } from './ai-grayscale-png.js?v=1.7.0-four-session-integration';
 
 export const IMAGE_LABEL_RUN_VERSION = '1.6.1';
@@ -70,6 +71,8 @@ export const AI_LABEL_READ_NOTICE = '라벨 글자를 읽지 못해 그림만 �
 export function labelPlanFromRead(items, { figureRestore = false } = {}) {
   const { labels } = labelReadToEditablePlan(items);
   return freezeLabelPlan({ version: EDITABLE_IMAGE_LABEL_PLAN_VERSION, policyVersion: SOURCE_LABEL_POLICY_VERSION, frozen: true,
+    // 12-08: 새로 만든 결과 — 라벨이 그림 밖으로 나가면 판을 저절로 늘린다(planPaperGrown).
+    ...(labels.length ? { paperGrowAuto: true } : {}),
     status: labels.length ? 'ready' : 'empty', labels: labels.map((label, i) => ({ ...label, scope: 'general',
       // 11-27 사용자: 변환 라벨 복구도 할로는 기본 끔 — 치수선 위 글자만 선을 가리려고 켠다(그림 생성 라벨 살리기와 같게).
       haloRatio: items[i].onDimensionLine && !items[i].leader ? 0.34 : 0 })), excludedLabels: [], preservedMarks: [],
@@ -83,7 +86,7 @@ export async function measuredLabelSizeRatio(sourceDataUrl, labels = [], signal)
   try { measured = await measureSourceLabelHeights({ sourceDataUrl, labels, signal }); } catch (error) { if (error?.name === 'AbortError') throw error; }
   const glyph = new Map(measured.map(m => [m.id, m.h]));
   // 여러 줄 라벨은 잰 한 줄 높이만 쓴다(상자 높이는 여러 줄 합이라 쓰지 않음).
-  const sizes = labels.filter(l => glyph.get(l.id) > 0 || !String(l.text).includes('\n') && l.typography?.bounds?.h > 0).map(l => {
+  const sizes = labels.filter(l => !isStackedFractionLabel(l.text)).filter(l => glyph.get(l.id) > 0 || !String(l.text).includes('\n') && l.typography?.bounds?.h > 0).map(l => {
     const h = glyph.get(l.id) || l.typography.bounds.h;
     return h / (/[가-힣]/.test(l.text) ? .88 : /^[A-Z0-9]+$/.test(String(l.text).trim()) ? .72 : .8);
   }).sort((a, b) => a - b);
@@ -134,16 +137,20 @@ export async function measuredLabelSizes(sourceDataUrl, labels = [], signal) {
   try { measured = await measureSourceLabelHeights({ sourceDataUrl, labels, signal }); } catch (error) { if (error?.name === 'AbortError') throw error; }
   const glyphHeights = await glyphLabelHeights(sourceDataUrl, labels, signal);
   try { await prepareEditableLabelFonts(labels); } catch {}
-  const glyph = new Map(measured.map(m => [m.id, m.h])), raw = [];
+  const glyph = new Map(measured.map(m => [m.id, m.h])), raw = [], stacked = [];
   for (const label of labels) {
     const h = glyphHeights.get(label.id) || glyph.get(label.id) || (!String(label.text).includes('\n') && label.typography?.bounds?.h > 0 ? label.typography.bounds.h : 0);
     if (!(h > 0)) continue;
+    // 12-08 사용자 「분수 라벨 글씨가 왜 이렇게 크냐」: 세로 분수는 잰 높이가 두 줄(분자·분모)이라 한 줄 글자로 나누면 두 배가 된다.
+    // 다른 라벨이 있으면 그 크기(가운데 값)를, 없으면 잰 높이의 절반쯤을 한 줄 높이로 본다.
+    if (isStackedFractionLabel(label.text)) { stacked.push({ id: label.id, h }); continue; }
     const first = String(label.text).split('\n')[0].trim();
     const hangul = /[가-힣]/.test(first);
     const font = nativePresentationForLabelTypography({ role: hangul ? 'text' : presentationRoleFor(label.typography?.role, label.text) });
     const k = labelInkPerEm(first, font) ?? (hangul ? .88 : /^[A-Z0-9]+$/.test(first) ? .72 : .8);
     raw.push({ id: label.id, size: h / k });
   }
+  if (!raw.length && stacked.length) raw.push(...stacked.map(r => ({ id: r.id, size: r.h * .45 / .8, stacked: true })));
   if (!raw.length) return { ratio: null, sizes: new Map() };
   const sorted = raw.map(r => r.size).sort((a, b) => a - b), median = sorted[Math.floor((sorted.length - 1) / 2)];
   const usable = raw.map(r => ({ ...r, size: r.size > median * 1.8 || r.size < median * .55 ? median : r.size })).sort((a, b) => a.size - b.size);
@@ -151,6 +158,7 @@ export async function measuredLabelSizes(sourceDataUrl, labels = [], signal) {
   for (const r of usable) { const g = groups.at(-1); if (g && r.size <= g[0].size * 1.1) g.push(r); else groups.push([r]); }
   const sizes = new Map();
   for (const g of groups) { const s = g.map(r => r.size); const m = s[Math.floor((s.length - 1) / 2)]; for (const r of g) sizes.set(r.id, m); }
+  for (const r of stacked) if (!sizes.has(r.id)) sizes.set(r.id, median);
   return { ratio: median, sizes };
 }
 // 11-09 라벨 안정화: 기출 제거에서 실제 글자 잉크로 다시 찾아 지운 글자 라벨은 그 글자 자리(가운데·상자)를 원본 자리로 쓴다
@@ -421,7 +429,7 @@ async function executeBoundImageLabelRun({ source, workflow: rawWorkflow, reques
   generationInstructions = request, generationSource, backgroundCache, previousCandidates = [], graphLabels = 'route',
   progress = null, onAiFailure = () => {}, onAiRetry = () => {}, retryPolicy = AI_RETRY_POLICY, regenerate = false,
   readText = null, legacyLabelPipeline = false, grayscale = grayscaleGeneratedPng,
-  textbookEdgeGuide = false, examSolCircled = false, photoSource = false, activity = null, convertCheck = false, checkFirst = null } = {}) { // 11-23 실험 선택 옵션(기본 꺼짐): textbookEdgeGuide=교과서 그리기에 원본 윤곽 밑그림 첨부, examSolCircled=기출 다시 그리기를 Sol + 원문자 한 줄로 // 11-10: legacyLabelPipeline=true면 예전 계약 프롬프트·관찰·검수 경로(내부용)
+  textbookEdgeGuide = false, examSolCircled = false, photoSource = false, activity = null, convertCheck = false, checkFirst = null, convertStyle = '' } = {}) { // 11-23 실험 선택 옵션(기본 꺼짐): textbookEdgeGuide=교과서 그리기에 원본 윤곽 밑그림 첨부, examSolCircled=기출 다시 그리기를 Sol + 원문자 한 줄로 // 11-10: legacyLabelPipeline=true면 예전 계약 프롬프트·관찰·검수 경로(내부용)
   const started = performance.now();
   const labelSelection = { ...selection, model: 'gpt-6-luna', effort: 'medium' };
   const workflow = normalizeImageLabelWorkflow(rawWorkflow, { requireExplicit: true });
@@ -482,6 +490,8 @@ async function executeBoundImageLabelRun({ source, workflow: rawWorkflow, reques
   // 11-10: 기본 경로는 사용자가 고른 화살표 제거를 요청 본문에 넣는다(예전 계약 경로는 selectedMarkInstructions가 담당).
   const arrowNote = !legacyLabelPath && workflow.scientificArrows === 'remove' ? REDRAW_SCIENTIFIC_ARROW_NOTE : '';
   let generationPayload, backgroundContract, baseUserRequest = '', convertCheckResult = null, edgeNote = '';
+  // 12-08 화풍 실험(깃발 convertStyle, 기본 ''): 교과서 길에서만 「표면 질감」 줄을 바꾸고, 'kice'면 같은 종류 기출 2장을 화풍 예시로 붙인다.
+  let styleText = t => t, styleRefImages = [];
   if (drawsNew && !verifyOnly) {
     const preciseNote = preciseRestore ? '사용자가 그림 정밀 복원을 선택했습니다. 수정 전 선택 버전에서 요청한 구조 오류만 원본과 대조해 수정합니다.' : '';
     const circledNote = examSol ? `${EXAM_CIRCLED_LETTER_NOTE} ${EXAM_ARROWHEAD_KEEP_NOTE}` : '';
@@ -492,8 +502,19 @@ async function executeBoundImageLabelRun({ source, workflow: rawWorkflow, reques
     // 11-23 실험(기본 꺼짐): 교과서는 원본 윤곽 밑그림을 두 번째 첨부로(못 만들면 없이 진행). 다시 그리기(목록 대조 고침)에도 같이 간다.
     const edgeGuide = textbookEdgeGuide && workflow.imageKind === 'general' && !legacyLabelPath && !preciseRestore ? await edgeGuideDataUrl(imageSource.data, { signal }) : null;
     edgeNote = edgeGuide ? EDGE_GUIDE_NOTE : '';
-    generationPayload = { ...selection, model: firstModel, effort: 'medium', text: edgeNote ? `${text}\n\n${edgeNote}` : text,
-      attachments: [{ ...imageSource }, ...(edgeGuide ? [{ name: '원본 윤곽 밑그림', data: edgeGuide }] : []), ...(preciseRestore && previousCandidate ? [{ name: '수정 전 선택 버전', data: previousCandidate.data }] : [])] };
+    if ((convertStyle === 'flat' || convertStyle === 'kice') && workflow.imageKind === 'general' && !legacyLabelPath) {
+      if (convertStyle === 'kice' && !preciseRestore) {
+        const found = await findConvertStyleRefs({ readText, sourceData: imageSource.data, signal });
+        styleRefImages = found.images; metrics.convertStyleRefs = found.meta;
+      }
+      const line = convertStyle === 'kice' && styleRefImages.length ? CONVERT_KICE_LINE : CONVERT_FLAT_LINE;
+      const refNote = styleRefImages.length ? convertStyleRefNote(1 + (edgeGuide ? 1 : 0), styleRefImages.length) : '';
+      styleText = t => { const swapped = t.replace(CONVERT_TEXTURE_LINE, line); return refNote && !swapped.includes(refNote) ? `${swapped}\n\n${refNote}` : swapped; };
+      metrics.convertStyle = convertStyle;
+    }
+    const styledText = styleText(text);
+    generationPayload = { ...selection, model: firstModel, effort: 'medium', text: edgeNote ? `${styledText}\n\n${edgeNote}` : styledText,
+      attachments: [{ ...imageSource }, ...(edgeGuide ? [{ name: '원본 윤곽 밑그림', data: edgeGuide }] : []), ...styleRefImages.map((data, i) => ({ name: `화풍 예시 기출 ${i + 1}`, data })), ...(preciseRestore && previousCandidate ? [{ name: '수정 전 선택 버전', data: previousCandidate.data }] : [])] };
     backgroundContract = await imageLabelBackgroundContract({ payload: generationPayload, sourceSha256, harness: metrics.generationHarness });
     metrics.generationHarness = backgroundContract.harness;
   }
@@ -543,7 +564,7 @@ async function executeBoundImageLabelRun({ source, workflow: rawWorkflow, reques
           ? await runConvertCheckDual({ readText, sourceData: source.data, imageKind: workflow.imageKind, signal, onPhase: checkPhase, generate: () => drawOnce(generationPayload.text, 2) })
           : await runConvertCheck({ readText, sourceData: source.data, imageKind: workflow.imageKind, signal, frameOf: imageFrame,
           generateFirst: checkFirst ? async () => ({ data: checkFirst }) : () => drawOnce(generationPayload.text, 2),
-          redraw: fix => drawOnce(redrawRequestText({ imageKind: workflow.imageKind, userRequest: [baseUserRequest, fix].filter(Boolean).join('\n\n'), photo }), 1),
+          redraw: fix => drawOnce(styleText(redrawRequestText({ imageKind: workflow.imageKind, userRequest: [baseUserRequest, fix].filter(Boolean).join('\n\n'), photo })), 1),
           onPhase: (name, info) => { cancelled(signal); if (progress) progress.phase = name; try { onPhase(name, info); } catch {} } });
         convertCheckResult = check;
         metrics.calls.convertCheck = check.calls;
