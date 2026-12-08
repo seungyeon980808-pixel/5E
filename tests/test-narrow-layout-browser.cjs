@@ -104,6 +104,8 @@ const scenes = {
       const { browser, page, ui, errors } = await libraryFixture(engine, origin, { screen, folders: 9, height: 700, width: 1024 });
       try {
         await ui.locator('[data-result-id]').first().waitFor();
+        // 12-08: 왼쪽 칸은 처음에 펼쳐져 있다. 1024px에서는 펼친 채면 맨 아래 별이 아래 막대 뒤에 걸리므로, 예전처럼 접고(아이콘 줄) 본다.
+        await page.locator('[data-unilib-folders-open]:visible').first().click(); await page.waitForTimeout(400);
         // 찾기 칸이 접혀 있으면 PDF 단추는 줄의 아이콘(data-unilib-rail-type)이다 — 보이는 쪽을 쓴다.
         const pdf = ui.locator('[data-unilib-type="pdf"]:visible, [data-unilib-rail-type="pdf"]:visible').first(); await pdf.hover();
         await page.waitForSelector('.unilib-pdf-menu.is-open');
