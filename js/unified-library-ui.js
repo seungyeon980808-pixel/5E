@@ -1552,10 +1552,15 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   const wholeButton = overlay.querySelector("[data-unilib-whole]"), wholeConfirm = overlay.querySelector("[data-unilib-whole-confirm]");
   let wholeTarget = null, wholePending = null, wholeEpoch = 0;
   const wholeSourceNow = () => {
-    if (bookmarkView || activeTypes.length !== 1 || activeTypes[0] !== "pdf" || enabledSources?.size !== 1) return null;
-    const [id] = enabledSources, source = renderedSourceProvider?.getSources?.().find((item) => item.id === id);
-    if (!source || ["group", "category", "folder"].includes(source.kind)) return null;
-    const exam = wholeExamOf(source.name) ?? wholeExamOf(source.displayName) ?? wholeExamOf(source.title) ?? wholeExamOf(String(id).split("|").find((part) => wholeExamOf(part)) ?? "");
+    if (bookmarkView || activeTypes.length !== 1 || activeTypes[0] !== "pdf") return null;
+    const result = typeof selectedResult === "function" ? selectedResult() : null;
+    const id = enabledSources?.size === 1 ? [...enabledSources][0] : (result?.sourceId || null);
+    if (!id) return null;
+    const source = renderedSourceProvider?.getSources?.().find((item) => item.id === id);
+    if (source && ["group", "category", "folder"].includes(source.kind)) return null;
+    const exam = wholeExamOf(source?.name) ?? wholeExamOf(source?.displayName) ?? wholeExamOf(source?.title)
+      ?? wholeExamOf(result?.sourceName) ?? wholeExamOf(result?.title)
+      ?? wholeExamOf(String(id).split("|").find((part) => wholeExamOf(part)) ?? "");
     return exam ? { ...exam, sourceId: id } : null;
   };
   function closeWholeConfirm({ focus = false } = {}) {
@@ -3047,6 +3052,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     const ownEpoch = ++previewEpoch;
     let result = selectedResult();
     const earlierScroll = { key: shownPreviewKey, ...stageScroll() };
+    syncWholeButton();
     syncBookmarkMarks();
     clearPreviewLoading();
     const keepPrevious = !stage.classList.contains("is-continuous-pdf") && !!stage.querySelector(":scope > .unilib-preview-image");

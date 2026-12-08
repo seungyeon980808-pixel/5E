@@ -310,8 +310,9 @@ export async function buildQuestionHtml(value,prepareFigure=async f=>f,width=540
     // 밑줄(10-25): 글자 뒤 결합 밑줄 문자(U+0332)가 붙은 글자들을 밑줄 서식으로. 줄바꿈에서 끊는다.
     // 학교 양식(11-02): 수식 바로 뒤가 빈칸·줄바꿈·글 끝이면 1pt 연결 문자(\uE002)를 둔다 — 줄이 수식 바로 뒤에서 끝나면 엔진이 그 줄 높이에 수식을 넣지 않아
     // (문단 끝 수식은 줄째로 빠짐) 분수·반응식이 아랫줄과 겹쳤다. 보통 크기 U+2060은 한컴산뜻돋움 7px·함초롬바탕 14px 폭을 차지해 수식 뒤가 벌어졌다(실측).
-    if(native&&!kiceFrame)value=value.replace(/(EXAMPOOL_EQ_\d+_END)(?=[ \n]|$)/g,'$1\uE002');
-    const marked=value.replace(/\n([\uE010-\uE01F]?)\u2060(EXAMPOOL_EQ_)/g,'\n$1\uE002$2').replace(/(?:[^\u0332\n]\u0332)+/g,m=>'\uE000'+m.replace(/\u0332/g,'')+'\uE001').replace(/\u0332/g,'');
+    // 12-08: 수식 뒤에 결합 밑줄 문자(U+0332)가 붙으면 끝 글자 D만 밑줄 태그로 감싸져 자리표시(EXAMPOOL_EQ_N_END)가 쪼개졌다. 자리표시 전체를 한 덩어리로 다룬다.
+    if(native&&!kiceFrame)value=value.replace(/(EXAMPOOL_EQ_\d+_END\u0332?)(?=[ \n]|$)/g,'$1\uE002');
+    const marked=value.replace(/\n([\uE010-\uE01F]?)\u2060(EXAMPOOL_EQ_)/g,'\n$1\uE002$2').replace(/(?:(?:EXAMPOOL_EQ_\d+_END|[^\u0332\n])\u0332)+/g,m=>'\uE000'+m.replace(/\u0332/g,'')+'\uE001').replace(/\u0332/g,'');
     const ul=h=>h.replace(/\uE000/g,native?'<span style="text-decoration:underline">':'<u>').replace(/\uE001/g,native?'</span>':'</u>').replace(/\uE002/g,native?'<span style="font-size:1pt">\u2060</span>':'');
     // 좁힌 줄 표시(U+E010+n): 그 줄을 글자색 #0A0B(n) 표시로 감싼다(normalizeQuestionImport가 자간 −n%로 바꾼다).
     const body=E(marked).replace(/\r?\n/g,'<br>').replace(/ $/,'&nbsp;').replace(/([\uE010-\uE01F])(.*?)(?=<br>|$)/g,(m,c,rest)=>native?`<span style="color:#0A0B${(c.charCodeAt(0)-CONDENSE).toString(16).padStart(2,'0').toUpperCase()}">${rest}</span>`:rest);

@@ -41,7 +41,8 @@ function candidates(item,pdf){
     // 수식 줄: 본문 줄 높이의 띠가 본문 바로 위·아래에 붙어 있다(그림 글꼴로 찍은 반응식·수식 비트맵 포함).
     const flow=prose.some(c=>overlapX(c.box,ink)>Math.min(w,c.box[2]-c.box[0])*.3&&gapY(c.box,ink)<body*1.2);
     // 다만 흐름도 띠(납작한 상자를 화살표로 이은 비트맵)일 수 있어 픽셀로 다시 본다(strip).
-    if(h<=body*2.4&&w>=h*3.5&&flow){if(r.kind==='image')out.push({box:r.box,ink,kind:'raster',strip:true});continue;}
+    // 12-08: 높이 25pt 남짓한 독립 비트맵 그림(루이스 전자점식·수레 레일 등)은 수식 띠가 아니므로 비트맵은 body*2.0 이하만 strip으로 본다.
+    if(h<=body*(r.kind==='image'?2.0:2.4)&&w>=h*3.5&&flow){if(r.kind==='image')out.push({box:r.box,ink,kind:'raster',strip:true});continue;}
     // 본문 크기 글자가 후보 대부분을 덮으면 그림이 아니라 글(상자 속 글·수식)이다.
     const big=chains.filter(c=>c.size>=body*.85&&inBox(ink,mid(c.box),1));
     const textArea=big.reduce((s,c)=>s+area(inter(c.box,ink)||[0,0,0,0]),0);

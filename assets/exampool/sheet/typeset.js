@@ -199,7 +199,7 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
   // 11-28: 문항 문서는 늘 한 쪽이어야 시험지에 제자리로 묶인다. 쪽 높이를 맞춘 뒤 학교 틀 마무리(그림 아래 줄 넓히기·수식 끌어올리기)나
   // 칸 늘리기로 글이 길어지면 〈보기〉·선지가 둘째 쪽으로 넘어가, 묶은 시험지에서 그 줄들이 앞 표 위에 겹쳐 그려졌다(학교 원안지 1번 문항).
   // 두 쪽 이상이면 쪽 높이를 다시 맞춘다. 이미 한 쪽이면 바이트를 그대로 둔다.
-  function onePage(Document,bytes,prof){const d=new Document(bytes);try{if(d.pageCount()<=1)return bytes;fitQuestionPage(d,prof);return exportLayoutHwpx(d,XLSX.CFB);}finally{d.free();}}
+  function onePage(Document,bytes,prof){const d=new Document(bytes);try{const grew=growCellsToContent(d);if(d.pageCount()<=1)return grew?exportLayoutHwpx(d,XLSX.CFB):bytes;fitQuestionPage(d,prof);return exportLayoutHwpx(d,XLSX.CFB);}finally{d.free();}}
   async function generate(value,prof=profileFor(value),{quiet=false,standard=null}={}){
     // 용지 맞춤: B4 문항은 A4 기준 간격을 단 폭 비율만큼 되돌린다(standardForPaper).
     const stdv=standardForPaper(standard||std(value),prof.paper);
@@ -491,7 +491,6 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
             if(err){const wide=structuredClone(x.q);for(const b of wide.blocks)if(b.kind==='table')b.size=100;const half=v=>Math.max(.3,(Number(v)||1)/2),g=fstd.gaps||{};
               const tight={...structuredClone(fstd),parts:{...fstd.parts,cellPad:half(fstd.parts?.cellPad)},gaps:{...g,boxPadSide:half(g.boxPadSide),bogiPadLeft:half(g.bogiPadLeft),bogiPadRight:half(g.bogiPadRight)}};
               for(const s of x.q.blocks.some(b=>b.kind==='table')?[fstd,tight]:[tight]){let e2;try{e2=await sheetEntry(Document,wide,fstd.paper.size,s);}catch(err){throw tag(err);}if(!layoutError(e2.bytes)){e=e2;err=null;break;}}}
-            if(err&&globalThis.__5eKeepBytesDebug)globalThis.__5eKeepBytesDebug.push({bytes:e.bytes,issue:{reason:err.message},ranges:[]});/*TEMPDEBUG*/
             if(err){const failed=Error(`${x.q.number}번 문항이 학교 양식 단에서 ${err.message}`);failed.questionId=x.id;failed.frameId=fstd.id;throw failed;}}
           // 그림 아래로 내려간 줄은 단 폭으로(widenBelowPictures, 11-02). 문항이 짧아지기만 해서 쪽 나눔 계획은 그대로 안전하다.
           rewidth.set(x.id,{bytes:onePage(Document,widenForForm(Document,e.bytes,fstd),{paper:fstd.paper.size,columns:2,...frameProfile(fstd)}),height:Number.isFinite(e.height)?e.height:60});}}
@@ -502,6 +501,7 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
       // 학교 양식: 묶을 때 엔진이 줄 배치를 다시 계산해 문항에서 끌어올린 수식 줄이 되돌아간다 — 보낼 파일에서 한 번 더(이 뒤 최종 검사도 이 파일로).
       if(form)bytes=await applyLiftTallEquations(bytes,JSZip,Document);
       if(form)bytes=anchorRaisedTables(bytes,XLSX.CFB,Document);
+      if(form){const d=new Document(bytes);try{if(growCellsToContent(d))bytes=exportLayoutHwpx(d,XLSX.CFB);}finally{d.free();}}
       // 학교 양식 최종 검사(10-31): 보낼 파일을 다시 열어 글 겹침·칸 넘침이 있으면 깨진 시험지를 내보내지 않는다(양식 머리 표처럼 쪽 너비인 양식 자체 표는 빼고).
       if(form){const check=new Document(bytes);try{const head=structure?.firstQuestion??form.structure?.firstQuestion??0,issue=nativeLayoutIssues(check).find(i=>!/단 너비나 인쇄 영역/.test(i.reason)&&!(Number.isInteger(i.para)&&i.para<head)&&!i.withinBorder&&!i.graze);/*학교 양식 자체 머리 부분(배점·안내 상자 글)은 우리가 만든 글이 아니라 검사에서 뺀다(11-01 중학교 원안지 양식).*/
         // 12-07: 문제 문단이 든 문항을 알려 준다(통째 변환 시험지는 그 문항을 원본 그림으로 바꿔 다시 묶는다 — app.js wholeFallback).

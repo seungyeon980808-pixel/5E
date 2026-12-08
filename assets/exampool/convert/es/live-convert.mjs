@@ -143,6 +143,16 @@ export function attachTextCharges(items) {
   const superscript = { '+': '⁺', '＋': '⁺', '-': '⁻', '−': '⁻', '－': '⁻',
     '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
   return items.map((item) => {
+    // 12-08 (2025 6월 생명과학Ⅱ 13번 ¹⁵N·¹⁴N): 원소 기호 왼쪽 위에 올린 동위원소 질량수가 윗줄로 떨어지지 않게 원소 줄에 위첨자로 붙인다.
+    if (!item.math && /^[0-9]{1,3}$/u.test(item.value.trim())) {
+      const rightBase = items.filter((other) => other !== item && !other.math
+        && /^[A-Z]/u.test(other.value.trim())
+        && item.height > 0 && item.height <= other.height * 0.8
+        && item.y - other.y >= other.height * 0.2 && item.y - other.y <= other.height * 0.7
+        && other.x - (item.x + item.width) >= -1 && other.x - (item.x + item.width) <= 2.5)
+        .sort((a, b) => Math.abs(a.x - item.x - item.width) - Math.abs(b.x - item.x - item.width))[0];
+      if (rightBase) return { ...item, y: rightBase.y, value: [...item.value.trim()].map((char) => superscript[char] ?? char).join('') };
+    }
     // 12-07 (2027 수능 생명과학Ⅱ 16번): 대립유전자 A*처럼 글자 뒤에 올려 쓴 별표도 같은 줄로 붙인다(별표만 한 줄로 떨어졌다). 별표는 그대로 둔다.
     if (item.math || !/^(?:[0-9]{0,2}[+＋−－-]|\*{1,2})$/u.test(item.value.trim())) return item;
     const base = items.filter((other) => other !== item && !other.math

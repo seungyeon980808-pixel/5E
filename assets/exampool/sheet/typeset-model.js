@@ -532,6 +532,14 @@ export function growCellsToContent(document){
         const props=JSON.parse(document.getCellPropertiesByPath(r.secIdx,r.parentParaIdx,json,cell));cells.set(k,{box,pad:props.applyInnerMargin?props.paddingBottom/75:0});}
       const {box,pad}=cells.get(k),over=r.y+(r.fontSize||r.h)+pad-(box.y+box.h);if(over>.8)need.set(k,Math.max(need.get(k)||0,over));
     }
+    // 12-08: 칸 안 키 큰 수식(분수)이 칸 바닥을 넘어 다음 칸 글과 겹치는 경우(생명과학Ⅱ 2023 6월 12번)도 칸 높이를 키운다.
+    for(const c of (JSON.parse(document.getPageControlLayout(page)).controls||[]).filter(c=>c.type==='equation')){
+      for(const [k,{box,pad}] of cells){
+        if(c.x>=box.x-2&&c.x+c.w<=box.x+box.w+2&&c.y>=box.y-2&&c.y<box.y+box.h){
+          const over=c.y+c.h+pad-(box.y+box.h);if(over>.8)need.set(k,Math.max(need.get(k)||0,over));
+        }
+      }
+    }
   }
   for(const [k,over] of need){const [sec,para,ci,cell]=JSON.parse(k);document.resizeTableCells(sec,para,ci,J([{cellIdx:cell,heightDelta:Math.ceil((over+4)*75)}]));}
   if(need.size)document.reflowLinesegs();

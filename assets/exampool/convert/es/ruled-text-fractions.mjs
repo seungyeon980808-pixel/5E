@@ -6,7 +6,8 @@ const inkRight = item => { const chars = [...item.value], kept = [...item.value.
 // 12-07(2027 9월 화학Ⅰ 17번 「X_mY_4의 분자량 / X_2Y_4Z_2의 분자량」): 작은 수식 글자는 줄 기준선보다 낮으면 아래 첨자, 높으면 위 첨자.
 function rowScript(items, base = null, big = 0) {
   let script = '', text = '', previous;
-  const flush = () => { if (text) script += /^[0-9.]+$/u.test(text.trim()) ? text.trim() : `\\text{${text.trim()}}`; text = ''; };
+  const normDigits = s => s.replace(/[\uFF10-\uFF19]/gu, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  const flush = () => { if (text) { const t = normDigits(text.trim()); script += /^[0-9.]+$/u.test(t) ? t : `\\text{${text.trim()}}`; } text = ''; };
   for (const item of [...items].sort((a, b) => a.x - b.x)) {
     const gap = previous && item.x - right(previous) > Math.max(1.5, item.height * .2);
     const small = big && item.height < big * .8 && base !== null && Math.abs(item.y - base) > 1;
@@ -42,6 +43,8 @@ export function ruledTextFractions(items, primitives, pageHeight) {
         let k = Math.round((edge - item.x) / each);
         while (k > 0 && k < chars.length && /\s/u.test(chars[k])) k++; // 「, G」: 띄어쓰기는 앞 조각에
         if (k <= 0 || k >= chars.length) continue;
+        // 12-08: 한글 낱말 중간을 선 끝으로 자르면 밑줄 아래 일반 본문(「습지의 토양」 → 「습」「지의 토」「양」)이 분모로 잡힌다.
+        if (/[가-힣]/u.test(chars[k - 1]) && /[가-힣]/u.test(chars[k])) continue;
         const raw = [...(item.raw ?? item.value)], sameRaw = raw.length === chars.length;
         const head = { ...item, value: chars.slice(0, k).join(''), raw: sameRaw ? raw.slice(0, k).join('') : item.raw, width: each * k };
         const tail = { ...item, x: item.x + each * k, value: chars.slice(k).join(''), raw: sameRaw ? raw.slice(k).join('') : '', width: item.width - each * k };
@@ -55,11 +58,14 @@ export function ruledTextFractions(items, primitives, pageHeight) {
     const reach = item => Math.max(item.height, big);
     const nearby = items.filter(item => inside(item) && Math.abs(item.y - y) < reach(item) * 1.5);
     const upper = nearby.filter(item => item.y - y >= 1 && item.y - y <= reach(item) * .6);
-    const lower = nearby.filter(item => y - item.y >= item.height * .65 && y - item.y <= reach(item) * 1.3);
+    const lower = nearby.filter(item => y - item.y >= item.height * .65 && y - item.y <= reach(item) * 1.15);
+    // 12-08: 밑줄(U+0332)이 붙은 줄이나 마침표로 끝나는 문장은 밑줄이지 분자가 아니다.
+    if (upper.some(item => /\u0332/u.test(item.value)) || lower.some(item => /\u0332/u.test(item.value))) continue;
     // 숫자·영문만인 분수(「확률은 1/4이다」)도 그은 선이 있으면 분수다 — 예전에는 건너뛰어 분자·분모 글자가 문항에서 사라졌다(12-07, 생명과학Ⅰ 16문항).
-    const plain = item => item.math || /^[0-9A-Za-z.\s+＋\-−\u3260-\u327f]+$/u.test(item.value);
+    const plain = item => item.math || /^[0-9\uFF10-\uFF19A-Za-z.\s+＋\-−\u3260-\u327f]+$/u.test(item.value);
     if (!upper.length || !lower.length || ![...upper, ...lower].some(item => /[가-힣]/u.test(item.value))
       && ![...upper, ...lower].every(plain)) continue;
+    if (/[.!?]\s*$/u.test([...upper].sort((a, b) => a.x - b.x).map(item => item.value).join(''))) continue;
     const height = Math.max(...upper.map(item => item.height), ...lower.map(item => item.height));
     const baseline = row => Math.max(...row.filter(item => item.height >= height * .8).map(item => item.y));
     const u = baseline(upper), l = baseline(lower), separation = u - l;

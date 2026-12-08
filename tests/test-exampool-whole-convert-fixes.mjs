@@ -71,3 +71,30 @@ test('a boxed group that starts with a table gets a 1pt lead paragraph', async (
   const plan = await buildQuestionHtml(q, async f => ({ ...f, width: 100, height: 100 }), 317, { native: true });
   assert.match(plan.html, /padding:[^"]*"><p style="margin:0;line-height:100%"><span style="font-size:1pt">⁠<\/span><\/p><table/);
 });
+
+test('a combining underline after an equation keeps the equation marker intact', async () => {
+  // 2024 6월 생명과학Ⅰ 20번 등 9문항: $...$\u0332가 EXAMPOOL_EQ_N_EN<span>D</span>로 쪼개져 수식 위치를 찾지 못했다.
+  const q = newQuestion('1'); q.ask = '옳은 것은?';
+  q.blocks[0].text = '㉠$x$\u0332개\u0332수\u0332와 선\u0332 $y$\u0332 이다.';
+  const plan = await buildQuestionHtml(q, async f => ({ ...f, width: 100, height: 100 }), 317, { native: true });
+  assert.equal(plan.equations.length, 2);
+  for (const eq of plan.equations) assert.ok(plan.html.includes(eq.marker), `missing ${eq.marker}`);
+  assert.doesNotMatch(plan.html, /EXAMPOOL_EQ_\d+_EN<span/);
+});
+
+test('underlined prose over the next line is not turned into a fraction', () => {
+  // 2025 수능 생명과학Ⅰ 1번·2024 9월 20번 등: 밑줄 선을 분수 막대로 오인해 두 줄 본문이 거대한 분수가 되었다.
+  const u1 = [item('장\u0332거\u0332리\u0332', 100, 50, 200), item('갯벌에서', 100, 50, 214.5)];
+  assert.equal(ruledTextFractions(u1, [rule(100, 150, 201.5)], H).some(x => x.math), false);
+  const u2 = [item('낮춘다.', 100, 40, 200), item('습지의 토양', 90, 60, 214)];
+  assert.equal(ruledTextFractions(u2, [rule(100, 140, 201.5)], H).some(x => x.math), false);
+});
+
+test('full-width digits in a ruled fraction and left-side isotope mass numbers are preserved', () => {
+  // 2024 9월 생명과학Ⅰ 13번: 분모가 전각 숫자 ８(U+FF18)인 1/8.
+  const frac = ruledTextFractions([item('1', 361.7, 5.5, 968.1), item('８', 359.0, 10.9, 981.3)], [rule(357, 371, 971)], H);
+  assert.deepEqual(frac.filter(x => x.math).map(x => x.value), ['\\frac{1}{8}']);
+  // 2025 6월 생명과학Ⅱ 13번: ¹⁵N의 왼쪽 위첨자 질량수 15가 원소 N 줄에 붙는다.
+  const iso = attachTextCharges([{ value: '15', x: 100, y: 104.5, width: 8, height: 6.5, raw: '15' }, { value: 'N로', x: 108.5, y: 100, width: 18, height: 11.2, raw: 'N로' }]);
+  assert.deepEqual(iso.map(x => [x.value, x.y]), [['¹⁵', 100], ['N로', 100]]);
+});
