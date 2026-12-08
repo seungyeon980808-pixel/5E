@@ -302,8 +302,17 @@ export function initRhwpExamWorkspace(state, services) {
       if (name && renameExamFigure(figure,name)) stamp++;
     }
   }
+  const figureKinds = new Map();
+  let thumbBatchToken = 0;
+  function ensureFigureCardStyle() {
+    if (document.getElementById('exam-figure-kind-style')) return;
+    const s = document.createElement('style'); s.id = 'exam-figure-kind-style';
+    s.textContent = `#rhwp-exam-workspace .exam-fig-batch{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 8px;align-items:center}#rhwp-exam-workspace .exam-fig-batch button{min-height:0;height:24px;padding:0 8px;border-radius:6px;border:1px solid var(--ds-line-strong,#30363d);background:#161b22;color:#d6dde6;font:inherit;font-size:11px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}#rhwp-exam-workspace .exam-fig-batch button.pri{background:linear-gradient(#2a4673,#203659);border-color:#4469a3;color:#fff;font-weight:600}#rhwp-exam-workspace .exam-fig-batch button:disabled{opacity:.45;cursor:default}#rhwp-exam-workspace #exam-figures .exam-figure-cell{flex-direction:column;border-radius:8px;overflow:hidden;background:var(--ds-raise,#161b22);box-shadow:0 0 0 1px var(--ds-line-strong,#30363d)}#rhwp-exam-workspace #exam-figures .exam-figure-cell>.exam-figure{width:100%;flex:none;border-radius:0;box-shadow:none}#rhwp-exam-workspace #exam-figures .exam-figure-cell .exam-figure-text{padding:5px 8px 4px}#rhwp-exam-workspace #exam-figures .exam-fig-krow{display:flex;align-items:center;gap:4px;padding:4px 5px 5px;border-top:1px solid rgba(255,255,255,.06);background:#11161d;min-width:0}#rhwp-exam-workspace #exam-figures .exam-fig-kseg{display:grid;grid-template-columns:1fr 1fr;flex:1;min-width:0;background:#0b0f14;border:1px solid #30363d;border-radius:5px;padding:1px;gap:1px}#rhwp-exam-workspace #exam-figures .exam-fig-kseg button{min-height:0;min-width:0;height:20px;line-height:1;margin:0;padding:0 2px;border:0;background:transparent;color:#8b949e;font:inherit;font-size:10.5px;border-radius:4px;display:flex;align-items:center;justify-content:center;white-space:nowrap;cursor:pointer}#rhwp-exam-workspace #exam-figures .exam-fig-kseg button[aria-pressed="true"]{background:#1e3252;color:#fff;font-weight:600}#rhwp-exam-workspace #exam-figures .exam-fig-krow .exam-figure-convert{position:static;min-height:0;height:22px;line-height:1;margin:0;padding:0 6px;flex-shrink:0;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;font-size:10.5px}`;
+    document.head.append(s);
+  }
   function renderFigures() {
     if (compositionActive()) return;
+    ensureFigureCardStyle();
     refreshFigureNames();
     const pictures = bridge?.documentPictures() || [], seen = new Set(), rows = [];
     for (const [index,picture] of pictures.entries()) {
@@ -316,37 +325,39 @@ export function initRhwpExamWorkspace(state, services) {
     const selected = bridge?.selectedFigureId();
     const selectedRef=bridge?.input?.cursor?.getSelectedPictureRef(), selectedKey=pictureKey(selectedRef);
     syncPictureControls();
-    const signature = JSON.stringify([rows.map(({id,name,figure,draft}) => [id,name,figure?.version,draft,aiJobs.get(id)?.state||'',quickQueue.some(q=>q.id===id),confirmedFigures.has(id)]),selectedKey,!!editing]);
+    const signature = JSON.stringify([rows.map(({id,name,figure,draft}) => [id,name,figure?.version,draft,figureKinds.get(id)||'image',aiJobs.get(id)?.state||'',quickQueue.some(q=>q.id===id),confirmedFigures.has(id)]),selectedKey,!!editing]);
     // 1.7.3 밤샘 점검: busy는 지문에서 뺐다 — 단추 하나마다 run()이 busy를 켰다 꺼 목록을 두 번 통째로 다시 만들었다.
     // 바쁠 때 카드 단추 잠금은 setBusy가 칸 안 모든 단추에 직접 건다.
     if (signature === renderedFigures) return;
     renderedFigures = signature;
     // 10-24 결정 9: 묶음 제목 옆에 개수(「n개 · 5E에서 보낸 것」). 제목은 rhwp-exam-modes.js가 왼쪽 칸으로 옮겨 만든다.
-    { const em = panel.querySelector('.el-h em'); if (em && em.closest('.el-figs-slot')) em.textContent = rows.length ? `${rows.length}개 · 5E에서 보낸 것` : '5E에서 보낸 것'; }
+    { const em = panel.querySelector('.el-h em'); if (em && em.closest('.el-figs-slot')) {
+      const gCnt = rows.filter(r => figureKinds.get(r.id) === 'graph').length;
+      em.textContent = rows.length ? `${rows.length}개 · 그림 ${rows.length - gCnt} · 그래프 ${gCnt}` : '5E에서 보낸 것'; } }
     const live = new Set(rows.map(({id}) => id));
     for (const [id,entry] of thumbnails) if (!live.has(id)) {URL.revokeObjectURL(entry.url);thumbnails.delete(id);}
     const list = panel.querySelector('#exam-figures'); list.replaceChildren();
     figureRows = rows;
+    // 12-08 시안 3절: 상단 일괄 변환 바 (정해진 대로 전체 / 그래프만 / 그림만)
+    let batchBar = list.parentElement?.querySelector('.exam-fig-batch');
+    if (rows.length > 1) {
+      if (!batchBar) { batchBar = document.createElement('div'); batchBar.className = 'exam-fig-batch'; list.before(batchBar); }
+      const gIds = rows.filter(r => figureKinds.get(r.id) === 'graph' && !confirmedFigures.has(r.id)).map(r => r.id);
+      const iIds = rows.filter(r => figureKinds.get(r.id) !== 'graph' && !confirmedFigures.has(r.id)).map(r => r.id);
+      const allIds = rows.filter(r => !confirmedFigures.has(r.id)).map(r => r.id);
+      batchBar.innerHTML = `<button type="button" class="pri" data-fb="all" ${!allIds.length?'disabled':''}>✦ 전체 변환 (${allIds.length})</button><button type="button" data-fb="graph" ${!gIds.length?'disabled':''}>그래프만 (${gIds.length})</button><button type="button" data-fb="image" ${!iIds.length?'disabled':''}>그림만 (${iIds.length})</button>`;
+      batchBar.onclick = ev => { const b = ev.target.closest('button[data-fb]'); if (!b || b.disabled) return;
+        const pick = b.dataset.fb === 'graph' ? gIds : b.dataset.fb === 'image' ? iIds : allIds;
+        if (pick.length) void quickConvertDirect(pick).catch(err => message(err.message, true)); };
+    } else batchBar?.remove();
     let pictureSeats;
-    for (const {figure,ref,id,name,draft} of rows) {
-      // 1.7.3 시안 21: 빠른 변환 상태 — 대기·변환 중 / ✦ 확인(끝났지만 문서는 그대로, 반짝임) / ✓ 편집 가능(한글에 넣음)
-      const job = aiJobs.get(id), queued = quickQueue.some(q => q.id === id), quick = job?.state === 'busy' || queued ? 'run' : job?.state === 'completed' ? 'check' : confirmedFigures.has(id) ? 'ok' : '';
-      const button = document.createElement('button'); button.type = 'button';
-      button.className = 'exam-figure'; button.dataset.figureId = id;
-      button.dataset.connection=figure ? 'linked' : 'unlinked';
-      button.setAttribute('aria-label',`${name}${figure?' · 편집 탭에 연결됨':''}${draft?' · 미반영 수정':''}`);
-      button.setAttribute('aria-current',String(figure ? figure.id===selected : selectedKey===pictureKey(ref)));
-      button.title = `${name} · 선택 / 더블클릭하여 라벨 편집`;
-      // 1.7.3(11-30): 썸네일을 자리(문단·몇 번째)로만 기억하면, 앞에 그림이 끼어들어 자리 번호가 밀릴 때 다른 그림의 썸네일이 남았다.
-      // 그림 바이트의 지문(길이 + 표본 합)까지 열쇠에 넣어, 내용이 바뀌면 새로 만든다.
-      // 1.7.3 밤샘 점검: 문서가 그대로(같은 판)면 바이트를 다시 읽지 않는다 — 그림마다 wasm에서 통째로 복사해(20장 × 1MB = 클릭마다 20MB) 버벅였다.
-      const cached = thumbnails.get(id), revisionKey = `${bridge.generation}:${bridge.revision}`;
-      // 5E와 연결된 그림은 그림이 바뀌면 판(version)·id가 바뀐다 — 같은 판이면 문서 판이 바뀌어도(글 고침) 다시 읽지 않는다.
-      if (cached && figure && cached.version === figure.version && cached.generation === bridge.generation) { /* 그대로 */ }
-      else if (!cached || cached.revision !== revisionKey) {
-        // 5E와 연결 안 된 그림(한글 파일의 사진 등)은 글을 고칠 때마다 바이트를 통째로 다시 읽었다.
-        // 그림 표시(원래 크기·자르기·설명)와 문서 속 그림 자리 전체가 그대로면 같은 그림으로 보고 읽지 않는다.
-        // 자리 전체를 함께 보는 까닭: 그림을 지우거나 끼워 자리가 밀리면 같은 자리에 같은 크기의 다른 그림이 올 수 있다.
+    const revisionKey = `${bridge?.generation ?? 0}:${bridge?.revision ?? 0}`;
+    const myBatch = ++thumbBatchToken, lazyQueue = [];
+    const loadThumb = (id, ref, figure, imgEl) => {
+      if (!bridge) return;
+      const cached = thumbnails.get(id);
+      if (cached && figure && cached.version === figure.version && cached.generation === bridge.generation) { if (imgEl) imgEl.src = cached.url; return; }
+      if (!cached || cached.revision !== revisionKey) {
         const mark = figure ? null : noSourceMark(ref), unlinkedKey = mark && `${mark}|${pictureSeats ??= pictures.map(p => pictureKey(p.ref)).join('|')}`;
         if (cached && unlinkedKey && cached.mark === unlinkedKey) cached.revision = revisionKey;
         else {
@@ -357,7 +368,23 @@ export function initRhwpExamWorkspace(state, services) {
           } else Object.assign(cached,{mark:unlinkedKey,revision:revisionKey,version:figure?.version,generation:bridge.generation});
         }
       }
-      const image = document.createElement('img'); image.src = thumbnails.get(id).url; image.alt = ''; image.className = 'exam-figure-thumbnail';
+      if (imgEl && thumbnails.get(id)) imgEl.src = thumbnails.get(id).url;
+    };
+    for (const [idx, {figure,ref,id,name,draft}] of rows.entries()) {
+      // 1.7.3 시안 21: 빠른 변환 상태 — 대기·변환 중 / ✦ 확인(끝났지만 문서는 그대로, 반짝임) / ✓ 편집 가능(한글에 넣음)
+      const job = aiJobs.get(id), queued = quickQueue.some(q => q.id === id), quick = job?.state === 'busy' || queued ? 'run' : job?.state === 'completed' ? 'check' : confirmedFigures.has(id) ? 'ok' : '';
+      const kind = figureKinds.get(id) || 'image';
+      const button = document.createElement('button'); button.type = 'button';
+      button.className = 'exam-figure'; button.dataset.figureId = id;
+      button.dataset.connection=figure ? 'linked' : 'unlinked';
+      button.setAttribute('aria-label',`${name}${figure?' · 편집 탭에 연결됨':''}${draft?' · 미반영 수정':''}`);
+      button.setAttribute('aria-current',String(figure ? figure.id===selected : selectedKey===pictureKey(ref)));
+      button.title = `${name} · 선택 / 더블클릭하여 라벨 편집`;
+      const image = document.createElement('img'); image.alt = ''; image.className = 'exam-figure-thumbnail';
+      image.loading = 'lazy'; image.decoding = 'async';
+      // 12-08 2단계: 28장 동시 동기 추출 버벅거림 방지 — 처음 8장 또는 이미 캐시된 썸네일만 즉시, 나머지는 비동기 배치 생성
+      if (idx < 8 || thumbnails.has(id)) loadThumb(id, ref, figure, image);
+      else lazyQueue.push([id, ref, figure, image]);
       const text = document.createElement('div'); text.className = 'exam-figure-text';
       const title = document.createElement('strong'); title.textContent = name;
       // 2열 카드(10-24 시안 5): 미반영 수정은 이름 줄 오른쪽에 회색 점 + 「수정」(「미반영」은 읽기 프로그램에만).
@@ -369,10 +396,26 @@ export function initRhwpExamWorkspace(state, services) {
       const cell=document.createElement('div');cell.className='exam-figure-cell';cell.dataset.quick=quick;
       if(quick){const badge=document.createElement('span');badge.className='exam-figure-badge';badge.dataset.state=quick;badge.textContent=quick==='run'?(job?.state==='busy'?'… 변환 중':'대기'):quick==='check'?'✦ 확인':'✓ 편집 가능';cell.append(badge);}
       const convert=document.createElement('button');convert.type='button';convert.className='exam-figure-convert';convert.dataset.quickFor=id;
-      convert.textContent=quick==='check'?'고르기':quick==='ok'?'✦ 다시':'✦ 변환';convert.hidden=quick==='run';convert.disabled=busy||!!editing;
-      convert.title=quick==='check'?'원본과 비교해 고르기 (AI 창 작은 창)':'빠른 변환 (⌥I) — 종류·요청만 정하면 끝까지';
-      convert.addEventListener('click',event=>{event.stopPropagation();if(quick==='check')openAiJob(id,{compact:true});else void quickConvert([id]).catch(error=>message(error.message,true));});
-      cell.append(button,convert);list.append(cell);
+      convert.textContent=quick==='check'?'고르기':quick==='ok'?'✦ 다시':'✦';convert.hidden=quick==='run';convert.disabled=busy||!!editing;
+      convert.title=quick==='check'?'원본과 비교해 고르기 (AI 창 작은 창)':'지정한 종류(그림/그래프)로 바로 변환';
+      convert.addEventListener('click',event=>{event.stopPropagation();if(quick==='check')openAiJob(id,{compact:true});else void quickConvertDirect([id]).catch(error=>message(error.message,true));});
+      // 12-08 시안 3절: 카드 하단 [그림 | 그래프] 즉시 지정 칩
+      const krow=document.createElement('div');krow.className='exam-fig-krow';
+      const kseg=document.createElement('span');kseg.className='exam-fig-kseg';
+      for(const [kv,kl] of [['image','그림'],['graph','그래프']]){
+        const kb=document.createElement('button');kb.type='button';kb.textContent=kl;kb.setAttribute('aria-pressed',String(kind===kv));
+        kb.addEventListener('click',ev=>{ev.stopPropagation();figureKinds.set(id,kv);renderedFigures='';renderFigures();});
+        kseg.append(kb);}
+      krow.append(kseg,convert);
+      cell.append(button,krow);list.append(cell);
+    }
+    if (lazyQueue.length) {
+      const pump = () => {
+        if (myBatch !== thumbBatchToken || !bridge) return;
+        for (let k = 0; k < 6 && lazyQueue.length; k++) { const [id, ref, fig, img] = lazyQueue.shift(); try { loadThumb(id, ref, fig, img); } catch {} }
+        if (lazyQueue.length) requestAnimationFrame(pump);
+      };
+      requestAnimationFrame(pump);
     }
     if (!rows.length) {
       const empty = document.createElement('p'); empty.className = 'exam-empty';
@@ -457,10 +500,13 @@ export function initRhwpExamWorkspace(state, services) {
     if (compositionActive()) return;
     timer = setTimeout(() => {
       if (busy) { scheduleSave(); return; }
-      void saveNow({auto:true}).catch(error => message(`자동 저장 실패: ${error.message}`, true));
+      const runSave = () => void saveNow({auto:true}).catch(error => message(`자동 저장 실패: ${error.message}`, true));
+      // 12-08 2단계: 그림이 많은 통째 변환 시험지(10장 이상)는 유휴 시간에 저장해 타이핑 버벅거림을 막는다.
+      if (figureRows.length >= 10 && typeof requestIdleCallback === 'function') requestIdleCallback(runSave, { timeout: 2500 });
+      else runSave();
     // 조판 창을 닫아 둔 동안에도 그림 화면의 변경이 시험지 자동 저장(HWPX 내보내기·zip·IndexedDB)을 0.9초마다 돌려
     // 그림을 끌다 멈출 때 버벅였다(M5). 닫혀 있을 때는 한참 쉰 뒤에만 저장한다(닫기 직전 변경도 결국 저장된다).
-    }, panel.hidden ? 8000 : 900);
+    }, panel.hidden ? 8000 : figureRows.length >= 10 ? 3500 : 900);
   }
   let blankKey = null;
   const docKey = () => `${bridge?.generation}:${bridge?.revision}`;
@@ -1281,6 +1327,18 @@ export function initRhwpExamWorkspace(state, services) {
   }
   // ── 1.7.3 시안 21: 빠른 변환 — 창을 띄우지 않고 기존 「그림 → AI 작업」 길로 차례로(AI 창은 한 번에 한 작업을 돌린다). ──
   // 끝나면 문서는 그대로 두고 카드가 「✦ 확인」으로 반짝 → 「고르기」·두 번 누르기 = AI 창 작은 창에서 원본과 비교 → 「한글에 넣기」면 ✓ 편집 가능.
+  // 12-08 시안 3절: 카드에서 이미 지정한 종류(그림/그래프)로 모달 없이 즉시 변환 시작
+  async function quickConvertDirect(ids){
+    if(!bridge)throw new Error('한글 편집기를 준비하는 중입니다.');
+    const rows=ids.map(id=>figureRows.find(r=>r.id===id)).filter(Boolean);if(!rows.length)return;
+    for(const row of rows){
+      if(quickQueue.some(q=>q.id===row.id))continue;
+      const kind=figureKinds.get(row.id)==='graph'?'graph':'image';
+      quickQueue.push({id:row.id,conversionKind:kind,request:'',labelOnly:false,ref:row.ref,label:row.name});
+    }
+    renderFigures();message(`빠른 변환 ${quickQueue.length}개를 바로 시작합니다 · 끝나면 카드가 「✦ 확인」으로 바뀝니다`);
+    if(!quickRunning)void drainQuick();
+  }
   async function quickConvert(ids){
     if(!bridge)throw new Error('한글 편집기를 준비하는 중입니다.');
     const rows=ids.map(id=>figureRows.find(r=>r.id===id)).filter(Boolean);if(!rows.length)return;
@@ -1603,6 +1661,7 @@ export function initRhwpExamWorkspace(state, services) {
     if (bridge) return;
     panel.querySelector('#exam-studio').replaceChildren();
     bridge = await RhwpExamBridge.create(panel.querySelector('#exam-studio'), {
+      showEditingBorders: false,
       validateSource:prepareLoadedProject,
       onChange:error=>{if(error?.code==='no-document')offerDocument();else if(error)message(error.message,true);else documentChanged();},
       onBeforeReplace:stableSave,
@@ -2172,13 +2231,25 @@ export function initRhwpExamWorkspace(state, services) {
     } finally {setBusy(false);}
   }
   // ExamPool 시험지 구성에서 만든 시험지 한 부(HWPX)를 5E 시험지 편집기에서 연다(최종 검수).
-  async function receiveExamDocument(bytes,name){
+  async function receiveExamDocument(bytes,name,options={}){
     if(busy||placement||editing)throw Error('현재 한글 그림 작업을 마친 뒤 시험지를 보내세요.');
     // 바꾸기 전에 지금 문서를 자동 저장한다(H4와 같은 이유). 예전에는 마지막 0.9초 안의 수정을 잃었다(점검 하).
     await open();if(bridge?.input)await stableSave();await loadDocument(new Uint8Array(bytes),`${String(name||'5E_exam 시험지').replace(/[\\/:*?"<>|]/g,' ').slice(0,180)}.hwpx`);
+    // 12-08 4단계: 최근 기출 사전 변환 메타데이터(그림/그래프 종류 · 사전 편집 가능 표시) 반영
+    const preFigs=options?.preconverted?.figures;
+    if(Array.isArray(preFigs)&&preFigs.length){
+      const pics=bridge?.documentPictures()||[];
+      for(const meta of preFigs){
+        const pic=pics[meta.index];if(!pic)continue;
+        const fid=figures.get(pic.id)?.id||`unlinked:${bridge.generation}:${pictureKey(pic.ref)}`;
+        if(meta.kind==='graph'||meta.kind==='image')figureKinds.set(fid,meta.kind);
+        if(meta.confirmed)confirmedFigures.add(fid);
+      }
+      renderedFigures='';renderFigures();
+    }
     // 시험지 맨 앞은 1pt 빈 문단(쪽 위 자리)이라, 커서가 거기 있으면 오른쪽 글자 크기가 「1.0 pt」로 보였다(10-28) — 첫 문항으로 옮긴다.
     try{const w=bridge.wasm;if(w?.getParagraphLength?.(0,0)===1&&w.getParagraphLength(0,1)>=0)bridge.input?.cursor?.moveTo?.({sectionIndex:0,paragraphIndex:1,charOffset:0});}catch{}
-    message('5E_exam 시험지를 열었습니다. 최종 검수 후 한글로 저장하세요.');
+    message(options?.preconverted?'미리 변환된 수능 양식 시험지를 열었습니다. 그림을 눌러 바로 편집하세요.':'수능 양식 시험지를 열었습니다. 최종 검수 후 한글로 저장하세요.');
   }
   async function receiveStructuredQuestion(packet){
     if(busy||placement||editing)throw Error('현재 한글 그림 작업을 마친 뒤 문항을 보내세요.');
@@ -2256,5 +2327,5 @@ export function initRhwpExamWorkspace(state, services) {
     }finally{setBusy(false);}
   }
   // 11-14: 시작 로딩에서 한글 조판 엔진(편집기·wasm)을 미리 띄워 둔다 — 처음 5E_hwp로 넘어갈 때 기다리지 않게. 칸은 숨긴 채.
-  return { prewarm: () => (bridge ? Promise.resolve() : (opening ||= ensureBridge().finally(() => { opening = null; }))), receiveQuestion,receiveStructuredQuestion,receiveExamDocument, getAutosaveSnapshot:() => state.get(),getAiPanel:() => connectedAi,setAiPanel:panel => {connectedAi = panel;resolveAi();observeSourceAi();syncTabNames();} };
+  return { open, prewarm: () => (bridge ? Promise.resolve() : (opening ||= ensureBridge().finally(() => { opening = null; }))), receiveQuestion,receiveStructuredQuestion,receiveExamDocument, getAutosaveSnapshot:() => state.get(),getAiPanel:() => connectedAi,setAiPanel:panel => {connectedAi = panel;resolveAi();observeSourceAi();syncTabNames();} };
 }

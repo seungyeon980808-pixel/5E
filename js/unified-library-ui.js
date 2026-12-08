@@ -1614,16 +1614,20 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     if (epoch !== wholeEpoch || target !== wholeTarget) return;
     wholeButton.disabled = false;
     if (!found.rows.length) { setStatus("이 PDF에서 문항을 찾지 못했습니다 · 「PDF에서 자르기」로 필요한 부분을 잘라 쓰세요.", true); return; }
-    const rows = found.rows.map(({ no, result }) => ({ no, id: target.kice ? pastQuestionId(result) : null, name: result.title || `${target.title} ${no}번`, result }));
+    const rows = found.rows.map(({ no, result }) => ({
+      no,
+      id: target.kice ? pastQuestionId(result) : `${target.code}_${String(no).padStart(2, "0")}`,
+      name: result.title || `${target.title} ${no}번`,
+      result,
+    }));
     const hanguel = rows.some((row) => row.id);
     wholePending = { target, rows, images: wholeImagesOf(found.activeProvider, rows), hanguel };
     const seconds = wholeEstimateSeconds(rows.length, hanguel);
     const text = document.createElement("div"); text.className = "unilib-whole-text";
     const line = document.createElement("span"); line.className = "unilib-whole-line";
     const name = document.createElement("b"); name.textContent = target.title;
-    line.append(name, ` ${rows.length}문항 → ${hanguel ? `5E_exam 새 시험지 · 약 ${seconds}초` : "새 시험지 · 그림으로"}`);
+    line.append(name, ` ${rows.length}문항 → ${hanguel ? `5E_hwp 새 시험지 · 약 ${seconds}초` : "새 시험지 · 그림으로"}`);
     text.append(line);
-    if (!hanguel) { const why = document.createElement("small"); why.textContent = "학평은 5E_exam 기출 목록에 없어 한글 문항으로 바꾸지 못합니다"; text.append(why); }
     const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "unilib-whole-cancel"; cancel.dataset.unilibWholeCancel = ""; cancel.textContent = "취소"; cancel.title = "취소 (Esc)";
     const go = document.createElement("button"); go.type = "button"; go.className = "unilib-primary unilib-whole-go"; go.dataset.unilibWholeGo = ""; go.textContent = hanguel ? "변환" : "그림으로 변환"; go.title = `${go.textContent} (Enter)`;
     wholeConfirm.replaceChildren(text, cancel, go);
@@ -1892,7 +1896,11 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     const result = selectedActiveResult();
     return Boolean(result && usableActionRepresentation(result, activeRepresentation, activeFigureRepresentation));
   };
+  // PDF 탭에서 시험지 PDF 전체 쪽을 보고 있을 때는 「PDF에서 자르기」·「시험지 통째로 변환」만 남기고
+  // 클립보드 복사·AI 이미지/그래프·캔버스 삽입·이 문항에 넣기 단추는 숨긴다.
+  const isPdfTabView = () => !bookmarkView && activeTypes.length === 1 && activeTypes[0] === "pdf";
   const updateAiActionAvailability = () => {
+    const pdfOnly = isPdfTabView();
     const aiAllowed = currentActionAllowed();
     overlay.querySelector("[data-unilib-ai]").disabled = actionBusy || !aiAllowed || (typeof openAi !== "function" && typeof openIndependentReferences !== "function" && !referenceConsumer);
     const graphMode = referenceConsumer?.kind === 'graph';
@@ -1901,7 +1909,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     graph.hidden = !graphMode;
     graph.textContent = graphMode ? '그래프 원본으로 선택' : '좌표/함수 생성';
     graph.disabled = actionBusy || !aiAllowed;
-    overlay.querySelector('[data-unilib-ai]').hidden = graphMode;
+    overlay.querySelector('[data-unilib-ai]').hidden = graphMode || pdfOnly;
     // 1.7.3: 「작업대에 넣으면 …」 안내 줄은 없앴다. 그래프 원본 고르기에서만 자르기 안내를 보인다.
     const help = overlay.querySelector("[data-unilib-ai-help]");
     help.textContent = "PDF에서 그래프 영역을 크롭한 뒤 원본으로 선택하세요.";
@@ -1912,7 +1920,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   // 5E_exam·5E_hwp에서 열었을 때만 보이는 「이 문항에 넣기 ↩」(5E_hwp는 「한글에 넣기」).
   function syncHereButton(allowed = currentActionAllowed()) {
     const here = overlay.querySelector("[data-unilib-here]");
-    const shown = opener === "exam" || opener === "hwp";
+    const shown = (opener === "exam" || opener === "hwp") && !isPdfTabView();
     here.hidden = !shown;
     here.querySelector("[data-unilib-here-label]").textContent = opener === "hwp" ? "한글에 넣기" : "이 문항에 넣기";
     here.title = opener === "hwp" ? "고른 그림을 5E_hwp 커서 자리에 넣습니다 (↩)" : "고른 그림을 이 문항의 그림 칸에 넣습니다 (↩)";
@@ -3210,12 +3218,14 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     overlay.querySelector("[data-unilib-preview-example]").hidden = !isExampleLibraryResult(result);
     overlay.querySelector("[data-unilib-source-name]").textContent = result?.sourceLabel || "—";
     overlay.querySelector("[data-unilib-source-meta]").textContent = result ? resultSourceText(result) : "—";
+    const pdfOnly = isPdfTabView();
     const insert = overlay.querySelector("[data-unilib-insert]");
     const insertRepresentation = selectedInsertRepresentation(result, activeRepresentation, activeFigureRepresentation);
     const actionAllowed = canInsertLibraryResult(result, insertRepresentation);
     insert.disabled = actionBusy || !actionAllowed;
+    if (pdfOnly) insert.hidden = true;
     const usable = Boolean(result && usableActionRepresentation(result, activeRepresentation, activeFigureRepresentation));
-    { const c = overlay.querySelector('[data-unilib-clip]'); if (c) c.disabled = actionBusy || !usable; }
+    { const c = overlay.querySelector('[data-unilib-clip]'); if (c) { c.hidden = pdfOnly; c.disabled = actionBusy || !usable; } }
     insert.title = result?.kind === "crop" && !insert.disabled ? "선택한 이미지만 캔버스에 삽입" : result?.kind === "crop" ? "이미지를 선택해야 삽입할 수 있습니다" : "";
     syncHereButton(usable);
     // 1.7.3 F182: 「PDF에서 자르기」 보임을 먼저 정해야 AI 단추 폭(data-ai-wide)이 지금 결과 기준으로 계산된다.

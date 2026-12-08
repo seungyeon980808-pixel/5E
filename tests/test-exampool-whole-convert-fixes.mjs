@@ -5,6 +5,7 @@ import {attachTextCharges} from '../assets/exampool/convert/es/live-convert.mjs'
 import {paragraphs} from '../assets/exampool/convert/rules.js';
 import {buildQuestionHtml} from '../assets/exampool/sheet/handoff.js';
 import {newQuestion} from '../assets/exampool/sheet/model.js';
+import {csatHeadValues} from '../assets/exampool/sheet/csat-form-head.js';
 
 // 기출 통째 변환(12-07) 중 고친 변환·조판 규칙. 좌표는 원본 PDF(pt, 위가 0)에서 읽은 값 그대로.
 const H = 1190;
@@ -97,4 +98,16 @@ test('full-width digits in a ruled fraction and left-side isotope mass numbers a
   // 2025 6월 생명과학Ⅱ 13번: ¹⁵N의 왼쪽 위첨자 질량수 15가 원소 N 줄에 붙는다.
   const iso = attachTextCharges([{ value: '15', x: 100, y: 104.5, width: 8, height: 6.5, raw: '15' }, { value: 'N로', x: 108.5, y: 100, width: 18, height: 11.2, raw: 'N로' }]);
   assert.deepEqual(iso.map(x => [x.value, x.y]), [['¹⁵', 100], ['N로', 100]]);
+});
+
+test('csatHeadValues formats exam title and subject for CSAT, mock, and hakpyeong codes', () => {
+  assert.deepEqual(csatHeadValues('p1_2027_11'), {
+    subject: '물리학Ⅰ', area: '과학탐구 영역',
+    head: '2027학년도 대학수학능력시험 문제지', title: '과학탐구 영역(물리학Ⅰ)',
+  });
+  assert.deepEqual(csatHeadValues('b2_2025_06'), {
+    subject: '생명과학Ⅱ', area: '과학탐구 영역',
+    head: '2025학년도 대학수학능력시험 6월 모의평가 문제지', title: '과학탐구 영역(생명과학Ⅱ)',
+  });
+  assert.equal(csatHeadValues('invalid'), null);
 });

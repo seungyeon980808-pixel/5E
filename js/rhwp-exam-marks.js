@@ -9,9 +9,9 @@ export const MARKS_KEY = '5e.typeset.marks';
 export const FIXED_SPACE = /[   ]/;
 const RED = '#da3633', GREEN = 'rgba(46,160,67,.8)';
 
-export function marksEnabled() { try { return localStorage.getItem(MARKS_KEY) !== 'off'; } catch { return true; } }
+export function marksEnabled() { try { return localStorage.getItem(MARKS_KEY) === 'on'; } catch { return false; } }
 export function setMarksEnabled(on) {
-  try { if (on) localStorage.removeItem(MARKS_KEY); else localStorage.setItem(MARKS_KEY, 'off'); } catch {}
+  try { if (on) localStorage.setItem(MARKS_KEY, 'on'); else localStorage.removeItem(MARKS_KEY); } catch {}
   window.dispatchEvent(new CustomEvent('5e:typeset-marks', { detail: { on } }));
   // 같은 출처의 다른 문서(ExamPool iframe ↔ 바깥 5E_hwp)에도 알린다.
   try { window.top?.dispatchEvent(new CustomEvent('5e:typeset-marks', { detail: { on } })); } catch {}

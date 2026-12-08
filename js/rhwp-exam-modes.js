@@ -198,11 +198,41 @@ export function installExamModes(panel, services) {
 
   // 1.7.1 B6: 편집기는 떴는데 문서가 없으면 code를 붙여 던진다 — 5E_hwp가 파일 메뉴(새 시험지·열기)를 펼친다.
   const bridgeOrThrow = () => { const b = getBridge(); if (!b) throw new Error('시험지 편집기를 준비하는 중입니다. 잠시 뒤 다시 누르세요.'); if (!b.input) throw Object.assign(new Error('먼저 시험지를 여세요.'), { code: 'no-document' }); return b; };
-  // 조판 부호(빨간 V·초록 선) — 화면에만. 편집기가 새로 뜨면 그 편집기에 다시 붙인다.
-  const marksToggle = bar.querySelector('[data-exam-marks]');
-  const syncMarksButton = on => marksToggle?.setAttribute('aria-pressed', String(on));
+  // 조판 부호(빨간 V·초록 선·투명 표 선) — 기본 꺼짐, 필요할 때만 켜고 끈다. 편집기가 새로 뜨면 다시 붙인다.
+  const topMarksButton = document.createElement('button');
+  topMarksButton.type = 'button';
+  topMarksButton.className = 'exam-marks-top';
+  topMarksButton.dataset.examMarks = '';
+  topMarksButton.setAttribute('aria-pressed', String(marksEnabled()));
+  topMarksButton.title = '조판 보조 표시 켜기·끄기 (⌥⌘8) — 고정 띄어쓰기(빨간 V)·내어쓰기 기준선(초록 선)·투명 표 테두리';
+  topMarksButton.innerHTML = '조판 부호';
+  topMarksButton.style.cssText = 'height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--exam-line,#d0d7de);background:transparent;color:inherit;font:500 12px/1 var(--font-sans,sans-serif);cursor:pointer;margin-left:6px;';
+  modes.after(topMarksButton);
+  const marksButtons = () => [...panel.querySelectorAll('[data-exam-marks]')];
+  const applyTransparentBorders = on => {
+    const b = getBridge();
+    if (!b?.wasm?.doc || typeof b.wasm.setShowTransparentBorders !== 'function') return;
+    b.showEditingBorders = !!on;
+    try {
+      b.wasm.setShowTransparentBorders(!!on);
+      b.editor?.element?.contentDocument?.querySelectorAll('[data-cmd="view:border-transparent"]').forEach(btn => btn.classList.toggle('active', !!on));
+      b.deps?.eventBus?.emit('document-view-changed');
+    } catch {}
+  };
+  const syncMarksButton = on => {
+    for (const btn of marksButtons()) {
+      btn.setAttribute('aria-pressed', String(on));
+      if (btn === topMarksButton) {
+        btn.style.background = on ? 'rgba(37,99,235,0.12)' : 'transparent';
+        btn.style.borderColor = on ? 'rgba(37,99,235,0.45)' : 'var(--exam-line,#d0d7de)';
+        btn.style.color = on ? '#1d4ed8' : 'inherit';
+      }
+    }
+    applyTransparentBorders(on);
+  };
+  syncMarksButton(marksEnabled());
   let marks = null, marksBridge = null;
-  const attachMarks = () => { const b = getBridge(); if (!b?.input || b === marksBridge) return; marks?.dispose(); marksBridge = b; marks = installExamMarks(b, { onToggle: syncMarksButton, onIndent: (para, point) => openIndentMenu(para, point) }); };
+  const attachMarks = () => { const b = getBridge(); if (!b?.input || b === marksBridge) return; marks?.dispose(); marksBridge = b; applyTransparentBorders(marksEnabled()); marks = installExamMarks(b, { onToggle: syncMarksButton, onIndent: (para, point) => openIndentMenu(para, point) }); };
   setInterval(attachMarks, 800); attachMarks();
   // 11-06 사용자: 초록 선(내어쓰기 기준점)을 누르면 「들여쓰기 해제 / 이 문항 전체 해제」. ⌘Z로 되돌린다.
   function openIndentMenu(para, point) {
@@ -222,7 +252,7 @@ export function installExamModes(panel, services) {
     if (!para) return;
     void run(() => { const n = releaseIndent(bridgeOrThrow(), para, scope); ctx.message(n ? `내어쓰기 ${n}곳을 해제했습니다 · 실행 취소 ⌘Z` : '해제할 내어쓰기가 없습니다.'); refocus(); });
   });
-  marksToggle?.addEventListener('click', () => { const on = !marksEnabled(); setMarksEnabled(on); syncMarksButton(on); });
+  for (const btn of marksButtons()) btn.addEventListener('click', () => { const on = !marksEnabled(); setMarksEnabled(on); syncMarksButton(on); });
   window.addEventListener('5e:typeset-marks', event => syncMarksButton(event.detail?.on ?? marksEnabled()));
   const studio = () => getBridge()?.editor?.element?.contentDocument || null;
   const refocus = () => { try { getBridge()?.input?.focus?.(); } catch {} };

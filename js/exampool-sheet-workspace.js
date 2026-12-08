@@ -105,10 +105,56 @@ export function initQuestionSheet(state,services,examWorkspace){
       while(Date.now()<until){const doc=frame.contentDocument,bar=doc?.querySelector('#status');if(doc?.readyState==='complete'&&bar&&bar.textContent!=='준비 중')break;await new Promise(r=>setTimeout(r,100));}
       frame.contentWindow?.postMessage({channel:'5e-question-sheet',action:'library-picked',items,reveal:true},OWN);},0);
     if(!liteBlocked('5E_exam 문항 카드로 보내기',deliver))deliver();});
+  // 12-08 시안: 시험지 통째 변환 → 5E_hwp 직행 3단계 로딩 오버레이 & 최근 기출 사전 변환 캐시 로더
+  const wholeLoader=(()=>{let el=null;
+    const ensure=()=>{if(el)return el;
+      if(!document.getElementById('whole-hwp-loader-style')){const st=document.createElement('style');st.id='whole-hwp-loader-style';
+        st.textContent='.whl-back{position:fixed;inset:0;z-index:10055;background:rgba(8,12,18,.72);backdrop-filter:blur(6px);display:grid;place-items:center;font:13.5px/1.5 "IBM Plex Sans KR",-apple-system,sans-serif;color:#e6edf3}.whl-back[hidden]{display:none}.whl-card{width:min(560px,92vw);background:#11161d;border:1px solid #30363d;border-radius:14px;padding:22px 24px;box-shadow:0 24px 60px #000c}.whl-hd{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.whl-hd b{font-size:15.5px}.whl-eta{font-size:12.5px;color:#8ab4f8;white-space:nowrap}.whl-bar{height:8px;border-radius:999px;background:#1f2630;overflow:hidden;margin-bottom:14px}.whl-bar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#3d6ab0,#68a0ff);transition:width .3s ease}.whl-stgs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.whl-stg{padding:9px 10px;border-radius:9px;border:1px solid #262c36;background:#161b22;font-size:12px;color:#8b949e}.whl-stg[data-s="done"]{border-color:#245832;background:#12281a;color:#7ee787}.whl-stg[data-s="now"]{border-color:#3d6ab0;background:#16263f;color:#dce8ff;font-weight:600}.whl-stg small{display:block;font-size:11px;opacity:.85;margin-top:2px}.whl-err{margin:12px 0 0;color:#f0a8a8;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:10px}.whl-err[hidden]{display:none}.whl-err button{border:1px solid #4d2d2d;background:#261c1c;color:#f0a8a8;border-radius:7px;padding:4px 12px;cursor:pointer;font:inherit}';
+        document.head.append(st);}
+      el=document.createElement('div');el.className='whl-back';el.hidden=true;el.setAttribute('role','status');el.setAttribute('aria-live','polite');
+      el.innerHTML='<div class="whl-card"><div class="whl-hd"><b data-whl-title>시험지 변환 중</b><span class="whl-eta" data-whl-eta>준비 중…</span></div><div class="whl-bar"><i data-whl-bar></i></div><div class="whl-stgs"><div class="whl-stg" data-stg="read">① 문항 읽기<small data-stg-s="read">기출 좌표 분석</small></div><div class="whl-stg" data-stg="build">② 수능 양식 조판<small data-stg-s="build">머리 채움 · 풀이 여백</small></div><div class="whl-stg" data-stg="open">③ 5E_hwp 열기<small data-stg-s="open">문서의 그림 연결</small></div></div><div class="whl-err" data-whl-err hidden><span data-whl-err-msg></span><button type="button" data-whl-close>닫기</button></div></div>';
+      el.querySelector('[data-whl-close]').onclick=()=>hide();
+      document.body.append(el);return el;};
+    const hide=()=>{if(el)el.hidden=true;};
+    const show=({title='',stage='read',done=0,total=0,cached=false,error=''})=>{const n=ensure();n.hidden=false;
+      n.querySelector('[data-whl-title]').textContent=cached?`⚡ ${title} (미리 변환됨)`:`${title||'시험지'} 변환 중`;
+      const errEl=n.querySelector('[data-whl-err]');
+      if(error){errEl.hidden=false;n.querySelector('[data-whl-err-msg]').textContent=error;n.querySelector('[data-whl-eta]').textContent='실패';return;}
+      errEl.hidden=true;
+      const pct=cached?95:stage==='read'?Math.min(65,Math.round(8+(done/Math.max(1,total))*57)):stage==='build'?80:95;
+      n.querySelector('[data-whl-bar]').style.width=pct+'%';
+      n.querySelector('[data-whl-eta]').textContent=cached?'약 1초 · 바로 열림':stage==='read'?(total?`${done} / ${total}문항`:'준비 중…'):stage==='build'?'수능 양식 조판 중…':'한글 문서 여는 중…';
+      const ord=['read','build','open'],at=ord.indexOf(stage);
+      ord.forEach((k,i)=>{n.querySelector(`[data-stg="${k}"]`).dataset.s=cached?(k==='open'?'now':'done'):(i<at?'done':i===at?'now':'');});
+      n.querySelector('[data-stg-s="read"]').textContent=cached?'사전 변환본 사용':(total?`규칙 엔진 · ${done}/${total} 완료`:'규칙 엔진 준비 중');
+      n.querySelector('[data-stg-s="build"]').textContent=cached?'수능 양식 적용됨':'머리 채움 · 풀이 여백';
+      n.querySelector('[data-stg-s="open"]').textContent=cached?'편집 가능 그림 연결':'문서의 그림 자동 연결';};
+    return {show,hide};})();
+  async function loadPreconvertedWhole(code){
+    if(!/^[pcbe][12]_\d{4}_\d{2}$/i.test(String(code||'')))return null;
+    try{const res=await fetch(new URL(`../assets/exampool/preconverted/${code.toLowerCase()}.hwpx`,import.meta.url));
+      if(!res.ok)return null;const buf=new Uint8Array(await res.arrayBuffer());
+      if(buf.length<4||buf[0]!==0x50||buf[1]!==0x4B)return null;
+      let manifest=null;try{const mres=await fetch(new URL(`../assets/exampool/preconverted/${code.toLowerCase()}.json`,import.meta.url));if(mres.ok)manifest=await mres.json();}catch{}
+      return {bytes:buf,manifest};}catch{return null;}}
   // 11-05 시안 v13: 5E 라이브러리 「문항 카드로 / 시험지에 넣기」(기출 id) — 문항 창을 열고(처음이면 다 읽힐 때까지) 「변형」 줄로 넘긴다.
-  // 11-20 「시험지 통째로 변환」: whole(시험 이름·번호순 문항·문항 그림)이 있으면 학평처럼 기출 id가 하나도 없어도 받는다(모두 그림 문항으로).
+  // 11-20 「시험지 통째로 변환」 · 12-08 직행: 문항 카드를 거치지 않고 바로 5E_hwp로 전환해 3단계 로딩을 띄우고 수능 양식 HWPX를 연다.
   window.addEventListener('5e:exampool-past',e=>{const ids=e.detail?.ids,whole=e.detail?.whole&&Array.isArray(e.detail.whole.rows)&&e.detail.whole.rows.length?e.detail.whole:null;if(!Array.isArray(ids)||(!ids.length&&!whole)||entry.disabled)return;e.detail.accepted=true;
-    const deliver=()=>setTimeout(async()=>{open();if(!frame)return;const until=Date.now()+30000;
+    const deliver=()=>setTimeout(async()=>{
+      if(whole&&!e.detail.stayInExam){
+        const title=whole.title||'시험지',total=whole.rows.length;
+        try{await examWorkspace?.open?.();}catch{}
+        wholeLoader.show({title,stage:'read',done:0,total});
+        const pre=await loadPreconvertedWhole(whole.code);
+        if(pre){wholeLoader.show({title,stage:'open',done:total,total,cached:true});
+          try{await examWorkspace.receiveExamDocument(pre.bytes,title,{wholeCode:whole.code||'',preconverted:pre.manifest});}
+          catch(err){wholeLoader.show({title,error:err?.message||String(err)});return;}
+          wholeLoader.hide();return;}
+        prewarm();if(!frame)return;const until=Date.now()+30000;
+        while(Date.now()<until){const doc=frame.contentDocument,bar=doc?.querySelector('#status');if(doc?.readyState==='complete'&&bar&&bar.textContent!=='준비 중')break;await new Promise(r=>setTimeout(r,100));}
+        frame.contentWindow?.postMessage({channel:'5e-question-sheet',action:'library-past',ids,toExam:true,whole:{...whole,directHwp:true}},OWN);
+        return;}
+      open();if(!frame)return;const until=Date.now()+30000;
       while(Date.now()<until){const doc=frame.contentDocument,bar=doc?.querySelector('#status');if(doc?.readyState==='complete'&&bar&&bar.textContent!=='준비 중')break;await new Promise(r=>setTimeout(r,100));}
       frame.contentWindow?.postMessage({channel:'5e-question-sheet',action:'library-past',ids,toExam:!!e.detail.toExam,...(whole?{whole}:{})},OWN);},0);
     if(!liteBlocked(whole?'시험지 통째로 변환':e.detail.toExam?'시험지에 넣기':'5E_exam 문항 카드로 보내기',deliver))deliver();});
@@ -154,6 +200,7 @@ export function initQuestionSheet(state,services,examWorkspace){
   window.addEventListener('message',async e=>{
     if((!FILE_MODE&&e.origin!==location.origin)||e.source!==frame?.contentWindow||e.data?.channel!=='5e-question-sheet')return;
     const m=e.data,send=result=>frame.contentWindow.postMessage({channel:'5e-question-sheet',qid:m.qid,key:m.key,requestId:m.requestId,...result},OWN);
+    if(m.action==='whole-progress'){wholeLoader.show(m);return;}
     if(m.action==='modal'){document.documentElement.classList.toggle('exampool-modal',!!m.open&&!host.hidden);return;}
     if(m.action==='close'){fadeClose();return;}
     // 출제 대화: 시간이 오래 걸리므로 다른 전송 작업을 막지 않는다. 문항별 작업 범위로 따로 실행한다.
@@ -185,7 +232,7 @@ export function initQuestionSheet(state,services,examWorkspace){
     if(busy){send({error:'전송 작업을 마친 뒤 다시 시도하세요.'});return;}busy=true;
     try {
       if(m.action==='exam-handoff'){
-        await examWorkspace.receiveExamDocument(m.bytes,m.title);send({action:'exam-handoff-ready',requestId:m.requestId});fadeClose();return;
+        try{await examWorkspace.receiveExamDocument(m.bytes,m.title,{wholeCode:m.wholeCode||''});send({action:'exam-handoff-ready',requestId:m.requestId});fadeClose();}finally{wholeLoader.hide();}return;
       }
       // AI 검토·대화: 검토 하네스가 window.fiveEReviewHarness.request(묶음)로 붙는다. 아직 없으면 알린다.
       if(m.action==='review'){

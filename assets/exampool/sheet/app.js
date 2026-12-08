@@ -6,6 +6,7 @@ import {placeState,checkMarkup} from './exam-place.js';
 import {examPlan} from './exam-layout.js';
 import {pickState,renderStep2,fillStep2,refreshCart,poolEntries,editMeta,normTag,tagPopMarkup,menuMarkup} from './exam-pick.js';
 import {renderLibraryView,installLibraryView,closeViewer,libState,past as pastData,loadPast} from './library-view.js';
+import {loadPastQuestions} from './past-data.js';
 import {createCardEditor,clearPastBusy} from './card-editor.js';
 import {busyHtml,pastBusyHtml,store as cardStore} from './card-shared.js';
 import {saveOut,savedText,desktopFiles} from './save-out.js';
@@ -32,6 +33,7 @@ import {qIcon,questionState,progressOf} from './status-icons.js';
 import {renderParts,applyPartChange,movePart} from './parts-view.js';
 import {loadStandards} from './standards-data.js';
 import {findById,migrateForms,migrateStandards} from './builtin-ids.js';
+import {fillCsatFormHead} from './csat-form-head.js';
 let grid=null,future=[];
 let handoffRequest=null;
 import {createPdfRuntimeLoader} from '../../../js/pdf-library/runtime-loader.js?v=1.7.0-four-session-integration';
@@ -528,8 +530,11 @@ function queuePast(items,{go=true}={}){
 }
 function unqueuePast(id){const k=pastQueue.findIndex(x=>x.item.id===id);if(k<0)return false;pastQueue.splice(k,1);
   if(pastBatch){pastBatch.rows=pastBatch.rows.filter(r=>!(r.id===id&&r.state==='wait'));if(!pastBatch.rows.length){pastBatch=null;jobBox().hidden=true;}else showBatch();}markQueued();return true;}
+function postWholeProgress(detail){if(!embedded)return;try{window.parent.postMessage({channel:'5e-question-sheet',action:'whole-progress',...detail},OWN);}catch{}}
 async function runPastQueue(){pastRunning=true;try{while(pastQueue.length){const {item,from,row,whole}=pastQueue.shift();markQueued();await convertPast(item,{go:from,row,whole});}}finally{pastRunning=false;}
-  if(pastBatch){pastBatch.ended=true;const B=pastBatch;showBatch();if(B.rows.length===1&&B.rows[0].state==='done'&&B.moved){jobBox().hidden=true;pastBatch=null;}}}
+  if(pastBatch){pastBatch.ended=true;const B=pastBatch;showBatch();
+    if(B.whole?.directHwp){const exam=examById(data,B.whole.examId);B.whole.directHwp=false;if(exam&&exam.items.length)void sendExam(exam);else postWholeProgress({stage:'error',error:'변환된 문항이 없어 시험지를 열지 못했습니다.'});return;}
+    if(B.rows.length===1&&B.rows[0].state==='done'&&B.moved){jobBox().hidden=true;pastBatch=null;}}}
 // 줄에서 기다리는 기출: 그림 위에 「차례 기다림 · n번째」, 단추는 「빼기」. 다시 그린 목록에도 맞춘다(card-editor가 부른다).
 function markQueued(root=document){
   for(const b of root.querySelectorAll('[data-cvconvert]')){const id=b.dataset.cvconvert,k=pastQueued(id),f=b.closest('figure.past');
@@ -538,6 +543,26 @@ function markQueued(root=document){
 // 11-22: 기출 정답(science-answers.json, 라이브러리 정답 형광과 같은 자료)을 카드 정답 칸 번호(0~4)로. 정답표 번호는 1~5, 여러 개면 첫째, []·null·범위 밖이면 null.
 export function answerIndexOf(acc){const n=Array.isArray(acc)?Number(acc[0]):NaN;return Number.isInteger(n)&&n>=1&&n<=5?n-1:null;}
 async function pastAnswerIndex(item){try{const {loadAnswerBook,acceptedAnswers}=await import('../answers/answers.js?v=1107');return answerIndexOf(acceptedAnswers(await loadAnswerBook(),item.pdfFile,item.no));}catch{return null;}}
+const pdfDownloadCache=new Map();
+function cachedDrivePdf(drive,path){
+  if(!pdfDownloadCache.has(path)){
+    if(pdfDownloadCache.size>=3)pdfDownloadCache.delete(pdfDownloadCache.keys().next().value);
+    const p=Promise.resolve(drive.downloadDriveFile(path)).catch(e=>{pdfDownloadCache.delete(path);throw e;});
+    pdfDownloadCache.set(path,p);
+  }
+  return pdfDownloadCache.get(path);
+}
+async function loadPastForIds(ids){
+  const list=ids.filter(id=>typeof id==='string'&&/^[a-z]\d_\d{4}_\d{2}_\d{2}$/i.test(id));
+  if(!list.length)return [];
+  const kiceNeed=list.some(id=>/_(06|09|11)_\d{2}$/i.test(id));
+  const hakSubjects=[...new Set(list.filter(id=>!/_(06|09|11)_\d{2}$/i.test(id)).map(id=>id.slice(0,2).toLowerCase()))];
+  const tasks=[];
+  if(kiceNeed)tasks.push(loadPast());
+  if(hakSubjects.length)tasks.push(loadPastQuestions(hakSubjects,'hakpyeong').then(r=>r.items||[]));
+  const parts=await Promise.all(tasks);
+  return parts.flat();
+}
 async function convertPast(item,{go=false,row:given=null,whole=null}={}){
   const row=given||pastBatch?.rows.find(r=>r.id===item.id&&r.state==='wait');
   if(data.questions.length>=500){if(row){row.state='fail';row.error='문항은 500개까지 만들 수 있습니다.';}status('문항은 500개까지 만들 수 있습니다.',true);return;}
@@ -548,7 +573,7 @@ async function convertPast(item,{go=false,row:given=null,whole=null}={}){
     let converted=pre;
     if(!pre){
     const engine=await import('../convert/kice-engine.js?v=1019-convert'),drive=await import('../convert/es/drive-source.mjs');
-    engine.setPdfSource(name=>{const path=name===item.pdfFile?item.publicPath:null;if(!path)throw Error('원본 PDF 경로를 찾지 못했습니다.');pastStage('원본 받는 중');return Promise.resolve(drive.downloadDriveFile(path)).then(r=>{pastStage('한글 문항으로 바꾸는 중');return r;});});
+    engine.setPdfSource(name=>{const path=name===item.pdfFile?item.publicPath:null;if(!path)throw Error('원본 PDF 경로를 찾지 못했습니다.');pastStage('원본 받는 중');return cachedDrivePdf(drive,path).then(r=>{pastStage('한글 문항으로 바꾸는 중');return r;});});
     pastStage('원본 받는 중');
     const r=item.record||[];
     const source={id:item.id,subject:item.subject,title:item.title,page:item.page,box:item.box,pdfFile:item.pdfFile,publicPath:item.publicPath,no:String(item.no),
@@ -633,7 +658,7 @@ async function wholeImage(row,reason){const run=row.whole.run;
 // 그 자리에 원본 문항 그림(wholeImageQuestion)을 넣고 계속 묶는다. 바꾼 문항은 보관함에 남겨 나중에 고칠 수 있다. 바꿨으면 설명 글, 못 바꾸면 null.
 async function wholeFallback(exam,q,reason){
   if(!exam?.whole||!q?.kice?.id||q.figureOnly)return null;
-  let item=null;try{item=(await loadPast()).find(x=>x.id===q.kice.id)||null;}catch{}
+  let item=null;try{item=(await loadPastForIds([q.kice.id])).find(x=>x.id===q.kice.id)||null;}catch{}
   const no=item?.no??Number(String(q.kice.id).split('_').pop()),title=item?.title||`${exam.title} ${no}번`;
   const figure=await wholeFigureData(await pastQuestionData(item));if(!figure)return null;
   const img=wholeImageQuestion({title:exam.title},{title,whole:{no}},figure);
@@ -649,11 +674,15 @@ async function receiveWhole(whole){
     .filter(r=>Number.isInteger(r.no)&&r.no>0&&r.no<1000&&!seen.has(r.no)&&seen.add(r.no)).sort((a,b)=>a.no-b.no).slice(0,100);
   if(!rows.length){status('변환할 문항이 없습니다.',true);return;}
   if(data.questions.length+rows.length>500){status(`문항은 500개까지 만들 수 있어 ${rows.length}문항을 담지 못했습니다 · 휴지통·안 쓰는 문항을 정리해 주세요.`,true);return;}
-  let all=[];if(rows.some(r=>r.id))try{all=await loadPast();}catch(error){status(`기출 목록을 불러오지 못해 그림 문항으로 넣습니다 · ${error.message}`,true);}
+  let all=[];if(rows.some(r=>r.id))try{all=await loadPastForIds(rows.map(r=>r.id));}catch(error){status(`기출 목록을 불러오지 못해 그림 문항으로 넣습니다 · ${error.message}`,true);}
   const exam=createExam(String(whole.title||'').trim().slice(0,200)||undefined);if(!exam)return;
   // 12-07: 통째 변환 시험지 표시 — 보낼 때 조판하지 못한 문항을 원본 그림 문항으로 대신 넣고 시험지는 만든다(wholeFallback).
-  mutate(()=>{exam.whole=true;},{render:false});
-  const run={examId:exam.id,title:exam.title,total:rows.length,nos:new Map(),panel:true};
+  // 12-08: 수능 과탐 첫면 양식(유의 사항 제거)을 기본으로 적용하고 학년도·시험명·과목명 머리를 채운다.
+  const wholeCode=String(whole.code||'').trim();
+  mutate(()=>{exam.whole=true;if(wholeCode)exam.wholeCode=wholeCode;},{render:false});
+  if(whole.directHwp)postWholeProgress({stage:'read',title:exam.title,done:0,total:rows.length});
+  if(wholeCode){try{await ensureBuiltinForms();if(typesetForms.some(f=>f.id==='form_builtin_csat_science'))mutate(()=>{applyFrame(exam,'form:form_builtin_csat_science',typesetForms);},{render:false});}catch(e){console.warn('[5E_exam] 수능 양식 적용 실패',e);}}
+  const run={examId:exam.id,title:exam.title,total:rows.length,nos:new Map(),panel:!whole.directHwp,directHwp:!!whole.directHwp,code:wholeCode};
   if(!pastBatch||pastBatch.ended)pastBatch={rows:[],moved:false,ended:false};
   pastBatch.whole=run;
   const queued=[],images=[];
@@ -669,12 +698,14 @@ async function receiveWhole(whole){
     images.forEach((row,k)=>{row.state=ok?'image':'fail';row.error=ok?'5E_exam 기출 목록에 없어 그림으로 넣었습니다':'시험지에 넣지 못했습니다';if(ok){row.qid=made[k].id;row.imageQid=made[k].id;row.number=String(row.whole.no);}});}
   for(const e of queued)pastQueue.push(e);
   if(queued.length){if(!pastRunning)void runPastQueue();markQueued();}
-  else if(!pastRunning){pastBatch.ended=true;}
+  else if(!pastRunning){pastBatch.ended=true;if(run.directHwp){run.directHwp=false;void sendExam(exam);}}
   showBatch();
   if(!queued.length)status(`「${exam.title}」에 ${rows.length}문항을 그림 문항으로 넣었습니다 · 원래 번호 순서`);
 }
 // 가운데 진행(태그 3): 「<시험 이름> 변환 중 · n / N」과 막대. 바깥을 누르면 닫히고 오른쪽 아래 「변형」 상자로 계속 보인다.
 function showWholeProgress(){const B=pastBatch,run=B?.whole;let n=document.querySelector('#whole-progress');
+  if(run?.directHwp){const rows=B.rows.filter(r=>r.whole?.run===run),done=rows.filter(r=>r.state==='done'||r.state==='image').length,total=rows.length||run.total;
+    postWholeProgress({stage:'read',title:run.title,done,total});n?.remove();return;}
   if(!run||!run.panel||B.ended){n?.remove();return;}
   const rows=B.rows.filter(r=>r.whole?.run===run),done=rows.filter(r=>r.state==='done'||r.state==='image').length,total=rows.length||run.total;
   if(!n){n=document.createElement('div');n.id='whole-progress';n.setAttribute('role','status');n.setAttribute('aria-live','polite');document.body.append(n);}
@@ -1187,14 +1218,16 @@ async function previewFormSample({draft,standard,keep}){typesetter||=makeTypeset
 const BUILTIN_VER=2;// 11-15: 양식 읽는 규칙이 바뀌면 올린다 — 이미 등록한 기본 양식을 다시 읽는다(고등학교 원안지 2: 개요 번호 문항).
 // 1.7.1: 공개 저장소라 양식 속 학교 이름은 ○로 바꿨다(글자 수·모양 그대로).
 // 1.7.3: id에서도 학교 이름을 뺐다 — 옛 id는 builtin-ids.js가 읽을 때 새 id로 바꾼다.
-const BUILTIN_FORMS=[{id:'form_builtin_middle_a4',std:'std_builtin_middle_a4',name:'중학교 원안지(A4)',file:'middle-a4.hwpx'},{id:'form_builtin_high_b4',std:'std_builtin_high_b4',name:'고등학교 원안지(B4)',file:'high-b4.hwpx'},{id:'form_builtin_high_b4_2',std:'std_builtin_high_b4_2',name:'고등학교 원안지 2(B4)',file:'high-b4-2.hwp'}];
+const BUILTIN_FORMS=[{id:'form_builtin_middle_a4',std:'std_builtin_middle_a4',name:'중학교 원안지(A4)',file:'middle-a4.hwpx'},{id:'form_builtin_high_b4',std:'std_builtin_high_b4',name:'고등학교 원안지(B4)',file:'high-b4.hwpx'},{id:'form_builtin_high_b4_2',std:'std_builtin_high_b4_2',name:'고등학교 원안지 2(B4)',file:'high-b4-2.hwp'},{id:'form_builtin_csat_science',std:'std_builtin_csat_science',name:'수능 과학탐구(A3)',file:'../../hwp-palette/fragments/csat_science_first_page.hwp',dropNotice:true}];
 let builtinForms=null;
 function ensureBuiltinForms(){return builtinForms||=(async()=>{let added=0;
   for(const b of BUILTIN_FORMS){if(typesetForms.some(f=>f.id===b.id&&f.builtinVer===BUILTIN_VER))continue;
     try{const res=await fetch(new URL('../forms/'+b.file,import.meta.url));if(!res.ok)throw Error('양식 파일을 찾지 못했습니다');let buf=await res.arrayBuffer();typesetter||=makeTypesetter();
-      const read=await typesetter.readSchoolForm(buf,b.file,'');const s={...read.standard,id:b.std,name:b.name};validateStandard(s);
+      let fileName=b.file.split('/').pop();
+      if(b.dropNotice){buf=await typesetter.dropFormNotice(buf);fileName=fileName.replace(/\.hwp$/i,'.hwpx');}
+      const read=await typesetter.readSchoolForm(buf,fileName,'');const s={...read.standard,id:b.std,name:b.name};validateStandard(s);
       await saveTypesetStandards([...typesetStandards.filter(x=>x.id!==s.id),s]);
-      await saveTypesetForms([...typesetForms.filter(f=>f.id!==b.id),{builtinVer:BUILTIN_VER,id:b.id,name:b.name,kind:'school',builtin:true,fileName:b.file,encrypted:false,bytes:new Uint8Array(buf),structure:read.structure,standardId:s.id,createdAt:new Date().toISOString()}]);added++;}
+      await saveTypesetForms([...typesetForms.filter(f=>f.id!==b.id),{builtinVer:BUILTIN_VER,id:b.id,name:b.name,kind:'school',builtin:true,fileName,encrypted:false,bytes:new Uint8Array(buf),structure:read.structure,standardId:s.id,createdAt:new Date().toISOString()}]);added++;}
     catch(e){console.warn('[5E_exam] 기본 학교 양식 등록 실패',b.name,e);}}
   if(added&&['exams','exam'].includes(view.name))renderView();
   // 11-15: 이미 등록한 무거운 양식(문항 그림이 남은 실제 시험지)도 한 번 가볍게 — 구조가 같을 때만 바꾸고, 아니면 그대로.
@@ -1494,6 +1527,7 @@ async function sendExamNow(exam,{download:asFile=false,variant=false,print=false
   // 순서를 바꾸면 문항 번호가 바뀌어 저장한 조판과 맞지 않게 된다. 예전에는 만드는 도중 번호 없는 오류로 실패했다(M9). 먼저 모두 확인해 알린다.
 
   status('시험지를 만드는 중…');sendProgress.step('build',`${exam.items.length}문항을 한 시험지로 묶는 중…`,.3);
+  if(exam.whole)postWholeProgress({stage:'build',title:exam.title,done:exam.items.length,total:exam.items.length});
   try{
     // 나형: 문항 순서를 섞어(시험지마다 늘 같은 순서) 묶고 번호를 다시 매긴다. 가·나형 정답 대응표(엑셀)도 함께 내려받는다.
     if(variant){const {shuffledOrder,answerRows}=await import('./exam-review.js');const qs=exam.items.map(id=>data.questions.find(q=>q.id===id));
@@ -1504,12 +1538,15 @@ async function sendExamNow(exam,{download:asFile=false,variant=false,print=false
     let bytes;for(let round=0;;round++){try{bytes=await buildExamBytes(exam,{fill:!!print});break;}catch(e){
       const qid=e.questionId||e.examQuestionId,bad=round<exam.items.length&&qid&&data.questions.find(x=>x.id===qid),swap=bad&&await wholeFallback(exam,bad,e.message);if(!swap)throw e;swapped.push(swap.text);
       status(`${swap.text} — 원본 그림으로 바꿔 다시 묶는 중…`);}}
+    if(exam.wholeCode&&exam.formId==='form_builtin_csat_science')bytes=await fillCsatFormHead(bytes,exam.wholeCode,window.JSZip);
     const tell=()=>{if(swapped.length)status(`한글로 조판하지 못한 ${swapped.length}문항은 원본 그림으로 넣었습니다: ${swapped.join(', ')} · 원래 변환 문항은 보관함에 있습니다.`,true);};
     if(print){await printExam(bytes,exam.title,print==='A4'?'A4':null);tell();return;}
     if(asFile||!embedded){const saved=await download(await forHancom(bytes),`${exam.title}.hwpx`,'application/vnd.hancom.hwpx',{open:true});status(saved.desktop?savedText(saved,'시험지 HWPX'):asFile?'시험지 HWPX를 내려받았습니다.':'5E 밖에서는 HWPX로 내려받았습니다.');tell();return;}
     sendProgress.step('open','5E_hwp에서 시험지를 여는 중…',.4);
-    examRequest=uid();window.parent.postMessage({channel:'5e-question-sheet',action:'exam-handoff',requestId:examRequest,bytes,title:exam.title,qid:exam.id},OWN);tell();
+    if(exam.whole)postWholeProgress({stage:'open',title:exam.title,done:exam.items.length,total:exam.items.length});
+    examRequest=uid();window.parent.postMessage({channel:'5e-question-sheet',action:'exam-handoff',requestId:examRequest,bytes,title:exam.title,qid:exam.id,wholeCode:exam.wholeCode||''},OWN);tell();
   }catch(e){
+    if(exam.whole)postWholeProgress({stage:'error',error:e.message||'시험지를 만들지 못했습니다.'});
     // 학교 양식 단에서 넘친 문항(10-30): 경고로 끝내지 않고 그 문항을 학교 틀로 열어 고치게 한다(저장하면 다음 보내기부터 그 조판을 쓴다).
     const q=e.questionId&&data.questions.find(x=>x.id===e.questionId);
     if(q){mutate(()=>{switchFrame(q,e.frameId);},{render:false});const why=`${e.message} — 학교 틀로 열었습니다. 고친 뒤 다시 보내세요.`;typesetFailed={id:q.id,key:typesetFailKey(q),message:why};status(why,true);current=q;openCard(q.id);cardEditor.showHwp?.();return;}

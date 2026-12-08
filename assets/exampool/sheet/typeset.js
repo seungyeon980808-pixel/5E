@@ -670,6 +670,10 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
     try{read=readSchoolDocument(d,{fileName});structure=formStructure(d);try{sample=questionSample(d,structure);}catch{}}finally{d.free();}
     let empty=null;try{empty=await emptyForm(bytes,password,structure);}catch{}
     return {...read,structure,sample,empty};}
+  // 12-08: 수능 과탐 첫면 양식에서 머리 아래 유의 사항 상자(1칸 빈 글 표)를 지운 HWPX를 만든다.
+  async function dropFormNotice(bytes){const d=await openForm(bytes,'');try{const s=formStructure(d);
+    for(const p of [...s.parts].reverse())if(!p.score&&p.lines.length&&p.lines.every(t=>!String(t).trim()))d.deleteTableControl(0,p.para,p.ctrl);
+    return d.exportHwpx();}finally{d.free();}}
   // 11-15(사용자: 양식에 필요한 것만 남기기): 학교 양식 가볍게 — 문항 자리(첫 문항 문단 ~ 꼬리 앞)의 그림·그리기 개체를 빼고,
   // 아무 데서도 쓰지 않게 된 그림 파일을 지운다. 머리 표·배점·꼬리말·쪽 설정·글꼴·문항 글(조판 기준 읽기에 씀)은 그대로.
   // 뺀 뒤 양식 구조(첫 문항·꼬리·단·머리 표)가 원본과 같은지 엔진으로 다시 읽어 확인하고, 다르면 null(원본 그대로 쓴다).
@@ -780,5 +784,5 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
       if(pr?.width>0&&Math.abs(a.h/a.w-n.h/n.w)>.002)bridge.setProperties(item.ref,{width:pr.width,height:Math.round(pr.width*n.h/n.w)});return true;});
     b.figure=JSON.parse(JSON.stringify(figure));dirty=true;userDirty=true;requestAnimationFrame(()=>placer?.refresh());return true;
   }catch{return false;}}
-  return guardErrors({slimForm,tableDoc,swapFigure,retypesForForm,questionSvg,previewSheet,autoTypeset,examPagesSvg,readSchoolForm,open,update,commit,buildExam,pageSheets,discard,skeletonOnly,get questionId(){return q?.id;},takeSkipped(){const v=skipped;skipped=null;return v;},matches:value=>ready&&!!q&&contentKey(q)===contentKey(value)&&qStd===stdKey(value),get dirty(){return dirty;},refreshView:()=>view?.fit()});
+  return guardErrors({slimForm,tableDoc,swapFigure,retypesForForm,questionSvg,previewSheet,autoTypeset,examPagesSvg,readSchoolForm,dropFormNotice,open,update,commit,buildExam,pageSheets,discard,skeletonOnly,get questionId(){return q?.id;},takeSkipped(){const v=skipped;skipped=null;return v;},matches:value=>ready&&!!q&&contentKey(q)===contentKey(value)&&qStd===stdKey(value),get dirty(){return dirty;},refreshView:()=>view?.fit()});
 }
