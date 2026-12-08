@@ -1817,6 +1817,16 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   const PREVIEW_LOADING_DELAY = 400;
   const clearPreviewLoading = () => { clearTimeout(previewLoadingTimer); previewLoadingTimer = 0; previewLoading?.dispose(); previewLoading = null; };
   let continuousView = null;
+  // 12-08 사용자: 흐린 미리보기를 내려 보다가 다 불러와지면 그 쪽 맨 위로 튀었다 — 같은 자료를 다시 그릴 때는 보던 자리를 지킨다.
+  let shownPreviewKey = "";
+  const stageScroll = () => ({ top: stage.scrollTop, left: stage.scrollLeft, height: stage.scrollHeight, width: stage.scrollWidth });
+  const restoreStageScroll = (saved) => {
+    if (!saved) return;
+    const sy = saved.height > 0 && stage.scrollHeight > 0 ? stage.scrollHeight / saved.height : 1;
+    const sx = saved.width > 0 && stage.scrollWidth > 0 ? stage.scrollWidth / saved.width : 1;
+    stage.scrollTop = saved.top * sy;
+    stage.scrollLeft = saved.left * sx;
+  };
   let thumbnailEpoch = 0;
   let renderedCards = new Map();
   const thumbnailQueue = createThumbnailQueue();
@@ -2266,7 +2276,26 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   let closedResultViewport = null;
   let restoringResultViewport = null;
 
+  // 12-08 밤 사용자 「내 폴더 파일을 열면 첫 쪽이나 엉뚱한 쪽으로 간다」: 뒤에서 자료가 늘어 다시 찾을 때, 고른 쪽 카드가
+  // 새 목록에 없으면(쪽을 내리며 보다 생긴 카드·맞은 쪽만 보이는 검색) 첫 결과로 바뀌었다. 같은 파일이 목록에 있으면 그 쪽 카드를 다시 넣는다.
+  function keepSelectedPdfPage(previous) {
+    const pageNumber = previous?.provenance?.pageNumber, documentId = previous?.provenance?.documentId;
+    if (previous?.kind !== "pdf" || !Number.isInteger(pageNumber) || !documentId) return false;
+    if (results.some((item) => item.id === previous.id)) return selectedId === previous.id;
+    const sameDocument = results.filter((item) => item.kind === "pdf" && item.provenance?.documentId === documentId);
+    if (!sameDocument.length) return false;
+    const samePage = sameDocument.find((item) => item.provenance?.pageNumber === pageNumber);
+    if (samePage) { selectedId = samePage.id; return true; }
+    const base = sameDocument[0];
+    const next = { ...pdfFilePageResult(base, pageNumber), id: previous.id, matches: [], subtitle: previous.subtitle || `${base.title} · ${pageNumber}쪽` };
+    const following = results.findIndex((item) => item.kind === "pdf" && item.provenance?.documentId === documentId && item.provenance?.pageNumber > pageNumber);
+    results.splice(following >= 0 ? following : results.lastIndexOf(sameDocument[sameDocument.length - 1]) + 1, 0, next);
+    selectedId = next.id;
+    return true;
+  }
+
   async function runSearch({ preservePreview = false, retainedViewport = null, preserveResultOrder = false, quiet = false } = {}) {
+    const previousSelected = selectedResult();
     const previousViewport = preservePreview ? retainedViewport ?? snapshotResultViewport() : null;
     const previousIdentity = previousViewport?.identity ?? null;
     const previousScroll = previousViewport?.scrollTop ?? 0;
@@ -2382,8 +2411,10 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         found.push(...limited);
       }
       results = Array.isArray(found) ? found : [];
+      // 같은 검색을 뒤에서 다시 돌릴 때(preservePreview)는 보던 쪽을 지키고, 「맞은 쪽으로 옮기기」도 하지 않는다.
+      const keptPage = preservePreview && pageDisplayActive && keepSelectedPdfPage(previousSelected);
       selectedId = reconcileUnifiedSelection(selectedId, results);
-      if (pageDisplayActive && queryText && !results.find((item) => item.id === selectedId && item.matches?.length)) {
+      if (pageDisplayActive && queryText && !keptPage && !results.find((item) => item.id === selectedId && item.matches?.length)) {
         selectedId = results.find((item) => item.matches?.length)?.id ?? selectedId;
       }
       const samePreview = preservePreview && previousIdentity && previousIdentity === libraryResultIdentity(selectedActiveResult());
@@ -2937,7 +2968,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     stage.removeAttribute("aria-busy");
   }
 
-  function renderContinuousPdf(result) {
+  function renderContinuousPdf(result, keepScroll = null) {
     const pageCount = Math.max(1, Number(result.pageCount) || 1);
     const initialPage = Math.max(1, Math.min(pageCount, Number(result.firstMatchingPage || result.provenance?.pageNumber) || 1));
     const content = document.createElement("div");
@@ -2953,7 +2984,18 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     stage.setAttribute("aria-label", `${result.title} 전체 PDF ${pageCount}쪽`);
     stage.replaceChildren(content);
     paintContinuousWindow(session, result, initialPage);
-    stage.scrollTop = (initialPage - 1) * session.pageExtent;
+    // 같은 PDF의 같은 쪽을 다시 그릴 때(뒤에서 자료가 늘어 다시 찾을 때 등)만 보던 자리 그대로 — 그 쪽 맨 위로 튀지 않게.
+    // 다른 쪽 카드를 누른 것이면 그 쪽으로 간다(12-08 밤: 같은 파일이면 무조건 지키다 엉뚱한 쪽에 머물렀다).
+    if (keepScroll && continuousPageAt(keepScroll.top, session) === initialPage) {
+      stage.scrollTop = keepScroll.top;
+      stage.scrollLeft = keepScroll.left;
+    } else stage.scrollTop = (initialPage - 1) * session.pageExtent;
+  }
+  // 보이는 쪽: 창 위쪽에서 한 쪽 높이의 절반(창이 한 쪽보다 크면 창 높이 대신)을 내려간 곳의 쪽.
+  // 창이 한 쪽보다 클 때 창 가운데로 세면 p쪽 맨 위로 옮겨도 p+1쪽으로 잡혀 고른 쪽이 다음 쪽으로 바뀌었다.
+  function continuousPageAt(scrollTop, session) {
+    const extent = session.pageExtent || 1;
+    return Math.max(1, Math.min(session.pageCount, Math.floor((scrollTop + Math.min(stage.clientHeight, extent) / 2) / extent) + 1));
   }
 
   // 오류는 한국어로만 보이고(원문은 title에), 제목은 지금 고른 자료로 맞춘다 — 앞 자료 이름이 남지 않게.
@@ -3004,6 +3046,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   async function renderPreview(retry = 0) {
     const ownEpoch = ++previewEpoch;
     let result = selectedResult();
+    const earlierScroll = { key: shownPreviewKey, ...stageScroll() };
     syncBookmarkMarks();
     clearPreviewLoading();
     const keepPrevious = !stage.classList.contains("is-continuous-pdf") && !!stage.querySelector(":scope > .unilib-preview-image");
@@ -3061,7 +3104,9 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       sourceOpen.textContent = "원문 페이지";
       sourceOpen.hidden = false;
       updateAiActionAvailability();
-      renderContinuousPdf(result);
+      const docKey = `pdf:${result.provenance?.documentId || result.id}`;
+      renderContinuousPdf(result, earlierScroll.key === docKey ? earlierScroll : null);
+      shownPreviewKey = docKey;
       return;
     }
     result = activePdfPageResult(result, pdfMatchIndex);
@@ -3224,7 +3269,12 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
           void renderPreview();
         });
         clearTimeout(previewLoadingTimer); previewLoadingTimer = 0;
+        // 흐린 종이(같은 비율)를 보던 자리, 또는 같은 자료를 다시 그릴 때 보던 자리를 지킨다.
+        const previewKey = libraryResultIdentity(result);
+        const keepScroll = stage.contains(pendingPaper) ? stageScroll() : earlierScroll.key === previewKey ? earlierScroll : null;
         stage.replaceChildren(frame);
+        restoreStageScroll(keepScroll);
+        shownPreviewKey = previewKey;
         previewLoading?.complete(frame, image); previewLoading = null;
         stage.removeAttribute("aria-busy");
       } else { showPreviewError(new Error("미리보기 이미지가 없습니다.")); }
@@ -3727,7 +3777,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     const session = continuousView;
     const result = selectedResult();
     if (!session || result?.id !== session.resultId) return;
-    const pageNumber = Math.max(1, Math.min(session.pageCount, Math.floor((stage.scrollTop + stage.clientHeight / 2) / session.pageExtent) + 1));
+    const pageNumber = continuousPageAt(stage.scrollTop, session);
     session.visiblePage = pageNumber;
     stage.dataset.visiblePdfPage = String(pageNumber);
     overlay.querySelector("[data-unilib-source-meta]").textContent = resultSourceText(pdfFilePageResult(result, pageNumber));
@@ -3748,8 +3798,12 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         invalidateAction();
         selectedId = next.id;
         session.resultId = next.id;
-        if (cardMissing) renderResults();
-        else updateResultSelection();
+        if (cardMissing) {
+          // 목록을 다시 그려도 보던 목록 자리 그대로(12-08 밤: 쪽을 내리며 볼 때 목록이 맨 위로 튀었다).
+          const resultScroller = overlay.querySelector(".unilib-result-scroll"), listTop = resultScroller.scrollTop, shown = renderedResultCount;
+          renderResults({ initialCount: Math.max(60, shown + 1) });
+          resultScroller.scrollTop = listTop;
+        } else updateResultSelection();
         const index = results.indexOf(next);
         if (index >= renderedResultCount) appendResultBatch(index);
         list.querySelector(`[data-result-id="${CSS.escape(next.id)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
