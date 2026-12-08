@@ -120,6 +120,7 @@ test('growing cells to their text skips cells of header tables', () => {
   const doc = {
     pageCount: () => 1,
     getPageTextLayout: () => JSON.stringify({ runs: [headerRun] }),
+    getPageControlLayout: () => JSON.stringify({ controls: [] }), // 12-07 칸 늘리기가 수식 자리도 본다
     getTableProperties: tableProps,
     getTableCellBboxesByPath: () => { throw '렌더링 오류: 경로[0]: controls[0]가 표가 아닙니다'; },
     getCellPropertiesByPath: () => { throw NOT_TABLE; },

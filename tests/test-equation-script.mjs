@@ -67,5 +67,9 @@ test('문단 둘째 줄부터 분수 뒤 여백만 줄이고 보통 줄 간격�
   assert.deepEqual(segs.map((_, i) => num(i, 'vertpos')), [0, 1760, 4925]);
   assert.equal(out.match(/<hp:equation[\s\S]*?<\/hp:equation>/)[0], xml.match(/<hp:equation[\s\S]*?<\/hp:equation>/)[0]);
   assert.equal(liftTallEquations(out, () => 0), out);
-  assert.equal(liftTallEquations(xml, () => 0, () => 0), xml);
+  // 12-07(2027 수능 지구Ⅰ 17번): 다음 줄까지 남은 자리가 0이면 줄이지 않고 0.15em(165)만큼 분수 줄 아래 간격을 넓힌다.
+  const tight = liftTallEquations(xml, () => 0, () => 0), tightSegs = [...tight.matchAll(/<hp:lineseg [^>]*>/g)].map(m => m[0]);
+  const tnum = (i, key) => Number(tightSegs[i].match(new RegExp(`${key}="(\\d+)"`))[1]);
+  assert.deepEqual(tightSegs.map((_, i) => tnum(i, 'spacing')), [660, 825, 660]);
+  assert.deepEqual(tightSegs.map((_, i) => tnum(i, 'vertpos')), [0, 1760, 5585]);
 });
