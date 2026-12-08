@@ -979,7 +979,7 @@ function buildShell() {
         </aside>
         <button class="unilib-scrim" data-unilib-scrim type="button" aria-label="열린 패널 닫기"></button>
       </div>
-      <div class="unilib-crop library-reader--expanded" data-unilib-crop hidden role="dialog" aria-modal="true" aria-labelledby="unilib-crop-title"><header><strong id="unilib-crop-title">여러 영역 자르기</strong><div class="unilib-crop-view-controls"><span class="unilib-crop-page-controls" data-unilib-crop-page-controls hidden><button type="button" class="unilib-button" data-unilib-crop-page-prev aria-label="이전 쪽">‹</button><output data-unilib-crop-page aria-label="현재 PDF 쪽"></output><button type="button" class="unilib-button" data-unilib-crop-page-next aria-label="다음 쪽">›</button></span><button type="button" class="unilib-button" data-unilib-crop-zoom-out aria-label="축소">−</button><output data-unilib-crop-zoom aria-label="확대 비율">100%</output><button type="button" class="unilib-button" data-unilib-crop-zoom-in aria-label="확대">＋</button><button type="button" class="unilib-button" data-unilib-crop-fit>좌우 맞춤</button></div><button type="button" class="unilib-icon-button unilib-crop-close" data-unilib-crop-cancel aria-label="자르기 창 닫기" title="닫기 (Esc)">${ICONS.close}</button></header><div class="unilib-crop-workspace library-reader-main"><div class="unilib-crop-stage-shell"><div class="unilib-crop-stage library-reader-preview" data-unilib-crop-stage tabindex="0" aria-label="PDF 페이지에서 자를 영역 선택 · 끌어서 영역 만들기(키보드는 Enter), 손잡이·방향키로 고치기, Enter로 넣기, Esc로 영역 버리기"><div class="unilib-crop-canvas" data-unilib-crop-canvas><img data-unilib-crop-image draggable="false" alt="자를 원문 PDF 페이지"></div></div><div class="unilib-crop-load-state" data-unilib-crop-load-state role="status" hidden><span class="unilib-crop-spinner" aria-hidden="true"></span><span data-unilib-crop-load-message>PDF 페이지를 불러오는 중입니다…</span><button type="button" class="unilib-button" data-unilib-crop-retry hidden>다시 시도</button></div><div class="unilib-crop-quality" data-unilib-crop-quality role="status" aria-live="polite" hidden><span class="unilib-crop-quality-spinner" aria-hidden="true"></span><span data-unilib-crop-quality-message>고해상도 원본 준비 중…</span><button type="button" class="unilib-button" data-unilib-crop-quality-retry hidden>다시 시도</button></div></div></div></div>
+      <div class="unilib-crop library-reader--expanded" data-unilib-crop hidden role="dialog" aria-modal="true" aria-labelledby="unilib-crop-title"><header><strong id="unilib-crop-title">여러 영역 자르기</strong><div class="unilib-crop-view-controls"><span class="unilib-crop-page-controls" data-unilib-crop-page-controls hidden><button type="button" class="unilib-button" data-unilib-crop-page-prev aria-label="이전 쪽">‹</button><output data-unilib-crop-page aria-label="현재 PDF 쪽"></output><button type="button" class="unilib-button" data-unilib-crop-page-next aria-label="다음 쪽">›</button></span><button type="button" class="unilib-button" data-unilib-crop-zoom-out aria-label="축소">−</button><output data-unilib-crop-zoom aria-label="확대 비율">100%</output><button type="button" class="unilib-button" data-unilib-crop-zoom-in aria-label="확대">＋</button><button type="button" class="unilib-button" data-unilib-crop-fit title="쪽 전체가 보이게 맞추기">쪽 맞춤</button></div><button type="button" class="unilib-icon-button unilib-crop-close" data-unilib-crop-cancel aria-label="자르기 창 닫기" title="닫기 (Esc)">${ICONS.close}</button></header><div class="unilib-crop-workspace library-reader-main"><div class="unilib-crop-stage-shell"><div class="unilib-crop-stage library-reader-preview" data-unilib-crop-stage tabindex="0" aria-label="PDF 페이지에서 자를 영역 선택 · 끌어서 영역 만들기(키보드는 Enter), 손잡이·방향키로 고치기, Enter로 넣기, Esc로 영역 버리기"><div class="unilib-crop-canvas" data-unilib-crop-canvas><img data-unilib-crop-image draggable="false" alt="자를 원문 PDF 페이지"></div></div><div class="unilib-crop-load-state" data-unilib-crop-load-state role="status" hidden><span class="unilib-crop-spinner" aria-hidden="true"></span><span data-unilib-crop-load-message>PDF 페이지를 불러오는 중입니다…</span><button type="button" class="unilib-button" data-unilib-crop-retry hidden>다시 시도</button></div><div class="unilib-crop-quality" data-unilib-crop-quality role="status" aria-live="polite" hidden><span class="unilib-crop-quality-spinner" aria-hidden="true"></span><span data-unilib-crop-quality-message>고해상도 원본 준비 중…</span><button type="button" class="unilib-button" data-unilib-crop-quality-retry hidden>다시 시도</button></div></div></div></div>
       <div class="unilib-dialog-backdrop" data-unilib-drive-settings hidden><section class="unilib-dialog" role="dialog" aria-modal="true" aria-labelledby="unilib-drive-settings-title"><header><h3 id="unilib-drive-settings-title">Drive 자료 연결</h3><button type="button" class="unilib-icon-button" data-unilib-drive-settings-close aria-label="Drive 자료 연결 닫기">${ICONS.close}</button></header><div data-unilib-folder-manager><p class="unilib-folder-guidance">공개 읽기 전용 폴더를 연결하면 파일 목록과 검색 색인을 먼저 읽고, PDF 원문은 필요할 때만 가져옵니다.</p><div data-unilib-drive-settings-body></div></div></section></div>
       <div class="unilib-dialog-backdrop" data-unilib-local-install hidden><section class="unilib-dialog unilib-local-install-dialog" role="dialog" aria-modal="true" aria-labelledby="unilib-local-install-title"><header><h3 id="unilib-local-install-title" tabindex="-1">설치형 5E에서 폴더 연결하기</h3><button type="button" class="unilib-icon-button" data-unilib-local-install-close aria-label="설치 안내 닫기">${ICONS.close}</button></header><div class="unilib-local-install-body"><p>내 컴퓨터의 폴더를 연결하려면 설치형 5E가 필요합니다.</p><a class="unilib-local-install-download ai-action-motion" data-ai-orbit="true" href="${DESKTOP_RELEASE_URL}" target="_blank" rel="noopener noreferrer"><span class="ai-action-motion-label">설치형 다운로드</span></a></div></section></div>
       <p class="unilib-status" data-unilib-status role="status" aria-live="polite" hidden></p>
@@ -2305,6 +2305,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     return true;
   }
 
+  let lastKeptQuery = null;
   async function runSearch({ preservePreview = false, retainedViewport = null, preserveResultOrder = false, quiet = false } = {}) {
     const previousSelected = selectedResult();
     const previousViewport = preservePreview ? retainedViewport ?? snapshotResultViewport() : null;
@@ -2423,7 +2424,10 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       }
       results = Array.isArray(found) ? found : [];
       // 같은 검색을 뒤에서 다시 돌릴 때(preservePreview)는 보던 쪽을 지키고, 「맞은 쪽으로 옮기기」도 하지 않는다.
-      const keptPage = preservePreview && pageDisplayActive && keepSelectedPdfPage(previousSelected);
+      // 낱말이 바뀐 새 검색(입력 예약도 preservePreview로 돈다)이면 맞은 쪽으로 옮긴다.
+      const sameQuery = lastKeptQuery === queryText;
+      lastKeptQuery = queryText;
+      const keptPage = preservePreview && sameQuery && pageDisplayActive && keepSelectedPdfPage(previousSelected);
       selectedId = reconcileUnifiedSelection(selectedId, results);
       if (pageDisplayActive && queryText && !keptPage && !results.find((item) => item.id === selectedId && item.matches?.length)) {
         selectedId = results.find((item) => item.matches?.length)?.id ?? selectedId;
@@ -4184,36 +4188,12 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     if (!geometry) return;
     const style = getComputedStyle(cropStage);
     const available = Math.max(1, cropStage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
-    const size = fittedPageSize(geometry, available / cropFitBounds[2], cropZoom);
+    const availableHeight = Math.max(1, cropStage.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom));
+    // 12-08 사용자 「페이지 위아래를 맞추면」: 불러오는 동안에도 쪽 전체가 보이게(폭·높이 중 작은 쪽) — 다 불러온 뒤 크기·자리가 바뀌지 않는다.
+    const size = fittedPageSize(geometry, Math.min(available / cropFitBounds[2], availableHeight / cropFitBounds[3] * geometry.width / geometry.height), cropZoom);
     cropCanvas.style.width = `${size.width}px`;
     cropCanvas.style.height = `${size.height}px`;
     continuousCrop.size(size.width, size.height);
-  };
-  const showCropTargetThumbnail = async (session, file) => {
-    if (typeof file?.loadPreview !== "function") return;
-    const isCurrent = () => cropSession === session && !cropDialog.hidden && !overlay.hidden && !cropReady
-      && cropLoadState.dataset.state === "loading";
-    let timeout;
-    try {
-      const materialized = await Promise.race([
-        Promise.resolve().then(() => file.loadPreview(session.pageNumber, { thumbnail: true })),
-        new Promise((resolve) => { timeout = setTimeout(() => resolve(null), 2000); }),
-      ]);
-      if (!materialized || !isCurrent()) return;
-      const renderedPage = materialized?.provenance?.pageNumber ?? materialized?.source?.pageNumber;
-      if (renderedPage != null && Number(renderedPage) !== session.pageNumber) return;
-      const src = resultImage(pdfFilePageResult(file, session.pageNumber), materialized);
-      if (!src) return;
-      const decoded = new Image();
-      decoded.src = src;
-      await decoded.decode();
-      if (!isCurrent()) return;
-      sizePendingCrop({ width: decoded.naturalWidth, height: decoded.naturalHeight });
-      cropLoadPreview.src = src;
-      cropLoadPreview.hidden = false;
-      cropLoadPaper.hidden = true;
-    } catch { /* The neutral paper remains while the original page loads. */ }
-    finally { clearTimeout(timeout); }
   };
   const cropRetry = overlay.querySelector("[data-unilib-crop-retry]");
   const setCropLoadState = (state, message = "PDF 페이지를 불러오는 중입니다…") => {
@@ -4271,10 +4251,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     const verticalInset = Number.parseFloat(stageStyle.paddingTop) + Number.parseFloat(stageStyle.paddingBottom);
     const availableHeight = Math.max(1, cropStage.clientHeight - verticalInset);
     const widthScale = availableWidth / (cropImage.naturalWidth * contentWidth);
-    const question = selectedActiveResult()?.kind === "crop";
-    cropBaseScale = Math.max(0.01, question
-      ? Math.min(widthScale, availableHeight / (cropImage.naturalHeight * contentHeight))
-      : widthScale);
+    // 12-08 사용자: PDF 쪽도 문항처럼 위아래까지 한 화면에 맞춘다(폭에만 맞추면 아래가 잘려 스크롤해야 했다).
+    cropBaseScale = Math.max(0.01, Math.min(widthScale, availableHeight / (cropImage.naturalHeight * contentHeight)));
     cropZoom = 1;
     sizeCropCanvas();
     centerCropContent();
@@ -4450,7 +4428,6 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       const file = result.kind === "pdf" ? selectedResult() : (await activeProvider.listPdfFiles?.({ query: "", sourceIds: [...enabledSources], limit: Number.MAX_SAFE_INTEGER }))?.find((item) => item.documentId === session.documentId);
       if (cropSession !== session) return;
       cropDocumentFile = file?.kind === "pdf" ? file : null;
-      void showCropTargetThumbnail(session, cropDocumentFile);
       const pageCount = Math.max(1, Number(cropDocumentFile?.pageCount) || 1);
       cropPageControls.hidden = pageCount <= 1;
       cropPageOutput.textContent = `${session.pageNumber} / ${pageCount}쪽`;
@@ -4479,10 +4456,17 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         ? Promise.resolve().then(() => cropDocumentFile.loadPreview(session.pageNumber, { continuous: true }))
           .then(value => preparePage(value, "preview")).catch(() => null)
         : Promise.resolve(null);
+      // 12-08 사용자 「흐릿한 상황에서도 드래그하게」: 작은 미리보기(썸네일)도 같은 경주에 넣는다. 먼저 오면 그 흐린 쪽 위에서 바로
+      // 영역을 그리고, 원본이 오면 자리를 그대로 둔 채 갈아 끼운다(upgradeCropToOriginal → upgradePreviewCrops로 잡은 영역도 원본에서 다시 자름).
+      const thumbPage = typeof cropDocumentFile?.loadPreview === "function"
+        ? Promise.resolve().then(() => cropDocumentFile.loadPreview(session.pageNumber, { thumbnail: true }))
+          .then(value => preparePage(value, "preview")).catch(() => null)
+        : Promise.resolve(null);
       // A failed or undecodable candidate must not prevent the other candidate from opening the page.
       let first = await Promise.race([
-        originalPage.then(async original => original.kind === "error" ? (await fastPage || original) : original),
+        originalPage.then(async original => original.kind === "error" ? (await fastPage || await thumbPage || original) : original),
         fastPage.then(preview => preview || originalPage),
+        thumbPage.then(thumb => thumb || fastPage.then(preview => preview || originalPage)),
       ]);
       if (!live()) return;
       if (first.kind === "error") throw first.error;
