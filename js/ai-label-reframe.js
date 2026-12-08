@@ -24,6 +24,47 @@ function pixels(image) {
   return { width: image.naturalWidth, height: image.naturalHeight, data };
 }
 
+// 12-08 사용자(가로로 아주 긴 기출 그림): AI가 정해진 판에 맞추며 둘레에 검은 띠·테를 둘러 그려 보냈다. 그 띠까지 그림 영역으로
+// 재니 그림이 판 안에서 크게 줄고 라벨이 제자리를 벗어났다. 가장자리에서 가까운(짧은 변의 6% 안) 줄·칸 중 거의 다 검은 것(85%↑)은
+// 그림이 아니라 띠로 보고 가장자리부터 그 띠 끝까지 흰색으로 지운다. 지운 것이 없으면 원래 그림을 그대로 쓴다.
+const BAR_DARK = 90, BAR_FILL = .85, BAR_REACH = .06;
+export function edgeBarExtents({ width, height, data }) {
+  const dark = i => (.2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2]) * (data[i + 3] / 255) + 255 * (1 - data[i + 3] / 255) < BAR_DARK;
+  const rowDark = y => { let n = 0; for (let x = 0; x < width; x++) if (dark((y * width + x) * 4)) n++; return n / width; };
+  const colDark = x => { let n = 0; for (let y = 0; y < height; y++) if (dark((y * width + x) * 4)) n++; return n / height; };
+  const reach = Math.max(2, Math.round(Math.min(width, height) * BAR_REACH));
+  // 가장자리에서 reach 안에 띠가 시작하면, 띠가 끝나는 곳(+1)까지를 돌려준다. 없으면 0.
+  const scan = (count, at, size) => {
+    let end = 0, inBar = false;
+    for (let k = 0; k < Math.min(size, reach * 3); k++) {
+      const full = at(count(k)) >= BAR_FILL;
+      if (full) { inBar = true; end = k + 1; }
+      else if (inBar) break;
+      else if (k >= reach) break;
+    }
+    return end;
+  };
+  return {
+    top: scan(k => k, rowDark, height), bottom: scan(k => height - 1 - k, rowDark, height),
+    left: scan(k => k, colDark, width), right: scan(k => width - 1 - k, colDark, width),
+  };
+}
+async function withoutEdgeBars(image, sourcePx = null) {
+  const px = pixels(image), bars = edgeBarExtents(px);
+  // 원본에도 같은 쪽에 검은 띠가 있으면 그림의 일부(바닥·틀)이므로 지우지 않는다.
+  if (sourcePx) { const own = edgeBarExtents(sourcePx); for (const side of ['top', 'bottom', 'left', 'right']) if (own[side]) bars[side] = 0; }
+  if (!bars.top && !bars.bottom && !bars.left && !bars.right) return { image, px, bars: null };
+  const canvas = document.createElement('canvas'); canvas.width = px.width; canvas.height = px.height;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.fillStyle = '#fff'; context.fillRect(0, 0, px.width, px.height); context.drawImage(image, 0, 0);
+  if (bars.top) context.fillRect(0, 0, px.width, bars.top);
+  if (bars.bottom) context.fillRect(0, px.height - bars.bottom, px.width, bars.bottom);
+  if (bars.left) context.fillRect(0, 0, bars.left, px.height);
+  if (bars.right) context.fillRect(px.width - bars.right, 0, bars.right, px.height);
+  const data = context.getImageData(0, 0, px.width, px.height).data;
+  return { image: canvas, px: { width: px.width, height: px.height, data }, bars };
+}
+
 // 잉크 영역(0~1). skip 상자(0~1) 안 픽셀은 세지 않는다.
 export function inkBounds({ width, height, data }, skip = []) {
   const boxes = skip.map(b => ({ x0: Math.floor((b.x - LABEL_PAD) * width), y0: Math.floor((b.y - LABEL_PAD) * height),
@@ -75,10 +116,12 @@ export async function measureSourceLabelHeights({ sourceDataUrl, labels = [], si
 
 // 새 그림(candidate)을 원본 비율 판으로. 결과 { data, reframed, transform }.
 export async function reframeCandidateToSource({ candidateDataUrl, sourceDataUrl, labels = [], signal }) {
-  const [candidate, source] = await Promise.all([decode(candidateDataUrl, signal), decode(sourceDataUrl, signal)]);
-  const sourceAspect = source.naturalWidth / source.naturalHeight, candidateAspect = candidate.naturalWidth / candidate.naturalHeight;
+  const [decoded, source] = await Promise.all([decode(candidateDataUrl, signal), decode(sourceDataUrl, signal)]);
+  const sourceAspect = source.naturalWidth / source.naturalHeight, candidateAspect = decoded.naturalWidth / decoded.naturalHeight;
   const skip = labels.map(label => label?.typography?.bounds).filter(b => b && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(b[k])));
-  const sourceBox = inkBounds(pixels(source), skip), candidateBox = inkBounds(pixels(candidate));
+  const sourcePx = pixels(source), cleaned = await withoutEdgeBars(decoded, sourcePx);
+  const candidate = cleaned.bars ? Object.assign(cleaned.image, { naturalWidth: decoded.naturalWidth, naturalHeight: decoded.naturalHeight }) : decoded; // 캔버스에는 naturalWidth가 없어 붙여 둔다
+  const sourceBox = inkBounds(sourcePx, skip), candidateBox = inkBounds(cleaned.px);
   if (!sourceBox || !candidateBox) return { data: candidateDataUrl, reframed: false, reason: 'ink-bounds-unavailable' };
   // 새 그림 판의 픽셀 크기를 그대로 살려, 그림 영역 폭이 같도록 원본 비율 판 크기를 정한다.
   const contentW = candidateBox.w * candidate.naturalWidth, contentH = candidateBox.h * candidate.naturalHeight;
@@ -88,7 +131,7 @@ export async function reframeCandidateToSource({ candidateDataUrl, sourceDataUrl
   const sx = (sourceBox.w * outW) / contentW, sy = (sourceBox.h * outH) / contentH;
   const tx = sourceBox.x * outW - candidateBox.x * candidate.naturalWidth * sx;
   const ty = sourceBox.y * outH - candidateBox.y * candidate.naturalHeight * sy;
-  const close = Math.abs(candidateAspect - sourceAspect) / sourceAspect < .01
+  const close = !cleaned.bars && Math.abs(candidateAspect - sourceAspect) / sourceAspect < .01
     && Math.abs(sx - 1) < .01 && Math.abs(sy - 1) < .01 && Math.abs(tx) < 1.5 && Math.abs(ty) < 1.5;
   if (close) return { data: candidateDataUrl, reframed: false, reason: 'already-aligned' };
   // 배율이 크게 다르면(그림이 크게 바뀜) 억지로 맞추지 않는다.
@@ -110,11 +153,13 @@ export async function reframeCandidateToSource({ candidateDataUrl, sourceDataUrl
 // 원본의 그림 영역(글자 상자는 뺌) 안에 새 그림의 그림 영역이 들어가도록 같은 배율로 맞추고 가운데에 놓는다.
 // 판은 원본과 같은 비율이다. 그림 영역을 못 찾으면 새 그림 전체를 원본 비율 판 안에 같은 배율로 넣는다.
 export async function fitCandidateToSource({ candidateDataUrl, sourceDataUrl, textBoxes = [], signal }) {
-  const [candidate, source] = await Promise.all([decode(candidateDataUrl, signal), decode(sourceDataUrl, signal)]);
+  const [decoded, source] = await Promise.all([decode(candidateDataUrl, signal), decode(sourceDataUrl, signal)]);
   const sourceAspect = source.naturalWidth / source.naturalHeight;
   const skip = textBoxes.filter(b => b && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(b[k])));
-  const CW = candidate.naturalWidth, CH = candidate.naturalHeight;
-  let sourceBox = inkBounds(pixels(source), skip), candidateBox = inkBounds(pixels(candidate));
+  const CW = decoded.naturalWidth, CH = decoded.naturalHeight;
+  const sourcePx = pixels(source);
+  const cleaned = await withoutEdgeBars(decoded, sourcePx), candidate = cleaned.image;
+  let sourceBox = inkBounds(sourcePx, skip), candidateBox = inkBounds(cleaned.px);
   if (!sourceBox || !candidateBox) { sourceBox = { x: 0, y: 0, w: 1, h: 1 }; candidateBox = { x: 0, y: 0, w: 1, h: 1 }; }
   const contentW = candidateBox.w * CW, contentH = candidateBox.h * CH;
   // 판 크기: 새 그림의 해상도를 살리되 원본 비율로.
@@ -123,7 +168,7 @@ export async function fitCandidateToSource({ candidateDataUrl, sourceDataUrl, te
   const s = Math.min((sourceBox.w * outW) / contentW, (sourceBox.h * outH) / contentH);
   const tx = (sourceBox.x + sourceBox.w / 2) * outW - (candidateBox.x * CW + contentW / 2) * s;
   const ty = (sourceBox.y + sourceBox.h / 2) * outH - (candidateBox.y * CH + contentH / 2) * s;
-  if (Math.abs(CW / CH - sourceAspect) / sourceAspect < .005 && Math.abs(s - 1) < .005 && Math.abs(tx) < 1 && Math.abs(ty) < 1) {
+  if (!cleaned.bars && Math.abs(CW / CH - sourceAspect) / sourceAspect < .005 && Math.abs(s - 1) < .005 && Math.abs(tx) < 1 && Math.abs(ty) < 1) {
     return { data: candidateDataUrl, fitted: false, reason: 'already-aligned' };
   }
   const canvas = document.createElement('canvas'); canvas.width = outW; canvas.height = outH;
@@ -135,7 +180,7 @@ export async function fitCandidateToSource({ candidateDataUrl, sourceDataUrl, te
   const data = canvas.toDataURL('image/png');
   canvas.width = canvas.height = 0;
   if (signal?.aborted) throw new DOMException('작업이 취소되었습니다.', 'AbortError');
-  return { data, fitted: true, transform: { s, tx, ty, outW, outH } };
+  return { data, fitted: true, transform: { s, tx, ty, outW, outH }, ...(cleaned.bars ? { edgeBars: cleaned.bars } : {}) };
 }
 
 // (11-08 사용자 결정으로 쓰지 않음 — 그림을 라벨 켤 때만 바꾸게 되므로) 11-08 안전장치(사용자 「라벨이 빠진다」): AI가 원본 글자를 라벨 목록에서 빠뜨리면, 새 그림에서는 그 글자가 지워지고

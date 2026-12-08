@@ -1,6 +1,6 @@
 import { applyLabelTargetPlacement } from './ai-label-target-placement.js?v=1.7.0-four-session-integration';
 import { normalizeLeaderRoutes, mapLeaderRoutes } from './ai-label-leaders.js?v=1.7.0-four-session-integration';
-import { nativeLabelBounds, nativePresentationForLabelTypography, LABEL_TYPOGRAPHY_PROMPT, normalizeLabelTypography, positionNativeLabelAtCenter, presentationRoleFor, scriptLabelRuns } from './ai-label-typography.js?v=1.7.0-four-session-integration';
+import { nativeLabelBounds, nativePresentationForLabelTypography, LABEL_TYPOGRAPHY_PROMPT, normalizeLabelTypography, positionNativeLabelAtCenter, presentationRoleFor, scriptLabelRuns, vulgarFractionFormula } from './ai-label-typography.js?v=1.7.0-four-session-integration';
 import { DEFAULT_TEXT_SIZE_MM } from './state.js?v=1.7.0-four-session-integration';
 import { getFormulaScriptSpans, normalizeFormulaScriptStyles } from './formula.js?v=1.7.0-four-session-integration';
 
@@ -270,7 +270,14 @@ export function createEditableImageLabelObjects({ labels, placement, candidateSh
     }
   }
   const names = new Set(labels.filter(label => label.typography?.role === 'name').map(label => label.text));
-  return labels.filter(label => editableLabelScope(label) === 'general').flatMap((label) => {
+  return labels.filter(label => editableLabelScope(label) === 'general').flatMap((sourceLabel) => {
+    // 12-08 사용자: ½·⅓ 같은 한 글자 분수는 세로 분수로 — 손으로 고치지 않은 보통 글 라벨만 수식(\frac)으로 바꾼다.
+    const fraction = sourceLabel.contentMode !== 'formula' && (!sourceLabel.manualStyle || sourceLabel.manualStyle.defaultFontPinned) ? vulgarFractionFormula(sourceLabel.text) : null;
+    // 수식이 된 라벨은 수식 글꼴로 — AI가 보통 글(text)로 준 「1/6 g」도 글자는 기울임, 숫자만이면 정체.
+    const fractionRole = fraction && !['quantity', 'number', 'unit', 'chemical'].includes(sourceLabel.typography?.role)
+      ? (/[A-Za-zα-ωθ]/u.test(sourceLabel.text) ? 'quantity' : 'number') : null;
+    const label = fraction ? { ...sourceLabel, text: fraction, contentMode: 'formula',
+      ...(fractionRole ? { labelType: fractionRole === 'quantity' ? 'quantity' : sourceLabel.labelType, typography: { ...(sourceLabel.typography || {}), role: fractionRole } } : {}) } : sourceLabel;
     const anchor = worldPoint(image, label.anchor);
     const position = worldPoint(image, label.position);
     const formula = label.contentMode === 'formula';

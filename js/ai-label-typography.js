@@ -68,6 +68,32 @@ const HANGUL_ONLY_CHUNK = new RegExp(`[(\\[〈「]*[${HANGUL}]+(?:[\\s·,.~()\\[
 // 11-21 사용자 확정 규칙: 수치+단위는 숫자·단위 모두 정자(5m/s, 9.8m/s², 1g/cm³ 같은 묶음 단위도) — 「5m/s」가 이름 글꼴로 빠지던 것.
 const UNIT_ATOM = '(?:[kmcμnMG]?(?:N|m|g|s|A|V|W|J|Pa|Hz|Ω|K|L|C|T|mol|M)|cm|mm|km|kg|mL|°C?)(?:[²³⁻¹]+)?';
 const UNIT_AFTER_NUMBER = new RegExp(`^[+−-]?\\d[\\d.,]*\\s*(?:${UNIT_ATOM}(?:[/·]${UNIT_ATOM})*|°C?|%)$`, 'u');
+const NUMBER_THEN_LETTER = /^[+−-]?\d[\d.,]*\s*([a-zα-ωθ])[₀-₉]*$/u;
+function aiQuantityAfterNumber(core, qty) {
+  const m = core.match(NUMBER_THEN_LETTER);
+  return !!m && (qty.has('*') || qty.has(core) || qty.has(m[1]));
+}
+// 12-08 사용자: 분수·루트는 수식처럼 — ½·⅓ 같은 한 글자 분수, AI가 빗금으로 읽은 「1/6」·「l/2」는 세로 분수(\frac),
+// 「√3」·「√l」은 루트(\sqrt)로. 한글이 든 라벨은 그대로. 단위 묶음(5m/s·1g/cm³)은 분모가 숫자가 아니라 건드리지 않는다.
+const VULGAR_FRACTIONS = { '½': [1, 2], '⅓': [1, 3], '⅔': [2, 3], '¼': [1, 4], '¾': [3, 4], '⅕': [1, 5], '⅖': [2, 5], '⅗': [3, 5], '⅘': [4, 5], '⅙': [1, 6], '⅚': [5, 6], '⅛': [1, 8], '⅜': [3, 8], '⅝': [5, 8], '⅞': [7, 8] };
+const VULGAR_FRACTION_RE = /[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]/gu;
+const SLASH_FRACTION_RE = /(?<![A-Za-z0-9.₀-₉])(\d+|[A-Za-zα-ωθ])\s*\/\s*(\d+)(?![\d.])/gu;
+const ROOT_RE = /√\s*(\d+(?:\.\d+)?|[A-Za-zα-ωθ])/gu;
+export function vulgarFractionFormula(text) {
+  const source = String(text ?? '');
+  if (/[_^{}\\]/.test(source) || new RegExp(`[${HANGUL}]`, 'u').test(source)) return null;
+  const out = source
+    .replace(VULGAR_FRACTION_RE, ch => { const [a, b] = VULGAR_FRACTIONS[ch]; return `\\frac{${a}}{${b}}`; })
+    .replace(SLASH_FRACTION_RE, (_, a, b) => `\\frac{${a}}{${b}}`)
+    .replace(ROOT_RE, (_, a) => `\\sqrt{${a}}`)
+    .replace(/\}\s+(?=[A-Za-zα-ωθ])/gu, '}'); // 「1/6 g」 → 분수 바로 뒤에 g를 붙여 씀(평가원 표기)
+  return out === source ? null : out;
+}
+// 세로로 쌓인 분수 라벨은 원본에서 잰 잉크 높이가 두 줄 높이라 글자 크기를 재는 데 쓰지 않는다.
+export function isStackedFractionLabel(text) {
+  const source = String(text ?? '');
+  return /\\frac/.test(source) || (vulgarFractionFormula(source) ?? '').includes('\\frac');
+}
 export function scriptLabelRuns(text, role, aiRuns) {
   const source = String(text ?? '');
   if (!source.trim() || /[_^{}\\]/.test(source)) return null; // 수식 문법 라벨은 기존 수식 경로
@@ -88,9 +114,11 @@ export function scriptLabelRuns(text, role, aiRuns) {
   if (last < source.length) parts.push({ text: source.slice(last), hangul: false });
   const runs = parts.filter(part => part.text).map(part => {
     const core = part.text.trim();
-    let runRole;
+    let runRole, aiQty = false;
     if (!part.hangul && /^[\u2160-\u217F]+$/u.test(core)) runRole = 'name'; // 로마 숫자(영역 Ⅰ의 Ⅰ)는 이름 — 영어 정체
     else if (part.hangul || !/[A-Za-z0-9α-ωΑ-Ω]/u.test(core)) runRole = 'text';
+    // 12-08 사용자: 「3m」의 m이 질량인데 3미터로 읽혀 정자가 됐다 — AI가 물리량이라 한 「수+글자 하나」는 단위보다 먼저 본다(3 정자 + m 기울임).
+    else if (aiQuantityAfterNumber(core, qty)) { runRole = 'quantity'; part.text = part.text.replace(/(\d)\s+(?=[^\s\d])/u, '$1'); aiQty = true; }
     else if (UNIT_AFTER_NUMBER.test(core)) { runRole = 'unit'; part.text = part.text.replace(/(\d)\s+(?=[^\s\d])/u, '$1'); } // 11-21 확정: 숫자와 단위는 붙여 씀(그림이 「2 m」로 그려도 「2m」로 찍는다)
     else if (/^[+−-]?\d[\d.,]*$/.test(core)) runRole = 'number';
     else if ((chem.has('*') || [...chem].some(c => c && core.includes(c))) && LONE_QUANTITY_SYMBOL.test(core)) runRole = 'quantity';
@@ -99,7 +127,7 @@ export function scriptLabelRuns(text, role, aiRuns) {
     // AI가 일반 글자(text)로 준 영어 소문자(v, t, t₀, 3t₀, 2d)는 물리량 — 기울임. 점 이름(p·q)은 AI가 기호·이름으로 주므로 정체 그대로.
     else if ((role === 'text' || role === undefined) && /^[+−-]?\d*[a-z][a-z]?(?:[₀-₉ₐₑₒₓ]+|[′'])*$/u.test(core)) runRole = 'quantity';
     else runRole = 'name';
-    return { text: part.text, role: runRole, contentMode: 'plain' };
+    return { text: part.text, role: runRole, contentMode: 'plain', ...(aiQty ? { aiQty } : {}) };
   });
   // 11-09 라벨 안정화(규칙 6, 글씨체 표 2-1): 물리량 조각 안의 숫자·아래 첨자 숫자·단위는 수식 정체, 변수 글자만 기울임
   // (「2 M, 100 mL」·「h₁ mm」·「15h」·「2d」·「ρ₁」이 통째로 기울던 것).
@@ -112,7 +140,7 @@ export function scriptLabelRuns(text, role, aiRuns) {
       let role = run.role;
       if (/^\s+$/u.test(token)) { spaced = true; return { ...run, text: token }; }
       if (/^[+−-]?\d[\d.,]*$/u.test(token) || /^[₀-₉]+$/u.test(token)) role = 'number';
-      else if (/^[A-Za-zα-ωΑ-Ωθ]/u.test(token) && UNIT_WORD.test(token) && prev && (spaced || prev === 'number') && !(prev === 'number' && !spaced && /^[a-z]$/.test(token) && !/^[msgL]$/.test(token))) role = 'unit';
+      else if (!run.aiQty && /^[A-Za-zα-ωΑ-Ωθ]/u.test(token) && UNIT_WORD.test(token) && prev && (spaced || prev === 'number') && !(prev === 'number' && !spaced && /^[a-z]$/.test(token) && !/^[msgL]$/.test(token))) role = 'unit';
       else if (/^[^\sA-Za-z0-9α-ωΑ-Ωθ₀-₉]+$/u.test(token)) role = prev === 'unit' || prev === 'number' ? 'number' : run.role;
       prev = role === 'quantity' ? 'quantity' : role === 'unit' ? 'unit' : role === 'number' ? 'number' : prev; spaced = false;
       return { ...run, text: token, role };
@@ -125,7 +153,7 @@ export function scriptLabelRuns(text, role, aiRuns) {
       ? [{ text: '(', role: run.role, contentMode: 'plain' }, { text: 'l', role: 'quantity', contentMode: 'plain' }, { text: ')', role: run.role, contentMode: 'plain' }]
       : [{ ...run, text: piece }]);
   });
-  return split.reduce((out, run) => {
+  return split.reduce((out, { aiQty, ...run }) => {
     const prev = out[out.length - 1];
     if (prev && prev.role === run.role) prev.text += run.text; else out.push({ ...run });
     return out;
