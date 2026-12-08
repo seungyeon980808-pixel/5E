@@ -160,7 +160,7 @@ export function openRegister(api) {
     }
     const confirm = st.step === 2 && !!d?.read, school = st.kind === 'school';
     dlg.classList.toggle('wide', confirm);
-    dlg.innerHTML = `<div class="ef-ph"><b>${school ? '학교 양식 넣기' : '내 틀 등록'}</b><small>${st.step === 1 ? '1 / 2 · 파일 올리기' : '2 / 2 · 조판 확정'}</small><span class="sp"></span><button type="button" class="ef-btn ic" data-reg-close aria-label="닫기">✕</button></div>${body}
+    dlg.innerHTML = `<div class="ef-ph"><b>${school ? '학교 양식 넣기' : '내 틀 등록'}</b><small>${st.step === 1 ? '1 / 2 · 파일 올리기' : '2 / 2 · 조판 확정'}</small><span class="sp"></span><button type="button" class="ef-btn ic" data-reg-close aria-label="닫기">✕</button></div>${school ? '<div class="ef-beta" role="note"><span class="ef-beta-chip">베타</span><span>학교 양식 입히기는 아직 불안정합니다. 양식에 따라 표·머리말·문항 자리가 어긋날 수 있으니, 묶은 시험지를 꼭 확인하세요.</span></div>' : ''}${body}
       <div class="ef-foot">${confirm ? '<span class="mu">학교 시험지 양식 · 학습지 · hwp · hwpx 모두 이 화면을 거칩니다.</span>' : ''}<span class="sp"></span>${st.step === 2 ? '<button type="button" class="ef-btn" data-reg-back>← 다른 파일</button><button type="button" class="ef-btn go" data-reg-done>확정하고 이 틀 쓰기</button>' : '<button type="button" class="ef-btn" data-reg-close>닫기</button>'}</div>`;
     if (confirm) paintSample();
   }

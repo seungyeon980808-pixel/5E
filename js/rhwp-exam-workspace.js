@@ -1587,7 +1587,7 @@ export function initRhwpExamWorkspace(state, services) {
       inlineRecoveries.clear();for(const [id,draft]of previous.recoveries)inlineRecoveries.set(id,draft);
       throw new Error(`한글 파일을 열지 못했습니다. 파일이 손상되지 않았는지 확인하거나 HWPX로 저장해 다시 열어주세요. ${error.message || ''}`);
     } finally {documentGeneration=bridge.generation;initializing=false;renderedFigures='';renderFigures();updatePlacement();}
-    changed();message(`${filename}을 열었습니다. 그림을 선택하고 수정 메뉴에서 편집할 수 있습니다.`);
+    changed();message(`${filename}을 열었습니다. (베타) 밖에서 만든 한글 파일은 조판 엔진의 한계로 글·그림이 겹쳐 보일 수 있습니다 — 한글에서 한 번 더 확인하세요.`); // 12-08 1.7.3 베타 안내(시안: 시안-베타안내.html)
   }
 
   async function importFile(file) {

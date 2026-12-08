@@ -15,6 +15,9 @@
 .ef-ph{height:44px;flex:none;display:flex;align-items:center;gap:8px;padding:0 8px 0 16px;border-bottom:1px solid var(--ds-line)}
 .ef-ph b{font-size:15px;font-weight:600;white-space:nowrap}
 .ef-ph small{color:var(--ds-ink-3);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 12-08 1.7.3: 학교 양식 넣기 창의 베타 안내 — 앱 바꾸기 메뉴의 「베타」 꼬리표와 같은 황토색(시안: 시안-베타안내.html). */
+.ef-beta{flex:none;display:flex;gap:8px;align-items:flex-start;margin:10px 16px 0;padding:8px 12px;border:1px solid color-mix(in srgb,#c9a227 45%,transparent);background:color-mix(in srgb,#c9a227 8%,transparent);border-radius:8px;color:var(--ds-ink-2,inherit);font-size:12.5px;line-height:1.5}
+.ef-beta-chip{flex:none;font-size:11px;line-height:17px;color:#c9a227;border:1px solid color-mix(in srgb,#c9a227 60%,transparent);border-radius:4px;padding:0 5px;margin-top:1px}
 .ef-body{flex:1;overflow:auto;padding:14px 16px}
 .ef-foot{flex:none;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-top:1px solid var(--ds-line)}
 .ef-foot .mu{font-size:12px}
