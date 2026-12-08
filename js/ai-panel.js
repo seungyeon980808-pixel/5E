@@ -15,7 +15,6 @@ import { createCropPieces } from './ai-image-crop-pieces.js?v=1.7.0-four-session
 import { installCutMarksSaveGuard } from './ai-cut-marks-save-guard.js?v=1.7.0-four-session-integration';
 import { installTextCopy } from './ai-text-copy.js?v=1.7.0-four-session-integration';
 import { installAiEditEscape } from './ai-edit-escape.js?v=1.7.0-four-session-integration';
-import { askMultiPlacement } from './ai-clip-multi-place.js?v=1.7.0-four-session-integration';
 // 클립보드 「넣기」가 넣을 작업대 창: 창(작업 공간)마다 등록하고, 지금 보이는 창(#ai-image-panel, 보이는 것) → 마지막 것 순으로 고른다.
 const aiClipSourceHosts = new Map();
 const activeAiClipSourceHost = () => {
@@ -53,7 +52,6 @@ import { transitionSeparationMode, SEPARATION_BACKGROUND_HINT, SEPARATION_LIMITS
 import { createWorkbenchRequestState, isTerminalRequestPhase, requestPhaseLabel, requestPhaseOutcome } from './ai-workbench-request-state.js?v=1.7.0-four-session-integration';
 import { GENERATION_STOPPED, generationFailedText, failureReason } from './ai-generation-copy.js?v=1.7.0-four-session-integration';
 import { aiErrorText, aiErrorCode, codexMissing, reportAiError } from './ai-error-copy.js?v=1.7.0-four-session-integration';
-import { openAiCompositionEditor } from './ai-composition-editor.js?v=1.7.0-four-session-integration';
 import { restrictSharedWorkspace } from './ai-sharing-access.js?v=1.7.0-four-session-integration';
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
 import { AI_ENGINE_FLAG_KEYS, figureLocalReplaceFlag, figureBlankSceneOnlyFlag, convertExamSolCircledFlag, convertTextbookEdgeGuideFlag, convertPhotoNoteFlag } from './ai-engine-flags.js?v=1.7.0-four-session-integration';
@@ -160,6 +158,7 @@ import {
 import { inspectPngDataUrl, enforcePngAcceptance } from "./ai-png-inspection.js?v=1.7.0-four-session-integration";
 import { attachConfirmKeys, confirmIconHtml, ensureConfirmCss } from './confirm-dialog.js?v=1.7.0-four-session-integration';
 import { installHwpDirectEdit } from "./ai-hwp-direct-edit.js?v=1.7.0-four-session-integration";
+import { askMultiPlace } from "./ai-multi-place.js?v=1.7.3";
 import { installCodex, codexInstallState, onCodexInstall, canAutoInstallCodex, INSTALL_STEPS, elapsedText } from "./codex-auto-install.js?v=1.7.0-four-session-integration";
 import {
   enforceKiceImageRunInput,
@@ -600,7 +599,7 @@ export async function acknowledgeActiveTaskClearCancellation({ tab, activeTaskTa
   return { acknowledged: true };
 }
 
-function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, switchWorkflow, navigationChanged, workspaceEmpty, clearCollection, selectCollection, launchSelected, selectedTaskCount, selectedTaskBlocked = () => 0, cancelWorkspaceJob, resumeAfterLogin, materializeCandidate }) {
+function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, spreadTasks = null, switchWorkflow, navigationChanged, workspaceEmpty, clearCollection, selectCollection, launchSelected, selectedTaskCount, selectedTaskBlocked = () => 0, cancelWorkspaceJob, resumeAfterLogin, materializeCandidate }) {
   if (!panel) return;
   const lifecycle = new AbortController();
   const disposalCallbacks = [];
@@ -1793,10 +1792,37 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     const cancelButton = panel.querySelector("[data-ai-interrupt]");
     cancelButton.disabled = !on || insertingOutput;
     cancelButton.hidden = !on || insertingOutput;
+    syncConvertStopButton(on);
     for (const item of generatedImages) syncEditableLabelPlanButton(item);
     syncSelectedOutputActions();
     commentController?.render();
   };
+  // 12-07 시안(남은시안 2번): 변환 탭은 실행 중에 아래 「작업 취소」 줄을 새로 띄워 입력칸을 밀어 올리지 않는다 —
+  // 「변환하기」 단추가 그 자리에서 「■ 변환 멈추기 · 0:04」가 된다(생성 탭의 「그리기 멈추기」와 같은 방식). 그래프·생성 탭은 그대로.
+  const convertStopMode = () => panel.dataset.aiCreateUi !== 'true' && !isGraphWorkflow(conversionKind) && conversionKind !== 'image-create';
+  let convertStopTimer = null, convertStopStarted = 0;
+  const convertStopLabel = () => {
+    const sec = Math.max(0, Math.floor((Date.now() - convertStopStarted) / 1000));
+    return `${batchRun ? '모두 멈추기' : '변환 멈추기'} · ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  };
+  function syncConvertStopButton(on) {
+    const cancelButton = panel.querySelector("[data-ai-interrupt]");
+    const stop = Boolean(on) && !insertingOutput && convertStopMode();
+    if (stop) {
+      if (cancelButton) cancelButton.hidden = true;
+      if (sendButton.dataset.aiConvertState !== 'stop') { convertStopStarted = Date.now(); sendButton.dataset.aiConvertState = 'stop'; }
+      sendButton.disabled = false;
+      sendButton.title = '작업을 멈춥니다 · 원본은 그대로';
+      sendButton.textContent = convertStopLabel();
+      if (!convertStopTimer) convertStopTimer = setInterval(() => { if (sendButton.dataset.aiConvertState === 'stop') sendButton.textContent = convertStopLabel(); }, 1000);
+      return;
+    }
+    if (sendButton.dataset.aiConvertState === 'stop') {
+      delete sendButton.dataset.aiConvertState;
+      clearInterval(convertStopTimer); convertStopTimer = null;
+      try { syncWhitePngUi(); } catch { /* 시작 중 */ }
+    }
+  }
   const syncWhitePngUi = () => {
     const brief = isExamBrief(taskTabs.get(activeTaskTabId));
     panel.dataset.aiExamBrief = String(brief);
@@ -1840,7 +1866,8 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     // 11-09: 출처를 모르는 그림이면 변환 단추 자리에서 「출처를 골라 주세요」라고 알린다(누르면 출처 줄로 데려가고, 고르면 바로 변환).
     const needsSource = !boxEdit && !brief && !isGraphWorkflow(conversionKind) && !isCreationWorkflow(conversionKind)
       && attachments.some(item => item.referenceRole !== 'STYLE_REFERENCE') && Boolean(imageKindSelect) && !['exam', 'general'].includes(imageKindSelect.value);
-    sendButton.textContent = boxEdit ? "다시 그리기" : brief ? '이미지 생성' : needsSource ? "출처를 골라 주세요" : "변환하기"; // 11-11: 결과가 있으면 다시 그리기(정밀)
+    if (sendButton.dataset.aiConvertState !== 'stop' && panel.dataset.aiCreateUi !== 'true') sendButton.title = keyLabel('Ctrl+Enter');
+    if (sendButton.dataset.aiConvertState !== 'stop') sendButton.textContent = boxEdit ? "다시 그리기" : brief ? '이미지 생성' : needsSource ? "출처를 골라 주세요" : "변환하기"; // 11-11: 결과가 있으면 다시 그리기(정밀)
     panel.dataset.aiNeedsSource = String(needsSource);
     commentController?.render();
     syncGraphWorkbenchUi();
@@ -1963,10 +1990,11 @@ function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, swi
     panel.dataset.aiCompositionOrder = referenceComposition.sourceOrder.join(',');
     const compositionControls = panel.querySelector('[data-ai-composition-controls]');
     const compositionSelect = panel.querySelector('[data-ai-composition-select]');
-    const compositionEdit = panel.querySelector('[data-ai-free-composition]');
     if (compositionControls) compositionControls.hidden = referenceComposition.sourceOrder.length < 2;
-    if (compositionSelect) { compositionSelect.value = referenceComposition.orientation; compositionSelect.disabled = busy; }
-    if (compositionEdit) { compositionEdit.hidden = referenceComposition.orientation !== 'free'; compositionEdit.disabled = busy; }
+    // 12-08: 고르기는 「한 줄에 1·2·3·4 · 직접」. 예전 값(가로·세로·격자)으로 저장된 작업은 가까운 「한 줄에 N」으로 보인다.
+    if (compositionSelect) { const o = referenceComposition.orientation, n = Math.max(1, Math.min(4, referenceComposition.sourceOrder.length));
+      compositionSelect.value = o === 'vertical' ? 'row1' : o === 'horizontal' ? `row${n}` : o === 'auto' ? `row${Math.min(4, Math.ceil(Math.sqrt(n)))}` : o;
+      compositionSelect.disabled = busy; }
 
     panel.dispatchEvent(new CustomEvent('5e:ai-composition-change', { detail: structuredClone(referenceComposition) }));
     syncLegacyResultUi();
@@ -3885,10 +3913,11 @@ ${chatText}` : ''}`;
       const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
       kind = detectImageSourceKind(pixels.data, canvas.width, canvas.height).kind;
     } catch { kind = 'ambiguous'; }
-    // 12-05: 애매하면 묻지 않고 정한다. 12-07 사용자 결정: 기출도 이제 새로 그리므로 애매하면 「기출」 —
-    // 교과서를 기출로 잘못 정하면 색·모양이 거의 그대로 나와 바로 알아채지만, 기출을 교과서로 정하면 보조선이 조용히 빠질 수 있다.
+    // 12-05: 애매하면 묻지 않고 정한다. 12-07 낮에 「애매하면 기출」로 바꿨다가, 같은 날 저녁 사용자 결정으로 다시 「애매하면 교과서」 —
+    // 실물 사진이 기출로 판단돼 흑백 사진이 나왔고, 한꺼번에 변환(captureBatchTask)은 이미 애매하면 교과서여서 한 장·여러 장 결과가 달랐다.
+    // 실사 느낌이 필요하면 결과 뒤 「화풍 바꾸기 ▸ 실사 느낌으로」(기출 길)로 다시 그린다.
     // 판단 원본값(ambiguous 포함)은 그림에 남겨 출처 단추가 까닭을 말할 수 있게 한다.
-    if (kind === 'ambiguous' && item && typeof item === 'object') { item.detectedSourceKind = 'ambiguous'; kind = 'exam'; applyDetectedSourceKind(item, kind); item.detectedSourceKind = 'ambiguous'; return; }
+    if (kind === 'ambiguous' && item && typeof item === 'object') { item.detectedSourceKind = 'ambiguous'; kind = 'general'; applyDetectedSourceKind(item, kind); item.detectedSourceKind = 'ambiguous'; return; }
     applyDetectedSourceKind(item, kind);
   }
   function applyDetectedSourceKind(item, kind) {
@@ -3910,7 +3939,7 @@ ${chatText}` : ''}`;
   // 자동으로 정한 쪽이면 「자동」을 붙인다. 누르면 기출 / 교과서·사진 / 실사 그대로(1.7.4, 막힘)와 정한 까닭 한 줄.
   const SOURCE_REASON = {
     source: '자동: 가져온 곳(라이브러리·시험지)을 보고 정했습니다.',
-    ambiguous: '자동: 흑백인지 색 그림인지 애매해서 기출로 정했습니다. 원래 모습을 지키는 쪽이 안전합니다.',
+    ambiguous: '자동: 흑백인지 색 그림인지 애매해서 교과서·사진으로 정했습니다. 사진 느낌을 살리려면 결과 뒤 「화풍 바꾸기」를 누르세요.',
     exam: '자동: 흑백 그림이라 기출로 정했습니다.',
     general: '자동: 색이 있는 그림이라 교과서·사진으로 정했습니다.',
   };
@@ -3934,10 +3963,10 @@ ${chatText}` : ''}`;
     const show = conversionKind === 'image' && attachments.length > 0 && ['exam', 'general'].includes(kind);
     sourceChip.hidden = !show;
     if (!show) { setSourcePopOpen(false); return; }
-    // 자동 여부는 그릴 때마다 원본에서 다시 센다: 가져온 곳으로 아는 출처 → 색 판단(애매하면 기출). 지금 출처가 그것과 같으면 「자동」.
+    // 자동 여부는 그릴 때마다 원본에서 다시 센다: 가져온 곳으로 아는 출처 → 색 판단(애매하면 교과서). 지금 출처가 그것과 같으면 「자동」.
     const known = attachments.map(item => sourceImageKind(item)).find(Boolean);
     const detected = attachments.find(item => item?.detectedSourceKind)?.detectedSourceKind;
-    const guess = known || (detected === 'ambiguous' ? 'exam' : detected) || '';
+    const guess = known || (detected === 'ambiguous' ? 'general' : detected) || '';
     const auto = Boolean(guess) && guess === kind;
     const reason = known ? 'source' : detected === 'ambiguous' ? 'ambiguous' : 'color';
     sourceChip.querySelector('[data-ai-source-decision-text]').textContent = kind === 'exam' ? '기출' : '교과서·사진';
@@ -4423,7 +4452,7 @@ ${chatText}` : ''}`;
       addTask.className = 'ai-task-tab ai-task-add';
       addTask.dataset.aiTaskAdd = '';
       addTask.textContent = isGraphWorkflow(conversionKind) ? '＋ 그래프 추가' : '＋ 이미지 추가';
-      addTask.title = isGraphWorkflow(conversionKind) ? '그래프 작업대에 새 그래프를 추가합니다' : '이미지를 추가할 새 이미지 작업대를 엽니다';
+      addTask.title = `${isGraphWorkflow(conversionKind) ? '그래프 작업대에 새 그래프를 추가합니다' : '이미지를 추가할 새 이미지 작업대를 엽니다'} · ${keyLabel('Ctrl+N')}`;
       addTask.disabled = false;
       addTask.onclick = () => { newWorkspace(); };
       tabList.append(addTask);
@@ -4556,9 +4585,21 @@ ${chatText}` : ''}`;
     // 11-22: 출처가 비어 있는 작업을 열면, 그 원본 그림을 넣을 때 해 둔 자동 판단을 넣는다(애매하면 출처 줄을 보여 준다).
     if (imageKindSelect && !imageKindSelect.value && (tab.conversionKind || 'image') === 'image') {
       const found = (tab.attachments || []).find(item => item?.detectedSourceKind)?.detectedSourceKind;
-      const detected = found === 'ambiguous' ? 'exam' : found;// 12-05: 예전에 「애매」로 저장된 작업도 정해 둔다. 12-07: 애매하면 기출
+      const detected = found === 'ambiguous' ? 'general' : found;// 12-05: 예전에 「애매」로 저장된 작업도 정해 둔다. 12-07 저녁: 애매하면 교과서
       const row = panel.querySelector('[data-ai-source-kind-row]');
       if (['exam', 'general'].includes(detected)) { imageKindSelect.value = detected; autoSourceDecision = detected; if (row) row.hidden = true; }
+      // 12-07 사용자(「이제 경로 안 정하는 거 아니었나?」): 밖에서 캡처한 그림처럼 넣을 때 판단을 못 한 작업은 열 때 판단한다(실패해도 교과서).
+      // 판단이 끝나기 전에도 줄은 묻지 않는다: 먼저 교과서로 두고, 흑백(기출)으로 나오면 그때 바꾼다.
+      else {
+        imageKindSelect.value = 'general'; autoSourceDecision = 'general'; if (row) row.hidden = true;
+        const first = (tab.attachments || []).find(item => item?.data && !sourceImageKind(item));
+        if (first) void detectReferenceSourceKind(first).then(() => {
+          if (first.detectedSourceKind === 'exam' && autoSourceDecision === 'general' && attachments.includes(first) && imageKindSelect.value === 'general') {
+            imageKindSelect.value = 'exam'; autoSourceDecision = 'exam'; imageKindSelect.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          syncSourceDecision();
+        });
+      }
     }
     if (labelResultSelect) labelResultSelect.value = tab.imageLabelWorkflow?.labelResult || '';
     if (labelVerificationSelect) labelVerificationSelect.value = normalizeImageLabelWorkflow(tab.imageLabelWorkflow).verificationMode;
@@ -4660,8 +4701,9 @@ ${chatText}` : ''}`;
       attachments: [], generated: [], conversationMessages: [], uiMessages: [], input: "",
       generationTiming: null, model: 'gpt-6.1-sol', effort: 'medium',
       conversationId: null, mode: selectedMode, qualityMode: selectedQualityMode, outputEngine: selectedOutputEngine,
-      preserveSourceLabels: false,
-      imageLabelWorkflow: normalizeImageLabelWorkflow({ imageKind: 'general', labelResult: 'remove', auxiliaryMarks: 'keep', scientificArrows: 'keep', verificationMode: 'draft-first' }), preciseRestore: false,
+      // 12-07 밤 사용자: 그림 변환 새 작업은 라벨 복원이 기본(만들기·그래프는 라벨 없음).
+      preserveSourceLabels: !isCreationWorkflow(kind) && !isGraphWorkflow(kind),
+      imageLabelWorkflow: normalizeImageLabelWorkflow({ imageKind: 'general', labelResult: !isCreationWorkflow(kind) && !isGraphWorkflow(kind) ? defaultLabelResultFor('general') : 'remove', auxiliaryMarks: 'keep', scientificArrows: 'keep', verificationMode: 'draft-first' }), preciseRestore: false,
       markPolicy: normalizeMarkPolicy({ arrows: 'keep', leaders: 'keep' }), markPolicyChosen: false,
       generationMode: AI_ASSET_GENERATION_MODES.SINGLE, outputOptions: normalizeImageOutputOptions(),
       separationMode: AI_SEPARATION_MODES.OFF, singleBackgroundPolicy: 'preserve',
@@ -4736,10 +4778,19 @@ ${chatText}` : ''}`;
       persistTasks();
       return [activeTaskTabId];
     }
-    return distributeSourcesToTaskTabs(references, {
+    const distributed = distributeSourcesToTaskTabs(references, {
       ...taskActions,
       applyPrompt: sourcePrompt => { if (sourcePrompt || prompt) input.value = sourcePrompt || prompt; },
     });
+    // 12-08 사용자 「작업 목록을 누를 때마다 버벅이고 새 작업대가 생겼다 사라진다」: 장마다 넣은 작업이 한 작업대 안에
+    // 여러 개로 들어가, 누를 때마다 그 작업을 새 작업대로 옮기는 일(스냅숏·창 복제)이 돌았다 — 그 사이 「작업 1」이 잠깐 보이고
+    // 옮긴 작업은 목록 끝으로 갔다. 넣은 직후 한 번에, 순서대로 작업대마다 하나씩 나눠 둔다(작업 공간 층이 처리).
+    const ids = Array.isArray(distributed) ? distributed.filter(Boolean) : [];
+    if (ids.length > 1 && typeof spreadTasks === 'function') {
+      if (activeTaskTabId !== ids[0] && taskTabs.has(ids[0])) { captureActiveTaskTab(); restoreTaskTab(ids[0]); persistTasks(); }
+      spreadTasks(ids.slice(1));
+    }
+    return distributed;
   };
 
   let batchQueue = [];
@@ -5824,6 +5875,36 @@ ${chatText}` : ''}`;
     log.querySelectorAll('.ai-msg.chips').forEach(node => node.remove());
     return addChatEntry({ type: 'chips', chips });
   }
+  // 12-07(시안 대조끄기-보강): 변환 결과 뒤 칩 — 「과학 관계 보강」(교과서·사진 길만, 누를 때만 원본 대조 + 빠진 곳 다시 그리기)과
+  // 「화풍 바꾸기 ▾」(시험지 선화로 = 교과서 길 · 실사 느낌으로 = 기출 길, 원본부터 다시 그림).
+  function addConvertFollowChips(workflow) {
+    const kind = workflow?.imageKind === 'exam' ? 'exam' : 'general';
+    const chips = [];
+    if (kind === 'general') chips.push({ id: 'convert-reinforce', label: '과학 관계 보강', title: '원본과 견주어 빠지거나 바뀐 구조·개수·연결만 다시 그립니다 · 1분쯤' });
+    chips.push({ id: 'convert-style', label: '화풍 바꾸기 ▾', title: '원본을 처음부터 다른 화풍으로 다시 그립니다', payload: { kind } });
+    addFlowChips(chips);
+  }
+  function toggleConvertStyleMenu(chip, kind) {
+    const row = chip.closest('.ai-chat-chips');
+    const open = row?.querySelector('.ai-convert-style-menu');
+    if (open) { open.remove(); chip.setAttribute('aria-expanded', 'false'); return; }
+    const menu = document.createElement('div'); menu.className = 'ai-convert-style-menu'; menu.setAttribute('role', 'menu');
+    for (const [id, target, label, note] of [['convert-style-line', 'general', '시험지 선화로', '물체만 깔끔한 흑백 선화(교과서 길)'], ['convert-style-photo', 'exam', '실사 느낌으로', '사진의 질감·명암을 살린 흑백(기출 길) · 30~40초']]) {
+      const item = document.createElement('button'); item.type = 'button'; item.setAttribute('role', 'menuitem');
+      item.dataset.aiChip = id; item.dataset.aiFlowChip = '';
+      const current = kind === target;
+      item.disabled = current || busy; item.classList.toggle('is-current', current);
+      const name = document.createElement('span'); name.textContent = `${current ? '✓ ' : ''}${label}`;
+      const small = document.createElement('small'); small.textContent = current ? `지금 그림 · ${note}` : note;
+      item.append(name, small); menu.append(item);
+    }
+    row.append(menu); chip.setAttribute('aria-expanded', 'true');
+  }
+  function redrawConvertWithKind(target) {
+    if (!imageKindSelect) return;
+    if (imageKindSelect.value !== target) { imageKindSelect.value = target; imageKindSelect.dispatchEvent(new Event('change', { bubbles: true })); }
+    void submit('image', { bypassCache: true, regenerate: true });
+  }
   function renderStatusBlock(node, rows, elapsedMs, live) {
     const list = document.createElement('ul'); list.className = 'ai-status-rows';
     rows.forEach((row, index) => {
@@ -6363,6 +6444,15 @@ ${chatText}` : ''}`;
     let payload = null; try { payload = chip.dataset.aiChipPayload ? JSON.parse(chip.dataset.aiChipPayload) : null; } catch { payload = null; }
     if (busy) { setStatus('그리는 중이에요 · 끝난 뒤에 눌러 주세요.', 'warn'); return; }
     switch (chip.dataset.aiChip) {
+      case 'convert-reinforce': {
+        const item = selectedOutputItem();
+        if (!item) { setStatus('보강할 결과를 먼저 골라 주세요.', 'warn'); return; }
+        void submit('image', { bypassCache: true, regenerate: true, convertCheck: true, checkFirst: item.verifiedCandidateData || item.data });
+        return;
+      }
+      case 'convert-style': toggleConvertStyleMenu(chip, payload?.kind === 'exam' ? 'exam' : 'general'); return;
+      case 'convert-style-line': redrawConvertWithKind('general'); return;
+      case 'convert-style-photo': redrawConvertWithKind('exam'); return;
       case 'draw-now': {
         // 11-25 밤샘 검수: 결과가 있어 큰 단추가 「이 그림 고치기」일 때 이 단추만 새로 그려, 고른 결과의 원본과 코멘트가 빠졌다(포물선 결과 5).
         // 큰 단추와 같게 고른 결과를 고친다. 결과가 없거나 「새로 그리기」를 고른 상태면 예전처럼 새로 그린다.
@@ -6749,8 +6839,18 @@ ${chatText}` : ''}`;
 
   const runImageLabelConversion = async ({ runInput, request, generationInstructions = '', options, originatingTaskId }) => {
     const workflow = runInput.imageLabelWorkflow;
-    const sources = runInput.attachments.filter(item => item.referenceRole !== 'STYLE_REFERENCE');
-    if (sources.length !== 1) throw new Error('각 작업은 원본 한 장을 기준으로 처리합니다. 여러 원본은 작업별로 나눠 실행해 주세요.');
+    let sources = runInput.attachments.filter(item => item.referenceRole !== 'STYLE_REFERENCE');
+    // 12-07 밤(사용자 「여러 장 넣으니 변환이 조용히 실패」): 이 길은 원본 한 장만 받아 「원본 한 장을 기준으로…」만 띄우고 멈췄다.
+    // 여러 장이면 원본 칸에 보이는 배치(가로·세로·격자·직접) 그대로 한 장으로 합쳐 보낸다(그래프 길과 같음).
+    // 합친 그림에는 PDF 글자 후보·출처 위치가 맞지 않으므로 넘기지 않는다(sourceTextCandidates·source 뺌).
+    if (sources.length > 1) {
+      const composition = runInput.referenceComposition || referenceComposition;
+      const composite = await composeReferenceImages({ sources: orderedInputReferences(sources, composition).map(item => ({ id: item.id, name: item.name, data: item.data, comments: item.comments || [] })), orientation: composition?.orientation || 'horizontal', layout: composition?.layout });
+      const merged = { id: `reference-composite-${originatingTaskId}`, name: '합친 원본', data: composite.dataUrl, kind: 'reference', sourceKind: sources[0].sourceKind, referenceRole: 'INPUT_SOURCE', comments: composite.comments || [], nextCommentNumber: 1 };
+      sources = [merged];
+      runInput = { ...runInput, attachments: [merged, ...runInput.attachments.filter(item => item.referenceRole === 'STYLE_REFERENCE')] };
+    }
+    if (sources.length !== 1) throw new Error('변환할 원본이 없습니다. 원본 그림을 넣어 주세요.');
     if (runInput.attachments.some(item => item.referenceRole === 'STYLE_REFERENCE')) throw new Error('이 변환은 선택한 원본의 과학 구조를 기준으로 처리합니다. 표현 참고는 별도 작업으로 준비해 주세요.');
     const previousCandidate = runInput.generated.find(item => item.id === runInput.selectedCandidateId) || runInput.generated.at(-1);
     if (runInput.preciseRestore && !previousCandidate) throw new Error('그림 정밀 복원에는 먼저 생성한 결과가 필요합니다.');
@@ -6829,6 +6929,7 @@ ${chatText}` : ''}`;
         preciseRestore: runInput.preciseRestore === true, verifyOnly: options.verifyOnly === true, previousCandidate,
         // 11-10: 사용자가 다시 그리기(새 변형·재생성·다시 변환)를 요청한 생성만 Sol로 보낸다. 라벨 켬끔 전환은 해당 아님.
         regenerate: options.regenerate === true || /새\s*변형|다시\s*생성|다르게\s*생성|재생성|다시\s*그리기|다시\s*변환/.test(request),
+        convertCheck: options.convertCheck === true, checkFirst: options.convertCheck === true ? options.checkFirst || null : null, // 12-07: 「과학 관계 보강」을 누를 때만 대조
         localRestore: createExamLocalRestore({ observer, raster: imageLabelRaster, onPhase }) });
       if (!isCurrent()) throw new DOMException('이전 작업 결과입니다.', 'AbortError');
       currentTurnPerformance = { ...result.metrics, elapsedMs: result.metrics.timings.total, cacheHit: result.metrics.cacheHit };
@@ -6883,10 +6984,24 @@ ${chatText}` : ''}`;
           addLog(`원본과 다를 수 있는 곳 ${convertDiffs.length}개 — ${convertDiffs.join(' · ')}. 필요하면 「다시 그리기」를 누르거나 직접 고쳐 주세요.`);
           setStatus(`처리 완료 · 원본과 다를 수 있는 곳 ${convertDiffs.length}개는 대화 기록에 적어 두었습니다.`, 'warn');
         } else if (result.convertCheck?.status === 'fixed') addLog('원본과 대조해 빠진 곳을 다시 그려 맞췄습니다.');
+        if (!outOfScope && !graphKept && !fallbackResult) addConvertFollowChips(workflow);
         captureActiveTaskTab(); await taskPersistence.checkpoint();
         if (candidate.reviewState === 'passed') window.dispatchEvent(new CustomEvent('5e:ai-output-success', { detail: { candidateId: candidate.id } }));
       }
     } catch (error) {
+      // 12-07: 「과학 관계 보강」에서 빠진 곳이 없거나 다시 그린 것이 더 나쁘면 새 결과 없이 알리고 끝낸다(실패 아님).
+      if (error?.code === 'AI_CONVERT_CHECK_KEEP' && !batchOwnerRun) {
+        if (isCurrent()) {
+          const diffs = (error.convertCheck?.differences || []).map(item => String(item?.text || '').trim()).filter(Boolean);
+          addLog(error.convertCheck?.status === 'pass' ? `${error.message} 그래도 다르면 고칠 곳을 적거나 박스로 표시해 「이 그림 고치기」를 눌러 주세요.`
+            : diffs.length ? `${error.message} 원본과 다를 수 있는 곳 ${diffs.length}개 — ${diffs.join(' · ')}.` : error.message);
+          currentTurnDone = true; currentTerminalOutcome = 'completed'; serverTurnFinished = true;
+          setTaskState('completed'); setGenerating(false); setBusy(false); setStatus(error.message, error.convertCheck?.status === 'skipped' ? 'warn' : 'ok');
+          addConvertFollowChips(workflow);
+          captureActiveTaskTab(); await taskPersistence.checkpoint();
+        }
+        return;
+      }
       // 11-08: 그래프가 든 그림 → 그림을 그리기 전에 멈췄다. 보통 실패 처리(작업 상태·로딩 정리)를 그대로 거친 뒤
       // 같은 그림으로 그래프 복원 창을 연다. 11-09 사용자 결정(그래프는 라벨 복원 금지): 이 작업에서 그래도 다시 변환하면
       // 라벨 복원 없이 원본 그림을 그대로 둔다(graphKeepOriginal — 그래프 글자를 지우지도 라벨로 바꾸지도 않음).
@@ -7438,6 +7553,8 @@ ${chatText}` : ''}`;
           const cancelled = error.name === 'AbortError';
           requestPhase(cancelled ? 'cancelled' : notice ? 'completed' : 'failed'); setGenerating(false); setBusy(false);
           setStatus(notice ? '생성 완료 · 확인 사항이 있습니다. 결과 확인에서 내용을 확인하세요.' : error.message, notice || cancelled ? 'warn' : 'error');
+          // 오른쪽 위 상태 글만으로는 실패를 알아채기 어렵다 — 대화 칸에도 남긴다.
+          if (!notice && !cancelled && error?.message) addChatNote(`변환하지 못했습니다 · ${error.message}`);
         }
         if (batchRun) batchRun.reject(error);
       }
@@ -8363,6 +8480,14 @@ ${chatText}` : ''}`;
   // 11-11: 값을 옮긴 뒤 input 이벤트를 보내 실행 단추 상태(글자·누를 수 있는지)가 바로 다시 계산되게 한다.
   const syncRequestFromChat = () => { const next = composeRequestFromChat(); if (input.value !== next) { input.value = next; input.dispatchEvent(new Event('input', { bubbles: true })); } };
   sendButton.addEventListener('click', syncRequestFromChat, true);
+  // 12-07 시안 2번: 실행 중인 변환 단추 = 멈추기(아래 작업 취소 단추와 같은 일).
+  sendButton.addEventListener('click', event => {
+    if (sendButton.dataset.aiConvertState !== 'stop' || !busy) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    if (event.detail > 1) return;
+    sendButton.disabled = true; sendButton.textContent = '멈추는 중…';
+    void (batchRun ? cancelWorkspaceJob(batchRun.context) : interruptCurrentTask());
+  }, true);
   chatInput?.addEventListener('input', syncRequestFromChat);
   sendButton.onclick = () => {
     if (localEraseController?.getDraft(selectedOutputItem())) {
@@ -9137,27 +9262,20 @@ ${chatText}` : ''}`;
   // 그 출처를 넘겨 기출/교과서 판별·PDF 글자 후보가 예전 작업대처럼 이어지게(drawer.js clipAiReference와 같은 모양).
   const clipReferenceFor = item => { const origin = item?.origin && typeof item.origin === 'object' ? item.origin : null;
     return { data: item.src, name: item.name || '클립보드 그림', sourceKind: typeof origin?.sourceKind === 'string' && origin.sourceKind ? origin.sourceKind : 'clipboard', ...(origin?.source && typeof origin.source === 'object' ? { source: origin.source } : {}) }; };
-  // 1.7.3(우선순위 20번): 레퍼런스·이미지 변환에 여러 장 = 작업대 하나에 모두 + 배치 묻기(js/ai-clip-multi-place.js). 한 장이면 묻지 않는다.
-  // 돌려줌: 넣은 장 수(취소면 0). lastClipPlacement에 고른 것('separate' 또는 배치)을 남겨 안내 말을 고른다.
-  let lastClipPlacement = null;
-  const addClipReferencesTogether = async (references, { force = false } = {}) => {
-    lastClipPlacement = null;
+  // 1.7.3(우선순위 20번): 레퍼런스·이미지 변환에 여러 장 = 작업대 하나에 모두.
+  // 12-07 시안(남은시안 8번): 「어떻게 놓을까요?」 묻기 없이 늘 가로로 붙이고, 배치는 원본 칸 위에서 바로 고친다(js/ai-composition-inpane.js).
+  // 돌려줌: 넣은 장 수.
+  const addClipReferencesTogether = async (references) => {
     if (references.length < 2) { addReferencesAsTasks(references); return references.length; }
-    let remembered = false;
-    const orientation = await askMultiPlacement(references.length, { force, onRemembered: () => { remembered = true; } });
-    if (!orientation) { setStatus('그림 넣기를 취소했습니다.', 'ok'); return 0; }
     if (disposed || busy || panel.dataset.aiSharingMode === 'view') return 0;
-    lastClipPlacement = { value: orientation, remembered };
-    if (orientation === 'separate') { addReferencesAsTasks(references, { placement: 'separate', eachOwnTask: true }); return references.length; }
+    // 12-08(시안-클립보드 3): 「N장을 어떻게 놓을까요?」 — 한 줄에 1~4장. 「다시 묻지 않기」·설정에 값이 있으면 묻지 않는다.
+    const orientation = await askMultiPlace(references.length, { host: document.body, signal: lifecycle.signal });
+    if (!orientation || disposed || busy) return 0;
     addReferencesAsTasks(references, { placement: 'together' });
     panel.dispatchEvent(new CustomEvent('5e:ai-composition-orientation-change', { detail: { orientation } }));
     return references.length;
   };
-  // 넣은 뒤 알림: 기억한 배치를 썼으면 ⌥로 다시 묻는 길을 함께 알린다(「다음에도 이렇게」를 되돌리는 길).
-  const clipPlacementStatus = count => {
-    const where = lastClipPlacement?.value === 'separate' ? `작업대 ${count}개에 한 장씩` : '작업대 하나에';
-    return `클립보드 그림 ${count}장을 ${where} 넣었습니다.${lastClipPlacement?.remembered ? ` 배치를 다시 고르려면 ${AI_IS_MAC ? '⌥' : 'Alt'}를 누른 채 넣으세요.` : ''}`;
-  };
+  const clipPlacementStatus = count => `클립보드 그림 ${count}장을 작업대 하나에 넣었습니다. 원본 칸에서 그림을 눌러 옮길 수 있습니다.`;
   // together: 레퍼런스(생성)·원본 빈 칸(변환)에서 고르면 작업대 하나에. 「소스 추가」(작업대 목록)에서 고르면 한 장에 작업대 하나씩.
   const pickFromClipboard = async ({ together = false } = {}) => {
     if (disposed || busy || preflightRun || panel.dataset.aiSharingMode === 'view') return;
@@ -9228,12 +9346,12 @@ ${chatText}` : ''}`;
     addReferencesAsTasks([clipReferenceFor(item)]);
     setStatus('클립보드 그림을 원본으로 가져왔습니다.', 'ok');
   };
-  // 클립보드 띠에서 여러 장을 한 번에 「넣기」: 작업대 하나에 모두 + 배치 묻기. 넣은 장 수(취소면 0)를 돌려준다.
-  const addClipSources = async (items, { force = false } = {}) => {
+  // 클립보드 띠에서 여러 장을 한 번에 「넣기」: 원본 칸에 놓은 것과 같게 작업대 하나에 모두(가로). 넣은 장 수를 돌려준다.
+  const addClipSources = async (items) => {
     if (disposed || busy || preflightRun || panel.dataset.aiSharingMode === 'view') throw new Error('AI 작업이 끝난 뒤 다시 넣으세요.');
     const references = (items || []).filter(item => item?.src).map(item => clipReferenceFor(item));
     if (!references.length) throw new Error('넣을 그림이 없습니다.');
-    const added = await addClipReferencesTogether(references, { force });
+    const added = await addClipReferencesTogether(references);
     if (added) setStatus(clipPlacementStatus(added), 'ok');
     return added;
   };
@@ -9245,15 +9363,21 @@ ${chatText}` : ''}`;
   window.fiveEAiAddSources = (items, options) => activeAiClipSourceHost().addMany(items, options);
   // 12-03(사용자 시험): 왼쪽 작업대 목록에 클립보드 그림을 끌어 놓으면 묻지 않고 한 장에 작업대 하나씩(「소스 추가」와 같은 뜻).
   // 전에는 목록에 놓을 곳이 없어 창 전체 놓기로 올라가 작업대 하나에 모두 들어갔다. 놓을 자리는 목록 테두리로 보인다.
-  const tabsNav = panel.querySelector('[data-ai-tabs]');
-  if (tabsNav) {
-    const dropOn = on => tabsNav.classList.toggle('is-clip-drop-over', on);
+  // 12-07 시안(남은시안 4번): 목록을 접었을 때의 44px 줄(.ai-task-mini, js/panel-visibility.js가 나중에 만듦)도 같은 놓을 곳 — 창에 위임해 받는다.
+  const TASK_DROP = '[data-ai-tabs], [data-ai-task-mini]';
+  const tabsNav = panel;
+  {
+    const dropOn = (on, target = null) => panel.querySelectorAll(TASK_DROP).forEach(el => el.classList.toggle('is-clip-drop-over', on && el === target));
+    const railOf = event => event.target?.closest?.(TASK_DROP);
     tabsNav.addEventListener('dragover', event => {
-      if (!isClipDrag(event) || event.dataTransfer.files?.length) return;
-      event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; dropOn(true);
+      const rail = railOf(event);
+      if (!rail || !isClipDrag(event) || event.dataTransfer.files?.length) return;
+      event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = 'copy'; dropOn(true, rail);
     });
-    tabsNav.addEventListener('dragleave', event => { if (!tabsNav.contains(event.relatedTarget)) dropOn(false); });
+    tabsNav.addEventListener('dragleave', event => { const rail = railOf(event); if (rail && !rail.contains(event.relatedTarget)) dropOn(false); });
     tabsNav.addEventListener('drop', event => {
+      const rail = railOf(event);
+      if (!rail) return;
       dropOn(false);
       if (!isClipDrag(event) || event.dataTransfer.files?.length) return;
       event.preventDefault(); event.stopPropagation();
@@ -9271,22 +9395,59 @@ ${chatText}` : ''}`;
     });
     for (const type of ['dragend', 'drop']) document.addEventListener(type, () => dropOn(false), { capture: true, signal: lifecycle.signal });
   }
+  // 12-07 시안(남은시안 4번): 클립보드 카드는 원본 칸(새 작업대 하나에 모두)과 작업 목록(장마다, 위 tabsNav)에만 놓는다.
+  // 수정본·대화 칸에는 놓을 수 없다(점선 칸 밖). 놓을 수 있는 칸 위면 밝은 테두리(is-clip-drop-over).
+  const originalPaneOf = event => event.target?.closest?.('.ai-original-pane');
+  const clipPaneHot = on => panel.querySelectorAll('.ai-original-pane').forEach(pane => pane.classList.toggle('is-clip-drop-over', on && pane === on));
   panel.addEventListener("dragover", (event) => {
-    if (isClipDrag(event) || Array.from(event.dataTransfer?.items || []).some((item) => item.kind === "file")) event.preventDefault();
+    if (isClipDrag(event) && !event.dataTransfer.files?.length) {
+      const pane = originalPaneOf(event);
+      clipPaneHot(pane || false);
+      if (pane) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }
+      return;
+    }
+    if (Array.from(event.dataTransfer?.items || []).some((item) => item.kind === "file")) event.preventDefault();
   });
+  for (const type of ['dragend', 'drop']) document.addEventListener(type, () => clipPaneHot(false), { capture: true, signal: lifecycle.signal });
+  // 12-08 시안(놓을칸안내): 끄는 동안 놓을 수 있는 칸 안에 점선 상자 하나 + 가운데 큰 글로 「무엇이 되는지」를 보인다.
+  // 상자는 칸 내용을 가리는 덮개(포인터는 통과 — 놓기는 아래 칸이 그대로 받음). 장 수는 클립보드가 알려 준다(5e:clip-drag).
+  const clipZoneHosts = () => [...panel.querySelectorAll('.ai-task-rail:not([hidden]), .ai-task-mini, .ai-original-pane')].filter(el => el.getBoundingClientRect().width > 8 && el.getBoundingClientRect().height > 8);
+  const clearClipZones = () => panel.querySelectorAll('.ai-clip-zone').forEach(zone => zone.remove());
+  document.addEventListener('5e:clip-drag', event => {
+    clearClipZones();
+    const count = Number(event.detail?.count) || 0;
+    if (!count || panel.hidden || panel.dataset.aiSharingMode === 'view') return;
+    const hasSource = attachments.some(isInputReference) || generatedImages.length > 0;
+    for (const host of clipZoneHosts()) {
+      const pane = host.classList.contains('ai-original-pane');
+      const zone = document.createElement('div');
+      zone.className = `ai-clip-zone ${pane ? 'is-pane' : 'is-rail'}`;
+      zone.setAttribute('aria-hidden', 'true');
+      const [icon, title, note] = pane
+        ? ['▦', hasSource ? (count > 1 ? '새 작업대에 모두' : '새 작업대에 넣기') : (count > 1 ? '이 작업대에 모두' : '이 작업대에 넣기'),
+          count > 1 ? `${count}장을 한 원본으로 가운데 격자 배치` : '이 그림을 원본으로']
+        : ['☰', count > 1 ? '장마다\n새 작업' : '새 작업', `${count}장 → 작업 ${count}개`];
+      const i = document.createElement('span'); i.className = 'ai-clip-zone-icon'; i.textContent = icon;
+      const b = document.createElement('b'); b.textContent = title;
+      const small = document.createElement('small'); small.textContent = note;
+      zone.append(i, b, small);
+      host.append(zone);
+    }
+  }, { signal: lifecycle.signal });
+  for (const type of ['dragend', 'drop']) document.addEventListener(type, () => clearClipZones(), { capture: true, signal: lifecycle.signal });
   panel.addEventListener('dragstart', event => {
     if (event.target.closest?.('.ai-preview-stage')) event.preventDefault();
   });
   panel.addEventListener("drop", (event) => {
     if (isClipDrag(event) && !event.dataTransfer.files?.length) {
+      if (!originalPaneOf(event)) return;
       event.preventDefault();
       // 12-03: 띠에서 고른 묶음을 끌어 오면 여러 장 — 「넣기」와 같은 길(작업대 하나에 모두 + 배치 묻기).
       // dataTransfer는 놓기 처리 안에서만 읽힌다 — id는 지금 읽어 둔다.
       let ids = []; try { ids = JSON.parse(event.dataTransfer.getData('application/x-5e-drawer-ids') || '[]'); } catch { }
       if (!Array.isArray(ids) || !ids.length) ids = [event.dataTransfer.getData('application/x-5e-drawer')];
-      const force = event.altKey === true;
       void import('./drawer.js?v=1.7.0-four-session-integration').then(async m => { const list = (await Promise.all(ids.map(id => m.clipGet(id)))).filter(Boolean);
-        if (list.length > 1) { const added = await addClipSources(list, { force }); if (added) for (const item of list) await m.clipConsume(item.id); return; }
+        if (list.length > 1) { const added = await addClipSources(list); if (added) for (const item of list) await m.clipConsume(item.id); return; }
         const item = list[0]; addClipSource(item); if (item?.moving) await m.clipConsume(item.id); })
         .catch(error => setStatus(error?.message || '클립보드 그림을 가져오지 못했습니다.', 'warn'));
       return;
@@ -9865,26 +10026,21 @@ ${chatText}` : ''}`;
   // 12-03 F065: 확대 휠·이동마다 코멘트 전체를 동기로 다시 그리지 않는다 — 한 프레임에 한 번만.
   let commentGeometryFrame = 0;
   panel.addEventListener('5e:ai-workbench-geometry-change',()=>{ if (!commentGeometryFrame) commentGeometryFrame = requestAnimationFrame(()=>{ commentGeometryFrame = 0; if (!disposed) commentController.render(); }); });
+  // 12-07 시안(남은시안 8번): 배치 고르기는 가로 · 세로 · 격자 · 직접. 「직접」은 따로 창을 열지 않고 지금 보이는 배치를 그대로 직접 배치로 삼는다.
   panel.querySelector('[data-ai-composition-select]')?.addEventListener('change', event => {
     const orientation = event.target.value;
     if (busy) { event.target.value = referenceComposition.orientation; return; }
-    if (orientation === 'free') {
+    if (orientation === 'free' && !referenceComposition.layout) {
       event.target.value = referenceComposition.orientation;
-      panel.querySelector('[data-ai-free-composition]')?.click();
-    } else {
-      panel.dispatchEvent(new CustomEvent('5e:ai-composition-orientation-change', { detail: { orientation } }));
+      panel.dispatchEvent(new CustomEvent('5e:ai-composition-request-layout'));
+      return;
     }
+    panel.dispatchEvent(new CustomEvent('5e:ai-composition-orientation-change', { detail: { orientation } }));
   });
-  panel.querySelector('[data-ai-free-composition]')?.addEventListener('click', async () => {
-    if (busy) return;
-    const inputs = orderedInputReferences(attachments);
-    if (!inputs.length) { setStatus('먼저 원본 이미지를 추가해 주세요.', 'ok'); return; }
-    const taskId = activeTaskTabId;
-    let next;
-    try { next = await openAiCompositionEditor({ sources: inputs, composition: referenceComposition }); }
-    catch (error) { setStatus(error.message || '배치할 이미지를 불러오지 못했습니다.', 'error'); return; }
-    if (!next || busy || activeTaskTabId !== taskId) return;
-    referenceComposition = normalizeReferenceComposition(next, attachments);
+  // 원본 칸에서 손으로 옮기면(js/ai-composition-inpane.js) 배치는 「직접」이 된다.
+  panel.addEventListener('5e:ai-composition-layout-change', event => {
+    if (busy || !event.detail?.layout) return;
+    referenceComposition = normalizeReferenceComposition({ ...referenceComposition, orientation: 'free', layout: event.detail.layout }, attachments);
     syncReferenceSummary(); captureActiveTaskTab(); persistTasks();
   });
   panel.addEventListener('5e:ai-composition-orientation-change', event => {
@@ -9960,7 +10116,7 @@ ${chatText}` : ''}`;
     // 11-22: 한꺼번에 변환 — 한 번도 열지 않은 작업은 원본을 넣을 때 해 둔 출처 자동 판단으로 채운다(지금 보는 작업과 같은 규칙).
     if ((tab.conversionKind || 'image') === 'image' && !['exam', 'general'].includes(tab.imageLabelWorkflow?.imageKind)) {
       const found = (tab.attachments || []).find(item => item?.detectedSourceKind)?.detectedSourceKind;
-      const detected = found === 'ambiguous' ? 'general' : found;// 12-05: 애매하면 교과서
+      const detected = found === 'ambiguous' || !found ? 'general' : found;// 12-05: 애매하면 교과서. 12-07: 판단이 없어도(밖에서 캡처 등) 교과서
       if (['exam', 'general'].includes(detected)) tab.imageLabelWorkflow = normalizeImageLabelWorkflow({ ...(tab.imageLabelWorkflow || {}), imageKind: detected,
         labelResult: tab.imageLabelWorkflow?.labelResult || labelResultSelect?.value || 'remove' });
     }

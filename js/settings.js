@@ -43,6 +43,7 @@ let _state = null;
 
 /* ----- defaults schema + localStorage load/save ----- */
 import { DEFAULTS_KEY, loadDefaults, finiteDefault } from './tool-defaults.js?v=1.7.0-four-session-integration';
+import { MULTI_PLACE_KEY, MULTI_PLACE_CHOICES, getMultiPlace, setMultiPlace } from "./ai-multi-place.js?v=1.7.3";
 export { loadDefaults, getToolTextDefaults, applyToolDefaultsToNewObject } from './tool-defaults.js?v=1.7.0-four-session-integration';
 
 function ensureSettingsStyles() {
@@ -117,7 +118,7 @@ const OBJECT_FAVORITES_KEY = "5e.objectFavorites.v1";   // 도구 별표(subject
 const ASSET_FAVORITES_KEY = "5e.assetFavorites.v1";     // 그림 별표(object-window.js)
 const PERSONAL_CATEGORIES_KEY = "5e.personalCategories.v1"; // 내 오브젝트 분류 목록(object-window.js)
 const OBJECT_LIST_KEYS = new Set([OBJECT_FAVORITES_KEY, ASSET_FAVORITES_KEY, PERSONAL_CATEGORIES_KEY]);
-const PERSONAL_KEYS = [DEFAULTS_KEY, THEME_KEY, PERSONAL_OBJECTS_KEY, SUBJECT_KEY, PREVIEW_BG_KEY, SCREEN_KEY, REF_MEMO_KEY, SHORTCUT_PLATFORM_KEY, OBJECT_FAVORITES_KEY, ASSET_FAVORITES_KEY, PERSONAL_CATEGORIES_KEY];
+const PERSONAL_KEYS = [MULTI_PLACE_KEY, DEFAULTS_KEY, THEME_KEY, PERSONAL_OBJECTS_KEY, SUBJECT_KEY, PREVIEW_BG_KEY, SCREEN_KEY, REF_MEMO_KEY, SHORTCUT_PLATFORM_KEY, OBJECT_FAVORITES_KEY, ASSET_FAVORITES_KEY, PERSONAL_CATEGORIES_KEY];
 
 /* ----- 환경 설정: 화면 크기 프리셋(글씨·패널 스케일) -----
  * :root[data-screen] 를 바꾸면 style.css의 --ui-zoom(=body zoom)이 전환된다. */
@@ -261,6 +262,7 @@ const PREF_TABS = [
   { id: "tools",   label: "편집 도구" },
   { id: "storage", label: "저장" },
   { id: "library", label: "라이브러리" },
+  { id: "ai", label: "AI 이미지" },
 ];
 
 function prefStyles() {
@@ -367,6 +369,14 @@ function openPreferencesDialog({ focusShortcut = false } = {}) {
         <p class="pref-note">메모는 백업 파일에도 함께 저장됩니다.</p>
       </section>
 
+      <section class="pref-panel" data-panel="ai" role="tabpanel">
+        <p class="pref-note"><b>여러 장 넣을 때 배치</b> — 원본 칸 한 곳에 그림을 여러 장 넣을 때 한 줄에 몇 장씩 놓을지 정합니다.</p>
+        <div class="pref-scale-group" role="group" aria-label="여러 장 넣을 때 배치" style="grid-template-columns:repeat(5, minmax(0, 1fr))">
+          ${MULTI_PLACE_CHOICES.map((v) => `<button type="button" class="pref-scale-btn" data-multi-place="${v}" aria-pressed="false">${v === "ask" ? "매번 묻기" : `${v}장`}</button>`).join("")}
+        </div>
+        <p class="pref-note">넣을 때 묻는 창에서 「다시 묻지 않기」로 고른 값이 여기 표시됩니다.</p>
+      </section>
+
       <div class="modal-actions">
         <button type="button" class="modal-btn modal-btn-primary" id="pref-close">닫기</button>
       </div>
@@ -375,6 +385,12 @@ function openPreferencesDialog({ focusShortcut = false } = {}) {
   containSettingsFocus(overlay);
 
   // 화면 색: 그라파이트 · 다크네이비 · 화이트(color-mode.js). 그림·저장 데이터와 무관.
+  // 12-08(시안-클립보드 3): 설정 › AI 이미지 — 여러 장 넣을 때 배치(매번 묻기 · 한 줄에 1~4장).
+  const multiPlaceButtons = [...overlay.querySelectorAll("[data-multi-place]")];
+  const syncMultiPlace = () => { const v = getMultiPlace(); multiPlaceButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.multiPlace === v))); };
+  multiPlaceButtons.forEach((b) => b.addEventListener("click", () => { setMultiPlace(b.dataset.multiPlace); syncMultiPlace(); }));
+  syncMultiPlace();
+
   const colorButtons = [...overlay.querySelectorAll("[data-color-mode-choice]")];
   const syncColorButtons = () => {
     const current = getColorMode();

@@ -1,11 +1,11 @@
 // 12-03(사용자 「띠로 되어 있는 경우에도 여러 개 넣기가 가능해야 한다」): 클립보드 띠에서도 여러 장을 넣는다.
 // 띠에서 2장 이상 고르면 크게 보기와 같은 아래 줄(「N개 고름」·넣기)이 보이고, 넣기·카드 위 넣기·더블클릭·끌어 놓기가 고른 것 모두를 넣는다.
-// AI 창이 열려 있으면 크게 보기와 같은 길(작업대 하나에 + 「어떻게 놓을까요?」 배치 창).
+// AI 창이 열려 있으면 크게 보기와 같은 길(작업대 하나에 모두 · 12-07부터 묻지 않고 가로로).
 const test=require('node:test'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const h=require('./helpers/rhwp-exam.cjs');
 const MOD=process.platform==='darwin'?'Meta':'Control';
-const noOSWrite=page=>page.addInitScript(()=>{const c=navigator.clipboard;if(c)c.write=async items=>{for(const it of items)for(const t of it.types)await it.getType(t);};});
+const noOSWrite=page=>page.addInitScript(()=>{localStorage.setItem('5e.ai.multiPlace','2');const c=navigator.clipboard;if(c)c.write=async items=>{for(const it of items)for(const t of it.types)await it.getType(t);};});
 test('5E clipboard strip: select several and insert them all (bar, card put, dblclick, drag, AI batch)',{timeout:600000},async t=>{
   await h.withServer(async origin=>{
     const browser=await chromium.launch();t.after(()=>browser.close());
@@ -47,20 +47,27 @@ test('5E clipboard strip: select several and insert them all (bar, card put, dbl
       el.dispatchEvent(new DragEvent('dragover',o));el.dispatchEvent(new DragEvent('drop',o));card.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer:dt}));return JSON.parse(dt.getData('application/x-5e-drawer-ids')||'[]').length;},sel);
     n=await images();assert.equal(await drag('#canvas'),2,'고른 2장의 id');await grew(n,2);
 
-    // 5) AI 창이 열려 있으면 넣기 = 작업대 하나에 + 배치 창(크게 보기와 같은 길).
+    // 5) AI 창이 열려 있으면 넣기 = 작업대 하나에 모두(12-07 시안 8번: 묻지 않음).
     await page.evaluate(()=>window.fiveEClipboard.close());
     await page.click('#ai-image-install-open');await page.waitForSelector('#ai-image-panel:not([hidden])');
+    const cards=()=>page.evaluate(()=>document.querySelectorAll('#ai-image-panel:not([hidden]) [data-ai-attachment-list] .ai-reference-card').length);
     await page.keyboard.press('Alt+KeyV');await page.waitForSelector('.cbs.show');assert.equal(await page.locator('.cbs.big').count(),0);
     await pick2();assert.equal(await barShown(),true);
     assert.equal((await page.locator('[data-cbs="put"]').textContent()).replace('↩','').trim(),'AI 작업에 넣기');
     await page.locator('[data-cbs="put"]').click();
-    await page.waitForSelector('#ai-mp-title');assert.match(await page.locator('#ai-mp-title').textContent(),/그림 2장을 어떻게 놓을까요/);
-    await page.locator('[data-ai-multi-place] .cd-btn[data-role="cancel"]').click();await page.waitForFunction(()=>!document.querySelector('[data-ai-multi-place]'));
-    // AI 창에 묶음을 끌어 놓아도 같은 배치 창.
+    await page.waitForFunction(()=>document.querySelectorAll('#ai-image-panel:not([hidden]) [data-ai-attachment-list] .ai-reference-card').length===2);
+    assert.equal(await page.locator('[data-ai-multi-place]').count(),0,'묻는 창 없음');
+    // 끄는 동안 띠는 한 줄로 접히고 놓을 칸에 점선 표시(12-07 시안 4번) — 원본 칸에 놓으면 새 작업대 하나에 모두.
     if(!(await page.locator('.cbs.show').count())){await page.keyboard.press('Alt+KeyV');await page.waitForSelector('.cbs.show');}
-    await pick2();assert.equal(await drag('#ai-image-panel'),2);
-    await page.waitForSelector('#ai-mp-title');assert.match(await page.locator('#ai-mp-title').textContent(),/그림 2장을/);
-    await page.locator('[data-ai-multi-place] .cd-btn[data-role="cancel"]').click();
+    await pick2();
+    const state=await page.evaluate(async()=>{const card=document.querySelectorAll('.cbs-card')[0],dt=new DataTransfer();card.dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:dt}));
+      await new Promise(r=>setTimeout(r,50));const during={hidden:document.querySelector('.cbs').classList.contains('is-drag-hidden'),flag:document.documentElement.classList.contains('five-clip-dragging')};
+      const el=document.querySelector('#ai-image-panel:not([hidden]) .ai-original-pane'),r=el.getBoundingClientRect(),o={bubbles:true,cancelable:true,composed:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2,dataTransfer:dt};
+      el.dispatchEvent(new DragEvent('dragover',o));const hot=el.classList.contains('is-clip-drop-over');el.dispatchEvent(new DragEvent('drop',o));card.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer:dt}));
+      return {...during,hot,afterFlag:document.documentElement.classList.contains('five-clip-dragging'),afterHidden:document.querySelector('.cbs').classList.contains('is-drag-hidden')};});
+    // 12-08: AI 창에서는 끄는 동안 띠를 통째로 숨긴다(접기 아님).
+    assert.deepEqual(state,{hidden:true,flag:true,hot:true,afterFlag:false,afterHidden:false});
+    await page.waitForFunction(()=>document.querySelectorAll('#ai-image-panel:not([hidden]) [data-ai-attachment-list] .ai-reference-card').length===2&&document.querySelectorAll('#ai-image-panel:not([hidden]) .ai-composition-item').length===2);
     assert.deepEqual(errors,[]);
   });
 });

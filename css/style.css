@@ -3797,3 +3797,45 @@ html.desktop-shell :is(input, textarea, [contenteditable]:not([contenteditable="
 .appearance-menu-row button:hover { background: var(--ds-hover, rgba(255,255,255,.06)); }
 .appearance-menu-row button[aria-checked="true"] { background: var(--ds-selected-strong, rgba(255,255,255,.16)); border-color: var(--ds-line-strong, #3d444d); color: var(--ds-ink, #fff); font-weight: 600; }
 .appearance-menu-row button:focus-visible { outline: 2px solid var(--ds-focus, rgba(255,255,255,.55)); outline-offset: 1px; }
+
+/* 12-07 시안(지시선라벨칸): AI 이미지 › 직접 편집 › 라벨 편집 오른쪽 칸 — 「글자」「지시선」 두 묶음 + 맨 아래 한 줄.
+   테두리 단추만, 고른 것은 밝은 테두리(파란·남색 채움 없음). ai-panel.css보다 먼저 읽히므로 선택자를 한 단계 더 좁힌다. */
+#ai-image-panel .ai-label-edit-panel > header .ai-label-edit-headinfo { display:flex; align-items:baseline; color:var(--text-secondary); font-size:12px; white-space:nowrap; }
+#ai-image-panel .ai-label-edit-panel > header [data-label-count]:not([hidden])::after { content:'·'; margin:0 6px; }
+#ai-image-panel .ai-label-edit-panel.ai-label-edit-panel > header [data-label-close] { min-height:0; padding:0; border:0; background:none; color:var(--text-secondary); font-size:12px; }
+#ai-image-panel .ai-label-edit-panel.ai-label-edit-panel > header [data-label-close]:hover:not(:disabled) { background:none; color:var(--text-primary); }
+#ai-image-panel .ai-label-edit-panel.ai-label-edit-panel [data-label-fields] > .ai-label-edit-grid { display:none !important; }
+#ai-image-panel .ai-label-edit-panel .ai-label-edit-group { padding:12px 0 4px; border-top:1px solid var(--border); }
+#ai-image-panel .ai-label-edit-panel .ai-label-edit-group[data-label-group="text"] { padding-top:0; border-top:0; }
+#ai-image-panel .ai-label-edit-panel .ai-label-edit-group-title { margin-bottom:8px; color:var(--text-secondary); font-size:11px; letter-spacing:.07em; }
+#ai-image-panel .ai-label-edit-panel .ai-label-edit-row { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+#ai-image-panel .ai-label-edit-panel .ai-label-edit-key { flex:none; width:56px; color:var(--text-primary); font-size:12px; }
+#ai-image-panel .ai-label-edit-panel .ai-label-edit-row .ai-label-edit-tools { margin:0; gap:6px; flex-wrap:nowrap; }
+/* 그라파이트 껍데기(graphite-shell.css)가 #ai-image-panel 단추를 모두 테두리 없음·고른 것은 남색 면+파란 선으로 !important 칠한다 —
+   이 칸만 시안대로(테두리 단추, 고른 것은 밝은 테두리) 되돌린다. 아이디를 겹쳐(:is(html,#x5e-…)) 그 규칙보다 앞선다(ai-create.css와 같은 방법). */
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-label-edit-panel .ai-label-edit-group .ai-label-edit-tools button { height:30px; min-height:0; padding:0 12px; border:1px solid var(--border) !important; border-radius:7px; background:transparent !important; outline:none !important; box-shadow:none !important; color:var(--text-primary) !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-label-edit-panel .ai-label-edit-group .ai-label-edit-tools button[aria-pressed="true"] { border-color:color-mix(in srgb,var(--text-primary) 72%,transparent) !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-label-edit-panel .ai-label-edit-group .ai-label-edit-tools button[aria-pressed="mixed"] { border-style:dashed !important; border-color:color-mix(in srgb,var(--text-primary) 55%,transparent) !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-label-edit-panel .ai-label-edit-group :is(.ai-label-edit-tools,.ai-label-halo-seg,.ai-label-edit-pt) button:hover:not(:disabled) { background:var(--ds-hover,var(--btn-tool-hover)) !important; }
+#ai-image-panel .ai-label-edit-panel .ai-label-edit-group .ai-label-edit-pt { display:inline-flex; width:auto; max-width:none; height:30px; border-radius:7px; background:transparent; }
+#ai-image-panel .ai-label-edit-panel .ai-label-edit-group .ai-label-edit-pt output { flex:none; min-width:70px; padding:0 4px; white-space:nowrap; }
+#ai-image-panel .ai-label-edit-panel .ai-label-halo-seg { display:inline-flex; height:30px; border:1px solid var(--border); border-radius:7px; overflow:hidden; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-label-edit-panel .ai-label-edit-group .ai-label-halo-seg button { min-height:0; padding:0 11px; border:0 !important; border-left:1px solid var(--border) !important; border-radius:0; background:transparent !important; outline:none !important; box-shadow:none !important; color:var(--text-secondary) !important; font-size:12px; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-label-edit-panel .ai-label-edit-group .ai-label-halo-seg button:first-child { border-left:0 !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-label-edit-panel .ai-label-edit-group .ai-label-halo-seg button[aria-pressed="true"] { border-radius:6px; color:var(--text-primary) !important; box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text-primary) 72%,transparent) !important; }
+#ai-image-panel .ai-label-edit-panel .ai-label-edit-mixed { color:var(--text-secondary); font-size:12px; }
+#ai-image-panel .ai-label-edit-panel .ai-label-edit-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px; padding-top:10px; border-top:1px solid var(--border); color:var(--text-secondary); font-size:12px; }
+#ai-image-panel .ai-label-edit-panel .ai-label-edit-foot .ai-label-edit-howto { margin:0; font-size:12px; }
+#ai-image-panel .ai-label-edit-panel .ai-label-edit-actions { display:flex; gap:14px; margin-left:auto; }
+#ai-image-panel .ai-label-edit-panel .ai-label-edit-actions button { min-height:0; padding:2px 0; border:0; background:none; color:var(--text-primary); }
+#ai-image-panel .ai-label-edit-panel .ai-label-edit-actions button:hover:not(:disabled) { background:none; text-decoration:underline; text-underline-offset:3px; }
+/* 지시선을 잡는 보이지 않는 넓은 줄(시안 ④) */
+#ai-image-panel .ai-label-edit-overlay .ai-label-edit-line-hit { fill:none; stroke:transparent; stroke-width:14px; stroke-linecap:round; cursor:move; }
+#ai-image-panel .ai-label-edit-overlay.is-preview-only .ai-label-edit-line-hit { display:none; }
+/* 확대 편집기(⤢)로 빌려 간 서식·할로 줄 */
+.ai-label-big .ai-label-edit-row { display:flex; align-items:center; gap:10px; margin:8px 0; font-size:12px; }
+.ai-label-big .ai-label-edit-key { width:56px; flex:none; }
+.ai-label-big .ai-label-halo-seg { display:inline-flex; border:1px solid var(--border,#30363d); border-radius:7px; overflow:hidden; }
+.ai-label-big .ai-label-halo-seg button { height:28px; padding:0 11px; border:0; border-left:1px solid var(--border,#30363d); background:none; color:var(--text-secondary,#8b949e); font:inherit; cursor:pointer; }
+.ai-label-big .ai-label-halo-seg button:first-child { border-left:0; }
+.ai-label-big .ai-label-halo-seg button[aria-pressed="true"] { border-radius:6px; color:var(--text-primary,#e6edf3); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text-primary,#e6edf3) 72%,transparent); }

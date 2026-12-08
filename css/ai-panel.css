@@ -2683,7 +2683,7 @@
 #ai-image-panel .ai-composition-toolbar[hidden],
 #ai-image-panel .ai-composition-toolbar [hidden] { display: none !important; }
 #ai-image-panel .ai-composition-toolbar label { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
-#ai-image-panel [data-ai-composition-select] { width: 68px; min-width: 0; height: 32px; padding: 0 8px; color: var(--text-primary); background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+#ai-image-panel [data-ai-composition-select] { width: 86px; /* 12-08: 「한 줄에 2」 */ min-width: 0; height: 32px; padding: 0 8px; color: var(--text-primary); background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; font: inherit; }
 #ai-image-panel .ai-pane-zoom { margin-left: auto; flex: 0 0 auto; }
 #ai-image-panel .ai-zoom-help { width: 24px; min-width: 24px; padding: 0; border: 0; color: var(--text-secondary); background: transparent; }
 #ai-image-panel [data-ai-composition-select]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -3585,9 +3585,9 @@ body:has(> #ai-image-panel:not([hidden])) .app-shell-header { visibility: hidden
 #ai-image-panel .ai-comparison-grid { -webkit-user-select: none; user-select: none; }
 #ai-image-panel .ai-comparison-grid :is(img, canvas, svg) { -webkit-user-drag: none; }
 #ai-image-panel .ai-comparison-grid :is(input, textarea, [contenteditable]:not([contenteditable="false"])) { -webkit-user-select: text; user-select: text; }
-/* 12-03: 클립보드 그림을 왼쪽 작업대 목록에 끌어 올 때 — 놓으면 한 장에 작업대 하나씩 생긴다는 자리 표시 */
-.ai-task-tabs.is-clip-drop-over,
-#ai-image-panel .ai-task-tabs.is-clip-drop-over {
+/* 12-03: 클립보드 그림을 왼쪽 작업대 목록에 끌어 올 때 — 놓으면 한 장에 작업대 하나씩 생긴다는 자리 표시
+   (12-08: AI 창에서는 목록 칸 안내 상자 .ai-clip-zone이 대신 밝아지므로 파란 표시는 끈다 — css/ai-layout-fit.css) */
+.ai-task-tabs.is-clip-drop-over:not(#ai-image-panel .ai-task-tabs) {
   border-radius: 8px;
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent, #2f81f7) 55%, transparent);
   background: color-mix(in srgb, var(--accent, #2f81f7) 8%, transparent);

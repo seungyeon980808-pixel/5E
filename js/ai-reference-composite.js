@@ -103,6 +103,26 @@ function layout(decoded, orientation) {
   return { width, height, rects };
 }
 
+// 12-08(시안-클립보드 3): 한 줄에 N장 — 한 줄의 칸 폭은 같고(가장 넓은 그림 폭), 그림은 칸 폭에 맞춰 크기를 정한다.
+// 줄 높이는 그 줄에서 가장 높은 그림, 그림은 칸 안 가운데. 남는 장(마지막 줄)은 가운데.
+function rowLayout(decoded, per) {
+  const columns = Math.max(1, Math.min(per, decoded.length));
+  const cell = Math.max(...decoded.map(item => item.width));
+  const width = columns * cell, rects = [];
+  let y = 0;
+  for (let start = 0; start < decoded.length; start += columns) {
+    const row = decoded.slice(start, start + columns).map((item, index) => ({ item, order: start + index, height: item.height * cell / item.width }));
+    const rowHeight = Math.max(...row.map(entry => entry.height));
+    let x = (width - row.length * cell) / 2;
+    for (const entry of row) {
+      rects.push({ sourceId: entry.item.sourceId, order: entry.order, x, y: y + (rowHeight - entry.height) / 2, width: cell, height: entry.height });
+      x += cell;
+    }
+    y += rowHeight;
+  }
+  return { width, height: y, rects };
+}
+
 export function planReferenceLayout(decoded, orientation = "auto", freeLayout = null) {
   if (orientation === "free" && freeLayout) {
     const width = positiveInteger(Math.round(Number(freeLayout.width)), "Canvas width");
@@ -119,28 +139,28 @@ export function planReferenceLayout(decoded, orientation = "auto", freeLayout = 
     });
     return {width, height, rects};
   }
+  const perRow = /^row([1-4])$/.exec(orientation);
+  if (perRow) return rowLayout(decoded, Number(perRow[1]));
   if (orientation !== "auto" && orientation !== "free") return layout(decoded, orientation);
-  // Choose the row count whose packed canvas is closest to square.
-  const candidates = decoded.map((_, index) => {
-    const columns = index + 1;
-    const commonHeight = Math.min(...decoded.map(item => item.height));
-    let y = 0;
-    let width = 0;
-    const rects = [];
-    for (let start = 0; start < decoded.length; start += columns) {
-      let x = 0;
-      for (let order = start; order < Math.min(start + columns, decoded.length); order += 1) {
-        const item = decoded[order];
-        const itemWidth = item.width / item.height * commonHeight;
-        rects.push({sourceId: item.sourceId, order, x, y, width: itemWidth, height: commonHeight});
-        x += itemWidth;
-      }
-      width = Math.max(width, x);
-      y += commonHeight;
+  // 12-08 사용자 「여러 장을 한 칸에 넣으면 일자 말고 가운데에 2×2·3×3처럼 차곡차곡」: 열 수는 장 수의 제곱근(올림),
+  // 높이를 맞춘 뒤 줄마다 가운데 정렬한다(마지막 줄이 짧아도 가운데). 예전 「정사각형에 가까운 줄 수」는 넓은 그림이면 한 줄이 됐다.
+  const columns = Math.max(1, Math.ceil(Math.sqrt(decoded.length)));
+  const commonHeight = Math.min(...decoded.map(item => item.height));
+  const rows = [];
+  for (let start = 0; start < decoded.length; start += columns) {
+    const row = decoded.slice(start, start + columns).map((item, index) => ({ item, order: start + index, width: item.width / item.height * commonHeight }));
+    rows.push({ row, width: row.reduce((sum, cell) => sum + cell.width, 0) });
+  }
+  const width = Math.max(...rows.map(entry => entry.width));
+  const rects = [];
+  rows.forEach((entry, rowIndex) => {
+    let x = (width - entry.width) / 2;
+    for (const cell of entry.row) {
+      rects.push({sourceId: cell.item.sourceId, order: cell.order, x, y: rowIndex * commonHeight, width: cell.width, height: commonHeight});
+      x += cell.width;
     }
-    return {width, height: y, rects};
   });
-  return candidates.sort((a, b) => Math.abs(Math.log(a.width / a.height)) - Math.abs(Math.log(b.width / b.height)))[0];
+  return {width, height: rows.length * commonHeight, rects};
 }
 
 function scaledLayout(initial, maxLongEdge) {
@@ -231,7 +251,7 @@ export async function composeReferenceImages({
 } = {}) {
   try {
     if (!Array.isArray(sources) || sources.length === 0) throw new TypeError("At least one input source is required.");
-    if (!["horizontal", "vertical", "auto", "free"].includes(orientation)) throw new TypeError("Invalid composite orientation.");
+    if (!["horizontal", "vertical", "auto", "free", "row1", "row2", "row3", "row4"].includes(orientation)) throw new TypeError("Invalid composite orientation.");
     const sourceIds = sources.map((source, index) => String(source?.id ?? `source-${index + 1}`));
     if (new Set(sourceIds).size !== sourceIds.length) throw new TypeError("Composite source ids must be unique.");
     if (sources.some((source) => source?.referenceRole === "STYLE_REFERENCE")) throw new TypeError("Style references cannot enter the structural composite.");

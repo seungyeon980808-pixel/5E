@@ -113,6 +113,10 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   doc.body.appendChild(el);
   el.style.transition = 'none';// 처음 열 때까지 효과 없이 숨겨 둔다(WebKit에서 시작할 때 잠깐 보이는 계산이 Esc 층을 가로챘다).
   const gear = doc.createElement('div'); gear.className = 'cbs-menu'; gear.hidden = true; gear.setAttribute('role', 'menu'); doc.body.appendChild(gear);
+  // 12-08(시안-클립보드 1·2): AI 창에서 크게 열면 가운데에 띄우고 바깥은 어둡게·흐리게. 바깥을 눌러도 닫지 않고, 끌면 상자로 고른다.
+  const veil = doc.createElement('div'); veil.className = 'cbs-veil'; veil.setAttribute('aria-hidden', 'true'); doc.body.insertBefore(veil, el);
+  const centered = () => open && big && ctx === 'ai';
+  const syncVeil = () => { const on = centered(); if (on) veil.style.top = el.style.getPropertyValue('--cbs-top') || '57px'; veil.classList.toggle('show', on); el.classList.toggle('is-center', on); };
   const toast = doc.createElement('div'); toast.className = 'cbs-toast'; toast.setAttribute('role', 'status'); doc.body.appendChild(toast);
   const body = el.querySelector('.cbs-body'), search = el.querySelector('.cbs-search input'), one = el.querySelector('.cbs-one'), lanesEl = el.querySelector('.cbs-lanes');
   const allHosts = hosts.map(h => ({ ...h }));
@@ -195,7 +199,8 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   }
   // ── 크게 보기 오른쪽 줄: AI 이미지 · AI 그래프 칸 ──
   const LANE = { image: ['✦ AI 이미지', '그림을 AI로 다시 그리기'], graph: ['⌇ AI 그래프', '그래프 그림을 편집 가능한 그래프로'] };
-  const lanesOn = () => big && !picking && !pickOnce && typeof onAi === 'function';
+  // 12-08(시안-클립보드 1): AI 이미지·그래프 창에서 열면 「AI로 보내기」 칸이 겹치는 놓기 자리라 뺀다.
+  const lanesOn = () => big && ctx !== 'ai' && !picking && !pickOnce && typeof onAi === 'function';
   function drawLanes() {
     const on = lanesOn(); lanesEl.hidden = !on; el.classList.toggle('has-lanes', on);
     if (!on) return;
@@ -264,7 +269,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     const wasOpen = open;
     if (v) { ctx = c || (typeof context === 'function' ? context() : context) || 'image'; big = !!asBig; place(); el.style.transition = ''; }
     else { closeMenus(); one.classList.remove('show'); q = ''; search.value = ''; }
-    open = v; el.classList.toggle('show', v); el.classList.toggle('big', v && big);
+    open = v; el.classList.toggle('show', v); el.classList.toggle('big', v && big); syncVeil();
     // 넣어도 띠를 열어 두므로(11-30), 열린 채 화면이 바뀌면(그림↔출제↔조판, AI 창·라이브러리 열고 닫기) 닫는다 — 앞 화면에 넣지 않게.
     clearInterval(ctxWatch); ctxWatch = 0;
     if (v && typeof context === 'function') { const at = context(); ctxWatch = setInterval(() => { if (open && !picking && !pickOnce && context() !== at) setOpen(false); }, 400); }
@@ -273,7 +278,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     syncButtons(); onToggle?.(v);
   }
   function cycleOpen() { if (!open) setOpen(true); else if (!big) setBig(true); else setOpen(false); }
-  function setBig(v) { big = !!v; el.classList.toggle('big', big); if (!big) closeMenus(); draw(); body.focus({ preventScroll: true }); }
+  function setBig(v) { big = !!v; el.classList.toggle('big', big); syncVeil(); if (!big) closeMenus(); draw(); body.focus({ preventScroll: true }); }
   const say = (msg, ms = 2400, { err = false } = {}) => toastAt({ html: E(msg), err, ms });
   function toastAt({ html, err = false, ms = 2000, anchor = null, bubble = false }) {
     toast.innerHTML = html; toast.classList.toggle('err', err); toast.classList.toggle('bubble', bubble);
@@ -370,7 +375,8 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     let done = 0;
     // 1.7.3(11-30 사용자 「사진을 여러 개 넣을 수도 있는데 하나 넣었다고 닫히는 건 아닌 것 같다」): 띠는 넣어도 열어 둔다 — 이어서 다른 카드를 넣는다.
     // 크게 보기는 화면을 덮어 넣은 자리가 안 보이므로 전처럼 닫는다.
-    const keepOpen = !big;
+    // 12-08 사용자: AI 작업대에 여러 장을 한 번에 넣으면 클립보드를 닫는다(한 장은 이어서 넣도록 열어 둠).
+    const keepOpen = !big && !(ctx === 'ai' && list.length > 1);
     if (!keepOpen) setOpen(false);
     // 여러 장을 한꺼번에 받는 자리(AI 레퍼런스·변환: 작업대 하나에 + 배치 묻기)는 한 번에 넘긴다. 0이면 취소.
     const many = list.filter(it => !h.accepts || h.accepts(it));
@@ -446,6 +452,64 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   function showOne(i) { const list = visible(); if (!list.length) return; oneIdx = (i + list.length) % list.length; const it = list[oneIdx];
     one.querySelector('img').src = it.src; one.querySelector('p').textContent = `${it.name} · ${fromLabel(it)} · ${ago(it.at)} — ← → 넘기기 · Space·Esc 돌아가기`; one.classList.add('show'); }
 
+  // 12-07 밤(사용자 「끌어서 여러 그림을 고르고 싶다」): 빈 곳(카드 사이·옆 여백)에서 끌면 상자로 고른다(Finder와 같음).
+  // 카드 위에서 끄는 것은 지금처럼 꺼내기(끌어 놓기). ⌘(윈도우 Ctrl)·⇧를 누른 채 끌면 지금 고른 것에 더한다.
+  // 빈 곳을 그냥 누르면(끌지 않음) 고른 것을 푼다. 크게 보기에서 위·아래 끝으로 끌면 저절로 넘겨 본다.
+  body.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('.cbs-card, button, input, a') || (picking && !picking.multiple)) return;
+    const r0 = body.getBoundingClientRect();
+    if (e.clientX > r0.left + body.clientWidth || e.clientY > r0.top + body.clientHeight) return; // 스크롤 막대
+    marquee(e);
+  });
+  // 흐린 바깥에서 눌러 끌어도 클립보드 안 빈 곳과 같다(시안-클립보드 2). 그냥 누르면 고른 것만 풀고 「닫으려면 Esc 또는 ✕」를 처음 몇 번 보인다.
+  const HINT_KEY = 'fiveE.clip.outsideHint';
+  veil.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || !centered()) return;
+    closeMenus();
+    let n = 0; try { n = Number(win.localStorage?.getItem(HINT_KEY)) || 0; } catch { }
+    if (n < 3) { try { win.localStorage?.setItem(HINT_KEY, String(n + 1)); } catch { } toastAt({ html: '닫으려면 <kbd>Esc</kbd> 또는 <kbd>✕</kbd>', ms: 1800, anchor: el.querySelector('.cbs-bar'), bubble: true }); }
+    if (picking && !picking.multiple) { e.preventDefault(); return; }
+    marquee(e);
+  });
+  function marquee(e) {
+    e.preventDefault();
+    const add = e.shiftKey || (IS_MAC ? e.metaKey : e.ctrlKey);
+    const base = add ? new Set(sel) : new Set();
+    const start = { x: e.clientX, y: e.clientY + body.scrollTop, sx: body.scrollLeft };
+    let last = { x: e.clientX, y: e.clientY }, moved = false, frame = 0;
+    const box = doc.createElement('div'); box.className = 'cbs-marquee';
+    const update = () => {
+      const y0 = start.y - body.scrollTop, x0 = start.x - (body.scrollLeft - start.sx);
+      const L = Math.min(x0, last.x), T = Math.min(y0, last.y), R = Math.max(x0, last.x), B = Math.max(y0, last.y);
+      Object.assign(box.style, { left: `${L}px`, top: `${T}px`, width: `${R - L}px`, height: `${B - T}px` });
+      const next = new Set(base);
+      body.querySelectorAll('.cbs-card').forEach(n => { const c = n.getBoundingClientRect(); if (c.right > L && c.left < R && c.bottom > T && c.top < B) next.add(n.dataset.clpId); });
+      sel = next; syncSel();
+    };
+    const tick = () => {
+      frame = 0; if (!moved) return;
+      const r = body.getBoundingClientRect(), edge = 36;
+      const dy = last.y < r.top + edge ? -14 : last.y > r.bottom - edge ? 14 : 0;
+      if (big && dy) { body.scrollTop += dy; update(); frame = requestAnimationFrame(tick); }
+    };
+    const move = ev => {
+      last = { x: ev.clientX, y: ev.clientY };
+      if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return;
+      if (!moved) { moved = true; doc.body.append(box); }
+      update(); if (!frame) frame = requestAnimationFrame(tick);
+    };
+    const up = () => {
+      body.removeEventListener('pointermove', move); body.removeEventListener('pointerup', up); body.removeEventListener('pointercancel', up);
+      cancelAnimationFrame(frame); box.remove();
+      if (!moved) { if (!add && sel.size) { sel = new Set(); syncSel(); } return; }
+      const list = visible().map(i => i.id).filter(id => sel.has(id));
+      if (list.length) { focusId = list[0]; anchorId = list[0]; syncSel(); }
+      body.focus({ preventScroll: true });
+    };
+    try { body.setPointerCapture?.(e.pointerId); } catch { }
+    body.addEventListener('pointermove', move); body.addEventListener('pointerup', up); body.addEventListener('pointercancel', up);
+  }
+
   body.addEventListener('click', e => {
     const c = e.target.closest('.cbs-card'); if (!c) return; const id = c.dataset.clpId, it = items.find(i => i.id === id); if (!it) return;
     if (e.target.closest('[data-cbs-put]')) { const g = !pickOnce && groupFor(id); if (g) { focusId = id; syncSel(); void insert(g); return; } sel = new Set([id]); focusId = id; void insert([it]); return; }
@@ -455,7 +519,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   body.addEventListener('dblclick', e => { const c = e.target.closest('.cbs-card'); if (!c || e.target.closest('button')) return; const it = items.find(i => i.id === c.dataset.clpId); if (!it) return;
     if (!pickOnce && lastMulti && lastMulti.ids.includes(it.id) && Date.now() - lastMulti.at < 800) { sel = new Set(lastMulti.ids); lastMulti = null; syncSel(); void insert(chosen()); return; }
     void insert([it]); });
-  let dragOut = false;
+  let dragOut = false, dragMany = false;
   const watchDragOut = ev => { if (dragOut) return; const r = el.getBoundingClientRect();
     if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) { dragOut = true; el.classList.add('is-dragging-out'); } };
   body.addEventListener('dragstart', e => { const c = e.target.closest?.('.cbs-card'); if (!c) return; droppedInLane = false;
@@ -463,12 +527,20 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     // 12-01(사용자 「AI 칸으로 끌려는데 바로 밖으로 나가는 동작이 된다」): 끄는 동안은 창을 그대로 두고(카드·AI 칸이 보임),
     // 포인터가 창 밖으로 나갈 때(예: 위 머리줄로 끌어 올림)만 투명하게 해 캔버스·문서에 놓게 한다.
     if (big) { dragOut = false; doc.addEventListener('dragover', watchDragOut, true); }
-    e.dataTransfer.setData(CLIP_MIME, c.dataset.clpId);
+    // 12-07 시안(남은시안 4번): 띠는 끄는 동안 한 줄로 접어 아래 작업 목록·원본 칸이 보이게 한다(끌기가 시작된 뒤에 접어야 끌기가 끊기지 않는다).
+    // 놓을 수 있는 칸의 점선은 문서 표시(five-clip-dragging)로 그린다(css/ai-layout-fit.css).
+    doc.documentElement.classList.add('five-clip-dragging');
+    // 12-08 사용자 「끌어서 내보내면 클립보드는 안 보여야」: AI 창에서는 띠도 접지 않고 통째로 숨긴다(아래 줄 is-drag-hidden).
+    if (!big && ctx !== 'ai') setTimeout(() => { if (doc.documentElement.classList.contains('five-clip-dragging')) el.classList.add('is-drag-collapsed'); }, 0); // 바로 끝난 끌기면 접지 않는다
+    // 12-07 밤(사용자 「끌어서 넣을 때 클립보드가 안 보여야 하는데 흐리게 보인다」): AI 창 위 크게 보기는 놓을 곳(작업 목록·원본 칸)이
+    // 창 밑에 있으므로, 끌기가 시작되면 창을 통째로 숨겨 끌기를 아래로 통과시킨다. 다른 화면은 창 밖으로 나갈 때 숨긴다(is-dragging-out).
+    if (ctx === 'ai') setTimeout(() => { if (doc.documentElement.classList.contains('five-clip-dragging')) el.classList.add('is-drag-hidden'); }, 0);
+    e.dataTransfer.setData(CLIP_MIME, c.dataset.clpId); dragMany = !!groupFor(c.dataset.clpId); doc.dispatchEvent(new CustomEvent('5e:clip-drag', { detail: { count: groupFor(c.dataset.clpId)?.length || 1 } }));
     // 고른 묶음 안의 카드를 끌면 고른 것 모두를 싣는다(받는 곳: 캔버스·AI 창). CLIP_MIME에는 끈 카드 하나 — 한 장만 받는 곳은 그대로.
     { const g = groupFor(c.dataset.clpId); if (g) e.dataTransfer.setData(CLIP_IDS_MIME, JSON.stringify([c.dataset.clpId, ...g.map(i => i.id).filter(x => x !== c.dataset.clpId)])); }
     e.dataTransfer.effectAllowed = 'copy'; const img = c.querySelector('img'); if (img) e.dataTransfer.setDragImage(img, 20, 20); });
   // 띠 밖(캔버스·문서)에 놓으면 닫고, 오른쪽 AI 칸에 놓았으면 그대로 둔다.
-  body.addEventListener('dragend', e => { hotLane = null; doc.removeEventListener('dragover', watchDragOut, true); dragOut = false; el.classList.remove('is-dragging-out'); if (droppedInLane) { droppedInLane = false; return; } if (big && e.dataTransfer?.dropEffect !== 'none') setOpen(false); });// 띠는 끌어 놓아도 열어 둔다(여러 장 넣기)
+  body.addEventListener('dragend', e => { hotLane = null; doc.dispatchEvent(new CustomEvent('5e:clip-drag', { detail: { count: 0 } })); doc.documentElement.classList.remove('five-clip-dragging'); el.classList.remove('is-drag-collapsed', 'is-drag-hidden'); doc.removeEventListener('dragover', watchDragOut, true); dragOut = false; el.classList.remove('is-dragging-out'); if (droppedInLane) { droppedInLane = false; return; } const dropped = e.dataTransfer?.dropEffect !== 'none'; if (dropped && (big || (ctx === 'ai' && dragMany))) setOpen(false); dragMany = false; });// 12-08: AI 창에 여러 장을 끌어 넣으면 닫음// 띠는 끌어 놓아도 열어 둔다(여러 장 넣기)
   body.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
   body.addEventListener('drop', async e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); const n = await clipAddFiles(e.dataTransfer.files); say(n ? `그림 ${n}개를 클립보드에 넣었습니다` : '그림 파일만 넣을 수 있습니다', 2400, { err: !n }); });
   search.addEventListener('input', () => { q = search.value.trim(); draw(); });
@@ -489,6 +561,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   doc.addEventListener('pointerdown', e => {
     if (!open) return; const t = e.target;
     if (el.contains(t) || gear.contains(t) || t.closest?.('[data-clip-hbtn], .unilib-global-mirror, .cd-overlay, .modal-overlay.cd-overlay, dialog[open]')) { if (!gear.contains(t) && !t.closest?.('[data-cbs="gear"]')) closeMenus(); return; }
+    if (centered()) return; // 바깥 흐림이 받는다 — 닫지 않음(Esc·✕·단추·⌥V로만)
     setOpen(false);
   }, true);
 
@@ -502,7 +575,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
       // 1.7.3(사용자 12-01 「크게 보기 단축키」): 한 번 = 띠, 띠가 열린 채 한 번 더 = 크게 보기, 크게 보기에서 한 번 더 = 닫기(Esc도 닫기).
       e.preventDefault(); e.stopImmediatePropagation(); cycleOpen(); return;
     }
-    if (!open || doc.querySelector('.cd-overlay:not([hidden])')) return;
+    if (!open || doc.querySelector('.cd-overlay:not([hidden]), .ai-mp')) return; // .ai-mp: 여러 장 배치 묻는 창(js/ai-multi-place.js)
     if (!gear.hidden) { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeMenus(); body.focus({ preventScroll: true }); } return; }
     const mod = IS_MAC ? e.metaKey : e.ctrlKey;
     if (one.classList.contains('show')) { e.preventDefault(); e.stopImmediatePropagation();

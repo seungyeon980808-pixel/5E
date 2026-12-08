@@ -4,7 +4,7 @@
 :root {
   --cbs-bg: #161b22; --cbs-bg-2: #0d1117; --cbs-menu: #1c2128; --cbs-line: #30363d; --cbs-hover: #21262d;
   --cbs-ink: #e6edf3; --cbs-ink-2: #c9d1d9; --cbs-ink-3: #9aa4b2; --cbs-ink-4: #7d8590;
-  --cbs-badge: #4d6c96; --cbs-ring: var(--ui-presel-ring, #6f8cb5); --cbs-sel-tint: rgb(77 108 150 / .18);
+  --cbs-badge: #4d6c96; --cbs-ring: var(--ui-presel-ring, #6f8cb5); --cbs-sel-tint: rgb(255 255 255 / .14);
   --cbs-on-bg: rgb(77 108 150 / .28); --cbs-on-ink: #c8d6ea; --cbs-ok: #8fbf9f; --cbs-dot: #3fb950;
 }
 :root[data-theme="light"], :root[data-mode="lite"] {
@@ -73,7 +73,7 @@
 .cbs-card:hover { border-color: var(--cbs-line); }
 .cbs-im { height: 112px; border-radius: 6px; background: #fff; overflow: hidden; position: relative; display: grid; place-items: center; box-sizing: border-box; }
 .cbs-im img { position: absolute; inset: 0; margin: auto; max-width: 92%; max-height: 90%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
-.cbs-card[aria-selected="true"] { border-color: #3d5a80; background: #1f2733; }
+.cbs-card[aria-selected="true"] { border-color: var(--cbs-ink); background: #262d38; } /* 12-08 시안-클립보드: 고른 것은 파란 테두리 말고 밝은 테두리 */
 :root[data-theme="light"] .cbs-card[aria-selected="true"], :root[data-mode="lite"] .cbs-card[aria-selected="true"] { border-color: #8fa6c6; background: #e6ecf4; }
 .cbs-card[aria-selected="true"] .cbs-im::after { content: ""; position: absolute; inset: 0; background: var(--cbs-sel-tint); pointer-events: none; }
 .cbs-card.focus { box-shadow: 0 0 0 2px rgb(111 140 181 / .45); }
@@ -97,13 +97,23 @@
 /* 크게 보기 */
 .cbs.big { left: 50%; right: auto; width: min(1320px, calc(100% - 40px)); transform: translateX(-50%); }
 .cbs.big .cbs-body { display: block; overflow-y: auto; overflow-x: hidden; padding-bottom: 76px; }
+/* 12-08(시안-클립보드 1): AI 이미지·그래프 창 — 가운데에 떠 있는 창 + 바깥 어둡게·흐리게. 끄는 동안은 흐림도 함께 숨긴다. */
+.cbs-veil { position: fixed; inset: 57px 0 0; /* 위는 JS가 머리줄 아래로 맞춤 — 머리줄 클립보드 단추로 닫을 수 있게 */ z-index: 10179; background: rgb(5 8 12 / .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .16s ease, visibility 0s linear .16s; }
+.cbs-veil.show { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
+html.five-clip-dragging .cbs-veil { visibility: hidden !important; pointer-events: none !important; }
+.cbs.big.is-center { top: calc(var(--cbs-top, 57px) + 28px); height: calc(100% - var(--cbs-top, 57px) - 56px); width: min(1180px, calc(100% - 120px));
+  border-top: 1px solid var(--cbs-line); border-radius: 12px; box-shadow: 0 18px 50px rgb(0 0 0 / .55); }
+@media print { .cbs-veil { display: none !important; } }
 .cbs.big.has-lanes .cbs-body { margin-right: 300px; }
 .cbs.big .cbs-g { display: block; }
 .cbs.big .cbs-g + .cbs-g { margin-top: 14px; }
 .cbs.big .cbs-day { writing-mode: horizontal-tb; transform: none; text-align: left; border: 0; padding: 2px 0 8px; }
-.cbs.big .cbs-cards { flex-wrap: wrap; gap: 14px; }
-.cbs.big .cbs-card { width: 204px; }
-.cbs.big .cbs-im { height: 136px; }
+/* 12-08 사용자 「클립보드 그림이 제대로 정렬이 안 돼 있다」: 카드 너비가 204px로 고정이라 줄 끝(AI 칸 앞)에 빈 띠가
+   크게 남고 격자가 왼쪽으로 쏠렸다 → 칸 너비에 맞춰 열 수를 정하고 카드가 남는 폭을 고르게 나눠 갖는다(그림 칸은 3:2). */
+.cbs.big .cbs-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.cbs.big .cbs-card { width: auto; min-width: 0; }
+.cbs.big .cbs-im { height: auto; aspect-ratio: 3 / 2; }
 /* 크게 보기 오른쪽 줄: AI 이미지 · AI 그래프 칸 */
 .cbs-lanes { position: absolute; top: 44px; right: 0; bottom: 0; width: 300px; box-sizing: border-box; border-left: 1px solid var(--cbs-line); padding: 8px 14px 72px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; background: var(--cbs-bg-2); }
 .cbs-lanes[hidden] { display: none; }
@@ -199,7 +209,10 @@
 
 /* 크게 보기에서 카드를 끄는 동안: 창은 흐리게 하고 끌기를 아래로 통과시킨다(AI 칸만 받음). */
 .cbs.big.is-dragging-out { background: transparent; border-color: transparent; box-shadow: none; pointer-events: none !important; }
-.cbs.big.is-dragging-out :is(.cbs-head, .cbs-body, .cbs-bar) { opacity: .15; transition: opacity .15s; }
+.cbs.big.is-dragging-out :is(.cbs-head, .cbs-body, .cbs-bar, .cbs-grip) { visibility: hidden; } /* 12-07 밤: 흐리게(.15) 남기지 않고 숨김 */
+/* 12-07 밤: AI 창 위 크게 보기는 끌기 시작부터 통째로 숨긴다 — 놓을 곳(작업 목록·원본 칸)이 그대로 보이게. */
+.cbs.is-drag-hidden { visibility: hidden; pointer-events: none !important; }
+.cbs.is-drag-hidden * { visibility: hidden !important; pointer-events: none !important; }
 .cbs.big.is-dragging-out .cbs-lanes { pointer-events: auto; background: var(--cbs-bg-2); box-shadow: -8px 0 24px rgb(0 0 0 / .35); }
 
 /* 1.7.3(시안 9): 복사 찰칵 (넣기 날아가기는 11-30 뺌) */
@@ -219,3 +232,11 @@
 .cbs-kind.is-editable { animation: cbs-editable-glow 2.2s ease-in-out infinite; }
 @keyframes cbs-editable-glow { 0%, 100% { text-shadow: none; } 50% { text-shadow: 0 0 8px rgb(143 176 220 / .75); } }
 @media (prefers-reduced-motion: reduce) { .cbs-kind.is-editable { animation: none; } }
+
+/* 12-07 시안(남은시안 4번): 띠에서 카드를 끄는 동안 머리 한 줄만 남긴다 — 아래 작업 목록·원본 칸(놓을 곳)이 가려지지 않게. */
+.cbs:not(.big).is-drag-collapsed { max-height: 46px; overflow: hidden; pointer-events: none; }
+.cbs:not(.big).is-drag-collapsed :is(.cbs-body, .cbs-bar, .cbs-search, .cbs-seg, [data-cbs="gear"]) { visibility: hidden; }
+.cbs:not(.big).is-drag-collapsed .cbs-head::after { content: "끌어서 작업 목록(장마다) 또는 원본 칸(한 작업대에 모두)에 놓으세요 · Esc 취소"; margin-left: 12px; color: var(--cbs-ink-2, #9aa3b2); font-size: 12px; white-space: nowrap; }
+
+/* 12-07 밤: 빈 곳에서 끌어 상자로 고르기(js/clipboard-view.js). 띠·크게 보기 위에 뜨는 반투명 상자. */
+.cbs-marquee { position: fixed; z-index: 10190; pointer-events: none; border: 1px solid rgb(120 160 255 / .9); background: rgb(120 160 255 / .14); border-radius: 2px; }

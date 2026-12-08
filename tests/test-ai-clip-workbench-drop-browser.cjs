@@ -12,7 +12,7 @@ for(const [name,engine] of engines) test(`AI 창: 클립보드 그림을 작업�
   await h.withServer(async origin=>{
     const browser=await engine.launch();t.after(()=>browser.close());
     const page=await browser.newPage({viewport:{width:1500,height:950}}),errors=[];page.setDefaultTimeout(60000);page.on('pageerror',e=>errors.push(e.message));
-    await page.addInitScript(()=>{localStorage.setItem('5e.tutorial.bannerSeen','true');});
+    await page.addInitScript(()=>{localStorage.setItem('5e.tutorial.bannerSeen','true');localStorage.setItem('5e.ai.multiPlace','2');}); // 12-08: 여러 장 배치 묻는 창은 test-ai-edit-lane 20번이 본다
     await h.navigate(page,origin+'/?mode=pro&mobile=0&exam=0');
     // 색이 다른 그림 6장(뒤의 것이 앞에 온다 — id는 넣은 차례대로 돌려받는다).
     const ids=await page.evaluate(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration'),out=[];
@@ -36,7 +36,7 @@ for(const [name,engine] of engines) test(`AI 창: 클립보드 그림을 작업�
     const mark=await dropOnList([ids[0],ids[1]]);
     assert.deepEqual(mark,{marked:true,after:false},'끌어 오는 동안만 목록 테두리 표시');
     await waitRows(before+2);
-    assert.equal(await page.locator('[data-ai-multi-place]').count(),0,'목록에 놓으면 묻지 않는다');
+    assert.equal(await page.locator('.ai-mp').count(),0,'목록에 놓으면 묻지 않는다');
     // 한 장도 새 작업대 하나.
     await dropOnList([ids[2]]);await waitRows(before+3);
 
@@ -53,27 +53,23 @@ for(const [name,engine] of engines) test(`AI 창: 클립보드 그림을 작업�
     await h.waitForState(page,()=>document.querySelector('#ai-image-panel:not([hidden])')?.dataset.testFirst==='1',null,{timeout:30000});
     await shows(await addOne(ids[3]),'first');
 
-    // B3-2) 여러 장 넣기 → 배치 창 맨 위 「한 작업대에 함께 / 장마다 따로」. 따로 → 작업대 2개 더.
-    const addMany=list=>page.evaluate(async list=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');const items=await Promise.all(list.map(id=>m.clipGet(id)));void window.fiveEAiAddSources(items);},list);
+    // B3-2) 여러 장 넣기(띠의 「넣기」와 같은 길) → 묻지 않고 작업대 하나에 모두(12-07 시안 8번).
+    const addMany=list=>page.evaluate(async list=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');const items=await Promise.all(list.map(id=>m.clipGet(id)));return window.fiveEAiAddSources(items);},list);
     let n=await count();
-    await addMany([ids[4],ids[5]]);await page.waitForSelector('#ai-mp-title');
-    const groups=await page.locator('[data-ai-mp-grouping] .ai-mp-choice').allTextContents();
-    assert.deepEqual(groups.map(s=>s.trim()),['한 작업대에 함께','장마다 따로']);
-    assert.equal(await page.locator('[data-ai-mp-grouping] input:checked').getAttribute('value'),'together','기본은 함께');
-    await page.locator('[data-ai-mp-grouping] .ai-mp-choice').nth(1).click();
-    assert.equal(await page.locator('[data-ai-mp-layout]').getAttribute('aria-disabled'),'true','따로면 배치 칸은 쓰지 않는다');
-    await page.locator('[data-ai-mp-remember]').check();
-    await page.locator('[data-ai-multi-place] .cd-btn[data-role="confirm"]').click();
-    await waitRows(n+2);
-    assert.equal(await page.evaluate(()=>localStorage.getItem('5e.ai.clipMultiPlacement')),'separate');
-    // 기억한 뒤: 묻지 않고 따로 + ⌥ 안내.
-    n=await count();await addMany([ids[0],ids[1]]);await waitRows(n+2);
+    assert.equal(await addMany([ids[4],ids[5]]),2);await waitRows(n+1);
+    assert.equal(await page.locator('[data-ai-multi-place]').count(),0,'묻는 창 없음');
+    await h.waitForState(page,p=>document.querySelectorAll(`${p} [data-ai-attachment-list] .ai-reference-card`).length===2,panel,{timeout:30000});
+    // B4) 12-07 시안 4번: 원본 칸에 놓으면 새 작업대 하나에 모두, 수정본 칸에는 놓을 수 없다.
+    const dropOn=(sel,list)=>page.evaluate(([sel,list])=>{const dt=new DataTransfer();dt.setData('application/x-5e-drawer',list[0]);dt.setData('application/x-5e-drawer-ids',JSON.stringify(list));
+      const el=document.querySelector(sel),r=el.getBoundingClientRect(),o={bubbles:true,cancelable:true,composed:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2,dataTransfer:dt};
+      const over=new DragEvent('dragover',o);el.dispatchEvent(over);const accepted=over.defaultPrevented;el.dispatchEvent(new DragEvent('drop',o));return accepted;},[sel,list]);
+    n=await count();
+    assert.equal(await dropOn(`${panel} .ai-result-pane`,[ids[0],ids[1]]),false,'수정본 칸은 받지 않는다');
+    await page.waitForTimeout(600);assert.equal(await count(),n,'수정본 칸에 놓으면 아무 일 없음');
+    assert.equal(await dropOn(`${panel} .ai-original-pane`,[ids[0],ids[1],ids[2]]),true,'원본 칸은 받는다');
+    await waitRows(n+1);
+    await h.waitForState(page,p=>document.querySelectorAll(`${p} [data-ai-attachment-list] .ai-reference-card`).length===3,panel,{timeout:30000});
     assert.equal(await page.locator('[data-ai-multi-place]').count(),0);
-    assert.match(await page.locator(`${panel} [data-ai-status]`).first().textContent().catch(()=>''),/누른 채 넣으세요/);
-    // ⌥를 누른 채 넣으면 다시 묻는다.
-    await page.keyboard.down('Alt');await addMany([ids[2],ids[3]]);await page.waitForSelector('#ai-mp-title');await page.keyboard.up('Alt');
-    await page.locator('[data-ai-multi-place] .cd-btn[data-role="cancel"]').click();
-    await page.waitForFunction(()=>!document.querySelector('[data-ai-multi-place]'));
     assert.deepEqual(errors,[]);
   });
 });

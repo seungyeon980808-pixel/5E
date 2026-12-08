@@ -110,6 +110,12 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 #ai-image-panel .ai-chat-chip:hover:not(:disabled) { color: var(--text-primary); border-color: var(--text-secondary) !important; }
 #ai-image-panel .ai-chat-chip.is-strong { border-color: var(--accent) !important; color: var(--text-primary); }
 #ai-image-panel .ai-chat-chip:disabled { opacity: .45; cursor: default; }
+/* 12-07(시안 대조끄기-보강 ④): 변환 결과 뒤 「화풍 바꾸기 ▾」 작은 메뉴 — 칩 줄 아래 한 칸, 테두리만(채움 없음). */
+#ai-image-panel .ai-convert-style-menu { flex-basis: 100%; display: flex; flex-direction: column; gap: 2px; max-width: 280px; margin-top: 2px; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-secondary, transparent); }
+#ai-image-panel .ai-convert-style-menu > button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 0; margin: 0; padding: 6px 9px; border: 0 !important; border-radius: 5px; background: transparent !important; box-shadow: none; color: var(--text-primary); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+#ai-image-panel .ai-convert-style-menu > button > small { color: var(--text-secondary); font-size: 11px; }
+#ai-image-panel .ai-convert-style-menu > button:hover:not(:disabled) { background: color-mix(in srgb, var(--text-primary) 8%, transparent) !important; }
+#ai-image-panel .ai-convert-style-menu > button:disabled { opacity: .5; cursor: default; }
 #ai-image-panel :is(.ai-chat-chip, .ai-chat-compare):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* 태그 20·21·22: 출력 한 줄 + 둥근 입력칸 하나(글·클립·안내·실행 단추) */

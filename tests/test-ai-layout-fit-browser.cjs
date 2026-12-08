@@ -24,7 +24,7 @@ async function open(t, engine, size, { screen = '', manual = false } = {}) {
 }
 
 for (const engine of ['chromium', 'webkit']) {
-  test(`${engine}: F115 「전체 선택」 글자가 「삭제」 위로 넘치지 않고 두 줄로 놓인다`, { timeout: 120000 }, async t => {
+  test(`${engine}: F115 선택 줄은 한 줄 — 「N개 선택」 + 아이콘 단추 둘(12-07 시안 1번), 겹치지 않는다`, { timeout: 120000 }, async t => {
     for (const size of SIZES) {
       const { page, evidence } = await open(t, engine, size);
       const r = await page.evaluate(() => {
@@ -33,11 +33,11 @@ for (const engine of ['chromium', 'webkit']) {
         const b = e => e.getBoundingClientRect();
         const rg = document.createRange(); rg.selectNodeContents(all);
         const hit = document.elementFromPoint(b(all).x + b(all).width / 2, b(all).y + b(all).height / 2);
-        return { allW: b(all).width, textW: rg.getBoundingClientRect().width, allR: b(all).right, delL: b(del).left, countBottom: b(count).bottom, allTop: b(all).top, hit: hit === all };
+        return { allR: b(all).right, delL: b(del).left, countR: b(count).right, allL: b(all).left, sameRow: Math.abs((b(count).top + b(count).bottom) / 2 - (b(all).top + b(all).bottom) / 2) < 4, label: all.getAttribute('aria-label'), hit: hit === all || all.contains(hit) };
       });
-      assert.ok(r.allW >= r.textW - 0.5, `글자(${r.textW})가 단추(${r.allW})보다 넓다 @${size.width}`);
       assert.ok(r.allR <= r.delL + 0.5, `「전체 선택」이 「삭제」를 덮는다 @${size.width} ${JSON.stringify(r)}`);
-      assert.ok(r.countBottom <= r.allTop + 1, `「N개 선택」은 윗줄 @${size.width}`);
+      assert.ok(r.sameRow && r.countR <= r.allL + 0.5, `「N개 선택」과 단추가 한 줄에 겹치지 않고 @${size.width} ${JSON.stringify(r)}`);
+      assert.equal(r.label, '전체 선택');
       assert.ok(r.hit, '단추 가운데를 누르면 그 단추가 잡힌다');
       await page.screenshot({ path: path.join(evidence, `F115-${size.width}.png`) });
     }
