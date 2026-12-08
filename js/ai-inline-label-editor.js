@@ -5,7 +5,7 @@ import { renderObject } from './render/scene.js?v=1.7.0-four-session-integration
 import { prepareEditableLabelFonts } from './ai-label-typography.js?v=1.7.0-four-session-integration';
 import { getImageStageGeometry } from './ai-image-comments.js?v=1.7.0-four-session-integration';
 import { createPointerMagnifier, svgMagnifierSample, rasterMagnifierSample, cropMagnifierEnabled } from './tools/pointer-magnifier.js?v=1.7.0-four-session-integration';
-import { changeLabelText, labelEditFrame, labelEditObjects, labelEditBounds, moveLabel, moveLeaderHandle, snappedLeaderDelta, preserveLabelPresentation, labelPaperBounds, syncPaperGrow } from './ai-label-edit-model.js?v=1.7.0-four-session-integration';
+import { changeLabelText, labelEditFrame, labelEditObjects, labelEditBounds, moveLabel, moveLeaderHandle, moveLeaderWhole, leaderPoints as leaderGrabPoints, leaderSegments, snappedLeaderDelta, preserveLabelPresentation, labelPaperBounds, syncPaperGrow } from './ai-label-edit-model.js?v=1.7.0-four-session-integration';
 import { dimensionDefaultStroke } from './ai-editable-image-labels.js?v=1.7.0-four-session-integration';
 // 11-29: 라벨 수식 입력기(한글 수식·LaTeX, 틀·형광펜) — 캔버스 글자 입력 창과 같은 것
 import { attachFormulaInput, isFormulaInput, buildFormulaPreviewSvg } from './label-formula-input.js?v=1.7.0-four-session-integration';
@@ -21,6 +21,12 @@ const alignTools = [
   {axis:'y', label:'좌우 정렬', key:'W', tip:'같은 높이에 정렬', path:'M2 12h20M5 9h4v6H5zM15 6h4v12h-4z'},
   {axis:'x', label:'상하 정렬', key:'H', tip:'같은 X 위치에 정렬', path:'M12 2v20M9 5h6v4H9zM6 15h12v4H6z'},
 ];
+// 12-07 할로 정도(시안 지시선라벨칸 ③): 끔 0 · 얇게 0.07 · 보통 0.13(캔버스 HALO_RATIO, 켤 때 기본) · 굵게 0.34(예전 「할로」 켬 값).
+// 값이 없는 라벨은 그리기 기본(0.13)이라 「보통」으로 보인다. 예전에 켠 라벨(0.34)은 그대로 「굵게」.
+const HALO_LEVELS = [[0,'끔'],[.07,'얇게'],[.13,'보통'],[.34,'굵게']];
+const haloRatioOf = label => Number.isFinite(label?.haloRatio) && label.haloRatio >= 0 ? label.haloRatio : .13;
+// 네 칸 밖의 값(다른 곳에서 넣은 0.2 같은 값)은 가장 가까운 칸으로 보인다.
+const haloLevelOf = label => { const r = haloRatioOf(label); return HALO_LEVELS.reduce((best,[v]) => Math.abs(v-r) < Math.abs(best-r) ? v : best, HALO_LEVELS[0][0]); };
 const stepButtons = (key,[downName,upName],prefix) => [[-1,downName,'['],[1,upName,']']].map(([delta,name,bracket]) =>
   `<button type="button" data-label-step="${key}" data-delta="${delta}" aria-label="${name}" aria-keyshortcuts="${prefix}${bracket}" data-tip="${name} (${prefix}${bracket})">${delta < 0 ? '−' : '+'}</button>`).join('');
 
@@ -58,12 +64,12 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
   panel.querySelector('[data-ai-result-tools]')?.append(entry);
   const section = doc.createElement('section'); section.className = 'ai-label-edit-panel'; section.dataset.aiInlineLabelEditor = ''; section.dataset.escapeFieldScope = '';
   section.setAttribute('aria-label','라벨 편집'); section.hidden = true;
-  section.innerHTML = `<header><strong>라벨 편집</strong><button type="button" data-label-close aria-label="라벨 편집 닫기">닫기</button></header>
+  // 12-07 시안(지시선라벨칸): 머리 줄 = 「라벨 편집 · 지시선 라벨 1개 · 닫기」 / 「라벨 2개 · 모두에 적용 · 닫기」.
+  section.innerHTML = `<header><strong>라벨 편집</strong><span class="ai-label-edit-headinfo"><span data-label-count hidden></span><button type="button" data-label-close aria-label="라벨 편집 닫기">닫기</button></span></header>
     <div class="ai-label-edit-tools"><button type="button" data-label-add>라벨 추가</button><button type="button" data-label-add-leader>지시선 라벨</button>${alignTools.map(a =>
       `<button type="button" class="ai-label-edit-align" data-label-align="${a.axis}" aria-disabled="true" aria-keyshortcuts="${a.key}" aria-label="${a.label} (${a.key})" data-tip="${a.label} (${a.key}) · 라벨 두 개 이상 선택"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${a.path}"/></svg>${a.label}</button>`).join('')}</div>
     <p class="ai-label-edit-hint">라벨과 지시선 끝점을 드래그해 옮기세요. 빈 곳을 드래그하거나 ${keyLabel('Ctrl')} 클릭으로 여러 라벨을 고릅니다. ${SNAP_LABEL}를 누르고 끌면 지시선 각도가 15°씩 맞춰집니다. 편집을 마치면 수정 저장을 누르세요.</p>
     <div data-label-fields hidden>
-      <p class="ai-label-edit-count" data-label-count hidden></p>
       <div class="ai-label-dim-fields" data-label-dim hidden>
         <div class="ai-label-dim-row"><span>선 굵기</span><span class="ai-label-edit-step ai-label-dim-step"><button type="button" data-label-dim-stroke="-1" aria-label="선 가늘게">−</button><output data-label-dim-stroke-value aria-live="polite">0.15 mm</output><button type="button" data-label-dim-stroke="1" aria-label="선 굵게">＋</button></span></div>
         <div class="ai-label-dim-row"><span>화살표 머리</span><div class="ai-erase-modes ai-label-dim-heads" role="group" aria-label="화살표 머리 크기"><button type="button" data-label-dim-head="small" aria-pressed="false">작게</button><button type="button" data-label-dim-head="medium" aria-pressed="false">보통</button><button type="button" data-label-dim-head="large" aria-pressed="true">크게</button><button type="button" data-label-dim-head="xlarge" aria-pressed="false">더 크게</button></div></div>
@@ -80,7 +86,11 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
         <div class="ai-label-edit-stepped"><span data-tip="자간 좁히기 Shift+[ · 넓히기 Shift+]">자간(em)</span><span class="ai-label-edit-step"><input type="number" min="-0.1" max="0.5" step="0.01" data-label-spacing aria-label="라벨 자간">${stepButtons('spacing',['자간 좁히기','자간 넓히기'],'Shift+')}</span></div>
         <label data-label-single>회전(°)<input type="number" min="-180" max="180" step="1" data-label-rotation aria-label="라벨 회전"></label>
       </div>
-      <div class="ai-label-edit-tools"><button type="button" data-label-bold aria-pressed="false">굵게</button><button type="button" data-label-italic aria-pressed="false">기울임</button><button type="button" data-label-halo aria-pressed="false" title="글자 뒤에 흰 테두리(할로)를 둘러, 거리 표시 화살표 같은 선 위에 글자를 끼워 넣습니다">할로</button><button type="button" data-label-sub data-label-single>아래첨자</button><button type="button" data-label-sup data-label-single>위첨자</button></div>
+      <div class="ai-label-edit-group" data-label-group="text"><div class="ai-label-edit-group-title">글자</div>
+        <div class="ai-label-edit-row"><span class="ai-label-edit-key">크기</span><span class="ai-label-edit-step ai-label-dim-step ai-label-edit-pt"><button type="button" data-label-size-step="-1" aria-label="글씨 크기 줄이기" data-tip="글씨 크기 줄이기 (${keyLabel('⌘↓')} 0.5pt · ${keyLabel('⇧⌘↓')} 2pt)">−</button><output data-label-size-value aria-live="polite">—</output><button type="button" data-label-size-step="1" aria-label="글씨 크기 키우기" data-tip="글씨 크기 키우기 (${keyLabel('⌘↑')} 0.5pt · ${keyLabel('⇧⌘↑')} 2pt)">＋</button></span></div>
+        <div class="ai-label-edit-row"><span class="ai-label-edit-key">서식</span><div class="ai-label-edit-tools"><button type="button" data-label-bold aria-pressed="false">굵게</button><button type="button" data-label-italic aria-pressed="false">기울임</button><button type="button" data-label-sub data-label-single>아래첨자</button><button type="button" data-label-sup data-label-single>위첨자</button></div></div>
+        <div class="ai-label-edit-row" data-label-halo-row><span class="ai-label-edit-key">할로</span><div class="ai-label-halo-seg" data-label-halo role="group" aria-label="할로(글자 뒤 흰 테두리) 정도" title="글자 뒤에 흰 테두리(할로)를 둘러, 선 위에 글자를 끼워 넣습니다">${HALO_LEVELS.map(([value,name]) => `<button type="button" data-label-halo-level="${value}" aria-pressed="false">${name}</button>`).join('')}</div><span class="ai-label-edit-mixed" data-label-halo-mixed hidden>혼합</span></div>
+      </div>
       <details class="ai-label-edit-detail" data-label-single><summary>위치·지시선·세부 서식</summary><div class="ai-label-edit-grid">
         <label>가로(%)<input type="number" min="0" max="100" step="0.1" data-label-x aria-label="라벨 가로 위치"></label>
         <label>세로(%)<input type="number" min="0" max="100" step="0.1" data-label-y aria-label="라벨 세로 위치"></label>
@@ -92,9 +102,10 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
         <label>연결 가로(%)<input type="number" min="0" max="100" step="0.1" data-label-anchor-x aria-label="지시선 연결 가로 위치"></label>
         <label>연결 세로(%)<input type="number" min="0" max="100" step="0.1" data-label-anchor-y aria-label="지시선 연결 세로 위치"></label>
       </div></details>
-      <div class="ai-label-dim-row ai-label-leader-row" data-label-leader hidden><span>지시선 굵기</span><span class="ai-label-edit-step ai-label-dim-step"><button type="button" data-label-leader-stroke="-1" aria-label="지시선 가늘게">−</button><output data-label-leader-value aria-live="polite">0.20 mm</output><button type="button" data-label-leader-stroke="1" aria-label="지시선 굵게">＋</button></span></div>
-      <p class="ai-label-edit-howto">글자는 라벨을 두 번 눌러 바로 고칩니다 · <button type="button" data-label-open-big>⤢ 확대 편집기</button></p>
-      <div class="ai-label-edit-tools ai-label-edit-removal"><button type="button" data-label-duplicate>복제</button><button type="button" data-label-delete>라벨 삭제</button></div>
+      <div class="ai-label-edit-group ai-label-leader-row" data-label-leader hidden><div class="ai-label-edit-group-title">지시선</div>
+        <div class="ai-label-edit-row"><span class="ai-label-edit-key">굵기</span><span class="ai-label-edit-step ai-label-dim-step ai-label-edit-pt"><button type="button" data-label-leader-stroke="-1" aria-label="지시선 가늘게">−</button><output data-label-leader-value aria-live="polite">0.20 mm</output><button type="button" data-label-leader-stroke="1" aria-label="지시선 굵게">＋</button></span></div>
+      </div>
+      <div class="ai-label-edit-foot ai-label-edit-removal"><span class="ai-label-edit-howto">글자는 두 번 눌러 고침 · <button type="button" data-label-open-big>⤢ 확대 편집기</button></span><span class="ai-label-edit-actions"><button type="button" data-label-duplicate>복제</button><button type="button" data-label-delete>삭제</button></span></div>
     </div>`;
   // 11-15: 오른쪽 칸이 「그림 설정」으로 바뀌며 옛 탭 줄(.ai-side-tabs)이 없어져 편집 칸이 붙지 않았다(「라벨 편집」을 누르면 오른쪽이 텅 빔) — 칸 제목 아래에 붙인다.
   { const tabs = panel.querySelector('.ai-side-tabs'); if (tabs) tabs.after(section); else (panel.querySelector('.ai-conversation-caption') || panel.querySelector('.ai-conversation')?.firstElementChild)?.after(section); }
@@ -119,7 +130,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
   const objectOf = id => objects.find(object => object.aiSourceLabelId === id);
   const editable = () => active && !destroyed && !isBusy() && !applying && panel.dataset.aiSharingMode !== 'view';
   const resizeObserver = typeof win.ResizeObserver === 'function' ? new win.ResizeObserver(geometry) : null;
-  const endpointDragging = () => editable() && Boolean(gesture && !['position','box'].includes(gesture.part));
+  const endpointDragging = () => editable() && Boolean(gesture && !['position','box','whole'].includes(gesture.part));
   const magnifier = createPointerMagnifier({
     surface: panel, id: 'ai-label-endpoint-magnifier', available: endpointDragging,
     sample: pointer => svg?.querySelector(`#${magnifierSceneId}`)
@@ -176,14 +187,21 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     refresh();
     void Promise.resolve(displayChanged(getTarget())).finally(() => { if (!destroyed && displayEpoch === epoch) { applying = false; refresh(); } });
   }
-  function labelGroup({ id, object, extras }) {
+  function labelGroup({ id, object, extras, label }) {
     const group = doc.createElementNS(NS,'g'); group.dataset.aiLabelId = id;
     group.dataset.aiCommentDragPreview = ''; group.setAttribute('role','button'); group.setAttribute('tabindex','0');
     group.setAttribute('aria-label',`라벨 ${object.text}`); group.append(renderObject(object));
     const b = labelEditBounds(object), pad = frame.h * .005;
     const hit = doc.createElementNS(NS,'rect'); hit.classList.add('ai-label-edit-hit');
     for (const [key,value] of Object.entries({x:b.x-pad,y:b.y-pad,width:Math.max(b.w+pad*2,frame.w*.015),height:Math.max(b.h+pad*2,frame.h*.025)})) hit.setAttribute(key,value);
-    hit.setAttribute('vector-effect','non-scaling-stroke'); group.append(hit);
+    hit.setAttribute('vector-effect','non-scaling-stroke');
+    // 12-07(시안 ④): 지시선은 가늘어 잡기 어렵다 — 선을 따라 보이지 않는 넓은 잡는 줄을 둔다(글자 상자가 그 위, 글자 쪽이 먼저).
+    for (const [a,b] of leaderSegments(label)) {
+      const line = doc.createElementNS(NS,'line'); line.classList.add('ai-label-edit-line-hit');
+      for (const [key,value] of Object.entries({x1:a.x*frame.w,y1:a.y*frame.h,x2:b.x*frame.w,y2:b.y*frame.h})) line.setAttribute(key,value);
+      line.setAttribute('vector-effect','non-scaling-stroke'); group.append(line);
+    }
+    group.append(hit);
     // 길이 표시 선은 같은 라벨 묶음에 글자 뒤로 넣는다(선택·끌기는 글자 묶음 하나로).
     for (const extra of extras) group.prepend(renderObject(extra));
     return group;
@@ -198,10 +216,10 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     for (const object of objects) {
       const id = object.aiSourceLabelId;
       if (object.aiDimensionLine && byId.has(id)) { byId.get(id).extras.push(object); continue; }
-      const unit = { id, object, extras:[] }; byId.set(id,unit); units.push(unit);
+      const unit = { id, object, extras:[], label:plan.labels.find(label => label.id === id) }; byId.set(id,unit); units.push(unit);
     }
     let keys = null;
-    try { const size = `${frame.w}:${frame.h}`; keys = units.map(unit => JSON.stringify([size,unit.object,unit.extras])); } catch { keys = null; }
+    try { const size = `${frame.w}:${frame.h}`; keys = units.map(unit => JSON.stringify([size,unit.object,unit.extras,unit.label?.mode === 'leader' ? leaderSegments(unit.label) : 0])); } catch { keys = null; }
     const previous = paintedUnits;
     const reuse = incremental && keys && previous?.svg === svg && previous.units.length === units.length
       && previous.units.every((old,i) => old.id === units[i].id && old.group.parentNode === svg);
@@ -223,7 +241,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     }
     paintedUnits = keys ? { svg, units:units.map((unit,i) => ({ id:unit.id, key:keys[i], group:unit.group })), defs:null } : null;
     // 1.7.3 판 늘리기: 라벨을 그림 밖으로 끄는 동안 판이 따라 늘어난다(끝나면 그 판으로 저장·복사·삽입).
-    const dragging = Boolean(gesture?.moved && gesture.part === 'position');
+    const dragging = Boolean(gesture?.moved && ['position','whole'].includes(gesture.part));
     if (dragging) syncPaperGrow(plan,objects,frame,true);
     paintPaper(plan,svg,{dragging});
     if (endpointDragging()) {
@@ -352,7 +370,6 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       'anchor-x':+(label.anchor.x*100).toFixed(1),'anchor-y':+(label.anchor.y*100).toFixed(1) };
     return { values, bold:object?.fontWeight === 'bold', italic:object?.italic === true };
   }
-  function haloOn(label) { return (label.haloRatio ?? .13) > 0; }
   // 1.7.3 길이 표시만 골랐으면 오른쪽 칸은 「길이 표시」 칸(선 굵기·화살표 머리·글자)이 된다.
   const dimStroke = label => { const v = Number(label.dimension?.stroke); return Number.isFinite(v) && v >= .05 && v <= 1 ? v : dimensionDefaultStroke(frame?.h || 100); };
   const dimHead = label => ['small','medium','large','xlarge'].includes(label.dimension?.head) ? label.dimension.head : 'large';
@@ -363,9 +380,9 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     section.querySelector('header strong').textContent = on ? '길이 표시' : '라벨 편집';
     section.setAttribute('aria-label',on ? '길이 표시' : '라벨 편집');
     q('dim').hidden = !on;
-    q('delete').textContent = on ? '길이 표시 삭제' : '라벨 삭제';
+    q('delete').textContent = on ? '길이 표시 삭제' : '삭제';
     if (!on) return false;
-    q('count').hidden = false; q('count').textContent = `길이 표시 ${labels.length}개 고름`;
+    q('count').hidden = false; q('count').textContent = `길이 표시 ${labels.length}개`;
     const strokes = labels.map(dimStroke), heads = labels.map(dimHead), texts = labels.map(label => label.text);
     q('dim-stroke-value').textContent = strokes.every(v => v === strokes[0]) ? `${strokes[0].toFixed(2)} mm` : '혼합';
     for (const button of section.querySelectorAll('[data-label-dim-head]')) button.setAttribute('aria-pressed',String(heads.every(h => h === button.dataset.labelDimHead)));
@@ -382,9 +399,11 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       if (leaders.length) { const v = leaders.map(l => Number.isFinite(Number(l.leaderStroke)) && l.leaderStroke >= .05 ? Number(l.leaderStroke) : .2); q('leader-value').textContent = v.every(x => x === v[0]) ? `${v[0].toFixed(2)} mm` : '혼합'; } }
     q('fields').hidden = !labels.length;
     syncAlign(labels.length);
+    // 12-07 시안: 고른 수는 머리 줄에 — 「지시선 라벨 1개」「라벨 1개」「라벨 2개 · 모두에 적용」.
+    q('count').hidden = !labels.length;
+    q('count').textContent = !labels.length ? '' : single ? `${labels[0].mode === 'leader' && !labels[0].dimension ? '지시선 라벨' : '라벨'} 1개` : `라벨 ${labels.length}개 · 모두에 적용`;
     if (!labels.length) { syncDimension(labels); return; }
     section.querySelectorAll('[data-label-single]').forEach(node => { node.hidden = !single; });
-    q('count').hidden = single; q('count').textContent = `라벨 ${labels.length}개 선택 · 글꼴·크기·자간·굵게·기울임은 모두에 적용`;
     if (syncDimension(labels)) return;
     const states = labels.map(fieldValues);
     // 값이 섞이면 칸을 비우고 「혼합」(시안 v6). 숫자를 넣고 Enter면 고른 라벨 모두에 들어간다.
@@ -400,7 +419,12 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       const on = states.filter(state => state[key]).length;
       q(key).setAttribute('aria-pressed',on === states.length ? 'true' : on ? 'mixed' : 'false');
     }
-    { const on = labels.filter(haloOn).length; q('halo').setAttribute('aria-pressed',on === labels.length ? 'true' : on ? 'mixed' : 'false'); }
+    // 크기: 한 개든 여러 개든 같은 자리(시안 ①②). 값이 다르면 「혼합」.
+    { const sizes = states.map(state => state.values.size); q('size-value').textContent = sizes.every(v => v === sizes[0]) ? `${sizes[0].toFixed(1)} pt` : '혼합'; }
+    // 할로 정도: 모두 같은 칸이면 그 칸을 밝은 테두리로, 다르면 아무 칸도 고르지 않고 「혼합」.
+    { const levels = labels.map(label => haloLevelOf(label)), same = levels.every(v => v === levels[0]);
+      for (const button of section.querySelectorAll('[data-label-halo-level]')) button.setAttribute('aria-pressed',String(same && Number(button.dataset.labelHaloLevel) === levels[0]));
+      q('halo-mixed').hidden = same; }
     q('spacing').disabled = labels.every(label => label.contentMode === 'formula');
     for (const key of ['arrow','dash','anchor-x','anchor-y']) q(key).disabled = labels[0].mode !== 'leader';
   }
@@ -754,12 +778,13 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     if (!objectOf(label.id)?.aiScriptRuns) delete label.manualStyle.defaultFontPinned;
     label.typography.italic = on;
   }));
-  // 11-26: 할로 켬/끔 — 켜면 거리 표시 선 위 글자와 같은 굵은 흰 테두리(0.34), 끄면 없음(0). 고른 라벨 모두에 한 번에.
-  listen(q('halo'),'click',() => void change(plan => {
+  // 12-07: 할로 정도 네 칸(끔·얇게·보통·굵게) — 고른 라벨 모두에 한 번에(실행 취소 한 단계).
+  for (const button of section.querySelectorAll('[data-label-halo-level]')) listen(button,'click',() => void change(plan => {
     const labels = selectedLabels(plan); if (!labels.length) throw new Error('편집할 라벨을 선택하세요.');
-    const on = !labels.every(haloOn);
-    for (const label of labels) label.haloRatio = on ? .34 : 0;
+    for (const label of labels) label.haloRatio = Number(button.dataset.labelHaloLevel);
   }));
+  // 12-07: 오른쪽 칸 글씨 크기 −/＋ 0.5pt(⌘↓·⌘↑와 같은 걸음). 이어 누르면 실행 취소 한 단계.
+  for (const button of section.querySelectorAll('[data-label-size-step]')) listen(button,'click',() => void nudge('size',Number(button.dataset.labelSizeStep)*.5,`nudge:size-step:${selection.join(',')}`));
   for (const button of section.querySelectorAll('[data-label-step]')) listen(button,'click',() => void nudge(button.dataset.labelStep,Number(button.dataset.delta)));
   for (const button of section.querySelectorAll('[data-label-align]')) listen(button,'click',() => { if (button.getAttribute('aria-disabled') === 'false') void align(button.dataset.labelAlign); });
   for (const [key,symbol] of [['sub','_'],['sup','^']]) listen(q(key),'click',() => {
@@ -836,7 +861,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     borrow(q('size').closest('.ai-label-edit-stepped'),'size');
     borrow(q('font').closest('label'),'font');
     borrow(formulaInput.el.hint,'hint'); borrow(formulaInput.el.warns,'hint'); borrow(formulaInput.el.palette,'palette');
-    borrow(q('bold').closest('.ai-label-edit-tools'),'style');
+    borrow(q('bold').closest('.ai-label-edit-tools'),'style'); borrow(q('halo')?.closest('.ai-label-edit-row'),'style');
     borrow(section.querySelector('.ai-label-edit-grid'),'grid');
     borrow(section.querySelector('.ai-label-edit-detail'),'detail');
     overlay.querySelector('small').textContent = `라벨 「${label.text}」`;
@@ -906,6 +931,24 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     if (!g.rect.isConnected) svg?.append(g.rect);
     paintSelection(getPlan(g.item)); syncFields(getPlan(g.item));
   }
+  // 잡은 점이 지시선 끝에서 몇 px 안이면 그 끝, 선 위면 'whole', 아니면 null(글자). 화면 px로 잰다.
+  const ENDPOINT_GRAB_PX = 10, LINE_GRAB_PX = 8;
+  function leaderGrab(id,event) {
+    let label; try { label = getPlan(getTarget()).labels.find(item => item.id === id); } catch { return null; }
+    if (label?.mode !== 'leader' || label.dimension || !image) return null;
+    const r = image.getBoundingClientRect(); if (!r.width || !r.height) return null;
+    const p = normalized(event), px = (a,b) => Math.hypot((a.x-b.x)*r.width,(a.y-b.y)*r.height);
+    let best = null;
+    for (const [part,q] of leaderGrabPoints(label).ends) { const d = px(p,q); if (d <= ENDPOINT_GRAB_PX && (!best || d < best.d)) best = { part, d }; }
+    if (best) return best.part;
+    if (event.target.classList?.contains('ai-label-edit-hit')) return null;
+    const toSegment = ([a,b]) => {
+      const ax = a.x*r.width, ay = a.y*r.height, bx = b.x*r.width, by = b.y*r.height, x = p.x*r.width, y = p.y*r.height;
+      const vx = bx-ax, vy = by-ay, len = vx*vx+vy*vy, t = len ? Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/len)) : 0;
+      return Math.hypot(x-ax-t*vx,y-ay-t*vy);
+    };
+    return leaderSegments(label).some(segment => toSegment(segment) <= LINE_GRAB_PX) ? 'whole' : null;
+  }
   listen(panel,'pointerdown',event => {
     if (event.button !== 0) return;
     const target = event.target.closest?.('[data-ai-label-id]');
@@ -944,12 +987,14 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     if (!editable() || !manualAllowed()) return;
     event.preventDefault(); event.stopImmediatePropagation();
     const id = target.dataset.aiLabelId, handle = event.target.dataset.aiLabelHandle;
+    // 12-07(시안 ④): 지시선 라벨은 잡은 곳으로 나눈다 — 끝 근처면 끝만(고르지 않았어도, 확대경), 선 가운데면 통째로, 글자면 글자만.
+    const part = handle || leaderGrab(id,event) || 'position', endpoint = !['position','whole'].includes(part);
     // Ctrl/⌘ 클릭은 놓을 때 선택에 더하거나 뺀다. 고른 라벨 중 하나를 잡으면 고른 것을 함께 옮긴다.
-    const toggle = (event.metaKey || event.ctrlKey) && !handle, previous = [...selection];
-    if (handle || !selection.includes(id) && !toggle) selection = [id];
+    const toggle = (event.metaKey || event.ctrlKey) && !endpoint, previous = [...selection];
+    if (endpoint || !selection.includes(id) && !toggle) selection = [id];
     refresh(); const plan = structuredClone(getPlan(getTarget()));
-    gesture = { plan,item:getTarget(),part:handle || 'position',start:normalized(event),pointerId:event.pointerId,moved:false,
-      id,toggle,previous,ids:!handle && !toggle && selection.includes(id) ? [...selection] : [id] };
+    gesture = { plan,item:getTarget(),part,start:normalized(event),pointerId:event.pointerId,moved:false,
+      id,toggle,previous,ids:!endpoint && !toggle && selection.includes(id) ? [...selection] : [id] };
     try { stage.setPointerCapture(event.pointerId); } catch {}
   },{capture:true});
   listen(panel,'pointermove',event => {
@@ -977,10 +1022,11 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       const plan = { ...g.plan, labels:g.plan.labels.map(label => moving.has(label.id) ? structuredClone(label) : label) };
       if (g.ids.length === 1) {
         const label = plan.labels.find(item => item.id === g.id);
+        if (g.part === 'whole') { moveLeaderWhole(label,mx,my); return plan; }
         if ((snapKey(event) || event.ctrlKey || event.altKey) && (label.mode === 'leader' || label.dimension && g.part.startsWith('dim:'))) ({dx:mx,dy:my} = snappedLeaderDelta(label,g.part,mx,my,frame));
         if (['position','anchor'].includes(g.part)) moveLabel(label,mx,my,g.part);
         else moveLeaderHandle(label,g.part,mx,my);
-      } else for (const label of plan.labels) if (g.ids.includes(label.id)) moveLabel(label,mx,my);
+      } else for (const label of plan.labels) if (g.ids.includes(label.id)) { if (g.part === 'whole') moveLeaderWhole(label,mx,my); else moveLabel(label,mx,my); }
       return plan;
     };
     let plan = build(dx,dy);
@@ -1024,7 +1070,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       return;
     }
     if (g.moved) paintedKey = '';
-    else if (accept && g.part === 'position') {
+    else if (accept && ['position','whole'].includes(g.part)) {
       if (g.toggle) selection = g.previous.includes(g.id) ? g.previous.filter(id => id !== g.id) : [...g.previous,g.id];
       else selection = [g.id];
       // 라벨을 두 번 누르면 문구 칸에서 바로 고친다.
@@ -1076,6 +1122,10 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     }
     else if (plain && selection.length && ['BracketLeft','BracketRight'].includes(event.code)) {
       take(); void nudge(event.shiftKey ? 'spacing' : 'size',event.code === 'BracketLeft' ? -1 : 1,`nudge:${event.shiftKey ? 'spacing' : 'size'}:${selection.join(',')}`);
+    }
+    else if (modKey(event) && !event.altKey && selection.length && ['ArrowUp','ArrowDown'].includes(event.key)) {
+      // 12-07: ⌘↑·⌘↓ = 고른 라벨 글씨 크기 ±0.5pt, ⇧⌘↑·⇧⌘↓ = ±2pt. 1초 안에 이어 누르면 실행 취소 한 단계.
+      take(); void nudge('size',(event.key === 'ArrowUp' ? 1 : -1)*(event.shiftKey ? 2 : .5),`nudge:size-arrow:${selection.join(',')}`);
     }
     else if (selection.length && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
       take(); const step = event.shiftKey ? 10 : 1;

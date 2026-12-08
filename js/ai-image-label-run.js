@@ -235,8 +235,11 @@ export async function runAiWithRetry({ stage, selection = {}, attempts = AI_RETR
   if (lastError && typeof lastError === 'object') lastError.aiAttempts = total;
   throw lastError;
 }
-// 11-09: 작업 칸 여러 개가 동시에 변환해도 AI에는 한 번에 하나씩 보낸다(줄 세우기). 기다리는 칸은 onWait(앞에 남은 수)로 「차례 기다리는 중」을 띄운다.
-export const AI_CONVERSION_CONCURRENCY = 1;
+// 11-09: 작업 칸 여러 개가 동시에 변환할 때 AI에 보내는 수를 줄 세운다. 기다리는 칸은 onWait(앞에 남은 수)로 「차례 기다리는 중」을 띄운다.
+// 12-07: 1 → 5. 한 장씩이라 다섯 장을 넣으면 마지막 칸이 5분 넘게 「변환 중」이었다. 10으로 올렸다가 Luna 8장 동시 보내기에서 5장이 서버 오류라 사용자 결정으로 5.
+// 작업 칸마다 그림 통로가 따로 있고 이벤트도 clientScope로 칸별로 나뉘어(ai-task-workspaces sharedBridgeSubscribe) 서로 섞이지 않는다.
+// 계정 한도(429)는 main 직접 호출이 다시 보내고(ai-direct-image.cjs), 렌더러가 Luna → Sol로 한 번 더 보낸다.
+export const AI_CONVERSION_CONCURRENCY = 5;
 const conversionQueue = [];
 let conversionsRunning = 0;
 const pumpConversionQueue = () => {
@@ -418,7 +421,7 @@ async function executeBoundImageLabelRun({ source, workflow: rawWorkflow, reques
   generationInstructions = request, generationSource, backgroundCache, previousCandidates = [], graphLabels = 'route',
   progress = null, onAiFailure = () => {}, onAiRetry = () => {}, retryPolicy = AI_RETRY_POLICY, regenerate = false,
   readText = null, legacyLabelPipeline = false, grayscale = grayscaleGeneratedPng,
-  textbookEdgeGuide = false, examSolCircled = false, photoSource = false, activity = null } = {}) { // 11-23 실험 선택 옵션(기본 꺼짐): textbookEdgeGuide=교과서 그리기에 원본 윤곽 밑그림 첨부, examSolCircled=기출 다시 그리기를 Sol + 원문자 한 줄로 // 11-10: legacyLabelPipeline=true면 예전 계약 프롬프트·관찰·검수 경로(내부용)
+  textbookEdgeGuide = false, examSolCircled = false, photoSource = false, activity = null, convertCheck = false, checkFirst = null } = {}) { // 11-23 실험 선택 옵션(기본 꺼짐): textbookEdgeGuide=교과서 그리기에 원본 윤곽 밑그림 첨부, examSolCircled=기출 다시 그리기를 Sol + 원문자 한 줄로 // 11-10: legacyLabelPipeline=true면 예전 계약 프롬프트·관찰·검수 경로(내부용)
   const started = performance.now();
   const labelSelection = { ...selection, model: 'gpt-6-luna', effort: 'medium' };
   const workflow = normalizeImageLabelWorkflow(rawWorkflow, { requireExplicit: true });
@@ -439,7 +442,9 @@ async function executeBoundImageLabelRun({ source, workflow: rawWorkflow, reques
   // 11-10: 기본 그림 경로는 짧은 프롬프트만 보낸다. 예전 계약 프롬프트는 내부 플래그(legacyLabelPipeline)에서만 쓴다.
   const legacyLabelPath = workflow.labelResult === 'restore-editable' && legacyLabelPipeline;
   // 11-21: 새로 그리는 기본 경로에서만 목록 대조를 한다(예전 계약 경로·정밀 복원·검수만 다시 하기는 제외).
-  const convertCheckOn = drawsNew && CONVERT_CHECK_KINDS.includes(workflow.imageKind) && !verifyOnly && !legacyLabelPath && !legacyLabelPipeline && !preciseRestore && typeof readText === 'function'; // 예전 계약 경로(내부 시험용)는 대조·두 장 없이 그대로
+  // 12-07 사용자 결정(교과서 14장 시험: 첫 그림만 4.36점·47초, 자동 대조 4.29점·73초): 대조는 늘 돌리지 않고
+  // 결과 뒤 「과학 관계 보강」을 누를 때만(convertCheck). checkFirst가 있으면 새로 그리지 않고 그 그림부터 대조한다.
+  const convertCheckOn = convertCheck === true && drawsNew && CONVERT_CHECK_KINDS.includes(workflow.imageKind) && !verifyOnly && !legacyLabelPath && !legacyLabelPipeline && !preciseRestore && typeof readText === 'function'; // 예전 계약 경로(내부 시험용)는 대조·두 장 없이 그대로
   // 11-10: 라벨 삭제 기본 흐름은 생성 뒤 AI 검수를 하지 않고 결과를 그대로 받는다.
   // 11-10: 예전 파이프라인(legacyLabelPipeline)은 라벨 삭제도 검수를 한다(내부 시험용).
   const reviewSkipped = workflow.labelResult === 'remove' && !verifyOnly && !legacyLabelPipeline;
@@ -537,12 +542,17 @@ async function executeBoundImageLabelRun({ source, workflow: rawWorkflow, reques
         const { picture, check } = CONVERT_CHECK_MODE === 'dual'
           ? await runConvertCheckDual({ readText, sourceData: source.data, imageKind: workflow.imageKind, signal, onPhase: checkPhase, generate: () => drawOnce(generationPayload.text, 2) })
           : await runConvertCheck({ readText, sourceData: source.data, imageKind: workflow.imageKind, signal, frameOf: imageFrame,
-          generateFirst: () => drawOnce(generationPayload.text, 2),
+          generateFirst: checkFirst ? async () => ({ data: checkFirst }) : () => drawOnce(generationPayload.text, 2),
           redraw: fix => drawOnce(redrawRequestText({ imageKind: workflow.imageKind, userRequest: [baseUserRequest, fix].filter(Boolean).join('\n\n'), photo }), 1),
           onPhase: (name, info) => { cancelled(signal); if (progress) progress.phase = name; try { onPhase(name, info); } catch {} } });
         convertCheckResult = check;
         metrics.calls.convertCheck = check.calls;
         metrics.convertCheck = { status: check.status, redrawn: check.redrawn, differences: check.differences.length, reason: check.reason, timings: { ...check.timings } };
+        // 12-07: 보강에서 빠진 곳이 없거나, 다시 그린 것이 더 나빠 앞 그림을 골랐으면 새 결과를 만들지 않는다.
+        if (checkFirst && picture?.data === checkFirst) {
+          const keep = new Error(check.status === 'pass' ? '원본과 견주어 빠지거나 바뀐 곳을 찾지 못했어요.' : check.status === 'skipped' ? '원본과 대조하지 못했어요 · 잠시 뒤 다시 눌러 주세요.' : '다시 그려 봤지만 지금 그림이 원본에 더 가까워 그대로 둡니다.');
+          keep.code = 'AI_CONVERT_CHECK_KEEP'; keep.convertCheck = check; throw keep;
+        }
         return picture;
       } }));
 

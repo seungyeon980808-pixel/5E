@@ -309,7 +309,7 @@ export function createEditableImageLabelObjects({ labels, placement, candidateSh
       ...(typography.bounds ? { aiLabelSourceBounds: typography.bounds } : {}),
       strokeLevel: 0,
       strokeWidth: leaderOf(label),
-      ...([0, .34].includes(label.haloRatio) ? { haloRatio: label.haloRatio } : {}),
+      ...([0, .07, .13, .34].includes(label.haloRatio) ? { haloRatio: label.haloRatio } : {}), // 12-07 할로 정도 끔·얇게·보통·굵게(라벨 편집 칸 시안)
       locked: false,
       positionLocked: false,
       groupId: nativeGroups.get(label.id) || null,

@@ -154,6 +154,7 @@ test('the textbook remove path redraws once with the named items and carries the
   };
   const options = runOptions({ readText, generate: async payload => { texts.push(payload.text); return { src: png, imageToolCalls: 1, rendererPrompt: 'r' }; } });
   options.onPhase = (name, info) => phases.push([name, info]);
+  options.convertCheck = true; // 12-07: 대조는 「과학 관계 보강」을 누를 때만
   const result = await run.executeImageLabelRun(options);
   assert.equal(texts.length, 2);
   assert.match(texts[0], /^첨부한 교과서 그림을 편집해서/); assert.doesNotMatch(texts[0], /바로잡고/);
@@ -161,6 +162,38 @@ test('the textbook remove path redraws once with the named items and carries the
   assert.equal(result.accepted, true); assert.equal(result.convertCheck.status, 'fixed');
   assert.equal(result.metrics.convertCheck.redrawn, true);
   assert.ok(phases.some(([n, i]) => n === 'convertFix' && i.count === 1));
+});
+
+test('12-07: the textbook path draws once without the check unless 「과학 관계 보강」 asks for it', async () => {
+  const run = await loadRun();
+  const texts = [], reads = [];
+  const result = await run.executeImageLabelRun(runOptions({ readText: async p => { reads.push(p); return { text: '- a' }; }, generate: async payload => { texts.push(payload.text); return { src: png, imageToolCalls: 1, rendererPrompt: 'r' }; } }));
+  assert.equal(texts.length, 1); assert.equal(reads.filter(p => isList(p) || isCheck(p)).length, 0); assert.equal(result.convertCheck, undefined);
+});
+
+test('12-07: 「과학 관계 보강」 checks the given picture first and keeps it (no new drawing) when nothing is missing', async () => {
+  const run = await loadRun();
+  const texts = [];
+  const readText = async p => isList(p) ? { text: '- 혈류 화살표 2개' } : { text: JSON.stringify({ missing: [], leftover: [] }) };
+  const options = runOptions({ readText, generate: async payload => { texts.push(payload.text); return { src: png, imageToolCalls: 1, rendererPrompt: 'r' }; } });
+  Object.assign(options, { convertCheck: true, checkFirst: png });
+  await assert.rejects(run.executeImageLabelRun(options), error => error.code === 'AI_CONVERT_CHECK_KEEP' && error.convertCheck.status === 'pass');
+  assert.equal(texts.length, 0);
+});
+
+test('12-07: 「과학 관계 보강」 redraws once from the original when the given picture misses something', async () => {
+  const run = await loadRun();
+  const texts = []; let checks = 0;
+  const readText = async p => {
+    if (isList(p)) return { text: '- 혈류 화살표 2개' };
+    checks++; return { text: JSON.stringify(checks === 1 ? { missing: ['혈류 화살표 2개'], leftover: [] } : { missing: [], leftover: [] }) };
+  };
+  const other = png.replace('ggg', 'ggh');
+  const options = runOptions({ readText, generate: async payload => { texts.push(payload.text); return { src: png, imageToolCalls: 1, rendererPrompt: 'r' }; } });
+  Object.assign(options, { convertCheck: true, checkFirst: other });
+  const result = await run.executeImageLabelRun(options);
+  assert.equal(texts.length, 1); assert.match(texts[0], /사용자 요청: 앞서 다시 그린 결과가/);
+  assert.equal(result.convertCheck.status, 'fixed');
 });
 
 test('an exam redraw keeps drawing once (check is textbook-only after the 11-21 measurement)', async () => {

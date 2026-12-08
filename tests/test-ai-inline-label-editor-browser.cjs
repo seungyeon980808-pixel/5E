@@ -604,16 +604,17 @@ test('several labels: box select, mixed size with Enter, W alignment, bracket ke
   assert.match(await field('count').innerText(),/3개/);
   assert.equal(await field('text').isVisible(),false,'the wording field belongs to a single label');
   assert.equal(await field('size').inputValue(),'');assert.equal(await field('size').getAttribute('placeholder'),'혼합');
+  // 12-07 시안(지시선라벨칸): 오른쪽 칸은 「글자」 묶음의 크기 −/＋ 칸 — 섞이면 「혼합」, 머리 줄은 「라벨 3개 · 모두에 적용」.
+  assert.equal(await field('size-value').innerText(),'혼합');assert.match(await field('count').innerText(),/^라벨 3개 · 모두에 적용$/);
   // W·H 단추: 마우스를 올리면 단축키가 보이고 두 개 이상일 때만 쓸 수 있다.
   const horizontal=editor.locator('[data-label-align="y"]');
   assert.equal(await horizontal.getAttribute('aria-keyshortcuts'),'W');assert.match(await horizontal.getAttribute('data-tip'),/\(W\)/);
   assert.equal(await horizontal.getAttribute('aria-disabled'),'false');
   assert.match(await editor.locator('[data-label-step="size"][data-delta="1"]').getAttribute('data-tip'),/\(\]\)/);
   assert.match(await editor.locator('[data-label-step="spacing"][data-delta="-1"]').getAttribute('data-tip'),/Shift\+\[/);
-  // 섞인 크기에 숫자 + Enter면 고른 라벨 모두에 들어간다 — 실행 취소 한 번에 되돌아간다.
-  await field('size').fill('15');await field('size').press('Enter');await value('size','15');await ready();
-  assert.equal(await page.evaluate(()=>document.activeElement.matches('input,textarea,select')),false,'Enter leaves the field');
-  assert.equal(await field('size').inputValue(),'15');assert.equal(await field('size').getAttribute('placeholder'),'');
+  // 섞인 크기에 숫자를 넣으면(숫자 칸은 확대 편집기로 옮겨 갔다) 고른 라벨 모두에 들어간다 — 실행 취소 한 번에 되돌아간다.
+  await field('size').evaluate(input=>{input.value='15';input.dispatchEvent(new Event('change',{bubbles:true}));});await value('size','15');await ready();
+  assert.equal(await field('size').inputValue(),'15');assert.equal(await field('size').getAttribute('placeholder'),'');assert.equal(await field('size-value').innerText(),'15.0 pt');
   await panel.locator('[data-ai-edit-undo]').click();await value('size','');await ready();assert.deepEqual(await chosen(),['a','b','c'],'undo keeps the selection');
   await panel.locator('[data-ai-edit-redo]').click();await value('size','15');await ready();
   // W: 첫 선택 라벨(가)과 같은 높이. 한 단계로 되돌아간다.
@@ -626,6 +627,10 @@ test('several labels: box select, mixed size with Enter, W alignment, bracket ke
   const undone=await centers();for(const id of ['b','c'])assert.ok(Math.abs(undone[id].y-before[id].y)<.5,'one undo restores the alignment');
   // [ ] 크기 ±1pt, Shift+[ ] 자간 ±0.01em — 고른 라벨 모두, 한 번에 한 단계.
   await page.keyboard.press(']');await value('size','16');await ready();
+  // 12-07: ⌘↑ ±0.5pt·⇧⌘↑ ±2pt, 1초 안에 이어 누르면 실행 취소 한 단계.
+  await page.keyboard.press('ControlOrMeta+ArrowUp');await value('size','16.5');await ready();
+  await page.keyboard.press('Shift+ControlOrMeta+ArrowUp');await value('size','18.5');await ready();
+  await page.keyboard.press('ControlOrMeta+z');await value('size','16');await ready();
   await page.keyboard.press('Shift+BracketLeft');await value('spacing','-0.01');await ready();
   await page.keyboard.press('ControlOrMeta+z');await value('spacing','0');await ready();
   assert.equal(await field('spacing').inputValue(),'0');assert.equal(await field('size').inputValue(),'16');
