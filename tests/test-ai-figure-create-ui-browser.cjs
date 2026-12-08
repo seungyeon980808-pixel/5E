@@ -115,7 +115,7 @@ h.withServer(async origin => {
       assert.ok(mini && Math.abs(mini.width - 44) <= 1, `${name}: collapsed list is a 44px rail (${mini?.width})`);
       assert.ok(await page.locator(`${PANEL} [data-ai-task-mini] [data-panel-toggle="left"][aria-expanded="false"]`).isVisible(), `${name}: ▢ on top of the rail`);
       assert.equal(await page.locator(`${PANEL} [data-ai-task-mini] .ai-task-mini-tab`).count(), 1);
-      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('5e.aiWorkbench.panels.v1'))), { left: false, right: true }, `${name}: collapse is remembered`);
+      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('5e.aiWorkbench.panels.v1'))), { left: false, right: true, leftManual: true }, `${name}: collapse is remembered`);
       await page.keyboard.press(isMac ? 'Meta+Shift+Backslash' : 'Control+Shift+Backslash');
       await page.waitForFunction(p => document.querySelector(p).dataset.rightCollapsed === 'true', PANEL);
       await page.keyboard.press(isMac ? 'Meta+Shift+Backslash' : 'Control+Shift+Backslash');

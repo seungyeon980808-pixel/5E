@@ -13,9 +13,11 @@ const IMAGE_PANEL_STORE = '5e.aiWorkbench.panels.v1';
 try {
   const saved = JSON.parse(localStorage.getItem(IMAGE_PANEL_STORE) || 'null');
   if (saved && typeof saved === 'object') for (const side of ['left', 'right']) if (typeof saved[side] === 'boolean') preferences.image[side] = saved[side];
-  if (saved?.leftManual === true) preferences.image.leftManual = true;
+  // 12-08 사용자 「왼쪽 패널은 열려 있는 것을 기본으로」: 자동 접기(작업 하나면 접기)를 뺐다.
+  // 예전 자동 접기가 남긴 접힘(leftManual 없는 left:false)은 기본(펼침)으로 되돌린다. 손으로 접은 것은 그대로.
+  if (saved && saved.left === false && saved.leftManual !== true) preferences.image.left = true;
 } catch { /* 저장소가 막혀 있으면 기본(펼침) */ }
-const saveImagePanels = () => { try { localStorage.setItem(IMAGE_PANEL_STORE, JSON.stringify({ left: preferences.image.left, right: preferences.image.right, ...(preferences.image.leftManual ? { leftManual: true } : {}) })); } catch { /* 기억만 못 함 */ } };
+const saveImagePanels = () => { try { localStorage.setItem(IMAGE_PANEL_STORE, JSON.stringify({ left: preferences.image.left, right: preferences.image.right, ...(preferences.image.left === false ? { leftManual: true } : {}) })); } catch { /* 기억만 못 함 */ } };
 const isMacShortcut = () => /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || '');
 // 1.7.3 시안 28: 두 패널은 ⌘\(피그마 「화면 정리」와 같음). 옛 ⇧⌘\도 1.8까지 받는다.
 const bothPanelsShortcut = () => (isMacShortcut() ? '⌘\\' : 'Ctrl+\\');
@@ -109,29 +111,9 @@ function mountTaskMini(root) {
   const head = document.createElement('div'); head.className = 'ai-task-mini-head'; head.dataset.aiTaskMiniHead = '';
   const list = document.createElement('div'); list.className = 'ai-task-mini-list'; list.setAttribute('role', 'list');
   mini.append(head, list); workspace.append(mini);
-  // 12-05 시안 45: 작업이 하나면 작업 목록을 44px 줄로 접어 가운데 칸을 넓히고, 둘 이상이면 편다.
-  // 사용자가 직접 접거나 편 뒤에는(leftManual) 그 선택을 그대로 둔다.
-  // 12-07: 작업 개수가 바뀔 때만 접고 편다. 매번(탭을 누를 때도) 맞추면 접기·펴기가 관찰자와 서로를 다시 불러
-  // 끝없이 되풀이되며 화면이 멈췄다(라벨 편집 중 다른 작업 탭을 누르면 응답 없음). 원인은 보이지 않는 복제 작업 칸:
-  // 작업 수가 다른 두 칸이 같은 접기 설정을 서로 반대로 맞췄다. 그래서 화면에 보이는 칸만 자동 접기를 한다.
-  let foldedForCount = null;
-  const autoFold = count => {
-    const preference = preferences.image;
-    if (preference.leftManual || fixedLite() || narrow.matches) return;
-    if (!root.isConnected || !(root.checkVisibility ? root.checkVisibility({ visibilityProperty: true }) : root.getClientRects().length)) return;
-    const layout = [...layouts].find(item => item.root === root);
-    if (!layout || count === foldedForCount) return;
-    foldedForCount = count;
-    const want = count >= 2;
-    if (preference.left === want) return;
-    preference.left = want;
-    layout.left.motion.setExpanded(want);
-    saveImagePanels();
-    syncPeerLayouts(layout);
-  };
+  // 12-08: 작업 개수에 따라 작업 목록을 자동으로 접던 것(12-05 시안 45)은 뺐다 — 왼쪽 칸은 늘 펼침이 기본, 접기는 손으로만.
   const render = () => {
     const tabs = [...root.querySelectorAll('[data-ai-tab-list] > .ai-task-tab[data-tab-id]')];
-    queueMicrotask(() => autoFold(tabs.length));
     const add = root.querySelector('[data-ai-task-add]');
     const key = JSON.stringify([tabs.map(tab => [tab.dataset.tabId, tab.classList.contains('is-on'), tab.dataset.workState, tab.title]), !!add]);
     if (list.dataset.renderKey === key) return;
@@ -329,7 +311,6 @@ function setup(root, kind) {
       } else {
         preference[side] = !preference[side];
         layout[side].motion.setExpanded(preference[side]);
-        if (kind === 'image' && side === 'left') preference.leftManual = true;// 12-05: 손으로 접거나 펴면 그 뒤로는 자동 접기를 하지 않는다
         if (kind === 'image') saveImagePanels();
       }
       syncPeerLayouts(layout);
@@ -378,7 +359,6 @@ window.addEventListener('keydown', event => {
     preference[side] = expand;
     layout[side].motion.setExpanded(expand);
   }
-  preference.leftManual = true;
   saveImagePanels();
   syncPeerLayouts(layout);
 }, true);

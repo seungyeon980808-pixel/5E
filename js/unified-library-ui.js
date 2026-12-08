@@ -774,11 +774,9 @@ function loadExpandedSources(storage) {
 }
 
 function loadPaneOpen(storage) {
-  // 시안 29(F181): 768~1099px에서 처음 열면 찾기 칸을 아이콘 줄로 접어 둔다(결과·미리보기를 나란히). 저장된 선택이 있으면 그대로.
+  // 12-08 사용자 「왼쪽 패널은 열려 있는 것을 기본으로」: 처음 열면 늘 펼친다(시안 29의 768~1099px 자동 접기는 뺐다). 손으로 접은 선택은 그대로.
   try {
-    const saved = storage.getItem(PANE_STORAGE_KEY);
-    if (saved === null) return !window.matchMedia("(min-width: 768px) and (max-width: 1099px)").matches;
-    return saved !== "false";
+    return storage.getItem(PANE_STORAGE_KEY) !== "false";
   } catch { return true; }
 }
 
