@@ -6,13 +6,18 @@
  *   · 하나만 골랐을 때: 「종이에 맞춤」 — 가로·세로 가운데로 두 단추(승인 시안 속성칸두모드). 개수 줄·간격 단추는 숨김.
  *   · 묶음(groupId)은 한 덩어리로 움직인다. 잠금·위치 고정된 것은 움직이지 않는다.
  *   · 한 번 누름 = 되돌리기 한 번.
- * 정렬 단축키는 아직 정하지 않았다(사용자 설계 대기) — 여기서 키를 붙이지 않는다. */
+ * 12-08 단축키(시안-선도구.html 정렬 묶음, AI 편집기 W·H와 같게):
+ *   W 좌우 정렬(첫째로 고른 것과 같은 높이) · H 상하 정렬(첫째로 고른 것과 같은 가로 위치)
+ *   ⇧W·⇧H 좌우·상하 등간격(3개 이상, 양 끝 고정)
+ *   ⌃⌥W·⌃⌥H(윈도우 Ctrl+Alt) 좌우·상하 간격 줄이기 — 누를 때마다 1mm, 0에서 멈춤, 첫째로 고른 것은 그대로. */
 
 import { jsonClone } from "../json-clone.js?v=1.7.0-four-session-integration";
 import { getObjectBBox } from "../pick.js?v=1.7.0-four-session-integration";
 import { translateObject } from "../transform.js?v=1.7.0-four-session-integration";
+import { blocksCanvasShortcut } from "../platform.js?v=1.7.0-four-session-integration";
 import { SHAPE_TYPES, LINE_TYPES, makeSection } from "./widgets.js?v=1.7.0-four-session-integration";
 
+let arrangeKeysBound = false;
 const ICON = (body) => `<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
 export const ALIGN_BUTTONS = [
   { key: "left", label: "왼쪽 맞춤", icon: ICON('<line x1="3.5" y1="3" x2="3.5" y2="17"/><rect x="6" y="5" width="10" height="3.5" rx=".6"/><rect x="6" y="11.5" width="6" height="3.5" rx=".6"/>') },
@@ -114,6 +119,50 @@ export function distributeObjects(objs, axis) {
   return moved;
 }
 
+/** 첫째로 고른 덩어리에 맞춰 가운데 줄 맞춤. axis "y" = 같은 높이(좌우 정렬), "x" = 같은 가로 위치(상하 정렬). */
+export function alignToFirst(objs, firstId, axis) {
+  const items = movableItems(objs);
+  if (items.length < 2) return 0;
+  const all = unitsOf(objs).map((members) => ({ members, b: unitBox(members) })).filter((it) => it.b);
+  const base = all.find((it) => it.members.some((o) => o.id === firstId)) || all[0];
+  const c = (b) => (axis === "y" ? b.y + b.h / 2 : b.x + b.w / 2);
+  let moved = 0;
+  for (const { members, b } of items) {
+    if (members === base.members) continue;
+    const d = c(base.b) - c(b);
+    if (moveUnit(members, axis === "x" ? d : 0, axis === "y" ? d : 0)) moved += 1;
+  }
+  return moved;
+}
+
+/** 간격 줄이기. 첫째로 고른 덩어리는 그대로, 이웃끼리 테두리 사이 빈 거리를 step(mm)씩 줄인다(0에서 멈춤, 겹친 것은 그대로).
+ *  axis "h" = 좌우, "v" = 상하. */
+export function tightenObjects(objs, firstId, axis, step = 1) {
+  const all = unitsOf(objs).map((members) => ({ members, b: unitBox(members), fixed: !members.every((o) => !o.locked && !o.positionLocked) })).filter((it) => it.b);
+  if (all.length < 2) return 0;
+  const start = (b) => (axis === "h" ? b.x : b.y);
+  const size = (b) => (axis === "h" ? b.w : b.h);
+  all.sort((p, q) => (start(p.b) + size(p.b) / 2) - (start(q.b) + size(q.b) / 2));
+  let k = all.findIndex((it) => it.members.some((o) => o.id === firstId));
+  if (k < 0) k = 0;
+  const pos = all.map((it) => start(it.b));
+  const shrink = (gap) => (gap > 0 ? Math.max(0, gap - step) : gap);
+  for (let i = k + 1; i < all.length; i++) {
+    const gap = start(all[i].b) - (start(all[i - 1].b) + size(all[i - 1].b));
+    pos[i] = all[i].fixed ? start(all[i].b) : pos[i - 1] + size(all[i - 1].b) + shrink(gap);
+  }
+  for (let i = k - 1; i >= 0; i--) {
+    const gap = start(all[i + 1].b) - (start(all[i].b) + size(all[i].b));
+    pos[i] = all[i].fixed ? start(all[i].b) : pos[i + 1] - shrink(gap) - size(all[i].b);
+  }
+  let moved = 0;
+  all.forEach((it, i) => {
+    const d = pos[i] - start(it.b);
+    if (!it.fixed && moveUnit(it.members, axis === "h" ? d : 0, axis === "h" ? 0 : d)) moved += 1;
+  });
+  return moved;
+}
+
 /* ----- 「5개 고름 · 선 1 · 도형 2 · 글자 2」 ----- */
 const KIND_ORDER = ["선", "도형", "글자", "이미지", "기타"];
 function kindOf(o) {
@@ -207,6 +256,25 @@ export function buildArrangeSection(ctx) {
       if (!fn(objs, s2)) return;
       s2.undoStack.push(snap);
       s2.redoStack = [];
+    });
+  }
+
+  // 캔버스 단축키(한 번만 붙인다). 글 칸·덮는 창·한글 조합 중이면 blocksCanvasShortcut이 막는다.
+  if (!arrangeKeysBound) {
+    arrangeKeysBound = true;
+    window.addEventListener("keydown", (e) => {
+      if (blocksCanvasShortcut(e) || e.metaKey || e.repeat) return;
+      const axisKey = e.code === "KeyW" ? "w" : e.code === "KeyH" ? "h" : "";
+      if (!axisKey) return;
+      const plain = !e.ctrlKey && !e.altKey;
+      const tighten = e.ctrlKey && e.altKey && !e.shiftKey;
+      if (!plain && !tighten) return;
+      if ((state.get().selectedIds || []).length < 2) return;
+      const firstId = (state.get().selectedIds || [])[0];
+      e.preventDefault();
+      if (tighten) run((objs) => tightenObjects(objs, firstId, axisKey === "w" ? "h" : "v"));
+      else if (e.shiftKey) run((objs) => distributeObjects(objs, axisKey === "w" ? "h" : "v"));
+      else run((objs) => alignToFirst(objs, firstId, axisKey === "w" ? "y" : "x"));
     });
   }
 
