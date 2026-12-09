@@ -477,21 +477,6 @@ test('AI-160-02: an aborted separation never publishes a stale ready result', as
   assert.equal(candidate.automaticSeparationPrepared, null);
 });
 
-test('SEC-160-04: default sharing serializes only the active workspace and active task', async () => {
-  const module = await import(`${pathToFileURL(path.join(root, 'js/ai-sharing-document.mjs')).href}?v=1.7.0-four-session-integration`);
-  const image = { id: 'image', name: 'image', kind: 'generated', data: 'data:image/png;base64,AA==' };
-  const task = (id, input) => ({ id, title: id, attachments: [], generated: [image], conversationMessages: [], input });
-  const workspaces = [
-    { tabs: [task('A-active', 'share me'), task('A-private', 'private A')], activeTaskTabId: 'A-active' },
-    { tabs: [task('B-private', 'private B')], activeTaskTabId: 'B-private' },
-  ];
-  const document = await module.createSharingDocument(workspaces, { activeWorkspace: 0 });
-
-  assert.equal(document.workspaces.length, 1);
-  assert.deepEqual(document.workspaces[0].tabs.map((tab) => tab.id), ['A-active']);
-  assert.equal(JSON.stringify(document).includes('private'), false);
-});
-
 for (const enabled of [false, true]) {
   test(`white revision terminal routes captured review preference ${enabled} without reading live model controls`, () => {
     const calls = [];

@@ -149,6 +149,7 @@ export function createPdfRuntime(options = {}) {
   const opened = new Map();
   const generations = new Map();
   const renders = new Map();
+  const inFlightRenders = new Map();
   let renderCacheBytes = 0;
   let pdfjsPromise;
   // 12-07(1.7.3): 설치판은 쪽 그리기를 PDFium 일꾼에 맡긴다(options.pdfiumRender). 글자·그림 상자·쪽 크기는 pdf.js 그대로.
@@ -261,6 +262,9 @@ export function createPdfRuntime(options = {}) {
         const base = { documentId: input.id, pageNumber, widthPoints: viewport.width, heightPoints: viewport.height, rotation: viewport.rotation, text: content.items.map((item) => item.str ?? "").join(" "), words };
         pages.push(createPageRecord({ ...base, items: detectPageItems(base) }));
         page.cleanup();
+        if (pageNumber % 4 === 0 && pageNumber < pdf.numPages) {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
       }
       const record = createDocumentRecord({
         id: input.id, title: input.title, source: input.source, pageCount: pdf.numPages,
@@ -344,6 +348,28 @@ export function createPdfRuntime(options = {}) {
     const cached = renders.get(key);
     if (cached) { renders.delete(key); renders.set(key, cached); return copyRenderResult(cached); }
     if (signal?.aborted) throw signal.reason ?? new DOMException("Aborted", "AbortError");
+    const existing = inFlightRenders.get(key);
+    if (existing) {
+      const result = await new Promise((resolve, reject) => {
+        const onAbort = () => reject(signal?.reason ?? new DOMException("Aborted", "AbortError"));
+        signal?.addEventListener("abort", onAbort, { once: true });
+        existing.then(
+          (val) => { signal?.removeEventListener("abort", onAbort); resolve(val); },
+          (err) => { signal?.removeEventListener("abort", onAbort); reject(err); },
+        );
+      });
+      return copyRenderResult(result);
+    }
+    const work = renderUncached(parsedSource, key, dpi, signal, targetPixelWidth);
+    inFlightRenders.set(key, work);
+    try {
+      return await work;
+    } finally {
+      if (inFlightRenders.get(key) === work) inFlightRenders.delete(key);
+    }
+  }
+
+  async function renderUncached(parsedSource, key, dpi, signal, targetPixelWidth) {
     const { pdf, pdfiumReady } = getOpened(parsedSource.documentId);
     const page = await pdf.getPage(parsedSource.pageNumber);
     // 12-01: 쪽을 받아 오는 사이에 취소됐으면 그리지 않는다 — 전에는 취소된 렌더도 캔버스를 만들고 그리기를 시작했다.

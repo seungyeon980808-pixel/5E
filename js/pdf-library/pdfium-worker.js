@@ -7,6 +7,8 @@
 
 const FPDF_ANNOT = 0x01, FPDF_REVERSE_BYTE_ORDER = 0x10; // 주석도 그리고, 바이트 순서를 RGBA로(캔버스 ImageData와 같게)
 let enginePromise = null;
+let sharedCanvas = null;
+let sharedCtx = null;
 const docs = new Map(); // doc → { handle, ptr }
 
 function engine() {
@@ -56,9 +58,15 @@ async function render(message) {
     const heap = P.pdfium.HEAPU8;
     if (stride === width * 4) pixels.set(heap.subarray(buffer, buffer + pixels.length));
     else for (let row = 0; row < height; row += 1) pixels.set(heap.subarray(buffer + row * stride, buffer + row * stride + width * 4), row * width * 4);
-    const canvas = new OffscreenCanvas(width, height);
-    canvas.getContext('2d').putImageData(new ImageData(pixels, width, height), 0, 0);
-    const blob = await canvas.convertToBlob({ type: 'image/png' });
+    if (!sharedCanvas) {
+      sharedCanvas = new OffscreenCanvas(width, height);
+      sharedCtx = sharedCanvas.getContext('2d');
+    } else if (sharedCanvas.width !== width || sharedCanvas.height !== height) {
+      sharedCanvas.width = width;
+      sharedCanvas.height = height;
+    }
+    sharedCtx.putImageData(new ImageData(pixels, width, height), 0, 0);
+    const blob = await sharedCanvas.convertToBlob({ type: 'image/png' });
     return await blob.arrayBuffer();
   } finally {
     P.FPDFBitmap_Destroy(bitmap);

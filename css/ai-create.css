@@ -49,7 +49,7 @@
 }
 
 /* ---------- 생성 탭(data-ai-create-ui) 전용 ---------- */
-#ai-image-panel .ai-composer-frame, #ai-image-panel .ai-create-clip, #ai-image-panel .ai-create-hint, #ai-image-panel .ai-create-more,
+#ai-image-panel .ai-composer-frame, #ai-image-panel .ai-create-clip, #ai-image-panel .ai-create-footer-left, #ai-image-panel .ai-create-hint, #ai-image-panel .ai-create-more,
 #ai-image-panel .ai-create-add-ref { display: none; }
 #ai-image-panel .ai-create-menu[hidden] { display: none !important; }
 
@@ -158,7 +158,15 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 #ai-image-panel[data-ai-create-ui="true"] .ai-dock [data-ai-chat-send]:hover:not(:disabled) { color: var(--text-primary); background: var(--bg-panel-hover) !important; }
 #ai-image-panel[data-ai-create-ui="true"] .ai-dock [data-ai-chat-send]:disabled { opacity: .4; cursor: default; }
 #ai-image-panel[data-ai-create-ui="true"] .ai-dock [data-ai-chat-send]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-#ai-image-panel[data-ai-create-ui="true"] .ai-create-hint { display: block; grid-area: 4 / 2 / 5 / 3; z-index: 1; align-self: center; margin: 0 0 10px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; letter-spacing: -.1px; color: var(--text-secondary); }
+#ai-image-panel[data-ai-create-ui="true"] .ai-create-footer-left { display: flex; align-items: center; gap: 8px; grid-area: 4 / 2 / 5 / 3; z-index: 1; align-self: center; min-width: 0; margin: 0 0 10px 4px; }
+#ai-image-panel[data-ai-create-ui="true"] .ai-create-model-btn { display: inline-flex; align-items: center; gap: 6px; height: 26px; min-height: 0; padding: 0 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-panel); color: var(--text-primary); font: inherit; font-size: 11.5px; font-weight: 500; white-space: nowrap; flex-shrink: 0; cursor: pointer; }
+#ai-image-panel[data-ai-create-ui="true"] .ai-create-model-btn:hover { background: var(--bg-panel-hover); }
+#ai-image-panel[data-ai-create-ui="true"] .ai-model-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+#ai-image-panel[data-ai-create-ui="true"] .ai-model-dot.is-gemini { background: #22c55e; }
+#ai-image-panel[data-ai-create-ui="true"] .ai-model-dot.is-codex { background: #3b82f6; }
+#ai-image-panel[data-ai-create-ui="true"] .ai-model-caret { color: var(--text-secondary); font-size: 10px; }
+#ai-image-panel .ai-create-model-menu { left: 42px; bottom: 52px; min-width: 240px; }
+#ai-image-panel[data-ai-create-ui="true"] .ai-create-hint { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; letter-spacing: -.1px; color: var(--text-secondary); }
 #ai-image-panel[data-ai-create-ui="true"] .ai-dock [data-ai-send] {
   grid-area: 4 / 3 / 5 / 4; z-index: 1; align-self: center; display: inline-flex; align-items: center; gap: 8px; width: auto; height: 30px; min-height: 0;
   margin: 0 0 10px 6px; padding: 0 14px; border: 1px solid var(--accent); border-radius: 7px; background: var(--control-selected-bg); color: var(--text-primary); font-size: 13px; font-weight: 600; white-space: nowrap;
@@ -412,7 +420,7 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 /* 11-27 사용자: 라벨 방식은 입력칸 아래 줄(클립 옆)로 — 보이는 동안은 단축키 안내 글 자리를 쓴다(안내는 그리기 단추 설명에 있음). */
 #ai-image-panel[data-ai-create-ui="true"] .ai-chat-composer > .ai-create-label-options { grid-area: 4 / 2 / 5 / 3; z-index: 1; align-self: center; margin: 0 0 10px 4px; flex-wrap: nowrap; gap: 6px; }
 #ai-image-panel[data-ai-create-ui="true"] .ai-chat-composer > .ai-create-label-options .ai-create-label-choice { flex-wrap: nowrap; }
-#ai-image-panel[data-ai-create-ui="true"] .ai-chat-composer:has(> .ai-create-label-options:not([hidden])) > .ai-create-hint { display: none; }
+#ai-image-panel[data-ai-create-ui="true"] .ai-chat-composer:has(> .ai-create-label-options:not([hidden])) > .ai-create-footer-left .ai-create-hint { display: none; }
 #ai-image-panel[data-ai-create-ui="true"].ai-panel-heads .ai-conversation-caption > .panel-visibility-toggle { margin-left: 4px; }
 /* 11-26 시안 S2(승인): 결과가 있을 때 「AI와 대화 / 직접 편집」을 오른쪽 끝(접기 단추 옆)에 붙여, 모드를 바꿔도 단추가 제자리 */
 #ai-image-panel .ai-conversation-caption:has(> .ai-result-modes:not([hidden])) > .ai-create-newchat { order: 1; margin-left: 0; }

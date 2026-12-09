@@ -53,7 +53,17 @@ import { createWorkbenchRequestState, isTerminalRequestPhase, requestPhaseLabel,
 import { GENERATION_STOPPED, generationFailedText, failureReason } from './ai-generation-copy.js?v=1.7.0-four-session-integration';
 import { aiErrorText, aiErrorCode, codexMissing, reportAiError } from './ai-error-copy.js?v=1.7.0-four-session-integration';
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
-import { wrapDesktopWithGemini } from './gemini-provider.js?v=1.7.0-four-session-integration';
+import {
+  wrapDesktopWithGemini,
+  useGeminiEngine,
+  hasGeminiKey,
+  getAiProvider,
+  setAiProvider,
+  getGeminiImageModel,
+  setGeminiImageModel,
+  getGeminiTextModel,
+  GEMINI_IMAGE_MODEL_CHOICES,
+} from './gemini-provider.js?v=1.7.0-four-session-integration';
 import { AI_ENGINE_FLAG_KEYS, figureLocalReplaceFlag, figureBlankSceneOnlyFlag, convertExamSolCircledFlag, convertTextbookEdgeGuideFlag, convertPhotoNoteFlag, convertStyleMode, convertAutoCheckFlag } from './ai-engine-flags.js?v=1.7.0-four-session-integration';
 import { clearTaskWorkspaces, taskHasReviewNotice, createTaskPersistence, createTaskWorkspaces, recoverTaskWorkspaceSnapshot } from './ai-task-workspaces.js?v=1.7.0-four-session-integration';
 import {
@@ -6050,6 +6060,75 @@ ${chatText}` : ''}`;
     clip.title = `레퍼런스 추가 (라이브러리 ${keyLabel('Ctrl+Shift+L').replace('Ctrl+Shift+', '⇧⌘').replace(/^⇧⌘/, isMacKeys() ? '⇧⌘' : 'Ctrl+Shift+')} · 파일 ${keyLabel('Ctrl+O')})`;
     clip.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20.5 11.5-8.2 8.2a5.2 5.2 0 0 1-7.4-7.4l8.6-8.6a3.5 3.5 0 0 1 5 5l-8.6 8.5a1.8 1.8 0 0 1-2.5-2.5l7.9-7.9"/></svg>';
     const hint = document.createElement('span'); hint.className = 'ai-create-hint'; hint.dataset.aiCreateHint = '';
+    const footerLeft = document.createElement('div'); footerLeft.className = 'ai-create-footer-left';
+    const modelBtn = document.createElement('button'); modelBtn.type = 'button'; modelBtn.className = 'ai-create-model-btn'; modelBtn.dataset.aiCreateModelBtn = '';
+    modelBtn.setAttribute('aria-haspopup', 'menu'); modelBtn.setAttribute('aria-expanded', 'false');
+    const modelMenu = document.createElement('div'); modelMenu.className = 'ai-create-menu ai-create-model-menu'; modelMenu.setAttribute('role', 'menu'); modelMenu.hidden = true;
+    const shortGeminiName = (m) => ({
+      'gemini-nano-banana-3': '나노바나나 3',
+      'gemini-3.1-flash-image': '3.1 Flash',
+      'gemini-3-pro-image': '3 Pro',
+      'gemini-2.5-flash-image': '2.5 Flash',
+    }[m] || m);
+    const refreshModelBtn = () => {
+      const geminiOn = useGeminiEngine();
+      const imgModel = getGeminiImageModel();
+      const txtModel = getGeminiTextModel();
+      modelBtn.dataset.provider = geminiOn ? 'gemini' : 'codex';
+      modelBtn.innerHTML = geminiOn
+        ? `<span class="ai-model-dot is-gemini" aria-hidden="true"></span><span>Gemini · ${shortGeminiName(imgModel)}</span><span class="ai-model-caret" aria-hidden="true">▾</span>`
+        : `<span class="ai-model-dot is-codex" aria-hidden="true"></span><span>Codex (ChatGPT)</span><span class="ai-model-caret" aria-hidden="true">▾</span>`;
+      modelBtn.title = geminiOn
+        ? `현재 AI: Gemini (대화 ${txtModel} · 그림 ${imgModel}) — 눌러서 모델 변경`
+        : '현재 AI: Codex (ChatGPT 로그인) — 눌러서 모델 변경';
+    };
+    const buildModelMenu = () => {
+      const geminiOn = useGeminiEngine();
+      const hasKey = hasGeminiKey();
+      const curImg = getGeminiImageModel();
+      modelMenu.innerHTML = '';
+      for (const id of GEMINI_IMAGE_MODEL_CHOICES) {
+        const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem');
+        const active = geminiOn && curImg === id;
+        b.innerHTML = `<span>${active ? '✓ ' : ''}Gemini · ${shortGeminiName(id)}</span><small>${id === 'gemini-nano-banana-3' ? '추천' : (hasKey ? '' : '키 필요')}</small>`;
+        b.addEventListener('click', () => {
+          modelMenu.hidden = true; modelBtn.setAttribute('aria-expanded', 'false');
+          if (!hasGeminiKey()) { document.getElementById('open-screen')?.click(); return; }
+          setGeminiImageModel(id); setAiProvider('gemini');
+        });
+        modelMenu.append(b);
+      }
+      const hr = document.createElement('hr'); hr.setAttribute('aria-hidden', 'true');
+      const codexBtn = document.createElement('button'); codexBtn.type = 'button'; codexBtn.setAttribute('role', 'menuitem');
+      codexBtn.innerHTML = `<span>${!geminiOn ? '✓ ' : ''}Codex (ChatGPT 로그인)</span><small>기본</small>`;
+      codexBtn.addEventListener('click', () => {
+        modelMenu.hidden = true; modelBtn.setAttribute('aria-expanded', 'false');
+        setAiProvider('codex');
+      });
+      const cfgBtn = document.createElement('button'); cfgBtn.type = 'button'; cfgBtn.setAttribute('role', 'menuitem');
+      cfgBtn.innerHTML = '<span>AI 모델 · API 키 설정…</span><small>⌘,</small>';
+      cfgBtn.addEventListener('click', () => {
+        modelMenu.hidden = true; modelBtn.setAttribute('aria-expanded', 'false');
+        document.getElementById('open-screen')?.click();
+      });
+      modelMenu.append(hr, codexBtn, cfgBtn);
+    };
+    modelBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const open = modelMenu.hidden;
+      moreMenu.hidden = true; more.setAttribute('aria-expanded', 'false');
+      if (open) buildModelMenu();
+      modelMenu.hidden = !open;
+      modelBtn.setAttribute('aria-expanded', String(open));
+    });
+    document.addEventListener('click', (event) => {
+      if (!modelMenu.hidden && !modelMenu.contains(event.target) && event.target !== modelBtn && !modelBtn.contains(event.target)) {
+        modelMenu.hidden = true; modelBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+    window.addEventListener('5e:ai-provider-changed', refreshModelBtn);
+    refreshModelBtn();
+    footerLeft.append(modelBtn, hint);
     const more = document.createElement('button'); more.type = 'button'; more.className = 'ai-create-more'; more.dataset.aiCreateMore = '';
     more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', 'false'); more.setAttribute('aria-label', '다른 그리기'); more.title = '다른 그리기 · 이 그림 고치기 / 새로 그리기 / 처음부터 다시 그리기 / 새 대화';
     more.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -6078,7 +6157,7 @@ ${chatText}` : ''}`;
       // 11-25 밤샘 검수: 단추 이름이 모든 작업 공간에서 같아 새 작업 공간이 생기면 다른 공간의 선택 표시가 풀렸다 — 공간마다 이름을 나눈다.
       if (event.target.matches('[data-ai-figure-label-mode]')) createLabelMode = event.target.value;
     });
-    composer?.append(clip, hint, moreMenu);
+    composer?.append(clip, footerLeft, moreMenu, modelMenu);
     (panel.querySelector('[data-ai-run-row]') || composer)?.append(more);
     // 「＋ 레퍼런스」(결과 칸 머리줄) — 레퍼런스 0개인 생성 작업에서만(태그 2).
     const addRef = document.createElement('button'); addRef.type = 'button'; addRef.className = 'ai-create-add-ref'; addRef.dataset.aiCreateAddRef = '';

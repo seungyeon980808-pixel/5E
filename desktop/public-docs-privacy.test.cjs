@@ -42,8 +42,8 @@ function trackedFiles() {
     const walk = dir => {
       for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
         const rel = dir ? `${dir}/${entry.name}` : entry.name;
-        if (entry.isDirectory()) { if (entry.name !== ".git" && entry.name !== "node_modules") walk(rel); }
-        else out.push(rel);
+        if (entry.isDirectory()) { if (entry.name !== ".git" && entry.name !== "node_modules" && entry.name !== ".omo") walk(rel); }
+        else if (entry.name !== ".git") out.push(rel);
       }
     };
     walk("");

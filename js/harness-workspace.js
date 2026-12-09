@@ -8,6 +8,7 @@ import {defaultAIModelSelection} from './ai-model-capabilities.js?v=1.7.0-four-s
 import {runTurn,authoringError,fetchEvidence} from './exampool-authoring-harness.js?v=1.7.0-four-session-integration';
 import {aiErrorText,aiErrorCode} from './ai-error-copy.js?v=1.7.0-four-session-integration';
 import {getColorMode,setColorMode,nextColorMode} from './color-mode.js?v=1.7.0-four-session-integration';
+import {wrapDesktopWithGemini,useGeminiEngine,getGeminiImageModel,getGeminiTextModel} from './gemini-provider.js?v=1.7.0-four-session-integration';
 
 const FLAG='5e.harness';
 export function harnessEnabled(){try{if(new URLSearchParams(location.search).get('harness')==='1')return true;return localStorage.getItem(FLAG)==='1';}catch{return false;}}
@@ -67,13 +68,13 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     const fs=Math.max(26,Math.round(h/11)),pad=Math.round(fs*2),c=document.createElement('canvas');c.width=W;c.height=h+pad;const x=c.getContext('2d');
     x.fillStyle='#fff';x.fillRect(0,0,W,h+pad);x.fillStyle='#111';x.textAlign='center';x.textBaseline='middle';x.font=`${fs}px "함초롬바탕","HCR Batang","AppleMyungjo","Batang",serif`;
     let left=0;ims.forEach((im,k)=>{x.drawImage(im,left,(h-im.naturalHeight)/2);x.fillText(names[k],left+im.naturalWidth/2,h+pad*0.5);left+=im.naturalWidth+gap;});return c.toDataURL('image/png');}
-  async function figure172(m){const base=window.fiveEDesktop;if(!base)return null;
+  async function figure172(m){const b=base();if(!b)return null;
     try{const E=await import('./ai-engines.js?v=1.7.0-four-session-integration');const graph=m.kind==='graph';
       // 11-28 그래프 두 경로: graphMode 'object'(고칠 수 있는 그래프)는 옛 객체 그래프로, 그 밖('picture')은 새 그림 그래프 엔진으로(1.7.2 깃발과 무관, 하네스 안에서만).
       if(graph&&m.graphMode==='object')return null;
-      const avail=E.engineAvailability(base),route=graph?(avail.available?{use:true}:{use:false,reason:avail.web?'web':'unavailable'}):E.figureRoute({desktop:base});if(!route.use){console.info('[harness] 새 그림 엔진 안 씀',m.kind,route.reason);return null;}
+      const avail=E.engineAvailability(b),route=graph?(avail.available?{use:true}:{use:false,reason:avail.web?'web':'unavailable'}):E.figureRoute({desktop:b});if(!route.use){console.info('[harness] 새 그림 엔진 안 씀',m.kind,route.reason);return null;}
       const [{createTaskBridge},{createImageLabelRasterController},{parseAiEvent}]=await Promise.all([import('./ai-task-workspaces.js?v=1.7.0-four-session-integration'),import('./ai-image-label-run.js?v=1.7.0-four-session-integration'),import('./ai-events.js?v=1.7.0-four-session-integration')]);
-      const desk=createTaskBridge(base,`harness-${graph?'graph':'figure'}:${String(m.qid||'').slice(0,80)}`),t0=Date.now();
+      const desk=createTaskBridge(b,`harness-${graph?'graph':'figure'}:${String(m.qid||'').slice(0,80)}`),t0=Date.now();
       const raster=createImageLabelRasterController({transport:{send:p=>desk.send(p),interrupt:b=>desk.interrupt(b)}});
       const off=desk.onEvent?.(x=>{const ev=parseAiEvent(x);if(ev.kind!=='ignore')raster.handleEvent(ev);});
       const request=[m.description,(m.mustNot||[]).length?`그리지 말 것: ${m.mustNot.join(', ')}`:''].filter(Boolean).join('\n');
@@ -96,7 +97,9 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
       }finally{off?.();}
     }catch(error){console.warn('[harness] 새 그림 엔진 실패 — 옛 길로 그립니다',error);return null;}}
   const engines=()=>enginesPromise||=(window.fiveEFigureEngines?Promise.resolve(window.fiveEFigureEngines):import('./exampool-figure-engines.js?v=1.7.0-four-session-integration').then(x=>x.createFigureEngines()));
-  const base=()=>window.fiveEDesktop||window.fiveEWebAI;
+  let wrappedBase=null,wrappedOrigin=null;
+  const base=()=>{const raw=window.fiveEDesktop||window.fiveEWebAI;if(!raw)return null;if(wrappedOrigin!==raw){wrappedOrigin=raw;wrappedBase=wrapDesktopWithGemini(raw);}return wrappedBase;};
+  const providerSummary=()=>useGeminiEngine()?`Gemini · ${getGeminiTextModel()} / ${getGeminiImageModel()}`:'Codex';
   const bridges=new Map(),controllers=new Map();
   const bridgeFor=scope=>{const b=base();if(!b?.send)throw Object.assign(Error('AI 연결을 확인해 주세요. 상단 AI 연결에서 로그인한 뒤 다시 요청하세요.'),{code:'CODEX_NOT_LOGGED_IN'});
     const key='harness:'+String(scope).slice(0,80);if(!bridges.has(key)||bridges.get(key).base!==b)bridges.set(key,{base:b,bridge:createTaskBridge(b,key)});return bridges.get(key).bridge;};
@@ -161,7 +164,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   const agentSubscribe=()=>{if(agentUnsub)return;try{agentUnsub=agentBase().onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{agentUnsub=null;}};
   win.addEventListener('message',async e=>{
     if(!fromFrame(e))return;const m=e.data;
-    if(m.action==='ready'){send({action:'theme',...theme(),desktop:!!window.fiveEDesktop});return;}
+    if(m.action==='ready'){send({action:'theme',...theme(),desktop:!!window.fiveEDesktop,providerLabel:providerSummary()});return;}
     if(m.action==='turn'){try{send({action:'turn-ready',requestId:m.requestId,result:await turn(m)});}catch(error){const n=need(error);send({action:'turn-ready',requestId:m.requestId,error:error.message,cancelled:!!error.cancelled,need:n,opened:n?openConnection():false});}return;}
     if(m.action==='agent'){agentSubscribe();try{send({action:'agent-ready',requestId:m.requestId,result:await agentBase().call(m.payload)});}
       catch(error){send({action:'agent-ready',requestId:m.requestId,error:{message:String(error?.message||error),code:error?.code||null}});}return;}

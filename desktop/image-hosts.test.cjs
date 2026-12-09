@@ -23,10 +23,10 @@ test("쪽 미리보기: 웹·설치판 두 창 모두 Worker", async () => {
   for (const scope of [web, installed, examWindow]) assert.equal(pagePreviewUrl(SHA, "3.webp", scope), `https://5e-images.5e-desktop.workers.dev/previews/${SHA}/3.webp`);
 });
 
-test("부품 SVG: 웹은 Worker, 설치판은 실린 파일(상대 경로)", async () => {
+test("부품 SVG: 웹·설치판 모두 Worker", async () => {
   const { partsSvgUrl } = await load();
   assert.equal(partsSvgUrl("a b.svg", web), "https://5e-images.5e-desktop.workers.dev/parts/a%20b.svg");
-  assert.equal(partsSvgUrl("a b.svg", installed), "assets/parts-library/svg/a%20b.svg");
+  assert.equal(partsSvgUrl("a b.svg", installed), "https://5e-images.5e-desktop.workers.dev/parts/a%20b.svg");
 });
 
 test("기출 문항 그림: 웹·설치판 모두 Worker", async () => {

@@ -2,6 +2,24 @@
   "schemaVersion": 1,
   "unit": [
     {
+      "path": "tests/test-gemini-provider.mjs",
+      "findingIds": [
+        "GEMINI-PROVIDER-ADAPTER"
+      ]
+    },
+    {
+      "path": "tests/test-harness-evidence.mjs",
+      "findingIds": [
+        "HARNESS-EVIDENCE-CORE"
+      ]
+    },
+    {
+      "path": "tests/test-harness-evidence-1130.mjs",
+      "findingIds": [
+        "HARNESS-EVIDENCE-1130"
+      ]
+    },
+    {
       "path": "tests/test-axis-title-orientation.mjs",
       "findingIds": [
         "GRAPH-AXIS-TITLE-ORIENTATION"
