@@ -401,6 +401,14 @@ function openPreferencesDialog({ focusShortcut = false } = {}) {
           </select>
         </div>
         <p class="pref-note" style="margin-bottom:14px;">API 키는 이 브라우저에만 저장되며 Google 공식 API 외의 서버로 나가지 않습니다. 한도 초과(429) 시 자동으로 재시도합니다.</p>
+        <div class="pref-row" style="justify-content:space-between;margin-bottom:6px;">
+          <span class="modal-label"><b>1.8.0 출제 하네스 (실험)</b></span>
+          <button type="button" class="modal-btn" id="pref-harness-open">지금 열기</button>
+        </div>
+        <div class="pref-scale-group" role="group" aria-label="1.8.0 출제 하네스" style="grid-template-columns:repeat(2, minmax(0, 1fr));margin-bottom:14px;">
+          <button type="button" class="pref-scale-btn" data-harness-toggle="1" aria-pressed="false">켜기 (첫 화면에 표시)</button>
+          <button type="button" class="pref-scale-btn" data-harness-toggle="0" aria-pressed="false">끄기 (숨김)</button>
+        </div>
         <p class="pref-note"><b>여러 장 넣을 때 배치</b> — 원본 칸 한 곳에 그림을 여러 장 넣을 때 한 줄에 몇 장씩 놓을지 정합니다.</p>
         <div class="pref-scale-group" role="group" aria-label="여러 장 넣을 때 배치" style="grid-template-columns:repeat(5, minmax(0, 1fr))">
           ${MULTI_PLACE_CHOICES.map((v) => `<button type="button" class="pref-scale-btn" data-multi-place="${v}" aria-pressed="false">${v === "ask" ? "매번 묻기" : `${v}장`}</button>`).join("")}
@@ -459,6 +467,30 @@ function openPreferencesDialog({ focusShortcut = false } = {}) {
     }
   });
   syncGeminiUi();
+
+  // 12-09: 설정 › AI 이미지 — 1.8.0 출제 하네스 켜기/끄기 및 바로 열기(설치판에서 콘솔 없이 바로 사용).
+  const harnessBtns = [...overlay.querySelectorAll("[data-harness-toggle]")];
+  const getHarnessOn = () => { try { return globalThis.localStorage.getItem("5e.harness") === "1"; } catch { return false; } };
+  const syncHarnessUi = () => {
+    const on = getHarnessOn();
+    harnessBtns.forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.harnessToggle === "1") === on)));
+  };
+  harnessBtns.forEach((b) => b.addEventListener("click", () => {
+    try { globalThis.localStorage.setItem("5e.harness", b.dataset.harnessToggle); } catch {}
+    syncHarnessUi();
+  }));
+  overlay.querySelector("#pref-harness-open")?.addEventListener("click", async () => {
+    try { globalThis.localStorage.setItem("5e.harness", "1"); } catch {}
+    syncHarnessUi();
+    overlay.remove();
+    try {
+      const m = await import("./harness-workspace.js?v=1.8.0-harness");
+      m.initHarness?.();
+    } catch (err) {
+      showAlert(`출제 하네스를 열지 못했습니다: ${err?.message || err}`, { title: "1.8.0 출제 하네스" });
+    }
+  });
+  syncHarnessUi();
 
   const colorButtons = [...overlay.querySelectorAll("[data-color-mode-choice]")];
   const syncColorButtons = () => {

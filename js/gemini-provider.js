@@ -35,24 +35,31 @@ function writeStore(key, value, storage) {
   } catch { /* 저장소 접근 불가 환경 무시 */ }
 }
 
+function notifyProviderChanged() {
+  try { globalThis.window?.dispatchEvent?.(new CustomEvent('5e:ai-provider-changed')); } catch {}
+}
+
 export function getAiProvider(storage) {
   const v = readStore(AI_PROVIDER_STORAGE, storage);
   return v === 'gemini' || v === 'codex' ? v : 'auto';
 }
 export function setAiProvider(provider, storage) {
   writeStore(AI_PROVIDER_STORAGE, provider === 'gemini' || provider === 'codex' ? provider : '', storage);
+  notifyProviderChanged();
 }
 export function getGeminiApiKey(storage) {
   return readStore(GEMINI_API_KEY_STORAGE, storage);
 }
 export function setGeminiApiKey(apiKey, storage) {
   writeStore(GEMINI_API_KEY_STORAGE, apiKey, storage);
+  notifyProviderChanged();
 }
 export function getGeminiImageModel(storage) {
   return readStore(GEMINI_IMAGE_MODEL_STORAGE, storage) || DEFAULT_GEMINI_IMAGE_MODEL;
 }
 export function setGeminiImageModel(model, storage) {
   writeStore(GEMINI_IMAGE_MODEL_STORAGE, model, storage);
+  notifyProviderChanged();
 }
 export function getGeminiTextModel(storage) {
   return readStore(GEMINI_TEXT_MODEL_STORAGE, storage) || DEFAULT_GEMINI_TEXT_MODEL;

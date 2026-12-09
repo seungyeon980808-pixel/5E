@@ -1,3 +1,4 @@
+import { useGeminiEngine, getGeminiImageModel } from './gemini-provider.js?v=1.7.0-four-session-integration';
 import { createDesktopAccountCard } from './desktop-account-card.js?v=1.7.0-four-session-integration';
 import { DESKTOP_RELEASE_URL } from './ai-install-guide.js?v=1.7.0-four-session-integration';
 import { createModalSurfaceMotion } from './modal-surface-motion.js?v=1.7.0-four-session-integration';
@@ -303,9 +304,15 @@ export function initDesktopAccountBadge({ openAi }) {
   host.prepend(badge);
   // 11-21 시안: 「AI」를 누르면 작업대 대신 그 아래에 연결 관리 카드(계정·한도·로그인·로그아웃·Codex 설치)를 띄운다.
   badge.setAttribute('aria-haspopup', 'dialog'); badge.setAttribute('aria-expanded', 'false');
+  const labelEl = badge.querySelector('[data-account-label]');
   const render = state => {
-    badge.dataset.state = state;
-    const title = state === 'connected' ? 'AI 연결됨 · 눌러서 연결 관리' : state === 'offline' ? '인터넷 연결 없음 · AI를 쓸 수 없어요' : state === 'missing' ? 'AI 연결 안 됨 · 눌러서 GPT 로그인(처음 한 번 Codex 설치)' : 'AI 연결 안 됨 · 눌러서 GPT 로그인';
+    const geminiOn = useGeminiEngine();
+    const effState = geminiOn ? (navigator.onLine === false ? 'offline' : 'connected') : state;
+    badge.dataset.state = effState;
+    if (labelEl) labelEl.textContent = geminiOn ? 'Gemini' : 'AI (Codex)';
+    const title = geminiOn
+      ? `Gemini 연결됨 (${getGeminiImageModel()}) · 환경 설정 › AI 이미지에서 변경`
+      : state === 'connected' ? 'Codex 연결됨 · 눌러서 연결 관리' : state === 'offline' ? '인터넷 연결 없음 · AI를 쓸 수 없어요' : state === 'missing' ? 'AI 연결 안 됨 · 눌러서 GPT 로그인(처음 한 번 Codex 설치)' : 'AI 연결 안 됨 · 눌러서 GPT 로그인';
     if (badge.getAttribute('aria-expanded') !== 'true') badge.title = title; // 카드가 열려 있으면 말풍선은 닫힐 때 되살린다
     badge.setAttribute('aria-label', title);
   };
@@ -328,6 +335,7 @@ export function initDesktopAccountBadge({ openAi }) {
   window.addEventListener('focus', () => void refresh());
   window.addEventListener('online', () => void refresh());
   window.addEventListener('offline', () => void refresh());
+  window.addEventListener('5e:ai-provider-changed', () => void refresh());
   void refresh();
   return { refresh };
 }
