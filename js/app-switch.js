@@ -19,8 +19,10 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function currentApp(doc = document) {
   // 둘이 잠깐 함께 열려 있으면(전환 중) 위에 있는 출제 칸이 지금 프로그램이다.
-  if (doc.getElementById(SURFACE.exam)?.hidden === false) return 'exam';
-  if (doc.getElementById(SURFACE.hwp)?.hidden === false) return 'hwp';
+  // 12-09: 닫히며 흐려지는 중(.app-leaving)인 칸은 지금 프로그램이 아니다 — 그 사이 다시 열기를 「이미 열림」으로 버리지 않게.
+  const live = el => el?.hidden === false && !el.classList.contains('app-leaving');
+  if (live(doc.getElementById(SURFACE.exam))) return 'exam';
+  if (live(doc.getElementById(SURFACE.hwp))) return 'hwp';
   return 'image';
 }
 

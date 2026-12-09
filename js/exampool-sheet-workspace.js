@@ -25,14 +25,16 @@ export function initQuestionSheet(state,services,examWorkspace){
   // 그림 고르기 중(「5E에서 잘라 넣기」)에 출제 칸을 다시 열면 고르기를 취소하고 연다 — 예전엔 고르기 상자가 가려지고 전송 잠금이 안 풀려
   // 「한글로 보내기」·그림 가져오기가 모두 막혔다(M6).
   // 11-04: 시작 창이 떠 있는 동안 출제 칸을 숨긴 채 미리 불러 둔다 — 처음 exam으로 넘어갈 때 기다림·버벅임 줄이기.
+  let fadeTimer=0;
   function prewarm(){if(host)return;open({silent:true});}
   // Lite는 출제 칸을 열지 않는다(11-14). 1.7.1 B1: 말없이 끝내지 않고 「정식판에서 됩니다」 안내 → Pro로 바꾸면 이어서 연다(view-mode.js requirePro).
   const liteBlocked=(what,resume)=>{if(document.documentElement.dataset.mode!=='lite')return false;void Promise.resolve(window.fiveERequirePro?.(what)??false).then(ok=>{if(ok&&document.documentElement.dataset.mode!=='lite')resume();});return true;};
-  function open(opts={}){if(!opts.silent&&liteBlocked('5E_exam 문항 만들기',()=>open(opts)))return;if(picking){picking.cancel();return;}if(!host){host=document.createElement('section');host.id='exampool-sheet-workspace';host.setAttribute('aria-label','문항 시트');host.setAttribute('role','dialog');host.setAttribute('aria-modal','true');host.style.cssText='position:fixed;inset:0;z-index:1250;background:var(--ds-app);';frame=document.createElement('iframe');frame.setAttribute('aria-label','5E_exam 문항 시트');/* title이면 Safari가 화면 위에 말풍선으로 띄운다 */frame.src=new URL('../assets/exampool/sheet/index.html',import.meta.url).href+(new URLSearchParams(location.search).get('sheet-example')==='1'?'?example=1':'');frame.style.cssText='width:100%;height:100%;border:0;display:block;opacity:0;transition:opacity 200ms cubic-bezier(.2,0,0,1)';/* 첫 열기: 안 문서가 다 그려진 뒤 흐려졌다 또렷해지게(빈 칸 → 내용이 휙 뜨지 않게), 1.5초가 지나면 그냥 보인다 */frame.addEventListener('load',()=>{const start=performance.now(),show=()=>{if(frame.contentDocument?.querySelector('.side [data-pool]')||performance.now()-start>1500)frame.style.opacity='1';else requestAnimationFrame(show);};show();},{once:true});host.append(frame);document.body.append(host);}
+  function open(opts={}){if(!opts.silent&&fadeTimer){clearTimeout(fadeTimer);fadeTimer=0;host?.classList.remove('app-leaving');}if(!opts.silent&&liteBlocked('5E_exam 문항 만들기',()=>open(opts)))return;if(picking){picking.cancel();return;}if(!host){host=document.createElement('section');host.id='exampool-sheet-workspace';host.setAttribute('aria-label','문항 시트');host.setAttribute('role','dialog');host.setAttribute('aria-modal','true');host.style.cssText='position:fixed;inset:0;z-index:1250;background:var(--ds-app);';frame=document.createElement('iframe');frame.setAttribute('aria-label','5E_exam 문항 시트');/* title이면 Safari가 화면 위에 말풍선으로 띄운다 */frame.src=new URL('../assets/exampool/sheet/index.html',import.meta.url).href+(new URLSearchParams(location.search).get('sheet-example')==='1'?'?example=1':'');frame.style.cssText='width:100%;height:100%;border:0;display:block;opacity:0;transition:opacity 200ms cubic-bezier(.2,0,0,1)';/* 첫 열기: 안 문서가 다 그려진 뒤 흐려졌다 또렷해지게(빈 칸 → 내용이 휙 뜨지 않게), 1.5초가 지나면 그냥 보인다 */frame.addEventListener('load',()=>{const start=performance.now(),show=()=>{if(frame.contentDocument?.querySelector('.side [data-pool]')||performance.now()-start>1500)frame.style.opacity='1';else requestAnimationFrame(show);};show();},{once:true});host.append(frame);document.body.append(host);}
     if(opts.silent){host.hidden=true;return;}
     focusReturn=document.activeElement;host.hidden=false;host.style.bottom='0';/* ExamPool 상태 줄 하나에 5E 버전·문제 신고를 함께 두므로 5E 아래 막대는 덮는다(아래 막대 두 줄 → 한 줄). */syncAppLock();}
   // 사용자가 출제 칸을 닫거나(✕) 한글로 보낼 때: 휙 사라지지 않게 0.16초 흐려지며 닫는다(app-switch.css의 .app-leaving). 움직임 줄이기 설정이면 바로.
-  function fadeClose(){if(!host||host.hidden)return;if(matchMedia('(prefers-reduced-motion: reduce)').matches){close();return;}host.classList.add('app-leaving');setTimeout(()=>{host.classList.remove('app-leaving');close();},160);}
+  // 12-09: 흐려지는 0.16초 사이에 다시 열면(출제 단추·⌥⌘2·자료 받기) 열기가 이기도록 닫기 시계를 기억해 open()에서 끈다.
+  function fadeClose(){if(!host||host.hidden)return;if(matchMedia('(prefers-reduced-motion: reduce)').matches){close();return;}host.classList.add('app-leaving');clearTimeout(fadeTimer);fadeTimer=setTimeout(()=>{fadeTimer=0;host.classList.remove('app-leaving');close();},160);}
   function close(){if(!host)return;host.hidden=true;document.documentElement.classList.remove('exampool-modal');syncAppLock();focusReturn?.focus();}
   // 5E 그림을 ExamPool 문항의 그림 칸으로 보낸다. region(mm)이 있으면 그 영역만, 없으면 그림 전체.
   async function captureFigure(m,send,region=null){
@@ -44,16 +46,20 @@ export function initQuestionSheet(state,services,examWorkspace){
   }
   // 그림 자리 더블클릭 → 5E 그림 화면에서 보낼 영역을 손잡이로 정하고 '이 자리에 넣기'. 문항 창은 잠시 숨긴다.
   let picking=null;
+  // 12-09: 고르는 중에 조판(hwp)이 열리면 출제 칸을 다시 띄우지 않고 고르기를 그만둔다(예전엔 끝낼 때 출제 칸이 조판 위에 함께 떴다).
+  const hwpShown=()=>document.getElementById('rhwp-exam-workspace')?.hidden===false;
+  const watchHwp=onShow=>{const ob=new MutationObserver(()=>{if(hwpShown())onShow();});ob.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});return()=>ob.disconnect();};
   async function pickFromLibrary(m,send){
     const {openPdfReferencePicker}=await import('./pdf-library/reference-picker.js?v=1.7.0-four-session-integration');
     const app=document.querySelector('body>.app');host.hidden=true;syncAppLock();
     const back=document.createElement('button');back.type='button';back.className='exampool-library-back';back.textContent='5E_exam으로 돌아가기';
     back.style.cssText='position:fixed;z-index:2147483000;left:50%;bottom:64px;transform:translateX(-50%);height:38px;padding:0 18px;border:0;border-radius:19px;background:var(--go-bg,#152137);color:var(--go-ink,#cfe1ff);box-shadow:inset 0 0 0 1px var(--go-line,#6ba4f8),0 6px 20px rgba(0,0,0,.4);font:inherit;font-size:13px;cursor:pointer';
-    let done=false,closeLibrary=null;const finish=items=>{if(done)return;done=true;back.remove();closeLibrary?.();open();send({action:'library-picked',items});};
+    let done=false,closeLibrary=null,stopWatch=null;const finish=(items,reopen=true)=>{if(done)return;done=true;stopWatch?.();back.remove();closeLibrary?.();if(reopen)open();else syncAppLock();send({action:'library-picked',items});};
+    stopWatch=watchHwp(()=>finish([],false));
     back.onclick=()=>finish([]);document.body.append(back);
     const pack=r=>({data:r.dataUrl||r.src,name:String(r.name||'라이브러리 자료').slice(0,200),source:r.source?{documentTitle:r.source.documentTitle||'',title:r.source.title||'',pageNumber:Number.isInteger(r.source.pageNumber)?r.source.pageNumber:null,rect:r.source.rect||null,sha256:r.source.documentHash||r.source.sha256||null,locator:r.source.locator||null,provider:r.source.provider||null}:null});
     try{await openPdfReferencePicker({onAdd:r=>{finish([pack(r)]);return ['exampool'];},onAddMany:list=>{finish(list.map(pack));return list.map(()=>'exampool');},onStatus:()=>{},onClose:()=>finish([]),bindClose:fn=>{closeLibrary=fn;},trigger:back});}
-    catch(error){back.remove();open();done=true;send({action:'library-picked',items:[],error:error.message});}
+    catch(error){stopWatch?.();back.remove();if(!done)open();done=true;send({action:'library-picked',items:[],error:error.message});}
   }
   async function pickFigure(m,send,options={}){
     services.commitActiveText?.();
@@ -84,9 +90,11 @@ export function initQuestionSheet(state,services,examWorkspace){
     const cancel=button(options.cancel||'취소'),apply=button(options.apply||'이 자리에 넣기',true);
     let raf=0;const follow=()=>{region.position();raf=requestAnimationFrame(follow);};
     let esc=null;
-    const finish=()=>{stopFit?.();cancelAnimationFrame(fitFrame);cancelAnimationFrame(raf);region.hide();region.root.remove();picking=null;if(esc)document.removeEventListener('keydown',esc,true);host.hidden=false;syncAppLock();frame?.contentWindow?.focus?.();};
+    let stopWatch=null;
+    const finish=(reopen=true)=>{stopWatch?.();stopFit?.();cancelAnimationFrame(fitFrame);cancelAnimationFrame(raf);region.hide();region.root.remove();picking=null;if(esc)document.removeEventListener('keydown',esc,true);if(reopen)host.hidden=false;syncAppLock();if(reopen)frame?.contentWindow?.focus?.();};
     return new Promise(resolve=>{
       picking={cancel:()=>{finish();send({action:'pick-cancelled'});resolve();}};
+      stopWatch=watchHwp(()=>{if(!picking)return;finish(false);send({action:'pick-cancelled'});resolve();});
       cancel.onclick=()=>picking.cancel();
       apply.onclick=async()=>{apply.disabled=true;try{await captureFigure(m,send,copy(bounds));finish();resolve();}catch(error){apply.disabled=false;say(error.message);}};
       // 적용·취소로 끝나도 Esc 감시를 떼도록 finish에서 지운다(예전엔 쌓였다 — M6 덧붙임).

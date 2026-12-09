@@ -219,15 +219,17 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   const paintCrumb=()=>{crumb.querySelector('.t').textContent=crumbTitle||'5E';crumb.querySelector('b').textContent=tool||'';const hd=doc.querySelector('.app-shell-header');crumb.style.background=(hd&&getComputedStyle(hd).backgroundColor)||'var(--ds-bar,#0d1117)';};
   crumb.querySelector('button').onclick=()=>{closeTool();send({action:'tool-back'});frame.contentWindow?.focus();};
   win.addEventListener('5e:color-mode-change',()=>setTimeout(paintCrumb,50));
+  // 12-09: 하네스가 화면 전체를 덮는 동안 뒤에 남은 출제·조판 칸은 Tab·포커스가 닿지 않게 inert로 둔다(도구를 열면 다시 풂).
+  const coverSurfaces=on=>{for(const id of ['exampool-sheet-workspace','rhwp-exam-workspace']){const el=doc.getElementById(id);if(el)el.inert=on;}};
   function openTool(name,{silent=false,already=false}={}){
-    if(!['image','exam','hwp'].includes(name))return;tool=name;root.classList.add('harness-tool');paintCrumb();
+    if(!['image','exam','hwp'].includes(name))return;tool=name;coverSurfaces(false);root.classList.add('harness-tool');paintCrumb();
     if(!already&&name!=='image')win.fiveEAppSwitch?.(name);
     if(name==='image')win.fiveEAppSwitch?.('image');
     send({action:'theme',...theme()});
     if(!silent)send({action:'tool-opened',tool:name});
     setTimeout(hookFrames,1500);setTimeout(hookFrames,6000);
   }
-  function closeTool(){tool=null;root.classList.remove('harness-tool');send({action:'tool-closed'});}
+  function closeTool(){tool=null;root.classList.remove('harness-tool');coverSurfaces(true);send({action:'tool-closed'});}
   // ⌥⌘0: 하네스 첫 화면으로
   const homeKey=e=>{if((e.metaKey||e.ctrlKey)&&e.altKey&&e.code==='Digit0'){e.preventDefault();closeTool();frame.contentWindow?.focus();}};
   doc.addEventListener('keydown',homeKey);
