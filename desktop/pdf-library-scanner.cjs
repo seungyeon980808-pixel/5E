@@ -75,15 +75,69 @@ async function readFileBounded(filePath, options) {
 
 async function fileDigest(filePath, signal, maxBytes, readFile, expectedPdf) {
   assertActive(signal);
-  const bytes = readFile
-    ? await readFile(filePath, { signal })
-    : await readFileBounded(filePath, { maxBytes, signal });
+  if (!readFile) return streamDigest(filePath, signal, maxBytes, expectedPdf);
+  const bytes = await readFile(filePath, { signal });
   assertActive(signal);
   if (bytes.byteLength > maxBytes) throw tooLargeError(bytes.byteLength, maxBytes);
   if (expectedPdf && !hasPdfSignature(bytes)) {
     throw new PdfLibraryScanError("PDF_LIBRARY_INVALID_PDF", "Library PDF does not have a valid PDF signature.");
   }
   return crypto.createHash("sha256").update(bytes).digest("hex");
+}
+
+// 12-10: 파일 전체를 메모리에 모은 뒤 해시하던 것을, 1MB씩 읽으며 바로 해시한다(동시에 여러 파일을 읽어도 메모리가 쌓이지 않게).
+// 크기 한도·PDF 머리 검사·취소는 readFileBounded와 같다.
+async function streamDigest(filePath, signal, maxBytes, expectedPdf) {
+  const initial = await fs.promises.stat(filePath);
+  if (initial.size > maxBytes) throw tooLargeError(initial.size, maxBytes);
+  const handle = await fs.promises.open(filePath, "r");
+  const hash = crypto.createHash("sha256");
+  const head = [];
+  let headBytes = 0;
+  let total = 0;
+  try {
+    const buffer = Buffer.allocUnsafe(READ_CHUNK_BYTES);
+    while (true) {
+      assertActive(signal);
+      const length = Math.min(READ_CHUNK_BYTES, maxBytes - total + 1);
+      const { bytesRead } = await handle.read(buffer, 0, length, null);
+      if (bytesRead === 0) break;
+      total += bytesRead;
+      if (total > maxBytes) throw tooLargeError(total, maxBytes);
+      const chunk = buffer.subarray(0, bytesRead);
+      if (headBytes < PDF_SIGNATURE.byteLength) {
+        const take = Buffer.from(chunk.subarray(0, PDF_SIGNATURE.byteLength - headBytes));
+        head.push(take);
+        headBytes += take.byteLength;
+      }
+      hash.update(chunk);
+    }
+  } finally {
+    await handle.close();
+  }
+  assertActive(signal);
+  if (expectedPdf && !hasPdfSignature(Buffer.concat(head, headBytes))) {
+    throw new PdfLibraryScanError("PDF_LIBRARY_INVALID_PDF", "Library PDF does not have a valid PDF signature.");
+  }
+  return hash.digest("hex");
+}
+
+// 12-10: 한 폴더 안 파일의 해시를 몇 개씩 동시에 계산한다. 결과는 원래 순서대로 처리해 경고·진행 순서는 그대로다.
+const DIGEST_CONCURRENCY = 4;
+async function mapLimited(items, limit, run) {
+  const results = new Array(items.length);
+  let next = 0;
+  let failure = null;
+  const worker = async () => {
+    while (failure === null && next < items.length) {
+      const index = next++;
+      try { results[index] = await run(items[index]); }
+      catch (error) { failure ??= { error }; }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  if (failure) throw failure.error;
+  return results;
 }
 
 async function scanPdfFolder(options) {
@@ -113,6 +167,7 @@ async function scanPdfFolder(options) {
     folders.push(folderRecord);
     const entries = await fs.promises.readdir(folder, { withFileTypes: true });
     entries.sort((left, right) => left.name.localeCompare(right.name, "en"));
+    const jobs = [];
     for (const entry of entries) {
       assertActive(options.signal);
       if (entry.isSymbolicLink()) continue;
@@ -134,34 +189,41 @@ async function scanPdfFolder(options) {
         if (!included) folderRecord.excludedImageCount += 1;
       }
       if (!included) continue;
+      jobs.push({ candidate, extension });
+    }
+    const outcomes = await mapLimited(jobs, DIGEST_CONCURRENCY, async ({ candidate, extension }) => {
+      assertActive(options.signal);
       const realFile = await fs.promises.realpath(candidate);
-      if (!isPathInside(root, realFile)) continue;
+      if (!isPathInside(root, realFile)) return null;
       const stat = await fs.promises.stat(realFile);
       const relativePath = path.relative(root, realFile).split(path.sep).join("/");
       const kind = IMAGE_MIME_TYPES[extension] ? "image" : "pdf";
       const maxBytes = kind === "image" ? MAX_IMAGE_BYTES : MAX_PDF_BYTES;
       if (stat.size > maxBytes) {
-        const warning = { code: "PDF_LIBRARY_TOO_LARGE", kind, relativePath, size: stat.size, maxBytes };
-        warnings.push(warning);
-        options.onWarning?.(warning);
-        continue;
+        return { warning: { code: "PDF_LIBRARY_TOO_LARGE", kind, relativePath, size: stat.size, maxBytes } };
       }
-      let version;
       try {
         const previous = options.previousRecords?.get(relativePath);
         const unchanged = previous && previous.size === stat.size && previous.modifiedAt === stat.mtimeMs
           && typeof previous.version === "string" && /^[a-f0-9]{64}$/u.test(previous.version);
-        version = unchanged ? previous.version
+        const version = unchanged ? previous.version
           : await fileDigest(realFile, options.signal, maxBytes, options.readFile, kind === "pdf");
+        return { realFile, stat, relativePath, extension, version };
       } catch (error) {
         if (error?.code !== "PDF_LIBRARY_TOO_LARGE" && error?.code !== "PDF_LIBRARY_INVALID_PDF") throw error;
-        const warning = error.code === "PDF_LIBRARY_TOO_LARGE"
+        return { warning: error.code === "PDF_LIBRARY_TOO_LARGE"
           ? { code: error.code, kind, relativePath, size: error.size, maxBytes }
-          : { code: error.code, kind, relativePath };
-        warnings.push(warning);
-        options.onWarning?.(warning);
+          : { code: error.code, kind, relativePath } };
+      }
+    });
+    for (const outcome of outcomes) {
+      if (!outcome) continue;
+      if (outcome.warning) {
+        warnings.push(outcome.warning);
+        options.onWarning?.(outcome.warning);
         continue;
       }
+      const { realFile, stat, relativePath, extension, version } = outcome;
       if (IMAGE_MIME_TYPES[extension]) {
         images.push({ relativePath, name: path.basename(realFile), size: stat.size, modifiedAt: stat.mtimeMs, version, mimeType: IMAGE_MIME_TYPES[extension] });
         continue;
