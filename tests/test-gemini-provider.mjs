@@ -4,6 +4,13 @@ import {
   createGeminiEngineAi,
   DEFAULT_GEMINI_IMAGE_MODEL,
   DEFAULT_GEMINI_TEXT_MODEL,
+  setGeminiApiKey,
+  setAiProvider,
+  setAiTextProvider,
+  setAiImageProvider,
+  useGeminiText,
+  useGeminiImage,
+  ensurePngDataUrl,
 } from '../js/gemini-provider.js';
 
 test('Gemini readText: 텍스트와 이미지 첨부를 공식 REST 형식으로 보낸다', async () => {
@@ -55,4 +62,30 @@ test('Gemini 429 한도 초과 시 자동으로 재시도해 성공한다', asyn
   assert.equal(out, '성공');
   assert.equal(calls, 2);
   assert.equal(ai.health.failures.transport, 1);
+});
+
+test('대화 공급자와 그림 공급자를 따로 지정할 수 있다(예: 대화 Codex, 그림만 Gemini)', () => {
+  const map = new Map();
+  const storage = { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k) };
+  setGeminiApiKey('test-key-1234567890', storage);
+  setAiProvider('auto', storage);
+  assert.equal(useGeminiText(storage), true);
+  assert.equal(useGeminiImage(storage), true);
+
+  setAiTextProvider('codex', storage);
+  setAiImageProvider('gemini', storage);
+  assert.equal(useGeminiText(storage), false);
+  assert.equal(useGeminiImage(storage), true);
+
+  setAiTextProvider('gemini', storage);
+  setAiImageProvider('codex', storage);
+  assert.equal(useGeminiText(storage), true);
+  assert.equal(useGeminiImage(storage), false);
+});
+
+test('ensurePngDataUrl: 이미 PNG이면 그대로 돌려주고, DOM이 없으면 안전하게 원본 유지', async () => {
+  const png = 'data:image/png;base64,AAAA';
+  assert.equal(await ensurePngDataUrl(png), png);
+  const jpg = 'data:image/jpeg;base64,BBBB';
+  assert.equal(await ensurePngDataUrl(jpg), jpg);
 });

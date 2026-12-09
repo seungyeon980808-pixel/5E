@@ -8,7 +8,7 @@ import {defaultAIModelSelection} from './ai-model-capabilities.js?v=1.7.0-four-s
 import {runTurn,authoringError,fetchEvidence} from './exampool-authoring-harness.js?v=1.7.0-four-session-integration';
 import {aiErrorText,aiErrorCode} from './ai-error-copy.js?v=1.7.0-four-session-integration';
 import {getColorMode,setColorMode,nextColorMode} from './color-mode.js?v=1.7.0-four-session-integration';
-import {wrapDesktopWithGemini,useGeminiEngine,getGeminiImageModel,getGeminiTextModel} from './gemini-provider.js?v=1.7.0-four-session-integration';
+import {wrapDesktopWithGemini,useGeminiEngine,useGeminiText,useGeminiImage,getGeminiImageModel,getGeminiTextModel} from './gemini-provider.js?v=1.7.0-four-session-integration';
 import {createGeminiHarnessAgent} from './gemini-harness-agent.js?v=1.7.0-four-session-integration';
 
 const FLAG='5e.harness';
@@ -100,7 +100,13 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   const engines=()=>enginesPromise||=(window.fiveEFigureEngines?Promise.resolve(window.fiveEFigureEngines):import('./exampool-figure-engines.js?v=1.7.0-four-session-integration').then(x=>x.createFigureEngines()));
   let wrappedBase=null,wrappedOrigin=null;
   const base=()=>{const raw=window.fiveEDesktop||window.fiveEWebAI;if(!raw)return null;if(wrappedOrigin!==raw){wrappedOrigin=raw;wrappedBase=wrapDesktopWithGemini(raw);}return wrappedBase;};
-  const providerSummary=()=>useGeminiEngine()?`Gemini · ${getGeminiTextModel()} / ${getGeminiImageModel()}`:'Codex';
+  const providerSummary=()=>{
+    const tGem=useGeminiText(),iGem=useGeminiImage();
+    if(tGem&&iGem)return `Gemini · ${getGeminiTextModel()} / ${getGeminiImageModel()}`;
+    if(!tGem&&iGem)return `대화 Codex · 그림 ${getGeminiImageModel()}`;
+    if(tGem&&!iGem)return `대화 ${getGeminiTextModel()} · 그림 Codex`;
+    return 'Codex';
+  };
   const bridges=new Map(),controllers=new Map();
   const bridgeFor=scope=>{const b=base();if(!b?.send)throw Object.assign(Error('AI 연결을 확인해 주세요. 상단 AI 연결에서 로그인한 뒤 다시 요청하세요.'),{code:'CODEX_NOT_LOGGED_IN'});
     const key='harness:'+String(scope).slice(0,80);if(!bridges.has(key)||bridges.get(key).base!==b)bridges.set(key,{base:b,bridge:createTaskBridge(b,key)});return bridges.get(key).bridge;};
@@ -162,11 +168,11 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   }
   const geminiAgent=createGeminiHarnessAgent();
   const codexAgentBase=()=>{const d=window.fiveEDesktop?.harnessAgent;if(d?.call)return d;return webAgent||=webAgentClient();};
-  const agentBase=()=>useGeminiEngine()?geminiAgent:codexAgentBase();
+  const agentBase=()=>useGeminiText()?geminiAgent:codexAgentBase();
   let geminiUnsub=null,codexUnsub=null;
   const agentSubscribe=()=>{
     if(!geminiUnsub){try{geminiUnsub=geminiAgent.onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{geminiUnsub=null;}}
-    if(!useGeminiEngine()&&!codexUnsub){try{codexUnsub=codexAgentBase().onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{codexUnsub=null;}}
+    if(!useGeminiText()&&!codexUnsub){try{codexUnsub=codexAgentBase().onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{codexUnsub=null;}}
   };
   win.addEventListener('5e:ai-provider-changed',()=>send({action:'theme',...theme(),providerLabel:providerSummary()}));
   win.addEventListener('message',async e=>{

@@ -3,6 +3,8 @@
 // API 키는 브라우저 로컬 저장소에만 저장되며 generativelanguage.googleapis.com 외의 곳으로 전송되지 않는다.
 
 export const AI_PROVIDER_STORAGE = '5e.ai.provider';
+export const AI_TEXT_PROVIDER_STORAGE = '5e.ai.textProvider';
+export const AI_IMAGE_PROVIDER_STORAGE = '5e.ai.imageProvider';
 export const GEMINI_API_KEY_STORAGE = '5e.ai.geminiApiKey';
 export const GEMINI_IMAGE_MODEL_STORAGE = '5e.ai.geminiImageModel';
 export const GEMINI_TEXT_MODEL_STORAGE = '5e.ai.geminiTextModel';
@@ -47,6 +49,22 @@ export function setAiProvider(provider, storage) {
   writeStore(AI_PROVIDER_STORAGE, provider === 'gemini' || provider === 'codex' ? provider : '', storage);
   notifyProviderChanged();
 }
+export function getAiTextProvider(storage) {
+  const v = readStore(AI_TEXT_PROVIDER_STORAGE, storage);
+  return v === 'gemini' || v === 'codex' ? v : 'auto';
+}
+export function setAiTextProvider(provider, storage) {
+  writeStore(AI_TEXT_PROVIDER_STORAGE, provider === 'gemini' || provider === 'codex' ? provider : '', storage);
+  notifyProviderChanged();
+}
+export function getAiImageProvider(storage) {
+  const v = readStore(AI_IMAGE_PROVIDER_STORAGE, storage);
+  return v === 'gemini' || v === 'codex' ? v : 'auto';
+}
+export function setAiImageProvider(provider, storage) {
+  writeStore(AI_IMAGE_PROVIDER_STORAGE, provider === 'gemini' || provider === 'codex' ? provider : '', storage);
+  notifyProviderChanged();
+}
 export function getGeminiApiKey(storage) {
   return readStore(GEMINI_API_KEY_STORAGE, storage);
 }
@@ -70,6 +88,55 @@ export function hasGeminiKey(storage) {
 export function useGeminiEngine(storage) {
   const p = getAiProvider(storage);
   return hasGeminiKey(storage) && (p === 'gemini' || p === 'auto');
+}
+export function useGeminiText(storage) {
+  if (!hasGeminiKey(storage)) return false;
+  const tp = getAiTextProvider(storage);
+  if (tp === 'gemini') return true;
+  if (tp === 'codex') return false;
+  return useGeminiEngine(storage);
+}
+export function useGeminiImage(storage) {
+  if (!hasGeminiKey(storage)) return false;
+  const ip = getAiImageProvider(storage);
+  if (ip === 'gemini') return true;
+  if (ip === 'codex') return false;
+  return useGeminiEngine(storage);
+}
+
+/**
+ * Gemini(나노바나나3 등)가 image/jpeg 등으로 응답할 때 5E_image가 기대하는 PNG 데이터 URL로 변환한다.
+ * 브라우저 DOM이 없는 Node 테스트 환경에서는 원본 데이터 URL을 그대로 돌려준다.
+ */
+export async function ensurePngDataUrl(dataUrl) {
+  const raw = String(dataUrl || '');
+  if (!raw || /^data:image\/png;base64,/i.test(raw)) return raw;
+  if (typeof globalThis.Image !== 'function' || typeof globalThis.document?.createElement !== 'function') {
+    return raw;
+  }
+  return new Promise((resolve) => {
+    const img = new globalThis.Image();
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h) { resolve(raw); return; }
+        const canvas = globalThis.document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const png = canvas.toDataURL('image/png');
+        resolve(png && png.startsWith('data:image/png;base64,') ? png : raw);
+      } catch {
+        resolve(raw);
+      }
+    };
+    img.onerror = () => resolve(raw);
+    img.src = raw;
+  });
 }
 
 function parseDataUrl(url) {
@@ -196,7 +263,8 @@ export function createGeminiEngineAi({
       if (!imgPart) throw new Error('Gemini가 그림을 돌려주지 않았습니다.');
       const mime = imgPart.inlineData.mimeType || 'image/png';
       health.imageStreak = 0;
-      return { imageDataUrl: `data:${mime};base64,${imgPart.inlineData.data}` };
+      const imageDataUrl = await ensurePngDataUrl(`data:${mime};base64,${imgPart.inlineData.data}`);
+      return { imageDataUrl };
     };
     const next = chain.then(run, run);
     chain = next.catch(() => {});
@@ -232,7 +300,7 @@ export function wrapDesktopWithGemini(rawDesktop, { fetchImpl = globalThis.fetch
       }
       if (prop === 'readImageText') {
         return async (payload = {}) => {
-          if (!useGeminiEngine()) return target.readImageText?.(payload);
+          if (!useGeminiText()) return target.readImageText?.(payload);
           const ai = createGeminiEngineAi({ fetchImpl });
           const text = await ai.readText({ text: payload.text || '', attachments: payload.attachments || [] });
           return { text };
@@ -251,13 +319,13 @@ export function wrapDesktopWithGemini(rawDesktop, { fetchImpl = globalThis.fetch
       }
       if (prop === 'send') {
         return async (payload = {}) => {
-          if (!useGeminiEngine()) return target.send?.(payload);
+          const isImage = payload.purpose === 'image' || payload.ephemeralRender === true;
+          if (isImage ? !useGeminiImage() : !useGeminiText()) return target.send?.(payload);
           const turnId = `gemini-turn-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
           const threadId = payload.conversationId || `gemini-thread-${Date.now()}`;
           const ac = new AbortController();
           activeAborts.set(turnId, ac);
           const ai = createGeminiEngineAi({ fetchImpl });
-          const isImage = payload.purpose === 'image' || payload.ephemeralRender === true;
           const itemId = `gemini-item-${Date.now()}`;
           queueMicrotask(async () => {
             try {

@@ -331,6 +331,19 @@ function addAgentCard(q,{subject=null}={}){const nos=work.questions.map(x=>Numbe
   const row=workMode()==='q'?work.plan.find(r=>!r.qid):null;if(row)q.number=String(row.no);X.addQuestion(work,q,{planNo:row?row.no:null});
   ensureAuthoring(q);work.pendingEdits=[...(work.pendingEdits||[]),{qid:q.id,key:'add',label:'새 카드',at:nowIso()}];work.dirty=true;
   if(subject&&!work.meta.subject?.value)X.setMeta(work,'subject',subject,'ai');return q;}
+// 도입 지문과 발문이 ask 한 칸에 합쳐진 경우("표는 ~ 나타낸 것이다. 이에 대한 설명으로 ~ 것은?") 자동 분리 → 지문은 자료 위, 발문은 자료 아래.
+function splitIntroAndAsk(raw){
+  const s=String(raw||'').trim();
+  if(!s)return {intro:'',ask:''};
+  const m=s.match(/^([\s\S]+?[.!?다요])(?:\s+)((?:이에 대한|위 (?:자료|그림|표|그래프|실험|대화)|이 (?:자료|그림|표|실험)|다음 중|(?:가|나|다|\(가\)|\(나\)).*?(?:옳은|적절한|고른|구하|쓰시|설명))[\s\S]*)$/);
+  if(m&&m[1].trim().length>=8&&m[2].trim().length>=6)return {intro:m[1].trim(),ask:m[2].trim()};
+  const sentences=s.split(/(?<=[.다])\s+(?=[^\s])/);
+  if(sentences.length>=2&&/[?？]|고른 것은|적절한 것은|구하시오|쓰시오|서술하시오/.test(sentences.at(-1))){
+    const ask=sentences.pop().trim(),intro=sentences.join(' ').trim();
+    if(intro.length>=8&&ask.length>=6)return {intro,ask};
+  }
+  return {intro:'',ask:s};
+}
 // put_question의 blocks → 5E 문항 칸. 그림은 시험지 카드(번호)나 받아 둔 기출(ref)의 그림을 그대로 쓰거나, 빈 칸 + 그릴 것.
 function cardFromSpec(s){const form=['combo','single','essay','pair','talk'].includes(s.form)?s.form:((s.blocks||[]).some(b=>b?.kind==='bogi')?'combo':'single');
   const q=newQuestion('0',FORM_TYPE[form]);try{applyForm(q,form);}catch{}q.blocks=[];q.points=Number(s.points)||3;q.ask=String(s.ask||'').trim();q.source=String(s.source||'').slice(0,200);
@@ -349,6 +362,10 @@ function cardFromSpec(s){const form=['combo','single','essay','pair','talk'].inc
         if(!src)errs.push(`그림을 가져올 곳 「${from}」을 찾지 못했어요${/_/.test(from)?' — 먼저 import_kice로 그 기출을 받으세요':''}`);else if(!f)errs.push(`「${from}」에 그림이 없어요`);else x.figure=clone(f.figure);}
       if(!x.figure&&String(b.request||'').trim())specs.push({kind:['graph','figure'].includes(b.figureKind)?b.figureKind:/그래프|축|눈금/.test(b.request)?'graph':'figure',description:String(b.request).trim().slice(0,2000),mustNot:[],slot:x.label,by:'agent'});
       if(x.figure||String(b.request||'').trim())q.blocks.push(x);}}
+  if(!q.blocks.some(b=>b.kind==='text'&&b.text)&&q.blocks.some(b=>b.kind==='table'||b.kind==='figure')){
+    const sp=splitIntroAndAsk(q.ask);
+    if(sp.intro){const tb=block('text',null,'지문');tb.text=sp.intro;q.blocks.unshift(tb);q.ask=sp.ask;}
+  }
   const choices=(Array.isArray(s.choices)?s.choices:[]).map(c=>String(c??'').trim());
   if(form!=='essay'){if(choices.length!==5||choices.some(c=>!c))errs.push('선지는 5개를 모두 채워야 해요');q.choices.forEach((c,i)=>{c.text=choices[i]||'';});
     const a=Number(s.answer);if(!(Number.isInteger(a)&&a>=1&&a<=5))errs.push('정답(answer)은 1~5예요');else q.answer=a-1;}
@@ -792,13 +809,17 @@ function dot(q,key){const s=X.cellEvidence(q,key);if(s==='ok')return '';return `
 // 11-29: 배점 꼬리는 exam 조판과 같게 — 평가원처럼 2점은 쓰지 않고 3점 등만 [N점].
 const ptMark=q=>{const n=Number(q.points);return n>0&&n!==2?` <span class="pt">[${E(q.points)}점]</span>`:'';};
 function paperHtml(q,opt={}){const LK=key=>opt.locks&&(q.locks||[]).some(l=>l.key===key)?'<span class="lockx" title="직접 고친 칸 — AI가 덮어쓰지 않아요"><svg class="i s"><use href="#i-lock"/></svg>직접 고침</span>':'';const T=(key,txt)=>{const x=opt.ins?.get(key);return (x?`<span class="del">${tex(txt)}</span> <span class="ins">${tex(x)}</span>`:tex(txt))+LK(key);};let h=`<p class="q" data-cell="${E(q.id)}|ask"><b>${E(q.number)}.</b> `;const blocks=q.blocks.filter(b=>!b.parent);const first=blocks.find(b=>b.kind==='text'&&b.text);
-  if(first)h+=`<span data-cell="${E(q.id)}|block:${E(first.id)}">${T('block:'+first.id,first.text)}${dot(q,'block:'+first.id)}</span></p>`;else h+='</p>';
+  const splitAsk=!first&&blocks.some(b=>b.kind==='table'||b.kind==='figure')?splitIntroAndAsk(q.ask):null;
+  const askBody=splitAsk?.intro?splitAsk.ask:q.ask;
+  if(first)h+=`<span data-cell="${E(q.id)}|block:${E(first.id)}">${T('block:'+first.id,first.text)}${dot(q,'block:'+first.id)}</span></p>`;
+  else if(splitAsk?.intro)h+=`<span data-cell="${E(q.id)}|ask">${tex(splitAsk.intro)}</span></p>`;
+  else h+='</p>';
   for(const b of q.blocks){if(b===first||b.kind==='bogi')continue;
     if(b.kind==='text'&&b.text)h+=`<p data-cell="${E(q.id)}|block:${E(b.id)}">${T('block:'+b.id,b.text)}${dot(q,'block:'+b.id)}</p>`;
     else if(b.kind==='figure')h+=b.figure?.data?`<img class="fig" src="${b.figure.data}" alt="${E(b.label)}" data-cell="${E(q.id)}|block:${E(b.id)}">`:drawingQ.has(q.id)?`<div class="drawing" data-figslot="${E(q.id)}|${E(b.id)}">${E(b.label||'그림')} 그리는 중…</div>`:`<span class="figslot" data-figslot="${E(q.id)}|${E(b.id)}">${E(b.label||'그림')} · 아직 그림 없음</span>`;
     else if(b.kind==='table')h+=`<table class="dt" data-cell="${E(q.id)}|block:${E(b.id)}">${b.table.cells.map((r,ri)=>`<tr>${r.map((c,ci)=>`<td data-tcell="${E(q.id)}|block:${E(b.id)}|${ri}|${ci}">${tex(c.value)}</td>`).join('')}</tr>`).join('')}</table>`;
     else if(b.lines)h+=`<div class="box">${b.lines.map(l=>`<p data-cell="${E(q.id)}|line:${E(l.id)}">${E(l.label)} ${T('line:'+l.id,l.text)}${dot(q,'line:'+l.id)}</p>`).join('')}</div>`;}
-  h+=`<p data-cell="${E(q.id)}|ask">${T('ask',q.ask)}${ptMark(q)}${dot(q,'ask')}</p>`;
+  h+=`<p data-cell="${E(q.id)}|ask">${T('ask',askBody)}${ptMark(q)}${dot(q,'ask')}</p>`;
   const bogi=q.blocks.find(b=>b.kind==='bogi'&&b.lines?.some(l=>String(l.text||'').trim()));if(bogi)h+=`<div class="bogi">${bogi.lines.map(l=>`<p data-cell="${E(q.id)}|line:${E(l.id)}">${E(l.label)}. ${T('line:'+l.id,l.text)}${dot(q,'line:'+l.id)}</p>`).join('')}</div>`;
   if(q.type!=='서술형')h+=`<div class="choices${q.choices.some(c=>String(c.text).length>14)?' v':''}">${q.choices.map((c,i)=>`<p data-cell="${E(q.id)}|choice:${E(c.id)}">${CIRCLED[i]} ${T('choice:'+c.id,c.text)}</p>`).join('')}</div>`;
   return h;}
