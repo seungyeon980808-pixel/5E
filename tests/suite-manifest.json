@@ -3257,6 +3257,13 @@
         "EXAM-FOCUS-RETURN-COVERED"
       ],
       "reason": "12-10: closing exam after switching to hwp no longer moves focus to an image-screen button hidden behind hwp; returning to image still restores focus, in Chromium/WebKit."
+    },
+    {
+      "path": "tests/test-hwp-draw-bar-switch-browser.cjs",
+      "findingIds": [
+        "HWP-DRAW-BAR-SWITCH"
+      ],
+      "reason": "12-10: the hwp \"draw then insert\" bar is withdrawn when hwp or exam is opened by another route, so it never floats over hwp and hwp never reappears together with exam; its own back button still returns to hwp, in Chromium/WebKit."
     }
   ],
   "deferred": [

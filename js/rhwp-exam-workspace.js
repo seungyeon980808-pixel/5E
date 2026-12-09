@@ -714,7 +714,13 @@ export function initRhwpExamWorkspace(state, services) {
     panel.hidden = true; syncBackground();
     const bar = document.createElement('div'); bar.className = 'exam-draw-bar'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', '그림 그려서 시험지에 넣기');
     bar.innerHTML = '<span>그림을 그리거나 붙여 넣은 뒤 「시험지에 넣기」를 누르세요.</span><button type="button" data-draw="back">돌아가기</button><button type="button" class="exam-primary" data-draw="send">시험지에 넣기</button>';
-    const back = () => { bar.remove(); document.removeEventListener('keydown', esc, true); panel.hidden = false; syncBackground(); };
+    // 12-10: 막대가 뜬 채 ⌥⌘3(조판)·⌥⌘2(출제) 등 다른 길로 넘어가면 막대가 조판 위에 남거나, 나중에 「돌아가기」가 조판을 출제와 함께 띄웠다.
+    // 조판이나 출제 칸이 보이게 되면 막대를 거둔다(조판을 다시 띄우지 않음).
+    const examShown = () => document.getElementById('exampool-sheet-workspace')?.hidden === false;
+    const cleanup = () => { bar.remove(); document.removeEventListener('keydown', esc, true); watch.disconnect(); };
+    const back = () => { cleanup(); panel.hidden = false; syncBackground(); };
+    const watch = new MutationObserver(() => { if (bar.isConnected && (!panel.hidden || examShown())) cleanup(); });
+    watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
     const esc = e => { if (e.key === 'Escape' && bar.isConnected && !document.querySelector('.area-capture, .capture-overlay')) { e.preventDefault(); back(); } };
     bar.addEventListener('click', e => { const b = e.target.closest('[data-draw]'); if (!b) return;
       if (b.dataset.draw === 'back') return back();
