@@ -3236,6 +3236,13 @@
         "CANVAS-ARROW-KEYS-1207"
       ],
       "reason": "Checks canvas arrow nudges, Mod+Up/Down per-object scaling with one undo per burst, Alt+Up/Down stroke width, and empty Mod+Left/Right."
+    },
+    {
+      "path": "tests/test-smart-guide-drag-browser.cjs",
+      "findingIds": [
+        "SMART-GUIDE-DRAG-TARGET-CACHE"
+      ],
+      "reason": "12-09: drag snaps to a nearby edge with a visible smart guide (and clears it on release) after target boxes are measured once per drag, with 60 extra objects, in Chromium/WebKit."
     }
   ],
   "deferred": [

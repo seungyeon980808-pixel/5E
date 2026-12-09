@@ -941,6 +941,25 @@ function groupBBox(objs, svg) {
 }
 
 /* ----- Smart alignment guides: edge/center matching while dragging ----- */
+// 12-09: 끄는 동안 움직이지 않는 다른 물체의 상자는 그대로다 — 끌기 한 번(origObjs가 같음)에 한 번만 재고,
+// 프레임마다 모든 물체를 다시 재던(글자는 getBBox로 배치를 강제하던) 일을 없앤다. 물체 수·레이어 보이기가 바뀌면 다시 잰다.
+const smartTargetCache = new WeakMap();
+function smartAlignmentTargets(origObjs, excluded, snapshot, svg) {
+  const layers = snapshot.layers || [];
+  const key = `${snapshot.objects.length}|${layers.map((item) => `${item.id}:${item.visible !== false}`).join(",")}`;
+  const known = origObjs && typeof origObjs === "object" ? smartTargetCache.get(origObjs) : null;
+  if (known && known.key === key) return known.boxes;
+  const visible = new Map(layers.map((item) => [item.id, item.visible !== false]));
+  const boxes = [];
+  for (const target of snapshot.objects) {
+    if (!target?.id || excluded.has(target.id)) continue;
+    if (visible.get(target.layerId ?? 1) === false) continue;
+    const targetBox = objWorldBBox(target, svg);
+    if (targetBox) boxes.push(targetBox);
+  }
+  if (origObjs && typeof origObjs === "object") smartTargetCache.set(origObjs, { key, boxes });
+  return boxes;
+}
 function resolveSmartAlignment(moveObjIds, origObjs, raw, scale, state, svg) {
   if (state.get().autoSnap === false) return { dx: raw.dx, dy: raw.dy, guides: [] };
   const moving = moveObjIds.map((id) => origObjs[id]).filter(Boolean);
@@ -967,12 +986,7 @@ function resolveSmartAlignment(moveObjIds, origObjs, raw, scale, state, svg) {
     } else if (!bestY || candidate.distance < bestY.distance) bestY = candidate;
   };
   const snapshot = state.get();
-  for (const target of snapshot.objects) {
-    if (!target?.id || excluded.has(target.id)) continue;
-    const layer = (snapshot.layers || []).find((item) => item.id === (target.layerId ?? 1));
-    if (layer?.visible === false) continue;
-    const targetBox = objWorldBBox(target, svg);
-    if (!targetBox) continue;
+  for (const targetBox of smartAlignmentTargets(origObjs, excluded, snapshot, svg)) {
     for (const movedValue of anchorValues(moved, "x")) {
       for (const targetValue of anchorValues(targetBox, "x")) consider("x", movedValue, targetValue, targetBox);
     }
