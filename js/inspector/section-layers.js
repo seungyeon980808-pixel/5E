@@ -23,13 +23,19 @@ export function buildLayersSection(ctx) {
   layerBody.style.padding = "4px 0";
   layerDetails.appendChild(layerBody);
 
-  function renderLayerPanel(s) {
+  // 12-09: 이 목록은 레이어 이름·보이기·현재 레이어만 보여 준다 — 물체를 끄는 프레임마다 통째로 다시 만들던 것을,
+  // 이 값들이 바뀌었을 때만 다시 만든다(이름 고치기 Esc 되돌리기는 force로 다시 그림).
+  let lastSignature = null;
+  function renderLayerPanel(s, { force = false } = {}) {
     // Bail ONLY while the inline rename INPUT is focused — re-rendering then would
     // clobber the edit. A focused eye BUTTON must NOT block re-render, else the
     // visibility toggle won't show until another action re-renders (real mouse
     // clicks focus the button; programmatic .click() doesn't — that hid the bug).
     const ae = document.activeElement;
     if (ae && ae.tagName === "INPUT" && layerBody.contains(ae)) return;
+    const signature = JSON.stringify([s.activeLayerId, (s.layers || []).map((l) => [l.id, l.name, l.visible === false])]);
+    if (!force && signature === lastSignature && layerBody.firstChild) return;
+    lastSignature = signature;
     layerBody.innerHTML = "";
 
     // Layer list box (top row = front-most, 3 → 2 → 1). Themed via CSS classes.
@@ -107,7 +113,7 @@ export function buildLayersSection(ctx) {
         inp.addEventListener("blur", commitName);
         inp.addEventListener("keydown", (e2) => {
           if (e2.key === "Enter") { inp.blur(); }
-          if (e2.key === "Escape") { committed = true; renderLayerPanel(state.get()); }
+          if (e2.key === "Escape") { committed = true; renderLayerPanel(state.get(), { force: true }); }
         });
       });
 
