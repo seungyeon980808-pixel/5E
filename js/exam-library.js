@@ -109,7 +109,7 @@ export function initExamLibrary(state, { openAi, openIndependentReferences } = {
     state,
     host: pdfPanel,
     // 12-07(1.7.3): 설치판(내 자료·드라이브 연결)은 쪽 그리기를 PDFium으로 — 카드·쪽 그림이 pdf.js로 쪽마다 1~2초 걸렸다.
-    loadRuntime: createPdfRuntimeLoader({ runtimeOptions: () => ({ pdfiumRender: Boolean(globalThis.fiveEDesktop?.pdfLibrary) }) }),
+    loadRuntime: createPdfRuntimeLoader({ runtimeOptions: () => ({ pdfiumRender: typeof Worker === "function" && typeof OffscreenCanvas === "function" }) }),
     searchDocuments: async (documents, query, { filters = {}, prebuiltIndexes = [], limit = MAX_RENDER } = {}) => {
       const prebuiltDocumentIds = new Set(prebuiltIndexes.flatMap((source) => source.documents.map((document) => document.id)));
       // 12-07: 드라이브에서 아직 내려받는 중인 PDF는 쪽 수가 없다(null). 그대로 보내면 검색 일꾼이 묶음 전체를 거절해

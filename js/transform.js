@@ -1951,8 +1951,10 @@ export function initTransform(svg, state) {
     e.preventDefault(); // suppress text-selection highlight during drag
   });
 
-  /* -- mousemove: handle drag OR body move (live update via store) -- */
-  window.addEventListener("mousemove", (e) => {
+  /* -- mousemove: handle drag OR body move (rAF-coalesced during active drag to avoid 240Hz DOM thrashing) -- */
+  let _dragRaf = 0;
+  let _dragPendingEvent = null;
+  const runMouseMove = (e) => {
     _lastMouseWorld = screenToWorld(svg, state.get().viewBox, e.clientX, e.clientY);
     // --- rotation drag ---
     if (_rotating) {
@@ -2215,10 +2217,35 @@ export function initTransform(svg, state) {
     if (!_didMove && Math.hypot(dx, dy) > MOVE_THRESHOLD) {
       _didMove = true;
     }
-  });
+  };
 
   /* -- pointer/mouse release: commit or discard the pending undo snapshot -- */
+  const flushDragMove = () => {
+    if (_dragRaf) { cancelAnimationFrame(_dragRaf); _dragRaf = 0; }
+    if (_dragPendingEvent) {
+      const ev = _dragPendingEvent;
+      _dragPendingEvent = null;
+      runMouseMove(ev);
+    }
+  };
+  window.addEventListener("mousemove", (e) => {
+    if (_rotating || _moving || _handleDragging || _groupResizing || _groupRotating) {
+      _dragPendingEvent = e;
+      if (!_dragRaf) {
+        _dragRaf = requestAnimationFrame(() => {
+          _dragRaf = 0;
+          const ev = _dragPendingEvent;
+          _dragPendingEvent = null;
+          if (ev) runMouseMove(ev);
+        });
+      }
+      return;
+    }
+    runMouseMove(e);
+  });
+
   const finishGesture = () => {
+    flushDragMove();
     setSmartGuides([]);
     if (_rotating) {
       _rotating = false;

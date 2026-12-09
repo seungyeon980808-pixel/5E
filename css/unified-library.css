@@ -778,8 +778,8 @@
 .unified-library-overlay .unilib.consumer-mode [data-unilib-insert] { display: none; }
 .unified-library-overlay .unilib-result-snippet mark,
 .unified-library-overlay .unilib-match-context mark { color: inherit; background: color-mix(in srgb, var(--unilib-accent) 30%, transparent); border-radius: var(--unilib-space-1); }
-.unified-library-overlay .unilib-preview-image { position: relative; display: inline-block; max-width: calc(100% - 2 * var(--unilib-space-6)); margin: var(--unilib-space-6); line-height: var(--unilib-image-line-height); }
-.unified-library-overlay .unilib-preview-image > img { display: block; max-width: 100%; height: auto; padding: 0; }
+.unified-library-overlay .unilib-preview-image { position: relative; display: block; width: calc(100% - 2 * var(--unilib-space-6)); max-width: calc(100% - 2 * var(--unilib-space-6)); margin: var(--unilib-space-6); line-height: var(--unilib-image-line-height); }
+.unified-library-overlay .unilib-preview-image > img { display: block; width: 100%; max-width: 100%; height: auto; padding: 0; }
 .unified-library-overlay .unilib-highlight-layer { position: absolute; inset: 0; pointer-events: none; }
 .unified-library-overlay .unilib-figure-layer { position: absolute; inset: 0; pointer-events: none; }
 .unified-library-overlay .unilib-figure-choice { position: absolute; box-sizing: border-box; padding: 0; border: var(--unilib-focus-outline-width) solid var(--unilib-accent); border-radius: var(--unilib-space-1); background: color-mix(in srgb, var(--unilib-accent) 10%, transparent); cursor: pointer; pointer-events: auto; }
