@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {newQuestion,validate,block} from '../assets/exampool/sheet/model.js';
 import {writeField} from '../assets/exampool/sheet/vertical.js';
 import {ensureAuthoring} from '../assets/exampool/authoring/session.js';
@@ -11,7 +13,7 @@ import {hwpxText,diffAgainst,sectionParagraphs} from '../assets/harness/model/hw
 import {zipStore,unzipStore} from '../js/backup-zip.js';
 import {buildFiveEProject} from '../js/fivee-project.js';
 
-const STAR='/Users/parkseungyeon/Work/2026-11-15_별과우주-재출제/초안/5e/별과우주_기말_5차.exampool';
+const STAR = process.env.FIVE_E_STAR_FIXTURE || path.join(os.homedir(), 'Work', '2026-11-15_별과우주-재출제', '초안', '5e', '별과우주_기말_5차.exampool');
 
 function combo(no,{ask='이에 대한 설명으로 옳은 것만을 <보기>에서 있는 대로 고른 것은?',passage='그림은 별 A와 B를 나타낸 것이다.',bogi=['A는 B보다 밝다.','A의 표면 온도는 B보다 높다.','A와 B의 거리는 같다.'],answer=3,points=3}={}){
   const q=newQuestion(String(no),'합답형','글·수식');

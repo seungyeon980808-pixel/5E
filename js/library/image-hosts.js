@@ -42,11 +42,11 @@ export function pagePreviewUrl(sha, name, scope = globalThis) {
   return worker ? `${worker}previews/${tail}` : shippedElsewhere(`assets/pdf-library/previews/${tail}`, scope);
 }
 
-/** 과학 부품 SVG. 설치판에는 그대로 실려 있으므로 설치판은 늘 자기 파일을 쓴다. 웹은 Worker가 생기면 Worker로. */
+/** 과학 부품 SVG. 웹·설치판 모두 Cloudflare Worker(5e-images)에서 받는다. */
 export function partsSvgUrl(file, scope = globalThis) {
   const name = encodeURIComponent(file);
   const worker = workerBase();
-  return worker && !isInstalledApp(scope) ? `${worker}parts/${name}` : `assets/parts-library/svg/${name}`;
+  return worker ? `${worker}parts/${name}` : shippedElsewhere(`assets/parts-library/svg/${name}`, scope);
 }
 
 /** 기출 문항 그림(원본 PNG). 설치판에는 없다(원격). */
