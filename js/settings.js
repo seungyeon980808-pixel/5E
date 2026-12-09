@@ -3,6 +3,16 @@ import { escapeHtml } from "./html-escape.js?v=1.7.0-four-session-integration";
 import { initSettingsShortcuts } from './settings-shortcuts.js?v=1.7.0-four-session-integration';
 import { COLOR_MODES, COLOR_MODE_LABELS, getColorMode, setColorMode, syncThemeButton } from './color-mode.js?v=1.7.0-four-session-integration';
 import { previewStorage as localStorage } from './preview-storage.js?v=1.7.0-four-session-integration';
+import {
+  GEMINI_IMAGE_MODEL_CHOICES,
+  getAiProvider,
+  setAiProvider,
+  getGeminiApiKey,
+  setGeminiApiKey,
+  getGeminiImageModel,
+  setGeminiImageModel,
+  createGeminiEngineAi,
+} from './gemini-provider.js?v=1.7.0-four-session-integration';
 /* ===== SETTINGS (설정 dropdown + 기본값 설정 modal) ===== */
 //
 // 도구 기본값은 새 객체 생성용, 격자는 환경 설정용이다. 입력 중에는 미리보기만
@@ -370,6 +380,27 @@ function openPreferencesDialog({ focusShortcut = false } = {}) {
       </section>
 
       <section class="pref-panel" data-panel="ai" role="tabpanel">
+        <div class="pref-row" style="justify-content:space-between;margin-bottom:6px;">
+          <span class="modal-label"><b>AI 공급자</b></span>
+          <span id="pref-gemini-status" class="pref-zoom-val" style="flex:0 0 auto;font-size:11.5px;"></span>
+        </div>
+        <div class="pref-scale-group" role="group" aria-label="AI 공급자" style="grid-template-columns:repeat(3, minmax(0, 1fr))">
+          <button type="button" class="pref-scale-btn" data-ai-provider="auto" aria-pressed="false">자동 (키 있으면 Gemini)</button>
+          <button type="button" class="pref-scale-btn" data-ai-provider="codex" aria-pressed="false">ChatGPT / Codex</button>
+          <button type="button" class="pref-scale-btn" data-ai-provider="gemini" aria-pressed="false">Gemini API</button>
+        </div>
+        <div class="pref-row" style="gap:6px;margin-top:8px;">
+          <input id="pref-gemini-key" type="password" autocomplete="off" spellcheck="false" placeholder="Gemini API 키 (AIzaSy…)" style="flex:1;min-width:0;" />
+          <button type="button" class="modal-btn" id="pref-gemini-test">연결 확인</button>
+          <button type="button" class="modal-btn" id="pref-gemini-clear">지우기</button>
+        </div>
+        <div class="pref-row" style="gap:6px;margin-top:6px;">
+          <label class="modal-label" for="pref-gemini-model" style="flex:0 0 auto;">이미지 모델</label>
+          <select id="pref-gemini-model" style="flex:1;min-width:0;">
+            ${GEMINI_IMAGE_MODEL_CHOICES.map((m) => `<option value="${m}">${m === "gemini-nano-banana-3" ? `${m} (나노바나나 3 · 기본)` : m}</option>`).join("")}
+          </select>
+        </div>
+        <p class="pref-note" style="margin-bottom:14px;">API 키는 이 브라우저에만 저장되며 Google 공식 API 외의 서버로 나가지 않습니다. 한도 초과(429) 시 자동으로 재시도합니다.</p>
         <p class="pref-note"><b>여러 장 넣을 때 배치</b> — 원본 칸 한 곳에 그림을 여러 장 넣을 때 한 줄에 몇 장씩 놓을지 정합니다.</p>
         <div class="pref-scale-group" role="group" aria-label="여러 장 넣을 때 배치" style="grid-template-columns:repeat(5, minmax(0, 1fr))">
           ${MULTI_PLACE_CHOICES.map((v) => `<button type="button" class="pref-scale-btn" data-multi-place="${v}" aria-pressed="false">${v === "ask" ? "매번 묻기" : `${v}장`}</button>`).join("")}
@@ -390,6 +421,44 @@ function openPreferencesDialog({ focusShortcut = false } = {}) {
   const syncMultiPlace = () => { const v = getMultiPlace(); multiPlaceButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.multiPlace === v))); };
   multiPlaceButtons.forEach((b) => b.addEventListener("click", () => { setMultiPlace(b.dataset.multiPlace); syncMultiPlace(); }));
   syncMultiPlace();
+
+  // 12-09(시안-Gemini설정): 설정 › AI 이미지 — AI 공급자 · Gemini(나노바나나3) API 키 · 모델 선택.
+  const aiProvButtons = [...overlay.querySelectorAll("[data-ai-provider]")];
+  const geminiKeyInput = overlay.querySelector("#pref-gemini-key");
+  const geminiModelSelect = overlay.querySelector("#pref-gemini-model");
+  const geminiStatus = overlay.querySelector("#pref-gemini-status");
+  const syncGeminiUi = (customStatus) => {
+    const prov = getAiProvider();
+    const hasKey = getGeminiApiKey().length > 10;
+    aiProvButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.aiProvider === prov)));
+    if (geminiKeyInput && document.activeElement !== geminiKeyInput) geminiKeyInput.value = getGeminiApiKey();
+    if (geminiModelSelect) geminiModelSelect.value = getGeminiImageModel();
+    if (geminiStatus) {
+      geminiStatus.textContent = customStatus ?? (prov === "codex" ? "ChatGPT / Codex 사용" : hasKey ? "Gemini 연결 준비됨" : "키 없음 (Codex 사용)");
+    }
+  };
+  aiProvButtons.forEach((b) => b.addEventListener("click", () => { setAiProvider(b.dataset.aiProvider); syncGeminiUi(); }));
+  geminiKeyInput?.addEventListener("change", () => { setGeminiApiKey(geminiKeyInput.value); syncGeminiUi(); });
+  geminiModelSelect?.addEventListener("change", () => { setGeminiImageModel(geminiModelSelect.value); syncGeminiUi(); });
+  overlay.querySelector("#pref-gemini-clear")?.addEventListener("click", () => {
+    setGeminiApiKey("");
+    if (geminiKeyInput) geminiKeyInput.value = "";
+    syncGeminiUi("키 비워짐 (Codex로 전환)");
+  });
+  overlay.querySelector("#pref-gemini-test")?.addEventListener("click", async () => {
+    const key = (geminiKeyInput?.value || getGeminiApiKey()).trim();
+    if (!key) { syncGeminiUi("먼저 API 키를 입력해 주세요"); return; }
+    setGeminiApiKey(key);
+    syncGeminiUi("연결 확인 중…");
+    try {
+      const ai = createGeminiEngineAi({ apiKey: key, imageModel: geminiModelSelect?.value || getGeminiImageModel() });
+      const reply = await ai.readText({ text: "OK" });
+      syncGeminiUi(reply ? `연결 성공 · ${getGeminiImageModel()}` : "연결 성공");
+    } catch (err) {
+      syncGeminiUi(`연결 실패: ${String(err?.message || err).slice(0, 48)}`);
+    }
+  });
+  syncGeminiUi();
 
   const colorButtons = [...overlay.querySelectorAll("[data-color-mode-choice]")];
   const syncColorButtons = () => {
