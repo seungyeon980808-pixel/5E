@@ -186,3 +186,21 @@ test('래퍼: 같은 속성은 같은 함수 참조를 돌려준다(요청 합�
   assert.equal(desk.status, desk.status);
   assert.equal(desk.send, desk.send);
 });
+
+test('첨부: SVG처럼 Gemini가 못 받는 형식은 (굽지 못하는 곳에서) 빼고 보낸다', async () => {
+  let body = null;
+  const ai = createGeminiEngineAi({ apiKey: 'test-key-123456', retryDelaysMs: [1], fetchImpl: async (u, init) => { body = JSON.parse(init.body); return textReply('ok'); } });
+  await ai.readText({ text: '봐', attachments: ['data:image/svg+xml;base64,PHN2Zz4=', { data: 'data:image/png;base64,AAAA' }] });
+  const parts = body.contents.at(-1).parts;
+  assert.equal(parts.length, 2);
+  assert.equal(parts[0].inlineData.mimeType, 'image/png');
+});
+
+test('연결 자체가 연달아 실패하면 health.offline', async () => {
+  const ai = createGeminiEngineAi({ apiKey: 'test-key-123456', retryDelaysMs: [1], fetchImpl: async () => { throw new TypeError('fetch failed'); } });
+  await assert.rejects(ai.readText({ text: 'a' }));
+  assert.equal(ai.health.offline, false);
+  await assert.rejects(ai.readText({ text: 'b' }));
+  assert.equal(ai.health.offline, true);
+  assert.equal(ai.health.failures.network, 2);
+});

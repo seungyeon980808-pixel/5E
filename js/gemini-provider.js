@@ -145,6 +145,43 @@ function parseDataUrl(url) {
   return { mimeType: m[1].toLowerCase(), data: m[2].replace(/\s+/g, '') };
 }
 
+// 12-09: Gemini에 보낼 첨부 다듬기. PNG·JPEG·WEBP만 그대로 보내고(한도 안일 때), SVG·GIF 등은 PNG로 굽고,
+// 너무 큰 그림(요청 한도 20MB)은 긴 변 GEMINI_ATTACHMENT_LONG_EDGE로 줄인다. DOM이 없는 곳(Node 검사)에서는 못 굽는 첨부를 뺀다.
+export const GEMINI_ATTACHMENT_MAX_CHARS = 7_000_000;
+export const GEMINI_ATTACHMENT_LONG_EDGE = 2048;
+const GEMINI_INLINE_TYPES = /^data:image\/(png|jpeg|webp);base64,/i;
+export async function toGeminiImage(attachment) {
+  const raw = typeof attachment === 'string' ? attachment : attachment?.data;
+  if (typeof raw !== 'string' || !/^data:image\//i.test(raw)) return null;
+  if (GEMINI_INLINE_TYPES.test(raw) && raw.length <= GEMINI_ATTACHMENT_MAX_CHARS) return raw;
+  if (typeof globalThis.Image !== 'function' || typeof globalThis.document?.createElement !== 'function') {
+    return GEMINI_INLINE_TYPES.test(raw) ? raw : null;
+  }
+  try {
+    const img = new globalThis.Image();
+    img.src = raw;
+    await img.decode();
+    const w0 = img.naturalWidth || 800, h0 = img.naturalHeight || 600;
+    const draw = (scale) => {
+      const c = globalThis.document.createElement('canvas');
+      c.width = Math.max(1, Math.floor(w0 * scale)); c.height = Math.max(1, Math.floor(h0 * scale));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      return c;
+    };
+    const full = draw(1).toDataURL('image/png');
+    if (full.length <= GEMINI_ATTACHMENT_MAX_CHARS) return full;
+    const small = draw(Math.min(1, GEMINI_ATTACHMENT_LONG_EDGE / Math.max(w0, h0)));
+    const png = small.toDataURL('image/png');
+    return png.length <= GEMINI_ATTACHMENT_MAX_CHARS ? png : small.toDataURL('image/jpeg', 0.9);
+  } catch {
+    return GEMINI_INLINE_TYPES.test(raw) ? raw : null;
+  }
+}
+export async function prepareGeminiAttachments(attachments = []) {
+  const list = Array.isArray(attachments) ? attachments : [];
+  return (await Promise.all(list.map(toGeminiImage))).filter(Boolean);
+}
+
 function buildParts(text, attachments = []) {
   const parts = [];
   for (const att of attachments) {
@@ -180,7 +217,7 @@ export function createGeminiEngineAi({
   let chain = Promise.resolve();
   const health = {
     authRequired: false, offline: false, textDown: false, imageDown: false,
-    textStreak: 0, imageStreak: 0, deadlines: 0,
+    textStreak: 0, imageStreak: 0, networkStreak: 0, deadlines: 0,
     failures: { auth: 0, network: 0, transport: 0, model: 0, other: 0 },
   };
   const note = (e) => { try { onCall(e); } catch { /* 무시 */ } };
@@ -203,7 +240,7 @@ export function createGeminiEngineAi({
           body: JSON.stringify(body),
           signal,
         });
-        if (res.ok) return await res.json();
+        if (res.ok) { health.networkStreak = 0; health.offline = false; return await res.json(); }
         const errText = await res.text().catch(() => '');
         if (res.status === 401 || res.status === 403) {
           health.authRequired = true;
@@ -227,7 +264,11 @@ export function createGeminiEngineAi({
           await sleep(retryDelaysMs[attempt], signal);
           continue;
         }
-        health.failures.network++;
+        // 12-09: 서버 응답 없이(연결 자체가) 연달아 실패하면 오프라인으로 본다 — 호출 쪽이 더 부르지 않고 대체로 넘긴다.
+        if (!lastError?.code) {
+          health.failures.network++;
+          if (++health.networkStreak >= 2 || globalThis.navigator?.onLine === false) health.offline = true;
+        }
         throw lastError;
       }
     }
@@ -237,9 +278,10 @@ export function createGeminiEngineAi({
   // history: 앞선 대화([{ role: 'user'|'model', parts }]) — 같은 스레드의 2턴째부터 맥락·첨부를 이어 준다.
   async function readText({ text, attachments = [], signal, history = [] } = {}) {
     const prior = Array.isArray(history) ? history : [];
+    const atts = await prepareGeminiAttachments(attachments);
     const data = await callGemini({
       model: textModel || DEFAULT_GEMINI_TEXT_MODEL,
-      body: { contents: [...prior, { role: 'user', parts: buildParts(text, attachments) }] },
+      body: { contents: [...prior, { role: 'user', parts: buildParts(text, atts) }] },
       signal,
       kind: 'text',
     });
@@ -251,10 +293,11 @@ export function createGeminiEngineAi({
 
   function generateImage({ text, attachments = [], signal } = {}) {
     const run = async () => {
+      const atts = await prepareGeminiAttachments(attachments);
       const data = await callGemini({
         model: imageModel || DEFAULT_GEMINI_IMAGE_MODEL,
         body: {
-          contents: [{ parts: buildParts(text, attachments) }],
+          contents: [{ parts: buildParts(text, atts) }],
           generationConfig: { responseModalities: ['IMAGE', 'TEXT'] },
         },
         signal,
@@ -414,8 +457,9 @@ export function wrapDesktopWithGemini(rawDesktop, { fetchImpl = globalThis.fetch
             out('item/completed', { turnId, threadId, item: { type: 'imageGeneration', id: itemId, imageDataUrl: res.imageDataUrl } });
           } else {
             const history = payload.conversationId ? readThread(threadId) : [];
-            const userTurn = { role: 'user', parts: buildParts(payload.text || '', payload.attachments || []) };
-            const reply = await ai.readText({ text: payload.text || '', attachments: payload.attachments || [], signal: ac.signal, history });
+            const atts = await prepareGeminiAttachments(payload.attachments || []);
+            const userTurn = { role: 'user', parts: buildParts(payload.text || '', atts) };
+            const reply = await ai.readText({ text: payload.text || '', attachments: atts, signal: ac.signal, history });
             writeThread(threadId, [...history, userTurn, { role: 'model', parts: [{ text: reply }] }]);
             out('item/completed', { turnId, threadId, item: { type: 'agentMessage', id: itemId, text: reply } });
           }
