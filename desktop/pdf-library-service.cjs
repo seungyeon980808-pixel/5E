@@ -517,19 +517,56 @@ function createPdfLibraryService(options) {
       const parent = byPath.get(parentPath(node.relativePath));
       if (parent) parent.children.push(node);
     }
+    // 12-09: 폴더마다 전체 폴더·문서·그림을 다시 훑던 것(폴더 F개 × (F + 문서 D))을, 한 번 훑으며 각 항목을
+    // 자기와 위 폴더 경로들(isSameOrDescendant와 같은 뜻)에 더하는 방식으로 바꾼다. 결과는 같다.
+    const totals = new Map();
+    const totalFor = (relativePath) => {
+      let entry = totals.get(relativePath);
+      if (!entry) { entry = { folders: 0, selected: 0, excludedDocuments: 0, excludedImages: 0, documents: 0, images: 0 }; totals.set(relativePath, entry); }
+      return entry;
+    };
+    const eachAncestor = (relativePath, visit) => {
+      let current = relativePath;
+      for (let guard = 0; guard < 4096; guard += 1) {
+        visit(totalFor(current));
+        if (current === "") return;
+        current = parentPath(current);
+      }
+    };
+    for (const item of folders) {
+      const selected = effectiveSelected(connection, item.relativePath);
+      eachAncestor(item.relativePath, (entry) => {
+        entry.folders += 1;
+        if (selected) entry.selected += 1;
+        entry.excludedDocuments += item.excludedDocumentCount || 0;
+        entry.excludedImages += item.excludedImageCount || 0;
+      });
+    }
+    if (available) {
+      const selectedFolder = new Map();
+      const countWithin = (list, key) => {
+        for (const item of list) {
+          if (item.connectionId !== connection.connectionId) continue;
+          const folderPath = parentPath(item.relativePath);
+          if (!selectedFolder.has(folderPath)) selectedFolder.set(folderPath, effectiveSelected(connection, folderPath));
+          if (!selectedFolder.get(folderPath)) continue;
+          eachAncestor(folderPath, (entry) => { entry[key] += 1; });
+        }
+      };
+      countWithin(state.documents, "documents");
+      countWithin(state.images, "images");
+    }
     const decorate = (node) => {
       node.children.sort((left, right) => left.name.localeCompare(right.name, "ko"));
       const children = node.children.map(decorate);
-      const subtree = folders.filter((item) => isSameOrDescendant(node.relativePath, item.relativePath));
-      const values = (subtree.length ? subtree : [node]).map((item) => effectiveSelected(connection, item.relativePath));
-      const selection = values.every(Boolean) ? "selected" : values.every((value) => !value) ? "excluded" : "partial";
-      const excludedDocumentCount = subtree.reduce((sum, item) => sum + (item.excludedDocumentCount || 0), 0);
-      const excludedImageCount = subtree.reduce((sum, item) => sum + (item.excludedImageCount || 0), 0);
-      const selectedWithin = (item) => item.connectionId === connection.connectionId
-        && isSameOrDescendant(node.relativePath, parentPath(item.relativePath))
-        && effectiveSelected(connection, parentPath(item.relativePath));
-      const documentCount = available ? state.documents.filter(selectedWithin).length + excludedDocumentCount : 0;
-      const imageCount = available ? state.images.filter(selectedWithin).length + excludedImageCount : 0;
+      const total = totals.get(node.relativePath) || totalFor(node.relativePath);
+      const selection = total.folders
+        ? (total.selected === total.folders ? "selected" : total.selected === 0 ? "excluded" : "partial")
+        : (effectiveSelected(connection, node.relativePath) ? "selected" : "excluded");
+      const excludedDocumentCount = total.excludedDocuments;
+      const excludedImageCount = total.excludedImages;
+      const documentCount = available ? total.documents + excludedDocumentCount : 0;
+      const imageCount = available ? total.images + excludedImageCount : 0;
       return {
         folderId: node.folderId, name: node.name, selection, selected: selection === "selected",
         documentCount, imageCount, excludedCount: excludedDocumentCount + excludedImageCount, children,
