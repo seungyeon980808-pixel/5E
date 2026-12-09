@@ -8,8 +8,18 @@ import {
   getGeminiTextModel,
 } from './gemini-provider.js?v=1.7.0-four-session-integration';
 
-function sanitizeSchema(schema) {
+// 12-09: Gemini는 속성 없는 하위 object(예: difficulty처럼 이름→수 표)를 거절한다.
+// 그런 칸은 「JSON 객체 문자열」로 받게 바꾸고(jsonPaths에 경로를 적어 둠), 도구를 부를 때 다시 객체로 풀어 준다.
+const JSON_OBJECT_NOTE = 'JSON 객체 문자열로 쓴다(예: {"이름": 값}).';
+function sanitizeSchema(schema, path = '', jsonPaths = null) {
   if (!schema || typeof schema !== 'object') return { type: 'object' };
+  const nestedFreeObject = path && (schema.type === 'object' || (!schema.type && schema.additionalProperties))
+    && !(schema.properties && typeof schema.properties === 'object' && Object.keys(schema.properties).length);
+  if (nestedFreeObject) {
+    jsonPaths?.add(path);
+    const desc = typeof schema.description === 'string' ? schema.description.trim() : '';
+    return { type: 'string', description: `${desc ? `${desc} ` : ''}${JSON_OBJECT_NOTE}`.slice(0, 1000) };
+  }
   const out = {};
   const rawType = Array.isArray(schema.type) ? schema.type.find((t) => t !== 'null') || 'string' : schema.type;
   if (rawType) out.type = String(rawType).toLowerCase();
@@ -20,14 +30,14 @@ function sanitizeSchema(schema) {
     out.enum = schema.enum.map((v) => String(v));
   }
   if (out.type === 'array') {
-    out.items = sanitizeSchema(schema.items || { type: 'string' });
+    out.items = sanitizeSchema(schema.items || { type: 'string' }, `${path}[]`, jsonPaths);
   }
   if (out.type === 'object' || schema.properties) {
     out.type = 'object';
     const props = {};
     if (schema.properties && typeof schema.properties === 'object') {
       for (const [k, v] of Object.entries(schema.properties)) {
-        props[k] = sanitizeSchema(v);
+        props[k] = sanitizeSchema(v, path ? `${path}.${k}` : k, jsonPaths);
       }
     }
     if (Object.keys(props).length > 0) {
@@ -41,14 +51,40 @@ function sanitizeSchema(schema) {
   return out;
 }
 
-function toFunctionDeclarations(tools = []) {
+// JSON 문자열로 받은 칸(jsonPaths)을 다시 객체로 푼다. 못 풀면 그대로 둔다(도구가 오류로 알린다).
+export function reviveJsonArgs(args, jsonPaths) {
+  if (!jsonPaths?.size || !args || typeof args !== 'object') return args;
+  const walk = (value, parts) => {
+    if (!parts.length) {
+      if (typeof value !== 'string') return value;
+      try { const parsed = JSON.parse(value); return parsed && typeof parsed === 'object' ? parsed : value; } catch { return value; }
+    }
+    const [head, ...rest] = parts;
+    if (head.endsWith('[]')) {
+      const key = head.slice(0, -2);
+      const list = key ? value?.[key] : value;
+      if (!Array.isArray(list)) return value;
+      const mapped = list.map((item) => walk(item, rest));
+      return key ? { ...value, [key]: mapped } : mapped;
+    }
+    if (!value || typeof value !== 'object' || !(head in value)) return value;
+    return { ...value, [head]: walk(value[head], rest) };
+  };
+  let out = args;
+  for (const path of jsonPaths) out = walk(out, path.split('.'));
+  return out;
+}
+
+export function toFunctionDeclarations(tools = [], jsonPathsByTool = null) {
   if (!Array.isArray(tools) || !tools.length) return [];
   return tools.map((t) => {
     const decl = {
       name: String(t.name || '').trim(),
       description: String(t.description || t.name || '').slice(0, 1000),
     };
-    const params = sanitizeSchema(t.inputSchema);
+    const jsonPaths = new Set();
+    const params = sanitizeSchema(t.inputSchema, '', jsonPaths);
+    if (jsonPaths.size && jsonPathsByTool) jsonPathsByTool.set(decl.name, jsonPaths);
     if (params.properties && Object.keys(params.properties).length > 0) {
       decl.parameters = params;
     }
@@ -110,9 +146,14 @@ async function callGemini({ apiKey, model, systemInstruction, contents, function
   throw lastErr || new Error('Gemini 요청 실패');
 }
 
-export function createGeminiHarnessAgent({ fetchImpl = globalThis.fetch } = {}) {
+// 12-09: 도구 응답을 기다리는 시간 — 설치판 Codex 하네스(desktop/harness-agent.cjs toolCallMs)와 같은 15분.
+// (선생님에게 묻기·그림 그리기처럼 1분을 넘는 도구가 있어 더 짧게 끊지 않는다.)
+export const GEMINI_TOOL_REPLY_MS = 15 * 60_000;
+export const GEMINI_HARNESS_THREAD_LIMIT = 32;
+
+export function createGeminiHarnessAgent({ fetchImpl = globalThis.fetch, toolReplyMs = GEMINI_TOOL_REPLY_MS } = {}) {
   const subs = new Set();
-  const threads = new Map(); // threadId -> { contents, systemInstruction }
+  const threads = new Map(); // threadId -> { contents, systemInstruction } — 최근 사용 순, 최대 GEMINI_HARNESS_THREAD_LIMIT개
   const activeRuns = new Map(); // conversation -> { controller, pendingTools: Map<callId, resolve>, turnId }
 
   const emit = (event) => {
@@ -121,7 +162,7 @@ export function createGeminiHarnessAgent({ fetchImpl = globalThis.fetch } = {}) 
     }
   };
 
-  async function runLoop({ conversation, turnId, thread, functionDeclarations, controller }) {
+  async function runLoop({ conversation, turnId, thread, functionDeclarations, jsonPathsByTool = new Map(), controller }) {
     const t0 = Date.now();
     const apiKey = getGeminiApiKey();
     const model = getGeminiTextModel();
@@ -168,7 +209,12 @@ export function createGeminiHarnessAgent({ fetchImpl = globalThis.fetch } = {}) 
         const toolResponses = await Promise.all(calls.map((part, idx) => new Promise((resolve) => {
           const fc = part.functionCall;
           const callId = `gem-${turnId}-${step}-${idx}`;
+          let settled = false, timer = null;
           const done = (payload) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            controller.signal.removeEventListener('abort', onAbort);
             run?.pendingTools.delete(callId);
             resolve({
               functionResponse: {
@@ -179,15 +225,17 @@ export function createGeminiHarnessAgent({ fetchImpl = globalThis.fetch } = {}) 
               },
             });
           };
+          function onAbort() { done({ ok: false, result: { error: '취소됨' } }); }
           if (run) run.pendingTools.set(callId, done);
-          const onAbort = () => done({ ok: false, result: { error: '취소됨' } });
           controller.signal.addEventListener('abort', onAbort, { once: true });
+          // 화면이 도구 결과를 끝내 돌려주지 않으면(창 닫힘 등) 대화가 영원히 멈추지 않게 실패로 돌려준다.
+          timer = setTimeout(() => done({ ok: false, result: { error: '도구가 제때 끝나지 않았습니다.' } }), toolReplyMs);
           emit({
             conversation,
             turnId,
             kind: 'tool',
             tool: fc.name,
-            arguments: fc.args && typeof fc.args === 'object' ? fc.args : {},
+            arguments: reviveJsonArgs(fc.args && typeof fc.args === 'object' ? fc.args : {}, jsonPathsByTool.get(fc.name)),
             callId,
           });
         })));
@@ -236,6 +284,9 @@ export function createGeminiHarnessAgent({ fetchImpl = globalThis.fetch } = {}) 
         threads.set(threadId, { contents: [], systemInstruction: String(payload.instructions || '') });
       }
       const thread = threads.get(threadId);
+      threads.delete(threadId);
+      threads.set(threadId, thread);
+      while (threads.size > GEMINI_HARNESS_THREAD_LIMIT) threads.delete(threads.keys().next().value);
       if (payload.instructions) thread.systemInstruction = String(payload.instructions);
       const userParts = [];
       if (payload.context) userParts.push({ text: `[현재 시험지 상태]\n${typeof payload.context === 'string' ? payload.context : JSON.stringify(payload.context)}` });
@@ -244,8 +295,9 @@ export function createGeminiHarnessAgent({ fetchImpl = globalThis.fetch } = {}) 
 
       const controller = new AbortController();
       activeRuns.set(conversation, { controller, pendingTools: new Map(), turnId });
-      const functionDeclarations = toFunctionDeclarations(payload.tools);
-      void runLoop({ conversation, turnId, thread, functionDeclarations, controller });
+      const jsonPathsByTool = new Map();
+      const functionDeclarations = toFunctionDeclarations(payload.tools, jsonPathsByTool);
+      void runLoop({ conversation, turnId, thread, functionDeclarations, jsonPathsByTool, controller });
       return { turnId, threadId, toolsKey, fresh };
     }
 
