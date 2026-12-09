@@ -446,3 +446,17 @@ export function wrapDesktopWithGemini(rawDesktop, { fetchImpl = globalThis.fetch
     },
   });
 }
+
+// 같은 원래 연결에는 같은 래퍼를 돌려준다 — 작업 다리(createTaskBridge)·요청 합치기가 연결이 바뀌지 않았다고 보게 한다.
+const wrappedDesktops = new WeakMap();
+let wrappedWithoutDesktop = null;
+export function geminiWrappedDesktop(rawDesktop) {
+  if (!rawDesktop) {
+    if (!useGeminiEngine() && !useGeminiText() && !useGeminiImage()) return rawDesktop;
+    return (wrappedWithoutDesktop ||= wrapDesktopWithGemini({}));
+  }
+  if (typeof rawDesktop !== 'object' && typeof rawDesktop !== 'function') return rawDesktop;
+  let wrapped = wrappedDesktops.get(rawDesktop);
+  if (!wrapped) { wrapped = wrapDesktopWithGemini(rawDesktop); wrappedDesktops.set(rawDesktop, wrapped); }
+  return wrapped;
+}

@@ -3,6 +3,7 @@
 // - 그림: 시험용 한 줄 설명 하네스(이미지 생성 탭과 같은 지침) → 비트맵 PNG. 편집 가능한 벡터가 아니다.
 // 작업 범위는 문항마다 따로 둔다. 5E 이미지 작업실의 작업을 덮어쓰지 않는다.
 import {createTaskBridge} from './ai-task-workspaces.js?v=1.7.0-four-session-integration';
+import {geminiWrappedDesktop} from './gemini-provider.js?v=1.7.0-four-session-integration';
 import {defaultAIModelSelection} from './ai-model-capabilities.js?v=1.7.0-four-session-integration';
 import {parseAiEvent} from './ai-events.js?v=1.7.0-four-session-integration';
 import {graphDescriptionSource,prepareGraphDescriptionPlan} from './graph/description-contract.js?v=1.7.0-four-session-integration';
@@ -16,7 +17,8 @@ const IMAGE_TIMEOUT=300000;
 // 그래프 렌더러는 SVG를 준다. 문항 그림 칸·엑셀·한글은 PNG를 쓰므로 인쇄용으로 3배 해상도 PNG로 바꾼다.
 async function svgToPng(svg,width,height,scale=3){const i=new Image();i.src=svg;await i.decode();const c=document.createElement('canvas');c.width=Math.round(width*scale);c.height=Math.round(height*scale);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);return {data:c.toDataURL('image/png'),width:c.width,height:c.height};}
 const sizeOf=data=>new Promise(resolve=>{const i=new Image();i.onload=()=>resolve({width:i.naturalWidth,height:i.naturalHeight});i.onerror=()=>resolve({width:null,height:null});i.src=data;});
-export function createFigureEngines({base=()=>window.fiveEDesktop||window.fiveEWebAI}={}){
+// 12-09: 기본 연결을 Gemini 래퍼로 감싼다(그림·그래프 만들기도 Gemini 설정을 따른다).
+export function createFigureEngines({base=()=>geminiWrappedDesktop(window.fiveEDesktop||window.fiveEWebAI)}={}){
   const bridge=(kind,qid)=>{const b=base();if(!b?.send)throw Error('AI 연결을 확인해 주세요.');return createTaskBridge(b,`exampool-${kind}:${String(qid).slice(0,80)}`);};
   // 설명 → 그래프. prior가 있으면 그 그래프를 기준으로 고친다(기존 수식·수동 편집을 함께 보낸다).
   async function graph({qid,description,prior=null}){

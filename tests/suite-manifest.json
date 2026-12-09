@@ -14,6 +14,12 @@
       ]
     },
     {
+      "path": "tests/test-gemini-wiring.mjs",
+      "findingIds": [
+        "GEMINI-PROVIDER-ADAPTER"
+      ]
+    },
+    {
       "path": "tests/test-harness-evidence.mjs",
       "findingIds": [
         "HARNESS-EVIDENCE-CORE"

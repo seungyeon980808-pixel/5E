@@ -1,4 +1,4 @@
-import { useGeminiEngine, getGeminiImageModel } from './gemini-provider.js?v=1.7.0-four-session-integration';
+import { useGeminiEngine, useGeminiText, useGeminiImage, getGeminiImageModel } from './gemini-provider.js?v=1.7.0-four-session-integration';
 import { createDesktopAccountCard } from './desktop-account-card.js?v=1.7.0-four-session-integration';
 import { DESKTOP_RELEASE_URL } from './ai-install-guide.js?v=1.7.0-four-session-integration';
 import { createModalSurfaceMotion } from './modal-surface-motion.js?v=1.7.0-four-session-integration';
@@ -261,8 +261,14 @@ export function initWebLoginUi({ openAi }) {
     return checking;
   }
   window.addEventListener('5e:web-ai-status', () => void refresh());
+  // 12-09: Gemini(대화나 그림)가 켜져 있으면 ChatGPT 로그인 없이도 AI를 쓸 수 있다 — 로그인 창을 강제로 띄우지 않고 바로 이어 한다.
+  const geminiReady = () => useGeminiText() || useGeminiImage();
   function requireAi(action) {
     if (typeof action !== 'function') return Promise.reject(new TypeError('로그인 후 이어갈 작업이 필요합니다.'));
+    if (geminiReady()) {
+      const controller = new AbortController();
+      return Promise.resolve().then(() => action({ signal: controller.signal }));
+    }
     if (pendingAiAction) return Promise.reject(new Error('진행 중인 로그인을 먼저 완료하거나 취소해 주세요.'));
     const operation = new Promise((resolve, reject) => {
       pendingAiAction = { action, resolve, reject, started: false, controller: new AbortController() };

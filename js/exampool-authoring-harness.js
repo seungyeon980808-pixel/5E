@@ -3,6 +3,7 @@
 // - 응답 JSON을 계약대로 검사하고, 형식이 틀리면 한 번 다시 묻는다. 모델이 근거를 요청하면 읽기 전용 검색을 한 뒤 다시 묻는다.
 // - 결과를 문항에 쓰지 않는다. 문항 반영·버전·적용 여부는 시트가 정한다.
 import {createTaskBridge} from './ai-task-workspaces.js?v=1.7.0-four-session-integration';
+import {geminiWrappedDesktop,useGeminiText} from './gemini-provider.js?v=1.7.0-four-session-integration';
 import {defaultAIModelSelection} from './ai-model-capabilities.js?v=1.7.0-four-session-integration';
 import {parseAiEvent} from './ai-events.js?v=1.7.0-four-session-integration';
 import {parseAuthoringResponse} from '../assets/exampool/authoring/contract.js';
@@ -95,7 +96,8 @@ export function evidenceTerms(query,max=4){
   if(!out.length)add(String(query??'').normalize('NFC').replace(/[\0\r\n\t]+/g,' '));
   return out;
 }
-export function createAuthoringHarness({base=()=>window.fiveEDesktop||window.fiveEWebAI,evidence=fetchEvidence,turn=runTurn,log=()=>{}}={}){
+// 12-09: 기본 연결을 Gemini 래퍼로 감싼다 — Gemini를 켜면 출제 하네스도 Gemini로 간다(꺼져 있으면 그대로 Codex).
+export function createAuthoringHarness({base=()=>geminiWrappedDesktop(window.fiveEDesktop||window.fiveEWebAI),evidence=fetchEvidence,turn=runTurn,log=()=>{}}={}){
   const bridges=new Map(),controllers=new Map();
   const bridgeFor=qid=>{const b=base();if(!b?.send)throw Error('AI 연결을 확인해 주세요. 5E 상단의 AI 연결에서 로그인한 뒤 다시 요청하세요.');const scope='exampool:'+String(qid).slice(0,80);if(!bridges.has(scope)||bridges.get(scope).base!==b)bridges.set(scope,{base:b,bridge:createTaskBridge(b,scope)});return bridges.get(scope).bridge;};
   async function request(packet,{requestId,onProgress}={}){
@@ -103,7 +105,8 @@ export function createAuthoringHarness({base=()=>window.fiveEDesktop||window.fiv
     const started=Date.now(),attempts=[];let found=[],errors=[],response=null,selection=null;
     try{
       // 11-22(결함 10·11): 차례를 보내기 전에 설치·로그인을 먼저 본다(AI 호출 없음). 로그인이 없으면 Codex가 「Reconnecting...」만 되풀이하며 몇 분을 끌었다.
-      if(typeof bridge.status==='function'){const st=await bridge.status().catch(()=>null),login=st?.login??null;
+      // 12-09: 대화를 Gemini가 맡으면 Codex 설치·로그인 확인을 건너뛴다.
+      if(!useGeminiText()&&typeof bridge.status==='function'){const st=await bridge.status().catch(()=>null),login=st?.login??null;
         if(st&&(st.installed===false||login?.installed===false))throw Object.assign(Error(aiErrorText({code:'CODEX_NOT_FOUND'})),{code:'CODEX_NOT_FOUND'});
         if(login&&login.loggedIn===false)throw Object.assign(Error(aiErrorText({code:'CODEX_NOT_LOGGED_IN'})),{code:'CODEX_NOT_LOGGED_IN'});}
       selection=defaultAIModelSelection(await bridge.models().catch(error=>{throw Object.assign(Error(aiErrorText(error)),{code:aiErrorCode(error)||error?.code,cause:error});}));

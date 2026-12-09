@@ -8,7 +8,7 @@ import {defaultAIModelSelection} from './ai-model-capabilities.js?v=1.7.0-four-s
 import {runTurn,authoringError,fetchEvidence} from './exampool-authoring-harness.js?v=1.7.0-four-session-integration';
 import {aiErrorText,aiErrorCode} from './ai-error-copy.js?v=1.7.0-four-session-integration';
 import {getColorMode,setColorMode,nextColorMode} from './color-mode.js?v=1.7.0-four-session-integration';
-import {wrapDesktopWithGemini,useGeminiEngine,useGeminiText,useGeminiImage,getGeminiImageModel,getGeminiTextModel} from './gemini-provider.js?v=1.7.0-four-session-integration';
+import {geminiWrappedDesktop,geminiCompatModelCatalog,useGeminiEngine,useGeminiText,useGeminiImage,getGeminiImageModel,getGeminiTextModel} from './gemini-provider.js?v=1.7.0-four-session-integration';
 import {createGeminiHarnessAgent} from './gemini-harness-agent.js?v=1.7.0-four-session-integration';
 
 const FLAG='5e.harness';
@@ -98,8 +98,8 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
       }finally{off?.();}
     }catch(error){console.warn('[harness] 새 그림 엔진 실패 — 옛 길로 그립니다',error);return null;}}
   const engines=()=>enginesPromise||=(window.fiveEFigureEngines?Promise.resolve(window.fiveEFigureEngines):import('./exampool-figure-engines.js?v=1.7.0-four-session-integration').then(x=>x.createFigureEngines()));
-  let wrappedBase=null,wrappedOrigin=null;
-  const base=()=>{const raw=window.fiveEDesktop||window.fiveEWebAI;if(!raw)return null;if(wrappedOrigin!==raw){wrappedOrigin=raw;wrappedBase=wrapDesktopWithGemini(raw);}return wrappedBase;};
+  // 12-09: 같은 연결에는 같은 래퍼(geminiWrappedDesktop). Codex 연결이 없어도 Gemini가 켜져 있으면 Gemini 래퍼를 준다.
+  const base=()=>geminiWrappedDesktop(window.fiveEDesktop||window.fiveEWebAI)||null;
   const providerSummary=()=>{
     const tGem=useGeminiText(),iGem=useGeminiImage();
     if(tGem&&iGem)return `Gemini · ${getGeminiTextModel()} / ${getGeminiImageModel()}`;
@@ -120,8 +120,10 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   async function turn({scope,text,model,effort,requestId,attachments=[]}){
     const bridge=bridgeFor(scope),controller=new AbortController();if(requestId)controllers.set(requestId,controller);const t0=Date.now();
     try{
-      if(typeof bridge.status==='function'){const st=await bridge.status().catch(()=>null);if(st?.login?.loggedIn===false)throw Object.assign(Error(aiErrorText({code:'CODEX_NOT_LOGGED_IN'})),{code:'CODEX_NOT_LOGGED_IN'});}
-      const list=await bridge.models();let selection=defaultAIModelSelection(list);
+      // 12-09: 대화를 Gemini가 맡으면 Codex 로그인 확인을 건너뛰고, 모델 목록을 못 받으면 Gemini 호환 목록으로 진행한다.
+      const gem=useGeminiText();
+      if(!gem&&typeof bridge.status==='function'){const st=await bridge.status().catch(()=>null);if(st?.login?.loggedIn===false)throw Object.assign(Error(aiErrorText({code:'CODEX_NOT_LOGGED_IN'})),{code:'CODEX_NOT_LOGGED_IN'});}
+      const list=gem?await bridge.models().then(r=>(Array.isArray(r)?r:r?.data)?.length?r:geminiCompatModelCatalog(),()=>geminiCompatModelCatalog()):await bridge.models();let selection=defaultAIModelSelection(list);
       if(model){const m=(list?.data||list||[]).find?.(x=>x.model===model||x.id===model);if(m)selection={...selection,model:m.model||m.id,effort:effort||m.defaultReasoningEffort||selection.effort};}
       const files=(attachments||[]).filter(f=>/^data:image\/(png|jpeg|webp);base64,/.test(f?.data||'')).slice(0,6).map((f,i)=>({id:'att-'+i,name:String(f.name||`그림 ${i+1}.png`).slice(0,80),data:f.data}));
       const raw=await runTurn(bridge,{purpose:'chat',text,attachments:files,...selection,conversationId:null},{signal:controller.signal});
@@ -169,6 +171,11 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   const geminiAgent=createGeminiHarnessAgent();
   const codexAgentBase=()=>{const d=window.fiveEDesktop?.harnessAgent;if(d?.call)return d;return webAgent||=webAgentClient();};
   const agentBase=()=>useGeminiText()?geminiAgent:codexAgentBase();
+  // 12-09: 대화(conversation)마다 시작할 때의 에이전트를 기억해 tool-reply·interrupt를 같은 쪽으로 보낸다(도중에 공급자를 바꿔도 끊기지 않게).
+  const agentByConversation=new Map();
+  const agentFor=payload=>{const conv=String(payload?.conversation||'default');
+    if(payload?.action==='start'){const a=agentBase();agentByConversation.delete(conv);agentByConversation.set(conv,a);while(agentByConversation.size>64)agentByConversation.delete(agentByConversation.keys().next().value);return a;}
+    return agentByConversation.get(conv)||agentBase();};
   let geminiUnsub=null,codexUnsub=null;
   const agentSubscribe=()=>{
     if(!geminiUnsub){try{geminiUnsub=geminiAgent.onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{geminiUnsub=null;}}
@@ -179,7 +186,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(!fromFrame(e))return;const m=e.data;
     if(m.action==='ready'){send({action:'theme',...theme(),desktop:!!window.fiveEDesktop,providerLabel:providerSummary()});return;}
     if(m.action==='turn'){try{send({action:'turn-ready',requestId:m.requestId,result:await turn(m)});}catch(error){const n=need(error);send({action:'turn-ready',requestId:m.requestId,error:error.message,cancelled:!!error.cancelled,need:n,opened:n?openConnection():false});}return;}
-    if(m.action==='agent'){agentSubscribe();try{send({action:'agent-ready',requestId:m.requestId,result:await agentBase().call(m.payload)});}
+    if(m.action==='agent'){agentSubscribe();try{send({action:'agent-ready',requestId:m.requestId,result:await agentFor(m.payload).call(m.payload)});}
       catch(error){send({action:'agent-ready',requestId:m.requestId,error:{message:String(error?.message||error),code:error?.code||null}});}return;}
     if(m.action==='author'){try{const h=await authoring();const result=await h.request(m.packet,{requestId:m.requestId,onProgress:p=>send({action:'author-progress',requestId:m.requestId,progress:p})});send({action:'author-ready',requestId:m.requestId,result});}
       catch(error){const n=need(error);send({action:'author-ready',requestId:m.requestId,error:error.message||String(error),cancelled:!!error.cancelled,need:n,opened:n?openConnection():false});}return;}
