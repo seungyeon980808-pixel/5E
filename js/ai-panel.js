@@ -125,6 +125,7 @@ import { chooseImageEngine, IMAGE_ENGINE_IDS } from "./ai-engine-router.js?v=1.7
 import { compileFastScene } from "./ai-scene-fastpath.js?v=1.7.0-four-session-integration";
 import {
   compileFastSceneWithMotifs,
+  ensureVerifiedMapDataFor,
   expandAiMotifScene,
   MOTIF_CATALOG_VERSION,
 } from "./ai-motif-catalog.js?v=1.7.0-four-session-integration";
@@ -7871,6 +7872,7 @@ ${chatText}` : ''}`;
             let cachedItem = null;
             if (currentEngine === IMAGE_ENGINE_IDS.FAST_SCENE && cached.entry.output.sceneSource) {
               const cachedCompileSource = cached.entry.output.sceneCompileSource || cached.entry.output.sceneSource;
+              await ensureVerifiedMapDataFor(cachedCompileSource).catch(() => {}); // 12-09: 지도 자료는 지연 로딩
               const cachedScene = compilePanelScene(cachedCompileSource, {
                 mode: runInput.mode,
                 layerId: state.get().activeLayerId,
@@ -7927,6 +7929,7 @@ ${chatText}` : ''}`;
         }
 
         if (localAssetMatch.matched) {
+          await ensureVerifiedMapDataFor(localAssetMatch.motifRequest).catch(() => {}); // 12-09: 지도 자료는 지연 로딩
           const compiledScene = compilePanelScene(localAssetMatch.motifRequest, {
             mode: runInput.mode,
             layerId: state.get().activeLayerId,

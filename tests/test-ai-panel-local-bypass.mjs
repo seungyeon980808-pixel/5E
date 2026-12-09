@@ -4,14 +4,17 @@ import test from "node:test";
 
 import { matchLocalAssetRequest } from "../js/ai-local-asset-router.js";
 import { compilePanelScene } from "../js/ai-panel.js";
+// 12-09: 해안선 자료는 지연 로딩 — 앱처럼 그리기 전에 먼저 불러 둔다(ai-panel 실행 경로의 ensureVerifiedMapDataFor와 같음).
+import { ensureVerifiedMapDataFor } from "../js/ai-motif-catalog.js?v=1.7.0-four-session-integration";
 
-test("an exact internal asset compiles through the same panel path without an image call", () => {
+test("an exact internal asset compiles through the same panel path without an image call", async () => {
   const match = matchLocalAssetRequest({
     request: "한반도 물리 해안선 지도를 그려 줘",
     mode: "diagram",
     references: [],
   });
   assert.equal(match.matched, true);
+  await ensureVerifiedMapDataFor(match.motifRequest);
   const compiled = compilePanelScene(match.motifRequest, { mode: "diagram", idPrefix: "local_test" });
   assert.equal(compiled.result.valid, true);
   assert.equal(compiled.result.supported, true);

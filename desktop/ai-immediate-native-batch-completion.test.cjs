@@ -32,6 +32,8 @@ async function fixture() {
   ].map(productModule));
   const match = router.matchLocalAssetRequest({ request: '한반도 물리 해안선 지도를 그려 줘', mode: 'diagram', references: [] });
   assert.equal(match.matched, true);
+  // 12-09: 해안선 자료는 지연 로딩 — 앱의 실행 경로처럼 그리기 전에 먼저 불러 둔다.
+  await (await productModule('ai-motif-catalog')).ensureVerifiedMapDataFor(match.motifRequest);
   const compiled = panel.compilePanelScene(match.motifRequest, { mode: 'diagram', layerId: 'layer', idPrefix: 'immediate_native_unit' });
   assert.equal(compiled.expansionError, null);
   assert.equal(compiled.result.valid, true); assert.equal(compiled.result.supported, true);

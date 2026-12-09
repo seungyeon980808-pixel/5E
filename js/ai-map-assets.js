@@ -11,11 +11,43 @@
  * - malformed, empty or stale generated data fails closed before compilation.
  */
 
-import {
-  MAP_ASSET_DATA_VERSION,
-  MAP_ASSET_SOURCE,
-  MAP_ASSET_VARIANTS,
-} from "./ai-map-assets-data.js?v=1.7.0-four-session-integration";
+// 12-09: 해안선 자료(ai-map-assets-data.js, 약 600KB)는 부팅 때 정적으로 읽지 않는다.
+// 창이 한가해질 때(또는 지도 그림을 그리기 직전 loadVerifiedMapData()로) 따로 불러온다.
+// 다 불러오기 전에 동기 함수를 부르면 「자료 없음」 오류로 멈춘다(호출 쪽은 옛 길로 넘어감).
+let MAP_ASSET_DATA_VERSION;
+let MAP_ASSET_SOURCE;
+let MAP_ASSET_VARIANTS;
+let mapDataPromise = null;
+export function verifiedMapDataReady() {
+  return MAP_ASSET_VARIANTS !== undefined;
+}
+export function loadVerifiedMapData() {
+  mapDataPromise ||= import("./ai-map-assets-data.js?v=1.7.0-four-session-integration").then((data) => {
+    MAP_ASSET_DATA_VERSION = data.MAP_ASSET_DATA_VERSION;
+    MAP_ASSET_SOURCE = data.MAP_ASSET_SOURCE;
+    MAP_ASSET_VARIANTS = data.MAP_ASSET_VARIANTS;
+    return true;
+  }, (error) => {
+    mapDataPromise = null;
+    throw error;
+  });
+  return mapDataPromise;
+}
+/** 지도 그림 요청이면 자료를 먼저 불러 둔다(아니면 바로 끝남). */
+export async function ensureVerifiedMapDataFor(input) {
+  if (verifiedMapDataReady()) return true;
+  const text = typeof input === "string" ? input : (() => { try { return JSON.stringify(input); } catch { return ""; } })();
+  if (!String(text || "").includes("verified_map_outline")) return false;
+  return loadVerifiedMapData();
+}
+// 브라우저: 첫 화면을 그린 뒤 한가할 때 미리 불러 둔다(AI 응답보다 훨씬 빨리 끝난다). Node(검사)는 바로 불러 둔다.
+{
+  const preload = () => { void loadVerifiedMapData().catch(() => {}); };
+  const g = globalThis;
+  if (typeof g.document === "undefined") preload();
+  else if (typeof g.requestIdleCallback === "function") g.requestIdleCallback(preload, { timeout: 4000 });
+  else g.setTimeout?.(preload, 1500);
+}
 import {
   FAST_SCENE_SCHEMA_ID,
   auditDiagramObjects,
