@@ -221,8 +221,20 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   win.addEventListener('5e:color-mode-change',()=>setTimeout(paintCrumb,50));
   // 12-09: 하네스가 화면 전체를 덮는 동안 뒤에 남은 출제·조판 칸은 Tab·포커스가 닿지 않게 inert로 둔다(도구를 열면 다시 풂).
   const coverSurfaces=on=>{for(const id of ['exampool-sheet-workspace','rhwp-exam-workspace']){const el=doc.getElementById(id);if(el)el.inert=on;}};
-  function openTool(name,{silent=false,already=false}={}){
-    if(!['image','exam','hwp'].includes(name))return;tool=name;coverSurfaces(false);root.classList.add('harness-tool');paintCrumb();
+  // 12-10: Lite에서는 출제·조판으로 가는 전환이 조용히 버려져, 「지금 도구」에는 exam·hwp가 뜨는데 화면은 그림에 남았다.
+  // ⌥⌘2·⌥⌘3과 같이 「정식판에서 됩니다」 안내를 거치고, Pro로 바꿨을 때만 이어서 연다.
+  const LITE_WHAT={exam:'5E_exam 문항 만들기',hwp:'한글 시험지(5E_hwp)'};
+  const lite=()=>doc.documentElement.dataset.mode==='lite';
+  function openTool(name,opts={}){
+    if(!['image','exam','hwp'].includes(name))return;
+    if(name!=='image'&&!opts.already&&lite()){
+      void Promise.resolve(win.fiveERequirePro?.(LITE_WHAT[name])??false).then(ok=>{if(ok&&!lite())openToolNow(name,opts);});
+      return;
+    }
+    openToolNow(name,opts);
+  }
+  function openToolNow(name,{silent=false,already=false}={}){
+    tool=name;coverSurfaces(false);root.classList.add('harness-tool');paintCrumb();
     if(!already&&name!=='image')win.fiveEAppSwitch?.(name);
     if(name==='image')win.fiveEAppSwitch?.('image');
     send({action:'theme',...theme()});
