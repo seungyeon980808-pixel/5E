@@ -73,3 +73,6 @@ __pycache__/
 
 # Local Cloudflare CLI cache
 .wrangler/
+
+# 12-09: 부품 수집기의 임시 상태(설치판에 실리지 않게)
+assets/parts-library/.harvest_state.json
