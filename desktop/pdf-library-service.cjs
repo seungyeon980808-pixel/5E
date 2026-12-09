@@ -294,14 +294,16 @@ function createPdfLibraryService(options) {
     return bytes;
   }
 
-  async function commitMutation(build, signal) {
+  // 12-09: persist:false는 잠깐 쓰이는 상태(「색인 중」)를 메모리에만 반영한다 — PDF 하나마다 전체 목록(색인 포함, 수십 MB)을
+  // 디스크에 다시 쓰던 횟수를 줄인다. 다음 저장(색인 결과 저장 등) 때 함께 디스크에 들어간다.
+  async function commitMutation(build, signal, { persist = true } = {}) {
     const previous = commitTail;
     let release;
     commitTail = new Promise((resolve) => { release = resolve; });
     await previous;
     try {
       const mutation = build(state);
-      await writeState(options.storagePath, mutation.next, signal);
+      if (persist) await writeState(options.storagePath, mutation.next, signal);
       state = mutation.next;
       return mutation.result;
     } finally {
@@ -448,8 +450,10 @@ function createPdfLibraryService(options) {
           else result.changed += 1;
         }
         result.removed = previous.filter((item) => !currentIds.has(item.documentId)).length;
+        // 12-09: 문서 수만큼 다시 찾던 것(D²)을 표 한 번으로.
+        const documentById = new Map(documents.map((item) => [item.documentId, item]));
         const retainedIndexes = Object.fromEntries(Object.entries(currentState.indexes).filter(([id, saved]) => {
-          const current = documents.find((item) => item.documentId === id);
+          const current = documentById.get(id);
           return current ? current.version === saved.version : !oldById.has(id);
         }));
         const retainedIndexStates = Object.fromEntries(documents.map((item) => {
@@ -460,7 +464,7 @@ function createPdfLibraryService(options) {
           if (!oldById.has(id)) retainedIndexStates[id] = saved;
         }
         const retainedCorrections = Object.fromEntries(Object.entries(currentState.corrections).filter(([id, saved]) => {
-          const current = documents.find((item) => item.documentId === id);
+          const current = documentById.get(id);
           return current ? Array.isArray(saved) && saved.every((item) => item.version === current.version) : !oldById.has(id);
         }));
         const next = {
@@ -729,7 +733,7 @@ function createPdfLibraryService(options) {
       }
       const next = { ...current, indexStates: { ...current.indexStates, [id]: record } };
       return { next, result: structuredClone(record) };
-    });
+    }, undefined, { persist: record.state !== "indexing" });
   }
 
   async function retryIndex(payload) {

@@ -581,12 +581,28 @@ export function createPdfLibraryUi({ state, host, loadRuntime, searchDocuments, 
     resultResolver.clear();
   }
 
+  // 12-09: 폴더 색인 때 PDF 하나마다 전체 목록 키를 두 번 만들고 서재 화면을 통째로 새로 그렸다(문서 수 N이면 N²).
+  // 이전 키는 같은 배열이면 다시 만들지 않고, 화면 새로 그리기 알림은 한 프레임에 한 번으로 모은다(목록 내용·순서는 그대로).
+  let publishedKey = { documents: null, key: "" };
+  let catalogNotifyQueued = false;
+  const revisionKeyOf = (documents) => {
+    if (publishedKey.documents === documents) return publishedKey.key;
+    return pdfCatalogRevisionKey(documents);
+  };
+  const notifyCatalogChange = () => {
+    if (catalogNotifyQueued) return;
+    catalogNotifyQueued = true;
+    const run = () => { catalogNotifyQueued = false; onCatalogChange?.(); };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(run); else setTimeout(run, 0);
+  };
   function publishDocuments(nextDocuments) {
-    const changed = pdfCatalogRevisionKey(nextDocuments) !== pdfCatalogRevisionKey(docs);
+    const nextKey = pdfCatalogRevisionKey(nextDocuments);
+    const changed = nextKey !== revisionKeyOf(docs);
     docs = nextDocuments;
+    publishedKey = { documents: nextDocuments, key: nextKey };
     if (changed) {
       catalogChanged();
-      onCatalogChange?.();
+      notifyCatalogChange();
     }
     return changed;
   }
