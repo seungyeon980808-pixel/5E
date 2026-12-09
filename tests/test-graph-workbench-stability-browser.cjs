@@ -303,10 +303,16 @@ const tabs = page => page.evaluate(async () => (await (new (await import('/js/ai
       await page.waitForGraphSignal(()=>document.querySelector('#ai-image-panel .ai-task-tab.is-on:not(.ai-task-add)'));
       const imageTaskCount=await page.locator(ui+'.ai-task-tab:not(.ai-task-add)').count();
       assert.ok(imageTaskCount>=1,'the sent task opens in the image workbench');
-      await page.locator(ui+'[data-ai-tab-select-all]').click();
-      assert.equal(await page.locator(ui+'.ai-task-tab.is-batch-selected').count(),imageTaskCount,'select all is scoped to image tasks');
-      await page.locator(ui+'[data-ai-tab-clear]').click();
-      await page.getByRole('dialog',{name:`작업 ${imageTaskCount}개를 삭제할까요?`,exact:true}).getByRole('button',{name:'삭제',exact:true}).click();
+      // 12-09: 작업이 하나면 「전체 선택 · 삭제」 줄이 숨는다(12-06 시안 50①) — 그때는 켜진 작업에서 Delete 키로 지운다.
+      if (imageTaskCount > 1) {
+        await page.locator(ui+'[data-ai-tab-select-all]').click();
+        assert.equal(await page.locator(ui+'.ai-task-tab.is-batch-selected').count(),imageTaskCount,'select all is scoped to image tasks');
+        await page.locator(ui+'[data-ai-tab-clear]').click();
+      } else {
+        await page.locator(ui+'.ai-task-tab.is-on .ai-task-tab-select').focus();
+        await page.keyboard.press('Delete');
+      }
+      await page.getByRole('dialog',{name:/삭제할까요\?$/}).getByRole('button',{name:/^(멈추고 )?삭제$/}).click();
       await page.waitForGraphSignal(()=>document.querySelectorAll('#ai-image-panel .ai-task-tab:not(.ai-task-add)').length===0);
       await openAiWorkflow(page,'graph');
       await page.locator('#ai-image-panel[data-ai-workflow="graph"]').waitFor();
