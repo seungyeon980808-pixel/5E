@@ -727,8 +727,9 @@ function initAiTaskPanel(state, { panel, desktop: rawDesktop, clientScope, newWo
     const setOpen = open => { pop.hidden = !open; summary.setAttribute('aria-expanded', String(open)); postBar.classList.toggle('is-open', open); };
     summary.addEventListener('click', () => setOpen(pop.hidden));
     registerEscapeLayer(pop, () => { setOpen(false); summary.focus(); });
-    document.addEventListener('pointerdown', event => { if (!pop.hidden && !postBar.contains(event.target)) setOpen(false); }, true);
-    new MutationObserver(() => { if (postBar.hidden && !pop.hidden) setOpen(false); }).observe(postBar, { attributes: true, attributeFilter: ['hidden'] });
+    // 12-09: 작업 공간을 닫으면 문서 리스너·감시자도 끊는다(닫은 창이 계속 불리던 누수).
+    document.addEventListener('pointerdown', event => { if (!pop.hidden && !postBar.contains(event.target)) setOpen(false); }, { capture: true, signal: lifecycle.signal });
+    observeUntilDisposed(new MutationObserver(() => { if (postBar.hidden && !pop.hidden) setOpen(false); }), postBar, { attributes: true, attributeFilter: ['hidden'] });
   }
   panel.querySelector('.ai-result-pane .ai-pane-head-controls')?.append(postBar);
   const scopedPromptMode = panel.querySelector("[data-ai-scoped-prompt-mode]");
@@ -4937,6 +4938,9 @@ ${chatText}` : ''}`;
         job.state = 'failed'; job.error = error.message; updateBatchCard(job, `처리 중단 · ${error.message}`);
         if (job.queueRecord && durableBatchUi && error.name !== 'AbortError') await durableBatchUi.failed(job.queueRecord, error.message);
         releaseBatchSlot(job);
+      } finally {
+        // 12-09: 끝난 일괄 작업의 관찰·그림 컨트롤러를 표에서 뺀다(작업마다 쌓여 이벤트마다 모두 훑던 누수).
+        sourceLabelControllers.delete(job.labelController); sourceLabelControllers.delete(job.rasterController);
       }
       return;
     }
@@ -6125,8 +6129,8 @@ ${chatText}` : ''}`;
       if (!modelMenu.hidden && !modelMenu.contains(event.target) && event.target !== modelBtn && !modelBtn.contains(event.target)) {
         modelMenu.hidden = true; modelBtn.setAttribute('aria-expanded', 'false');
       }
-    });
-    window.addEventListener('5e:ai-provider-changed', refreshModelBtn);
+    }, { signal: lifecycle.signal });
+    window.addEventListener('5e:ai-provider-changed', refreshModelBtn, { signal: lifecycle.signal });
     refreshModelBtn();
     footerLeft.append(modelBtn, hint);
     const more = document.createElement('button'); more.type = 'button'; more.className = 'ai-create-more'; more.dataset.aiCreateMore = '';

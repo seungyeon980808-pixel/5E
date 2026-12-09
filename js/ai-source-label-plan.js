@@ -163,7 +163,10 @@ export function createSourceLabelController({ transport, timeoutMs = SOURCE_LABE
   if (!transport?.send) throw new TypeError('label transport required');
   let active = null;
   let preparation = null;
+  // 12-09: 끝난 차례 번호는 늦게 오는 이벤트를 거르는 데만 쓴다 — 최근 128개만 둔다(오래 켜 두면 끝없이 쌓이던 누수).
   const retired = new Set();
+  const retiredAdd = retired.add.bind(retired);
+  retired.add = id => { retired.delete(id); retiredAdd(id); while (retired.size > 128) retired.delete(retired.values().next().value); return retired; };
   const candidateCache = new Map();
   const retire = r => { if (r.turnId) retired.add(r.turnId); if (r.threadId) retired.add(r.threadId); };
   const interrupt = r => {

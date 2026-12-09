@@ -298,7 +298,10 @@ const imageFrame = async (dataUrl, signal) => {
 /** Isolated image turn: one tool execution, no unsolicited replacement or retry. */
 export function createImageLabelRasterController({ transport, timeoutMs = 600000 } = {}) {
   let active = null;
+  // 12-09: 끝난 차례 번호는 늦게 오는 이벤트를 거르는 데만 쓴다 — 최근 128개만 둔다(오래 켜 두면 끝없이 쌓이던 누수).
   const retired = new Set();
+  const retiredAdd = retired.add.bind(retired);
+  retired.add = id => { retired.delete(id); retiredAdd(id); while (retired.size > 128) retired.delete(retired.values().next().value); return retired; };
   const interrupt = r => {
     if (!r.turnId && !r.threadId) { r.interruptPending = true; return; }
     if (r.interrupted) return;
