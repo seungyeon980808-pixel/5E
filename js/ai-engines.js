@@ -12,7 +12,7 @@ import { aiErrorCode, stripIpcPrefix } from './ai-error-copy.js?v=1.7.0-four-ses
 import { figureEngineFlag, graphPictureFlag, figureImageModelFlag, figureSpeedFlag, figureLocalReplaceFlag, figureSkipStripCheckFlag, figureUserRefsFlag, FIGURE_IMAGE_MODEL_CHOICES,
   figureUserRefsMode, figureG4Flag, figureStyleDirectiveFlag, figureMultiCombinedFlag, figureSketchSpecFlag, figureEditRetryOnErrorFlag, figureFlattenWhiteFlag, figureEditMergeFlag, figureVerifyFlag } from './ai-engine-flags.js?v=1.7.0-four-session-integration';
 import { figurePanelTools } from './ai-figure-panels.js?v=1.7.0-four-session-integration';
-import { createGeminiEngineAi, useGeminiEngine, getGeminiApiKey, getGeminiImageModel, getGeminiTextModel } from './gemini-provider.js?v=1.7.0-four-session-integration';
+import { createGeminiEngineAi, useGeminiText, useGeminiImage, getGeminiApiKey, getGeminiImageModel, getGeminiTextModel } from './gemini-provider.js?v=1.7.0-four-session-integration';
 
 export const FIGURE_ENGINE_ID = 'ai-figure';
 export const FIGURE_ENGINE_VERSION = '1.0.0';
@@ -21,8 +21,10 @@ export const ENGINE_IMAGE_MODEL = 'gpt-6-luna';
 export const DESKTOP_ONLY_NOTE = '새 그림 엔진은 설치판에서 됩니다.';
 // 11-29 웹·설치판 같게: 웹 연결은 「웹이라서」 끄지 않고, 연결된 AI 서버가 알려 준 기능 목록(bridge-status capabilities)으로 판단한다.
 export const WEB_SERVER_OLD_NOTE = '연결된 AI 서버가 아직 이 기능을 지원하지 않습니다 · 잠시 뒤 다시 연결해 주세요.';
-/** 이 연결이 기능을 할 수 있는지. 설치판은 늘 됨, 웹은 서버가 된다고 알린 것만. */
+/** 이 연결이 기능을 할 수 있는지. 설치판은 늘 됨, 웹은 서버가 된다고 알린 것만.
+ *  12-09: 대화(readText·scene)·그림(image)을 Gemini가 맡으면 연결과 상관없이 된다(대화/그림 공급자 따로). */
 export function bridgeCan(desktop, feature) {
+  if (feature === 'image' ? useGeminiImage() : (feature === 'readText' || feature === 'scene') && useGeminiText()) return true;
   if (!desktop) return false;
   if (!desktop.web) return true;
   return desktop.capabilities?.[feature] === true;
@@ -47,12 +49,14 @@ const abortError = () => (typeof DOMException === 'function' ? new DOMException(
 const isAbort = (error) => error?.name === 'AbortError' || ['ABORTED', 'DIRECT_ABORTED'].includes(error?.code);
 
 /** 지금 이 화면에서 새 엔진을 쓸 수 있는지. Gemini API 키가 설정돼 있으면 웹·설치판 모두 바로 쓸 수 있다. */
+//   12-09: 대화·그림 중 Gemini가 맡지 않는 쪽만 연결(Codex)을 확인한다 — 한쪽만 Gemini여도 나머지는 연결이 있어야 한다.
 export function engineAvailability(desktop) {
-  if (useGeminiEngine()) return { available: true, reason: null, provider: 'gemini' };
+  const text = useGeminiText(), image = useGeminiImage();
+  if (text && image) return { available: true, reason: null, provider: 'gemini' };
   if (!desktop) return { available: false, reason: 'AI 연결이 없습니다.' };
   if (desktop.web && !(bridgeCan(desktop, 'readText') && bridgeCan(desktop, 'scene') && bridgeCan(desktop, 'image'))) return { available: false, reason: WEB_SERVER_OLD_NOTE, web: true };
-  if (typeof desktop.readImageText !== 'function' || typeof desktop.send !== 'function') return { available: false, reason: 'AI 연결이 오래된 판입니다.' };
-  return { available: true, reason: null, provider: 'codex' };
+  if ((!text && typeof desktop.readImageText !== 'function') || (!image && typeof desktop.send !== 'function')) return { available: false, reason: 'AI 연결이 오래된 판입니다.' };
+  return { available: true, reason: null, provider: text || image ? 'mixed' : 'codex' };
 }
 
 /** 이미지 생성에 새 엔진을 쓸지. 사용자가 직접 넣은 레퍼런스가 있는 생성은 옛 길(첨부를 그대로 쓰는 길)을 쓴다.
@@ -211,9 +215,22 @@ const deadlineError = (kind, ms) => engineError(`AI ${kind === 'image' ? '그림
  * 돌려준 ai.health: { authRequired, offline, textDown, imageDown, deadlines, failures: { auth, network, transport, model, other } } — 호출 쪽이 실패 뒤 길을 고른다.
  */
 export function createDesktopEngineAi(desktop, raster, { onCall = () => {}, imageModels = imageModelOrder(null), textModels = [], imageDeadlineMs, textDeadlineMs, provider } = {}) {
-  if (provider === 'gemini' || (provider !== 'codex' && useGeminiEngine())) {
-    return createGeminiEngineAi({ apiKey: getGeminiApiKey(), textModel: getGeminiTextModel(), imageModel: getGeminiImageModel(), onCall });
-  }
+  // 12-09: 대화·그림 공급자를 따로 본다. 둘 다 Gemini면 Gemini만, 한쪽만이면 그쪽만 Gemini에 맡기고 나머지는 Codex 길.
+  const geminiText = provider === 'gemini' || (provider !== 'codex' && useGeminiText());
+  const geminiImage = provider === 'gemini' || (provider !== 'codex' && useGeminiImage());
+  const gemini = geminiText || geminiImage ? createGeminiEngineAi({ apiKey: getGeminiApiKey(), textModel: getGeminiTextModel(), imageModel: getGeminiImageModel(), onCall }) : null;
+  if (geminiText && geminiImage) return gemini;
+  const codex = createCodexEngineAi(desktop, raster, { onCall, imageModels, textModels, imageDeadlineMs, textDeadlineMs });
+  if (!gemini) return codex;
+  return {
+    readText: geminiText ? gemini.readText : codex.readText,
+    generateImage: geminiImage ? gemini.generateImage : codex.generateImage,
+    health: codex.health,
+    provider: 'mixed',
+  };
+}
+
+function createCodexEngineAi(desktop, raster, { onCall, imageModels, textModels, imageDeadlineMs, textDeadlineMs }) {
   let chain = Promise.resolve(); // 그림 차례는 한 번에 하나(래스터 컨트롤러 규칙) — bestOf 2도 차례로
   const note = (e) => { try { onCall(e); } catch { /* 진행 알림 오류는 무시 */ } };
   const health = { authRequired: false, offline: false, textDown: false, imageDown: false, textStreak: 0, imageStreak: 0, deadlines: 0, failures: { auth: 0, network: 0, transport: 0, model: 0, other: 0 } };
