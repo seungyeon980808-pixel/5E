@@ -3264,6 +3264,13 @@
         "HWP-DRAW-BAR-SWITCH"
       ],
       "reason": "12-10: the hwp \"draw then insert\" bar is withdrawn when hwp or exam is opened by another route, so it never floats over hwp and hwp never reappears together with exam; its own back button still returns to hwp, in Chromium/WebKit."
+    },
+    {
+      "path": "tests/test-reference-dock-render-browser.cjs",
+      "findingIds": [
+        "REFERENCE-DOCK-RENDER-ONCE"
+      ],
+      "reason": "12-10: the reference-window chip dock is left untouched while the drawing state changes; minimizing still shows a chip, page switches hide/show it, and the chip reopens the window, in Chromium/WebKit."
     }
   ],
   "deferred": [

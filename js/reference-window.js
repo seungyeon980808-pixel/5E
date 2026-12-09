@@ -64,6 +64,10 @@ function renderDock() {
   const page = _getPageId();
   // 이 페이지에 속하면서 창이 닫혀 있는(=최소화된) 것만 칩으로 보인다.
   const mine = _entries.filter((e) => e.pageId === page && (!e.win || e.win.closed));
+  // 12-10: 그림 화면이 바뀔 때마다(끄는 동안 매 프레임) 불려 칩 막대를 통째로 다시 만들던 것 — 보일 칩이 같으면 그대로 둔다.
+  const sig = mine.map((e) => `${e.id}:${e.items.length}`).join(",");
+  if (dock.dataset.sig === sig && dock.hidden === (mine.length === 0)) return;
+  dock.dataset.sig = sig;
   // 손잡이는 replaceChildren에 쓸려나가지 않게 보존한다.
   const handle = dock.querySelector(":scope > .modal-drag-handle");
   dock.replaceChildren();
