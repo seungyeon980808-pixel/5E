@@ -53,6 +53,7 @@ import { createWorkbenchRequestState, isTerminalRequestPhase, requestPhaseLabel,
 import { GENERATION_STOPPED, generationFailedText, failureReason } from './ai-generation-copy.js?v=1.7.0-four-session-integration';
 import { aiErrorText, aiErrorCode, codexMissing, reportAiError } from './ai-error-copy.js?v=1.7.0-four-session-integration';
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
+import { wrapDesktopWithGemini } from './gemini-provider.js?v=1.7.0-four-session-integration';
 import { AI_ENGINE_FLAG_KEYS, figureLocalReplaceFlag, figureBlankSceneOnlyFlag, convertExamSolCircledFlag, convertTextbookEdgeGuideFlag, convertPhotoNoteFlag, convertStyleMode, convertAutoCheckFlag } from './ai-engine-flags.js?v=1.7.0-four-session-integration';
 import { clearTaskWorkspaces, taskHasReviewNotice, createTaskPersistence, createTaskWorkspaces, recoverTaskWorkspaceSnapshot } from './ai-task-workspaces.js?v=1.7.0-four-session-integration';
 import {
@@ -598,8 +599,9 @@ export async function acknowledgeActiveTaskClearCancellation({ tab, activeTaskTa
   return { acknowledged: true };
 }
 
-function initAiTaskPanel(state, { panel, desktop, clientScope, newWorkspace, spreadTasks = null, switchWorkflow, navigationChanged, workspaceEmpty, clearCollection, selectCollection, launchSelected, selectedTaskCount, selectedTaskBlocked = () => 0, cancelWorkspaceJob, resumeAfterLogin, revealWorkspace = null, materializeCandidate }) {
+function initAiTaskPanel(state, { panel, desktop: rawDesktop, clientScope, newWorkspace, spreadTasks = null, switchWorkflow, navigationChanged, workspaceEmpty, clearCollection, selectCollection, launchSelected, selectedTaskCount, selectedTaskBlocked = () => 0, cancelWorkspaceJob, resumeAfterLogin, revealWorkspace = null, materializeCandidate }) {
   if (!panel) return;
+  const desktop = wrapDesktopWithGemini(rawDesktop);
   const lifecycle = new AbortController();
   const disposalCallbacks = [];
   // 12-01: 작업 공간을 지우면 감시자도 끊는다(처음 창은 지워도 문서에 남아 있어 계속 불렸다).

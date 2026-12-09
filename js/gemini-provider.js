@@ -198,3 +198,84 @@ export function createGeminiEngineAi({
 
   return { readText, generateImage, health, provider: 'gemini' };
 }
+
+/**
+ * ai-panel.js가 쓰는 desktop 브리지(send · readImageText · onEvent · interrupt)를 감싼다.
+ * Gemini 키가 켜져 있으면 대화·변환·생성·라벨 읽기 모두 Gemini(나노바나나3)로 보내고,
+ * 꺼져 있으면 기존 desktop(Codex)으로 그대로 통과시킨다.
+ */
+export function wrapDesktopWithGemini(rawDesktop, { fetchImpl = globalThis.fetch } = {}) {
+  if (!rawDesktop && !useGeminiEngine()) return rawDesktop;
+  const listeners = new Set();
+  const activeAborts = new Map();
+  const emit = (message) => {
+    for (const fn of [...listeners]) {
+      try { fn(message); } catch { /* 리스너 오류 무시 */ }
+    }
+  };
+  const base = rawDesktop || {};
+  return new Proxy(base, {
+    get(target, prop, receiver) {
+      if (prop === 'onEvent') {
+        return (cb) => {
+          listeners.add(cb);
+          const unsub = typeof target.onEvent === 'function' ? target.onEvent(cb) : null;
+          return () => { listeners.delete(cb); try { unsub?.(); } catch {} };
+        };
+      }
+      if (prop === 'readImageText') {
+        return async (payload = {}) => {
+          if (!useGeminiEngine()) return target.readImageText?.(payload);
+          const ai = createGeminiEngineAi({ fetchImpl });
+          const text = await ai.readText({ text: payload.text || '', attachments: payload.attachments || [] });
+          return { text };
+        };
+      }
+      if (prop === 'interrupt') {
+        return async (binding = {}) => {
+          const turnId = binding?.turnId;
+          if (turnId && activeAborts.has(turnId)) {
+            activeAborts.get(turnId).abort();
+            activeAborts.delete(turnId);
+            return { ok: true };
+          }
+          return typeof target.interrupt === 'function' ? target.interrupt(binding) : { ok: false };
+        };
+      }
+      if (prop === 'send') {
+        return async (payload = {}) => {
+          if (!useGeminiEngine()) return target.send?.(payload);
+          const turnId = `gemini-turn-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+          const threadId = payload.conversationId || `gemini-thread-${Date.now()}`;
+          const ac = new AbortController();
+          activeAborts.set(turnId, ac);
+          const ai = createGeminiEngineAi({ fetchImpl });
+          const isImage = payload.purpose === 'image' || payload.ephemeralRender === true;
+          const itemId = `gemini-item-${Date.now()}`;
+          queueMicrotask(async () => {
+            try {
+              if (isImage) {
+                emit({ method: 'item/started', params: { turnId, threadId, item: { type: 'imageGeneration', id: itemId } } });
+                const res = await ai.generateImage({ text: payload.text || '', attachments: payload.attachments || [], signal: ac.signal });
+                emit({ method: 'item/completed', params: { turnId, threadId, item: { type: 'imageGeneration', id: itemId, imageDataUrl: res.imageDataUrl } } });
+              } else {
+                const reply = await ai.readText({ text: payload.text || '', attachments: payload.attachments || [], signal: ac.signal });
+                emit({ method: 'item/completed', params: { turnId, threadId, item: { type: 'agentMessage', id: itemId, text: reply } } });
+              }
+              emit({ method: 'turn/completed', params: { turnId, threadId, turn: { id: turnId, status: 'completed' } } });
+            } catch (err) {
+              const msg = err?.name === 'AbortError' ? '작업을 취소했습니다.' : (err?.message || String(err));
+              emit({ method: 'error', params: { turnId, threadId, error: { message: msg } } });
+              emit({ method: 'turn/completed', params: { turnId, threadId, turn: { id: turnId, status: 'failed', error: { message: msg } } } });
+            } finally {
+              activeAborts.delete(turnId);
+            }
+          });
+          return { ok: true, threadId, turnId };
+        };
+      }
+      const val = Reflect.get(target, prop, receiver);
+      return typeof val === 'function' ? val.bind(target) : val;
+    },
+  });
+}
