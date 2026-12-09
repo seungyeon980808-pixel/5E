@@ -36,7 +36,7 @@ h.withServer(async origin=>{
       assert.equal(await page.locator('.pool-main').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
       await page.locator('#pool-subject').selectOption('통합과학1');await page.locator('#pool-standard-search').fill('[10통과1-01-01]');
       await page.locator('[data-standard-code]').first().click();const code=await page.locator('#pool-standard-detail h3').textContent();assert.equal(code,'[10통과1-01-01]');
-      const source=JSON.parse(fs.readFileSync('assets/exampool/standards.json','utf8')),standard=source.standards.find(s=>s.code===code);
+      const curr=JSON.parse(fs.readFileSync('assets/harness/data/curriculum-2022.json','utf8')),raw=curr.items.find(s=>s.c===code),standard=raw?{code:raw.c,text:raw.t}:null;
       assert.equal(await page.locator('.pool-standard-text').textContent(),standard.text);assert.ok((await page.locator('#pool-standard-detail').textContent()).includes(standard.explain));
       await page.locator('#pool-standard-detail>button').click();await idle(page);assert.equal((await rows(page))[0].standard_code,code);
       await page.locator('#pool-intent').fill('인쇄 제외 검증');await page.locator('[data-pool-action="save"]').click();await idle(page);
