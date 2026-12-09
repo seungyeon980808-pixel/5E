@@ -616,6 +616,29 @@ export function graphPictureMeta(mod, result, request = '') {
   };
 }
 
+/**
+ * 11-29 하네스: 그래프 설계값(meta.graphPlan) → 5E 객체 그래프 + PNG(AI 없음). 5E 그래프 편집기로 고칠 수 있다.
+ * 객체 그래프가 못 담는 설계(역방향·로그 가로축 등)면 null — 부르는 쪽이 그림(PNG)을 그대로 쓴다. 브라우저 전용(그리기).
+ */
+export async function graphPictureToNative(graphPlan, { request = '' } = {}) {
+  const [N, { graphDescriptionSource, prepareGraphDescriptionPlan }, { buildWorkbenchGraph, workbenchGraphRaster }] = await Promise.all([
+    import('./ai-graph/to-native.js?v=1.7.0-four-session-integration'),
+    import('./graph/description-contract.js?v=1.7.0-four-session-integration'),
+    import('./graph/workbench-result.js?v=1.7.0-four-session-integration'),
+  ]);
+  const source = await graphDescriptionSource(String(request || graphPlan?.request || '그래프'));
+  const c = N.graphPlanToNativePlan(graphPlan, source);
+  if (!c.ok) { console.info('[graph] 객체 그래프로 안 옮김:', c.reason); return null; }
+  const result = N.tuneNativeAxisTitles(buildWorkbenchGraph(prepareGraphDescriptionPlan(c.plan), source, { descriptionLayout: true }), c.plan);
+  result.description = { request: String(request || ''), qualitative: false };
+  const raster = await workbenchGraphRaster(result), img = new Image();
+  img.src = raster.data; await img.decode();
+  const k = 3, canvas = document.createElement('canvas');
+  canvas.width = Math.round(raster.width * k); canvas.height = Math.round(raster.height * k);
+  const g = canvas.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height); g.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return { data: canvas.toDataURL('image/png'), width: canvas.width, height: canvas.height, graph: result, notes: c.notes };
+}
+
 /** 저장된 meta.graphPlan으로 다시 그리기(AI 호출 없음). 다시 열어 고칠 때 쓴다. */
 export async function redrawGraphPicture(meta, { signal, loadEngine = loadGraphEngine, drawGraph } = {}) {
   if (!meta?.graphPlan) throw new TypeError('다시 그릴 그래프 설계(meta.graphPlan)가 없습니다.');

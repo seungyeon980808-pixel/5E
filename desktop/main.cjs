@@ -1046,7 +1046,7 @@ function startServer() {
   serverStarting = (async () => {
     for (let attempt = 0; ; attempt += 1) {
       let launch;
-      try { launch = await codexInvocation(["app-server", "--stdio"]); }
+      try { const offs = await require("./harness-agent.cjs").mcpOffArgs(codexInvocation).catch(() => []); launch = await codexInvocation([...offs, "app-server", "--stdio"]); } // 12-01: 사용자 MCP는 끈다(대화마다 node_repl이 남아 프로세스 한도·느린 시작)
       catch (error) {
         appendAiTurnLog({ event: "codex-start-failed", code: error.code || null, message: String(error.message || error).slice(0, 300) });
         send("codex:state", { state: "missing", code: error.code || null, message: error.message });
@@ -2307,6 +2307,20 @@ handleTrustedIpc("codex:interrupt", (_event, payload = {}) => interruptWorkspace
 handleTrustedIpc("codex:login", () => runLogin());
 handleTrustedIpc("codex:login-cancel", () => cancelLogin());
 handleTrustedIpc("codex:logout", () => runLogout());
+// 1.8.0 출제 하네스(실험): AI가 5E 도구를 직접 부르는 엔진의 다리. 하네스 전용 Codex 서버를 따로 띄우며(같은 로그인),
+// 위의 기존 Codex 연결(그림·그래프·문항 엔진)과 서버·코드를 나누어 쓴다 — 화면이 이 통로를 부르지 않으면 아무 일도 하지 않는다.
+const harnessAgent = require("./harness-agent.cjs").createHarnessAgent({
+  invocation: args => codexInvocation(args),
+  log: entry => appendAiTurnLog(entry),
+  cwd: () => path.join(app.getPath("userData"), "harness-agent"),
+  emit: event => {
+    if (!win || win.isDestroyed()) return;
+    const expectedUrl = pathToFileURL(path.join(__dirname, "..", "index.html")).href;
+    if (!isTrustedIpcSender({ sender: win.webContents, senderFrame: win.webContents.mainFrame }, win, expectedUrl)) return;
+    win.webContents.send("harness-agent:event", event);
+  },
+});
+handleTrustedIpc("harness-agent:call", (_event, payload = {}) => harnessAgent.call(payload));
 handleTrustedIpc("capture:sources", async () => {
   const sources = await desktopCapturer.getSources({
     types: ["screen", "window"],
@@ -2460,6 +2474,7 @@ app.on("window-all-closed", () => {
 });
 // 서버는 창이 모두 닫힌 뒤(will-quit)에 멈춘다 — 닫기 확인에서 「계속 편집」을 고르면 종료가 취소되므로 before-quit에서 멈추면 안 된다.
 app.on("will-quit", stopServer);
+app.on("will-quit", () => harnessAgent.stop());
 app.on('will-quit',()=>{ if (examServerPromise) void examServerPromise.then(host=>host.close()).catch(()=>{}); });
 
 module.exports = { createSmokeFixtureTurn, isValidSmokeFixtureRequest, shortcutModifiersForPlatform, resolveDesktopEntryResource, createDesktopEntryProtocolHandler, resolveSmokeStateModuleUrl };

@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ko" data-theme="dark" data-palette="classic" data-radius="b">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5E 출제 하네스</title>
+<link rel="stylesheet" href="../../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="harness.css?v=1.8.0-harness">
+<link rel="stylesheet" href="live.css?v=1.8.0-harness">
+<link rel="stylesheet" href="look.css?v=1.8.0-harness">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+ <symbol id="i-side" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+ <symbol id="i-pane" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M14 4v16"/></symbol>
+ <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+ <symbol id="i-unfull" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol>
+ <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+ <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></symbol>
+ <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+ <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+ <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+ <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+ <symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></symbol>
+ <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
+ <symbol id="i-cards" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></symbol>
+ <symbol id="i-hwp" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18M7 7h3M7 10h3M14 7h3M14 10h3M7 14h3M14 14h3"/></symbol>
+ <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"/></symbol>
+ <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+ <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+ <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+ <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+ <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></symbol>
+ <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+ <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></symbol>
+ <symbol id="i-hist" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+ <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+ <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+ <symbol id="i-cursor" viewBox="0 0 24 24"><path d="m5 3 14 8-6 2-2 6z"/></symbol>
+ <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></symbol>
+ <symbol id="i-line" viewBox="0 0 24 24"><path d="M5 19 19 5"/><circle cx="5" cy="19" r="1.5"/></symbol>
+ <symbol id="i-erase" viewBox="0 0 24 24"><path d="m7 21-4-4 10-10 6 6-8 8zM12 21h9"/></symbol>
+ <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+ <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+ <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
+
+ <!-- 11-27 엔진 화면 시안 v1: 멈추기·권한(손=제안 후 받기, 번개=바로 고침) -->
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/></symbol>
+<symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5v-7a1.5 1.5 0 0 1 3 0V12M14 6.5a1.5 1.5 0 0 1 3 0V13M17 8.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-5-2.7L4.6 14a1.5 1.5 0 0 1 2.5-1.7L8 13.5"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+ <symbol id="i-rot" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7L20 8"/><path d="M20 3v5h-5"/></symbol>
+ <symbol id="i-scis" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></symbol>
+ <symbol id="i-ell" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="6"/></symbol>
+ <symbol id="i-tri" viewBox="0 0 24 24"><path d="M5 4v16h15z"/></symbol>
+ <symbol id="i-rect" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></symbol>
+ <symbol id="i-poly" viewBox="0 0 24 24"><path d="m3 17 5-8 5 5 8-9"/></symbol>
+ <symbol id="i-curve" viewBox="0 0 24 24"><path d="M3 17c4-12 14-12 18 0"/></symbol>
+ <symbol id="i-free" viewBox="0 0 24 24"><path d="M3 15c3-6 5 4 8-2s5 4 10-3"/></symbol>
+ <symbol id="i-angle" viewBox="0 0 24 24"><path d="M4 20 18 4M4 20h16"/><path d="M10 20a6 6 0 0 0-2-4.5"/></symbol>
+ <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="currentColor"/></symbol>
+ <symbol id="i-ruler" viewBox="0 0 24 24"><rect x="2" y="8" width="20" height="8" rx="1"/><path d="M6 8v3M10 8v4M14 8v3M18 8v4"/></symbol>
+ <symbol id="i-prot" viewBox="0 0 24 24"><path d="M3 18a9 9 0 0 1 18 0z"/><path d="M12 18v-4M7 13l1.5 2M17 13l-1.5 2"/></symbol>
+ <symbol id="i-clip" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/></symbol>
+ <symbol id="i-obj" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><circle cx="17" cy="17" r="4"/></symbol>
+ <symbol id="i-wand" viewBox="0 0 24 24"><path d="m15 4 5 5L9 20l-5-5zM12 7l5 5"/></symbol>
+ <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+ <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M6 3v8a6 6 0 0 0 12 0V3h-4v8a2 2 0 0 1-4 0V3z"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 12h16M12 4v16"/></symbol>
+ <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+ <symbol id="i-cap" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/></symbol>
+ <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="m7 15 4-5 3 3 5-6"/></symbol>
+ <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+ <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+ <symbol id="i-page" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+ <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></symbol>
+ <symbol id="i-xls" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></symbol>
+ <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></symbol>
+ <symbol id="i-circ" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
+ <symbol id="i-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></symbol>
+ <symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+ <symbol id="i-flag2" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></symbol>
+ <symbol id="i-md" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 15V9l2.5 3L12 9v6M16 9v6l2-2M16 15l-2-2"/></symbol>
+ <symbol id="i-form" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M9 12h6M9 16h6M9 8h2"/></symbol>
+ <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/></symbol>
+ <symbol id="i-spacing" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 12h8M3 12l2-2v4zM21 12l-2-2v4z"/></symbol>
+ <symbol id="i-fit" viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></symbol>
+ <symbol id="i-sub" viewBox="0 0 24 24"><path d="m4 5 8 10M12 5 4 15M16 15h4l-4 5h4"/></symbol>
+ <symbol id="i-num" viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></symbol>
+ <symbol id="i-chk" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+ <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></symbol>
+ <symbol id="i-omega" viewBox="0 0 24 24"><path d="M4 20h5v-2a7 7 0 1 1 6 0v2h5"/></symbol>
+ <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6z"/></symbol>
+ <symbol id="i-pal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2" fill="currentColor"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor"/><circle cx="16" cy="10" r="1.2" fill="currentColor"/></symbol>
+ <symbol id="i-tbl" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/></symbol>
+ <symbol id="i-box" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M8 10h8M8 14h5"/></symbol>
+ <symbol id="g-two" viewBox="0 0 260 112">
+  <g font-family="Pretendard Variable,sans-serif" font-size="9" fill="#141414">
+  <g transform="translate(6,4)"><text x="64" y="8" text-anchor="middle">(가)</text><path d="M14 14v74h100" fill="none" stroke="#141414"/><path d="M14 70 C34 70 40 28 54 30 S80 64 112 66" fill="none" stroke="#141414" stroke-width="1.3"/><text x="0" y="22">혈</text><text x="0" y="32">당</text><text x="100" y="99">시간</text><text x="34" y="99">t₁</text><path d="M37 88v-3" stroke="#141414"/></g>
+  <g transform="translate(136,4)"><text x="64" y="8" text-anchor="middle">(나)</text><path d="M14 14v74h100" fill="none" stroke="#141414"/><path d="M14 52 C34 52 40 16 58 18 S86 34 112 40" fill="none" stroke="#141414" stroke-width="1.3"/><text x="0" y="22">혈</text><text x="0" y="32">당</text><text x="100" y="99">시간</text><text x="34" y="99">t₁</text><path d="M37 88v-3" stroke="#141414"/></g>
+  </g>
+ </symbol>
+</svg>
+
+
+
+
+<div class="app" id="app">
+ <aside class="side rel">
+  <div class="srow"><span class="mark" data-go="home" title="첫 화면  ⌥⌘0">5E</span><span class="sp"></span><button class="ib" id="bTheme" title="화면 색 바꾸기 — 다크 네이비 · 그래파이트 · 화이트  ⌘⇧L"><svg class="i"><use href="#i-half"/></svg></button><button class="ib" id="bSide" title="사이드바 접기  ⌘\"><svg class="i"><use href="#i-side"/></svg></button></div>
+  <div class="sbody">
+   <button class="nav" data-go="new" data-key="home"><svg class="i"><use href="#i-plus"/></svg><span class="lab">새 대화</span><kbd>⌘N</kbd></button>
+   <button class="nav" id="bFind"><svg class="i"><use href="#i-search"/></svg><span class="lab">찾기</span><kbd>⌘K</kbd></button>
+   <button class="nav hx-ask" id="bToolAsk" title="대화로 돌아가 이 도구에 시킬 일을 말해요"><svg class="i"><use href="#i-spark"/></svg><span class="lab">5E에 말로 시키기</span></button>
+   <div class="grp tools rel">도구</div>
+   <button class="nav" data-tool="image"><svg class="i"><use href="#i-img"/></svg><span class="lab"><span class="brandname">image</span></span><kbd>⌥⌘1</kbd></button>
+   <button class="nav" data-tool="exam"><svg class="i"><use href="#i-cards"/></svg><span class="lab"><span class="brandname">exam</span></span><kbd>⌥⌘2</kbd></button>
+   <button class="nav" data-tool="hwp"><svg class="i"><use href="#i-hwp"/></svg><span class="lab"><span class="brandname">hwp</span></span><kbd>⌥⌘3</kbd></button>
+   <div class="grp tools">자료</div>
+   <button class="nav" data-tool="lib"><svg class="i"><use href="#i-book"/></svg><span class="lab">라이브러리</span><kbd>⌥⌘4</kbd></button>
+   <button class="nav" id="bClip"><svg class="i"><use href="#i-clip"/></svg><span class="lab">클립보드</span><kbd>⇧⌘V</kbd></button>
+   <div id="examList"></div>
+  </div>
+  <button class="me rel" id="bMe"><span class="av">선</span><span class="who">선생님<small id="usage">AI 연결 확인 중</small></span></button>
+ </aside>
+ <div class="main">
+  <section id="vHome" class="main" style="flex:1" hidden>
+   <div class="head"><span class="sp"></span><button class="ib" id="bHelp" title="도움말 · 단축키"><svg class="i"><use href="#i-book"/></svg></button></div>
+   <div class="home2">
+    <div class="hero">
+     <h1><span class="mk">5E</span>무엇을 만들까요?</h1>
+     <p class="sub">시험지 한 벌부터 문항 하나·그림·수업 구상까지, 말로 시키면 근거를 붙여 만들어 드려요.</p>
+     <div class="hmodes" id="homeModes" role="tablist" aria-label="무엇을 할지"></div>
+     <div class="hcomp">
+      <div class="hta"><textarea id="homeIn" rows="2" aria-label="무엇을 만들지 말하기"></textarea><div class="hph" id="homePh" aria-hidden="true"></div></div>
+      <div class="hrow">
+       <button class="hplus" id="homePlus" title="라이브러리에서 그림·자료 붙이기"><svg class="i"><use href="#i-plus"/></svg></button>
+       <div class="refs" id="homeRefs"></div>
+       <span class="sp"></span>
+       <span class="hmodel" id="homeModel">GPT</span>
+       <button class="hsend" id="homeSend" title="시작  ↵"><svg class="i"><use href="#i-up"/></svg></button>
+      </div>
+     </div>
+     <div class="hflowlab"><span>이렇게 말해 보세요</span><span class="ln"></span><span>누르면 입력칸에 채워져요</span></div>
+     <div class="hflow" id="homeFlow"><div class="hflowin" id="homeFlowIn"></div></div>
+    </div>
+    <div class="hlow">
+     <div class="hlowc" id="recWrap"><h4>이어서 하기<button id="homeAll" type="button">모두 보기</button></h4><div id="recCards"></div></div>
+     <div class="hlowc"><h4>하나만 따로 열기</h4>
+      <div class="htools">
+       <button class="htl appc" data-tool="image"><b>image</b><small>새 그림</small></button>
+       <button class="htl appc" data-tool="exam"><b>exam</b><small>새 문항 카드</small></button>
+       <button class="htl appc" data-tool="hwp"><b>hwp</b><small>한글 파일 열기</small></button>
+      </div>
+      <button class="hopen" id="homeOpen"><em>open</em>다른 파일 열기…<kbd>⌘O</kbd></button>
+     </div>
+    </div>
+   </div>
+  </section>
+  <div class="v8" id="work">
+   <div class="chat">
+    <div class="head"><div class="crumb2" id="crumb"><b id="exTitle" class="extitle" title="시험지 이름 메뉴"><span id="exTitleT">새 시험지</span><svg class="i s"><use href="#i-chev"/></svg></b><span class="sub"><span style="color:var(--ds-ink-3)">›</span><b id="subName"></b><span class="subtag">하위 세션</span><button class="btn sm gh" id="subBack">← 시험지 대화로</button></span></div><span class="sp" style="flex:1"></span><span class="ver" id="verChat">v0.0</span><button class="ib" id="bShare" title="시험지 공유 — 받는 사람이 브라우저로 열어 보는 파일(.html)"><svg class="i"><use href="#i-share"/></svg></button><button class="ib on" id="bPane" title="결과물 칸 열고 닫기  ⌘."><svg class="i"><use href="#i-pane"/></svg></button></div>
+    <div class="scroll" id="scroll"><div class="col" id="thread"></div></div>
+    <div class="composer"><div class="col"><div class="box"><textarea id="input" rows="2" placeholder="말로 시키기 · @3번처럼 문항 지목 · 고칠 때는 「반영해」라고 말해야 고쳐요"></textarea><div class="tools"><button class="ib" id="bPlus" title="파일 붙이기"><svg class="i"><use href="#i-plus"/></svg></button><button class="pill" id="bAt"><svg class="i s"><use href="#i-at"/></svg>문항</button><button class="pill" id="bPic" title="라이브러리·클립보드에서 그림 붙이기"><svg class="i s"><use href="#i-img"/></svg>그림</button><button class="pill" id="bFolder"><svg class="i s"><use href="#i-folder"/></svg>자료 폴더</button><span class="sp"></span><span class="meta" id="aiMeta">GPT · 두 모델 검토 켬</span><div class="hx-perm" id="permBox" hidden><button class="hx-permb" id="bPerm" type="button" title="AI가 시험지를 어디까지 고칠지  ⇧Tab"><svg class="i s" id="permIc"><use href="#i-hand"/></svg><span id="permT">제안 후 받기</span><svg class="i xs"><use href="#i-chev"/></svg></button><div class="hx-permm"><div class="lb">AI가 시험지를 어디까지 고칠까요</div><button class="hx-pm" type="button" data-perm="ask"><span class="pic"><svg class="i s"><use href="#i-hand"/></svg></span><span><b>제안 후 받기</b><small>AI는 제안만 해요. 시험지에 제안 카드가 뜨고, 「받기」를 눌러야 들어가요.</small></span><svg class="i s ck"><use href="#i-check"/></svg></button><button class="hx-pm" type="button" data-perm="direct"><span class="pic"><svg class="i s"><use href="#i-bolt"/></svg></span><span><b>바로 고침</b><small>분명한 지시는 바로 고쳐요. 고친 칸은 표시되고, 한 번에 되돌릴 수 있어요.</small></span><svg class="i s ck"><use href="#i-check"/></svg></button><div class="ft">어느 쪽이든 선생님이 직접 고친 칸(잠김)은 제안만 해요. ⇧Tab으로 바꿔요.</div></div></div><button class="send" id="bSend" title="보내기  ⌘↵"><svg class="i"><use href="#i-up"/></svg></button></div></div><div class="hint">AI가 만든 문항은 풀이 검사를 거쳐도 틀릴 수 있어요. 내보내기 전에 꼭 확인하세요.</div></div></div>
+   </div>
+   <div class="rp" id="rp"><div class="splitter" id="splitter" title="끌어서 넓이 조절 · 두 번 누르면 처음대로"><span class="w" id="splitW"></span></div>
+    <div class="phead"><span class="t" id="pTitle">새 시험지</span>&nbsp;<button class="ver" id="verBtn">v0.0 <svg class="i s"><use href="#i-chev"/></svg></button><span class="sp" style="flex:1"></span><button class="ib" id="bHist" title="판 기록"><svg class="i"><use href="#i-hist"/></svg></button><button class="btn sm pri" id="bExport" title="한글로 내보내기"><svg class="i s"><use href="#i-dl"/></svg>한글로 내보내기</button><button class="ib" id="bFull" title="크게 보기  ⌘⇧."><svg class="i"><use href="#i-full"/></svg></button><button class="ib" id="bClose" title="닫기  ⌘."><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="psub"><div class="seg" id="seg"><button data-tab="plan" class="on">설계표</button><button data-tab="review">문항 검토</button><button data-tab="sheet">시험지</button><button data-tab="check">점검</button></div><div class="steps" id="steps"></div><span class="sp" style="flex:1"></span><span style="font-size:11px;color:var(--ds-ink-3)" id="counts"></span></div>
+    <div class="rbody" id="t-plan"></div>
+    <div class="rbody" id="t-review" hidden></div>
+    <div class="rbody" id="t-sheet" hidden></div>
+    <div class="rbody" id="t-check" hidden></div>
+    <div class="dock2" id="dock2" hidden></div>
+    <div class="histmenu" id="histMenu" hidden></div>
+   </div>
+  </div>
+ </div>
+</div>
+<footer class="foot"><span class="b5">5E</span><span>v1.8.0 · 출제 하네스(실험)</span><span>AGPL-3.0</span><a class="src" href="https://github.com/seungyeon980808-pixel/5E" target="_blank" rel="noopener">&lt;/&gt; Source</a><span class="mid" id="footMid">Copyright © 2026 박승연 | SMOE</span><span style="margin-left:auto" id="footSave">저장 전</span></footer>
+<!-- 선생님 메뉴(시안 v7) -->
+<div id="meMenu" class="menu" hidden>
+ <div class="lab">화면 색</div>
+ <button class="mi" data-theme-set="navy"><span class="ck"></span><svg class="i"><use href="#i-moon"/></svg>다크네이비<small>기본</small></button>
+ <button class="mi" data-theme-set="graphite"><span class="ck"></span><svg class="i"><use href="#i-moon"/></svg>그라파이트</button>
+ <button class="mi" data-theme-set="white"><span class="ck"></span><svg class="i"><use href="#i-sun"/></svg>화이트</button>
+ <button class="mi" data-theme-set="auto"><span class="ck"></span><svg class="i"><use href="#i-auto"/></svg>시스템 따라가기<small>⌘⇧L 바꾸기</small></button>
+ <div class="sepl"></div>
+ <button class="mi" id="miSettings"><span class="ck"></span><svg class="i"><use href="#i-gear"/></svg>설정<small>⌘,</small></button>
+ <button class="mi" id="miKeys"><span class="ck"></span><svg class="i"><use href="#i-list"/></svg>키보드 단축키</button>
+</div>
+<!-- 시험지 이름 메뉴(시안 v7) -->
+<div id="exMenu" class="menu" hidden>
+ <button class="mi" id="exRename">이름 바꾸기</button><button class="mi" id="exDup">복제해 새 시험지로</button><button class="mi" id="exShare">시험지 공유 파일 저장(.html)</button><button class="mi" id="exSave">시험지 파일 저장(.5e)<small>⌘S</small></button><div class="sepl"></div><button class="mi" id="exHwp"><svg class="i"><use href="#i-hwp"/></svg>hwp에서 열기</button><button class="mi" id="exPool"><svg class="i"><use href="#i-cards"/></svg>문항을 exam 보관함에 넣기</button>
+</div>
+<!-- 도움말 -->
+<div id="helpMenu" class="menu" hidden>
+ <div class="lab">단축키</div>
+ <div class="mi"><span>새 대화</span><small>⌘N</small></div><div class="mi"><span>찾기</span><small>⌘K</small></div><div class="mi"><span>시험지 열기 · 저장</span><small>⌘O · ⌘S</small></div>
+ <div class="mi"><span>사이드바 접기</span><small>⌘\</small></div><div class="mi"><span>결과물 칸 · 크게</span><small>⌘. · ⌘⇧.</small></div><div class="mi"><span>첫 화면</span><small>⌥⌘0</small></div>
+ <div class="mi"><span>image · exam · hwp · 라이브러리</span><small>⌥⌘1~4</small></div><div class="mi"><span>클립보드</span><small>⇧⌘V</small></div><div class="mi"><span>화면 색 바꾸기</span><small>⌘⇧L</small></div>
+ <div class="sepl"></div>
+ <div class="lab">시험지에서</div>
+ <div class="mi"><span>문항 글 누르기</span><small>코멘트</small></div><div class="mi"><span>칸 두 번 누르기</span><small>그 자리 고치기</small></div><div class="mi"><span>그림 두 번 누르기</span><small>image로</small></div>
+</div>
+<!-- 코멘트 팝오버(시안 v7) -->
+<div id="cPop" class="pop" hidden>
+ <div class="h" id="cpH">3번 · 코멘트</div>
+ <div class="seg2" id="cpSeg"></div>
+ <textarea id="cpIn" placeholder="무엇을 바꿀까요?  ⌘↵ 쌓아 두기"></textarea>
+ <div class="row"><button class="btn sm gh" id="cpEdit">직접 고치기</button><span class="sp"></span><button class="btn sm" id="cpCancel">취소</button><button class="btn sm pri" id="cpAdd">코멘트 쌓기</button></div>
+ <div class="thread" id="cpThread" hidden></div>
+</div>
+<!-- 찾기(⌘K) -->
+<div id="findPop" class="findpop" hidden><div class="fbox"><svg class="i"><use href="#i-search"/></svg><input id="findIn" placeholder="시험지 · 문항 · 기능 찾기" autocomplete="off"><kbd>Esc</kbd></div><div class="flist" id="findList"></div></div>
+<!-- 클립보드 서랍(시안 v7) -->
+<aside class="drawer" id="clipD">
+ <div class="dh">클립보드<span style="font-size:11px;font-weight:400;color:var(--ds-ink-3);margin-left:6px">끌어서 대화·그림 칸에 넣기</span><span class="sp"></span><button class="ib" id="clipX" title="닫기 Esc"><svg class="i"><use href="#i-x"/></svg></button></div>
+ <div class="dl" id="clipList"></div>
+</aside>
+<div class="scrim" id="scrim" hidden></div>
+<div class="evpop" id="evpop" hidden></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fOpen" accept=".5e,.exampool,.xlsx,.json" hidden><input type="file" id="fForm" accept=".hwpx,.hwp" hidden><input type="file" id="fHwpx" accept=".hwpx" hidden><input type="file" id="fFolder" webkitdirectory multiple hidden>
+<script src="../../vendor/katex/katex.min.js"></script>
+<script type="module" src="app.js?v=1.8.0-harness"></script>
+</body></html>

@@ -1137,6 +1137,12 @@
       ]
     },
     {
+      "path": "tests/test-ai-graph-native.mjs",
+      "findingIds": [
+        "AI-GRAPH-PICTURE-ENGINE"
+      ]
+    },
+    {
       "path": "tests/test-ai-engines-connect.mjs",
       "findingIds": [
         "E180-AI-ENGINES-CONNECT"
@@ -1219,6 +1225,24 @@
       "path": "tests/test-fivee-project-asset-cache.mjs",
       "findingIds": [
         "F054"
+      ]
+    },
+    {
+      "path": "tests/test-harness-model.mjs",
+      "findingIds": [
+        "HARNESS-180-MODEL"
+      ]
+    },
+    {
+      "path": "tests/test-harness-curriculum.mjs",
+      "findingIds": [
+        "HARNESS-180-CURRICULUM"
+      ]
+    },
+    {
+      "path": "tests/test-harness-guard.mjs",
+      "findingIds": [
+        "HARNESS-180-GUARD"
       ]
     }
   ],
@@ -2960,6 +2984,12 @@
       "path": "tests/test-172-start-draw-align-browser.cjs",
       "findingIds": [
         "172-START-DRAW-ALIGN"
+      ]
+    },
+    {
+      "path": "tests/test-172-label-edit-commit-browser.cjs",
+      "findingIds": [
+        "172-LABEL-EDIT-COMMIT"
       ]
     },
     {

@@ -1,0 +1,215 @@
+// 1.8.0 출제 하네스(실험 설정) — 5E 본창 쪽. 넷째 덧창에 하네스 화면(assets/harness/)을 띄우고, AI·도구 요청을 잇는다.
+// - 켜는 법: localStorage 「5e.harness」=「1」 또는 주소 ?harness=1. 꺼져 있으면 아무것도 하지 않는다(기존 화면 그대로).
+// - AI: 문항 단위 출제·대화는 기존 출제 대화 엔진(exampool-authoring-harness)을 그대로 쓰고(JSON 계약·근거 검색·재시도),
+//   시험지 대화·풀이 검사는 같은 연결로 한 차례(runTurn)씩 부른다. 결과를 문항에 쓰지 않는다 — 반영은 하네스 화면이 정한다.
+// - 도구: image·exam·hwp는 기존 전환(fiveEAppSwitch)으로 열고, 하네스 사이드바는 왼쪽에 남긴다(시안 v8).
+import {createTaskBridge} from './ai-task-workspaces.js?v=1.7.0-four-session-integration';
+import {defaultAIModelSelection} from './ai-model-capabilities.js?v=1.7.0-four-session-integration';
+import {runTurn,authoringError,fetchEvidence} from './exampool-authoring-harness.js?v=1.7.0-four-session-integration';
+import {aiErrorText,aiErrorCode} from './ai-error-copy.js?v=1.7.0-four-session-integration';
+import {getColorMode,setColorMode,nextColorMode} from './color-mode.js?v=1.7.0-four-session-integration';
+
+const FLAG='5e.harness';
+export function harnessEnabled(){try{if(new URLSearchParams(location.search).get('harness')==='1')return true;return localStorage.getItem(FLAG)==='1';}catch{return false;}}
+const FILE_MODE=location.protocol==='file:',OWN=FILE_MODE?'*':location.origin;
+const SIDE_W=224;
+
+export function initHarness({doc=document}={}){
+  if(!harnessEnabled()||doc.getElementById('harness-workspace'))return null;
+  const win=doc.defaultView,root=doc.documentElement;
+  const host=doc.createElement('section');host.id='harness-workspace';host.setAttribute('aria-label','5E 출제 하네스');
+  host.style.cssText='position:fixed;inset:0;z-index:30001;display:flex;background:var(--ds-app,#0f141c)';
+  // 이름표(title)는 마우스를 올릴 때마다 화면 아래에 「5E 출제 하네스」 말풍선으로 떴다(사용자 캡처 11-26) → 읽기 프로그램용 이름만 둔다.
+  const frame=doc.createElement('iframe');frame.setAttribute('aria-label','5E 출제 하네스');frame.src='assets/harness/index.html?v=1.8.0-harness';frame.style.cssText='flex:1;border:0;width:100%;height:100%';
+  host.append(frame);doc.body.append(host);
+  // 도구를 열면 하네스는 사이드바 폭만 남기고, 도구 화면은 그 오른쪽으로 민다.
+  const style=doc.createElement('style');style.id='harness-tool-style';
+  style.textContent=`html.harness-tool #harness-workspace{right:auto!important;width:var(--hx-sw,${SIDE_W}px)}
+html.harness-tool body>.app{margin-left:var(--hx-sw,${SIDE_W}px)!important;width:calc(100% - var(--hx-sw,${SIDE_W}px))!important}
+html.harness-tool #exampool-sheet-workspace,html.harness-tool #rhwp-exam-workspace{left:var(--hx-sw,${SIDE_W}px)!important;margin-left:0!important;width:calc(100% - var(--hx-sw,${SIDE_W}px))!important}
+#hx-crumb{position:fixed;left:var(--hx-sw,${SIDE_W}px);top:0;width:192px;height:56px;z-index:30005;display:none;align-items:center;gap:6px;padding:0 12px 0 14px;box-sizing:border-box;font:13px/1 var(--ds-font,system-ui);color:var(--ds-ink-2,#aab);border-right:1px solid var(--ds-line,rgba(255,255,255,.08))}
+html.harness-tool #hx-crumb{display:flex}
+html.harness-tool body>.app-footer{margin-left:var(--hx-sw,${SIDE_W}px)!important}
+#hx-crumb button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:3px;min-width:0;border-radius:6px;padding:4px 6px;margin-left:-6px;color:var(--ds-ink-2,#aab)}
+#hx-crumb button:hover{background:var(--ds-hover,rgba(255,255,255,.06));color:var(--ds-ink,#fff)}
+#hx-crumb .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92px}
+#hx-crumb .sl{color:var(--ds-ink-3,#778)}
+#hx-crumb b{font:italic 700 17px/1 Georgia,serif;color:var(--ds-ink,#fff)}
+.modal-overlay{z-index:30010!important}`;
+  doc.head.append(style);
+  const send=msg=>frame.contentWindow?.postMessage({channel:'5e-harness',...msg},OWN);
+  const fromFrame=e=>e.source===frame.contentWindow&&(e.origin===win.location.origin||FILE_MODE)&&e.data?.channel==='5e-harness';
+  // 시안 v7 「선생님」 메뉴: 화면 색 네 가지. 「시스템 따라가기」는 맥 설정이 어두우면 마지막으로 고른 어두운 색, 밝으면 화이트.
+  const AUTO_KEY='5e.harness.colorAuto',DARK_KEY='5e.harness.colorDark';
+  const store={get:k=>{try{return localStorage.getItem(k);}catch{return null;}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch{}}};
+  const mq=win.matchMedia?.('(prefers-color-scheme: dark)');
+  const colorPref=()=>store.get(AUTO_KEY)==='1'?'auto':getColorMode(root);
+  // 도구 화면에서는 하네스 사이드바가 5E 본체와 한 몸처럼 보여야 한다(11-27 지적: 두께·색이 어긋남) → 본체의 색 토큰과 위 막대 높이를 함께 넘긴다.
+  const TOOL_VARS=['--ds-app','--ds-panel','--ds-bar','--ds-raise','--ds-field','--ds-line','--ds-line-strong','--ds-ink','--ds-ink-2','--ds-ink-3','--ds-hover','--ds-selected','--ds-selected-ink','--ds-selected-strong','--ds-accent','--ds-accent-ink','--ds-soft-bg','--ds-soft-line'];
+  const toolLook=()=>{const cs=getComputedStyle(root);const vars={};for(const v of TOOL_VARS){const x=cs.getPropertyValue(v).trim();if(x)vars[v]=x;}const h=doc.querySelector('.app-shell-header')?.getBoundingClientRect().height;return {vars,barH:h>20?Math.round(h):57};};
+  const theme=()=>({theme:root.getAttribute('data-theme')||'dark',palette:root.getAttribute('data-palette')||'classic',pref:colorPref(),toolLook:toolLook()});
+  const applyAuto=()=>{if(store.get(AUTO_KEY)!=='1')return;const dark=store.get(DARK_KEY)||'navy';const want=mq?.matches===false?'white':dark;if(getColorMode(root)!==want)setColorMode(want);else send({action:'theme',...theme()});};
+  mq?.addEventListener?.('change',applyAuto);applyAuto();
+  const pickColor=mode=>{if(mode==='auto'){store.set(AUTO_KEY,'1');applyAuto();send({action:'theme',...theme()});return;}
+    store.set(AUTO_KEY,null);if(mode!=='white')store.set(DARK_KEY,mode);setColorMode(mode);send({action:'theme',...theme()});};
+  win.addEventListener('5e:color-mode-change',()=>send({action:'theme',...theme()}));
+
+  // ── AI ──
+  let authoringPromise,enginesPromise;
+  // 11-25 밤샘: 출제 엔진을 처음 부를 때 인터넷이 끊겨 있으면 「Failed to fetch dynamically imported module …」 영어 원문이 문항 대화에 그대로 떴다.
+const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 요청하세요. 입력한 내용은 그대로입니다.';
+  const authoring=()=>window.fiveEAuthoringHarness?Promise.resolve(window.fiveEAuthoringHarness):authoringPromise||=import('./exampool-authoring-harness.js?v=1.7.0-four-session-integration').then(async x=>{const k=await import('./harness-kice-evidence.js?v=1201');return x.createAuthoringHarness({evidence:k.createKiceEvidence({fallback:x.fetchEvidence})});}).catch(error=>{authoringPromise=null;throw Object.assign(Error(MODULE_FAIL),{cause:error});});
+  // 11-28: 1.7.2 새 그림 엔진(기출 참고 → 구체화 → 그리기 → 검수)·그림 그래프 엔진으로 그린다. 5E_image와 같은 길·같은 깃발(figureRoute·graphRoute)을 따른다.
+  // 설치판이 아니거나 깃발이 꺼져 있거나 새 엔진이 그림을 못 내면 null → 아래 옛 길(exampool-figure-engines)로 그린다.
+  // 여러 장면(엔진이 칸마다 따로 그림)을 한 장으로: 왼쪽부터 같은 배율로 나란히 놓고 칸 아래에 이름을 붙인다(엔진 규칙 — 칸 이름은 5E가 그림 밖에). AI를 쓰지 않는다.
+  async function joinScenes(images,names){const ims=await Promise.all(images.map(async d=>{const i=new Image();i.src=d;await i.decode();return i;}));
+    const h=Math.max(...ims.map(i=>i.naturalHeight)),gap=Math.round(h*0.08),W=ims.reduce((n,i)=>n+i.naturalWidth,0)+gap*(ims.length-1);
+    const fs=Math.max(26,Math.round(h/11)),pad=Math.round(fs*2),c=document.createElement('canvas');c.width=W;c.height=h+pad;const x=c.getContext('2d');
+    x.fillStyle='#fff';x.fillRect(0,0,W,h+pad);x.fillStyle='#111';x.textAlign='center';x.textBaseline='middle';x.font=`${fs}px "함초롬바탕","HCR Batang","AppleMyungjo","Batang",serif`;
+    let left=0;ims.forEach((im,k)=>{x.drawImage(im,left,(h-im.naturalHeight)/2);x.fillText(names[k],left+im.naturalWidth/2,h+pad*0.5);left+=im.naturalWidth+gap;});return c.toDataURL('image/png');}
+  async function figure172(m){const base=window.fiveEDesktop;if(!base)return null;
+    try{const E=await import('./ai-engines.js?v=1.7.0-four-session-integration');const graph=m.kind==='graph';
+      // 11-28 그래프 두 경로: graphMode 'object'(고칠 수 있는 그래프)는 옛 객체 그래프로, 그 밖('picture')은 새 그림 그래프 엔진으로(1.7.2 깃발과 무관, 하네스 안에서만).
+      if(graph&&m.graphMode==='object')return null;
+      const avail=E.engineAvailability(base),route=graph?(avail.available?{use:true}:{use:false,reason:avail.web?'web':'unavailable'}):E.figureRoute({desktop:base});if(!route.use){console.info('[harness] 새 그림 엔진 안 씀',m.kind,route.reason);return null;}
+      const [{createTaskBridge},{createImageLabelRasterController},{parseAiEvent}]=await Promise.all([import('./ai-task-workspaces.js?v=1.7.0-four-session-integration'),import('./ai-image-label-run.js?v=1.7.0-four-session-integration'),import('./ai-events.js?v=1.7.0-four-session-integration')]);
+      const desk=createTaskBridge(base,`harness-${graph?'graph':'figure'}:${String(m.qid||'').slice(0,80)}`),t0=Date.now();
+      const raster=createImageLabelRasterController({transport:{send:p=>desk.send(p),interrupt:b=>desk.interrupt(b)}});
+      const off=desk.onEvent?.(x=>{const ev=parseAiEvent(x);if(ev.kind!=='ignore')raster.handleEvent(ev);});
+      const request=[m.description,(m.mustNot||[]).length?`그리지 말 것: ${m.mustNot.join(', ')}`:''].filter(Boolean).join('\n');
+      const size=data=>new Promise(res=>{const i=new Image();i.onload=()=>res({width:i.naturalWidth,height:i.naturalHeight});i.onerror=()=>res({width:null,height:null});i.src=data;});
+      try{
+        if(graph){const text=E.ENGINE_TEXT_MODEL,ai=E.createDesktopEngineAi(desk,raster,{textModels:[text,...E.imageModelOrder(text)]});
+          const r=await E.runGraphPicture({ai,request,models:{text}});if(!r?.png||r.fallback){console.warn('[harness] 새 그림 엔진 실패 — 그래프 설계를 못 받음',r?.fallback||'',(r?.warnings||[]).join(' / '));return null;}
+          // 설계값(meta.graphPlan)을 함께 돌려준다 — AI 없이 다시 그릴 수 있게(redrawGraphPicture).
+          // 11-29: 설계값을 5E 객체 그래프로 옮겨 「정확하면서 고칠 수 있는 그래프」로 넣는다(AI 없음). 못 옮기면(역방향·로그 가로축 등) 그림 그대로.
+          const meta=r.meta?.graphPlan?r.meta:null,obj=meta?await E.graphPictureToNative(meta.graphPlan,{request}).catch(e=>{console.warn('[harness] 객체 그래프로 못 옮김 — 그림으로 넣음',e?.message||e);return null;}):null;
+          if(obj)return {data:obj.data,width:obj.width,height:obj.height,engine:'ai-graph-native',ms:Date.now()-t0,graph:obj.graph,graphPlan:meta};
+          return {data:r.png,...await size(r.png),engine:'ai-graph',ms:Date.now()-t0,graphPlan:meta};}
+        let catalog=null;try{catalog=await desk.models();}catch{}
+        const models=E.engineModels({selected:null,catalog}),ai=E.createDesktopEngineAi(desk,raster,{imageModels:E.imageModelOrder(models.image)});
+        const o=await E.runFigureEngine({ai,request,models});const fresh=(o?.fresh||[]).filter(x=>x?.image);if(!fresh.length)return null;
+        const names=[...new Set(String(m.description||'').match(/\((?:가|나|다|라|마)\)/g)||[])],DEF=['(가)','(나)','(다)','(라)','(마)'];let img=fresh[0].image,warning=null;
+        if(fresh.length>1)img=await joinScenes(fresh.map(x=>x.image),fresh.map((_,k)=>names.length===fresh.length?names[k]:DEF[k]));
+        // 한 장면 안의 (가)(나)(다)는 붙이지 않는다 — 칸 이름은 한글 조판에서 쓴다(그림 엔진 규칙과 같음, 결함 아님).
+        return {data:img,...await size(img),engine:E.FIGURE_ENGINE_ID,ms:Date.now()-t0,warning,scenes:fresh.length};
+      }finally{off?.();}
+    }catch(error){console.warn('[harness] 새 그림 엔진 실패 — 옛 길로 그립니다',error);return null;}}
+  const engines=()=>enginesPromise||=(window.fiveEFigureEngines?Promise.resolve(window.fiveEFigureEngines):import('./exampool-figure-engines.js?v=1.7.0-four-session-integration').then(x=>x.createFigureEngines()));
+  const base=()=>window.fiveEDesktop||window.fiveEWebAI;
+  const bridges=new Map(),controllers=new Map();
+  const bridgeFor=scope=>{const b=base();if(!b?.send)throw Object.assign(Error('AI 연결을 확인해 주세요. 상단 AI 연결에서 로그인한 뒤 다시 요청하세요.'),{code:'CODEX_NOT_LOGGED_IN'});
+    const key='harness:'+String(scope).slice(0,80);if(!bridges.has(key)||bridges.get(key).base!==b)bridges.set(key,{base:b,bridge:createTaskBridge(b,key)});return bridges.get(key).bridge;};
+  const need=error=>{const code=aiErrorCode(error)||error?.code;return code==='CODEX_NOT_FOUND'?'install':code==='CODEX_NOT_LOGGED_IN'?'login':'';};
+  // 예외 시나리오: 「5E 상단의 AI 연결에서 로그인」이라 안내했지만 하네스가 그 막대를 가린다(막다른 안내) → exam처럼 연결 화면을 바로 열고,
+  // 하네스는 사이드바 폭으로 줄여 연결 창이 보이게 한다. 연결되면 하네스로 돌아와 같은 말을 이어서 보낸다.
+  let resumeSeq=0;
+  function openConnection(){if(!(window.fiveEDesktop&&!window.fiveEDesktop.web))return false;const seq=++resumeSeq;root.classList.add('harness-tool');
+    win.dispatchEvent(new CustomEvent('5e:web-login-request',{detail:{resumeAi:()=>{if(seq!==resumeSeq)return;closeTool();send({action:'resume'});}}}));return true;}
+  // 한 차례: 프롬프트 글 → 답 글. model을 주면 그 모델로(풀이 검사의 두 모델).
+  async function turn({scope,text,model,effort,requestId,attachments=[]}){
+    const bridge=bridgeFor(scope),controller=new AbortController();if(requestId)controllers.set(requestId,controller);const t0=Date.now();
+    try{
+      if(typeof bridge.status==='function'){const st=await bridge.status().catch(()=>null);if(st?.login?.loggedIn===false)throw Object.assign(Error(aiErrorText({code:'CODEX_NOT_LOGGED_IN'})),{code:'CODEX_NOT_LOGGED_IN'});}
+      const list=await bridge.models();let selection=defaultAIModelSelection(list);
+      if(model){const m=(list?.data||list||[]).find?.(x=>x.model===model||x.id===model);if(m)selection={...selection,model:m.model||m.id,effort:effort||m.defaultReasoningEffort||selection.effort};}
+      const files=(attachments||[]).filter(f=>/^data:image\/(png|jpeg|webp);base64,/.test(f?.data||'')).slice(0,6).map((f,i)=>({id:'att-'+i,name:String(f.name||`그림 ${i+1}.png`).slice(0,80),data:f.data}));
+      const raw=await runTurn(bridge,{purpose:'chat',text,attachments:files,...selection,conversationId:null},{signal:controller.signal});
+      return {text:raw,model:selection.model,ms:Date.now()-t0};
+    }catch(error){throw authoringError(error);}finally{if(requestId)controllers.delete(requestId);}
+  }
+  // ── 하네스 엔진(AI가 5E 도구를 직접 부름) ── 설치판은 fiveEDesktop.harnessAgent, 검사용 웹은 로컬 서버(/api/harness-agent).
+  // 두 곳 모두 같은 모양 {call(payload), onEvent(cb)→끊기}으로 맞춘다. 대화 이름(conversation)은 하네스 화면이 정한 그대로 넘긴다.
+  let webAgent=null;
+  const agentUnavailable=()=>Object.assign(Error('하네스 AI 엔진을 쓸 수 없는 환경입니다.'),{code:'HARNESS_AGENT_UNAVAILABLE'});
+  function webAgentClient(){
+    const subs=new Set();let since='latest',polling=false,gone=false,readyDone=null;
+    // 첫 번호 맞추기(since=latest)가 끝난 뒤에 요청을 보낸다 — 그 전에 보내면 그 차례의 첫 알림을 건너뛸 수 있다.
+    const ready=new Promise(r=>{readyDone=r;});
+    const dead=status=>status===404||status===405||status===501;
+    const call=async payload=>{
+      if(gone)throw agentUnavailable();
+      if(subs.size)await Promise.race([ready,new Promise(r=>setTimeout(r,3000))]);
+      const res=await fetch('/api/harness-agent',{method:'POST',headers:{'content-type':'application/json','x-5e-request':'1'},body:JSON.stringify(payload)});
+      if(dead(res.status)){gone=true;throw agentUnavailable();}
+      const data=await res.json().catch(()=>null);
+      if(!res.ok)throw Object.assign(Error(data?.error||`하네스 엔진 요청 실패(${res.status})`),{code:data?.code||'HARNESS_HTTP_'+res.status});
+      return data;
+    };
+    // 처음은 since=latest로 지금 번호만 받아 옛 알림을 건너뛴다.
+    // 오래 기다리기 반복: 첫 구독 때 시작, 구독이 없으면 멈춤, 오류면 1초 쉬고 다시.
+    const loop=async()=>{
+      if(polling)return;polling=true;
+      try{
+        while(subs.size&&!gone){
+          try{
+            const res=await fetch('/api/harness-agent-events?since='+since,{headers:{'x-5e-request':'1'}});
+            if(dead(res.status)){gone=true;break;}
+            if(!res.ok)throw Error('events '+res.status);
+            const data=await res.json();
+            if(Number.isFinite(data?.next))since=data.next;readyDone?.();
+            for(const ev of data?.events||[])for(const cb of [...subs]){try{cb(ev);}catch{}}
+          }catch{await new Promise(r=>setTimeout(r,1000));}
+        }
+      }finally{polling=false;}
+    };
+    const onEvent=cb=>{subs.add(cb);void loop();return()=>{subs.delete(cb);};};
+    return {call,onEvent};
+  }
+  const agentBase=()=>{const d=window.fiveEDesktop?.harnessAgent;if(d?.call)return d;return webAgent||=webAgentClient();};
+  let agentUnsub=null;
+  const agentSubscribe=()=>{if(agentUnsub)return;try{agentUnsub=agentBase().onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{agentUnsub=null;}};
+  win.addEventListener('message',async e=>{
+    if(!fromFrame(e))return;const m=e.data;
+    if(m.action==='ready'){send({action:'theme',...theme(),desktop:!!window.fiveEDesktop});return;}
+    if(m.action==='turn'){try{send({action:'turn-ready',requestId:m.requestId,result:await turn(m)});}catch(error){const n=need(error);send({action:'turn-ready',requestId:m.requestId,error:error.message,cancelled:!!error.cancelled,need:n,opened:n?openConnection():false});}return;}
+    if(m.action==='agent'){agentSubscribe();try{send({action:'agent-ready',requestId:m.requestId,result:await agentBase().call(m.payload)});}
+      catch(error){send({action:'agent-ready',requestId:m.requestId,error:{message:String(error?.message||error),code:error?.code||null}});}return;}
+    if(m.action==='author'){try{const h=await authoring();const result=await h.request(m.packet,{requestId:m.requestId,onProgress:p=>send({action:'author-progress',requestId:m.requestId,progress:p})});send({action:'author-ready',requestId:m.requestId,result});}
+      catch(error){const n=need(error);send({action:'author-ready',requestId:m.requestId,error:error.message||String(error),cancelled:!!error.cancelled,need:n,opened:n?openConnection():false});}return;}
+    if(m.action==='evidence'){try{send({action:'evidence-ready',requestId:m.requestId,result:await fetchEvidence(m.request)});}catch(error){send({action:'evidence-ready',requestId:m.requestId,result:{available:false,results:[],warning:error.message}});}return;}
+    if(m.action==='cancel'){controllers.get(m.requestId)?.abort();try{(await authoring()).cancel(m.requestId);}catch{}return;}
+    if(m.action==='figure'){try{const en=await engines();let r=await figure172(m),fellBack=false;
+        if(!r){if(m.kind==='graph'){r=await en.graph({qid:m.qid,description:m.description,mustNot:m.mustNot||[]});fellBack=m.graphMode!=='object';}else r=await en.image({qid:m.qid,description:m.description,mustNot:m.mustNot||[]});}
+        // graph: 옛 객체 그래프의 원본(exam 「그래프 편집」이 쓰는 것) · graphPlan: 새 그림 그래프의 설계값 · fellBack: 그림 그래프를 원했지만 새 엔진이 못 그려 객체 그래프로 그림.
+        send({action:'figure-ready',requestId:m.requestId,result:{data:r.data,width:r.width,height:r.height,engine:r.engine||null,ms:r.ms||null,warning:r.warning||null,scenes:r.scenes||null,graph:r.graph||null,graphPlan:r.graphPlan||null,fellBack}});}
+      catch(error){send({action:'figure-ready',requestId:m.requestId,error:aiErrorText(error)});}return;}
+    // 11-28: 하네스의 객체 그래프를 5E 그래프 편집기로 고친다(exam과 같은 editGraph). 편집기 창은 하네스 위에 뜬다(.modal-overlay). 닫으면 cancelled.
+    if(m.action==='figure-edit-graph'){try{const en=await engines();const r=await en.editGraph(m.graph);
+        send({action:'figure-ready',requestId:m.requestId,...(r?{result:{data:r.data,width:r.width,height:r.height,engine:r.engine||'native-graph',graph:r.graph||null,edited:true}}:{cancelled:true})});}
+      catch(error){send({action:'figure-ready',requestId:m.requestId,error:aiErrorText(error)});}return;}
+    if(m.action==='color-mode'){pickColor(m.mode==='next'?(colorPref()==='auto'?'navy':nextColorMode(getColorMode(root))):m.mode);return;}
+    // 설정(⌘,)·키보드 단축키: 본창의 원래 창을 그대로 연다(하네스 위로 뜨게 .modal-overlay를 올려 둠).
+    if(m.action==='settings'){doc.getElementById(m.which==='shortcuts'?'open-shortcuts':'open-screen')?.click();return;}
+    if(m.action==='crumb'){crumbTitle=String(m.title||'5E').slice(0,80);if(tool)paintCrumb();return;}
+    if(m.action==='side-width'){const w=Math.max(40,Math.min(400,Number(m.width)||SIDE_W));root.style.setProperty('--hx-sw',w+'px');return;}
+    if(m.action==='tool'){openTool(m.tool);return;}
+    if(m.action==='home'){closeTool();return;}
+    if(m.action==='open-project'){win.dispatchEvent(new CustomEvent('5e:project-open',{detail:{name:String(m.name||'시험지.5e'),bytes:new Uint8Array(m.bytes)}}));openTool('exam',{already:true});return;}
+    if(m.action==='library'){try{const {openPdfReferencePicker}=await import('./pdf-library/reference-picker.js?v=1.7.0-four-session-integration');openTool('image',{silent:true});
+        await openPdfReferencePicker({onAdd:r=>{send({action:'library-picked',items:[{data:r.dataUrl||r.src,name:String(r.name||'라이브러리 자료').slice(0,200)}]});closeTool();return ['harness'];},onAddMany:list=>{send({action:'library-picked',items:list.map(r=>({data:r.dataUrl||r.src,name:String(r.name||'').slice(0,200)}))});closeTool();return list.map(()=>'harness');},onStatus:()=>{},onClose:()=>closeTool(),bindClose:()=>{}});}
+      catch(error){send({action:'library-picked',items:[],error:error.message});closeTool();}return;}
+  });
+  // ── 도구 오가기 ──
+  let tool=null,crumbTitle='5E';
+  const crumb=doc.createElement('div');crumb.id='hx-crumb';crumb.innerHTML='<button type="button" title="시험지로 돌아가기  ⌥⌘0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg><span class="t"></span></button><span class="sl">/</span><b></b>';doc.body.append(crumb);
+  const paintCrumb=()=>{crumb.querySelector('.t').textContent=crumbTitle||'5E';crumb.querySelector('b').textContent=tool||'';const hd=doc.querySelector('.app-shell-header');crumb.style.background=(hd&&getComputedStyle(hd).backgroundColor)||'var(--ds-bar,#0d1117)';};
+  crumb.querySelector('button').onclick=()=>{closeTool();send({action:'tool-back'});frame.contentWindow?.focus();};
+  win.addEventListener('5e:color-mode-change',()=>setTimeout(paintCrumb,50));
+  function openTool(name,{silent=false,already=false}={}){
+    if(!['image','exam','hwp'].includes(name))return;tool=name;root.classList.add('harness-tool');paintCrumb();
+    if(!already&&name!=='image')win.fiveEAppSwitch?.(name);
+    if(name==='image')win.fiveEAppSwitch?.('image');
+    send({action:'theme',...theme()});
+    if(!silent)send({action:'tool-opened',tool:name});
+    setTimeout(hookFrames,1500);setTimeout(hookFrames,6000);
+  }
+  function closeTool(){tool=null;root.classList.remove('harness-tool');send({action:'tool-closed'});}
+  // ⌥⌘0: 하네스 첫 화면으로
+  const homeKey=e=>{if((e.metaKey||e.ctrlKey)&&e.altKey&&e.code==='Digit0'){e.preventDefault();closeTool();frame.contentWindow?.focus();}};
+  doc.addEventListener('keydown',homeKey);
+  // 11-25 완주 1: exam·hwp 칸(iframe) 안에 포커스가 있으면 ⌥⌘0이 본창까지 오지 않아 하네스로 못 돌아왔다 → 도구 칸 문서에도 단다(같은 출처만).
+  const hooked=new WeakSet();const hookFrames=()=>{for(const f of doc.querySelectorAll('#exampool-sheet-workspace iframe,#rhwp-exam-workspace iframe')){try{const d=f.contentDocument;if(d&&!hooked.has(d)){hooked.add(d);d.addEventListener('keydown',homeKey);}}catch{}}};
+  win.fiveEHarness={open:()=>{closeTool();host.hidden=false;},frame};
+  return {host,frame};
+}
