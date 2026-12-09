@@ -35,7 +35,14 @@ export function initQuestionSheet(state,services,examWorkspace){
   // 사용자가 출제 칸을 닫거나(✕) 한글로 보낼 때: 휙 사라지지 않게 0.16초 흐려지며 닫는다(app-switch.css의 .app-leaving). 움직임 줄이기 설정이면 바로.
   // 12-09: 흐려지는 0.16초 사이에 다시 열면(출제 단추·⌥⌘2·자료 받기) 열기가 이기도록 닫기 시계를 기억해 open()에서 끈다.
   function fadeClose(){if(!host||host.hidden)return;if(matchMedia('(prefers-reduced-motion: reduce)').matches){close();return;}host.classList.add('app-leaving');clearTimeout(fadeTimer);fadeTimer=setTimeout(()=>{fadeTimer=0;host.classList.remove('app-leaving');close();},160);}
-  function close(){if(!host)return;host.hidden=true;document.documentElement.classList.remove('exampool-modal');syncAppLock();focusReturn?.focus();}
+  function close(){if(!host)return;host.hidden=true;document.documentElement.classList.remove('exampool-modal');syncAppLock();restoreFocus();}
+  // 12-10: 조판에서 출제를 열었다가 닫으면 되돌릴 곳(조판 안)이 이미 숨어 있어 포커스가 숨은 출제 칸(iframe)에 남았다.
+  // 되돌릴 곳이 숨었거나 가려졌으면 되돌리지 않고, 숨은 출제 칸에서만 포커스를 뺀다.
+  function restoreFocus(){const target=focusReturn;focusReturn=null;const hwp=document.getElementById('rhwp-exam-workspace');
+    const usable=target?.isConnected&&!target.closest('[hidden],[inert]')&&target.getClientRects().length>0&&!(hwp&&hwp.hidden===false&&!hwp.contains(target));
+    if(usable){target.focus();return;}
+    const active=document.activeElement;if(!active||active===document.body||!host.contains(active))return;
+    try{active.contentWindow?.blur?.();}catch{}active.blur();window.focus?.();}
   // 5E 그림을 ExamPool 문항의 그림 칸으로 보낸다. region(mm)이 있으면 그 영역만, 없으면 그림 전체.
   async function captureFigure(m,send,region=null){
         services.commitActiveText?.();const source=copy(services.serialize(state.get()));source.pages=source.pages.filter(p=>p.id===source.activePageId);const {active}=services.prepareLoadedProject(copy(source));if(!active.objects.length)throw Error('캔버스가 비어 있습니다');const bounds=region||getContentBounds({...state.get(),...active});if(!bounds||bounds.w<=0||bounds.h<=0||(bounds.w/25.4*300)*(bounds.h/25.4*300)>40000000)throw Error('그림 영역을 줄인 뒤 가져오세요.');

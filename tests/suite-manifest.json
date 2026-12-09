@@ -3250,6 +3250,13 @@
         "HARNESS-LITE-TOOL-CRUMB"
       ],
       "reason": "12-10: in Lite, a harness request to open exam/hwp goes through the Pro notice instead of showing a tool that never opened; image opens directly; choosing Pro continues to the tool, in Chromium/WebKit."
+    },
+    {
+      "path": "tests/test-exam-focus-return-browser.cjs",
+      "findingIds": [
+        "EXAM-FOCUS-RETURN-COVERED"
+      ],
+      "reason": "12-10: closing exam after switching to hwp no longer moves focus to an image-screen button hidden behind hwp; returning to image still restores focus, in Chromium/WebKit."
     }
   ],
   "deferred": [
