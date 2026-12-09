@@ -23,7 +23,6 @@ import { initQuickCapture } from './quick-capture.js?v=1.7.0-four-session-integr
 import { initMobileImage } from './mobile-image.js?v=1.7.0-four-session-integration';
 import { showAlert, showRecoveryCheckpointDialog } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
 import "./close-guard.js?v=1.7.0-four-session-integration";
-import { initAiSharing } from './ai-sharing-ui.js?v=1.7.0-four-session-integration';
 /* ===== MAIN (wire modules; data-as-truth + viewBox zoom/pan) ===== */
 //
 // Responsibilities:
@@ -471,7 +470,6 @@ window.addEventListener('5e:lite-ai-open', async () => {
   window.dispatchEvent(new Event('5e:lite-ai-opened'));
 });
 initMobileImage(aiPanel);
-initAiSharing(aiPanel);
 const aiEntryButton = document.getElementById("ai-image-install-open");
 // 11-07 G2: 「AI 이미지」 단추는 이미지 작업으로 연다(그래프 작업은 아래 「그래프」에서).
 const openSelectedAi = () => {

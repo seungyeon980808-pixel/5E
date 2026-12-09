@@ -52,7 +52,6 @@ import { transitionSeparationMode, SEPARATION_BACKGROUND_HINT, SEPARATION_LIMITS
 import { createWorkbenchRequestState, isTerminalRequestPhase, requestPhaseLabel, requestPhaseOutcome } from './ai-workbench-request-state.js?v=1.7.0-four-session-integration';
 import { GENERATION_STOPPED, generationFailedText, failureReason } from './ai-generation-copy.js?v=1.7.0-four-session-integration';
 import { aiErrorText, aiErrorCode, codexMissing, reportAiError } from './ai-error-copy.js?v=1.7.0-four-session-integration';
-import { restrictSharedWorkspace } from './ai-sharing-access.js?v=1.7.0-four-session-integration';
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
 import { AI_ENGINE_FLAG_KEYS, figureLocalReplaceFlag, figureBlankSceneOnlyFlag, convertExamSolCircledFlag, convertTextbookEdgeGuideFlag, convertPhotoNoteFlag, convertStyleMode, convertAutoCheckFlag } from './ai-engine-flags.js?v=1.7.0-four-session-integration';
 import { clearTaskWorkspaces, taskHasReviewNotice, createTaskPersistence, createTaskWorkspaces, recoverTaskWorkspaceSnapshot } from './ai-task-workspaces.js?v=1.7.0-four-session-integration';
@@ -4228,7 +4227,6 @@ ${chatText}` : ''}`;
   let commentController = null;
   let workspaceReady = Promise.resolve();
   const taskStore = typeof indexedDB !== "undefined" ? new IndexedDBOutputCacheBackend({databaseName:clientScope ? `5e-ai-image-tasks-${clientScope}` : "5e-ai-image-tasks",storeName:"tasks"}) : null;
-  restrictSharedWorkspace(panel, { signal: lifecycle.signal });
   const captureActiveTaskTab = () => {
     // 12-02 F174: 작업을 되살리는 동안에는 담지 않는다. restoreTaskTab은 activeTaskTabId를 먼저 새 작업으로 바꾸고
     // 5e:ai-task-change를 보내는데, 그 알림에 닫히는 편집 도구(라벨 편집기·코멘트 도구)가 담기를 부르면 아직 되살리기 전인
