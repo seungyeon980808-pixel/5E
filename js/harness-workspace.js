@@ -9,6 +9,7 @@ import {runTurn,authoringError,fetchEvidence} from './exampool-authoring-harness
 import {aiErrorText,aiErrorCode} from './ai-error-copy.js?v=1.7.0-four-session-integration';
 import {getColorMode,setColorMode,nextColorMode} from './color-mode.js?v=1.7.0-four-session-integration';
 import {wrapDesktopWithGemini,useGeminiEngine,getGeminiImageModel,getGeminiTextModel} from './gemini-provider.js?v=1.7.0-four-session-integration';
+import {createGeminiHarnessAgent} from './gemini-harness-agent.js?v=1.7.0-four-session-integration';
 
 const FLAG='5e.harness';
 export function harnessEnabled(){try{if(new URLSearchParams(location.search).get('harness')==='1')return true;return localStorage.getItem(FLAG)==='1';}catch{return false;}}
@@ -159,9 +160,15 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     const onEvent=cb=>{subs.add(cb);void loop();return()=>{subs.delete(cb);};};
     return {call,onEvent};
   }
-  const agentBase=()=>{const d=window.fiveEDesktop?.harnessAgent;if(d?.call)return d;return webAgent||=webAgentClient();};
-  let agentUnsub=null;
-  const agentSubscribe=()=>{if(agentUnsub)return;try{agentUnsub=agentBase().onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{agentUnsub=null;}};
+  const geminiAgent=createGeminiHarnessAgent();
+  const codexAgentBase=()=>{const d=window.fiveEDesktop?.harnessAgent;if(d?.call)return d;return webAgent||=webAgentClient();};
+  const agentBase=()=>useGeminiEngine()?geminiAgent:codexAgentBase();
+  let geminiUnsub=null,codexUnsub=null;
+  const agentSubscribe=()=>{
+    if(!geminiUnsub){try{geminiUnsub=geminiAgent.onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{geminiUnsub=null;}}
+    if(!useGeminiEngine()&&!codexUnsub){try{codexUnsub=codexAgentBase().onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{codexUnsub=null;}}
+  };
+  win.addEventListener('5e:ai-provider-changed',()=>send({action:'theme',...theme(),providerLabel:providerSummary()}));
   win.addEventListener('message',async e=>{
     if(!fromFrame(e))return;const m=e.data;
     if(m.action==='ready'){send({action:'theme',...theme(),desktop:!!window.fiveEDesktop,providerLabel:providerSummary()});return;}

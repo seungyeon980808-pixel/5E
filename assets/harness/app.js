@@ -39,7 +39,7 @@ function call(action,payload,{onProgress,group}={}){const requestId=crypto.rando
 // 멈추기(시안7 1번): 그 묶음의 진행 중 요청을 본창에 취소로 알리고, 여기서도 바로 끝낸다.
 function cancelGroup(group){let n=0;for(const [id,p] of pending)if(p.group===group){post({action:'cancel',requestId:id});pending.delete(id);p.reject(Object.assign(Error('멈춤'),{cancelled:true}));n++;}note('stop',{group,n});return n;}
 addEventListener('message',e=>{if(e.source!==window.parent||e.data?.channel!=='5e-harness')return;const m=e.data;
-  if(m.action==='theme'){document.documentElement.dataset.theme=m.theme==='light'?'light':'dark';document.documentElement.dataset.palette=m.palette==='graphite'?'graphite':'classic';if(m.pref)colorPref=m.pref;if(m.toolLook)toolLook=m.toolLook;applyToolLook();markTheme();return;}
+  if(m.action==='theme'){document.documentElement.dataset.theme=m.theme==='light'?'light':'dark';document.documentElement.dataset.palette=m.palette==='graphite'?'graphite':'classic';if(m.pref)colorPref=m.pref;if(m.toolLook)toolLook=m.toolLook;if(typeof m.providerLabel==='string'){providerLabel=m.providerLabel;const u=$('#usage');if(u&&providerLabel)u.textContent=providerLabel;}applyToolLook();markTheme();return;}
   if(m.action==='tool-closed'){document.body.classList.remove('tool-on');applyToolLook();return;}
   if(m.action==='tool-opened'){document.body.classList.add('tool-on');applyToolLook();postSideW();curTool=m.tool||curTool;return;}if(m.action==='tool-back'){document.body.classList.remove('tool-on');applyToolLook();$$('.side .nav').forEach(n=>n.classList.remove('on'));showView(pristine(work)?'home':'work');return;}if(m.action==='tool-closed'){document.body.classList.remove('tool-on');$$('.side .nav').forEach(n=>n.classList.remove('on'));return;}
   if(m.action==='evidence-ready'){const p=pending.get(m.requestId);if(p){pending.delete(m.requestId);p.resolve(m.result);}return;}
@@ -1102,7 +1102,8 @@ window.__harness={bumpVersion,get permission(){return permission();},setPermissi
 // · 고르기 카드 · 작업 기록 접기 · 클립보드 서랍 · 찾기(⌘K) · 단축키. 결정: ~/Work/2026-11-24_1.8.0-하네스/결정.md 「11-26 오후」.
 let view='work',sideList=[],colorPref='navy',aiState='';
 function markTheme(){$$('#meMenu [data-theme-set]').forEach(b=>{b.querySelector('.ck').textContent=b.dataset.themeSet===colorPref?'✓':'';});}
-function setAI(s){if(aiState===s)return;aiState=s;const t={ok:'GPT 연결됨',login:'AI 로그인 필요 — 누르면 연결',install:'Codex 설치 필요'}[s]||'AI 연결 확인 전';const u=$('#usage');if(u)u.textContent=t;}
+let providerLabel='';
+function setAI(s){if(aiState===s)return;aiState=s;const t={ok:providerLabel||'GPT 연결됨',login:'AI 로그인 필요 — 누르면 연결',install:'Codex 설치 필요'}[s]||(providerLabel||'AI 연결 확인 전');const u=$('#usage');if(u)u.textContent=t;}
 const PAST_KEY='5e.harness.past';
 const pastOn=()=>{try{return localStorage.getItem(PAST_KEY)!=='0';}catch{return true;}};
 const pristine=w=>!!w&&!w.questions.length&&!w.plan.length&&!w.chat.some(m=>m.role==='me');
