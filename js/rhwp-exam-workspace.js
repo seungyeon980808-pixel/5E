@@ -1932,6 +1932,8 @@ export function initRhwpExamWorkspace(state, services) {
     const menu = event.target.closest('[data-exam-menu]');
     if (menu && !menu.disabled) {if (menu.getAttribute('aria-expanded') === 'true') closeMenus(); else openMenu(menu);return;}
     const button = event.target.closest('[data-exam-action]');
+    // 12-09: 이미 닫힌 뒤 늦게 눌린 닫기 단추(흐려지는 동안 ⌥⌘1 등으로 한 번 더)는 버린다 — 연결된 페이지 되살리기가 두 번 돌았다.
+    if (button?.dataset.examAction === 'close' && panel.hidden && !window.fiveEExam) return;
     if (button && !button.disabled) {
       const action=button.dataset.examAction;
       // 1.7.1 B6: 조각 편집 중이면 막지 않고 「수정 저장하고 계속 / 저장하지 않고 계속 / 취소」를 물은 뒤 이어서 한다.
