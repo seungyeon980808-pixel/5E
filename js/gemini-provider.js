@@ -234,10 +234,12 @@ export function createGeminiEngineAi({
     throw lastError || new Error('Gemini 요청에 실패했습니다.');
   }
 
-  async function readText({ text, attachments = [], signal } = {}) {
+  // history: 앞선 대화([{ role: 'user'|'model', parts }]) — 같은 스레드의 2턴째부터 맥락·첨부를 이어 준다.
+  async function readText({ text, attachments = [], signal, history = [] } = {}) {
+    const prior = Array.isArray(history) ? history : [];
     const data = await callGemini({
       model: textModel || DEFAULT_GEMINI_TEXT_MODEL,
-      body: { contents: [{ parts: buildParts(text, attachments) }] },
+      body: { contents: [...prior, { role: 'user', parts: buildParts(text, attachments) }] },
       signal,
       kind: 'text',
     });
@@ -274,83 +276,173 @@ export function createGeminiEngineAi({
   return { readText, generateImage, health, provider: 'gemini' };
 }
 
+// Gemini만 쓸 때(Codex 미설치·미로그인) 모델 선택이 멈추지 않도록 주는 호환 목록.
+// 5E 코드가 적어 둔 모델 이름(gpt-6.1-sol, gpt-6-luna 등)을 그대로 통과시키기 위한 것이며 실제 요청은 Gemini 모델로 간다.
+const GEMINI_COMPAT_EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh']);
+const GEMINI_COMPAT_MODELS = Object.freeze(['gpt-6.1-sol', 'gpt-6.2-sol', 'gpt-6-luna', 'gpt-6.1-terra', 'gpt-6.2-astra']);
+export function geminiCompatModelCatalog() {
+  return {
+    data: GEMINI_COMPAT_MODELS.map((model, i) => ({
+      id: model, model, displayName: model, hidden: false, isDefault: i === 0,
+      supportedReasoningEfforts: GEMINI_COMPAT_EFFORTS.map((reasoningEffort) => ({ reasoningEffort })),
+      defaultReasoningEffort: 'medium', serviceTiers: [], defaultServiceTier: null, provider: 'gemini',
+    })),
+  };
+}
+
+export const GEMINI_THREAD_HISTORY_LIMIT = 20;
+const GEMINI_THREAD_MESSAGE_LIMIT = 24;
+
 /**
- * ai-panel.js가 쓰는 desktop 브리지(send · readImageText · onEvent · interrupt)를 감싼다.
+ * ai-panel.js가 쓰는 desktop 브리지(send · readImageText · onEvent · interrupt · status · models)를 감싼다.
  * Gemini 키가 켜져 있으면 대화·변환·생성·라벨 읽기 모두 Gemini(나노바나나3)로 보내고,
  * 꺼져 있으면 기존 desktop(Codex)으로 그대로 통과시킨다.
+ * - 이미지 요청 판정은 purpose === 'image'만 본다(ephemeralRender는 글 요청에도 붙는다).
+ * - 내보내는 이벤트에는 요청의 clientScope를 붙인다(createTaskBridge가 범위로 거른다).
+ * - 같은 함수 참조를 돌려준다(ai-task-workspaces.js의 요청 합치기가 참조로 비교한다).
  */
-export function wrapDesktopWithGemini(rawDesktop, { fetchImpl = globalThis.fetch } = {}) {
-  if (!rawDesktop && !useGeminiEngine()) return rawDesktop;
+export function wrapDesktopWithGemini(rawDesktop, { fetchImpl = globalThis.fetch, storage } = {}) {
+  if (!rawDesktop && !useGeminiEngine(storage)) return rawDesktop;
   const listeners = new Set();
-  const activeAborts = new Map();
+  const activeAborts = new Map(); // turnId → { ac, clientScope }
+  const threads = new Map(); // threadId → contents(앞선 대화), 최근 사용 순
   const emit = (message) => {
     for (const fn of [...listeners]) {
       try { fn(message); } catch { /* 리스너 오류 무시 */ }
     }
   };
   const base = rawDesktop || {};
+  const textOn = () => useGeminiText(storage);
+  const imageOn = () => useGeminiImage(storage);
+  const engine = () => createGeminiEngineAi({
+    fetchImpl,
+    apiKey: getGeminiApiKey(storage),
+    textModel: getGeminiTextModel(storage),
+    imageModel: getGeminiImageModel(storage),
+  });
+  const readThread = (threadId) => {
+    const prior = threads.get(threadId);
+    if (!prior) return [];
+    threads.delete(threadId);
+    threads.set(threadId, prior);
+    return prior;
+  };
+  const writeThread = (threadId, contents) => {
+    let kept = contents.slice(-GEMINI_THREAD_MESSAGE_LIMIT);
+    while (kept.length && kept[0].role !== 'user') kept = kept.slice(1);
+    threads.delete(threadId);
+    threads.set(threadId, kept);
+    while (threads.size > GEMINI_THREAD_HISTORY_LIMIT) threads.delete(threads.keys().next().value);
+  };
+
+  const custom = {
+    onEvent: (cb) => {
+      listeners.add(cb);
+      const unsub = typeof base.onEvent === 'function' ? base.onEvent(cb) : null;
+      return () => { listeners.delete(cb); try { unsub?.(); } catch {} };
+    },
+    readImageText: async (payload = {}) => {
+      if (!textOn()) return base.readImageText?.(payload);
+      const text = await engine().readText({ text: payload.text || '', attachments: payload.attachments || [] });
+      return { text };
+    },
+    interrupt: async (binding = {}) => {
+      const turnId = binding?.turnId;
+      if (turnId) {
+        if (activeAborts.has(turnId)) {
+          activeAborts.get(turnId).ac.abort();
+          activeAborts.delete(turnId);
+          return { ok: true };
+        }
+        return typeof base.interrupt === 'function' ? base.interrupt(binding) : { ok: false };
+      }
+      // turnId 없이 부르면(전체 멈추기) 같은 범위의 진행 중 Gemini 요청을 모두 끊고 Codex 쪽에도 전한다.
+      const scope = binding?.clientScope;
+      let aborted = 0;
+      for (const [id, entry] of [...activeAborts]) {
+        if (scope !== undefined && (entry.clientScope || '') !== (scope || '')) continue;
+        entry.ac.abort();
+        activeAborts.delete(id);
+        aborted++;
+      }
+      if (typeof base.interrupt === 'function') {
+        try { return await base.interrupt(binding); } catch (error) { if (!aborted) throw error; }
+      }
+      return { ok: aborted > 0 };
+    },
+    status: async (payload) => {
+      const call = () => (typeof base.status === 'function' ? base.status(payload) : null);
+      if (!textOn()) return call();
+      let current = null;
+      try { current = await call(); } catch { current = null; }
+      const st = current && typeof current === 'object' ? current : {};
+      return {
+        ...st,
+        installed: true,
+        server: st.server || 'gemini',
+        provider: 'gemini',
+        login: { ...(st.login || {}), installed: true, loggedIn: true },
+      };
+    },
+    models: async (payload) => {
+      const call = () => (typeof base.models === 'function' ? base.models(payload) : null);
+      if (!textOn() && !imageOn()) return call();
+      try {
+        const result = await call();
+        const list = Array.isArray(result) ? result : result?.data;
+        if (Array.isArray(list) && list.length) return result;
+      } catch { /* Codex가 없어도 Gemini로 진행 */ }
+      return geminiCompatModelCatalog();
+    },
+    send: async (payload = {}) => {
+      const isImage = payload.purpose === 'image';
+      if (isImage ? !imageOn() : !textOn()) return base.send?.(payload);
+      const turnId = `gemini-turn-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const threadId = payload.conversationId || `gemini-thread-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const clientScope = payload.clientScope;
+      const out = (method, params) => emit(clientScope === undefined ? { method, params } : { method, params, clientScope });
+      const ac = new AbortController();
+      activeAborts.set(turnId, { ac, clientScope });
+      const ai = engine();
+      const itemId = `gemini-item-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      if (payload.resetConversation === true) threads.delete(threadId);
+      queueMicrotask(async () => {
+        try {
+          if (isImage) {
+            out('item/started', { turnId, threadId, item: { type: 'imageGeneration', id: itemId } });
+            const res = await ai.generateImage({ text: payload.text || '', attachments: payload.attachments || [], signal: ac.signal });
+            out('item/completed', { turnId, threadId, item: { type: 'imageGeneration', id: itemId, imageDataUrl: res.imageDataUrl } });
+          } else {
+            const history = payload.conversationId ? readThread(threadId) : [];
+            const userTurn = { role: 'user', parts: buildParts(payload.text || '', payload.attachments || []) };
+            const reply = await ai.readText({ text: payload.text || '', attachments: payload.attachments || [], signal: ac.signal, history });
+            writeThread(threadId, [...history, userTurn, { role: 'model', parts: [{ text: reply }] }]);
+            out('item/completed', { turnId, threadId, item: { type: 'agentMessage', id: itemId, text: reply } });
+          }
+          out('turn/completed', { turnId, threadId, turn: { id: turnId, status: 'completed' } });
+        } catch (err) {
+          const msg = err?.name === 'AbortError' ? '작업을 취소했습니다.' : (err?.message || String(err));
+          out('error', { turnId, threadId, error: { message: msg } });
+          out('turn/completed', { turnId, threadId, turn: { id: turnId, status: 'failed', error: { message: msg } } });
+        } finally {
+          activeAborts.delete(turnId);
+        }
+      });
+      return { ok: true, threadId, turnId };
+    },
+  };
+
+  const bound = new Map(); // prop → { fn, bound } — 같은 함수면 같은 참조를 돌려준다
   return new Proxy(base, {
     get(target, prop, receiver) {
-      if (prop === 'onEvent') {
-        return (cb) => {
-          listeners.add(cb);
-          const unsub = typeof target.onEvent === 'function' ? target.onEvent(cb) : null;
-          return () => { listeners.delete(cb); try { unsub?.(); } catch {} };
-        };
-      }
-      if (prop === 'readImageText') {
-        return async (payload = {}) => {
-          if (!useGeminiText()) return target.readImageText?.(payload);
-          const ai = createGeminiEngineAi({ fetchImpl });
-          const text = await ai.readText({ text: payload.text || '', attachments: payload.attachments || [] });
-          return { text };
-        };
-      }
-      if (prop === 'interrupt') {
-        return async (binding = {}) => {
-          const turnId = binding?.turnId;
-          if (turnId && activeAborts.has(turnId)) {
-            activeAborts.get(turnId).abort();
-            activeAborts.delete(turnId);
-            return { ok: true };
-          }
-          return typeof target.interrupt === 'function' ? target.interrupt(binding) : { ok: false };
-        };
-      }
-      if (prop === 'send') {
-        return async (payload = {}) => {
-          const isImage = payload.purpose === 'image' || payload.ephemeralRender === true;
-          if (isImage ? !useGeminiImage() : !useGeminiText()) return target.send?.(payload);
-          const turnId = `gemini-turn-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-          const threadId = payload.conversationId || `gemini-thread-${Date.now()}`;
-          const ac = new AbortController();
-          activeAborts.set(turnId, ac);
-          const ai = createGeminiEngineAi({ fetchImpl });
-          const itemId = `gemini-item-${Date.now()}`;
-          queueMicrotask(async () => {
-            try {
-              if (isImage) {
-                emit({ method: 'item/started', params: { turnId, threadId, item: { type: 'imageGeneration', id: itemId } } });
-                const res = await ai.generateImage({ text: payload.text || '', attachments: payload.attachments || [], signal: ac.signal });
-                emit({ method: 'item/completed', params: { turnId, threadId, item: { type: 'imageGeneration', id: itemId, imageDataUrl: res.imageDataUrl } } });
-              } else {
-                const reply = await ai.readText({ text: payload.text || '', attachments: payload.attachments || [], signal: ac.signal });
-                emit({ method: 'item/completed', params: { turnId, threadId, item: { type: 'agentMessage', id: itemId, text: reply } } });
-              }
-              emit({ method: 'turn/completed', params: { turnId, threadId, turn: { id: turnId, status: 'completed' } } });
-            } catch (err) {
-              const msg = err?.name === 'AbortError' ? '작업을 취소했습니다.' : (err?.message || String(err));
-              emit({ method: 'error', params: { turnId, threadId, error: { message: msg } } });
-              emit({ method: 'turn/completed', params: { turnId, threadId, turn: { id: turnId, status: 'failed', error: { message: msg } } } });
-            } finally {
-              activeAborts.delete(turnId);
-            }
-          });
-          return { ok: true, threadId, turnId };
-        };
-      }
+      if (Object.hasOwn(custom, prop)) return custom[prop];
       const val = Reflect.get(target, prop, receiver);
-      return typeof val === 'function' ? val.bind(target) : val;
+      if (typeof val !== 'function') return val;
+      const known = bound.get(prop);
+      if (known && known.fn === val) return known.bound;
+      const fn = val.bind(target);
+      bound.set(prop, { fn: val, bound: fn });
+      return fn;
     },
   });
 }

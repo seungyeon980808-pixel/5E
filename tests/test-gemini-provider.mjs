@@ -89,3 +89,100 @@ test('ensurePngDataUrl: 이미 PNG이면 그대로 돌려주고, DOM이 없으�
   const jpg = 'data:image/jpeg;base64,BBBB';
   assert.equal(await ensurePngDataUrl(jpg), jpg);
 });
+
+// ── 12-09 야간: wrapDesktopWithGemini 연결 결함 고침 ──
+import { wrapDesktopWithGemini, geminiCompatModelCatalog, GEMINI_THREAD_HISTORY_LIMIT } from '../js/gemini-provider.js';
+
+function memStorage(entries = {}) {
+  const map = new Map(Object.entries(entries));
+  return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k) };
+}
+const geminiOn = () => memStorage({ '5e.ai.geminiApiKey': 'test-key-1234567890', '5e.ai.provider': 'gemini' });
+const textReply = (text) => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text }] } }] }) });
+const waitTurn = (desk, turnId) => new Promise((resolve) => {
+  const events = [];
+  const off = desk.onEvent((e) => { events.push(e); if (e.method === 'turn/completed' && e.params.turnId === turnId) { off(); resolve(events); } });
+});
+
+test('래퍼: ephemeralRender만 붙은 글 요청은 이미지 생성으로 보내지 않는다', async () => {
+  const urls = [];
+  const desk = wrapDesktopWithGemini({}, { storage: geminiOn(), fetchImpl: async (url) => { urls.push(url); return textReply('관찰 결과'); } });
+  const events = [];
+  desk.onEvent((e) => events.push(e));
+  const r = await desk.send({ text: '라벨 관찰', purpose: 'scene', ephemeralRender: true, conversationId: null });
+  await new Promise((res) => setTimeout(res, 20));
+  assert.equal(r.ok, true);
+  assert.match(urls[0], new RegExp(DEFAULT_GEMINI_TEXT_MODEL));
+  assert.equal(events.find((e) => e.method === 'item/completed').params.item.type, 'agentMessage');
+});
+
+test('래퍼: 이벤트에 요청의 clientScope가 붙는다', async () => {
+  const desk = wrapDesktopWithGemini({}, { storage: geminiOn(), fetchImpl: async () => textReply('네') });
+  const events = [];
+  desk.onEvent((e) => events.push(e));
+  await desk.send({ text: '안녕', clientScope: 'harness:q1' });
+  await new Promise((res) => setTimeout(res, 20));
+  assert.ok(events.length >= 2);
+  assert.ok(events.every((e) => e.clientScope === 'harness:q1'));
+});
+
+test('래퍼: Codex가 없어도 status는 로그인됨, models는 호환 목록', async () => {
+  const raw = { status: async () => ({ installed: false, login: { installed: false, loggedIn: false } }), models: async () => { throw new Error('spawn codex ENOENT'); } };
+  const desk = wrapDesktopWithGemini(raw, { storage: geminiOn(), fetchImpl: async () => textReply('') });
+  const st = await desk.status();
+  assert.equal(st.login.loggedIn, true);
+  assert.equal(st.installed, true);
+  assert.ok(st.server);
+  const models = await desk.models();
+  assert.deepEqual(models, geminiCompatModelCatalog());
+  assert.ok(models.data.some((m) => m.model === 'gpt-6.1-sol'));
+  assert.ok(models.data.some((m) => m.model === 'gpt-6-luna'));
+});
+
+test('래퍼: Gemini가 꺼져 있으면 status·models·send는 Codex 그대로', async () => {
+  const raw = { status: async () => ({ installed: false }), models: async () => [], send: async () => ({ ok: 'codex' }) };
+  const desk = wrapDesktopWithGemini(raw, { storage: memStorage(), fetchImpl: async () => textReply('') });
+  assert.deepEqual(await desk.status(), { installed: false });
+  assert.deepEqual(await desk.models(), []);
+  assert.deepEqual(await desk.send({ text: 'x' }), { ok: 'codex' });
+});
+
+test('래퍼: turnId 없는 interrupt()는 진행 중 Gemini 요청을 모두 끊는다', async () => {
+  const fetchImpl = (url, init) => new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(Object.assign(new Error('a'), { name: 'AbortError' }))));
+  const desk = wrapDesktopWithGemini({}, { storage: geminiOn(), fetchImpl });
+  const a = await desk.send({ text: '하나' });
+  const b = await desk.send({ text: '둘' });
+  const doneA = waitTurn(desk, a.turnId);
+  const doneB = waitTurn(desk, b.turnId);
+  await new Promise((res) => setTimeout(res, 5));
+  const r = await desk.interrupt();
+  assert.equal(r.ok, true);
+  const [ea, eb] = await Promise.all([doneA, doneB]);
+  assert.equal(ea.at(-1).params.turn.status, 'failed');
+  assert.equal(eb.at(-1).params.turn.status, 'failed');
+});
+
+test('래퍼: 같은 스레드 2턴째에 앞선 대화와 첨부를 함께 보낸다', async () => {
+  const bodies = [];
+  const desk = wrapDesktopWithGemini({}, { storage: geminiOn(), fetchImpl: async (url, init) => { bodies.push(JSON.parse(init.body)); return textReply(`답${bodies.length}`); } });
+  const first = await desk.send({ text: '이 그림 봐', attachments: ['data:image/png;base64,AAAA'] });
+  await waitTurn(desk, first.turnId);
+  const second = await desk.send({ text: '더 자세히', conversationId: first.threadId });
+  await waitTurn(desk, second.turnId);
+  const contents = bodies[1].contents;
+  assert.equal(contents.length, 3);
+  assert.equal(contents[0].role, 'user');
+  assert.equal(contents[0].parts[0].inlineData.data, 'AAAA');
+  assert.equal(contents[1].role, 'model');
+  assert.equal(contents[1].parts[0].text, '답1');
+  assert.equal(contents[2].parts[0].text, '더 자세히');
+  assert.equal(GEMINI_THREAD_HISTORY_LIMIT, 20);
+});
+
+test('래퍼: 같은 속성은 같은 함수 참조를 돌려준다(요청 합치기)', () => {
+  const raw = { account: async () => ({}), start: async () => ({}) };
+  const desk = wrapDesktopWithGemini(raw, { storage: geminiOn() });
+  assert.equal(desk.account, desk.account);
+  assert.equal(desk.status, desk.status);
+  assert.equal(desk.send, desk.send);
+});

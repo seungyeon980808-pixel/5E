@@ -170,8 +170,9 @@ export function createTaskBridge(base, clientScope) {
   if (!base) return undefined;
   if (!sharedBridgeReadEvents && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     sharedBridgeReadEvents = true;
+    // 12-09: Gemini/Codex 공급자를 바꾸면 Gemini 래퍼의 status·models 결과가 달라지므로 같이 버린다.
     // 패널들이 이 알림을 듣고 새로 읽기 전에 먼저 버려야 하므로 패널보다 먼저(다리를 처음 만들 때) 건다.
-    for (const type of ['5e:desktop-auth-changed', '5e:web-ai-status', 'online']) window.addEventListener(type, invalidateSharedBridgeReads);
+    for (const type of ['5e:desktop-auth-changed', '5e:web-ai-status', '5e:ai-provider-changed', 'online']) window.addEventListener(type, invalidateSharedBridgeReads);
   }
   const bridge = { ...base };
   // 11-29: 웹 연결의 기능 목록은 서버 상태를 받을 때마다 바뀐다 — 복사본이 아니라 원래 다리의 값을 읽는다.
