@@ -236,11 +236,6 @@ export function initQuestionSheet(state,services,examWorkspace){
       if(m.action==='exam-handoff'){
         try{await examWorkspace.receiveExamDocument(m.bytes,m.title,{wholeCode:m.wholeCode||''});send({action:'exam-handoff-ready',requestId:m.requestId});fadeClose();}finally{wholeLoader.hide();}return;
       }
-      // AI 검토·대화: 검토 하네스가 window.fiveEReviewHarness.request(묶음)로 붙는다. 아직 없으면 알린다.
-      if(m.action==='review'){
-        const harness=window.fiveEReviewHarness;if(typeof harness?.request!=='function')throw Error('검토 하네스가 아직 연결되지 않았습니다. 하네스가 준비되면 이 자리에서 바로 검토합니다.');
-        const result=await harness.request(m.packet);send({action:'review-ready',requestId:m.requestId,result});return;
-      }
       if(m.action==='handoff'){
         const result=await examWorkspace.receiveStructuredQuestion(m.packet);
         send({action:'handoff-ready',requestId:m.requestId,warnings:result.warnings});fadeClose();return;

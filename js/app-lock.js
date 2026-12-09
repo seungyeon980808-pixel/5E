@@ -2,7 +2,7 @@
 // 예전에는 출제 칸·조판 창·전환 줄이 저마다 잠금을 켜고 끄며 서로의 상태를 짐작해서, 전환 중 ✕(H1)나
 // 「연결된 문서 그림 편집」 실패(H2) 뒤 아무 칸도 없는데 그림 화면이 잠긴 채 남았다(새로고침만 가능).
 // 칸이 열리고 닫힐 때(hidden 속성)와 조판 창의 모달 상태(data-modal)가 바뀔 때마다 저절로 다시 계산한다.
-const COVERING = ['exampool-sheet-workspace', 'exampool-workspace'];
+const COVERING = ['exampool-sheet-workspace'];
 const HWP = 'rhwp-exam-workspace';
 
 // 조판 창은 원본 그림을 고치는 동안(editing)에는 떠 있어도 그림 화면을 잠그지 않으므로, 조판 창이 정한 data-modal을 따른다.

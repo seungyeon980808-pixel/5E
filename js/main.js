@@ -107,7 +107,7 @@ import { initExtraShortcuts } from "./extra-shortcuts.js?v=1.7.0-four-session-in
 import { initAiInstallGuide } from "./ai-install-guide.js?v=1.7.0-four-session-integration";
 import { initAiPanel } from "./ai-panel.js?v=1.7.0-four-session-integration";
 import { initRhwpExamWorkspace } from "./rhwp-exam-workspace.js?v=1.7.0-four-session-integration";
-import { initExamPoolWorkspace } from "./exampool-workspace.js?v=1.7.0-four-session-integration";
+import { initQuestionSheet } from "./exampool-sheet-workspace.js?v=1.7.0-four-session-integration";
 import { initSettingsExtra } from "./settings-extra.js?v=1.7.0-four-session-integration";
 import { commitActiveText } from "./text-editor.js?v=1.7.0-four-session-integration";
 
@@ -421,7 +421,7 @@ const examWorkspace = initRhwpExamWorkspace(state, { configurePortableProjectIO,
 // AI 창 연결(openAiWithReference 등)은 아래에서 정의되므로 누를 때 찾아 쓰게 감싼다(눌리는 건 들어간 뒤라 그때는 정의되어 있다).
 const examLibrary = initExamLibrary(state, { openAi: (...args) => openAiWithReference(...args), openIndependentReferences: (...args) => openIndependentAiReferences(...args) });
 // 11-14: 출제 화면은 시작 고르기를 기다리는 대기(await autosaveReady) 앞에서 만든다 — 그래야 시작 로딩 동안 미리 열어 둘 수 있다.
-initExamPoolWorkspace(state, {serialize, prepareLoadedProject, ensureEmbeddedFonts, rasterizeExportCanvas, insertPngPhys,
+initQuestionSheet(state, {serialize, prepareLoadedProject, ensureEmbeddedFonts, rasterizeExportCanvas, insertPngPhys,
   commitActiveText, switchPage, centerView:() => centerView(state)}, examWorkspace);
 // 11-14 사용자: 「로딩을 조금 더 느리게 해서 미리 준비할 수 있는 건 다 준비」 — 들어간 뒤 처음 쓰는 순간의 기다림·버벅임을 시작 로딩으로 옮긴다.
 // 할 일이 없더라도 여기서 번 시간이 나중에 앱이 무거워졌을 때 처음 열리는 버벅임의 완충지대가 된다(마지막 「마무리」 단계).
