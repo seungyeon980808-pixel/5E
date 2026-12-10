@@ -14,13 +14,19 @@
 }
 
 /* ── 머리줄 단추: 이웃 아이콘 단추와 같은 크기·모양 + 개수 배지 ── */
-.clip-hbtn { position: relative; }
+.clip-hbtn { position: relative; flex: none; } /* 12-10 밤샘(D-07): 좁은 폭에서 줄어들어 배율 글자에 붙지 않게 */
 .clip-hbtn .clip-ico, .unilib-global-mirror .clip-ico, .ai-head-status .clip-hbtn .clip-ico { width: 19px; height: 19px; }
 .clip-hbtn[aria-pressed="true"] { background: var(--cbs-on-bg) !important; color: var(--cbs-on-ink) !important; }
-.clip-hbtn-n { position: absolute; right: -3px; top: -2px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 8px;
-  background: var(--cbs-badge); color: #fff; font: 600 9.5px/12px -apple-system, "Apple SD Gothic Neo", "IBM Plex Sans KR", sans-serif;
+/* 12-10 밤샘(D-07): 배지는 자기 단추 안(오른쪽 위 모서리), 글자 11.5px. */
+.clip-hbtn-n { position: absolute; right: 1px; top: 1px; min-width: 16px; height: 16px; padding: 0 3px; box-sizing: border-box; border-radius: 8px;
+  background: var(--cbs-badge); color: #fff; font: 600 11.5px/13px -apple-system, "Apple SD Gothic Neo", "IBM Plex Sans KR", sans-serif;
   display: grid; place-items: center; border: 1.5px solid var(--cbs-bg-2); pointer-events: none; }
 .clip-hbtn-n:empty { display: none; }
+/* 12-10 밤샘(D-07): 화이트·그라파이트는 ai-create.css가 배지 바탕을 반투명(--ds-selected-strong)으로 덮는다 — 단추 안으로 들어온 뒤
+   아이콘 선이 비쳐 보여, 같은 색을 불투명 바탕 위에 한 겹 깐다(배지가 쌓임 맥락이 되어 ::before가 글자 밑·바탕 위에 그려진다). */
+.clip-hbtn-n { z-index: 1; }
+:root[data-theme="light"] .clip-hbtn-n::before, :root[data-theme="dark"]:not([data-palette="classic"]) .clip-hbtn-n::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(var(--ds-selected-strong), var(--ds-selected-strong)), var(--cbs-bg-2); }
 .unilib-global-mirror:has(.clip-hbtn-n) { position: relative; }
 .clip-hbtn.clip-bump, .unilib-global-mirror.clip-bump { animation: clip-bump .42s cubic-bezier(.32,.72,0,1); }
 @keyframes clip-bump { 40% { transform: scale(1.15); background: var(--cbs-on-bg); } }
@@ -230,7 +236,11 @@ html.five-clip-dragging .cbs-veil { visibility: hidden !important; pointer-event
 .cbs-kind.is-editable { color: #c3d4ea; }
 .cbs-kind.is-editable .cbs-k { color: #8fb0dc; }
 .cbs-kind.is-editable { animation: cbs-editable-glow 2.2s ease-in-out infinite; }
-@keyframes cbs-editable-glow { 0%, 100% { text-shadow: none; } 50% { text-shadow: 0 0 8px rgb(143 176 220 / .75); } }
+@keyframes cbs-editable-glow { 0%, 100% { text-shadow: none; } 50% { text-shadow: 0 0 8px var(--cbs-glow, rgb(143 176 220 / .75)); } }
+/* 12-10 밤샘(N-18): 화이트에서는 어두운 테마 값(#c3d4ea·#7f97b8)이 흰 카드 위에서 1.3~2.8:1로 거의 안 보였다 → 고친 색 light2의 글자색으로. */
+:root[data-theme="light"] .cbs-k, :root[data-mode="lite"] .cbs-k { color: #666b73; }
+:root[data-theme="light"] .cbs-kind.is-editable, :root[data-mode="lite"] .cbs-kind.is-editable { color: #2f343a; --cbs-glow: rgb(43 47 53 / .3); }
+:root[data-theme="light"] .cbs-kind.is-editable .cbs-k, :root[data-mode="lite"] .cbs-kind.is-editable .cbs-k { color: #2b2f35; }
 @media (prefers-reduced-motion: reduce) { .cbs-kind.is-editable { animation: none; } }
 
 /* 12-07 시안(남은시안 4번): 띠에서 카드를 끄는 동안 머리 한 줄만 남긴다 — 아래 작업 목록·원본 칸(놓을 곳)이 가려지지 않게. */
@@ -240,3 +250,25 @@ html.five-clip-dragging .cbs-veil { visibility: hidden !important; pointer-event
 
 /* 12-07 밤: 빈 곳에서 끌어 상자로 고르기(js/clipboard-view.js). 띠·크게 보기 위에 뜨는 반투명 상자. */
 .cbs-marquee { position: fixed; z-index: 10190; pointer-events: none; border: 1px solid rgb(120 160 255 / .9); background: rgb(120 160 255 / .14); border-radius: 2px; }
+
+/* 12-10 밤샘(N-05): 하네스(#harness-workspace z-index 30001)가 앱 틀일 때 클립보드는 하네스 위에 뜬다.
+   하네스 이름 칸(#hx-crumb 30005)보다 위, 확인 창(.modal-overlay 30010·.cd-overlay)보다 아래. */
+html.harness-on .cbs-veil { z-index: 30005; }
+html.harness-on .cbs { z-index: 30006; }
+html.harness-on .cbs-menu, html.harness-on .cbs-marquee { z-index: 30007; }
+html.harness-on .cbs-toast, html.harness-on .cbs-ghost, html.harness-on .cbs-flash { z-index: 30008; }
+
+/* 12-10 밤샘(N-06·D-02): 하네스가 켜져 있으면 왼쪽 하네스 옆줄(--hx-sw: 도구 화면 52/224px, 첫 화면 224px)을 피해
+   그 오른쪽 본문만 덮는다. 「크게」는 옆줄 오른쪽 본문 전체(오른쪽 끝까지, 아래 줄 27px 위까지)를 불투명하게 덮어 뒤 속성 칸이 비치지 않는다. */
+html.harness-on .cbs { left: calc(var(--hx-sw, 224px) + 8px); right: 8px; }
+html.harness-on .cbs.big:not(.is-center) { left: var(--hx-sw, 224px); right: 0; width: auto; transform: none; height: calc(100% - var(--cbs-top, 57px) - 27px);
+  border-left: 0; border-right: 0; border-radius: 0; }
+html.harness-on .cbs.big.is-center { left: calc((100% + var(--hx-sw, 224px)) / 2); width: min(1180px, calc(100% - var(--hx-sw, 224px) - 120px)); }
+html.harness-on .cbs-veil { left: var(--hx-sw, 224px); }
+
+/* 12-10 밤샘(N-08): AI 칸이 펴져 아래 단추 줄이 좁아져도 단추가 칸 위로 넘치지 않게 — 도움말 글을 줄인다. */
+.cbs-cnt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* 12-10 밤샘(N-07): 카드 이름 한 줄(종류·시각 줄 위). */
+.cbs-name { font-size: 12px; line-height: 16px; color: var(--cbs-ink); margin-top: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cbs-name + .cbs-meta { margin-top: 2px; }

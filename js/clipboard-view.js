@@ -44,7 +44,9 @@ export const isOpenClipKey = e => {
   if (id === 'ctrlshift') return c && sh && !a && !m;
   return false;
 };
-const openKeyNote = () => clipOpenKey() ? ` (${clipOpenKey()})` : '';
+// 12-10 밤샘(K2-01·K2-02): 하네스가 켜져 있으면 하네스의 ⇧⌘V(윈도우 Ctrl+Shift+V)도 이 클립보드를 연다('5e:clipboard-toggle') — 단추 설명에 함께, 플랫폼 표기로.
+const harnessKey = () => typeof document !== 'undefined' && document.documentElement.classList.contains('harness-on') ? clipKey('⇧⌘V') : '';
+const openKeyNote = () => { const keys = [clipOpenKey(), harnessKey()].filter((k, i, a) => k && a.indexOf(k) === i); return keys.length ? ` (${keys.join(' · ')})` : ''; };
 // 속성(1.7.3 A안): 출처 대신 무엇인지. 아이콘은 16칸 선 그림.
 const KIND_ICON = {
   img: '<rect x="2.5" y="3.5" width="11" height="9" rx="1"/><circle cx="6" cy="7" r="1.2"/><path d="m3 12 3.5-3 2 2 2-2 3 3"/>',
@@ -163,11 +165,23 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
 
   // ── 그리기 ──
   // 편집 가능 그림·그래프는 속성 글자가 은은하게 빛난다(1.7.3, 11-30 사용자).
+  // 12-10 밤샘(N-07): 카드 아래 글이 종류뿐이라 「그림 · 방금」이 줄지어 서로 구별되지 않았다 → 카드마다 이름 한 줄.
+  // 이름은 넣을 때 받은 것(없으면 출처·종류). 같은 이름이 여럿이면 넣은 순서대로 번호를 붙인다(가장 먼저 넣은 것이 1).
+  let nameNo = new Map();
+  const baseName = it => String(it.name || '').trim() || fromLabel(it) || KIND_NAME[kindOf(it)];
+  function numberNames() {
+    const count = new Map(), seen = new Map(); nameNo = new Map();
+    for (const it of items) count.set(baseName(it), (count.get(baseName(it)) || 0) + 1);
+    for (let i = items.length - 1; i >= 0; i--) { const it = items[i], b = baseName(it); if (count.get(b) < 2) continue; const n = (seen.get(b) || 0) + 1; seen.set(b, n); nameNo.set(it.id, n); }
+  }
+  const cardName = it => nameNo.has(it.id) ? `${baseName(it)} ${nameNo.get(it.id)}` : baseName(it);
+  const cardTitle = it => { const parts = [cardName(it)], from = fromLabel(it); if (from && !baseName(it).includes(from)) parts.push(from); if (it.w && it.h) parts.push(`${it.w}×${it.h}`); return parts.join(' · '); };
   const meta = it => `<span class="cbs-kind${kindOf(it) === 'obj' || kindOf(it) === 'graph' ? ' is-editable' : ''}">${kindHtml(it)}</span>${it.moving ? '<span class="cbs-mv">옮기는 중</span>' : ''}<small>${E(ago(it.at))}</small>`;
-  const card = it => `<div class="cbs-card${focusId === it.id ? ' focus' : ''}" role="option" draggable="true" tabindex="-1" data-clp-id="${E(it.id)}" aria-selected="${sel.has(it.id)}" aria-label="${E(it.name)}" title="${E(it.name)} · ${E(fromLabel(it))}">
+  const card = it => `<div class="cbs-card${focusId === it.id ? ' focus' : ''}" role="option" draggable="true" tabindex="-1" data-clp-id="${E(it.id)}" aria-selected="${sel.has(it.id)}" aria-label="${E(cardName(it))}" title="${E(cardTitle(it))}">
       <div class="cbs-im"><img src="${E(clipThumbSrc(it))}" alt="" loading="lazy">${it.id === frontId() ? `<span class="cbs-v" title="5E에서 ${clipKey('⌘V')}를 누르면 붙는 것(가장 나중에 넣은 것)">${clipKey('⌘V')}</span>` : ''}<div class="cbs-hover"><button type="button" data-cbs-put>${E(putLabel())} ↩</button></div></div>
-      <div class="cbs-meta">${meta(it)}</div></div>`;
+      <div class="cbs-name">${E(cardName(it))}</div><div class="cbs-meta">${meta(it)}</div></div>`;
   function draw() {
+    numberNames();
     const list = visible();
     el.querySelector('.cbs-n').textContent = `${items.length}개`;
     el.querySelector('[data-cbs="strip"]').setAttribute('aria-pressed', String(!big));
@@ -187,6 +201,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   // 1.7.3(사용자 11-30): 5E 안의 ⌘V는 클립보드 맨 앞 카드(가장 나중에 넣은 것 — 5E든 밖이든)를 붙인다.
   const frontId = () => items[0]?.id || '';
   function syncBar() {
+    syncLanes();
     const n = chosen().length, put = el.querySelector('[data-cbs="put"]'), h = host();
     // 12-03(사용자 「띠로 되어 있는 경우에도 여러 개 넣기가 가능해야 한다」): 띠에서도 2장 이상 고르면 크게 보기와 같은 아래 줄을 보인다.
     el.classList.toggle('multi', n > 1);
@@ -201,8 +216,13 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   const LANE = { image: ['✦ AI 이미지', '그림을 AI로 다시 그리기'], graph: ['⌇ AI 그래프', '그래프 그림을 편집 가능한 그래프로'] };
   // 12-08(시안-클립보드 1): AI 이미지·그래프 창에서 열면 「AI로 보내기」 칸이 겹치는 놓기 자리라 뺀다.
   const lanesOn = () => big && ctx !== 'ai' && !picking && !pickOnce && typeof onAi === 'function';
+  // 12-10 밤샘(N-08): 빈 점선 칸 두 개가 판을 열 때마다 폭의 1/4을 차지했다 — 보낼 카드가 있을 때만 편다
+  // (카드를 골랐거나, 카드를 끄는 중이거나, 칸에 이미 모아 둔 것이 있을 때).
+  let laneDrag = false, lanesShown = false;
+  const lanesWanted = () => lanesOn() && (sel.size > 0 || laneDrag || lanes.image.length > 0 || lanes.graph.length > 0);
+  const syncLanes = () => { if (lanesWanted() !== lanesShown) drawLanes(); };
   function drawLanes() {
-    const on = lanesOn(); lanesEl.hidden = !on; el.classList.toggle('has-lanes', on);
+    const on = lanesShown = lanesWanted(); lanesEl.hidden = !on; el.classList.toggle('has-lanes', on);
     if (!on) return;
     for (const k of Object.keys(lanes)) lanes[k] = lanes[k].filter(id => items.some(i => i.id === id));
     lanesEl.innerHTML = `<h4>AI로 보내기 <small>카드를 끌어 놓거나, 고른 뒤 넣기</small></h4>` + Object.keys(LANE).map(k => {
@@ -258,7 +278,13 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   function place() {
     // 띠는 누른 단추가 있는 머리줄 바로 아래로 — 5E_image·라이브러리·AI 창의 머리줄 높이가 다르다.
     const b = shownButton(), head = b?.closest('header, .app-shell-header, .unilib-header, .ai-head');
-    const t = top != null && !head ? top : Math.round(head?.getBoundingClientRect().bottom ?? (typeof top === 'number' ? top : 57));
+    let t = top != null && !head ? top : Math.round(head?.getBoundingClientRect().bottom ?? (typeof top === 'number' ? top : 57));
+    // 12-10 밤샘(N-05): 하네스 첫 화면·대화 화면(도구 없음)에서는 본체 머리줄이 하네스 밑에 있다 — 하네스 본문 머리 줄 바로 아래로.
+    if (root.classList.contains('harness-on') && !root.classList.contains('harness-tool')) {
+      let hb = 0; try { const hd = doc.querySelector('#harness-workspace iframe')?.contentDocument;
+        const h = [...(hd?.querySelectorAll('.main > .head') || [])].find(n => n.getClientRects().length && n.getBoundingClientRect().height > 0); hb = h ? Math.round(h.getBoundingClientRect().bottom) : 0; } catch { }
+      t = hb > 0 && hb < 120 ? hb : 40;
+    }
     el.style.setProperty('--cbs-top', `${t}px`);
   }
   let ctxWatch = 0;
@@ -527,6 +553,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     // 12-01(사용자 「AI 칸으로 끌려는데 바로 밖으로 나가는 동작이 된다」): 끄는 동안은 창을 그대로 두고(카드·AI 칸이 보임),
     // 포인터가 창 밖으로 나갈 때(예: 위 머리줄로 끌어 올림)만 투명하게 해 캔버스·문서에 놓게 한다.
     if (big) { dragOut = false; doc.addEventListener('dragover', watchDragOut, true); }
+    if (big && lanesOn()) { laneDrag = true; setTimeout(() => { if (laneDrag) syncLanes(); }, 0); } // N-08: 끄는 동안 AI 칸을 놓을 자리로 편다(끌기가 시작된 뒤에)
     // 12-07 시안(남은시안 4번): 띠는 끄는 동안 한 줄로 접어 아래 작업 목록·원본 칸이 보이게 한다(끌기가 시작된 뒤에 접어야 끌기가 끊기지 않는다).
     // 놓을 수 있는 칸의 점선은 문서 표시(five-clip-dragging)로 그린다(css/ai-layout-fit.css).
     doc.documentElement.classList.add('five-clip-dragging');
@@ -540,7 +567,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     { const g = groupFor(c.dataset.clpId); if (g) e.dataTransfer.setData(CLIP_IDS_MIME, JSON.stringify([c.dataset.clpId, ...g.map(i => i.id).filter(x => x !== c.dataset.clpId)])); }
     e.dataTransfer.effectAllowed = 'copy'; const img = c.querySelector('img'); if (img) e.dataTransfer.setDragImage(img, 20, 20); });
   // 띠 밖(캔버스·문서)에 놓으면 닫고, 오른쪽 AI 칸에 놓았으면 그대로 둔다.
-  body.addEventListener('dragend', e => { hotLane = null; doc.dispatchEvent(new CustomEvent('5e:clip-drag', { detail: { count: 0 } })); doc.documentElement.classList.remove('five-clip-dragging'); el.classList.remove('is-drag-collapsed', 'is-drag-hidden'); doc.removeEventListener('dragover', watchDragOut, true); dragOut = false; el.classList.remove('is-dragging-out'); if (droppedInLane) { droppedInLane = false; return; } const dropped = e.dataTransfer?.dropEffect !== 'none'; if (dropped && (big || (ctx === 'ai' && dragMany))) setOpen(false); dragMany = false; });// 12-08: AI 창에 여러 장을 끌어 넣으면 닫음// 띠는 끌어 놓아도 열어 둔다(여러 장 넣기)
+  body.addEventListener('dragend', e => { hotLane = null; if (laneDrag) { laneDrag = false; setTimeout(syncLanes, 0); } doc.dispatchEvent(new CustomEvent('5e:clip-drag', { detail: { count: 0 } })); doc.documentElement.classList.remove('five-clip-dragging'); el.classList.remove('is-drag-collapsed', 'is-drag-hidden'); doc.removeEventListener('dragover', watchDragOut, true); dragOut = false; el.classList.remove('is-dragging-out'); if (droppedInLane) { droppedInLane = false; return; } const dropped = e.dataTransfer?.dropEffect !== 'none'; if (dropped && (big || (ctx === 'ai' && dragMany))) setOpen(false); dragMany = false; });// 12-08: AI 창에 여러 장을 끌어 넣으면 닫음// 띠는 끌어 놓아도 열어 둔다(여러 장 넣기)
   body.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
   body.addEventListener('drop', async e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); const n = await clipAddFiles(e.dataTransfer.files); say(n ? `그림 ${n}개를 클립보드에 넣었습니다` : '그림 파일만 넣을 수 있습니다', 2400, { err: !n }); });
   search.addEventListener('input', () => { q = search.value.trim(); draw(); });
@@ -616,6 +643,9 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   watchFrames();
   // 공통 Esc 처리기가 닫기 단추를 대신 누르지 않게 직접 등록.
   registerEscapeLayer(el, () => { if (one.classList.contains('show')) { one.classList.remove('show'); return; } setOpen(false); });
+  // 12-10 밤샘(N-04): 클립보드는 어느 화면에서든 이 띠 하나 — 하네스(assets/harness)의 클립보드 단추·키는 이 문서 window에
+  // '5e:clipboard-toggle'을 쏜다. detail.open(true/false)이 있으면 그대로, 없으면 열고/닫기.
+  win.addEventListener('5e:clipboard-toggle', e => { const want = typeof e.detail?.open === 'boolean' ? e.detail.open : !open; if (want !== open) setOpen(want); });
   void refresh();
 
   const api = {

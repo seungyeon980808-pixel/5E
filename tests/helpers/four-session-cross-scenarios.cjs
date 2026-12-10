@@ -801,11 +801,12 @@ async function clipboardToAi(page, { count, kind = 'image', placement = 'separat
     await strip.waitFor();
   }
   if (!await page.locator('.cbs.show.big').count()) await strip.locator('[data-cbs="big"]').click();
-  await page.locator('.cbs.show.big .cbs-lanes:not([hidden])').waitFor();
   const cards = strip.locator('.cbs-card');
   await cards.first().click();
   for (let i = 1; i < count; i++) await cards.nth(i).click({ modifiers: [MOD] });
   assert.equal(await strip.locator('.cbs-card[aria-selected="true"]').count(), count);
+  // 12-10 밤샘(N-08): AI 칸은 카드를 고른 뒤에 펴진다.
+  await page.locator('.cbs.show.big .cbs-lanes:not([hidden])').waitFor();
   const lane = strip.locator(`[data-lane="${kind}"]`);
   await lane.locator('[data-lane-add]').click();
   assert.equal(await lane.locator('.th span').count(), count);

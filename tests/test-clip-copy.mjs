@@ -107,7 +107,9 @@ test('1.7.3: 여는 단축키를 ⚙에서 바꿀 수 있다(⌃V · ⌥⌘V · 
 
 test('⇧⌘V는 클립보드 코드에서 없앴다', () => {
   for (const f of ['../js/clipboard-view.js', '../js/main.js', '../js/clip-copy.js', '../js/editor-clipboard.js']) {
-    const src = readFileSync(new URL(f, import.meta.url), 'utf8');
+    // 12-10 밤샘(K2-02): 본체는 ⇧⌘V를 받지 않는다. 다만 하네스가 켜져 있으면 하네스의 ⇧⌘V가 같은 클립보드를 열므로
+    // 단추 설명에 그 키를 적는 한 줄(harnessKey)만은 허용한다.
+    const src = readFileSync(new URL(f, import.meta.url), 'utf8').split('\n').filter(l => !/^const harnessKey = /.test(l)).join('\n');
     assert.ok(!/clipKey\(["']⇧⌘V["']\)|[^!]e\.shiftKey && !e\.altKey && \(e\.code === 'KeyV'/.test(src), `${f}에 ⇧⌘V가 남음`);
   }
 });
