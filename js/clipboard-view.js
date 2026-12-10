@@ -44,7 +44,9 @@ export const isOpenClipKey = e => {
   if (id === 'ctrlshift') return c && sh && !a && !m;
   return false;
 };
-const openKeyNote = () => clipOpenKey() ? ` (${clipOpenKey()})` : '';
+// 12-10 밤샘(K2-01·K2-02): 하네스가 켜져 있으면 하네스의 ⇧⌘V(윈도우 Ctrl+Shift+V)도 이 클립보드를 연다('5e:clipboard-toggle') — 단추 설명에 함께, 플랫폼 표기로.
+const harnessKey = () => typeof document !== 'undefined' && document.documentElement.classList.contains('harness-on') ? clipKey('⇧⌘V') : '';
+const openKeyNote = () => { const keys = [clipOpenKey(), harnessKey()].filter((k, i, a) => k && a.indexOf(k) === i); return keys.length ? ` (${keys.join(' · ')})` : ''; };
 // 속성(1.7.3 A안): 출처 대신 무엇인지. 아이콘은 16칸 선 그림.
 const KIND_ICON = {
   img: '<rect x="2.5" y="3.5" width="11" height="9" rx="1"/><circle cx="6" cy="7" r="1.2"/><path d="m3 12 3.5-3 2 2 2-2 3 3"/>',
