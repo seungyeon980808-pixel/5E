@@ -45,6 +45,8 @@ nav.app-switch.has-app-menu{display:none!important}
 /* 베타 꼬리표 — 라벨 복원 옆에 있던 것과 같은 모양(물 빠진 황토) */
 .app-beta-chip{display:inline-block;font-style:normal;font-size:11px;line-height:17px;color:#c9a227;border:1px solid #57491a;border-radius:4px;padding:0 5px;margin-left:6px;vertical-align:1px;font-weight:500;letter-spacing:0}
 .app-brand-beta{align-self:center;margin-left:8px;flex:none}
+/* 12-11(g7): 화이트 머리줄에서 노랑 #c9a227은 대비 2.3 — 본체(app-switch.css E-16)와 같은 색을 이 문서들(exam 칸 안)에도. */
+:root[data-theme="light"] .app-brand-beta{color:#b4540a;border-color:#e7b07a;background:#fff7ef}
 .app-menu kbd{margin-left:auto;font:inherit;font-size:11px;color:#6e7681}
 .app-menu .app-menu-guide{margin-top:4px;border-top:1px solid #232a35;border-radius:0 0 8px 8px;font-size:12px;color:#8b95a5}
 @media (prefers-reduced-motion:reduce){.app-menu{transition:none}}
