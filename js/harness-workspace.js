@@ -240,7 +240,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(m.action==='clipboard'){win.dispatchEvent(new CustomEvent('5e:clipboard-toggle'));return;}
     if(m.action==='bug'){win.open('https://5e.ai.kr/bug/','_blank','noopener,noreferrer');return;}
     if(m.action==='crumb'){crumbTitle=String(m.title||'5E').slice(0,80);if(tool)paintCrumb();return;}
-    if(m.action==='side-width'){const w=Math.max(40,Math.min(400,Number(m.width)||SIDE_W));root.style.setProperty('--hx-sw',w+'px');setTimeout(refreshLook,120);return;}
+    if(m.action==='side-width'){const w=Math.max(40,Math.min(400,Number(m.width)||SIDE_W));root.style.setProperty('--hx-sw',w+'px');setTimeout(()=>{refreshLook();refit();},120);return;}
     // 12-10 밤(N-01·N-12): 하네스 메뉴·찾기가 열린 동안만 하네스 칸을 창 전체로(바탕 투명). 닫히면 옆줄 폭으로.
     if(m.action==='wide'){root.classList.toggle('hx-wide',!!m.on&&!!tool);return;}
     if(m.action==='tool'){openTool(m.tool);return;}
@@ -257,8 +257,15 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(!tool){crumb.classList.toggle('dim',false);return;}const sw=parseFloat(getComputedStyle(root).getPropertyValue('--hx-sw'))||SIDE_W,{h,right}=toolHead();
     crumb.style.width=right?Math.max(120,Math.round(right-sw))+'px':'';crumb.style.height=Math.max(40,h-1)+'px';queueDim();};
   // 도구 칸이 늦게 그려지거나(첫 exam) 창·옆줄 폭이 바뀌면 다시 잰다.
+  // 12-10 밤(D-03): 도화지 배율은 옆줄 없는 창 폭으로 한 번 정해져, 하네스로 image를 열거나 창·옆줄 폭이 바뀌면 캔버스 칸보다 커서 잘렸다.
+  // 그때마다 image의 「기본 보기」(배율 메뉴의 기본값과 같은 맞춤)를 다시 부른다. 손으로 배율·위치를 바꾼 뒤에는 건드리지 않는다.
+  let userView=false;const markUser=()=>{userView=true;};
+  doc.getElementById('canvas')?.addEventListener('wheel',markUser,{passive:true});
+  doc.querySelector('.canvas-zoom')?.addEventListener('click',e=>{if(e.isTrusted)markUser();},true);
+  win.addEventListener('keydown',e=>{const mod=e.metaKey||e.ctrlKey;if((mod&&['Equal','Minus','Digit0','NumpadAdd','NumpadSubtract'].includes(e.code))||(e.shiftKey&&!mod&&!e.altKey&&['Digit1','Digit2'].includes(e.code)))markUser();},true);
+  const refit=()=>{if(userView||tool!=='image')return;doc.querySelector('[data-canvas-zoom="default"]')?.click();};
   const refreshLook=()=>{if(!tool)return;const fh=doc.querySelector('body>.app-footer')?.getBoundingClientRect().height;if(fh>12)root.style.setProperty('--hx-fh',Math.round(fh)+'px');paintCrumb();send({action:'theme',...theme()});};
-  let lookT=0;win.addEventListener('resize',()=>{clearTimeout(lookT);lookT=setTimeout(refreshLook,200);});
+  let lookT=0;win.addEventListener('resize',()=>{clearTimeout(lookT);lookT=setTimeout(()=>{refreshLook();refit();},200);});
   crumb.querySelector('button').onclick=()=>{closeTool();send({action:'tool-back'});frame.contentWindow?.focus();};
   win.addEventListener('5e:color-mode-change',()=>setTimeout(paintCrumb,50));
   // 12-09: 하네스가 화면 전체를 덮는 동안 뒤에 남은 출제·조판 칸은 Tab·포커스가 닿지 않게 inert로 둔다(도구를 열면 다시 풂).
@@ -285,6 +292,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(!silent)send({action:'tool-opened',tool:name});
     setTimeout(hookFrames,1500);setTimeout(hookFrames,6000);
     for(const ms of [400,1500,3500,6000])setTimeout(()=>{if(tool===name)refreshLook();},ms);
+    if(name==='image')for(const ms of [120,700])setTimeout(refit,ms);
   }
   function closeTool(){tool=null;root.classList.remove('harness-tool','hx-wide');coverSurfaces(true);send({action:'tool-closed'});}
   // 본체 쪽에서 도구를 바꾸면(본체 초점의 ⌥⌘1~3·머리줄 이름 단추) 하네스 옆줄 골라짐·경로 칸도 따라간다(N-09).
