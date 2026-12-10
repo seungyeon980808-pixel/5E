@@ -34,7 +34,7 @@
 #rhwp-exam-workspace .exam-body > .exam-sidebar { grid-column: 1; grid-row: 1 / -1; }
 #rhwp-exam-workspace .exam-body > .exam-focusbar { grid-column: 2; grid-row: 1; min-width: 0; }
 #rhwp-exam-workspace .exam-body > #exam-studio { grid-column: 2; grid-row: 2; min-height: 0; }
-#rhwp-exam-workspace .exam-peek { position: absolute; top: 12px; right: 18px; z-index: 5; display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: var(--ds-raise, #1c2128); color: var(--ds-ink-2, #b1bac4); box-shadow: 0 0 0 1px var(--ds-line-strong, #30363d), var(--ds-shadow-float, 0 6px 18px #0006); font: inherit; font-size: 12.5px; cursor: pointer; }
+#rhwp-exam-workspace .exam-peek { position: absolute; top: 12px; right: 18px; z-index: 5; display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--ds-raise, #1c2128); color: var(--ds-ink-2, #b1bac4); box-shadow: 0 0 0 1px var(--ds-line-strong, #30363d), var(--ds-shadow-float, 0 6px 18px #0006); font: inherit; font-size: 12.5px; cursor: pointer; }
 #rhwp-exam-workspace .exam-peek:hover { color: var(--ds-ink, #e6edf3); }
 #rhwp-exam-workspace .exam-peek[hidden] { display: none; }
 /* 기본 모드: 지금 한글과 똑같이 — 팔레트는 띄우지 않는다 */
