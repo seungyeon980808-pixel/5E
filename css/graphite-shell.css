@@ -51,6 +51,7 @@
   /* 가운데 칸 */
   :root:not([data-mode="lite"]) .app-shell-header .toolbar-canvas {
     height: var(--ds-h-bar); flex-wrap: nowrap; gap: 2px; padding: 0 8px; align-items: center;
+    padding-right: calc(8px + var(--inspector-spill, 0px)); /* 오른쪽 칸 단추가 넘친 만큼 배율을 왼쪽으로(panel-visibility.js) */
   }
   :root:not([data-mode="lite"]) .app-shell-header .toolbar-document {
     gap: 2px; padding: 0; flex-wrap: nowrap; align-items: center;
