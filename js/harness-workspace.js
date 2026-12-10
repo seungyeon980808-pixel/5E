@@ -219,6 +219,8 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     // 12-10 이름 칸 메뉴: AI 연결(설치판은 로그인 창, 그 밖은 설정 › 연결) · 전체 화면 · 버그 신고.
     if(m.action==='connect'){if(!openConnection())win.dispatchEvent(new CustomEvent('5e:open-settings',{detail:{page:'connect'}}));return;}
     if(m.action==='fullscreen'){try{doc.fullscreenElement?doc.exitFullscreen():root.requestFullscreen();}catch{}return;}
+    // 12-10 밤(N-02~06): 하네스 옆줄 「클립보드」·⇧⌘V → 본체 5E 클립보드(띠·크게)를 연다. 받는 쪽은 본체 클립보드(5e:clipboard-toggle).
+    if(m.action==='clipboard'){win.dispatchEvent(new CustomEvent('5e:clipboard-toggle'));return;}
     if(m.action==='bug'){win.open('https://5e.ai.kr/bug/','_blank','noopener,noreferrer');return;}
     if(m.action==='crumb'){crumbTitle=String(m.title||'5E').slice(0,80);if(tool)paintCrumb();return;}
     if(m.action==='side-width'){const w=Math.max(40,Math.min(400,Number(m.width)||SIDE_W));root.style.setProperty('--hx-sw',w+'px');return;}

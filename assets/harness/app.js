@@ -39,7 +39,7 @@ function call(action,payload,{onProgress,group}={}){const requestId=crypto.rando
 // 멈추기(시안7 1번): 그 묶음의 진행 중 요청을 본창에 취소로 알리고, 여기서도 바로 끝낸다.
 function cancelGroup(group){let n=0;for(const [id,p] of pending)if(p.group===group){post({action:'cancel',requestId:id});pending.delete(id);p.reject(Object.assign(Error('멈춤'),{cancelled:true}));n++;}note('stop',{group,n});return n;}
 addEventListener('message',e=>{if(e.source!==window.parent||e.data?.channel!=='5e-harness')return;const m=e.data;
-  if(m.action==='theme'){document.documentElement.dataset.theme=m.theme==='light'?'light':'dark';document.documentElement.dataset.palette=m.palette==='graphite'?'graphite':'classic';if(m.toolLook)toolLook=m.toolLook;if(typeof m.providerLabel==='string'){providerLabel=m.providerLabel;paintAI();}applyToolLook();return;}
+  if(m.action==='theme'){document.documentElement.dataset.theme=m.theme==='light'?'light':'dark';document.documentElement.dataset.palette=m.palette==='graphite'?'graphite':'classic';if(m.toolLook)toolLook=m.toolLook;if(typeof m.providerLabel==='string'){providerLabel=m.providerLabel;paintAI();}applyToolLook();paintClipKeys();return;}
   if(m.action==='tool-closed'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);return;}
   if(m.action==='tool-opened'){document.body.classList.add('tool-on');applyToolLook();postSideW();curTool=m.tool||curTool;setActiveTool(curTool);paintNewTip();return;}
   if(m.action==='prefs'){render();return;}if(m.action==='tool-back'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);showView(pristine(work)?'home':'work');return;}
@@ -1047,7 +1047,7 @@ document.addEventListener('click',async e=>{const t=e.target;if(t.closest?.('.hx
   if(t.closest('[data-go="new"]')){newChat();return;}
   const op=t.closest('[data-open]');if(op){closeAll();const w=tidyWork(await idbGet('work:'+op.dataset.open));if(w){work=w;work.proposals ||= [];sub=null;compare=null;tab=initialTab(work);post({action:'home'});showView('work');render();if(['img','lesson','chat'].includes(workMode()))setPanel(false);else setPanel(true);}return;}
   if(t.closest('#bOpen')){$('#fOpen').click();return;}if(t.closest('#bFolder')){$('#fFolder').click();return;}
-  if(t.closest('#bClip')){toggleClip();return;}
+  if(t.closest('#bClip')){openBodyClip();return;}
   if(t.closest('#bPane')||t.closest('#bClose')){setPanel();$('#work').classList.remove('panel-full');return;}
   if(t.closest('#bFull')){$('#work').classList.toggle('panel-full');setPanel(true);return;}
   if(t.closest('#bSide')){toggleSide();return;}
@@ -1268,7 +1268,7 @@ function renderChrome(){if(!work)return;const ct=work.meta.title||'새 시험지
 
 // ── 메뉴(시안 v7) ──
 function closeAll(){$$('.menu').forEach(m=>{if(m.id!=='histMenu')m.hidden=true;});$('#cPop').hidden=true;$('#findPop').hidden=true;$('#scrim').hidden=true;$$('.qblock.pick').forEach(x=>x.classList.remove('pick'));}
-function openMenu(sel,anchor,{up=false,right=false}={}){closeAll();const m=$(sel),r=anchor.getBoundingClientRect();m.hidden=false;$('#scrim').hidden=false;const w=m.offsetWidth,h=m.offsetHeight;
+function openMenu(sel,anchor,{up=false,right=false}={}){closeAll();paintClipKeys();const m=$(sel),r=anchor.getBoundingClientRect();m.hidden=false;$('#scrim').hidden=false;const w=m.offsetWidth,h=m.offsetHeight;
   m.style.left=Math.max(8,Math.min(innerWidth-w-8,right?r.right-w:r.left))+'px';m.style.top=(up?Math.max(8,r.top-h-6):Math.min(innerHeight-h-8,r.bottom+6))+'px';m.style.bottom='auto';}
 
 // ── 시험지에서 문항 글 누르기 = 코멘트(시안 v7 11번) ──
@@ -1294,8 +1294,14 @@ const drawerMod=()=>import('../../js/drawer.js?v=1.7.0-four-session-integration'
 const CLIP_MIME='application/x-5e-drawer',CKIND={img:'그림',graph:'그래프',eq:'수식',text:'글',obj:'5E 그림'};
 async function figToImage(img){const [qid]=(img.dataset.cell||'').split('|');const q=work.questions.find(x=>x.id===qid);
   try{await (await drawerMod()).clipAdd({src:img.src,name:`${q?.number||''}번 그림`,source:'5E 출제',w:img.naturalWidth,h:img.naturalHeight});}catch(e){toast('클립보드에 넣지 못했어요: '+e.message);return;}
-  post({action:'tool',tool:'image'});note('fig-to-image',{no:q?.number});toast(`${q?.number}번 그림을 클립보드에 넣고 image를 열었어요 · ⇧⌘V로 꺼내 고친 뒤 ⌘C, 여기 서랍에서 그림 칸으로 끌어 놓으면 바뀌어요`,6000);}
+  post({action:'tool',tool:'image'});note('fig-to-image',{no:q?.number});toast(`${q?.number}번 그림을 클립보드에 넣고 image를 열었어요 · ${clipKeyLabel()}로 클립보드를 열어 캔버스에 넣고 고치세요`,6000);}
 let clipOn=false,clipSub=null;
+// 12-10 밤(N-02~06): 클립보드는 본체 5E 클립보드(띠·크게) 하나로 연다. 옆줄 단추·⇧⌘V는 본체에 알리고(본체가 5e:clipboard-toggle을 쏨),
+// ⌥V(설정에서 고른 여는 키)는 본체 클립보드가 이 문서의 키를 직접 받는다. 옛 서랍(toggleClip·renderClip)은 되돌리기 쉽게 남겨 두되 쓰지 않는다.
+function openBodyClip(){closeAll();post({action:'clipboard'});note('clip-body');}
+// 단추·메뉴에 적는 여는 키: 본체 클립보드 설정 값(⌥V·⌃V·⌥⌘V, 윈도우 Alt+V…). 꺼 두었으면 ⇧⌘V.
+function clipKeyLabel(){try{return window.parent.fiveEClipboard?.openKey?.()||'⇧⌘V';}catch{return '⇧⌘V';}}
+function paintClipKeys(){const k=clipKeyLabel();const kb=$('#bClip kbd');if(kb)kb.textContent=k;const hm=$('#hmClipKey');if(hm)hm.textContent=k;}
 async function toggleClip(on=!clipOn){clipOn=on;$('#clipD').classList.toggle('on',on);if(on){await renderClip();if(!clipSub){try{clipSub=(await drawerMod()).onClipChange(()=>{if(clipOn)void renderClip();});}catch{}}}note('clip',{on});}
 async function renderClip(){const box=$('#clipList');let list=[];try{list=await (await drawerMod()).clipList();}catch(e){box.innerHTML=`<p class="empty-note">클립보드를 읽지 못했어요: ${E(e.message)}</p>`;return;}
   box.innerHTML=list.length?list.map(it=>`<div class="clipi" draggable="true" data-clip="${E(it.id)}" title="끌어서 대화·그림 칸에 넣기 · 두 번 누르면 대화에 붙이기"><div class="k">${E(CKIND[it.kind]||'그림')} · ${E(it.source)}<span class="sp"></span>${E(ago(it.at))}</div><div class="im"><img src="${it.src}" alt="${E(it.name)}"></div>${it.text?`<p class="ct">${E(it.text.slice(0,140))}</p>`:''}</div>`).join(''):'<p class="empty-note">클립보드가 비어 있어요. image·exam·hwp에서 ⌘C로 넣거나, 시험지 그림을 두 번 누르면 들어와요.</p>';}
@@ -1318,7 +1324,7 @@ let findItems=[],findSel=0;
 async function openFind(){closeAll();let list=[];try{list=((await idbGet('list'))||[]).filter(x=>!x.empty);}catch{}
   const cmd=(label,kbd,run)=>({kind:'기능',label,kbd,run});
   findItems=[cmd('새 대화','⌘N',()=>{if(!pristine(work))newWork();showView('home');}),cmd('시험지 열기','⌘O',()=>$('#fOpen').click()),cmd('시험지 파일 저장(.5e)','⌘S',()=>saveFile()),cmd('시험지 공유 파일 저장(.html)','',()=>shareHtml()),
-    cmd('image','⌥⌘1',()=>post({action:'tool',tool:'image'})),cmd('exam','⌥⌘2',()=>post({action:'tool',tool:'exam'})),cmd('hwp','⌥⌘3',()=>post({action:'tool',tool:'hwp'})),cmd('라이브러리','⌥⌘4',()=>post({action:'library'})),cmd('클립보드','⇧⌘V',()=>toggleClip(true)),
+    cmd('image','⌥⌘1',()=>post({action:'tool',tool:'image'})),cmd('exam','⌥⌘2',()=>post({action:'tool',tool:'exam'})),cmd('hwp','⌥⌘3',()=>post({action:'tool',tool:'hwp'})),cmd('라이브러리','⌥⌘4',()=>post({action:'library'})),cmd('클립보드',clipKeyLabel(),()=>openBodyClip()),
     cmd('화면 색 바꾸기','⌘⇧L',()=>post({action:'color-mode',mode:'next'})),cmd('설정','⌘,',()=>post({action:'settings'})),cmd('판 기록','',()=>{showView('work');$('#histMenu').hidden=false;drawHist();}),
     ...list.map(x=>({kind:'시험지',label:x.title,sub:`${x.head||'v0.0'} · ${STAGE[x.stage]||''}`,run:()=>$(`#examList [data-open="${CSS.escape(x.id)}"]`)?.click()||openById(x.id)})),
     ...X.orderedQuestions(work).map(q=>({kind:'문항',label:`${q.number}번 ${String(q.ask||q.blocks.find(b=>b.text)?.text||'').replace(/\$[^$]*\$/g,'').slice(0,60)}`,sub:work.meta.title||'',run:()=>{showView('work');tab='review';work.ui={...(work.ui||{}),tab,manual:true};render();$(`#t-review .qrow[data-q="${CSS.escape(q.id)}"]`)?.scrollIntoView({block:'start'});}}))];
@@ -1386,7 +1392,7 @@ document.addEventListener('keydown',e=>{const m=e.metaKey||e.ctrlKey;const inFie
   if(m&&!e.shiftKey&&!e.altKey&&(e.key==='n'||e.key==='N')){e.preventDefault();newChat();return;}
   if(m&&!e.shiftKey&&!e.altKey&&e.key==='/'){e.preventDefault();post({action:'settings',which:'shortcuts'});return;}
   if(e.ctrlKey&&e.metaKey&&(e.key==='f'||e.key==='F')){e.preventDefault();post({action:'fullscreen'});return;}
-  if(m&&e.shiftKey&&(e.code==='KeyV')){e.preventDefault();void toggleClip();return;}
+  if(m&&e.shiftKey&&!e.altKey&&(e.code==='KeyV')){e.preventDefault();openBodyClip();return;}
   if(m&&e.shiftKey&&(e.code==='KeyL')){e.preventDefault();post({action:'color-mode',mode:'next'});return;}
   if(m&&!e.shiftKey&&e.key===','){e.preventDefault();post({action:'settings'});return;}
   if(m&&e.altKey&&e.code==='Digit4'){e.preventDefault();post({action:'library'});return;}
