@@ -1122,7 +1122,7 @@ function openCard(id){const q=data.questions.find(x=>x.id===id);if(!q)return;if(
     // 11-15(시안 material-1115 Q4): 자료 아래 따로 있던 상자 → 자료 상자 칸(⌘Z로 되돌림).
     {const probe=clone(q);if(adoptBoxMaterial(probe)&&mutate(()=>adoptBoxMaterial(q),{render:false}))status('자료 아래 따로 있던 상자를 자료 상자 칸으로 옮겼습니다 · ⌘Z로 되돌립니다');}if(prev&&prev.id!==id)dropIfBlank(prev.id);cardEditor.setCard(true);const exam=examOf(data,id);view.examId=exam?.id||null;show('card');});}
 function createExam(title){let exam;if(mutate(()=>{exam=newExam(title||`새 시험지 ${data.exams.length+1}`);data.exams.push(exam);}))return exam;return null;}
-// 5E 클립보드(11-14, 옛 서랍): 왼쪽 메뉴 맨 아래 「클립보드」·⇧⌘V로 여는 오른쪽 서랍. 넣는 자리 = 열린 문항 카드의 자료 칸, 아니면 열린 아이디어 판.
+// 5E 클립보드(11-14, 옛 서랍): 왼쪽 메뉴 맨 아래 「클립보드」·⌥V(설정에서 바꿈)로 여는 오른쪽 서랍. 넣는 자리 = 열린 문항 카드의 자료 칸, 아니면 열린 아이디어 판.
 const clipboard=mountClipboard(document,{top:52,onToggle:v=>{view.drawerOn=v;renderNav($('.side'),data,view);if(!v)cardEditor?.clearTileSel?.();},hosts:[
   {active:()=>view.name==='card'&&!!cardEditor?.clipCardOn?.(),label:()=>cardEditor.clipLabel?.()||'자료 칸에 넣기',accepts:it=>!!it.src,insert:it=>cardEditor.insertClipFigure(it)},
   {active:()=>(view.name==='card'&&!!cardEditor?.clipBoardOn?.())||(view.name==='ideas'&&!!ideaBoard?.boardId?.()&&ideaBoard.el.isConnected),label:'판에 넣기',insert:it=>{ideaBoard.addClip(it);}},

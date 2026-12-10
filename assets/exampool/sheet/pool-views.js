@@ -8,6 +8,8 @@ import {loadStandards} from './standards-data.js';
 import {store,ICON as CARD_ICON} from './card-shared.js';
 import {stepsMarkup,renderStep1,frameOf,goalOf} from './exam-flow.js';
 import {qIcon,examIcon,questionState,progressOf} from './status-icons.js';
+// 클립보드 여는 키는 설정(⌥V·⌃V·⌥⌘V·끔)을 따른다 — 위 문서와 같은 모듈 주소로 가져온다(12-10 E-04: ⇧⌘V로 잘못 적혀 있었다).
+import {clipOpenKey} from '../../../js/clipboard-view.js?v=1.7.0-four-session-integration';
 import {renderStep3} from './exam-place.js';
 
 const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -68,7 +70,7 @@ export function renderNav(root,data,view){
     <button type="button" class="nav nav-trash" data-nav="trash" data-trash="e" aria-current="${view.name==='trash'&&view.kind==='e'}" title="휴지통 — 14일 뒤 자동으로 비워집니다">${TRASH_ICO}<span>휴지통</span><b>${trash.exams.length}</b></button>
     <span class="side-sp"></span>
     ${view.benchBusy&&view.name!=='card'?`<button type="button" class="nav nav-bench" data-nav="bench" title="열어 둔 문항 카드·아이디어 판으로">${CARD_ICON.card}<span>지금 작업으로</span></button>`:''}
-    <button type="button" class="nav nav-drawer" data-nav="drawer" aria-pressed="${!!view.drawerOn}" title="클립보드 — 넣어 둔 그림·객체를 꺼내 쓰기 (${/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||'')?'⇧⌘V':'Ctrl+Shift+V'})">${DRAWER_ICO}<span>클립보드</span>${view.clipCount?`<b>${view.clipCount}</b>`:''}</button>`;
+    <button type="button" class="nav nav-drawer" data-nav="drawer" aria-pressed="${!!view.drawerOn}" title="클립보드 — 넣어 둔 그림·객체를 꺼내 쓰기${clipOpenKey()?` (${clipOpenKey()})`:''}">${DRAWER_ICO}<span>클립보드</span>${view.clipCount?`<b>${view.clipCount}</b>`:''}</button>`;
   if(root._navHtml===html&&root.firstElementChild)return;
   root.innerHTML=html;root._navHtml=html;
 }

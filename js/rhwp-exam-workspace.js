@@ -1719,7 +1719,7 @@ export function initRhwpExamWorkspace(state, services) {
     }, true);
     // 11-15: 문항 사이 빈칸을 누르면 그 자리에 커서, 엔터면 빈 줄(rhwp-exam-gap-caret.js).
     installGapCaret(bridge);
-    // 5E 클립보드(11-29): 한글 편집기 안에서도 ⌥V(윈도우 Alt+V)로 클립보드 띠를 연다(편집기 iframe의 열쇠는 위 문서로 올라오지 않음). ⇧⌘V는 없앴다.
+    // 5E 클립보드(11-29): 한글 편집기 안에서도 ⌥V(윈도우 Alt+V)로 클립보드 띠를 연다(편집기 iframe의 열쇠는 위 문서로 올라오지 않음). 옛 ⇧⌘V는 쓰지 않는다.
     bridge.editor.element.contentDocument.addEventListener('keydown', event => { const isKey = window.fiveEClipboard?.isOpenKey; if (event.isComposing || (isKey ? !isKey(event) : (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.code !== 'KeyV'))) return; event.preventDefault(); event.stopPropagation(); window.fiveEClipboard?.toggle(); }, true);
     bridge.editor.element.contentDocument.addEventListener('keydown', closeOpenMenu, true);
     bridge.editor.element.contentDocument.addEventListener('keydown', confirmPlacementWithKey, true);
