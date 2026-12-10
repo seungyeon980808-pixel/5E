@@ -565,7 +565,7 @@ body { zoom: var(--ui-zoom, 1); }
   flex: 0 0 auto;
   align-self: center;
   width: 1px;
-  height: 18px;
+  height: 20px;
   margin: 0 3px;
   background: var(--c-border);
 }
@@ -1942,16 +1942,7 @@ body { zoom: var(--ui-zoom, 1); }
 .ruler-container.rulers-hidden { --ruler-size: 0px; }
 .ruler-container.rulers-hidden > .ruler,
 .ruler-container.rulers-hidden > .ruler-corner { display: none; }
-.ruler-container::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto auto;
-  width: var(--ruler-size);
-  height: var(--ruler-size);
-  background: var(--bg-panel);
-  border-bottom: 1px solid var(--border-muted);
-  pointer-events: none;
-}
+/* D-08: 가로 자 오른쪽 끝을 덮던 20×20 빈 칸(::after)을 없앰 — 세로 스크롤 줄이 없어 쓸 데가 없음 */
 .ruler-corner {
   position: absolute;
   inset: 0 auto auto 0;
@@ -2571,7 +2562,7 @@ textarea.unified-text-input {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 10.5px;
+  font-size: 11.5px;
   line-height: 1;
   color: var(--c-sub);
   background: var(--bg-panel);
@@ -2823,7 +2814,7 @@ textarea.unified-text-input {
   background: #1457b8;
   border-color: #2874d4;
 }
-.canvas-lock-menu > button span { color: var(--text-secondary); font-size: 10px; }
+.canvas-lock-menu > button span { color: var(--text-secondary); font-size: 11.5px; }
 .canvas-lock-menu > button[aria-checked="true"] span { color: rgba(255, 255, 255, .92); }
 .canvas-lock-coordinates {
   display: grid;
@@ -2919,7 +2910,7 @@ textarea.unified-text-input {
 
 /* 파일 메뉴 항목의 단축키 표기 (오른쪽 정렬, 흐리게) */
 .file-menu-item { display: flex; align-items: center; }
-.menu-kbd { margin-left: auto; padding-left: 12px; font-size: 11px; color: var(--text-secondary); }
+.menu-kbd { margin-left: auto; padding-left: 12px; font-size: 11.5px; color: var(--text-secondary); }
 
 /* 이미지로 내보내기: [내보내기] 버튼은 평소 무색, hover 시에만 강조색 */
 #export-confirm { background: transparent; color: var(--c-text); border-color: var(--c-border); }
@@ -2961,7 +2952,7 @@ textarea.unified-text-input {
   border: 1px solid transparent; border-bottom: none;
   border-radius: 6px 6px 0 0;
   background: transparent; color: var(--text-secondary);
-  font-size: 12px; line-height: 1.4;
+  font-size: 13px; line-height: 1.4;
   cursor: pointer; white-space: nowrap; user-select: none;
 }
 .page-tab:hover { background: var(--btn-tool-hover); color: var(--text-primary); }

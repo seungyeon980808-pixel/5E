@@ -29,14 +29,14 @@
   background: var(--insp-bg);
   color: var(--insp-header);
   border-bottom: 1px solid var(--border-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 #inspector {
   display: flex;
   flex-direction: column;
   height: 100%;
-  font-size: 12px;
+  font-size: 13px;
   font-family: "IBM Plex Sans KR", sans-serif;
   color: var(--insp-text);
 }
@@ -59,7 +59,7 @@
 #inspector-empty {
   padding: 10px 8px;
   color: var(--insp-label);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 #inspector-content {
@@ -177,7 +177,7 @@ details[open] > .insp-summary::before {
 
 .insp-help {
   color: var(--insp-label);
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.35;
 }
 
@@ -207,7 +207,7 @@ details[open] > .insp-summary::before {
 .insp-input {
   flex: 0 0 auto;
   width: 64px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--insp-text);
   background: var(--insp-field-bg);
   border: 1px solid var(--insp-border);
@@ -255,7 +255,7 @@ details[open] > .insp-summary::before {
 }
 
 .insp-num {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--insp-text);
   min-width: 28px;
   text-align: right;
@@ -271,7 +271,7 @@ details[open] > .insp-summary::before {
 }
 
 .insp-unit {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--insp-label);
   flex-shrink: 0;
 }
@@ -287,7 +287,7 @@ details[open] > .insp-summary::before {
 .insp-ab-preset {
   min-width: 0;
   padding: 5px 6px;
-  font-size: 12px;
+  font-size: 13px;
   font-family: "IBM Plex Mono", monospace;
   cursor: pointer;
   color: var(--insp-text);
@@ -305,7 +305,7 @@ details[open] > .insp-summary::before {
   width: 100%;
   margin-top: 6px;
   padding: 6px;
-  font-size: 12px;
+  font-size: 13px;
   font-family: inherit;
   cursor: pointer;
   color: var(--insp-text);
@@ -375,7 +375,7 @@ details[open] > .insp-summary::before {
   width: 48px;
   flex-shrink: 0;
   text-align: right;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--insp-text);
   background: var(--insp-field-bg);
   border: 1px solid var(--insp-border);
@@ -541,7 +541,7 @@ details[open] > .insp-summary::before {
 .insp-layer-name {
   flex: 1;
   min-width: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--insp-text);
   user-select: none;
   overflow: hidden;
@@ -552,7 +552,7 @@ details[open] > .insp-summary::before {
   flex: 1;
   min-width: 0;
   width: 100%;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--insp-text);
   background: var(--insp-field-bg);
   border: 1px solid var(--insp-accent);
@@ -613,31 +613,32 @@ details[open] > .insp-summary::before {
 
 /* ===== 정렬 칸 (js/inspector/section-arrange.js) — 속성 칸 맨 위 ===== */
 .insp-arrange { padding: 4px 8px 8px; }
-.insp-arrange-count { margin: 0 0 6px; padding: 5px 8px; border-radius: 6px; background: var(--ds-hover, rgba(128, 128, 128, .12)); color: var(--text-secondary); font-size: 12px; line-height: 1.35; }
+.insp-arrange-count { margin: 0 0 6px; padding: 5px 8px; border-radius: 6px; background: var(--ds-hover, rgba(128, 128, 128, .12)); color: var(--text-secondary); font-size: 13px; line-height: 1.35; }
 .insp-arrange-count b { color: var(--text-primary); font-weight: 600; }
 /* 자세히: 2열 격자 — 왼쪽 열 가로 방향, 오른쪽 열 세로 방향, 아래 줄 간격 같게 */
 .insp-arrange-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-.insp-arrange-btn { all: unset; box-sizing: border-box; order: var(--detail-order, 0); min-width: 0; display: flex; align-items: center; gap: 4px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-input); color: var(--text-primary); font-size: 11px; line-height: 16px; white-space: nowrap; cursor: pointer; }
+.insp-arrange-btn { all: unset; box-sizing: border-box; order: var(--detail-order, 0); min-width: 0; display: flex; align-items: center; gap: 4px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-input); color: var(--text-primary); font-size: 11.5px; line-height: 16px; white-space: nowrap; cursor: pointer; } /* D-11: 13이면 224 칸 두 열에서 「가로 가운데」가 잘림 — 보조 하한 11.5 */
 .insp-arrange-btn svg { flex: none; }
 .insp-arrange-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .insp-arrange-btn:hover { background: var(--ds-hover, rgba(128, 128, 128, .15)); }
 .insp-arrange-btn:focus-visible { outline: 2px solid var(--insp-accent, #4a9eff); outline-offset: -2px; }
-.insp-multi-note { font-style: normal; font-weight: 400; font-size: 11px; color: var(--text-secondary); margin-left: auto; text-transform: none; letter-spacing: 0; }
+.insp-multi-note { font-style: normal; font-weight: 400; font-size: 11.5px; color: var(--text-secondary); margin-left: auto; text-transform: none; letter-spacing: 0; }
 
 /* ===== 속성 칸 두 모드 (js/inspector/inspector-mode.js, 승인 시안 속성칸두모드.html) ===== */
 .insp-mode-toggle { display: inline-flex; flex: none; margin-left: auto; margin-right: 4px; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
-.insp-mode-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; font-size: 11px; line-height: 18px; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+.insp-mode-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; font-size: 13px; line-height: 18px; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
 .insp-mode-btn.is-on { background: var(--ds-selected, rgba(128, 128, 128, .25)); color: var(--text-primary); }
 .insp-mode-btn:not(.is-on) .insp-mode-text { display: none; }
 .insp-mode-btn:focus-visible { outline: 2px solid var(--insp-accent, #4a9eff); outline-offset: -2px; }
 .insp-mode-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
-.insp-mode-title { font-size: 12.5px; font-weight: 600; color: var(--text-primary); }
+.insp-mode-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
 /* 키가 있는 단추: 이름 + 오른쪽 키 글자(늘) */
 .insp-key-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 .insp-key-btn .insp-btn-ico { display: none; }
-.insp-key { font: 10px/14px ui-monospace, Menlo, monospace; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 3px; padding: 0 3px; }
+.insp-key { font: 11.5px/14px ui-monospace, Menlo, monospace; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 3px; padding: 0 3px; }
 .insp-protect-multi { gap: 6px; }
-.insp-protect-multi button { flex: 1 1 0; min-width: 0; padding: 4px 6px; font-size: 11px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-input); color: var(--text-primary); cursor: pointer; white-space: nowrap; }
+.insp-protect-multi button { flex: 1 1 0; min-width: 0; padding: 4px; font-size: 13px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-input); color: var(--text-primary); cursor: pointer; white-space: nowrap; }
+.insp-protect-multi .insp-key-btn { gap: 3px; } /* D-11: 13px 글자에서 「모두 잠그기 K」가 칸 안에 들게 */
 .insp-protect-multi .insp-btn-ico { display: inline-flex; }
 .insp-btn-ico svg { display: block; }
 /* 색 칸 이름표(선 색·면 색·진하기) — 선 칸 이름표 열과 같은 폭 */

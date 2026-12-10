@@ -645,7 +645,7 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 .ai-output-bubble kbd { font:inherit; font-size:11.5px; border:1px solid var(--border,#30363d); border-radius:4px; padding:0 4px; background:var(--bg-input,#0d1117); color:var(--text-secondary,#9aa4b2); }
 
 /* 4. 빈 화면: 같은 크기 세 단추 */
-#ai-image-panel .ai-stage-import.ai-stage-import-three { display:flex; justify-content:center; gap:8px; margin-top:16px; border:0; border-radius:0; background:none; }
+#ai-image-panel .ai-stage-import.ai-stage-import-three { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; row-gap:24px; max-width:100%; margin-top:16px; border:0; border-radius:0; background:none; } /* D-12: 좁은 원본 칸(1024)에서 세 단추가 잘리지 않게 줄바꿈 — 줄 사이 24는 단추 밑 단축키 자리 */
 /* 그래픽 셸의 #아이디 묶음 단추 규칙(!important)을 이기려고 우선순위를 올린다(ui-presel.css와 같은 방법) */
 :is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-stage-import.ai-stage-import-three > button { position:relative; justify-content:center; gap:8px; width:124px; height:38px; padding:0; border:1px solid var(--border) !important; border-radius:7px; background:var(--bg-input) !important; }
 :is(html,#x5e-b1):is(html,#x5e-b2) #ai-image-panel .ai-stage-import.ai-stage-import-three > button:hover:not(:disabled) { background:var(--bg-panel-hover) !important; }
@@ -654,7 +654,7 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"]:not([data-palette="classic"]) #ai-image-panel .ai-stage-import.ai-stage-import-three > button { background:#3b3d41 !important; border-color:#57595e !important; }
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"]:not([data-palette="classic"]) #ai-image-panel .ai-stage-import.ai-stage-import-three > button:hover:not(:disabled) { background:#45474c !important; }
 #ai-image-panel .ai-stage-import.ai-stage-import-three > button:focus-visible { outline:1px solid var(--ui-presel-ring,#6f8cb5) !important; outline-offset:1px; }
-#ai-image-panel .ai-stage-import.ai-stage-import-three kbd { position:absolute; top:calc(100% + 4px); left:0; right:0; text-align:center; padding:0; border:0; background:none; font:500 10.5px/1 "IBM Plex Sans KR",sans-serif; color:var(--text-secondary); }
+#ai-image-panel .ai-stage-import.ai-stage-import-three kbd { position:absolute; top:calc(100% + 4px); left:0; right:0; text-align:center; padding:0; border:0; background:none; font:500 11.5px/1 "IBM Plex Sans KR",sans-serif; color:var(--text-secondary); }
 
 /* 5. 라벨을 그림 밖으로 끌면 판이 늘어난다: 늘어난 자리 흰 종이, 원래 판 점선, 크기 표 */
 #ai-image-panel :is(.ai-label-edit-overlay,.ai-label-click-overlay).is-paper-grown { overflow:visible; }

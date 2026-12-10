@@ -59,7 +59,7 @@
     display: flex; align-items: center; gap: 2px;
   }
   :root:not([data-mode="lite"]) .app-shell-header .tb-sep {
-    display: block; width: 1px; height: 18px; margin: 0 8px; flex: none; background: var(--ds-line-strong);
+    display: block; width: 1px; height: 20px; margin: 0 8px; flex: none; background: var(--ds-line-strong);
   }
 
   /* 위쪽 막대 버튼: 테두리 없음 · 28px · 호버 옅은 면 */
@@ -90,6 +90,7 @@
   :root:not([data-mode="lite"]) .app-shell-header #mode-toggle-btn {
     position: relative; display: inline-flex; align-items: center;
     height: var(--ds-h-control); min-height: var(--ds-h-control); width: auto; padding: 2px; gap: 2px;
+    margin-right: 0; /* D-06: 뒤 구분선 왼쪽 간격 16→10(다른 구분선과 같게) */
     border: 0 !important; border-radius: 7px; background: var(--ds-hover);
     font-size: 0; color: transparent; box-shadow: none !important;
   }
@@ -107,7 +108,7 @@
   :root:not([data-mode="lite"]) .app-shell-header .toolbar-canvas > #zoom-readout {
     margin-left: auto; flex: none; height: var(--ds-h-control); display: inline-flex; align-items: center;
     padding: 0 6px; border-radius: var(--ds-radius);
-    font: 500 12px/1 var(--ds-font); color: var(--ds-ink-2); font-variant-numeric: tabular-nums;
+    font: 500 13px/1 var(--ds-font); color: var(--ds-ink-2); font-variant-numeric: tabular-nums;
   }
 
   /* 오른쪽 칸 = 오른쪽 패널 폭. 경계선은 패널 경계와 일직선, 패널 버튼은 맨 오른쪽 고정 */
@@ -122,9 +123,9 @@
   :root:not([data-mode="lite"]) .app[data-right-collapsed="true"] .app-shell-header .canvas-global-controls { visibility: hidden; }
   :root:not([data-mode="lite"]) .app-shell-header .web-account-status {
     width: auto; min-width: 0; padding: 0 8px; gap: 6px;
-    font: 500 12.5px/1 var(--ds-font); color: var(--ds-ink-2);
+    font: 500 13px/1 var(--ds-font); color: var(--ds-ink-2);
   }
-  :root:not([data-mode="lite"]) .app-shell-header .web-account-status [data-account-label] { font-size: 12.5px !important; overflow: visible; }
+  :root:not([data-mode="lite"]) .app-shell-header .web-account-status [data-account-label] { font-size: 13px !important; overflow: visible; }
   :root:not([data-mode="lite"]) .app-shell-header .web-account-status [data-account-label]::after { content: none !important; }
   /* 연결 상태는 점 색만(11-04): 연결됨 밝은 초록, 안 됨 회색 테두리 점 */
   :root:not([data-mode="lite"]) .app-shell-header .web-account-dot { width: 8px; height: 8px; border-radius: 50%; background: transparent; border: 1.5px solid var(--ds-ink-3); box-sizing: border-box; }
@@ -152,7 +153,7 @@
   :root:not([data-mode="lite"]) .panel-left,
   :root:not([data-mode="lite"]) .panel-right { background: var(--ds-panel); }
   :root:not([data-mode="lite"]) .panel-left { border-right: 1px solid var(--ds-line); padding-left: 0; padding-right: 0; }
-  :root:not([data-mode="lite"]) .panel-right { padding-left: 0; padding-right: 0; }
+  :root:not([data-mode="lite"]) .panel-right { padding-left: 0; padding-right: 0; padding-top: 8px; } /* D-05: 「도구」 칸(style.css .panel-left 위 8)과 「속성」 제목 높이를 맞춤 */
   :root:not([data-mode="lite"]) .panel-right { border-left: 1px solid var(--ds-line); }
 
   /* ---------- 3. 왼쪽 도구 패널 ---------- */
@@ -235,7 +236,7 @@
   :root:not([data-mode="lite"]) .panel-right .insp-row { min-height: var(--ds-h-control); gap: 8px; margin: 0; }
   :root:not([data-mode="lite"]) .panel-right .insp-field-label { text-align: left; font: 400 var(--ds-text-meta)/1.3 var(--ds-font); color: var(--ds-ink-3); }
   :root:not([data-mode="lite"]) .panel-right :is(.insp-input, select.insp-input, input.insp-input) {
-    height: 26px; min-height: 26px; border-radius: var(--ds-radius); font-size: 12px;
+    height: 26px; min-height: 26px; border-radius: var(--ds-radius); font-size: 13px;
   }
   /* 여러 줄 입력칸과 조건 칸의 동작 단추는 한 줄 높이(26px)에 가두지 않는다 — 에너지 준위·스펙트럼·범례·용기 글자의 둘째 줄과
      「수소 준위 예시」 같은 단추 글자가 잘리거나 아래 글과 겹치던 것. 색·모서리는 위 규칙 그대로. */
@@ -247,7 +248,7 @@
   :root:not([data-mode="lite"]) .panel-right :has(> .insp-ab-preset) { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   :root:not([data-mode="lite"]) .panel-right .insp-ab-preset {
     height: 26px; min-height: 26px; padding: 0; border-radius: var(--ds-radius);
-    font: 500 11px/1 var(--ds-font); font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap;
+    font: 500 12px/1 var(--ds-font); /* D-11: 11→12. 13이면 네 칸에서 「160×80」이 잘림 */ font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap;
   }
   :root:not([data-mode="lite"]) .panel-right .insp-ab-drag-btn {
     margin: 0 -8px; width: calc(100% + 16px) !important; display: flex; align-items: center; gap: 8px; height: var(--ds-h-row); padding: 0 8px;
@@ -270,7 +271,7 @@
   }
   :root:not([data-mode="lite"]) .page-tab {
     height: 26px; padding: 0 10px; border: 0 !important; border-radius: var(--ds-radius) !important;
-    background: transparent; color: var(--ds-ink-2); font: 500 12px/1 var(--ds-font);
+    background: transparent; color: var(--ds-ink-2); font: 500 13px/1 var(--ds-font);
   }
   :root:not([data-mode="lite"]) .page-tab:hover { background: var(--ds-hover); }
   :root:not([data-mode="lite"]) .page-tab.is-active { background: var(--ds-selected) !important; color: var(--ds-selected-ink); }
@@ -888,7 +889,7 @@
     display: flex; align-items: center; justify-content: space-between; flex: none;
     height: 40px; padding: 0 8px 0 var(--ds-panel-pad, 14px);
   }
-  :root:not([data-mode="lite"]) .app.pf-on .pf-title { font: 600 12.5px/1 var(--ds-font); color: var(--ds-ink-2); letter-spacing: .2px; white-space: nowrap; }
+  :root:not([data-mode="lite"]) .app.pf-on .pf-title { font: 600 13px/1 var(--ds-font); color: var(--ds-ink-2); letter-spacing: .2px; white-space: nowrap; }
   :root:not([data-mode="lite"]) .app.pf-on :is(.pf-head, .pf-mini) .panel-visibility-toggle {
     width: 28px; height: 28px; min-height: 28px; padding: 0; display: grid; place-items: center;
     border: 0; border-radius: var(--ds-radius); background: transparent; color: var(--ds-ink-3); box-shadow: none;
@@ -926,8 +927,8 @@
   /* 11-04: 오른쪽 위 ChatGPT · ◐ · ⛶ — 패널 단추가 빠진 뒤 헐렁해진 자리를 오른쪽 끝으로 붙여 한 묶음으로, ChatGPT 뒤에 얇은 세로선 */
   :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .toolbar-inspector-controls { justify-content: flex-end; }
   :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls { justify-content: flex-end; gap: 4px; margin-left: auto; }
-  :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls .web-account-status { margin-right: 4px; position: relative; }
-  :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls .web-account-status::after { content: ""; position: absolute; right: -6px; top: 50%; width: 1px; height: 18px; margin-top: -9px; background: var(--ds-line-strong, #2b3442); }
+  :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls .web-account-status { margin-right: 4px; position: relative; } /* D-06: 오른쪽 묶음은 좁은 속성 칸(212)에 맞춰야 해 간격은 그대로, 구분선만 가운데로 */
+  :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls .web-account-status::after { content: ""; position: absolute; right: -4.5px; top: 50%; width: 1px; height: 20px; margin-top: -10px; background: var(--ds-line-strong, #2b3442); }
 }
 
 /* 5E 클립보드 줄(11-14): 개수는 오른쪽 끝에 흐리게, 열려 있으면 눌린 회색 */
@@ -960,7 +961,7 @@
 .desktop-account-card .dac-message { margin-top: 10px; }
 .desktop-account-card .dac-acts { display: grid; gap: 6px; }
 .desktop-account-card .dac-acts.is-spaced { margin-top: 12px; }
-.desktop-account-card .dac-btn { height: 32px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border: 1px solid var(--border, #262c34); border-radius: 7px; background: var(--bg-input, #0d1117); color: var(--text-primary, #e6edf3); font: inherit; font-size: 12.5px; cursor: pointer; }
+.desktop-account-card .dac-btn { height: 32px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border: 1px solid var(--border, #262c34); border-radius: 7px; background: var(--bg-input, #0d1117); color: var(--text-primary, #e6edf3); font: inherit; font-size: 13px; cursor: pointer; }
 .desktop-account-card .dac-btn:hover { border-color: #3a424d; }
 .desktop-account-card .dac-btn.is-main { border-color: transparent; background: #e6edf3; color: #0d1117; font-weight: 600; }
 .desktop-account-card .dac-btn.is-main:hover { background: #fff; }
@@ -979,7 +980,7 @@
 .dac-confirm-box h3 { margin: 0 0 8px; font-size: 15px; }
 .dac-confirm-box p { margin: 0 0 16px; color: var(--text-secondary, #7d8590); line-height: 1.6; }
 .dac-confirm-acts { display: flex; justify-content: flex-end; gap: 8px; }
-.dac-confirm-acts .dac-btn { height: 32px; padding: 0 14px; border: 1px solid var(--border, #262c34); border-radius: 7px; background: var(--bg-input, #0d1117); color: var(--text-primary, #e6edf3); font: inherit; font-size: 12.5px; cursor: pointer; }
+.dac-confirm-acts .dac-btn { height: 32px; padding: 0 14px; border: 1px solid var(--border, #262c34); border-radius: 7px; background: var(--bg-input, #0d1117); color: var(--text-primary, #e6edf3); font: inherit; font-size: 13px; cursor: pointer; }
 .dac-confirm-acts .dac-btn.is-red { border-color: transparent; background: #da3633; color: #fff; font-weight: 600; }
 /* 11-22 시안(설치-업데이트): Codex 설치 단계 · 5E 버전 줄 */
 .desktop-account-card .dac-steps { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 8px; font-size: 12px; color: var(--text-secondary, #7d8590); }
@@ -990,7 +991,7 @@
 .desktop-account-card .dac-steps .dac-spin { border-color: var(--text-primary, #e6edf3); border-top-color: transparent; }
 .desktop-account-card .dac-ver { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--text-secondary, #7d8590); }
 .desktop-account-card .dac-ver b { color: var(--text-primary, #e6edf3); font-weight: 600; }
-.desktop-account-card .dac-ver .dac-btn { height: 26px; padding: 0 10px; font-size: 12px; }
+.desktop-account-card .dac-ver .dac-btn { height: 26px; padding: 0 10px; font-size: 13px; }
 .desktop-account-card .dac-ver-bar { flex: 1; max-width: 110px; height: 4px; border-radius: 2px; background: #222b37; overflow: hidden; }
 .desktop-account-card .dac-ver-bar i { display: block; height: 100%; background: #e6edf3; transition: width .3s; }
 .desktop-account-card .dac-ver-pct { min-width: 32px; text-align: right; }
@@ -999,12 +1000,13 @@
 
 /* ===== 1.7.3 시안 29 · 위 막대 「⋯ 더 보기」(js/header-overflow.js) ===== */
 .app-shell-header .hdr-folded { display: none !important; }
-.app-shell-header .hdr-more[hidden] { display: none; }
+.app-shell-header .hdr-more[hidden],
+:root:not([data-mode="lite"]) .app-shell-header .hdr-more[hidden] { display: none; } /* D-04: 58줄 :is(.file-menu){display:flex}보다 앞서게 */
 .app-shell-header .hdr-more-list { left: auto; right: 0; min-width: 232px; z-index: 300; }
 .app-shell-header .hdr-more-item { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 16px; align-items: center; gap: 8px; width: 100%; }
 .app-shell-header .hdr-more-ico { display: grid; place-items: center; width: 22px; height: 22px; color: var(--ds-ink-2, currentColor); }
 .app-shell-header .hdr-more-ico svg { width: 18px; height: 18px; }
-.app-shell-header .hdr-more-key { font: 500 11px/1 var(--ds-font, inherit); color: var(--ds-ink-3, #7d8590); }
+.app-shell-header .hdr-more-key { font: 500 11.5px/1 var(--ds-font, inherit); color: var(--ds-ink-3, #7d8590); }
 .app-shell-header .hdr-more-check { visibility: hidden; color: var(--ds-focus, #6ba4f8); font-size: 12px; text-align: center; grid-column: 4; }
 .app-shell-header .hdr-more-item[aria-checked="true"] .hdr-more-check { visibility: visible; }
 .app-shell-header .hdr-more-sep { height: 1px; margin: 4px 6px; background: var(--ds-line, #30363d); }
@@ -1041,3 +1043,9 @@
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-switch { background: var(--ds-field) !important; border-color: var(--ds-line-strong) !important; }
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-switch[aria-checked="true"], :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-switch[aria-pressed="true"] { border-color: #d0d0d0 !important; }
 :root[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-group-icon { color: var(--ds-ink-3) !important; }
+
+/* 12-10 밤(g3): 하네스 켬이면 머리줄 왼쪽 칸(로고 「5E_image ⌄」)을 하네스 경로 칸(#hx-crumb, 192 고정)과 같은 폭으로.
+   왼쪽 칸 폭(160~320)을 따라가면 160에선 경로 칸이 Pro/Lite를 덮고, 264 이상에선 로고 ⌄가 경로 칸 오른쪽으로 삐져나와 떠 보였다. */
+@media (min-width: 768px) {
+  html.harness-tool:not([data-mode="lite"]) .app.pf-on .app-shell-header .toolbar-history { flex: 0 0 192px !important; width: 192px !important; min-width: 192px !important; max-width: 192px !important; }
+}
