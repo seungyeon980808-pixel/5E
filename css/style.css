@@ -565,7 +565,7 @@ body { zoom: var(--ui-zoom, 1); }
   flex: 0 0 auto;
   align-self: center;
   width: 1px;
-  height: 18px;
+  height: 20px;
   margin: 0 3px;
   background: var(--c-border);
 }

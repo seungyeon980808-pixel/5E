@@ -59,7 +59,7 @@
     display: flex; align-items: center; gap: 2px;
   }
   :root:not([data-mode="lite"]) .app-shell-header .tb-sep {
-    display: block; width: 1px; height: 18px; margin: 0 8px; flex: none; background: var(--ds-line-strong);
+    display: block; width: 1px; height: 20px; margin: 0 8px; flex: none; background: var(--ds-line-strong);
   }
 
   /* 위쪽 막대 버튼: 테두리 없음 · 28px · 호버 옅은 면 */
@@ -90,6 +90,7 @@
   :root:not([data-mode="lite"]) .app-shell-header #mode-toggle-btn {
     position: relative; display: inline-flex; align-items: center;
     height: var(--ds-h-control); min-height: var(--ds-h-control); width: auto; padding: 2px; gap: 2px;
+    margin-right: 0; /* D-06: 뒤 구분선 왼쪽 간격 16→10(다른 구분선과 같게) */
     border: 0 !important; border-radius: 7px; background: var(--ds-hover);
     font-size: 0; color: transparent; box-shadow: none !important;
   }
@@ -926,8 +927,8 @@
   /* 11-04: 오른쪽 위 ChatGPT · ◐ · ⛶ — 패널 단추가 빠진 뒤 헐렁해진 자리를 오른쪽 끝으로 붙여 한 묶음으로, ChatGPT 뒤에 얇은 세로선 */
   :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .toolbar-inspector-controls { justify-content: flex-end; }
   :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls { justify-content: flex-end; gap: 4px; margin-left: auto; }
-  :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls .web-account-status { margin-right: 4px; position: relative; }
-  :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls .web-account-status::after { content: ""; position: absolute; right: -6px; top: 50%; width: 1px; height: 18px; margin-top: -9px; background: var(--ds-line-strong, #2b3442); }
+  :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls .web-account-status { margin-right: 17px; position: relative; } /* D-06: 구분선 좌우 10/10(머리줄 .tb-sep과 같게) */
+  :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls .web-account-status::after { content: ""; position: absolute; right: -11px; top: 50%; width: 1px; height: 20px; margin-top: -10px; background: var(--ds-line-strong, #2b3442); }
 }
 
 /* 5E 클립보드 줄(11-14): 개수는 오른쪽 끝에 흐리게, 열려 있으면 눌린 회색 */
