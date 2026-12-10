@@ -21,7 +21,7 @@ export function initSettingsShortcuts() {
       label.textContent = command.label;
       const shortcut = document.createElement('kbd');
       shortcut.textContent = commandKeyLabel(command.shortcut);
-      shortcut.style.cssText = 'margin-left:auto;padding-left:16px;font:inherit;font-size:.75em;color:var(--text-secondary)';
+      shortcut.style.cssText = 'margin-left:auto;padding-left:16px;font:inherit;font-size:11.5px;color:var(--text-secondary)';
       button.style.display = 'flex';
       button.style.alignItems = 'center';
       button.replaceChildren(label, shortcut);

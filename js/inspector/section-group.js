@@ -16,7 +16,7 @@ export function buildGroupSection(ctx) {
   groupDiv.style.cssText = "padding: 6px 8px;";
   const ungroupBtn = document.createElement("button");
   decorateKeyButton(ungroupBtn, { icon: "⇱", text: "오브젝트 분리", key: formatKey("Mod+Shift+G") });
-  ungroupBtn.style.cssText = "padding:4px 10px;font-size: 11px;cursor:pointer;border:1px solid var(--border);border-radius:6px;background:var(--bg-input);color:var(--text-primary);width:100%;";
+  ungroupBtn.style.cssText = "padding:4px 10px;font-size: 11.5px;cursor:pointer;border:1px solid var(--border);border-radius:6px;background:var(--bg-input);color:var(--text-primary);width:100%;";
   ungroupBtn.addEventListener("click", () => {
     const s = state.get();
     const refId = s.targetedId || (s.selectedIds || [])[0];
@@ -45,7 +45,7 @@ export function buildGroupSection(ctx) {
   groupBtnDiv.style.display = "none";
   const groupBtn = document.createElement("button");
   decorateKeyButton(groupBtn, { icon: "⇲", text: "오브젝트 묶기", key: formatKey("Mod+G") });
-  groupBtn.style.cssText = "padding:4px 10px;font-size: 11px;cursor:pointer;border:1px solid var(--border);border-radius:6px;background:var(--bg-input);color:var(--text-primary);width:100%;";
+  groupBtn.style.cssText = "padding:4px 10px;font-size: 11.5px;cursor:pointer;border:1px solid var(--border);border-radius:6px;background:var(--bg-input);color:var(--text-primary);width:100%;";
   groupBtn.addEventListener("click", () => {
     // Mirrors the G-key group-creation logic in transform.js.
     const s = state.get();
