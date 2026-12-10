@@ -54,7 +54,7 @@ const PREVIEW_LABEL='Preview 1.8.0';
 if(embedded){const n=document.getElementById('host-version');if(n){n.textContent='5E '+PREVIEW_LABEL;n.hidden=false;}
   // 하네스가 켜져 있으면(본체 html.harness-on) 아래 줄은 본체 하네스 아래 줄과 같은 한 벌 — 왼쪽 상태 · 가운데 저작권 · 오른쪽 Preview 1.8.0.
   // 저작권 글은 본체 아래 줄에서 그대로 읽어 온다(따로 적지 않음).
-  try{const host=window.parent.document.documentElement;const sync=()=>{const on=host.classList.contains('harness-on');document.documentElement.classList.toggle('hx-host',on);if(n)n.textContent=on?PREVIEW_LABEL:'5E '+PREVIEW_LABEL;
+  try{const host=window.parent.document.documentElement;const sync=()=>{const on=host.classList.contains('harness-on');document.documentElement.classList.toggle('hx-host',on);document.documentElement.classList.toggle('hx-tool',host.classList.contains('harness-tool'));if(n)n.textContent=on?PREVIEW_LABEL:'5E '+PREVIEW_LABEL;
       const copy=document.querySelector('footer .footer-copy'),src=window.parent.document.querySelector('body>.app-footer .app-footer-copyright');if(copy){copy.textContent=src?.textContent.trim()||'';copy.hidden=!on||!copy.textContent;}};
     sync();new MutationObserver(sync).observe(host,{attributes:true,attributeFilter:['class']});}catch{}}
 if(demo){$('.brand-page').hidden=false;$('.brand-page').textContent='구조 예제';$('.brand-page').title='실제 문항과 별도 공간에 저장하는 편집 연습 예제입니다.';}

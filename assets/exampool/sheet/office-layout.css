@@ -488,6 +488,8 @@ button:active:not(:disabled):not([aria-busy=true]):not(.pane-rail),.lp-pdf:activ
 .top .app-switch-btn{width:58px;height:30px;min-width:0;padding:0;border:0;border-radius:6px;background:transparent!important;box-shadow:none;color:#5b6470!important;font:italic 700 15px/1 var(--ds-font-brand,Georgia,serif);letter-spacing:-.1px;cursor:pointer;transition:color 160ms var(--ep-ease),background-color 160ms var(--ep-ease)}
 .top .app-switch-btn:hover{color:var(--ds-ink)!important;background:var(--ds-hover)!important}
 .top .top-sep{width:1px;height:20px;margin:0 10px;background:var(--ds-line);flex:none}
+/* 12-10 E-20: 하네스 도구 화면에서는 본체 경로 칸 오른쪽 선이 이 자리 바로 왼쪽에 있어 첫 구분선이 두 줄로 겹쳐 보였다 — 첫 구분선은 숨긴다. */
+html.hx-tool .top>.top-sep:first-of-type{display:none}
 .top #top-undo:disabled,.top #top-redo:disabled{opacity:.35}
 /* 좁은 창: 그림·조판 화면과 같이 이름 단추 46px·14px(전에는 뒤의 58px 규칙에 덮여 출제 칸만 넓었다) */
 @media (max-width:760px){.top .app-switch-btn{width:46px;font-size:14px}}
