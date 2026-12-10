@@ -722,7 +722,7 @@ button:active:not(:disabled):not([aria-busy=true]):not(.pane-rail),.lp-pdf:activ
 /* 보기: 줄 왼쪽 ⋮ 메뉴, 판정 ○×는 눌린 쪽만 진한 글자·회색 바탕 */
 #card-view .cv-grid .ig{position:relative}
 #card-view .cv-grid .rows>.ig{padding-left:14px}
-#card-view .ig-h{position:absolute;left:-2px;top:4px;width:16px;height:26px;min-height:0;padding:0;border:0;border-radius:4px;background:transparent;color:#c2c8cf;font:700 14px/26px -apple-system,sans-serif;cursor:pointer;z-index:2}
+#card-view .ig-h{position:absolute;left:-2px;top:4px;width:16px;height:26px;min-height:0;padding:0;border:0;border-radius:4px;background:transparent;color:var(--ds-doc-ink-3,#6a7079);font:700 14px/26px -apple-system,sans-serif;cursor:pointer;z-index:2}
 #card-view .ig-h:hover,#card-view .ig-h[aria-expanded=true]{background:var(--ds-doc-hover,#eef0f3);color:var(--ds-doc-ink-2,#57606a)}
 #card-view .ig-menu{position:absolute;left:0;top:32px;z-index:20;display:flex;flex-direction:column;min-width:132px;padding:4px;border-radius:8px;background:#fff;box-shadow:0 0 0 1px #d6dbe1,0 8px 22px rgba(15,23,42,.16)}
 #card-view .ig-menu button{display:flex;align-items:center;justify-content:flex-start;height:30px;min-height:0;padding:0 10px;border:0;border-radius:5px;background:transparent;color:#24292f;font-size:13px;text-align:left}

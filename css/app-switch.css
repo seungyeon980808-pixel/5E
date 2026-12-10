@@ -109,3 +109,6 @@
   #rhwp-exam-workspace.exam-left-collapsed:not([data-placing]) .exam-sidebar > * { visibility: hidden; }
   #rhwp-exam-workspace .exam-sidebar #exam-name { width: calc(100% - 38px) !important; }
 }
+
+/* 12-10 E-16: 「베타」 배지(js/app-switch-menu.js의 노랑 #c9a227)가 화이트 머리줄에서 대비 2.28 — 화이트는 시안 v2 「베타」 색. */
+:root[data-theme="light"] .app-beta-chip { color: #b4540a !important; border-color: #e7b07a !important; background: #fff7ef; }
