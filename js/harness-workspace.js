@@ -252,7 +252,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     openToolNow(name,opts);
   }
   function openToolNow(name,{silent=false,already=false}={}){
-    tool=name;coverSurfaces(false);root.classList.add('harness-tool');paintCrumb();
+    tool=name;switchUntil=performance.now()+4000;coverSurfaces(false);root.classList.add('harness-tool');paintCrumb();
     if(!already&&name!=='image')win.fiveEAppSwitch?.(name);
     if(name==='image')win.fiveEAppSwitch?.('image');
     send({action:'theme',...theme()});
@@ -260,6 +260,15 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     setTimeout(hookFrames,1500);setTimeout(hookFrames,6000);
   }
   function closeTool(){tool=null;root.classList.remove('harness-tool');coverSurfaces(true);send({action:'tool-closed'});}
+  // 본체 쪽에서 도구를 바꾸면(본체 초점의 ⌥⌘1~3·머리줄 이름 단추) 하네스 옆줄 골라짐·경로 칸도 따라간다(N-09).
+  // 하네스가 막 연 전환은 끝날 때까지(최대 4초) 기다렸다가 본다 — 첫 exam 열기는 칸이 늦게 나타난다.
+  let switchUntil=0,followT=0;
+  const liveApp=()=>{const on=el=>el?.hidden===false&&!el.classList.contains('app-leaving');if(on(doc.getElementById('exampool-sheet-workspace')))return 'exam';if(on(doc.getElementById('rhwp-exam-workspace')))return 'hwp';return 'image';};
+  const follow=()=>{clearTimeout(followT);followT=setTimeout(()=>{if(!tool)return;if(performance.now()<switchUntil&&liveApp()!==tool){follow();return;}const now=liveApp();if(now===tool)return;
+    tool=now;paintCrumb();send({action:'theme',...theme()});send({action:'tool-opened',tool:now});},250);};
+  const watched=new WeakSet();
+  const watchSurfaces=()=>{for(const id of ['exampool-sheet-workspace','rhwp-exam-workspace']){const el=doc.getElementById(id);if(el&&!watched.has(el)){watched.add(el);new MutationObserver(follow).observe(el,{attributes:true,attributeFilter:['hidden','class']});}}};
+  watchSurfaces();new MutationObserver(watchSurfaces).observe(doc.body,{childList:true});
   // ⌥⌘0: 하네스 첫 화면으로
   const homeKey=e=>{if((e.metaKey||e.ctrlKey)&&e.altKey&&e.code==='Digit0'){e.preventDefault();closeTool();frame.contentWindow?.focus();}};
   doc.addEventListener('keydown',homeKey);

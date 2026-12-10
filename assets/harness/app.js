@@ -40,9 +40,9 @@ function call(action,payload,{onProgress,group}={}){const requestId=crypto.rando
 function cancelGroup(group){let n=0;for(const [id,p] of pending)if(p.group===group){post({action:'cancel',requestId:id});pending.delete(id);p.reject(Object.assign(Error('멈춤'),{cancelled:true}));n++;}note('stop',{group,n});return n;}
 addEventListener('message',e=>{if(e.source!==window.parent||e.data?.channel!=='5e-harness')return;const m=e.data;
   if(m.action==='theme'){document.documentElement.dataset.theme=m.theme==='light'?'light':'dark';document.documentElement.dataset.palette=m.palette==='graphite'?'graphite':'classic';if(m.pref)colorPref=m.pref;if(m.toolLook)toolLook=m.toolLook;if(typeof m.providerLabel==='string'){providerLabel=m.providerLabel;paintAI();}applyToolLook();markTheme();return;}
-  if(m.action==='tool-closed'){document.body.classList.remove('tool-on');applyToolLook();return;}
-  if(m.action==='tool-opened'){document.body.classList.add('tool-on');applyToolLook();postSideW();curTool=m.tool||curTool;paintNewTip();return;}
-  if(m.action==='prefs'){render();return;}if(m.action==='tool-back'){document.body.classList.remove('tool-on');applyToolLook();$$('.side .nav').forEach(n=>n.classList.remove('on'));showView(pristine(work)?'home':'work');return;}if(m.action==='tool-closed'){document.body.classList.remove('tool-on');$$('.side .nav').forEach(n=>n.classList.remove('on'));return;}
+  if(m.action==='tool-closed'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);return;}
+  if(m.action==='tool-opened'){document.body.classList.add('tool-on');applyToolLook();postSideW();curTool=m.tool||curTool;setActiveTool(curTool);paintNewTip();return;}
+  if(m.action==='prefs'){render();return;}if(m.action==='tool-back'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);showView(pristine(work)?'home':'work');return;}
   if(m.action==='evidence-ready'){const p=pending.get(m.requestId);if(p){pending.delete(m.requestId);p.resolve(m.result);}return;}
   if(m.action==='author-progress'){pending.get(m.requestId)?.onProgress?.(m.progress);return;}
   if(m.action==='library-picked'){if(view==='home'&&m.items?.length)showView('work');if(m.error)toast('라이브러리를 열지 못했어요: '+m.error);if(m.items?.length){const got=m.items.filter(x=>/^data:image\//.test(x.data||'')).map(x=>({id:crypto.randomUUID(),name:x.name||'라이브러리 자료',data:x.data,at:nowIso()}));
@@ -1042,8 +1042,8 @@ document.addEventListener('click',async e=>{const t=e.target;if(t.closest?.('.hx
   const ckg=t.closest('tr[data-ckgo]');if(ckg){tab='review';compare=null;render();$(`#t-review .qrow[data-q="${ckg.dataset.ckgo}"]`)?.scrollIntoView({block:'start'});return;}
   const cg=t.closest('[data-cmpgo]');if(cg){const el=$(`.cmprow[data-q="${cg.dataset.cmpgo}"]`);el?.scrollIntoView({block:'start',behavior:'smooth'});return;}
   const rs=t.closest('[data-restore]');if(rs){X.restoreVersion(work,rs.dataset.restore);$('#histMenu').hidden=true;save();render();say('ai',`${rs.dataset.restore} 내용으로 되돌렸어요. 옛 판은 그대로 남아 있어요.`);note('restore',{label:rs.dataset.restore});return;}
-  const nav=t.closest('.side [data-tool]');if(nav){const tl=nav.dataset.tool;if(tl==='lib'){post({action:'library'});return;}curTool=tl;$$('.side .nav').forEach(n=>n.classList.toggle('on',n===nav));post({action:'tool',tool:tl});note('tool',{tool:tl});return;}
-  if(t.closest('[data-go="home"]')){post({action:'home'});closeAll();showView('home');return;}
+  const nav=t.closest('.side [data-tool]');if(nav){const tl=nav.dataset.tool;if(tl==='lib'){post({action:'library'});return;}curTool=tl;post({action:'tool',tool:tl});note('tool',{tool:tl});return;}
+  if(t.closest('[data-go="home"]')){post({action:'home'});closeAll();setActiveTool(null);showView('home');return;}
   if(t.closest('[data-go="new"]')){newChat();return;}
   const op=t.closest('[data-open]');if(op){closeAll();const w=tidyWork(await idbGet('work:'+op.dataset.open));if(w){work=w;work.proposals ||= [];sub=null;compare=null;tab=initialTab(work);post({action:'home'});showView('work');render();if(['img','lesson','chat'].includes(workMode()))setPanel(false);else setPanel(true);}return;}
   if(t.closest('#bOpen')){$('#fOpen').click();return;}if(t.closest('#bFolder')){$('#fFolder').click();return;}
@@ -1246,13 +1246,15 @@ function nextSugg(){const all=$$('#t-sheet .sugg');if(!all.length){toast('남은
 
 // ── 결과물 칸 머리·아래 줄 ──
 let curTool=null,lastCrumb='';
+// 옆줄 도구 골라짐은 이 함수 하나로: 도구가 실제로 열렸을 때(tool-opened)만 켜고, 첫 화면·새 대화·돌아오기에서 끈다(N-09).
+function setActiveTool(name){$$('.side .nav[data-tool]').forEach(n=>n.classList.toggle('on',!!name&&n.dataset.tool===name));}
 // 12-10 시안 2판 PART 4: 「5E에 말로 시키기」를 「새 대화」 하나로. 도구 화면에서 누르면 그 도구 작업이 입력칸에 붙고(✕로 뗌), 보낼 때 @도구로 간다.
 let attach=null;const queued=[];
 const prefGet=k=>{try{return localStorage.getItem(k);}catch{return null;}};
 const sendKey=()=>prefGet('5e.harness.sendKey')==='enter'?'enter':'mod';
 const busyMode=()=>prefGet('5e.harness.busyInput')==='queue'?'queue':'steer';
 function drawAtt(){const box=$('#atts');if(!box)return;box.hidden=!attach;box.innerHTML=attach?`<span class="att"><svg class="i s"><use href="#i-${{image:'img',exam:'cards',hwp:'hwp'}[attach.tool]||'img'}"/></svg><span class="b">${E(attach.tool)}</span><span class="tt">${E(attach.title)}</span><button class="ib" id="attX" type="button" title="떼기" aria-label="붙은 작업 떼기"><svg class="i s"><use href="#i-x"/></svg></button></span>`:'';}
-function newChat(){closeAll();const tl=document.body.classList.contains('tool-on')?curTool:null;post({action:'home'});document.body.classList.remove('tool-on');applyToolLook();$$('.side .nav').forEach(n=>n.classList.remove('on'));
+function newChat(){closeAll();const tl=document.body.classList.contains('tool-on')?curTool:null;post({action:'home'});document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);
   if(tl){showView('work');attach={tool:tl,title:work.meta.title||'새 시험지'};drawAtt();$('#input').focus();note('new-chat',{tool:tl});return;}
   attach=null;drawAtt();if(!pristine(work))newWork();showView('home');}
 function paintNewTip(){const tip=$('#ncTip');if(!tip)return;const on=document.body.classList.contains('tool-on')&&curTool;tip.innerHTML=on?`<b>새 대화</b> <kbd>⌘N</kbd><br>지금 <span class="b">${E(curTool)}</span> 작업(${E(work?.meta?.title||'새 시험지')})을 붙여서 시작해요.`:'';tip.classList.toggle('on',!!on);const b=document.querySelector('.nav[data-go="new"]');if(b)tip.style.top=(b.offsetTop+b.offsetHeight+4)+'px';}
@@ -1391,7 +1393,7 @@ document.addEventListener('keydown',e=>{const m=e.metaKey||e.ctrlKey;const inFie
   if(m&&e.shiftKey&&(e.code==='KeyL')){e.preventDefault();post({action:'color-mode',mode:'next'});return;}
   if(m&&!e.shiftKey&&e.key===','){e.preventDefault();post({action:'settings'});return;}
   if(m&&e.altKey&&e.code==='Digit4'){e.preventDefault();post({action:'library'});return;}
-  if(m&&e.altKey&&e.code==='Digit0'){showView('home');return;}
+  if(m&&e.altKey&&e.code==='Digit0'){setActiveTool(null);showView('home');return;}
   if(m&&e.key==='Enter'&&tab==='sheet'&&!inField&&openProposals().length){e.preventDefault();void applyAllOpen();return;}
   // 고르기 카드: 입력칸 밖에서 숫자 키
   if(!inField&&!m&&/^[1-4]$/.test(e.key)){const list=sub?subThread(sub):work?.chat||[];const i=list.length-1,c=list[i]?.choices?.findIndex(x=>x.picked==null);if(i>=0&&c>=0){const j=+e.key-1;if(list[i].choices[c].options[j]){e.preventDefault();pickChoice(i,c,j);}}}
