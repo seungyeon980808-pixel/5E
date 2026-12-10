@@ -33,6 +33,11 @@ html.harness-tool #exampool-sheet-workspace,html.harness-tool #rhwp-exam-workspa
 #hx-crumb{position:fixed;left:var(--hx-sw,${SIDE_W}px);top:0;width:192px;height:56px;z-index:30005;display:none;align-items:center;gap:6px;padding:0 12px 0 14px;box-sizing:border-box;font:13px/1 var(--ds-font,system-ui);color:var(--ds-ink-2,#aab);border-right:1px solid var(--ds-line,rgba(255,255,255,.08))}
 html.harness-tool #hx-crumb{display:flex}
 html.harness-tool .ow-back{left:var(--hx-sw,${SIDE_W}px)!important}
+html.harness-tool[data-mode=lite] .lite-brand-slot .app-brand{display:none!important}
+html.harness-tool[data-mode=lite] .lite-brand-slot{justify-content:flex-end!important;padding-right:12px!important}
+html.harness-tool[data-mode=lite] #hx-crumb{border-right:0}
+#hx-crumb.lite,#hx-crumb.lite button,#hx-crumb.lite .sl{color:#4b5563}
+#hx-crumb.lite .sl,#hx-crumb.lite b{display:none}
 #hx-crumb.dim{filter:brightness(.5);pointer-events:none}
 html.harness-tool #rhwp-exam-workspace .exam-heading>span.exam-top-sep:first-of-type{display:none}
 html.harness-tool body>.app-footer{margin-left:0!important;z-index:30002}
@@ -72,7 +77,10 @@ html[data-theme=light] #harness-workspace iframe{color-scheme:light}`;
       try{const d=f?.contentDocument,top=d?.querySelector('header.top,.top'),fr=f.getBoundingClientRect();hd=box(top);const u=d?.querySelector('#top-undo');const ur=u?.getBoundingClientRect();if(ur?.width)end=fr.left+ur.left-10;}catch{}
       return {h:hd?Math.round(hd.height):56,right:end};}
     if(tool==='hwp'){const hd=box(doc.querySelector('#rhwp-exam-workspace .exam-topbar'));const cell=box(doc.querySelector('#rhwp-exam-workspace .exam-top-cell'));return {h:hd?Math.round(hd.height):56,right:cell?cell.right:null};}
-    const hd=box(doc.querySelector('.app-shell-header')),hist=box(doc.querySelector('.app-shell-header .toolbar-history'));
+    const hd=box(doc.querySelector('.app-shell-header'));
+    // 12-10 밤(D-09): Lite는 머리줄 왼칸(로고·Pro/Lite)이 다르다 — 로고 자리는 경로 칸이 맡고, Pro/Lite 단추는 칸 오른쪽에 남겨 덮지 않는다.
+    if(root.dataset.mode==='lite'){const t=doc.getElementById('mode-toggle-btn')?.getBoundingClientRect();return {h:hd?Math.round(hd.height):64,right:t?.width?t.left-8:sw+150};}
+    const hist=box(doc.querySelector('.app-shell-header .toolbar-history'));
     return {h:hd?Math.round(hd.height):57,right:hist?hist.right:sw+192};};
   const toolLook=()=>{const cs=getComputedStyle(root);const vars={};for(const v of TOOL_VARS){const x=cs.getPropertyValue(v).trim();if(x)vars[v]=x;}return {vars,barH:toolHead().h};};
   const theme=()=>({theme:root.getAttribute('data-theme')||'dark',palette:root.getAttribute('data-palette')||'classic',pref:colorPref(),toolLook:toolLook()});
@@ -253,7 +261,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   // ── 도구 오가기 ──
   let crumbTitle='5E';
   const crumb=doc.createElement('div');crumb.id='hx-crumb';crumb.innerHTML='<button type="button" title="시험지로 돌아가기  ⌥⌘0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg><span class="t"></span></button><span class="sl">/</span><b></b>';doc.body.append(crumb);
-  const paintCrumb=()=>{crumb.querySelector('.t').textContent=crumbTitle||'5E';crumb.querySelector('b').textContent=tool||'';const hd=doc.querySelector('.app-shell-header');crumb.style.background=(hd&&getComputedStyle(hd).backgroundColor)||'var(--ds-bar,#0d1117)';
+  const paintCrumb=()=>{crumb.querySelector('.t').textContent=crumbTitle||'5E';crumb.querySelector('b').textContent=tool||'';const hd=doc.querySelector('.app-shell-header');const lb=root.dataset.mode==='lite'&&doc.querySelector('.app-shell-header .canvas-toolbar');const lbg=lb&&getComputedStyle(lb).backgroundColor;crumb.style.background=(lbg&&lbg!=='rgba(0, 0, 0, 0)'?lbg:null)||(hd&&getComputedStyle(hd).backgroundColor)||'var(--ds-bar,#0d1117)';crumb.classList.toggle('lite',root.dataset.mode==='lite');
     if(!tool){crumb.classList.toggle('dim',false);return;}const sw=parseFloat(getComputedStyle(root).getPropertyValue('--hx-sw'))||SIDE_W,{h,right}=toolHead();
     crumb.style.width=right?Math.max(120,Math.round(right-sw))+'px':'';crumb.style.height=Math.max(40,h-1)+'px';queueDim();};
   // 도구 칸이 늦게 그려지거나(첫 exam) 창·옆줄 폭이 바뀌면 다시 잰다.
@@ -304,6 +312,8 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   const watched=new WeakSet();
   const watchSurfaces=()=>{for(const id of ['exampool-sheet-workspace','rhwp-exam-workspace']){const el=doc.getElementById(id);if(el&&!watched.has(el)){watched.add(el);new MutationObserver(follow).observe(el,{attributes:true,attributeFilter:['hidden','class']});}}};
   let owSeen=null;
+  // Pro↔Lite를 바꾸면 머리줄 왼칸이 달라진다 — 경로 칸·윗줄 높이를 다시 잰다(D-09).
+  new MutationObserver(()=>{if(tool)setTimeout(refreshLook,80);}).observe(root,{attributes:true,attributeFilter:['data-mode']});
   watchSurfaces();new MutationObserver(()=>{watchSurfaces();const ow=doc.querySelector('.ow-back');if(ow&&ow!==owSeen){owSeen=ow;new MutationObserver(()=>{if(tool)queueDim();}).observe(ow,{attributes:true,attributeFilter:['hidden']});}if(tool)queueDim();}).observe(doc.body,{childList:true});
   // ⌥⌘0: 하네스 첫 화면으로
   const homeKey=e=>{if((e.metaKey||e.ctrlKey)&&e.altKey&&e.code==='Digit0'){e.preventDefault();closeTool();frame.contentWindow?.focus();}};
