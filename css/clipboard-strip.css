@@ -247,3 +247,11 @@ html.harness-on .cbs-veil { z-index: 30005; }
 html.harness-on .cbs { z-index: 30006; }
 html.harness-on .cbs-menu, html.harness-on .cbs-marquee { z-index: 30007; }
 html.harness-on .cbs-toast, html.harness-on .cbs-ghost, html.harness-on .cbs-flash { z-index: 30008; }
+
+/* 12-10 밤샘(N-06·D-02): 하네스가 켜져 있으면 왼쪽 하네스 옆줄(--hx-sw: 도구 화면 52/224px, 첫 화면 224px)을 피해
+   그 오른쪽 본문만 덮는다. 「크게」는 옆줄 오른쪽 본문 전체(오른쪽 끝까지, 아래 줄 27px 위까지)를 불투명하게 덮어 뒤 속성 칸이 비치지 않는다. */
+html.harness-on .cbs { left: calc(var(--hx-sw, 224px) + 8px); right: 8px; }
+html.harness-on .cbs.big:not(.is-center) { left: var(--hx-sw, 224px); right: 0; width: auto; transform: none; height: calc(100% - var(--cbs-top, 57px) - 27px);
+  border-left: 0; border-right: 0; border-radius: 0; }
+html.harness-on .cbs.big.is-center { left: calc((100% + var(--hx-sw, 224px)) / 2); width: min(1180px, calc(100% - var(--hx-sw, 224px) - 120px)); }
+html.harness-on .cbs-veil { left: var(--hx-sw, 224px); }

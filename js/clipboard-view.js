@@ -258,7 +258,13 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   function place() {
     // 띠는 누른 단추가 있는 머리줄 바로 아래로 — 5E_image·라이브러리·AI 창의 머리줄 높이가 다르다.
     const b = shownButton(), head = b?.closest('header, .app-shell-header, .unilib-header, .ai-head');
-    const t = top != null && !head ? top : Math.round(head?.getBoundingClientRect().bottom ?? (typeof top === 'number' ? top : 57));
+    let t = top != null && !head ? top : Math.round(head?.getBoundingClientRect().bottom ?? (typeof top === 'number' ? top : 57));
+    // 12-10 밤샘(N-05): 하네스 첫 화면·대화 화면(도구 없음)에서는 본체 머리줄이 하네스 밑에 있다 — 하네스 본문 머리 줄 바로 아래로.
+    if (root.classList.contains('harness-on') && !root.classList.contains('harness-tool')) {
+      let hb = 0; try { const hd = doc.querySelector('#harness-workspace iframe')?.contentDocument;
+        const h = [...(hd?.querySelectorAll('.main > .head') || [])].find(n => n.getClientRects().length && n.getBoundingClientRect().height > 0); hb = h ? Math.round(h.getBoundingClientRect().bottom) : 0; } catch { }
+      t = hb > 0 && hb < 120 ? hb : 40;
+    }
     el.style.setProperty('--cbs-top', `${t}px`);
   }
   let ctxWatch = 0;
