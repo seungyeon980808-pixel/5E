@@ -255,3 +255,6 @@ html.harness-on .cbs.big:not(.is-center) { left: var(--hx-sw, 224px); right: 0; 
   border-left: 0; border-right: 0; border-radius: 0; }
 html.harness-on .cbs.big.is-center { left: calc((100% + var(--hx-sw, 224px)) / 2); width: min(1180px, calc(100% - var(--hx-sw, 224px) - 120px)); }
 html.harness-on .cbs-veil { left: var(--hx-sw, 224px); }
+
+/* 12-10 밤샘(N-08): AI 칸이 펴져 아래 단추 줄이 좁아져도 단추가 칸 위로 넘치지 않게 — 도움말 글을 줄인다. */
+.cbs-cnt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

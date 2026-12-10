@@ -187,6 +187,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   // 1.7.3(사용자 11-30): 5E 안의 ⌘V는 클립보드 맨 앞 카드(가장 나중에 넣은 것 — 5E든 밖이든)를 붙인다.
   const frontId = () => items[0]?.id || '';
   function syncBar() {
+    syncLanes();
     const n = chosen().length, put = el.querySelector('[data-cbs="put"]'), h = host();
     // 12-03(사용자 「띠로 되어 있는 경우에도 여러 개 넣기가 가능해야 한다」): 띠에서도 2장 이상 고르면 크게 보기와 같은 아래 줄을 보인다.
     el.classList.toggle('multi', n > 1);
@@ -201,8 +202,13 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   const LANE = { image: ['✦ AI 이미지', '그림을 AI로 다시 그리기'], graph: ['⌇ AI 그래프', '그래프 그림을 편집 가능한 그래프로'] };
   // 12-08(시안-클립보드 1): AI 이미지·그래프 창에서 열면 「AI로 보내기」 칸이 겹치는 놓기 자리라 뺀다.
   const lanesOn = () => big && ctx !== 'ai' && !picking && !pickOnce && typeof onAi === 'function';
+  // 12-10 밤샘(N-08): 빈 점선 칸 두 개가 판을 열 때마다 폭의 1/4을 차지했다 — 보낼 카드가 있을 때만 편다
+  // (카드를 골랐거나, 카드를 끄는 중이거나, 칸에 이미 모아 둔 것이 있을 때).
+  let laneDrag = false, lanesShown = false;
+  const lanesWanted = () => lanesOn() && (sel.size > 0 || laneDrag || lanes.image.length > 0 || lanes.graph.length > 0);
+  const syncLanes = () => { if (lanesWanted() !== lanesShown) drawLanes(); };
   function drawLanes() {
-    const on = lanesOn(); lanesEl.hidden = !on; el.classList.toggle('has-lanes', on);
+    const on = lanesShown = lanesWanted(); lanesEl.hidden = !on; el.classList.toggle('has-lanes', on);
     if (!on) return;
     for (const k of Object.keys(lanes)) lanes[k] = lanes[k].filter(id => items.some(i => i.id === id));
     lanesEl.innerHTML = `<h4>AI로 보내기 <small>카드를 끌어 놓거나, 고른 뒤 넣기</small></h4>` + Object.keys(LANE).map(k => {
@@ -533,6 +539,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     // 12-01(사용자 「AI 칸으로 끌려는데 바로 밖으로 나가는 동작이 된다」): 끄는 동안은 창을 그대로 두고(카드·AI 칸이 보임),
     // 포인터가 창 밖으로 나갈 때(예: 위 머리줄로 끌어 올림)만 투명하게 해 캔버스·문서에 놓게 한다.
     if (big) { dragOut = false; doc.addEventListener('dragover', watchDragOut, true); }
+    if (big && lanesOn()) { laneDrag = true; setTimeout(() => { if (laneDrag) syncLanes(); }, 0); } // N-08: 끄는 동안 AI 칸을 놓을 자리로 편다(끌기가 시작된 뒤에)
     // 12-07 시안(남은시안 4번): 띠는 끄는 동안 한 줄로 접어 아래 작업 목록·원본 칸이 보이게 한다(끌기가 시작된 뒤에 접어야 끌기가 끊기지 않는다).
     // 놓을 수 있는 칸의 점선은 문서 표시(five-clip-dragging)로 그린다(css/ai-layout-fit.css).
     doc.documentElement.classList.add('five-clip-dragging');
@@ -546,7 +553,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     { const g = groupFor(c.dataset.clpId); if (g) e.dataTransfer.setData(CLIP_IDS_MIME, JSON.stringify([c.dataset.clpId, ...g.map(i => i.id).filter(x => x !== c.dataset.clpId)])); }
     e.dataTransfer.effectAllowed = 'copy'; const img = c.querySelector('img'); if (img) e.dataTransfer.setDragImage(img, 20, 20); });
   // 띠 밖(캔버스·문서)에 놓으면 닫고, 오른쪽 AI 칸에 놓았으면 그대로 둔다.
-  body.addEventListener('dragend', e => { hotLane = null; doc.dispatchEvent(new CustomEvent('5e:clip-drag', { detail: { count: 0 } })); doc.documentElement.classList.remove('five-clip-dragging'); el.classList.remove('is-drag-collapsed', 'is-drag-hidden'); doc.removeEventListener('dragover', watchDragOut, true); dragOut = false; el.classList.remove('is-dragging-out'); if (droppedInLane) { droppedInLane = false; return; } const dropped = e.dataTransfer?.dropEffect !== 'none'; if (dropped && (big || (ctx === 'ai' && dragMany))) setOpen(false); dragMany = false; });// 12-08: AI 창에 여러 장을 끌어 넣으면 닫음// 띠는 끌어 놓아도 열어 둔다(여러 장 넣기)
+  body.addEventListener('dragend', e => { hotLane = null; if (laneDrag) { laneDrag = false; setTimeout(syncLanes, 0); } doc.dispatchEvent(new CustomEvent('5e:clip-drag', { detail: { count: 0 } })); doc.documentElement.classList.remove('five-clip-dragging'); el.classList.remove('is-drag-collapsed', 'is-drag-hidden'); doc.removeEventListener('dragover', watchDragOut, true); dragOut = false; el.classList.remove('is-dragging-out'); if (droppedInLane) { droppedInLane = false; return; } const dropped = e.dataTransfer?.dropEffect !== 'none'; if (dropped && (big || (ctx === 'ai' && dragMany))) setOpen(false); dragMany = false; });// 12-08: AI 창에 여러 장을 끌어 넣으면 닫음// 띠는 끌어 놓아도 열어 둔다(여러 장 넣기)
   body.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
   body.addEventListener('drop', async e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); const n = await clipAddFiles(e.dataTransfer.files); say(n ? `그림 ${n}개를 클립보드에 넣었습니다` : '그림 파일만 넣을 수 있습니다', 2400, { err: !n }); });
   search.addEventListener('input', () => { q = search.value.trim(); draw(); });
