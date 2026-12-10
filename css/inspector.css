@@ -340,6 +340,8 @@ details[open] > .insp-summary::before {
   cursor: pointer;
   flex-shrink: 0;
 }
+/* 12-11(g7): 좁은 속성 칸(1024, 안쪽 폭 191)에서는 이름표 58 + 견본 7개(18+3)가 205px이라 오른쪽으로 14px 넘쳤다 → 견본만 정사각형으로 줄어들게(최대 18). */
+.cp-palette > .cp-swatch { flex: 0 1 18px; width: auto; min-width: 12px; height: auto; aspect-ratio: 1; align-self: center; }
 
 .cp-swatch:hover {
   outline: 2px solid var(--insp-accent);
