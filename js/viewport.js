@@ -159,7 +159,9 @@ function zoomWidthBounds(svg, s) {
   const vb = s.viewBox;
   const ab = s.artboard;
   const K = Math.min(rect.width, (rect.height * vb.w) / vb.h);
-  const minScale = Math.max(
+  // 12-11(D-03): 두 축 모두 50%를 요구하면 칸이 도화지보다 홀쭉할 때(하네스 켬 1024: 폭 364·높이 800) 높이 쪽 50%가
+  // 도화지를 칸 폭보다 크게(153%) 묶어 「기본 보기」·「맞춤」도 잘렸다 → 도화지가 덜 들어가는 축(좁은 쪽) 기준 50%.
+  const minScale = Math.min(
     (MIN_ARTBOARD_VIEWPORT_RATIO * rect.width) / ab.w,
     (MIN_ARTBOARD_VIEWPORT_RATIO * rect.height) / ab.h
   );
@@ -461,6 +463,7 @@ export function initViewport(svg, state, onChange) {
   });
 
   window.addEventListener("resize", preserveProjection);
+  window.addEventListener("resize", refitDefaultOnResize);
 }
 
 /* ----- centerView: restore the default visual alignment ----- */
@@ -544,10 +547,26 @@ export function setZoomPercent(state, percent) {
 }
 // 고른 것에 맞춤: 세계 좌표 범위 b가 화면의 80%에 들어오게
 export function fitBounds(state, b) { return b && b.w > 0 && b.h > 0 ? applyFit(state, b, { fill: 0.8 }) : false; }
+// 12-11(D-03): 「기본 보기」로 맞춘 뒤 손으로 배율을 바꾸지 않았으면, 창 크기가 바뀔 때 다시 기본 보기로 맞춘다
+// (배치 보존은 배율을 그대로 두어 1024로 연 뒤 1920으로 넓히면 도화지가 칸의 35%로 남았다).
+let defaultZoomAt = 0;
 export function fitDefault(state) {
   if (!fitArtboard(state)) return false;
   const fit = fitZoom(state);
-  return fit ? setZoomLevel(state, fit * DEFAULT_ZOOM_PERCENT / 100) : false;
+  const ok = fit ? setZoomLevel(state, fit * DEFAULT_ZOOM_PERCENT / 100) : false;
+  defaultZoomAt = ok ? getZoom() : 0;
+  return ok;
+}
+let refitTimer = 0;
+function refitDefaultOnResize() {
+  clearTimeout(refitTimer);
+  refitTimer = setTimeout(() => {
+    const z = getZoom();
+    // 「현재 위치 고정」은 사용자가 지금 보이는 자리를 고른 것이라 건드리지 않는다(기본값 「기준 좌표 고정」은 ⌘0과 같이 맞춤).
+    if (!_stateRef || !(defaultZoomAt > 0) || !(z > 0) || canvasLock.mode === "current") return;
+    if (Math.abs(z - defaultZoomAt) / defaultZoomAt > 0.002) { defaultZoomAt = 0; return; }
+    fitDefault(_stateRef);
+  }, 220);
 }
 export function fitArtboard(state) {
   const ab = state.get().artboard;
