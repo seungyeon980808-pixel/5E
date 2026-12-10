@@ -32,6 +32,11 @@ html.harness-tool #exampool-sheet-workspace,html.harness-tool #rhwp-exam-workspa
 #hx-crumb{position:fixed;left:var(--hx-sw,${SIDE_W}px);top:0;width:192px;height:56px;z-index:30005;display:none;align-items:center;gap:6px;padding:0 12px 0 14px;box-sizing:border-box;font:13px/1 var(--ds-font,system-ui);color:var(--ds-ink-2,#aab);border-right:1px solid var(--ds-line,rgba(255,255,255,.08))}
 html.harness-tool #hx-crumb{display:flex}
 html.harness-tool body>.app-footer{margin-left:var(--hx-sw,${SIDE_W}px)!important}
+html.harness-on body>.app-footer>.app-footer-main{display:none!important}
+html.harness-on body>.app-footer>.footer-actions,html.harness-on body>.app-footer>#project-save-status{grid-column:1!important;grid-row:1;justify-self:start!important}
+html.harness-on body>.app-footer>.app-footer-copyright{grid-row:1}
+html.harness-on body>.app-footer>.hx-pv{display:inline-flex}
+.hx-pv{display:none;grid-column:3;grid-row:1;justify-self:end;align-items:center;height:18px;padding:0 7px;border-radius:5px;font-size:11px;color:var(--ds-ink-3,#889);background:var(--ds-hover,rgba(255,255,255,.06))}
 #hx-crumb button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:3px;min-width:0;border-radius:6px;padding:4px 6px;margin-left:-6px;color:var(--ds-ink-2,#aab)}
 #hx-crumb button:hover{background:var(--ds-hover,rgba(255,255,255,.06));color:var(--ds-ink,#fff)}
 #hx-crumb .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92px}
@@ -39,6 +44,10 @@ html.harness-tool body>.app-footer{margin-left:var(--hx-sw,${SIDE_W}px)!importan
 #hx-crumb b{font:italic 700 17px/1 Georgia,serif;color:var(--ds-ink,#fff)}
 .modal-overlay{z-index:30010!important}`;
   doc.head.append(style);
+  // 12-10 시안 2판 PART 1: 하네스가 바탕 틀일 때 아래 줄은 「왼쪽 저장 상태 · 가운데 저작권 · 오른쪽 Preview 1.8.0」.
+  root.classList.add('harness-on');
+  const appFoot=doc.querySelector('body>.app-footer');
+  if(appFoot&&!appFoot.querySelector('.hx-pv')){const pv=doc.createElement('span');pv.className='hx-pv';pv.textContent='Preview 1.8.0';appFoot.append(pv);}
   const send=msg=>frame.contentWindow?.postMessage({channel:'5e-harness',...msg},OWN);
   const fromFrame=e=>e.source===frame.contentWindow&&(e.origin===win.location.origin||FILE_MODE)&&e.data?.channel==='5e-harness';
   // 시안 v7 「선생님」 메뉴: 화면 색 네 가지. 「시스템 따라가기」는 맥 설정이 어두우면 마지막으로 고른 어두운 색, 밝으면 화이트.
@@ -55,6 +64,9 @@ html.harness-tool body>.app-footer{margin-left:var(--hx-sw,${SIDE_W}px)!importan
   const pickColor=mode=>{if(mode==='auto'){store.set(AUTO_KEY,'1');applyAuto();send({action:'theme',...theme()});return;}
     store.set(AUTO_KEY,null);if(mode!=='white')store.set(DARK_KEY,mode);setColorMode(mode);send({action:'theme',...theme()});};
   win.addEventListener('5e:color-mode-change',()=>send({action:'theme',...theme()}));
+  // 설정 › 일반 「시스템 색 따라가기」도 같은 길로 고른다.
+  win.addEventListener('5e:color-pref',e=>{const mode=e.detail?.mode;if(['auto','navy','graphite','white'].includes(mode))pickColor(mode);});
+  win.addEventListener('5e:harness-pref',e=>send({action:'prefs',key:e.detail?.key||''}));
 
   // ── AI ──
   let authoringPromise,enginesPromise;
@@ -203,7 +215,11 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
       catch(error){send({action:'figure-ready',requestId:m.requestId,error:aiErrorText(error)});}return;}
     if(m.action==='color-mode'){pickColor(m.mode==='next'?(colorPref()==='auto'?'navy':nextColorMode(getColorMode(root))):m.mode);return;}
     // 설정(⌘,)·키보드 단축키: 본창의 원래 창을 그대로 연다(하네스 위로 뜨게 .modal-overlay를 올려 둠).
-    if(m.action==='settings'){doc.getElementById(m.which==='shortcuts'?'open-shortcuts':'open-screen')?.click();return;}
+    if(m.action==='settings'){if(m.which==='shortcuts'){doc.getElementById('open-shortcuts')?.click();return;}if(m.page){win.dispatchEvent(new CustomEvent('5e:open-settings',{detail:{page:String(m.page)}}));return;}doc.getElementById('open-screen')?.click();return;}
+    // 12-10 이름 칸 메뉴: AI 연결(설치판은 로그인 창, 그 밖은 설정 › 연결) · 전체 화면 · 버그 신고.
+    if(m.action==='connect'){if(!openConnection())win.dispatchEvent(new CustomEvent('5e:open-settings',{detail:{page:'connect'}}));return;}
+    if(m.action==='fullscreen'){try{doc.fullscreenElement?doc.exitFullscreen():root.requestFullscreen();}catch{}return;}
+    if(m.action==='bug'){win.open('https://5e.ai.kr/bug/','_blank','noopener,noreferrer');return;}
     if(m.action==='crumb'){crumbTitle=String(m.title||'5E').slice(0,80);if(tool)paintCrumb();return;}
     if(m.action==='side-width'){const w=Math.max(40,Math.min(400,Number(m.width)||SIDE_W));root.style.setProperty('--hx-sw',w+'px');return;}
     if(m.action==='tool'){openTool(m.tool);return;}
@@ -225,6 +241,8 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   // ⌥⌘2·⌥⌘3과 같이 「정식판에서 됩니다」 안내를 거치고, Pro로 바꿨을 때만 이어서 연다.
   const LITE_WHAT={exam:'5E_exam 문항 만들기',hwp:'한글 시험지(5E_hwp)'};
   const lite=()=>doc.documentElement.dataset.mode==='lite';
+  // 설정 › exam·hwp 「열기」가 하네스 사이드바를 남긴 채 도구를 열게.
+  win.fiveEHarnessOpenTool=name=>openTool(name);
   function openTool(name,opts={}){
     if(!['image','exam','hwp'].includes(name))return;
     if(name!=='image'&&!opts.already&&lite()){

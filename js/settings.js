@@ -1,4 +1,5 @@
 import { openShortcutDialog } from "./shortcut-dialog.js?v=1.7.0-four-session-integration";
+import { shortcutsAlwaysShown, setShortcutsAlwaysShown } from "./shortcut-hints.js?v=1.7.0-four-session-integration";
 import { escapeHtml } from "./html-escape.js?v=1.7.0-four-session-integration";
 import { initSettingsShortcuts } from './settings-shortcuts.js?v=1.7.0-four-session-integration';
 import { COLOR_MODES, COLOR_MODE_LABELS, getColorMode, setColorMode, syncThemeButton } from './color-mode.js?v=1.7.0-four-session-integration';
@@ -260,164 +261,224 @@ const EXPORT_CHOICES = [
   { key: PERSONAL_CATEGORIES_KEY, label: "내 오브젝트 분류" },
 ];
 
-/* ===== 환경 설정 대화상자 (탭) =====
- * 설정이 늘어나 한 판에 담기 어려워져 탭으로 나눴다. 각 탭은 "이미 있는 기능"을
- * 제자리에 모으는 것이 원칙 — 여기서 새 설정을 발명하지 않는다. 아직 채울 것이
- * 없는 탭은 비워 두지 말고 무엇이 들어올지 적어 둔다(빈 탭이 제일 나쁘다).
- *
- * 기존 대화상자(오브젝트 설정·백업·복원)는 복제하지 않고 드롭다운의 원래 버튼을
- * 눌러 재사용한다 — 배선이 한 곳에만 있어야 어긋나지 않는다. */
-const PREF_TABS = [
-  { id: "screen",  label: "화면" },
-  { id: "tools",   label: "편집 도구" },
-  { id: "storage", label: "저장" },
-  { id: "library", label: "라이브러리" },
-  { id: "ai", label: "AI 이미지" },
+/* ===== 환경 설정 (12-10 안티그래비티식 한 장) =====
+ * 각 줄은 "이미 있는 기능"을 제자리에 모으는 것이 원칙 — 여기서 새 기능을 발명하지 않는다.
+ * 기존 대화상자(오브젝트 설정·백업·복원)는 복제하지 않고 원래 버튼을 눌러 재사용한다. */
+// 12-10 시안 2판 PART 2: 설정은 안티그래비티식 한 장 — 왼쪽 찾기·묶음 목록, 오른쪽 그 쪽의 묶음 카드.
+// 칸 이름(id)과 연결은 예전 탭 창 그대로 두고 겉모습만 바꿨다(배선은 아래에서 한 번만).
+const PREF_PAGES = [
+  { id: "general", group: "설정", label: "일반", icon: "half", desc: "화면, 입력칸, AI가 고치는 방식, 단축키의 기본값을 정해요." },
+  { id: "connect", group: "설정", label: "연결", icon: "link", desc: "대화·그림에 쓸 AI를 정하고 연결을 확인해요." },
+  { id: "image", group: "도구", label: "image", brand: true, icon: "img", desc: "그림 편집기의 캔버스와 새로 그리는 도형·글자의 기본값이에요." },
+  { id: "exam", group: "도구", label: "exam", brand: true, icon: "cards", desc: "문항 카드와 시험지 조판이에요." },
+  { id: "hwp", group: "도구", label: "hwp", brand: true, icon: "hwp", desc: "한글 시험지 조판과 인쇄 비교예요." },
+  { id: "library", group: "자료", label: "라이브러리", icon: "book", desc: "기출 참고 창에 적어 둔 문항별 메모예요." },
+  { id: "storage", group: "자료", label: "백업 · 복원", icon: "disk", desc: "개인 설정·퍼스널 라이브러리·현재 작업을 한 파일로 묶어 다른 PC로 옮겨요." },
+  { id: "about", group: "5E", label: "정보 · 실험", icon: "info", desc: "판 정보와 아직 실험 중인 기능이에요." },
 ];
+const PREF_ICONS = {
+  half: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  img: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+  cards: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
+  hwp: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18M7 7h3M7 10h3M14 7h3M14 10h3"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+  disk: '<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  bug: '<rect x="8" y="6" width="8" height="14" rx="4"/><path d="M12 10v10M4 13h4M16 13h4M5 7l3 2M19 7l-3 2M5 19l3-2M19 19l-3-2"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+};
+const prefIcon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${PREF_ICONS[name] || ""}</svg>`;
 
 function prefStyles() {
   return `
-    .pref-modal { width:min(var(--settings-dialog-max-width), calc(100vw - var(--shell-control-size))); }
-    .pref-tabs { display:flex; gap:2px; margin:2px 0 var(--settings-content-gap); border-bottom:1px solid var(--c-border); }
-    .pref-tab { appearance:none; background:transparent; border:0; border-bottom:2px solid transparent;
-                padding:7px 11px; margin-bottom:-1px; cursor:pointer; border-radius:6px 6px 0 0;
-                font: var(--shell-control-font-weight) 12.5px/1 var(--shell-control-font-family); color:var(--text-secondary); }
-    .pref-tab:hover { color:var(--text-primary); background:var(--btn-tool-hover); }
-    .pref-tab.is-on { color:var(--accent); border-bottom-color:var(--accent); }
-    .pref-panel { display:none; min-height:180px; }
-    .pref-panel.is-on { display:block; }
-    .pref-row { display:flex; align-items:center; gap:10px; margin-bottom:var(--settings-content-gap); }
-    .pref-row .modal-label { margin:0; flex:0 0 auto; }
-    .pref-zoom-val { flex:0 0 52px; text-align:right; font: 600 12px/1 "IBM Plex Mono",monospace;
-                     color:var(--text-primary); }
-    .pref-scale-group { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:var(--shell-control-gap); margin:0 0 16px; }
-    .pref-scale-btn { min-height:42px; border:1px solid var(--c-border); border-radius:var(--shell-control-radius);
-                      background:var(--bg-input); color:var(--text-secondary); cursor:pointer;
-                      font:var(--shell-control-font-weight) var(--settings-preset-font-size)/1 "IBM Plex Mono",monospace; }
-    .pref-scale-btn:hover { color:var(--text-primary); background:var(--btn-tool-hover); }
-    .pref-scale-btn[aria-pressed="true"] { color:var(--control-selected-text); border-color:var(--control-selected-border); background:var(--control-selected-bg); }
-    .pref-scale-btn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-    .pref-note { margin:0 0 var(--settings-content-gap); font-size:var(--shell-control-font-size); line-height:1.6; color:var(--text-secondary); word-break:keep-all; }
-    .pref-actions { display:flex; flex-wrap:wrap; gap:var(--shell-control-gap); margin-bottom:var(--settings-content-gap); }
-    .pref-soon { margin:0; padding:10px 12px; border:1px dashed var(--c-border); border-radius:8px;
-                 font-size:var(--shell-control-font-size); line-height:1.6; color:var(--text-secondary); word-break:keep-all; }
+    .settings-preferences-overlay { z-index: 30020 !important; background: rgba(0,0,0,.42); }
+    .settings-preferences-overlay > .modal.ag-sheet { display: flex !important; flex-direction: row !important; width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; padding: 0 !important; gap: 0 !important; overflow: hidden !important; }
+    .ag-sheet { position: fixed; inset: 36px max(36px, calc((100vw - 1120px) / 2)); display: flex; overflow: hidden; padding: 0;
+      width: auto; max-width: none; max-height: none; background: var(--ds-app, var(--bg-panel)); color: var(--ds-ink, var(--text-primary));
+      border: 1px solid var(--ds-line, var(--c-border)); border-radius: 14px; box-shadow: 0 24px 64px rgba(0,0,0,.35); font-family: var(--ds-font, inherit); }
+    .ag-sheet svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .ag-nav { width: 232px; flex: none; display: flex; flex-direction: column; padding: 14px 10px 10px; background: var(--ds-panel, var(--bg-panel));
+      border-right: 1px solid var(--ds-line, var(--c-border)); overflow: auto; }
+    .ag-search { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px 0 12px; border-radius: 18px; margin-bottom: 6px;
+      background: var(--ds-field, var(--bg-input)); border: 1px solid var(--ds-line-strong, var(--c-border)); color: var(--ds-ink-3, var(--text-secondary)); }
+    .ag-search:focus-within { border-color: var(--ds-accent, var(--accent)); box-shadow: 0 0 0 3px var(--ds-soft-bg, transparent); color: var(--ds-ink, var(--text-primary)); }
+    .ag-sheet .ag-search input#pref-search, .ag-sheet .ag-search input#pref-search:focus, .ag-sheet .ag-search input#pref-search:focus-visible { background: transparent !important; border: 0 !important; box-shadow: none !important; outline: none !important; padding: 0 !important; height: auto !important; }
+    .ag-search input { all: unset; flex: 1; min-width: 0; font-size: 13.5px; color: var(--ds-ink, var(--text-primary)); }
+    .ag-search input::placeholder { color: var(--ds-ink-3, var(--text-secondary)); }
+    .ag-search kbd { font: 500 11px/1 var(--ds-font, inherit); color: var(--ds-ink-3, var(--text-secondary)); border: 1px solid var(--ds-line, var(--c-border)); border-radius: 5px; padding: 3px 5px; }
+    .ag-g { font-size: 11.5px; color: var(--ds-ink-3, var(--text-secondary)); margin: 12px 10px 3px; }
+    .ag-item { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px; border-radius: 9px;
+      color: var(--ds-ink-2, var(--text-secondary)); font-size: 13.5px; white-space: nowrap; }
+    .ag-item:hover { background: var(--ds-hover, var(--btn-tool-hover)); color: var(--ds-ink, var(--text-primary)); }
+    .ag-item:focus-visible { outline: 2px solid var(--ds-accent, var(--accent)); outline-offset: -2px; }
+    .ag-item.is-on { background: var(--ds-selected, var(--btn-tool-hover)); color: var(--ds-ink, var(--text-primary)); font-weight: 500; }
+    .ag-item .b { font: italic 700 14.5px var(--ds-font-brand, Georgia, serif); }
+    .ag-item .cnt { margin-left: auto; font-size: 11px; color: var(--ds-ink-3, var(--text-secondary)); background: var(--ds-selected, var(--btn-tool-hover)); border-radius: 8px; padding: 1px 6px; }
+    .ag-item.is-faded { opacity: .38; }
+    .ag-sp { flex: 1; min-height: 12px; }
+    .ag-me { display: flex; align-items: center; gap: 10px; padding: 10px 8px 2px; margin-top: 6px; border-top: 1px solid var(--ds-line, var(--c-border)); }
+    .ag-me .av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: var(--ds-raise, var(--bg-input)); color: var(--ds-ink-2, var(--text-secondary)); }
+    .ag-me b { display: block; font-weight: 500; font-size: 13px; }
+    .ag-me small { display: block; font-size: 11.5px; color: var(--ds-ink-3, var(--text-secondary)); }
+    .ag-body { flex: 1; min-width: 0; overflow: auto; padding: 34px 48px 48px; position: relative; }
+    .ag-close { position: absolute; top: 14px; right: 14px; }
+    .ag-close.modal-btn { width: 32px; height: 32px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 8px; }
+    .ag-page { display: none; max-width: 720px; margin: 0 auto; }
+    .ag-page.is-on { display: block; }
+    .ag-h1 { margin: 0 0 4px; font-size: 22px; font-weight: 600; letter-spacing: -.3px; }
+    .ag-d1 { margin: 0 0 22px; font-size: 13px; color: var(--ds-ink-3, var(--text-secondary)); word-break: keep-all; }
+    .ag-h2 { margin: 22px 2px 8px; font-size: 13px; font-weight: 600; color: var(--ds-ink-2, var(--text-secondary)); }
+    .ag-h2 .bb { font: italic 700 14px var(--ds-font-brand, Georgia, serif); }
+    .ag-h2 .crumbs { display: none; color: var(--ds-ink-3, var(--text-secondary)); font-weight: 400; }
+    .ag-c { border: 1px solid var(--ds-line, var(--c-border)); border-radius: 12px; background: var(--ds-panel, var(--bg-panel)); overflow: hidden; }
+    .ag-r { display: flex; align-items: center; gap: 16px; min-height: 54px; padding: 10px 16px; border-top: 1px solid var(--ds-line, var(--c-border)); }
+    .ag-r:first-child { border-top: 0; }
+    .ag-r .n { flex: 1; min-width: 0; font-size: 13.5px; color: var(--ds-ink, var(--text-primary)); word-break: keep-all; }
+    .ag-r .n small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.45; color: var(--ds-ink-3, var(--text-secondary)); }
+    .ag-r .ctl { flex: none; display: flex; align-items: center; gap: 6px; max-width: 60%; }
+    .ag-r.is-wide { flex-wrap: wrap; } .ag-r.is-wide .ctl { max-width: none; width: 100%; }
+    .ag-r mark { background: var(--ds-soft-bg, rgba(255,214,0,.35)); color: inherit; border-radius: 3px; padding: 0 1px; }
+    .ag-seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 8px; background: var(--ds-field, var(--bg-input)); border: 1px solid var(--ds-line, var(--c-border)); }
+    .ag-seg .pref-scale-btn { min-height: 0; height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; font: 400 12.5px/1 var(--ds-font, inherit); white-space: nowrap; }
+    .ag-seg .pref-scale-btn[aria-pressed="true"] { background: var(--ds-raise, var(--control-selected-bg)); color: var(--ds-ink, var(--text-primary)); box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+    .ag-switch { all: unset; cursor: pointer; position: relative; width: 34px; height: 20px; border-radius: 10px; flex: none; background: rgba(127,127,127,.45); transition: background .15s; }
+    .ag-switch::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+    .ag-sheet .ag-switch { background: rgba(127,127,127,.45) !important; border: 0 !important; padding: 0 !important; min-height: 0 !important; }
+    .ag-sheet .ag-switch[aria-checked="true"], .ag-sheet input.ag-switch:checked { background: var(--ds-accent, var(--accent)) !important; }
+    .ag-switch[aria-checked="true"], input.ag-switch:checked { background: var(--ds-accent, var(--accent)); }
+    .ag-switch[aria-checked="true"]::after, input.ag-switch:checked::after { transform: translateX(14px); }
+    .ag-switch:focus-visible { outline: 2px solid var(--ds-accent, var(--accent)); outline-offset: 2px; }
+    input.ag-switch { appearance: none; -webkit-appearance: none; margin: 0; }
+    .ag-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+    .ag-card.pref-scale-btn { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px;
+      border: 1px solid var(--ds-line, var(--c-border)); background: var(--ds-panel, var(--bg-panel)); font-size: 13px; color: var(--ds-ink-2, var(--text-secondary)); }
+    .ag-card.pref-scale-btn:hover { border-color: var(--ds-line-strong, var(--c-border)); color: var(--ds-ink, var(--text-primary)); }
+    .ag-card.pref-scale-btn[aria-pressed="true"] { border-color: var(--ds-accent, var(--accent)); color: var(--ds-ink, var(--text-primary)); box-shadow: 0 0 0 1px var(--ds-accent, var(--accent)); }
+    .ag-card.pref-scale-btn:focus-visible { outline: 2px solid var(--ds-accent, var(--accent)); outline-offset: 2px; }
+    .ag-sw { height: 64px; border-radius: 8px; display: flex; overflow: hidden; border: 1px solid rgba(127,127,127,.25); }
+    .ag-sw i { display: block; } .ag-sw i:nth-child(1) { width: 28%; } .ag-sw i:nth-child(2) { flex: 1; } .ag-sw i:nth-child(3) { width: 20%; }
+    .ag-sw[data-sw="navy"] i:nth-child(1) { background: #151b26; } .ag-sw[data-sw="navy"] i:nth-child(2) { background: #0f141c; } .ag-sw[data-sw="navy"] i:nth-child(3) { background: #1b2331; }
+    .ag-sw[data-sw="graphite"] i:nth-child(1) { background: #222; } .ag-sw[data-sw="graphite"] i:nth-child(2) { background: #181818; } .ag-sw[data-sw="graphite"] i:nth-child(3) { background: #2a2a2a; }
+    .ag-sw[data-sw="white"] i:nth-child(1) { background: #f3f4f6; } .ag-sw[data-sw="white"] i:nth-child(2) { background: #fff; } .ag-sw[data-sw="white"] i:nth-child(3) { background: #eceef1; }
+    .ag-sheet .modal-select, .ag-sheet .modal-input, .ag-sheet #pref-gemini-key, .ag-sheet #pref-gemini-model { height: 30px; box-sizing: border-box; }
+    .ag-sheet .ag-r .modal-btn { white-space: nowrap; height: 30px; min-height: 0; padding: 0 12px; border-radius: 8px; border: 1px solid var(--ds-line-strong, rgba(127,127,127,.4)) !important; background: var(--ds-raise, transparent) !important; }
+    .ag-sheet .ag-r .modal-btn:hover { background: var(--ds-hover, var(--btn-tool-hover)); }
+    .ag-card .t { padding: 0 2px; }
+    .ag-sheet .settings-number-unit { display: inline-flex; align-items: center; gap: 4px; }
+    .ag-sheet #pref-grid-interval { width: 72px; }
+    .ag-sheet .pref-note { margin: 8px 2px 0; font-size: 12px; color: var(--ds-ink-3, var(--text-secondary)); }
+    .ag-sheet .pref-zoom-val { font: 500 12px/1 var(--ds-font, inherit); color: var(--ds-ink-2, var(--text-secondary)); }
+    .ag-empty { display: none; padding: 40px 0; text-align: center; color: var(--ds-ink-3, var(--text-secondary)); font-size: 13px; }
+    .ag-sheet.is-searching .ag-page { display: block; }
+    .ag-sheet.is-searching .ag-page.is-miss, .ag-sheet.is-searching .ag-r.is-miss, .ag-sheet.is-searching .ag-sec.is-miss,
+    .ag-sheet.is-searching .ag-d1, .ag-sheet.is-searching .ag-page > .ag-h1, .ag-sheet.is-searching .ag-cards.is-miss { display: none; }
+    .ag-sheet.is-searching .ag-h2 .crumbs { display: inline; }
+    .ag-sheet.is-searching .ag-page { margin-bottom: 0; }
+    .ag-sheet.is-searching .ag-empty.is-on { display: block; }
+    .ag-results { display: none; margin: 0 auto 4px; max-width: 720px; font-size: 22px; font-weight: 600; }
+    .ag-sheet.is-searching .ag-results { display: block; }
+    @media (max-width: 760px) { .ag-sheet { inset: 0; border-radius: 0; } .ag-nav { width: 180px; } .ag-body { padding: 28px 18px 40px; } .ag-cards { grid-template-columns: 1fr; } }
   `;
 }
 
-function openPreferencesDialog({ focusShortcut = false } = {}) {
+function prefRow(name, desc, control, { wide = false, keys = "" } = {}) {
+  return `<div class="ag-r${wide ? " is-wide" : ""}" data-keys="${keys}"><span class="n"><span class="t">${name}</span>${desc ? `<small>${desc}</small>` : ""}</span><span class="ctl">${control}</span></div>`;
+}
+const prefSwitch = (attrs) => `<button type="button" class="ag-switch" role="switch" aria-checked="false" ${attrs}></button>`;
+const harnessOn = () => { if (document.getElementById("harness-workspace")) return true; try { return globalThis.localStorage.getItem("5e.harness") === "1"; } catch { return false; } };
+
+function prefPagesHtml(currentScreen) {
+  const releaseVersion = document.querySelector("[data-release-version]")?.textContent.trim() || "";
+  const sec = (title, rows) => `<section class="ag-sec"><h3 class="ag-h2"><span class="crumbs"></span>${title}</h3><div class="ag-c">${rows}</div></section>`;
+  const open = (label, attrs) => `<button type="button" class="modal-btn" ${attrs}>${label}</button>`;
+  const pages = {
+    general: `
+      <section class="ag-sec"><h3 class="ag-h2"><span class="crumbs"></span>화면 색</h3>
+        <div class="ag-cards" role="group" aria-label="화면 색">
+          ${COLOR_MODES.map((mode) => `<button type="button" class="ag-card pref-scale-btn" data-color-mode-choice="${mode}" aria-pressed="false"><span class="ag-sw" data-sw="${mode}"><i></i><i></i><i></i></span><span class="t">${COLOR_MODE_LABELS[mode]}</span></button>`).join("")}
+        </div>
+        <div class="ag-c">
+          ${harnessOn() ? prefRow("시스템 색 따라가기", "맥이 밝으면 화이트, 어두우면 마지막으로 고른 어두운 색", prefSwitch('id="pref-color-auto"'), { keys: "테마 다크 라이트 자동" }) : ""}
+          ${prefRow("화면 크기", "글씨와 도구 칸이 함께 바뀌어요. 브라우저 확대와는 따로예요", `<span class="ag-seg" role="group" aria-label="화면 크기">${SCREEN_PRESETS.map((preset) => `<button type="button" class="pref-scale-btn" data-screen-size="${preset.id}" aria-pressed="${preset.id === currentScreen}">${preset.label}</button>`).join("")}</span>`, { keys: "글씨 크기 글자 크기 배율 패널" })}
+        </div>
+      </section>
+      ${harnessOn() ? sec("입력칸", `
+        ${prefRow("일하는 중에 쓴 말", "AI가 일하는 동안 보낸 말을 언제 전할지 정해요", `<span class="ag-seg" role="group" aria-label="일하는 중에 쓴 말"><button type="button" class="pref-scale-btn" data-hx-busy="queue" aria-pressed="false">줄 세우기</button><button type="button" class="pref-scale-btn" data-hx-busy="steer" aria-pressed="false">바로 보내기</button></span>`, { keys: "대화 입력 보내기 대기" })}
+        ${prefRow("보내기 키", "다른 쪽 키는 줄바꿈이에요", `<span class="ag-seg" role="group" aria-label="보내기 키"><button type="button" class="pref-scale-btn" data-hx-send="enter" aria-pressed="false">Enter</button><button type="button" class="pref-scale-btn" data-hx-send="mod" aria-pressed="false">⌘Enter</button></span>`, { keys: "엔터 전송 줄바꿈" })}`) : ""}
+      ${harnessOn() ? sec("AI가 고치는 방식", `
+        ${prefRow("시험지 고치기", "처음 기본값이에요. 입력칸의 단추나 ⇧Tab으로 그때그때 바꿀 수 있어요", `<select class="modal-select" id="pref-hx-perm" aria-label="시험지 고치기"><option value="ask">제안 후 받기</option><option value="direct">바로 고침</option></select>`, { keys: "권한 제안 바로" })}
+        ${prefRow("기출 참고", "설계·초안 때 평가원·학평 기출을 근거로 찾아 봐요", prefSwitch('data-hx-ref="5e.harness.past"'), { keys: "근거 평가원 학평" })}
+        ${prefRow("교육과정 참고", "2022 개정 성취기준 원문을 근거로 붙여요", prefSwitch('data-hx-ref="5e.harness.std"'), { keys: "근거 성취기준" })}`) : ""}
+      ${sec("단축키", `
+        ${prefRow('<label for="pref-shortcut-platform">단축키 기준</label>', "단축키 판정과 화면의 키 안내가 함께 바뀌어요", `<select id="pref-shortcut-platform" class="modal-select" data-shortcut-label-fixed><option value="auto">자동 감지</option><option value="mac">Mac (⌘)</option><option value="windows">Windows (Ctrl)</option></select>`, { keys: "맥 윈도우 운영체제" })}
+        ${prefRow("단추에 단축키 늘 보이기", "끄면 ⌘를 누를 때만 보여요", prefSwitch('id="pref-shortcut-hints"'), { keys: "힌트 표시" })}
+        ${prefRow("단축키 모두 보기", "", open("열기", 'id="pref-open-shortcuts"'), { keys: "목록 키보드" })}`)}`,
+    connect: `
+      <section class="ag-sec"><h3 class="ag-h2"><span class="crumbs"></span>AI 공급자 <span id="pref-gemini-status" class="pref-zoom-val" style="margin-left:8px;font-weight:400"></span></h3><div class="ag-c">
+        ${prefRow("쓸 AI", "자동은 Gemini 키가 있으면 Gemini, 없으면 ChatGPT / Codex를 써요", `<span class="ag-seg" role="group" aria-label="AI 공급자"><button type="button" class="pref-scale-btn" data-ai-provider="auto" aria-pressed="false">자동</button><button type="button" class="pref-scale-btn" data-ai-provider="codex" aria-pressed="false">ChatGPT / Codex</button><button type="button" class="pref-scale-btn" data-ai-provider="gemini" aria-pressed="false">Gemini API</button></span>`, { keys: "공급자 codex gemini gpt 제미나이" })}
+        ${prefRow("Gemini API 키", "이 브라우저에만 저장되고 Google 공식 API 말고는 보내지 않아요. 한도 초과(429)면 알아서 다시 해요", `<input id="pref-gemini-key" class="modal-input" type="password" autocomplete="off" spellcheck="false" placeholder="AIzaSy…" style="flex:1;min-width:0;"><button type="button" class="modal-btn" id="pref-gemini-test">연결 확인</button><button type="button" class="modal-btn" id="pref-gemini-clear">지우기</button>`, { wide: true, keys: "키 api 제미나이" })}
+        ${prefRow('<label for="pref-gemini-model">이미지 모델</label>', "", `<select id="pref-gemini-model" class="modal-select">${GEMINI_IMAGE_MODEL_CHOICES.map((m) => `<option value="${m}">${m === "gemini-nano-banana-3" ? `${m} (나노바나나 3 · 기본)` : m}</option>`).join("")}</select>`, { keys: "그림 모델 나노바나나" })}
+      </div></section>`,
+    image: `
+      <section class="ag-sec settings-grid" aria-labelledby="pref-grid-title"><h3 class="ag-h2" id="pref-grid-title"><span class="crumbs"></span>캔버스 격자</h3><div class="ag-c">
+        ${prefRow('<label for="pref-grid-visible">시작할 때 격자 보이기</label>', "", '<input type="checkbox" class="ag-switch" id="pref-grid-visible">', { keys: "격자 그리드" })}
+        ${prefRow('<label for="pref-grid-opacity">격자 진하기</label>', "", '<input type="range" id="pref-grid-opacity" min="1" max="10" step="1"><output id="pref-grid-opacity-value" class="pref-zoom-val"></output>', { keys: "격자 진하기 그리드" })}
+        ${prefRow('<label for="pref-grid-interval">격자 간격</label>', "", '<span class="settings-number-unit"><input class="modal-input" type="number" id="pref-grid-interval" min="1" step="any"><span>mm</span></span>', { keys: "격자 간격 그리드" })}
+        ${prefRow("격자 저장", '<span id="pref-grid-status" role="status">저장하면 현재 화면과 다음 시작에 적용돼요. 그림에는 들어가지 않아요.</span>', '<button type="button" class="modal-btn" id="pref-grid-reset">변경 취소</button><button type="button" class="modal-btn modal-btn-primary" id="pref-grid-save">격자 저장</button>', { keys: "격자" })}
+      </div></section>
+      ${sec("새로 그리는 것", `
+        ${prefRow("도구 기본값", "새 도형과 글자의 선·채움·글꼴이에요. 이미 그린 것은 그대로예요", open("열기", 'id="pref-open-defaults"'), { keys: "선 채움 글꼴 도형" })}
+        ${prefRow("기본 글꼴", "", open("열기", 'id="pref-open-fonts"'), { keys: "폰트 글꼴" })}`)}
+      ${sec("AI 이미지", `
+        ${prefRow("여러 장 넣을 때 배치", "원본 칸 한 곳에 여러 장을 넣을 때 한 줄에 몇 장씩 놓을지예요. 넣을 때 「다시 묻지 않기」로 고른 값도 여기 보여요", `<span class="ag-seg" role="group" aria-label="여러 장 넣을 때 배치">${MULTI_PLACE_CHOICES.map((v) => `<button type="button" class="pref-scale-btn" data-multi-place="${v}" aria-pressed="false">${v === "ask" ? "매번 묻기" : `${v}장`}</button>`).join("")}</span>`, { wide: true, keys: "여러 장 배치 원본" })}`)}`,
+    exam: `${sec("조판", prefRow("수능 틀 · 용지 · 단", "문항 조판 설정은 exam 화면의 조판 칸에서 정해요", open("exam 열기", 'data-pref-open-tool="exam"'), { keys: "조판 용지 수능 틀 단" }))}`,
+    hwp: `${sec("인쇄", prefRow("인쇄 비교 이미지", "인쇄 결과와 견줄 배경 이미지를 넣고 빼요", open("관리", 'id="pref-print-comparison"'), { keys: "인쇄 비교 배경" }))}
+      ${sec("조판", prefRow("한글 시험지 조판", "글꼴·여백·팔레트는 hwp 화면에서 정해요", open("hwp 열기", 'data-pref-open-tool="hwp"'), { keys: "한글 조판 팔레트" }))}`,
+    library: `${sec("기출 참고 창", `
+        ${prefRow("문항별 메모", "같은 문항을 다시 열면 메모가 그대로 나와요. 백업 파일에도 함께 저장돼요", '<span id="pref-memo-count" class="pref-zoom-val">0개</span><button type="button" class="modal-btn" id="pref-memo-clear">모두 지우기</button>', { keys: "메모 기출 참고" })}`)}`,
+    storage: `${sec("한 파일로", `
+        ${prefRow("전체 저장 (백업)", "설정·퍼스널 라이브러리·현재 작업을 고르고 한 파일로 내려받아요", open("저장", 'id="pref-export"'), { keys: "백업 내보내기" })}
+        ${prefRow("불러오기 (복원)", "백업 파일을 골라 되살려요", open("불러오기", 'id="pref-import"'), { keys: "복원 가져오기" })}`)}`,
+    about: `${sec("판", `
+        ${prefRow("지금 판", '<a href="https://github.com/seungyeon980808-pixel/5E/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0</a> · <a href="https://github.com/seungyeon980808-pixel/5E" target="_blank" rel="noopener">소스 코드</a>', `<span class="pref-zoom-val">${escapeHtml(releaseVersion)}${harnessOn() ? " · Preview 1.8.0" : ""}</span>`, { keys: "버전 라이선스 소스" })}`)}
+      ${sec("실험", `
+        ${prefRow("1.8.0 출제 하네스", "켜면 첫 화면이 하네스가 되고 image·exam·hwp가 그 안의 도구가 돼요", `<span class="ag-seg" role="group" aria-label="1.8.0 출제 하네스"><button type="button" class="pref-scale-btn" data-harness-toggle="1" aria-pressed="false">켜기</button><button type="button" class="pref-scale-btn" data-harness-toggle="0" aria-pressed="false">끄기</button></span><button type="button" class="modal-btn" id="pref-harness-open">지금 열기</button>`, { keys: "하네스 실험 출제" })}`)}`,
+  };
+  return PREF_PAGES.map((p) => `<section class="ag-page" data-panel="${p.id}" role="tabpanel" aria-label="${p.label}">
+      <h2 class="ag-h1">${p.label}</h2><p class="ag-d1">${p.desc}</p>${pages[p.id]}</section>`).join("");
+}
+
+function openPreferencesDialog({ focusShortcut = false, page = "general" } = {}) {
   ensureSettingsStyles();
+  document.querySelector(".settings-preferences-overlay")?.remove();
   const overlay = document.createElement("div");
   overlay.className = "modal-overlay settings-preferences-overlay";
   const currentScreen = loadScreenSize();
+  const providerName = () => { const p = getAiProvider(); return p === "codex" ? "ChatGPT / Codex" : getGeminiApiKey().length > 10 ? "Gemini 키" : "ChatGPT / Codex"; };
+  let lastGroup = "";
+  const navHtml = PREF_PAGES.map((p) => {
+    const head = p.group !== lastGroup ? `<div class="ag-g">${p.group}</div>` : "";
+    lastGroup = p.group;
+    return `${head}<button type="button" class="ag-item" role="tab" data-tab="${p.id}" aria-selected="false">${prefIcon(p.icon)}${p.brand ? `<span class="b">${p.label}</span>` : `<span>${p.label}</span>`}<span class="cnt" hidden></span></button>`;
+  }).join("");
   overlay.innerHTML = `
-    <div class="modal pref-modal" role="dialog" aria-modal="true" aria-labelledby="pref-title">
+    <div class="modal pref-modal ag-sheet" role="dialog" aria-modal="true" aria-labelledby="pref-title">
       <style>${prefStyles()}</style>
-      <h2 class="modal-title"><span id="pref-title">환경 설정</span></h2>
-      <div class="pref-tabs" role="tablist">
-        ${PREF_TABS.map((t, i) => `<button type="button" class="pref-tab${i === 0 ? " is-on" : ""}"
-           role="tab" data-tab="${t.id}" aria-selected="${i === 0}">${t.label}</button>`).join("")}
-      </div>
-
-      <section class="pref-panel is-on" data-panel="screen" role="tabpanel">
-        <p class="pref-note">화면 크기를 선택하면 글씨와 도구 패널이 함께 바뀝니다.</p>
-        <div class="pref-scale-group" role="group" aria-label="화면 크기">
-          ${SCREEN_PRESETS.map((preset) => `<button type="button" class="pref-scale-btn"
-            data-screen-size="${preset.id}" aria-pressed="${preset.id === currentScreen}">${preset.label}</button>`).join("")}
-        </div>
-        <p class="pref-note">화면 색 — 위쪽 막대의 테마 버튼을 누를 때마다 이 순서로 바뀝니다.</p>
-        <div class="pref-scale-group" role="group" aria-label="화면 색">
-          ${COLOR_MODES.map((mode) => `<button type="button" class="pref-scale-btn" data-color-mode-choice="${mode}" aria-pressed="false">${COLOR_MODE_LABELS[mode]}</button>`).join("")}
-        </div>
-        <div class="pref-row">
-          <label class="modal-label" for="pref-shortcut-platform">단축키 기준</label>
-          <select id="pref-shortcut-platform" class="modal-select" data-shortcut-label-fixed>
-            <option value="auto">자동 감지</option>
-            <option value="mac">Mac (⌘)</option>
-            <option value="windows">Windows (Ctrl)</option>
-          </select>
-        </div>
-        <p class="pref-note">실제 단축키 판정과 화면의 키 안내가 함께 바뀝니다.</p>
-        <p class="pref-note">브라우저 자체 확대(Ctrl + 휠)와는 별개이며, 100%가 기본 크기입니다.</p>
-        <section class="settings-grid" aria-labelledby="pref-grid-title">
-          <h3 id="pref-grid-title">캔버스 격자</h3>
-          <label class="settings-check"><input type="checkbox" id="pref-grid-visible"> 시작 시 표시</label>
-          <label class="settings-row" for="pref-grid-opacity"><span>진하기</span><input type="range" id="pref-grid-opacity" min="1" max="10" step="1"><output id="pref-grid-opacity-value"></output></label>
-          <label class="settings-row" for="pref-grid-interval"><span>간격</span><span class="settings-number-unit"><input class="modal-input" type="number" id="pref-grid-interval" min="1" step="any"><span>mm</span></span></label>
-          <div class="pref-actions"><button type="button" class="modal-btn" id="pref-grid-save">격자 저장</button><button type="button" class="modal-btn" id="pref-grid-reset">변경 취소</button></div>
-          <p class="pref-note" id="pref-grid-status" role="status">저장하면 현재 화면과 다음 시작에 적용됩니다. 그림에는 포함되지 않습니다.</p>
-        </section>
-      </section>
-
-      <section class="pref-panel" data-panel="tools" role="tabpanel">
-        <p class="pref-note">새로 그리는 도형과 글자의 선·채움·글꼴을 정합니다.</p>
-        <div class="pref-actions">
-          <button type="button" class="modal-btn modal-btn-primary" id="pref-open-defaults">도구 기본값 열기</button>
-        </div>
-        <p class="pref-note">여기서 정한 값은 이미 만들어 둔 오브젝트에는 영향을 주지 않습니다.</p>
-      </section>
-
-      <section class="pref-panel" data-panel="storage" role="tabpanel">
-        <p class="pref-note">개인 설정·퍼스널 라이브러리·현재 작업을 한 파일로 묶어 백업하고,
-          다른 PC에서 그 파일로 복원합니다.</p>
-        <div class="pref-actions">
-          <button type="button" class="modal-btn modal-btn-primary" id="pref-export">전체 저장 (백업)</button>
-          <button type="button" class="modal-btn" id="pref-import">불러오기 (복원)</button>
-          <button type="button" class="modal-btn" id="pref-print-comparison">인쇄 비교 이미지 관리</button>
-        </div>
-      </section>
-
-      <section class="pref-panel" data-panel="library" role="tabpanel">
-        <p class="pref-note">기출 문항 참고 창에 적어 둔 <b>문항별 메모</b>는 이 브라우저에 보관됩니다.
-          같은 문항을 다시 열면 메모가 그대로 나옵니다.</p>
-        <div class="pref-row">
-          <span class="modal-label">저장된 메모</span>
-          <span id="pref-memo-count" class="pref-zoom-val" style="flex:0 0 auto;">0개</span>
-        </div>
-        <div class="pref-actions">
-          <button type="button" class="modal-btn" id="pref-memo-clear">문항별 메모 전체 지우기</button>
-        </div>
-        <p class="pref-note">메모는 백업 파일에도 함께 저장됩니다.</p>
-      </section>
-
-      <section class="pref-panel" data-panel="ai" role="tabpanel">
-        <div class="pref-row" style="justify-content:space-between;margin-bottom:6px;">
-          <span class="modal-label"><b>AI 공급자</b></span>
-          <span id="pref-gemini-status" class="pref-zoom-val" style="flex:0 0 auto;font-size:11.5px;"></span>
-        </div>
-        <div class="pref-scale-group" role="group" aria-label="AI 공급자" style="grid-template-columns:repeat(3, minmax(0, 1fr))">
-          <button type="button" class="pref-scale-btn" data-ai-provider="auto" aria-pressed="false">자동 (키 있으면 Gemini)</button>
-          <button type="button" class="pref-scale-btn" data-ai-provider="codex" aria-pressed="false">ChatGPT / Codex</button>
-          <button type="button" class="pref-scale-btn" data-ai-provider="gemini" aria-pressed="false">Gemini API</button>
-        </div>
-        <div class="pref-row" style="gap:6px;margin-top:8px;">
-          <input id="pref-gemini-key" type="password" autocomplete="off" spellcheck="false" placeholder="Gemini API 키 (AIzaSy…)" style="flex:1;min-width:0;" />
-          <button type="button" class="modal-btn" id="pref-gemini-test">연결 확인</button>
-          <button type="button" class="modal-btn" id="pref-gemini-clear">지우기</button>
-        </div>
-        <div class="pref-row" style="gap:6px;margin-top:6px;">
-          <label class="modal-label" for="pref-gemini-model" style="flex:0 0 auto;">이미지 모델</label>
-          <select id="pref-gemini-model" style="flex:1;min-width:0;">
-            ${GEMINI_IMAGE_MODEL_CHOICES.map((m) => `<option value="${m}">${m === "gemini-nano-banana-3" ? `${m} (나노바나나 3 · 기본)` : m}</option>`).join("")}
-          </select>
-        </div>
-        <p class="pref-note" style="margin-bottom:14px;">API 키는 이 브라우저에만 저장되며 Google 공식 API 외의 서버로 나가지 않습니다. 한도 초과(429) 시 자동으로 재시도합니다.</p>
-        <div class="pref-row" style="justify-content:space-between;margin-bottom:6px;">
-          <span class="modal-label"><b>1.8.0 출제 하네스 (실험)</b></span>
-          <button type="button" class="modal-btn" id="pref-harness-open">지금 열기</button>
-        </div>
-        <div class="pref-scale-group" role="group" aria-label="1.8.0 출제 하네스" style="grid-template-columns:repeat(2, minmax(0, 1fr));margin-bottom:14px;">
-          <button type="button" class="pref-scale-btn" data-harness-toggle="1" aria-pressed="false">켜기 (첫 화면에 표시)</button>
-          <button type="button" class="pref-scale-btn" data-harness-toggle="0" aria-pressed="false">끄기 (숨김)</button>
-        </div>
-        <p class="pref-note"><b>여러 장 넣을 때 배치</b> — 원본 칸 한 곳에 그림을 여러 장 넣을 때 한 줄에 몇 장씩 놓을지 정합니다.</p>
-        <div class="pref-scale-group" role="group" aria-label="여러 장 넣을 때 배치" style="grid-template-columns:repeat(5, minmax(0, 1fr))">
-          ${MULTI_PLACE_CHOICES.map((v) => `<button type="button" class="pref-scale-btn" data-multi-place="${v}" aria-pressed="false">${v === "ask" ? "매번 묻기" : `${v}장`}</button>`).join("")}
-        </div>
-        <p class="pref-note">넣을 때 묻는 창에서 「다시 묻지 않기」로 고른 값이 여기 표시됩니다.</p>
-      </section>
-
-      <div class="modal-actions">
-        <button type="button" class="modal-btn modal-btn-primary" id="pref-close">닫기</button>
+      <nav class="ag-nav" aria-label="설정 목록">
+        <h2 class="ag-title" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"><span id="pref-title">환경 설정</span></h2>
+        <label class="ag-search">${prefIcon("search")}<input id="pref-search" type="text" placeholder="설정 찾기" autocomplete="off" aria-label="설정 찾기"><kbd>⌘F</kbd></label>
+        <div role="tablist" aria-orientation="vertical" style="display:contents">${navHtml}</div>
+        <div class="ag-sp"></div>
+        <a class="ag-item" href="https://5e.ai.kr/bug/" target="_blank" rel="noopener noreferrer">${prefIcon("bug")}<span>버그 신고</span></a>
+        <div class="ag-me"><span class="av">선</span><span><b>선생님</b><small id="pref-me-ai">${providerName()}</small></span></div>
+      </nav>
+      <div class="ag-body">
+        <button type="button" class="modal-btn ag-close" id="pref-close" title="닫기  Esc" aria-label="닫기">${prefIcon("x")}</button>
+        <div class="ag-results" id="pref-results"></div>
+        ${prefPagesHtml(currentScreen)}
+        <div class="ag-empty" id="pref-empty">맞는 설정이 없어요.</div>
       </div>
     </div>`;
   document.body.appendChild(overlay);
@@ -536,17 +597,113 @@ function openPreferencesDialog({ focusShortcut = false } = {}) {
   });
   if (focusShortcut) platformSelect.focus();
 
-  const close = () => overlay.remove();
+  const sheet = overlay.querySelector(".ag-sheet");
+  const close = () => { overlay.remove(); window.removeEventListener("5e:color-mode-change", syncAuto); };
   overlay.querySelector("#pref-close").addEventListener("click", close);
   overlay.addEventListener("mousedown", (e) => { if (e.target === overlay) close(); });
-  overlay.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } });
 
-  // --- 탭 전환 ---
-  const tabs = [...overlay.querySelectorAll(".pref-tab")];
-  const panels = [...overlay.querySelectorAll(".pref-panel")];
-  tabs.forEach((tab) => tab.addEventListener("click", () => {
-    tabs.forEach((t) => { const on = t === tab; t.classList.toggle("is-on", on); t.setAttribute("aria-selected", String(on)); });
-    panels.forEach((p) => p.classList.toggle("is-on", p.dataset.panel === tab.dataset.tab));
+  // --- 왼쪽 목록: 쪽 바꾸기 ---
+  const tabs = [...overlay.querySelectorAll(".ag-item[data-tab]")];
+  const panels = [...overlay.querySelectorAll(".ag-page")];
+  const showPage = (id) => {
+    if (!panels.some((p) => p.dataset.panel === id)) id = "general";
+    sheet.dataset.page = id;
+    tabs.forEach((t) => { const on = t.dataset.tab === id; t.classList.toggle("is-on", on); t.setAttribute("aria-selected", String(on)); });
+    panels.forEach((p) => p.classList.toggle("is-on", p.dataset.panel === id));
+    overlay.querySelector(".ag-body").scrollTop = 0;
+  };
+  tabs.forEach((tab) => tab.addEventListener("click", () => { if (search.value) { search.value = ""; runSearch(); } showPage(tab.dataset.tab); }));
+  // 명령 찾기(⌘K)가 이름으로 칸을 찾을 때, 그 칸이 있는 쪽을 먼저 연다.
+  sheet.showFor = (node) => { const page = node?.closest?.(".ag-page"); if (page) showPage(page.dataset.panel); };
+
+  // --- 찾기: 이름·설명·찾는 말이 맞는 줄만, 쪽마다 묶어 보여 준다 ---
+  const search = overlay.querySelector("#pref-search");
+  const rows = [...overlay.querySelectorAll(".ag-r")];
+  rows.forEach((row) => { const t = row.querySelector(".n .t"); row.dataset.label = t.textContent; row.dataset.html = t.innerHTML; });
+  const pageLabel = Object.fromEntries(PREF_PAGES.map((p) => [p.id, p.brand ? `<span class="bb">${p.label}</span>` : p.label]));
+  overlay.querySelectorAll(".ag-page").forEach((page) => page.querySelectorAll(".ag-h2 .crumbs").forEach((c) => { c.innerHTML = `${pageLabel[page.dataset.panel]} › `; }));
+  function runSearch() {
+    const q = search.value.trim().toLowerCase();
+    sheet.classList.toggle("is-searching", !!q);
+    const counts = {};
+    for (const row of rows) {
+      const t = row.querySelector(".n .t");
+      const hay = `${row.dataset.label} ${row.querySelector(".n small")?.textContent || ""} ${row.dataset.keys || ""}`.toLowerCase();
+      const hit = !q || hay.includes(q);
+      row.classList.toggle("is-miss", !hit);
+      // 이름 안의 맞은 글자에 형광. 이름 칸 안에 label이 있으면 label 글자만 바꾼다.
+      const label = t.querySelector("label") || t;
+      const plain = row.dataset.label;
+      if (q && hit && plain.toLowerCase().includes(q)) {
+        const i = plain.toLowerCase().indexOf(q);
+        label.innerHTML = `${escapeHtml(plain.slice(0, i))}<mark>${escapeHtml(plain.slice(i, i + q.length))}</mark>${escapeHtml(plain.slice(i + q.length))}`;
+      } else if (label.querySelector("mark")) label.textContent = plain;
+      if (hit && q) { const id = row.closest(".ag-page").dataset.panel; counts[id] = (counts[id] || 0) + 1; }
+    }
+    overlay.querySelectorAll(".ag-sec").forEach((s) => s.classList.toggle("is-miss", !!q && !s.querySelector(".ag-r:not(.is-miss)") && !(s.querySelector(".ag-cards") && "화면 색 테마 다크 화이트 네이비 그라파이트".includes(q))));
+    overlay.querySelectorAll(".ag-cards").forEach((c) => c.classList.toggle("is-miss", !!q && !"화면 색 테마 다크 화이트 네이비 그라파이트".includes(q)));
+    if (q && "화면 색 테마 다크 화이트 네이비 그라파이트".includes(q)) counts.general = (counts.general || 0) + 1;
+    panels.forEach((p) => p.classList.toggle("is-miss", !!q && !counts[p.dataset.panel]));
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    tabs.forEach((t) => {
+      const c = counts[t.dataset.tab] || 0, cnt = t.querySelector(".cnt");
+      cnt.hidden = !q || !c; cnt.textContent = c ? String(c) : "";
+      t.classList.toggle("is-faded", !!q && !c);
+      if (q) { t.classList.remove("is-on"); t.setAttribute("aria-selected", "false"); }
+    });
+    if (!q) showPage(sheet.dataset.page || "general");
+    overlay.querySelector("#pref-results").textContent = q ? `「${search.value.trim()}」 ${total}개` : "";
+    overlay.querySelector("#pref-empty").classList.toggle("is-on", !!q && !total);
+  }
+  search.addEventListener("input", runSearch);
+  overlay.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") { e.preventDefault(); search.focus(); search.select(); return; }
+    if (e.key === "Escape") { e.stopPropagation(); if (search.value) { search.value = ""; runSearch(); search.blur(); return; } close(); }
+  });
+  showPage(page);
+  search.focus({ preventScroll: true });
+
+  // --- 일반: 시스템 색 따라가기(하네스와 같은 값 — 고르는 일은 하네스가 한다) ---
+  const autoSwitch = overlay.querySelector("#pref-color-auto");
+  const autoOn = () => { try { return globalThis.localStorage.getItem("5e.harness.colorAuto") === "1"; } catch { return false; } };
+  function syncAuto() { autoSwitch?.setAttribute("aria-checked", String(autoOn())); }
+  autoSwitch?.addEventListener("click", () => {
+    window.dispatchEvent(new CustomEvent("5e:color-pref", { detail: { mode: autoOn() ? getColorMode() : "auto" } }));
+    syncAuto();
+  });
+  window.addEventListener("5e:color-mode-change", syncAuto);
+  syncAuto();
+
+  // --- 일반: 하네스 입력칸·고치는 방식(하네스가 같은 열쇠를 읽는다) ---
+  const ls = { get: (k) => { try { return globalThis.localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { globalThis.localStorage.setItem(k, v); } catch { /* ignore */ } } };
+  const pair = (attr, key, def) => {
+    const btns = [...overlay.querySelectorAll(`[${attr}]`)];
+    const prop = attr.replace(/^data-/, "").replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+    const sync = () => { const v = ls.get(key) || def; btns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[prop] === v))); };
+    btns.forEach((b) => b.addEventListener("click", () => { ls.set(key, b.dataset[prop]); sync(); window.dispatchEvent(new CustomEvent("5e:harness-pref", { detail: { key } })); }));
+    sync();
+  };
+  pair("data-hx-busy", "5e.harness.busyInput", "steer");
+  pair("data-hx-send", "5e.harness.sendKey", "mod");
+  const perm = overlay.querySelector("#pref-hx-perm");
+  if (perm) { perm.value = ls.get("5e.harness.permission") === "direct" ? "direct" : "ask"; perm.addEventListener("change", () => { ls.set("5e.harness.permission", perm.value); window.dispatchEvent(new CustomEvent("5e:harness-pref", { detail: { key: "5e.harness.permission" } })); }); }
+  overlay.querySelectorAll("[data-hx-ref]").forEach((sw) => {
+    const key = sw.dataset.hxRef, sync = () => sw.setAttribute("aria-checked", String(ls.get(key) !== "0"));
+    sw.addEventListener("click", () => { ls.set(key, ls.get(key) !== "0" ? "0" : "1"); sync(); window.dispatchEvent(new CustomEvent("5e:harness-pref", { detail: { key } })); });
+    sync();
+  });
+
+  // --- 단축키 늘 보이기(머리줄 단추와 같은 값) ---
+  const hintSwitch = overlay.querySelector("#pref-shortcut-hints");
+  const syncHints = () => hintSwitch?.setAttribute("aria-checked", String(shortcutsAlwaysShown()));
+  hintSwitch?.addEventListener("click", () => { setShortcutsAlwaysShown(!shortcutsAlwaysShown()); syncHints(); });
+  syncHints();
+  overlay.querySelector("#pref-open-shortcuts")?.addEventListener("click", () => { close(); openShortcutDialog(); });
+  overlay.querySelector("#pref-open-fonts")?.addEventListener("click", () => { close(); document.getElementById("open-font-defaults")?.click(); });
+  overlay.querySelectorAll("[data-pref-open-tool]").forEach((b) => b.addEventListener("click", () => {
+    close();
+    const name = b.dataset.prefOpenTool;
+    (window.fiveEHarnessOpenTool || window.fiveEAppSwitch)?.(name);
   }));
 
   // --- 화면: 고정 배율 프리셋 ---
@@ -948,6 +1105,8 @@ export function initSettings(state) {
   try { localStorage.removeItem("5e.uiZoom"); } catch (_) { /* ignore */ }
   applyScreenSize(loadScreenSize());
   document.getElementById("open-screen")?.addEventListener("click", () => openPreferencesDialog());
+  // 12-10: 하네스 이름 칸 메뉴 「AI 연결」처럼 쪽을 골라 연다.
+  window.addEventListener("5e:open-settings", (e) => openPreferencesDialog({ page: e.detail?.page || "general" }));
   document.getElementById("open-shortcuts")?.addEventListener("click", openShortcutDialog);
   const overlay = buildModal();
   const form = overlay.querySelector("form");

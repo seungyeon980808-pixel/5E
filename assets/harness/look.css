@@ -259,3 +259,48 @@ img.aichg+.aitag,table.aichg+.aitag{display:block;width:max-content;margin:2px 0
 .cite-pop .cq-tb{border-collapse:collapse;margin:6px 0}.cite-pop .cq-tb td{border:1px solid var(--ds-line);padding:2px 8px}
 .cite-pop .cq-ask{font-weight:600}.cite-pop .cq-ch{display:flex;flex-wrap:wrap;gap:4px 16px}
 .cite-pop .cp-card{border-top:1px solid var(--ds-line);margin-top:8px;padding-top:6px;font-size:13px}
+
+/* ── 12-10 시안 2판 ── */
+/* 이름 칸: 아바타 · 이름 + AI 상태(점) · 위아래 화살표. 누르면 메뉴(설정은 메뉴 안) */
+.me.me2{gap:10px}
+.me.me2 .who small{display:flex;align-items:center;gap:5px;overflow:hidden;text-overflow:ellipsis}
+.me.me2 #usage{overflow:hidden;text-overflow:ellipsis}
+.me.me2 .ud{color:var(--ds-ink-3);opacity:0;transition:opacity .15s}
+.me.me2:hover .ud,.me.me2:focus-visible .ud,.me.me2[aria-expanded=true] .ud{opacity:1}
+.dot{width:6px;height:6px;border-radius:50%;flex:none;background:var(--ds-ink-3)}
+.dot.ok{background:var(--ds-success)}.dot.bad{background:var(--ds-danger)}
+.umenu .uh{padding:8px 10px 6px;display:flex;flex-direction:column;gap:3px}
+.umenu .uh b{font-weight:600;font-size:13px;color:var(--ds-ink)}
+.umenu .uh small{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ds-ink-3)}
+.umenu .mi .i{width:16px;height:16px;color:var(--ds-ink-2)}
+/* 아래 줄: 왼쪽 저장 상태 · 가운데 저작권 · 오른쪽 Preview */
+.foot.foot3{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:14px}
+.foot3 .fl{display:flex;gap:10px;min-width:0;white-space:nowrap;overflow:hidden}
+.foot3 .fl #footMid:not(:empty)::before{content:'·';margin-right:10px}
+.foot3 .cr{white-space:nowrap}
+.foot3 .fr{justify-self:end}
+.pv{display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:5px;font-size:11px;color:var(--ds-ink-3);background:var(--ds-hover)}
+/* 새 대화: 도구 화면에서 마우스를 올리면 무엇이 붙는지 알려 줌 */
+.sbody{position:relative}
+.nctip{display:none;position:absolute;left:8px;right:8px;z-index:20;padding:8px 10px;border-radius:var(--ds-radius-lg);background:var(--ds-raise);box-shadow:var(--hx-sh-pop);font-size:12px;line-height:1.5;color:var(--ds-ink-2);word-break:keep-all;pointer-events:none}
+.nctip b{color:var(--ds-ink);font-weight:600}.nctip .b{font:italic 700 13px var(--ds-font-brand);color:var(--ds-ink)}
+.nctip kbd{font-size:11px;color:var(--ds-ink-3)}
+body.tool-on .nav[data-go=new]:hover+.nctip.on{display:block}
+/* 입력칸 위 붙은 작업 칩 */
+.atts{margin:0 0 8px}.atts[hidden]{display:none}
+.att{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 4px 0 8px;border-radius:8px;border:1px solid var(--ds-line-strong);background:var(--ds-panel);font-size:12px;color:var(--ds-ink-2);max-width:100%}
+.att .b{font:italic 700 13px var(--ds-font-brand);color:var(--ds-ink)}
+.att .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att .ib{width:20px;height:20px}
+/* 첫 화면 안 D: 큰 카드 4개 · 입력칸 · 안내 한 줄 */
+.home2 .hero{margin-top:max(40px,14vh)}
+.home2 h1{margin-bottom:22px}
+.hcards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.hcard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;border-radius:var(--ds-radius-lg);text-align:left;background:var(--ds-raise);box-shadow:inset 0 0 0 1px var(--ds-line);color:var(--ds-ink-3);font-size:12px;line-height:1.45;word-break:keep-all;transition:background .15s,box-shadow .15s}
+.hcard b{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;color:var(--ds-ink)}
+.hcard b .i{color:var(--ds-ink-2)}
+.hcard:hover{background:var(--ds-hover)}
+.hcard.on{box-shadow:inset 0 0 0 1.5px var(--ds-accent);background:var(--ds-selected)}
+.hhint{margin:10px 0 0;text-align:center;font-size:12px;color:var(--ds-ink-3)}
+@media (max-width:900px){.hcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.umenu,#helpMenu{min-width:0!important;width:min(260px,calc(100vw - 16px))}

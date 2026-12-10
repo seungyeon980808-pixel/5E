@@ -218,6 +218,8 @@ h.withServer(async origin => {
 
       await page.locator('#settings-menu-btn').click(); await page.locator('#open-screen').click();
       const pref = page.getByRole('dialog', { name: '환경 설정', exact: true });
+      // 12-10: 격자는 설정 › image 쪽에 있다.
+      await pref.getByRole('tab', { name: 'image', exact: true }).click();
       const grid = () => page.evaluate(async query => structuredClone((await import('/js/state.js' + query)).state.get().grid), moduleQuery);
       const beforeGrid = await grid();
       await page.locator('#pref-grid-visible').check(); await page.locator('#pref-grid-interval').fill('17');
@@ -228,7 +230,7 @@ h.withServer(async origin => {
       await page.locator('#pref-grid-save').click();
       assert.equal((await grid()).visible, true); assert.equal((await grid()).interval, 17);
       assert.equal((await stored()).textSizeMm, saved.textSizeMm, 'Grid save preserves tool defaults');
-      await pref.getByRole('tab', { name: '저장', exact: true }).click();
+      await pref.getByRole('tab', { name: 'hwp', exact: true }).click();
       await page.locator('#pref-print-comparison').click();
       await page.getByRole('dialog', { name: '인쇄 비교 이미지', exact: true }).waitFor({ state: 'visible' });
       const file = { name: 'comparison.png', mimeType: 'image/png', buffer: fs.readFileSync(path.join(__dirname, 'fixtures/rights-clear-smoke.png')) };

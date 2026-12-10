@@ -39,8 +39,9 @@ function openSetting(text) {
     requestAnimationFrame(() => {
       const dialog = [...document.querySelectorAll('.modal-overlay:not([hidden]) [role="dialog"]')].pop();
       if (!dialog) return;
-      const hit = [...dialog.querySelectorAll('label, h3, button, .modal-label, legend')].find(n => n.textContent.includes(text));
+      const hit = [...dialog.querySelectorAll('label, h3, button, .modal-label, legend, .ag-r .t')].find(n => n.textContent.includes(text));
       if (!hit) return;
+      dialog.showFor?.(hit);
       hit.scrollIntoView({ block: 'center' });
       const field = hit.matches('label') && hit.htmlFor ? document.getElementById(hit.htmlFor) : hit.querySelector('input,select,button') || hit.closest('section')?.querySelector('input,select,button');
       (field || (hit.matches('button') ? hit : null))?.focus({ preventScroll: true });
