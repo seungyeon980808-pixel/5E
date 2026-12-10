@@ -42,7 +42,10 @@ html.harness-on body>.app-footer>.hx-pv{display:inline-flex}
 #hx-crumb .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92px}
 #hx-crumb .sl{color:var(--ds-ink-3,#778)}
 #hx-crumb b{font:italic 700 17px/1 Georgia,serif;color:var(--ds-ink,#fff)}
-.modal-overlay{z-index:30010!important}`;
+.modal-overlay{z-index:30010!important}
+html.harness-tool.hx-wide #harness-workspace{width:100%!important;background:transparent!important}
+#harness-workspace iframe{color-scheme:dark}
+html[data-theme=light] #harness-workspace iframe{color-scheme:light}`;
   doc.head.append(style);
   // 12-10 시안 2판 PART 1: 하네스가 바탕 틀일 때 아래 줄은 「왼쪽 저장 상태 · 가운데 저작권 · 오른쪽 Preview 1.8.0」.
   root.classList.add('harness-on');
@@ -224,6 +227,8 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(m.action==='bug'){win.open('https://5e.ai.kr/bug/','_blank','noopener,noreferrer');return;}
     if(m.action==='crumb'){crumbTitle=String(m.title||'5E').slice(0,80);if(tool)paintCrumb();return;}
     if(m.action==='side-width'){const w=Math.max(40,Math.min(400,Number(m.width)||SIDE_W));root.style.setProperty('--hx-sw',w+'px');return;}
+    // 12-10 밤(N-01·N-12): 하네스 메뉴·찾기가 열린 동안만 하네스 칸을 창 전체로(바탕 투명). 닫히면 옆줄 폭으로.
+    if(m.action==='wide'){root.classList.toggle('hx-wide',!!m.on&&!!tool);return;}
     if(m.action==='tool'){openTool(m.tool);return;}
     if(m.action==='home'){closeTool();return;}
     if(m.action==='open-project'){win.dispatchEvent(new CustomEvent('5e:project-open',{detail:{name:String(m.name||'시험지.5e'),bytes:new Uint8Array(m.bytes)}}));openTool('exam',{already:true});return;}
@@ -261,7 +266,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(!silent)send({action:'tool-opened',tool:name});
     setTimeout(hookFrames,1500);setTimeout(hookFrames,6000);
   }
-  function closeTool(){tool=null;root.classList.remove('harness-tool');coverSurfaces(true);send({action:'tool-closed'});}
+  function closeTool(){tool=null;root.classList.remove('harness-tool','hx-wide');coverSurfaces(true);send({action:'tool-closed'});}
   // 본체 쪽에서 도구를 바꾸면(본체 초점의 ⌥⌘1~3·머리줄 이름 단추) 하네스 옆줄 골라짐·경로 칸도 따라간다(N-09).
   // 하네스가 막 연 전환은 끝날 때까지(최대 4초) 기다렸다가 본다 — 첫 exam 열기는 칸이 늦게 나타난다.
   let switchUntil=0,followT=0;

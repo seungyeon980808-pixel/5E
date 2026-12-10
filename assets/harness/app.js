@@ -40,7 +40,7 @@ function call(action,payload,{onProgress,group}={}){const requestId=crypto.rando
 function cancelGroup(group){let n=0;for(const [id,p] of pending)if(p.group===group){post({action:'cancel',requestId:id});pending.delete(id);p.reject(Object.assign(Error('멈춤'),{cancelled:true}));n++;}note('stop',{group,n});return n;}
 addEventListener('message',e=>{if(e.source!==window.parent||e.data?.channel!=='5e-harness')return;const m=e.data;
   if(m.action==='theme'){document.documentElement.dataset.theme=m.theme==='light'?'light':'dark';document.documentElement.dataset.palette=m.palette==='graphite'?'graphite':'classic';if(m.toolLook)toolLook=m.toolLook;if(typeof m.providerLabel==='string'){providerLabel=m.providerLabel;paintAI();}applyToolLook();paintClipKeys();return;}
-  if(m.action==='tool-closed'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);return;}
+  if(m.action==='tool-closed'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);syncWide();return;}
   if(m.action==='tool-opened'){document.body.classList.add('tool-on');applyToolLook();postSideW();curTool=m.tool||curTool;setActiveTool(curTool);paintNewTip();return;}
   // 본체에 초점이 있을 때 누른 공통 단축키(N-14): 본체가 넘겨준다.
   if(m.action==='key'){if(m.key==='new')newChat();else if(m.key==='library')post({action:'library'});return;}
@@ -1269,9 +1269,16 @@ function renderChrome(){if(!work)return;const ct=work.meta.title||'새 시험지
   $('#footMid').textContent=`${qs.length}문항 · 판 ${work.versions.length}개`;}
 
 // ── 메뉴(시안 v7) ──
-function closeAll(){$$('.menu').forEach(m=>{if(m.id!=='histMenu')m.hidden=true;});$('#cPop').hidden=true;$('#findPop').hidden=true;$('#scrim').hidden=true;$$('.qblock.pick').forEach(x=>x.classList.remove('pick'));}
-function openMenu(sel,anchor,{up=false,right=false}={}){closeAll();paintClipKeys();const m=$(sel),r=anchor.getBoundingClientRect();m.hidden=false;$('#scrim').hidden=false;const w=m.offsetWidth,h=m.offsetHeight;
-  m.style.left=Math.max(8,Math.min(innerWidth-w-8,right?r.right-w:r.left))+'px';m.style.top=(up?Math.max(8,r.top-h-6):Math.min(innerHeight-h-8,r.bottom+6))+'px';m.style.bottom='auto';}
+function closeAll(){$$('.menu').forEach(m=>{if(m.id!=='histMenu')m.hidden=true;});$('#cPop').hidden=true;$('#findPop').hidden=true;$('#scrim').hidden=true;$$('.qblock.pick').forEach(x=>x.classList.remove('pick'));syncWide();}
+// 12-10 밤(N-01·N-12): 도구 화면에서는 이 문서가 옆줄 폭(52/224px)뿐이라 이름 칸 메뉴·도움말·찾기가 그 안에 갇혀 글자가 세로로 깨졌다.
+// 메뉴·찾기가 열려 있는 동안만 본체에 알려 이 칸을 창 전체로 넓히고(바탕 투명 · 바깥을 누르면 닫힘), 닫히면 옆줄 폭으로 되돌린다.
+var wideOn=false;
+function syncWide(){const want=document.body.classList.contains('tool-on')&&(!$('#findPop').hidden||$$('.menu').some(m=>!m.hidden&&m.id!=='histMenu'));
+  document.documentElement.classList.toggle('hx-wide',want);if(want!==wideOn){wideOn=want;post({action:'wide',on:want});}}
+function openMenu(sel,anchor,{up=false,right=false}={}){closeAll();paintClipKeys();const m=$(sel);m.hidden=false;$('#scrim').hidden=false;syncWide();
+  const place=()=>{const r=anchor.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;
+    m.style.left=Math.max(8,Math.min(innerWidth-w-8,right?r.right-w:r.left))+'px';m.style.top=(up?Math.max(8,r.top-h-6):Math.min(innerHeight-h-8,r.bottom+6))+'px';m.style.bottom='auto';};
+  place();if(wideOn&&innerWidth<400){let n=0;const wait=()=>{if(m.hidden)return;if(innerWidth>=400||++n>30){place();return;}requestAnimationFrame(wait);};requestAnimationFrame(wait);}}
 
 // ── 시험지에서 문항 글 누르기 = 코멘트(시안 v7 11번) ──
 let clickT=0,cmt=null;
@@ -1330,7 +1337,7 @@ async function openFind(){closeAll();let list=[];try{list=((await idbGet('list')
     cmd('화면 색 바꾸기','⌘⇧L',()=>post({action:'color-mode',mode:'next'})),cmd('설정','⌘,',()=>post({action:'settings'})),cmd('판 기록','',()=>{showView('work');$('#histMenu').hidden=false;drawHist();}),
     ...list.map(x=>({kind:'시험지',label:x.title,sub:`${x.head||'v0.0'} · ${STAGE[x.stage]||''}`,run:()=>$(`#examList [data-open="${CSS.escape(x.id)}"]`)?.click()||openById(x.id)})),
     ...X.orderedQuestions(work).map(q=>({kind:'문항',label:`${q.number}번 ${String(q.ask||q.blocks.find(b=>b.text)?.text||'').replace(/\$[^$]*\$/g,'').slice(0,60)}`,sub:work.meta.title||'',run:()=>{showView('work');tab='review';work.ui={...(work.ui||{}),tab,manual:true};render();$(`#t-review .qrow[data-q="${CSS.escape(q.id)}"]`)?.scrollIntoView({block:'start'});}}))];
-  $('#findPop').hidden=false;$('#scrim').hidden=false;$('#findIn').value='';findSel=0;drawFind();setTimeout(()=>$('#findIn').focus(),10);note('find');}
+  $('#findPop').hidden=false;$('#scrim').hidden=false;syncWide();$('#findIn').value='';findSel=0;drawFind();setTimeout(()=>$('#findIn').focus(),10);note('find');}
 async function openById(id){const w=tidyWork(await idbGet('work:'+id));if(w){work=w;work.proposals ||= [];sub=null;compare=null;tab=initialTab(work);showView('work');render();}}
 const findShown=()=>{const v=$('#findIn').value.trim().toLowerCase();return findItems.filter(x=>!v||(x.label+' '+(x.sub||'')+' '+x.kind).toLowerCase().includes(v)).slice(0,14);};
 function drawFind(){const L=findShown();findSel=Math.min(findSel,Math.max(0,L.length-1));$('#findList').innerHTML=L.map((x,i)=>`<button class="fi${i===findSel?' on':''}" data-fi="${i}"><span class="fk">${E(x.kind)}</span><span class="fl">${E(x.label)}</span>${x.sub?`<small>${E(x.sub)}</small>`:''}${x.kbd?`<kbd>${E(x.kbd)}</kbd>`:''}</button>`).join('')||'<p class="empty-note">찾는 것이 없어요</p>';}
