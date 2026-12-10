@@ -29,17 +29,17 @@ export function initHarness({doc=document}={}){
   const style=doc.createElement('style');style.id='harness-tool-style';
   style.textContent=`html.harness-tool #harness-workspace{right:auto!important;width:var(--hx-sw,${SIDE_W}px)}
 html.harness-tool body>.app{margin-left:var(--hx-sw,${SIDE_W}px)!important;width:calc(100% - var(--hx-sw,${SIDE_W}px))!important}
-html.harness-tool #exampool-sheet-workspace,html.harness-tool #rhwp-exam-workspace{left:var(--hx-sw,${SIDE_W}px)!important;margin-left:0!important;width:calc(100% - var(--hx-sw,${SIDE_W}px))!important}
+html.harness-tool #exampool-sheet-workspace,html.harness-tool #rhwp-exam-workspace{left:var(--hx-sw,${SIDE_W}px)!important;margin-left:0!important;width:calc(100% - var(--hx-sw,${SIDE_W}px))!important;bottom:var(--hx-fh,27px)!important;height:auto!important}
 #hx-crumb{position:fixed;left:var(--hx-sw,${SIDE_W}px);top:0;width:192px;height:56px;z-index:30005;display:none;align-items:center;gap:6px;padding:0 12px 0 14px;box-sizing:border-box;font:13px/1 var(--ds-font,system-ui);color:var(--ds-ink-2,#aab);border-right:1px solid var(--ds-line,rgba(255,255,255,.08))}
 html.harness-tool #hx-crumb{display:flex}
 #hx-crumb.dim{filter:brightness(.5);pointer-events:none}
 html.harness-tool #rhwp-exam-workspace .exam-heading>span.exam-top-sep:first-of-type{display:none}
-html.harness-tool body>.app-footer{margin-left:var(--hx-sw,${SIDE_W}px)!important}
+html.harness-tool body>.app-footer{margin-left:0!important;z-index:30002}
 html.harness-on body>.app-footer>.app-footer-main{display:none!important}
 html.harness-on body>.app-footer>.footer-actions,html.harness-on body>.app-footer>#project-save-status{grid-column:1!important;grid-row:1;justify-self:start!important}
 html.harness-on body>.app-footer>.app-footer-copyright{grid-row:1}
 html.harness-on body>.app-footer>.hx-pv{display:inline-flex}
-.hx-pv{display:none;grid-column:3;grid-row:1;justify-self:end;align-items:center;height:18px;padding:0 7px;border-radius:5px;font-size:11px;color:var(--ds-ink-3,#889);background:var(--ds-hover,rgba(255,255,255,.06))}
+.hx-pv{display:none;grid-column:3;grid-row:1;justify-self:end;align-items:center;height:18px;padding:0 7px;border-radius:5px;font-size:11.5px;color:var(--ds-ink-3,#889);background:var(--ds-hover,rgba(255,255,255,.06))}
 #hx-crumb button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:3px;min-width:0;border-radius:6px;padding:4px 6px;margin-left:-6px;color:var(--ds-ink-2,#aab)}
 #hx-crumb button:hover{background:var(--ds-hover,rgba(255,255,255,.06));color:var(--ds-ink,#fff)}
 #hx-crumb .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92px}
@@ -256,7 +256,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(!tool){crumb.classList.toggle('dim',false);return;}const sw=parseFloat(getComputedStyle(root).getPropertyValue('--hx-sw'))||SIDE_W,{h,right}=toolHead();
     crumb.style.width=right?Math.max(120,Math.round(right-sw))+'px':'';crumb.style.height=Math.max(40,h-1)+'px';queueDim();};
   // 도구 칸이 늦게 그려지거나(첫 exam) 창·옆줄 폭이 바뀌면 다시 잰다.
-  const refreshLook=()=>{if(!tool)return;paintCrumb();send({action:'theme',...theme()});};
+  const refreshLook=()=>{if(!tool)return;const fh=doc.querySelector('body>.app-footer')?.getBoundingClientRect().height;if(fh>12)root.style.setProperty('--hx-fh',Math.round(fh)+'px');paintCrumb();send({action:'theme',...theme()});};
   let lookT=0;win.addEventListener('resize',()=>{clearTimeout(lookT);lookT=setTimeout(refreshLook,200);});
   crumb.querySelector('button').onclick=()=>{closeTool();send({action:'tool-back'});frame.contentWindow?.focus();};
   win.addEventListener('5e:color-mode-change',()=>setTimeout(paintCrumb,50));
