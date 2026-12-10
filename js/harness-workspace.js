@@ -278,8 +278,11 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   doc.querySelector('.canvas-zoom')?.addEventListener('click',e=>{if(e.isTrusted)markUser();},true);
   win.addEventListener('keydown',e=>{const mod=e.metaKey||e.ctrlKey;if((mod&&['Equal','Minus','Digit0','NumpadAdd','NumpadSubtract'].includes(e.code))||(e.shiftKey&&!mod&&!e.altKey&&['Digit1','Digit2'].includes(e.code)))markUser();},true);
   const refit=()=>{if(userView||tool!=='image')return;doc.querySelector('[data-canvas-zoom="default"]')?.click();};
-  const refreshLook=()=>{if(!tool)return;const fh=doc.querySelector('body>.app-footer')?.getBoundingClientRect().height;if(fh>12)root.style.setProperty('--hx-fh',Math.round(fh)+'px');paintCrumb();send({action:'theme',...theme()});};
+  const refreshLook=()=>{if(!tool)return;watchHead();const fh=doc.querySelector('body>.app-footer')?.getBoundingClientRect().height;if(fh>12)root.style.setProperty('--hx-fh',Math.round(fh)+'px');paintCrumb();send({action:'theme',...theme()});};
   let lookT=0;win.addEventListener('resize',()=>{clearTimeout(lookT);lookT=setTimeout(()=>{refreshLook();refit();},200);});
+  // 12-11(g7): 왼쪽 칸 손잡이로 폭만 바꾸면 창 크기가 그대로라 경로 칸이 옛 폭에 남아 「image ⌄」가 삐져나오거나 Pro/Lite를 덮었다 → 이름 칸 크기를 지켜본다.
+  let roT=0;const headRO=win.ResizeObserver?new win.ResizeObserver(()=>{if(!tool)return;clearTimeout(roT);roT=setTimeout(paintCrumb,60);}):null;
+  const watchHead=()=>{if(headRO)for(const el of doc.querySelectorAll('.app-shell-header .toolbar-history,#rhwp-exam-workspace .exam-top-cell'))headRO.observe(el);};
   crumb.querySelector('button').onclick=()=>{closeTool();send({action:'tool-back'});frame.contentWindow?.focus();};
   win.addEventListener('5e:color-mode-change',()=>setTimeout(paintCrumb,50));
   // 12-09: 하네스가 화면 전체를 덮는 동안 뒤에 남은 출제·조판 칸은 Tab·포커스가 닿지 않게 inert로 둔다(도구를 열면 다시 풂).
