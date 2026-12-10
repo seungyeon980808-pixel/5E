@@ -45,7 +45,7 @@ test('라벨 편집: 곧바로 다른 라벨을 눌러도 고친 문구가 남�
   await openText(a);
   await text.fill('우심방'); // 입력창에 포커스가 남은 채
   await hit(b).click();
-  // 라벨을 누르면 pointerdown이 기본 동작을 막아 입력창이 blur되지 않는다 → 바로 두 번 누르면 A의 고친 글자가 버려진다(아래 todo 검사, 앱 결함).
+  // 라벨을 누르면 pointerdown이 기본 동작을 막아 입력창이 blur되지 않는다(두 번 눌러 바로 여는 경우는 아래 검사).
   // 여기서는 입력창 밖(빈 곳)을 눌러 blur로 반영시킨 뒤 B를 연다.
   await page.evaluate(() => document.activeElement?.blur());
   await text.waitFor({ state: 'detached' });
@@ -87,10 +87,9 @@ test('라벨 편집: 곧바로 다른 라벨을 눌러도 고친 문구가 남�
   assert.deepEqual(errors, []);
 });
 
-// 앱 결함(조사 넘김): 라벨 입력창을 고친 채 다른 라벨을 한 번 눌러 고르고 두 번 누르면, 열려 있던 입력창이 blur 없이
-// openInPlace → closeInPlace(false)로 닫혀 고친 글자가 버려진다(js/ai-inline-label-editor.js 511줄·pointerdown preventDefault).
-// 고쳐지면 todo 표시를 뺀다.
-test('라벨 편집: 고친 채 다른 라벨을 눌러 열어도 앞 문구가 남는다', { timeout: 120000, todo: '앱 결함: 라벨 전환 시 앞 입력창 글자 버려짐' }, async t => {
+// 12-11(g8): 라벨 입력창을 고친 채 다른 라벨을 두 번 누르면 열려 있던 입력창이 blur 없이 닫힌다 —
+// openInPlace가 앞 입력창을 반영하며 닫는지(closeInPlace(true)) 본다.
+test('라벨 편집: 고친 채 다른 라벨을 눌러 열어도 앞 문구가 남는다', { timeout: 120000 }, async t => {
   const { page } = await fixture(t, 1, evidence, { selectedPartial: true, unlabeled: true });
   const panel = page.locator('#ai-image-panel'), editor = panel.locator('[data-ai-inline-label-editor]'), text = panel.locator('.ai-label-inplace');
   const hit = id => panel.locator(`.ai-label-edit-overlay [data-ai-label-id="${id}"] .ai-label-edit-hit`).first();
@@ -103,7 +102,10 @@ test('라벨 편집: 고친 채 다른 라벨을 눌러 열어도 앞 문구가 
   await page.mouse.move(stage.x + 60, stage.y + 40, { steps: 8 }); await page.mouse.up();
   if (await text.count()) await text.press('Escape');
   await hit(a).dblclick(); await text.waitFor(); await text.fill('우심방');
-  await hit(b).click(); await hit(b).dblclick(); await page.waitForTimeout(200);
+  await hit(b).click(); await hit(b).dblclick();
+  await page.waitForFunction(() => document.querySelector('#ai-image-panel .ai-label-inplace')?.value === '라벨');
+  assert.equal(await text.inputValue(), '라벨', 'B를 두 번 누르면 A 반영 뒤 B 입력창이 열린다');
+  await text.press('Escape'); await text.waitFor({ state: 'detached' });
   await hit(a).click(); await text.press('Escape').catch(() => {}); await hit(a).dblclick(); await text.waitFor();
   assert.equal(await text.inputValue(), '우심방');
 });
