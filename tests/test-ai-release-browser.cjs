@@ -38,7 +38,7 @@ function staticServer() {
   });
 }
 
-test('Task 6 browser flow binds preflight, insertion, and default share to the active task', async (context) => {
+test('Task 6 browser flow binds preflight and insertion to the active task', async (context) => {
   fs.mkdirSync(evidenceDir, { recursive: true });
   const server = staticServer();
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -151,14 +151,6 @@ test('Task 6 browser flow binds preflight, insertion, and default share to the a
       onAiCloseTaskShortcut: () => () => {},
     };
   });
-  let sharedPayload = null;
-  await page.route('**/api/shares', async (route) => {
-    sharedPayload = JSON.parse(route.request().postData() || '{}');
-    await route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({ id: 'a'.repeat(48), revokeKey: 'local-revoke', expiresAt: new Date(Date.now() + 3_600_000).toISOString() }),
-    });
-  });
   await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' });
   const welcome = page.locator('.tut-welcome-overlay .tut-banner-no');
   if (await welcome.isVisible()) await welcome.click();
@@ -248,15 +240,7 @@ test('Task 6 browser flow binds preflight, insertion, and default share to the a
   })), null, 2));
   assert.equal(await page.locator('#canvas image').count(), 0);
 
-  await page.evaluate(() => document.getElementById('sharing-btn').click());
-  await page.locator('.ai-sharing-dialog[open] [data-create]').click();
-  await page.waitForFunction(() => document.querySelector('.ai-sharing-dialog [data-status]')?.textContent.includes('준비되었습니다'));
-  assert.ok(sharedPayload);
-  assert.equal(sharedPayload.workspaces.length, 1);
-  assert.equal(sharedPayload.workspaces[0].tabs.length, 1);
-  assert.equal(sharedPayload.workspaces[0].tabs[0].input, 'ACTIVE-TASK-B');
-  assert.equal(JSON.stringify(sharedPayload).includes('PRIVATE-TASK-A'), false);
-  await page.locator('.ai-sharing-dialog [data-close]').click();
+  // AI 작업 공유 대화상자는 임시 서버 의존 기능과 함께 제거됨(0a4189e7) — 공유 구간 검사를 뺐다.
 
   await page.locator('#ai-image-panel [data-ai-insert-selected]').click();
   await page.locator('#ai-image-panel').waitFor({ state: 'hidden' });
