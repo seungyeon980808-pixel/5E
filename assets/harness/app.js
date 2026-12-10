@@ -39,7 +39,7 @@ function call(action,payload,{onProgress,group}={}){const requestId=crypto.rando
 // 멈추기(시안7 1번): 그 묶음의 진행 중 요청을 본창에 취소로 알리고, 여기서도 바로 끝낸다.
 function cancelGroup(group){let n=0;for(const [id,p] of pending)if(p.group===group){post({action:'cancel',requestId:id});pending.delete(id);p.reject(Object.assign(Error('멈춤'),{cancelled:true}));n++;}note('stop',{group,n});return n;}
 addEventListener('message',e=>{if(e.source!==window.parent||e.data?.channel!=='5e-harness')return;const m=e.data;
-  if(m.action==='theme'){document.documentElement.dataset.theme=m.theme==='light'?'light':'dark';document.documentElement.dataset.palette=m.palette==='graphite'?'graphite':'classic';if(m.pref)colorPref=m.pref;if(m.toolLook)toolLook=m.toolLook;if(typeof m.providerLabel==='string'){providerLabel=m.providerLabel;paintAI();}applyToolLook();markTheme();return;}
+  if(m.action==='theme'){document.documentElement.dataset.theme=m.theme==='light'?'light':'dark';document.documentElement.dataset.palette=m.palette==='graphite'?'graphite':'classic';if(m.toolLook)toolLook=m.toolLook;if(typeof m.providerLabel==='string'){providerLabel=m.providerLabel;paintAI();}applyToolLook();return;}
   if(m.action==='tool-closed'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);return;}
   if(m.action==='tool-opened'){document.body.classList.add('tool-on');applyToolLook();postSideW();curTool=m.tool||curTool;setActiveTool(curTool);paintNewTip();return;}
   if(m.action==='prefs'){render();return;}if(m.action==='tool-back'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);showView(pristine(work)?'home':'work');return;}
@@ -1050,7 +1050,6 @@ document.addEventListener('click',async e=>{const t=e.target;if(t.closest?.('.hx
   if(t.closest('#bClip')){toggleClip();return;}
   if(t.closest('#bPane')||t.closest('#bClose')){setPanel();$('#work').classList.remove('panel-full');return;}
   if(t.closest('#bFull')){$('#work').classList.toggle('panel-full');setPanel(true);return;}
-  if(t.closest('#bTheme')){post({action:'color-mode',mode:'next'});return;}
   if(t.closest('#bSide')){toggleSide();return;}
   if(!t.closest('#histMenu,#verBtn,#bHist,#pendChip'))$('#histMenu').hidden=true;
   if(!t.closest('#evpop,[data-cell],.edot'))$('#evpop').hidden=true;
@@ -1129,8 +1128,7 @@ window.__harness={bumpVersion,get permission(){return permission();},setPermissi
 // ════════ 시안 v7 반영(11-26 오후 · 결정 V1~V6) ════════
 // 첫 화면 · 선생님 메뉴(화면 색·설정) · 시험지 이름 메뉴 · 시험지 위 코멘트·AI 제안(받기·거절·직접 고치기) · 아래 줄 · 지금 단계
 // · 고르기 카드 · 작업 기록 접기 · 클립보드 서랍 · 찾기(⌘K) · 단축키. 결정: ~/Work/2026-11-24_1.8.0-하네스/결정.md 「11-26 오후」.
-let view='work',sideList=[],colorPref='navy',aiState='';
-function markTheme(){$$('#meMenu [data-theme-set]').forEach(b=>{b.querySelector('.ck').textContent=b.dataset.themeSet===colorPref?'✓':'';});}
+let view='work',sideList=[],aiState='';
 let providerLabel='';
 function setAI(s){if(aiState===s)return;aiState=s;paintAI();}
 // 12-10 시안 2판: 이름 칸 아래 줄·메뉴 머리·「AI 연결」 줄이 같은 말을 쓴다(점: 초록=연결, 주황=로그인·설치 필요).
@@ -1348,7 +1346,6 @@ async function shareHtml(){try{const css=(await Promise.all(['harness.css?v=1.8.
 // ── 누르기 ──
 document.addEventListener('click',async e=>{const t=e.target;if(!t.closest)return;
   if(t.closest('#bMe')){openMenu('#meMenu',$('#bMe'),{up:true});return;}
-  const th=t.closest('[data-theme-set]');if(th){colorPref=th.dataset.themeSet;markTheme();post({action:'color-mode',mode:colorPref});closeAll();return;}
   if(t.closest('#miSettings')){closeAll();post({action:'settings'});return;}if(t.closest('#miKeys')){closeAll();post({action:'settings',which:'shortcuts'});return;}
   if(t.closest('#miConnect')){closeAll();post({action:'connect'});return;}if(t.closest('#miBug')){closeAll();post({action:'bug'});return;}
   if(t.closest('#miHelp')){closeAll();openMenu('#helpMenu',$('#bMe'),{up:true});return;}if(t.closest('#miFull')){closeAll();post({action:'fullscreen'});return;}
