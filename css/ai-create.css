@@ -780,7 +780,7 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 /* 그라파이트·화이트 선택 = 옅은 면, 테두리 없음(파란 면·파란 테두리 금지) */
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3):is([data-theme="light"],[data-theme="dark"]:not([data-palette="classic"])) #ai-image-panel .ai-task-tab:is(.is-on,.is-batch-selected) { background: var(--ds-selected) !important; outline: none !important; box-shadow: none !important; border-color: transparent !important; }
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3):is([data-theme="light"],[data-theme="dark"]:not([data-palette="classic"])) #ai-image-panel .ai-task-mini-tab.is-on { background: var(--ds-selected-strong) !important; color: var(--ds-selected-ink) !important; outline: none !important; box-shadow: none !important; border-color: transparent !important; }
-:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3):is([data-theme="light"],[data-theme="dark"]:not([data-palette="classic"])) .clip-hbtn-n { background: var(--ds-selected-strong) !important; color: var(--ds-ink) !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3):is([data-theme="light"],[data-theme="dark"]:not([data-palette="classic"])) .clip-hbtn-n { background: linear-gradient(var(--ds-selected-strong), var(--ds-selected-strong)), var(--cbs-bg-2) !important; color: var(--ds-ink) !important; } /* 12-11(g7): 반투명 칠만 두면 단추 안 아이콘 선이 비쳐 보였다 — 불투명 바탕 위에 겹쳐 칠한다(clipboard-strip.css에서 덮던 ::before를 걷음) */
 /* 화이트: 점선 칸이 바탕에 묻혀 안 보이던 것 */
 :root[data-theme="light"] #ai-image-panel :is(.ai-stage-empty, .ai-previews > .ai-empty) { border-color: #a3a8b0 !important; }
 

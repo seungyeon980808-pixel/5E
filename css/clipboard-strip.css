@@ -22,11 +22,8 @@
   background: var(--cbs-badge); color: #fff; font: 600 11.5px/13px -apple-system, "Apple SD Gothic Neo", "IBM Plex Sans KR", sans-serif;
   display: grid; place-items: center; border: 1.5px solid var(--cbs-bg-2); pointer-events: none; }
 .clip-hbtn-n:empty { display: none; }
-/* 12-10 밤샘(D-07): 화이트·그라파이트는 ai-create.css가 배지 바탕을 반투명(--ds-selected-strong)으로 덮는다 — 단추 안으로 들어온 뒤
-   아이콘 선이 비쳐 보여, 같은 색을 불투명 바탕 위에 한 겹 깐다(배지가 쌓임 맥락이 되어 ::before가 글자 밑·바탕 위에 그려진다). */
+/* 배지 바탕: 화이트·그라파이트는 ai-create.css가 --ds-selected-strong을 불투명 바탕(--cbs-bg-2) 위에 겹쳐 칠한다. */
 .clip-hbtn-n { z-index: 1; }
-:root[data-theme="light"] .clip-hbtn-n::before, :root[data-theme="dark"]:not([data-palette="classic"]) .clip-hbtn-n::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(var(--ds-selected-strong), var(--ds-selected-strong)), var(--cbs-bg-2); }
 .unilib-global-mirror:has(.clip-hbtn-n) { position: relative; }
 .clip-hbtn.clip-bump, .unilib-global-mirror.clip-bump { animation: clip-bump .42s cubic-bezier(.32,.72,0,1); }
 @keyframes clip-bump { 40% { transform: scale(1.15); background: var(--cbs-on-bg); } }
