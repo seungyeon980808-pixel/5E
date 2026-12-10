@@ -152,7 +152,7 @@
   :root:not([data-mode="lite"]) .panel-left,
   :root:not([data-mode="lite"]) .panel-right { background: var(--ds-panel); }
   :root:not([data-mode="lite"]) .panel-left { border-right: 1px solid var(--ds-line); padding-left: 0; padding-right: 0; }
-  :root:not([data-mode="lite"]) .panel-right { padding-left: 0; padding-right: 0; }
+  :root:not([data-mode="lite"]) .panel-right { padding-left: 0; padding-right: 0; padding-top: 8px; } /* D-05: 「도구」 칸(style.css .panel-left 위 8)과 「속성」 제목 높이를 맞춤 */
   :root:not([data-mode="lite"]) .panel-right { border-left: 1px solid var(--ds-line); }
 
   /* ---------- 3. 왼쪽 도구 패널 ---------- */
