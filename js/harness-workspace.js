@@ -32,6 +32,7 @@ html.harness-tool body>.app{margin-left:var(--hx-sw,${SIDE_W}px)!important;width
 html.harness-tool #exampool-sheet-workspace,html.harness-tool #rhwp-exam-workspace{left:var(--hx-sw,${SIDE_W}px)!important;margin-left:0!important;width:calc(100% - var(--hx-sw,${SIDE_W}px))!important;bottom:var(--hx-fh,27px)!important;height:auto!important}
 #hx-crumb{position:fixed;left:var(--hx-sw,${SIDE_W}px);top:0;width:192px;height:56px;z-index:30005;display:none;align-items:center;gap:6px;padding:0 12px 0 14px;box-sizing:border-box;font:13px/1 var(--ds-font,system-ui);color:var(--ds-ink-2,#aab);border-right:1px solid var(--ds-line,rgba(255,255,255,.08))}
 html.harness-tool #hx-crumb{display:flex}
+html.harness-tool .ow-back{left:var(--hx-sw,${SIDE_W}px)!important}
 #hx-crumb.dim{filter:brightness(.5);pointer-events:none}
 html.harness-tool #rhwp-exam-workspace .exam-heading>span.exam-top-sep:first-of-type{display:none}
 html.harness-tool body>.app-footer{margin-left:0!important;z-index:30002}
@@ -294,7 +295,8 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     tool=now;paintCrumb();send({action:'theme',...theme()});send({action:'tool-opened',tool:now});for(const ms of [400,1500,3500])setTimeout(()=>{if(tool===now)refreshLook();},ms);},250);};
   const watched=new WeakSet();
   const watchSurfaces=()=>{for(const id of ['exampool-sheet-workspace','rhwp-exam-workspace']){const el=doc.getElementById(id);if(el&&!watched.has(el)){watched.add(el);new MutationObserver(follow).observe(el,{attributes:true,attributeFilter:['hidden','class']});}}};
-  watchSurfaces();new MutationObserver(watchSurfaces).observe(doc.body,{childList:true});
+  let owSeen=null;
+  watchSurfaces();new MutationObserver(()=>{watchSurfaces();const ow=doc.querySelector('.ow-back');if(ow&&ow!==owSeen){owSeen=ow;new MutationObserver(()=>{if(tool)queueDim();}).observe(ow,{attributes:true,attributeFilter:['hidden']});}if(tool)queueDim();}).observe(doc.body,{childList:true});
   // ⌥⌘0: 하네스 첫 화면으로
   const homeKey=e=>{if((e.metaKey||e.ctrlKey)&&e.altKey&&e.code==='Digit0'){e.preventDefault();closeTool();frame.contentWindow?.focus();}};
   doc.addEventListener('keydown',homeKey);
@@ -318,6 +320,8 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   let dimRaf=0;
   const checkDim=()=>{dimRaf=0;let on=false;if(tool==='exam'){try{const f=doc.querySelector('#exampool-sheet-workspace iframe'),d=f?.contentDocument,hd=d?.querySelector('header.top,.top');
       const cr=crumb.getBoundingClientRect(),fr=f.getBoundingClientRect();if(hd){const el=d.elementFromPoint(Math.max(1,cr.right-fr.left+24),Math.round(hd.getBoundingClientRect().height/2));on=!!el&&!hd.contains(el);}}catch{}}
+    // 본체 위에 뜬 오브젝트 창(.ow-back) 가림막도 같은 층 문제(D-01) — 열려 있으면 흐리게.
+    if(!on&&tool){const ow=doc.querySelector('.ow-back');on=!!ow&&!ow.hidden&&ow.getBoundingClientRect().width>0;}
     crumb.classList.toggle('dim',on);};
   const queueDim=()=>{if(!dimRaf)dimRaf=requestAnimationFrame(checkDim);};
   const hooked=new WeakSet();const hookFrames=()=>{for(const f of doc.querySelectorAll('#exampool-sheet-workspace iframe,#rhwp-exam-workspace iframe')){try{const d=f.contentDocument;if(d&&!hooked.has(d)){hooked.add(d);d.addEventListener('keydown',homeKey);
