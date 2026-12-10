@@ -27,8 +27,8 @@
   --ds-font-mono: "SF Mono", ui-monospace, Menlo, monospace;
   --ds-font-brand: Georgia, "Times New Roman", serif;
   --ds-text-title: 14px;
-  --ds-text-body: 12.5px;
-  --ds-text-meta: 11px;
+  --ds-text-body: 13px;   /* E-15·D-11: 기준서 본문 13 이상 */
+  --ds-text-meta: 11.5px; /* E-15·D-11: 보조 글 11.5 이상 */
   --ds-weight-regular: 400;
   --ds-weight-medium: 500;
   --ds-weight-strong: 600;
