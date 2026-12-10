@@ -75,7 +75,8 @@
    단추 32 · 아이콘 20 · 로고 「5E」 23 · 「_hwp」 18 · 앱 바꾸기 16.5 · 막대 안 글자 13.5. 로고 칸 폭(160·288)과 구분선은 그대로. */
 .app-switch-btn { font-size: 16.5px !important; height: 32px !important; }
 @media (max-width: 760px) { .app-switch-btn { font-size: 14px !important; } }
-#rhwp-exam-workspace .exam-topbar { height: 56px; font-size: 13.5px; --ds-h-control: 32px; --ds-text-body: 13.5px; }
+/* 12-10 E-12: 57 = 56 + 아래선 1 — 본체·하네스 머리줄 아래선(y=56)과 같게. */
+#rhwp-exam-workspace .exam-topbar { height: 57px; font-size: 13.5px; --ds-h-control: 32px; --ds-text-body: 13.5px; }
 #rhwp-exam-workspace .exam-topbar :is(button, select, label, span) { font-size: 13.5px; }
 #rhwp-exam-workspace .exam-panel-toggle { width: 32px; height: 32px; margin-top: -16px; }
 #rhwp-exam-workspace .exam-panel-toggle svg, #rhwp-exam-workspace .exam-topbar .exam-history svg { width: 20px; height: 20px; }
