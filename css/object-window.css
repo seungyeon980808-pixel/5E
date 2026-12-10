@@ -129,6 +129,8 @@
 #subject-section,#personal-section,#asset-library-section,#personal-object-save{display:none!important}
 /* 아래 막대 탭(시안 20-1): 높이 28 · 좌우 10 · 아이콘과 글자 사이 6 · 아이콘 16, 고른 탭은 고른 바탕 + 흰 글자. */
 :root:not([data-mode="lite"]) .image-workflow-hub .object-search-trigger{padding:0 10px!important;gap:6px!important}
+/* 12-11(g7): 하네스 켬 1024는 캔버스 칸이 384라 탭 넷(382)+간격이 안 들어가 「AI 이미지」가 둘째 줄로 꺾였다 — 좁은 창에서만 좌우 여백 10 → 8. */
+@media (min-width:901px) and (max-width:1180px){html.harness-tool:not([data-mode="lite"]) .image-workflow-hub .object-search-trigger{padding:0 8px!important}}
 :root:not([data-mode="lite"]) .image-workflow-hub .object-search-trigger .search-trigger-ico{width:16px!important;height:16px!important}
 :root:not([data-mode="lite"]) .image-workflow-hub #object-window-open{height:28px;display:inline-flex;align-items:center}
 :root:not([data-mode="lite"]) .image-workflow-hub #object-window-open:hover{background:var(--ds-hover)!important;color:var(--ds-ink)!important}
