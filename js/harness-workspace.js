@@ -19,6 +19,7 @@ const SIDE_W=224;
 export function initHarness({doc=document}={}){
   if(!harnessEnabled()||doc.getElementById('harness-workspace'))return null;
   const win=doc.defaultView,root=doc.documentElement;
+  let tool=null;
   const host=doc.createElement('section');host.id='harness-workspace';host.setAttribute('aria-label','5E 출제 하네스');
   host.style.cssText='position:fixed;inset:0;z-index:30001;display:flex;background:var(--ds-app,#0f141c)';
   // 이름표(title)는 마우스를 올릴 때마다 화면 아래에 「5E 출제 하네스」 말풍선으로 떴다(사용자 캡처 11-26) → 읽기 프로그램용 이름만 둔다.
@@ -31,6 +32,8 @@ html.harness-tool body>.app{margin-left:var(--hx-sw,${SIDE_W}px)!important;width
 html.harness-tool #exampool-sheet-workspace,html.harness-tool #rhwp-exam-workspace{left:var(--hx-sw,${SIDE_W}px)!important;margin-left:0!important;width:calc(100% - var(--hx-sw,${SIDE_W}px))!important}
 #hx-crumb{position:fixed;left:var(--hx-sw,${SIDE_W}px);top:0;width:192px;height:56px;z-index:30005;display:none;align-items:center;gap:6px;padding:0 12px 0 14px;box-sizing:border-box;font:13px/1 var(--ds-font,system-ui);color:var(--ds-ink-2,#aab);border-right:1px solid var(--ds-line,rgba(255,255,255,.08))}
 html.harness-tool #hx-crumb{display:flex}
+#hx-crumb.dim{filter:brightness(.5);pointer-events:none}
+html.harness-tool #rhwp-exam-workspace .exam-heading>span.exam-top-sep:first-of-type{display:none}
 html.harness-tool body>.app-footer{margin-left:var(--hx-sw,${SIDE_W}px)!important}
 html.harness-on body>.app-footer>.app-footer-main{display:none!important}
 html.harness-on body>.app-footer>.footer-actions,html.harness-on body>.app-footer>#project-save-status{grid-column:1!important;grid-row:1;justify-self:start!important}
@@ -60,7 +63,17 @@ html[data-theme=light] #harness-workspace iframe{color-scheme:light}`;
   const colorPref=()=>store.get(AUTO_KEY)==='1'?'auto':getColorMode(root);
   // 도구 화면에서는 하네스 사이드바가 5E 본체와 한 몸처럼 보여야 한다(11-27 지적: 두께·색이 어긋남) → 본체의 색 토큰과 위 막대 높이를 함께 넘긴다.
   const TOOL_VARS=['--ds-app','--ds-panel','--ds-bar','--ds-raise','--ds-field','--ds-line','--ds-line-strong','--ds-ink','--ds-ink-2','--ds-ink-3','--ds-hover','--ds-selected','--ds-selected-ink','--ds-selected-strong','--ds-accent','--ds-accent-ink','--ds-soft-bg','--ds-soft-line'];
-  const toolLook=()=>{const cs=getComputedStyle(root);const vars={};for(const v of TOOL_VARS){const x=cs.getPropertyValue(v).trim();if(x)vars[v]=x;}const h=doc.querySelector('.app-shell-header')?.getBoundingClientRect().height;return {vars,barH:h>20?Math.round(h):57};};
+  // 12-10 밤(N-10·E-07): 도구마다 머리줄 높이(image 57 · exam 56 · hwp 56)와 왼쪽 이름 칸 끝을 실제로 잰다.
+  // 옆줄 윗칸 아래선을 그 도구 머리줄 아래선에 맞추고, 경로 칸은 도구의 이름 칸만 덮는다(되돌리기 단추·「베타」를 덮지 않게).
+  const toolHead=()=>{const sw=parseFloat(getComputedStyle(root).getPropertyValue('--hx-sw'))||SIDE_W;
+    const box=el=>{const r=el?.getBoundingClientRect();return r&&r.width>0&&r.height>20?r:null;};
+    if(tool==='exam'){const f=doc.querySelector('#exampool-sheet-workspace iframe');let hd=null,end=null;
+      try{const d=f?.contentDocument,top=d?.querySelector('header.top,.top'),fr=f.getBoundingClientRect();hd=box(top);const u=d?.querySelector('#top-undo');const ur=u?.getBoundingClientRect();if(ur?.width)end=fr.left+ur.left-10;}catch{}
+      return {h:hd?Math.round(hd.height):56,right:end};}
+    if(tool==='hwp'){const hd=box(doc.querySelector('#rhwp-exam-workspace .exam-topbar'));const cell=box(doc.querySelector('#rhwp-exam-workspace .exam-top-cell'));return {h:hd?Math.round(hd.height):56,right:cell?cell.right:null};}
+    const hd=box(doc.querySelector('.app-shell-header')),hist=box(doc.querySelector('.app-shell-header .toolbar-history'));
+    return {h:hd?Math.round(hd.height):57,right:hist?hist.right:sw+192};};
+  const toolLook=()=>{const cs=getComputedStyle(root);const vars={};for(const v of TOOL_VARS){const x=cs.getPropertyValue(v).trim();if(x)vars[v]=x;}return {vars,barH:toolHead().h};};
   const theme=()=>({theme:root.getAttribute('data-theme')||'dark',palette:root.getAttribute('data-palette')||'classic',pref:colorPref(),toolLook:toolLook()});
   const applyAuto=()=>{if(store.get(AUTO_KEY)!=='1')return;const dark=store.get(DARK_KEY)||'navy';const want=mq?.matches===false?'white':dark;if(getColorMode(root)!==want)setColorMode(want);else send({action:'theme',...theme()});};
   mq?.addEventListener?.('change',applyAuto);applyAuto();
@@ -226,7 +239,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(m.action==='clipboard'){win.dispatchEvent(new CustomEvent('5e:clipboard-toggle'));return;}
     if(m.action==='bug'){win.open('https://5e.ai.kr/bug/','_blank','noopener,noreferrer');return;}
     if(m.action==='crumb'){crumbTitle=String(m.title||'5E').slice(0,80);if(tool)paintCrumb();return;}
-    if(m.action==='side-width'){const w=Math.max(40,Math.min(400,Number(m.width)||SIDE_W));root.style.setProperty('--hx-sw',w+'px');return;}
+    if(m.action==='side-width'){const w=Math.max(40,Math.min(400,Number(m.width)||SIDE_W));root.style.setProperty('--hx-sw',w+'px');setTimeout(refreshLook,120);return;}
     // 12-10 밤(N-01·N-12): 하네스 메뉴·찾기가 열린 동안만 하네스 칸을 창 전체로(바탕 투명). 닫히면 옆줄 폭으로.
     if(m.action==='wide'){root.classList.toggle('hx-wide',!!m.on&&!!tool);return;}
     if(m.action==='tool'){openTool(m.tool);return;}
@@ -237,9 +250,14 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
       catch(error){send({action:'library-picked',items:[],error:error.message});closeTool();}return;}
   });
   // ── 도구 오가기 ──
-  let tool=null,crumbTitle='5E';
+  let crumbTitle='5E';
   const crumb=doc.createElement('div');crumb.id='hx-crumb';crumb.innerHTML='<button type="button" title="시험지로 돌아가기  ⌥⌘0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg><span class="t"></span></button><span class="sl">/</span><b></b>';doc.body.append(crumb);
-  const paintCrumb=()=>{crumb.querySelector('.t').textContent=crumbTitle||'5E';crumb.querySelector('b').textContent=tool||'';const hd=doc.querySelector('.app-shell-header');crumb.style.background=(hd&&getComputedStyle(hd).backgroundColor)||'var(--ds-bar,#0d1117)';};
+  const paintCrumb=()=>{crumb.querySelector('.t').textContent=crumbTitle||'5E';crumb.querySelector('b').textContent=tool||'';const hd=doc.querySelector('.app-shell-header');crumb.style.background=(hd&&getComputedStyle(hd).backgroundColor)||'var(--ds-bar,#0d1117)';
+    if(!tool){crumb.classList.toggle('dim',false);return;}const sw=parseFloat(getComputedStyle(root).getPropertyValue('--hx-sw'))||SIDE_W,{h,right}=toolHead();
+    crumb.style.width=right?Math.max(120,Math.round(right-sw))+'px':'';crumb.style.height=Math.max(40,h-1)+'px';queueDim();};
+  // 도구 칸이 늦게 그려지거나(첫 exam) 창·옆줄 폭이 바뀌면 다시 잰다.
+  const refreshLook=()=>{if(!tool)return;paintCrumb();send({action:'theme',...theme()});};
+  let lookT=0;win.addEventListener('resize',()=>{clearTimeout(lookT);lookT=setTimeout(refreshLook,200);});
   crumb.querySelector('button').onclick=()=>{closeTool();send({action:'tool-back'});frame.contentWindow?.focus();};
   win.addEventListener('5e:color-mode-change',()=>setTimeout(paintCrumb,50));
   // 12-09: 하네스가 화면 전체를 덮는 동안 뒤에 남은 출제·조판 칸은 Tab·포커스가 닿지 않게 inert로 둔다(도구를 열면 다시 풂).
@@ -265,6 +283,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     send({action:'theme',...theme()});
     if(!silent)send({action:'tool-opened',tool:name});
     setTimeout(hookFrames,1500);setTimeout(hookFrames,6000);
+    for(const ms of [400,1500,3500,6000])setTimeout(()=>{if(tool===name)refreshLook();},ms);
   }
   function closeTool(){tool=null;root.classList.remove('harness-tool','hx-wide');coverSurfaces(true);send({action:'tool-closed'});}
   // 본체 쪽에서 도구를 바꾸면(본체 초점의 ⌥⌘1~3·머리줄 이름 단추) 하네스 옆줄 골라짐·경로 칸도 따라간다(N-09).
@@ -272,7 +291,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   let switchUntil=0,followT=0;
   const liveApp=()=>{const on=el=>el?.hidden===false&&!el.classList.contains('app-leaving');if(on(doc.getElementById('exampool-sheet-workspace')))return 'exam';if(on(doc.getElementById('rhwp-exam-workspace')))return 'hwp';return 'image';};
   const follow=()=>{clearTimeout(followT);followT=setTimeout(()=>{if(!tool)return;if(performance.now()<switchUntil&&liveApp()!==tool){follow();return;}const now=liveApp();if(now===tool)return;
-    tool=now;paintCrumb();send({action:'theme',...theme()});send({action:'tool-opened',tool:now});},250);};
+    tool=now;paintCrumb();send({action:'theme',...theme()});send({action:'tool-opened',tool:now});for(const ms of [400,1500,3500])setTimeout(()=>{if(tool===now)refreshLook();},ms);},250);};
   const watched=new WeakSet();
   const watchSurfaces=()=>{for(const id of ['exampool-sheet-workspace','rhwp-exam-workspace']){const el=doc.getElementById(id);if(el&&!watched.has(el)){watched.add(el);new MutationObserver(follow).observe(el,{attributes:true,attributeFilter:['hidden','class']});}}};
   watchSurfaces();new MutationObserver(watchSurfaces).observe(doc.body,{childList:true});
@@ -295,7 +314,14 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(what==='clipboard'){win.dispatchEvent(new CustomEvent('5e:clipboard-toggle'));return;}
     send({action:'key',key:what});});
   // 11-25 완주 1: exam·hwp 칸(iframe) 안에 포커스가 있으면 ⌥⌘0이 본창까지 오지 않아 하네스로 못 돌아왔다 → 도구 칸 문서에도 단다(같은 출처만).
-  const hooked=new WeakSet();const hookFrames=()=>{for(const f of doc.querySelectorAll('#exampool-sheet-workspace iframe,#rhwp-exam-workspace iframe')){try{const d=f.contentDocument;if(d&&!hooked.has(d)){hooked.add(d);d.addEventListener('keydown',homeKey);}}catch{}}};
+  // 12-10 밤(E-19): exam 안에서 뜬 창의 가림막이 exam 머리줄까지 덮으면, 본체 위에 따로 얹힌 경로 칸도 같이 흐리게 한다.
+  let dimRaf=0;
+  const checkDim=()=>{dimRaf=0;let on=false;if(tool==='exam'){try{const f=doc.querySelector('#exampool-sheet-workspace iframe'),d=f?.contentDocument,hd=d?.querySelector('header.top,.top');
+      const cr=crumb.getBoundingClientRect(),fr=f.getBoundingClientRect();if(hd){const el=d.elementFromPoint(Math.max(1,cr.right-fr.left+24),Math.round(hd.getBoundingClientRect().height/2));on=!!el&&!hd.contains(el);}}catch{}}
+    crumb.classList.toggle('dim',on);};
+  const queueDim=()=>{if(!dimRaf)dimRaf=requestAnimationFrame(checkDim);};
+  const hooked=new WeakSet();const hookFrames=()=>{for(const f of doc.querySelectorAll('#exampool-sheet-workspace iframe,#rhwp-exam-workspace iframe')){try{const d=f.contentDocument;if(d&&!hooked.has(d)){hooked.add(d);d.addEventListener('keydown',homeKey);
+    if(f.closest('#exampool-sheet-workspace')&&d.body)new MutationObserver(queueDim).observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open','class']});}}catch{}}};
   win.fiveEHarness={open:()=>{closeTool();host.hidden=false;},frame};
   return {host,frame};
 }
