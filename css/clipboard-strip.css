@@ -30,7 +30,7 @@
 .unilib-global-mirror:has(.clip-hbtn-n) { position: relative; }
 .clip-hbtn.clip-bump, .unilib-global-mirror.clip-bump { animation: clip-bump .42s cubic-bezier(.32,.72,0,1); }
 @keyframes clip-bump { 40% { transform: scale(1.15); background: var(--cbs-on-bg); } }
-.clip-hsep { display: inline-block; width: 1px; height: 22px; background: var(--cbs-line); margin: 0 4px 0 6px; align-self: center; flex: none; }
+.clip-hsep { display: inline-block; width: 1px; height: 20px; background: var(--cbs-line); margin: 0 4px 0 6px; align-self: center; flex: none; }
 /* 머리줄 단추를 감추는 때: 설정에서 끔, 시작 화면, 인쇄, 끌기 중 */
 .clip-hbtn[hidden], .clip-hbtn[hidden] + .clip-hsep { display: none !important; }
 :root[data-clip-hide] .clip-hbtn, :root[data-clip-hide] .clip-hsep, :root[data-clip-hide] .unilib-global-mirror:has(.clip-hbtn-n) { display: none !important; }
