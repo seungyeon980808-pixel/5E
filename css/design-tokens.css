@@ -112,7 +112,7 @@
   --ds-ink-2: #d4d4d4;        /* 버튼 글자 */
   --ds-ink-3: #a0a0a0;        /* 보조 글자 · 아이콘 */
   --ds-hover: rgba(255, 255, 255, .06);
-  --ds-selected: rgba(255, 255, 255, .09);
+  --ds-selected: rgba(255, 255, 255, .13); /* 12-10 고친 색(graphite2) */
   --ds-selected-ink: #ffffff;
   --ds-selected-strong: rgba(255, 255, 255, .16); /* 칸 버튼(끄기/켜기)에서 고른 칸 */
   --ds-accent: #dcdcdc;       /* 중립 강조 — 파란 버튼 없음 */
@@ -163,8 +163,8 @@
    ===================================================================== */
 :root[data-theme="dark"][data-palette="classic"] {
   --ds-app: #0d1117;
-  --ds-panel: #0d1117;
-  --ds-bar: #0d1117;
+  --ds-panel: #010409;   /* 12-10 고친 색(navy2): 옆 칸은 한 단계 어둡게 — 칸 구분(D-10) */
+  --ds-bar: #161b22;     /* 12-10 고친 색(navy2): 머리줄·아래 줄은 한 단계 밝게 */
   --ds-raise: #161b22;
   --ds-field: #010409;
   --ds-line: #21262d;
@@ -173,7 +173,7 @@
   --ds-ink-2: #b1bac4;          /* 시안: 대부분의 글자·도구 아이콘 */
   --ds-ink-3: #7d8590;          /* 시안: 막대 아이콘·보조 글자 */
   --ds-hover: rgba(177, 186, 196, .08);
-  --ds-selected: rgba(47, 129, 247, .15);
+  --ds-selected: rgba(47, 129, 247, .24); /* 12-10 고친 색(navy2) */
   --ds-selected-ink: #e6edf3;
   --ds-selected-icon: #58a6ff;  /* 시안: 선택·켜짐 아이콘은 파란색 */
   --ds-selected-strong: rgba(47, 129, 247, .28);
@@ -202,17 +202,17 @@
    ===================================================================== */
 :root[data-theme="light"] {
   --ds-app: #f4f4f5;
-  --ds-panel: #f0f0f2;
-  --ds-bar: #f8f8f9;
+  --ds-panel: #e9eaed;   /* 12-10 고친 색(light2): 칸 구분(D-10·E-17) */
+  --ds-bar: #fbfbfc;
   --ds-raise: #ffffff;
   --ds-field: #ffffff;
-  --ds-line: #e2e3e6;
-  --ds-line-strong: #d5d8dd;
+  --ds-line: #e0e1e5;
+  --ds-line-strong: #d0d3d8;
   --ds-ink: #1b1e23;
   --ds-ink-2: #2f343a;
   --ds-ink-3: #666b73;
   --ds-hover: rgba(0, 0, 0, .04);
-  --ds-selected: rgba(0, 0, 0, .07);
+  --ds-selected: rgba(0, 0, 0, .10);
   --ds-selected-ink: #111316;
   --ds-selected-strong: rgba(0, 0, 0, .11);
   --ds-accent: #2b2f35;
@@ -228,7 +228,7 @@
 
   --bg-app: var(--ds-app);
   --bg-panel: var(--ds-panel);
-  --bg-panel-hover: #e7e8eb;
+  --bg-panel-hover: #e0e1e4; /* 새 --ds-panel 위 --ds-hover(검정 4%) — 칸보다 밝아지지 않게 */
   --bg-canvas: var(--ds-bench);
   --bg-input: var(--ds-field);
   --border-strong: var(--ds-line-strong);
