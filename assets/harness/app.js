@@ -923,6 +923,8 @@ let toolLook=null;
 function applyToolLook(){const r=document.documentElement,on=document.body.classList.contains('tool-on')&&toolLook;
   for(const v of Object.keys(toolLook?.vars||{}))on?r.style.setProperty(v,toolLook.vars[v]):r.style.removeProperty(v);
   on?r.style.setProperty('--hx-barh',(toolLook.barH||57)+'px'):r.style.removeProperty('--hx-barh');}
+// 옆줄 접기(단추·⌘\ 같은 길): 도구 화면에서는 본체에 폭을 알려 iframe도 같이 줄인다(N-13).
+function toggleSide(){$('#app').classList.toggle('side-off');postSideW();}
 function postSideW(){const off=$('#app').classList.contains('side-off');const w=off?(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-rail'))||52):224;post({action:'side-width',width:w});}
 function placeSuggs(){for(const sg of $$('#t-sheet .sugg[data-skey]')){const k=sg.dataset.skey;if(!k)continue;const blk=sg.closest('.qblock');const cell=blk?.querySelector(`[data-cell="${CSS.escape(blk.dataset.q+'|'+k)}"]`);if(!cell)continue;const host=cell.closest('.box,.bogi,.choices')||cell.closest('p')||cell;if(blk.contains(host))host.after(sg);}}
 function renderSide(list){sideList=list||[];const box=$('#examList');if(!box)return;const rows=sideList.filter(x=>!x.empty||(work&&x.id===work.projectId&&view==='work'));const now=termOf();
@@ -1049,14 +1051,14 @@ document.addEventListener('click',async e=>{const t=e.target;if(t.closest?.('.hx
   if(t.closest('#bPane')||t.closest('#bClose')){setPanel();$('#work').classList.remove('panel-full');return;}
   if(t.closest('#bFull')){$('#work').classList.toggle('panel-full');setPanel(true);return;}
   if(t.closest('#bTheme')){post({action:'color-mode',mode:'next'});return;}
-  if(t.closest('#bSide')){$('#app').classList.toggle('side-off');postSideW();return;}
+  if(t.closest('#bSide')){toggleSide();return;}
   if(!t.closest('#histMenu,#verBtn,#bHist,#pendChip'))$('#histMenu').hidden=true;
   if(!t.closest('#evpop,[data-cell],.edot'))$('#evpop').hidden=true;
 });
 document.addEventListener('change',e=>{const ps=e.target.closest?.('select[data-pickq]');if(ps&&ps.value){const i=$$('#thread .msg').indexOf(ps.closest('.msg'));const msg=(sub?subThread(sub):work.chat)[i];if(msg?.pick)placePicked(msg,ps.value);return;}
   const sel=e.target.closest?.('select[data-cmpsel]');if(!sel||!compare)return;compare={...compare,[sel.dataset.cmpsel]:sel.value};render();});
 document.addEventListener('keydown',e=>{const ta=e.target.closest?.('textarea[data-comment]');if(ta&&e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();const text=ta.value.trim();if(!text)return;X.addComment(work,{qid:ta.dataset.comment,text,onVersion:work.head});ta.value='';save();render();note('comment',{qid:ta.dataset.comment});toast('코멘트를 쌓았어요 · 다 달면 「다 달았어」라고 말해 주세요');}
-  const m=e.metaKey||e.ctrlKey;if(m&&e.key==='s'){e.preventDefault();void saveFile();}if(m&&e.key==='o'){e.preventDefault();$('#fOpen').click();}if(m&&!e.shiftKey&&e.key==='.'){e.preventDefault();setPanel();}if(m&&e.shiftKey&&(e.key==='.'||e.key==='>')){e.preventDefault();$('#work').classList.toggle('panel-full');}if(m&&e.key==='\\'){e.preventDefault();$('#app').classList.toggle('side-off');}
+  const m=e.metaKey||e.ctrlKey;if(m&&e.key==='s'){e.preventDefault();void saveFile();}if(m&&e.key==='o'){e.preventDefault();$('#fOpen').click();}if(m&&!e.shiftKey&&e.key==='.'){e.preventDefault();setPanel();}if(m&&e.shiftKey&&(e.key==='.'||e.key==='>')){e.preventDefault();$('#work').classList.toggle('panel-full');}if(m&&e.key==='\\'){e.preventDefault();toggleSide();}
   if(m&&e.altKey){const k={Digit1:'image',Digit2:'exam',Digit3:'hwp'}[e.code];if(k){e.preventDefault();post({action:'tool',tool:k});}if(e.code==='Digit0'){e.preventDefault();post({action:'home'});}}});
 function showEvidence(el){const [qid,key]=(el.dataset.cell||el.dataset.ev||'').split('|');const q=work.questions.find(x=>x.id===qid);if(!q||!key)return;$$('.kq .pick').forEach(x=>x.classList.remove('pick'));el.classList.add?.('pick');
   const list=(q.authoring?.evidence||[]).filter(e=>e.target===key),st=X.cellEvidence(q,key),label=X.cellKeys(q).find(k=>k.key===key)?.label||key;const pop=$('#evpop');
