@@ -4,11 +4,6 @@
   "measuredAt": "2026-11-29",
   "suites": [
     {
-      "path": "tests/test-library-whole-exam-browser.cjs",
-      "reason": "12-09: 시험지 통째 변환이 5E_hwp 직행으로 바뀜(9162eec1) — 검사가 옛 exampool 작업 상자를 몬다. 5E_hwp 통째 변환 흐름으로 다시 써야 함(1.7.3 출시 뒤).",
-      "until": "2026-12-16"
-    },
-    {
       "path": "tests/test-graph-workbench-stability-browser.cjs",
       "reason": "12-09: GitHub 맥에서만 실패(이 맥에선 통과) — 그래프 후보 pendingCandidateId가 null로 먼저 비는 타이밍. 사용자가 출시를 위해 봐주기로 승인. 1.7.3 출시 뒤 원인 확인.",
       "until": "2026-12-16"

@@ -1,7 +1,6 @@
 // 11-20 시안 「시험지 통째로 변환」(시험지통째변환/index.html 태그 1~6): 5E 라이브러리 PDF 보기에서 평가원·학평 시험지 PDF 하나를 열고
-// 「시험지 통째로 변환」 → 한 줄 확인 → 5E_exam 새 시험지(시험 이름, 원래 번호 순서 1→20).
-// 평가원: 2026학년도 수능 물리학Ⅰ 20문항. 12·17번은 한글 변환을 일부러 실패시켜 그림 문항으로 들어가고(맨 위·다시 시도), 다시 시도하면 제자리에서 한글 문항으로 바뀐다.
-// 학평: 2026학년도 10월 학평 물리학Ⅰ 20문항 — 모두 그림 문항으로, 같은 순서·이름.
+// 「시험지 통째로 변환」 → 한 줄 확인 → 5E_hwp 새 시험지(12-08 9162eec1 직행: 문항 카드·5E_exam 시트를 거치지 않고 3단계 로딩 뒤 수능 양식 HWPX가 5E_hwp에서 열린다).
+// 평가원: 2026학년도 수능 물리학Ⅰ 20문항. 학평: 2026학년도 10월 학평 물리학Ⅰ 20문항 — 둘 다 같은 5E_hwp 직행 길(문항 번호 순서·그림 문항 처리 세부는 test-exampool-whole-convert-fixes.mjs가 맡는다).
 // 실제 5E 공유 자료(게이트웨이)와 미리 변환한 문항(5e-exam-pdf)을 받는다(인터넷 필요).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,9 +8,6 @@ const path = require('node:path');
 const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const URL_ = process.env.PREVIEW_URL || process.env.EXAM_URL;
-const FAILED = [12, 17];
-const failedPre = new RegExp(`5e-exam-pdf\\.5e-desktop\\.workers\\.dev/q/p1_2026_11_(${FAILED.join('|')})\\.json`);
-const engineFile = /\/assets\/exampool\/convert\/kice-engine\.js/;
 
 async function openPdf(page, name) {
   await page.locator('#exam-library-open').click();
@@ -52,6 +48,16 @@ async function waitStored(page, title, test, what) {
 const order = items => items.map(i => i.no);
 const range = n => Array.from({ length: n }, (_, i) => i + 1);
 
+// 직행 변환이 끝날 때까지: 로딩 오버레이(.whl-back)가 20/20 완료로 떴다가 닫히고, 5E_hwp가 앞에 열려 「시험지를 열었습니다」 안내가 뜬다.
+async function waitHwpOpened(page, title, total) {
+  await page.waitForFunction(({ title, total }) => {
+    const card = document.querySelector('.whl-back');
+    return card && card.hidden && card.innerText.includes(title) && card.innerText.includes(`${total}/${total} 완료`)
+      && document.querySelector('#rhwp-exam-workspace') && !document.querySelector('#rhwp-exam-workspace').hidden
+      && document.body.innerText.includes('시험지를 열었습니다');
+  }, { title, total }, { timeout: 180_000 });
+}
+
 (async () => {
   for (const engine of [chromium, webkit].filter(e => !process.env.BROWSER_ENGINE || e.name() === process.env.BROWSER_ENGINE)) {
     const browser = await engine.launch({ headless: true });
@@ -65,8 +71,6 @@ const range = n => Array.from({ length: n }, (_, i) => i + 1);
         const page = await context.newPage(), errors = [];
         page.on('pageerror', e => errors.push(e.message));
         await page.addInitScript(() => { for (const p of ['', '5e.preview:']) localStorage.setItem(`${p}5e.tutorial.bannerSeen`, 'true'); });
-        await page.route(failedPre, r => r.fulfill({ status: 404, body: '' }));
-        await page.route(engineFile, r => r.fulfill({ status: 500, body: '' }));
         await page.goto(URL_);
         const ui = await openPdf(page, 'p1_2026_11');
         const whole = ui.locator('[data-unilib-whole]');
@@ -79,7 +83,7 @@ const range = n => Array.from({ length: n }, (_, i) => i + 1);
         const confirm = ui.locator('[data-unilib-whole-confirm]');
         await confirm.waitFor({ state: 'visible' });
         assert.equal(await whole.isVisible(), false, '단추 자리가 확인 줄로 바뀐다');
-        assert.match(await confirm.innerText(), /2026학년도 수능 물리학Ⅰ 20문항 → 5E_exam 새 시험지 · 약 10초/);
+        assert.match(await confirm.innerText(), /2026학년도 수능 물리학Ⅰ 20문항 → 5E_hwp 새 시험지 · 약 10초/);
         assert.deepEqual(await confirm.locator('button').allTextContents(), ['취소', '변환']);
         await shot(page, '2-confirm');
         await page.keyboard.press('Escape');
@@ -89,31 +93,9 @@ const range = n => Array.from({ length: n }, (_, i) => i + 1);
         await whole.click();
         await confirm.locator('[data-unilib-whole-go]').waitFor({ state: 'visible' });
         await page.keyboard.press('Enter');
-        await page.waitForFunction(() => document.querySelector('#exampool-sheet-workspace')?.hidden === false, null, { timeout: 120_000 });
-        await page.waitForFunction(() => document.querySelector('#exampool-sheet-workspace iframe')?.contentDocument?.querySelector('#whole-progress, #job-box .job-sum'), null, { timeout: 120_000 });
-        await shot(page, '3-progress');
-        const sheet = await waitSheet(page);
-        await sheet.waitForSelector('#job-box .job-sum', { timeout: 180_000 });
-        assert.equal(await sheet.locator('#whole-progress').count(), 0, '끝나면 가운데 진행은 사라진다');
-        assert.match(await sheet.locator('#job-box .job-head').innerText(), /변환 20문항/);
-        assert.match(await sheet.locator('#job-box .job-sum').innerText(), /18문항 한글로 · 2문항 그림으로 넣음\s*다시 시도/);
-        const firstRows = await sheet.locator('#job-box .job-list li').evaluateAll(list => list.slice(0, 3).map(li => [li.dataset.state, li.querySelector('em').textContent]));
-        assert.deepEqual(firstRows.map(r => r[0]), ['image', 'image', 'done'], '그림으로 넣은 줄이 맨 위');
-        assert.match(firstRows[0][1], /12번 → 12번 · 그림으로 넣음/); assert.match(firstRows[1][1], /17번 → 17번 · 그림으로 넣음/);
-        await shot(page, '4-result');
-        const stored = await waitStored(page, '2026학년도 수능 물리학Ⅰ', s => s.count === 1 && s.items.length === 20 && s.items.every(i => i.no), '평가원 새 시험지');
-        assert.deepEqual(order(stored.items), range(20), `${engine.name()}: 원래 번호 순서 1→20`);
-        assert.deepEqual(stored.items.map(i => i.number), range(20).map(String));
-        assert.deepEqual(stored.items.filter(i => i.image).map(i => i.no), FAILED, '못 바꾼 문항만 그림 문항');
-        assert.deepEqual(stored.items.filter(i => i.figureOnly).map(i => i.no), FAILED, '그림 문항 표시(figureOnly)는 그림 문항에만');
-        // 12번 줄 다시 시도 → 미리 변환한 문항이 오면 그 자리에서 한글 문항으로 바뀐다.
-        await page.unroute(failedPre);
-        await page.route(/5e-exam-pdf\.5e-desktop\.workers\.dev\/q\/p1_2026_11_17\.json/, r => r.fulfill({ status: 404, body: '' }));
-        await sheet.locator('#job-box .job-list li[data-state="image"]').first().locator('[data-job-retry]').click();
-        await sheet.waitForFunction(() => /19문항 한글로 · 1문항 그림으로 넣음/.test(document.querySelector('#job-box .job-sum')?.textContent || ''), null, { timeout: 120_000 });
-        const retried = await waitStored(page, '2026학년도 수능 물리학Ⅰ', s => s.count === 1 && s.items.filter(i => i.image).length === 1, '다시 시도 뒤');
-        assert.deepEqual(order(retried.items), range(20), '다시 시도해도 순서 그대로');
-        assert.deepEqual(retried.items.filter(i => i.image).map(i => i.no), [17]);
+        await waitHwpOpened(page, '2026학년도 수능 물리학Ⅰ', 20);
+        await shot(page, '3-hwp-opened');
+        assert.equal(await page.locator('#exampool-sheet-workspace').evaluate(el => el.hidden || !el.offsetParent), true, '문항 시트는 거치지 않는다');
         assert.deepEqual(errors, [], `${engine.name()}: page errors`);
         await context.close();
       }
@@ -129,38 +111,12 @@ const range = n => Array.from({ length: n }, (_, i) => i + 1);
         const confirm = ui.locator('[data-unilib-whole-confirm]');
         await confirm.waitFor({ state: 'visible' });
         const text = await confirm.innerText();
-        assert.match(text, /2026학년도 10월 학평 물리학Ⅰ 20문항 → 새 시험지 · 그림으로/);
-        assert.match(text, /학평은 5E_exam 기출 목록에 없어 한글 문항으로 바꾸지 못합니다/);
-        assert.equal(await confirm.locator('[data-unilib-whole-go]').textContent(), '그림으로 변환');
+        assert.match(text, /2026학년도 10월 학평 물리학Ⅰ 20문항 → 5E_hwp 새 시험지/);
+        assert.equal(await confirm.locator('[data-unilib-whole-go]').textContent(), '변환');
         await shot(page, '5-hak-confirm');
         await confirm.locator('[data-unilib-whole-go]').click();
-        await page.waitForFunction(() => document.querySelector('#exampool-sheet-workspace')?.hidden === false, null, { timeout: 120_000 });
-        const sheet = await waitSheet(page);
-        await sheet.waitForSelector('#job-box .job-sum', { timeout: 120_000 });
-        assert.match(await sheet.locator('#job-box .job-sum').innerText(), /^20문항 그림으로 넣음$/);
-        const stored = await waitStored(page, '2026학년도 10월 학평 물리학Ⅰ', s => s.count === 1 && s.items.length === 20, '학평 새 시험지');
-        assert.deepEqual(order(stored.items), range(20), `${engine.name()}: 학평도 원래 번호 순서`);
-        assert.ok(stored.items.every(i => i.image), '학평은 모두 그림 문항');
-        assert.ok(stored.items.every(i => i.figureOnly && i.points === 3), '그림 문항 표시 · 기본 배점 3점');
-        // 11-20: 그림 문항은 빈 발문 자리(흐린 「발문 [3점]」)와 빈 ①~⑤를 그리지 않는다 — 원본 그림 한 장이 문항.
-        const drawn = await sheet.evaluate(async () => {
-          const db = await new Promise((r, j) => { const o = indexedDB.open('5e-exampool-structure'); o.onsuccess = () => r(o.result); o.onerror = () => j(o.error); });
-          const d = await new Promise(r => { const g = db.transaction('state').objectStore('state').get('draft'); g.onsuccess = () => r(g.result); });
-          db.close();
-          const q = d.questions.find(x => x.figureOnly);
-          const { buildQuestionHtml, skeletonKey } = await import('/assets/exampool/sheet/handoff.js');
-          const sized = async f => { const i = new Image(); i.src = f.data; await i.decode(); return { ...f, width: i.naturalWidth, height: i.naturalHeight }; };
-          const plain = await buildQuestionHtml(q, sized, 540);
-          const typed = await buildQuestionHtml({ ...q, ask: '다음은 무엇인가?', choices: q.choices.map((c, i) => ({ ...c, text: `선지${i + 1}` })) }, sized, 540);
-          const text = html => { const n = document.createElement('div'); n.innerHTML = html; return n.textContent; };
-          return { plain: text(plain.html), typed: text(typed.html), skeleton: skeletonKey(q), images: plain.images.length };
-        });
-        assert.doesNotMatch(drawn.plain, /발문|\[3점\]|①|⑤/, `그림 문항에 빈 발문·선지 자리가 없다: ${drawn.plain}`);
-        assert.equal(drawn.skeleton, '', '그림 문항은 빈 칸(틀 보기) 문항이 아니다');
-        assert.equal(drawn.images, 1, '원본 그림 한 장');
-        assert.match(drawn.typed, /다음은 무엇인가\? \[3점\]/, '발문을 쓰면 [3점]과 함께 보인다');
-        assert.match(drawn.typed, /①/, '선지를 쓰면 ①~⑤가 보인다');
-        await shot(page, '6-hak-result');
+        await waitHwpOpened(page, '2026학년도 10월 학평 물리학Ⅰ', 20);
+        await shot(page, '6-hak-hwp-opened');
         assert.deepEqual(errors, [], `${engine.name()}: page errors`);
         await context.close();
       }
@@ -173,9 +129,13 @@ const range = n => Array.from({ length: n }, (_, i) => i + 1);
         await page.locator('#exam-library-open').click();
         const ui = page.locator('.unified-library-overlay').last();
         await page.waitForFunction(() => document.querySelector('.unified-library-overlay')?.dataset.searchReadiness === 'ready', null, { timeout: 90_000 });
+        // 12-08(437b4ed8): PDF 보기에서 고른 결과의 출처가 시험지면 여러 파일이 켜져 있어도 단추가 보인다. 그래서 「여러 파일이면 안 보인다」 대신
+        // 「PDF 보기가 아니면(전체 종류) 안 보인다」를 확인하고, PDF 보기로 바꾸면 보인다.
+        assert.equal(await ui.locator('[data-unilib-whole]').isVisible(), false, 'PDF 보기가 아니면 안 보인다');
         await ui.locator('[data-unilib-type="pdf"]').click();
-        await page.waitForTimeout(1500);
-        assert.equal(await ui.locator('[data-unilib-whole]').isVisible(), false, '여러 파일이 켜져 있으면 안 보인다');
+        await ui.locator('[data-unilib-whole]').waitFor({ state: 'visible', timeout: 30_000 });
+        await ui.locator('[data-unilib-type="all"]').click();
+        await ui.locator('[data-unilib-whole]').waitFor({ state: 'hidden', timeout: 30_000 });
         await context.close();
       }
       // ── Lite: 보내기처럼 단추 자체를 숨긴다 ──
