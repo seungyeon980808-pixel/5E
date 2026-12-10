@@ -236,7 +236,11 @@ html.five-clip-dragging .cbs-veil { visibility: hidden !important; pointer-event
 .cbs-kind.is-editable { color: #c3d4ea; }
 .cbs-kind.is-editable .cbs-k { color: #8fb0dc; }
 .cbs-kind.is-editable { animation: cbs-editable-glow 2.2s ease-in-out infinite; }
-@keyframes cbs-editable-glow { 0%, 100% { text-shadow: none; } 50% { text-shadow: 0 0 8px rgb(143 176 220 / .75); } }
+@keyframes cbs-editable-glow { 0%, 100% { text-shadow: none; } 50% { text-shadow: 0 0 8px var(--cbs-glow, rgb(143 176 220 / .75)); } }
+/* 12-10 밤샘(N-18): 화이트에서는 어두운 테마 값(#c3d4ea·#7f97b8)이 흰 카드 위에서 1.3~2.8:1로 거의 안 보였다 → 고친 색 light2의 글자색으로. */
+:root[data-theme="light"] .cbs-k, :root[data-mode="lite"] .cbs-k { color: #666b73; }
+:root[data-theme="light"] .cbs-kind.is-editable, :root[data-mode="lite"] .cbs-kind.is-editable { color: #2f343a; --cbs-glow: rgb(43 47 53 / .3); }
+:root[data-theme="light"] .cbs-kind.is-editable .cbs-k, :root[data-mode="lite"] .cbs-kind.is-editable .cbs-k { color: #2b2f35; }
 @media (prefers-reduced-motion: reduce) { .cbs-kind.is-editable { animation: none; } }
 
 /* 12-07 시안(남은시안 4번): 띠에서 카드를 끄는 동안 머리 한 줄만 남긴다 — 아래 작업 목록·원본 칸(놓을 곳)이 가려지지 않게. */
