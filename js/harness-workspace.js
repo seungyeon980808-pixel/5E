@@ -274,6 +274,21 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   // ⌥⌘0: 하네스 첫 화면으로
   const homeKey=e=>{if((e.metaKey||e.ctrlKey)&&e.altKey&&e.code==='Digit0'){e.preventDefault();closeTool();frame.contentWindow?.focus();}};
   doc.addEventListener('keydown',homeKey);
+  // 12-10 밤(N-14): 본체(도구 화면)에 초점이 있어도 하네스 공통 단축키가 먹게 한다. 본체·AI 창·hwp가 먼저 쓴 키(defaultPrevented)는 건드리지 않는다.
+  // ⌘K(본체 기능 찾기)·⌘S·⌘O·⌘\(본체 두 패널 접기)는 본체 것과 겹쳐 넘기지 않는다.
+  doc.addEventListener('keydown',e=>{
+    if(e.defaultPrevented||e.isComposing||e.repeat)return;const mod=e.metaKey||e.ctrlKey;if(!mod)return;
+    if(doc.querySelector('dialog[open]'))return;
+    const editable=!!e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])');
+    let what='';
+    if(!e.shiftKey&&!e.altKey&&e.code==='KeyN')what='new';
+    else if(e.shiftKey&&!e.altKey&&e.code==='KeyL')what='theme';
+    else if(e.altKey&&!e.shiftKey&&e.code==='Digit4')what='library';
+    else if(e.shiftKey&&!e.altKey&&e.code==='KeyV'&&!editable&&!win.fiveEClipboard?.isOpenKey?.(e))what='clipboard';
+    if(!what)return;e.preventDefault();
+    if(what==='theme'){pickColor(colorPref()==='auto'?'navy':nextColorMode(getColorMode(root)));return;}
+    if(what==='clipboard'){win.dispatchEvent(new CustomEvent('5e:clipboard-toggle'));return;}
+    send({action:'key',key:what});});
   // 11-25 완주 1: exam·hwp 칸(iframe) 안에 포커스가 있으면 ⌥⌘0이 본창까지 오지 않아 하네스로 못 돌아왔다 → 도구 칸 문서에도 단다(같은 출처만).
   const hooked=new WeakSet();const hookFrames=()=>{for(const f of doc.querySelectorAll('#exampool-sheet-workspace iframe,#rhwp-exam-workspace iframe')){try{const d=f.contentDocument;if(d&&!hooked.has(d)){hooked.add(d);d.addEventListener('keydown',homeKey);}}catch{}}};
   win.fiveEHarness={open:()=>{closeTool();host.hidden=false;},frame};

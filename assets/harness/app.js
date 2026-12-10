@@ -42,6 +42,8 @@ addEventListener('message',e=>{if(e.source!==window.parent||e.data?.channel!=='5
   if(m.action==='theme'){document.documentElement.dataset.theme=m.theme==='light'?'light':'dark';document.documentElement.dataset.palette=m.palette==='graphite'?'graphite':'classic';if(m.toolLook)toolLook=m.toolLook;if(typeof m.providerLabel==='string'){providerLabel=m.providerLabel;paintAI();}applyToolLook();paintClipKeys();return;}
   if(m.action==='tool-closed'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);return;}
   if(m.action==='tool-opened'){document.body.classList.add('tool-on');applyToolLook();postSideW();curTool=m.tool||curTool;setActiveTool(curTool);paintNewTip();return;}
+  // 본체에 초점이 있을 때 누른 공통 단축키(N-14): 본체가 넘겨준다.
+  if(m.action==='key'){if(m.key==='new')newChat();else if(m.key==='library')post({action:'library'});return;}
   if(m.action==='prefs'){render();return;}if(m.action==='tool-back'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);showView(pristine(work)?'home':'work');return;}
   if(m.action==='evidence-ready'){const p=pending.get(m.requestId);if(p){pending.delete(m.requestId);p.resolve(m.result);}return;}
   if(m.action==='author-progress'){pending.get(m.requestId)?.onProgress?.(m.progress);return;}
