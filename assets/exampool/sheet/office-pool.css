@@ -23,7 +23,9 @@
 .side>.side-label:first-child{margin-top:4px}
 .side .side-add{margin-left:auto;width:22px;height:22px;padding:0;justify-content:center;color:var(--ds-ink-3)}
 .side .side-add .ico{width:14px;height:14px}
-@media(max-width:1100px){.side .nav>span,.side .nav>b,.side .nav.sub{font-size:0}.side .nav.sub{display:none}.side .side-add{display:none}}
+@media(max-width:1100px){.side .nav>span,.side .nav>b,.side .nav.sub{font-size:0}.side .nav.sub{display:none}
+  /* 12-10 E-09: 좁은 옆줄(52)에서도 「새 시험지」 ＋는 남긴다(숨기면 ⋯ 메뉴로만 만들 수 있었다) — 묶음 이름 자리 가운데 아이콘만. */
+  .side .side-label .side-add{display:flex;margin:0 auto}}
 .pv{gap:var(--ds-space-5)}
 .pv-head{display:flex;align-items:flex-end;gap:var(--ds-space-5);flex-wrap:wrap}
 .pv-head h1{margin:0;font-size:18px}.pv-head p{margin:4px 0 0;color:var(--ds-ink-3);font-size:var(--ds-text-meta)}
@@ -704,7 +706,7 @@ select.lv-btn{appearance:auto;padding:0 10px;background:var(--ds-field,#010409)}
 .lv-meta small.lv-date{margin-left:6px;font-variant-numeric:tabular-nums}/* 11-14: 묶음 제목 대신 카드 아래 날짜 */
 /* 11-15(시안 문항목록-시험지 A·B): 문항 표 · 범위 스위치 · 묶음 줄 (목록 화면 어두운 색 그대로) */
 .lv-head .lv-scope{margin-left:auto;margin-right:8px}
-.lv-seg small{margin-left:4px;opacity:.7;font-weight:400}
+.lv-seg small{margin-left:4px;font-weight:400}
 .lv-tablewrap{padding:0 20px 24px;overflow-x:auto}
 .lv-table{width:100%;border-collapse:collapse;font-size:13px;color:var(--ds-ink,#e6edf3)}
 .lv-table th{position:sticky;top:0;background:var(--ds-raise,#161b22);z-index:1;text-align:left;padding:0;border-bottom:1px solid var(--ds-line-strong,#30363d)}
@@ -718,7 +720,7 @@ select.lv-btn{appearance:auto;padding:0 10px;background:var(--ds-field,#010409)}
 .lv-table .c-title .lv-row{display:inline;height:auto;padding:0;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .lv-table .c-title .lv-row:hover{text-decoration:underline;background:none}
 .lv-table .c-title .lv-row b{font-weight:600;margin-right:4px}
-.lv-table .c-chk{width:28px}.lv-table .c-chk .lv-check{opacity:.5}.lv-table tr:hover .c-chk .lv-check,.lv-table .c-chk .lv-check[aria-pressed=true]{opacity:1}
+.lv-table .c-chk{width:28px}.lv-table .c-chk .lv-check{position:static;background:var(--ds-field);opacity:.5}.lv-table tr:hover .c-chk .lv-check,.lv-table .c-chk .lv-check[aria-pressed=true]{opacity:1}
 .lv-table .c-num{text-align:right}
 .lv-table .c-time{font-variant-numeric:tabular-nums;color:var(--ds-ink-2,#b1bac4)}
 .lv-table .c-struct{color:var(--ds-ink-2,#b1bac4)}
@@ -728,6 +730,8 @@ select.lv-btn{appearance:auto;padding:0 10px;background:var(--ds-field,#010409)}
 .lv-table td small{display:block;font-size:11px;color:var(--ds-ink-3,#8b949e);overflow:hidden;text-overflow:ellipsis;max-width:200px}
 .lv-src{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:9px;background:rgba(139,148,158,.18);color:var(--ds-ink-2,#b1bac4)}
 .lv-src.s1{background:rgba(56,139,253,.18);color:#9cc3ff}.lv-src.s2{background:rgba(227,179,65,.18);color:#e3b341}
+/* 12-10 E-16: 화이트에서 밝은 파랑·노랑 글자가 안 보였다(대비 1.35) — 화이트는 진한 쪽 값(시안 v2 「베타」 색). */
+:root[data-theme="light"] .lv-src.s1{color:var(--ds-ink-2)}:root[data-theme="light"] .lv-src.s2{background:#fff7ef;color:#b4540a;box-shadow:inset 0 0 0 1px #e7b07a}
 .lv-table tr.lv-gr td{background:var(--ds-raise,#161b22);border-bottom:1px solid var(--ds-line-strong,#30363d);padding:4px 8px}
 .lv-gtoggle{border:0;background:none;font:inherit;font-size:13px;color:var(--ds-ink,#e6edf3);cursor:pointer;padding:2px 4px}
 .lv-gtoggle span{color:var(--ds-ink-2,#b1bac4);margin-left:6px}

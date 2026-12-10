@@ -36,6 +36,9 @@ table[data-grid] td.grid-editing textarea{min-height:54px;overflow:auto;white-sp
 table[data-grid] td.grid-editing{box-shadow:inset 0 0 0 2px var(--green);z-index:1}
 .shortcut-list{display:grid;grid-template-columns:130px 1fr;gap:12px 16px;font-size:13px;line-height:1.7;margin:0}
 .shortcut-list dt{font-weight:600}.shortcut-list dd{margin:0;color:#526459}
+/* 12-10 E-14: 도움말을 지금 카드 화면 단축키로(묶음 제목 + 줄). 색은 종이(흰 바탕) 토큰. */
+#shortcuts-dialog .shortcut-group{margin:14px 0 6px;font-size:11.5px;font-weight:600;color:var(--ds-doc-ink-3)}#shortcuts-dialog .shortcut-group:first-of-type{margin-top:4px}
+#shortcuts-dialog .shortcut-list{grid-template-columns:170px 1fr;gap:4px 16px;line-height:1.6}#shortcuts-dialog .shortcut-list dt{font-weight:500;color:var(--ds-doc-ink-2)}#shortcuts-dialog .shortcut-list dd{color:var(--ds-doc-ink)}
 .registry,.table-scroll{position:relative}
 .grid-range-outline{position:absolute;border:2px solid var(--green);pointer-events:none;z-index:3}
 @media(max-width:600px){.shortcut-list{grid-template-columns:105px 1fr;gap:10px}.toolbar-end #shortcuts{display:none}}

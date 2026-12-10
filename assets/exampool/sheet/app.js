@@ -38,7 +38,8 @@ let grid=null,future=[];
 let handoffRequest=null;
 import {createPdfRuntimeLoader} from '../../../js/pdf-library/runtime-loader.js?v=1.7.0-four-session-integration';
 import {recordPaneListeners,initPaneDetach} from './pane-detach.js?v=1105';
-import {mountClipboard} from '../../../js/clipboard-view.js?v=1.7.0-four-session-integration';
+import {mountClipboard,clipOpenKey} from '../../../js/clipboard-view.js?v=1.7.0-four-session-integration';
+import {IS_MAC,keyLabel,localizeShortcutLabels} from '../../../js/platform.js?v=1.7.0-four-session-integration';
 import {mountElapsedClock} from '../../../js/loading/elapsed-clock.js?v=1.7.0-four-session-integration';
 import {sheetLoader,rememberSheet} from './sheet-loading.js';
 import {initAiJobsTop} from './ai-jobs-top.js';
@@ -48,7 +49,14 @@ const $=s=>document.querySelector(s),E=v=>String(v??'').replace(/[&<>"']/g,c=>({
 const options=(values,value)=>values.map(v=>`<option ${v===value?'selected':''}>${E(v)}</option>`).join('');
 const demo=new URLSearchParams(location.search).has('example'),embedded=window.parent!==window;
 // 5E 안에서 열리면 5E 아래 막대를 덮으므로, 이 상태 줄 오른쪽에 5E 버전을 둔다(버그 신고는 맨 위 줄 ? 옆, 11-05).
-if(embedded)try{const v=window.parent.document.querySelector('[data-release-version]')?.textContent.trim();const n=document.getElementById('host-version');if(v&&n){n.textContent='5E '+v;n.hidden=false;}}catch{}
+// 12-10 E-11: 1.8.0 판에서는 「5E v1.7.3」이 아니라 「Preview 1.8.0」(본체 하네스 아래 줄과 같은 글). 출시 판 번호가 정해지면 본체 data-release-version과 함께 고친다.
+const PREVIEW_LABEL='Preview 1.8.0';
+if(embedded){const n=document.getElementById('host-version');if(n){n.textContent='5E '+PREVIEW_LABEL;n.hidden=false;}
+  // 하네스가 켜져 있으면(본체 html.harness-on) 아래 줄은 본체 하네스 아래 줄과 같은 한 벌 — 왼쪽 상태 · 가운데 저작권 · 오른쪽 Preview 1.8.0.
+  // 저작권 글은 본체 아래 줄에서 그대로 읽어 온다(따로 적지 않음).
+  try{const host=window.parent.document.documentElement;const sync=()=>{const on=host.classList.contains('harness-on');document.documentElement.classList.toggle('hx-host',on);document.documentElement.classList.toggle('hx-tool',host.classList.contains('harness-tool'));if(n)n.textContent=on?PREVIEW_LABEL:'5E '+PREVIEW_LABEL;
+      const copy=document.querySelector('footer .footer-copy'),src=window.parent.document.querySelector('body>.app-footer .app-footer-copyright');if(copy){copy.textContent=src?.textContent.trim()||'';copy.hidden=!on||!copy.textContent;}};
+    sync();new MutationObserver(sync).observe(host,{attributes:true,attributeFilter:['class']});}catch{}}
 if(demo){$('.brand-page').hidden=false;$('.brand-page').textContent='구조 예제';$('.brand-page').title='실제 문항과 별도 공간에 저장하는 편집 연습 예제입니다.';}
 if(embedded)$('[data-change-summary]').hidden=true;
 // 공개 프리뷰(/preview/…)는 정식 사이트와 같은 원점이라 저장소 이름에 '5e.preview:'를 붙여 분리한다(js/preview-storage.js channelStore와 같은 규칙).
@@ -1106,9 +1114,22 @@ grid=createSheetGrid({formula:$('#formula-value'),nameBox:$('#cell-address'),onS
   onSelect:d=>{if(!d?.table)return;if(d.id==='registry'){selection=null;const cell=d.table.tBodies[0]?.rows[d.r]?.querySelectorAll('td')[d.c];if(cell&&d.user)choose(data.questions.find(q=>q.id===cell.dataset.id));}else selection={id:d.id,anchor:[d.r,d.c],range:[...d.range]};},
   onWrite:(d,writes,options)=>{const scope=d.id==='registry'?{kind:'registry',ids:[...d.table.tHead.rows[1].cells].filter(n=>n.dataset.id).map(n=>n.dataset.id),allowAppend:!$('#filter').value}:{kind:'table',questionId:current.id,tableId:d.id};return mutate(()=>scope.kind==='registry'?applyVerticalValues(data,scope.ids,writes,options):applyGridValues(data,scope,writes,options));}
 });
-$('#shortcuts').onclick=()=>$('#shortcuts-dialog').showModal();
-$('#side-shortcuts').onclick=()=>$('#shortcuts-dialog').showModal();
-document.addEventListener('keydown',e=>{if(e.key==='F1'){e.preventDefault();if(!$('#shortcuts-dialog').open)$('#shortcuts-dialog').showModal();}});
+// 12-10 K2-03: 이 화면 글은 맥 기호(⌘⌥⇧)로 적혀 있다 — 윈도우(또는 설정 「Windows」)에서는 본체와 같은 규칙(js/platform.js)으로 Ctrl·Alt·Shift 표기로 바꾼다.
+// 다시 그려지는 단추·설명·상태 글도 따라가게 새로 붙은 것만 한 프레임에 한 번 훑는다. 글을 쓰는 칸(입력·contenteditable)과 문항 미리보기 그림(svg)은 건드리지 않는다.
+if(!IS_MAC){const skip=n=>!n.isConnected||n.closest?.('input,textarea,[contenteditable]:not([contenteditable="false"]),svg');
+  // platform.js 규칙은 「⌘Z로」처럼 키 바로 뒤에 한글이 붙은 표기를 건너뛴다 — 그 조각만 따로 바꾼다.
+  const GLUED=/[⌘⌥⇧⌃]+[A-Z0-9](?=[\p{L}])/gu,glued=t=>t.replace(GLUED,m=>keyLabel(m));
+  const localize=r=>{localizeShortcutLabels(r);const w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT);for(let n=w.nextNode();n;n=w.nextNode()){if(!GLUED.test(n.nodeValue))continue;GLUED.lastIndex=0;if(!skip(n.parentElement))n.nodeValue=glued(n.nodeValue);}
+    r.querySelectorAll?.('[title]').forEach(e=>{const v=e.getAttribute('title');GLUED.lastIndex=0;if(GLUED.test(v)){GLUED.lastIndex=0;e.setAttribute('title',glued(v));}});};
+  let pend=new Set(),queued=false;const flush=()=>{queued=false;const roots=[...pend];pend=new Set();for(const r of roots)if(!skip(r))localize(r);};
+  localize(document.body);
+  new MutationObserver(recs=>{for(const r of recs){if(r.type==='attributes'){if(r.target.nodeType===1)pend.add(r.target.parentElement||r.target);continue;}const t=r.target.nodeType===1?r.target:r.target.parentElement;if(t)pend.add(t);}
+    if(!queued&&pend.size){queued=true;requestAnimationFrame(flush);}}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title','aria-label','placeholder','data-tip']});}
+// 12-10 E-14: 도움말 — 클립보드 여는 키는 설정값(끔이면 「끔」).
+const openShortcuts=()=>{const d=$('#shortcuts-dialog');if(d.open)return;const k=d.querySelector('[data-clip-key]');if(k)k.textContent=clipOpenKey()||'끔';d.showModal();};
+$('#shortcuts').onclick=openShortcuts;
+$('#side-shortcuts').onclick=openShortcuts;
+document.addEventListener('keydown',e=>{if(e.key==='F1'){e.preventDefault();openShortcuts();}});
 $('#question-prev').onclick=()=>{const list=sheetScope(),at=list.indexOf(current);if(at>0&&grid?.finish()!==false)choose(list[at-1]);};
 $('#question-next').onclick=()=>{const list=sheetScope(),at=list.indexOf(current);if(at>=0&&at<list.length-1&&grid?.finish()!==false)choose(list[at+1]);};
 $('#workflow').onchange=e=>{if(!current)return;const v=e.target.value;if(mutate(()=>{if(v==='draft')delete current.workflow;else current.workflow=v;}))status(`${questionTitle(current)} → ${TITLES[v]}`);};
@@ -1122,7 +1143,7 @@ function openCard(id){const q=data.questions.find(x=>x.id===id);if(!q)return;if(
     // 11-15(시안 material-1115 Q4): 자료 아래 따로 있던 상자 → 자료 상자 칸(⌘Z로 되돌림).
     {const probe=clone(q);if(adoptBoxMaterial(probe)&&mutate(()=>adoptBoxMaterial(q),{render:false}))status('자료 아래 따로 있던 상자를 자료 상자 칸으로 옮겼습니다 · ⌘Z로 되돌립니다');}if(prev&&prev.id!==id)dropIfBlank(prev.id);cardEditor.setCard(true);const exam=examOf(data,id);view.examId=exam?.id||null;show('card');});}
 function createExam(title){let exam;if(mutate(()=>{exam=newExam(title||`새 시험지 ${data.exams.length+1}`);data.exams.push(exam);}))return exam;return null;}
-// 5E 클립보드(11-14, 옛 서랍): 왼쪽 메뉴 맨 아래 「클립보드」·⇧⌘V로 여는 오른쪽 서랍. 넣는 자리 = 열린 문항 카드의 자료 칸, 아니면 열린 아이디어 판.
+// 5E 클립보드(11-14, 옛 서랍): 왼쪽 메뉴 맨 아래 「클립보드」·⌥V(설정에서 바꿈)로 여는 오른쪽 서랍. 넣는 자리 = 열린 문항 카드의 자료 칸, 아니면 열린 아이디어 판.
 const clipboard=mountClipboard(document,{top:52,onToggle:v=>{view.drawerOn=v;renderNav($('.side'),data,view);if(!v)cardEditor?.clearTileSel?.();},hosts:[
   {active:()=>view.name==='card'&&!!cardEditor?.clipCardOn?.(),label:()=>cardEditor.clipLabel?.()||'자료 칸에 넣기',accepts:it=>!!it.src,insert:it=>cardEditor.insertClipFigure(it)},
   {active:()=>(view.name==='card'&&!!cardEditor?.clipBoardOn?.())||(view.name==='ideas'&&!!ideaBoard?.boardId?.()&&ideaBoard.el.isConnected),label:'판에 넣기',insert:it=>{ideaBoard.addClip(it);}},

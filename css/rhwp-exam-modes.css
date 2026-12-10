@@ -1,6 +1,6 @@
 /* 5E_hwp 도구 모드 3개·집중 도구 줄·기호/점검 창 (10-21, 시안 5e-design-mockups/hwp-modes.html). 색은 디자인 토큰만 쓴다. */
 #rhwp-exam-workspace .exam-modes { display: inline-flex; gap: 2px; padding: 2px; margin: 0 6px; border-radius: 8px; background: var(--ds-panel, #161b22); box-shadow: inset 0 0 0 1px var(--ds-line-strong, #30363d); flex: none; }
-#rhwp-exam-workspace .exam-modes button { height: 26px; padding: 0 11px; border: 0; border-radius: 6px; background: transparent; color: var(--ds-ink-3, #7d8590); font: inherit; font-weight: 500; cursor: pointer; transition: background-color 140ms var(--ds-motion, ease), color 140ms var(--ds-motion, ease); }
+#rhwp-exam-workspace .exam-modes button { height: 28px; padding: 0 11px; border: 0; border-radius: 6px; background: transparent; color: var(--ds-ink-3, #7d8590); font: inherit; font-weight: 500; cursor: pointer; transition: background-color 140ms var(--ds-motion, ease), color 140ms var(--ds-motion, ease); }
 #rhwp-exam-workspace .exam-modes button:hover { color: var(--ds-ink, #e6edf3); }
 #rhwp-exam-workspace .exam-modes button[aria-pressed="true"] { background: var(--ds-selected, #1f2a3a); color: var(--ds-ink, #e6edf3); }
 
@@ -34,7 +34,7 @@
 #rhwp-exam-workspace .exam-body > .exam-sidebar { grid-column: 1; grid-row: 1 / -1; }
 #rhwp-exam-workspace .exam-body > .exam-focusbar { grid-column: 2; grid-row: 1; min-width: 0; }
 #rhwp-exam-workspace .exam-body > #exam-studio { grid-column: 2; grid-row: 2; min-height: 0; }
-#rhwp-exam-workspace .exam-peek { position: absolute; top: 12px; right: 18px; z-index: 5; display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: var(--ds-raise, #1c2128); color: var(--ds-ink-2, #b1bac4); box-shadow: 0 0 0 1px var(--ds-line-strong, #30363d), var(--ds-shadow-float, 0 6px 18px #0006); font: inherit; font-size: 12.5px; cursor: pointer; }
+#rhwp-exam-workspace .exam-peek { position: absolute; top: 12px; right: 18px; z-index: 5; display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--ds-raise, #1c2128); color: var(--ds-ink-2, #b1bac4); box-shadow: 0 0 0 1px var(--ds-line-strong, #30363d), var(--ds-shadow-float, 0 6px 18px #0006); font: inherit; font-size: 12.5px; cursor: pointer; }
 #rhwp-exam-workspace .exam-peek:hover { color: var(--ds-ink, #e6edf3); }
 #rhwp-exam-workspace .exam-peek[hidden] { display: none; }
 /* 기본 모드: 지금 한글과 똑같이 — 팔레트는 띄우지 않는다 */
@@ -274,3 +274,21 @@ body { --hwp-shared-left: var(--ds-panel-left, 160px); }
 #rhwp-exam-workspace .exam-left-tools[data-simple="1"] :is(.el-new, .el-seg, .el-note) { display: none !important; }
 #rhwp-exam-workspace .exam-left-tools[data-simple="1"] .ei-body > .ei-sec:not(.el-figs-slot) { display: none !important; }
 #rhwp-exam-workspace .exam-left-tools[data-simple="1"] .ei-foot { display: none !important; }
+
+/* 12-10 E-08: 위 좁은 창 규칙(900·700px)을 「조판 칸 폭」으로도 건다 — 하네스 옆줄이 칸을 밀어 칸만 좁아질 때(1024 창 + 옆줄 224 → 칸 800).
+   칸 폭 표시는 rhwp-exam-workspace.js의 ResizeObserver(exam-w900·exam-w700). 값은 위 @media와 같다. */
+#rhwp-exam-workspace.exam-w900[data-tool-mode="focus"] { --ds-panel-left: var(--hwp-shared-left); }
+#rhwp-exam-workspace.exam-w900 .exam-focusbar { overflow-x: auto; scrollbar-width: none; }
+#rhwp-exam-workspace.exam-w900 .exam-focusbar::-webkit-scrollbar { display: none; }
+#rhwp-exam-workspace.exam-w900 .exam-fgroup { flex: none; overflow: visible; }
+#rhwp-exam-workspace.exam-w900 .exam-fright { margin-left: 0; }
+#rhwp-exam-workspace.exam-w900 .exam-modes button { padding: 0 7px; }
+#rhwp-exam-workspace.exam-w700 .exam-modes, #rhwp-exam-workspace.exam-w700 .exam-modes-sep { display: none; }
+#rhwp-exam-workspace.exam-w900 .exam-body { grid-template-columns: auto minmax(0, 1fr); }
+#rhwp-exam-workspace.exam-w900 .exam-body > .exam-focusbar.exam-inspector { position: fixed; top: 41px; right: 0; bottom: 0; width: min(340px, 92vw); z-index: 40; transform: translateX(100%); visibility: hidden; transition: transform .18s ease, visibility 0s .18s; box-shadow: -8px 0 24px rgba(0,0,0,.45); }
+#rhwp-exam-workspace.exam-w900.insp-open .exam-body > .exam-focusbar.exam-inspector { transform: none; visibility: visible; transition: transform .18s ease; }
+#rhwp-exam-workspace.exam-w900[data-tool-mode="focus"] .exam-insp-toggle { display: block; position: fixed; right: 0; top: 50%; z-index: 41; transform: translateY(-50%); writing-mode: vertical-rl; padding: 10px 6px; min-height: 0; height: auto; border: 1px solid var(--ds-line-strong, #30363d); border-right: 0; border-radius: 8px 0 0 8px; background: var(--ds-raise, #161b22); color: var(--ds-ink, #e6edf3); font-size: 12.5px; cursor: pointer; }
+#rhwp-exam-workspace.exam-w900.insp-open .exam-insp-toggle { right: min(340px, 92vw); }
+#rhwp-exam-workspace.exam-w900 .exam-left-tools .ei-tiles, #rhwp-exam-workspace.exam-w900 .ei-foot { grid-template-columns: 1fr; }
+#rhwp-exam-workspace.exam-w900 .ei-foot { padding: 8px 10px; gap: 6px; }
+#rhwp-exam-workspace.exam-w900 .exam-left-tools .el-seg button { padding: 0 2px; font-size: 12px; }

@@ -116,6 +116,12 @@ export function initRhwpExamWorkspace(state, services) {
     <input id="exam-project-file" type="file" accept=".5e" hidden>
     <input id="exam-png-file" type="file" accept=".png" hidden>`;
   document.body.append(panel);
+  // 12-10 E-08: 좁은 창 규칙(900·760·700px)은 창 폭으로만 걸려, 하네스 옆줄(--hx-sw)이 조판 칸을 밀어 칸이 좁아져도 넓은 배치(왼쪽 288 + 오른쪽 340)가 그대로였다
+  // → 1024 창에서 닫기·버그 단추가 화면 밖, 종이 칸 약 170px. 칸 자체 폭으로 같은 단계를 표시해 css가 「칸 폭 기준」으로도 좁은 규칙을 쓰게 한다.
+  if (typeof ResizeObserver === 'function') {
+    const narrowSteps = [[900, 'exam-w900'], [760, 'exam-w760'], [700, 'exam-w700']];
+    new ResizeObserver(() => { const w = panel.getBoundingClientRect().width; if (!w) return; for (const [px, cls] of narrowSteps) panel.classList.toggle(cls, w <= px); }).observe(panel);
+  }
   attachAppMenu(panel.querySelector('.exam-topbar .app-brand'), 'hwp');// 로고에 올리면 프로그램 목록(11-04)
   if (window.fiveEExam) {
     panel.querySelector('[data-exam-action="open-png"]').hidden = true;
@@ -1719,7 +1725,7 @@ export function initRhwpExamWorkspace(state, services) {
     }, true);
     // 11-15: 문항 사이 빈칸을 누르면 그 자리에 커서, 엔터면 빈 줄(rhwp-exam-gap-caret.js).
     installGapCaret(bridge);
-    // 5E 클립보드(11-29): 한글 편집기 안에서도 ⌥V(윈도우 Alt+V)로 클립보드 띠를 연다(편집기 iframe의 열쇠는 위 문서로 올라오지 않음). ⇧⌘V는 없앴다.
+    // 5E 클립보드(11-29): 한글 편집기 안에서도 ⌥V(윈도우 Alt+V)로 클립보드 띠를 연다(편집기 iframe의 열쇠는 위 문서로 올라오지 않음). 옛 ⇧⌘V는 쓰지 않는다.
     bridge.editor.element.contentDocument.addEventListener('keydown', event => { const isKey = window.fiveEClipboard?.isOpenKey; if (event.isComposing || (isKey ? !isKey(event) : (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.code !== 'KeyV'))) return; event.preventDefault(); event.stopPropagation(); window.fiveEClipboard?.toggle(); }, true);
     bridge.editor.element.contentDocument.addEventListener('keydown', closeOpenMenu, true);
     bridge.editor.element.contentDocument.addEventListener('keydown', confirmPlacementWithKey, true);

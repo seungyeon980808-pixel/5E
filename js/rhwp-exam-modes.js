@@ -206,7 +206,7 @@ export function installExamModes(panel, services) {
   topMarksButton.setAttribute('aria-pressed', String(marksEnabled()));
   topMarksButton.title = '조판 보조 표시 켜기·끄기 (⌥⌘8) — 고정 띄어쓰기(빨간 V)·내어쓰기 기준선(초록 선)·투명 표 테두리';
   topMarksButton.innerHTML = '조판 부호';
-  topMarksButton.style.cssText = 'height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--exam-line,#d0d7de);background:transparent;color:inherit;font:500 12px/1 var(--font-sans,sans-serif);cursor:pointer;margin-left:6px;';
+  topMarksButton.style.cssText = 'height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--exam-line,#d0d7de);background:transparent;color:inherit;font:500 12px/1 var(--font-sans,sans-serif);cursor:pointer;margin-left:6px;';
   // 12-08: 위쪽 「겹침 정리」 단추는 뺐다 — 조판 점검 결과의 「겹친 본문 바로 내리기」와 같은 일(덜어내기).
   modes.after(topMarksButton);
   const marksButtons = () => [...panel.querySelectorAll('[data-exam-marks]')];
@@ -224,9 +224,9 @@ export function installExamModes(panel, services) {
     for (const btn of marksButtons()) {
       btn.setAttribute('aria-pressed', String(on));
       if (btn === topMarksButton) {
-        btn.style.background = on ? 'rgba(37,99,235,0.12)' : 'transparent';
-        btn.style.borderColor = on ? 'rgba(37,99,235,0.45)' : 'var(--exam-line,#d0d7de)';
-        btn.style.color = on ? '#1d4ed8' : 'inherit';
+        btn.style.background = on ? 'var(--ds-selected)' : 'transparent';
+        btn.style.borderColor = on ? 'var(--ds-line-strong)' : 'var(--exam-line,#d0d7de)';
+        btn.style.color = on ? 'var(--ds-selected-ink,var(--ds-ink))' : 'inherit';
       }
     }
     applyTransparentBorders(on);
@@ -585,7 +585,7 @@ export function installExamModes(panel, services) {
   sideTabs.className = 'exam-side-tabs';
   sideTabs.setAttribute('role', 'tablist');
   sideTabs.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:6px 0 8px;padding:3px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid var(--ds-line-strong,#30363d);';
-  sideTabs.innerHTML = `<button type="button" role="tab" data-side-tab="figs" aria-selected="true" style="min-height:0;height:26px;padding:0 8px;border:0;border-radius:6px;font:600 12px/1 var(--font-sans,sans-serif);cursor:pointer;background:#1e3252;color:#fff;">그림</button><button type="button" role="tab" data-side-tab="outline" aria-selected="false" style="min-height:0;height:26px;padding:0 8px;border:0;border-radius:6px;font:500 12px/1 var(--font-sans,sans-serif);cursor:pointer;background:transparent;color:#8b949e;">문항</button>`;
+  sideTabs.innerHTML = `<button type="button" role="tab" data-side-tab="figs" aria-selected="true" style="min-height:0;height:26px;padding:0 8px;border:0;border-radius:6px;font:600 12px/1 var(--font-sans,sans-serif);cursor:pointer;background:var(--ds-selected-strong,#1e3252);color:var(--ds-ink,#fff);">그림</button><button type="button" role="tab" data-side-tab="outline" aria-selected="false" style="min-height:0;height:26px;padding:0 8px;border:0;border-radius:6px;font:500 12px/1 var(--font-sans,sans-serif);cursor:pointer;background:transparent;color:var(--ds-ink-3,#8b949e);">문항</button>`;
   figsSlot.before(sideTabs);
   const applySideTab = (next) => {
     sideTab = next;
@@ -594,8 +594,8 @@ export function installExamModes(panel, services) {
     for (const btn of sideTabs.querySelectorAll('[data-side-tab]')) {
       const on = btn.dataset.sideTab === next;
       btn.setAttribute('aria-selected', String(on));
-      btn.style.background = on ? '#1e3252' : 'transparent';
-      btn.style.color = on ? '#fff' : '#8b949e';
+      btn.style.background = on ? 'var(--ds-selected-strong,#1e3252)' : 'transparent';
+      btn.style.color = on ? 'var(--ds-ink,#fff)' : 'var(--ds-ink-3,#8b949e)';
       btn.style.fontWeight = on ? '600' : '500';
     }
     if (next === 'outline') renderOutline();

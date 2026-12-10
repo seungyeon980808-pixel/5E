@@ -216,6 +216,7 @@ body.exam-editing #ai-image-panel .modal-ai.ai-workbench {
 #rhwp-exam-workspace .exam-figure .exam-figure-draft i { width:6px; height:6px; border-radius:50%; background:var(--ds-ink-3, #7d8590); }
 .exam-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; font-style:normal; }
 @media (max-width:900px) { #rhwp-exam-workspace .exam-figure .exam-figure-thumbnail { width:100%; height:78px; } }
+#rhwp-exam-workspace.exam-w900 .exam-figure .exam-figure-thumbnail { width:100%; height:78px; }/* 12-10 E-08: 칸 폭 기준으로도 */
 /* 빈 그림 화면에서 「그림 화면에서 넣기」: 캔버스 위 아래쪽 가운데 막대(10-27) */
 .exam-draw-bar{position:fixed;z-index:1200;left:50%;bottom:64px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 6px 6px 16px;border-radius:22px;background:var(--bg-panel,#152137);color:var(--text-primary,#e6edf3);box-shadow:0 0 0 1px var(--border,#30363d),0 10px 28px rgba(0,0,0,.35);font-size:13px;white-space:nowrap}
 .exam-draw-bar button{height:32px;padding:0 14px;border-radius:16px;border:1px solid var(--border,#30363d);background:transparent;color:inherit;font:inherit;cursor:pointer}
@@ -342,3 +343,5 @@ body.exam-float-edit .exam-ai-toast, body.exam-editing .exam-ai-jobs {display:no
 }
 @keyframes exam-quick-glow { from { box-shadow:0 0 0 1.5px #7fa8e0, 0 0 4px 0 rgba(127,168,224,.25); } to { box-shadow:0 0 0 1.5px #7fa8e0, 0 0 16px 3px rgba(127,168,224,.55); } }
 @keyframes exam-quick-pulse { from { opacity:.6; } to { opacity:1; } }
+/* 12-10 E-11: 하네스 켬 — 조판 칸이 본체 아래 줄까지 덮어 아래 줄이 없었다(하네스 옆줄 밑에만 빈 띠). 아래 줄 높이만큼 띄워 본체 하네스 아래 줄 한 벌이 보이게. */
+html.harness-tool #rhwp-exam-workspace { bottom: var(--footer-h, 27px); }

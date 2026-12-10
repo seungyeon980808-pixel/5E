@@ -7,7 +7,7 @@
 .ef-steps button:hover{color:var(--ds-ink)}
 .ef-steps button[aria-selected=true]{background:var(--ds-raise);color:var(--ds-ink);box-shadow:0 0 0 1px var(--ds-line-strong)}
 .ef-note{flex:1 1 200px;min-width:0;color:var(--ds-ink-3);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ef-pill{height:24px;padding:0 9px;border:0;border-radius:12px;background:var(--ds-field-raise);color:var(--ds-ink-2);font:inherit;font-size:var(--ds-text-meta);cursor:pointer;white-space:nowrap}
+.ef-pill{height:24px;padding:0 9px;border:0;border-radius:8px;background:var(--ds-field-raise);color:var(--ds-ink-2);font:inherit;font-size:var(--ds-text-meta);cursor:pointer;white-space:nowrap}
 .ef-pill:hover{background:var(--ds-hover);color:var(--ds-ink)}
 .ef-work{display:grid;gap:8px;min-height:560px;height:calc(100vh - 190px)}
 .ef-s1{grid-template-columns:minmax(0,1fr) 380px minmax(300px,440px)}
@@ -18,6 +18,7 @@
 /* 12-08 1.7.3: 학교 양식 넣기 창의 베타 안내 — 앱 바꾸기 메뉴의 「베타」 꼬리표와 같은 황토색(시안: 시안-베타안내.html). */
 .ef-beta{flex:none;display:flex;gap:8px;align-items:flex-start;margin:10px 16px 0;padding:8px 12px;border:1px solid color-mix(in srgb,#c9a227 45%,transparent);background:color-mix(in srgb,#c9a227 8%,transparent);border-radius:8px;color:var(--ds-ink-2,inherit);font-size:12.5px;line-height:1.5}
 .ef-beta-chip{flex:none;font-size:11px;line-height:17px;color:#c9a227;border:1px solid color-mix(in srgb,#c9a227 60%,transparent);border-radius:4px;padding:0 5px;margin-top:1px}
+:root[data-theme="light"] .ef-beta-chip{color:#b4540a;border-color:#e7b07a;background:#fff7ef}
 .ef-body{flex:1;overflow:auto;padding:14px 16px}
 .ef-foot{flex:none;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-top:1px solid var(--ds-line)}
 .ef-foot .mu{font-size:12px}
@@ -122,7 +123,7 @@ details.ef-more summary::-webkit-details-marker{display:none}
 .ep-th img{display:block;width:100%;height:auto}
 .ep-doc{zoom:.42;padding:16px 20px;color:#111;text-align:left;pointer-events:none}
 .ep-acts{position:absolute;right:8px;top:8px;display:flex;gap:4px;opacity:0;transition:opacity .12s}
-.ep-acts button{height:28px;min-height:0;padding:0 11px;border-radius:7px;border:0;background:rgba(13,17,23,.92);box-shadow:inset 0 0 0 1px var(--ds-line-strong);color:var(--ds-ink);font:inherit;font-size:12.5px;cursor:pointer}
+.ep-acts button{height:28px;min-height:0;padding:0 11px;border-radius:7px;border:0;background:var(--ds-raise);box-shadow:inset 0 0 0 1px var(--ds-line-strong);color:var(--ds-ink);font:inherit;font-size:12.5px;cursor:pointer}
 .ep-acts .take{background:rgba(21,33,55,.95);box-shadow:inset 0 0 0 1px var(--ds-soft-line)}
 .ep-card.in .ep-acts .take{background:var(--ds-panel);box-shadow:inset 0 0 0 1px var(--ds-line-strong)}
 .ep-acts button:disabled{opacity:.7;cursor:default}
@@ -272,7 +273,7 @@ details.ef-more summary::-webkit-details-marker{display:none}
 .ef-head1{flex-wrap:nowrap;align-items:center;gap:12px;height:56px;margin:0;flex:none}
 .ef-head1 .pv-title{flex:none;gap:8px;min-width:0}
 .ef-head1 .pv-title input{font-size:17px;font-weight:600;min-width:0;max-width:24vw}
-.ef-head1 .badge{height:22px;padding:0 9px;border-radius:11px;font-size:11px;background:transparent;color:var(--ds-ink-2);box-shadow:inset 0 0 0 1px var(--ds-soft-line)}
+.ef-head1 .badge{height:22px;padding:0 9px;border-radius:8px;font-size:11px;background:transparent;color:var(--ds-ink-2);box-shadow:inset 0 0 0 1px var(--ds-soft-line)}
 .ef-hsep{flex:none;width:1px;height:20px;background:var(--ds-line-strong)}
 .ef-head1 .ef-stepbar{flex:1 1 auto;min-width:0}
 .ef-head1 .pv-tools{flex:none;margin-left:auto}
@@ -333,14 +334,14 @@ div.ef-new-l{flex-direction:row;align-items:baseline;gap:8px;margin-top:6px}.ef-
 /* 「✓ n번」 표 · 여러 개 고르기 체크 칸이 문항 첫 줄(번호 · 글)과 미리보기 실패 문구를 가리지 않게 그림 위에 자리를 둔다(웹킷 점검 10-24). */
 .ep-card.in .ep-th,.multi .ep-th{padding-top:34px}
 .ep-fail{margin:0;padding:40px 14px 18px;text-align:center}
-.ep-no{position:absolute;left:8px;top:8px;z-index:2;height:24px;padding:0 9px;border-radius:12px;background:var(--ds-soft-bg);box-shadow:inset 0 0 0 1px var(--ds-soft-line);color:var(--ds-ink);font-size:12.5px;font-weight:500;display:inline-flex;align-items:center}
+.ep-no{position:absolute;left:8px;top:8px;z-index:2;height:24px;padding:0 9px;border-radius:8px;background:var(--ds-soft-bg);box-shadow:inset 0 0 0 1px var(--ds-soft-line);color:var(--ds-ink);font-size:12.5px;font-weight:500;display:inline-flex;align-items:center}
 .ep-no[hidden]{display:none}
-.ep-acts .take,.ep-card.in .ep-acts .take{background:rgba(13,17,23,.92);box-shadow:inset 0 0 0 1px var(--ds-line-strong)}
+.ep-acts .take,.ep-card.in .ep-acts .take{background:var(--ds-raise);box-shadow:inset 0 0 0 1px var(--ds-line-strong)}
 .ep-card.in .ep-acts{opacity:0}.ep-card:hover .ep-acts,.ep-card:focus-within .ep-acts{opacity:1}
 .ep-mt{flex-direction:row;align-items:center;gap:6px;min-height:38px;padding:7px 6px 7px 10px}
 .ep-mt .ep-tgs{flex:1;min-width:0;flex-wrap:nowrap;overflow:hidden;margin:0;gap:4px}
 .ep-tg{font-size:11px;line-height:18px;padding:0 6px;border-radius:4px;background:var(--ds-field-raise);color:var(--ds-ink-2);white-space:nowrap}
-.ep-tg.none{background:transparent;color:#4b535e;box-shadow:inset 0 0 0 1px var(--ds-line)}
+.ep-tg.none{background:transparent;color:var(--ds-ink-3);box-shadow:inset 0 0 0 1px var(--ds-line)}
 .ep-tadd{flex:none;height:24px;min-height:0;padding:0 7px;border:0;border-radius:5px;background:transparent;color:var(--ds-ink-3);font:inherit;font-size:11px;cursor:pointer}
 .ep-tadd:hover{background:var(--ds-hover);color:var(--ds-ink)}
 /* 여러 개 고르기: 이미 담은 카드는 「✓ n번」을 그대로 보이고 고를 수 없다(10-24 결정 5). */
@@ -394,10 +395,11 @@ div.ef-new-l{flex-direction:row;align-items:baseline;gap:8px;margin-top:6px}.ef-
 
 /* 쪽 배율 −·+ (11-04 시안 tooltip-zoom-1104): 쪽 칸 오른쪽 아래, 스크롤과 상관없이 제자리 */
 .ex-sheetpane{position:relative}
-.ex-zoomctl{position:absolute;right:14px;bottom:14px;z-index:5;display:flex;align-items:center;gap:2px;padding:3px;background:#141a23;border:1px solid #2b3442;border-radius:9px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
-.ex-zoomctl button{height:28px;min-width:28px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:#e6edf3;font:500 13px/1 inherit;cursor:pointer}
-.ex-zoomctl button:hover{background:#1f2733}
-.ex-zoomctl .pct{min-width:52px;color:#b1bac4;font-size:12px;font-variant-numeric:tabular-nums}
+/* 12-10 E-18: 진한 남색 채움 → 은은한 떠 있는 바탕(진한 채움은 보내기 단추만), 곡률 8. */
+.ex-zoomctl{position:absolute;right:14px;bottom:14px;z-index:5;display:flex;align-items:center;gap:2px;padding:3px;background:var(--ds-raise);border:1px solid var(--ds-line-strong);border-radius:8px;box-shadow:var(--ds-shadow-float,0 6px 18px rgba(0,0,0,.35))}
+.ex-zoomctl button{height:28px;min-width:28px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--ds-ink);font:500 13px/1 inherit;cursor:pointer}
+.ex-zoomctl button:hover{background:var(--ds-hover)}
+.ex-zoomctl .pct{min-width:52px;color:var(--ds-ink-2);font-size:12px;font-variant-numeric:tabular-nums}
 /* 11-05 배치·점검(시안 layout-1105.html ③): 쪽이 주인공 — 두 쪽 나란히 크게. 왼쪽 문항 순서는 좁게(작은 그림 카드),
    점검은 평소 「확인할 것 N」만 있는 좁은 줄, 누르면 펼쳐지고 문제 있는 줄만 보인다. 문항 위에 뜨던 큰 미리보기 창은 없앴다. */
 @media (min-width:1101px){

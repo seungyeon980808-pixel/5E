@@ -41,6 +41,8 @@
 #rhwp-exam-workspace .exam-topbar .exam-history:hover { background: var(--ds-hover, #1f2630); color: var(--ds-ink, #e6edf3); }
 #rhwp-exam-workspace .exam-topbar .exam-history svg { width: 18px; height: 18px; }
 #rhwp-exam-workspace .exam-topbar .exam-actions button { border-color: var(--ds-line, #30363d); background: transparent; }
+/* 12-10 E-13: 머리줄 단추는 한 높이 32(파일·구조 잠금 30, 조판 부호 28, 기본/집중/없음 묶음 30이던 것). 묶음은 안쪽 28 + 여백 2 = 32. */
+#rhwp-exam-workspace .exam-topbar .exam-actions button { height: 32px; min-height: 32px; padding-top: 0; padding-bottom: 0; }
 #rhwp-exam-workspace .exam-topbar .exam-actions .structure-lock[aria-pressed="true"] { color: #9cc3ff; background: var(--go-bg, #152137); border-color: #2f4a73; }
 #rhwp-exam-workspace .exam-sidebar { width: var(--ds-panel-left, 160px); }
 #rhwp-exam-workspace .exam-sidebar .exam-header { padding-top: 0; }
@@ -73,7 +75,8 @@
    단추 32 · 아이콘 20 · 로고 「5E」 23 · 「_hwp」 18 · 앱 바꾸기 16.5 · 막대 안 글자 13.5. 로고 칸 폭(160·288)과 구분선은 그대로. */
 .app-switch-btn { font-size: 16.5px !important; height: 32px !important; }
 @media (max-width: 760px) { .app-switch-btn { font-size: 14px !important; } }
-#rhwp-exam-workspace .exam-topbar { height: 56px; font-size: 13.5px; --ds-h-control: 32px; --ds-text-body: 13.5px; }
+/* 12-10 E-12: 57 = 56 + 아래선 1 — 본체·하네스 머리줄 아래선(y=56)과 같게. */
+#rhwp-exam-workspace .exam-topbar { height: 57px; font-size: 13.5px; --ds-h-control: 32px; --ds-text-body: 13.5px; }
 #rhwp-exam-workspace .exam-topbar :is(button, select, label, span) { font-size: 13.5px; }
 #rhwp-exam-workspace .exam-panel-toggle { width: 32px; height: 32px; margin-top: -16px; }
 #rhwp-exam-workspace .exam-panel-toggle svg, #rhwp-exam-workspace .exam-topbar .exam-history svg { width: 20px; height: 20px; }
@@ -92,20 +95,34 @@
 #rhwp-exam-workspace .exam-topbar .exam-actions > .exam-bug svg { width: 18px; height: 18px; }
 
 /* ===== 11-04(5E_image와 같게): 패널 단추는 왼쪽 칸 맨 위 오른쪽 ▢, 접으면 44px 빈 줄 맨 위 ▢(닫혀 있을 때 불). 로고는 왼쪽 칸 가운데 ===== */
+/* 12-10 E-01: 접기 단추는 창 기준(fixed) 자리라, 하네스 옆줄이 조판 칸을 오른쪽으로 밀면 그 폭(--hx-sw)만큼 같이 민다 — 안 밀면 이름 칸을 덮고, 접으면 옆줄 뒤에 숨어 다시 펼 수 없었다. */
+html.harness-tool #rhwp-exam-workspace { --exam-hx-x: var(--hx-sw, 224px); }
 @media (min-width: 641px) {
   #rhwp-exam-workspace .exam-top-cell { padding: 0 8px; justify-content: center; }
   #rhwp-exam-workspace .exam-top-cell .exam-brand { margin-left: 0; }
-  #rhwp-exam-workspace .exam-panel-toggle { position: fixed; z-index: 30; left: calc(var(--ds-panel-left, 192px) - 46px); top: 70px; margin: 0; width: 28px; height: 28px; color: var(--ds-ink-3); }
+  #rhwp-exam-workspace .exam-panel-toggle { position: fixed; z-index: 30; left: calc(var(--exam-hx-x, 0px) + var(--ds-panel-left, 192px) - 46px); top: 70px; margin: 0; width: 28px; height: 28px; color: var(--ds-ink-3); }
   #rhwp-exam-workspace .exam-panel-toggle svg { width: 17px; height: 17px; }
   /* F155: 접기 단추는 왼쪽 칸 안 오른쪽 끝(칸 폭 기준)에 둔다 — 집중 모드는 칸이 288 이상, 기본 모드는 칸 폭 그대로. 왼쪽 칸이 없는 「없음」 모드에서는 단추도 없다. */
-  #rhwp-exam-workspace[data-tool-mode="focus"] .exam-panel-toggle { left: calc(max(var(--ds-panel-left, 192px), 288px) - 46px); }
+  #rhwp-exam-workspace[data-tool-mode="focus"] .exam-panel-toggle { left: calc(var(--exam-hx-x, 0px) + max(var(--ds-panel-left, 192px), 288px) - 46px); }
   #rhwp-exam-workspace[data-tool-mode="none"] .exam-panel-toggle { display: none; }
   #rhwp-exam-workspace[data-tool-mode="none"].exam-left-collapsed:not([data-placing]) .exam-sidebar { display: none; }
-  #rhwp-exam-workspace.exam-left-collapsed .exam-panel-toggle { left: 8px; background: var(--ds-selected); color: var(--ds-selected-ink, var(--ds-ink)); }
+  #rhwp-exam-workspace.exam-left-collapsed .exam-panel-toggle { left: calc(var(--exam-hx-x, 0px) + 8px); background: var(--ds-selected); color: var(--ds-selected-ink, var(--ds-ink)); }
   /* F156: 위치 고르기 중에는 접어 둔 왼쪽 칸이 다시 펴지므로 접기 단추도 펼친 자리(칸 안 오른쪽 끝)로 — 시험지 이름 칸을 가리지 않게. */
-  #rhwp-exam-workspace.exam-left-collapsed[data-placing] .exam-panel-toggle { left: calc(var(--ds-panel-left, 192px) - 46px); background: transparent; color: var(--ds-ink-3); }
-  #rhwp-exam-workspace.exam-left-collapsed[data-placing][data-tool-mode="focus"] .exam-panel-toggle { left: calc(max(var(--ds-panel-left, 192px), 288px) - 46px); }
+  #rhwp-exam-workspace.exam-left-collapsed[data-placing] .exam-panel-toggle { left: calc(var(--exam-hx-x, 0px) + var(--ds-panel-left, 192px) - 46px); background: transparent; color: var(--ds-ink-3); }
+  #rhwp-exam-workspace.exam-left-collapsed[data-placing][data-tool-mode="focus"] .exam-panel-toggle { left: calc(var(--exam-hx-x, 0px) + max(var(--ds-panel-left, 192px), 288px) - 46px); }
   #rhwp-exam-workspace.exam-left-collapsed:not([data-placing]) .exam-sidebar { display: flex; width: 44px; min-width: 44px; overflow: hidden; }
   #rhwp-exam-workspace.exam-left-collapsed:not([data-placing]) .exam-sidebar > * { visibility: hidden; }
   #rhwp-exam-workspace .exam-sidebar #exam-name { width: calc(100% - 38px) !important; }
+}
+
+/* 12-10 E-16: 「베타」 배지(js/app-switch-menu.js의 노랑 #c9a227)가 화이트 머리줄에서 대비 2.28 — 화이트는 시안 v2 「베타」 색. */
+:root[data-theme="light"] .app-beta-chip { color: #b4540a !important; border-color: #e7b07a !important; background: #fff7ef; }
+
+/* 12-10 E-08: 좁은 창 규칙을 조판 칸 폭으로도(하네스 옆줄이 칸을 밀 때) — rhwp-exam-modes.css 끝 설명과 같은 표시(exam-w900·exam-w760). */
+#rhwp-exam-workspace.exam-w900 .exam-sidebar { width: 160px; }
+#rhwp-exam-workspace.exam-w760 .exam-topbar .exam-top-sep:first-of-type { display: none; }
+#rhwp-exam-workspace.exam-w760 .app-switch-btn { width: 46px !important; font-size: 14px !important; }
+/* 좁은 칸의 왼쪽 칸은 160 — 접기 단추도 그 칸 안 오른쪽 끝(넓은 칸 288 자리에 두면 종이 위에 떴다). */
+@media (min-width: 641px) {
+  #rhwp-exam-workspace.exam-w900:is(:not(.exam-left-collapsed), [data-placing]) .exam-panel-toggle { left: calc(var(--exam-hx-x, 0px) + 160px - 46px); }
 }
