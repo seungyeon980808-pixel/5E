@@ -4,9 +4,11 @@
    - 그림자 3단계: 단추·칩(테두리만) / 카드(옅게) / 입력칸(가장 뜸) */
 
 /* ── 색 ── */
+/* 12-10 밤(N-18·N-19): 바탕·선·흐린 글은 사용자가 고른 「고친 색」(~/Work/2026-12-10_1.8.0-정리시안/v2.html light2·navy2·graphite2).
+   옆줄(panel)과 본문(app)·머리줄(bar)이 눈에 띄게 나뉘고, 흐린 글은 바탕 대비 3:1 이상. */
 :root[data-theme="light"]{
-  --ds-app:#ffffff;--ds-panel:#f7f7f8;--ds-bar:#ffffff;--ds-raise:#ffffff;--ds-field:#ffffff;
-  --ds-line:#e7e8eb;--ds-line-strong:#d6d8dd;--ds-ink:#15171c;--ds-ink-2:#4b5060;--ds-ink-3:#8a8f9c;
+  --ds-app:#f4f4f5;--ds-panel:#e9eaed;--ds-bar:#fbfbfc;--ds-raise:#ffffff;--ds-field:#ffffff;
+  --ds-line:#e0e1e5;--ds-line-strong:#d0d3d8;--ds-ink:#15171c;--ds-ink-2:#4b5060;--ds-ink-3:#666b73;
   --ds-hover:#f3f4f6;--ds-selected:#eceef1;--ds-selected-ink:#15171c;--ds-selected-strong:#e4e6ea;
   --ds-selected-icon:#15171c;--ds-accent:#15171c;--ds-accent-ink:#ffffff;--ds-bench:#f3f4f6;
   --ds-soft-bg:#eef3fe;--ds-soft-line:#bfd3fb;--ds-soft-ink:#2563eb;--ds-check:#2563eb;
@@ -15,8 +17,8 @@
   --hx-sh-pop:0 0 0 1px #e1e3e7,0 12px 32px rgba(20,22,26,.12);
 }
 :root[data-theme="dark"][data-palette="classic"]{
-  --ds-app:#0f141c;--ds-panel:#0c1118;--ds-bar:#0f141c;--ds-raise:#161d29;--ds-field:#0c1118;
-  --ds-line:#232c3b;--ds-line-strong:#2c3748;--ds-ink:#e6ebf2;--ds-ink-2:#a9b4c4;--ds-ink-3:#7a8699;
+  --ds-app:#0d1117;--ds-panel:#010409;--ds-bar:#161b22;--ds-raise:#161b22;--ds-field:#010409;
+  --ds-line:#21262d;--ds-line-strong:#30363d;--ds-ink:#e6ebf2;--ds-ink-2:#a9b4c4;--ds-ink-3:#7d8590;
   --ds-hover:#1b2331;--ds-selected:#1f2938;--ds-selected-ink:#e6ebf2;--ds-selected-strong:#263245;
   --ds-selected-icon:#e6ebf2;--ds-accent:#e6ebf2;--ds-accent-ink:#0f141c;--ds-bench:#0a0e14;
   --ds-soft-bg:#152137;--ds-soft-line:#2b4a78;--ds-soft-ink:#6ba4f8;--ds-check:#6ba4f8;
@@ -25,8 +27,8 @@
   --hx-sh-pop:0 0 0 1px #2c3748,0 14px 36px rgba(0,0,0,.5);
 }
 :root[data-theme="dark"]:not([data-palette="classic"]){
-  --ds-app:#161618;--ds-panel:#111113;--ds-bar:#161618;--ds-raise:#1f1f22;--ds-field:#111113;
-  --ds-line:#2b2b30;--ds-line-strong:#36363c;--ds-ink:#ececee;--ds-ink-2:#a8a8b0;--ds-ink-3:#76767f;
+  --ds-app:#1e1e1e;--ds-panel:#252525;--ds-bar:#2c2c2c;--ds-raise:#333333;--ds-field:#1f1f1f;
+  --ds-line:#333333;--ds-line-strong:#3d3d3d;--ds-ink:#ececee;--ds-ink-2:#a8a8b0;--ds-ink-3:#a0a0a0;
   --ds-hover:#232326;--ds-selected:#28282c;--ds-selected-ink:#ececee;--ds-selected-strong:#303036;
   --ds-selected-icon:#ececee;--ds-accent:#ececee;--ds-accent-ink:#161618;--ds-bench:#0e0e10;
   --ds-soft-bg:#1d2534;--ds-soft-line:#34476b;--ds-soft-ink:#8ab4ff;--ds-check:#8ab4ff;
@@ -305,3 +307,5 @@ body.tool-on .nav[data-go=new]:hover+.nctip.on{display:block}
 .hhint{margin:10px 0 0;text-align:center;font-size:12px;color:var(--ds-ink-3)}
 @media (max-width:900px){.hcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .umenu,#helpMenu{min-width:0!important;width:min(260px,calc(100vw - 16px))}
+/* 12-10 밤(N-19): 도구 화면에서 옆줄 바로 옆은 도구 왼칸(바탕이 옆줄과 비슷) — 경계선을 한 단계 진하게. */
+body.tool-on .side{border-right-color:var(--ds-line-strong)}

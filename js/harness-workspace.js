@@ -68,7 +68,8 @@ html[data-theme=light] #harness-workspace iframe{color-scheme:light}`;
   const mq=win.matchMedia?.('(prefers-color-scheme: dark)');
   const colorPref=()=>store.get(AUTO_KEY)==='1'?'auto':getColorMode(root);
   // 도구 화면에서는 하네스 사이드바가 5E 본체와 한 몸처럼 보여야 한다(11-27 지적: 두께·색이 어긋남) → 본체의 색 토큰과 위 막대 높이를 함께 넘긴다.
-  const TOOL_VARS=['--ds-app','--ds-panel','--ds-bar','--ds-raise','--ds-field','--ds-line','--ds-line-strong','--ds-ink','--ds-ink-2','--ds-ink-3','--ds-hover','--ds-selected','--ds-selected-ink','--ds-selected-strong','--ds-accent','--ds-accent-ink','--ds-soft-bg','--ds-soft-line'];
+  // 12-10 밤(N-19): 옆줄 바탕(--ds-panel)은 넘기지 않는다 — 도구 화면에서도 옆줄이 본문보다 한 단계 어둡게(고친 색) 나뉘고, 첫 화면과 같은 색으로 남게.
+  const TOOL_VARS=['--ds-app','--ds-bar','--ds-raise','--ds-field','--ds-line','--ds-line-strong','--ds-ink','--ds-ink-2','--ds-ink-3','--ds-hover','--ds-selected','--ds-selected-ink','--ds-selected-strong','--ds-accent','--ds-accent-ink','--ds-soft-bg','--ds-soft-line'];
   // 12-10 밤(N-10·E-07): 도구마다 머리줄 높이(image 57 · exam 56 · hwp 56)와 왼쪽 이름 칸 끝을 실제로 잰다.
   // 옆줄 윗칸 아래선을 그 도구 머리줄 아래선에 맞추고, 경로 칸은 도구의 이름 칸만 덮는다(되돌리기 단추·「베타」를 덮지 않게).
   const toolHead=()=>{const sw=parseFloat(getComputedStyle(root).getPropertyValue('--hx-sw'))||SIDE_W;
