@@ -1043,3 +1043,9 @@
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-switch { background: var(--ds-field) !important; border-color: var(--ds-line-strong) !important; }
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-switch[aria-checked="true"], :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-switch[aria-pressed="true"] { border-color: #d0d0d0 !important; }
 :root[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-group-icon { color: var(--ds-ink-3) !important; }
+
+/* 12-10 밤(g3): 하네스 켬이면 머리줄 왼쪽 칸(로고 「5E_image ⌄」)을 하네스 경로 칸(#hx-crumb, 192 고정)과 같은 폭으로.
+   왼쪽 칸 폭(160~320)을 따라가면 160에선 경로 칸이 Pro/Lite를 덮고, 264 이상에선 로고 ⌄가 경로 칸 오른쪽으로 삐져나와 떠 보였다. */
+@media (min-width: 768px) {
+  html.harness-tool:not([data-mode="lite"]) .app.pf-on .app-shell-header .toolbar-history { flex: 0 0 192px !important; width: 192px !important; min-width: 192px !important; max-width: 192px !important; }
+}
