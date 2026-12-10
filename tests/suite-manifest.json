@@ -1392,13 +1392,6 @@
       "reason": "Synthetic PNG ClipboardEvents exercise the actual paste handler and native reader across close, disposal, task switching, late errors, retry and newer file/paste attempts without accessing the system clipboard."
     },
     {
-      "path": "tests/test-exampool-references-browser.cjs",
-      "findingIds": [
-        "EXAMPOOL-REFERENCE-WORKSPACE",
-        "EXAMPOOL-LEGACY-MIGRATION"
-      ]
-    },
-    {
       "path": "tests/test-exampool-library-layout-browser.cjs",
       "findingIds": [
         "EXAMPOOL-LIBRARY-LAYOUT"
@@ -1437,14 +1430,6 @@
       "path": "tests/test-exampool-glyphs-browser.cjs",
       "findingIds": [
         "EXAMPOOL-NATIVE-GLYPHS"
-      ]
-    },
-    {
-      "path": "tests/test-exampool-browser.cjs",
-      "findingIds": [
-        "EXAMPOOL-PERSISTENCE",
-        "EXAMPOOL-NATIVE-HANDOFF",
-        "EXAMPOOL-EDITABLE-SOURCE"
       ]
     },
     {
