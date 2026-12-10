@@ -48,7 +48,14 @@ const $=s=>document.querySelector(s),E=v=>String(v??'').replace(/[&<>"']/g,c=>({
 const options=(values,value)=>values.map(v=>`<option ${v===value?'selected':''}>${E(v)}</option>`).join('');
 const demo=new URLSearchParams(location.search).has('example'),embedded=window.parent!==window;
 // 5E 안에서 열리면 5E 아래 막대를 덮으므로, 이 상태 줄 오른쪽에 5E 버전을 둔다(버그 신고는 맨 위 줄 ? 옆, 11-05).
-if(embedded)try{const v=window.parent.document.querySelector('[data-release-version]')?.textContent.trim();const n=document.getElementById('host-version');if(v&&n){n.textContent='5E '+v;n.hidden=false;}}catch{}
+// 12-10 E-11: 1.8.0 판에서는 「5E v1.7.3」이 아니라 「Preview 1.8.0」(본체 하네스 아래 줄과 같은 글). 출시 판 번호가 정해지면 본체 data-release-version과 함께 고친다.
+const PREVIEW_LABEL='Preview 1.8.0';
+if(embedded){const n=document.getElementById('host-version');if(n){n.textContent='5E '+PREVIEW_LABEL;n.hidden=false;}
+  // 하네스가 켜져 있으면(본체 html.harness-on) 아래 줄은 본체 하네스 아래 줄과 같은 한 벌 — 왼쪽 상태 · 가운데 저작권 · 오른쪽 Preview 1.8.0.
+  // 저작권 글은 본체 아래 줄에서 그대로 읽어 온다(따로 적지 않음).
+  try{const host=window.parent.document.documentElement;const sync=()=>{const on=host.classList.contains('harness-on');document.documentElement.classList.toggle('hx-host',on);if(n)n.textContent=on?PREVIEW_LABEL:'5E '+PREVIEW_LABEL;
+      const copy=document.querySelector('footer .footer-copy'),src=window.parent.document.querySelector('body>.app-footer .app-footer-copyright');if(copy){copy.textContent=src?.textContent.trim()||'';copy.hidden=!on||!copy.textContent;}};
+    sync();new MutationObserver(sync).observe(host,{attributes:true,attributeFilter:['class']});}catch{}}
 if(demo){$('.brand-page').hidden=false;$('.brand-page').textContent='구조 예제';$('.brand-page').title='실제 문항과 별도 공간에 저장하는 편집 연습 예제입니다.';}
 if(embedded)$('[data-change-summary]').hidden=true;
 // 공개 프리뷰(/preview/…)는 정식 사이트와 같은 원점이라 저장소 이름에 '5e.preview:'를 붙여 분리한다(js/preview-storage.js channelStore와 같은 규칙).
