@@ -307,7 +307,7 @@ function prefStyles() {
     .ag-sheet .ag-search input#pref-search, .ag-sheet .ag-search input#pref-search:focus, .ag-sheet .ag-search input#pref-search:focus-visible { background: transparent !important; border: 0 !important; box-shadow: none !important; outline: none !important; padding: 0 !important; height: auto !important; }
     .ag-search input { all: unset; flex: 1; min-width: 0; font-size: 13.5px; color: var(--ds-ink, var(--text-primary)); }
     .ag-search input::placeholder { color: var(--ds-ink-3, var(--text-secondary)); }
-    .ag-search kbd { font: 500 11px/1 var(--ds-font, inherit); color: var(--ds-ink-3, var(--text-secondary)); border: 1px solid var(--ds-line, var(--c-border)); border-radius: 5px; padding: 3px 5px; }
+    .ag-search kbd { font: 500 11.5px/1 var(--ds-font, inherit); color: var(--ds-ink-3, var(--text-secondary)); border: 1px solid var(--ds-line, var(--c-border)); border-radius: 5px; padding: 3px 5px; }
     .ag-g { font-size: 11.5px; color: var(--ds-ink-3, var(--text-secondary)); margin: 12px 10px 3px; }
     .ag-item { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px; border-radius: 9px;
       color: var(--ds-ink-2, var(--text-secondary)); font-size: 13.5px; white-space: nowrap; }
@@ -315,7 +315,7 @@ function prefStyles() {
     .ag-item:focus-visible { outline: 2px solid var(--ds-accent, var(--accent)); outline-offset: -2px; }
     .ag-item.is-on { background: var(--ds-selected, var(--btn-tool-hover)); color: var(--ds-ink, var(--text-primary)); font-weight: 500; }
     .ag-item .b { font: italic 700 14.5px var(--ds-font-brand, Georgia, serif); }
-    .ag-item .cnt { margin-left: auto; font-size: 11px; color: var(--ds-ink-3, var(--text-secondary)); background: var(--ds-selected, var(--btn-tool-hover)); border-radius: 8px; padding: 1px 6px; }
+    .ag-item .cnt { margin-left: auto; font-size: 11.5px; color: var(--ds-ink-3, var(--text-secondary)); background: var(--ds-selected, var(--btn-tool-hover)); border-radius: 8px; padding: 1px 6px; }
     .ag-item.is-faded { opacity: .38; }
     .ag-sp { flex: 1; min-height: 12px; }
     .ag-me { display: flex; align-items: center; gap: 10px; padding: 10px 8px 2px; margin-top: 6px; border-top: 1px solid var(--ds-line, var(--c-border)); }
@@ -341,11 +341,13 @@ function prefStyles() {
     .ag-r.is-wide { flex-wrap: wrap; } .ag-r.is-wide .ctl { max-width: none; width: 100%; }
     .ag-r mark { background: var(--ds-soft-bg, rgba(255,214,0,.35)); color: inherit; border-radius: 3px; padding: 0 1px; }
     .ag-seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 8px; background: var(--ds-field, var(--bg-input)); border: 1px solid var(--ds-line, var(--c-border)); }
-    .ag-seg .pref-scale-btn { min-height: 0; height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; font: 400 12.5px/1 var(--ds-font, inherit); white-space: nowrap; }
+    .ag-seg .pref-scale-btn { min-height: 0; height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; font: 400 13px/1 var(--ds-font, inherit); white-space: nowrap; }
     .ag-seg .pref-scale-btn[aria-pressed="true"] { background: var(--ds-raise, var(--control-selected-bg)); color: var(--ds-ink, var(--text-primary)); box-shadow: 0 1px 2px rgba(0,0,0,.18); }
     .ag-switch { all: unset; cursor: pointer; position: relative; width: 34px; height: 20px; border-radius: 10px; flex: none; background: rgba(127,127,127,.45); transition: background .15s; }
     .ag-switch::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
     .ag-sheet .ag-switch { background: rgba(127,127,127,.45) !important; border: 0 !important; padding: 0 !important; min-height: 0 !important; }
+    /* N-20: 공용 규칙(:root:not(...) :is(#graph-modal-overlay, .settings-preferences-overlay …) button … background:transparent !important)에 id가 있어 더 셌다. :not(#_)로 id 한 단계를 올려 꺼진 바탕을 칠한다(:not은 안 맞는 id라 실제 조건은 늘지 않는다). */
+    .ag-sheet .ag-switch:not([aria-checked="true"]):not(:checked):not(#_):not(#_) { background: var(--ds-line-strong, rgba(127,127,127,.45)) !important; }
     .ag-sheet .ag-switch[aria-checked="true"], .ag-sheet input.ag-switch:checked { background: var(--ds-accent, var(--accent)) !important; }
     .ag-switch[aria-checked="true"], input.ag-switch:checked { background: var(--ds-accent, var(--accent)); }
     .ag-switch[aria-checked="true"]::after, input.ag-switch:checked::after { transform: translateX(14px); }
@@ -379,7 +381,14 @@ function prefStyles() {
     .ag-sheet.is-searching .ag-empty.is-on { display: block; }
     .ag-results { display: none; margin: 0 auto 4px; max-width: 720px; font-size: 22px; font-weight: 600; }
     .ag-sheet.is-searching .ag-results { display: block; }
-    @media (max-width: 760px) { .ag-sheet { inset: 0; border-radius: 0; } .ag-nav { width: 180px; } .ag-body { padding: 28px 18px 40px; } .ag-cards { grid-template-columns: 1fr; } }
+    @media (max-width: 760px) { .ag-sheet { inset: 0; border-radius: 0; }
+      /* N-16: 좁은 화면에서는 왼쪽 목록 대신 위 한 줄(가로로 밀어 보는 고르개) */
+      .settings-preferences-overlay > .modal.ag-sheet { flex-direction: column !important; }
+      .ag-nav { width: auto; flex-direction: row; align-items: center; gap: 4px; padding: 8px 10px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--ds-line, var(--c-border)); }
+      .ag-nav .ag-search { flex: none; width: 150px; margin: 0 6px 0 0; } .ag-nav .ag-search kbd, .ag-nav .ag-g, .ag-nav .ag-sp, .ag-nav .ag-me { display: none; }
+      .ag-nav .ag-item { flex: none; } .ag-body { flex: 1; min-height: 0; }
+      .ag-r { flex-wrap: wrap; gap: 8px 16px; } .ag-r .ctl { max-width: none; width: 100%; flex-wrap: wrap; }
+      .ag-body { padding: 28px 18px 40px; } .ag-cards { grid-template-columns: 1fr; } }
   `;
 }
 
