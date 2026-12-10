@@ -718,7 +718,7 @@ select.lv-btn{appearance:auto;padding:0 10px;background:var(--ds-field,#010409)}
 .lv-table .c-title .lv-row{display:inline;height:auto;padding:0;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .lv-table .c-title .lv-row:hover{text-decoration:underline;background:none}
 .lv-table .c-title .lv-row b{font-weight:600;margin-right:4px}
-.lv-table .c-chk{width:28px}.lv-table .c-chk .lv-check{opacity:.5}.lv-table tr:hover .c-chk .lv-check,.lv-table .c-chk .lv-check[aria-pressed=true]{opacity:1}
+.lv-table .c-chk{width:28px}.lv-table .c-chk .lv-check{position:static;opacity:.5}.lv-table tr:hover .c-chk .lv-check,.lv-table .c-chk .lv-check[aria-pressed=true]{opacity:1}
 .lv-table .c-num{text-align:right}
 .lv-table .c-time{font-variant-numeric:tabular-nums;color:var(--ds-ink-2,#b1bac4)}
 .lv-table .c-struct{color:var(--ds-ink-2,#b1bac4)}
