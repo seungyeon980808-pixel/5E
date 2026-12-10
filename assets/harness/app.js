@@ -1307,7 +1307,7 @@ async function figToImage(img){const [qid]=(img.dataset.cell||'').split('|');con
 let clipOn=false,clipSub=null;
 // 12-10 밤(N-02~06): 클립보드는 본체 5E 클립보드(띠·크게) 하나로 연다. 옆줄 단추·⇧⌘V는 본체에 알리고(본체가 5e:clipboard-toggle을 쏨),
 // ⌥V(설정에서 고른 여는 키)는 본체 클립보드가 이 문서의 키를 직접 받는다. 옛 서랍(toggleClip·renderClip)은 되돌리기 쉽게 남겨 두되 쓰지 않는다.
-function openBodyClip(){closeAll();post({action:'clipboard'});note('clip-body');}
+function openBodyClip(open){closeAll();post({action:'clipboard',...(typeof open==='boolean'?{open}:{})});note('clip-body');}
 // 단추·메뉴에 적는 여는 키: 본체 클립보드 설정 값(⌥V·⌃V·⌥⌘V, 윈도우 Alt+V…). 꺼 두었으면 ⇧⌘V.
 function clipKeyLabel(){try{return window.parent.fiveEClipboard?.openKey?.()||'⇧⌘V';}catch{return '⇧⌘V';}}
 function paintClipKeys(){const k=clipKeyLabel();const kb=$('#bClip kbd');if(kb)kb.textContent=k;const hm=$('#hmClipKey');if(hm)hm.textContent=k;}
@@ -1333,7 +1333,7 @@ let findItems=[],findSel=0;
 async function openFind(){closeAll();let list=[];try{list=((await idbGet('list'))||[]).filter(x=>!x.empty);}catch{}
   const cmd=(label,kbd,run)=>({kind:'기능',label,kbd,run});
   findItems=[cmd('새 대화','⌘N',()=>{if(!pristine(work))newWork();showView('home');}),cmd('시험지 열기','⌘O',()=>$('#fOpen').click()),cmd('시험지 파일 저장(.5e)','⌘S',()=>saveFile()),cmd('시험지 공유 파일 저장(.html)','',()=>shareHtml()),
-    cmd('image','⌥⌘1',()=>post({action:'tool',tool:'image'})),cmd('exam','⌥⌘2',()=>post({action:'tool',tool:'exam'})),cmd('hwp','⌥⌘3',()=>post({action:'tool',tool:'hwp'})),cmd('라이브러리','⌥⌘4',()=>post({action:'library'})),cmd('클립보드',clipKeyLabel(),()=>openBodyClip()),
+    cmd('image','⌥⌘1',()=>post({action:'tool',tool:'image'})),cmd('exam','⌥⌘2',()=>post({action:'tool',tool:'exam'})),cmd('hwp','⌥⌘3',()=>post({action:'tool',tool:'hwp'})),cmd('라이브러리','⌥⌘4',()=>post({action:'library'})),cmd('클립보드',clipKeyLabel(),()=>openBodyClip(true)),
     cmd('화면 색 바꾸기','⌘⇧L',()=>post({action:'color-mode',mode:'next'})),cmd('설정','⌘,',()=>post({action:'settings'})),cmd('판 기록','',()=>{showView('work');$('#histMenu').hidden=false;drawHist();}),
     ...list.map(x=>({kind:'시험지',label:x.title,sub:`${x.head||'v0.0'} · ${STAGE[x.stage]||''}`,run:()=>$(`#examList [data-open="${CSS.escape(x.id)}"]`)?.click()||openById(x.id)})),
     ...X.orderedQuestions(work).map(q=>({kind:'문항',label:`${q.number}번 ${String(q.ask||q.blocks.find(b=>b.text)?.text||'').replace(/\$[^$]*\$/g,'').slice(0,60)}`,sub:work.meta.title||'',run:()=>{showView('work');tab='review';work.ui={...(work.ui||{}),tab,manual:true};render();$(`#t-review .qrow[data-q="${CSS.escape(q.id)}"]`)?.scrollIntoView({block:'start'});}}))];
