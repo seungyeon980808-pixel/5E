@@ -219,7 +219,8 @@ const scenes = {
         const ov = await headerOverlaps(page);
         assert.deepEqual(ov, [], `${w} ${screen || ''}: header controls overlap`);
         const info = await page.evaluate(() => ({ folded: +document.querySelector('.toolbar-document').dataset.hdrFolded, more: !document.querySelector('[data-hdr-more]').hidden, undo: !!document.querySelector('#undo-btn')?.getClientRects().length, zoom: !!document.querySelector('#zoom-readout').getClientRects().length }));
-        if (w <= 968) assert.ok(info.folded > 0 && info.more, `${w}: something folded into the more menu ${JSON.stringify(info)}`);
+        // 12-11: 머리줄 간격 정리(g3)로 968에서는 단추가 다 들어가 접을 것이 없을 수 있다 — 겹침 없음(위)이면 충분. 853에서는 여전히 접혀야 한다.
+        if (w < 900) assert.ok(info.folded > 0 && info.more, `${w}: something folded into the more menu ${JSON.stringify(info)}`);
         assert.ok(info.zoom, `${w}: zoom chip stays`);
         if (info.folded) {
           await page.locator('#header-more-btn').click();
