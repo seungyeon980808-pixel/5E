@@ -38,7 +38,7 @@ let grid=null,future=[];
 let handoffRequest=null;
 import {createPdfRuntimeLoader} from '../../../js/pdf-library/runtime-loader.js?v=1.7.0-four-session-integration';
 import {recordPaneListeners,initPaneDetach} from './pane-detach.js?v=1105';
-import {mountClipboard} from '../../../js/clipboard-view.js?v=1.7.0-four-session-integration';
+import {mountClipboard,clipOpenKey} from '../../../js/clipboard-view.js?v=1.7.0-four-session-integration';
 import {mountElapsedClock} from '../../../js/loading/elapsed-clock.js?v=1.7.0-four-session-integration';
 import {sheetLoader,rememberSheet} from './sheet-loading.js';
 import {initAiJobsTop} from './ai-jobs-top.js';
@@ -1113,9 +1113,11 @@ grid=createSheetGrid({formula:$('#formula-value'),nameBox:$('#cell-address'),onS
   onSelect:d=>{if(!d?.table)return;if(d.id==='registry'){selection=null;const cell=d.table.tBodies[0]?.rows[d.r]?.querySelectorAll('td')[d.c];if(cell&&d.user)choose(data.questions.find(q=>q.id===cell.dataset.id));}else selection={id:d.id,anchor:[d.r,d.c],range:[...d.range]};},
   onWrite:(d,writes,options)=>{const scope=d.id==='registry'?{kind:'registry',ids:[...d.table.tHead.rows[1].cells].filter(n=>n.dataset.id).map(n=>n.dataset.id),allowAppend:!$('#filter').value}:{kind:'table',questionId:current.id,tableId:d.id};return mutate(()=>scope.kind==='registry'?applyVerticalValues(data,scope.ids,writes,options):applyGridValues(data,scope,writes,options));}
 });
-$('#shortcuts').onclick=()=>$('#shortcuts-dialog').showModal();
-$('#side-shortcuts').onclick=()=>$('#shortcuts-dialog').showModal();
-document.addEventListener('keydown',e=>{if(e.key==='F1'){e.preventDefault();if(!$('#shortcuts-dialog').open)$('#shortcuts-dialog').showModal();}});
+// 12-10 E-14: 도움말 — 클립보드 여는 키는 설정값(끔이면 「끔」).
+const openShortcuts=()=>{const d=$('#shortcuts-dialog');if(d.open)return;const k=d.querySelector('[data-clip-key]');if(k)k.textContent=clipOpenKey()||'끔';d.showModal();};
+$('#shortcuts').onclick=openShortcuts;
+$('#side-shortcuts').onclick=openShortcuts;
+document.addEventListener('keydown',e=>{if(e.key==='F1'){e.preventDefault();openShortcuts();}});
 $('#question-prev').onclick=()=>{const list=sheetScope(),at=list.indexOf(current);if(at>0&&grid?.finish()!==false)choose(list[at-1]);};
 $('#question-next').onclick=()=>{const list=sheetScope(),at=list.indexOf(current);if(at>=0&&at<list.length-1&&grid?.finish()!==false)choose(list[at+1]);};
 $('#workflow').onchange=e=>{if(!current)return;const v=e.target.value;if(mutate(()=>{if(v==='draft')delete current.workflow;else current.workflow=v;}))status(`${questionTitle(current)} → ${TITLES[v]}`);};
