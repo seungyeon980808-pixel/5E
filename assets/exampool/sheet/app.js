@@ -39,6 +39,7 @@ let handoffRequest=null;
 import {createPdfRuntimeLoader} from '../../../js/pdf-library/runtime-loader.js?v=1.7.0-four-session-integration';
 import {recordPaneListeners,initPaneDetach} from './pane-detach.js?v=1105';
 import {mountClipboard,clipOpenKey} from '../../../js/clipboard-view.js?v=1.7.0-four-session-integration';
+import {IS_MAC,keyLabel,localizeShortcutLabels} from '../../../js/platform.js?v=1.7.0-four-session-integration';
 import {mountElapsedClock} from '../../../js/loading/elapsed-clock.js?v=1.7.0-four-session-integration';
 import {sheetLoader,rememberSheet} from './sheet-loading.js';
 import {initAiJobsTop} from './ai-jobs-top.js';
@@ -1113,6 +1114,17 @@ grid=createSheetGrid({formula:$('#formula-value'),nameBox:$('#cell-address'),onS
   onSelect:d=>{if(!d?.table)return;if(d.id==='registry'){selection=null;const cell=d.table.tBodies[0]?.rows[d.r]?.querySelectorAll('td')[d.c];if(cell&&d.user)choose(data.questions.find(q=>q.id===cell.dataset.id));}else selection={id:d.id,anchor:[d.r,d.c],range:[...d.range]};},
   onWrite:(d,writes,options)=>{const scope=d.id==='registry'?{kind:'registry',ids:[...d.table.tHead.rows[1].cells].filter(n=>n.dataset.id).map(n=>n.dataset.id),allowAppend:!$('#filter').value}:{kind:'table',questionId:current.id,tableId:d.id};return mutate(()=>scope.kind==='registry'?applyVerticalValues(data,scope.ids,writes,options):applyGridValues(data,scope,writes,options));}
 });
+// 12-10 K2-03: 이 화면 글은 맥 기호(⌘⌥⇧)로 적혀 있다 — 윈도우(또는 설정 「Windows」)에서는 본체와 같은 규칙(js/platform.js)으로 Ctrl·Alt·Shift 표기로 바꾼다.
+// 다시 그려지는 단추·설명·상태 글도 따라가게 새로 붙은 것만 한 프레임에 한 번 훑는다. 글을 쓰는 칸(입력·contenteditable)과 문항 미리보기 그림(svg)은 건드리지 않는다.
+if(!IS_MAC){const skip=n=>!n.isConnected||n.closest?.('input,textarea,[contenteditable]:not([contenteditable="false"]),svg');
+  // platform.js 규칙은 「⌘Z로」처럼 키 바로 뒤에 한글이 붙은 표기를 건너뛴다 — 그 조각만 따로 바꾼다.
+  const GLUED=/[⌘⌥⇧⌃]+[A-Z0-9](?=[\p{L}])/gu,glued=t=>t.replace(GLUED,m=>keyLabel(m));
+  const localize=r=>{localizeShortcutLabels(r);const w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT);for(let n=w.nextNode();n;n=w.nextNode()){if(!GLUED.test(n.nodeValue))continue;GLUED.lastIndex=0;if(!skip(n.parentElement))n.nodeValue=glued(n.nodeValue);}
+    r.querySelectorAll?.('[title]').forEach(e=>{const v=e.getAttribute('title');GLUED.lastIndex=0;if(GLUED.test(v)){GLUED.lastIndex=0;e.setAttribute('title',glued(v));}});};
+  let pend=new Set(),queued=false;const flush=()=>{queued=false;const roots=[...pend];pend=new Set();for(const r of roots)if(!skip(r))localize(r);};
+  localize(document.body);
+  new MutationObserver(recs=>{for(const r of recs){if(r.type==='attributes'){if(r.target.nodeType===1)pend.add(r.target.parentElement||r.target);continue;}const t=r.target.nodeType===1?r.target:r.target.parentElement;if(t)pend.add(t);}
+    if(!queued&&pend.size){queued=true;requestAnimationFrame(flush);}}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title','aria-label','placeholder','data-tip']});}
 // 12-10 E-14: 도움말 — 클립보드 여는 키는 설정값(끔이면 「끔」).
 const openShortcuts=()=>{const d=$('#shortcuts-dialog');if(d.open)return;const k=d.querySelector('[data-clip-key]');if(k)k.textContent=clipOpenKey()||'끔';d.showModal();};
 $('#shortcuts').onclick=openShortcuts;
