@@ -17,6 +17,9 @@
 #ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] .ai-annotation-toolbar { gap: 6px; }
 /* 12-04 시안 39: 생성도 두 칸이라 보기 탭이 「레퍼런스 · 결과 · 좌우 비교」(변환의 「원본」보다 두 글자 김) — 좁을 때는 탭 안쪽 여백을 줄인다. */
 #ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] .ai-compare-controls button { padding-inline: 5px; }
+/* 12-11(g10): 도구 단추 글자 11→11.5(d1dd9393, 글자 기준)로 1024 머리줄이 3px 넘쳐 눈 단추가 오른쪽 칸 선에 닿았다 —
+   글자는 그대로 두고 좁을 때만 도구 단추 좌우 여백 9 → 8(확대·축소·맞춤 단추는 제 여백 그대로). */
+#ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] .ai-tool-seg button:not([data-ai-zoom-action]) { padding-inline: 8px; }
 #ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] .ai-annotation-toolbar .ai-label-view,
 #ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] .ai-annotation-toolbar .ai-label-view[hidden],
 #ai-image-panel#ai-image-panel .ai-compare-heading[data-ai-fit="compact"] .ai-annotation-toolbar .ai-tool-seg:has([data-ai-comment-visibility]) { display: none !important; }

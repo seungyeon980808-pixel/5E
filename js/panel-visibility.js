@@ -173,6 +173,39 @@ function moveEditorHeader(root, toolbar) {
   });
 }
 
+// 오른쪽 칸(속성 패널 폭) 안 단추 묶음이 칸보다 넓으면(설치판 「AI (Codex)」+클립보드 등) 왼쪽으로 넘쳐
+// 가운데 칸 끝의 배율과 겹친다. 칸 폭은 그대로 두고, 넘친 폭만큼 가운데 칸 오른쪽 여백을 늘려 배율을 비킨다.
+function watchInspectorSpill(toolbar) {
+  const inspectorControls = toolbar.querySelector(':scope > .toolbar-inspector-controls');
+  if (!inspectorControls || typeof ResizeObserver !== 'function') return;
+  let frame = 0;
+  const measure = () => {
+    frame = 0;
+    const box = inspectorControls.getBoundingClientRect();
+    let left = Infinity;
+    for (const el of inspectorControls.querySelectorAll('.canvas-global-controls > *')) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) left = Math.min(left, r.left);
+    }
+    const spill = box.width > 0 && Number.isFinite(left) ? Math.max(0, Math.ceil(box.left - left)) : 0;
+    const value = spill ? `${spill}px` : '';
+    if (toolbar.style.getPropertyValue('--inspector-spill') !== value) {
+      if (value) toolbar.style.setProperty('--inspector-spill', value);
+      else toolbar.style.removeProperty('--inspector-spill');
+    }
+  };
+  const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
+  const resize = new ResizeObserver(schedule);
+  const observeAll = () => {
+    resize.disconnect();
+    resize.observe(inspectorControls);
+    for (const el of inspectorControls.querySelectorAll('.canvas-global-controls, .canvas-global-controls > *')) resize.observe(el);
+    schedule();
+  };
+  new MutationObserver(observeAll).observe(inspectorControls, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
+  observeAll();
+}
+
 function drawerFocusables(layout, side) {
   const selector = 'button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"]),[contenteditable="true"]';
   const candidates = [layout.left.button, layout.right.button,
@@ -224,7 +257,7 @@ function setup(root, kind) {
     : [root.querySelector('.ai-task-rail'), root.querySelector('.ai-conversation')];
   const toolbar = root.querySelector(kind === 'editor' ? '.canvas-toolbar' : '.ai-head');
   if (!panels.every(Boolean) || !toolbar) return;
-  if (kind === 'editor') moveEditorHeader(root, toolbar);
+  if (kind === 'editor') { moveEditorHeader(root, toolbar); watchInspectorSpill(toolbar); }
   root.dataset.panelLayout = kind;
   const group = toolbar.querySelector('.panel-shell-toggles') || document.createElement('div');
   if (!group.parentElement) {
