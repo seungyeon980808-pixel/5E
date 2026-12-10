@@ -241,6 +241,10 @@ class ResourceCollector {
   detach() { for (const [event, handler] of Object.entries(this.handlers)) this.context.off(event, handler); }
 }
 
+// 1.8.0: 하네스 작업 화면은 설정 창·main.js가 늦게 불러오며 자기 판 꼬리표(?v=…)를 따로 단다. 판 번호는 박지 않고
+// 「?v= 꼬리표가 있고, 한 파일이 두 주소로 불리지 않는다」만 확인한다.
+const ownTagFiles = new Set(['/js/harness-workspace.js']);
+const ownTagOk = search => /^\?v=[^&#]+$/.test(search);
 function assertModuleIdentities(runtime, records) {
   const urls = records.filter(record => record.classification === 'local-static')
     .map(record => record.url);
@@ -269,6 +273,13 @@ function assertModuleIdentities(runtime, records) {
       // 1.7.2: 그림 엔진(js/ai-figure/)과 로고 윤곽선(js/loading/logo5e.js)은 파일마다 꼬리표가 있거나 없는 주소 하나로만 불린다
       // (엔진 안쪽 파일은 꼬리표 없이 서로를 부른다). 정체는 「파일마다 주소가 하나」이므로, 한 파일이 두 주소로 불리면 실패다.
       const engineBundle = imported.pathname.startsWith('/js/ai-figure/') || imported.pathname === '/js/loading/logo5e.js';
+      if (ownTagFiles.has(imported.pathname)) {
+        const first = bundleIdentity.get(imported.pathname) ?? imported.href;
+        bundleIdentity.set(imported.pathname, first);
+        assert.equal(imported.href, first, `Declared canonical module identity: ${imported.href}`);
+        assert.ok(ownTagOk(imported.search), `Declared canonical module identity: ${imported.href}`);
+        continue;
+      }
       if (engineBundle) {
         const first = bundleIdentity.get(imported.pathname) ?? imported.href;
         bundleIdentity.set(imported.pathname, first);
@@ -292,7 +303,8 @@ function assertModuleIdentities(runtime, records) {
     assert.equal(url.pathname, decoded, `Encoded module alias: ${href}`);
     assert.equal(url.pathname, path.posix.normalize(url.pathname), `Module path alias: ${href}`);
     const engineBundle = decoded.startsWith('/js/ai-figure/') || decoded === '/js/loading/logo5e.js';
-    if (engineBundle) assert.ok(['', runtime.moduleQuery].includes(url.search), `Canonical module query identity: ${href}`);
+    if (ownTagFiles.has(decoded)) assert.ok(ownTagOk(url.search), `Canonical module query identity: ${href}`);
+    else if (engineBundle) assert.ok(['', runtime.moduleQuery].includes(url.search), `Canonical module query identity: ${href}`);
     else assert.equal(url.search, runtime.moduleQuery, `Canonical module query identity: ${href}`);
     assert.equal(url.hash, '', `Module fragment alias: ${href}`);
     if (!byFile.has(decoded)) byFile.set(decoded, new Set());
@@ -300,7 +312,7 @@ function assertModuleIdentities(runtime, records) {
   }
   for (const [file, identities] of byFile) {
     // 엔진 묶음은 꼬리표가 없어도 되지만, 한 파일이 두 주소로 실리면 안 된다.
-    if (file.startsWith('/js/ai-figure/') || file === '/js/loading/logo5e.js') assert.equal(identities.size, 1, `Module loaded under two identities: ${[...identities].join(', ')}`);
+    if (ownTagFiles.has(file) || file.startsWith('/js/ai-figure/') || file === '/js/loading/logo5e.js') assert.equal(identities.size, 1, `Module loaded under two identities: ${[...identities].join(', ')}`);
     else assert.deepEqual([...identities], [new URL(file + runtime.moduleQuery, runtime.entryUrl).href]);
   }
   for (const name of requiredModules) assert.ok(byFile.has(`/js/${name}.js`), `Required module never loaded: ${name}`);
