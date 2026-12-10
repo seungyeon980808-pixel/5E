@@ -1942,16 +1942,7 @@ body { zoom: var(--ui-zoom, 1); }
 .ruler-container.rulers-hidden { --ruler-size: 0px; }
 .ruler-container.rulers-hidden > .ruler,
 .ruler-container.rulers-hidden > .ruler-corner { display: none; }
-.ruler-container::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto auto;
-  width: var(--ruler-size);
-  height: var(--ruler-size);
-  background: var(--bg-panel);
-  border-bottom: 1px solid var(--border-muted);
-  pointer-events: none;
-}
+/* D-08: 가로 자 오른쪽 끝을 덮던 20×20 빈 칸(::after)을 없앰 — 세로 스크롤 줄이 없어 쓸 데가 없음 */
 .ruler-corner {
   position: absolute;
   inset: 0 auto auto 0;
