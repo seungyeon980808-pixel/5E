@@ -258,3 +258,7 @@ html.harness-on .cbs-veil { left: var(--hx-sw, 224px); }
 
 /* 12-10 밤샘(N-08): AI 칸이 펴져 아래 단추 줄이 좁아져도 단추가 칸 위로 넘치지 않게 — 도움말 글을 줄인다. */
 .cbs-cnt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* 12-10 밤샘(N-07): 카드 이름 한 줄(종류·시각 줄 위). */
+.cbs-name { font-size: 12px; line-height: 16px; color: var(--cbs-ink); margin-top: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cbs-name + .cbs-meta { margin-top: 2px; }

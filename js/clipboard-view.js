@@ -163,11 +163,23 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
 
   // ── 그리기 ──
   // 편집 가능 그림·그래프는 속성 글자가 은은하게 빛난다(1.7.3, 11-30 사용자).
+  // 12-10 밤샘(N-07): 카드 아래 글이 종류뿐이라 「그림 · 방금」이 줄지어 서로 구별되지 않았다 → 카드마다 이름 한 줄.
+  // 이름은 넣을 때 받은 것(없으면 출처·종류). 같은 이름이 여럿이면 넣은 순서대로 번호를 붙인다(가장 먼저 넣은 것이 1).
+  let nameNo = new Map();
+  const baseName = it => String(it.name || '').trim() || fromLabel(it) || KIND_NAME[kindOf(it)];
+  function numberNames() {
+    const count = new Map(), seen = new Map(); nameNo = new Map();
+    for (const it of items) count.set(baseName(it), (count.get(baseName(it)) || 0) + 1);
+    for (let i = items.length - 1; i >= 0; i--) { const it = items[i], b = baseName(it); if (count.get(b) < 2) continue; const n = (seen.get(b) || 0) + 1; seen.set(b, n); nameNo.set(it.id, n); }
+  }
+  const cardName = it => nameNo.has(it.id) ? `${baseName(it)} ${nameNo.get(it.id)}` : baseName(it);
+  const cardTitle = it => { const parts = [cardName(it)], from = fromLabel(it); if (from && !baseName(it).includes(from)) parts.push(from); if (it.w && it.h) parts.push(`${it.w}×${it.h}`); return parts.join(' · '); };
   const meta = it => `<span class="cbs-kind${kindOf(it) === 'obj' || kindOf(it) === 'graph' ? ' is-editable' : ''}">${kindHtml(it)}</span>${it.moving ? '<span class="cbs-mv">옮기는 중</span>' : ''}<small>${E(ago(it.at))}</small>`;
-  const card = it => `<div class="cbs-card${focusId === it.id ? ' focus' : ''}" role="option" draggable="true" tabindex="-1" data-clp-id="${E(it.id)}" aria-selected="${sel.has(it.id)}" aria-label="${E(it.name)}" title="${E(it.name)} · ${E(fromLabel(it))}">
+  const card = it => `<div class="cbs-card${focusId === it.id ? ' focus' : ''}" role="option" draggable="true" tabindex="-1" data-clp-id="${E(it.id)}" aria-selected="${sel.has(it.id)}" aria-label="${E(cardName(it))}" title="${E(cardTitle(it))}">
       <div class="cbs-im"><img src="${E(clipThumbSrc(it))}" alt="" loading="lazy">${it.id === frontId() ? `<span class="cbs-v" title="5E에서 ${clipKey('⌘V')}를 누르면 붙는 것(가장 나중에 넣은 것)">${clipKey('⌘V')}</span>` : ''}<div class="cbs-hover"><button type="button" data-cbs-put>${E(putLabel())} ↩</button></div></div>
-      <div class="cbs-meta">${meta(it)}</div></div>`;
+      <div class="cbs-name">${E(cardName(it))}</div><div class="cbs-meta">${meta(it)}</div></div>`;
   function draw() {
+    numberNames();
     const list = visible();
     el.querySelector('.cbs-n').textContent = `${items.length}개`;
     el.querySelector('[data-cbs="strip"]').setAttribute('aria-pressed', String(!big));
