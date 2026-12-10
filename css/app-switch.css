@@ -41,6 +41,8 @@
 #rhwp-exam-workspace .exam-topbar .exam-history:hover { background: var(--ds-hover, #1f2630); color: var(--ds-ink, #e6edf3); }
 #rhwp-exam-workspace .exam-topbar .exam-history svg { width: 18px; height: 18px; }
 #rhwp-exam-workspace .exam-topbar .exam-actions button { border-color: var(--ds-line, #30363d); background: transparent; }
+/* 12-10 E-13: 머리줄 단추는 한 높이 32(파일·구조 잠금 30, 조판 부호 28, 기본/집중/없음 묶음 30이던 것). 묶음은 안쪽 28 + 여백 2 = 32. */
+#rhwp-exam-workspace .exam-topbar .exam-actions button { height: 32px; min-height: 32px; padding-top: 0; padding-bottom: 0; }
 #rhwp-exam-workspace .exam-topbar .exam-actions .structure-lock[aria-pressed="true"] { color: #9cc3ff; background: var(--go-bg, #152137); border-color: #2f4a73; }
 #rhwp-exam-workspace .exam-sidebar { width: var(--ds-panel-left, 160px); }
 #rhwp-exam-workspace .exam-sidebar .exam-header { padding-top: 0; }

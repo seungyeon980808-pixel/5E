@@ -206,7 +206,7 @@ export function installExamModes(panel, services) {
   topMarksButton.setAttribute('aria-pressed', String(marksEnabled()));
   topMarksButton.title = '조판 보조 표시 켜기·끄기 (⌥⌘8) — 고정 띄어쓰기(빨간 V)·내어쓰기 기준선(초록 선)·투명 표 테두리';
   topMarksButton.innerHTML = '조판 부호';
-  topMarksButton.style.cssText = 'height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--exam-line,#d0d7de);background:transparent;color:inherit;font:500 12px/1 var(--font-sans,sans-serif);cursor:pointer;margin-left:6px;';
+  topMarksButton.style.cssText = 'height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--exam-line,#d0d7de);background:transparent;color:inherit;font:500 12px/1 var(--font-sans,sans-serif);cursor:pointer;margin-left:6px;';
   // 12-08: 위쪽 「겹침 정리」 단추는 뺐다 — 조판 점검 결과의 「겹친 본문 바로 내리기」와 같은 일(덜어내기).
   modes.after(topMarksButton);
   const marksButtons = () => [...panel.querySelectorAll('[data-exam-marks]')];
