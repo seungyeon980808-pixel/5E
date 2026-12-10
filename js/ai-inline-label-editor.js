@@ -508,7 +508,10 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
   let inPlace = null;
   const BLANK = '\u200B';
   function openInPlace(id, { fresh = false } = {}) {
-    closeInPlace(false);
+    // 12-11(g8): 다른 라벨을 두 번 눌러 열면 앞 입력창은 blur 없이 닫힌다 — 고친 글자를 버리지 않고 반영하고,
+    // 반영(apply)이 끝나 편집할 수 있게 되면 새 라벨 입력창을 연다(반영 중에는 editable()이 거짓이라 바로 열 수 없다).
+    const pending = closeInPlace(true);
+    if (pending) { void pending.then(() => { if (!inPlace && !destroyed) { selection = [id]; openInPlace(id,{ fresh }); } }); return; }
     const plan = getPlan(getTarget()), label = plan.labels.find(item => item.id === id);
     const group = svg && [...svg.querySelectorAll('[data-ai-label-id]')].find(node => node.dataset.aiLabelId === id);
     if (!label || !group || !stage || !editable()) return;
@@ -606,7 +609,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     if (current.fresh && (!accept || !text)) { selection = []; panel.querySelector('[data-ai-edit-undo]')?.click(); return; }
     if (accept && text && (text !== current.original || current.kindSet || current.size != null)) {
       selection = [current.id];
-      void changeSelected(label => {
+      return changeSelected(label => {
         changeLabelText(label,text); applyInPlaceKind(label,current,text,null);
         if (current.shift) moveLabel(label,current.shift,0);
       });
