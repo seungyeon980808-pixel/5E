@@ -886,6 +886,8 @@ button:active:not(:disabled):not([aria-busy=true]):not(.pane-rail),.lp-pdf:activ
   .shell-body.nav-off>.side button{justify-content:center;padding:0;width:34px;font-size:0;gap:0}
   .shell-body.nav-off>.side button>:not(svg):not(.ico){display:none}
 }
+/* 12-10 E-09: 옆줄이 52 아이콘 줄로 줄면(1100 이하) 접기 단추도 그 줄 맨 위 가운데로 — 넓은 칸 자리(160−36)에 두면 본문 위에 홀로 떴다. */
+@media (min-width:641px) and (max-width:1100px){.top .top-cell #toggle-nav{left:12px}}
 .top .brand:focus:not(:focus-visible),.top-icon:focus:not(:focus-visible){outline:none}
 
 /* 11-05: 「조건」은 글자 없이 아이콘 하나 — 검색 칸 밖, 보기 단추와 같은 30px 정사각. 거른 조건이 있으면 아이콘이 파랗고 개수 배지. */

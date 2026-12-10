@@ -23,7 +23,9 @@
 .side>.side-label:first-child{margin-top:4px}
 .side .side-add{margin-left:auto;width:22px;height:22px;padding:0;justify-content:center;color:var(--ds-ink-3)}
 .side .side-add .ico{width:14px;height:14px}
-@media(max-width:1100px){.side .nav>span,.side .nav>b,.side .nav.sub{font-size:0}.side .nav.sub{display:none}.side .side-add{display:none}}
+@media(max-width:1100px){.side .nav>span,.side .nav>b,.side .nav.sub{font-size:0}.side .nav.sub{display:none}
+  /* 12-10 E-09: 좁은 옆줄(52)에서도 「새 시험지」 ＋는 남긴다(숨기면 ⋯ 메뉴로만 만들 수 있었다) — 묶음 이름 자리 가운데 아이콘만. */
+  .side .side-label .side-add{display:flex;margin:0 auto}}
 .pv{gap:var(--ds-space-5)}
 .pv-head{display:flex;align-items:flex-end;gap:var(--ds-space-5);flex-wrap:wrap}
 .pv-head h1{margin:0;font-size:18px}.pv-head p{margin:4px 0 0;color:var(--ds-ink-3);font-size:var(--ds-text-meta)}
