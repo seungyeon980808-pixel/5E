@@ -778,7 +778,8 @@ body.embed .side,body.embed .foot{display:none!important}body.embed .app{grid-te
 .flow button.on{background:var(--ds-selected-strong);color:var(--ds-selected-ink)}
 .flow button.done{color:var(--ds-ink-2)}
 .flow .nav2{margin-left:auto;display:flex;gap:4px}
-.v8{flex:1;min-height:0;display:grid;grid-template-columns:minmax(380px,1fr) var(--pw,minmax(620px,1.6fr))}
+/* 12-10 밤(N-15): 최소 폭 합(1000px)이 좁은 창(1024에서 본문 800px)보다 커서 결과 칸이 화면 밖으로 나갔다 → 최소 폭을 칸 폭의 46%·54%까지 줄인다. */
+.v8{flex:1;min-height:0;display:grid;grid-template-columns:minmax(min(380px,46%),1fr) var(--pw,minmax(min(620px,54%),1.6fr))}
 .chat{min-height:0}
 .crumb2{display:flex;align-items:center;gap:6px;font-size:12.5px}
 .crumb2 .sub{display:none;align-items:center;gap:6px}
