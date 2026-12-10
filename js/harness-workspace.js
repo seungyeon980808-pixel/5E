@@ -10,6 +10,7 @@ import {aiErrorText,aiErrorCode} from './ai-error-copy.js?v=1.7.0-four-session-i
 import {getColorMode,setColorMode,nextColorMode} from './color-mode.js?v=1.7.0-four-session-integration';
 import {geminiWrappedDesktop,geminiCompatModelCatalog,useGeminiEngine,useGeminiText,useGeminiImage,getGeminiImageModel,getGeminiTextModel} from './gemini-provider.js?v=1.7.0-four-session-integration';
 import {createGeminiHarnessAgent} from './gemini-harness-agent.js?v=1.7.0-four-session-integration';
+import {IS_MAC,localizeShortcutLabels} from './platform.js?v=1.7.0-four-session-integration';
 
 const FLAG='5e.harness';
 export function harnessEnabled(){try{if(new URLSearchParams(location.search).get('harness')==='1')return true;return localStorage.getItem(FLAG)==='1';}catch{return false;}}
@@ -25,6 +26,10 @@ export function initHarness({doc=document}={}){
   // 이름표(title)는 마우스를 올릴 때마다 화면 아래에 「5E 출제 하네스」 말풍선으로 떴다(사용자 캡처 11-26) → 읽기 프로그램용 이름만 둔다.
   const frame=doc.createElement('iframe');frame.setAttribute('aria-label','5E 출제 하네스');frame.src='assets/harness/index.html?v=1.8.0-harness';frame.style.cssText='flex:1;border:0;width:100%;height:100%';
   host.append(frame);doc.body.append(host);
+  // 12-10 밤(K2-03): 하네스 화면의 단축키 표기(⌘K·⌥⌘1…)도 본체와 같은 platform.js 규칙으로 — 윈도우(또는 설정 「Windows」)면 Ctrl·Alt로.
+  // 하네스는 화면을 자주 다시 그리므로 바뀐 부분만 다시 바꾼다. 맥 표기일 때는 아무것도 하지 않는다.
+  frame.addEventListener('load',()=>{try{const fd=frame.contentDocument;if(!fd?.body)return;if(!IS_MAC)localizeShortcutLabels(fd.body);
+    let busyL=false;new MutationObserver(recs=>{if(IS_MAC||busyL)return;busyL=true;try{for(const r of recs){const t=r.target.nodeType===1?r.target:r.target.parentElement;if(t)localizeShortcutLabels(t);}}finally{busyL=false;}}).observe(fd.body,{childList:true,subtree:true,characterData:true});}catch{}});
   // 도구를 열면 하네스는 사이드바 폭만 남기고, 도구 화면은 그 오른쪽으로 민다.
   const style=doc.createElement('style');style.id='harness-tool-style';
   style.textContent=`html.harness-tool #harness-workspace{right:auto!important;width:var(--hx-sw,${SIDE_W}px)}
