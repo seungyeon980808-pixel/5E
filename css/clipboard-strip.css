@@ -14,11 +14,12 @@
 }
 
 /* ── 머리줄 단추: 이웃 아이콘 단추와 같은 크기·모양 + 개수 배지 ── */
-.clip-hbtn { position: relative; }
+.clip-hbtn { position: relative; flex: none; } /* 12-10 밤샘(D-07): 좁은 폭에서 줄어들어 배율 글자에 붙지 않게 */
 .clip-hbtn .clip-ico, .unilib-global-mirror .clip-ico, .ai-head-status .clip-hbtn .clip-ico { width: 19px; height: 19px; }
 .clip-hbtn[aria-pressed="true"] { background: var(--cbs-on-bg) !important; color: var(--cbs-on-ink) !important; }
-.clip-hbtn-n { position: absolute; right: -3px; top: -2px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 8px;
-  background: var(--cbs-badge); color: #fff; font: 600 9.5px/12px -apple-system, "Apple SD Gothic Neo", "IBM Plex Sans KR", sans-serif;
+/* 12-10 밤샘(D-07): 배지는 자기 단추 안(오른쪽 위 모서리), 글자 11.5px. */
+.clip-hbtn-n { position: absolute; right: 1px; top: 1px; min-width: 16px; height: 16px; padding: 0 3px; box-sizing: border-box; border-radius: 8px;
+  background: var(--cbs-badge); color: #fff; font: 600 11.5px/13px -apple-system, "Apple SD Gothic Neo", "IBM Plex Sans KR", sans-serif;
   display: grid; place-items: center; border: 1.5px solid var(--cbs-bg-2); pointer-events: none; }
 .clip-hbtn-n:empty { display: none; }
 .unilib-global-mirror:has(.clip-hbtn-n) { position: relative; }
