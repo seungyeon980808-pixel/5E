@@ -35,7 +35,7 @@ export function initHarness({doc=document}={}){
   style.textContent=`html.harness-tool #harness-workspace{right:auto!important;width:var(--hx-sw,${SIDE_W}px)}
 html.harness-tool body>.app{margin-left:var(--hx-sw,${SIDE_W}px)!important;width:calc(100% - var(--hx-sw,${SIDE_W}px))!important}
 html.harness-tool #exampool-sheet-workspace,html.harness-tool #rhwp-exam-workspace{left:var(--hx-sw,${SIDE_W}px)!important;margin-left:0!important;width:calc(100% - var(--hx-sw,${SIDE_W}px))!important;bottom:var(--hx-fh,27px)!important;height:auto!important}
-#hx-crumb{position:fixed;left:var(--hx-sw,${SIDE_W}px);top:0;width:192px;height:56px;z-index:30005;display:none;align-items:center;gap:6px;padding:0 12px 0 14px;box-sizing:border-box;font:13px/1 var(--ds-font,system-ui);color:var(--ds-ink-2,#aab);border-right:1px solid var(--ds-line,rgba(255,255,255,.08))}
+#hx-crumb{position:fixed;left:var(--hx-sw,${SIDE_W}px);top:0;width:192px;height:56px;z-index:30005;display:none;align-items:center;gap:6px;padding:0 12px 0 14px;box-sizing:border-box;font:13px/1 var(--ds-font,system-ui);color:var(--ds-ink-2,#aab);border-right:1px solid var(--ds-line,rgba(255,255,255,.08));border-bottom:1px solid var(--ds-line,rgba(255,255,255,.08))}
 html.harness-tool #hx-crumb{display:flex}
 html.harness-tool .ow-back{left:var(--hx-sw,${SIDE_W}px)!important}
 html.harness-tool[data-mode=lite] .lite-brand-slot .app-brand{display:none!important}
@@ -269,7 +269,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   const crumb=doc.createElement('div');crumb.id='hx-crumb';crumb.innerHTML='<button type="button" title="시험지로 돌아가기  ⌥⌘0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg><span class="t"></span></button><span class="sl">/</span><b></b>';doc.body.append(crumb);
   const paintCrumb=()=>{crumb.querySelector('.t').textContent=crumbTitle||'5E';crumb.querySelector('b').textContent=tool||'';const hd=doc.querySelector('.app-shell-header');const lb=root.dataset.mode==='lite'&&doc.querySelector('.app-shell-header .canvas-toolbar');const lbg=lb&&getComputedStyle(lb).backgroundColor;crumb.style.background=(lbg&&lbg!=='rgba(0, 0, 0, 0)'?lbg:null)||(hd&&getComputedStyle(hd).backgroundColor)||'var(--ds-bar,#0d1117)';crumb.classList.toggle('lite',root.dataset.mode==='lite');
     if(!tool){crumb.classList.toggle('dim',false);return;}const sw=parseFloat(getComputedStyle(root).getPropertyValue('--hx-sw'))||SIDE_W,{h,right}=toolHead();
-    crumb.style.width=right?Math.max(120,Math.round(right-sw))+'px':'';crumb.style.height=Math.max(40,h-1)+'px';queueDim();};
+    crumb.style.width=right?Math.max(120,Math.round(right-sw))+'px':'';crumb.style.height=Math.max(40,h)+'px';queueDim();};
   // 도구 칸이 늦게 그려지거나(첫 exam) 창·옆줄 폭이 바뀌면 다시 잰다.
   // 12-10 밤(D-03): 도화지 배율은 옆줄 없는 창 폭으로 한 번 정해져, 하네스로 image를 열거나 창·옆줄 폭이 바뀌면 캔버스 칸보다 커서 잘렸다.
   // 그때마다 image의 「기본 보기」(배율 메뉴의 기본값과 같은 맞춤)를 다시 부른다. 손으로 배율·위치를 바꾼 뒤에는 건드리지 않는다.
