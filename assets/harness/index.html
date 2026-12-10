@@ -170,7 +170,7 @@
    </div>
    <div class="rp" id="rp"><div class="splitter" id="splitter" title="끌어서 넓이 조절 · 두 번 누르면 처음대로"><span class="w" id="splitW"></span></div>
     <div class="phead"><span class="t" id="pTitle">새 시험지</span>&nbsp;<button class="ver" id="verBtn">v0.0 <svg class="i s"><use href="#i-chev"/></svg></button><span class="sp" style="flex:1"></span><button class="ib" id="bHist" title="판 기록"><svg class="i"><use href="#i-hist"/></svg></button><button class="btn sm pri" id="bExport" title="한글로 내보내기"><svg class="i s"><use href="#i-dl"/></svg>한글로 내보내기</button><button class="ib" id="bFull" title="크게 보기  ⌘⇧."><svg class="i"><use href="#i-full"/></svg></button><button class="ib" id="bClose" title="닫기  ⌘."><svg class="i"><use href="#i-x"/></svg></button></div>
-    <div class="psub"><div class="seg" id="seg"><button data-tab="plan" class="on">설계표</button><button data-tab="review">문항 검토</button><button data-tab="sheet">시험지</button><button data-tab="check">점검</button></div><div class="steps" id="steps"></div><span class="sp" style="flex:1"></span><span style="font-size:11px;color:var(--ds-ink-3)" id="counts"></span></div>
+    <div class="psub"><div class="seg" id="seg"><button data-tab="plan" class="on">설계표</button><button data-tab="review">문항 검토</button><button data-tab="sheet">시험지</button><button data-tab="check">점검</button></div><div class="steps" id="steps"></div><span class="sp" style="flex:1"></span><span style="font-size:11.5px;color:var(--ds-ink-3)" id="counts"></span></div>
     <div class="rbody" id="t-plan"></div>
     <div class="rbody" id="t-review" hidden></div>
     <div class="rbody" id="t-sheet" hidden></div>
@@ -203,7 +203,7 @@
  <div class="lab">단축키</div>
  <div class="mi"><span>새 대화</span><small>⌘N</small></div><div class="mi"><span>찾기</span><small>⌘K</small></div><div class="mi"><span>시험지 열기 · 저장</span><small>⌘O · ⌘S</small></div>
  <div class="mi"><span>사이드바 접기</span><small>⌘\</small></div><div class="mi"><span>결과물 칸 · 크게</span><small>⌘. · ⌘⇧.</small></div><div class="mi"><span>첫 화면</span><small>⌥⌘0</small></div>
- <div class="mi"><span>image · exam · hwp · 라이브러리</span><small>⌥⌘1~4</small></div><div class="mi"><span>클립보드</span><small>⇧⌘V</small></div><div class="mi"><span>화면 색 바꾸기</span><small>⌘⇧L</small></div>
+ <div class="mi"><span>image · exam · hwp · 라이브러리</span><small>⌥⌘1~4</small></div><div class="mi"><span>클립보드</span><small id="hmClipKey">⇧⌘V</small></div><div class="mi"><span>화면 색 바꾸기</span><small>⌘⇧L</small></div>
  <div class="sepl"></div>
  <div class="lab">시험지에서</div>
  <div class="mi"><span>문항 글 누르기</span><small>코멘트</small></div><div class="mi"><span>칸 두 번 누르기</span><small>그 자리 고치기</small></div><div class="mi"><span>그림 두 번 누르기</span><small>image로</small></div>
@@ -220,7 +220,7 @@
 <div id="findPop" class="findpop" hidden><div class="fbox"><svg class="i"><use href="#i-search"/></svg><input id="findIn" placeholder="시험지 · 문항 · 기능 찾기" autocomplete="off"><kbd>Esc</kbd></div><div class="flist" id="findList"></div></div>
 <!-- 클립보드 서랍(시안 v7) -->
 <aside class="drawer" id="clipD">
- <div class="dh">클립보드<span style="font-size:11px;font-weight:400;color:var(--ds-ink-3);margin-left:6px">끌어서 대화·그림 칸에 넣기</span><span class="sp"></span><button class="ib" id="clipX" title="닫기 Esc"><svg class="i"><use href="#i-x"/></svg></button></div>
+ <div class="dh">클립보드<span style="font-size:11.5px;font-weight:400;color:var(--ds-ink-3);margin-left:6px">끌어서 대화·그림 칸에 넣기</span><span class="sp"></span><button class="ib" id="clipX" title="닫기 Esc"><svg class="i"><use href="#i-x"/></svg></button></div>
  <div class="dl" id="clipList"></div>
 </aside>
 <div class="scrim" id="scrim" hidden></div>

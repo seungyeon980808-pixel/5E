@@ -10,6 +10,7 @@ import {aiErrorText,aiErrorCode} from './ai-error-copy.js?v=1.7.0-four-session-i
 import {getColorMode,setColorMode,nextColorMode} from './color-mode.js?v=1.7.0-four-session-integration';
 import {geminiWrappedDesktop,geminiCompatModelCatalog,useGeminiEngine,useGeminiText,useGeminiImage,getGeminiImageModel,getGeminiTextModel} from './gemini-provider.js?v=1.7.0-four-session-integration';
 import {createGeminiHarnessAgent} from './gemini-harness-agent.js?v=1.7.0-four-session-integration';
+import {IS_MAC,localizeShortcutLabels} from './platform.js?v=1.7.0-four-session-integration';
 
 const FLAG='5e.harness';
 export function harnessEnabled(){try{if(new URLSearchParams(location.search).get('harness')==='1')return true;return localStorage.getItem(FLAG)==='1';}catch{return false;}}
@@ -19,30 +20,46 @@ const SIDE_W=224;
 export function initHarness({doc=document}={}){
   if(!harnessEnabled()||doc.getElementById('harness-workspace'))return null;
   const win=doc.defaultView,root=doc.documentElement;
+  let tool=null;
   const host=doc.createElement('section');host.id='harness-workspace';host.setAttribute('aria-label','5E 출제 하네스');
   host.style.cssText='position:fixed;inset:0;z-index:30001;display:flex;background:var(--ds-app,#0f141c)';
   // 이름표(title)는 마우스를 올릴 때마다 화면 아래에 「5E 출제 하네스」 말풍선으로 떴다(사용자 캡처 11-26) → 읽기 프로그램용 이름만 둔다.
   const frame=doc.createElement('iframe');frame.setAttribute('aria-label','5E 출제 하네스');frame.src='assets/harness/index.html?v=1.8.0-harness';frame.style.cssText='flex:1;border:0;width:100%;height:100%';
   host.append(frame);doc.body.append(host);
+  // 12-10 밤(K2-03): 하네스 화면의 단축키 표기(⌘K·⌥⌘1…)도 본체와 같은 platform.js 규칙으로 — 윈도우(또는 설정 「Windows」)면 Ctrl·Alt로.
+  // 하네스는 화면을 자주 다시 그리므로 바뀐 부분만 다시 바꾼다. 맥 표기일 때는 아무것도 하지 않는다.
+  frame.addEventListener('load',()=>{try{const fd=frame.contentDocument;if(!fd?.body)return;if(!IS_MAC)localizeShortcutLabels(fd.body);
+    let busyL=false;new MutationObserver(recs=>{if(IS_MAC||busyL)return;busyL=true;try{for(const r of recs){const t=r.target.nodeType===1?r.target:r.target.parentElement;if(t)localizeShortcutLabels(t);}}finally{busyL=false;}}).observe(fd.body,{childList:true,subtree:true,characterData:true});}catch{}});
   // 도구를 열면 하네스는 사이드바 폭만 남기고, 도구 화면은 그 오른쪽으로 민다.
   const style=doc.createElement('style');style.id='harness-tool-style';
   style.textContent=`html.harness-tool #harness-workspace{right:auto!important;width:var(--hx-sw,${SIDE_W}px)}
 html.harness-tool body>.app{margin-left:var(--hx-sw,${SIDE_W}px)!important;width:calc(100% - var(--hx-sw,${SIDE_W}px))!important}
-html.harness-tool #exampool-sheet-workspace,html.harness-tool #rhwp-exam-workspace{left:var(--hx-sw,${SIDE_W}px)!important;margin-left:0!important;width:calc(100% - var(--hx-sw,${SIDE_W}px))!important}
-#hx-crumb{position:fixed;left:var(--hx-sw,${SIDE_W}px);top:0;width:192px;height:56px;z-index:30005;display:none;align-items:center;gap:6px;padding:0 12px 0 14px;box-sizing:border-box;font:13px/1 var(--ds-font,system-ui);color:var(--ds-ink-2,#aab);border-right:1px solid var(--ds-line,rgba(255,255,255,.08))}
+html.harness-tool #exampool-sheet-workspace,html.harness-tool #rhwp-exam-workspace{left:var(--hx-sw,${SIDE_W}px)!important;margin-left:0!important;width:calc(100% - var(--hx-sw,${SIDE_W}px))!important;bottom:var(--hx-fh,27px)!important;height:auto!important}
+#hx-crumb{position:fixed;left:var(--hx-sw,${SIDE_W}px);top:0;width:192px;height:56px;z-index:30005;display:none;align-items:center;gap:6px;padding:0 12px 0 14px;box-sizing:border-box;font:13px/1 var(--ds-font,system-ui);color:var(--ds-ink-2,#aab);border-right:1px solid var(--ds-line,rgba(255,255,255,.08));border-bottom:1px solid var(--ds-line,rgba(255,255,255,.08))}
 html.harness-tool #hx-crumb{display:flex}
-html.harness-tool body>.app-footer{margin-left:var(--hx-sw,${SIDE_W}px)!important}
+html.harness-tool .ow-back{left:var(--hx-sw,${SIDE_W}px)!important}
+html.harness-tool[data-mode=lite] .lite-brand-slot .app-brand{display:none!important}
+html.harness-tool[data-mode=lite] .lite-brand-slot{justify-content:flex-end!important;padding-right:12px!important}
+html.harness-tool[data-mode=lite] #hx-crumb{border-right:0}
+#hx-crumb.lite,#hx-crumb.lite button,#hx-crumb.lite .sl{color:#4b5563}
+#hx-crumb.lite .sl,#hx-crumb.lite b{display:none}
+#hx-crumb.dim{filter:brightness(.5);pointer-events:none}
+html.harness-tool #rhwp-exam-workspace .exam-heading>span.exam-top-sep:first-of-type{display:none}
+html.harness-tool body>.app-footer{margin-left:0!important;z-index:30002}
 html.harness-on body>.app-footer>.app-footer-main{display:none!important}
 html.harness-on body>.app-footer>.footer-actions,html.harness-on body>.app-footer>#project-save-status{grid-column:1!important;grid-row:1;justify-self:start!important}
 html.harness-on body>.app-footer>.app-footer-copyright{grid-row:1}
 html.harness-on body>.app-footer>.hx-pv{display:inline-flex}
-.hx-pv{display:none;grid-column:3;grid-row:1;justify-self:end;align-items:center;height:18px;padding:0 7px;border-radius:5px;font-size:11px;color:var(--ds-ink-3,#889);background:var(--ds-hover,rgba(255,255,255,.06))}
+.hx-pv{display:none;grid-column:3;grid-row:1;justify-self:end;align-items:center;height:18px;padding:0 7px;border-radius:5px;font-size:11.5px;color:var(--ds-ink-3,#889);background:var(--ds-hover,rgba(255,255,255,.06))}
 #hx-crumb button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:3px;min-width:0;border-radius:6px;padding:4px 6px;margin-left:-6px;color:var(--ds-ink-2,#aab)}
 #hx-crumb button:hover{background:var(--ds-hover,rgba(255,255,255,.06));color:var(--ds-ink,#fff)}
 #hx-crumb .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92px}
 #hx-crumb .sl{color:var(--ds-ink-3,#778)}
 #hx-crumb b{font:italic 700 17px/1 Georgia,serif;color:var(--ds-ink,#fff)}
-.modal-overlay{z-index:30010!important}`;
+.modal-overlay{z-index:30010!important}
+html.harness-tool.hx-wide #harness-workspace{width:100%!important;background:transparent!important}
+#harness-workspace iframe{color-scheme:dark}
+html[data-theme=light] #harness-workspace iframe{color-scheme:light}`;
   doc.head.append(style);
   // 12-10 시안 2판 PART 1: 하네스가 바탕 틀일 때 아래 줄은 「왼쪽 저장 상태 · 가운데 저작권 · 오른쪽 Preview 1.8.0」.
   root.classList.add('harness-on');
@@ -56,8 +73,22 @@ html.harness-on body>.app-footer>.hx-pv{display:inline-flex}
   const mq=win.matchMedia?.('(prefers-color-scheme: dark)');
   const colorPref=()=>store.get(AUTO_KEY)==='1'?'auto':getColorMode(root);
   // 도구 화면에서는 하네스 사이드바가 5E 본체와 한 몸처럼 보여야 한다(11-27 지적: 두께·색이 어긋남) → 본체의 색 토큰과 위 막대 높이를 함께 넘긴다.
-  const TOOL_VARS=['--ds-app','--ds-panel','--ds-bar','--ds-raise','--ds-field','--ds-line','--ds-line-strong','--ds-ink','--ds-ink-2','--ds-ink-3','--ds-hover','--ds-selected','--ds-selected-ink','--ds-selected-strong','--ds-accent','--ds-accent-ink','--ds-soft-bg','--ds-soft-line'];
-  const toolLook=()=>{const cs=getComputedStyle(root);const vars={};for(const v of TOOL_VARS){const x=cs.getPropertyValue(v).trim();if(x)vars[v]=x;}const h=doc.querySelector('.app-shell-header')?.getBoundingClientRect().height;return {vars,barH:h>20?Math.round(h):57};};
+  // 12-10 밤(N-19): 옆줄 바탕(--ds-panel)은 넘기지 않는다 — 도구 화면에서도 옆줄이 본문보다 한 단계 어둡게(고친 색) 나뉘고, 첫 화면과 같은 색으로 남게.
+  const TOOL_VARS=['--ds-app','--ds-bar','--ds-raise','--ds-field','--ds-line','--ds-line-strong','--ds-ink','--ds-ink-2','--ds-ink-3','--ds-hover','--ds-selected','--ds-selected-ink','--ds-selected-strong','--ds-accent','--ds-accent-ink','--ds-soft-bg','--ds-soft-line'];
+  // 12-10 밤(N-10·E-07): 도구마다 머리줄 높이(image 57 · exam 56 · hwp 56)와 왼쪽 이름 칸 끝을 실제로 잰다.
+  // 옆줄 윗칸 아래선을 그 도구 머리줄 아래선에 맞추고, 경로 칸은 도구의 이름 칸만 덮는다(되돌리기 단추·「베타」를 덮지 않게).
+  const toolHead=()=>{const sw=parseFloat(getComputedStyle(root).getPropertyValue('--hx-sw'))||SIDE_W;
+    const box=el=>{const r=el?.getBoundingClientRect();return r&&r.width>0&&r.height>20?r:null;};
+    if(tool==='exam'){const f=doc.querySelector('#exampool-sheet-workspace iframe');let hd=null,end=null;
+      try{const d=f?.contentDocument,top=d?.querySelector('header.top,.top'),fr=f.getBoundingClientRect();hd=box(top);const u=d?.querySelector('#top-undo');const ur=u?.getBoundingClientRect();if(ur?.width)end=fr.left+ur.left-10;}catch{}
+      return {h:hd?Math.round(hd.height):56,right:end};}
+    if(tool==='hwp'){const hd=box(doc.querySelector('#rhwp-exam-workspace .exam-topbar'));const cell=box(doc.querySelector('#rhwp-exam-workspace .exam-top-cell'));return {h:hd?Math.round(hd.height):56,right:cell?cell.right:null};}
+    const hd=box(doc.querySelector('.app-shell-header'));
+    // 12-10 밤(D-09): Lite는 머리줄 왼칸(로고·Pro/Lite)이 다르다 — 로고 자리는 경로 칸이 맡고, Pro/Lite 단추는 칸 오른쪽에 남겨 덮지 않는다.
+    if(root.dataset.mode==='lite'){const t=doc.getElementById('mode-toggle-btn')?.getBoundingClientRect();return {h:hd?Math.round(hd.height):64,right:t?.width?t.left-8:sw+150};}
+    const hist=box(doc.querySelector('.app-shell-header .toolbar-history'));
+    return {h:hd?Math.round(hd.height):57,right:hist?hist.right:sw+192};};
+  const toolLook=()=>{const cs=getComputedStyle(root);const vars={};for(const v of TOOL_VARS){const x=cs.getPropertyValue(v).trim();if(x)vars[v]=x;}return {vars,barH:toolHead().h};};
   const theme=()=>({theme:root.getAttribute('data-theme')||'dark',palette:root.getAttribute('data-palette')||'classic',pref:colorPref(),toolLook:toolLook()});
   const applyAuto=()=>{if(store.get(AUTO_KEY)!=='1')return;const dark=store.get(DARK_KEY)||'navy';const want=mq?.matches===false?'white':dark;if(getColorMode(root)!==want)setColorMode(want);else send({action:'theme',...theme()});};
   mq?.addEventListener?.('change',applyAuto);applyAuto();
@@ -219,9 +250,13 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     // 12-10 이름 칸 메뉴: AI 연결(설치판은 로그인 창, 그 밖은 설정 › 연결) · 전체 화면 · 버그 신고.
     if(m.action==='connect'){if(!openConnection())win.dispatchEvent(new CustomEvent('5e:open-settings',{detail:{page:'connect'}}));return;}
     if(m.action==='fullscreen'){try{doc.fullscreenElement?doc.exitFullscreen():root.requestFullscreen();}catch{}return;}
+    // 12-10 밤(N-02~06): 하네스 옆줄 「클립보드」·⇧⌘V → 본체 5E 클립보드(띠·크게)를 연다. 받는 쪽은 본체 클립보드(5e:clipboard-toggle).
+    if(m.action==='clipboard'){win.dispatchEvent(new CustomEvent('5e:clipboard-toggle',typeof m.open==='boolean'?{detail:{open:m.open}}:undefined));return;}
     if(m.action==='bug'){win.open('https://5e.ai.kr/bug/','_blank','noopener,noreferrer');return;}
     if(m.action==='crumb'){crumbTitle=String(m.title||'5E').slice(0,80);if(tool)paintCrumb();return;}
-    if(m.action==='side-width'){const w=Math.max(40,Math.min(400,Number(m.width)||SIDE_W));root.style.setProperty('--hx-sw',w+'px');return;}
+    if(m.action==='side-width'){const w=Math.max(40,Math.min(400,Number(m.width)||SIDE_W));root.style.setProperty('--hx-sw',w+'px');setTimeout(()=>{refreshLook();refit();},120);return;}
+    // 12-10 밤(N-01·N-12): 하네스 메뉴·찾기가 열린 동안만 하네스 칸을 창 전체로(바탕 투명). 닫히면 옆줄 폭으로.
+    if(m.action==='wide'){root.classList.toggle('hx-wide',!!m.on&&!!tool);return;}
     if(m.action==='tool'){openTool(m.tool);return;}
     if(m.action==='home'){closeTool();return;}
     if(m.action==='open-project'){win.dispatchEvent(new CustomEvent('5e:project-open',{detail:{name:String(m.name||'시험지.5e'),bytes:new Uint8Array(m.bytes)}}));openTool('exam',{already:true});return;}
@@ -230,9 +265,21 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
       catch(error){send({action:'library-picked',items:[],error:error.message});closeTool();}return;}
   });
   // ── 도구 오가기 ──
-  let tool=null,crumbTitle='5E';
+  let crumbTitle='5E';
   const crumb=doc.createElement('div');crumb.id='hx-crumb';crumb.innerHTML='<button type="button" title="시험지로 돌아가기  ⌥⌘0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg><span class="t"></span></button><span class="sl">/</span><b></b>';doc.body.append(crumb);
-  const paintCrumb=()=>{crumb.querySelector('.t').textContent=crumbTitle||'5E';crumb.querySelector('b').textContent=tool||'';const hd=doc.querySelector('.app-shell-header');crumb.style.background=(hd&&getComputedStyle(hd).backgroundColor)||'var(--ds-bar,#0d1117)';};
+  const paintCrumb=()=>{crumb.querySelector('.t').textContent=crumbTitle||'5E';crumb.querySelector('b').textContent=tool||'';const hd=doc.querySelector('.app-shell-header');const lb=root.dataset.mode==='lite'&&doc.querySelector('.app-shell-header .canvas-toolbar');const lbg=lb&&getComputedStyle(lb).backgroundColor;crumb.style.background=(lbg&&lbg!=='rgba(0, 0, 0, 0)'?lbg:null)||(hd&&getComputedStyle(hd).backgroundColor)||'var(--ds-bar,#0d1117)';crumb.classList.toggle('lite',root.dataset.mode==='lite');
+    if(!tool){crumb.classList.toggle('dim',false);return;}const sw=parseFloat(getComputedStyle(root).getPropertyValue('--hx-sw'))||SIDE_W,{h,right}=toolHead();
+    crumb.style.width=right?Math.max(120,Math.round(right-sw))+'px':'';crumb.style.height=Math.max(40,h)+'px';queueDim();};
+  // 도구 칸이 늦게 그려지거나(첫 exam) 창·옆줄 폭이 바뀌면 다시 잰다.
+  // 12-10 밤(D-03): 도화지 배율은 옆줄 없는 창 폭으로 한 번 정해져, 하네스로 image를 열거나 창·옆줄 폭이 바뀌면 캔버스 칸보다 커서 잘렸다.
+  // 그때마다 image의 「기본 보기」(배율 메뉴의 기본값과 같은 맞춤)를 다시 부른다. 손으로 배율·위치를 바꾼 뒤에는 건드리지 않는다.
+  let userView=false;const markUser=()=>{userView=true;};
+  doc.getElementById('canvas')?.addEventListener('wheel',markUser,{passive:true});
+  doc.querySelector('.canvas-zoom')?.addEventListener('click',e=>{if(e.isTrusted)markUser();},true);
+  win.addEventListener('keydown',e=>{const mod=e.metaKey||e.ctrlKey;if((mod&&['Equal','Minus','Digit0','NumpadAdd','NumpadSubtract'].includes(e.code))||(e.shiftKey&&!mod&&!e.altKey&&['Digit1','Digit2'].includes(e.code)))markUser();},true);
+  const refit=()=>{if(userView||tool!=='image')return;doc.querySelector('[data-canvas-zoom="default"]')?.click();};
+  const refreshLook=()=>{if(!tool)return;const fh=doc.querySelector('body>.app-footer')?.getBoundingClientRect().height;if(fh>12)root.style.setProperty('--hx-fh',Math.round(fh)+'px');paintCrumb();send({action:'theme',...theme()});};
+  let lookT=0;win.addEventListener('resize',()=>{clearTimeout(lookT);lookT=setTimeout(()=>{refreshLook();refit();},200);});
   crumb.querySelector('button').onclick=()=>{closeTool();send({action:'tool-back'});frame.contentWindow?.focus();};
   win.addEventListener('5e:color-mode-change',()=>setTimeout(paintCrumb,50));
   // 12-09: 하네스가 화면 전체를 덮는 동안 뒤에 남은 출제·조판 칸은 Tab·포커스가 닿지 않게 inert로 둔다(도구를 열면 다시 풂).
@@ -252,19 +299,57 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     openToolNow(name,opts);
   }
   function openToolNow(name,{silent=false,already=false}={}){
-    tool=name;coverSurfaces(false);root.classList.add('harness-tool');paintCrumb();
+    tool=name;switchUntil=performance.now()+4000;coverSurfaces(false);root.classList.add('harness-tool');paintCrumb();
     if(!already&&name!=='image')win.fiveEAppSwitch?.(name);
     if(name==='image')win.fiveEAppSwitch?.('image');
     send({action:'theme',...theme()});
     if(!silent)send({action:'tool-opened',tool:name});
     setTimeout(hookFrames,1500);setTimeout(hookFrames,6000);
+    for(const ms of [400,1500,3500,6000])setTimeout(()=>{if(tool===name)refreshLook();},ms);
+    if(name==='image')for(const ms of [120,700])setTimeout(refit,ms);
   }
-  function closeTool(){tool=null;root.classList.remove('harness-tool');coverSurfaces(true);send({action:'tool-closed'});}
+  function closeTool(){tool=null;root.classList.remove('harness-tool','hx-wide');coverSurfaces(true);send({action:'tool-closed'});}
+  // 본체 쪽에서 도구를 바꾸면(본체 초점의 ⌥⌘1~3·머리줄 이름 단추) 하네스 옆줄 골라짐·경로 칸도 따라간다(N-09).
+  // 하네스가 막 연 전환은 끝날 때까지(최대 4초) 기다렸다가 본다 — 첫 exam 열기는 칸이 늦게 나타난다.
+  let switchUntil=0,followT=0;
+  const liveApp=()=>{const on=el=>el?.hidden===false&&!el.classList.contains('app-leaving');if(on(doc.getElementById('exampool-sheet-workspace')))return 'exam';if(on(doc.getElementById('rhwp-exam-workspace')))return 'hwp';return 'image';};
+  const follow=()=>{clearTimeout(followT);followT=setTimeout(()=>{if(!tool)return;if(performance.now()<switchUntil&&liveApp()!==tool){follow();return;}const now=liveApp();if(now===tool)return;
+    tool=now;paintCrumb();send({action:'theme',...theme()});send({action:'tool-opened',tool:now});for(const ms of [400,1500,3500])setTimeout(()=>{if(tool===now)refreshLook();},ms);},250);};
+  const watched=new WeakSet();
+  const watchSurfaces=()=>{for(const id of ['exampool-sheet-workspace','rhwp-exam-workspace']){const el=doc.getElementById(id);if(el&&!watched.has(el)){watched.add(el);new MutationObserver(follow).observe(el,{attributes:true,attributeFilter:['hidden','class']});}}};
+  let owSeen=null;
+  // Pro↔Lite를 바꾸면 머리줄 왼칸이 달라진다 — 경로 칸·윗줄 높이를 다시 잰다(D-09).
+  new MutationObserver(()=>{if(tool)setTimeout(refreshLook,80);}).observe(root,{attributes:true,attributeFilter:['data-mode']});
+  watchSurfaces();new MutationObserver(()=>{watchSurfaces();const ow=doc.querySelector('.ow-back');if(ow&&ow!==owSeen){owSeen=ow;new MutationObserver(()=>{if(tool)queueDim();}).observe(ow,{attributes:true,attributeFilter:['hidden']});}if(tool)queueDim();}).observe(doc.body,{childList:true});
   // ⌥⌘0: 하네스 첫 화면으로
   const homeKey=e=>{if((e.metaKey||e.ctrlKey)&&e.altKey&&e.code==='Digit0'){e.preventDefault();closeTool();frame.contentWindow?.focus();}};
   doc.addEventListener('keydown',homeKey);
+  // 12-10 밤(N-14): 본체(도구 화면)에 초점이 있어도 하네스 공통 단축키가 먹게 한다. 본체·AI 창·hwp가 먼저 쓴 키(defaultPrevented)는 건드리지 않는다.
+  // ⌘K(본체 기능 찾기)·⌘S·⌘O·⌘\(본체 두 패널 접기)는 본체 것과 겹쳐 넘기지 않는다.
+  doc.addEventListener('keydown',e=>{
+    if(e.defaultPrevented||e.isComposing||e.repeat)return;const mod=e.metaKey||e.ctrlKey;if(!mod)return;
+    if(doc.querySelector('dialog[open]'))return;
+    const editable=!!e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])');
+    let what='';
+    if(!e.shiftKey&&!e.altKey&&e.code==='KeyN')what='new';
+    else if(e.shiftKey&&!e.altKey&&e.code==='KeyL')what='theme';
+    else if(e.altKey&&!e.shiftKey&&e.code==='Digit4')what='library';
+    else if(e.shiftKey&&!e.altKey&&e.code==='KeyV'&&!editable&&!win.fiveEClipboard?.isOpenKey?.(e))what='clipboard';
+    if(!what)return;e.preventDefault();
+    if(what==='theme'){pickColor(colorPref()==='auto'?'navy':nextColorMode(getColorMode(root)));return;}
+    if(what==='clipboard'){win.dispatchEvent(new CustomEvent('5e:clipboard-toggle'));return;}
+    send({action:'key',key:what});});
   // 11-25 완주 1: exam·hwp 칸(iframe) 안에 포커스가 있으면 ⌥⌘0이 본창까지 오지 않아 하네스로 못 돌아왔다 → 도구 칸 문서에도 단다(같은 출처만).
-  const hooked=new WeakSet();const hookFrames=()=>{for(const f of doc.querySelectorAll('#exampool-sheet-workspace iframe,#rhwp-exam-workspace iframe')){try{const d=f.contentDocument;if(d&&!hooked.has(d)){hooked.add(d);d.addEventListener('keydown',homeKey);}}catch{}}};
+  // 12-10 밤(E-19): exam 안에서 뜬 창의 가림막이 exam 머리줄까지 덮으면, 본체 위에 따로 얹힌 경로 칸도 같이 흐리게 한다.
+  let dimRaf=0;
+  const checkDim=()=>{dimRaf=0;let on=false;if(tool==='exam'){try{const f=doc.querySelector('#exampool-sheet-workspace iframe'),d=f?.contentDocument,hd=d?.querySelector('header.top,.top');
+      const cr=crumb.getBoundingClientRect(),fr=f.getBoundingClientRect();if(hd){const el=d.elementFromPoint(Math.max(1,cr.right-fr.left+24),Math.round(hd.getBoundingClientRect().height/2));on=!!el&&!hd.contains(el);}}catch{}}
+    // 본체 위에 뜬 오브젝트 창(.ow-back) 가림막도 같은 층 문제(D-01) — 열려 있으면 흐리게.
+    if(!on&&tool){const ow=doc.querySelector('.ow-back');on=!!ow&&!ow.hidden&&ow.getBoundingClientRect().width>0;}
+    crumb.classList.toggle('dim',on);};
+  const queueDim=()=>{if(!dimRaf)dimRaf=requestAnimationFrame(checkDim);};
+  const hooked=new WeakSet();const hookFrames=()=>{for(const f of doc.querySelectorAll('#exampool-sheet-workspace iframe,#rhwp-exam-workspace iframe')){try{const d=f.contentDocument;if(d&&!hooked.has(d)){hooked.add(d);d.addEventListener('keydown',homeKey);
+    if(f.closest('#exampool-sheet-workspace')&&d.body)new MutationObserver(queueDim).observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open','class']});}}catch{}}};
   win.fiveEHarness={open:()=>{closeTool();host.hidden=false;},frame};
   return {host,frame};
 }
