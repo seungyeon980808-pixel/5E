@@ -927,8 +927,8 @@
   /* 11-04: 오른쪽 위 ChatGPT · ◐ · ⛶ — 패널 단추가 빠진 뒤 헐렁해진 자리를 오른쪽 끝으로 붙여 한 묶음으로, ChatGPT 뒤에 얇은 세로선 */
   :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .toolbar-inspector-controls { justify-content: flex-end; }
   :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls { justify-content: flex-end; gap: 4px; margin-left: auto; }
-  :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls .web-account-status { margin-right: 17px; position: relative; } /* D-06: 구분선 좌우 10/10(머리줄 .tb-sep과 같게) */
-  :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls .web-account-status::after { content: ""; position: absolute; right: -11px; top: 50%; width: 1px; height: 20px; margin-top: -10px; background: var(--ds-line-strong, #2b3442); }
+  :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls .web-account-status { margin-right: 4px; position: relative; } /* D-06: 오른쪽 묶음은 좁은 속성 칸(212)에 맞춰야 해 간격은 그대로, 구분선만 가운데로 */
+  :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls .web-account-status::after { content: ""; position: absolute; right: -4.5px; top: 50%; width: 1px; height: 20px; margin-top: -10px; background: var(--ds-line-strong, #2b3442); }
 }
 
 /* 5E 클립보드 줄(11-14): 개수는 오른쪽 끝에 흐리게, 열려 있으면 눌린 회색 */
