@@ -1655,6 +1655,10 @@
   .unified-library-overlay .unilib.folders-collapsed .unilib-shell { grid-template-columns: 44px minmax(0, 1fr) clamp(320px, 42vw, 440px); }
   .unified-library-overlay .unilib.folders-collapsed.preview-hidden .unilib-shell { grid-template-columns: 44px minmax(0, 1fr); }
   .unified-library-overlay .unilib.folders-collapsed:not(.preview-hidden) .unilib-preview { position: relative; inset: auto; z-index: auto; width: auto; transform: none; box-shadow: none; }
+  /* D-14: 왼쪽 칸을 펼친 채(처음 열 때)도 미리보기가 결과 목록을 덮지 않게 — 세 칸 나란히, 목록은 한 줄 */
+  .unified-library-overlay .unilib:not(.folders-collapsed):not(.preview-hidden) .unilib-shell { grid-template-columns: var(--unilib-folders-width) minmax(0, 1fr) clamp(320px, 42vw, 440px); }
+  .unified-library-overlay .unilib:not(.folders-collapsed):not(.preview-hidden) .unilib-preview { position: relative; inset: auto; z-index: auto; width: auto; transform: none; box-shadow: none; }
+  .unified-library-overlay .unilib:not(.folders-collapsed):not(.preview-hidden) .unilib-result-list { grid-template-columns: minmax(0, 1fr) !important; }
   .unified-library-overlay .unilib[data-active-tab="image"] .unilib-result-list,
   .unified-library-overlay .unilib[data-active-tab="pdf"][data-pdf-display="page"] .unilib-result-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
