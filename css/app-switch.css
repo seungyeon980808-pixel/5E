@@ -114,3 +114,12 @@ html.harness-tool #rhwp-exam-workspace { --exam-hx-x: var(--hx-sw, 224px); }
 
 /* 12-10 E-16: 「베타」 배지(js/app-switch-menu.js의 노랑 #c9a227)가 화이트 머리줄에서 대비 2.28 — 화이트는 시안 v2 「베타」 색. */
 :root[data-theme="light"] .app-beta-chip { color: #b4540a !important; border-color: #e7b07a !important; background: #fff7ef; }
+
+/* 12-10 E-08: 좁은 창 규칙을 조판 칸 폭으로도(하네스 옆줄이 칸을 밀 때) — rhwp-exam-modes.css 끝 설명과 같은 표시(exam-w900·exam-w760). */
+#rhwp-exam-workspace.exam-w900 .exam-sidebar { width: 160px; }
+#rhwp-exam-workspace.exam-w760 .exam-topbar .exam-top-sep:first-of-type { display: none; }
+#rhwp-exam-workspace.exam-w760 .app-switch-btn { width: 46px !important; font-size: 14px !important; }
+/* 좁은 칸의 왼쪽 칸은 160 — 접기 단추도 그 칸 안 오른쪽 끝(넓은 칸 288 자리에 두면 종이 위에 떴다). */
+@media (min-width: 641px) {
+  #rhwp-exam-workspace.exam-w900:is(:not(.exam-left-collapsed), [data-placing]) .exam-panel-toggle { left: calc(var(--exam-hx-x, 0px) + 160px - 46px); }
+}
