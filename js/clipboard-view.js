@@ -616,6 +616,9 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   watchFrames();
   // 공통 Esc 처리기가 닫기 단추를 대신 누르지 않게 직접 등록.
   registerEscapeLayer(el, () => { if (one.classList.contains('show')) { one.classList.remove('show'); return; } setOpen(false); });
+  // 12-10 밤샘(N-04): 클립보드는 어느 화면에서든 이 띠 하나 — 하네스(assets/harness)의 클립보드 단추·키는 이 문서 window에
+  // '5e:clipboard-toggle'을 쏜다. detail.open(true/false)이 있으면 그대로, 없으면 열고/닫기.
+  win.addEventListener('5e:clipboard-toggle', e => { const want = typeof e.detail?.open === 'boolean' ? e.detail.open : !open; if (want !== open) setOpen(want); });
   void refresh();
 
   const api = {

@@ -240,3 +240,10 @@ html.five-clip-dragging .cbs-veil { visibility: hidden !important; pointer-event
 
 /* 12-07 밤: 빈 곳에서 끌어 상자로 고르기(js/clipboard-view.js). 띠·크게 보기 위에 뜨는 반투명 상자. */
 .cbs-marquee { position: fixed; z-index: 10190; pointer-events: none; border: 1px solid rgb(120 160 255 / .9); background: rgb(120 160 255 / .14); border-radius: 2px; }
+
+/* 12-10 밤샘(N-05): 하네스(#harness-workspace z-index 30001)가 앱 틀일 때 클립보드는 하네스 위에 뜬다.
+   하네스 이름 칸(#hx-crumb 30005)보다 위, 확인 창(.modal-overlay 30010·.cd-overlay)보다 아래. */
+html.harness-on .cbs-veil { z-index: 30005; }
+html.harness-on .cbs { z-index: 30006; }
+html.harness-on .cbs-menu, html.harness-on .cbs-marquee { z-index: 30007; }
+html.harness-on .cbs-toast, html.harness-on .cbs-ghost, html.harness-on .cbs-flash { z-index: 30008; }
