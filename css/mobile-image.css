@@ -33,8 +33,11 @@
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .mobile-image-mode #ai-image-panel .ai-head { display: flex; flex-wrap: wrap; min-height: 0; padding: var(--mobile-space); gap: var(--mobile-space); height: auto; }
-.mobile-image-mode #ai-image-panel .ai-title-line { display: block; flex: 1 0 100%; word-break: keep-all; }
+.mobile-image-mode #ai-image-panel .ai-title-line { display: flex; align-items: center; justify-content: space-between; gap: var(--mobile-space); flex: 1 0 100%; word-break: keep-all; }
 .mobile-image-mode #ai-image-panel .modal-title { display: block; font-size: 18px; }
+/* D-13: 데스크톱의 절대 배치(제목·변환/생성 탭)를 풀어 머리줄 안에 놓는다 — 제목이 화면 위에 붙고 탭이 잘리던 것 */
+.mobile-image-mode #ai-image-panel .ai-title-line > :is(.modal-title, .ai-workflow-switch) { position: static !important; inset: auto !important; transform: none !important; margin: 0 !important; }
+.mobile-image-mode #ai-image-panel .ai-workflow-switch { height: auto !important; }
 .mobile-image-mode #ai-image-panel .ai-head-status { display: flex; flex: 1 1 auto; gap: var(--mobile-space); }
 .mobile-image-mode #ai-image-panel .ai-status { white-space: normal; font-size: 12px; line-height: var(--mobile-line); }
 .mobile-image-mode #ai-image-panel .ai-close { flex: 0 0 var(--mobile-control); height: var(--mobile-control); }
