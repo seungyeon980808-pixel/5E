@@ -123,7 +123,8 @@ const scenes = {
           return { p, sb };
         };
         const top = await pick(0);
-        assert.ok(Math.abs(top.p[1] - (top.sb.y + top.sb.height)) <= 14 || top.p[3] >= 700 - 24, `${screen}: folder picker sits under the star ${JSON.stringify(top)}`);
+        // 12-11 A2: 문항 카드가 그림 높이로 줄어 첫 별표가 화면 가운데쯤 온다 — 아래가 모자라면 창 아래 끝(여백 8 + 화면 배율 반올림)에 붙는다.
+        assert.ok(Math.abs(top.p[1] - (top.sb.y + top.sb.height)) <= 14 || top.p[3] >= 700 - 32, `${screen}: folder picker sits under the star ${JSON.stringify(top)}`);
         await ui.dispatchEvent('pointerdown'); await page.waitForTimeout(200);
         const last = 4;
         const low = await pick(last);
