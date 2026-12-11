@@ -804,10 +804,17 @@ body.embed .side,body.embed .foot{display:none!important}body.embed .app{grid-te
 .rbody{flex:1;min-height:0;overflow:auto}
 /* 설계표 */
 .cond{display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px;border-bottom:1px solid var(--ds-line)}
-.cond .c{font-size:12px;border-radius:var(--ds-radius);background:var(--ds-raise);box-shadow:0 0 0 1px var(--ds-line);padding:3px 9px}
+/* 12-12 설계표 조건 칩(시안 설계칩.html A안): 테두리·점선 없이 바탕색으로만 가른다.
+   내가 정한 값 = 회색 바탕 · AI가 정한 값 = 옅은 강조색 바탕 + 값 뒤 작은 「AI」 · 빈 칸 = 바탕 없이 가는 실선 상자 + 흐린 항목 이름. */
+.cond{--hx-chip-ai-bg:rgba(255,255,255,.14);--hx-chip-ai-ink:var(--ds-ink-2)}
+:root[data-theme="dark"][data-palette="classic"] .cond{--hx-chip-ai-bg:rgba(111,140,181,.16);--hx-chip-ai-ink:#6f8cb5}
+:root[data-theme="light"] .cond{--hx-chip-ai-bg:rgba(77,108,150,.12);--hx-chip-ai-ink:#4d6c96}
+.cond .c{font-size:12px;border-radius:var(--ds-radius);background:var(--ds-raise);color:var(--ds-ink);box-shadow:none;border:0;outline:0;padding:3px 9px}
 .cond .c b{font-weight:500;color:var(--ds-ink-3);margin-right:5px}
-.cond .c.miss{background:transparent;box-shadow:inset 0 0 0 1px var(--ds-line-strong);border:1px dashed transparent;color:var(--ds-ink-3);outline:1px dashed var(--ds-line-strong);box-shadow:none}
-.cond .c.new{box-shadow:0 0 0 1.5px var(--ds-selected-icon)}
+.cond .c.ai{background:var(--hx-chip-ai-bg)}
+.cond .c.ai i{font-style:normal;font-size:11.5px;color:var(--hx-chip-ai-ink);margin-left:5px}
+.cond .c.miss{background:transparent;color:var(--ds-ink-3);box-shadow:inset 0 0 0 1px var(--ds-line)}
+.cond .c.new{box-shadow:0 0 0 1px var(--ds-selected-icon)}
 .ptable{width:100%;border-collapse:collapse;font-size:13px}
 .ptable th{font-size:11.5px;color:var(--ds-ink-3);font-weight:500;text-align:left;padding:8px 16px;border-bottom:1px solid var(--ds-line);position:sticky;top:0;background:var(--ds-panel)}
 .ptable td{padding:7px 16px;border-bottom:1px solid var(--ds-line)}

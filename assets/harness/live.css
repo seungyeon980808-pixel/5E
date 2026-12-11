@@ -3,8 +3,6 @@
 .ptable td.num,.ptable th.num{width:44px}
 .ptable tr[data-row]{cursor:pointer}
 .ptable tr.seen-no td:first-child:after{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--ds-selected-icon);margin-left:5px;vertical-align:middle}
-.cond .c.ai{box-shadow:0 0 0 1px var(--ds-line);border-style:dashed}
-.cond .c.ai b:after{content:" · AI";font-weight:400}
 .empty-note{padding:28px 18px;color:var(--ds-ink-3);font-size:13px;line-height:1.7}
 /* 근거 없는 칸 점(결정 1: 점 하나만 늘), 예외는 다른 표시 */
 .kq .edot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#9aa3ad;margin-left:4px;vertical-align:.25em;cursor:pointer}
