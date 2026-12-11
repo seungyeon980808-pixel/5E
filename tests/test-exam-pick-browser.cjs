@@ -17,7 +17,7 @@ for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!proc
   await sheet.waitForSelector('#import-dialog[open]');await sheet.evaluate(()=>{const u=document.querySelector('input[name="import-mode"][value="update"]');if(u)u.checked=true;});await sheet.click('#apply-import');
   
   // 「새 시험지」 창(10-24 시안 17): 틀을 바꾸면 핵심 목표가 그 틀 기본값으로 다시 채워지고, 「만들기」 → 바로 문항 고르기(탭 둘, 번호·✓ 없음).
-  await sheet.click('.pool-nav [data-nav="new-exam"]');await sheet.waitForSelector('.ef-new [data-new-make]');
+  await sheet.click('.pool-nav [data-nav="more"]');await sheet.click('.pool-nav [data-nav="new-exam"]');/* 12-11 개편 안 B: 새 시험지는 목록 줄 ⋯ 안 */await sheet.waitForSelector('.ef-new [data-new-make]');
   await sheet.click('[data-new-frame="kice"]');assert.equal(await sheet.inputValue('[data-new-goal="total"]'),'50','수능 틀 기본 총점');
   await sheet.click('[data-new-frame="basic"]');assert.equal(await sheet.inputValue('[data-new-goal="total"]'),'100','기본 틀 기본 총점');
   await sheet.click('[data-new-make]');await sheet.waitForSelector('#examd-view:not([hidden]) .ep-s2');

@@ -140,9 +140,8 @@
 .iv-rail span{writing-mode:vertical-rl;letter-spacing:2px;white-space:nowrap}.iv-rail .st-ico{width:17px;height:17px}.iv-rail:hover{background:var(--ds-hover,#151b23);color:var(--ds-ink,#fff)}
 .iv-ctx{position:fixed;z-index:70;width:200px}
 /* 왼쪽 메뉴: 아이디어가 열려 있으면 빨간 점 */
-.pool-nav .nav.nav-idea.open::after{content:'';position:absolute;left:21px;top:5px;width:6px;height:6px;border-radius:50%;background:#c0716a;box-shadow:0 0 0 2px var(--ds-panel,#0d1117)}
+.pool-nav .nav.nav-idea.open::after{content:'';position:absolute;left:22px;top:6px;width:6px;height:6px;border-radius:50%;background:#c0716a;box-shadow:0 0 0 2px var(--ds-panel,#0d1117)}
 
-.pool-nav .nav-trash{color:var(--ds-ink-3)}.pool-nav .nav-trash .st-ico{color:var(--st-trash,#8b949e)}
 /* ── 11-12 작업 칸(시안 exam-panes-1112): 라이브러리 1 · 판 2 · 카드(1·2) · 조판 1, 칸 사이 틈, 칸이 바뀔 때 폭이 부드럽게 ── */
 #card-view.bench{gap:var(--cv-gutter,8px);position:relative}
 #card-view.bench .cv-left{flex:1 1 0px!important;width:auto!important;min-width:0}

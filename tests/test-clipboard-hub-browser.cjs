@@ -65,17 +65,18 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     const n1=await images();await card.locator('.cbs-im').dblclick();await page.waitForFunction(n=>document.querySelectorAll('#canvas image').length>n,n1);
     await page.waitForTimeout(300);assert.ok(await page.evaluate(()=>document.querySelector('.cbs').classList.contains('show')),'두 번 눌러 넣은 뒤에도 띠가 열려 있다');
     const n2=await images();await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');await page.keyboard.press('Enter');await page.waitForFunction(n=>document.querySelectorAll('#canvas image').length>n,n2);
-    // 5E_exam: 왼쪽 메뉴 「클립보드」, 문항 카드 자료 칸에 넣기
+    // 5E_exam: 클립보드(옆줄·⌥V로 여는 띠), 문항 카드 자료 칸에 넣기
     // 띠가 열린 채 다른 프로그램으로 가면 띠는 닫힌다(앞 화면에 넣지 않게).
     await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b=>b.click());await page.waitForFunction(()=>!document.querySelector('.cbs').classList.contains('show'));const sheet=await (await page.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();
     await sheet.waitForSelector('.pool-nav [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중');
     await sheet.setInputFiles('#excel-file',{name:'clip.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'5e-question-sheet-v2',questions:[q],documents:[],exams:[]}))});
     await sheet.waitForSelector('#import-dialog[open]');await sheet.click('#apply-import');await sheet.waitForTimeout(1200);
     await sheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="drafting"]').click());await sheet.locator('[data-open-card]').first().click();await sheet.waitForSelector('#card-view [data-pane="card"]');
-    assert.match(await sheet.locator('[data-nav="drawer"]').getAttribute('title'),/^클립보드/);
+    // 12-11 개편: exam 목록 줄의 클립보드 단추는 뺐다 — 옆줄 「clipboard」·⌥V(설정 키)로 연다.
+    assert.equal(await sheet.locator('.pool-nav [data-nav="drawer"]').count(),0,'exam 목록 줄에 클립보드 단추가 없다');
     const figs=()=>sheet.evaluate(()=>document.querySelectorAll('#card-view .cv-tile img').length);const f0=await figs();
     // 5E_exam의 「클립보드」는 위 문서의 띠를 연다(띠는 하나). 넣는 말은 「이 문항에 넣기」.
-    await sheet.click('[data-nav="drawer"]');await page.waitForSelector('.cbs.show');
+    await sheet.evaluate(()=>window.fiveEClipboard.toggle());await page.waitForSelector('.cbs.show');
     const ecard=page.locator('.cbs-card[aria-label="옛 서랍 그림"]');await ecard.hover();assert.equal((await ecard.locator('[data-cbs-put]').textContent()).replace('↩','').trim(),'이 문항에 넣기');
     await ecard.locator('[data-cbs-put]').click();await sheet.waitForFunction(n=>document.querySelectorAll('#card-view .cv-tile img').length>n,f0);
     // 1.7.2(81563d21): 상태 줄은 동작 안내를 2.5초 붙들어, 앞서 연 가져오기 창 안내(「불러올 내용을 확인하세요…」)가 잠깐 남을 수 있다.

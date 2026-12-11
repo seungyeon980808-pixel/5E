@@ -8,8 +8,6 @@ import {loadStandards} from './standards-data.js';
 import {store,ICON as CARD_ICON} from './card-shared.js';
 import {stepsMarkup,renderStep1,frameOf,goalOf} from './exam-flow.js';
 import {qIcon,examIcon,questionState,progressOf} from './status-icons.js';
-// 클립보드 여는 키는 설정(⌥V·⌃V·⌥⌘V·끔)을 따른다 — 위 문서와 같은 모듈 주소로 가져온다(12-10 E-04: ⇧⌘V로 잘못 적혀 있었다).
-import {clipOpenKey} from '../../../js/clipboard-view.js?v=1.7.0-four-session-integration';
 import {renderStep3} from './exam-place.js';
 
 const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -40,35 +38,36 @@ const examMark=e=>e.status==='ended'?examIcon('ended'):e.status==='done'?examIco
 const when=iso=>{const d=new Date(iso);return Number.isFinite(d.getTime())?`${d.getMonth()+1}월 ${d.getDate()}일`:'';};
 
 // 목록 줄(12-11 B01, 결정 21): exam 자체 옆줄(192px)을 없애고 같은 항목을 본문 맨 위 한 줄로 — 하네스 옆줄과 두 겹(416px)이던 것을 하나로.
-// 문항(아이디어 · 출제 중 · 출제 완료 · 휴지통) | 시험지(출제 중 · 출제 완료 · 시험 종료 · 휴지통 · ＋새 시험지) … 지금 작업으로 · 클립보드.
-// 문항 카드 화면에서도 그대로 둔다(옛 옆줄도 카드에서 44px 아이콘 줄로 남았다). 카드 화면에서만 맨 앞에 「라이브러리」(카드 옆 라이브러리 칸 켜고 끄기, 옛 옆줄 맨 위 단추).
+// 12-11 개편 안 B(시안 개편.html 3절 11·12): 칸은 그대로 두되 글씨 없이 아이콘+숫자만(이름은 단추 설명·읽기 이름),
+// 문항(아이디어 · 출제 중 · 출제 완료) | 시험지(출제 중 · 출제 완료 · 시험 종료) …… [지금 작업으로] [⋯ 휴지통 둘 · 새 시험지] [+ 새 문항].
+// 클립보드 단추는 뺐다(옆줄 「clipboard」·⌥V). 카드 화면 맨 앞 「기출 옆에 두기」(카드 옆 기출 칸, A05)는 도구로 가는 단추가 아니라 남긴다.
 // 별표는 칸이 아니라 목록 위 「모두 / 별표 / 메모」 거르기로만 쓴다.
 const TRASH_ICO='<svg class="st-ico st-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.3 1.3 0 0 0 1.3 1.2h6.6a1.3 1.3 0 0 0 1.3-1.2L17.5 7"/><path d="M10.2 10.8v6M13.8 10.8v6"/></svg>';
-// 클립보드(11-14, 옛 서랍) 아이콘: 집게 달린 판 위에 겹친 카드(시안 clipboard-hub-1114). 하네스가 켜져 있으면 하네스 옆줄 「클립보드」가 같은 일을 해 여기서는 숨긴다(office-pool.css).
 const LIB_ICO='<svg class="st-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h3v15H5zM10 4.5h3v15h-3z"/><path d="m15.2 5.4 2.9-.8 3.6 14.4-2.9.8z"/></svg>';
-const DRAWER_ICO='<svg class="st-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.6 4.6H6.6a2.1 2.1 0 0 0-2.1 2.1v12.2a2.1 2.1 0 0 0 2.1 2.1h10.8a2.1 2.1 0 0 0 2.1-2.1V6.7a2.1 2.1 0 0 0-2.1-2.1h-2"/><rect x="8.6" y="2.8" width="6.8" height="3.6" rx="1.2"/><path d="M10.4 10.4v-.3c0-.5.4-.9.9-.9h4.4c.5 0 .9.4.9.9v3.6c0 .5-.4.9-.9.9h-.4"/><rect x="7.8" y="11.4" width="6.8" height="5.6" rx=".9"/><circle cx="9.9" cy="13.4" r=".75" fill="currentColor" stroke="none"/></svg>';
 export function renderNav(root,data,view){
   const by=k=>data.exams.filter(e=>e.status===k);
   const openExam=view.examId&&['exam','card','desk'].includes(view.name)?data.exams.find(e=>e.id===view.examId):null;
   const examsOn=k=>view.name==='exams'?(view.status||'drafting')===k:view.name==='exam'&&openExam?openExam.status===k:false;
   const pool=view.name==='library'?view.lib?.pool||'drafting':'';
-  const poolItem=(k,icon)=>`<button type="button" class="nav" data-nav="library" data-pool="${k}" aria-current="${pool===k?'true':'false'}" title="문항 · ${POOLS[k]}">${icon}<span>${POOLS[k]}</span><b>${poolQuestions(data,k).length}</b></button>`;
-  const trash=data.trash||{questions:[],exams:[]};
+  // 아이콘+숫자 칸 하나: 이름은 title·aria-label로만(커서를 올리면 보임).
+  const cell=(attrs,icon,name,n,cur,cls='')=>`<button type="button" class="nav${cls}" ${attrs} aria-current="${cur}" title="${name} ${n}" aria-label="${name} ${n}">${icon}<b>${n}</b></button>`;
+  const poolItem=(k,icon)=>cell(`data-nav="library" data-pool="${k}"`,icon,`문항 · ${POOLS[k]}`,poolQuestions(data,k).length,pool===k);
+  const trash=data.trash||{questions:[],exams:[]},inTrash=view.name==='trash';
+  const mi=(attrs,icon,name,n,cur)=>`<button type="button" role="menuitem" class="pn-mi" ${attrs}${cur?' aria-current="true"':''}>${icon}<span>${name}</span>${n==null?'':`<b>${n}</b>`}</button>`;
   // 만든 글이 지난번과 같으면 다시 넣지 않는다(12-01 점검 9) — 카드 입력마다 불리지만 목록 줄은 개수·고른 자리가 바뀔 때만 달라진다.
-  const html=`${view.name==='card'?`<button type="button" class="nav nav-lib" data-nav="lib" aria-pressed="${!!view.libOn}" title="${view.libOn?'기출 옆 칸 닫기':'카드 옆에 기출 칸 열기'}">${LIB_ICO}<span>기출 옆에 두기</span></button><span class="pn-sep" aria-hidden="true"></span>`:''}<span class="pn-label">문항</span>
-    <button type="button" class="nav nav-idea" data-nav="ideas" aria-current="${view.name==='ideas'}" title="문항 · 아이디어">${qIcon('idea',.25,{title:false})}<span>아이디어</span><b>${(data.ideas||[]).length}</b></button>
-    ${poolItem('drafting',qIcon('work',.5,{title:false}))}${poolItem('done',qIcon('done',.75,{title:false}))}<!-- 11-15(시안 문항목록-시험지 1): 「시험지에 담김」 칸 없앰 — 문항 목록의 「모든 문항」 범위로 -->
-    <button type="button" class="nav nav-trash" data-nav="trash" data-trash="q" aria-current="${view.name==='trash'&&view.kind==='q'}" title="문항 휴지통 — 14일 뒤 자동으로 비워집니다" aria-label="문항 휴지통">${TRASH_ICO}<b>${trash.questions.length}</b></button>
+  const html=`${view.name==='card'?`<button type="button" class="nav nav-lib" data-nav="lib" aria-pressed="${!!view.libOn}" title="${view.libOn?'기출 옆 칸 닫기':'기출 옆에 두기 — 카드 옆에 기출 칸 열기'}" aria-label="기출 옆에 두기">${LIB_ICO}</button><span class="pn-sep" aria-hidden="true"></span>`:''}<span class="pn-label">문항</span>
+    ${cell('data-nav="ideas"',qIcon('idea',.25,{title:false}),'문항 · 아이디어',(data.ideas||[]).length,view.name==='ideas',' nav-idea')}
+    ${poolItem('drafting',qIcon('work',.5,{title:false}))}${poolItem('done',qIcon('done',.75,{title:false}))}
     <span class="pn-sep" aria-hidden="true"></span>
     <span class="pn-label">시험지</span>
-    <button type="button" class="nav" data-nav="exams" data-status="drafting" aria-current="${examsOn('drafting')}" title="시험지 · 출제 중">${examIcon('work',.5,{title:false})}<span>출제 중</span><b>${by('drafting').length}</b></button>
-    <button type="button" class="nav" data-nav="exams" data-status="done" aria-current="${examsOn('done')}" title="시험지 · 출제 완료">${examIcon('done',1,{title:false})}<span>출제 완료</span><b>${by('done').length}</b></button>
-    <button type="button" class="nav" data-nav="exams" data-status="ended" aria-current="${examsOn('ended')}" title="시험지 · 시험 종료">${examIcon('ended',1,{title:false})}<span>시험 종료</span><b>${by('ended').length}</b></button>
-    <button type="button" class="nav nav-trash" data-nav="trash" data-trash="e" aria-current="${view.name==='trash'&&view.kind==='e'}" title="시험지 휴지통 — 14일 뒤 자동으로 비워집니다" aria-label="시험지 휴지통">${TRASH_ICO}<b>${trash.exams.length}</b></button>
-    <button type="button" class="nav pn-add" data-nav="new-exam" title="새 시험지" aria-label="새 시험지">${examIcon('new',0,{title:false})}</button>
+    ${cell('data-nav="exams" data-status="drafting"',examIcon('work',.5,{title:false}),'시험지 · 출제 중',by('drafting').length,examsOn('drafting'))}
+    ${cell('data-nav="exams" data-status="done"',examIcon('done',1,{title:false}),'시험지 · 출제 완료',by('done').length,examsOn('done'))}
+    ${cell('data-nav="exams" data-status="ended"',examIcon('ended',1,{title:false}),'시험지 · 시험 종료',by('ended').length,examsOn('ended'))}
     <span class="pn-sp"></span>
-    ${view.benchBusy&&view.name!=='card'?`<button type="button" class="nav nav-bench" data-nav="bench" title="열어 둔 문항 카드·아이디어 판으로">${CARD_ICON.card}<span>지금 작업으로</span></button>`:''}
-    <button type="button" class="nav nav-drawer" data-nav="drawer" aria-pressed="${!!view.drawerOn}" title="클립보드 — 넣어 둔 그림·객체를 꺼내 쓰기${clipOpenKey()?` (${clipOpenKey()})`:''}">${DRAWER_ICO}<span>클립보드</span>${view.clipCount?`<b>${view.clipCount}</b>`:''}</button>`;
+    ${view.benchBusy&&view.name!=='card'?`<button type="button" class="nav nav-bench" data-nav="bench" title="지금 작업으로 — 열어 둔 문항 카드·아이디어 판으로" aria-label="지금 작업으로">${CARD_ICON.card}</button>`:''}
+    <span class="pn-more"><button type="button" class="nav pn-more-btn" data-nav="more" aria-haspopup="menu" aria-expanded="false" aria-current="${inTrash}" title="더 보기 — 휴지통 · 새 시험지" aria-label="목록 더 보기">${ICON.more}</button>
+      <span class="pn-menu" role="menu" hidden>${mi('data-nav="trash" data-trash="q" title="14일 뒤 자동으로 비워집니다"',TRASH_ICO,'문항 휴지통',trash.questions.length,inTrash&&view.kind!=='e')}${mi('data-nav="trash" data-trash="e" title="14일 뒤 자동으로 비워집니다"',TRASH_ICO,'시험지 휴지통',trash.exams.length,inTrash&&view.kind==='e')}<span class="pn-msep" aria-hidden="true"></span>${mi('data-nav="new-exam"',examIcon('new',0,{title:false}),'새 시험지 만들기',null,false)}</span></span>
+    <button type="button" class="pn-new" data-nav="new-question" title="새 문항 카드 — 유형·자료 구조를 고르면 바로 열립니다">${ICON.plus}<span>새 문항</span></button>`;
   if(root._navHtml===html&&root.firstElementChild)return;
   root.innerHTML=html;root._navHtml=html;
 }

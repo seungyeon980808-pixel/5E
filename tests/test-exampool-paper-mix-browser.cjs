@@ -32,7 +32,7 @@ for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!proc
   lap('paper-changed');await detail();await save();lap('save2');
   // 두 문항을 시험지에 넣고 HWPX를 받으려 한다.
   
-  await sheet.click('.pool-nav [data-nav="new-exam"]');/* 새 시험지는 ① 틀 · 속성에서 열림 → ② 「담기」(10-24) */await h.pickIntoExam(sheet,qs.map(q=>q.id));
+  await sheet.click('.pool-nav [data-nav="more"]');await sheet.click('.pool-nav [data-nav="new-exam"]');/* 12-11 개편 안 B: 새 시험지는 목록 줄 ⋯ 안 *//* 새 시험지는 ① 틀 · 속성에서 열림 → ② 「담기」(10-24) */await h.pickIntoExam(sheet,qs.map(q=>q.id));
   lap('exam-picked');const tDl=Date.now();
   const [download]=await Promise.all([page.waitForEvent('download'),(async()=>{await sheet.click('[data-exam-more]');await sheet.click('.pv-more [data-exam-act="download"]');})()]);
   console.log(`${name}: mixed B4/A4 exam HWPX ready after ${Date.now()-tDl}ms`); // 진단: 이 대기가 60초 기본 제한에 가깝다
