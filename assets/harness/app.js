@@ -921,12 +921,14 @@ const termOf=t=>{const d=t?new Date(t):new Date(),y=d.getFullYear(),m=d.getMonth
 // 시안 v7: 제안 상자는 바뀌는 문단 바로 아래
 // 도구 화면: 부모가 하네스 칸을 사이드바 폭(펼침 224 · 접힘 rail)만큼만 남기게 알려 준다
 // 결과물 칸 열고 닫기: 칸 폭을 px로 옮겨 가며 부드럽게(격자 minmax ↔ 0은 애니메이션이 안 돼 확 튀었다)
+// 12-12: 오른쪽 칸 기본 폭 = 창 폭의 30%(380~600), 대화 칸은 460 이상 남김 — harness.css .v8 --pw-def와 같은 식
+const panelDefaultW=total=>Math.round(Math.max(0,Math.min(Math.max(380,innerWidth*.3),600,total-460)));
 let panelAnim=null;
 function setPanel(open){const w=$('#work');if(!w)return;const isOff=w.classList.contains('panel-off');if(open===undefined)open=isOff;if(open===!isOff)return;
   const rp=$('#rp'),total=w.getBoundingClientRect().width;clearTimeout(panelAnim);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pw=getComputedStyle(w).getPropertyValue('--pw').trim();
-  let target=0;if(open){w.style.transition='none';w.style.gridTemplateColumns='';w.classList.remove('panel-off');target=rp?.getBoundingClientRect().width||Math.max(560,total*0.528);w.classList.add('panel-off');}/* 열린 뒤 실제 폭을 먼저 재서 끝에 튀지 않게 */
+  let target=0;if(open){w.style.transition='none';w.style.gridTemplateColumns='';w.classList.remove('panel-off');target=rp?.getBoundingClientRect().width||panelDefaultW(total);w.classList.add('panel-off');}/* 열린 뒤 실제 폭을 먼저 재서 끝에 튀지 않게 */
   const from=open?0:(rp?.getBoundingClientRect().width||0);
   if(reduce){w.style.gridTemplateColumns='';w.classList.toggle('panel-off',!open);return;}
   w.style.transition='none';w.style.gridTemplateColumns=`minmax(0,1fr) ${from}px`;if(open)w.classList.remove('panel-off');
@@ -1092,9 +1094,13 @@ $('#fFolder').onchange=async()=>{const files=[...$('#fFolder').files];$('#fFolde
     const ok=got.filter(g=>g.pages[0]?.length>40).length;say('ai',`사진 ${pics.length}장의 글자를 읽었어요(글이 나온 것 ${ok}장, ${Math.round((Date.now()-t0)/1000)}초). 이제 교과서 쪽 사진도 근거 후보로 써요. 사진에서 읽은 글은 틀린 글자가 있을 수 있어 근거에 「사진에서 읽은 글」이라고 적어요.`);note('ocr',{n:pics.length,ok,sec:Math.round((Date.now()-t0)/1000)});}
   catch(e){say('ai','사진 글자를 읽지 못했어요: '+e.message+' · 글 파일만 근거로 써요.',{error:true});note('ocr-fail',{error:e.message});}finally{b.done();render();}};
 // 패널 넓이 끌기(시안 v8 그대로)
-(()=>{const sp=$('#splitter'),wEl=$('#splitW'),w=$('#work');let on=false;const set=x=>{const r=w.getBoundingClientRect();const v=Math.max(460,Math.min(r.width-360,r.right-x));w.style.setProperty('--pw',v+'px');wEl.textContent='결과물 '+Math.round(v)+'px · 대화 '+Math.round(r.width-v)+'px';};
-  sp.addEventListener('pointerdown',e=>{on=true;sp.setPointerCapture(e.pointerId);sp.classList.add('drag');document.body.classList.add('resizing');set(e.clientX);});sp.addEventListener('pointermove',e=>{if(on)set(e.clientX);});
-  const end=()=>{on=false;sp.classList.remove('drag');document.body.classList.remove('resizing');};sp.addEventListener('pointerup',end);sp.addEventListener('pointercancel',end);sp.addEventListener('dblclick',()=>w.style.removeProperty('--pw'));})();
+// 12-12: 대화 칸은 460 이상, 결과물 칸은 380 이상(창이 좁으면 대화 칸이 먼저). 끈 폭은 기억하고, 두 번 누르면 기본 폭(창의 30%)으로.
+(()=>{const sp=$('#splitter'),wEl=$('#splitW'),w=$('#work'),KEY='5e.harness.panelW';let on=false,moved=false,last=0;
+  const apply=v=>w.style.setProperty('--pw',`min(${Math.round(v)}px,calc(100% - 460px))`);
+  try{const v=+localStorage.getItem(KEY);if(v>0)apply(v);}catch{}
+  const set=x=>{const r=w.getBoundingClientRect(),hi=r.width-460;const v=Math.round(Math.max(Math.min(380,hi),Math.min(hi,r.right-x)));last=v;apply(v);wEl.textContent='결과물 '+v+'px · 대화 '+Math.round(r.width-v)+'px';};
+  sp.addEventListener('pointerdown',e=>{on=true;moved=false;sp.setPointerCapture(e.pointerId);sp.classList.add('drag');document.body.classList.add('resizing');set(e.clientX);});sp.addEventListener('pointermove',e=>{if(on){moved=true;set(e.clientX);}});
+  const end=()=>{if(on&&moved&&last>0){try{localStorage.setItem(KEY,String(last));}catch{}}on=false;sp.classList.remove('drag');document.body.classList.remove('resizing');};sp.addEventListener('pointerup',end);sp.addEventListener('pointercancel',end);sp.addEventListener('dblclick',()=>{w.style.removeProperty('--pw');last=0;try{localStorage.removeItem(KEY);}catch{}});})();
 
 // ── 칸 그 자리 편집(결정 6 · 시안7 2번) ──
 // 「문항 검토」 종이의 칸을 두 번 누르면 그 칸이 편집 상자가 된다. 글은 그대로 치고, 수식은 exam 문항 카드와 같은 수식 입력기(누르면 그 수식만 원문 띠 + 작은 도우미).
