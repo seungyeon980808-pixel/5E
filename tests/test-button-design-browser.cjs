@@ -94,8 +94,8 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
     const el=document.getElementById(id),rect=el.getBoundingClientRect(),style=getComputedStyle(el);
     return {id,inHub:!!el.closest('.image-workflow-hub'),height:rect.height,radius:style.borderRadius,border:style.borderTopWidth,animation:getComputedStyle(el,'::before').animationName};
   }),core);
-  // 그라파이트 규격(css/design-tokens.css): 기능 줄 버튼 28px·테두리 없음·장식 회전 없음.
-  assert.ok(layout.every(x=>x.inHub && x.height===28 && x.radius==='6px' && x.border==='0px' && x.animation==='none'),JSON.stringify(layout));
+  // 그라파이트 규격(css/design-tokens.css): 기능 줄 버튼 28px·테두리 없음·장식 회전 없음. 곡률은 12-11 B안(C03) --ds-radius 8.
+  assert.ok(layout.every(x=>x.inHub && x.height===28 && x.radius==='8px' && x.border==='0px' && x.animation==='none'),JSON.stringify(layout));
   const idle=await page.locator('.image-workflow-hub .ui-core-action').evaluateAll(els=>els.map(el=>{
     const s=getComputedStyle(el),icon=getComputedStyle(el.querySelector('svg'));
     return {background:s.backgroundColor,border:s.borderTopColor,color:s.color,padding:s.padding,weight:s.fontWeight,gap:s.gap,iconWidth:icon.width,iconHeight:icon.height};
@@ -110,7 +110,7 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   }));
   assert.equal(toolbar.length,7);
   // 그라파이트 규격: 위쪽 막대 버튼 32px·모서리 6px·아이콘 20px, 버튼 사이 2px(10-24 시안 8 확정: 막대 48 · 단추 28→32 · 아이콘 18→20).
-  assert.ok(toolbar.every(s=>s.width==='32px' && s.height==='32px' && s.radius==='6px' && s.padding==='0px' && s.iconWidth==='20px' && s.iconHeight==='20px'),JSON.stringify(toolbar));
+  assert.ok(toolbar.every(s=>s.width==='32px' && s.height==='32px' && s.radius==='8px' && s.padding==='0px' && s.iconWidth==='20px' && s.iconHeight==='20px'),JSON.stringify(toolbar));
   assert.equal(await page.locator('.canvas-view-controls').evaluate(el=>getComputedStyle(el).gap),'2px');
   const tools=await assertOriginalAppearance(page,'.tool-btn');
   const eyes=await assertOriginalAppearance(page,'.insp-layer-eye');

@@ -58,9 +58,11 @@
   --ds-rail: 52px;
 
   /* ---- 모서리 ---- */
-  --ds-radius-sm: 4px;
-  --ds-radius: 6px;
-  --ds-radius-lg: 10px;
+  /* 12-11 결정 C03: 곡률 B안(11-24) — 작은 것 6 · 단추·목록 8 · 카드·떠 있는 창 14 · 입력창 18. 안쪽 곡률 = 바깥 − 여백, 종이는 직각. 알약 금지. */
+  --ds-radius-sm: 6px;
+  --ds-radius: 8px;
+  --ds-radius-lg: 14px;
+  --ds-radius-xl: 18px;
 
   /* ---- 아이콘 ---- */
   --ds-icon-menu: 15px;

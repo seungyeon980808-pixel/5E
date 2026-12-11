@@ -48,10 +48,10 @@
 .kq span.hx-editing{flex:1;min-width:0}
 .kq .hx-pre{flex:none;white-space:pre}
 .kq .hx-edit{flex:1;min-width:0;display:block}
-.kq .hx-edit .eq-ce{border:1px solid #6ba4f8!important;border-radius:6px;padding:2px 6px;margin:-3px -7px;background:transparent!important;box-shadow:0 0 0 1px #6ba4f8}
+.kq .hx-edit .eq-ce{border:1px solid #6ba4f8!important;border-radius:var(--ds-radius-sm);padding:2px 6px;margin:-3px -7px;background:transparent!important;box-shadow:0 0 0 1px #6ba4f8}
 .kq .eq-chip,.kq .eq-band,.kq .eq-ce{text-indent:0}
 .kq td.hx-editing{display:table-cell!important}.kq td .hx-edit .eq-ce{margin:-3px;text-align:center}
-.lockn{font-size:11.5px;font-weight:500;border-radius:6px;padding:0 7px;background:rgba(154,163,173,.16);color:var(--ds-ink-2);margin-left:6px;white-space:nowrap}
+.lockn{font-size:11.5px;font-weight:500;border-radius:var(--ds-radius-sm);padding:0 7px;background:rgba(154,163,173,.16);color:var(--ds-ink-2);margin-left:6px;white-space:nowrap}
 
 /* 수식 도우미 밝은 판(11-26 지시): exam 입력기는 늘 어두운 창이라 하네스 밝은 모드에서만 밝게 덮어쓴다. 모양·크기는 그대로, 색만. */
 :root[data-theme="light"] .eq-help{background:#fff;color:#1f2328;box-shadow:0 0 0 1px #d0d7de,0 16px 40px rgba(31,35,40,.18)}
@@ -77,7 +77,7 @@
 .qrow.hx-writing .dot{width:6px;height:6px;border-radius:50%;background:var(--ds-ink-3);animation:hpulse 1.2s infinite}
 
 /* ── 판에 안 들어간 고침·판 올리기·두 판 비교(시안7 3·7번) ── */
-.pendchip{font-size:11.5px;border-radius:6px;padding:1px 7px;background:rgba(47,129,247,.16);color:#8db4ea;margin-left:6px;cursor:pointer;white-space:nowrap}
+.pendchip{font-size:11.5px;border-radius:var(--ds-radius-sm);padding:1px 7px;background:rgba(47,129,247,.16);color:#8db4ea;margin-left:6px;cursor:pointer;white-space:nowrap}
 :root[data-theme="light"] .pendchip{background:#eaf2fd;color:#1a5fb4}
 .histmenu .hvtop{padding:8px;border-bottom:1px solid var(--ds-line);margin-bottom:4px}
 .histmenu .hvrow{display:flex;align-items:center;gap:8px}.histmenu .hvrow b{width:52px}.histmenu .hvrow span{flex:1;color:var(--ds-ink-2)}
@@ -87,7 +87,7 @@
 .histmenu button:disabled{opacity:.4;cursor:default}
 .cmpbar{display:flex;align-items:center;gap:8px;padding:10px 12px;font-size:13px;color:var(--ds-ink-2);position:sticky;top:0;z-index:3;background:var(--ds-app,inherit)}
 .cmpbar b{color:var(--ds-ink)}.cmpbar .sp{flex:1}.cmpbar u{cursor:pointer;margin:0 2px}
-.cmpbar select{height:24px;border-radius:6px;border:0;background:var(--ds-hover);color:var(--ds-ink);padding:0 6px;font:inherit}
+.cmpbar select{height:24px;border-radius:var(--ds-radius-sm);border:0;background:var(--ds-hover);color:var(--ds-ink);padding:0 6px;font:inherit}
 .cmprow{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px 14px}
 .cmplab{font-size:11.5px;color:var(--ds-ink-3);margin:0 0 4px}
 .cmppaper{background:#fff;border-radius:2px;padding:16px 16px 18px;font-size:13.5px}
@@ -105,12 +105,12 @@
 
 /* ── 근거 없는 칸 숫자로 모으기(시안7 6번) ── */
 .kq.dots-off .edot{display:none}
-.evn{font-size:11.5px;font-weight:500;border-radius:6px;padding:0 7px;background:rgba(154,163,173,.16);color:var(--ds-ink-2);margin-left:6px;cursor:pointer;white-space:nowrap}
+.evn{font-size:11.5px;font-weight:500;border-radius:var(--ds-radius-sm);padding:0 7px;background:rgba(154,163,173,.16);color:var(--ds-ink-2);margin-left:6px;cursor:pointer;white-space:nowrap}
 .evn.on{box-shadow:inset 0 0 0 1px var(--ds-line-strong)}
 
 /* ── 라이브러리에서 고른 그림 넣기(시안7 5번) ── */
 .pickrow{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
-.pickrow figure{margin:0;width:120px}.pickrow img{width:120px;height:80px;object-fit:contain;background:#fff;border-radius:8px;display:block}
+.pickrow figure{margin:0;width:120px}.pickrow img{width:120px;height:80px;object-fit:contain;background:#fff;border-radius:var(--ds-radius);display:block}
 .pickrow figcaption{font-size:11.5px;color:var(--ds-ink-3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pickbtns{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .pickbtns .btn{display:inline-flex;background:var(--ds-hover)}
@@ -135,7 +135,7 @@
 .side-empty{font-size:12px;color:var(--ds-ink-3);padding:4px 12px}
 .steps{margin-left:12px}
 /* 시험지 위 코멘트·제안(시안 v7 11·13번) */
-.paper2 .qblock{position:relative;border-radius:4px;cursor:text}
+.paper2 .qblock{position:relative;border-radius:var(--ds-radius-sm);cursor:text}
 .paper2 .qblock:hover{background:rgba(0,0,0,.025)}
 .paper2 .qblock.pick{background:rgba(0,0,0,.04);box-shadow:inset 0 0 0 1px #c9c9cf}
 .paper2 .pins{position:absolute;right:-12px;top:-4px;display:flex;flex-direction:column;gap:4px;z-index:2}
