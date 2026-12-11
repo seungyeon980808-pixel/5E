@@ -342,6 +342,34 @@ body.tool-on .side{border-right-color:var(--ds-line-strong)}
 .side .cvs .ch{display:flex;align-items:center;height:30px;padding:0 12px;font-size:12px;color:var(--ds-ink-3)}
 .side .cvs .grp{margin:8px 12px 2px;font-size:11.5px}
 .side-off .cvs{display:none}
+/* 12-12 옆줄 대화 메뉴(Claude 앱 세션 메뉴처럼): 줄 오른쪽 ⋯은 커서를 올린 줄·고른 줄·메뉴가 열린 줄에만. 고정 머리 · 선 · 보관함 접힘 · 하위 대화 줄 */
+.side .cvs .xrow{position:relative}
+.side .cvs .xrow:hover .exam,.side .cvs .xrow.menu-on .exam,.side .cvs .xrow .exam.on{padding-right:32px}
+.side .cvs .xrow.menu-on .exam:not(.on){background:var(--ds-hover)}
+.side .cvs .xmore{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:24px;height:24px;display:grid;place-items:center;border-radius:var(--ds-radius-sm);color:var(--ds-ink-3);opacity:0;transition:opacity .12s ease}
+.side .cvs .xmore .i{width:16px;height:16px}
+.side .cvs .xrow:hover .xmore,.side .cvs .xrow.menu-on .xmore,.side .cvs .xrow:has(.exam.on) .xmore,.side .cvs .xmore:focus-visible{opacity:1}
+.side .cvs .xmore:hover,.side .cvs .xrow.menu-on .xmore{background:var(--ds-hover);color:var(--ds-ink)}
+.side .cvs .xrow.ren .xmore{display:none}
+.side .cvs .xren{display:block;width:100%;height:34px;margin:4px 0;padding:0 10px;font:13.5px var(--ds-font);color:var(--ds-ink);background:var(--ds-field);border:0;border-radius:var(--ds-radius);outline:1px solid var(--ds-selected-ring)}
+.side .cvs .xsep{height:1px;background:var(--ds-line);margin:6px 4px}
+.side .cvs .xarch{display:flex;align-items:center;gap:6px;width:100%;height:30px;margin-top:6px;padding:0 12px;font-size:11.5px;color:var(--ds-ink-3);border-radius:var(--ds-radius)}
+.side .cvs .xarch:hover{background:var(--ds-hover);color:var(--ds-ink)}
+.side .cvs .xarch .i{width:12px;height:12px;transition:transform .15s ease}
+.side .cvs .xarch:not(.open) .i{transform:rotate(-90deg)}
+.side .cvs .xsubs{margin:0 0 4px 16px;padding-left:4px;border-left:1px solid var(--ds-line)}
+.side .cvs .xsub{display:block;width:100%;text-align:left;padding:4px 10px;font-size:13px;color:var(--ds-ink-2);border-radius:var(--ds-radius);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side .cvs .xsub:hover{background:var(--ds-hover)}
+.side .cvs .xsub.on{background:var(--ds-selected);color:var(--ds-selected-ink)}
+.xmenu{min-width:208px;outline:none}
+.xmenu .mi .i{width:16px;height:16px;color:var(--ds-ink-2)}
+.xmenu .mi small{font-size:11.5px;color:var(--ds-ink-3)}
+.xmenu .mi:focus-visible,.xmenu .mi:focus{background:var(--ds-hover);outline:none}
+.xmenu .mi.danger,.xmenu .mi.danger .i{color:var(--ds-danger)}
+.toast.act.on{pointer-events:auto}
+.toast.act{display:flex;align-items:center;gap:10px}
+.toast .tact{padding:2px 8px;font-size:13px;color:var(--ds-ink);border-radius:var(--ds-radius-sm);box-shadow:inset 0 0 0 1px var(--ds-line)}
+.toast .tact:hover{background:var(--ds-hover)}
 .side-off .side .nav{padding:0;gap:0}
 .side-off .side .nav kbd{display:none}
 /* 12-11 A3: 접으면 묶음 글자(「도구」)는 숨기고 선 하나로, 사용자 줄은 맨 아래 그대로·아이콘은 옆줄 가운데 한 줄.

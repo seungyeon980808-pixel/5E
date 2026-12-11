@@ -26,7 +26,9 @@ const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 const FILE_MODE=location.protocol==='file:',OWN=FILE_MODE?'*':location.origin;
 const CIRCLED='①②③④⑤',FORM_TYPE={combo:'합답형',single:'객관식',pair:'객관식',talk:'객관식',essay:'서술형'};
 const SOLVERS=[{model:'gpt-6.1-sol',label:'GPT-6.1-Sol'},{model:'gpt-6-astra',label:'GPT-6-Astra',fallback:['gpt-6-luna']}];// 결정 4 가정: Codex 안 두 모델, 「한 회사 두 모델」. 완주 1: astra가 429로 막혀 대신 luna
-const toast=(t,ms=2200)=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),ms);};
+const toast=(t,ms=2200)=>{const e=$('#toast');e.textContent=t;e.classList.remove('act');e._act=null;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),ms);};
+// 되돌리기 단추가 붙은 알림(12-12 옆줄 삭제): 누르면 fn 한 번, 알림은 닫힌다.
+const toastAct=(t,label,fn,ms=6000)=>{toast(t,ms);const e=$('#toast'),b=document.createElement('button');b.className='tact';b.textContent=label;e.append(b);e.classList.add('act');e._act=fn;};
 const nowIso=()=>new Date().toISOString();
 let work=null,tab='plan',sub=null,busy=0,drafting=null;
 const log=[];// 화면 사건 기록(검진용): window.__harnessLog
@@ -67,7 +69,7 @@ const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open(DB,1);r.onupgradene
 async function idbSet(key,val){const d=await idb();await new Promise((res,rej)=>{const t=d.transaction('files','readwrite');t.objectStore('files').put(val,key);t.oncomplete=res;t.onerror=()=>rej(t.error);});}
 async function idbGet(key){const d=await idb();return new Promise((res,rej)=>{const r=d.transaction('files').objectStore('files').get(key);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 let saveTimer=0;
-function save(){clearTimeout(saveTimer);saveTimer=setTimeout(async()=>{try{await idbSet('work:'+work.projectId,work);const list=(await idbGet('list'))||[];const i=list.findIndex(x=>x.id===work.projectId);const row={id:work.projectId,title:work.meta.title||'새 시험지',head:work.head,stage:work.meta.stage,at:nowIso(),empty:pristine(work),n:work.questions.length};if(i>=0)list[i]=row;else list.unshift(row);await idbSet('list',list.slice(0,30));await idbSet('last',work.projectId);$('#footSave').textContent='자동 저장됨 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});renderSide(list);}catch(e){$('#footSave').textContent='자동 저장 실패: '+e.message;note('save-fail',{error:e.message});}},400);}
+function save(){clearTimeout(saveTimer);saveTimer=setTimeout(async()=>{try{await idbSet('work:'+work.projectId,work);const list=(await idbGet('list'))||[];const i=list.findIndex(x=>x.id===work.projectId);const row={id:work.projectId,title:work.meta.title||'새 시험지',head:work.head,stage:work.meta.stage,at:nowIso(),empty:pristine(work),n:work.questions.length,subs:subRows(work)};if(i>=0)list[i]=row;else list.unshift(row);await idbSet('list',trimList(list));await idbSet('last',work.projectId);$('#footSave').textContent='자동 저장됨 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});renderSide(list);}catch(e){$('#footSave').textContent='자동 저장 실패: '+e.message;note('save-fail',{error:e.message});}},400);}
 async function saveFile(){const bytes=await buildExamsetFile(work);const name=`${(work.meta.title||'시험지').replace(/[\\/:*?"<>|]/g,'_')}.5e`;
   const desk=window.parent.fiveEDesktop?.examFiles;if(desk){const r=await desk.save({name,ext:'5e',bytes});toast('저장했어요: '+r.name);note('file-save',{bytes:bytes.length,desktop:true});return;}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('프로젝트 파일(.5e)을 내려받았어요');note('file-save',{bytes:bytes.length});}
@@ -940,15 +942,66 @@ function applyToolLook(){const r=document.documentElement,on=document.body.class
 function toggleSide(){$('#app').classList.toggle('side-off');postSideW();if(railTipOn){const b=railTipOn;railTipOn=null;if(b.dataset.railTitle){b.setAttribute('title',b.dataset.railTitle);delete b.dataset.railTitle;}}post({action:'rail-tip',tip:null});}
 function postSideW(){const off=$('#app').classList.contains('side-off');const w=off?(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-rail'))||52):224;post({action:'side-width',width:w});}
 function placeSuggs(){for(const sg of $$('#t-sheet .sugg[data-skey]')){const k=sg.dataset.skey;if(!k)continue;const blk=sg.closest('.qblock');const cell=blk?.querySelector(`[data-cell="${CSS.escape(blk.dataset.q+'|'+k)}"]`);if(!cell)continue;const host=cell.closest('.box,.bogi,.choices')||cell.closest('p')||cell;if(blk.contains(host))host.after(sg);}}
-function renderSide(list){sideList=list||[];const box=$('#examList');if(!box)return;const rows=sideList.filter(x=>!x.empty||(work&&x.id===work.projectId&&view==='work'));
-  const btn=x=>`<button class="exam${work&&x.id===work.projectId&&view==='work'?' on':''}" data-open="${E(x.id)}">${E(x.title)}<small>${E(x.head||'v0.0')} · ${E(STAGE[x.stage]||'')}</small></button>`;
-  // 12-12 사용자: 「이번 학기·지난 학기」 묶음은 뺌 — 옆줄 「대화」 머리 아래 최근 것부터 한 목록.
-  box.innerHTML=rows.slice(0,30).map(btn).join('')||'<div class="side-empty">아직 없어요</div>';}
+// 「새 창에서 열기」로 연 창: 주소의 hxopen=<id> 시험지로 시작하고, 새로 고침이 계속 끌려가지 않게 주소에서 지운다.
+function hxOpenParam(){try{const u=new URL(window.parent.location.href),id=u.searchParams.get('hxopen');if(id){u.searchParams.delete('hxopen');window.parent.history.replaceState(window.parent.history.state,'',u.href);}return id;}catch{return null;}}
+// ── 옆줄 대화 목록(12-12: Claude 앱 세션 메뉴처럼) ──
+// 줄 오른쪽 ⋯(커서 올림·고른 줄) 또는 우클릭 → 고정·이름 변경·새 창·복제·보관·삭제. 열린 동안 오른쪽 글자 키(P·R·F·A)로 바로.
+// 고정·보관은 이 기기 localStorage 5e.harness.side(id별), 이름·복제는 시험지 자체(work.meta.title), 삭제는 목록에서 빼고 idb 'trash'에 남겨 되돌릴 수 있게.
+const SIDE_KEY='5e.harness.side';
+const sideMeta=()=>{try{return JSON.parse(localStorage.getItem(SIDE_KEY)||'{}')||{};}catch{return {};}};
+function setSideMeta(id,patch){const all=sideMeta(),v={...(all[id]||{}),...patch};for(const k of Object.keys(v))if(!v[k])delete v[k];if(Object.keys(v).length)all[id]=v;else delete all[id];try{localStorage.setItem(SIDE_KEY,JSON.stringify(all));}catch{}}
+// 목록은 최근 30개 — 고정·보관한 것은 밀려나지 않게 따로 남긴다(모두 200개까지).
+const trimList=l=>{const m=sideMeta();let n=0;return l.filter(x=>m[x.id]?.pinned||m[x.id]?.archived||n++<30).slice(0,200);};
+// 하위 대화(문항 안 대화): 말이 오간 문항만 옆줄에 「N번 문항 대화」 줄로(고른 대화 아래).
+const subRows=w=>(w.sessions||[]).filter(x=>String(x.scope||'').startsWith('q:')&&x.thread?.length).map(x=>{const qid=x.scope.slice(2),q=w.questions.find(y=>y.id===qid);return q?{qid,no:q.number}:null;}).filter(Boolean);
+let archOpen=false,sideRen=null,smId=null;
+function renderSide(list){sideList=list||[];const box=$('#examList');if(!box||sideRen)return;const rows=sideList.filter(x=>!x.empty||(work&&x.id===work.projectId&&view==='work'));
+  const meta=sideMeta(),cur=work&&view==='work'?work.projectId:null;
+  const row=x=>{const on=x.id===cur;const subs=on&&x.subs?.length?`<div class="xsubs">${x.subs.map(r=>`<button class="xsub${sub===r.qid?' on':''}" data-opensub="${E(r.qid)}">${E(r.no)}번 문항 대화</button>`).join('')}</div>`:'';
+    return `<div class="xrow" data-xid="${E(x.id)}"><button class="exam${on?' on':''}" data-open="${E(x.id)}">${E(x.title)}<small>${E(x.head||'v0.0')} · ${E(STAGE[x.stage]||'')}</small></button><button class="xmore" data-sidemore="${E(x.id)}" aria-label="대화 메뉴" title="대화 메뉴 — 고정·이름 변경·복제·보관·삭제"><svg class="i s"><use href="#i-more"/></svg></button></div>${subs}`;};
+  const pin=rows.filter(x=>meta[x.id]?.pinned&&!meta[x.id]?.archived),arc=rows.filter(x=>meta[x.id]?.archived),rest=rows.filter(x=>!meta[x.id]?.pinned&&!meta[x.id]?.archived);
+  // 12-12 사용자: 「이번 학기·지난 학기」 묶음은 뺌 — 옆줄 「대화」 머리 아래 최근 것부터 한 목록. 고정한 것은 맨 위 「고정」 머리 아래, 보관한 것은 맨 아래 접힘.
+  box.innerHTML=(pin.length?`<div class="grp">고정</div>${pin.map(row).join('')}<div class="xsep"></div>`:'')+(rest.slice(0,30).map(row).join('')||(pin.length?'':'<div class="side-empty">아직 없어요</div>'))
+    +(arc.length?`<button class="xarch${archOpen?' open':''}" data-sidearch aria-expanded="${archOpen}"><svg class="i s"><use href="#i-chev"/></svg>보관함 (${arc.length})</button>${archOpen?arc.map(row).join(''):''}`:'');}
+const canWindow=()=>!window.parent.fiveEDesktop;// 설치판은 새 창을 막아 둔다(desktop/main.cjs 창 열기 규칙) — 웹에서만.
+function openSideMenu(id,anchor){smId=id;const m=sideMeta()[id]||{},M=$('#sideMenu');
+  M.querySelector('[data-sm="pin"] [data-smt]').textContent=m.pinned?'고정 풀기':'고정';M.querySelector('[data-sm="arch"] [data-smt]').textContent=m.archived?'보관 풀기':'보관';
+  const d=M.querySelector('[data-sm="del"]');delete d.dataset.confirm;d.querySelector('[data-smt]').textContent='삭제';M.querySelector('[data-sm="window"]').hidden=!canWindow();
+  openMenu('#sideMenu',anchor);$(`#examList .xrow[data-xid="${CSS.escape(id)}"]`)?.classList.add('menu-on');M.focus();note('side-menu');}
+function renameRow(id){let r=$(`#examList .xrow[data-xid="${CSS.escape(id)}"]`);if(!r&&sideMeta()[id]?.archived){archOpen=true;renderSide(sideList);r=$(`#examList .xrow[data-xid="${CSS.escape(id)}"]`);}if(!r)return;
+  const x=sideList.find(y=>y.id===id),b=r.querySelector('.exam'),inp=document.createElement('input');inp.className='xren';inp.value=x?.title||'';inp.setAttribute('aria-label','대화 이름');b.hidden=true;r.classList.add('ren');r.prepend(inp);sideRen=id;inp.focus();inp.select();
+  let fin=false;const done=ok=>{if(fin)return;fin=true;const v=inp.value.trim();sideRen=null;inp.remove();b.hidden=false;r.classList.remove('ren');if(ok&&v&&v!==x?.title)void renameExam(id,v);else renderSide(sideList);};
+  inp.addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='Enter'){e.preventDefault();done(true);}if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(false);}});inp.addEventListener('blur',()=>done(true));}
+// 이름 바꾸기: 지금 연 시험지면 위 이름 칸 바꾸기와 같은 길(work.meta.title → save), 아니면 저장된 시험지를 고쳐 다시 넣는다.
+async function renameExam(id,v){const r=sideList.find(x=>x.id===id);if(r)r.title=v;
+  if(work&&work.projectId===id){work.meta.title=v;work.meta.titleAuto=false;save();render();renderSide(sideList);note('rename',{side:true});return;}
+  const w=await idbGet('work:'+id);if(!w)return;w.meta.title=v;w.meta.titleAuto=false;await idbSet('work:'+id,w);const list=(await idbGet('list'))||[];const lr=list.find(x=>x.id===id);if(lr)lr.title=v;await idbSet('list',list);renderSide(list);note('rename',{side:true});}
+async function dupExam(id){const src=work&&work.projectId===id?work:await idbGet('work:'+id);if(!src)return;const w=JSON.parse(JSON.stringify(src));w.projectId=crypto.randomUUID();w.meta.title=(src.meta.title||'시험지')+' 사본';w.meta.titleAuto=false;w.ui={...(w.ui||{}),manual:false};
+  await idbSet('work:'+w.projectId,w);const list=(await idbGet('list'))||[];const i=list.findIndex(x=>x.id===id);const row={...(list[i]||{}),id:w.projectId,title:w.meta.title,head:w.head,stage:w.meta.stage,at:nowIso(),empty:false,n:w.questions.length,subs:subRows(w)};
+  list.splice(i<0?0:i+1,0,row);await idbSet('list',trimList(list));renderSide(list);toast(`복제했어요 · 「${w.meta.title}」 · 원래 대화는 그대로예요`);note('duplicate',{side:true});}
+async function delExam(id){const list=(await idbGet('list'))||[];const i=list.findIndex(x=>x.id===id);if(i<0)return;const [row]=list.splice(i,1);const meta=sideMeta()[id]||{};
+  await idbSet('list',list);const tr=(await idbGet('trash'))||[];tr.unshift({row,meta,at:nowIso()});await idbSet('trash',tr.slice(0,30));setSideMeta(id,{pinned:0,archived:0});
+  if(work&&work.projectId===id){newWork();showView('home');}else renderSide(list);note('side-delete');
+  toastAct(`「${row.title}」을 삭제했어요`,'되돌리기',async()=>{const l=(await idbGet('list'))||[];if(!l.some(x=>x.id===id))l.splice(Math.min(i,l.length),0,row);await idbSet('list',trimList(l));const t=((await idbGet('trash'))||[]).filter(x=>x.row?.id!==id);await idbSet('trash',t);setSideMeta(id,meta);renderSide(l);toast('되돌렸어요');note('side-undelete');});}
+function openInWindow(id){try{const u=new URL(window.parent.location.href);u.searchParams.set('harness','1');u.searchParams.set('hxopen',id);window.parent.open(u.href,'_blank','noopener');note('side-window');}catch(e){toast('새 창을 열지 못했어요: '+e.message);}}
+async function runSide(act){const id=smId,M=$('#sideMenu');if(!id||!act)return;
+  if(act==='del'){const d=M.querySelector('[data-sm="del"]');if(!d.dataset.confirm){d.dataset.confirm='1';d.querySelector('[data-smt]').textContent='한 번 더 누르면 삭제';d.focus();return;}}
+  closeAll();
+  if(act==='pin'){const on=!sideMeta()[id]?.pinned;setSideMeta(id,{pinned:on?Date.now():0,archived:0});renderSide(sideList);note('side-pin',{on});return;}
+  if(act==='arch'){const on=!sideMeta()[id]?.archived;setSideMeta(id,{archived:on?Date.now():0,pinned:0});renderSide(sideList);toast(on?'보관했어요 · 목록 맨 아래 「보관함」에서 꺼낼 수 있어요':'보관함에서 꺼냈어요');note('side-archive',{on});return;}
+  if(act==='rename'){renameRow(id);return;}if(act==='dup'){await dupExam(id);return;}if(act==='window'){openInWindow(id);return;}if(act==='del')await delExam(id);}
+// 메뉴가 열린 동안: ↑↓로 옮기고 Enter로 실행, Esc로 닫기, 오른쪽 글자(P·R·F·A — 한글 자판이어도 같은 자리)로 바로 실행.
+document.addEventListener('keydown',e=>{const M=$('#sideMenu');if(!M||M.hidden||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return;const items=[...M.querySelectorAll('.mi')].filter(b=>!b.hidden),i=items.indexOf(document.activeElement);
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();items[e.key==='ArrowDown'?(i+1)%items.length:(i<=0?items.length-1:i-1)].focus();return;}
+  if(e.key==='Enter'){if(i>=0){e.preventDefault();e.stopPropagation();void runSide(items[i].dataset.sm);}return;}
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeAll();return;}
+  const hit=!e.shiftKey&&items.find(b=>b.dataset.smk===e.code);if(hit){e.preventDefault();e.stopPropagation();void runSide(hit.dataset.sm);}},true);
+document.addEventListener('contextmenu',e=>{const r=e.target.closest?.('#examList .xrow');if(!r||r.classList.contains('ren'))return;e.preventDefault();const x=e.clientX,y=e.clientY;openSideMenu(r.dataset.xid,{getBoundingClientRect:()=>({left:x,right:x,top:y,bottom:y})});});
 function showOriginNotices(){for(const n of work.originNotices||[])if(!n.shown){n.shown=true;const wasSub=sub;sub=null;say('ai',`원본 「${n.file}」이 이 시험지로 가져온 뒤에 고쳐졌어요: ${n.nos.map(x=>x+'번').join(', ')}. 이 시험지의 문항은 그대로예요. 원본처럼 바꾸려면 그 문항에서 말해 주세요.`);sub=wasSub;}}
 function render(){if(!work)return;if(view==='home'&&$('#homeModes')?.children.length)drawHomeModes(false);showOriginNotices();const title=work.meta.title||'새 시험지';$('#exTitleT').textContent=title;$('#pTitle').textContent=title;work.ui={...(work.ui||{}),tab};renderChrome();
   $('#verChat').textContent=work.head||'v0.0';$('#verBtn').firstChild.textContent=(work.head||'v0.0')+' ';
   let pc=$('#pendChip');if(!pc){pc=document.createElement('span');pc.id='pendChip';pc.className='pendchip';pc.title='판 메뉴에서 「판 올리기」 또는 「판 올려」라고 말하기';$('#verBtn').after(pc);}const pn=pendingCount();pc.hidden=!pn;pc.textContent=`판에 안 들어간 고침 ${pn}`;
-  $('#crumb').classList.toggle('has-sub',!!sub);if(sub)$('#subName').textContent=(work.questions.find(q=>q.id===sub)?.number||'')+'번 문항';
+  $('#crumb').classList.toggle('has-sub',!!sub);$$('#examList .xsub').forEach(b=>b.classList.toggle('on',b.dataset.opensub===sub));if(sub)$('#subName').textContent=(work.questions.find(q=>q.id===sub)?.number||'')+'번 문항';
   $$('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));for(const t of ['plan','review','sheet','check'])$('#t-'+t).hidden=t!==tab;
   const c=X.commentCounts(work);$('#counts').textContent=`코멘트 ${work.comments.length} · 의논 중 ${c.talk||0} · 결정 ${c.decided||0} · 반영 ${c.applied||0}`;
   $('#dock2').hidden=tab!=='review'||!(c.decided||c.talk||c.new);$('#dock2').innerHTML=`<span>새 코멘트 <b>${c.new||0}</b> · 결정된 것 <b>${c.decided||0}</b> · 의논 중 <b>${c.talk||0}</b></span>${c.new?'<button class="btn sm" id="bTriage">코멘트 보내기</button>':''}<button class="btn sm pri" id="bApply"${c.decided?'':' disabled'}>결정된 것만 반영</button>`;
@@ -1011,6 +1064,7 @@ function citePop(html,at){let el=$('#citePop');if(!el){el=document.createElement
 const kiceQuestionHtml=q=>{const blocks=(q.blocks||[]).map(b=>b.kind==='figure'&&b.figure?.data?`<img class="cq-fig" src="${E(b.figure.data)}" alt="">`:b.kind==='bogi'?`<div class="cq-bogi"><b>〈보기〉</b>${(b.lines||[]).map(l=>`<div>${E(l.label||'')}. ${tex(l.text||'')}</div>`).join('')}</div>`:b.kind==='table'?`<table class="cq-tb">${(b.table?.cells||b.cells||[]).map(r=>`<tr>${r.map(c=>`<td>${tex(typeof c==='object'?c?.value:c)}</td>`).join('')}</tr>`).join('')}</table>`:b.text?`<p>${tex(b.text)}</p>`:'').join('');
   const ch=(q.choices||[]).map((c,i)=>`<span>${CIRCLED[i]} ${tex(c.text||'')}</span>`).join('');return `${blocks}<p class="cq-ask">${tex(q.ask||'')}</p><div class="cq-ch">${ch}</div>`;};
 document.addEventListener('click',async e=>{const t=e.target;if(!t.closest)return;
+  if(t.closest('#toast .tact')){const ts=$('#toast'),fn=ts._act;ts._act=null;ts.classList.remove('on','act');if(fn)await fn();return;}
   if(t.closest('.cite-x')||(!t.closest('#citePop')&&!t.closest('.cite')&&$('#citePop'))){const p=$('#citePop');if(p)p.hidden=true;if(!t.closest('.cite'))return;}
   const c=t.closest('.cite');if(!c)return;e.preventDefault();
   if(c.dataset.std){const code='['+c.dataset.std.replace(/^\[|\]$/g,'')+']';citePop(`<p class="note2">찾는 중…</p>`,c);
@@ -1058,6 +1112,12 @@ document.addEventListener('click',async e=>{const t=e.target;if(t.closest?.('.hx
   const nav=t.closest('.side [data-tool]');if(nav){const tl=nav.dataset.tool;if(tl==='lib'){post({action:'library'});return;}curTool=tl;post({action:'tool',tool:tl});note('tool',{tool:tl});return;}
   if(t.closest('[data-go="home"]')){post({action:'home'});closeAll();setActiveTool(null);showView('home');return;}
   if(t.closest('[data-go="new"]')){newChat();return;}
+  const sm=t.closest('#sideMenu [data-sm]');if(sm){await runSide(sm.dataset.sm);return;}
+  const xm=t.closest('[data-sidemore]');if(xm){if(!$('#sideMenu').hidden&&smId===xm.dataset.sidemore){closeAll();return;}openSideMenu(xm.dataset.sidemore,xm);return;}
+  if(t.closest('[data-sidearch]')){archOpen=!archOpen;renderSide(sideList);return;}
+  const os=t.closest('[data-opensub]');if(os){if(view!=='work')showView('work');sub=os.dataset.opensub;render();$('#input').focus();return;}
+  // 옆줄 줄을 두 번 누르면 그 자리에서 이름 변경(첫 번째 누름이 이미 그 대화를 열었다).
+  if(e.detail>=2&&t.closest('#examList [data-open]')){renameRow(t.closest('[data-open]').dataset.open);return;}
   const op=t.closest('[data-open]');if(op){closeAll();const w=tidyWork(await idbGet('work:'+op.dataset.open));if(w){work=w;work.proposals ||= [];sub=null;compare=null;tab=initialTab(work);post({action:'home'});showView('work');render();if(['img','lesson','chat'].includes(workMode()))setPanel(false);else setPanel(true);}return;}
   if(t.closest('#bOpen')){$('#fOpen').click();return;}if(t.closest('#bFolder')){$('#fFolder').click();return;}
   if(t.closest('#bClip')){openBodyClip();return;}
@@ -1133,7 +1193,7 @@ async function finishEdit(){const e=editing;if(!e)return;editing=null;const [,mi
 document.addEventListener('dblclick',e=>{if(!['review','sheet'].includes(tab)||!work)return;clearTimeout(clickT);const el=e.target.closest('#t-review .kq td[data-tcell],#t-review .kq [data-cell],#t-sheet .kq td[data-tcell],#t-sheet .kq [data-cell]');if(el?.tagName==='IMG'){e.preventDefault();void figToImage(el);return;}if(!el||el.tagName==='IMG'||el.classList.contains('q')||el.tagName==='TABLE'||el.closest('.hx-edit'))return;e.preventDefault();void startEdit(el);});
 
 // ── 시작 ──
-(async()=>{post({action:'ready'});try{const last=await idbGet('last');if(last)work=tidyWork(await idbGet('work:'+last));renderSide((await idbGet('list'))||[]);}catch{}
+(async()=>{post({action:'ready'});try{const want=hxOpenParam(),last=want||await idbGet('last');if(last)work=tidyWork(await idbGet('work:'+last));if(want&&work)await idbSet('last',want);renderSide((await idbGet('list'))||[]);}catch{}
   if(!work){work=X.newExamset({title:''});X.setMeta(work,'stage','design');work.chat.push({role:'ai',text:'어떤 시험지를 만들까요? 과목·범위·문항 수·총점을 알려 주시면 설계표부터 잡아요. 교과서·학습지가 있으면 「자료 폴더」로 등록해 주세요.',at:nowIso()});}
   work.proposals ||= [];tab=initialTab(work);showView(pristine(work)?'home':'work');render();note('boot',{head:work.head});})();
 window.__harness={bumpVersion,get permission(){return permission();},setPermission,get graphMode(){return graphMode();},regraph,undoAgentTurn,get compare(){return compare;},setCompare:c=>{compare=c;render();},get drafting(){return drafting;},get editing(){return editing;},startEdit,finishEdit,get work(){return work;},get sub(){return sub;},openSub:id=>{sub=id;render();},closeSub:()=>{sub=null;render();},get busy(){return busy;},log,render,send:t=>{$('#input').value=t;return send();},applyNow,triageComments,draftAll,declareFinal,sendToExam,importHwpx,saveFile,openFile,X};
@@ -1192,7 +1252,7 @@ function typeHome(){clearTimeout(homeTyper);const ph=$('#homePh');if(!ph)return;
     const s=exs[e];c+=dir;ph.innerHTML=E(pre)+'예: '+E(s.slice(0,c))+'<span class="car"></span>';
     if(dir>0&&c>=s.length){dir=-1;homeTyper=setTimeout(step,1900);return;}if(dir<0&&c<=0){dir=1;e=(e+1)%exs.length;homeTyper=setTimeout(step,300);return;}homeTyper=setTimeout(step,dir>0?55:16);};step();}
 function drawHomeFlow(){const rows=HFLOW.map(([k,b,t])=>{const i=MODE_IDX(k),m=HMODES[i];return `<button class="hex" data-fill="${E(t)}" data-hmode-fill="${i}"><span class="k"><svg class="i"><use href="#i-${m.ic}"/></svg></span><b>${E(b)}</b><span class="t">「${E(t)}」</span><i>${E(m.n)}</i></button>`;}).join('');$('#homeFlowIn').innerHTML=rows+`<div aria-hidden="true">${rows.replace(/<button /g,'<button tabindex="-1" ')}</div>`;}
-async function renderHome(){let list=[];try{list=(await idbGet('list'))||[];}catch{}const rec=list.filter(x=>!x.empty).slice(0,3);
+async function renderHome(){let list=[];try{list=(await idbGet('list'))||[];}catch{}const sm0=sideMeta(),rec=list.filter(x=>!x.empty&&!sm0[x.id]?.archived).slice(0,3);
   $('#recCards').innerHTML=rec.length?rec.map(x=>`<button class="hrr" data-open="${E(x.id)}"><span class="tt">${E(x.title)}</span><span class="st">${E(x.head&&x.head!=='v0.0'?x.head+' · ':'')}${E(STAGE[x.stage]||'')}</span><small>${E(ago(x.at))}</small></button>`).join(''):'<div class="hempty">아직 만든 시험지가 없어요. 위에서 말로 시작해 보세요.</div>';
   try{const lm=localStorage.getItem('5e.harness.lastModel');$('#homeModel').textContent=providerLabel||(lm?lm.replace(/^gpt/i,'GPT'):'GPT');}catch{}
   if(!$('#homeFlowIn').children.length)drawHomeFlow();drawHomeModes();}
@@ -1304,7 +1364,7 @@ function renderChrome(){if(!work)return;const qs=work.questions,st=work.meta.sta
   $('#footMid').textContent=`${qs.length}문항 · 판 ${work.versions.length}개`;}
 
 // ── 메뉴(시안 v7) ──
-function closeAll(){$$('.menu').forEach(m=>{if(m.id!=='histMenu')m.hidden=true;});$('#cPop').hidden=true;$('#scrim').hidden=true;$$('.qblock.pick').forEach(x=>x.classList.remove('pick'));syncWide();}
+function closeAll(){$$('.menu').forEach(m=>{if(m.id!=='histMenu')m.hidden=true;});$$('#examList .xrow.menu-on').forEach(x=>x.classList.remove('menu-on'));$('#cPop').hidden=true;$('#scrim').hidden=true;$$('.qblock.pick').forEach(x=>x.classList.remove('pick'));syncWide();}
 // 12-10 밤(N-01·N-12): 도구 화면에서는 이 문서가 옆줄 폭(52/224px)뿐이라 이름 칸 메뉴·도움말·찾기가 그 안에 갇혀 글자가 세로로 깨졌다.
 // 메뉴·찾기가 열려 있는 동안만 본체에 알려 이 칸을 창 전체로 넓히고(바탕 투명 · 바깥을 누르면 닫힘), 닫히면 옆줄 폭으로 되돌린다.
 var wideOn=false;

@@ -3256,6 +3256,13 @@
       "reason": "12-10: in Lite, a harness request to open exam/hwp goes through the Pro notice instead of showing a tool that never opened; image opens directly; choosing Pro continues to the tool, in Chromium/WebKit."
     },
     {
+      "path": "tests/test-harness-side-menu-browser.cjs",
+      "findingIds": [
+        "HARNESS-SIDE-SESSION-MENU"
+      ],
+      "reason": "12-12: harness side conversation list has a per-row menu (hover dots / right-click) like the Claude app: pin (P) to a Pinned head, inline rename (R or double-click, Esc cancels), archive (A) into a collapsed archive at the bottom, duplicate (F), delete with one confirm and undo; survives reload, in Chromium/WebKit."
+    },
+    {
       "path": "tests/test-exam-focus-return-browser.cjs",
       "findingIds": [
         "EXAM-FOCUS-RETURN-COVERED"
