@@ -306,6 +306,6 @@ body.tool-on .nav[data-go=new]:hover+.nctip.on{display:block}
 .hcard.on{box-shadow:inset 0 0 0 1.5px var(--ds-accent);background:var(--ds-selected)}
 .hhint{margin:10px 0 0;text-align:center;font-size:12px;color:var(--ds-ink-3)}
 @media (max-width:900px){.hcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.umenu,#helpMenu{min-width:0!important;width:min(260px,calc(100vw - 16px))}
+.umenu{min-width:0!important;width:min(260px,calc(100vw - 16px))}
 /* 12-10 밤(N-19): 도구 화면에서 옆줄 바로 옆은 도구 왼칸(바탕이 옆줄과 비슷) — 경계선을 한 단계 진하게. */
 body.tool-on .side{border-right-color:var(--ds-line-strong)}
