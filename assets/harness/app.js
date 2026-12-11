@@ -3,6 +3,7 @@
 // 원칙: 고치라는 뜻이 분명할 때만 고친다. AI가 낸 것은 모두 「제안」이고, 반영은 교사 말(wantsApply)이나 단추로만 한다.
 // 빈 칸을 처음 채우는 것(설계표 빈 행, 초안)은 알아서 하고 보여 준다(결정 7 가정).
 import * as X from './model/examset.js';
+import {matchGlobalShortcut} from '../../js/global-shortcuts.js?v=1.7.0-four-session-integration';
 import {buildExamsetFile,parseExamsetFile} from './model/file.js';
 import {hwpxText,diffAgainst} from './model/hwpx.js';
 import {newQuestion,applyForm,clone,block} from '../exampool/sheet/model.js';
@@ -43,7 +44,7 @@ addEventListener('message',e=>{if(e.source!==window.parent||e.data?.channel!=='5
   if(m.action==='tool-closed'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);syncWide();return;}
   if(m.action==='tool-opened'){document.body.classList.add('tool-on');applyToolLook();postSideW();curTool=m.tool||curTool;setActiveTool(curTool);paintNewTip();return;}
   // 본체에 초점이 있을 때 누른 공통 단축키(N-14): 본체가 넘겨준다.
-  if(m.action==='key'){if(m.key==='new')newChat();else if(m.key==='library')post({action:'library'});return;}
+  if(m.action==='key'){if(m.key==='new')newChat();return;}
   if(m.action==='prefs'){render();return;}if(m.action==='tool-back'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);showView(pristine(work)?'home':'work');return;}
   if(m.action==='evidence-ready'){const p=pending.get(m.requestId);if(p){pending.delete(m.requestId);p.resolve(m.result);}return;}
   if(m.action==='author-progress'){pending.get(m.requestId)?.onProgress?.(m.progress);return;}
@@ -1060,7 +1061,7 @@ document.addEventListener('change',e=>{const ps=e.target.closest?.('select[data-
   const sel=e.target.closest?.('select[data-cmpsel]');if(!sel||!compare)return;compare={...compare,[sel.dataset.cmpsel]:sel.value};render();});
 document.addEventListener('keydown',e=>{const ta=e.target.closest?.('textarea[data-comment]');if(ta&&e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();const text=ta.value.trim();if(!text)return;X.addComment(work,{qid:ta.dataset.comment,text,onVersion:work.head});ta.value='';save();render();note('comment',{qid:ta.dataset.comment});toast('코멘트를 쌓았어요 · 다 달면 「다 달았어」라고 말해 주세요');}
   const m=e.metaKey||e.ctrlKey;if(m&&e.key==='s'){e.preventDefault();void saveFile();}if(m&&e.key==='o'){e.preventDefault();$('#fOpen').click();}if(m&&!e.shiftKey&&e.key==='.'){e.preventDefault();setPanel();}if(m&&e.shiftKey&&(e.key==='.'||e.key==='>')){e.preventDefault();$('#work').classList.toggle('panel-full');}if(m&&e.key==='\\'){e.preventDefault();toggleSide();}
-  if(m&&e.altKey){const k={Digit1:'image',Digit2:'exam',Digit3:'hwp'}[e.code];if(k){e.preventDefault();post({action:'tool',tool:k});}if(e.code==='Digit0'){e.preventDefault();post({action:'home'});}}});
+  if(m&&e.altKey){const k={Digit1:'image',Digit2:'exam',Digit3:'hwp'}[e.code];if(k){e.preventDefault();post({action:'tool',tool:k});}if(e.code==='Digit0'){e.preventDefault();post({action:'home'});setActiveTool(null);showView('home');}}});
 function showEvidence(el){const [qid,key]=(el.dataset.cell||el.dataset.ev||'').split('|');const q=work.questions.find(x=>x.id===qid);if(!q||!key)return;$$('.kq .pick').forEach(x=>x.classList.remove('pick'));el.classList.add?.('pick');
   const list=(q.authoring?.evidence||[]).filter(e=>e.target===key),st=X.cellEvidence(q,key),label=X.cellKeys(q).find(k=>k.key===key)?.label||key;const pop=$('#evpop');
   pop.innerHTML=`<div class="h">${E(q.number)}번 · ${E(label)} 근거<span class="x">닫기</span></div>${list.length?list.map(e=>`<div class="ev${['missing','unreadable','refuted','conflict'].includes(e.judgement)?' ev-x':''}"><b>${E(({direct:'직접 지지',conditional:'조건부',derived:'도출',refuted:'반박',missing:'미확보',conflict:'충돌',unreadable:'판독 미확인'})[e.judgement]||e.judgement)}</b><span>${E((e.source?.title||'출처 없음')+(e.source?.page?` ${e.source.page}쪽`:''))} · ${E(e.claim)}</span></div>`).join(''):''}${st==='waived'?'<div class="ev ev-x"><span>근거 없음 — 예외로 진행</span></div>':st!=='ok'?`<div class="ev ev-x"><span>이 칸에 붙은 근거가 없어요 · 「예외로 진행」하려면 이유를 남겨 주세요</span></div><input id="wvReason" placeholder="예: 수업 시간에 실험으로 다룸" style="width:100%;margin-top:6px"><button class="btn sm" id="wvOk" style="margin-top:6px">예외로 진행</button>`:''}`;
@@ -1333,7 +1334,7 @@ let findItems=[],findSel=0;
 async function openFind(){closeAll();let list=[];try{list=((await idbGet('list'))||[]).filter(x=>!x.empty);}catch{}
   const cmd=(label,kbd,run)=>({kind:'기능',label,kbd,run});
   findItems=[cmd('새 대화','⌘N',()=>{if(!pristine(work))newWork();showView('home');}),cmd('시험지 열기','⌘O',()=>$('#fOpen').click()),cmd('시험지 파일 저장(.5e)','⌘S',()=>saveFile()),cmd('시험지 공유 파일 저장(.html)','',()=>shareHtml()),
-    cmd('image','⌥⌘1',()=>post({action:'tool',tool:'image'})),cmd('exam','⌥⌘2',()=>post({action:'tool',tool:'exam'})),cmd('hwp','⌥⌘3',()=>post({action:'tool',tool:'hwp'})),cmd('라이브러리','⌥⌘4',()=>post({action:'library'})),cmd('클립보드',clipKeyLabel(),()=>openBodyClip(true)),
+    cmd('image','⌥⌘1',()=>post({action:'tool',tool:'image'})),cmd('exam','⌥⌘2',()=>post({action:'tool',tool:'exam'})),cmd('hwp','⌥⌘3',()=>post({action:'tool',tool:'hwp'})),cmd('라이브러리','⌥⌘L',()=>post({action:'library'})),cmd('클립보드',clipKeyLabel(),()=>openBodyClip(true)),
     cmd('화면 색 바꾸기','⌘⇧L',()=>post({action:'color-mode',mode:'next'})),cmd('설정','⌘,',()=>post({action:'settings'})),cmd('판 기록','',()=>{showView('work');$('#histMenu').hidden=false;drawHist();}),
     ...list.map(x=>({kind:'시험지',label:x.title,sub:`${x.head||'v0.0'} · ${STAGE[x.stage]||''}`,run:()=>$(`#examList [data-open="${CSS.escape(x.id)}"]`)?.click()||openById(x.id)})),
     ...X.orderedQuestions(work).map(q=>({kind:'문항',label:`${q.number}번 ${String(q.ask||q.blocks.find(b=>b.text)?.text||'').replace(/\$[^$]*\$/g,'').slice(0,60)}`,sub:work.meta.title||'',run:()=>{showView('work');tab='review';work.ui={...(work.ui||{}),tab,manual:true};render();$(`#t-review .qrow[data-q="${CSS.escape(q.id)}"]`)?.scrollIntoView({block:'start'});}}))];
@@ -1397,15 +1398,10 @@ document.addEventListener('click',async e=>{const t=e.target;if(!t.closest)retur
 });
 document.addEventListener('keydown',e=>{const m=e.metaKey||e.ctrlKey;const inField=!!e.target.closest?.('input,textarea,select,[contenteditable]')||e.target.isContentEditable||!!editing;
   if(e.key==='Escape'){if(!$('#findPop').hidden||!$('#cPop').hidden||$$('.menu').some(x=>!x.hidden&&x.id!=='histMenu')){closeAll();return;}if(clipOn){toggleClip(false);return;}}
-  if(m&&!e.shiftKey&&!e.altKey&&(e.key==='k'||e.key==='K')){e.preventDefault();void openFind();return;}
+  // 12-11 A03·A21: 앱 공통 키(⌘K 찾기·⌘, 설정·⌘/ 단축키·⇧⌘L 화면 색·⌥⌘L 라이브러리·전체 화면)는 본체 표(js/global-shortcuts.js) 하나 — 본체가 돌린다.
+  const gk=matchGlobalShortcut(e);if(gk){e.preventDefault();if(gk==='find')void openFind();else post({action:'global-key',id:gk});return;}
   if(m&&!e.shiftKey&&!e.altKey&&(e.key==='n'||e.key==='N')){e.preventDefault();newChat();return;}
-  if(m&&!e.shiftKey&&!e.altKey&&e.key==='/'){e.preventDefault();post({action:'settings',which:'shortcuts'});return;}
-  if(e.ctrlKey&&e.metaKey&&(e.key==='f'||e.key==='F')){e.preventDefault();post({action:'fullscreen'});return;}
   if(m&&e.shiftKey&&!e.altKey&&(e.code==='KeyV')){e.preventDefault();openBodyClip();return;}
-  if(m&&e.shiftKey&&(e.code==='KeyL')){e.preventDefault();post({action:'color-mode',mode:'next'});return;}
-  if(m&&!e.shiftKey&&e.key===','){e.preventDefault();post({action:'settings'});return;}
-  if(m&&e.altKey&&e.code==='Digit4'){e.preventDefault();post({action:'library'});return;}
-  if(m&&e.altKey&&e.code==='Digit0'){setActiveTool(null);showView('home');return;}
   if(m&&e.key==='Enter'&&tab==='sheet'&&!inField&&openProposals().length){e.preventDefault();void applyAllOpen();return;}
   // 고르기 카드: 입력칸 밖에서 숫자 키
   if(!inField&&!m&&/^[1-4]$/.test(e.key)){const list=sub?subThread(sub):work?.chat||[];const i=list.length-1,c=list[i]?.choices?.findIndex(x=>x.picked==null);if(i>=0&&c>=0){const j=+e.key-1;if(list[i].choices[c].options[j]){e.preventDefault();pickChoice(i,c,j);}}}

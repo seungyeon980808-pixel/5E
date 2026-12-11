@@ -8641,10 +8641,11 @@ ${chatText}` : ''}`;
     else if (target.matches('[data-ai-empty-paste]')) void importFromClipboardButton();
   });
   document.addEventListener('keydown', event => {
-    if (panel.hidden || busy || !(event.metaKey || event.ctrlKey) || event.altKey) return;
-    if (event.target?.closest?.('input, textarea, [contenteditable="true"]') && !event.shiftKey) return;
-    if (event.shiftKey && (event.code === 'KeyL' || event.key?.toLowerCase() === 'l')) { event.preventDefault(); event.stopPropagation(); openLibraryImport(referenceSearchButton || panel); }
-    else if (!event.shiftKey && (event.code === 'KeyO' || event.key?.toLowerCase() === 'o')) { event.preventDefault(); event.stopPropagation(); if (!file.disabled) file.click(); }
+    if (panel.hidden || busy || !(event.metaKey || event.ctrlKey)) return;
+    // 12-11 A07·A20: 라이브러리 키는 어디서나 ⌥⌘L 하나 — AI 창이 열려 있으면 AI 작업으로 불러올 라이브러리(옛 ⇧⌘L은 화면 색에 돌려줌).
+    if (event.altKey && !event.shiftKey && event.code === 'KeyL') { event.preventDefault(); event.stopPropagation(); openLibraryImport(referenceSearchButton || panel); return; }
+    if (event.altKey || event.target?.closest?.('input, textarea, [contenteditable="true"]')) return;
+    if (!event.shiftKey && (event.code === 'KeyO' || event.key?.toLowerCase() === 'o')) { event.preventDefault(); event.stopPropagation(); if (!file.disabled) file.click(); }
   }, { capture: true, signal: lifecycle.signal });
   // 1.7.3: 결과 화면에서 ⌘C = 고른 결과(직접 고친 것·라벨 포함)를 「클립보드에 복사」와 같이 넣는다(전에는 아무 일도 없었음).
   // 글자 칸에 초점이 있거나 글자를 고른 중이면 보통 복사에 맡긴다.

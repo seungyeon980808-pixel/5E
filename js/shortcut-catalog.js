@@ -26,7 +26,7 @@ export const SHORTCUT_GROUPS = [
   ]],
   ['보기', [
     ['화면 옮기기 (짧게 누르면 가운데)', '~Space 누른 채 끌기'], ['확대 / 축소', [['Mod+=', 'Mod+-']]], ['기본 배율', 'Mod+0'],
-    ['도화지에 맞춤 / 고른 것에 맞춤', [['Shift+1', 'Shift+2']]], ['배율 고르기', 'Alt+Z'], ['전체 화면', 'Alt+Enter'],
+    ['도화지에 맞춤 / 고른 것에 맞춤', [['Shift+1', 'Shift+2']]], ['배율 고르기', 'Alt+Z'], ['전체 화면', '@fullscreen'], ['화면 색 바꾸기', 'Mod+Shift+L'],
     ['격자 켜기 · 끄기', "Mod+'"], ['자동 정렬(스냅) 켜기 · 끄기', 'Mod+Shift+;'], ['두 패널 한꺼번에 접기 · 펴기', 'Mod+\\'],
   ]],
   ['파일', [
@@ -36,7 +36,7 @@ export const SHORTCUT_GROUPS = [
   ['창 열기', [
     ['기능 찾기', 'Mod+K'], ['그림 찾기', 'Mod+F'], ['단축키 목록', 'Mod+/'], ['환경 설정', 'Mod+,'], ['Pro ↔ Lite', 'Alt+M'], ['AI 연결', 'Alt+A'],
     ['이미지 객체화', 'Alt+B'], ['클립보드 (⚙에서 키 고름)', 'Alt+V'],
-    ['오브젝트 · 라이브러리 · AI 그래프 · AI 이미지', ['Alt+O', 'Alt+L', 'Alt+G', 'Alt+I']],
+    ['라이브러리', 'Mod+Alt+L'], ['오브젝트 · AI 그래프 · AI 이미지', ['Alt+O', 'Alt+G', 'Alt+I']],
     ['5E_exam 열기 / 문항 설계', [['Alt+E', 'Alt+D']]], ['5E 세 프로그램 바꾸기', ['Mod+Alt+1', 'Mod+Alt+2', 'Mod+Alt+3']],
   ]],
   ['AI 편집', [
@@ -50,7 +50,7 @@ export const SHORTCUT_GROUPS = [
 ];
 
 // 키를 뺀 기능(시안 28 결정 A) — 목록 창 맨 아래 한 줄. ⌘K에서 이 이름으로 찾는다.
-export const KEYLESS_NAMES = ['격자 간격', '도구 기본값', '기본 글꼴', '백업', '복원', '화면 색', '공유', '패널 하나씩', '단축키 늘 보이기', '가운데 고정'];
+export const KEYLESS_NAMES = ['격자 간격', '도구 기본값', '기본 글꼴', '백업', '복원', '공유', '패널 하나씩', '단축키 늘 보이기', '가운데 고정'];
 
 const MAC = { Mod: '⌘', Alt: '⌥', Shift: '⇧', Ctrl: '⌃' }, ORDER = ['Ctrl', 'Alt', 'Shift', 'Mod'];
 const MAC_KEY = { Enter: '↩', Escape: 'Esc', '-': '−' }, WIN_KEY = { Escape: 'Esc', '-': '−' };
@@ -58,7 +58,9 @@ const WIN_MODS = { '⌥⇧⌘': 'Ctrl+Alt+Shift+', '⌥⌘': 'Ctrl+Alt+', '⇧�
 const winText = text => text.replace(/⌥⇧⌘|⌥⌘|⇧⌘|⌘|⌥⇧|⌥|⇧|⌃/g, m => WIN_MODS[m]).replace(/↩/g, 'Enter').replace(/⌫/g, 'Backspace');
 
 // 'Mod+Shift+Z' → 맥 「⇧⌘Z」 / 윈도우 「Ctrl+Shift+Z」. mac을 주지 않으면 지금 단축키 기준(설정)을 따른다.
+// '@fullscreen' = 전체 화면(맥 ⌃⌘F · 윈도우 F11 — js/global-shortcuts.js와 같은 키).
 export function formatKey(spec, mac = IS_MAC) {
+  if (spec === '@fullscreen') spec = mac ? 'Ctrl+Mod+F' : 'F11';
   if (spec.startsWith('~')) return mac ? spec.slice(1) : winText(spec.slice(1));
   const parts = spec.split('+');
   let key = parts.pop();

@@ -96,7 +96,9 @@ import { initElectrodeSection } from "./inspector/section-electrode.js?v=1.7.0-f
 import { initPeriodicSection } from "./inspector/section-periodic.js?v=1.7.0-four-session-integration";
 import { initAutosave } from "./autosave.js?v=1.7.0-four-session-integration";
 import { initPages, switchPage, resetPageHistory } from "./pages.js?v=1.7.0-four-session-integration";
-import { localizeShortcutLabels, blocksCanvasShortcut, isEditingTarget, isComposingKey, IS_MAC as IS_MAC_ZOOM } from "./platform.js?v=1.7.0-four-session-integration";
+import { localizeShortcutLabels, blocksCanvasShortcut, IS_MAC as IS_MAC_ZOOM } from "./platform.js?v=1.7.0-four-session-integration";
+import { initGlobalShortcuts, globalShortcutSpec } from "./global-shortcuts.js?v=1.7.0-four-session-integration";
+import { formatKey } from "./shortcut-catalog.js?v=1.7.0-four-session-integration";
 import { initModalDrag } from "./modal-drag.js?v=1.7.0-four-session-integration";
 import { initSteppers } from "./stepper.js?v=1.7.0-four-session-integration";
 import { initRangeFill } from "./range-fill.js?v=1.7.0-four-session-integration";
@@ -179,27 +181,30 @@ const zoomReadout = document.getElementById("zoom-readout");
 }
 
 /* ===== APP FULLSCREEN (native browser or desktop window; artboard state remains unchanged) ===== */
+// 12-11 A03·A08: 전체 화면 키는 하나(맥 ⌃⌘F · 윈도우 F11, global-shortcuts.js). 옛 ⌥↩는 뺐다.
+// 머리줄 ⛶ 단추가 없어도(이름 칸 메뉴·키로만 열 때) 같은 동작을 window.fiveEToggleFullscreen으로 쓴다.
 (function initFullscreen() {
   const btn = document.getElementById("fullscreen-toggle");
-  if (!btn) return;
 
   const nativeFullscreen = window.fiveEDesktop?.fullscreen;
   const browserFullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
 
   const syncButton = (active) => {
     if (nativeFullscreen) document.documentElement.classList.toggle("is-native-fullscreen", Boolean(active));
+    if (!btn) return;
     btn.setAttribute("aria-pressed", String(active));
-    const label = active ? "전체화면 해제" : "전체화면";
+    const label = active ? "전체 화면 해제" : "전체 화면";
     btn.setAttribute("aria-label", label);
-    btn.title = `${label} (Alt+Enter)`;
+    btn.setAttribute("data-shortcut-label-fixed", "");
+    btn.title = `${label} (${formatKey(globalShortcutSpec("fullscreen"))})`;
   };
   const syncBrowserFullscreen = () => syncButton(Boolean(browserFullscreenElement()));
   const showBrowserFullscreenError = (operation) => {
     syncBrowserFullscreen();
-    const message = operation === "exit" ? "전체화면을 해제하지 못했습니다. 다시 시도해 주세요." : "전체화면을 시작하지 못했습니다. 다시 시도해 주세요.";
-    btn.setAttribute("aria-label", message);
-    btn.title = message;
-    void showAlert(message, { title: "전체화면" });
+    const message = operation === "exit" ? "전체 화면을 해제하지 못했습니다. 다시 시도해 주세요." : "전체 화면을 시작하지 못했습니다. 다시 시도해 주세요.";
+    btn?.setAttribute("aria-label", message);
+    if (btn) btn.title = message;
+    void showAlert(message, { title: "전체 화면" });
   };
   const toggleFullscreen = async () => {
     if (document.documentElement.dataset.mode === "lite") return;
@@ -225,7 +230,9 @@ const zoomReadout = document.getElementById("zoom-readout");
     }
   };
 
-  btn.addEventListener("click", toggleFullscreen);
+  btn?.addEventListener("click", toggleFullscreen);
+  window.fiveEToggleFullscreen = toggleFullscreen;
+  window.addEventListener("5e:shortcut-platform-change", () => syncButton(btn?.getAttribute("aria-pressed") === "true"));
   if (nativeFullscreen) {
     nativeFullscreen.onChange(syncButton);
     nativeFullscreen.get().then(syncButton).catch((error) => {
@@ -236,13 +243,6 @@ const zoomReadout = document.getElementById("zoom-readout");
     document.addEventListener("webkitfullscreenchange", syncBrowserFullscreen);
     syncBrowserFullscreen();
   }
-  window.addEventListener("keydown", (e) => {
-    if (!e.altKey || e.key !== "Enter" || e.repeat) return;
-    // 글 칸 안·한글 조합 중·이미 다른 처리기가 받은 ⌥↩는 전체 화면으로 바꾸지 않는다.
-    if (e.defaultPrevented || isComposingKey(e) || isEditingTarget(e.target)) return;
-    e.preventDefault();
-    toggleFullscreen();
-  });
 })();
 
 let graphEntryMenu = null;
@@ -613,7 +613,7 @@ initRangeFill();
 /* ----- 참고 문항 창(별도 브라우저 창) — 최소화 칩 막대 준비 ----- */
 initReferenceWindows(state);
 
-initShortcutTips();initExtraShortcuts();// 단추 설명에 「이름 (단축키)」 — 표는 shortcut-table.js 하나
+initShortcutTips();initExtraShortcuts();initGlobalShortcuts();// 단추 설명에 「이름 (단축키)」 — 표는 shortcut-table.js 하나
 
 /* Canvas and crop views own their zoom; surrounding UI keeps browser zoom. */
 const ownsZoom = target => target instanceof Element && target.closest("#ruler-container, [data-unilib-crop-stage]");

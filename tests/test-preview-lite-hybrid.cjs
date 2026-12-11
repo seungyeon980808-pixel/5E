@@ -46,7 +46,7 @@ function centered(p) {
       await page.locator('#canvas').waitFor({ state: 'visible' });
       await page.waitForTimeout(150);
       const before = await projection(page); centered(before);
-      await page.keyboard.press('Alt+Enter');
+      await page.keyboard.press(process.platform === 'darwin' ? 'Control+Meta+KeyF' : 'F11');// 12-11 A03: 전체 화면 키는 ⌃⌘F(윈도우 F11) 하나
       assert.equal(await page.evaluate(() => Boolean(document.fullscreenElement || document.webkitFullscreenElement)), false);
       await page.mouse.move(before.cx, before.cy);
       await page.mouse.wheel(0, 100);
