@@ -4,6 +4,7 @@ import { escapeHtml } from "./html-escape.js?v=1.7.0-four-session-integration";
 import { initSettingsShortcuts } from './settings-shortcuts.js?v=1.7.0-four-session-integration';
 import { COLOR_MODES, COLOR_MODE_LABELS, getColorMode, setColorMode, syncThemeButton } from './color-mode.js?v=1.7.0-four-session-integration';
 import { previewStorage as localStorage } from './preview-storage.js?v=1.7.0-four-session-integration';
+import { IMAGE_CHROME_ITEMS, imageChromeShown, setImageChromeShown } from './image-chrome-prefs.js?v=1.7.0-four-session-integration';
 import {
   GEMINI_IMAGE_MODEL_CHOICES,
   getAiProvider,
@@ -437,6 +438,7 @@ function prefPagesHtml(currentScreen) {
         ${prefRow('<label for="pref-grid-interval">격자 간격</label>', "", '<span class="settings-number-unit"><input class="modal-input" type="number" id="pref-grid-interval" min="1" step="any"><span>mm</span></span>', { keys: "격자 간격 그리드" })}
         ${prefRow("격자 저장", '<span id="pref-grid-status" role="status">저장하면 현재 화면과 다음 시작에 적용돼요. 그림에는 들어가지 않아요.</span>', '<button type="button" class="modal-btn" id="pref-grid-reset">변경 취소</button><button type="button" class="modal-btn modal-btn-primary" id="pref-grid-save">격자 저장</button>', { keys: "격자" })}
       </div></section>
+      ${sec("화면에 보일 것", IMAGE_CHROME_ITEMS.map((item) => prefRow(item.label, item.desc, prefSwitch(`data-img-chrome="${item.id}" aria-label="${item.label} 보이기"`), { keys: item.keys })).join(""))}
       ${sec("새로 그리는 것", `
         ${prefRow("도구 기본값", "새 도형과 글자의 선·채움·글꼴이에요. 이미 그린 것은 그대로예요", open("열기", 'id="pref-open-defaults"'), { keys: "선 채움 글꼴 도형" })}
         ${prefRow("기본 글꼴", "", open("열기", 'id="pref-open-fonts"'), { keys: "폰트 글꼴" })}`)}
@@ -682,6 +684,13 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   });
   window.addEventListener("5e:color-mode-change", syncAuto);
   syncAuto();
+
+  // --- image: 화면에 보일 것(1.8.0 D02·D03) — 끄면 바로 숨고, 다음에 열 때도 그대로 ---
+  overlay.querySelectorAll("[data-img-chrome]").forEach((sw) => {
+    const id = sw.dataset.imgChrome, sync = () => sw.setAttribute("aria-checked", String(imageChromeShown(id)));
+    sw.addEventListener("click", () => { setImageChromeShown(id, !imageChromeShown(id)); sync(); });
+    sync();
+  });
 
   // --- 일반: 하네스 입력칸·고치는 방식(하네스가 같은 열쇠를 읽는다) ---
   const ls = { get: (k) => { try { return globalThis.localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { globalThis.localStorage.setItem(k, v); } catch { /* ignore */ } } };

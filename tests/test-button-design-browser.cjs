@@ -82,6 +82,7 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
     const attentionSource=fs.readFileSync(path.join(root,'js/ai-result-attention.js'),'utf8');
     await page.route('**/js/ai-result-attention.js*',route=>route.fulfill({contentType:'text/javascript',body:attentionSource.replace('  tab.resultAttention = { ...tab.resultAttention, pendingCandidateId: null };', '  (window.__attentionActions ||= []).push({id:candidateId,stack:new Error().stack});\n  tab.resultAttention = { ...tab.resultAttention, pendingCandidateId: null };')}));
   }
+  await page.addInitScript(()=>localStorage.setItem('5e.preview:5e.image.chrome', JSON.stringify({ layers: true })));// 1.8.0 D02: 레이어 칸 기본 끔 — 눈 단추 모양을 보려고 켠다
   await page.addInitScript({content:seed+`\nseedRequestWorkspaces(2,true,false,'pro',false,false,false,${JSON.stringify({runtime:runtimeInit})});`});
   await installAiMain(page,root,{},evidence);
   await page.goto(new URL('/?mode=pro&mobile=0&exam=0',origin).href,{waitUntil:'domcontentloaded'});
@@ -278,6 +279,7 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   assert.ok(mobile.every(r=>r.width>0 && r.left>=0 && r.right<=320 && r.bottom<=780),JSON.stringify(mobile));
   const touch=await browser.newContext({viewport:{width:320,height:780},hasTouch:true});
   const touchPage=await touch.newPage();
+  await touchPage.addInitScript(()=>localStorage.setItem('5e.preview:5e.image.chrome', JSON.stringify({ layers: true })));// 1.8.0 D02: 레이어 칸 기본 끔 — 눈 단추 모양을 보려고 켠다
   await touchPage.addInitScript({content:seed+`\nseedRequestWorkspaces(2,false,false,'pro',false,false,false,${JSON.stringify({runtime:runtimeInit})});`});
   await installAiMain(touchPage,root,{},path.join(evidence,'touch'));
   await touchPage.goto(new URL('/?mode=pro&mobile=0&exam=0',origin).href,{waitUntil:'domcontentloaded'});

@@ -80,7 +80,11 @@ export function initButtonDesign(doc = document) {
       // 다른 창(오브젝트 창·라이브러리·확인 창·5E_hwp 등)이 떠 있으면 그 뒤에 새 창을 열지 않는다(F072·F076·F089).
       if (hasBlockingModal()) return;
       const target = doc.getElementById(feature[0]);
-      if (!target || target.disabled || target.offsetParent === null) return;
+      if (!target || target.disabled) return;
+      // 1.8.0 D03: 설정에서 아래 탭을 꺼 숨겼으면 단추 대신 image 화면이 보이는지로 본다(키는 그대로 먹게).
+      const shownHere = target.offsetParent !== null
+        || (doc.documentElement.classList.contains('img-hide-bottomTabs') && doc.querySelector('.panel-center')?.offsetParent != null);
+      if (!shownHere) return;
       event.preventDefault(); target.click();
     });
   }

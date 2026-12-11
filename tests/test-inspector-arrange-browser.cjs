@@ -17,6 +17,8 @@ async function scenario(engine, origin) {
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
     const errors = []; page.on('pageerror', error => errors.push(error.message));
+    // 1.8.0 D02: 레이어 칸은 기본 끔 — 레이어 이름 툴팁을 보려고 켠다.
+    await page.addInitScript(() => localStorage.setItem('5e.preview:5e.image.chrome', JSON.stringify({ layers: true })));
     await h.navigate(page, new URL('/?mode=pro&mobile=0&exam=0', origin).href);
     await h.ready(page);
     const { stateUrl } = h.runtime(page);
