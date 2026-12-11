@@ -3,7 +3,7 @@
 //  · 본체 문서: 아래 window 캡처 처리기가 받는다.
 //  · exam·hwp 칸(같은 출처 iframe): 그 문서에 처리기를 달아 본체에서 돌린다(예전엔 키가 본체로 올라오지 않아 ⌘,·⌘/가 안 먹었다 — K2-11).
 //  · 하네스(iframe): assets/harness/app.js가 matchGlobalShortcut으로 같은 표를 보고 본체에 {action:'global-key'}로 알린다.
-// 키를 바꾸면 이 표만 고친다. 단축키 목록 창(shortcut-catalog.js)·하네스 안내 글도 이 표의 키를 읽는다.
+// 키를 바꾸면 이 표만 고친다. 설정 › 단축키 목록(shortcut-catalog.js)·하네스 안내 글도 이 표의 키를 읽는다.
 // 키 적는 법(shortcut-catalog와 같음): 'Mod' = 맥 ⌘·윈도우 Ctrl, 'Ctrl' = 맥에서도 ⌃, 'Alt' = ⌥·Alt.
 import { IS_MAC, isTextEntryTarget } from './platform.js?v=1.7.0-four-session-integration';
 
@@ -59,7 +59,8 @@ export async function runGlobalShortcut(id, doc = document) {
   const win = doc.defaultView;
   if (id === 'find') { win.fiveECommandPalette?.toggle(); return true; }
   if (id === 'settings') { win.fiveECommon?.run('settings'); return true; }
-  if (id === 'shortcuts') { const { openShortcutDialog } = await import('./shortcut-dialog.js?v=1.7.0-four-session-integration'); if (!doc.querySelector('.shortcut-modal')) openShortcutDialog(); return true; }
+  // ⌘/ = 설정 › 단축키(12-11 원칙 ②). 공통 메뉴가 아직 없으면 설정 열기 알림을 바로 보낸다.
+  if (id === 'shortcuts') { if (!win.fiveECommon?.run('help')) win.dispatchEvent(new CustomEvent('5e:open-settings', { detail: { page: 'shortcuts' } })); return true; }
   if (id === 'fullscreen') { win.fiveEToggleFullscreen?.(); return true; }
   if (id === 'side') { win.fiveEHarnessToggleSide?.(); return !!win.fiveEHarnessToggleSide; }
   if (id === 'color') {

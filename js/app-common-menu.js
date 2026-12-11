@@ -2,7 +2,6 @@
 // - 하네스 켬: 옆줄 맨 아래 이름 칸 메뉴(assets/harness)가 이 표의 동작을 부른다(harness-workspace.js가 받아 runCommon).
 // - 하네스 끔(1.7식·웹 Lite): 도구 머리줄 오른쪽 끝 「⋯」 하나가 같은 메뉴를 연다. 도구 머리줄에는 그 도구 작업 단추만 남긴다.
 // 동작은 모두 여기 한 벌 — 버그 신고·전체 화면·설정·단축키 목록·Pro/Lite·AI 연결을 화면마다 따로 구현하지 않는다.
-import { openShortcutDialog } from './shortcut-dialog.js?v=1.7.0-four-session-integration';
 import { formatKey } from './shortcut-catalog.js?v=1.7.0-four-session-integration';
 import { registerTopMenu } from './top-menu.js?v=1.7.0-four-session-integration';
 
@@ -27,7 +26,8 @@ const ACTIONS = {
   // AI 연결: 설치판은 연결 관리 카드(계정·한도·로그인·로그아웃), 웹은 ChatGPT 연결 창. 둘 다 없으면 설정 › 연결.
   connect: ({ anchor } = {}) => { if (window.fiveEAccount?.open) window.fiveEAccount.open({ anchor }); else ACTIONS.settings({ page: 'connect' }); },
   settings: ({ page = 'general' } = {}) => window.dispatchEvent(new CustomEvent('5e:open-settings', { detail: { page } })),
-  help: () => openShortcutDialog(),
+  // 12-11 원칙 ②: 도움말 · 단축키(⌘/)는 설정 › 단축키 쪽을 바로 연다 — 목록 보기와 바꾸기가 한 곳(옛 목록 창은 뺐다).
+  help: () => ACTIONS.settings({ page: 'shortcuts' }),
   bug: () => window.open(BUG_REPORT_URL, '_blank', 'noopener,noreferrer'),
   mode: () => window.fiveEModeSwitch?.(),
   fullscreen: () => window.fiveEFullscreen?.toggle(),

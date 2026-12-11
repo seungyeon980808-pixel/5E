@@ -1,4 +1,4 @@
-import { openShortcutDialog } from "./shortcut-dialog.js?v=1.7.0-four-session-integration";
+import { SHORTCUT_GROUPS, KEYLESS_NAMES, formatKey, formatKeys } from "./shortcut-catalog.js?v=1.7.0-four-session-integration";
 import { harnessEnabled, setHarnessEnabled } from "./harness-flag.js?v=1.8.0-harness";
 import { openFontDefaultsDialog } from "./settings-extra.js?v=1.7.0-four-session-integration";
 import { shortcutsAlwaysShown, setShortcutsAlwaysShown } from "./shortcut-hints.js?v=1.7.0-four-session-integration";
@@ -269,7 +269,9 @@ const EXPORT_CHOICES = [
 // 12-10 시안 2판 PART 2: 설정은 안티그래비티식 한 장 — 왼쪽 찾기·묶음 목록, 오른쪽 그 쪽의 묶음 카드.
 // 칸 이름(id)과 연결은 예전 탭 창 그대로 두고 겉모습만 바꿨다(배선은 아래에서 한 번만).
 const PREF_PAGES = [
-  { id: "general", group: "설정", label: "일반", icon: "half", desc: "화면, 입력칸, AI가 고치는 방식, 단축키의 기본값을 정해요." },
+  { id: "general", group: "설정", label: "일반", icon: "half", desc: "화면, 입력칸, AI가 고치는 방식의 기본값을 정해요." },
+  // 12-11 원칙 ②(A11): 단축키 목록 보기와 바꾸기를 한 곳에 — ⌘/·이름 칸 메뉴 「도움말 · 단축키」가 이 쪽을 바로 연다(옛 목록 창은 뺐다).
+  { id: "shortcuts", group: "설정", label: "단축키", icon: "kbd", desc: "모든 단축키를 묶음별로 보고, 키 표기 기준과 단추에 키 보이기를 바꿔요." },
   { id: "connect", group: "설정", label: "연결", icon: "link", desc: "대화·그림에 쓸 AI를 정하고 연결을 확인해요." },
   { id: "image", group: "도구", label: "image", brand: true, icon: "img", desc: "그림 편집기의 캔버스와 새로 그리는 도형·글자의 기본값이에요." },
   { id: "exam", group: "도구", label: "exam", brand: true, icon: "cards", desc: "문항 카드와 시험지 조판이에요." },
@@ -287,6 +289,7 @@ const PREF_ICONS = {
   book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
   disk: '<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
+  kbd: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 9.5h.01M9.5 9.5h.01M13 9.5h.01M16.5 9.5h.01M9 12.5h6M8 15.5h8"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
 };
@@ -331,6 +334,11 @@ function prefStyles() {
     .ag-h1 { margin: 0 0 4px; font-size: 22px; font-weight: 600; letter-spacing: -.3px; }
     .ag-d1 { margin: 0 0 22px; font-size: 13px; color: var(--ds-ink-3, var(--text-secondary)); word-break: keep-all; }
     .ag-h2 { margin: 22px 2px 8px; font-size: 13px; font-weight: 600; color: var(--ds-ink-2, var(--text-secondary)); }
+    .ag-r.is-key { min-height: 36px; padding: 6px 16px; }
+    .ag-r.is-key .n { font-size: 13px; color: var(--ds-ink-2, var(--text-secondary)); }
+    .ag-kbd { flex: none; padding: 2px 7px; border: 1px solid var(--ds-line, var(--c-border)); border-bottom-width: 2px; border-radius: var(--ds-radius-sm, 6px); background: var(--ds-raise, transparent); color: var(--ds-ink, var(--text-primary)); font: 500 12px/1.5 var(--ds-font, inherit); white-space: nowrap; }
+    .ag-keyless { margin: 14px 2px 4px; font-size: 12px; line-height: 1.6; color: var(--ds-ink-3, var(--text-secondary)); }
+    .ag-sheet.is-searching .ag-keyless { display: none; }
     .ag-h2 .bb { font: italic 700 14px var(--ds-font-brand, Georgia, serif); }
     .ag-h2 .crumbs { display: none; color: var(--ds-ink-3, var(--text-secondary)); font-weight: 400; }
     .ag-c { border: 1px solid var(--ds-line, var(--c-border)); border-radius: var(--ds-radius-lg); background: var(--ds-panel, var(--bg-panel)); overflow: hidden; }
@@ -395,8 +403,8 @@ function prefStyles() {
   `;
 }
 
-function prefRow(name, desc, control, { wide = false, keys = "" } = {}) {
-  return `<div class="ag-r${wide ? " is-wide" : ""}" data-keys="${keys}"><span class="n"><span class="t">${name}</span>${desc ? `<small>${desc}</small>` : ""}</span><span class="ctl">${control}</span></div>`;
+function prefRow(name, desc, control, { wide = false, keys = "", cls = "", attrs = "" } = {}) {
+  return `<div class="ag-r${wide ? " is-wide" : ""}${cls ? ` ${cls}` : ""}" data-keys="${keys}"${attrs ? ` ${attrs}` : ""}><span class="n"><span class="t">${name}</span>${desc ? `<small>${desc}</small>` : ""}</span><span class="ctl">${control}</span></div>`;
 }
 const prefSwitch = (attrs) => `<button type="button" class="ag-switch" role="switch" aria-checked="false" ${attrs}></button>`;
 const harnessOn = () => !!document.getElementById("harness-workspace") || harnessEnabled();
@@ -426,10 +434,14 @@ function prefPagesHtml(currentScreen) {
         ${prefRow("시험지 고치기", "처음 기본값이에요. 입력칸의 단추나 ⇧Tab으로 그때그때 바꿀 수 있어요", `<select class="modal-select" id="pref-hx-perm" aria-label="시험지 고치기"><option value="ask">제안 후 받기</option><option value="direct">바로 고침</option></select>`, { keys: "권한 제안 바로" })}
         ${prefRow("기출 참고", "설계·초안 때 평가원·학평 기출을 근거로 찾아 봐요", prefSwitch('data-hx-ref="5e.harness.past"'), { keys: "근거 평가원 학평" })}
         ${prefRow("교육과정 참고", "2022 개정 성취기준 원문을 근거로 붙여요", prefSwitch('data-hx-ref="5e.harness.std"'), { keys: "근거 성취기준" })}`) : ""}
-      ${sec("단축키", `
+      `,
+    shortcuts: `
+      ${sec("보기", `
         ${prefRow('<label for="pref-shortcut-platform">단축키 기준</label>', "단축키 판정과 화면의 키 안내가 함께 바뀌어요", `<select id="pref-shortcut-platform" class="modal-select" data-shortcut-label-fixed><option value="auto">자동 감지</option><option value="mac">Mac (⌘)</option><option value="windows">Windows (Ctrl)</option></select>`, { keys: "맥 윈도우 운영체제" })}
         ${prefRow("단추에 단축키 늘 보이기", "끄면 ⌘를 누를 때만 보여요", prefSwitch('id="pref-shortcut-hints"'), { keys: "힌트 표시" })}
-        ${prefRow("단축키 모두 보기", "", open("열기", 'id="pref-open-shortcuts"'), { keys: "목록 키보드" })}`)}`,
+        ${prefRow("찾기", "대화·문항과 모든 단추·메뉴·설정을 이름(초성도 됨)으로 찾아요", `<kbd class="ag-kbd" data-sc-spec="${escapeHtml(JSON.stringify("Mod+K"))}">${escapeHtml(formatKey("Mod+K"))}</kbd>`, { keys: "찾기 명령 ⌘K" })}`)}
+      <div data-shortcut-label-fixed>${SHORTCUT_GROUPS.map(([title, rows]) => sec(escapeHtml(title), rows.map(([label, keys]) => prefRow(escapeHtml(label), "", `<kbd class="ag-kbd" data-sc-spec="${escapeHtml(JSON.stringify(keys))}">${escapeHtml(formatKeys(keys))}</kbd>`, { cls: "is-key", attrs: "data-sc-row", keys: `${escapeHtml(title)} 단축키 키 ${escapeHtml(formatKeys(keys))}` })).join(""))).join("")}
+      <p class="ag-keyless" data-shortcut-keyless>키 없이 <span data-sc-find>${escapeHtml(formatKey("Mod+K"))}</span>로 찾기: ${KEYLESS_NAMES.map(escapeHtml).join(" · ")}</p></div>`,
     connect: `
       <section class="ag-sec"><h3 class="ag-h2"><span class="crumbs"></span>AI 공급자 <span id="pref-gemini-status" class="pref-zoom-val" style="margin-left:8px;font-weight:400"></span></h3><div class="ag-c">
         ${prefRow("쓸 AI", "자동은 Gemini 키가 있으면 Gemini, 없으면 ChatGPT / Codex를 써요", `<span class="ag-seg" role="group" aria-label="AI 공급자"><button type="button" class="pref-scale-btn" data-ai-provider="auto" aria-pressed="false">자동</button><button type="button" class="pref-scale-btn" data-ai-provider="codex" aria-pressed="false">ChatGPT / Codex</button><button type="button" class="pref-scale-btn" data-ai-provider="gemini" aria-pressed="false">Gemini API</button></span>`, { keys: "공급자 codex gemini gpt 제미나이" })}
@@ -605,9 +617,15 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
 
   const platformSelect = overlay.querySelector("#pref-shortcut-platform");
   platformSelect.value = getShortcutPlatform();
+  // 단축키 목록(설정 › 단축키)의 키 글은 기준(맥/윈도우)에 맞춰 다시 쓴다 — 목록은 shortcut-catalog.js 표 하나에서 만든다.
+  const paintShortcutKeys = () => {
+    overlay.querySelectorAll("[data-sc-spec]").forEach((kbd) => { try { kbd.textContent = formatKeys(JSON.parse(kbd.dataset.scSpec)); } catch { /* 표기만 */ } });
+    overlay.querySelectorAll("[data-sc-find]").forEach((n) => { n.textContent = formatKey("Mod+K"); });
+  };
   platformSelect.addEventListener("change", () => {
     setShortcutPlatform(platformSelect.value);
     localizeShortcutLabels();
+    paintShortcutKeys();
   });
   if (focusShortcut) platformSelect.focus();
 
@@ -719,7 +737,6 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   const syncHints = () => hintSwitch?.setAttribute("aria-checked", String(shortcutsAlwaysShown()));
   hintSwitch?.addEventListener("click", () => { setShortcutsAlwaysShown(!shortcutsAlwaysShown()); syncHints(); });
   syncHints();
-  overlay.querySelector("#pref-open-shortcuts")?.addEventListener("click", () => { close(); openShortcutDialog(); });
   overlay.querySelector("#pref-open-fonts")?.addEventListener("click", () => { close(); void openFontDefaultsDialog(); });
   overlay.querySelectorAll("[data-pref-open-tool]").forEach((b) => b.addEventListener("click", () => {
     close();
@@ -758,7 +775,6 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   });
 }
 
-// 단축키 목록 창은 js/shortcut-dialog.js(1.7.3 시안 28 표 하나에서 만든다).
 function openExportDialog() {
   const overlay = document.createElement("div");
   overlay.className = "modal-overlay";
