@@ -1280,6 +1280,12 @@
       "findingIds": [
         "HARNESS-180-GUARD"
       ]
+    },
+    {
+      "path": "tests/test-edit-tool-icons.mjs",
+      "findingIds": [
+        "E01-EDIT-TOOL-UNIFY"
+      ]
     }
   ],
   "browser": [
@@ -3256,6 +3262,12 @@
         "REFERENCE-DOCK-RENDER-ONCE"
       ],
       "reason": "12-10: the reference-window chip dock is left untouched while the drawing state changes; minimizing still shows a chip, page switches hide/show it, and the chip reopens the window, in Chromium/WebKit."
+    },
+    {
+      "path": "tests/test-e01-tool-unify-browser.cjs",
+      "findingIds": [
+        "E01-EDIT-TOOL-UNIFY"
+      ]
     }
   ],
   "deferred": [

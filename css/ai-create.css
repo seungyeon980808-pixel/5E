@@ -447,7 +447,7 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 /* 11-26 시안 v6 직접 편집 도구 격자(4칸 × 2줄): 선택·텍스트·지시선 라벨·길이 표시 / 지우개·자르기·가로 정렬·세로 정렬 */
 #ai-image-panel .ai-manual-tools .ai-edit-tools { flex-basis:100%; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:2px; padding-bottom:10px; border-bottom:1px solid var(--border); margin-bottom:4px; }
 #ai-image-panel .ai-edit-tools button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:38px; padding:4px 0; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--text-primary); font:inherit; font-size:11px; cursor:pointer; }
-#ai-image-panel .ai-edit-tools button svg { width:16px; height:16px; }
+#ai-image-panel .ai-edit-tools button svg { width:var(--ds-icon-tool, 17px); height:var(--ds-icon-tool, 17px); } /* 결정 E01: 캔버스 도구 칸과 같은 17px */
 #ai-image-panel .ai-edit-tools button:hover { background:var(--bg-panel-hover, rgba(127,127,127,.12)); }
 #ai-image-panel .ai-edit-tools button[aria-pressed="true"] { background:#152137; color:#c9dfff; border-color:#537eae; }
 #ai-image-panel .ai-edit-tools button[aria-disabled="true"] { color:var(--text-secondary); opacity:.7; cursor:default; }
