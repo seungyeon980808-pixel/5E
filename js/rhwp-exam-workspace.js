@@ -120,7 +120,12 @@ export function initRhwpExamWorkspace(state, services) {
   // → 1024 창에서 닫기·버그 단추가 화면 밖, 종이 칸 약 170px. 칸 자체 폭으로 같은 단계를 표시해 css가 「칸 폭 기준」으로도 좁은 규칙을 쓰게 한다.
   if (typeof ResizeObserver === 'function') {
     const narrowSteps = [[900, 'exam-w900'], [760, 'exam-w760'], [700, 'exam-w700']];
-    new ResizeObserver(() => { const w = panel.getBoundingClientRect().width; if (!w) return; for (const [px, cls] of narrowSteps) panel.classList.toggle(cls, w <= px); }).observe(panel);
+    // 12-11 B07: 좁은 칸 인스펙터 서랍(position:fixed)은 top 41·bottom 0으로 고정돼 위 머리줄(56)과 아래 줄을 덮었다 → 문서 칸(.exam-body) 위·아래 끝을 재어 넘긴다.
+    const body = panel.querySelector('.exam-body');
+    const placeDrawer = () => { const r = body?.getBoundingClientRect(); if (!r?.height) return; panel.style.setProperty('--exam-insp-top', `${Math.round(r.top)}px`); panel.style.setProperty('--exam-insp-bottom', `${Math.max(0, Math.round(window.innerHeight - r.bottom))}px`); };
+    const ro = new ResizeObserver(() => { const w = panel.getBoundingClientRect().width; if (!w) return; for (const [px, cls] of narrowSteps) panel.classList.toggle(cls, w <= px); placeDrawer(); });
+    ro.observe(panel); if (body) ro.observe(body);
+    window.addEventListener('resize', placeDrawer);
   }
   attachAppMenu(panel.querySelector('.exam-topbar .app-brand'), 'hwp');// 로고에 올리면 프로그램 목록(11-04)
   if (window.fiveEExam) {
