@@ -18,7 +18,7 @@
 }
 :root[data-theme="dark"][data-palette="classic"]{
   --ds-app:#0d1117;--ds-panel:#010409;--ds-bar:#161b22;--ds-raise:#161b22;--ds-field:#010409;
-  --ds-line:#21262d;--ds-line-strong:#30363d;--ds-ink:#e6ebf2;--ds-ink-2:#a9b4c4;--ds-ink-3:#7d8590;
+  --ds-line:#2d333b;--ds-line-strong:#30363d;--ds-ink:#e6ebf2;--ds-ink-2:#a9b4c4;--ds-ink-3:#7d8590;
   --ds-hover:#1b2331;--ds-selected:#1f2938;--ds-selected-ink:#e6ebf2;--ds-selected-strong:#263245;
   --ds-selected-icon:#e6ebf2;--ds-accent:#e6ebf2;--ds-accent-ink:#0f141c;--ds-bench:#0a0e14;
   --ds-soft-bg:#152137;--ds-soft-line:#2b4a78;--ds-soft-ink:#6ba4f8;--ds-check:#6ba4f8;
@@ -28,7 +28,7 @@
 }
 :root[data-theme="dark"]:not([data-palette="classic"]){
   --ds-app:#1e1e1e;--ds-panel:#252525;--ds-bar:#2c2c2c;--ds-raise:#333333;--ds-field:#1f1f1f;
-  --ds-line:#333333;--ds-line-strong:#3d3d3d;--ds-ink:#ececee;--ds-ink-2:#a8a8b0;--ds-ink-3:#a0a0a0;
+  --ds-line:#3f3f3f;--ds-line-strong:#3d3d3d;--ds-ink:#ececee;--ds-ink-2:#a8a8b0;--ds-ink-3:#a0a0a0;
   --ds-hover:#232326;--ds-selected:#28282c;--ds-selected-ink:#ececee;--ds-selected-strong:#303036;
   --ds-selected-icon:#ececee;--ds-accent:#ececee;--ds-accent-ink:#161618;--ds-bench:#0e0e10;
   --ds-soft-bg:#1d2534;--ds-soft-line:#34476b;--ds-soft-ink:#8ab4ff;--ds-check:#8ab4ff;
@@ -308,4 +308,14 @@ body.tool-on .nav[data-go=new]:hover+.nctip.on{display:block}
 @media (max-width:900px){.hcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .umenu,#helpMenu{min-width:0!important;width:min(260px,calc(100vw - 16px))}
 /* 12-10 밤(N-19): 도구 화면에서 옆줄 바로 옆은 도구 왼칸(바탕이 옆줄과 비슷) — 경계선을 한 단계 진하게. */
+body.tool-on .side{border-right-color:var(--ds-line-strong)}
+/* 12-11 결정 C01(칸 구분): 옆줄(--hx-side)은 본문보다 한 단계 어둡게, 맞닿은 칸 경계선(--hx-divide)은 대비 1.3 이상.
+   - 그래파이트: 옆줄 #252525가 도구 왼칸과 같은 색이었다 → #181818(본문 #1e1e1e보다 ΔL 3.1, 도구 왼칸보다 6.5 어두움).
+   - 화이트 첫 화면: 머리줄·아래 줄 선 #e0e1e5는 1.19 → 칸 테두리 색 #d0d3d8(1.37). 도구 화면 선은 본체 토큰을 따른다. */
+:root{--hx-side:var(--ds-panel);--hx-divide:var(--ds-line)}
+:root[data-theme="dark"]:not([data-palette="classic"]){--hx-side:#181818}
+:root[data-theme="light"]{--hx-divide:var(--ds-line-strong)}
+.side{background:var(--hx-side);border-right-color:var(--hx-divide)}
+.head{border-bottom-color:var(--hx-divide)}
+.foot{border-top-color:var(--hx-divide)}
 body.tool-on .side{border-right-color:var(--ds-line-strong)}
