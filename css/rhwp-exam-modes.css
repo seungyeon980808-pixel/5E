@@ -259,7 +259,7 @@ body { --hwp-shared-left: var(--ds-panel-left, 160px); }
 #rhwp-exam-workspace .ei-simple[hidden] { display: none !important; }
 #rhwp-exam-workspace .ei-srow { display: grid; grid-template-columns: 68px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 #rhwp-exam-workspace .ei-srow .ei-btns { min-width: 0; }
-#rhwp-exam-workspace .ei-kbd { font: 11px -apple-system, "IBM Plex Sans KR", sans-serif; color: var(--ds-ink-3, #7d8590); border: 1px solid var(--ds-line-strong, #30363d); border-radius: 4px; padding: 0 5px; line-height: 18px; white-space: nowrap; }
+#rhwp-exam-workspace .ei-kbd { font: 11px var(--ds-font); color: var(--ds-ink-3, #7d8590); border: 1px solid var(--ds-line-strong, #30363d); border-radius: 4px; padding: 0 5px; line-height: 18px; white-space: nowrap; }
 #rhwp-exam-workspace .ei-lay { grid-template-columns: minmax(0, 1fr) auto; }
 #rhwp-exam-workspace .ei-lay .ei-b { width: 100%; justify-content: flex-start; padding-left: 12px; }
 #rhwp-exam-workspace .ei-hl { display: flex; align-items: center; gap: 6px; }

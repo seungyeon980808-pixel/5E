@@ -5,7 +5,7 @@
   --rs-cycle: 2.8s;         /* 빛줄기 주기. 5E 글자 속 빛과 같은 주기로 움직인다 */
   /* 5E는 프로그램 아이콘(assets/logo.svg)과 같은 글꼴: Georgia 굵은 이탤릭. 시스템 글꼴이라 따로 불러오지 않는다 */
   --rs-mark-font: Georgia, "Times New Roman", serif;
-  --rs-text-font: "Pretendard", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --rs-text-font: var(--ds-font, "Apple SD Gothic Neo", system-ui, sans-serif);
   --rs-scale: 1;            /* 글자 크기 배율. 기본 크기는 프레임 폭에 맞춰 자동으로 커진다 */
   position: absolute;
   inset: 0;

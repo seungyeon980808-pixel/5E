@@ -794,7 +794,7 @@ html.hx-tool .top>.top-sep:first-of-type{display:none}
 /* ---------- 10-27 문항 카드 다듬기 2 ---------- */
 /* 글꼴: 시험지에 찍히는 글(지문·발문·보기·선지)은 함초롬바탕, 이름표·단추·문항 정보는 Pretendard(무료 OFL, vendor/에 들어 있음) */
 @font-face{font-family:'Pretendard Variable';src:local('Pretendard Variable'),url('../../../vendor/PretendardVariable.woff2') format('woff2-variations'),url('../../../vendor/PretendardVariable.woff2') format('woff2');font-weight:45 920;font-display:swap}
-#card-view .cv-writer{font-family:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo',sans-serif}
+#card-view .cv-writer{font-family:var(--ds-font)}
 #card-view .cv-writer :is(button,input,select,textarea,label,small){font-family:inherit}
 #card-view .cv-grid>.f-sec:not(.cv-more-rows) :is(textarea,input[data-cvchoice],input[data-cvct]){font-family:'HCR Batang','함초롬바탕','AppleMyungjo',serif;font-size:15px;letter-spacing:-.1px}
 #card-view .cv-grid>.f-sec:not(.cv-more-rows) .ig>span:first-child{font-family:'HCR Batang','함초롬바탕','AppleMyungjo',serif}

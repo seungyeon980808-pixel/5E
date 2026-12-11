@@ -26,6 +26,9 @@
   --ds-font: "IBM Plex Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --ds-font-mono: "SF Mono", ui-monospace, Menlo, monospace;
   --ds-font-brand: Georgia, "Times New Roman", serif;
+  /* 12-11 C02: 화면 글꼴은 하나(IBM Plex Sans KR). 옛 이름 --font-sans·--font-ui로 부르는 곳도 같은 글꼴로(정의가 없어 sans-serif로 떨어지던 것). 수식·시험지 본문 글꼴은 따로. */
+  --font-sans: var(--ds-font);
+  --font-ui: var(--ds-font);
   --ds-text-title: 14px;
   --ds-text-body: 13px;   /* E-15·D-11: 기준서 본문 13 이상 */
   --ds-text-meta: 11.5px; /* E-15·D-11: 보조 글 11.5 이상 */
@@ -58,9 +61,11 @@
   --ds-rail: 52px;
 
   /* ---- 모서리 ---- */
-  --ds-radius-sm: 4px;
-  --ds-radius: 6px;
-  --ds-radius-lg: 10px;
+  /* 12-11 결정 C03: 곡률 B안(11-24) — 작은 것 6 · 단추·목록 8 · 카드·떠 있는 창 14 · 입력창 18. 안쪽 곡률 = 바깥 − 여백, 종이는 직각. 알약 금지. */
+  --ds-radius-sm: 6px;
+  --ds-radius: 8px;
+  --ds-radius-lg: 14px;
+  --ds-radius-xl: 18px;
 
   /* ---- 아이콘 ---- */
   --ds-icon-menu: 15px;
@@ -106,7 +111,7 @@
   --ds-bar: #2c2c2c;          /* 위쪽 막대 · 아래 기능 줄 · 푸터 */
   --ds-raise: #333333;        /* 떠 있는 메뉴·대화상자 */
   --ds-field: #1f1f1f;        /* 입력칸 */
-  --ds-line: #333333;         /* 구분선 */
+  --ds-line: #3f3f3f;         /* 구분선 — 12-11 C01: 머리줄·아래 줄(#2c2c2c)끼리 맞닿는 선도 대비 1.3 이상(#333 1.11→1.33) */
   --ds-line-strong: #3d3d3d;  /* 칸 테두리 */
   --ds-ink: #f0f0f0;          /* 본문 글자 */
   --ds-ink-2: #d4d4d4;        /* 버튼 글자 */
@@ -155,6 +160,7 @@
   --ds-soft-line: rgba(255, 255, 255, .5);
   --ds-field-raise: rgba(255, 255, 255, .05);
   --ds-check: #dcdcdc;
+  --ds-switch-off: #7a7a7a;   /* 12-11 C05: 꺼진 스위치 바탕 — 칸(#252525)과 3.6:1, 흰 점과 4.3:1 */
 }
 
 /* =====================================================================
@@ -167,7 +173,7 @@
   --ds-bar: #161b22;     /* 12-10 고친 색(navy2): 머리줄·아래 줄은 한 단계 밝게 */
   --ds-raise: #161b22;
   --ds-field: #010409;
-  --ds-line: #21262d;
+  --ds-line: #2d333b;   /* 12-11 C01: 맞닿은 칸 경계선 대비 1.3 이상(머리줄↔도구 줄 1.14→1.36, 왼칸↔작업대 1.27→1.52) */
   --ds-line-strong: #30363d;
   --ds-ink: #e6edf3;
   --ds-ink-2: #b1bac4;          /* 시안: 대부분의 글자·도구 아이콘 */
@@ -195,6 +201,7 @@
   --ds-soft-line: #6ba4f8;
   --ds-field-raise: rgba(177, 186, 196, .06);
   --ds-check: #2f81f7;
+  --ds-switch-off: #7d8590;   /* 12-11 C05: 꺼진 스위치 바탕 — 칸과 5.5:1, 흰 점과 3.7:1 */
 }
 
 /* =====================================================================
@@ -252,6 +259,7 @@
   --ds-soft-line: rgba(43, 47, 53, .5);
   --ds-field-raise: #ffffff;
   --ds-check: #2b2f35;
+  --ds-switch-off: #666b73;   /* 12-11 C05: 꺼진 스위치 바탕 — 칸과 4.5:1, 흰 점과 5.4:1 */
 }
 
 /* 패널 폭 — 기존 셸 변수에 규격을 연결 */

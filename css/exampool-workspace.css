@@ -1,4 +1,4 @@
-#exampool-workspace { position:fixed; inset:0 0 24px; z-index:790; display:flex; flex-direction:column; background:var(--bg-panel); color:var(--text-primary); font:14px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif; }
+#exampool-workspace { position:fixed; inset:0 0 24px; z-index:790; display:flex; flex-direction:column; background:var(--bg-panel); color:var(--text-primary); font:14px/1.55 var(--ds-font); }
 #exampool-workspace[hidden], #exampool-workspace [hidden] { display:none !important; }
 #exampool-workspace * { box-sizing:border-box; }
 #exampool-workspace h1, #exampool-workspace h2, #exampool-workspace h3, #exampool-workspace h4, #exampool-workspace p { margin:0; }
