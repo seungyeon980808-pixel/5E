@@ -355,3 +355,6 @@ body.tool-on .side{border-right-color:var(--ds-line-strong)}
 .side .srow .mark{font-size:22px}
 /* 개편 1절(4): 첫 화면 참고 칩은 회색 — 켜짐은 글자를 진하게만(강조색은 고른 것 하나에만) */
 #homeRefs .pill.on,:root[data-theme] #homeRefs .pill.on{background:transparent!important;color:var(--ds-ink)!important;box-shadow:inset 0 0 0 1px var(--ds-line-strong)!important}
+
+/* 12-11 개편-E: 접힌 옆줄에서는 새 대화 설명을 칸 안에 띄우지 않는다 — 부모 창의 레일 설명(#hx-railtip)이 레일 밖 오른쪽에 띄운다 */
+.side-off .nctip{display:none!important}

@@ -2,6 +2,7 @@
 // - 편집 중이 아닌 칸에 keydown 없이 글자가 바로 들어오면(받아쓰기·이모지·일부 입력기) WebKit이 첫 글자를 버렸다.
 // - 카드에서 나간 뒤 한글 미리보기 닫기가 늦게 끝나며 「미리보기」 단추로 초점을 옮겨, 치던 칸의 입력이 끊겼다.
 const test=require('node:test'),assert=require('node:assert/strict');
+const {newCard}=require('./helpers/exampool-new-card.cjs');
 const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const h=require('./helpers/rhwp-exam.cjs');
 for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!process.env.BROWSER_ENGINE||k===process.env.BROWSER_ENGINE)) test(`${name}: typing into the sheet keeps every character`,async t=>{
@@ -12,7 +13,7 @@ for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!proc
   await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b=>b.click());const sheet=await (await page.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();
   await sheet.waitForSelector('.pool-nav [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중');
   // 카드(한글 미리보기 열림)에서 문항을 만든 뒤, 시험지 → 시트로 바로 넘어가 친다.
-  await sheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="drafting"]').click());await sheet.click('[data-lv-new]');await sheet.click('#new-dialog .nq-opt[data-step="form"][data-k="combo"]');await sheet.click('#new-dialog .nq-opt[data-step="struct"][data-k="experiment"]');await sheet.click('#new-dialog [data-nq="go"]');
+  await newCard(sheet,{form:'combo',struct:'experiment'});
   await sheet.waitForSelector('#card-view:not([hidden]) #cv-ask + .eq-ce');await sheet.fill('#cv-ask + .eq-ce','앞 문항');
   await sheet.click('#brand-home');await sheet.waitForSelector('#library-view:not([hidden])');
   

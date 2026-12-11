@@ -67,7 +67,7 @@ export function renderNav(root,data,view){
     ${view.benchBusy&&view.name!=='card'?`<button type="button" class="nav nav-bench" data-nav="bench" title="지금 작업으로 — 열어 둔 문항 카드·아이디어 판으로" aria-label="지금 작업으로">${CARD_ICON.card}</button>`:''}
     <span class="pn-more"><button type="button" class="nav pn-more-btn" data-nav="more" aria-haspopup="menu" aria-expanded="false" aria-current="${inTrash}" title="더 보기 — 휴지통 · 새 시험지" aria-label="목록 더 보기">${ICON.more}</button>
       <span class="pn-menu" role="menu" hidden>${mi('data-nav="trash" data-trash="q" title="14일 뒤 자동으로 비워집니다"',TRASH_ICO,'문항 휴지통',trash.questions.length,inTrash&&view.kind!=='e')}${mi('data-nav="trash" data-trash="e" title="14일 뒤 자동으로 비워집니다"',TRASH_ICO,'시험지 휴지통',trash.exams.length,inTrash&&view.kind==='e')}<span class="pn-msep" aria-hidden="true"></span>${mi('data-nav="new-exam"',examIcon('new',0,{title:false}),'새 시험지 만들기',null,false)}</span></span>
-    <button type="button" class="pn-new" data-nav="new-question" title="새 문항 카드 — 유형·자료 구조를 고르면 바로 열립니다">${ICON.plus}<span>새 문항</span></button>`;
+    <button type="button" class="pn-new" data-nav="new-question" title="새 문항 카드 — 합답형 · 자료 2개 (가)·(나) 틀로 바로 열립니다(틀은 카드 머리 단추에서 바꿈)">${ICON.plus}<span>새 문항</span></button>`;
   if(root._navHtml===html&&root.firstElementChild)return;
   root.innerHTML=html;root._navHtml=html;
 }

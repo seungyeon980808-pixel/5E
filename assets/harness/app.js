@@ -938,7 +938,7 @@ function applyToolLook(){const r=document.documentElement,on=document.body.class
   for(const v of Object.keys(toolLook?.vars||{}))on?r.style.setProperty(v,toolLook.vars[v]):r.style.removeProperty(v);
   on?r.style.setProperty('--hx-barh',(toolLook.barH||44)+'px'):r.style.removeProperty('--hx-barh');}
 // 옆줄 접기(단추·⌘B 같은 길, 12-11 A18 — ⌘\는 결과물 칸): 도구 화면에서는 본체에 폭을 알려 iframe도 같이 줄인다(N-13).
-function toggleSide(){$('#app').classList.toggle('side-off');postSideW();}
+function toggleSide(){$('#app').classList.toggle('side-off');postSideW();if(railTipOn){const b=railTipOn;railTipOn=null;if(b.dataset.railTitle){b.setAttribute('title',b.dataset.railTitle);delete b.dataset.railTitle;}}post({action:'rail-tip',tip:null});}
 function postSideW(){const off=$('#app').classList.contains('side-off');const w=off?(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-rail'))||52):224;post({action:'side-width',width:w});}
 function placeSuggs(){for(const sg of $$('#t-sheet .sugg[data-skey]')){const k=sg.dataset.skey;if(!k)continue;const blk=sg.closest('.qblock');const cell=blk?.querySelector(`[data-cell="${CSS.escape(blk.dataset.q+'|'+k)}"]`);if(!cell)continue;const host=cell.closest('.box,.bogi,.choices')||cell.closest('p')||cell;if(blk.contains(host))host.after(sg);}}
 function renderSide(list){sideList=list||[];const box=$('#examList');if(!box)return;const rows=sideList.filter(x=>!x.empty||(work&&x.id===work.projectId&&view==='work'));const now=termOf();
@@ -1283,6 +1283,17 @@ function newChat(){closeAll();const tl=document.body.classList.contains('tool-on
   if(tl){showView('work');attach={tool:tl,title:work.meta.title||'새 시험지'};drawAtt();$('#input').focus();note('new-chat',{tool:tl});return;}
   attach=null;drawAtt();if(!pristine(work))newWork();showView('home');}
 function paintNewTip(){const tip=$('#ncTip');if(!tip)return;const on=document.body.classList.contains('tool-on')&&curTool;tip.innerHTML=on?`<b>새 대화</b> <kbd>⌘N</kbd><br>지금 <span class="b">${E(curTool)}</span> 작업(${E(work?.meta?.title||'새 시험지')})을 붙여서 시작해요.`:'';tip.classList.toggle('on',!!on);const b=document.querySelector('.nav[data-go="new"]');if(b)tip.style.top=(b.offsetTop+b.offsetHeight+4)+'px';}
+// 12-11 개편-E(사용자): 옆줄을 접으면(레일 52) 단추 설명이 레일 폭에 갇혀 한 글자씩 세로로 줄바꿈됐다 — 접힌 동안은 모든 레일 단추 설명을
+// 레일 밖 오른쪽에 한두 줄(최대 260)로 띄운다. 도구가 열리면 하네스 칸 자체가 레일 폭이라 칸 안에서는 못 그려 부모 창(js/harness-workspace.js)이 그린다.
+function railTipOf(b){const k=b.querySelector?.('kbd')?.textContent||'';
+  if(b.matches('.nav[data-go="new"]')){const on=document.body.classList.contains('tool-on')&&curTool;return {name:'새 대화',kbd:k,desc:on?`지금 ${curTool} 작업(${work?.meta?.title||'새 시험지'})을 붙여서 시작해요.`:''};}
+  if(b.matches('.nav.tl')){const n=b.querySelector('.brandname')?.textContent||'';return {name:n,kbd:k,brand:true,desc:''};}
+  const t=b.dataset.railTitle||b.getAttribute('title')||'';const [name,...rest]=t.split(/\s+—\s+/);const m=name.match(/^(.*?)\s{2,}(\S+)$/);return {name:m?m[1]:name,kbd:m?m[2]:'',desc:rest.join(' — ')};}
+let railTipOn=null;
+document.addEventListener('mouseover',e=>{const app=$('#app');if(!app?.classList.contains('side-off'))return;const b=e.target.closest?.('.side .nav,.side #bMe,.side #bSide,.side .srow .mark');if(!b||b===railTipOn)return;
+  railTipOn=b;if(b.hasAttribute('title')){b.dataset.railTitle=b.getAttribute('title');b.removeAttribute('title');}/* 브라우저 기본 풍선과 겹치지 않게 접힌 동안만 잠시 뗀다 */
+  const r=b.getBoundingClientRect();post({action:'rail-tip',tip:railTipOf(b),top:r.top,height:r.height,right:r.right});});
+document.addEventListener('mouseout',e=>{if(!railTipOn||railTipOn.contains(e.relatedTarget))return;const b=railTipOn;railTipOn=null;if(b.dataset.railTitle){b.setAttribute('title',b.dataset.railTitle);delete b.dataset.railTitle;}post({action:'rail-tip',tip:null});});
 function renderChrome(){if(!work)return;const qs=work.questions,st=work.meta.stage;
   const nonEssay=qs.filter(q=>q.type!=='서술형'),checked=nonEssay.length>0&&nonEssay.every(q=>work.checks.some(k=>k.qid===q.id&&k.runs?.length)),exported=(work.outputs||[]).length>0||st==='final';
   const S=[['계획',work.plan.length>0&&!X.missingBlocking(work).length],['작성',qs.length>0&&!drafting&&work.plan.every(r=>r.qid||(r.status==='empty'&&!String(r.unit||'').trim()))],['검토',checked||exported],['검사',checked&&!work.checks.some(k=>['doubt','fail'].includes(k.verdict)&&k.version===work.head)],['내보내기',exported]];

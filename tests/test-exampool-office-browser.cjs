@@ -1,6 +1,7 @@
 // 5E_ExamPool 문항 작업실: 5E 버튼으로 열기 → 화면 색 따르기 → 구성 값으로 한글 다시 그리기 →
 // 한글 창에서 그림을 표 옆으로 끌기(가로 묶음·폭 비율) → 한글 창 글을 시트에 반영 → 시험지 HWPX.
 const assert = require('node:assert/strict');
+const {reshape}=require('./helpers/exampool-new-card.cjs');
 const fs = require('node:fs');const path = require('node:path');
 const {chromium,webkit} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const JSZip = require('../assets/exampool/sheet/vendor/jszip.min.js');
@@ -62,9 +63,12 @@ h.withServer(async origin => {
       }
       await page.evaluate(()=>{document.documentElement.setAttribute('data-theme','dark');document.documentElement.setAttribute('data-palette','classic');});
 
-      // 새 문항: 유형(합답형) → 자료 구조(실험 상자), 클릭 2번.
-      await sheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="drafting"]').click());await sheet.click('[data-lv-new]');await sheet.click('#new-dialog .nq-opt[data-step="form"][data-k="combo"]');await sheet.click('#new-dialog .nq-opt[data-step="struct"][data-k="experiment"]');
-      assert.equal(await sheet.locator('#new-dialog [data-nq="go"]').isEnabled(),true);await sheet.click('#new-dialog [data-nq="go"]');
+      // 12-11 개편-E: 새 문항은 고르기 창 없이 기본 틀(합답형 · 자료 2개)로 바로 열리고, 틀은 카드 머리 단추의 「틀 바꾸기」 창에서 실험 상자로 바꾼다.
+      await sheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="drafting"]').click());await sheet.click('[data-lv-new]');
+      await sheet.waitForSelector('#card-view:not([hidden]) .cv-writer .cv-shape');
+      assert.equal(await sheet.evaluate(()=>!!document.querySelector('#new-dialog[open]')),false,'no type picker before the card');
+      assert.match(await sheet.locator('#card-view .cv-shape').textContent(),/합답형\s*자료 2개/,'default frame: combo + two materials');
+      await reshape(sheet,{form:'combo',struct:'experiment'});
       // 새 문항은 문항 카드(입력 칸)로 열린다. 합답형 선지는 보기 조합 버튼, 오른쪽에는 라이브러리 탭.
       await sheet.waitForSelector('#card-view:not([hidden]) .cv-writer');
       assert.ok(await sheet.locator('#card-view .combo-row').count()===5,'combo choices are composed from bogi letters');
@@ -107,7 +111,7 @@ h.withServer(async origin => {
       assert.equal((await sheet.locator('#card-view .cv-shape').textContent()).trim(),'합답형실험 상자');
       await sheet.click('#card-view .cv-shape');
       assert.deepEqual(await sheet.locator('#card-view .cv-shape-menu [data-cvform] .n').allTextContents(),['합답형','일반 정답형','대응·짝 고르기형','학생 대화·발표형','서술형']);
-      for(const [k,want] of [['ArrowDown','single'],['ArrowDown','pair'],['ArrowUp','single'],['End','essay'],['Home','combo']]){await page.keyboard.press(k);assert.equal(await sheet.evaluate(()=>document.activeElement?.dataset?.cvform),want,'arrow keys move within the type menu');}
+      for(const [k,want] of [['ArrowDown','single'],['ArrowDown','pair'],['ArrowUp','single'],['End','reshape'],['ArrowUp','essay'],['Home','combo']]){await page.keyboard.press(k);assert.equal(await sheet.evaluate(()=>{const d=document.activeElement?.dataset;return d?.cvform??(d?.cvreshape!==undefined?'reshape':undefined);}),want,'arrow keys move within the type menu (12-11: 맨 아래 「자료 구조·학교 틀 바꾸기…」)');}
       await page.keyboard.press('Escape');assert.equal(await sheet.locator('#card-view .cv-shape-menu').count(),0,'Esc closes the menu');
       // 보기에 글이 있으면 지울지 묻고, 취소하면 그대로.
       await sheet.fill('#card-view [data-cvline="bogi"][data-i="0"] + .eq-ce','운동량은 보존된다.');
@@ -382,7 +386,8 @@ h.withServer(async origin => {
       await small.evaluate(()=>document.querySelector('.app-switch-image [data-app-switch="exam"]').click());
       const smallSheet=await (await small.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();
       await smallSheet.waitForSelector('.pool-nav [data-pool="drafting"]');await smallSheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중',null,{timeout:30000});
-      await smallSheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="drafting"]').click());await smallSheet.click('[data-lv-new]');await smallSheet.waitForSelector('#new-dialog[open]');
+      await smallSheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="drafting"]').click());await smallSheet.click('[data-lv-new]');
+      await smallSheet.click('#card-view .cv-shape');await smallSheet.click('#card-view [data-cvreshape]');await smallSheet.waitForSelector('#new-dialog[open]');
       await smallSheet.click('#new-dialog .nq-opt[data-step="form"][data-k="essay"]');await smallSheet.click('#new-dialog .nq-opt[data-step="struct"][data-k="two"]');
       const narrow=await smallSheet.evaluate(()=>{const d=document.querySelector('#new-dialog'),c=d.querySelector('.nq-col'),f=d.querySelector('.nq-foot').getBoundingClientRect(),r=d.getBoundingClientRect();return {clipped:c.scrollHeight>c.clientHeight+1,struct:!!d.querySelector('.nq-opt[data-step="struct"][aria-pressed="true"]'),foot:f.bottom<=r.bottom+1&&f.top>=r.top};});
       assert.deepEqual(narrow,{clipped:false,struct:true,foot:true},'the narrow new-question dialog keeps every option reachable');
@@ -398,7 +403,7 @@ h.withServer(async origin => {
         await smallSheet.waitForFunction(()=>!document.querySelector('#card-view [data-cvline="bogi"]'));}
       // 카드 위 문항 탭 줄의 ＋(data-cv="new")는 9f4a1b87(1.7.1 전)에서 빠졌다. 화면 어디서 열든 같은 #new(새 문항 창)를 부른다.
       // 자료 칸을 여럿 더해도 이름은 (가)·(나)… 순서로 겹치지 않는다((아) 다음은 (자)·(차)).
-      await smallSheet.evaluate(()=>document.querySelector('#new').click());await smallSheet.click('#new-dialog .nq-opt[data-step="form"][data-k="combo"]');await smallSheet.click('#new-dialog .nq-opt[data-step="struct"][data-k="two"]');await smallSheet.click('#new-dialog [data-nq="go"]');
+      await smallSheet.evaluate(()=>document.querySelector('#new').click());await smallSheet.waitForFunction(()=>document.querySelectorAll('#card-view .cv-tile').length===2);// 12-11: 기본 틀(합답형 · 자료 2개)로 바로
       // 11-13(f99cfd0b): 「자료 칸 추가」 줄은 이름표 아래 ＋ 하나로 바뀌었고 자료 칸은 3개까지다. 꽉 차면 ＋가 꺼진다.
       while(await smallSheet.locator('#card-view .cv-matadd:not([disabled])').count()){const n=await smallSheet.locator('#card-view .cv-tile').count();await smallSheet.click('#card-view .cv-matadd:not([disabled])');await smallSheet.waitForFunction(n=>document.querySelectorAll('#card-view .cv-tile').length===n+1,n);}
       assert.deepEqual(await smallSheet.locator('#card-view .cv-tile .cap b').allTextContents(),['(가)','(나)','(다)']);
@@ -407,9 +412,9 @@ h.withServer(async origin => {
       await smallSheet.click('#card-view .cv-shape');
       const menuFit=await smallSheet.evaluate(()=>{const m=document.querySelector('.cv-shape-menu').getBoundingClientRect(),c=document.querySelector('#card-view .cv-writer').getBoundingClientRect();return m.left>=c.left&&m.right<=c.right;});
       assert.equal(menuFit,true,'the type menu stays inside a narrow card column');
-      // 새 문항 창은 키보드만으로 끝까지 고를 수 있다: 고른 뒤에도 초점이 창 안에 남아 숫자·Backspace·Enter가 먹는다.
-      await small.keyboard.press('Escape');await smallSheet.evaluate(()=>document.querySelector('#new').click());await smallSheet.waitForSelector('#new-dialog[open] .nq-opt');
-      for(const k of ['5','Backspace','2','1'])await small.keyboard.press(k);
+      // 틀 바꾸기 창(옛 새 문항 창)은 키보드만으로 끝까지 고를 수 있다: 고른 뒤에도 초점이 창 안에 남아 숫자·Backspace·Enter가 먹는다.
+      await small.keyboard.press('Escape');await smallSheet.click('#card-view .cv-shape');await smallSheet.click('#card-view [data-cvreshape]');await smallSheet.waitForSelector('#new-dialog[open] .nq-opt');
+      for(const k of ['Backspace','Backspace','5','Backspace','2','1'])await small.keyboard.press(k);
       assert.equal(await smallSheet.evaluate(()=>!!document.activeElement?.closest('#new-dialog')),true,'focus stays in the new-question dialog');
       await small.keyboard.press('Enter');await smallSheet.waitForFunction(()=>/^일반 정답형/.test(document.querySelector('#card-view .cv-shape')?.textContent||''));
     } finally {await browser.close();}

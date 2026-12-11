@@ -1,4 +1,4 @@
-import {newQuestion,block,makeTable,WRAP} from './model.js';
+import {newQuestion,block,makeTable,WRAP,formOf,applyForm} from './model.js';
 import {RECORDS as RAW} from './shape-stats.js';
 
 // 새 문항 틀: ① 유형 → ② 자료 구조, 클릭 2번. 배치는 고르지 않고 기출에서 가장 많이 쓰인 배치로 정한다.
@@ -74,6 +74,34 @@ export function questionFromShape({form,struct,subject='all'},number){
   if(form==='talk'){const d=add('dialogue',null,'대화');d.lines.forEach(l=>l.label='학생 '+l.label);}
   if(form==='combo')add('bogi',null,'보기');
   if(form==='pair'){q.choiceTable=makeTable(6,3,'선지표');['A','B','C'].forEach((v,c)=>q.choiceTable.cells[0][c].value=v);}
+  return q;
+}
+// 12-11 개편-E: 만든 카드의 틀 바꾸기(카드 머리 틀 단추 → 틀 바꾸기 창). 자료 구조는 새 틀의 칸으로 다시 짜고, 이미 쓴 것은 옮긴다.
+//  - 글(지문·상자 글)은 새 틀의 글 칸에 차례로, 남으면 첫 지문 뒤에 지문으로 덧붙임
+//  - 그림·표·실험 과정은 같은 종류의 새 칸에 차례로(칸 이름·배치는 새 틀 것), 남으면 맨 끝에 덧붙임 — 쓴 것은 하나도 버리지 않는다
+//  - 보기·대화 칸은 그대로 옮기고, 유형이 바뀌면 applyForm(보기·대화가 사라지는 것은 부르는 쪽이 먼저 묻는다)
+// 발문·선지·정답·해설·단원 등 칸 밖 내용은 건드리지 않는다.
+export function reshapeQuestion(q,{form,struct,subject='all'}){
+  if(!FORMS[form])throw Error('유형을 고르세요.');if(!STRUCTS[struct])throw Error('자료 구조를 고르세요.');
+  const t=(v)=>String(v??'').trim(),used=b=>b.kind==='text'?!!t(b.text):b.kind!=='group'&&t(b.text)?true:b.kind==='figure'?!!b.figure:b.kind==='table'?(b.table?.cells||[]).some(r=>(r||[]).some(c=>t(c?.value))):b.kind==='steps'?(b.lines||[]).some(l=>t(l.text)):false;
+  if(q.structure!==struct||!STRUCTS[q.structure]){
+    const old=q.blocks,keep=old.filter(b=>b.kind==='bogi'||b.kind==='dialogue');
+    const fresh=questionFromShape({form:formOf(q),struct,subject},q.number).blocks.filter(b=>b.kind!=='bogi'&&b.kind!=='dialogue');
+    const queue=k=>old.filter(b=>b.kind===k&&used(b)&&!(k==='text'&&b.box===true));
+    const texts=queue('text'),boxes=old.filter(b=>b.kind==='text'&&b.box===true&&used(b)),extra=[];
+    for(const k of ['text','figure','table','steps']){const src=k==='text'?texts:queue(k);
+      for(const slot of fresh.filter(b=>b.kind===k)){const o=src.shift();if(!o)break;
+        if(k==='text')slot.text=o.text;else if(k==='steps')slot.lines=o.lines;else{const {id,parent,label,layout,size}=slot;Object.assign(slot,{...o,id,parent,label,layout,size});if(size===undefined)delete slot.size;if(o.caption!==undefined)slot.caption=o.caption;}}
+      extra.push(...src.map(o=>({...o,parent:null})));}
+    extra.push(...boxes.map(o=>({...o,parent:null})));
+    // 남은 글은 첫 지문 바로 뒤, 남은 자료는 보기·대화 앞(맨 끝)
+    const first=fresh.findIndex(b=>b.kind==='text'&&!b.parent),moreTexts=extra.filter(b=>b.kind==='text'&&b.box!==true).map(b=>({...b,label:'지문'})),moreMats=extra.filter(b=>!(b.kind==='text'&&b.box!==true));
+    fresh.splice(first+1,0,...moreTexts);
+    q.blocks=[...fresh,...moreMats,...keep.map(b=>({...b,parent:null}))];
+    q.structure=struct;q.preset=formOf(q)==='talk'?'대화':PRESET[struct];
+  }
+  if(form!==formOf(q))applyForm(q,form);
+  q.preset=form==='talk'?'대화':PRESET[struct];q.form=form;q.templateKey=`${form}/${struct}`;
   return q;
 }
 // 엑셀에서 채울 칸(창 오른쪽 안내). group: 어느 단계와 연결되는지.

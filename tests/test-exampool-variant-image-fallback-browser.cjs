@@ -5,6 +5,7 @@
 // 실제 문항: 2008학년도 6월 모평 물리Ⅱ 20번(선지가 그림이라 실제로도 한글 변환이 실패하는 문항). 한글 변환은 일부러 막는다(AI 없음).
 // 원본 PDF는 5E 공유 자료(게이트웨이)에서 받는다(인터넷 필요).
 const assert = require('node:assert/strict');
+const {newCard}=require('./helpers/exampool-new-card.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -44,7 +45,7 @@ h.withServer(async origin => {
       sheet.on?.('pageerror', e => errors.push(e.message));
       await sheet.waitForSelector('.pool-nav [data-pool="drafting"]'); await sheet.waitForFunction(() => document.querySelector('#status').textContent !== '준비 중', null, { timeout: 30000 });
       await sheet.evaluate(() => document.querySelector('.pool-nav [data-pool="drafting"]').click()); await sheet.click('[data-lv-new]');
-      await sheet.click('#new-dialog .nq-opt[data-step="form"][data-k="combo"]'); await sheet.click('#new-dialog .nq-opt[data-step="struct"][data-k="experiment"]'); await sheet.click('#new-dialog [data-nq="go"]');
+      await newCard(sheet, { open: false, form: 'combo', struct: 'experiment' });
       await sheet.waitForSelector('#card-view:not([hidden]) .cv-writer');
       await openLibrary(sheet);
       await sheet.selectOption('#card-view [data-cvscope]', 'past');
