@@ -1445,6 +1445,12 @@
   .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] .unilib-thumb { display: block; position: relative; width: 100% !important; height: auto !important; min-height: 0 !important; max-height: none; aspect-ratio: 9 / 7; overflow: hidden; }
   .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] .unilib-thumb img { position: absolute !important; inset: 0 0 auto 0 !important; display: block; width: 100% !important; height: auto !important; }
   .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] .unilib-thumb::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 18px; pointer-events: none; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--unilib-paper, #fff) 70%, transparent)); }
+  /* 「전체」에서는 PDF 쪽·이미지 카드도 같은 칸(폭×7/9) — 문항 카드와 한 줄에 섞여도 높이가 같다(쪽은 위 기준, 이미지는 칸 안에 맞춤). */
+  .unified-library-overlay .unilib[data-active-tab="all"] .unilib-result-row:not(.is-file-row) > .unilib-result-card:not([data-result-kind="crop"]) { height: auto !important; min-height: 0 !important; align-content: start; }
+  .unified-library-overlay .unilib[data-active-tab="all"] .unilib-result-row:not(.is-file-row) > .unilib-result-card:not([data-result-kind="crop"]) .unilib-thumb { display: block; position: relative; width: 100% !important; height: auto !important; min-height: 0 !important; max-height: none; aspect-ratio: 9 / 7; overflow: hidden; }
+  .unified-library-overlay .unilib[data-active-tab="all"] .unilib-result-row:not(.is-file-row) > .unilib-result-card:not([data-result-kind="crop"]) .unilib-thumb img { position: absolute !important; inset: 0 0 auto 0 !important; width: 100% !important; height: auto !important; object-fit: initial !important; }
+  .unified-library-overlay .unilib[data-active-tab="all"] .unilib-result-row:not(.is-file-row) > .unilib-result-card[data-result-kind="image"] .unilib-thumb img { inset: 0 !important; height: 100% !important; object-fit: contain !important; }
+  .unified-library-overlay .unilib[data-active-tab="all"] .unilib-result-row:not(.is-file-row) { height: auto !important; }
 }
 
 /* ── 11-05 시안 v13: PDF 칩 목록(로고 목록과 같은 모양·움직임) */
