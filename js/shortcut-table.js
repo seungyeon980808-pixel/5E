@@ -18,7 +18,6 @@ export const IMAGE_SHORTCUTS = [
   ['[data-arrange-cmd="even-x"]', 'Shift+W'], ['[data-arrange-cmd="even-y"]', 'Shift+H'],
   ['[data-arrange-cmd="tight-x"]', 'Ctrl+Alt+W'], ['[data-arrange-cmd="tight-y"]', 'Ctrl+Alt+H'],
   ['[data-symbol="node"]', 'N'], ['[data-symbol="labeler"]', 'Shift+T'], ['[data-symbol="anglearc"]', 'A'], ['[data-symbol="rightangle"]', 'Shift+A'],
-  ['[data-graph-entry="direct"]', 'F'],
   ['#object-search-trigger', 'Mod+F'],
   ['#image-export', 'Alt+P'],
   ['[data-canvas-zoom="default"]', 'Mod+0'],
