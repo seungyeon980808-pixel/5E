@@ -265,8 +265,9 @@ img.aichg+.aitag,table.aichg+.aitag{display:block;width:max-content;margin:2px 0
 /* ── 12-10 시안 2판 ── */
 /* 이름 칸: 아바타 · 이름 + AI 상태(점) · 위아래 화살표. 누르면 메뉴(설정은 메뉴 안) */
 .me.me2{gap:10px}
-.me.me2 .who small{display:flex;align-items:center;gap:5px;overflow:hidden;text-overflow:ellipsis}
-.me.me2 #usage{overflow:hidden;text-overflow:ellipsis}
+.me.me2 .who{display:flex;align-items:center;gap:7px;overflow:hidden}
+.me.me2 .who .dot{margin-top:1px}
+#miConnectT{display:inline-flex;align-items:center;gap:6px}
 .me.me2 .ud{color:var(--ds-ink-3);opacity:0;transition:opacity .15s}
 .me.me2:hover .ud,.me.me2:focus-visible .ud,.me.me2[aria-expanded=true] .ud{opacity:1}
 .dot{width:6px;height:6px;border-radius:50%;flex:none;background:var(--ds-ink-3)}

@@ -127,7 +127,7 @@
    <button class="nav" id="bClip"><svg class="i"><use href="#i-clip"/></svg><span class="lab">클립보드</span><kbd>⌥V</kbd></button>
    <div id="examList"></div>
   </div>
-  <button class="me me2 rel" id="bMe" aria-haspopup="menu" title="선생님 메뉴 — AI 연결 · 설정 · 도움말 · 버그 신고 · 전체 화면"><span class="av">선</span><span class="who">선생님<small><span class="dot" id="usageDot"></span><span id="usage">AI 연결 확인 중</span></small></span><svg class="i s ud"><use href="#i-updown"/></svg></button>
+  <button class="me me2 rel" id="bMe" aria-haspopup="menu" title="선생님 메뉴 — AI 연결 · 설정 · 도움말 · 버그 신고 · 전체 화면"><span class="av">선</span><span class="who">선생님<span class="dot" id="usageDot" role="img" aria-label="AI 연결 확인 중"></span></span><svg class="i s ud"><use href="#i-updown"/></svg></button>
  </aside>
  <div class="main">
   <section id="vHome" class="main" style="flex:1" hidden>
@@ -184,9 +184,9 @@
 <footer class="foot foot3"><span class="fl"><span id="footSave">저장 전</span><span id="footMid"></span></span><span class="cr">© 2026 서울특별시교육청 박승연</span><span class="fr"><span class="pv">Preview 1.8.0</span></span></footer>
 <!-- 선생님 메뉴(시안 v7) -->
 <div id="meMenu" class="menu umenu" role="menu" hidden>
- <div class="uh"><b>선생님</b><small><span class="dot" id="meDot"></span><span id="meAI">AI 연결 확인 중</span></small></div>
+ <div class="uh"><b>선생님</b></div>
  <div class="sepl"></div>
- <button class="mi" id="miConnect" role="menuitem" data-common="connect"><svg class="i"><use href="#i-link"/></svg>AI 연결<small id="miConnectT"></small></button>
+ <button class="mi" id="miConnect" role="menuitem" data-common="connect"><svg class="i"><use href="#i-link"/></svg>AI 연결<small id="miConnectT"><span class="dot" id="meDot"></span><span id="meAI">확인 중</span></small></button>
  <button class="mi" id="miSettings" role="menuitem" data-common="settings"><svg class="i"><use href="#i-gear"/></svg>설정<small>⌘,</small></button>
  <button class="mi" id="miHelp" role="menuitem" data-common="help"><svg class="i"><use href="#i-kbd"/></svg>도움말 · 단축키<small>⌘/</small></button>
  <button class="mi" id="miBug" role="menuitem" data-common="bug"><svg class="i"><use href="#i-bug"/></svg>버그 신고</button>

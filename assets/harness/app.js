@@ -1139,10 +1139,13 @@ window.__harness={bumpVersion,get permission(){return permission();},setPermissi
 let view='work',sideList=[],aiState='';
 let providerLabel='';
 function setAI(s){if(aiState===s)return;aiState=s;paintAI();}
-// 12-10 시안 2판: 이름 칸 아래 줄·메뉴 머리·「AI 연결」 줄이 같은 말을 쓴다(점: 초록=연결, 주황=로그인·설치 필요).
+// 12-11 A13(원칙 ③): 이름 칸은 이름만, 상태는 이름 옆 작은 점 하나(초록=연결, 빨강=로그인·설치 필요, 회색=확인 전).
+// 공급자 이름·연결 상태 글은 이름 칸 메뉴 「AI 연결」 한 줄에만 둔다. 점의 뜻은 단추 설명·읽기 이름으로.
 function paintAI(){const t={ok:providerLabel||'GPT 연결됨',login:'AI 로그인 필요 — 누르면 연결',install:'Codex 설치 필요'}[aiState]||(providerLabel||'AI 연결 확인 전');const bad=aiState==='login'||aiState==='install';
-  for(const id of ['usage','meAI']){const u=$('#'+id);if(u)u.textContent=t;}for(const id of ['usageDot','meDot']){const d=$('#'+id);if(d)d.className='dot'+(bad?' bad':aiState==='ok'||providerLabel?' ok':'');}
-  const c=$('#miConnectT');if(c)c.textContent=bad?'연결 필요':(providerLabel||'');}
+  const cls='dot'+(bad?' bad':aiState==='ok'||providerLabel?' ok':'');
+  for(const id of ['usageDot','meDot']){const d=$('#'+id);if(d)d.className=cls;}
+  const u=$('#usageDot');if(u)u.setAttribute('aria-label',t);const me=$('#bMe');if(me)me.title=`선생님 메뉴 — AI: ${t}`;
+  const c=$('#meAI');if(c)c.textContent=bad?'연결 필요':(providerLabel||(aiState==='ok'?'연결됨':'확인 중'));}
 const PAST_KEY='5e.harness.past';
 const pastOn=()=>{try{return localStorage.getItem(PAST_KEY)!=='0';}catch{return true;}};
 const pristine=w=>!!w&&!w.questions.length&&!w.plan.length&&!w.chat.some(m=>m.role==='me');
