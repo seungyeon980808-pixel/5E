@@ -120,11 +120,15 @@ const scenes = {
           const star = stars.nth(n); await star.evaluate(e => e.scrollIntoView({ block: 'nearest' })); await page.waitForTimeout(150); const sb = await star.boundingBox();
           await star.click({ force: true }); await page.waitForSelector('.unilib-folder-pick');
           const p = await page.evaluate(() => { const b = document.querySelector('.unilib-folder-pick').getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); });
-          return { p, sb };
+          const ob = await page.evaluate(() => Math.round(document.querySelector('.unified-library-overlay').getBoundingClientRect().bottom));
+          // 별표를 누르면 결과가 다시 그려져 별표 자리가 옮겨질 수 있다 — 고르개는 연 순간의 별표에 붙으므로 연 뒤의 별표 자리로 본다.
+          const now = await star.boundingBox();
+          return { p, sb: now || sb, ob };
         };
         const top = await pick(0);
-        // 12-11 A2: 문항 카드가 그림 높이로 줄어 첫 별표가 화면 가운데쯤 온다 — 아래가 모자라면 창 아래 끝(여백 8 + 화면 배율 반올림)에 붙는다.
-        assert.ok(Math.abs(top.p[1] - (top.sb.y + top.sb.height)) <= 14 || top.p[3] >= 700 - 32, `${screen}: folder picker sits under the star ${JSON.stringify(top)}`);
+        // 12-11 L1: 문항 카드 높이가 바뀌면 첫 별표가 화면 가운데쯤 온다 — 아래가 모자라면 고르개는 라이브러리 창 아래 끝(여백 8)에 붙는다.
+        // 창 아래 끝은 700이 아니라 라이브러리 창(.unified-library-overlay) 아래 끝 — 작은 화면 배율·아래 상태 줄만큼 위다.
+        assert.ok(Math.abs(top.p[1] - (top.sb.y + top.sb.height)) <= 14 || top.p[3] >= top.ob - 12, `${screen}: folder picker sits under the star ${JSON.stringify(top)}`);
         await ui.dispatchEvent('pointerdown'); await page.waitForTimeout(200);
         const last = 4;
         const low = await pick(last);
