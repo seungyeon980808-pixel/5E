@@ -1,6 +1,7 @@
 // Fixed graph source: b1846e849656076b1c0c5da2f82abffff3813eb1:tests/test-physics-graph-result-audit-browser.cjs
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium, webkit } = require('./helpers/graph-source-signals.cjs').loadPlaywright();
+require('./helpers/exam-library-images.cjs').skipSuiteWithoutExamImages(['p1_2027_06_13.png']);
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/graph-physics/matter-wave-observed.json')));
 const evidence = process.env.EVIDENCE_DIR || fs.mkdtempSync(path.join(require('node:os').tmpdir(), '5e-phys-audit-')); fs.mkdirSync(evidence, { recursive: true });
 (async () => {

@@ -4,6 +4,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const h=require('./helpers/rhwp-exam.cjs');
 const {timingCheck}=require('./helpers/performance-reference.cjs');
+require('./helpers/exam-library-images.cjs').skipSuiteWithoutExamImages(['b1_2007_11_05.png']);
 const png='data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'../assets/exam-library/images/b1_2007_11_05.png')).toString('base64');
 const pct=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return Math.round(s[Math.min(s.length-1,Math.floor(s.length*p))]);};
 for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!process.env.BROWSER_ENGINE||k===process.env.BROWSER_ENGINE)) test(`${name}: card typing stays responsive with 150 questions`,async t=>{

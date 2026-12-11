@@ -90,7 +90,12 @@ async function main() {
   const save = () => fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
   save();
   // Both dimensions are serial, including failures. No hidden engine selector.
-  for (const scenario of selected) for (const engine of report.engines) {
+  // 12-11: QA4 재생은 저장소의 기출 그림(p2_2021_09_03.png)이 있어야 돈다. 없으면 그 시나리오만 건너뛴다(실패 아님).
+  const examImages = require('./helpers/exam-library-images.cjs');
+  const skipped = !probe && selected.includes('QA4') && !examImages.hasExamImages(['p2_2021_09_03.png']) ? ['QA4'] : [];
+  report.skipped = skipped;
+  for (const name of skipped) console.log(`${examImages.SKIP_MESSAGE}: ${name}`);
+  for (const scenario of selected.filter(name => !skipped.includes(name))) for (const engine of report.engines) {
     const directory = path.join(output, scenario, engine);
     fs.mkdirSync(directory, { recursive: true });
     const result = await helpers.execute({ scenario, engine, directory, report, probe });
@@ -101,7 +106,7 @@ async function main() {
   report.endedAt = new Date().toISOString();
   report.finalFingerprint = helpers.fingerprint(root);
   report.inputChangedDuringRun = report.dirtyHash !== report.finalFingerprint.dirtyHash || report.head !== report.finalFingerprint.head;
-  report.pass = report.results.length === selected.length * 2 && report.results.every(r => r.pass) && !report.inputChangedDuringRun;
+  report.pass = report.results.length === (selected.length - skipped.length) * 2 && report.results.every(r => r.pass) && !report.inputChangedDuringRun;
   report.exitCode = report.pass ? 0 : 1;
   save();
   console.log(`Receipt: ${path.join(output, 'report.json')}`);
