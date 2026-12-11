@@ -2336,6 +2336,13 @@
       "reason": "Exercises immediate keyboard confirmation, duplicate keys and cancellation during delayed exact crop preparation in Chromium/WebKit for root and preview."
     },
     {
+      "path": "tests/test-image-dock-browser.cjs",
+      "findingIds": [
+        "IMAGE-REORG-FLOATING-DOCK"
+      ],
+      "reason": "1.8.0 reorg: floating tool dock covers every left-panel tool (6 groups + more menu), group face follows picks and shortcuts, header page menu adds/switches pages, objectify switch, 280 inspector and 1024 fit in Chromium/WebKit."
+    },
+    {
       "path": "tests/test-page-context-anchor-browser.cjs",
       "findingIds": [
         "PAGE-CONTEXT-LIVE-TAB-ANCHOR"

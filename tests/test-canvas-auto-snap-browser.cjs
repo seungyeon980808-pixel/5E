@@ -46,26 +46,28 @@ for (const engine of ['chromium','webkit']) {
     await seed(page,[]);
     const snapshot=()=>page.evaluate(()=>structuredClone(window.__snapState.get().viewBox));
     const pan=async()=>{await page.locator('#canvas').hover();await page.mouse.wheel(0,120);};
-    // 11-04(사용자 요청, js/main.js 「기준 좌표 고정」): 기본은 좌표 고정, 「자유 이동」은 메뉴에서 고른다.
-    assert.equal(await page.locator('#center-view-btn').getAttribute('data-mode'),'coordinate');
+    // 11-04(사용자 요청 「기준 좌표 고정」): 기본은 좌표 고정. 1.8.0 개편(태그 8): 머리줄 단추 대신 설정 › image › 캔버스 「중앙 고정」 스위치(js/image-view-toggles.js).
+    const center=()=>page.evaluate(()=>window.fiveEImageView.centerOn());
+    const setCenter=on=>page.evaluate(on=>window.fiveEImageView.setCenter(on),on);
+    assert.equal(await center(),true);
     const locked=await snapshot();await pan();
     // Wait for the next frame after the native wheel, then inspect the projection.
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     assert.deepEqual(await snapshot(),locked);
-    await page.locator('#center-view-btn').click();await page.locator('[data-canvas-lock-mode="free"]').click();
+    await setCenter(false);
     await pan();await page.waitForFunction(y=>window.__snapState.get().viewBox.y!==y,locked.y);
-    await page.locator('#center-view-btn').click();await page.locator('[data-canvas-lock-mode="coordinate"]').click();
-    assert.equal(await page.locator('#center-view-btn').getAttribute('data-mode'),'coordinate');
+    await setCenter(true);
+    assert.equal(await center(),true);
     await page.reload({waitUntil:'networkidle'});await page.waitForSelector('#rhwp-exam-workspace[data-exam-ready="true"]',{state:'attached'});
-    assert.equal(await page.locator('#center-view-btn').getAttribute('data-mode'),'coordinate');
+    assert.equal(await center(),true);
   });
   test(`${engine}: automatic alignment can be disabled without changing artwork, survives reload and supports undo`, async t => {
     const page=await fixture(t,engine);
-    assert.equal(await page.locator('#auto-snap-btn').getAttribute('aria-pressed'),'false');
-    await page.locator('#auto-snap-btn').click();
-    assert.equal(await page.locator('#auto-snap-btn').getAttribute('aria-pressed'),'true');
+    assert.equal(String(await page.evaluate(()=>window.fiveEImageView.snapOn())),'false');
+    await page.keyboard.press(process.platform==='darwin'?'Meta+Shift+Semicolon':'Control+Shift+Semicolon');
+    assert.equal(String(await page.evaluate(()=>window.fiveEImageView.snapOn())),'true');
     await page.reload({waitUntil:'networkidle'});await page.waitForSelector('#rhwp-exam-workspace[data-exam-ready="true"]',{state:'attached'});
-    assert.equal(await page.locator('#auto-snap-btn').getAttribute('aria-pressed'),'true');
+    assert.equal(String(await page.evaluate(()=>window.fiveEImageView.snapOn())),'true');
     const objects=[{id:'moving',type:'rect',x:-20,y:-10,w:10,h:10,layerId:1,strokeWidth:.2,fill:'#ff0000'}, {id:'fixed',type:'rect',x:15,y:15,w:10,h:10,layerId:1,strokeWidth:.2,fill:'#0000ff'}];
     await seed(page, objects);
     let moved=await drag(page,{x:-15,y:-5},{x:19,y:-5});
@@ -73,19 +75,20 @@ for (const engine of ['chromium','webkit']) {
     assert.deepEqual(moved[1],objects[1]);
     await page.evaluate(async()=>{ const {undo}=await import('/js/transform.js?v=1.7.0-four-session-integration'); undo(window.__snapState); });
     assert.deepEqual(await page.evaluate(()=>window.__snapState.get().objects),objects);
-    await page.locator('#auto-snap-btn').click();
-    assert.equal(await page.locator('#auto-snap-btn').getAttribute('aria-pressed'),'false');
+    await page.keyboard.press(process.platform==='darwin'?'Meta+Shift+Semicolon':'Control+Shift+Semicolon');
+    assert.equal(String(await page.evaluate(()=>window.fiveEImageView.snapOn())),'false');
     assert.deepEqual(await page.evaluate(()=>window.__snapState.get().objects),objects);
     moved=await drag(page,{x:-15,y:-5},{x:19,y:-5});
-    assert.ok(Math.abs(moved[0].x-14)<.05,JSON.stringify(moved[0]));
+    // 스냅 끔: 붙지 않고 끈 만큼(약 14) — 1.8.0 개편으로 캔버스 칸 폭이 바뀌어 화면 점 반올림 차이(±0.2)가 생겨 허용 폭을 넓힘(붙으면 15).
+    assert.ok(Math.abs(moved[0].x-14)<.3,JSON.stringify(moved[0]));
     await page.reload({waitUntil:'networkidle'});await page.waitForSelector('#rhwp-exam-workspace[data-exam-ready="true"]',{state:'attached'});
     await require('./helpers/rhwp-exam.cjs').declineRecovery(page); /* 12-02 F165: 새로 고치기 직전 편집이 자동 저장에 남아 켤 때 그림 복구를 묻는다 — 빈 캔버스로 넘긴다 */
-    assert.equal(await page.locator('#auto-snap-btn').getAttribute('aria-pressed'),'false');
-    await page.locator('#auto-snap-btn').click();assert.equal(await page.locator('#auto-snap-btn').getAttribute('aria-pressed'),'true');
+    assert.equal(String(await page.evaluate(()=>window.fiveEImageView.snapOn())),'false');
+    await page.keyboard.press(process.platform==='darwin'?'Meta+Shift+Semicolon':'Control+Shift+Semicolon');assert.equal(String(await page.evaluate(()=>window.fiveEImageView.snapOn())),'true');
   });
   test(`${engine}: Shift endpoint snapping remains explicit while automatic alignment is off`, async t => {
     const page=await fixture(t,engine);
-    assert.equal(await page.locator('#auto-snap-btn').getAttribute('aria-pressed'),'false');
+    assert.equal(String(await page.evaluate(()=>window.fiveEImageView.snapOn())),'false');
     const objects=[{id:'moving',type:'line',p1:{x:-20,y:-10},p2:{x:-10,y:-10},layerId:1,strokeWidth:.2}, {id:'fixed',type:'line',p1:{x:15,y:15},p2:{x:25,y:15},layerId:1,strokeWidth:.2}];
     await seed(page,objects);
     const moved=await drag(page,{x:-15,y:-10},{x:19,y:15},true);
