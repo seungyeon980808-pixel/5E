@@ -347,8 +347,10 @@ function prefStyles() {
     .ag-switch::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
     .ag-sheet .ag-switch { background: rgba(127,127,127,.45) !important; border: 0 !important; padding: 0 !important; min-height: 0 !important; }
     /* N-20: 공용 규칙(:root:not(...) :is(#graph-modal-overlay, .settings-preferences-overlay …) button … background:transparent !important)에 id가 있어 더 셌다. :not(#_)로 id 한 단계를 올려 꺼진 바탕을 칠한다(:not은 안 맞는 id라 실제 조건은 늘지 않는다). */
-    .ag-sheet .ag-switch:not([aria-checked="true"]):not(:checked):not(#_):not(#_) { background: var(--ds-line-strong, rgba(127,127,127,.45)) !important; }
-    .ag-sheet .ag-switch[aria-checked="true"], .ag-sheet input.ag-switch:checked { background: var(--ds-accent, var(--accent)) !important; }
+    /* 12-11 C05: 꺼진 바탕은 칸 바탕과 3:1 이상(--ds-switch-off), 흰 점도 바탕과 3:1 이상. 켜진 것은 공용 「고른 칸」 규칙(옅은 면)이 덮지 않게 같은 세기로 강조색을 칠한다. */
+    .ag-sheet .ag-switch:not([aria-checked="true"]):not(:checked):not(#_):not(#_) { background: var(--ds-switch-off, rgba(127,127,127,.45)) !important; }
+    .ag-sheet .ag-switch:is([aria-checked="true"], :checked):not(#_):not(#_) { background: var(--ds-accent, var(--accent)) !important; outline: 0 !important; }
+    .ag-sheet .ag-switch:is([aria-checked="true"], :checked)::after { background: var(--ds-accent-ink, #fff); }
     .ag-switch[aria-checked="true"], input.ag-switch:checked { background: var(--ds-accent, var(--accent)); }
     .ag-switch[aria-checked="true"]::after, input.ag-switch:checked::after { transform: translateX(14px); }
     .ag-switch:focus-visible { outline: 2px solid var(--ds-accent, var(--accent)); outline-offset: 2px; }
