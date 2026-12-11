@@ -12,7 +12,7 @@
 .app-switch-btn:focus-visible { outline: 2px solid var(--go-line, #6ba4f8); outline-offset: -2px; }
 :root[data-mode="lite"] .app-switch { display: none; }
 .app-switch.app-switch-image { margin-left: 4px; padding-left: 0; border-left: 0; }
-.tb-sep.ds-sep-apps { margin: 0 6px; }
+.tb-sep.ds-sep-apps { margin: 0 10px; } /* 1.8.0 B11.1 */
 /* 좁은 창에서도 이름 단추는 남긴다(유일한 입구) — 글자만 조금 작게 */
 @media (max-width: 760px) { .app-switch-btn { width: 46px !important; font-size: 14px !important; } }
 @media (prefers-reduced-motion: reduce) { .app-switch-btn { transition: none; } }
