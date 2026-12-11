@@ -111,12 +111,8 @@ test('workflow shortcuts preserve browser keys and removed four-key chords stay 
     window: { addEventListener() {} }, document: { getElementById: id => null, addEventListener: (type, cb) => { onKey = cb; } },
   });
   vm.runInContext(code + '\ninitSettingsShortcuts();', context);
-  context.document.getElementById = id => ({ click: () => clicks.push(id) });
-  const event = (key, extra = {}) => ({ key, ctrlKey: true, altKey: false, shiftKey: false, preventDefault() { this.prevented = true; }, ...extra });
-  onKey(event('t')); onKey(event('l')); assert.deepEqual(clicks, []);
-  for (const key of ['t', 'l', 'a', 'k']) onKey(event(key, { altKey: true, shiftKey: true }));
-  assert.deepEqual(clicks, []);
-  onKey(event('k', { altKey: true, shiftKey: true, editing: true }));
+  // 12-11 A03: ⌘,(설정)는 js/global-shortcuts.js 한 곳에서 받는다 — settings-shortcuts.js는 키를 듣지 않고, 옛 네 키 조합도 없다.
+  assert.equal(onKey, undefined);
   assert.deepEqual(clicks, []);
 });
 
