@@ -619,7 +619,7 @@ details[open] > .insp-summary::before {
 .insp-arrange-count b { color: var(--text-primary); font-weight: 600; }
 /* 자세히: 2열 격자 — 왼쪽 열 가로 방향, 오른쪽 열 세로 방향, 아래 줄 간격 같게 */
 .insp-arrange-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-.insp-arrange-btn { all: unset; box-sizing: border-box; order: var(--detail-order, 0); min-width: 0; display: flex; align-items: center; gap: 4px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-input); color: var(--text-primary); font-size: 11.5px; line-height: 16px; white-space: nowrap; cursor: pointer; } /* D-11: 13이면 224 칸 두 열에서 「가로 가운데」가 잘림 — 보조 하한 11.5 */
+.insp-arrange-btn { all: unset; box-sizing: border-box; order: var(--detail-order, 0); min-width: 0; display: flex; align-items: center; gap: 4px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-input); color: var(--text-primary); font-size: 13px; line-height: 16px; white-space: nowrap; cursor: pointer; } /* 1.8.0 C04: 속성 칸 240에서 두 열 13px */
 .insp-arrange-btn svg { flex: none; }
 .insp-arrange-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .insp-arrange-btn:hover { background: var(--ds-hover, rgba(128, 128, 128, .15)); }

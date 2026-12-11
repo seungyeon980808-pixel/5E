@@ -326,8 +326,8 @@ export const state = createCanvasStore({
   // artboard: the page region, single source of truth for its size (DESIGN 1-1).
   // 1 world unit = 1 mm. Centered on world origin, so it spans
   // x ∈ [-w/2, +w/2], y ∈ [-h/2, +h/2] (origin derived as -w/2, -h/2).
-  // Default 90×60. Max size is 200×200 (clamped in inspector/section-artboard.js).
-  artboard: { w: 90, h: 60 },
+  // Default 160×80(1.8.0 결정 D01). Max size is 200×200 (clamped in inspector/section-artboard.js).
+  artboard: { w: 160, h: 80 },
   artboardDisplay: "white",
   constrainImagesToArtboard: false,
 
@@ -336,8 +336,8 @@ export const state = createCanvasStore({
   artboardResizeMode: false,
 
   // viewBox: world-space rectangle currently shown (x, y, w, h).
-  // Initial view: 90×60 artboard centered at origin with ~10mm margin on each side.
-  viewBox: { x: -55, y: -40, w: 110, h: 80 },
+  // Initial view: 160×80 artboard centered at origin with ~10mm margin on each side.
+  viewBox: { x: -90, y: -50, w: 180, h: 100 },
 
   // activeTool: which tool is armed. "V" = select, "R" = rectangle (DESIGN §3).
   // Drawing auto-returns to "V" right after a shape lands (DESIGN 4-3).

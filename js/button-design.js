@@ -33,7 +33,7 @@ export function initButtonDesign(doc = document) {
       const open = surfaces.some(surface => !surface.hidden);
       if (button.dataset.workflowOpen !== String(open)) button.dataset.workflowOpen = String(open);
       // 「한글에 넣기」는 메뉴가 없는 바로 실행 단추라 aria-expanded를 달지 않는다(10-20 입구 통일).
-      // 「그래프」는 11-07부터 세 갈래 메뉴의 열림을 aria-expanded로 알린다(js/graph-entry-menu.js).
+      // 「그래프」는 AI 창으로 열려 편집기(#graph-modal-overlay) 열림과 맞지 않아 aria-expanded를 달지 않는다.
       if (id !== 'exam-send' && id !== 'graph-tool-open' && button.getAttribute('aria-expanded') !== String(open)) button.setAttribute('aria-expanded', String(open));
     }
   };
@@ -54,12 +54,12 @@ export function initButtonDesign(doc = document) {
     graph.classList.remove('advanced-tool-btn');
     graph.classList.add('object-search-trigger');
     // 10-24 시안 20: 좌표축 + 곡선 아이콘. 11-07(시안 graph-hub-1107 G1): 이름 「그래프」 — 올리거나 누르면 세 갈래.
-    graph.innerHTML = '<svg class="search-trigger-ico ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4v16h16"/><path d="M6 16c2.3-6.2 4.5-8 6.4-5.3s3.1 .9 4.4-3.2"/><path d="M19.5 2.5v4M17.5 4.5h4"/></svg><span class="search-trigger-label">AI 그래프</span>';
-    // 11-11: 이름 「AI 그래프」(AI 이미지와 짝), 아이콘에 같은 반짝임 표시.
-    graph.title = 'AI 그래프 — 사진에서 복원 (대화로 만들기·직접은 AI 창 위 줄에서)'; graph.setAttribute('aria-label', 'AI 그래프');
+    graph.innerHTML = '<svg class="search-trigger-ico ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4v16h16"/><path d="M6 16c2.3-6.2 4.5-8 6.4-5.3s3.1 .9 4.4-3.2"/><path d="M19.5 2.5v4M17.5 4.5h4"/></svg><span class="search-trigger-label">그래프</span>';
+    // 1.8.0 E03: 이름은 「그래프」 하나(옛 「AI 그래프」·「좌표/함수 생성」). 아이콘의 반짝임은 AI 창으로 열린다는 표시로 남긴다.
+    graph.title = '그래프 — 사진에서 복원 · 대화로 만들기 · 직접 만들기'; graph.setAttribute('aria-label', '그래프');
     ai.before(graph);
   }
-  // 아래 줄 기능 단축키 — ⌥ + 첫 글자(윈도우 Alt). O 오브젝트 · G AI 그래프 · I AI 이미지.
+  // 아래 줄 기능 단축키 — ⌥ + 첫 글자(윈도우 Alt). O 오브젝트 · G 그래프 · I AI 이미지.
   // 12-11 A03·A20: 라이브러리는 앱 공통 ⌥⌘L 하나(js/global-shortcuts.js) — 옛 ⌥L은 뺐다(data-bottom-feature 표시는 단추 설명용으로 둔다).
   if (hub && !doc.documentElement.dataset.libraryShortcut) {
     doc.documentElement.dataset.libraryShortcut = 'on';
@@ -81,7 +81,11 @@ export function initButtonDesign(doc = document) {
       // 다른 창(오브젝트 창·라이브러리·확인 창·5E_hwp 등)이 떠 있으면 그 뒤에 새 창을 열지 않는다(F072·F076·F089).
       if (hasBlockingModal()) return;
       const target = doc.getElementById(feature[0]);
-      if (!target || target.disabled || target.offsetParent === null) return;
+      if (!target || target.disabled) return;
+      // 1.8.0 D03: 설정에서 아래 탭을 꺼 숨겼으면 단추 대신 image 화면이 보이는지로 본다(키는 그대로 먹게).
+      const shownHere = target.offsetParent !== null
+        || (doc.documentElement.classList.contains('img-hide-bottomTabs') && doc.querySelector('.panel-center')?.offsetParent != null);
+      if (!shownHere) return;
       event.preventDefault(); target.click();
     });
   }

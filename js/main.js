@@ -61,7 +61,6 @@ import { renderCanvasImageForAi } from "./image-cutout.js?v=1.7.0-four-session-i
 import { handSelectedCanvasImageToAi } from "./ai-canvas-handoff.js?v=1.7.0-four-session-integration";
 import { initExamLibrary } from "./exam-library.js?v=1.7.0-four-session-integration";
 import { initTemplates } from "./templates.js?v=1.7.0-four-session-integration";
-import { initObjectSearch } from "./search.js?v=1.7.0-four-session-integration";
 import { initCommandPalette } from "./command-palette.js?v=1.7.0-four-session-integration";
 import { initSubjectObjects } from "./subject-objects.js?v=1.7.0-four-session-integration";
 import { initToolHint } from "./tool-hint.js?v=1.7.0-four-session-integration";
@@ -70,6 +69,7 @@ import { initViewMode, loadMode } from "./view-mode.js?v=1.7.0-four-session-inte
 import { initPersonalObjects } from "./personal-objects.js?v=1.7.0-four-session-integration";
 import { initAssetLibrary } from "./asset-library.js?v=1.7.0-four-session-integration";
 import { initObjectWindow } from "./object-window.js?v=1.7.0-four-session-integration";
+import { applyImageChrome } from "./image-chrome-prefs.js?v=1.7.0-four-session-integration";
 import { initDataPlot } from "./data-plot.js?v=1.7.0-four-session-integration";
 import { initGaugeSection } from "./inspector/section-gauge.js?v=1.7.0-four-session-integration";
 import { initSolid3dSection } from "./inspector/section-solid3d.js?v=1.7.0-four-session-integration";
@@ -422,6 +422,8 @@ initQuestionSheet(state, {serialize, prepareLoadedProject, ensureEmbeddedFonts, 
   commitActiveText, switchPage, centerView:() => centerView(state)}, examWorkspace);
 // 11-14 사용자: 「로딩을 조금 더 느리게 해서 미리 준비할 수 있는 건 다 준비」 — 들어간 뒤 처음 쓰는 순간의 기다림·버벅임을 시작 로딩으로 옮긴다.
 // 할 일이 없더라도 여기서 번 시간이 나중에 앱이 무거워졌을 때 처음 열리는 버벅임의 완충지대가 된다(마지막 「마무리」 단계).
+// 1.8.0 D02·D03: 설정 › image 「화면에 보일 것」 — 아래 시작 창 기다림(await autosaveReady) 앞에서 바로 건다(하네스는 도구를 열 때까지 기다린다).
+applyImageChrome();
 if (startScreen) {
   const prep = [];
   const step = (label, run, weight = 1) => { const work = startScreen.waitFor(label, run, weight); prep.push(work); return work; };
@@ -578,7 +580,6 @@ initImageCutout(state, svg);
 initTemplates(svg);
 
 /* ----- object search: Ctrl+F registry search + existing creation paths ----- */
-initObjectSearch();
 
 /* ----- command palette: Ctrl+K 통합 실행기(명령 + 오브젝트 검색) ----- */
 initCommandPalette();

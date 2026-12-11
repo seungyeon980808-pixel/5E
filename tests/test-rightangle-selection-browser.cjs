@@ -20,10 +20,10 @@ async function dismissWelcome(page) {
 
 async function createRightAngle(page) {
   const before = await stateSnapshot(page);
+  // 1.8.0 E04: ⌘F는 오브젝트 창 — 공통 도구는 찾을 때 맨 끝 「공통 도구」 묶음에 나온다.
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+f' : 'Control+f');
-  const input = page.getByRole('textbox', { name: '오브젝트 이름 검색', exact: true });
-  await input.fill('직각 표시');
-  await page.locator('.object-search-row').filter({ hasText: '직각 표시' }).first().dblclick();
+  await page.locator('.ow-back:not([hidden]) .ow-q').fill('직각 표시');
+  await page.locator('.ow-card').filter({ hasText: '직각 표시' }).first().locator('[data-ow-tool-pick]').click();
   const canvas = page.locator('#canvas');
   const box = await canvas.boundingBox();
   assert.ok(box, 'canvas must have a visible box');
@@ -55,10 +55,10 @@ async function createRect(page) {
 
 async function createAngleArc(page) {
   const before = await stateSnapshot(page);
+  // 1.8.0 E04: ⌘F는 오브젝트 창 — 공통 도구는 찾을 때 맨 끝 「공통 도구」 묶음에 나온다.
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+f' : 'Control+f');
-  const input = page.getByRole('textbox', { name: '오브젝트 이름 검색', exact: true });
-  await input.fill('각도 호');
-  await page.locator('.object-search-row').filter({ hasText: '각도 호' }).first().dblclick();
+  await page.locator('.ow-back:not([hidden]) .ow-q').fill('각도 호');
+  await page.locator('.ow-card').filter({ hasText: '각도 호' }).first().locator('[data-ow-tool-pick]').click();
   const box = await page.locator('#canvas').boundingBox();
   assert.ok(box, 'canvas must have a visible box for anglearc');
   const x = box.x + box.width * 0.64;

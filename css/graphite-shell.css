@@ -60,7 +60,7 @@
     display: flex; align-items: center; gap: 2px;
   }
   :root:not([data-mode="lite"]) .app-shell-header .tb-sep {
-    display: block; width: 1px; height: 20px; margin: 0 8px; flex: none; background: var(--ds-line-strong);
+    display: block; width: 1px; height: 20px; margin: 0 10px; flex: none; background: var(--ds-line-strong); /* 1.8.0 B11.1: 구분선 좌우 10 */
   }
 
   /* 위쪽 막대 버튼: 테두리 없음 · 28px · 호버 옅은 면 */
@@ -261,7 +261,7 @@
   :root:not([data-mode="lite"]) .panel-right :has(> .insp-ab-preset) { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   :root:not([data-mode="lite"]) .panel-right .insp-ab-preset {
     height: 26px; min-height: 26px; padding: 0; border-radius: var(--ds-radius);
-    font: 500 12px/1 var(--ds-font); /* D-11: 11→12. 13이면 네 칸에서 「160×80」이 잘림 */ font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap;
+    font: 500 13px/1 var(--ds-font); /* 1.8.0 C04: 속성 칸을 240으로 넓혀 13 */ font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap;
   }
   :root:not([data-mode="lite"]) .panel-right .insp-ab-drag-btn {
     margin: 0 -8px; width: calc(100% + 16px) !important; display: flex; align-items: center; gap: 8px; height: var(--ds-h-row); padding: 0 8px;

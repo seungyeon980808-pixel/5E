@@ -166,7 +166,7 @@ export function initViewMode(state, { prepareNewAiWork } = {}) {
         const blank = serialize(state.get());
         const id = crypto.randomUUID();
         blank.pages = [{ id, name: '페이지 1', meta: { number: '', points: '' },
-          objects: [], guides: [], artboard: { w: 90, h: 60 },
+          objects: [], guides: [], artboard: { w: 160, h: 80 },
           layers: [1, 2, 3].map(id => ({ id, name: `레이어 ${id}`, visible: true })) }];
         blank.activePageId = id;
         resetWork = () => {

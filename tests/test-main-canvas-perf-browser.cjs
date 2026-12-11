@@ -22,14 +22,12 @@ h.withServer(async origin=>{for(const[name,engine]of Object.entries({chromium,we
   // 고치기 전: 걸음마다 선·글 오브젝트 수(60개+)만큼 → 20걸음에 2,000번 넘게. 지금은 걸음마다 10번 안팎.
   assert.ok(ctm<20*30,`끌기 20걸음의 getScreenCTM 호출 ${ctm}번 — 오브젝트마다 배율을 다시 읽으면 안 된다`);
   const moved=await page.evaluate(async V=>{const{state}=await import('/js/state.js'+V);return state.get().objects.find(o=>o.id==='perf_1').p1.x;},V);assert.ok(moved>-33+5,'선이 실제로 옮겨졌다');
-  // 오브젝트 검색 창: 아이콘 크기를 모두 읽은 뒤에 고친다.
+  // 1.8.0 E04: ⌘F = 오브젝트 창(옛 「그림 찾기」 창은 뺐다). 도구 카드가 다 나온다.
   await page.keyboard.press('Escape');
-  const open=await page.evaluate(()=>{window.__bbox=[];const t=performance.now();document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',code:'KeyF',ctrlKey:true,metaKey:true,bubbles:true}));return performance.now()-t;});
-  await page.locator('.modal-overlay:not([hidden]) .object-search-row').first().waitFor();
-  const icons=await page.locator('.modal-overlay:not([hidden]) .object-search-icon svg').count();
-  assert.ok(icons>100,'검색 창에 오브젝트 아이콘이 다 나온다');
-  const sized=await page.evaluate(()=>[...document.querySelectorAll('.modal-overlay:not([hidden]) .object-search-icon svg')].filter(s=>s.getAttribute('viewBox')).length);
-  assert.ok(sized>=icons-5,`아이콘 viewBox가 맞춰졌다(${sized}/${icons})`);
+  const open=await page.evaluate(()=>{const t=performance.now();document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',code:'KeyF',ctrlKey:true,metaKey:true,bubbles:true}));return performance.now()-t;});
+  await page.locator('.ow-back:not([hidden]) .ow-card').first().waitFor();
+  const icons=await page.locator('.ow-back:not([hidden]) .ow-card').count();
+  assert.ok(icons>100,`오브젝트 창에 도구 카드가 다 나온다(${icons})`);
   await page.keyboard.press('Escape');
   // 큰 그림: 편집 화면에서는 data URL을 blob URL로 바꿔 다시 그려도 같은 주소를 쓰고(WebKit이 매번 다시 풀지 않게),
   // 내보내기 SVG·저장 데이터는 data URL 그대로다. 되돌리기 기록은 글자열을 복사하지 않는다.
@@ -42,6 +40,6 @@ h.withServer(async origin=>{for(const[name,engine]of Object.entries({chromium,we
    return {first:first?.slice(0,5),same:first===second,exportedIsData:exported===src,savedIsData:restored?.src===src,sharedAfterUndo:restored?.src===state.get().undoStack.at(-1)?.find?.(o=>o.id==='big_img')?.src||null};},V);
   assert.equal(image.first,'blob:','편집 화면 그림은 blob URL');assert.ok(image.same,'다시 그려도 같은 blob URL');
   assert.ok(image.exportedIsData,'내보내기 SVG는 data URL 그대로');assert.ok(image.savedIsData,'되돌리기·다시 실행 뒤 그림 데이터 그대로');
-  assert.deepEqual(errors,[]);console.log(`PASS ${name} main canvas perf — drag 20 steps ${ms}ms, getScreenCTM ${ctm}, search open ${Math.round(open)}ms (${icons} icons)`);
+  assert.deepEqual(errors,[]);console.log(`PASS ${name} main canvas perf — drag 20 steps ${ms}ms, getScreenCTM ${ctm}, object window open ${Math.round(open)}ms (${icons} cards)`);
  }finally{await browser.close();}
 }}).catch(error=>{console.error(error);process.exitCode=1;});

@@ -54,6 +54,11 @@ html.harness-on body>.app-footer>.hx-pv{display:inline-flex}
 html.harness-tool.hx-exam body>.app-footer>#hx-tstatus{display:block;grid-column:1;grid-row:1;justify-self:start;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html.harness-tool.hx-exam body>.app-footer>#hx-tstatus[data-error=true]{color:var(--ds-danger,#e5484d)}
 html.harness-tool.hx-exam body>.app-footer>:is(.footer-actions,#project-save-status){display:none!important}
+#hx-hstatus{display:none}
+html.harness-tool.hx-hwp body>.app-footer>#hx-hstatus{display:block;grid-column:1;grid-row:1;justify-self:start;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.harness-tool.hx-hwp body>.app-footer>#hx-hstatus[data-error=true]{color:var(--ds-danger,#e5484d)}
+html.harness-tool.hx-hwp body>.app-footer>:is(.footer-actions,#project-save-status){display:none!important}
+html.harness-tool.hx-hwp #rhwp-exam-workspace .exam-footer{display:none!important}
 .hx-pv{display:none;grid-column:3;grid-row:1;justify-self:end;align-items:center;height:18px;padding:0 7px;border-radius:5px;font-size:11.5px;color:var(--ds-ink-3,#889);background:var(--ds-hover,rgba(255,255,255,.06))}
 #hx-crumb button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:3px;min-width:0;border-radius:6px;padding:4px 6px;margin-left:-6px;color:var(--ds-ink-2,#aab)}
 #hx-crumb button:hover{background:var(--ds-hover,rgba(255,255,255,.06));color:var(--ds-ink,#fff)}
@@ -72,6 +77,9 @@ html[data-theme=light] #harness-workspace iframe{color-scheme:light}`;
   // 12-11(g7): exam은 하네스 켬이면 제 아래 줄을 감추고(exam app.js hx-tool) 본체 아래 줄 한 벌만 남긴다 — 왼쪽 칸에 exam 상태 글을 옮겨 단다.
   // (g1 910f8674 본체 아래 줄 전체 폭 × g4 3e85e457 exam 아래 줄 한 벌이 겹쳐 아래 줄이 두 줄로 보였다.)
   const tStat=doc.createElement('span');tStat.id='hx-tstatus';tStat.setAttribute('role','status');tStat.setAttribute('aria-live','polite');appFoot?.append(tStat);
+  // 1.8.0 B06: 아래 줄 왼쪽은 지금 도구의 저장 상태 — hwp에서는 그림(image) 저장 상태 대신 hwp 상태 글(#exam-status)을 옮겨 단다(hwp 칸 아래 같은 글은 감춤).
+  const hStat=doc.createElement('span');hStat.id='hx-hstatus';hStat.setAttribute('role','status');hStat.setAttribute('aria-live','polite');appFoot?.append(hStat);
+  let hwpStatusHooked=false;const hookHwpStatus=()=>{const st=doc.getElementById('exam-status');if(hwpStatusHooked||!st)return;hwpStatusHooked=true;const copy=()=>{hStat.textContent=st.textContent;if(st.dataset.error==='true')hStat.dataset.error='true';else delete hStat.dataset.error;};copy();new MutationObserver(copy).observe(st,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['data-error']});};
   const send=msg=>frame.contentWindow?.postMessage({channel:'5e-harness',...msg},OWN);
   const fromFrame=e=>e.source===frame.contentWindow&&(e.origin===win.location.origin||FILE_MODE)&&e.data?.channel==='5e-harness';
   // 시안 v7 「선생님」 메뉴: 화면 색 네 가지. 「시스템 따라가기」는 맥 설정이 어두우면 마지막으로 고른 어두운 색, 밝으면 화이트.
@@ -292,7 +300,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   // ── 도구 오가기 ──
   let crumbTitle='5E';
   const crumb=doc.createElement('div');crumb.id='hx-crumb';crumb.innerHTML='<button type="button" title="시험지로 돌아가기  ⌥⌘0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg><span class="t"></span></button><span class="sl">/</span><b></b>';doc.body.append(crumb);
-  const paintCrumb=()=>{root.classList.toggle('hx-exam',tool==='exam');crumb.querySelector('.t').textContent=crumbTitle||'5E';crumb.querySelector('b').textContent=tool||'';const hd=doc.querySelector('.app-shell-header');const lb=root.dataset.mode==='lite'&&doc.querySelector('.app-shell-header .canvas-toolbar');const lbg=lb&&getComputedStyle(lb).backgroundColor;crumb.style.background=(lbg&&lbg!=='rgba(0, 0, 0, 0)'?lbg:null)||(hd&&getComputedStyle(hd).backgroundColor)||'var(--ds-bar,#0d1117)';crumb.classList.toggle('lite',root.dataset.mode==='lite');
+  const paintCrumb=()=>{root.classList.toggle('hx-exam',tool==='exam');root.classList.toggle('hx-hwp',tool==='hwp');if(tool==='hwp')hookHwpStatus();crumb.querySelector('.t').textContent=crumbTitle||'5E';crumb.querySelector('b').textContent=tool||'';const hd=doc.querySelector('.app-shell-header');const lb=root.dataset.mode==='lite'&&doc.querySelector('.app-shell-header .canvas-toolbar');const lbg=lb&&getComputedStyle(lb).backgroundColor;crumb.style.background=(lbg&&lbg!=='rgba(0, 0, 0, 0)'?lbg:null)||(hd&&getComputedStyle(hd).backgroundColor)||'var(--ds-bar,#0d1117)';crumb.classList.toggle('lite',root.dataset.mode==='lite');
     if(!tool){crumb.classList.toggle('dim',false);return;}const sw=parseFloat(getComputedStyle(root).getPropertyValue('--hx-sw'))||SIDE_W,{h,right}=toolHead();
     crumb.style.width=right?Math.max(120,Math.round(right-sw))+'px':'';crumb.style.height=Math.max(40,h)+'px';queueDim();};
   // 도구 칸이 늦게 그려지거나(첫 exam) 창·옆줄 폭이 바뀌면 다시 잰다.
@@ -336,7 +344,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     for(const ms of [400,1500,3500,6000])setTimeout(()=>{if(tool===name)refreshLook();},ms);
     if(name==='image')for(const ms of [120,700])setTimeout(refit,ms);
   }
-  function closeTool(){tool=null;root.classList.remove('harness-tool','hx-wide','hx-exam');coverSurfaces(true);send({action:'tool-closed'});}
+  function closeTool(){tool=null;root.classList.remove('harness-tool','hx-wide','hx-exam','hx-hwp');coverSurfaces(true);send({action:'tool-closed'});}
   // 본체 쪽에서 도구를 바꾸면(본체 초점의 ⌥⌘1~3·머리줄 이름 단추) 하네스 옆줄 골라짐·경로 칸도 따라간다(N-09).
   // 하네스가 막 연 전환은 끝날 때까지(최대 4초) 기다렸다가 본다 — 첫 exam 열기는 칸이 늦게 나타난다.
   let switchUntil=0,followT=0;

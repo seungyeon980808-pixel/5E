@@ -437,6 +437,8 @@ function _draw() {
   const pxPerMm = Math.abs(m.a);
   // Finest tick step based on zoom: >3px/mm=1mm, 1.5–3=5mm, <1.5=10mm
   const fineStep = pxPerMm > 3 ? 1 : pxPerMm >= 1.5 ? 5 : 10;
+  // 1.8.0 D01: 도화지가 160×80으로 커져 좁은 칸(1024)에서는 10mm마다 숫자가 서로 겹쳤다 — 숫자 사이가 30px 넘게 띄는 간격만 쓴다.
+  const labelStep = [10, 20, 50, 100].find((step) => step * pxPerMm >= 30) || 100;
   // 화이트 테마에서는 다크용 흰 눈금·검은 띠가 반대로 보인다 — 테마에 맞춰 뒤집는다.
   const isLight = document.documentElement.getAttribute("data-theme") === "light";
   // 다크네이비(classic)는 시안대로 패널과 같은 바탕에 어두운 눈금·숫자만 둔다(띠 없음).
@@ -507,7 +509,7 @@ function _draw() {
       hx.lineTo(px, hh - tickLen);
       hx.stroke();
 
-      if (mm % 10 === 0) {
+      if (mm % labelStep === 0) {
         hx.fillText(String(mm), px + 2, 2);
       }
     }
@@ -619,7 +621,7 @@ function _draw() {
       vx.lineTo(vw - tickLen, py);
       vx.stroke();
 
-      if (mm % 10 === 0) {
+      if (mm % labelStep === 0) {
         // Display math Y = -worldY (invert because SVG Y increases downward)
         const label = String(Math.round(-wy));
         vx.save();

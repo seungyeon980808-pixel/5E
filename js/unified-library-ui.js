@@ -1107,7 +1107,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   const motion = createModalSurfaceMotion({overlay,surface:root,springFrequency:48,animateSurface:false});
   {
     const button=document.createElement('button');button.type='button';button.className='unilib-button';
-    button.setAttribute('data-unilib-graph','');button.disabled=true;button.textContent='좌표/함수 생성';
+    button.setAttribute('data-unilib-graph','');button.disabled=true;button.textContent='그래프';
     overlay.querySelector('[data-unilib-ai]').after(button);
   }
   const help = overlay.querySelector("[data-unilib-help]");
@@ -1903,9 +1903,9 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     overlay.querySelector("[data-unilib-ai]").disabled = actionBusy || !aiAllowed || (typeof openAi !== "function" && typeof openIndependentReferences !== "function" && !referenceConsumer);
     const graphMode = referenceConsumer?.kind === 'graph';
     const graph = overlay.querySelector('[data-unilib-graph]');
-    // 11-14 시안 review-1114b 17번: 「좌표/함수 생성」은 뺀다 — 그래프 원본을 고르러 온 때(「그래프 원본으로 선택」)만 보인다.
+    // 11-14 시안 review-1114b 17번: 이 단추는 그래프 원본을 고르러 온 때(「그래프 원본으로 선택」)만 보인다.
     graph.hidden = !graphMode;
-    graph.textContent = graphMode ? '그래프 원본으로 선택' : '좌표/함수 생성';
+    graph.textContent = graphMode ? '그래프 원본으로 선택' : '그래프';
     graph.disabled = actionBusy || !aiAllowed;
     overlay.querySelector('[data-unilib-ai]').hidden = graphMode || pdfOnly;
     // 1.7.3: 「작업대에 넣으면 …」 안내 줄은 없앴다. 그래프 원본 고르기에서만 자르기 안내를 보인다.
@@ -4052,7 +4052,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       await referenceConsumer.onAdd(value);
       if (isCurrent()) close({restoreFocus:false});
     } else {
-      if (typeof openGraph !== 'function') throw new Error('좌표/함수 생성이 준비되지 않았습니다.');
+      if (typeof openGraph !== 'function') throw new Error('그래프 편집기가 준비되지 않았습니다.');
       close({restoreFocus:false});
       await openGraph(value);
     }

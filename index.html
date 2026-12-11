@@ -63,7 +63,6 @@
   <link rel="stylesheet" href="/css/ai-panel.css?v=1.7.3-1207" />
   <link rel="stylesheet" href="/css/ai-comparison.css?v=1.7.0-four-session-integration" />
   <link rel="stylesheet" href="/css/ai-editable-assets.css?v=1.7.0-four-session-integration" />
-  <link rel="stylesheet" href="/css/asset-library.css?v=1.7.0-four-session-integration" />
   <link rel="stylesheet" href="/css/panel-visibility.css?v=20261013-default-states" />
   <link rel="stylesheet" href="/css/mobile-image.css?v=1.7.0-four-session-integration" />
   <link rel="stylesheet" href="/css/productization.css?v=1.7.0-four-session-integration" />
@@ -75,6 +74,7 @@
   <link rel="stylesheet" href="/css/graphite-shell.css?v=1.7.3-1130" />
   <link rel="stylesheet" href="/css/start-screen.css?v=1.7.0-start-1104" />
   <link rel="stylesheet" href="/css/object-window.css?v=1.7.0-object-window" />
+  <link rel="stylesheet" href="/css/image-chrome-prefs.css?v=1.8.0-1211" />
   <link rel="stylesheet" href="/css/popup-surface.css?v=1020-popup" />
   <link rel="stylesheet" href="/css/focus-calm.css?v=1.7.3-1129" />
   <link rel="stylesheet" href="/css/confirm-dialog.css?v=1.7.3-1129" data-confirm-dialog-css />
@@ -366,33 +366,10 @@
             </div>
           </div>
         </div>
-        <div class="tool-section is-collapsed" id="subject-section">
-          <div class="tool-section-header">오브젝트 <span class="toggle-icon">▾</span></div>
-          <div class="tool-section-body tool-section-body-wide">
-            <div class="subject-switch" id="subject-switch" role="tablist" aria-label="오브젝트 과목"></div>
-            <button class="object-panel-search" type="button" id="object-search-trigger"
-                    title="검색 (Ctrl+F)" aria-label="검색 (Ctrl+F)" aria-keyshortcuts="Control+F Meta+F">
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><line x1="12.8" y1="12.8" x2="17" y2="17"/></svg>
-              <span>검색</span>
-            </button>
-            <div id="object-quick-access"></div>
-            <div id="subject-parts"></div>
-          </div>
-        </div>
         <div class="tool-section is-collapsed" id="personal-section">
           <div class="tool-section-header">내 오브젝트 <span class="toggle-icon">▾</span></div>
           <div class="tool-section-body tool-section-body-wide">
             <div id="personal-parts"><p class="subject-part-empty">저장된 오브젝트가 없습니다.</p></div>
-          </div>
-        </div>
-        <div class="tool-section is-collapsed" id="asset-library-section">
-          <div class="tool-section-header">에셋 라이브러리 <span class="toggle-icon">▾</span></div>
-          <div class="tool-section-body tool-section-body-wide">
-            <div class="subject-switch asset-library-tabs" id="asset-library-tabs" role="tablist" aria-label="에셋 과목"></div>
-            <input id="asset-library-query" class="asset-library-query" type="search" autocomplete="off"
-                   placeholder="이름·검색어: 학생 / 추 / 도플러" aria-label="에셋 검색" />
-            <p id="asset-library-status" class="asset-library-status" role="status"></p>
-            <div id="asset-library-grid" class="asset-library-grid"></div>
           </div>
         </div>
         <div class="tool-section" id="advanced-section">
@@ -400,7 +377,7 @@
           <div class="tool-section-body tool-section-body-wide">
             <button id="personal-object-save" class="advanced-tool-btn" type="button">오브젝트 저장</button>
             <button id="image-objectify-open" class="advanced-tool-btn" type="button" title="이미지 객체화">이미지 객체화</button>
-            <button id="graph-tool-open" class="advanced-tool-btn" type="button">좌표/함수 생성</button>
+            <button id="graph-tool-open" class="advanced-tool-btn" type="button">그래프</button>
           </div>
         </div>
       </div>

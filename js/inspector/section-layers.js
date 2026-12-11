@@ -10,6 +10,7 @@ export function buildLayersSection(ctx) {
   const layerDetails = document.createElement("details");
   layerDetails.open = true;
   layerDetails.className = "insp-section";
+  layerDetails.id = "inspector-layers"; // 1.8.0 D02: 설정 › image 「레이어 칸」 스위치(기본 끔)가 숨긴다
   // Pin to the bottom of the inspector. #inspector is already a full-height
   // flex column (see inspector.css), so margin-top:auto pushes this to the end.
   layerDetails.style.marginTop = "auto";

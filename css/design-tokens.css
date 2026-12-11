@@ -57,7 +57,7 @@
 
   /* ---- 패널 폭 ---- */
   --ds-panel-left: 160px;          /* 넓은 화면 기본 192는 js/shell-left-width.js(11-04) */
-  --ds-panel-right: 224px;
+  --ds-panel-right: 240px;        /* 1.8.0 C04: 224→240 — 정렬·크기 단추 글자 13px이 두 열·네 칸에 들게 */
   --ds-rail: 52px;
 
   /* ---- 모서리 ---- */
