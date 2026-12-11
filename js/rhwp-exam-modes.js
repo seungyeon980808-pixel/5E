@@ -11,7 +11,7 @@ import { installExamMarks, marksButtonHtml, marksEnabled, setMarksEnabled } from
 const examPoolOpen = () => import('./rhwp-exam-exampool-open.js?v=1.7.0-four-session-integration');
 import { applyScienceScripts, fixUnitGaps } from './rhwp-exam-science-text.js?v=1.7.0-four-session-integration';
 import { insertExamHeader, setQuestionSpacing, extraChecks, BOX_PRESETS, insertBox, insertAnswerLines, insertRubric, setColumns, setPaper, STEMS, shadeHeaderRow, PAGE_NUMBER_STYLES, insertPageNumbers, unifyQuestionFonts, fitEquationSizes, underlineNegativeWords, examSummary, insertRunningHeader, pickQuestionsCopy, TABLE_PRESETS, insertTablePreset } from './rhwp-exam-worksheet.js?v=1.7.0-four-session-integration';
-import { inspectorMarkup, leftToolsMarkup, installInspector, installLeftTools, simpleSegButtons, simpleOn, setSimpleMode } from './rhwp-exam-inspector.js?v=1.7.0-four-session-integration';
+import { ribbonMarkup, workModeButtons, installInspector, installWorkTools } from './rhwp-exam-inspector.js?v=1.7.0-four-session-integration';
 import { SYMBOL_ROW, SYMBOL_TABS, SYMBOL_CHUNKS, symbolCells, recentSymbols, rememberSymbol } from './rhwp-exam-symbols.js?v=1.7.0-four-session-integration';
 
 const MODE_KEY = '5e.hwp.toolMode';
@@ -163,36 +163,18 @@ export function installExamModes(panel, services) {
   modes.innerHTML = MODES.map(([m, label, tip], i) => `<button type="button" data-exam-mode="${m}" aria-pressed="false" title="${esc(tip)} (${appKeyLabel(i + 4)})">${label}</button>`).join('');
   const actionsNav = panel.querySelector('.exam-actions');
   const sep = document.createElement('span'); sep.className = 'exam-top-sep exam-modes-sep'; sep.setAttribute('aria-hidden', 'true');
-  actionsNav.before(sep, modes);
-  // 12-11 A25(E-28): 간단·전체(⌥0)는 모드 고르개 바로 옆 하나 — 집중 모드에서만 뜻이 있어(오른쪽 인스펙터·왼쪽 5E 기능) 그때만 보인다.
-  const simpleSeg = document.createElement('span');
-  simpleSeg.className = 'exam-modes exam-simple-seg'; simpleSeg.setAttribute('role', 'group'); simpleSeg.setAttribute('aria-label', '간단 · 전체 (⌥0)');
-  simpleSeg.innerHTML = simpleSegButtons();
-  modes.after(simpleSeg);
-  const syncSimpleSeg = () => { const on = simpleOn(); simpleSeg.querySelectorAll('[data-ei-simple]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.eiSimple === '1') === on))); };
-  simpleSeg.addEventListener('click', event => { const b = event.target.closest('[data-ei-simple]'); if (b) setSimpleMode(b.dataset.eiSimple === '1'); });
-  window.addEventListener('5e:hwp-simple', syncSimpleSeg); syncSimpleSeg();
+  // 12-11 개편(시안 4절 머리줄): [문항 | 학습지 | 판짜기] 고르개 + [기본 | 집중 | 없음]. 간단·전체 고르개는 없앴다(띠가 그 일을 함).
+  const workSeg = document.createElement('span');
+  workSeg.className = 'exam-modes exam-work-seg'; workSeg.setAttribute('role', 'group'); workSeg.setAttribute('aria-label', '작업 모드 — 고른 모드의 도구는 띠 「넣기」 탭에');
+  workSeg.innerHTML = workModeButtons();
+  actionsNav.before(sep, workSeg, modes);
 
-  // ── 집중 도구 줄 ──
+  // ── 위 도구 띠(12-11 개편 시안 4절, 태그 18·19): 한글식 탭 + 단추 줄. 종이 칸과 오른쪽 「문서의 그림」 칸 위를 가로지른다 ──
+  // 예전 왼쪽 칸(5E 기능)과 오른쪽 인스펙터(한글 기능)의 단추를 모두 이 띠로 옮겼다. 시험지 iframe(#exam-studio)은 옮기지 않는다 — 옮기면 다시 읽힌다.
   const bar = document.createElement('div');
-  bar.className = 'exam-focusbar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', '집중 편집 도구');
-  // 10-23 지적 11: 위쪽 도구 줄 → 오른쪽 인스펙터(한글에 있는 기능: 글자·문단·표·그림, 고른 대상에 따라 바뀜).
-  // 5E 기능(문항·학습지·판짜기)은 왼쪽 칸 맨 위로 옮겼다(leftTools). 아래쪽: 조판 부호·기호·양식 저장·점검.
-  // 10-23 다시 하기: 시안 hwp-inspector.html 그대로 — 글자·문단 / 표 / 그림 / 쪽 네 칸, 이름 + 값 칸(−/값/+) 줄, 맨 아래 문자표·조판 부호.
-  bar.classList.add('exam-inspector'); bar.setAttribute('aria-label', '인스펙터 — 고른 글·표·그림·쪽 설정');
-  bar.innerHTML = inspectorMarkup();
-  // 도구 줄은 문서 쪽 열 맨 위(왼쪽 칸 옆). 시험지 iframe(#exam-studio)은 옮기지 않는다 — 옮기면 다시 읽힌다.
-  panel.querySelector('#exam-studio').after(bar);
-  // 왼쪽 칸 맨 위: 5E 기능(새 시험지 · 모드 · 내용 넣기 · 자동 다듬기 · 모드 도구 · 문서의 그림 · 점검·양식 저장)
-  const leftTools = document.createElement('section');
-  leftTools.className = 'exam-left-tools'; leftTools.setAttribute('aria-label', '5E 기능');
-  leftTools.innerHTML = leftToolsMarkup();
-  panel.querySelector('.exam-sidebar .exam-header').after(leftTools);
-  // 좁은 화면(900px 이하): 인스펙터는 오른쪽에서 밀어 여는 서랍 — 오른쪽 가장자리 「도구」로 열고 닫는다.
-  const inspToggle = document.createElement('button');
-  inspToggle.type = 'button'; inspToggle.className = 'exam-insp-toggle'; inspToggle.textContent = '도구'; inspToggle.setAttribute('aria-expanded', 'false'); inspToggle.title = '인스펙터(글자·문단·표·그림·쪽) 열기·닫기';
-  inspToggle.addEventListener('click', () => { const open = !panel.classList.contains('insp-open'); panel.classList.toggle('insp-open', open); inspToggle.setAttribute('aria-expanded', String(open)); inspToggle.textContent = open ? '닫기' : '도구'; });
-  panel.querySelector('.exam-body').append(inspToggle);
+  bar.className = 'exam-ribbon'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', '도구 띠 — 넣기 · 서식 · 다듬기 · 그림 · 쪽 · 점검');
+  bar.innerHTML = ribbonMarkup();
+  panel.querySelector('.exam-body').prepend(bar);
   const peek = document.createElement('button');
   peek.type = 'button'; peek.className = 'exam-peek'; peek.hidden = true; peek.textContent = '☰ 도구 보기';
   peek.title = `집중 모드로 돌아가기 (${appKeyLabel(5)})`;
@@ -206,17 +188,7 @@ export function installExamModes(panel, services) {
 
   // 1.7.1 B6: 편집기는 떴는데 문서가 없으면 code를 붙여 던진다 — 5E_hwp가 파일 메뉴(새 시험지·열기)를 펼친다.
   const bridgeOrThrow = () => { const b = getBridge(); if (!b) throw new Error('시험지 편집기를 준비하는 중입니다. 잠시 뒤 다시 누르세요.'); if (!b.input) throw Object.assign(new Error('먼저 시험지를 여세요.'), { code: 'no-document' }); return b; };
-  // 조판 부호(빨간 V·초록 선·투명 표 선) — 기본 꺼짐, 필요할 때만 켜고 끈다. 편집기가 새로 뜨면 다시 붙인다.
-  const topMarksButton = document.createElement('button');
-  topMarksButton.type = 'button';
-  topMarksButton.className = 'exam-marks-top';
-  topMarksButton.dataset.examMarks = '';
-  topMarksButton.setAttribute('aria-pressed', String(marksEnabled()));
-  topMarksButton.title = '조판 보조 표시 켜기·끄기 (⌥⌘8) — 고정 띄어쓰기(빨간 V)·내어쓰기 기준선(초록 선)·투명 표 테두리';
-  topMarksButton.innerHTML = '조판 부호';
-  topMarksButton.style.cssText = 'height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--exam-line,#d0d7de);background:transparent;color:inherit;font:500 12px/1 var(--font-sans,sans-serif);cursor:pointer;margin-left:6px;';
-  // 12-08: 위쪽 「겹침 정리」 단추는 뺐다 — 조판 점검 결과의 「겹친 본문 바로 내리기」와 같은 일(덜어내기).
-  simpleSeg.after(topMarksButton);
+  // 조판 부호(빨간 V·초록 선·투명 표 선) — 기본 꺼짐, 필요할 때만 켜고 끈다(띠 「점검」 탭 · ⌥⌘8). 편집기가 새로 뜨면 다시 붙인다.
   const marksButtons = () => [...panel.querySelectorAll('[data-exam-marks]')];
   const applyTransparentBorders = on => {
     const b = getBridge();
@@ -229,14 +201,7 @@ export function installExamModes(panel, services) {
     } catch {}
   };
   const syncMarksButton = on => {
-    for (const btn of marksButtons()) {
-      btn.setAttribute('aria-pressed', String(on));
-      if (btn === topMarksButton) {
-        btn.style.background = on ? 'var(--ds-selected)' : 'transparent';
-        btn.style.borderColor = on ? 'var(--ds-line-strong)' : 'var(--exam-line,#d0d7de)';
-        btn.style.color = on ? 'var(--ds-selected-ink,var(--ds-ink))' : 'inherit';
-      }
-    }
+    for (const btn of marksButtons()) btn.setAttribute('aria-pressed', String(on));
     applyTransparentBorders(on);
   };
   syncMarksButton(marksEnabled());
@@ -333,12 +298,16 @@ export function installExamModes(panel, services) {
     },
   };
 
-  // 오른쪽 인스펙터·왼쪽 5E 칸 동작은 rhwp-exam-inspector.js(값 읽기·누르기). 인스펙터 칸 이름(text·table·pic·page)을 「더 보기」 목록 열쇠로 쓴다.
+  // 띠 동작은 rhwp-exam-inspector.js(값 읽기·누르기). 띠 탭 이름(text·table·pic·page)을 「더 보기」 목록 열쇠로 쓴다.
   let tab = 'text';
   const inspector = installInspector(bar, { ctx, getBridge, run, studio, onPane: p => { tab = p; } });
-  const left = installLeftTools(leftTools, { ctx, run, focusTabs, palette: services.palette, actions: { newDocument: () => panel.querySelector('[data-exam-action="new"]')?.click() } });
-  bar.addEventListener('click', event => { const more = event.target.closest('[data-ei-more]'); if (more) openMore(more); });
-  leftTools.addEventListener('click', event => { const more = event.target.closest('[data-el-more]'); if (more) openMore(more, left.mode); });
+  const left = installWorkTools(bar, workSeg, { ctx, run, focusTabs, palette: services.palette });
+  bar.addEventListener('click', event => {
+    const more = event.target.closest('[data-ei-more]'); if (more) { openMore(more); return; }
+    const modeMore = event.target.closest('[data-el-more]'); if (modeMore) openMore(modeMore, left.mode);
+  });
+  // 머리줄에서 모드를 바꾸면 그 모드 도구가 있는 「넣기」 탭을 보여 준다.
+  workSeg.addEventListener('click', event => { if (event.target.closest('[data-exam-ltab]')) inspector.show('insert'); });
   // 1.7.3 밤샘 점검: 아무것도 안 해도 0.5초마다 글자·문단(표 칸이면 표 5가지) 속성을 엔진에서 읽어 인스펙터를 다시 칠했다.
   // 문서 판·커서·고른 그림·칸·글꼴 목록이 그대로면 건너뛴다(누른 뒤의 sync는 각 단추가 따로 부른다).
   let idleSyncKey = '';
@@ -575,44 +544,45 @@ export function installExamModes(panel, services) {
     else if (kind === 'check') void run(async () => openCheck(b));
     else if (kind === 'capture') { closePop(); services.palette?.tool('capture'); }
   };
-  bar.addEventListener('click', fxClick); leftTools.addEventListener('click', fxClick);
+  bar.addEventListener('click', fxClick);
   document.addEventListener('mousedown', event => { if (!pop.hidden && !event.target.closest('.exam-pop,[data-exam-fx]')) closePop(); }, true);
 
-  // 왼쪽 칸 「만드는 순서」는 없앴다(10-24 사용자: 없어도 쓸 수 있음).
-
-  // ── 왼쪽 칸 문항 목록: 누르면 그 문항으로, ↑↓로 순서 바꾸기(번호는 다시 매김) ──
+  // ── 떠 있는 칸: 문항 목록(쪽 탭) · 조판 팔레트(넣기 탭). 예전 왼쪽 칸에 있던 것 — 띠 단추로 열고 닫는다(× · Esc). ──
   const outline = document.createElement('section');
   outline.className = 'exam-outline'; outline.setAttribute('aria-label', '문항 목록');
-  const figuresHeading = [...panel.querySelectorAll('.exam-sidebar h2')].find(h => h.textContent.includes('문서의 그림'));
-  // 문항 목록 · 문서의 그림은 왼쪽 5E 칸의 묶음 자리로 + [그림 | 문항] 탭 전환(숨긴 탭은 WASM 스캔 생략).
-  const outlineSlot = leftTools.querySelector('.el-outline-slot');
-  const figsSlot = leftTools.querySelector('.el-figs-slot');
-  { const hint = panel.querySelector('.exam-sidebar .exam-hint'), figs = panel.querySelector('#exam-figures'); figsSlot.append(...[figuresHeading, hint, figs].filter(Boolean)); outlineSlot.append(outline); { const dock = panel.querySelector('.palette-dock'); if (dock) leftTools.querySelector('.el-palette-slot').append(dock); } if (figuresHeading) { figuresHeading.innerHTML = '문서의 그림 <em>5E에서 보낸 것</em>'; figuresHeading.className = 'el-h'; } }
-  let sideTab = 'figs';
-  const sideTabs = document.createElement('div');
-  sideTabs.className = 'exam-side-tabs';
-  sideTabs.setAttribute('role', 'tablist');
-  sideTabs.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:6px 0 8px;padding:3px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid var(--ds-line-strong,#30363d);';
-  sideTabs.innerHTML = `<button type="button" role="tab" data-side-tab="figs" aria-selected="true" style="min-height:0;height:26px;padding:0 8px;border:0;border-radius:6px;font:600 12px/1 var(--font-sans,sans-serif);cursor:pointer;background:var(--ds-selected-strong,#1e3252);color:var(--ds-ink,#fff);">그림</button><button type="button" role="tab" data-side-tab="outline" aria-selected="false" style="min-height:0;height:26px;padding:0 8px;border:0;border-radius:6px;font:500 12px/1 var(--font-sans,sans-serif);cursor:pointer;background:transparent;color:var(--ds-ink-3,#8b949e);">문항</button>`;
-  figsSlot.before(sideTabs);
-  const applySideTab = (next) => {
-    sideTab = next;
-    figsSlot.hidden = next !== 'figs';
-    outlineSlot.hidden = next !== 'outline';
-    for (const btn of sideTabs.querySelectorAll('[data-side-tab]')) {
-      const on = btn.dataset.sideTab === next;
-      btn.setAttribute('aria-selected', String(on));
-      btn.style.background = on ? 'var(--ds-selected-strong,#1e3252)' : 'transparent';
-      btn.style.color = on ? 'var(--ds-ink,#fff)' : 'var(--ds-ink-3,#8b949e)';
-      btn.style.fontWeight = on ? '600' : '500';
-    }
-    if (next === 'outline') renderOutline();
-  };
-  sideTabs.addEventListener('click', ev => { const b = ev.target.closest('[data-side-tab]'); if (b) applySideTab(b.dataset.sideTab); });
-  applySideTab('figs');
+  const float = document.createElement('section');
+  float.className = 'exam-float'; float.hidden = true; float.setAttribute('role', 'dialog');
+  float.innerHTML = '<header class="exam-float-head"><b data-float-title></b><button type="button" class="exam-float-close" data-float-close aria-label="닫기" title="닫기 (Esc)">×</button></header><div class="exam-float-body"></div>';
+  panel.append(float);
+  const floatBody = float.querySelector('.exam-float-body');
+  const dock = panel.querySelector('.palette-dock');
+  if (dock) floatBody.append(dock); // 팔레트는 처음부터 떠 있는 칸 안에(닫혀 있음) — 오른쪽 칸은 「문서의 그림」 전용
+  const FLOATS = { outline: ['문항 목록', outline], palette: ['조판 팔레트', dock] };
+  let floatKind = '';
+  function closeFloat() {
+    if (!floatKind) return;
+    floatKind = ''; float.hidden = true;
+    bar.querySelectorAll('[data-er-float]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+  }
+  function openFloat(kind, anchor) {
+    if (floatKind === kind) { closeFloat(); return; }
+    const [title, content] = FLOATS[kind] || []; if (!content) return;
+    floatKind = kind; float.dataset.kind = kind;
+    float.querySelector('[data-float-title]').textContent = title;
+    floatBody.replaceChildren(content);
+    float.hidden = false;
+    bar.querySelectorAll('[data-er-float]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.erFloat === kind)));
+    const p = panel.getBoundingClientRect(), a = anchor.getBoundingClientRect(), r = bar.getBoundingClientRect(), w = float.offsetWidth || 340;
+    float.style.top = `${Math.round(r.bottom - p.top + 6)}px`;
+    float.style.left = `${Math.round(Math.max(8, Math.min(a.left - p.left, p.width - w - 8)))}px`;
+    if (kind === 'outline') { outlineHtml = null; renderOutline(); }
+  }
+  bar.addEventListener('click', event => { const b = event.target.closest('[data-er-float]'); if (b) openFloat(b.dataset.erFloat, b); });
+  float.addEventListener('click', event => { if (event.target.closest('[data-float-close]')) closeFloat(); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && floatKind && pop.hidden && !event.defaultPrevented && !panel.hidden && !document.querySelector('dialog[open]')) { event.preventDefault(); event.stopImmediatePropagation(); closeFloat(); } }, true);
   let outlineTimer = 0, outlineHtml = null;
   function renderOutline() {
-    const b = getBridge(); if (!b?.input || panel.hidden || sideTab !== 'outline') return;
+    const b = getBridge(); if (!b?.input || panel.hidden || floatKind !== 'outline') return;
     let blocks = [];
     try { blocks = allQuestionBlocks(b.wasm.borrowDocumentHandle()); } catch { return; }
     outline.hidden = !blocks.length;
@@ -621,7 +591,7 @@ export function installExamModes(panel, services) {
     if (html === outlineHtml) return;
     outlineHtml = html; outline.innerHTML = html;
   }
-  const scheduleOutline = () => { if (sideTab !== 'outline') return; clearTimeout(outlineTimer); outlineTimer = setTimeout(renderOutline, 2000); };
+  const scheduleOutline = () => { if (floatKind !== 'outline') return; clearTimeout(outlineTimer); outlineTimer = setTimeout(renderOutline, 2000); };
   outline.addEventListener('click', event => {
     const dup = event.target.closest('[data-exam-qdup]'), del = event.target.closest('[data-exam-qdel]');
     if (dup) { void run(async () => { duplicateQuestion(bridgeOrThrow(), Number(dup.dataset.examQdup)); renderOutline(); message('문항을 바로 뒤에 복제하고 번호를 다시 매겼습니다.'); }); return; }
@@ -731,9 +701,9 @@ export function installExamModes(panel, services) {
     try { localStorage.setItem(MODE_KEY, mode); } catch {}
     panel.dataset.toolMode = mode;
     modes.querySelectorAll('[data-exam-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.examMode === mode)));
-    bar.hidden = mode !== 'focus'; leftTools.hidden = mode !== 'focus'; simpleSeg.hidden = mode !== 'focus';
+    bar.hidden = mode !== 'focus'; workSeg.hidden = mode !== 'focus';
     peek.hidden = mode !== 'none';
-    closePop();
+    closePop(); closeFloat();
     applyStudioChrome();
     paintMeta();
     clearInterval(syncTimer);
