@@ -1767,9 +1767,9 @@
    크게 보기가 열린 동안만 끈다 — 그동안 라이브러리 칸은 불투명이라 보이는 차이는 없다. */
 .unified-library-overlay .unilib-crop-backdrop { display: none; }
 @media (min-width: 768px) {
-  .unified-library-overlay:has(.unilib-crop:not([hidden])) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .unified-library-overlay[data-crop-open="true"] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   .unified-library-overlay[data-crop-open="true"]::after { display: none; } /* 옛 불투명 덮개(967줄) 대신 아래 흐린 덮개 */
-  .unified-library-overlay .unilib:has(> .unilib-crop:not([hidden])) > .unilib-crop-backdrop { display: block; position: fixed; z-index: 64; inset: 0; background: rgba(0, 0, 0, .28); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .unified-library-overlay[data-crop-open="true"] .unilib .unilib-crop-backdrop { display: block; position: fixed; z-index: 64; inset: 0; background: rgba(0, 0, 0, .28); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
   .unified-library-overlay .unilib-crop {
     width: min(1100px, calc(100dvw / var(--ui-zoom, 1) - 64px));
     height: calc(100dvh / var(--ui-zoom, 1) - 64px);
