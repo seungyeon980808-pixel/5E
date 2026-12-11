@@ -63,6 +63,13 @@ html.harness-tool.hx-hwp body>.app-footer>:is(.footer-actions,#project-save-stat
 html.harness-tool.hx-hwp #rhwp-exam-workspace .exam-footer{display:none!important}
 .hx-pv{display:none;grid-column:3;grid-row:1;justify-self:end;align-items:center;height:18px;padding:0 7px;border-radius:5px;font-size:11.5px;color:var(--ds-ink-3,#889);background:var(--ds-hover,rgba(255,255,255,.06))}
 #hx-crumb b{font:italic 700 17px/1 Georgia,serif;color:var(--ds-ink,#fff)}
+#hx-railtip{position:fixed;z-index:30008;max-width:260px;padding:6px 10px;border-radius:8px;background:var(--ds-raise,#333);box-shadow:var(--ds-shadow-float,0 8px 24px rgba(0,0,0,.4));transform:translateY(-50%);font:13px/1.45 var(--ds-font,system-ui);color:var(--ds-ink-2,#ccc);word-break:keep-all;pointer-events:none;white-space:normal}
+#hx-railtip[hidden]{display:none}
+#hx-railtip .rt-h{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+#hx-railtip b{font-weight:600;color:var(--ds-ink,#fff)}
+#hx-railtip b.rt-brand{font:italic 700 14px/1.2 Georgia,serif}
+#hx-railtip kbd{font:11.5px var(--ds-font,system-ui);color:var(--ds-ink-3,#999)}
+#hx-railtip .rt-d{margin-top:2px}
 .modal-overlay{z-index:30010!important}
 html.harness-tool.hx-wide #harness-workspace{width:100%!important;background:transparent!important}
 #harness-workspace iframe{color-scheme:dark}
@@ -94,7 +101,7 @@ html[data-theme=light] #harness-workspace iframe{color-scheme:light}`;
   const toolHead=()=>{const sw=parseFloat(getComputedStyle(root).getPropertyValue('--hx-sw'))||SIDE_W;
     const box=el=>{const r=el?.getBoundingClientRect();return r&&r.width>0&&r.height>20?r:null;};
     if(tool==='exam'){const f=doc.querySelector('#exampool-sheet-workspace iframe');let hd=null,end=null;
-      try{const d=f?.contentDocument,top=d?.querySelector('header.top,.top'),fr=f.getBoundingClientRect();hd=box(top);const u=d?.querySelector('#top-undo');const ur=u?.getBoundingClientRect();if(ur?.width)end=fr.left+ur.left-10;}catch{}
+      try{const d=f?.contentDocument,top=d?.querySelector('header.top,.top'),fr=f.getBoundingClientRect();hd=box(top);const c=d?.querySelector('header.top>.top-cell')?.getBoundingClientRect(),u=d?.querySelector('#top-undo');const ur=u?.getBoundingClientRect();if(c?.width)end=fr.left+c.right;else if(ur?.width)end=fr.left+ur.left-10;}catch{}/* 12-11 개편-E: 이름 칸 오른쪽 선을 exam 자체 칸(.top-cell) 선에 겹쳐 한 줄로 — 되돌리기 단추 앞 10px에 맞추면 선이 두 줄(약 10px 간격)로 보였다 */
       return {h:hd?Math.round(hd.height):44,right:end};}
     if(tool==='hwp'){const hd=box(doc.querySelector('#rhwp-exam-workspace .exam-topbar'));const cell=box(doc.querySelector('#rhwp-exam-workspace .exam-top-cell'));return {h:hd?Math.round(hd.height):44,right:cell?cell.right:null};}
     const hd=box(doc.querySelector('.app-shell-header'));
@@ -274,6 +281,13 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(m.action==='bug'){runCommon('bug');return;}
     // 12-10 밤(N-02~06): 하네스 옆줄 「클립보드」 → 본체 5E 클립보드(띠·크게)를 연다. 받는 쪽은 본체 클립보드(5e:clipboard-toggle). 키는 ⌥V 하나(12-11 A04).
     if(m.action==='clipboard'){win.dispatchEvent(new CustomEvent('5e:clipboard-toggle',typeof m.open==='boolean'?{detail:{open:m.open}}:undefined));return;}
+    // 12-11 개편-E: 접힌 옆줄(레일) 단추 설명 — 레일 밖 오른쪽에 한두 줄(최대 260). 하네스 칸이 레일 폭일 때도 갇히지 않게 이 창에 그린다.
+    if(m.action==='rail-tip'){let t=doc.getElementById('hx-railtip');if(!m.tip||!m.tip.name){if(t)t.hidden=true;return;}
+      if(!t){t=doc.createElement('div');t.id='hx-railtip';t.setAttribute('role','tooltip');doc.body.append(t);}
+      t.replaceChildren();const head=doc.createElement('div');head.className='rt-h';const b=doc.createElement('b');b.textContent=String(m.tip.name).slice(0,80);if(m.tip.brand)b.className='rt-brand';head.append(b);
+      if(m.tip.kbd){const k=doc.createElement('kbd');k.textContent=String(m.tip.kbd).slice(0,16);head.append(k);}t.append(head);
+      if(m.tip.desc){const d=doc.createElement('div');d.className='rt-d';d.textContent=String(m.tip.desc).slice(0,200);t.append(d);}
+      const fr=frame.getBoundingClientRect();t.style.left=Math.round(fr.left+(Number(m.right)||0)+10)+'px';t.style.top=Math.round(fr.top+(Number(m.top)||0)+(Number(m.height)||0)/2)+'px';t.hidden=false;return;}
     if(m.action==='side-width'){const w=Math.max(40,Math.min(400,Number(m.width)||SIDE_W));root.style.setProperty('--hx-sw',w+'px');setTimeout(()=>{refreshLook();refit();},120);return;}
     // 12-10 밤(N-01·N-12): 하네스 메뉴·찾기가 열린 동안만 하네스 칸을 창 전체로(바탕 투명). 닫히면 옆줄 폭으로.
     if(m.action==='wide'){root.classList.toggle('hx-wide',!!m.on&&!!tool);return;}
