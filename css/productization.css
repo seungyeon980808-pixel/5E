@@ -102,7 +102,6 @@
   .pdflib-correction-fields { grid-template-columns: 1fr; }
   .pdflib-drive-controls { grid-template-columns: 1fr; }
   .panel-right:not(.is-open) { display: none; }
-  .canvas-bottom-bar { min-width: 0; overflow-x: auto; overflow-y: hidden; }
 }
 
 @media (max-width: 760px) {

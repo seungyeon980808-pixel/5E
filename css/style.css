@@ -357,8 +357,7 @@ body { zoom: var(--ui-zoom, 1); }
   cursor: pointer;
 }
 .object-search-trigger:hover { color: var(--c-text); background: var(--btn-tool-hover); }
-.bottom-icon-trigger,
-.grid-toggle-btn {
+.bottom-icon-trigger {
   display: inline-grid;
   width: 29px;
   height: 29px;
@@ -366,8 +365,7 @@ body { zoom: var(--ui-zoom, 1); }
   place-items: center;
   flex: 0 0 auto;
 }
-.bottom-icon-trigger svg,
-.grid-toggle-btn svg { width: 17px; height: 17px; }
+.bottom-icon-trigger svg { width: 17px; height: 17px; }
 
 .subject-switch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; margin:0 0 6px; }
 .subject-switch button { min-width:0; min-height:30px; padding:4px 2px; color:var(--text-secondary); background:var(--bg-input); border:1px solid var(--border); border-radius:6px; font:500 11px/1.3 inherit; cursor:pointer; }
@@ -431,27 +429,6 @@ body { zoom: var(--ui-zoom, 1); }
   border-radius: 4px;
   padding: 1px 5px;
   font-family: inherit;
-}
-
-.tool-section-body-wide { grid-template-columns: 1fr; }
-.advanced-tool-btn {
-  width: 100%;
-  padding: 9px 10px;
-  font: 500 13px/1.3 inherit;
-  text-align: left;
-  color: var(--c-text);
-  background: var(--btn-tool-bg);
-  border: 1px solid var(--c-border);
-  border-radius: 6px;
-  cursor: pointer;
-}
-.advanced-tool-btn:hover { background: var(--btn-tool-hover); }
-/* active = signature blue (mirrors state.activeTool, e.g. the 각도 호 ARC tool) */
-.advanced-tool-btn.is-active,
-.advanced-tool-btn.is-open {
-  color: var(--control-selected-text);
-  background: var(--control-selected-bg);
-  border-color: var(--control-selected-border);
 }
 
 .tool-btn {
@@ -593,10 +570,7 @@ body { zoom: var(--ui-zoom, 1); }
    구조는 그대로 두고 CSS로만 숨기거나 키운다(display:none / 크기 조정). */
 /* 좌측 패널을 조금 넓혀 큰 도구 버튼이 들어갈 공간 확보 */
 :root[data-mode="lite"] { --panel-left-w: var(--shell-left-panel-size); }
-/* Lite 숨김 항목: 퍼스널 오브젝트(+저장) · 작업 도구 */
-:root[data-mode="lite"] #personal-section,
-:root[data-mode="lite"] #advanced-section,
-:root[data-mode="lite"] #personal-object-save,
+/* Lite 숨김 항목: 이미지 객체화(Pro 속성 칸 아래 단추 줄) */
 :root[data-mode="lite"] #image-objectify-open { display: none !important; }
 /* 레이어: 1만 표시(활성 레이어 고정은 view-mode.js가 처리) */
 :root[data-mode="lite"] .insp-layer-row:not([data-layer-id="1"]) { display: none; }
@@ -2339,18 +2313,6 @@ textarea.unified-text-input {
 .fm-ok { background: var(--control-selected-bg); border-color: var(--accent, #0969da); color: var(--control-selected-text); }
 .fm-btn:hover { filter: brightness(1.1); }
 
-/* ===== CANVAS BOTTOM BAR (grid controls below the SVG canvas) ===== */
-.canvas-bottom-bar {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 5px 12px;
-  border-top: 1px solid var(--border-strong);
-  background: var(--bg-panel);
-  font-size: 12px;
-  color: var(--text-label);
-}
 #canvas:focus { outline: none; }
 #canvas:focus-visible {
   outline: 3px solid var(--accent);
@@ -2358,18 +2320,14 @@ textarea.unified-text-input {
 }
 #canvas.pointer-focused { outline: none; }
 .tool-btn:focus:not(:focus-visible),
-.advanced-tool-btn:focus:not(:focus-visible),
 .topbar-btn:focus:not(:focus-visible),
 .object-search-trigger:focus:not(:focus-visible) {
   outline: none;
   box-shadow: none;
 }
 .tool-btn:focus-visible,
-.advanced-tool-btn:focus-visible,
 .topbar-btn:focus-visible,
-.object-search-trigger:focus-visible,
-.grid-toggle-btn:focus-visible,
-#center-view-btn:focus-visible {
+.object-search-trigger:focus-visible {
   outline: 2px solid var(--text-primary);
   outline-offset: 2px;
   box-shadow: none;
@@ -2377,11 +2335,6 @@ textarea.unified-text-input {
 [data-pointer-focus]:focus {
   outline: none !important;
   box-shadow: none !important;
-}
-.canvas-bottom-bar .zoom-readout {
-  flex:0 0 auto;
-  font-size:11px;
-  white-space:nowrap;
 }
 .image-workflow-hub {
   display: inline-flex;
@@ -2400,37 +2353,6 @@ textarea.unified-text-input {
   font-size: 10.5px;
 }
 .image-workflow-hub .object-search-trigger:hover { border-color: var(--border); }
-.canvas-bottom-bar label {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  cursor: pointer;
-  user-select: none;
-}
-.canvas-bottom-bar input[type="range"] {
-  width: 72px;
-  accent-color: var(--accent);
-}
-.canvas-bottom-bar input[type="number"] {
-  width: 4.6em;
-  height: 24px;
-  padding: 0 6px;
-  color: var(--text-primary);
-  background: var(--btn-tool-bg);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  font: 12px/1 "IBM Plex Mono", monospace;
-  outline: none;
-}
-.canvas-bottom-bar input[type="number"]:focus {
-  border-color: var(--accent);
-  box-shadow: none;
-}
-:root[data-theme="dark"] .canvas-bottom-bar input[type="number"] {
-  color: var(--text-primary);
-  background: #1e1f22;
-  border-color: #3a3c41;
-}
 
 /* ===== FOOTER (product/version left · developer credit right) ===== */
 .app-footer {
@@ -2657,13 +2579,6 @@ textarea.unified-text-input {
   }
 }
 
-/* 하단 바: 격자 토글 버튼(누름 상태 = 과목 accent) + 세부(진하기/간격) */
-.grid-toggle-btn {
-  display: inline-grid; width: 29px; height: 29px; padding: 0; place-items: center; flex: 0 0 auto;
-  font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1;
-  color: var(--c-sub); background: var(--btn-tool-bg);
-  border: 1px solid var(--c-border); border-radius: 6px; cursor: pointer;
-}
 .app-footer-copyright {
   position: static;
   margin-inline: auto;
@@ -2710,75 +2625,6 @@ textarea.unified-text-input {
 @media (max-width: 700px) {
   .app-footer-main { display: none; }
 }
-.grid-toggle-btn svg { display: block; width: 17px; height: 17px; margin: 0; }
-.grid-toggle-btn:hover { color: var(--c-text); background: var(--btn-tool-hover); }
-.grid-toggle-btn.is-active { color: var(--control-selected-text); background: var(--control-selected-bg); border-color: var(--accent); }
-/* 중앙 고정 토글(⌖): 비활성=어두운 버튼, 활성=과목 강조색 (grid-toggle-btn과 동일 톤) */
-#center-view-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 28px; height: 26px; padding: 0;
-  font-size: 15px; line-height: 1;
-  color: var(--c-sub); background: var(--btn-tool-bg);
-  border: 1px solid var(--c-border); border-radius: 6px; cursor: pointer;
-}
-#center-view-btn:hover { color: var(--c-text); background: var(--btn-tool-hover); }
-#center-view-btn.is-active { color: var(--control-selected-text); background: var(--control-selected-bg); border-color: var(--accent); }
-.canvas-lock-control { position: relative; flex: 0 0 auto; }
-.canvas-lock-menu {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  z-index: 400;
-  width: 250px;
-  padding: 6px;
-  transform: translateX(-50%);
-  color: var(--text-primary);
-  background: var(--bg-panel);
-  border: 1px solid var(--border-strong);
-  border-radius: 9px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .34);
-}
-.canvas-lock-menu[hidden] { display: none; }
-.canvas-lock-menu > button {
-  display: grid;
-  width: 100%;
-  gap: 2px;
-  padding: 8px 9px;
-  color: var(--text-primary);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  text-align: left;
-  cursor: pointer;
-}
-.canvas-lock-menu > button:hover { background: var(--bg-panel-hover); }
-.canvas-lock-menu > button[aria-checked="true"] {
-  color: #fff;
-  background: #1457b8;
-  border-color: #2874d4;
-}
-.canvas-lock-menu > button span { color: var(--text-secondary); font-size: 11.5px; }
-.canvas-lock-menu > button[aria-checked="true"] span { color: rgba(255, 255, 255, .92); }
-.canvas-lock-coordinates {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  margin-top: 5px;
-  padding: 7px 8px 2px;
-  border-top: 1px solid var(--border);
-}
-.canvas-lock-coordinates label { display: grid; grid-template-columns: auto 1fr; gap: 5px; align-items: center; }
-.canvas-lock-coordinates input { width: 100%; min-width: 0; padding: 4px 5px; }
-@media (max-width: 767px) {
-  .canvas-lock-menu { left: 0; transform: none; }
-  .canvas-bottom-bar:has(.canvas-lock-menu:not([hidden])) {
-    position: relative;
-    z-index: 500;
-    overflow: visible;
-  }
-}
-.grid-detail { display: inline-flex; align-items: center; gap: 10px; }
-.grid-detail[hidden] { display: none; }
 
 /* ===== CUSTOM TOOLTIP (js/tooltip.js) — 네이티브 title 대체, 앱 톤 =====
    fixed 위치. 색은 패널/보더/텍스트 토큰을 그대로 써 라이트·다크·과목 테마에
@@ -2842,8 +2688,8 @@ textarea.unified-text-input {
 .personal-store-btn:hover { color: var(--control-selected-text); background: var(--control-selected-bg); border-style: solid;  border:1px solid var(--control-selected-border);}
 
 /* ===== 버튼 곡률 통일: 일반 컨트롤 6px, 상단 셸 컨트롤 8px ===== */
-.btn, .topbar-btn, .modal-btn, .file-menu-item, .seg-btn, .advanced-tool-btn,
-.examlib-reset, .grid-toggle-btn, .object-search-trigger,
+.btn, .topbar-btn, .modal-btn, .file-menu-item, .seg-btn,
+.examlib-reset, .object-search-trigger,
 .personal-item-btn, .personal-item-del, .drawer-toggle, .icon-btn,
 .objectify-dropzone, .subject-part-header {
   border-radius: 6px;
@@ -3576,9 +3422,6 @@ textarea.unified-text-input {
 #graph-modal-overlay .gm-number-step { min-width: 0; max-width: 100%; width: 88px; }
 #graph-modal-overlay .gm-number-step > input { flex: 1 1 0; min-width: 0; width: 0 !important; padding-inline: 3px; }
 #graph-modal-overlay .gm-number-step > .gm-step-btns { flex: 0 0 30px; }
-.canvas-bottom-bar .gm-step { height: 28px; }
-.canvas-bottom-bar .gm-step input { min-width: 0; width: 38px; padding: 0 3px; }
-.canvas-bottom-bar .gm-step-btns button { width: 26px; font-size: 10px; }
 #inspector-empty:empty { display: none !important; }
 
 .modal-actions .modal-btn:focus-visible {
@@ -3611,14 +3454,7 @@ textarea.unified-text-input {
 #graph-modal-overlay .gm-trace-zoom-actions { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:10px; }
 #graph-modal-overlay .gm-trace-align-hint { flex-basis:100%; margin:0; color:var(--text-secondary); line-height:1.5; }
 
-/* Keep canvas view controls near the picture, with compact popovers below. */
-.canvas-view-controls { display:inline-flex; position:relative; align-items:center; gap:4px; flex:none; }
-.canvas-view-controls .grid-detail { position:absolute; top:calc(100% + 8px); left:0; z-index:400; padding:10px; border:1px solid var(--border); border-radius:7px; background:var(--bg-panel); white-space:nowrap; }
-.canvas-view-controls .canvas-lock-menu { top:calc(100% + 8px); bottom:auto; left:0; transform:none; }
 .canvas-global-controls .zoom-readout { font-size:11px; white-space:nowrap; margin-inline-end:4px; }
-.auto-snap-btn { min-height:28px; padding:3px 6px; border:1px solid var(--border); border-radius:6px; color:var(--text-secondary); background:var(--bg-input); font:inherit; font-size:10px; white-space:nowrap; cursor:pointer; }
-.auto-snap-btn[aria-pressed="true"] { border-color:var(--text-secondary); color:var(--text-primary); }
-.auto-snap-btn:focus-visible { outline:2px solid var(--text-primary); outline-offset:2px; }
 
 /* 12-01 캔버스 지우개(⇧E) 설정 — AI 결과 편집 지우개 설정(css/ai-panel.css .ai-local-erase-options)과 같은 단추·순서·모양.
  * 오른쪽 패널 맨 위(가르기 모드 탭과 같은 자리)에 지우개일 때만 보인다(js/erase-tool.js). */
@@ -3659,7 +3495,7 @@ textarea.unified-text-input {
 #graph-modal-overlay .gm-inline-text { position:absolute; z-index:20; box-sizing:border-box; height:34px; padding:6px 8px; border:1px solid var(--accent); border-radius:6px; background:var(--bg-input); color:var(--text-primary); font:inherit; font-size:14px; box-shadow:0 4px 12px #0003; }
 #graph-modal-overlay .gm-inline-text:focus { outline:2px solid var(--accent); outline-offset:1px; }
 
-#personal-object-save, #image-objectify-open { text-align:center; justify-content:center; }
+#image-objectify-open { text-align:center; justify-content:center; }
 
 /* ===== 화면 확대 단추(11-04): 맨 위 줄 가운데 칸 오른쪽 끝, 다른 막대 단추와 같은 결 ===== */
 .canvas-zoom { position: relative; margin-left: auto; flex: none; display: flex; align-items: center; gap: 0; }

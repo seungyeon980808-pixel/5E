@@ -29,40 +29,6 @@
 .image-workflow-hub #exam-send {
   --ui-button-accent:var(--ds-soft-line,#6ba4f8);
 }
-/* The three view controls share the settings/file/share shell geometry and states. */
-.app-shell-header .canvas-view-controls { gap:inherit; }
-.app-shell-header .canvas-view-controls :is(#auto-snap-btn,#grid-btn,#center-view-btn) {
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  flex:none;
-  width:var(--shell-control-size);
-  height:var(--shell-control-size);
-  min-height:var(--shell-control-size);
-  padding:4px;
-  border:1px solid var(--border);
-  border-radius:var(--shell-control-radius);
-  color:var(--text-primary);
-  background:var(--btn-tool-bg);
-}
-.app-shell-header .canvas-view-controls :is(#auto-snap-btn,#grid-btn,#center-view-btn) svg {
-  display:block;
-  width:var(--shell-icon-size);
-  height:var(--shell-icon-size);
-  stroke-width:1.55;
-}
-.app-shell-header .canvas-view-controls :is(#auto-snap-btn,#grid-btn,#center-view-btn):hover {
-  background:var(--btn-tool-hover);
-}
-.app-shell-header .canvas-view-controls :is(#auto-snap-btn,#grid-btn,#center-view-btn)[aria-pressed="true"] {
-  color:var(--control-selected-text);
-  background:var(--control-selected-bg);
-  border-color:var(--control-selected-border);
-}
-.app-shell-header .canvas-view-controls :is(#auto-snap-btn,#grid-btn,#center-view-btn):focus-visible {
-  outline:2px solid var(--accent);
-  outline-offset:2px;
-}
 .ui-core-action::before {
   content:""; position:absolute; inset:-1px; padding:1px; border-radius:inherit; pointer-events:none;
   background:conic-gradient(from var(--ui-button-orbit), transparent 0deg 220deg,

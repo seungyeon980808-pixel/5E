@@ -125,8 +125,6 @@
 @media (max-width:900px){.ow-side{width:150px}.ow-qw{width:180px}.ow-title b{display:none}}
 @media (max-width:640px){.ow-back{padding:0}.ow{height:100vh;border-radius:0}.ow-side{display:none}.ow-h{flex-wrap:wrap;height:auto;padding:8px}.ow-det{left:8px;right:8px;width:auto}}
 
-/* 왼쪽 칸 정리(시안 20-1): 「오브젝트 · 내 오브젝트 · 에셋 라이브러리」 묶음과 「오브젝트 저장」은 오브젝트 창으로 옮겼다. 요소는 모듈이 쓰므로 숨기기만. */
-#personal-section,#personal-object-save{display:none!important}
 /* 아래 막대 탭(시안 20-1): 높이 28 · 좌우 10 · 아이콘과 글자 사이 6 · 아이콘 16, 고른 탭은 고른 바탕 + 흰 글자. */
 :root:not([data-mode="lite"]) .image-workflow-hub .object-search-trigger{padding:0 10px!important;gap:6px!important}
 /* 12-11(g7): 하네스 켬 1024는 캔버스 칸이 384라 탭 넷(382)+간격이 안 들어가 「AI 이미지」가 둘째 줄로 꺾였다 — 좁은 창에서만 좌우 여백 10 → 8. */

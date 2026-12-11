@@ -267,7 +267,7 @@ html.ai-chat-resizing iframe { pointer-events: none; }
 #ai-image-panel .ai-version-list .ai-version-row[aria-selected="true"]::after { content: none; }
 #ai-image-panel .ai-version-list .ai-version-row:hover { background: var(--bg-panel-hover); }
 /* 공용 「선택된 칸」 모양(graphite-shell 은은한 버튼: 테두리선 + 옅은 파랑)은 시안대로 빼고, 보는 결과는 바탕만 조금 밝게 + ✓.
-   공용 규칙의 :is(#ai-image-panel, #rhwp-exam-workspace .exam-sidebar) 등 때문에 우선순위가 높아 같은 이름을 겹쳐 올린다. */
+   공용 규칙의 :is(#ai-image-panel, …) 등 때문에 우선순위가 높아 같은 이름을 겹쳐 올린다. */
 :root:not([data-mode="lite"]) #ai-image-panel .ai-version-list.ai-version-list .ai-version-row.ai-version-row.ai-version-row[aria-selected="true"] { background: var(--bg-input) !important; outline: none !important; color: var(--text-primary) !important; }
 :root:not([data-mode="lite"]) #ai-image-panel .ai-version-list.ai-version-list .ai-version-row.ai-version-row.ai-version-row[aria-selected="true"]:focus-visible { outline: 1px solid var(--text-secondary) !important; }
 #ai-image-panel .ai-version-row > img { flex: none; width: 76px; height: 44px; object-fit: contain; background: #fff; border-radius: 3px; }

@@ -188,7 +188,6 @@
 }
 @media (max-width: 767px) {
   .app .panel-collapse-close { display:none; }
-  .app[data-panel-layout] .canvas-bottom-bar { flex-wrap: wrap; gap: 6px; }
   .app[data-panel-layout] .image-workflow-hub { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; }
   .app[data-panel-layout] #tool-hint { flex: 1 1 100%; max-width: 100%; overflow: hidden; }
   .panel-collapse-close, #ai-image-panel .panel-collapse-close { display: flex; margin: 0 0 8px auto; }
@@ -318,7 +317,6 @@
   #ai-image-panel .ai-head > .panel-shell-toggles { bottom: auto; height: 44px; }
 }
 @container (max-width: 650px) {
-  .canvas-bottom-bar { flex-wrap: wrap; gap: 6px; }
   .image-workflow-hub { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; }
   #tool-hint { flex: 1 1 100%; max-width: 100%; overflow: hidden; }
 }

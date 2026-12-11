@@ -182,12 +182,6 @@ body.exam-editing #ai-image-panel .modal-ai.ai-workbench {
 #exam-edit-bar .exam-region-actions .exam-primary { color: var(--text-primary); background: var(--bg-input); border-color: var(--ds-soft-line, #6ba4f8); }
 #exam-edit-bar .exam-region-actions .exam-primary:hover:not(:disabled) { background: var(--bg-panel-hover); }
 
-.canvas-bottom-bar .exam-document-trigger { border-color:var(--ds-soft-line, #6ba4f8); color:var(--text-primary); background:var(--bg-input); white-space:nowrap; flex:none; }
-.canvas-bottom-bar .exam-document-entry { flex:none; }
-.exam-document-trigger > svg { width:17px; height:17px; flex:none; }
-.canvas-bottom-bar .exam-document-entry > .file-menu-list { top:auto; bottom:calc(100% + 3px); left:0; right:auto; max-width:calc(100vw - 16px); box-sizing:border-box; transform-origin:bottom left; }
-/* Narrow layouts scroll the bar; its upward menu must stay outside that clip. */
-.canvas-bottom-bar:has(.exam-document-entry > .file-menu-list:not([hidden])) { position:relative; z-index:500; overflow:visible; }
 
 .modal-overlay[data-dialog-purpose="hwp"] .modal-btn-primary { border-color:var(--ds-soft-line, #6ba4f8); background:var(--bg-input); color:var(--text-primary); }
 .modal-overlay[data-dialog-purpose="hwp"] .modal-btn-primary:hover { background:var(--bg-panel-hover); }
