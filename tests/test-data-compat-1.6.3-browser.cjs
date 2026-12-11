@@ -234,9 +234,10 @@ async function filesUpdate(browser, origin, engine) {
     await page.screenshot({ path: path.join(evidence, `${engine}-4-project-file.png`) });
 
     // 설정 백업: 그림까지 들어 있는 전체 백업 → "프로젝트도 복원"
-    await page.locator('#settings-menu-btn').click();
+    // 1.8.0(A14): 복원은 설정 › 백업 · 복원 한 곳.
+    await page.evaluate(() => window.fiveECommon.run('settings', { page: 'storage' }));
     const settingsChooser = page.waitForEvent('filechooser');
-    await page.locator('#settings-import').click();
+    await page.locator('#pref-import').click();
     await (await settingsChooser).setFiles(backupFile);
     const replace = modal(page, '프로젝트(그림)도 들어 있습니다');
     await replace.waitFor({ timeout: 15_000 });

@@ -104,7 +104,7 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   assert.ok(idle.every(s=>JSON.stringify(s)===JSON.stringify(idle[0])),JSON.stringify(idle));
   assert.equal(await page.locator('.image-workflow-divider').count(),0);
   assert.equal(idle[0].background,'rgba(0, 0, 0, 0)');
-  const toolbar=await page.locator('#settings-menu-btn,#file-menu-btn,#sharing-btn,#auto-snap-btn,#grid-btn,#center-view-btn,#quick-capture-btn').evaluateAll(els=>els.map(el=>{
+  const toolbar=await page.locator('#file-menu-btn,#sharing-btn,#auto-snap-btn,#grid-btn,#center-view-btn,#quick-capture-btn').evaluateAll(els=>els.map(el=>{
     const s=getComputedStyle(el),icon=getComputedStyle(el.querySelector('svg'));
     return {id:el.id,width:s.width,height:s.height,radius:s.borderRadius,padding:s.padding,iconWidth:icon.width,iconHeight:icon.height};
   }));
@@ -126,7 +126,7 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   });
   assert.equal(await page.locator('#auto-snap-btn svg').count(),1);
   assert.equal((await page.locator('#auto-snap-btn').textContent()).trim(),'');
-  const neutral=await readStateStyle(page,'#settings-menu-btn');
+  const neutral=await readStateStyle(page,'#file-menu-btn');
   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
   assert.equal(await page.locator('#theme-toggle').getAttribute('aria-pressed'),'false');
   const darkStyle=await readStateStyle(page,'#theme-toggle');
@@ -169,12 +169,12 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   }
   await page.locator('#auto-snap-btn').click();assert.equal(await page.locator('#auto-snap-btn').getAttribute('aria-pressed'),'false');
   await page.mouse.move(1000,400);
-  assert.deepEqual(await readStateStyle(page,'#auto-snap-btn'),await readStateStyle(page,'#settings-menu-btn'));
+  assert.deepEqual(await readStateStyle(page,'#auto-snap-btn'),await readStateStyle(page,'#file-menu-btn'));
   await page.locator('#grid-btn').click();assert.equal(await page.locator('#grid-btn').getAttribute('aria-pressed'),'true');
   assert.deepEqual(await readStateStyle(page,'#grid-btn'),selected);await page.locator('#grid-btn').click();
   await page.locator('#center-view-btn').click();await page.locator('[data-canvas-lock-mode="free"]').click();
   await page.mouse.move(1000,400);
-  assert.deepEqual(await readStateStyle(page,'#center-view-btn'),await readStateStyle(page,'#settings-menu-btn'));
+  assert.deepEqual(await readStateStyle(page,'#center-view-btn'),await readStateStyle(page,'#file-menu-btn'));
   assert.equal(await page.locator('#auto-snap-btn svg').count(),1);
   await page.mouse.move(1000,400);await page.screenshot({path:path.join(evidence,'main-idle.png')});
   // 10-21: 아래 막대 「한글에 넣기」(#exam-send)는 없앴다 — 한글 문서는 맨 위 이름 줄 「hwp」로만 열고, 그림 넣기는 5E_hwp 안 「그림 화면에서 넣기」로.

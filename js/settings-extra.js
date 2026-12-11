@@ -5,7 +5,6 @@ import { installShortcutHints } from './shortcut-hints.js?v=1.7.0-four-session-i
 
 export function initSettingsExtra(doc = document) {
   installShortcutHints(doc);
-  doc.getElementById('open-font-defaults')?.addEventListener('click', openFontDefaultsDialog);
 }
 
 export async function openFontDefaultsDialog() {

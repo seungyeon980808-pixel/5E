@@ -67,7 +67,7 @@ const removedControls = [
           return counts;
         }, { platform, ids: removedControls });
         assert.ok(Object.values(hits).every(count => count === 0), `${engineName}/${platform}: ${JSON.stringify(hits)}`);
-        await page.evaluate(() => { document.getElementById('open-screen').click(); document.getElementById('canvas').focus(); });
+        await page.evaluate(() => { window.fiveECommon.run('settings'); document.getElementById('canvas').focus(); });
         await page.keyboard.press(`${modifier}+f`);
         assert.equal(await page.locator('#object-search-title').isVisible(), false, 'search must not stack over settings');
         assert.deepEqual(errors, [], `${engineName}/${platform} page errors`);

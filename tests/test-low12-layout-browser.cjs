@@ -64,7 +64,7 @@ const scenes = {
   async F149(engine, origin) {
     const { browser, page } = await open(engine, origin, { width: 1024, height: 610 });
     try {
-      await page.locator('#settings-menu-btn').click(); await page.locator('#settings-export').click(); await page.waitForTimeout(300);
+      await page.evaluate(() => window.fiveESettingsAction('backup')); await page.waitForTimeout(300);
       const r = await page.evaluate(() => { const ok = document.querySelector('#sx-ok').getBoundingClientRect(), no = document.querySelector('#sx-cancel').getBoundingClientRect(); return { okBottom: ok.bottom, cancelBottom: no.bottom, vh: innerHeight }; });
       assert.ok(r.okBottom <= r.vh && r.cancelBottom <= r.vh, `저장·취소 단추가 창 밖 ${JSON.stringify(r)}`);
     } finally { await browser.close(); }

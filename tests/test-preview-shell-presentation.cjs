@@ -50,7 +50,7 @@ const previewUrl = process.env.PREVIEW_URL || "http://127.0.0.1:8794/";
         `${engine.name()} actual SVG workspace must be centered in the canvas surface`);
 
       const toolbarMetrics = await page.evaluate(() => {
-        const ids = ["settings-menu-btn", "file-menu-btn", "sharing-btn", "theme-toggle", "fullscreen-toggle"];
+        const ids = ["file-menu-btn", "sharing-btn", "theme-toggle", "fullscreen-toggle"];
         return ids.map((id) => {
           const el = document.getElementById(id);
           const rect = el.getBoundingClientRect();
@@ -63,7 +63,7 @@ const previewUrl = process.env.PREVIEW_URL || "http://127.0.0.1:8794/";
         assert.equal(metric.radius, "8px", `${engine.name()} ${metric.id} radius must be 8px`);
       }
       const iconMetrics = await page.evaluate(() => {
-        const ids = ["settings-menu-btn", "file-menu-btn", "sharing-btn", "theme-toggle", "fullscreen-toggle"];
+        const ids = ["file-menu-btn", "sharing-btn", "theme-toggle", "fullscreen-toggle"];
         return ids.map((id) => {
           const svg = document.querySelector(`#${id} svg`);
           const rect = svg.getBoundingClientRect();
@@ -82,12 +82,11 @@ const previewUrl = process.env.PREVIEW_URL || "http://127.0.0.1:8794/";
           return right.left - left.right;
         };
         return [
-          gap("settings-menu-btn", "file-menu-btn"),
           gap("file-menu-btn", "sharing-btn"),
           gap("theme-toggle", "fullscreen-toggle"),
         ];
       });
-      assert.deepEqual(toolbarGaps.map(Math.round), [8, 8, 8],
+      assert.deepEqual(toolbarGaps.map(Math.round), [8, 8],
         `${engine.name()} top shell button gaps must be 8px`);
 
       const textControls = await page.evaluate(() => {
@@ -102,8 +101,7 @@ const previewUrl = process.env.PREVIEW_URL || "http://127.0.0.1:8794/";
         assert.equal(control.radius, "8px", `${engine.name()} text control radius must be 8px`);
       }
 
-      await page.locator("#settings-menu-btn").click();
-      await page.locator("#open-screen").click();
+      await page.evaluate(() => window.fiveECommon.run("settings"));
       assert.equal(await page.locator("#pref-zoom").count(), 0,
         `${engine.name()} preferences must not expose a free-range zoom control`);
       assert.deepEqual(await page.locator("[data-screen-size]").allTextContents(), ["80%", "90%", "100%", "110%"],

@@ -94,7 +94,7 @@ for (const engine of ['chromium', 'webkit']) {
 
         // 단축키 목록 창이 열려 있으면 창이 먼저 닫히고 선택은 남는다
         await page.locator('#canvas').focus(); await setSel(page, mod, ['r1']);
-        const opened = await page.evaluate(() => { const b = document.querySelector('#open-shortcuts'); if (b) { b.click(); return true; } return false; });
+        const opened = await page.evaluate(() => window.fiveECommon?.run('help') === true);// 1.8.0(A11·A14): 공통 메뉴 「도움말 · 단축키」
         assert.ok(opened, '단축키 목록 열기 단추'); {
           await page.waitForTimeout(200);
           await press(page, 'Escape');

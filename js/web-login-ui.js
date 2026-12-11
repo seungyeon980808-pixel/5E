@@ -319,7 +319,7 @@ export function initDesktopAccountBadge({ openAi }) {
     badge.dataset.state = effState;
     if (labelEl) labelEl.textContent = geminiOn ? 'Gemini' : 'AI (Codex)';
     const title = geminiOn
-      ? `Gemini 연결됨 (${getGeminiImageModel()}) · 환경 설정 › AI 이미지에서 변경`
+      ? `Gemini 연결됨 (${getGeminiImageModel()}) · 설정 › 연결에서 변경`
       : state === 'connected' ? 'Codex 연결됨 · 눌러서 연결 관리' : state === 'offline' ? '인터넷 연결 없음 · AI를 쓸 수 없어요' : state === 'missing' ? 'AI 연결 안 됨 · 눌러서 GPT 로그인(처음 한 번 Codex 설치)' : 'AI 연결 안 됨 · 눌러서 GPT 로그인';
     if (badge.getAttribute('aria-expanded') !== 'true') badge.title = title; // 카드가 열려 있으면 말풍선은 닫힐 때 되살린다
     badge.setAttribute('aria-label', title);

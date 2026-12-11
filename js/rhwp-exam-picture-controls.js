@@ -1,6 +1,7 @@
 import {resizeRegion,sourceDelta,regionGeometry,validatePictureLayout,validRegion} from './rhwp-exam-region.js?v=1.7.0-four-session-integration';
 const copy=v=>structuredClone(v);
-const settingIcon=()=>document.querySelector('#settings-menu-btn svg')?.cloneNode(true);
+// 1.8.0(A14): 머리줄 설정 단추를 뺐다 — 같은 모양의 아이콘을 여기서 그린다.
+const settingIcon=()=>{const t=document.createElement('template');t.innerHTML='<svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="var(--ds-bar)"/><circle cx="15" cy="12" r="2" fill="var(--ds-bar)"/><circle cx="10" cy="17" r="2" fill="var(--ds-bar)"/></svg>';return t.content.firstChild;};
 
 export class PictureSettings {
   constructor(host,{onApply,onError}={}) {

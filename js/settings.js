@@ -1,5 +1,6 @@
 import { openShortcutDialog } from "./shortcut-dialog.js?v=1.7.0-four-session-integration";
 import { harnessEnabled, setHarnessEnabled } from "./harness-flag.js?v=1.8.0-harness";
+import { openFontDefaultsDialog } from "./settings-extra.js?v=1.7.0-four-session-integration";
 import { shortcutsAlwaysShown, setShortcutsAlwaysShown } from "./shortcut-hints.js?v=1.7.0-four-session-integration";
 import { escapeHtml } from "./html-escape.js?v=1.7.0-four-session-integration";
 import { initSettingsShortcuts } from './settings-shortcuts.js?v=1.7.0-four-session-integration';
@@ -29,7 +30,6 @@ import {
   ptToMm,
   MIN_TEXT_PT,
 } from "./state.js?v=1.7.0-four-session-integration";
-import { registerTopMenu } from "./top-menu.js?v=1.7.0-four-session-integration";
 import { showAlert, showConfirm } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
 import {
   PREVIEW_BG_KEY,
@@ -252,8 +252,8 @@ const EXPORT_CHOICES = [
   { key: DEFAULTS_KEY,          label: "도구 기본값·격자 설정" },
   { key: THEME_KEY,             label: "화면 테마 (다크/화이트)" },
   { key: SUBJECT_KEY,           label: "과목 선택" },
-  { key: SCREEN_KEY,            label: "환경 설정 (화면 크기)" },
-  { key: SHORTCUT_PLATFORM_KEY, label: "환경 설정 (단축키 운영체제)" },
+  { key: SCREEN_KEY,            label: "설정 (화면 크기)" },
+  { key: SHORTCUT_PLATFORM_KEY, label: "설정 (단축키 운영체제)" },
   { key: PERSONAL_OBJECTS_KEY,  label: "퍼스널 오브젝트 라이브러리" },
   { key: PREVIEW_BG_KEY,        label: "인쇄 비교 배경 이미지" },
   { key: REF_MEMO_KEY,          label: "참고 창 문항별 메모" },
@@ -475,7 +475,7 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
     <div class="modal pref-modal ag-sheet" role="dialog" aria-modal="true" aria-labelledby="pref-title">
       <style>${prefStyles()}</style>
       <nav class="ag-nav" aria-label="설정 목록">
-        <h2 class="ag-title" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"><span id="pref-title">환경 설정</span></h2>
+        <h2 class="ag-title" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"><span id="pref-title">설정</span></h2>
         <label class="ag-search">${prefIcon("search")}<input id="pref-search" type="text" placeholder="설정 찾기" autocomplete="off" aria-label="설정 찾기"><kbd>⌘F</kbd></label>
         <div role="tablist" aria-orientation="vertical" style="display:contents">${navHtml}</div>
         <div class="ag-sp"></div>
@@ -691,7 +691,7 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   hintSwitch?.addEventListener("click", () => { setShortcutsAlwaysShown(!shortcutsAlwaysShown()); syncHints(); });
   syncHints();
   overlay.querySelector("#pref-open-shortcuts")?.addEventListener("click", () => { close(); openShortcutDialog(); });
-  overlay.querySelector("#pref-open-fonts")?.addEventListener("click", () => { close(); document.getElementById("open-font-defaults")?.click(); });
+  overlay.querySelector("#pref-open-fonts")?.addEventListener("click", () => { close(); void openFontDefaultsDialog(); });
   overlay.querySelectorAll("[data-pref-open-tool]").forEach((b) => b.addEventListener("click", () => {
     close();
     const name = b.dataset.prefOpenTool;
@@ -705,19 +705,11 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
     scaleButtons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
   }));
 
-  // --- 다른 대화상자는 드롭다운의 원래 버튼을 눌러 재사용한다(배선 중복 방지) ---
-  const relay = (btnId, targetId) => {
-    const btn = overlay.querySelector(btnId);
-    if (!btn) return;
-    btn.addEventListener("click", () => {
-      const target = document.getElementById(targetId);
-      close();
-      if (target) target.click();
-    });
-  };
-  relay("#pref-open-defaults", "open-defaults");
-  relay("#pref-export", "settings-export");
-  relay("#pref-import", "settings-import");
+  // --- 다른 대화상자(도구 기본값·백업·복원): 설정 단추 메뉴를 뺀 뒤(1.8.0 A14) 이 창이 유일한 입구 ---
+  const relay = (btnId, action) => overlay.querySelector(btnId)?.addEventListener("click", () => { close(); _settingsActions[action]?.(); });
+  relay("#pref-open-defaults", "defaults");
+  relay("#pref-export", "backup");
+  relay("#pref-import", "restore");
   overlay.querySelector("#pref-print-comparison").addEventListener("click", () => { close(); openPrintComparisonSettings(); });
 
   // --- 라이브러리: 문항별 메모 개수 + 전체 삭제 ---
@@ -967,27 +959,6 @@ function importSettingsFile(file) {
   reader.readAsArrayBuffer(file);   // ZIP(바이너리)·JSF 공용 — onload에서 형식 감지
 }
 
-/* ----- dropdown: registered with the shared top-menu (exclusive with 파일) -----
- * 하단 설명 영역(#settings-menu-desc): 파일 메뉴와 동일 패턴 — hover/focus한
- * 항목의 data-desc를 보여주고, 벗어나면 기본 안내로 되돌린다. */
-const DEFAULT_SETTINGS_DESC = "설정 작업을 선택하세요.";
-function initSettingsMenu() {
-  const btn = document.getElementById("settings-menu-btn");
-  const list = document.getElementById("settings-menu-list");
-  const desc = document.getElementById("settings-menu-desc");
-  const reset = () => { if (desc) desc.textContent = DEFAULT_SETTINGS_DESC; };
-  if (desc && list) {
-    list.querySelectorAll(".file-menu-item").forEach((item) => {
-      const text = item.getAttribute("data-desc");
-      const show = () => { if (text) desc.textContent = text; };
-      item.addEventListener("mouseenter", show);
-      item.addEventListener("focus", show);
-      item.addEventListener("mouseleave", reset);
-      item.addEventListener("blur", reset);
-    });
-  }
-  registerTopMenu("settings", btn, list, { onOpen: reset });
-}
 
 
 /* ----- 도구 기본값: 새 도형·글자에 필요한 항목만 표시 ----- */
@@ -1085,21 +1056,23 @@ export function openPrintComparisonSettings() {
   overlay.querySelector("#defaults-pbg-file").focus({ preventScroll: true });
 }
 
+// 1.8.0(A14): 설정 단추 메뉴(톱니)를 뺐다 — 그 안의 창들은 설정 창 줄·⌘K가 이 표로 연다.
+const _settingsActions = { preferences: (page) => openPreferencesDialog({ page: page || "general" }), fonts: () => openFontDefaultsDialog() };
+export function runSettingsAction(name, arg) { const run = _settingsActions[name]; if (!run) return false; run(arg); return true; }
+if (typeof window !== "undefined") window.fiveESettingsAction = runSettingsAction;
+
 export function initSettings(state) {
   ensureSettingsStyles();
   initSettingsShortcuts();
   _state = state;
-  initSettingsMenu();
   applyGridDefaults(loadDefaults());
   window.addEventListener("5e:open-print-comparison-settings", openPrintComparisonSettings);
 
   document.documentElement.style.removeProperty("--ui-zoom");
   try { localStorage.removeItem("5e.uiZoom"); } catch (_) { /* ignore */ }
   applyScreenSize(loadScreenSize());
-  document.getElementById("open-screen")?.addEventListener("click", () => openPreferencesDialog());
   // 12-10: 하네스 이름 칸 메뉴 「AI 연결」처럼 쪽을 골라 연다.
   window.addEventListener("5e:open-settings", (e) => openPreferencesDialog({ page: e.detail?.page || "general" }));
-  document.getElementById("open-shortcuts")?.addEventListener("click", openShortcutDialog);
   const overlay = buildModal();
   const form = overlay.querySelector("form");
   const fields = {
@@ -1173,7 +1146,7 @@ export function initSettings(state) {
   overlay.querySelectorAll("[data-gray]").forEach(button => button.addEventListener("click", () => {
     fields[button.dataset.gray + "Level"].value = button.dataset.level; renderPreview();
   }));
-  document.getElementById("open-defaults")?.addEventListener("click", showModal);
+  _settingsActions.defaults = showModal;
   overlay.querySelector("#defaults-cancel").addEventListener("click", hideModal);
   overlay.addEventListener("mousedown", event => { if (event.target === overlay) hideModal(); });
   overlay.addEventListener("keydown", event => { if (event.key === "Escape") { event.stopPropagation(); hideModal(); } });
@@ -1206,11 +1179,8 @@ export function initSettings(state) {
   settingsFileInput.style.display = "none";
   document.body.appendChild(settingsFileInput);
 
-  const exportBtn = document.getElementById("settings-export");
-  if (exportBtn) exportBtn.addEventListener("click", openExportDialog);
-
-  const importBtn = document.getElementById("settings-import");
-  if (importBtn) importBtn.addEventListener("click", () => settingsFileInput.click());
+  _settingsActions.backup = openExportDialog;
+  _settingsActions.restore = () => settingsFileInput.click();
 
   settingsFileInput.addEventListener("change", () => {
     const file = settingsFileInput.files && settingsFileInput.files[0];

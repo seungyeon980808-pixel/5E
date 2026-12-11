@@ -28,8 +28,9 @@ h.withServer(async origin => {
       await page.locator('#defaults-overlay').waitFor({ state: 'attached' });
       const stored = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
       const openDefaults = async () => {
-        await page.locator('#settings-menu-btn').click();
-        await page.locator('#open-defaults').click();
+        // 1.8.0(A14): 설정 단추 메뉴를 뺐다 — 설정 › image 「도구 기본값」 열기.
+        await page.evaluate(() => window.fiveECommon.run('settings', { page: 'image' }));
+        await page.locator('#pref-open-defaults').click();
         try { await page.getByRole('dialog', { name: '도구 기본값', exact: true }).waitFor({ state: 'visible', timeout: 5000 }); }
         catch (error) {
           console.error('Defaults diagnostics', errors, await page.locator('#defaults-overlay').evaluate(element => ({ hidden: element.hidden, html: element.innerHTML.slice(0, 1000), display: getComputedStyle(element).display })));
@@ -216,8 +217,8 @@ h.withServer(async origin => {
       }
       fs.writeFileSync(path.join(evidence, name + '-creation.json'), JSON.stringify(await snapshot(), null, 2));
 
-      await page.locator('#settings-menu-btn').click(); await page.locator('#open-screen').click();
-      const pref = page.getByRole('dialog', { name: '환경 설정', exact: true });
+      await page.evaluate(() => window.fiveECommon.run('settings'));
+      const pref = page.getByRole('dialog', { name: '설정', exact: true });
       // 12-10: 격자는 설정 › image 쪽에 있다.
       await pref.getByRole('tab', { name: 'image', exact: true }).click();
       const grid = () => page.evaluate(async query => structuredClone((await import('/js/state.js' + query)).state.get().grid), moduleQuery);
@@ -251,7 +252,7 @@ h.withServer(async origin => {
       await page.locator('[data-print-close]').click();
 
       await page.evaluate(() => { window.showSaveFilePicker = undefined; });
-      await page.locator('#settings-menu-btn').click(); await page.locator('#settings-export').click();
+      await page.evaluate(() => window.fiveECommon.run('settings', { page: 'storage' })); await page.locator('#pref-export').click();
       const backup = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /전체 저장 \(백업\)/ }) });
       await backup.locator('#sx-project').uncheck();
       const downloadEvent = page.waitForEvent('download');

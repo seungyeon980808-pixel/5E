@@ -95,28 +95,6 @@
         <nav class="app-switch app-switch-image" aria-label="5E 프로그램"><button type="button" class="app-switch-btn" data-app-switch="exam" title="출제 — 문항 만들기">exam</button><button type="button" class="app-switch-btn" data-app-switch="hwp" title="조판 — 시험지 인쇄 전 마무리">hwp</button></nav><button id="undo-btn" class="topbar-btn icon-btn" type="button"
                 title="실행 취소 (Ctrl+Z)" aria-label="실행 취소" disabled><svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button id="redo-btn" class="topbar-btn icon-btn" type="button"
                 title="다시 실행 (Ctrl+Shift+Z)" aria-label="다시 실행" disabled><svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><span class="tb-sep" aria-hidden="true"></span>
-        <!-- 설정 dropdown: 기본값 설정 (localStorage) + 단축키 설정 (준비 중) -->
-        <div class="file-menu">
-          <button id="settings-menu-btn" class="topbar-btn shell-icon-button" type="button"
-                  aria-haspopup="true" aria-expanded="false" aria-label="설정" data-shell-tip="설정">
-            <svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="var(--ds-bar)"/><circle cx="15" cy="12" r="2" fill="var(--ds-bar)"/><circle cx="10" cy="17" r="2" fill="var(--ds-bar)"/></svg>
-          </button>
-          <div id="settings-menu-list" class="file-menu-list" role="menu" hidden>
-            <button id="open-defaults" class="file-menu-item" type="button" role="menuitem"
-                    data-desc="새 도형과 글자의 선·채우기·글꼴 기본값을 정합니다.">도구 기본값…</button>
-            <button id="open-screen" class="file-menu-item" type="button" role="menuitem"
-                    data-desc="화면 크기와 편집 환경을 설정합니다.">환경 설정…</button>
-            <button id="settings-export" class="file-menu-item" type="button" role="menuitem"
-                    data-desc="개인 설정·라이브러리·현재 프로젝트를 백업 파일로 저장합니다.">백업 파일 만들기…</button>
-            <button id="settings-import" class="file-menu-item" type="button" role="menuitem"
-                    data-desc="저장해 둔 백업 파일에서 작업 환경을 복원합니다.">백업에서 복원…</button>
-            <button id="open-shortcuts" class="file-menu-item" type="button" role="menuitem"
-                    data-desc="현재 키보드 단축키를 기능별로 확인합니다.">키보드 단축키…</button>
-            <button id="open-font-defaults" class="file-menu-item" type="button" role="menuitem"
-                    data-desc="라벨·수식·그래프·시험지에 처음 쓸 글꼴을 정합니다(이 컴퓨터에 저장).">기본 글꼴…</button>
-            <div id="settings-menu-desc" class="file-menu-desc">설정 작업을 선택하세요.</div>
-          </div>
-        </div>
         <!-- 파일 dropdown: project I/O (JSON) + image export (PNG/SVG) -->
         <div class="file-menu">
           <button id="file-menu-btn" class="topbar-btn shell-icon-button" type="button"
