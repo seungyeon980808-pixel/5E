@@ -33,13 +33,14 @@ window.__harnessLog=log;const note=(kind,data={})=>{log.push({at:nowIso(),kind,.
 
 // ── 본창과 주고받기 ──
 const pending=new Map();
+let appMode='pro';// 본체 Pro/Lite(이름 칸 메뉴 글에 씀)
 const post=msg=>window.parent.postMessage({channel:'5e-harness',...msg},OWN);
 function call(action,payload,{onProgress,group}={}){const requestId=crypto.randomUUID();return new Promise((resolve,reject)=>{pending.set(requestId,{resolve,reject,onProgress,action,group});post({action,requestId,...payload});})
   .then(r=>{if(['turn','author'].includes(action))setAI('ok');return r;},e=>{if(e.need)setAI(e.need);throw e;});}
 // 멈추기(시안7 1번): 그 묶음의 진행 중 요청을 본창에 취소로 알리고, 여기서도 바로 끝낸다.
 function cancelGroup(group){let n=0;for(const [id,p] of pending)if(p.group===group){post({action:'cancel',requestId:id});pending.delete(id);p.reject(Object.assign(Error('멈춤'),{cancelled:true}));n++;}note('stop',{group,n});return n;}
 addEventListener('message',e=>{if(e.source!==window.parent||e.data?.channel!=='5e-harness')return;const m=e.data;
-  if(m.action==='theme'){document.documentElement.dataset.theme=m.theme==='light'?'light':'dark';document.documentElement.dataset.palette=m.palette==='graphite'?'graphite':'classic';if(m.toolLook)toolLook=m.toolLook;if(typeof m.providerLabel==='string'){providerLabel=m.providerLabel;paintAI();}applyToolLook();paintClipKeys();return;}
+  if(m.action==='theme'){if(m.mode)appMode=m.mode;document.documentElement.dataset.theme=m.theme==='light'?'light':'dark';document.documentElement.dataset.palette=m.palette==='graphite'?'graphite':'classic';if(m.toolLook)toolLook=m.toolLook;if(typeof m.providerLabel==='string'){providerLabel=m.providerLabel;paintAI();}applyToolLook();paintClipKeys();return;}
   if(m.action==='tool-closed'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);syncWide();return;}
   if(m.action==='tool-opened'){document.body.classList.add('tool-on');applyToolLook();postSideW();curTool=m.tool||curTool;setActiveTool(curTool);paintNewTip();return;}
   // 본체에 초점이 있을 때 누른 공통 단축키(N-14): 본체가 넘겨준다.
@@ -1360,10 +1361,9 @@ async function shareHtml(){try{const css=(await Promise.all(['harness.css?v=1.8.
 
 // ── 누르기 ──
 document.addEventListener('click',async e=>{const t=e.target;if(!t.closest)return;
-  if(t.closest('#bMe')){openMenu('#meMenu',$('#bMe'),{up:true});return;}
-  if(t.closest('#miSettings')){closeAll();post({action:'settings'});return;}if(t.closest('#miKeys')){closeAll();post({action:'settings',which:'shortcuts'});return;}
-  if(t.closest('#miConnect')){closeAll();post({action:'connect'});return;}if(t.closest('#miBug')){closeAll();post({action:'bug'});return;}
-  if(t.closest('#miHelp')){closeAll();openMenu('#helpMenu',$('#bMe'),{up:true});return;}if(t.closest('#miFull')){closeAll();post({action:'fullscreen'});return;}
+  if(t.closest('#bMe')){const mt=$('#miModeT');if(mt)mt.textContent=appMode==='lite'?'Pro로 바꾸기':'Lite로 바꾸기';openMenu('#meMenu',$('#bMe'),{up:true});return;}
+  // 1.8.0(A01): 이름 칸 메뉴 = 앱 공통 메뉴. 동작은 본체 app-common-menu.js 한 벌(하네스를 끈 화면의 「⋯」와 같음).
+  const cm=t.closest('#meMenu [data-common]');if(cm){closeAll();post({action:'common',id:cm.dataset.common});return;}
   if(t.closest('#exTitle')){openMenu('#exMenu',$('#exTitle'));return;}
   if(t.closest('#exRename')){closeAll();renameInline();return;}if(t.closest('#exDup')){closeAll();duplicateWork();return;}if(t.closest('#exShare')||t.closest('#bShare')){closeAll();await shareHtml();return;}if(t.closest('#exSave')){closeAll();await saveFile();return;}
   if(t.closest('#exPool')){closeAll();await sendToExam();return;}if(t.closest('#exHwp')){closeAll();await sendToExam();setTimeout(()=>post({action:'tool',tool:'hwp'}),1200);toast('시험지를 exam에 넣고 hwp를 열어요 · 불러올 내용 확인 창에서 「적용」',3500);return;}

@@ -35,9 +35,18 @@ export function createDesktopAccountCard({ desktop, badge, onAuthChanged = () =>
   const autoInstall = canAutoInstallCodex(desktop);
   const updateRow = createUpdateRow({ desktop, onChange: () => { if (open) render(); } });
 
+  let anchorOf = null;// 1.8.0(A13): 이름 칸 메뉴·「⋯」에서 열면 그 자리를 기준으로(머리줄 「AI」 배지는 없앴다)
   const place = () => {
-    const box = badge.getBoundingClientRect();
+    const box = anchorOf?.() || badge.getBoundingClientRect();
     const width = Math.min(320, window.innerWidth - 24);
+    // 옆줄 맨 아래 이름 칸에서 열면 그 위로, 왼쪽 끝을 이름 칸에 맞춘다.
+    if (box.top > window.innerHeight / 2) {
+      const x = Math.max(12, Math.min(window.innerWidth - width - 12, box.left));
+      card.style.width = `${width}px`; card.style.left = `${x}px`; card.style.top = '';
+      card.style.bottom = `${Math.max(12, window.innerHeight - box.top + 10)}px`; card.style.setProperty('--tail-x', '-999px');
+      return;
+    }
+    card.style.bottom = '';
     // 시안처럼 카드 오른쪽 끝을 창 오른쪽(16px 안)에 맞추고, 꼬리는 「AI」 단추 가운데를 가리킨다.
     const x = Math.max(12, window.innerWidth - width - 16); // 「AI」는 늘 오른쪽 위에 있다
     card.style.width = `${width}px`; card.style.left = `${x}px`; card.style.top = `${box.bottom + 10}px`;
@@ -263,5 +272,5 @@ export function createDesktopAccountCard({ desktop, badge, onAuthChanged = () =>
     if (state === 'installing') void check(); // 다른 곳에서 시작한 설치가 끝남 → 지금 상태로
   });
   render();
-  return { show, hide, toggle: () => (open ? hide() : show()), isOpen: () => open, element: card, check };
+  return { show, hide, toggle: ({ anchor } = {}) => { if (open) { hide(); return; } anchorOf = typeof anchor === 'function' ? anchor : null; show(); }, isOpen: () => open, element: card, check };
 }

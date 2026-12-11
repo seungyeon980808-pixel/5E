@@ -196,6 +196,8 @@ export function initViewMode(state, { prepareNewAiWork } = {}) {
     return document.documentElement.getAttribute("data-mode") || DEFAULT_MODE;
   };
   _btn.addEventListener("click", () => { void _switchMode(); });
+  // 1.8.0(A01·A17): 이름 칸 메뉴·「⋯」의 「Pro/Lite로 바꾸기」가 같은 전환을 쓴다.
+  window.fiveEModeSwitch = () => _switchMode();
 
   document.getElementById("tool-cut-merged")?.addEventListener("click", (event) => {
     if (document.documentElement.dataset.mode !== "lite") return;

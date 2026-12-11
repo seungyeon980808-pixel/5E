@@ -126,7 +126,7 @@
    <button class="nav" id="bClip"><svg class="i"><use href="#i-clip"/></svg><span class="lab">클립보드</span><kbd>⇧⌘V</kbd></button>
    <div id="examList"></div>
   </div>
-  <button class="me me2 rel" id="bMe" aria-haspopup="menu" title="선생님 메뉴 — AI 연결 · 설정 · 단축키"><span class="av">선</span><span class="who">선생님<small><span class="dot" id="usageDot"></span><span id="usage">AI 연결 확인 중</span></small></span><svg class="i s ud"><use href="#i-updown"/></svg></button>
+  <button class="me me2 rel" id="bMe" aria-haspopup="menu" title="선생님 메뉴 — AI 연결 · 설정 · 도움말 · 버그 신고 · 전체 화면"><span class="av">선</span><span class="who">선생님<small><span class="dot" id="usageDot"></span><span id="usage">AI 연결 확인 중</span></small></span><svg class="i s ud"><use href="#i-updown"/></svg></button>
  </aside>
  <div class="main">
   <section id="vHome" class="main" style="flex:1" hidden>
@@ -186,13 +186,13 @@
 <div id="meMenu" class="menu umenu" role="menu" hidden>
  <div class="uh"><b>선생님</b><small><span class="dot" id="meDot"></span><span id="meAI">AI 연결 확인 중</span></small></div>
  <div class="sepl"></div>
- <button class="mi" id="miConnect" role="menuitem"><svg class="i"><use href="#i-link"/></svg>AI 연결<small id="miConnectT"></small></button>
- <button class="mi" id="miSettings" role="menuitem"><svg class="i"><use href="#i-gear"/></svg>설정<small>⌘,</small></button>
- <button class="mi" id="miKeys" role="menuitem"><svg class="i"><use href="#i-kbd"/></svg>단축키<small>⌘/</small></button>
- <button class="mi" id="miBug" role="menuitem"><svg class="i"><use href="#i-bug"/></svg>버그 신고</button>
- <button class="mi" id="miHelp" role="menuitem"><svg class="i"><use href="#i-help"/></svg>도움말 · 정보</button>
+ <button class="mi" id="miConnect" role="menuitem" data-common="connect"><svg class="i"><use href="#i-link"/></svg>AI 연결<small id="miConnectT"></small></button>
+ <button class="mi" id="miSettings" role="menuitem" data-common="settings"><svg class="i"><use href="#i-gear"/></svg>설정<small>⌘,</small></button>
+ <button class="mi" id="miHelp" role="menuitem" data-common="help"><svg class="i"><use href="#i-kbd"/></svg>도움말 · 단축키<small>⌘/</small></button>
+ <button class="mi" id="miBug" role="menuitem" data-common="bug"><svg class="i"><use href="#i-bug"/></svg>버그 신고</button>
  <div class="sepl"></div>
- <button class="mi" id="miFull" role="menuitem"><svg class="i"><use href="#i-full"/></svg>전체 화면<small>⌃⌘F</small></button>
+ <button class="mi" id="miMode" role="menuitem" data-common="mode"><svg class="i"><use href="#i-side"/></svg><span id="miModeT">Lite로 바꾸기</span><small>⌥M</small></button>
+ <button class="mi" id="miFull" role="menuitem" data-common="fullscreen"><svg class="i"><use href="#i-full"/></svg>전체 화면<small>⌃⌘F</small></button>
 </div>
 <!-- 시험지 이름 메뉴(시안 v7) -->
 <div id="exMenu" class="menu" hidden>

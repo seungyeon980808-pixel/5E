@@ -1,5 +1,6 @@
 import { initFigureStudio } from './figure-studio.js?v=1.7.0-four-session-integration';
 import { harnessEnabled } from './harness-flag.js?v=1.8.0-harness';
+import { mountCommonMore } from './app-common-menu.js?v=1.8.0-harness';
 import { clipConsumeRef, clipKindFor, clipAiReference, clipList, clipThumbSrc, clipCanvasMm } from "./drawer.js?v=1.7.0-four-session-integration";
 import { mountClipboard, mountClipHeaderButton, makeOSFollower, clipKey, clipOpenKey } from "./clipboard-view.js?v=1.7.0-four-session-integration";
 import { copyToClipboard, clipRasterSize } from "./clip-copy.js?v=1.7.0-four-session-integration";
@@ -227,6 +228,7 @@ const zoomReadout = document.getElementById("zoom-readout");
   };
 
   btn.addEventListener("click", toggleFullscreen);
+  window.fiveEFullscreen = { toggle: toggleFullscreen };// 1.8.0(A01): 이름 칸 메뉴·「⋯」 「전체 화면」
   if (nativeFullscreen) {
     nativeFullscreen.onChange(syncButton);
     nativeFullscreen.get().then(syncButton).catch((error) => {
@@ -597,6 +599,8 @@ initTooltips();
 
 /* ----- Pro/Lite 모드: 5E 옆 전환 버튼 + Lite 간소화(도구 확대·기능 숨김) ----- */
 initViewMode(state, { prepareNewAiWork: () => aiPanel.prepareNewWork() });
+// 1.8.0(A02): 하네스를 끈 화면은 머리줄 오른쪽 끝 「⋯」 하나가 하네스 이름 칸 메뉴와 같은 공통 메뉴를 연다.
+if (!harnessEnabled()) mountCommonMore();
 
 /* ----- Mac 표기 정리: 화면에 박힌 "Ctrl"을 ⌘로 바꾼다(Windows에선 무동작) -----
    UI가 다 만들어진 뒤 한 번만 훑는다. 이후 동적으로 생기는 문구는 각자 keyLabel()을 쓴다. */

@@ -283,6 +283,8 @@ export function initWebLoginUi({ openAi }) {
     if (!connected) void refresh();
     return operation;
   }
+  // 1.8.0(A01·A13): 이름 칸 메뉴·「⋯」의 「AI 연결」 — 연결 창을 연다. 상태 글은 메뉴 머리에 쓴다.
+  window.fiveEAccount = { open: () => badge.click(), status: () => ({ state: connected ? 'connected' : 'idle', text: connected ? 'ChatGPT 연결됨' : 'AI 연결 안 됨' }) };
   window.addEventListener('5e:web-login-request', event => {
     if (typeof event.detail?.resumeAi === 'function') {
       void requireAi(event.detail.resumeAi).catch(error => {
@@ -335,6 +337,8 @@ export function initDesktopAccountBadge({ openAi }) {
     requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('5e:desktop-login-request', { detail: resumeAi ? { resumeAi } : {} }))));
   };
   badge.addEventListener('click', () => card.toggle());
+  // 1.8.0(A01·A13): 이름 칸 메뉴·「⋯」의 「AI 연결」 — 연결 관리 카드를 그 메뉴 자리 옆에 띄운다.
+  window.fiveEAccount = { open: ({ anchor } = {}) => card.toggle({ anchor }), status: () => ({ state: badge.dataset.state || 'idle', text: badge.getAttribute('aria-label') || 'AI 연결 확인 중' }) };
   // exam 카드 등 「로그인」 요청(웹판과 같은 이벤트)을 설치판에서도 받는다 — 로그인 뒤 그 일을 이어 한다.
   window.addEventListener('5e:web-login-request', event => openLogin(typeof event.detail?.resumeAi === 'function' ? event.detail.resumeAi : null));
   desktop.onState?.(() => void refresh());

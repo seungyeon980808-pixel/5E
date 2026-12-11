@@ -13,6 +13,7 @@ import {createGeminiHarnessAgent} from './gemini-harness-agent.js?v=1.7.0-four-s
 import {IS_MAC,localizeShortcutLabels} from './platform.js?v=1.7.0-four-session-integration';
 
 import {harnessEnabled} from './harness-flag.js?v=1.8.0-harness';
+import {runCommon} from './app-common-menu.js?v=1.8.0-harness';
 export {harnessEnabled};
 const FILE_MODE=location.protocol==='file:',OWN=FILE_MODE?'*':location.origin;
 const SIDE_W=224;
@@ -96,7 +97,7 @@ html[data-theme=light] #harness-workspace iframe{color-scheme:light}`;
     const hist=box(doc.querySelector('.app-shell-header .toolbar-history'));
     return {h:hd?Math.round(hd.height):57,right:hist?hist.right:sw+192};};
   const toolLook=()=>{const cs=getComputedStyle(root);const vars={};for(const v of TOOL_VARS){const x=cs.getPropertyValue(v).trim();if(x)vars[v]=x;}return {vars,barH:toolHead().h};};
-  const theme=()=>({theme:root.getAttribute('data-theme')||'dark',palette:root.getAttribute('data-palette')||'classic',pref:colorPref(),toolLook:toolLook()});
+  const theme=()=>({mode:root.dataset.mode||'pro',theme:root.getAttribute('data-theme')||'dark',palette:root.getAttribute('data-palette')||'classic',pref:colorPref(),toolLook:toolLook()});
   const applyAuto=()=>{if(store.get(AUTO_KEY)!=='1')return;const dark=store.get(DARK_KEY)||'navy';const want=mq?.matches===false?'white':dark;if(getColorMode(root)!==want)setColorMode(want);else send({action:'theme',...theme()});};
   mq?.addEventListener?.('change',applyAuto);applyAuto();
   const pickColor=mode=>{if(mode==='auto'){store.set(AUTO_KEY,'1');applyAuto();send({action:'theme',...theme()});return;}
@@ -252,14 +253,16 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
         send({action:'figure-ready',requestId:m.requestId,...(r?{result:{data:r.data,width:r.width,height:r.height,engine:r.engine||'native-graph',graph:r.graph||null,edited:true}}:{cancelled:true})});}
       catch(error){send({action:'figure-ready',requestId:m.requestId,error:aiErrorText(error)});}return;}
     if(m.action==='color-mode'){pickColor(m.mode==='next'?(colorPref()==='auto'?'navy':nextColorMode(getColorMode(root))):m.mode);return;}
-    // 설정(⌘,)·키보드 단축키: 본창의 원래 창을 그대로 연다(하네스 위로 뜨게 .modal-overlay를 올려 둠).
-    if(m.action==='settings'){if(m.which==='shortcuts'){doc.getElementById('open-shortcuts')?.click();return;}if(m.page){win.dispatchEvent(new CustomEvent('5e:open-settings',{detail:{page:String(m.page)}}));return;}doc.getElementById('open-screen')?.click();return;}
-    // 12-10 이름 칸 메뉴: AI 연결(설치판은 로그인 창, 그 밖은 설정 › 연결) · 전체 화면 · 버그 신고.
-    if(m.action==='connect'){if(!openConnection())win.dispatchEvent(new CustomEvent('5e:open-settings',{detail:{page:'connect'}}));return;}
-    if(m.action==='fullscreen'){try{doc.fullscreenElement?doc.exitFullscreen():root.requestFullscreen();}catch{}return;}
+    // 1.8.0(A01): 이름 칸 메뉴 · 하네스 키(⌘, ⌘/ ⌃⌘F)는 앱 공통 메뉴 한 벌(app-common-menu.js)로 — 「⋯」와 같은 동작.
+    // AI 연결 카드는 이름 칸 바로 위에 띄운다(하네스 덧창은 화면 왼쪽 위에 붙어 있어 덧창 안 좌표가 곧 본창 좌표).
+    const meRect=()=>{try{return frame.contentDocument.getElementById('bMe').getBoundingClientRect();}catch{return null;}};
+    if(m.action==='common'){runCommon(String(m.id||''),{anchor:meRect});return;}
+    if(m.action==='settings'){if(m.which==='shortcuts')runCommon('help');else runCommon('settings',m.page?{page:String(m.page)}:{});return;}
+    if(m.action==='connect'){runCommon('connect',{anchor:meRect});return;}
+    if(m.action==='fullscreen'){runCommon('fullscreen');return;}
+    if(m.action==='bug'){runCommon('bug');return;}
     // 12-10 밤(N-02~06): 하네스 옆줄 「클립보드」·⇧⌘V → 본체 5E 클립보드(띠·크게)를 연다. 받는 쪽은 본체 클립보드(5e:clipboard-toggle).
     if(m.action==='clipboard'){win.dispatchEvent(new CustomEvent('5e:clipboard-toggle',typeof m.open==='boolean'?{detail:{open:m.open}}:undefined));return;}
-    if(m.action==='bug'){win.open('https://5e.ai.kr/bug/','_blank','noopener,noreferrer');return;}
     if(m.action==='crumb'){crumbTitle=String(m.title||'5E').slice(0,80);if(tool)paintCrumb();return;}
     if(m.action==='side-width'){const w=Math.max(40,Math.min(400,Number(m.width)||SIDE_W));root.style.setProperty('--hx-sw',w+'px');setTimeout(()=>{refreshLook();refit();},120);return;}
     // 12-10 밤(N-01·N-12): 하네스 메뉴·찾기가 열린 동안만 하네스 칸을 창 전체로(바탕 투명). 닫히면 옆줄 폭으로.
@@ -329,7 +332,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   const watchSurfaces=()=>{for(const id of ['exampool-sheet-workspace','rhwp-exam-workspace']){const el=doc.getElementById(id);if(el&&!watched.has(el)){watched.add(el);new MutationObserver(follow).observe(el,{attributes:true,attributeFilter:['hidden','class']});}}};
   let owSeen=null;
   // Pro↔Lite를 바꾸면 머리줄 왼칸이 달라진다 — 경로 칸·윗줄 높이를 다시 잰다(D-09).
-  new MutationObserver(()=>{if(tool)setTimeout(refreshLook,80);}).observe(root,{attributes:true,attributeFilter:['data-mode']});
+  new MutationObserver(()=>{if(tool)setTimeout(refreshLook,80);else send({action:'theme',...theme()});}).observe(root,{attributes:true,attributeFilter:['data-mode']});
   watchSurfaces();new MutationObserver(()=>{watchSurfaces();const ow=doc.querySelector('.ow-back');if(ow&&ow!==owSeen){owSeen=ow;new MutationObserver(()=>{if(tool)queueDim();}).observe(ow,{attributes:true,attributeFilter:['hidden']});}if(tool)queueDim();}).observe(doc.body,{childList:true});
   // ⌥⌘0: 하네스 첫 화면으로
   const homeKey=e=>{if((e.metaKey||e.ctrlKey)&&e.altKey&&e.code==='Digit0'){e.preventDefault();closeTool();frame.contentWindow?.focus();}};

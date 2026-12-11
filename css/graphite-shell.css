@@ -1011,6 +1011,13 @@
 .app-shell-header .hdr-more-check { visibility: hidden; color: var(--ds-focus, #6ba4f8); font-size: 12px; text-align: center; grid-column: 4; }
 .app-shell-header .hdr-more-item[aria-checked="true"] .hdr-more-check { visibility: visible; }
 .app-shell-header .hdr-more-sep { height: 1px; margin: 4px 6px; background: var(--ds-line, #30363d); }
+/* 1.8.0(A02): 하네스를 끈 화면의 「⋯」 공통 메뉴 — 하네스 이름 칸 메뉴와 같은 줄. 머리는 「선생님 · AI 상태」. */
+.app-shell-header .app-more { position: relative; }
+.app-shell-header .app-more-list { min-width: 248px; }
+.app-shell-header .app-more-head { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px 6px; font: 500 13px/1.3 var(--ds-font, inherit); color: var(--ds-ink, inherit); }
+.app-shell-header .app-more-head small { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 400; color: var(--ds-ink-3, #7d8590); }
+.app-shell-header .app-more-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ds-ink-3, #7d8590); flex: 0 0 auto; }
+.app-shell-header .app-more-dot[data-state="connected"] { background: var(--ds-success, #3fb950); }
 
 /* =====================================================================
    12-05 시안 47(승인): 그라파이트에서 남색·파랑이 박혀 있던 곳을 테마 토큰으로 — 앱 메뉴·클립보드·이미지 객체화·라이브러리
