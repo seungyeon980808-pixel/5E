@@ -56,8 +56,9 @@ export function libraryOpener(consumer, doc = globalThis.document) {
 
 const SOURCE_STORAGE_KEY = "5e.unified-library.sources.v1";
 const TREE_STORAGE_KEY = "5e.unified-library.tree-expanded.v1";
-const PANE_STORAGE_KEY = "5e.unified-library.search-pane-open.v1";
 const PREVIEW_PANE_STORAGE_KEY = "5e.unified-library.preview-pane-open.v1";
+// 1.8.0 개편(태그 41): 찾기 칸은 줄마다 46 — 별표가 없을 때의 안내는 「별표」 줄에 마우스를 올리면 보인다.
+const BOOKMARK_EMPTY_HINT = "카드나 미리보기의 ☆(S)를 누르면 여기 모입니다. 별표할 때 폴더를 고를 수 있습니다.";
 const LIBRARY_TYPES = Object.freeze(["question", "image", "pdf"]);
 const DEFAULT_KINDS = Object.freeze(["crop", "image", "page"]);
 const DEFAULT_CONTINUOUS_PDF_PAGE_EXTENT = 760;
@@ -773,13 +774,6 @@ function loadExpandedSources(storage) {
   } catch { return new Set(); }
 }
 
-function loadPaneOpen(storage) {
-  // 12-08 사용자 「왼쪽 패널은 열려 있는 것을 기본으로」: 처음 열면 늘 펼친다(시안 29의 768~1099px 자동 접기는 뺐다). 손으로 접은 선택은 그대로.
-  try {
-    return storage.getItem(PANE_STORAGE_KEY) !== "false";
-  } catch { return true; }
-}
-
 export function includeNewLibrarySources(enabled, known, sources, excludedGroups = new Set()) {
   const parents = new Map(sources.map((source) => [source.id, source.parentId ?? null]));
   const hasExcludedAncestor = (source) => {
@@ -926,7 +920,13 @@ function buildShell() {
   overlay.innerHTML = `
     <section class="unilib" role="dialog" aria-modal="true" aria-labelledby="unilib-title">
       <header class="unilib-header">
-        <div class="unilib-brand"><button type="button" class="unilib-icon-button unilib-header-panel-toggle" data-unilib-folders-open aria-expanded="true" aria-label="검색 위치 접기">${ICONS.panelLeft}</button><h2 id="unilib-title">라이브러리</h2><span data-unilib-location-summary hidden>검색 위치</span></div>
+        <div class="unilib-brand"><button type="button" class="unilib-icon-button unilib-header-panel-toggle" data-unilib-folders-open aria-expanded="true" aria-label="검색 위치 열기">${ICONS.panelLeft}</button><h2 id="unilib-title"><span class="unilib-title-name">library</span><span class="unilib-title-lite">라이브러리</span></h2><span data-unilib-location-summary hidden>검색 위치</span></div>
+        <div class="unilib-search-row library-search-row">
+              <label class="unilib-search library-search">${ICONS.search}<span class="unilib-chips" data-unilib-chips role="list" aria-label="검색 낱말"></span><input data-unilib-query-draft type="search" autocomplete="off" spellcheck="false" aria-label="라이브러리 통합 검색 — 낱말을 치고 Enter" placeholder="낱말을 치고 Enter" title="문항 코드, PDF 본문, 이미지 파일명 · Enter로 검색, 배지가 여러 개면 모두 들어간 것만"><input data-unilib-query type="hidden"><kbd class="unilib-enter-hint" data-unilib-enter-hint hidden aria-hidden="true">Enter ↵</kbd></label>
+              <strong class="unilib-result-count library-result-count" data-unilib-count>0개</strong>
+              <details class="unilib-help library-help" data-unilib-help><summary aria-label="검색 도움말">?</summary><p>여러 단어는 같은 페이지에 모두 있는 자료를 찾습니다. 결과 종류는 하나씩 선택하며, 전체는 문항·이미지·PDF를 모두 포함합니다.</p></details>
+        </div>
+        <div class="unilib-sort" role="group" aria-label="정렬"><button type="button" data-unilib-sort="score" aria-pressed="true">정확도순</button><button type="button" data-unilib-sort="recent" aria-pressed="false">최신순</button></div>
         <div class="unilib-header-actions">
           <span class="unilib-global-controls" data-unilib-global-controls></span><span class="unilib-header-sep" aria-hidden="true"></span>
           <button type="button" class="unilib-icon-button" data-unilib-close aria-label="라이브러리 닫기" title="닫기 (Esc)">${ICONS.close}</button>
@@ -934,7 +934,7 @@ function buildShell() {
       </header>
       <div class="unilib-shell">
         <aside class="unilib-pane unilib-folders" aria-label="검색 위치">
-          <div class="unilib-pane-head unilib-conditions-head"><h3>찾기</h3><button type="button" class="unilib-icon-button unilib-mobile-only" data-unilib-folders-close aria-label="검색 위치 닫기">${ICONS.close}</button></div>
+          <div class="unilib-conditions-head unilib-mobile-only"><button type="button" class="unilib-icon-button" data-unilib-folders-close aria-label="검색 위치 닫기">${ICONS.close}</button></div>
           <div class="unilib-rail" data-unilib-rail><button type="button" class="unilib-rail-button" data-unilib-fly="conditions" title="문항 검색 조건">${ICONS.conditions}<b data-unilib-rail-badge="conditions" hidden></b></button><button type="button" class="unilib-rail-button" data-unilib-fly="location" title="파일 위치">${ICONS.folder}<b data-unilib-rail-badge="location" hidden></b></button></div>
           <div class="unilib-folder-scroll"><div class="unilib-kinds" data-unilib-kinds></div><section class="unilib-box unilib-bm-box" data-unilib-bm-box aria-label="별표"></section>
           <section class="unilib-box unilib-cond-box" data-unilib-box="conditions"><div class="unilib-box-head"><button type="button" class="unilib-cond-toggle" data-unilib-cond-toggle aria-expanded="false"><span class="unilib-box-icon">${ICONS.conditions}</span><strong>문항 검색 조건</strong><span class="unilib-cond-value" data-unilib-cond-value>전체</span><span class="unilib-chevron" aria-hidden="true">›</span></button><button type="button" class="unilib-icon-button unilib-cond-reset" data-unilib-conditions-clear hidden title="조건을 모두 처음대로" aria-label="조건을 모두 처음대로">${ICONS.reset}</button></div><section class="unilib-conditions" data-unilib-conditions aria-label="문항 검색 조건" hidden></section></section>
@@ -942,13 +942,6 @@ function buildShell() {
           <div class="unilib-folder-loading" data-unilib-folder-loading role="status" aria-live="polite" hidden><div class="unilib-folder-loading-copy"><span class="unilib-folder-loading-spinner" aria-hidden="true"></span><div><strong data-unilib-folder-loading-title>라이브러리 폴더를 불러오는 중</strong><span data-unilib-folder-loading-detail>자료 수에 따라 잠시 걸릴 수 있습니다.</span></div></div><div class="unilib-folder-skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div><div class="unilib-provided-state" data-unilib-provided-status role="status" hidden><span data-unilib-provided-status-message></span><button type="button" class="unilib-button" data-unilib-provided-retry hidden>다시 시도</button></div><ul class="unilib-tree" data-unilib-tree></ul></section></div>
         </aside>
         <section class="unilib-pane unilib-results" aria-label="라이브러리 검색 결과">
-          <div class="unilib-mid-head"><div class="unilib-search-row library-search-row">
-              <label class="unilib-search library-search">${ICONS.search}<span class="unilib-chips" data-unilib-chips role="list" aria-label="검색 낱말"></span><input data-unilib-query-draft type="search" autocomplete="off" spellcheck="false" aria-label="라이브러리 통합 검색 — 낱말을 치고 Enter" placeholder="낱말을 치고 Enter" title="문항 코드, PDF 본문, 이미지 파일명 · Enter로 검색, 배지가 여러 개면 모두 들어간 것만"><input data-unilib-query type="hidden"><kbd class="unilib-enter-hint" data-unilib-enter-hint hidden aria-hidden="true">Enter ↵</kbd></label>
-              <strong class="unilib-result-count library-result-count" data-unilib-count>0개</strong>
-              <details class="unilib-help library-help" data-unilib-help><summary aria-label="검색 도움말">?</summary><p>여러 단어는 같은 페이지에 모두 있는 자료를 찾습니다. 결과 종류는 하나씩 선택하며, 전체는 문항·이미지·PDF를 모두 포함합니다.</p></details>
-        </div>
-            <div class="unilib-sort" role="group" aria-label="정렬"><button type="button" data-unilib-sort="score" aria-pressed="true">정확도순</button><button type="button" data-unilib-sort="recent" aria-pressed="false">최신순</button></div>
-          </div>
           <div class="unilib-search-tools library-toolbar">
             <div class="unilib-filter-row library-filter-row">
               <div class="unilib-tabs library-kind-toggle" role="group" aria-label="결과 종류">
@@ -1141,7 +1134,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     }
   });
   const list = overlay.querySelector("[data-unilib-results]");
-  const libraryLoading = createLibraryLoading({ header: overlay.querySelector('.unilib-mid-head'), grid: overlay.querySelector('.unilib-result-scroll') });
+  const libraryLoading = createLibraryLoading({ header: overlay.querySelector('.unilib-header'), grid: overlay.querySelector('.unilib-result-scroll') });
   // 12-07(1.7.3 배지 검색, 시안 2026-12-07_PDF느림/배지시안): 보이는 칸(draft)에 치고 Enter → 배지. 검색은 그때만.
   // 숨은 query 칸에는 배지를 이은 검색어만 담는다 — 검색·형광·글자 강조는 예전처럼 query.value를 읽는다.
   const query = overlay.querySelector("[data-unilib-query]");
@@ -1240,10 +1233,10 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     const chip = (level) => `<span class="unilib-bm-level is-${level}">${BOOKMARK_LEVELS[level]?.label || ""}</span>`;
     const on = (id) => bookmarkView && (bookmarkView.folder ?? null) === id;
     const folderRow = (id, name, count, editable) => `<li><button type="button" class="unilib-bm-folder${on(id) ? " is-on" : ""}" data-unilib-bm-folder="${escapeAttr(id ?? "*")}"${editable ? ` data-unilib-bm-rename="${escapeAttr(id)}" title="눌러서 이 폴더만 보기 · 두 번 눌러 이름 고치기"` : ' title="폴더에 넣지 않은 별표"'}><span class="unilib-bm-ficon" aria-hidden="true">▸</span><span class="unilib-bm-fname">${escapeHtml(name)}</span><span class="unilib-bm-fcount">${count}</span></button></li>`;
-    host.innerHTML = `<div class="unilib-bm-head"><span class="unilib-bm-icon" aria-hidden="true">★</span><strong>별표</strong><span class="unilib-bm-count">${marks.length}</span>${marks.length ? `<button type="button" class="unilib-link-button" data-unilib-bm-all aria-pressed="${Boolean(bookmarkView)}">${bookmarkView ? "별표 보기 나가기" : "모두 보기 ›"}</button>` : ""}</div>`
+    host.innerHTML = `<div class="unilib-bm-head"${marks.length ? "" : ` title="${BOOKMARK_EMPTY_HINT}"`}><span class="unilib-bm-icon" aria-hidden="true">★</span><strong>별표</strong><span class="unilib-bm-count">${marks.length}</span>${marks.length ? `<button type="button" class="unilib-link-button" data-unilib-bm-all aria-pressed="${Boolean(bookmarkView)}">${bookmarkView ? "별표 보기 나가기" : "모두 보기 ›"}</button>` : ""}</div>`
       + (marks.length || folders.length ? `<ul class="unilib-bm-folders">${folders.map((f) => folderRow(f.id, f.name, f.count, true)).join("")}${loose ? folderRow("", "분류 안 함", loose, false) : ""}<li><button type="button" class="unilib-bm-newfolder" data-unilib-bm-newfolder>＋ 새 폴더</button></li></ul>` : "")
       + (shown.length ? `<p class="unilib-bm-sub">최근</p><ul class="unilib-bm-list">${shown.map((mark) => `<li><button type="button" class="unilib-bm-row" data-unilib-bm-open="${escapeAttr(mark.key)}" title="${escapeAttr(bookmarkPath(mark))}">${chip(mark.level)}<span class="unilib-bm-path">${escapeHtml(bookmarkPath(mark))}</span>${mark.origin === "local" && localOff ? '<small class="unilib-bm-off">꺼 둔 내 자료에 있음</small>' : ""}</button><button type="button" class="unilib-bm-remove" data-unilib-bm-remove="${escapeAttr(mark.key)}" aria-label="별표 빼기" title="별표 빼기">×</button></li>`).join("")}</ul>`
-        : `<p class="unilib-bm-empty">카드나 미리보기의 ☆(S)를 누르면 여기 모입니다. 별표할 때 폴더를 고를 수 있습니다.</p>`);
+        : "");
   }
   function openBookmarks(focusKey = null, folder = undefined) {
     const mark = focusKey ? bookmarkCache.find((item) => item.key === focusKey) : null;
@@ -1406,27 +1399,24 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   const excludedSourceGroups = storedSources.excludedGroups;
   const expandedSources = loadExpandedSources(storage);
   let treeExpansionInitialized = (() => { try { return storage.getItem(TREE_STORAGE_KEY) !== null; } catch { return false; } })();
-  let searchPaneOpen = loadPaneOpen(storage);
+  // 1.8.0 개편(태그 41): 찾기 칸 접기 단추는 뺐다 — 넓은 화면에서는 하네스 옆줄과 함께 접히고 펴진다(⌘B, --hx-sw). 손으로 접은 옛 기록은 읽지 않는다.
+  let searchPaneOpen = true;
   // 11-05: 미리보기 접기 단추는 뺐다(사용자) — 미리보기는 늘 열어 둔다(전에 접어 둔 기록도 무시).
   let previewPaneOpen = true;
   const isLiteMode = () => document.documentElement.dataset.mode === "lite";
   const foldersToggle = overlay.querySelector("[data-unilib-folders-open]");
-  // 11-05: 넓은 화면에서는 「검색 위치」 접기 단추를 그 칸 머리줄 오른쪽으로(5E_image 패널 머리줄과 같게). 접으면 44px 줄 맨 위에 남는다.
-  // 좁은 화면(서랍)에서는 원래 자리(맨 위 제목 옆)에 둔다.
-  {
-    const brand = overlay.querySelector(".unilib-brand"), head = overlay.querySelector(".unilib-folders .unilib-pane-head");
-    const wideLib = window.matchMedia("(min-width: 768px)");
-    const placeToggle = () => { if (wideLib.matches) { if (foldersToggle.parentElement !== head) head?.append(foldersToggle); } else if (foldersToggle.parentElement !== brand) brand?.prepend(foldersToggle); };
-    placeToggle(); wideLib.addEventListener?.("change", placeToggle);
-  }
-  const setSearchPaneOpen = (open, persist = false) => {
+  const setSearchPaneOpen = (open) => {
     if (isLiteMode()) open = true;
     else searchPaneOpen = open;
     root.classList.toggle("folders-collapsed", !open);
     foldersToggle.setAttribute("aria-expanded", String(open));
     foldersToggle.setAttribute("aria-label", `검색 위치 ${open ? "접기" : "펼치기"}`);
-    if (!isLiteMode() && persist) { try { storage.setItem(PANE_STORAGE_KEY, String(open)); } catch {} }
   };
+  // 하네스 옆줄이 접히면(⌘B · 옆줄 단추 → 본체 --hx-sw 52px) 찾기 칸도 아이콘 줄로 접고, 펴지면 같이 편다.
+  const harnessSideFolded = () => document.documentElement.classList.contains("harness-tool")
+    && (parseFloat(document.documentElement.style.getPropertyValue("--hx-sw")) || 224) < 120;
+  const followHarnessSide = () => { if (!isLiteMode() && harnessSideFolded() !== !searchPaneOpen) setSearchPaneOpen(!harnessSideFolded()); };
+  new MutationObserver(followHarnessSide).observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
   // ── 11-05 시안 v8(5e-design-mockups/library-1105-v8.html) ──
   // 종류 탭을 왼쪽 「찾기」 칸 맨 위 한 줄로(아이콘 + 이름 + 개수). 접힌 칸에서는 아이콘 줄로 남는다.
   const kindsHost = overlay.querySelector("[data-unilib-kinds]"), kindTabs = overlay.querySelector(".unilib-tabs");
@@ -1746,11 +1736,13 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     overlay.querySelectorAll("[data-unilib-sort]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
     void runSearch();
   }));
-  // 맨 위 줄 오른쪽: 5E_image 맨 위 줄의 클립보드 단추만 비춰 보인다.
+  // 맨 위 줄 오른쪽: Lite에서만 5E_image 맨 위 줄의 클립보드 단추를 비춰 보인다.
   // 1.8.0(A01·A13): AI 연결·설정·전체 화면 같은 공통 기능은 하네스 이름 칸 메뉴(끔이면 「⋯」) 한 곳 — 여기에 다시 비추지 않는다.
+  // 1.8.0 개편(태그 21): Lite가 아닌 판에서는 클립보드 단추를 뺐다 — ⌥V · 옆줄 clipboard로 연다.
   const globalHost = overlay.querySelector("[data-unilib-global-controls]");
   const syncGlobalControls = () => {
     if (!globalHost) return;
+    if (!isLiteMode()) { globalHost.replaceChildren(); return; }
     const sources = [...document.querySelectorAll(".canvas-global-controls > button.clip-hbtn")].filter((button) => !button.closest(".unified-library-overlay"));
     globalHost.replaceChildren(...sources.map((source) => {
       const mirror = document.createElement("button");
@@ -3411,6 +3403,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     if(!results.length){setResultState("loading", "라이브러리를 불러오는 중…");setPreviewLoading();overlay.querySelector('[data-unilib-count]').textContent='불러오는 중';}
     setSearchPaneOpen(searchPaneOpen);
     setPreviewPaneOpen(previewPaneOpen);
+    // 1.8.0 개편: ✕ 없이 Esc로 닫으니, 옆줄(하네스 틀)에서 열어도 초점을 바로 겹 창 검색칸으로 가져온다(결과를 다 그릴 때까지 기다리지 않음).
+    draft.focus({ preventScroll: true });
     setFolderLoading("loading");
     // Keep search, DOM replacement and PDF initialization outside the entrance
     // frames. Reopening retains the last usable preview throughout the motion.
@@ -3831,7 +3825,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       setMobileFoldersOpen(!root.classList.contains("folders-open"));
       return;
     }
-    setSearchPaneOpen(!searchPaneOpen, true);
+    setSearchPaneOpen(!searchPaneOpen);
   });
   overlay.querySelector("[data-unilib-folders-close]").addEventListener("click", closeDrawers);
   const setDriveSettingsOpen = (open) => {
@@ -3907,6 +3901,14 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   overlay.querySelector("[data-unilib-scrim]").addEventListener("click", closeDrawers);
   overlay.querySelector("[data-unilib-close]").addEventListener("click", close);
   overlay.addEventListener("mousedown", (event) => { if (event.target === overlay) close(); });
+  // 1.8.0 개편(태그 21): 하네스 켬이면 머리줄 ✕를 두지 않는다 — Esc, 또는 옆줄에서 다른 도구·새 대화를 누르면 닫힌다.
+  // 하네스가 그 도구를 열기 전에 닫아야 「닫으면 전에 있던 도구로 돌아감」이 새 도구를 덮지 않는다(같은 창의 message는 캡처가 먼저).
+  window.addEventListener("message", (event) => {
+    const message = event.data;
+    if (!message || message.channel !== "5e-harness" || !["tool", "home", "open-project"].includes(message.action) || !motion.isOpen()) return;
+    if (event.source !== document.querySelector("#harness-workspace iframe")?.contentWindow) return;
+    close({ restoreFocus: false });
+  }, true);
   const openAiDestination = async (references, { assignment = null, isCurrent } = {}) => {
     const placement = assignment?.placement || "separate";
     setStatus("AI 작업실을 여는 중…");
