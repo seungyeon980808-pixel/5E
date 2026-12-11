@@ -31,7 +31,15 @@ const ACTIONS = {
   bug: () => window.open(BUG_REPORT_URL, '_blank', 'noopener,noreferrer'),
   mode: () => window.fiveEModeSwitch?.(),
   fullscreen: () => window.fiveEFullscreen?.toggle(),
+  // 12-11 개편 1절: 하네스를 끈 화면에서도 라이브러리·클립보드로 들어갈 길(옆줄이 없으니 「⋯」에). 키·창은 앱 공통 길 그대로.
+  library: () => window.fiveEGlobalShortcut?.('library'),
+  clipboard: () => window.dispatchEvent(new CustomEvent('5e:clipboard-toggle', { detail: { open: true } })),
 };
+// 「⋯」에만 있는 줄(하네스 켬이면 옆줄 「도구」 묶음에 같은 두 줄이 있다).
+const TOOL_ROWS = [
+  { id: 'library', label: '라이브러리', key: () => formatKey('Mod+Alt+L') },
+  { id: 'clipboard', label: '클립보드', key: () => window.fiveEClipboard?.openKey?.() || '' },
+];
 
 export function runCommon(id, options = {}) {
   const run = ACTIONS[id];
@@ -47,6 +55,8 @@ const ICONS = {
   bug: '<path d="M9 7V5a3 3 0 0 1 6 0v2M8 7h8v8a4 4 0 0 1-8 0zM12 8v11M5 9h3M16 9h3M4 14h4M16 14h4"/>',
   mode: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/>',
   fullscreen: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+  library: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+  clipboard: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/>',
 };
 const icon = id => `<svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[id] || ''}</svg>`;
 
@@ -64,6 +74,8 @@ export function mountCommonMore(host = document.querySelector('.app-shell-header
     const st = window.fiveEAccount?.status?.() || null;
     list.innerHTML = `<div class="app-more-head" role="presentation"><b>선생님</b><small><span class="app-more-dot" data-state="${st?.state || 'idle'}"></span>${st?.text || 'AI 연결 확인 중'}</small></div><div class="hdr-more-sep" role="separator"></div>`
       + '<div data-overflow-slot></div>'
+      + TOOL_ROWS.map(it => { const k = it.key(); return `<button type="button" class="file-menu-item hdr-more-item" role="menuitem" data-common="${it.id}"><span class="hdr-more-ico">${icon(it.id)}</span><span class="hdr-more-name">${it.label}</span>${k ? `<kbd class="hdr-more-key">${k}</kbd>` : '<span></span>'}</button>`; }).join('')
+      + '<div class="hdr-more-sep" role="separator"></div>'
       + visibleCommonItems().map(it => it.sep ? '<div class="hdr-more-sep" role="separator"></div>'
         : `<button type="button" class="file-menu-item hdr-more-item" role="menuitem" data-common="${it.id}"><span class="hdr-more-ico">${icon(it.id)}</span><span class="hdr-more-name">${typeof it.label === 'function' ? it.label() : it.label}</span>${it.key ? `<kbd class="hdr-more-key">${formatKey(it.key)}</kbd>` : '<span></span>'}</button>`).join('');
   };
