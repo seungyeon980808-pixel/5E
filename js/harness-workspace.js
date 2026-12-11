@@ -1,5 +1,5 @@
-// 1.8.0 출제 하네스(실험 설정) — 5E 본창 쪽. 넷째 덧창에 하네스 화면(assets/harness/)을 띄우고, AI·도구 요청을 잇는다.
-// - 켜는 법: localStorage 「5e.harness」=「1」 또는 주소 ?harness=1. 꺼져 있으면 아무것도 하지 않는다(기존 화면 그대로).
+// 1.8.0 하네스(정식 첫 화면) — 5E 본창 쪽. 넷째 덧창에 하네스 화면(assets/harness/)을 띄우고, AI·도구 요청을 잇는다.
+// - 켬/끔: harness-flag.js(기본 켬, 설정 › 일반 「대화 화면」·?harness=0으로 끔). 꺼져 있으면 아무것도 하지 않는다(1.7식 도구 화면).
 // - AI: 문항 단위 출제·대화는 기존 출제 대화 엔진(exampool-authoring-harness)을 그대로 쓰고(JSON 계약·근거 검색·재시도),
 //   시험지 대화·풀이 검사는 같은 연결로 한 차례(runTurn)씩 부른다. 결과를 문항에 쓰지 않는다 — 반영은 하네스 화면이 정한다.
 // - 도구: image·exam·hwp는 기존 전환(fiveEAppSwitch)으로 열고, 하네스 사이드바는 왼쪽에 남긴다(시안 v8).
@@ -12,8 +12,8 @@ import {geminiWrappedDesktop,geminiCompatModelCatalog,useGeminiEngine,useGeminiT
 import {createGeminiHarnessAgent} from './gemini-harness-agent.js?v=1.7.0-four-session-integration';
 import {IS_MAC,localizeShortcutLabels} from './platform.js?v=1.7.0-four-session-integration';
 
-const FLAG='5e.harness';
-export function harnessEnabled(){try{if(new URLSearchParams(location.search).get('harness')==='1')return true;return localStorage.getItem(FLAG)==='1';}catch{return false;}}
+import {harnessEnabled} from './harness-flag.js?v=1.8.0-harness';
+export {harnessEnabled};
 const FILE_MODE=location.protocol==='file:',OWN=FILE_MODE?'*':location.origin;
 const SIDE_W=224;
 

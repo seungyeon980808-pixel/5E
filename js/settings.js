@@ -1,4 +1,5 @@
 import { openShortcutDialog } from "./shortcut-dialog.js?v=1.7.0-four-session-integration";
+import { harnessEnabled, setHarnessEnabled } from "./harness-flag.js?v=1.8.0-harness";
 import { shortcutsAlwaysShown, setShortcutsAlwaysShown } from "./shortcut-hints.js?v=1.7.0-four-session-integration";
 import { escapeHtml } from "./html-escape.js?v=1.7.0-four-session-integration";
 import { initSettingsShortcuts } from './settings-shortcuts.js?v=1.7.0-four-session-integration';
@@ -274,7 +275,7 @@ const PREF_PAGES = [
   { id: "hwp", group: "도구", label: "hwp", brand: true, icon: "hwp", desc: "한글 시험지 조판과 인쇄 비교예요." },
   { id: "library", group: "자료", label: "라이브러리", icon: "book", desc: "기출 참고 창에 적어 둔 문항별 메모예요." },
   { id: "storage", group: "자료", label: "백업 · 복원", icon: "disk", desc: "개인 설정·퍼스널 라이브러리·현재 작업을 한 파일로 묶어 다른 PC로 옮겨요." },
-  { id: "about", group: "5E", label: "정보 · 실험", icon: "info", desc: "판 정보와 아직 실험 중인 기능이에요." },
+  { id: "about", group: "5E", label: "정보", icon: "info", desc: "판 정보와 라이선스예요." },
 ];
 const PREF_ICONS = {
   half: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
@@ -396,7 +397,7 @@ function prefRow(name, desc, control, { wide = false, keys = "" } = {}) {
   return `<div class="ag-r${wide ? " is-wide" : ""}" data-keys="${keys}"><span class="n"><span class="t">${name}</span>${desc ? `<small>${desc}</small>` : ""}</span><span class="ctl">${control}</span></div>`;
 }
 const prefSwitch = (attrs) => `<button type="button" class="ag-switch" role="switch" aria-checked="false" ${attrs}></button>`;
-const harnessOn = () => { if (document.getElementById("harness-workspace")) return true; try { return globalThis.localStorage.getItem("5e.harness") === "1"; } catch { return false; } };
+const harnessOn = () => !!document.getElementById("harness-workspace") || harnessEnabled();
 
 function prefPagesHtml(currentScreen) {
   const releaseVersion = document.querySelector("[data-release-version]")?.textContent.trim() || "";
@@ -413,6 +414,7 @@ function prefPagesHtml(currentScreen) {
           ${prefRow("화면 크기", "글씨와 도구 칸이 함께 바뀌어요. 브라우저 확대와는 따로예요", `<span class="ag-seg" role="group" aria-label="화면 크기">${SCREEN_PRESETS.map((preset) => `<button type="button" class="pref-scale-btn" data-screen-size="${preset.id}" aria-pressed="${preset.id === currentScreen}">${preset.label}</button>`).join("")}</span>`, { keys: "글씨 크기 글자 크기 배율 패널" })}
         </div>
       </section>
+      ${sec("시작", prefRow("대화 화면", "켜면 왼쪽 옆줄과 대화 화면으로 시작하고 image·exam·hwp가 그 오른쪽에 열려요. 끄면 1.7처럼 도구 화면으로 시작해요(다시 열 때 적용)", `<span class="ag-seg" role="group" aria-label="대화 화면"><button type="button" class="pref-scale-btn" data-harness-toggle="1" aria-pressed="false">켜기</button><button type="button" class="pref-scale-btn" data-harness-toggle="0" aria-pressed="false">끄기</button></span>`, { keys: "하네스 첫 화면 시작 화면 옆줄" }))}
       ${harnessOn() ? sec("입력칸", `
         ${prefRow("일하는 중에 쓴 말", "AI가 일하는 동안 보낸 말을 언제 전할지 정해요", `<span class="ag-seg" role="group" aria-label="일하는 중에 쓴 말"><button type="button" class="pref-scale-btn" data-hx-busy="queue" aria-pressed="false">줄 세우기</button><button type="button" class="pref-scale-btn" data-hx-busy="steer" aria-pressed="false">바로 보내기</button></span>`, { keys: "대화 입력 보내기 대기" })}
         ${prefRow("보내기 키", "다른 쪽 키는 줄바꿈이에요", `<span class="ag-seg" role="group" aria-label="보내기 키"><button type="button" class="pref-scale-btn" data-hx-send="enter" aria-pressed="false">Enter</button><button type="button" class="pref-scale-btn" data-hx-send="mod" aria-pressed="false">⌘Enter</button></span>`, { keys: "엔터 전송 줄바꿈" })}`) : ""}
@@ -451,9 +453,7 @@ function prefPagesHtml(currentScreen) {
         ${prefRow("전체 저장 (백업)", "설정·퍼스널 라이브러리·현재 작업을 고르고 한 파일로 내려받아요", open("저장", 'id="pref-export"'), { keys: "백업 내보내기" })}
         ${prefRow("불러오기 (복원)", "백업 파일을 골라 되살려요", open("불러오기", 'id="pref-import"'), { keys: "복원 가져오기" })}`)}`,
     about: `${sec("판", `
-        ${prefRow("지금 판", '<a href="https://github.com/seungyeon980808-pixel/5E/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0</a> · <a href="https://github.com/seungyeon980808-pixel/5E" target="_blank" rel="noopener">소스 코드</a>', `<span class="pref-zoom-val">${escapeHtml(releaseVersion)}${harnessOn() ? " · Preview 1.8.0" : ""}</span>`, { keys: "버전 라이선스 소스" })}`)}
-      ${sec("실험", `
-        ${prefRow("1.8.0 출제 하네스", "켜면 첫 화면이 하네스가 되고 image·exam·hwp가 그 안의 도구가 돼요", `<span class="ag-seg" role="group" aria-label="1.8.0 출제 하네스"><button type="button" class="pref-scale-btn" data-harness-toggle="1" aria-pressed="false">켜기</button><button type="button" class="pref-scale-btn" data-harness-toggle="0" aria-pressed="false">끄기</button></span><button type="button" class="modal-btn" id="pref-harness-open">지금 열기</button>`, { keys: "하네스 실험 출제" })}`)}`,
+        ${prefRow("지금 판", '<a href="https://github.com/seungyeon980808-pixel/5E/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0</a> · <a href="https://github.com/seungyeon980808-pixel/5E" target="_blank" rel="noopener">소스 코드</a>', `<span class="pref-zoom-val">${escapeHtml(releaseVersion)}${harnessOn() ? " · Preview 1.8.0" : ""}</span>`, { keys: "버전 라이선스 소스" })}`)}`,
   };
   return PREF_PAGES.map((p) => `<section class="ag-page" data-panel="${p.id}" role="tabpanel" aria-label="${p.label}">
       <h2 class="ag-h1">${p.label}</h2><p class="ag-d1">${p.desc}</p>${pages[p.id]}</section>`).join("");
@@ -538,28 +538,13 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   });
   syncGeminiUi();
 
-  // 12-09: 설정 › AI 이미지 — 1.8.0 출제 하네스 켜기/끄기 및 바로 열기(설치판에서 콘솔 없이 바로 사용).
+  // 1.8.0(G02): 설정 › 일반 「대화 화면」 켜기/끄기 — 다음에 열 때 적용(지금 화면은 그대로).
   const harnessBtns = [...overlay.querySelectorAll("[data-harness-toggle]")];
-  const getHarnessOn = () => { try { return globalThis.localStorage.getItem("5e.harness") === "1"; } catch { return false; } };
   const syncHarnessUi = () => {
-    const on = getHarnessOn();
+    const on = harnessEnabled();
     harnessBtns.forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.harnessToggle === "1") === on)));
   };
-  harnessBtns.forEach((b) => b.addEventListener("click", () => {
-    try { globalThis.localStorage.setItem("5e.harness", b.dataset.harnessToggle); } catch {}
-    syncHarnessUi();
-  }));
-  overlay.querySelector("#pref-harness-open")?.addEventListener("click", async () => {
-    try { globalThis.localStorage.setItem("5e.harness", "1"); } catch {}
-    syncHarnessUi();
-    overlay.remove();
-    try {
-      const m = await import("./harness-workspace.js?v=1.8.0-harness");
-      m.initHarness?.();
-    } catch (err) {
-      showAlert(`출제 하네스를 열지 못했습니다: ${err?.message || err}`, { title: "1.8.0 출제 하네스" });
-    }
-  });
+  harnessBtns.forEach((b) => b.addEventListener("click", () => { setHarnessEnabled(b.dataset.harnessToggle === "1"); syncHarnessUi(); }));
   syncHarnessUi();
 
   const colorButtons = [...overlay.querySelectorAll("[data-color-mode-choice]")];
