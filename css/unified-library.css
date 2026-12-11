@@ -9,14 +9,16 @@
   --unilib-panel: var(--bg-panel, #161b22);
   --unilib-input: var(--bg-input, #0d1117);
   --unilib-raised: var(--bg-panel-hover, #21262d);
-  --unilib-border: var(--border-strong, #30363d);
-  --unilib-border-muted: var(--border-muted, #252c35);
+  --unilib-border: var(--ds-line, #2d333b);
+  --unilib-border-muted: var(--ds-line, #2d333b);
   --unilib-text: var(--text-primary, #e6edf3);
   --unilib-muted: var(--text-secondary, #8b949e);
   --unilib-label: var(--text-label, #b1bac4);
-  --unilib-accent: var(--accent, #2f81f7);
+  /* 1.8.0 개편: 강조색은 하나 — 앱 공통 「고른 것」 선(네이비 물 빠진 하늘색 · 그래파이트 흰색 · 화이트 남청). 진한 파랑 없음. */
+  --unilib-accent: var(--ds-selected-ring, #6f8cb5);
   --unilib-focus: var(--unilib-accent);
-  --unilib-accent-hover: var(--accent-hover, #4493f8);
+  --unilib-accent-hover: var(--unilib-accent);
+  --unilib-selected-fill: var(--ds-selected-fill, rgba(77, 108, 150, .26));
   --unilib-success: var(--ai-task-success, var(--ds-success));
   --unilib-warning: var(--warning, #d29922);
   --unilib-status-error: var(--ai-task-error, var(--ds-danger));
@@ -52,12 +54,12 @@
   --unilib-focus-text-offset: 3px;
   --unilib-focus-ring: none;
   --unilib-border-width: 1px;
-  --unilib-card-outline-width: 2px;
+  --unilib-card-outline-width: 1px;
   --unilib-grid-thumb-height: 146px;
   --unilib-figure-selection-ring: 0 0 0 var(--unilib-border-width) var(--unilib-paper);
   --unilib-control-height: 36px;
   --unilib-mobile-control-height: 44px;
-  --unilib-header-height: 48px;
+  --unilib-header-height: var(--ds-h-head, 44px);
   --unilib-search-height: 40px;
   --unilib-selection-tray-height: 48px;
   --unilib-clear-size: 32px;
@@ -78,9 +80,11 @@
   --unilib-app-height: calc(100dvh / var(--ui-zoom, 1));
   --unilib-app-min-height: 620px;
   --unilib-app-viewport-inset: 0px;
-  --unilib-folders-width: 262px;
-  --unilib-desktop-columns: var(--unilib-folders-width) minmax(360px, 1fr) minmax(380px, .95fr);
-  --unilib-collapsed-columns: minmax(360px, 1fr) minmax(380px, .95fr);
+  /* 1.8.0 개편(태그 41·23): 찾기 칸 240 · 미리보기 칸 360(좁은 창 200 · 260), 가운데가 남는 자리 전부 */
+  --unilib-folders-width: 240px;
+  --unilib-preview-width: 360px;
+  --unilib-desktop-columns: var(--unilib-folders-width) minmax(0, 1fr) var(--unilib-preview-width);
+  --unilib-collapsed-columns: minmax(0, 1fr) var(--unilib-preview-width);
   --unilib-tablet-columns: var(--unilib-folders-width) minmax(0, 1fr);
   --unilib-tablet-preview-width: 520px;
   --unilib-tablet-preview-inset: 80px;
@@ -238,10 +242,10 @@
   width: var(--unilib-space-7);
   height: var(--unilib-space-7);
   place-items: center;
-  border: var(--unilib-border-width) solid color-mix(in srgb, var(--unilib-accent) 72%, white);
+  border: var(--unilib-border-width) solid var(--unilib-accent);
   border-radius: var(--unilib-control-radius);
-  background: color-mix(in srgb, var(--unilib-accent) 18%, var(--unilib-input));
-  color: color-mix(in srgb, var(--unilib-accent) 32%, white);
+  background: var(--unilib-selected-fill);
+  color: var(--unilib-text);
   font-size: var(--unilib-type-caption);
 }
 
@@ -262,7 +266,7 @@
 .unified-library-overlay .unilib-icon-button { display: grid; min-width: var(--unilib-control-height); padding: 0 var(--unilib-space-4); place-items: center; }
 .unified-library-overlay .unilib-icon-button svg { width: var(--unilib-icon-size); height: var(--unilib-icon-size); fill: none; stroke: currentColor; stroke-width: var(--unilib-icon-stroke-width); stroke-linecap: round; stroke-linejoin: round; }
 .unified-library-overlay .unilib-button:hover,
-.unified-library-overlay .unilib-icon-button:hover { border-color: color-mix(in srgb, var(--unilib-border) 72%, white); background: var(--unilib-raised); }
+.unified-library-overlay .unilib-icon-button:hover { border-color: var(--unilib-border); background: var(--unilib-raised); }
 .unified-library-overlay .unilib-button:active,
 .unified-library-overlay .unilib-icon-button:active,
 .unified-library-overlay .unilib-primary:active { transform: translateY(var(--unilib-press-distance)); }
@@ -411,7 +415,7 @@
 .unified-library-overlay .unilib-tabs { display: flex; align-items: center; gap: var(--unilib-space-1); overflow-x: auto; }
 .unified-library-overlay .unilib-tabs button { position: relative; min-height: 28px; padding: 0 var(--unilib-space-3); border: var(--unilib-border-width) solid var(--unilib-border); border-radius: var(--unilib-control-radius); background: var(--unilib-panel); color: var(--unilib-muted); cursor: pointer; white-space: nowrap; }
 .unified-library-overlay .unilib-tabs button:hover { border-color: var(--unilib-accent); color: var(--unilib-text); background: var(--unilib-raised); }
-.unified-library-overlay .unilib-tabs button[aria-pressed="true"] { border-color: var(--unilib-accent); background: var(--control-selected-bg); color: var(--unilib-selected-foreground); }
+.unified-library-overlay .unilib-tabs button[aria-pressed="true"] { border-color: var(--unilib-accent); background: var(--unilib-selected-fill); color: var(--unilib-selected-foreground); }
 .unified-library-overlay .unilib-pdf-display { display: flex; width: max-content; align-items: center; gap: var(--unilib-space-1); padding: 0; border: 0; border-radius: 0; background: transparent; }
 .unified-library-overlay .unilib-pdf-display[hidden] { display: none; }
 .unified-library-overlay .unilib-pdf-display button { min-height: var(--unilib-control-height); padding: 0 var(--unilib-space-3); border: 0; border-radius: var(--unilib-control-radius); background: transparent; color: var(--unilib-muted); cursor: pointer; }
@@ -466,7 +470,7 @@
 .unified-library-overlay .unilib-crop-tray-icon svg { width: var(--unilib-icon-size); height: var(--unilib-icon-size); }
 .unified-library-overlay .unilib-crop-tray-icon svg { fill: none; stroke: currentColor; stroke-width: var(--unilib-icon-stroke-width); }
 .unified-library-overlay .unilib-crop-tray > header > strong { flex: none; font-size: var(--unilib-type-helper); }
-.unified-library-overlay .unilib-crop-tray-count { flex: none; padding: var(--unilib-space-1) var(--unilib-space-2); border-radius: var(--unilib-badge-radius); background: color-mix(in srgb, var(--unilib-accent) 20%, var(--unilib-panel)); color: color-mix(in srgb, var(--unilib-accent) 58%, white); font-size: var(--unilib-type-caption); }
+.unified-library-overlay .unilib-crop-tray-count { flex: none; padding: var(--unilib-space-1) var(--unilib-space-2); border-radius: var(--unilib-badge-radius); background: var(--unilib-selected-fill); color: var(--unilib-text); font-size: var(--unilib-type-caption); }
 .unified-library-overlay .unilib-crop-tray-miniatures { display: flex; min-width: 0; flex: 1 1 auto; gap: var(--unilib-space-1); overflow: hidden; }
 .unified-library-overlay .unilib-crop-tray-miniatures img { display: block; width: calc(var(--unilib-control-height) + var(--unilib-space-2)); height: calc(var(--unilib-control-height) - var(--unilib-space-1)); flex: none; border: var(--unilib-border-width) solid var(--unilib-border-muted); border-radius: var(--unilib-control-radius); background: var(--unilib-paper); object-fit: contain; }
 .unified-library-overlay .unilib-crop-tray.is-expanded .unilib-crop-tray-miniatures { opacity: 0; }
@@ -495,7 +499,7 @@
   cursor: pointer;
 }
 .unified-library-overlay .unilib-result-card:hover { border-color: var(--unilib-border); background: var(--unilib-raised); }
-.unified-library-overlay .unilib-result-card[aria-selected="true"] { border-color: var(--unilib-accent); background: var(--unilib-raised); color: var(--unilib-text); box-shadow: var(--unilib-no-shadow); }
+.unified-library-overlay .unilib-result-card[aria-selected="true"] { border-color: var(--unilib-accent); background: transparent; color: var(--unilib-text); box-shadow: var(--unilib-no-shadow); }
 .unified-library-overlay .unilib-result-card[aria-selected="true"] .unilib-result-copy small,
 .unified-library-overlay .unilib-result-card[aria-selected="true"] .unilib-result-snippet { color: var(--unilib-muted); }
 .unified-library-overlay .unilib-result-card[aria-selected="true"]:focus-visible { outline: var(--unilib-focus-outline-width) solid var(--unilib-focus); outline-offset: calc(-1 * var(--unilib-focus-outline-width)); }
@@ -550,7 +554,7 @@
   color: var(--unilib-muted);
   cursor: pointer;
 }
-.unified-library-overlay .unilib-representations button[aria-pressed="true"] { border-color: var(--unilib-accent); background: var(--control-selected-bg); color: var(--unilib-selected-foreground); }
+.unified-library-overlay .unilib-representations button[aria-pressed="true"] { border-color: var(--unilib-accent); background: var(--unilib-selected-fill); color: var(--unilib-selected-foreground); }
 .unified-library-overlay .unilib-match-context { margin: 0 var(--unilib-space-5) var(--unilib-space-5); color: var(--unilib-label); font-size: var(--unilib-type-helper); line-height: var(--unilib-line-height-body); }
 .unified-library-overlay .unilib-highlight-legend { margin: var(--unilib-space-3) var(--unilib-space-5) 0; color: var(--unilib-muted); font-size: var(--unilib-type-caption); }
 .unified-library-overlay .unilib-highlight-legend summary { cursor: pointer; }
@@ -577,7 +581,7 @@
 .unified-library-overlay .unilib-part-options select { min-height: var(--unilib-control-height); padding: 0 var(--unilib-space-3); border: var(--unilib-border-width) solid var(--unilib-border); border-radius: var(--unilib-control-radius); background: var(--unilib-input); color: var(--unilib-text); }
 .unified-library-overlay .unilib-option-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--unilib-space-2); }
 .unified-library-overlay .unilib-option-row button { min-height: var(--unilib-control-height); border: var(--unilib-border-width) solid var(--unilib-border); border-radius: var(--unilib-control-radius); background: var(--unilib-input); cursor: pointer; }
-.unified-library-overlay .unilib-option-row button[aria-pressed="true"] { border-color: var(--unilib-accent); background: color-mix(in srgb, var(--unilib-accent) 12%, var(--unilib-input)); }
+.unified-library-overlay .unilib-option-row button[aria-pressed="true"] { border-color: var(--unilib-accent); background: var(--unilib-selected-fill); }
 .unified-library-overlay .unilib-part-options details { color: var(--unilib-muted); font-size: var(--unilib-type-caption); }
 .unified-library-overlay .unilib-part-options summary { cursor: pointer; }
 .unified-library-overlay .unilib-part-options details label { margin-top: var(--unilib-space-3); }
@@ -596,8 +600,8 @@
 .unified-library-overlay .unilib-source-actions button { padding: var(--unilib-space-1) var(--unilib-space-3); border: 0; background: transparent; color: var(--unilib-accent-hover); font-size: var(--unilib-type-caption); cursor: pointer; }
 .unified-library-overlay .unilib-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--unilib-space-3); position: relative; }
 .unified-library-overlay .unilib-actions > button { min-height: var(--unilib-control-height); }
-.unified-library-overlay .unilib-primary { padding: 0 var(--unilib-space-4); border-color: var(--unilib-accent); background: var(--control-selected-bg); color: var(--control-selected-text); font-weight: var(--unilib-font-weight-strong); }
-.unified-library-overlay .unilib-primary:hover { border-color: var(--unilib-accent-hover); background: var(--control-selected-bg); }
+.unified-library-overlay .unilib-primary { padding: 0 var(--unilib-space-4); border-color: var(--unilib-accent); background: var(--unilib-selected-fill); color: var(--unilib-text); font-weight: var(--unilib-font-weight-strong); }
+.unified-library-overlay .unilib-primary:hover { border-color: var(--unilib-accent-hover); background: var(--unilib-selected-fill); }
 
 .unified-library-overlay .unilib-scrim { display: none; }
 .unified-library-overlay .unilib-status { position: fixed; z-index: 5; right: var(--unilib-space-6); bottom: calc(var(--unilib-control-height) + 2 * var(--unilib-space-6)); max-width: min(var(--unilib-status-width), calc(calc(100vw / var(--ui-zoom, 1)) - 2 * var(--unilib-space-6))); margin: 0; color: var(--unilib-muted); font-size: var(--unilib-type-caption); pointer-events: none; }
@@ -1002,7 +1006,7 @@
   .unified-library-overlay .unilib.preview-hidden .unilib-preview { display: none; }
 }
 .unified-library-overlay .unilib-header-panel-toggle[aria-expanded="false"],
-.unified-library-overlay .unilib-header-panel-toggle[aria-pressed="false"] { border-color: var(--unilib-accent); background: var(--unilib-accent); color: var(--unilib-selected-foreground); }
+.unified-library-overlay .unilib-header-panel-toggle[aria-pressed="false"] { border-color: var(--unilib-accent); background: var(--unilib-selected-fill); color: var(--unilib-selected-foreground); }
 .unified-library-overlay .unilib-grid-density { display: inline-flex; align-items: center; gap: var(--unilib-space-1); margin-inline-start: auto; padding: var(--unilib-space-1); border: var(--unilib-border-width) solid var(--unilib-border); border-radius: var(--unilib-control-radius); background: var(--unilib-input); }
 .unified-library-overlay .unilib-grid-density > span { padding-inline: var(--unilib-space-2); color: var(--unilib-muted); font-size: var(--unilib-type-caption); }
 .unified-library-overlay .unilib-grid-density button { min-width: 2rem; min-height: 1.75rem; padding: 0; border: 0; border-radius: calc(var(--unilib-control-radius) - 2px); background: transparent; color: var(--unilib-muted); cursor: pointer; }
@@ -1190,7 +1194,7 @@
 .unified-library-overlay .unilib-header { justify-content: flex-start; }
 .unified-library-overlay .unilib-header .unilib-brand { flex: none; width: calc(var(--unilib-folders-width) - var(--unilib-space-5)); }
 .unified-library-overlay .unilib-header .unilib-search-row { flex: none; gap: var(--unilib-space-4); }
-.unified-library-overlay .unilib-header .unilib-search { width: 400px; max-width: 40vw; height: 30px; min-height: 30px; }
+.unified-library-overlay .unilib-header .unilib-search { width: clamp(200px, calc(100vw - 800px), 420px); max-width: none; height: 32px; min-height: 32px; }
 .unified-library-overlay .unilib-header .unilib-result-count { color: var(--unilib-muted); font-size: var(--unilib-type-helper); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .unified-library-overlay .unilib-header .unilib-header-actions { margin-inline-start: auto; }
 .unified-library-overlay .unilib-header .ll { display: none !important; }
@@ -1212,10 +1216,10 @@
 .unified-library-overlay .unilib-cond-sec:first-child { margin-top: var(--unilib-space-3); }
 .unified-library-overlay .unilib-cond-sec > small { margin-inline-start: auto; color: var(--unilib-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
 .unified-library-overlay .unilib-subject-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--unilib-space-1); }
-.unified-library-overlay .unilib-subject { display: flex; align-items: center; justify-content: space-between; gap: var(--unilib-space-1); min-height: 30px; padding: 0 var(--unilib-space-3); border: 0; outline: 1px solid var(--ds-line-strong, #30363d); outline-offset: -1px; border-radius: var(--unilib-control-radius); background: transparent; color: var(--unilib-label); font: inherit; font-size: var(--unilib-type-helper); cursor: pointer; }
+.unified-library-overlay .unilib-subject { display: flex; align-items: center; justify-content: space-between; gap: var(--unilib-space-1); min-height: 30px; padding: 0 var(--unilib-space-3); border: 0; outline: 1px solid var(--ds-line); outline-offset: -1px; border-radius: var(--unilib-control-radius); background: transparent; color: var(--unilib-label); font: inherit; font-size: var(--unilib-type-helper); cursor: pointer; }
 .unified-library-overlay .unilib-subject small { color: var(--unilib-muted); font-size: var(--unilib-type-caption); font-variant-numeric: tabular-nums; }
 .unified-library-overlay .unilib-subject:hover { background: var(--ds-hover, var(--unilib-raised)); }
-.unified-library-overlay .unilib-subject.is-on { outline-color: var(--ds-soft-line, var(--ds-line-strong)); background: var(--ds-selected, color-mix(in srgb, var(--unilib-accent) 16%, transparent)); color: var(--unilib-text); }
+.unified-library-overlay .unilib-subject.is-on { outline-color: var(--unilib-accent); background: var(--unilib-selected-fill); color: var(--unilib-text); }
 .unified-library-overlay .unilib-subject.is-zero:not(.is-on), .unified-library-overlay .unilib-cond-check.is-zero { opacity: .45; }
 .unified-library-overlay .unilib-cond-sub { margin: var(--unilib-space-4) 0 var(--unilib-space-1); color: var(--unilib-label); font-size: var(--unilib-type-caption); }
 .unified-library-overlay .unilib-cond-check { display: flex; align-items: center; gap: var(--unilib-space-3); min-height: 28px; padding: 0 var(--unilib-space-2); border-radius: var(--unilib-control-radius); color: var(--unilib-label); font-size: var(--unilib-type-body); cursor: pointer; }
@@ -1233,16 +1237,16 @@
 .unified-library-overlay .unilib-year-slider input::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 13px; height: 13px; margin-top: 0; border: 2px solid var(--unilib-accent); border-radius: 50%; background: var(--unilib-text); cursor: pointer; }
 .unified-library-overlay .unilib-year-slider input::-moz-range-thumb { pointer-events: auto; width: 10px; height: 10px; border: 2px solid var(--unilib-accent); border-radius: 50%; background: var(--unilib-text); cursor: pointer; }
 .unified-library-overlay .unilib-year-ends { display: flex; justify-content: space-between; color: var(--unilib-muted); font-size: var(--unilib-type-caption); font-variant-numeric: tabular-nums; }
-.unified-library-overlay .unilib-cond-seg { display: flex; overflow: hidden; border: 1px solid var(--ds-line-strong, #30363d); border-radius: var(--unilib-control-radius); }
+.unified-library-overlay .unilib-cond-seg { display: flex; overflow: hidden; border: 1px solid var(--ds-line); border-radius: var(--unilib-control-radius); }
 .unified-library-overlay .unilib-cond-seg button { flex: 1; min-height: 28px; border: 0; background: none; color: var(--unilib-label); font: inherit; font-size: var(--unilib-type-helper); cursor: pointer; }
-.unified-library-overlay .unilib-cond-seg button + button { box-shadow: none; outline: 0; border-inline-start: 1px solid var(--ds-line-strong, #30363d) !important; }
+.unified-library-overlay .unilib-cond-seg button + button { box-shadow: none; outline: 0; border-inline-start: 1px solid var(--ds-line) !important; }
 .unified-library-overlay .unilib-cond-seg button:hover { background: var(--ds-hover, var(--unilib-raised)); }
-.unified-library-overlay .unilib-cond-seg button[aria-pressed="true"] { background: var(--ds-selected, color-mix(in srgb, var(--unilib-accent) 16%, transparent)); color: var(--unilib-text); }
+.unified-library-overlay .unilib-cond-seg button[aria-pressed="true"] { background: var(--unilib-selected-fill); box-shadow: inset 0 0 0 1px var(--unilib-accent); color: var(--unilib-text); }
 
 .unified-library-overlay .unilib-location-head { display: flex; align-items: center; gap: var(--unilib-space-3); margin: 0 var(--unilib-space-4); padding: var(--unilib-space-5) 0 var(--unilib-space-2); border-top: var(--unilib-border-width) solid var(--unilib-border-muted); }
 .unified-library-overlay .unilib-location-head h3 { flex: 1; margin: 0; color: var(--unilib-muted); font-size: var(--unilib-type-helper); font-weight: 500; }
 .unified-library-overlay .unilib-location-head .unilib-location-add { position: relative; }
-.unified-library-overlay .unilib-location-head .unilib-location-add > summary { display: inline-flex; align-items: center; min-height: 26px; padding: 0 var(--unilib-space-3); border: 0; outline: 1px solid var(--ds-line-strong, #30363d); outline-offset: -1px; border-radius: var(--unilib-control-radius); background: transparent; color: var(--unilib-text); font-size: var(--unilib-type-helper); list-style: none; cursor: pointer; }
+.unified-library-overlay .unilib-location-head .unilib-location-add > summary { display: inline-flex; align-items: center; min-height: 26px; padding: 0 var(--unilib-space-3); border: 0; outline: 1px solid var(--ds-line); outline-offset: -1px; border-radius: var(--unilib-control-radius); background: transparent; color: var(--unilib-text); font-size: var(--unilib-type-helper); list-style: none; cursor: pointer; }
 .unified-library-overlay .unilib-location-head .unilib-location-add > summary::-webkit-details-marker { display: none; }
 .unified-library-overlay .unilib-location-head .unilib-location-add > summary:hover { color: var(--ds-ink, var(--unilib-text)); }
 .unified-library-overlay .unilib-tree-group { display: flex; align-items: center; gap: var(--unilib-space-3); margin: var(--unilib-space-3) var(--unilib-space-4) var(--unilib-space-1); font-size: var(--unilib-type-helper); }
@@ -1252,12 +1256,10 @@
 .unified-library-overlay .unilib-tree-item.is-group-off { opacity: .45; }
 .unified-library-overlay .unilib-switch { position: relative; flex: none; width: 28px; height: 16px; padding: 0; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--unilib-border) 90%, transparent); cursor: pointer; }
 .unified-library-overlay .unilib-switch i { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--unilib-muted); transition: left var(--unilib-motion), background-color var(--unilib-motion); }
-.unified-library-overlay .unilib-switch[aria-checked="true"] { background: color-mix(in srgb, var(--unilib-accent) 55%, var(--unilib-border)); }
+.unified-library-overlay .unilib-switch[aria-checked="true"] { background: var(--unilib-accent); }
 .unified-library-overlay .unilib-switch[aria-checked="true"] i { left: 14px; background: var(--unilib-text); }
 .unified-library-overlay .unilib-conditions-head h3 { flex: 1; }
 .unified-library-overlay .unilib-switch { outline: 0; }
-.unified-library-overlay .unilib-switch[aria-checked="true"] { background: color-mix(in srgb, var(--unilib-accent) 55%, var(--ds-line-strong, #30363d)) !important; }
-.unified-library-overlay .unilib-switch[aria-checked="false"] { background: var(--ds-line-strong, #30363d) !important; }
 .unified-library-overlay [data-unilib-exam-filters] { display: none !important; }
 .unified-library-overlay .unilib-tabs button { white-space: nowrap; }
 /* 「전체」 탭: 종류별 묶음 머리 + 그림 카드 바둑판(문항 탭과 같은 카드). 탭 이름 옆 작은 개수. */
@@ -1268,7 +1270,7 @@
 .unified-library-overlay .unilib-result-section:first-child { margin-top: 0; }
 .unified-library-overlay .unilib-result-section strong { font-size: var(--unilib-type-helper); font-weight: var(--unilib-font-weight-strong); }
 .unified-library-overlay .unilib-result-section small { color: var(--unilib-muted); font-size: var(--unilib-type-caption); font-variant-numeric: tabular-nums; }
-.unified-library-overlay .unilib-result-section button { margin-inline-start: auto; padding: 0 2px; border: 0; background: none; color: var(--ds-accent, var(--unilib-accent)); font: inherit; font-size: var(--unilib-type-caption); cursor: pointer; }
+.unified-library-overlay .unilib-result-section button { margin-inline-start: auto; padding: 0 2px; border: 0; background: none; color: var(--unilib-accent); font: inherit; font-size: var(--unilib-type-caption); cursor: pointer; }
 .unified-library-overlay .unilib-location-head .unilib-location-add > summary { width: auto; height: 26px; min-height: 26px; }
 /* 「전체」 탭: 묶음 머리 줄은 글 높이만, 카드 줄은 다른 바둑판 탭과 같은 높이(결과 칸의 1/3). */
 @media (min-width: 768px) {
@@ -1284,10 +1286,21 @@
    맨 위 줄 = 제목 + ChatGPT·버그 신고·테마·전체화면(5E_image 단추를 비춤) + 닫기. 검색칸·정렬은 가운데 칸 머리줄.
    왼쪽 「찾기」 = 종류 한 줄(색 바탕 칩) · 문항 검색 조건(한 번에 펴고 접기) · 파일 위치(묶음 스위치). 접으면 52px 아이콘 줄. */
 .unified-library-overlay .unilib { --v8-k-all: #8b949e; --v8-k-question: #6f93c4; --v8-k-pdf: #b89a55; --v8-k-image: #5b8a6d; --v8-g-provided: #6f93c4; --v8-g-drive: #5b8a6d; --v8-g-local: #9aa4b1;
-  --v8-box: color-mix(in srgb, var(--ds-ink, #e6edf3) 3%, var(--ds-panel, #0d1117)); background: var(--ds-bench, #0a0e14); }
-.unified-library-overlay .unilib .unilib-header { height: 52px; min-height: 52px; padding: 0 12px 0 18px; border: 0 !important; background: transparent !important; gap: 8px; }
-.unified-library-overlay .unilib .unilib-header .unilib-brand { width: auto; flex: 1; }
+  background: var(--ds-app); border: 0; box-shadow: none;
+  /* 머리줄 높이는 다른 도구와 같은 공통 값(그래픽 셸이 창에 준 41px보다 안쪽에서 정한다) */
+  --unilib-header-height: var(--ds-h-head, 44px); }
+/* 1.8.0 개편(태그 21): 머리줄 하나(다른 도구와 같은 높이) = library · 검색칸 ··· 정렬. 칸마다 따로 있던 머리(찾기 · 검색칸)는 이 줄로 합쳤다.
+   하네스 켬에서는 클립보드 · 닫기 ✕를 두지 않는다(⌥V · 옆줄 clipboard, Esc · 옆줄의 다른 도구). Lite·하네스 끔은 오른쪽 끝에 그대로. */
+.unified-library-overlay .unilib .unilib-header { height: var(--unilib-header-height); min-height: var(--unilib-header-height); box-sizing: border-box; padding: 0 10px 0 16px; border: 0 !important; border-bottom: 1px solid var(--ds-line) !important; background: var(--ds-app) !important; gap: 4px; }
+.unified-library-overlay .unilib .unilib-header .unilib-brand { width: auto; flex: none; margin-right: 10px; }
 .unified-library-overlay .unilib .unilib-header h2 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.unified-library-overlay .unilib .unilib-header h2 .unilib-title-name { color: var(--ds-ink); font: italic 600 16px Georgia, "Times New Roman", serif; }
+.unified-library-overlay .unilib .unilib-header h2 .unilib-title-lite,
+:root[data-mode="lite"] .unified-library-overlay .unilib .unilib-header h2 .unilib-title-name { display: none; }
+:root[data-mode="lite"] .unified-library-overlay .unilib .unilib-header h2 .unilib-title-lite { display: inline; }
+.unified-library-overlay .unilib .unilib-header .unilib-header-actions { margin-inline-start: 4px; }
+:root.harness-on:not([data-mode="lite"]) .unified-library-overlay .unilib-header-actions { display: none; }
+@media (min-width: 768px) { .unified-library-overlay .unilib .unilib-header .unilib-header-panel-toggle { display: none !important; } }
 .unified-library-overlay .unilib-header-actions { display: flex; align-items: center; gap: 2px; margin-inline-start: auto; }
 .unified-library-overlay .unilib-global-controls { display: flex; align-items: center; gap: 2px; }
 .unified-library-overlay .unilib-global-mirror { width: 30px; height: 30px; min-width: 30px; min-height: 30px; padding: 0; display: grid; place-items: center; border: 0 !important; border-radius: 7px; background: none !important; color: var(--ds-ink-2) !important; box-shadow: none !important; outline: 0; cursor: pointer; }
@@ -1295,16 +1308,19 @@
 .unified-library-overlay .unilib-global-mirror svg { width: 17px; height: 17px; }
 .unified-library-overlay .unilib-global-controls:empty + .unilib-header-sep { display: none; }
 .unified-library-overlay .unilib-header-sep { width: 1px; height: 18px; margin: 0 6px; background: var(--ds-line-strong); }
-.unified-library-overlay .unilib .unilib-shell { gap: 14px; padding: 0 10px 10px; background: transparent; }
-.unified-library-overlay .unilib .unilib-pane { min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 0 !important; border-radius: 12px; background: var(--ds-panel, #0d1117); box-shadow: 0 0 0 1px var(--ds-line, #21262d); }
-.unified-library-overlay .unilib .unilib-pane-head { flex: none; height: 44px; min-height: 44px; box-sizing: border-box; padding: 0 10px 0 16px; border-bottom: 1px solid var(--ds-line) !important; }
+/* 세 칸은 머리줄 바로 아래부터 끝까지, 둥근 상자·사이 띄움 없이 선 하나로 나눈다(태그 41·23). 찾기 · 미리보기 = 옆줄과 같은 바탕. */
+.unified-library-overlay .unilib .unilib-shell { gap: 0; padding: 0; background: transparent; }
+.unified-library-overlay .unilib .unilib-pane { min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 0 !important; border-inline-end: 1px solid var(--ds-line) !important; border-radius: 0; background: var(--ds-panel); box-shadow: none; }
+.unified-library-overlay .unilib .unilib-results { background: var(--ds-app); }
+.unified-library-overlay .unilib .unilib-preview { border-inline-end: 0 !important; }
+.unified-library-overlay .unilib .unilib-pane-head { flex: none; height: 46px; min-height: 46px; box-sizing: border-box; padding: 0 10px 0 14px; border-bottom: 1px solid var(--ds-line) !important; }
 .unified-library-overlay .unilib .unilib-pane-head h3 { font-size: 13.5px; font-weight: 600; color: var(--ds-ink); }
-.unified-library-overlay .unilib .unilib-folder-scroll { flex: 1; min-height: 0; overflow: auto; padding: 12px 12px 16px; }
+.unified-library-overlay .unilib .unilib-folder-scroll { flex: 1; min-height: 0; overflow: auto; padding: 0; }
 /* 종류 한 줄 */
-.unified-library-overlay .unilib-kinds .unilib-tabs { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 0 0 12px; padding: 3px; border: 0; border-radius: 10px; background: var(--ds-bench); box-shadow: inset 0 0 0 1px var(--ds-line); }
-.unified-library-overlay .unilib-kinds .unilib-tabs button { min-width: 0; height: 62px; min-height: 62px; padding: 0 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0 !important; border-radius: 7px; background: none !important; box-shadow: none !important; color: var(--ds-ink-2) !important; font-size: 12px; line-height: 1.2; }
+.unified-library-overlay .unilib-kinds .unilib-tabs { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 10px; border: 0; border-bottom: 1px solid var(--ds-line); border-radius: 0; background: none; box-shadow: none; }
+.unified-library-overlay .unilib-kinds .unilib-tabs button { min-width: 0; height: 62px; min-height: 62px; padding: 0 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0 !important; border-radius: 8px; background: none !important; box-shadow: none !important; color: var(--ds-ink-2) !important; font-size: 12px; line-height: 1.2; }
 .unified-library-overlay .unilib-kinds .unilib-tabs button:hover { background: var(--ds-hover) !important; color: var(--ds-ink) !important; }
-.unified-library-overlay .unilib-kinds .unilib-tabs button[aria-pressed="true"] { background: var(--ds-selected) !important; color: var(--ds-ink) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ds-accent, #2f81f7) 45%, transparent) !important; }
+.unified-library-overlay .unilib-kinds .unilib-tabs button[aria-pressed="true"] { background: var(--unilib-selected-fill) !important; color: var(--ds-ink) !important; box-shadow: inset 0 0 0 1px var(--unilib-accent) !important; }
 .unified-library-overlay .unilib-kinds .unilib-tabs button small { margin: 0; color: var(--ds-ink-3); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .unified-library-overlay .unilib-kinds .unilib-tabs button[aria-pressed="true"] small { color: var(--ds-ink-2); }
 .unified-library-overlay .unilib .unilib-kind-icon { width: 24px; height: 24px; display: grid; place-items: center; margin-bottom: 1px; border-radius: 7px; background: color-mix(in srgb, currentColor 16%, transparent); }
@@ -1315,25 +1331,26 @@
 .unified-library-overlay .unilib .unilib-kind-pdf .unilib-kind-icon { color: var(--v8-k-pdf); }
 .unified-library-overlay .unilib .unilib-kind-image .unilib-kind-icon { color: var(--v8-k-image); }
 /* 상자(문항 검색 조건 · 파일 위치) */
-.unified-library-overlay .unilib .unilib-box { margin: 0 0 12px; padding: 2px 10px 2px; border-radius: 10px; background: var(--v8-box); box-shadow: inset 0 0 0 1px var(--ds-line); }
-.unified-library-overlay .unilib .unilib-box-head, .unified-library-overlay .unilib .unilib-loc-box .unilib-location-head { display: flex; align-items: center; gap: 8px; height: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; }
+/* 별표 · 문항 검색 조건 · 5E 제공 · 내 자료: 상자 없이 줄마다 46, 아래 선 하나(태그 41) */
+.unified-library-overlay .unilib .unilib-box { margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--ds-line); border-radius: 0; background: none; box-shadow: none; }
+.unified-library-overlay .unilib .unilib-box-head, .unified-library-overlay .unilib .unilib-loc-box .unilib-location-head { display: flex; align-items: center; gap: 8px; height: 46px; min-height: 46px; margin: 0; padding: 0 14px; border: 0; }
 .unified-library-overlay .unilib .unilib-box-icon { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; background: color-mix(in srgb, var(--ds-ink-3) 18%, transparent); color: var(--ds-ink-3); }
-.unified-library-overlay .unilib .unilib-cond-toggle { flex: 1; min-width: 0; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0; border: 0 !important; background: none !important; box-shadow: none !important; color: var(--ds-ink); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
+.unified-library-overlay .unilib .unilib-cond-toggle { flex: 1; min-width: 0; height: 46px; display: flex; align-items: center; gap: 8px; padding: 0; border: 0 !important; background: none !important; box-shadow: none !important; color: var(--ds-ink); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
 .unified-library-overlay .unilib .unilib-cond-toggle strong, .unified-library-overlay .unilib .unilib-loc-box .unilib-location-head h3 { flex: none; margin: 0; color: var(--ds-ink); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .unified-library-overlay .unilib .unilib-cond-value { margin-inline-start: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ds-ink-3); font-size: 12px; }
-.unified-library-overlay .unilib .unilib-cond-value.is-set { color: var(--ds-accent, #6f93c4); }
+.unified-library-overlay .unilib .unilib-cond-value.is-set { color: var(--unilib-accent); }
 .unified-library-overlay .unilib .unilib-chevron { flex: none; width: 14px; text-align: center; color: var(--ds-ink-3); font-size: 14px; transition: transform var(--ds-motion, .15s); }
 .unified-library-overlay .unilib .is-open > .unilib-box-head .unilib-chevron, .unified-library-overlay .unilib .unilib-tree-group.is-open .unilib-chevron { transform: rotate(90deg); }
-.unified-library-overlay .unilib .unilib-cond-reset { flex: none; width: 26px; height: 26px; min-width: 26px; min-height: 26px; padding: 0; display: grid; place-items: center; border: 0 !important; border-radius: 6px; background: none !important; box-shadow: none !important; color: var(--ds-accent, #6f93c4) !important; }
+.unified-library-overlay .unilib .unilib-cond-reset { flex: none; width: 26px; height: 26px; min-width: 26px; min-height: 26px; padding: 0; display: grid; place-items: center; border: 0 !important; border-radius: 6px; background: none !important; box-shadow: none !important; color: var(--unilib-accent) !important; }
 .unified-library-overlay .unilib .unilib-cond-reset:hover { background: var(--ds-hover) !important; }
 .unified-library-overlay .unilib .unilib-cond-reset svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.unified-library-overlay .unilib .unilib-cond-box .unilib-conditions { padding: 0 0 12px; border-top: 1px solid var(--ds-line); }
+.unified-library-overlay .unilib .unilib-cond-box .unilib-conditions { padding: 0 14px 12px; border-top: 1px solid var(--ds-line); }
 .unified-library-overlay .unilib .unilib-loc-box .unilib-location-head h3 { flex: 1; }
-.unified-library-overlay .unilib .unilib-loc-box .unilib-location-add > summary { height: 26px; min-height: 26px; padding: 0 8px; outline: 0 !important; border-radius: 6px; background: none; color: var(--ds-accent, #6f93c4) !important; font-size: 12px; }
+.unified-library-overlay .unilib .unilib-loc-box .unilib-location-add > summary { height: 26px; min-height: 26px; padding: 0 8px; outline: 0 !important; border-radius: 6px; background: none; color: var(--unilib-accent) !important; font-size: 12px; }
 .unified-library-overlay .unilib .unilib-loc-box .unilib-location-add > summary:hover { background: var(--ds-hover); }
 .unified-library-overlay .unilib .unilib-loc-box .unilib-tree { margin: 0; padding: 0; }
-.unified-library-overlay .unilib .unilib-tree-group { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; border-top: 1px solid var(--ds-line); font-size: 13px; }
-.unified-library-overlay .unilib .unilib-group-open { flex: 1; min-width: 0; height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 2px; border: 0 !important; background: none !important; box-shadow: none !important; color: var(--ds-ink); font: inherit; text-align: start; cursor: pointer; }
+.unified-library-overlay .unilib .unilib-tree-group { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 14px; border-top: 1px solid var(--ds-line); font-size: 13px; }
+.unified-library-overlay .unilib .unilib-group-open { flex: 1; min-width: 0; height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 2px; border: 0 !important; background: none !important; box-shadow: none !important; color: var(--ds-ink); font: inherit; text-align: start; cursor: pointer; }
 .unified-library-overlay .unilib .unilib-group-icon { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; background: color-mix(in srgb, currentColor 16%, transparent); }
 .unified-library-overlay .unilib .unilib-group-icon svg { width: 16px; height: 16px; }
 .unified-library-overlay .unilib [data-source-group="provided"] .unilib-group-icon { color: var(--v8-g-provided); }
@@ -1346,26 +1363,21 @@
 .unified-library-overlay .unilib .unilib-tree-group.is-off .unilib-group-icon { opacity: .45; }
 .unified-library-overlay .unilib .unilib-tree-item.is-group-collapsed { display: none; }
 .unified-library-overlay .unilib .unilib-tree-group.is-open + .unilib-tree-item, .unified-library-overlay .unilib .unilib-tree-group.is-open ~ .unilib-tree-item { margin-inline-start: 4px; }
-.unified-library-overlay .unilib .unilib-switch[aria-checked="true"] { background: var(--ds-accent, #2f81f7) !important; }
-.unified-library-overlay .unilib .unilib-switch[aria-checked="true"] i { background: #fff; }
-/* 가운데 칸 머리줄: 검색칸 + 정렬 */
-.unified-library-overlay .unilib .unilib-mid-head { flex: none; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 12px; border-bottom: 1px solid var(--ds-line); }
-.unified-library-overlay .unilib .unilib-mid-head .unilib-search-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
-.unified-library-overlay .unilib .unilib-mid-head .unilib-search { flex: 1; width: auto; max-width: none; height: 32px; min-height: 32px; border-radius: 8px; background: var(--ds-bench); box-shadow: inset 0 0 0 1px var(--ds-line); }
-.unified-library-overlay .unilib .unilib-mid-head .unilib-result-count { display: none; }
-.unified-library-overlay .unilib .unilib-mid-head .ll { display: none !important; }
-.unified-library-overlay .unilib .unilib-sort { flex: none; display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--ds-bench); box-shadow: inset 0 0 0 1px var(--ds-line); }
+/* 머리줄 안 검색칸 + 정렬(정렬은 오른쪽 끝) */
+.unified-library-overlay .unilib .unilib-header .unilib-search-row { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.unified-library-overlay .unilib .unilib-header .unilib-search { flex: 0 1 auto; border-radius: 8px; }
+.unified-library-overlay .unilib .unilib-header .unilib-result-count { display: none; }
+.unified-library-overlay .unilib .unilib-sort { flex: none; margin-inline-start: auto; display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--ds-bench); box-shadow: inset 0 0 0 1px var(--ds-line); }
 .unified-library-overlay .unilib .unilib-sort button { height: 26px; min-height: 26px; padding: 0 10px; border: 0 !important; border-radius: 6px; background: none !important; box-shadow: none !important; color: var(--ds-ink-3) !important; font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
 .unified-library-overlay .unilib .unilib-sort button:hover { color: var(--ds-ink) !important; }
 .unified-library-overlay .unilib .unilib-sort button[aria-pressed="true"] { background: var(--ds-selected) !important; color: var(--ds-ink) !important; }
 .unified-library-overlay .unilib .unilib-results { position: relative; }
-.unified-library-overlay .unilib .unilib-results > .ll-bar { position: absolute; top: 51px; left: 0; right: 0; z-index: 10; margin: 0; }
 /* 11-29: 검색칸이 두 겹으로 보이던 것 — 칸(32px) 안 입력(40px)이 아래로 삐져나와 테두리 두 개가 엇갈렸고,
    로딩 막대(margin -4px)가 그 위를 지나갔다. 테두리는 칸 하나에만, 입력은 칸 높이에 맞춘다.
    (그래픽 셸 규칙이 #아이디 묶음이라 우선순위가 높아 !important로 덮는다) */
-.unified-library-overlay .unilib .unilib-mid-head .unilib-search input,
-.unified-library-overlay .unilib .unilib-mid-head .unilib-search input:focus { height: 100%; box-sizing: border-box; border-color: transparent !important; background: transparent !important; box-shadow: none !important; }
-.unified-library-overlay .unilib .unilib-mid-head .unilib-search:focus-within { box-shadow: inset 0 0 0 1px var(--ds-accent, #2f81f7); }
+.unified-library-overlay .unilib .unilib-header .unilib-search input,
+.unified-library-overlay .unilib .unilib-header .unilib-search input:focus { height: 100%; box-sizing: border-box; border-color: transparent !important; background: transparent !important; box-shadow: none !important; }
+.unified-library-overlay .unilib .unilib-header .unilib-search:focus-within { box-shadow: inset 0 0 0 1px var(--unilib-accent); }
 .unified-library-overlay .unilib .unilib-search-tools { display: none; }
 /* 11-05 v13: 「파일·페이지」는 왼쪽 PDF 칩 목록으로 옮겨 이 줄은 늘 숨긴다(가운데 카드와 오른쪽 미리보기 위 끝을 맞춤). */
 .unified-library-overlay .unilib .unilib-result-section button { display: none; }
@@ -1375,14 +1387,15 @@
   .unified-library-overlay .unilib.folders-collapsed .unilib-shell { grid-template-columns: 52px var(--unilib-collapsed-columns) !important; }
   .unified-library-overlay .unilib.folders-collapsed .unilib-folders { position: relative; z-index: 20; overflow: visible; }
   .unified-library-overlay .unilib.folders-collapsed .unilib-folders .unilib-pane-head { height: 52px; min-height: 52px; padding: 0; justify-content: center; border-bottom: 0 !important; }
-  .unified-library-overlay .unilib.folders-collapsed .unilib-folders > .unilib-rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 0 8px; }
+  .unified-library-overlay .unilib.folders-collapsed .unilib-folders > .unilib-rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; }
+  .unified-library-overlay .unilib.folders-collapsed .unilib-folders > .unilib-folder-scroll { display: none; }
   .unified-library-overlay .unilib .unilib-rail-button { position: relative; width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0; display: grid; place-items: center; border: 0 !important; border-radius: 8px; background: none !important; box-shadow: none !important; color: var(--ds-ink-3) !important; }
   .unified-library-overlay .unilib .unilib-rail-button:hover { background: var(--ds-hover) !important; color: var(--ds-ink) !important; }
   .unified-library-overlay .unilib .unilib-rail-button[aria-pressed="true"], .unified-library-overlay .unilib .unilib-rail-button.is-on { background: var(--ds-selected) !important; color: var(--ds-ink) !important; }
   .unified-library-overlay .unilib .unilib-rail-button .unilib-kind-icon { margin: 0; }
   .unified-library-overlay .unilib .unilib-rail-button[data-unilib-fly="conditions"] { margin-top: 6px; border-top: 0; }
   .unified-library-overlay .unilib .unilib-rail-button[data-unilib-fly="conditions"]::before { content: ""; position: absolute; top: -6px; left: 8px; right: 8px; height: 1px; background: var(--ds-line-strong); }
-  .unified-library-overlay .unilib .unilib-rail-button > b { position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--ds-accent, #2f81f7); color: #fff; font-size: 9.5px; line-height: 14px; font-weight: 600; }
+  .unified-library-overlay .unilib .unilib-rail-button > b { position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--unilib-accent); color: var(--ds-app); font-size: 9.5px; line-height: 14px; font-weight: 600; }
   .unified-library-overlay .unilib .unilib-rail-button > b[hidden] { display: none; }
   .unified-library-overlay .unilib.folders-collapsed[data-fly] .unilib-folders > .unilib-folder-scroll { display: block !important; position: absolute; left: 60px; top: 0; width: 262px; max-height: 100%; overflow: auto; padding: 10px; border-radius: 12px; background: var(--ds-panel); box-shadow: 0 0 0 1px var(--ds-line-strong), 0 14px 36px rgba(0, 0, 0, .6); }
   .unified-library-overlay .unilib.folders-collapsed[data-fly] .unilib-folder-scroll > .unilib-kinds { display: none; }
@@ -1473,16 +1486,16 @@
 .unified-library-overlay .unilib-pick svg { width:14px; height:14px; fill:none; stroke:#fff; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; opacity:0; }
 .unified-library-overlay .unilib-pick:hover svg { opacity:.55; }
 .unified-library-overlay .unilib-result-row:hover .unilib-pick, .unified-library-overlay .unilib-pick:focus-visible, .unified-library-overlay .is-picked .unilib-pick { opacity:1; }
-.unified-library-overlay .is-picked .unilib-pick { background:#6f93c4; box-shadow:none; }
+.unified-library-overlay .is-picked .unilib-pick { background:var(--unilib-accent); box-shadow:none; }
 .unified-library-overlay .is-picked .unilib-pick svg { opacity:1; }
-.unified-library-overlay .unilib-result-row.is-picked .unilib-result-card { border-color:#6f93c4 !important; box-shadow:0 0 0 2px #6f93c4 inset !important; }
+.unified-library-overlay .unilib-result-row.is-picked .unilib-result-card { border-color:var(--unilib-accent) !important; box-shadow:0 0 0 1px var(--unilib-accent) inset !important; }
 .unified-library-overlay .unilib[data-action-context="question"] .unilib-preview-foot > .unilib-actions,
 .unified-library-overlay .unilib[data-action-context="question"] .unilib-preview-foot > [data-unilib-ai-help] { display:none !important; }
 .unified-library-overlay .unilib-qpanel { display:flex; flex-direction:column; gap:8px; }
 .unified-library-overlay .unilib-qpanel[hidden] { display:none; }
 .unified-library-overlay .unilib-qsel { display:flex; align-items:center; gap:8px; min-width:0; font-size:12px; color:var(--ds-ink-3, #8b95a5); }
 .unified-library-overlay .unilib-qsel b { flex:1; min-width:0; font-weight:500; color:var(--ds-ink-2, #b1bac4); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.unified-library-overlay .unilib-qlink { margin-left:auto; border:0; background:none; color:#6f93c4; font:inherit; font-size:12px; cursor:pointer; }
+.unified-library-overlay .unilib-qlink { margin-left:auto; border:0; background:none; color:var(--unilib-accent); font:inherit; font-size:12px; cursor:pointer; }
 .unified-library-overlay .unilib-ctxseg { display:inline-flex; gap:2px; padding:2px; border-radius:7px; background:#0a0e14; box-shadow:inset 0 0 0 1px var(--ds-line, #232a35); }
 .unified-library-overlay .unilib-ctxseg[hidden] { display:none; }
 .unified-library-overlay .unilib-ctxseg button { height:22px; padding:0 8px; border:0; border-radius:5px; background:none; color:var(--ds-ink-3, #8b95a5); font:inherit; font-size:11.5px; cursor:pointer; }
@@ -1507,8 +1520,11 @@
 .unified-library-overlay .unilib-preview-paper.is-sizing { visibility: hidden; }
 
 /* 11-12 별표(북마크) — 시안 library-star-1112 안 B: 왼쪽 「★ 별표」 상자, 위계 칩(파일·쪽·문항), 미리보기 제목 옆 별표 */
-.unified-library-overlay .unilib .unilib-bm-box { padding: 8px 8px 8px; }
-.unified-library-overlay .unilib .unilib-bm-head { display: flex; align-items: center; gap: 7px; padding: 0 4px 6px; }
+.unified-library-overlay .unilib .unilib-bm-box { padding: 0; }
+.unified-library-overlay .unilib .unilib-bm-head { display: flex; align-items: center; gap: 7px; height: 46px; padding: 0 14px; box-sizing: border-box; }
+.unified-library-overlay .unilib .unilib-bm-head + * { margin-top: -4px; }
+.unified-library-overlay .unilib .unilib-bm-box > :is(.unilib-bm-folders, .unilib-bm-list, .unilib-bm-sub, .unilib-bm-more) { margin-inline: 8px; }
+.unified-library-overlay .unilib .unilib-bm-box > :last-child:not(.unilib-bm-head) { margin-bottom: 8px; }
 .unified-library-overlay .unilib .unilib-bm-icon { color: #b89a55; font-size: 14px; line-height: 1; }
 .unified-library-overlay .unilib .unilib-bm-head strong { font-size: 13px; color: var(--ds-ink, #e6edf3); }
 .unified-library-overlay .unilib .unilib-bm-count { font-size: 12px; color: var(--ds-ink-3, #7d8590); }
@@ -1528,7 +1544,8 @@
 .unified-library-overlay .unilib-bm-level.is-question { background: #1f2c45; color: #8fb6f5; }
 .unified-library-overlay .unilib-result-row { position: relative; }
 .unified-library-overlay .unilib-result-row > .unilib-bm-level { position: absolute; top: 10px; left: 10px; z-index: 3; box-shadow: 0 0 0 2px rgba(13,17,23,.6); }
-.unified-library-overlay .unilib .unilib-preview-heading .unilib-preview-star { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--ds-ink-2, #b1bac4); font: inherit; font-size: 12px; cursor: pointer; }
+.unified-library-overlay .unilib .unilib-preview-heading .unilib-preview-star > span { display: none; }
+.unified-library-overlay .unilib .unilib-preview-heading .unilib-preview-star { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ds-ink-2, #b1bac4); font: inherit; font-size: 12px; cursor: pointer; }
 .unified-library-overlay .unilib .unilib-preview-heading .unilib-preview-star:hover { background: var(--ds-selected, #152137); color: var(--ds-ink, #e6edf3); }
 .unified-library-overlay .unilib .unilib-preview-heading .unilib-preview-star svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 .unified-library-overlay .unilib .unilib-preview-heading .unilib-preview-star.is-on { color: #e9d7a8; background: var(--ds-selected, #152137); box-shadow: inset 0 0 0 1px #b89a55; }
@@ -1609,21 +1626,13 @@
 .unified-library-overlay :is(.unilib-tree-item input, .unilib-result-check, .unilib-part-options input[type="checkbox"], .unilib-cond-check input) { accent-color: #dcdcdc !important; }
 :root[data-theme="light"] .unified-library-overlay :is(.unilib-tree-item input, .unilib-result-check, .unilib-part-options input[type="checkbox"], .unilib-cond-check input) { accent-color: #2b2f35 !important; }
 
-/* 켬/끔 스위치(DESIGN 13-3): 켬 = 어두운 바탕 + 파란 테두리 + 흰 손잡이 오른쪽, 끔 = 어두운 바탕 + 회색 테두리 + 회색 손잡이 왼쪽 */
-.unified-library-overlay .unilib .unilib-switch.unilib-switch { box-sizing: border-box; width: 30px; height: 17px; min-height: 0; padding: 0; border: 1.5px solid #6e7681 !important; border-radius: 9px; background: #0d1117 !important; }
-.unified-library-overlay .unilib .unilib-switch.unilib-switch i { top: 2px; left: 2px; width: 10px; height: 10px; background: #7d8590; }
-.unified-library-overlay .unilib .unilib-switch.unilib-switch[aria-checked="true"] { border-color: #2f81f7 !important; background: #0d1730 !important; }
-.unified-library-overlay .unilib .unilib-switch.unilib-switch[aria-checked="true"] i { left: 15px; background: #fff; }
-:root[data-theme="light"] .unified-library-overlay .unilib .unilib-switch.unilib-switch { border-color: #8c959f !important; background: #fff !important; }
-:root[data-theme="light"] .unified-library-overlay .unilib .unilib-switch.unilib-switch[aria-checked="true"] { border-color: var(--ds-accent, #1769d2) !important; background: #eef3fb !important; }
-:root[data-theme="light"] .unified-library-overlay .unilib .unilib-switch.unilib-switch[aria-checked="true"] i { background: var(--ds-accent, #1769d2); }
+/* 켬/끔 스위치: 켬 = 강조색 바탕 + 흰 손잡이 오른쪽, 끔 = 공통 선 테두리 + 회색 손잡이 왼쪽.
+   그래픽 셸의 「버튼 테두리 없앰」(#아이디 묶음 규칙)에 지워지지 않게 :is(html,#…)로 우선순위를 올린다. */
+:is(html,#x5e-c4a):is(html,#x5e-c4b) .unified-library-overlay .unilib .unilib-switch.unilib-switch { box-sizing: border-box; width: 30px; height: 17px; min-height: 0; padding: 0; border: 1.5px solid var(--ds-switch-off, var(--ds-line-strong)) !important; border-radius: 9px; background: transparent !important; }
+:is(html,#x5e-c4a):is(html,#x5e-c4b) .unified-library-overlay .unilib .unilib-switch.unilib-switch i { top: 2px; left: 2px; width: 10px; height: 10px; background: var(--ds-switch-off, var(--ds-ink-3)); }
+:is(html,#x5e-c4a):is(html,#x5e-c4b) .unified-library-overlay .unilib .unilib-switch.unilib-switch[aria-checked="true"] { border-color: var(--unilib-accent) !important; background: var(--unilib-accent) !important; }
+:is(html,#x5e-c4a):is(html,#x5e-c4b) .unified-library-overlay .unilib .unilib-switch.unilib-switch[aria-checked="true"] i { left: 15px; background: #fff; }
 .unified-library-overlay .unilib .unilib-switch.unilib-switch:disabled { opacity: .6; cursor: default; }
-/* 그래픽 셸의 「버튼 테두리 없앰」(#아이디 묶음 규칙)에 스위치 테두리가 지워지지 않게 */
-:is(html,#x5e-c4a):is(html,#x5e-c4b) .unified-library-overlay .unilib .unilib-switch.unilib-switch { border-color: #6e7681 !important; background: #0d1117 !important; }
-:is(html,#x5e-c4a):is(html,#x5e-c4b) .unified-library-overlay .unilib .unilib-switch.unilib-switch[aria-checked="true"] { border-color: #2f81f7 !important; background: #0d1730 !important; }
-:is(html,#x5e-c4a):is(html,#x5e-c4b):root[data-theme="light"] .unified-library-overlay .unilib .unilib-switch.unilib-switch { border-color: #8c959f !important; background: #fff !important; }
-:is(html,#x5e-c4a):is(html,#x5e-c4b):root[data-theme="light"] .unified-library-overlay .unilib .unilib-switch.unilib-switch[aria-checked="true"] { border-color: var(--ds-accent, #1769d2) !important; background: #eef3fb !important; }
-
 /* 「파일 위치」 → 「5E 제공」·「로컬 폴더」 두 줄. 제목 줄은 없애고 「＋ 폴더 연결」은 로컬 폴더를 펼친 안으로 */
 .unified-library-overlay .unilib .unilib-loc-box .unilib-location-head { display: none; }
 .unified-library-overlay .unilib .unilib-loc-box .unilib-tree > .unilib-tree-group:first-child { border-top: 0; }
@@ -1636,7 +1645,7 @@
 .unified-library-overlay .unilib-local-folder-row.is-off .unilib-local-folder-name { color: var(--ds-ink-3, var(--unilib-muted)); }
 .unified-library-overlay .unilib-local-add { display: flex; align-items: center; min-height: 32px; padding-left: 30px; }
 .unified-library-overlay .unilib-local-add .unilib-location-add { position: relative; }
-.unified-library-overlay .unilib .unilib-loc-box .unilib-local-add .unilib-location-add > summary { display: inline-flex; align-items: center; width: auto; height: 26px; min-height: 26px; padding: 0; border: 0; background: none; color: var(--ds-accent, var(--unilib-accent)); font-size: 12px; font-weight: 500; list-style: none; cursor: pointer; }
+.unified-library-overlay .unilib .unilib-loc-box .unilib-local-add .unilib-location-add > summary { display: inline-flex; align-items: center; width: auto; height: 26px; min-height: 26px; padding: 0; border: 0; background: none; color: var(--unilib-accent); font-size: 12px; font-weight: 500; list-style: none; cursor: pointer; }
 .unified-library-overlay .unilib-local-add .unilib-location-add > summary::-webkit-details-marker { display: none; }
 .unified-library-overlay .unilib-local-add .unilib-location-add-menu { left: 0; }
 /* 별표 줄: 꺼 둔 로컬 폴더에 있는 별표 */
@@ -1646,13 +1655,14 @@
 /* ── 1.7.3 시안 29 · 768~1099px(태블릿·좁은 노트북): 찾기 칸은 아이콘 줄로 접고, 결과와 미리보기를 나란히(F181·F186) ──
    미리보기가 결과를 덮던 서랍 대신 넓은 창과 같은 배치. 「전체」 탭 카드는 문항 탭처럼 큰 그림 타일(위 768px 규칙) 2열. */
 @media (min-width: 768px) and (max-width: 1099px) {
-  .unified-library-overlay .unilib.folders-collapsed .unilib-shell { grid-template-columns: 44px minmax(0, 1fr) clamp(320px, 42vw, 440px); }
-  .unified-library-overlay .unilib.folders-collapsed.preview-hidden .unilib-shell { grid-template-columns: 44px minmax(0, 1fr); }
+  /* 1.8.0 개편(태그 41·23): 좁은 창은 찾기 칸 200 · 미리보기 칸 260 */
+  .unified-library-overlay { --unilib-folders-width: 200px; --unilib-preview-width: 260px; }
+  .unified-library-overlay .unilib.folders-collapsed .unilib-shell { grid-template-columns: 52px minmax(0, 1fr) var(--unilib-preview-width); }
+  .unified-library-overlay .unilib.folders-collapsed.preview-hidden .unilib-shell { grid-template-columns: 52px minmax(0, 1fr); }
   .unified-library-overlay .unilib.folders-collapsed:not(.preview-hidden) .unilib-preview { position: relative; inset: auto; z-index: auto; width: auto; transform: none; box-shadow: none; }
   /* D-14: 왼쪽 칸을 펼친 채(처음 열 때)도 미리보기가 결과 목록을 덮지 않게 — 세 칸 나란히, 목록은 한 줄 */
-  .unified-library-overlay .unilib:not(.folders-collapsed):not(.preview-hidden) .unilib-shell { grid-template-columns: var(--unilib-folders-width) minmax(0, 1fr) clamp(320px, 42vw, 440px); }
+  .unified-library-overlay .unilib:not(.folders-collapsed):not(.preview-hidden) .unilib-shell { grid-template-columns: var(--unilib-folders-width) minmax(0, 1fr) var(--unilib-preview-width); }
   .unified-library-overlay .unilib:not(.folders-collapsed):not(.preview-hidden) .unilib-preview { position: relative; inset: auto; z-index: auto; width: auto; transform: none; box-shadow: none; }
-  .unified-library-overlay .unilib:not(.folders-collapsed):not(.preview-hidden) .unilib-result-list { grid-template-columns: minmax(0, 1fr) !important; }
   .unified-library-overlay .unilib[data-active-tab="image"] .unilib-result-list,
   .unified-library-overlay .unilib[data-active-tab="pdf"][data-pdf-display="page"] .unilib-result-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -1666,8 +1676,8 @@
    네이비 푸른 선, 그라파이트 흰 선). 배지는 22px 알약, 은은한 테두리, 왼쪽 점이 그 낱말의 형광 색.
    배지 아무 곳이나 누르면 빠지고, 마우스를 올리면 점 자리에 ×(폭 그대로). 오른쪽 끝 ×는 없앴다.
    (그래픽 셸 규칙이 #아이디 묶음이라 우선순위가 높아 같은 묶음 + !important로 덮는다) */
-:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay .unilib .unilib-mid-head .unilib-search { display: flex; align-items: center; gap: 0; height: 36px; min-height: 36px; padding: 0 10px 0 calc(var(--unilib-space-7) + var(--unilib-space-4)); border: 1px solid var(--border) !important; border-radius: 8px; background: var(--bg-input) !important; box-shadow: none !important; outline: none !important; cursor: text; }
-:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay .unilib .unilib-mid-head .unilib-search:focus-within { border-color: var(--ds-selected-ring) !important; box-shadow: none !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay .unilib .unilib-header .unilib-search { display: flex; align-items: center; gap: 0; height: 32px; min-height: 32px; padding: 0 10px 0 calc(var(--unilib-space-7) + var(--unilib-space-4)); border: 1px solid var(--border) !important; border-radius: 8px; background: var(--bg-input) !important; box-shadow: none !important; outline: none !important; cursor: text; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay .unilib .unilib-header .unilib-search:focus-within { border-color: var(--ds-selected-ring) !important; box-shadow: none !important; }
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay input[data-unilib-query-draft],
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay input[data-unilib-query-draft]:is(:focus, :focus-visible) { flex: 1 0 64px; min-width: 64px; width: auto; height: 100%; padding: 0 !important; border: 0 !important; border-radius: 0; background: transparent !important; box-shadow: none !important; outline: none !important; }
 .unified-library-overlay .unilib-chips { display: flex; align-items: center; gap: 8px; min-width: 0; margin-right: 12px; padding-right: 2px; overflow-x: auto; scrollbar-width: none; flex: 0 1 auto; }
@@ -1688,7 +1698,19 @@
    고른 것 = --ds-selected-fill 칠 + --ds-selected-ring 1px 안쪽 선(네이비 푸른 · 그라파이트 흰). 예전 --ds-soft-* 바깥선을 덮는다.
    보통 단추 = 작업대 불러오기 단추(1px --border, --bg-input, 모서리 7px). 가선택([data-space-next]) 표시는 그대로 둔다. */
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay :is(.unilib-rail-button[aria-pressed="true"], .unilib-rail-button.is-on, .unilib-sort button[aria-pressed="true"], .unilib-result-card[aria-selected="true"]) { outline: none !important; border-color: transparent !important; box-shadow: inset 0 0 0 1px var(--ds-selected-ring) !important; background: var(--ds-selected-fill) !important; color: var(--ds-ink) !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay .unilib-result-card[aria-selected="true"] { background: transparent !important; }
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay :is(button, [role="button"]):focus-visible { outline: 1px solid var(--ds-selected-ring) !important; outline-offset: 1px !important; }
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay .unilib-button:not(.unilib-primary):not([data-space-next]) { border: 1px solid var(--border) !important; background: var(--bg-input) !important; border-radius: 7px !important; font-weight: 600 !important; outline: none !important; box-shadow: none !important; color: var(--ds-ink) !important; }
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-button:not(.unilib-primary):not([data-space-next]) { background: #3b3d41 !important; border-color: #57595e !important; }
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-palette="classic"] .unified-library-overlay .unilib-primary { outline: none !important; border: 1px solid var(--ui-primary-border) !important; background: var(--ui-primary-bg) !important; color: var(--ui-primary-ink) !important; border-radius: 8px !important; }
+
+/* 1.8.0 개편(태그 23): 미리보기 칸 아래 단추 줄 = 다른 도구 오른쪽 칸 아래 줄과 같게(위에 선 하나 · 단추 32 · 곡률 8).
+   가운데 바둑판은 남는 폭에 맞춰 칸 수가 정해진다. */
+.unified-library-overlay .unilib .unilib-preview-foot { padding: 12px 14px; gap: 8px; border-top: 1px solid var(--ds-line); }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay .unilib .unilib-actions > button { height: 32px; min-height: 32px; min-width: 0; padding: 0 8px; overflow: hidden; border-radius: 8px !important; border-color: var(--ds-line) !important; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+@media (min-width: 768px) {
+  .unified-library-overlay .unilib:is([data-active-tab="question"], [data-active-tab="all"]) .unilib-result-list { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)) !important; }
+}
+@media (min-width: 768px) and (max-width: 1099px) {
+  .unified-library-overlay .unilib:is([data-active-tab="question"], [data-active-tab="all"]) .unilib-result-list { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)) !important; }
+}

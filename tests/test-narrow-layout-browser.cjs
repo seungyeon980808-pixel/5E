@@ -104,8 +104,7 @@ const scenes = {
       const { browser, page, ui, errors } = await libraryFixture(engine, origin, { screen, folders: 9, height: 700, width: 1024 });
       try {
         await ui.locator('[data-result-id]').first().waitFor();
-        // 12-08: 왼쪽 칸은 처음에 펼쳐져 있다. 1024px에서는 펼친 채면 맨 아래 별이 아래 막대 뒤에 걸리므로, 예전처럼 접고(아이콘 줄) 본다.
-        await page.locator('[data-unilib-folders-open]:visible').first().click(); await page.waitForTimeout(400);
+        // 1.8.0 개편(태그 41): 찾기 칸 접기 단추는 뺐다(하네스 옆줄 ⌘B와 함께 접힘) — 펼친 칸(200px)의 PDF 단추로 본다.
         // 찾기 칸이 접혀 있으면 PDF 단추는 줄의 아이콘(data-unilib-rail-type)이다 — 보이는 쪽을 쓴다.
         const pdf = ui.locator('[data-unilib-type="pdf"]:visible, [data-unilib-rail-type="pdf"]:visible').first(); await pdf.hover();
         await page.waitForSelector('.unilib-pdf-menu.is-open');
@@ -267,18 +266,18 @@ const scenes = {
     try {
       await ui.locator('[data-result-id]').first().waitFor();
       await page.waitForTimeout(700);
-      // 12-08 사용자: 왼쪽 칸은 처음 열 때 늘 펼침. 손으로 접으면 아이콘 줄이 되고 미리보기와 결과가 나란히.
+      // 1.8.0 개편(태그 41·23): 1024에서도 찾기 칸 200 · 가운데 · 미리보기 260이 나란히(접기 단추 없음).
       assert.equal(await page.evaluate(() => document.querySelector('.unilib').classList.contains('folders-collapsed')), false, 'search pane starts open at 1024');
-      await page.locator('[data-unilib-folders-open]:visible').first().click();
-      await page.waitForTimeout(500);
       const r = await page.evaluate(() => {
         const q = s => document.querySelector(s), box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
         const sort = q('[data-unilib-sort]'), sr = sort?.getBoundingClientRect();
         const hit = sr ? document.elementFromPoint(sr.left + sr.width / 2, sr.top + sr.height / 2) : null;
         const card = q('.unilib-result-card'), thumb = card?.querySelector('.unilib-thumb');
-        return { tab: q('.unilib').dataset.activeTab, collapsed: q('.unilib').classList.contains('folders-collapsed'), results: box(q('.unilib-results')), preview: box(q('.unilib-preview')), sortHit: !sort || sort === hit || sort.contains(hit), card: card && box(card), thumb: thumb && box(thumb) };
+        return { tab: q('.unilib').dataset.activeTab, collapsed: q('.unilib').classList.contains('folders-collapsed'), folders: box(q('.unilib-folders')), results: box(q('.unilib-results')), preview: box(q('.unilib-preview')), sortHit: !sort || sort === hit || sort.contains(hit), card: card && box(card), thumb: thumb && box(thumb) };
       });
-      assert.ok(r.collapsed, `search pane folds into icon rail at 1024 ${JSON.stringify(r)}`);
+      assert.ok(!r.collapsed && r.folders[2] - r.folders[0] === 200, `search pane stays 200px wide at 1024 ${JSON.stringify(r)}`);
+      assert.ok(r.folders[2] <= r.results[0] + 1, `search pane does not cover results ${JSON.stringify(r)}`);
+      assert.equal(r.preview[2] - r.preview[0], 260, `preview pane is 260px at 1024 ${JSON.stringify(r)}`);
       assert.ok(r.results[2] <= r.preview[0] + 1, `preview does not cover results ${JSON.stringify(r)}`);
       assert.ok(r.sortHit, 'sort button is reachable');
       assert.ok(r.preview[2] <= 1024 + 1, 'preview inside window');
