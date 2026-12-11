@@ -1782,3 +1782,12 @@
   .unified-library-overlay .unilib-crop-view-controls output { min-width: 5ch; font-size: 12px; }
 }
 
+/* 12-11 L6(사용자): 미리보기 칸 — 그림 위아래 큰 빈 칸을 없앤다(칸을 그림 높이에 맞추고 위에 붙임). 이어 보기 PDF는 그대로. */
+@media (min-width: 768px) {
+  .unified-library-overlay .unilib .unilib-preview .unilib-preview-scroll > .unilib-stage:not(.is-continuous-pdf):has(> .unilib-preview-image) { flex: 0 1 auto !important; align-self: stretch; height: auto !important; min-block-size: 0 !important; max-height: 100%; justify-content: flex-start; }
+  .unified-library-overlay .unilib .unilib-preview .unilib-stage:not(.is-continuous-pdf) > .unilib-preview-image { margin-block: 0 !important; }
+}
+/* 12-11 L6: 흰 채움 단추 금지(공통 규칙) — 화이트에서 「클립보드에 복사」·「AI 이미지/그래프」·크게 보기 창 단추가 흰 채움(--bg-input)이었다.
+   보조 단추는 바탕 없이 1px 선, 누를 수 있는 곳만 hover 바탕. 가선택(파란 것)·주 단추는 그대로. */
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3):not([data-mode="lite"]) .unified-library-overlay :is(.unilib-button, .unilib-actions > button):not(.unilib-primary):not([data-space-next]) { background: transparent !important; border: 1px solid var(--ds-line-strong) !important; color: var(--ds-ink) !important; box-shadow: none !important; }
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3):not([data-mode="lite"]) .unified-library-overlay :is(.unilib-button, .unilib-actions > button):not(.unilib-primary):not([data-space-next]):not(:disabled):hover { background: var(--ds-hover) !important; }
