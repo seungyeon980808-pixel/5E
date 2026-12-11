@@ -70,7 +70,7 @@ async function run(engineName, engine, origin) {
       await closeAll(page);
       await page.locator('#canvas').focus();
       await page.keyboard.press(`${Mod}+KeyA`);
-      await page.keyboard.press('Alt+KeyO');
+      await page.keyboard.press(`${Mod}+KeyF`); // 12-11 A03: 오브젝트 창은 ⌘F 하나(옛 ⌥O 뺌)
       await page.locator('.ow-back:not([hidden])').waitFor();
       await page.evaluate(() => document.activeElement?.blur());
       const before = await snap(page);

@@ -59,12 +59,12 @@ export function initButtonDesign(doc = document) {
     graph.title = '그래프 — 사진에서 복원 · 대화로 만들기 · 직접 만들기'; graph.setAttribute('aria-label', '그래프');
     ai.before(graph);
   }
-  // 아래 줄 기능 단축키 — ⌥ + 첫 글자(윈도우 Alt). O 오브젝트 · G 그래프 · I AI 이미지.
+  // 아래 줄 기능 단축키 — ⌥ + 첫 글자(윈도우 Alt). G 그래프 · I AI 이미지. 오브젝트는 ⌘F 하나(object-window.js, 12-11 A03 — 옛 ⌥O 뺌).
   // 12-11 A03·A20: 라이브러리는 앱 공통 ⌥⌘L 하나(js/global-shortcuts.js) — 옛 ⌥L은 뺐다(data-bottom-feature 표시는 단추 설명용으로 둔다).
   if (hub && !doc.documentElement.dataset.libraryShortcut) {
     doc.documentElement.dataset.libraryShortcut = 'on';
-    const FEATURES = { o: ['object-window-open', 'object'], g: ['graph-tool-open', 'graph'], i: ['ai-image-install-open', 'image'] };
-    for (const [id, name] of [...Object.values(FEATURES), ['exam-library-open', 'library']]) doc.getElementById(id)?.setAttribute('data-bottom-feature', name);
+    const FEATURES = { g: ['graph-tool-open', 'graph'], i: ['ai-image-install-open', 'image'] };
+    for (const [id, name] of [...Object.values(FEATURES), ['object-window-open', 'object'], ['exam-library-open', 'library']]) doc.getElementById(id)?.setAttribute('data-bottom-feature', name);
     doc.addEventListener('keydown', event => {
       if (event.isComposing) return;
       // 1.7.3(사용자 11-30): ⌥ + 글자(키 두 개). 맥에서 ⌥ 글자는 특수 문자를 치므로 글자 대신 키 자리(code)로 보고, 글 칸 안에서는 받지 않는다.
