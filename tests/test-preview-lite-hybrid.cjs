@@ -27,7 +27,7 @@ function centered(p) {
       if (await skip.isVisible()) await skip.click();
       await page.waitForTimeout(400);
       assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
-      for (const id of ['fullscreen-toggle', 'grid-btn', 'center-view-btn', 'zoom-readout', 'panel-left', 'panel-right']) {
+      for (const id of ['grid-btn', 'center-view-btn', 'zoom-readout', 'panel-left', 'panel-right']) {
         assert.equal(await page.locator(`#${id}`).isVisible(), false, `${id} must be hidden`);
       }
       await page.locator('#mode-toggle-btn').click();

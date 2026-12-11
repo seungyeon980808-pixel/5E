@@ -505,8 +505,7 @@ body { zoom: var(--ui-zoom, 1); }
 }
 
 .tool-btn.is-active,
-.tool-btn.is-open,
-#fullscreen-toggle[aria-pressed="true"] {
+.tool-btn.is-open {
   color: var(--control-selected-text);
   background: var(--control-selected-bg);
   border-color: var(--control-selected-border);
@@ -799,23 +798,6 @@ body { zoom: var(--ui-zoom, 1); }
 }
 .topbar-btn:disabled:hover { background: var(--btn-tool-bg); }
 
-.fullscreen-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--shell-control-size);
-  height: var(--shell-control-size);
-  padding: 4px;
-}
-.fullscreen-toggle svg {
-  width: var(--shell-icon-size);
-  height: var(--shell-icon-size);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 /* ===== FILE MENU (파일 ▾ dropdown in the canvas toolbar) ===== */
 .file-menu {
   position: relative;

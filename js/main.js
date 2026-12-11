@@ -181,27 +181,22 @@ const zoomReadout = document.getElementById("zoom-readout");
 }
 
 /* ===== APP FULLSCREEN (native browser or desktop window; artboard state remains unchanged) ===== */
+// 1.8.0(A08): 전체 화면은 앱 공통 메뉴(하네스 이름 칸 메뉴 · 「⋯」) 「전체 화면」과 키로만 — 머리줄 단추는 뺐다.
+// 하네스 키 ⌃⌘F와 공통 메뉴가 이 한 벌(window.fiveEFullscreen)을 쓴다(설치판은 창 전체 화면, 웹은 브라우저 전체 화면).
 (function initFullscreen() {
-  const btn = document.getElementById("fullscreen-toggle");
-  if (!btn) return;
 
   const nativeFullscreen = window.fiveEDesktop?.fullscreen;
   const browserFullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
 
   const syncButton = (active) => {
-    if (nativeFullscreen) document.documentElement.classList.toggle("is-native-fullscreen", Boolean(active));
-    btn.setAttribute("aria-pressed", String(active));
-    const label = active ? "전체화면 해제" : "전체화면";
-    btn.setAttribute("aria-label", label);
-    btn.title = `${label} (Alt+Enter)`;
+    document.documentElement.classList.toggle("is-native-fullscreen", Boolean(nativeFullscreen && active));
+    document.documentElement.dataset.fullscreen = active ? "on" : "off";
   };
   const syncBrowserFullscreen = () => syncButton(Boolean(browserFullscreenElement()));
   const showBrowserFullscreenError = (operation) => {
     syncBrowserFullscreen();
-    const message = operation === "exit" ? "전체화면을 해제하지 못했습니다. 다시 시도해 주세요." : "전체화면을 시작하지 못했습니다. 다시 시도해 주세요.";
-    btn.setAttribute("aria-label", message);
-    btn.title = message;
-    void showAlert(message, { title: "전체화면" });
+    const message = operation === "exit" ? "전체 화면을 끝내지 못했습니다. 다시 시도해 주세요." : "전체 화면을 시작하지 못했습니다. 다시 시도해 주세요.";
+    void showAlert(message, { title: "전체 화면" });
   };
   const toggleFullscreen = async () => {
     if (document.documentElement.dataset.mode === "lite") return;
@@ -227,8 +222,7 @@ const zoomReadout = document.getElementById("zoom-readout");
     }
   };
 
-  btn.addEventListener("click", toggleFullscreen);
-  window.fiveEFullscreen = { toggle: toggleFullscreen };// 1.8.0(A01): 이름 칸 메뉴·「⋯」 「전체 화면」
+  window.fiveEFullscreen = { toggle: toggleFullscreen, active: () => document.documentElement.dataset.fullscreen === "on" };
   if (nativeFullscreen) {
     nativeFullscreen.onChange(syncButton);
     nativeFullscreen.get().then(syncButton).catch((error) => {
