@@ -41,13 +41,20 @@ function notifyProviderChanged() {
   try { globalThis.window?.dispatchEvent?.(new CustomEvent('5e:ai-provider-changed')); } catch {}
 }
 
+// 12-11: 대화 전용 공급자(Antigravity·DeepSeek)를 더했다. 이 둘을 고르면 하네스 대화만 그쪽으로 가고,
+// 그림·글 읽기 같은 나머지는 「자동」과 같게(Gemini 키가 있으면 Gemini, 없으면 Codex) 간다.
+export const CHAT_ONLY_PROVIDERS = Object.freeze(['antigravity', 'deepseek']);
+const KNOWN_PROVIDERS = ['gemini', 'codex', ...CHAT_ONLY_PROVIDERS];
 export function getAiProvider(storage) {
   const v = readStore(AI_PROVIDER_STORAGE, storage);
-  return v === 'gemini' || v === 'codex' ? v : 'auto';
+  return KNOWN_PROVIDERS.includes(v) ? v : 'auto';
 }
 export function setAiProvider(provider, storage) {
-  writeStore(AI_PROVIDER_STORAGE, provider === 'gemini' || provider === 'codex' ? provider : '', storage);
+  writeStore(AI_PROVIDER_STORAGE, KNOWN_PROVIDERS.includes(provider) ? provider : '', storage);
   notifyProviderChanged();
+}
+export function isChatOnlyProvider(provider) {
+  return CHAT_ONLY_PROVIDERS.includes(provider);
 }
 export function getAiTextProvider(storage) {
   const v = readStore(AI_TEXT_PROVIDER_STORAGE, storage);
@@ -87,13 +94,14 @@ export function hasGeminiKey(storage) {
 }
 export function useGeminiEngine(storage) {
   const p = getAiProvider(storage);
-  return hasGeminiKey(storage) && (p === 'gemini' || p === 'auto');
+  return hasGeminiKey(storage) && (p === 'gemini' || p === 'auto' || isChatOnlyProvider(p));
 }
 export function useGeminiText(storage) {
   if (!hasGeminiKey(storage)) return false;
   const tp = getAiTextProvider(storage);
   if (tp === 'gemini') return true;
   if (tp === 'codex') return false;
+  if (isChatOnlyProvider(getAiProvider(storage))) return false;
   return useGeminiEngine(storage);
 }
 export function useGeminiImage(storage) {

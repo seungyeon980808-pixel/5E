@@ -2321,6 +2321,19 @@ const harnessAgent = require("./harness-agent.cjs").createHarnessAgent({
   },
 });
 handleTrustedIpc("harness-agent:call", (_event, payload = {}) => harnessAgent.call(payload));
+// 12-11: 하네스 대화를 Google Antigravity에게 맡기는 다리(desktop/antigravity-agent.cjs). 공식 `agy acp`만 쓰고, 5E 도구는 로컬 MCP로 넘긴다.
+// 화면이 설정 › 연결에서 Antigravity를 고르지 않으면 아무 일도 하지 않는다(agy도 띄우지 않음).
+const antigravityAgent = require("./antigravity-agent.cjs").createAntigravityAgent({
+  log: entry => appendAiTurnLog(entry),
+  cwd: () => path.join(app.getPath("userData"), "antigravity-harness"),
+  emit: event => {
+    if (!win || win.isDestroyed()) return;
+    const expectedUrl = pathToFileURL(path.join(__dirname, "..", "index.html")).href;
+    if (!isTrustedIpcSender({ sender: win.webContents, senderFrame: win.webContents.mainFrame }, win, expectedUrl)) return;
+    win.webContents.send("antigravity-agent:event", event);
+  },
+});
+handleTrustedIpc("antigravity-agent:call", (_event, payload = {}) => antigravityAgent.call(payload));
 handleTrustedIpc("capture:sources", async () => {
   const sources = await desktopCapturer.getSources({
     types: ["screen", "window"],
@@ -2475,6 +2488,7 @@ app.on("window-all-closed", () => {
 // 서버는 창이 모두 닫힌 뒤(will-quit)에 멈춘다 — 닫기 확인에서 「계속 편집」을 고르면 종료가 취소되므로 before-quit에서 멈추면 안 된다.
 app.on("will-quit", stopServer);
 app.on("will-quit", () => harnessAgent.stop());
+app.on("will-quit", () => antigravityAgent.stop());
 app.on('will-quit',()=>{ if (examServerPromise) void examServerPromise.then(host=>host.close()).catch(()=>{}); });
 
 module.exports = { createSmokeFixtureTurn, isValidSmokeFixtureRequest, shortcutModifiersForPlatform, resolveDesktopEntryResource, createDesktopEntryProtocolHandler, resolveSmokeStateModuleUrl };

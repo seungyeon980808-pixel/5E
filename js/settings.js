@@ -18,6 +18,7 @@ import {
   setGeminiImageModel,
   createGeminiEngineAi,
 } from './gemini-provider.js?v=1.7.0-four-session-integration';
+import { getDeepSeekApiKey, setDeepSeekApiKey, getDeepSeekModel, setDeepSeekModel, DEEPSEEK_MODEL_CHOICES, callDeepSeek } from './deepseek-harness-agent.js?v=1.8.0-harness';
 /* ===== SETTINGS (설정 dropdown + 기본값 설정 modal) ===== */
 //
 // 도구 기본값은 새 객체 생성용, 격자는 환경 설정용이다. 입력 중에는 미리보기만
@@ -367,7 +368,7 @@ function prefStyles() {
     .ag-sw[data-sw="navy"] i:nth-child(1) { background: #151b26; } .ag-sw[data-sw="navy"] i:nth-child(2) { background: #0f141c; } .ag-sw[data-sw="navy"] i:nth-child(3) { background: #1b2331; }
     .ag-sw[data-sw="graphite"] i:nth-child(1) { background: #222; } .ag-sw[data-sw="graphite"] i:nth-child(2) { background: #181818; } .ag-sw[data-sw="graphite"] i:nth-child(3) { background: #2a2a2a; }
     .ag-sw[data-sw="white"] i:nth-child(1) { background: #f3f4f6; } .ag-sw[data-sw="white"] i:nth-child(2) { background: #fff; } .ag-sw[data-sw="white"] i:nth-child(3) { background: #eceef1; }
-    .ag-sheet .modal-select, .ag-sheet .modal-input, .ag-sheet #pref-gemini-key, .ag-sheet #pref-gemini-model { height: 30px; box-sizing: border-box; }
+    .ag-sheet .modal-select, .ag-sheet .modal-input, .ag-sheet #pref-gemini-key, .ag-sheet #pref-gemini-model, .ag-sheet #pref-deepseek-key, .ag-sheet #pref-deepseek-model { height: 30px; box-sizing: border-box; }
     .ag-sheet .ag-r .modal-btn { white-space: nowrap; height: 30px; min-height: 0; padding: 0 12px; border-radius: var(--ds-radius); border: 1px solid var(--ds-line-strong, rgba(127,127,127,.4)) !important; background: var(--ds-raise, transparent) !important; }
     .ag-sheet .ag-r .modal-btn:hover { background: var(--ds-hover, var(--btn-tool-hover)); }
     .ag-card .t { padding: 0 2px; }
@@ -436,9 +437,12 @@ function prefPagesHtml(currentScreen) {
       <p class="ag-keyless" data-shortcut-keyless>키 없이 <span data-sc-find>${escapeHtml(formatKey("Mod+K"))}</span>로 찾기: ${KEYLESS_NAMES.map(escapeHtml).join(" · ")}</p></div>`,
     connect: `
       <section class="ag-sec"><h3 class="ag-h2"><span class="crumbs"></span>AI 공급자 <span id="pref-gemini-status" class="pref-zoom-val" style="margin-left:8px;font-weight:400"></span></h3><div class="ag-c">
-        ${prefRow("쓸 AI", "자동은 Gemini 키가 있으면 Gemini, 없으면 ChatGPT / Codex를 써요", `<span class="ag-seg" role="group" aria-label="AI 공급자"><button type="button" class="pref-scale-btn" data-ai-provider="auto" aria-pressed="false">자동</button><button type="button" class="pref-scale-btn" data-ai-provider="codex" aria-pressed="false">ChatGPT / Codex</button><button type="button" class="pref-scale-btn" data-ai-provider="gemini" aria-pressed="false">Gemini API</button></span>`, { keys: "공급자 codex gemini gpt 제미나이" })}
+        ${prefRow("쓸 AI", "자동은 Gemini 키가 있으면 Gemini, 없으면 ChatGPT / Codex를 써요", `<span class="ag-seg" role="group" aria-label="AI 공급자"><button type="button" class="pref-scale-btn" data-ai-provider="auto" aria-pressed="false">자동</button><button type="button" class="pref-scale-btn" data-ai-provider="codex" aria-pressed="false">ChatGPT / Codex</button><button type="button" class="pref-scale-btn" data-ai-provider="gemini" aria-pressed="false">Gemini API</button><button type="button" class="pref-scale-btn" data-ai-provider="antigravity" aria-pressed="false">Antigravity</button><button type="button" class="pref-scale-btn" data-ai-provider="deepseek" aria-pressed="false">DeepSeek</button></span>`, { keys: "공급자 codex gemini gpt 제미나이 antigravity 안티그래비티 deepseek 딥시크" })}
         ${prefRow("Gemini API 키", "이 브라우저에만 저장되고 Google 공식 API 말고는 보내지 않아요. 한도 초과(429)면 알아서 다시 해요", `<input id="pref-gemini-key" class="modal-input" type="password" autocomplete="off" spellcheck="false" placeholder="AIzaSy…" style="flex:1;min-width:0;"><button type="button" class="modal-btn" id="pref-gemini-test">연결 확인</button><button type="button" class="modal-btn" id="pref-gemini-clear">지우기</button>`, { wide: true, keys: "키 api 제미나이" })}
         ${prefRow('<label for="pref-gemini-model">이미지 모델</label>', "", `<select id="pref-gemini-model" class="modal-select">${GEMINI_IMAGE_MODEL_CHOICES.map((m) => `<option value="${m}">${m === "gemini-nano-banana-3" ? `${m} (나노바나나 3 · 기본)` : m}</option>`).join("")}</select>`, { keys: "그림 모델 나노바나나" })}
+        ${prefRow("Antigravity", "대화만 맡겨요(그림은 위 Gemini·Codex). 이 컴퓨터의 Antigravity(agy)에 Google로 로그인해 두면 돼요", `<span id="pref-agy-status" class="pref-zoom-val">확인 중</span><a class="modal-btn" id="pref-agy-guide" href="https://antigravity.google/" target="_blank" rel="noopener" hidden>설치 안내</a>`, { keys: "antigravity 안티그래비티 agy 구글" })}
+        ${prefRow("DeepSeek API 키", "대화만 맡겨요(그림은 못 봐요). 입력한 내용이 중국에 있는 DeepSeek 서버로 갑니다. 키는 이 기기에만 저장돼요", `<input id="pref-deepseek-key" class="modal-input" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" style="flex:1;min-width:0;"><button type="button" class="modal-btn" id="pref-deepseek-test">연결 확인</button><button type="button" class="modal-btn" id="pref-deepseek-clear">지우기</button>`, { wide: true, keys: "deepseek 딥시크 키 api" })}
+        ${prefRow('<label for="pref-deepseek-model">DeepSeek 모델</label>', "", `<select id="pref-deepseek-model" class="modal-select">${DEEPSEEK_MODEL_CHOICES.map((m) => `<option value="${m}">${m === "deepseek-flash" ? `${m} (기본)` : m}</option>`).join("")}</select>`, { keys: "deepseek 딥시크 모델" })}
       </div></section>`,
     image: `
       ${sec("캔버스", IMAGE_VIEW_TOGGLES.map((item) => prefRow(item.label, item.desc, `${item.key ? `<kbd class="ag-kbd" data-sc-spec="${escapeHtml(JSON.stringify(item.key))}">${escapeHtml(formatKey(item.key))}</kbd>` : ""}${prefSwitch(`data-img-view="${item.id}" aria-label="${item.label}"`)}`, { keys: item.keys })).join(""))}
@@ -474,7 +478,7 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   const overlay = document.createElement("div");
   overlay.className = "modal-overlay settings-preferences-overlay";
   const currentScreen = loadScreenSize();
-  const providerName = () => { const p = getAiProvider(); return p === "codex" ? "ChatGPT / Codex" : getGeminiApiKey().length > 10 ? "Gemini 키" : "ChatGPT / Codex"; };
+  const providerName = () => { const p = getAiProvider(); return p === "antigravity" ? "Antigravity" : p === "deepseek" ? "DeepSeek" : p === "codex" ? "ChatGPT / Codex" : getGeminiApiKey().length > 10 ? "Gemini 키" : "ChatGPT / Codex"; };
   let lastGroup = "";
   const navHtml = PREF_PAGES.map((p) => {
     const head = p.group !== lastGroup ? `<div class="ag-g">${p.group}</div>` : "";
@@ -520,10 +524,39 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
     if (geminiKeyInput && document.activeElement !== geminiKeyInput) geminiKeyInput.value = getGeminiApiKey();
     if (geminiModelSelect) geminiModelSelect.value = getGeminiImageModel();
     if (geminiStatus) {
-      geminiStatus.textContent = customStatus ?? (prov === "codex" ? "ChatGPT / Codex 사용" : hasKey ? "Gemini 연결 준비됨" : "키 없음 (Codex 사용)");
+      geminiStatus.textContent = customStatus ?? (prov === "antigravity" ? "대화 Antigravity" : prov === "deepseek" ? (getDeepSeekApiKey().length > 10 ? `대화 DeepSeek · ${getDeepSeekModel()}` : "DeepSeek 키 없음") : prov === "codex" ? "ChatGPT / Codex 사용" : hasKey ? "Gemini 연결 준비됨" : "키 없음 (Codex 사용)");
     }
   };
-  aiProvButtons.forEach((b) => b.addEventListener("click", () => { setAiProvider(b.dataset.aiProvider); syncGeminiUi(); }));
+  aiProvButtons.forEach((b) => b.addEventListener("click", () => { if (b.disabled) return; setAiProvider(b.dataset.aiProvider); syncGeminiUi(); }));
+  // 12-11: 대화 공급자 Antigravity·DeepSeek. Antigravity는 설치판에서만(agy acp) — 웹판에서는 흐리게, 설치 안 됐으면 설치 안내.
+  const agyAgent = window.fiveEDesktop?.antigravityAgent;
+  const agyBtn = overlay.querySelector('[data-ai-provider="antigravity"]');
+  const agyStatus = overlay.querySelector("#pref-agy-status"), agyGuide = overlay.querySelector("#pref-agy-guide");
+  if (!agyAgent?.call) {
+    if (agyBtn) { agyBtn.disabled = true; agyBtn.title = "설치판에서만"; agyBtn.style.opacity = "0.45"; }
+    if (agyStatus) agyStatus.textContent = "설치판에서만";
+  } else {
+    void agyAgent.call({ action: "status" }).then((st) => {
+      if (agyStatus) agyStatus.textContent = st?.installed ? "이 컴퓨터에 있음" : "설치 안 됨";
+      if (agyGuide) agyGuide.hidden = !!st?.installed;
+    }, () => { if (agyStatus) agyStatus.textContent = "확인 못 함"; if (agyGuide) agyGuide.hidden = false; });
+  }
+  const dsKeyInput = overlay.querySelector("#pref-deepseek-key"), dsModelSelect = overlay.querySelector("#pref-deepseek-model");
+  if (dsKeyInput) dsKeyInput.value = getDeepSeekApiKey();
+  if (dsModelSelect) dsModelSelect.value = getDeepSeekModel();
+  dsKeyInput?.addEventListener("change", () => { setDeepSeekApiKey(dsKeyInput.value); syncGeminiUi(); });
+  dsModelSelect?.addEventListener("change", () => { setDeepSeekModel(dsModelSelect.value); syncGeminiUi(); });
+  overlay.querySelector("#pref-deepseek-clear")?.addEventListener("click", () => { setDeepSeekApiKey(""); if (dsKeyInput) dsKeyInput.value = ""; syncGeminiUi("DeepSeek 키 비워짐"); });
+  overlay.querySelector("#pref-deepseek-test")?.addEventListener("click", async () => {
+    const key = (dsKeyInput?.value || getDeepSeekApiKey()).trim();
+    if (!key) { syncGeminiUi("먼저 DeepSeek 키를 입력해 주세요"); return; }
+    setDeepSeekApiKey(key);
+    syncGeminiUi("DeepSeek 연결 확인 중…");
+    try {
+      await callDeepSeek({ apiKey: key, model: getDeepSeekModel(), messages: [{ role: "user", content: "OK" }], delays: [] });
+      syncGeminiUi(`DeepSeek 연결 성공 · ${getDeepSeekModel()}`);
+    } catch (err) { syncGeminiUi(`DeepSeek 연결 실패: ${String(err?.message || err).slice(0, 48)}`); }
+  });
   geminiKeyInput?.addEventListener("change", () => { setGeminiApiKey(geminiKeyInput.value); syncGeminiUi(); });
   geminiModelSelect?.addEventListener("change", () => { setGeminiImageModel(geminiModelSelect.value); syncGeminiUi(); });
   overlay.querySelector("#pref-gemini-clear")?.addEventListener("click", () => {

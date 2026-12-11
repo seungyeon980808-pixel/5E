@@ -207,6 +207,15 @@ contextBridge.exposeInMainWorld("fiveEDesktop", {
       return () => ipcRenderer.removeListener("harness-agent:event", listener);
     },
   },
+  // 12-11: 하네스 대화를 Antigravity(agy acp)에게 맡기는 통로(desktop/antigravity-agent.cjs).
+  antigravityAgent: {
+    call: (payload) => ipcRenderer.invoke("antigravity-agent:call", payload),
+    onEvent: (callback) => {
+      const listener = (_, value) => callback(value);
+      ipcRenderer.on("antigravity-agent:event", listener);
+      return () => ipcRenderer.removeListener("antigravity-agent:event", listener);
+    },
+  },
   onLog: (callback) => {
     const listener = (_, value) => callback(value);
     ipcRenderer.on("codex:log", listener);

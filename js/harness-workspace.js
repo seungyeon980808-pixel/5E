@@ -8,8 +8,9 @@ import {defaultAIModelSelection} from './ai-model-capabilities.js?v=1.7.0-four-s
 import {runTurn,authoringError,fetchEvidence} from './exampool-authoring-harness.js?v=1.7.0-four-session-integration';
 import {aiErrorText,aiErrorCode} from './ai-error-copy.js?v=1.7.0-four-session-integration';
 import {getColorMode,setColorMode,nextColorMode} from './color-mode.js?v=1.7.0-four-session-integration';
-import {geminiWrappedDesktop,geminiCompatModelCatalog,useGeminiEngine,useGeminiText,useGeminiImage,getGeminiImageModel,getGeminiTextModel} from './gemini-provider.js?v=1.7.0-four-session-integration';
+import {getAiProvider,geminiWrappedDesktop,geminiCompatModelCatalog,useGeminiEngine,useGeminiText,useGeminiImage,getGeminiImageModel,getGeminiTextModel} from './gemini-provider.js?v=1.7.0-four-session-integration';
 import {createGeminiHarnessAgent} from './gemini-harness-agent.js?v=1.7.0-four-session-integration';
+import {createDeepSeekHarnessAgent,hasDeepSeekKey,getDeepSeekModel} from './deepseek-harness-agent.js?v=1.8.0-harness';
 import {IS_MAC,localizeShortcutLabels} from './platform.js?v=1.7.0-four-session-integration';
 
 import {harnessEnabled} from './harness-flag.js?v=1.8.0-harness';
@@ -167,7 +168,9 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   // 12-09: 같은 연결에는 같은 래퍼(geminiWrappedDesktop). Codex 연결이 없어도 Gemini가 켜져 있으면 Gemini 래퍼를 준다.
   const base=()=>geminiWrappedDesktop(window.fiveEDesktop||window.fiveEWebAI)||null;
   const providerSummary=()=>{
-    const tGem=useGeminiText(),iGem=useGeminiImage();
+    const tGem=useGeminiText(),iGem=useGeminiImage(),chat=getAiProvider();
+    // 12-11: 대화만 Antigravity·DeepSeek에 맡길 때. 그림은 「자동」과 같은 길.
+    if(chat==='antigravity'||chat==='deepseek')return `대화 ${chat==='antigravity'?'Antigravity':'DeepSeek · '+getDeepSeekModel()} · 그림 ${iGem?getGeminiImageModel():'Codex'}`;
     if(tGem&&iGem)return `Gemini · ${getGeminiTextModel()} / ${getGeminiImageModel()}`;
     if(!tGem&&iGem)return `대화 Codex · 그림 ${getGeminiImageModel()}`;
     if(tGem&&!iGem)return `대화 ${getGeminiTextModel()} · 그림 Codex`;
@@ -236,16 +239,27 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   }
   const geminiAgent=createGeminiHarnessAgent();
   const codexAgentBase=()=>{const d=window.fiveEDesktop?.harnessAgent;if(d?.call)return d;return webAgent||=webAgentClient();};
-  const agentBase=()=>useGeminiText()?geminiAgent:codexAgentBase();
+  // 12-11: 대화 공급자 Antigravity(설치판에서 agy acp) · DeepSeek(공식 API, 키는 이 기기에만).
+  // 쓸 수 없으면(웹판·agy 없음·키 없음) 막다른 경고 대신 설정 › 연결을 열어 거기서 이어 하게 한다.
+  const deepseekAgent=createDeepSeekHarnessAgent();
+  const needSetup=(message,code)=>({call:async payload=>{if(payload?.action==='start'){openConnectSettings();throw Object.assign(Error(message),{code});}return {ok:true};},onEvent:()=>()=>{}});
+  const openConnectSettings=()=>{try{win.dispatchEvent(new CustomEvent('5e:open-settings',{detail:{page:'connect'}}));}catch{}};
+  const antigravityAgentBase=()=>{const d=window.fiveEDesktop?.antigravityAgent;return d?.call?d:needSetup('Antigravity는 설치판 5E에서만 쓸 수 있어요. 설정 › 연결을 열었어요 — 다른 대화 AI를 고르거나 설치판에서 다시 보내 주세요.','ANTIGRAVITY_DESKTOP_ONLY');};
+  const agentBase=()=>{const p=getAiProvider();
+    if(p==='antigravity')return antigravityAgentBase();
+    if(p==='deepseek')return hasDeepSeekKey()?deepseekAgent:needSetup('DeepSeek API 키가 없어요. 설정 › 연결을 열었어요 — 키를 넣은 뒤 같은 말을 다시 보내 주세요.','DEEPSEEK_AUTH');
+    return useGeminiText()?geminiAgent:codexAgentBase();};
   // 12-09: 대화(conversation)마다 시작할 때의 에이전트를 기억해 tool-reply·interrupt를 같은 쪽으로 보낸다(도중에 공급자를 바꿔도 끊기지 않게).
   const agentByConversation=new Map();
   const agentFor=payload=>{const conv=String(payload?.conversation||'default');
     if(payload?.action==='start'){const a=agentBase();agentByConversation.delete(conv);agentByConversation.set(conv,a);while(agentByConversation.size>64)agentByConversation.delete(agentByConversation.keys().next().value);return a;}
     return agentByConversation.get(conv)||agentBase();};
-  let geminiUnsub=null,codexUnsub=null;
+  let geminiUnsub=null,codexUnsub=null,deepseekUnsub=null,antigravityUnsub=null;
   const agentSubscribe=()=>{
     if(!geminiUnsub){try{geminiUnsub=geminiAgent.onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{geminiUnsub=null;}}
-    if(!useGeminiText()&&!codexUnsub){try{codexUnsub=codexAgentBase().onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{codexUnsub=null;}}
+    if(!deepseekUnsub){try{deepseekUnsub=deepseekAgent.onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{deepseekUnsub=null;}}
+    if(!antigravityUnsub&&window.fiveEDesktop?.antigravityAgent?.onEvent){try{antigravityUnsub=window.fiveEDesktop.antigravityAgent.onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{antigravityUnsub=null;}}
+    if(!useGeminiText()&&!['antigravity','deepseek'].includes(getAiProvider())&&!codexUnsub){try{codexUnsub=codexAgentBase().onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{codexUnsub=null;}}
   };
   win.addEventListener('5e:ai-provider-changed',()=>send({action:'theme',...theme(),providerLabel:providerSummary()}));
   win.addEventListener('message',async e=>{
@@ -253,7 +267,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(m.action==='ready'){send({action:'theme',...theme(),desktop:!!window.fiveEDesktop,providerLabel:providerSummary()});return;}
     if(m.action==='turn'){try{send({action:'turn-ready',requestId:m.requestId,result:await turn(m)});}catch(error){const n=need(error);send({action:'turn-ready',requestId:m.requestId,error:error.message,cancelled:!!error.cancelled,need:n,opened:n?openConnection():false});}return;}
     if(m.action==='agent'){agentSubscribe();try{send({action:'agent-ready',requestId:m.requestId,result:await agentFor(m.payload).call(m.payload)});}
-      catch(error){send({action:'agent-ready',requestId:m.requestId,error:{message:String(error?.message||error),code:error?.code||null}});}return;}
+      catch(error){if(/^ANTIGRAVITY_(MISSING|LOGIN)$/.test(error?.code||''))openConnectSettings();send({action:'agent-ready',requestId:m.requestId,error:{message:String(error?.message||error),code:error?.code||null}});}return;}
     if(m.action==='author'){try{const h=await authoring();const result=await h.request(m.packet,{requestId:m.requestId,onProgress:p=>send({action:'author-progress',requestId:m.requestId,progress:p})});send({action:'author-ready',requestId:m.requestId,result});}
       catch(error){const n=need(error);send({action:'author-ready',requestId:m.requestId,error:error.message||String(error),cancelled:!!error.cancelled,need:n,opened:n?openConnection():false});}return;}
     if(m.action==='evidence'){try{send({action:'evidence-ready',requestId:m.requestId,result:await fetchEvidence(m.request)});}catch(error){send({action:'evidence-ready',requestId:m.requestId,result:{available:false,results:[],warning:error.message}});}return;}
