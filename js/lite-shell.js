@@ -93,9 +93,10 @@ export function initLiteShell(state) {
   function syncMode() {
     const lite = root.dataset.mode === 'lite';
     if (lite && !saved) {
-      saved = { theme: root.getAttribute('data-theme'), grid: { ...state.get().grid } };
+      saved = { grid: { ...state.get().grid } };
       move(header.querySelector('.app-brand'), brandSlot);
-      move(document.getElementById('mode-toggle-btn'), brandSlot);
+      // 1.8.0(A17): 하네스 끔이면 「⋯」(공통 메뉴: 설정·Pro로 바꾸기…)를 Lite 머리줄 오른쪽 끝으로 — Pro로 돌아가는 길.
+      move(document.querySelector('.app-shell-header .app-more'), saveSlot);
       for (const { element, label } of historyButtons) {
         if (!element) continue;
         element.classList.add('tool-btn', 'lite-history-tool');
@@ -105,7 +106,7 @@ export function initLiteShell(state) {
       move(document.getElementById('exam-library-open'), quickActions);
       move(document.getElementById('ai-image-install-open'), quickActions);
       move(document.getElementById('tool-hint'), hintContent);
-      root.setAttribute('data-theme', 'light');
+      // 1.8.0(A17): Lite도 고른 화면 색을 따른다(예전: 늘 밝은 색).
       state.update(s => { s.grid.visible = false; });
       if (document.fullscreenElement || document.webkitFullscreenElement) {
         const exit = document.exitFullscreen || document.webkitExitFullscreen;
@@ -120,8 +121,6 @@ export function initLiteShell(state) {
         element.classList.remove('tool-btn', 'lite-history-tool');
         delete element.dataset.liteLabel;
       }
-      if (previous.theme === null) root.removeAttribute('data-theme');
-      else root.setAttribute('data-theme', previous.theme);
       state.update(s => { s.grid = previous.grid; });
     }
     window.dispatchEvent(new Event('resize'));

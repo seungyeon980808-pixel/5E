@@ -105,7 +105,7 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   assert.ok(idle.every(s=>JSON.stringify(s)===JSON.stringify(idle[0])),JSON.stringify(idle));
   assert.equal(await page.locator('.image-workflow-divider').count(),0);
   assert.equal(idle[0].background,'rgba(0, 0, 0, 0)');
-  const toolbar=await page.locator('#settings-menu-btn,#file-menu-btn,#sharing-btn,#auto-snap-btn,#grid-btn,#center-view-btn').evaluateAll(els=>els.map(el=>{
+  const toolbar=await page.locator('#file-menu-btn,#sharing-btn,#auto-snap-btn,#grid-btn,#center-view-btn').evaluateAll(els=>els.map(el=>{
     const s=getComputedStyle(el),icon=getComputedStyle(el.querySelector('svg'));
     return {id:el.id,width:s.width,height:s.height,radius:s.borderRadius,padding:s.padding,iconWidth:icon.width,iconHeight:icon.height};
   }));
@@ -127,11 +127,8 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   });
   assert.equal(await page.locator('#auto-snap-btn svg').count(),1);
   assert.equal((await page.locator('#auto-snap-btn').textContent()).trim(),'');
-  const neutral=await readStateStyle(page,'#settings-menu-btn');
+  const neutral=await readStateStyle(page,'#file-menu-btn');
   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
-  assert.equal(await page.locator('#theme-toggle').getAttribute('aria-pressed'),'false');
-  const darkStyle=await readStateStyle(page,'#theme-toggle');
-  assert.equal(darkStyle.border,neutral.border);assert.equal(darkStyle.background,neutral.background);
   // 11-04(15a825be): 새 화면은 「좌표 고정」으로 시작한다. 이 검사는 꺼진(자유) 단추 모양부터 보므로 먼저 자유로 돌린다.
   assert.equal(await page.locator('#center-view-btn').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#center-view-btn').getAttribute('data-mode'),'coordinate');
@@ -170,12 +167,12 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   }
   await page.locator('#auto-snap-btn').click();assert.equal(await page.locator('#auto-snap-btn').getAttribute('aria-pressed'),'false');
   await page.mouse.move(1000,400);
-  assert.deepEqual(await readStateStyle(page,'#auto-snap-btn'),await readStateStyle(page,'#settings-menu-btn'));
+  assert.deepEqual(await readStateStyle(page,'#auto-snap-btn'),await readStateStyle(page,'#file-menu-btn'));
   await page.locator('#grid-btn').click();assert.equal(await page.locator('#grid-btn').getAttribute('aria-pressed'),'true');
   assert.deepEqual(await readStateStyle(page,'#grid-btn'),selected);await page.locator('#grid-btn').click();
   await page.locator('#center-view-btn').click();await page.locator('[data-canvas-lock-mode="free"]').click();
   await page.mouse.move(1000,400);
-  assert.deepEqual(await readStateStyle(page,'#center-view-btn'),await readStateStyle(page,'#settings-menu-btn'));
+  assert.deepEqual(await readStateStyle(page,'#center-view-btn'),await readStateStyle(page,'#file-menu-btn'));
   assert.equal(await page.locator('#auto-snap-btn svg').count(),1);
   await page.mouse.move(1000,400);await page.screenshot({path:path.join(evidence,'main-idle.png')});
   // 10-21: 아래 막대 「한글에 넣기」(#exam-send)는 없앴다 — 한글 문서는 맨 위 이름 줄 「hwp」로만 열고, 그림 넣기는 5E_hwp 안 「그림 화면에서 넣기」로.
@@ -254,12 +251,11 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   await page.locator('#ai-image-panel').waitFor({state:'hidden'});
   await assertWorkflowState(page,'ai-image-install-open',false,selected);
   // 12-09: 테마 버튼은 이제 순환하지 않고 「화면 모양」 드롭다운을 연다(12-05 a05531a0) — 메뉴에서 그라파이트 → 화이트 → 다크네이비를 고른다.
-  const pickMode=async mode=>{if(await page.locator('.appearance-menu').isHidden())await page.locator('#theme-toggle').click();await page.locator(`.appearance-menu [data-mode="${mode}"]`).click();await page.keyboard.press('Escape');};
+  // 1.8.0(A07): ◐ 드롭다운을 뺐다 — 설정 › 일반 「화면 색」 카드로 고른다.
+  const pickMode=async mode=>{await page.evaluate(()=>window.fiveECommon.run('settings'));await page.locator(`[data-color-mode-choice="${mode}"]`).click();await page.locator('#pref-close').click();};
   await pickMode('graphite');
   assert.equal(await page.locator('html').getAttribute('data-palette'),'graphite');
-  assert.equal(await page.locator('#theme-toggle').getAttribute('aria-pressed'),'false');
   await pickMode('white');
-  assert.equal(await page.locator('#theme-toggle').getAttribute('aria-pressed'),'true');
   await page.waitForFunction(()=>{
     const style=getComputedStyle(document.getElementById('graph-tool-open'));
     return document.documentElement.dataset.theme==='light' && style.backgroundColor==='rgba(0, 0, 0, 0)';
@@ -268,7 +264,6 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   await assertOriginalAppearance(page,'.insp-layer-eye');
   await page.screenshot({path:path.join(evidence,'main-light.png')});
   await pickMode('navy');
-  assert.equal(await page.locator('#theme-toggle').getAttribute('aria-pressed'),'false');
   assert.equal(await page.locator('html').getAttribute('data-palette'),'classic');
   await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark' && getComputedStyle(document.getElementById('graph-tool-open')).backgroundColor==='rgba(0, 0, 0, 0)');
   await page.setViewportSize({width:320,height:780});

@@ -510,13 +510,13 @@ for (const engine of ['chromium', 'webkit']) {
         timer=setTimeout(()=>{observer.disconnect();reject(new Error('Actual workbench close completion deadline'));},15000);
         window.__task2Manager.close();finish();
       }));
-      await page.locator('#mode-toggle-btn').click();
+      await page.evaluate(() => { void window.fiveEModeSwitch(); });
       await page.locator('.mode-switch-dialog').getByRole('button',{name:'유지하고 전환',exact:true}).click();
       await page.evaluate(expected=>new Promise((resolve,reject)=>{
         let timer;
-        const finish=()=>{if(document.documentElement.dataset.mode!==expected || document.querySelector('#mode-toggle-btn').disabled)return;
+        const finish=()=>{if(document.documentElement.dataset.mode!==expected || document.documentElement.hasAttribute('data-mode-switching'))return;
           observer.disconnect();clearTimeout(timer);resolve();};
-        const observer=new MutationObserver(finish); observer.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['data-mode','disabled']});
+        const observer=new MutationObserver(finish); observer.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['data-mode','data-mode-switching','disabled']});
         timer=setTimeout(()=>{observer.disconnect();reject(new Error('Actual mode switch completion deadline'));},15000);finish();
       }),expected);
       await page.locator('#ai-image-install-open').click();

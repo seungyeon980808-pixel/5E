@@ -137,7 +137,7 @@ const projection = page => page.locator('#canvas').evaluate(canvas => {
       assert.equal(await page.locator('#lite-stepbar').count(), 0);
       assert.equal(await page.locator('#tool-list .tool-btn:visible').count(), 9);
       assert.equal(await page.locator('#lite-save span').textContent(), '이미지로 저장');
-      for (const selector of ['#settings-menu-btn', '#file-menu-btn', '#fullscreen-toggle', '#theme-toggle', '.web-account-status']) {
+      for (const selector of ['#file-menu-btn']) {
         assert.equal(await page.locator(selector).isVisible(), false, `${selector} is hidden in Lite`);
       }
       assert.equal(await page.locator('#lite-reference-toggle').count(), 0);
@@ -253,11 +253,11 @@ const projection = page => page.locator('#canvas').evaluate(canvas => {
       await page.screenshot({ path: path.join(evidence, `${engine.name()}-accepted.png`) });
 
       const liteProjection = await projection(page);
-      await page.locator('#mode-toggle-btn').click();
+      await page.evaluate(() => { void window.fiveEModeSwitch(); });
       await page.locator('.mode-switch-dialog').getByRole('button', { name: '유지하고 전환' }).click();
       assert.equal(await page.locator('#panel-left').isVisible(), true);
-      await page.locator('#mode-toggle-btn').waitFor({ state: 'visible' });
-      await page.locator('#mode-toggle-btn').click();
+      await page.waitForFunction(() => typeof window.fiveEModeSwitch === 'function');
+      await page.evaluate(() => { void window.fiveEModeSwitch(); });
       await page.locator('.mode-switch-dialog').getByRole('button', { name: '유지하고 전환' }).click();
       const roundtripProjection = await projection(page);
       assert.ok(Math.abs(roundtripProjection.x - liteProjection.x) < 1 && Math.abs(roundtripProjection.y - liteProjection.y) < 1,

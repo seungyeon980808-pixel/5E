@@ -21,13 +21,12 @@ const previewUrl = process.env.PREVIEW_URL || "http://127.0.0.1:8798/?local=LITE
       await page.goto(previewUrl);
       const skipTutorial = page.getByRole("button", { name: "건너뛰기", exact: true });
       if (await skipTutorial.isVisible().catch(() => false)) await skipTutorial.click();
-      await page.locator("#mode-toggle-btn").waitFor({ state: "visible" });
+      await page.waitForFunction(() => typeof window.fiveEModeSwitch === 'function');
       await page.locator("#ai-image-panel").waitFor({ state: "visible" });
 
       assert.equal(await page.locator("html").getAttribute("data-mode"), "lite",
         `${engine.name()} Lite preview URL must activate Lite mode`);
-      assert.equal(await page.locator("#mode-toggle-btn").innerText(), "Lite");
-
+      
       const visibleTools = await page.locator(".lite-dock-tools .tool-btn:visible")
         .evaluateAll(buttons => buttons.map(button => button.dataset.liteLabel));
       assert.deepEqual(visibleTools,
@@ -57,7 +56,7 @@ const previewUrl = process.env.PREVIEW_URL || "http://127.0.0.1:8798/?local=LITE
         const rect = canvas.getBoundingClientRect();
         return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
       });
-      await page.locator("#mode-toggle-btn").click();
+      await page.evaluate(() => { void window.fiveEModeSwitch(); });
       await page.locator("[data-ai-background-policy]").evaluate((select) => {
         select.value = "all-near-white";
         select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -66,13 +65,13 @@ const previewUrl = process.env.PREVIEW_URL || "http://127.0.0.1:8798/?local=LITE
         select.value = "grid";
         select.dispatchEvent(new Event("change", { bubbles: true }));
       });
-      await page.locator("#mode-toggle-btn").click();
-      await page.locator("#mode-toggle-btn").click();
+      await page.evaluate(() => { void window.fiveEModeSwitch(); });
+      await page.evaluate(() => { void window.fiveEModeSwitch(); });
       assert.equal(await page.locator("[data-ai-background-policy]").inputValue(), "all-near-white",
         `${engine.name()} Pro background preference must survive Lite`);
       assert.equal(await page.locator("[data-ai-separation-mode]").inputValue(), "grid",
         `${engine.name()} Pro separation preference must survive Lite`);
-      await page.locator("#mode-toggle-btn").click();
+      await page.evaluate(() => { void window.fiveEModeSwitch(); });
       await page.evaluate(() => window.dispatchEvent(new CustomEvent("5e:lite-result-edit")));
       await page.locator("#canvas").waitFor({ state: "visible" });
       const after = await page.locator("#canvas").evaluate(canvas => {

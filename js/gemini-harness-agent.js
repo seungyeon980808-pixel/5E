@@ -167,7 +167,7 @@ export function createGeminiHarnessAgent({ fetchImpl = globalThis.fetch, toolRep
     const apiKey = getGeminiApiKey();
     const model = getGeminiTextModel();
     if (!apiKey) {
-      emit({ conversation, turnId, kind: 'done', status: 'failed', error: 'Gemini API 키가 없습니다. 환경 설정 → AI 이미지에서 키를 입력해 주세요.', code: 'GEMINI_AUTH', ms: 0 });
+      emit({ conversation, turnId, kind: 'done', status: 'failed', error: 'Gemini API 키가 없습니다. 설정 › 연결에서 키를 입력해 주세요.', code: 'GEMINI_AUTH', ms: 0 });
       return;
     }
     const maxSteps = 12;

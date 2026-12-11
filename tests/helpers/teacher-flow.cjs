@@ -165,7 +165,7 @@ async function openApp(engine, origin, { ai = false, savePicker = false } = {}) 
 async function assertNavy(page) {
   const mode = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme, palette: document.documentElement.dataset.palette,
-    button: document.getElementById('theme-toggle')?.dataset.colorMode,
+    button: (document.documentElement.dataset.theme === 'light' ? 'white' : document.documentElement.dataset.palette === 'graphite' ? 'graphite' : 'navy'),// 1.8.0(A07): ◐ 단추를 뺐다 — 같은 판정(color-mode.js getColorMode)
   }));
   assert.deepEqual(mode, { theme: 'dark', palette: 'classic', button: 'navy' }, '기본 화면 색은 다크네이비여야 한다');
 }

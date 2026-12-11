@@ -218,13 +218,15 @@ const scenes = {
         await page.waitForTimeout(500);
         const ov = await headerOverlaps(page);
         assert.deepEqual(ov, [], `${w} ${screen || ''}: header controls overlap`);
-        const info = await page.evaluate(() => ({ folded: +document.querySelector('.toolbar-document').dataset.hdrFolded, more: !document.querySelector('[data-hdr-more]').hidden, undo: !!document.querySelector('#undo-btn')?.getClientRects().length, zoom: !!document.querySelector('#zoom-readout').getClientRects().length }));
+        const info = await page.evaluate(() => ({ folded: +document.querySelector('.toolbar-document').dataset.hdrFolded, more: !document.querySelector('[data-hdr-more]').hidden || !!document.getElementById('app-more-btn')?.getClientRects().length, undo: !!document.querySelector('#undo-btn')?.getClientRects().length, zoom: !!document.querySelector('#zoom-readout').getClientRects().length }));
         // 12-11: 머리줄 간격 정리(g3)로 968에서는 단추가 다 들어가 접을 것이 없을 수 있다 — 겹침 없음(위)이면 충분. 853에서는 여전히 접혀야 한다.
-        if (w < 900) assert.ok(info.folded > 0 && info.more, `${w}: something folded into the more menu ${JSON.stringify(info)}`);
+        // 1.8.0(A10·A12·A14·A07·A08·A13·A17): 머리줄 공통 단추를 뺀 뒤로는 853에서도 다 들어갈 수 있다 — 겹침 없음(위)이 기준.
         assert.ok(info.zoom, `${w}: zoom chip stays`);
         if (info.folded) {
-          await page.locator('#header-more-btn').click();
-          const items = await page.locator('#header-more-list [role^="menuitem"]').count();
+          // 1.8.0(A15·A02): 하네스 끔이면 넘친 단추는 오른쪽 끝 공통 「⋯」 하나에 담긴다.
+          const merged = await page.locator('#app-more-btn').count() > 0;
+          await page.locator(merged ? '#app-more-btn' : '#header-more-btn').click();
+          const items = await page.locator(merged ? '#app-more-list .hdr-more-item:not([data-common])' : '#header-more-list [role^="menuitem"]').count();
           assert.ok(items >= info.folded, `${w}: menu lists the folded buttons (${items}/${info.folded})`);
           await shot(page, `F147-${engine.name()}-${w}x${hgt}${screen ? '-' + screen : ''}-open`);
           await page.keyboard.press('Escape');

@@ -1,4 +1,6 @@
 import { initFigureStudio } from './figure-studio.js?v=1.7.0-four-session-integration';
+import { harnessEnabled } from './harness-flag.js?v=1.8.0-harness';
+import { mountCommonMore } from './app-common-menu.js?v=1.8.0-harness';
 import { clipConsumeRef, clipKindFor, clipAiReference, clipList, clipThumbSrc, clipCanvasMm } from "./drawer.js?v=1.7.0-four-session-integration";
 import { mountClipboard, mountClipHeaderButton, makeOSFollower, clipKey, clipOpenKey } from "./clipboard-view.js?v=1.7.0-four-session-integration";
 import { copyToClipboard, clipRasterSize } from "./clip-copy.js?v=1.7.0-four-session-integration";
@@ -7,7 +9,7 @@ import './ai-label-background.js?v=1.7.0-four-session-integration';
 import { initVisitorStats } from './visitor-stats.js?v=1.7.0-four-session-integration';
 import { initBugReporter } from './bug-report.js?v=1.7.0-four-session-integration';
 import { initLiteShell } from "./lite-shell.js?v=1.7.0-four-session-integration";
-import { CONTRAST_KEY, attachAppearanceMenu, defaultContrast, getColorMode, nextColorMode, setColorMode, syncThemeButton } from './color-mode.js?v=1.7.0-four-session-integration';
+import { CONTRAST_KEY, defaultContrast, getColorMode, nextColorMode, setColorMode } from './color-mode.js?v=1.7.0-four-session-integration';
 import { initButtonDesign } from './button-design.js?v=1.7.0-four-session-integration';
 import { initGraphEntryMenu } from './graph-entry-menu.js?v=1.7.0-four-session-integration';
 import { initAppSwitch } from './app-switch.js?v=1.7.0-four-session-integration';
@@ -121,9 +123,10 @@ const startScreen = createStartScreen({ desktopReleaseUrl: window.fiveEDesktop ?
 // 학평 자료·낱말 위치를 읽어 둔다. 고르기 화면은 이 읽기가 끝난 뒤에 나온다(js/start-screen.js waitFor).
 if (startScreen) startScreen.waitFor("라이브러리 자료(학평·평가원) 읽는 중…", () => import("./pdf-library/hakpyeong-pack.js?v=1.7.0-four-session-integration").then(m => m.loadHakpyeongPack(m.DEFAULT_HAKPYEONG_SUBJECTS)), 1.3);
 if (startScreen) startScreen.onReveal = () => { fitDefault(state); window.dispatchEvent(new CustomEvent("5e:start-screen-done")); };
-// 1.8.0 출제 하네스(실험 설정 5e.harness=1 또는 ?harness=1일 때만): 첫 화면이 하네스다(넷째 덧창). 시작 창은 하네스 뒤에서 그림 새로 만들기로 걷는다.
-// 꺼져 있으면 모듈도 읽지 않는다(기존 화면 그대로).
-try { if (!document.documentElement.classList.contains("mobile-image-mode") /* 12-11 B10: 모바일에서는 하네스를 띄우지 않는다 */ && (globalThis.localStorage.getItem("5e.harness") === "1" /* 이 파일의 localStorage는 「5e.preview:」 앞붙이 저장소라 하네스 설정을 못 읽었다(설치판에서 안 켜짐) */ || new URLSearchParams(location.search).get("harness") === "1")) import("./harness-workspace.js?v=1.8.0-harness").then(m => { if (m.initHarness()) startScreen?.skip({ kind: "new", app: "image" }); }).catch(error => console.warn("출제 하네스를 열지 못했습니다:", error)); } catch {}
+// 1.8.0 하네스(정식 첫 화면, G02): 켜져 있으면 첫 화면이 하네스다(넷째 덧창). 시작 창은 하네스 뒤에서 그림 새로 만들기로 걷는다.
+// 끄면(설정 › 일반 「대화 화면」 끄기 · ?harness=0) 모듈도 읽지 않는다(1.7식 도구 화면). 켬/끔 판정은 harness-flag.js 하나.
+// 12-11 B10: 모바일에서는 하네스를 띄우지 않는다.
+if (!document.documentElement.classList.contains("mobile-image-mode") && harnessEnabled()) import("./harness-workspace.js?v=1.8.0-harness").then(m => { if (m.initHarness()) startScreen?.skip({ kind: "new", app: "image" }); }).catch(error => console.warn("하네스를 열지 못했습니다:", error));
 initAppSwitch();
 installAppLock();
 initVisitorStats();
@@ -179,29 +182,21 @@ const zoomReadout = document.getElementById("zoom-readout");
 }
 
 /* ===== APP FULLSCREEN (native browser or desktop window; artboard state remains unchanged) ===== */
-// 12-11 A03·A08: 전체 화면 키는 하나(맥 ⌃⌘F · 윈도우 F11, global-shortcuts.js). 옛 ⌥↩는 뺐다.
-// 머리줄 ⛶ 단추가 없어도(이름 칸 메뉴·키로만 열 때) 같은 동작을 window.fiveEToggleFullscreen으로 쓴다.
+// 1.8.0(A08·A03): 전체 화면은 앱 공통 메뉴(하네스 이름 칸 메뉴 · 「⋯」) 「전체 화면」과 키 하나(맥 ⌃⌘F · 윈도우 F11, global-shortcuts.js)로만 — 머리줄 단추·옛 ⌥↩는 뺐다.
+// 공통 메뉴는 window.fiveEFullscreen, 공통 키·하네스는 window.fiveEToggleFullscreen — 같은 한 벌이다(설치판은 창 전체 화면, 웹은 브라우저 전체 화면).
 (function initFullscreen() {
-  const btn = document.getElementById("fullscreen-toggle");
 
   const nativeFullscreen = window.fiveEDesktop?.fullscreen;
   const browserFullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
 
   const syncButton = (active) => {
-    if (nativeFullscreen) document.documentElement.classList.toggle("is-native-fullscreen", Boolean(active));
-    if (!btn) return;
-    btn.setAttribute("aria-pressed", String(active));
-    const label = active ? "전체 화면 해제" : "전체 화면";
-    btn.setAttribute("aria-label", label);
-    btn.setAttribute("data-shortcut-label-fixed", "");
-    btn.title = `${label} (${formatKey(globalShortcutSpec("fullscreen"))})`;
+    document.documentElement.classList.toggle("is-native-fullscreen", Boolean(nativeFullscreen && active));
+    document.documentElement.dataset.fullscreen = active ? "on" : "off";
   };
   const syncBrowserFullscreen = () => syncButton(Boolean(browserFullscreenElement()));
   const showBrowserFullscreenError = (operation) => {
     syncBrowserFullscreen();
-    const message = operation === "exit" ? "전체 화면을 해제하지 못했습니다. 다시 시도해 주세요." : "전체 화면을 시작하지 못했습니다. 다시 시도해 주세요.";
-    btn?.setAttribute("aria-label", message);
-    if (btn) btn.title = message;
+    const message = operation === "exit" ? "전체 화면을 끝내지 못했습니다. 다시 시도해 주세요." : "전체 화면을 시작하지 못했습니다. 다시 시도해 주세요.";
     void showAlert(message, { title: "전체 화면" });
   };
   const toggleFullscreen = async () => {
@@ -228,9 +223,8 @@ const zoomReadout = document.getElementById("zoom-readout");
     }
   };
 
-  btn?.addEventListener("click", toggleFullscreen);
+  window.fiveEFullscreen = { toggle: toggleFullscreen, active: () => document.documentElement.dataset.fullscreen === "on" };
   window.fiveEToggleFullscreen = toggleFullscreen;
-  window.addEventListener("5e:shortcut-platform-change", () => syncButton(btn?.getAttribute("aria-pressed") === "true"));
   if (nativeFullscreen) {
     nativeFullscreen.onChange(syncButton);
     nativeFullscreen.get().then(syncButton).catch((error) => {
@@ -281,11 +275,8 @@ let graphEntryMenu = null;
   try { saved = localStorage.getItem("theme"); } catch { /* Use the default when storage is blocked. */ }
   root.setAttribute("data-theme", saved === "light" || saved === "dark" ? saved : "dark");
 
-  const btn = document.getElementById("theme-toggle");
-  syncThemeButton(root);
-  // 12-05: 누르면 드롭다운 — 모드(화이트·다크네이비·그라파이트)와 선명도(보통·선명하게). 선명도 처음 값: 맥 보통 · 윈도우 선명하게.
+  // 선명도 처음 값: 맥 보통 · 윈도우 선명하게. 화면 색·선명도는 설정 › 일반에서 고른다(1.8.0 A07, 머리줄 ◐ 뺌).
   if (!root.hasAttribute("data-contrast")) { let c = null; try { c = localStorage.getItem(CONTRAST_KEY); } catch {} root.setAttribute("data-contrast", c === "strong" || c === "normal" ? c : defaultContrast()); }
-  attachAppearanceMenu(btn, root);
 })();
 
 /* ----- projection of viewBox onto the SVG element ----- */
@@ -459,7 +450,7 @@ if (!startScreen) requestAnimationFrame(() => { fitDefault(state); window.dispat
   else if (picked?.kind === "open") setTimeout(() => {
     const input = document.getElementById("project-source-file");
     if (picked.file && input) { const dt = new DataTransfer(); dt.items.add(picked.file); input.files = dt.files; input.dispatchEvent(new Event("change", { bubbles: true })); }
-    else document.getElementById("project-open")?.click();
+    else window.fiveEProject?.open();
   }, 0);
 }
 const aiPanel = initAiPanel(state, { freshStart: recoveryChoice === "fresh", materializeCandidate });
@@ -595,6 +586,8 @@ initTooltips();
 
 /* ----- Pro/Lite 모드: 5E 옆 전환 버튼 + Lite 간소화(도구 확대·기능 숨김) ----- */
 initViewMode(state, { prepareNewAiWork: () => aiPanel.prepareNewWork() });
+// 1.8.0(A02): 하네스를 끈 화면은 머리줄 오른쪽 끝 「⋯」 하나가 하네스 이름 칸 메뉴와 같은 공통 메뉴를 연다.
+if (!harnessEnabled()) mountCommonMore();
 
 /* ----- Mac 표기 정리: 화면에 박힌 "Ctrl"을 ⌘로 바꾼다(Windows에선 무동작) -----
    UI가 다 만들어진 뒤 한 번만 훑는다. 이후 동적으로 생기는 문구는 각자 keyLabel()을 쓴다. */

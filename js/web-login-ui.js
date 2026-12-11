@@ -6,14 +6,11 @@ import { createModalSurfaceMotion } from './modal-surface-motion.js?v=1.7.0-four
 export function initWebLoginUi({ openAi }) {
   if (!window.fiveEWebAI) return null;
   const aiButton = document.getElementById('ai-image-install-open');
+  // 1.8.0(A13): 머리줄 「AI」 배지는 뺐다 — 연결 상태는 하네스 이름 칸(끔이면 「⋯」 메뉴 머리), 누르면 연결(window.fiveEAccount).
+  // 아래 badge는 화면에 달지 않는 상태 그릇이다(연결 창·상태 글이 이 값을 함께 쓴다).
   const badge = document.createElement('button');
-  badge.className = 'topbar-btn web-account-status'; badge.type = 'button';
-  badge.innerHTML = '<span class="web-account-dot" aria-hidden="true"></span><span data-account-label>AI</span>';
-  const badgeHost = document.querySelector('.app-shell-header .toolbar-inspector-controls .canvas-global-controls')
-    || document.querySelector('.panel-utility-bar-right')
-    || document.querySelector('.canvas-global-controls');
-  const zoom = badgeHost?.querySelector('#zoom-readout');
-  if (zoom) zoom.after(badge); else badgeHost?.prepend(badge);
+  badge.type = 'button'; badge.dataset.state = 'idle';
+  badge.innerHTML = '<span data-account-label>AI</span>';
   const dialog = document.createElement('dialog');
   dialog.className = 'web-login-dialog'; dialog.setAttribute('aria-labelledby', 'web-login-title');
   dialog.innerHTML = `<button type="button" class="web-login-close" aria-label="연결 안내 닫기">×</button>
@@ -87,7 +84,7 @@ export function initWebLoginUi({ openAi }) {
   }
   function scheduleCompletionClose() {
     if (pendingAiAction) { void runPendingAiAction(); return; }
-    motion.hide({ onHidden: () => { resetPairedLayout(); badge.focus({ preventScroll: true }); } });
+    motion.hide({ onHidden: () => { resetPairedLayout(); } });
   }
   function render(next, text) {
     phase = next; badge.dataset.state = next;
@@ -137,7 +134,7 @@ export function initWebLoginUi({ openAi }) {
   function show(forAi = false) {
     if (connected && forAi) { void refresh(); return; }
     if (!motion.isOpen()) wasFullscreen = Boolean(document.fullscreenElement);
-    motion.show({ origin: forAi ? aiButton : badge });
+    motion.show({ origin: forAi ? aiButton : null });
     if (connected) render('connected', 'ChatGPT 계정이 연결되었습니다.');
     title.focus({ preventScroll: true });
   }
@@ -283,6 +280,8 @@ export function initWebLoginUi({ openAi }) {
     if (!connected) void refresh();
     return operation;
   }
+  // 1.8.0(A01·A13): 이름 칸 메뉴·「⋯」의 「AI 연결」 — 연결 창을 연다. 상태 글은 메뉴 머리에 쓴다.
+  window.fiveEAccount = { open: () => badge.click(), status: () => ({ state: connected ? 'connected' : 'idle', text: connected ? 'ChatGPT 연결됨' : 'AI 연결 안 됨' }) };
   window.addEventListener('5e:web-login-request', event => {
     if (typeof event.detail?.resumeAi === 'function') {
       void requireAi(event.detail.resumeAi).catch(error => {
@@ -302,12 +301,11 @@ export function initWebLoginUi({ openAi }) {
 export function initDesktopAccountBadge({ openAi }) {
   const desktop = window.fiveEDesktop;
   if (!desktop?.status) return null;
-  const host = document.querySelector('.app-shell-header .toolbar-inspector-controls .canvas-global-controls') || document.querySelector('.canvas-global-controls');
-  if (!host) return null;
+  // 1.8.0(A13): 머리줄 「AI (Codex)」 배지는 뺐다 — 상태는 하네스 이름 칸·「⋯」 메뉴 머리, 연결 관리 카드는 그 메뉴의 「AI 연결」로 연다.
+  // 아래 badge는 화면에 달지 않는 상태 그릇(카드가 상태·말풍선을 여기에 적는다).
   const badge = document.createElement('button');
-  badge.className = 'topbar-btn web-account-status'; badge.type = 'button'; badge.dataset.state = 'idle';
-  badge.innerHTML = '<span class="web-account-dot" aria-hidden="true"></span><span data-account-label>AI</span>'; // 11-11 사용자: 위쪽 연결 표시는 「AI」
-  host.prepend(badge);
+  badge.type = 'button'; badge.dataset.state = 'idle';
+  badge.innerHTML = '<span data-account-label>AI</span>';
   // 11-21 시안: 「AI」를 누르면 작업대 대신 그 아래에 연결 관리 카드(계정·한도·로그인·로그아웃·Codex 설치)를 띄운다.
   badge.setAttribute('aria-haspopup', 'dialog'); badge.setAttribute('aria-expanded', 'false');
   const labelEl = badge.querySelector('[data-account-label]');
@@ -317,7 +315,7 @@ export function initDesktopAccountBadge({ openAi }) {
     badge.dataset.state = effState;
     if (labelEl) labelEl.textContent = geminiOn ? 'Gemini' : 'AI (Codex)';
     const title = geminiOn
-      ? `Gemini 연결됨 (${getGeminiImageModel()}) · 환경 설정 › AI 이미지에서 변경`
+      ? `Gemini 연결됨 (${getGeminiImageModel()}) · 설정 › 연결에서 변경`
       : state === 'connected' ? 'Codex 연결됨 · 눌러서 연결 관리' : state === 'offline' ? '인터넷 연결 없음 · AI를 쓸 수 없어요' : state === 'missing' ? 'AI 연결 안 됨 · 눌러서 GPT 로그인(처음 한 번 Codex 설치)' : 'AI 연결 안 됨 · 눌러서 GPT 로그인';
     if (badge.getAttribute('aria-expanded') !== 'true') badge.title = title; // 카드가 열려 있으면 말풍선은 닫힐 때 되살린다
     badge.setAttribute('aria-label', title);
@@ -335,6 +333,8 @@ export function initDesktopAccountBadge({ openAi }) {
     requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('5e:desktop-login-request', { detail: resumeAi ? { resumeAi } : {} }))));
   };
   badge.addEventListener('click', () => card.toggle());
+  // 1.8.0(A01·A13): 이름 칸 메뉴·「⋯」의 「AI 연결」 — 연결 관리 카드를 그 메뉴 자리 옆에 띄운다.
+  window.fiveEAccount = { open: ({ anchor } = {}) => card.toggle({ anchor }), status: () => ({ state: badge.dataset.state || 'idle', text: badge.getAttribute('aria-label') || 'AI 연결 확인 중' }) };
   // exam 카드 등 「로그인」 요청(웹판과 같은 이벤트)을 설치판에서도 받는다 — 로그인 뒤 그 일을 이어 한다.
   window.addEventListener('5e:web-login-request', event => openLogin(typeof event.detail?.resumeAi === 'function' ? event.detail.resumeAi : null));
   desktop.onState?.(() => void refresh());

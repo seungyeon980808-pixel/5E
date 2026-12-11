@@ -114,7 +114,7 @@ async function exportDownload(page, format, filename) {
     assertPointClose(terminals.at(-1), [3, 2], "resistor body must remain attached to p2");
 
     await page.locator("#file-menu-btn").click();
-    await page.locator("#project-save").click();
+    await page.evaluate(() => { void window.fiveEProject.save(); });
     const saveDialog = page.locator(".modal-overlay:not([hidden])").last();
     await saveDialog.locator(".modal-input").fill("circuit-scale-roundtrip");
     const savePromise = page.waitForEvent("download");
@@ -137,7 +137,7 @@ async function exportDownload(page, format, filename) {
     await reopened.locator("#canvas").waitFor({ state: "visible" });
     await reopened.locator("#file-menu-btn").click();
     const chooserPromise = reopened.waitForEvent("filechooser");
-    await reopened.locator("#project-open").click();
+    await reopened.evaluate(() => { window.fiveEProject.open(); });
     const chooser = await chooserPromise;
     await chooser.setFiles(savedPath);
     await reopened.getByRole("button", { name: "열기", exact: true }).click();

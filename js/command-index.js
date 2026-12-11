@@ -35,7 +35,8 @@ function moveToEdge(edge) {
 // 설정 창 칸: 창을 연 뒤 그 이름이 적힌 칸으로 옮겨 준다(창 모양이 바뀌어도 이름으로 찾음 — 못 찾으면 창만 연다).
 function openSetting(text) {
   return () => {
-    document.getElementById('open-screen')?.click();
+    // 1.8.0(A14): 설정은 공통 메뉴 한 길(window.fiveECommon) — 머리줄 설정 단추 메뉴는 뺐다.
+    window.fiveECommon?.run('settings');
     requestAnimationFrame(() => {
       const dialog = [...document.querySelectorAll('.modal-overlay:not([hidden]) [role="dialog"]')].pop();
       if (!dialog) return;
@@ -63,20 +64,23 @@ const FIXED = [
   ['grid-step-down', '격자 간격 줄이기', '보기', '', ['격자', '간격', '모눈'], click('.gm-step-btns [data-step="-1"]'), '.gm-step-btns [data-step="-1"]'],
   ['grid', '격자 보이기', '보기', "Mod+'", ['격자 켜기', '격자 끄기', '모눈', 'grid'], click('#grid-btn'), '#grid-btn'],
   ['snap', '자동 정렬(스냅) 켜기·끄기', '보기', 'Mod+Shift+;', ['스냅', 'snap'], click('#auto-snap-btn'), '#auto-snap-btn'],
-  ['hints', '단축키 늘 보이기', '보기', '', ['단축키 보이기'], click('#shortcut-hints-btn'), '#shortcut-hints-btn'],
+  ['hints', '단축키 늘 보이기', '보기', '', ['단축키 보이기'], openSetting('단추에 단축키 늘 보이기')],
   ['theme', '화면 색 바꾸기', '보기', 'Mod+Shift+L', ['테마', '다크', '라이트', '네이비', '화면 색'], () => window.fiveEGlobalShortcut?.('color')],
   ['center', '가운데 고정', '보기', '', ['화면 고정', '캔버스 잠금', '자유 이동', '기준 좌표 고정'], click('#center-view-btn'), '#center-view-btn'],
   ['panel-left', '도구 패널 접기·펴기', '보기', '', ['패널 하나씩', '왼쪽 패널'], click('#drawer-left-toggle'), '#drawer-left-toggle'],
   ['panel-right', '속성 패널 접기·펴기', '보기', '', ['패널 하나씩', '오른쪽 패널'], click('#drawer-right-toggle'), '#drawer-right-toggle'],
   ['panels', '두 패널 한꺼번에 접기·펴기', '보기', 'Mod+\\', ['패널', '화면 정리'], () => press('Backslash', '\\', { mod: true })],
-  ['defaults', '도구 기본값', '설정', '', ['기본값', '선 굵기 기본', 'defaults'], click('#open-defaults'), '#open-defaults'],
-  ['font-defaults', '기본 글꼴', '설정', '', ['글꼴', '폰트'], click('#open-font-defaults'), '#open-font-defaults'],
-  ['backup', '백업 만들기', '파일', '', ['백업', '설정 저장하기', '내보내기'], click('#settings-export'), '#settings-export'],
-  ['restore', '백업에서 복원', '파일', '', ['복원', '설정 불러오기'], click('#settings-import'), '#settings-import'],
+  ['defaults', '도구 기본값', '설정', '', ['기본값', '선 굵기 기본', 'defaults'], () => window.fiveESettingsAction?.('defaults')],
+  ['font-defaults', '기본 글꼴', '설정', '', ['글꼴', '폰트'], () => window.fiveESettingsAction?.('fonts')],
+  ['backup', '백업 만들기', '파일', '', ['백업', '설정 저장하기', '내보내기'], () => window.fiveESettingsAction?.('backup')],
+  ['restore', '백업에서 복원', '파일', '', ['복원', '설정 불러오기'], () => window.fiveESettingsAction?.('restore')],
   ['share', 'AI 작업 링크 공유', '파일', '', ['공유', '링크'], click('#sharing-btn'), '#sharing-btn'],
-  ['shortcuts', '단축키 목록', '도움말', 'Mod+/', ['단축키 도움말', '단축키', 'shortcut'], click('#open-shortcuts'), '#open-shortcuts'],
-  ['preferences', '환경 설정', '설정', 'Mod+,', ['설정', 'preferences'], click('#open-screen'), '#open-screen'],
-  ['gear', '설정 메뉴(톱니)', '설정', '', ['톱니', '설정'], click('#settings-menu-btn'), '#settings-menu-btn'],
+  ['shortcuts', '단축키 목록', '도움말', 'Mod+/', ['단축키 도움말', '단축키', 'shortcut'], () => window.fiveECommon?.run('help')],
+  ['preferences', '설정', '설정', 'Mod+,', ['환경 설정', 'preferences'], () => window.fiveECommon?.run('settings')],
+  ['bug', '버그 신고', '도움말', '', ['오류', '문제 신고', 'bug'], () => window.fiveECommon?.run('bug')],
+  ['connect', 'AI 연결', '설정', '', ['로그인', 'ChatGPT', 'Codex', 'Gemini'], () => window.fiveECommon?.run('connect')],
+  ['mode', 'Pro ↔ Lite 바꾸기', '보기', 'Alt+M', ['Pro', 'Lite', '화면 구성'], () => window.fiveECommon?.run('mode')],
+  ['fullscreen', '전체 화면', '보기', 'Ctrl+Mod+F', ['전체화면', 'fullscreen'], () => window.fiveECommon?.run('fullscreen')],
   // 설정 창 칸
   ['pref-size', '화면 크기', '설정', '', ['글씨 크기', '패널 크기'], openSetting('화면 크기')],
   ['pref-colors', '화면 색 순서', '설정', '', ['테마 순서'], openSetting('화면 색')],
@@ -89,7 +93,7 @@ const FIXED = [
 const SKIP = '#canvas, .modal-overlay, #ai-image-panel, #rhwp-exam-workspace, #exampool-sheet-workspace, #start-screen, .ow-back, .unified-library-overlay, .cbs, .cbs-menu, .text-editor-overlay, [data-command-palette]';
 const MENUS = '[role="menu"], .tool-chooser';
 const CATEGORY = [
-  ['#file-menu-list', '파일'], ['#settings-menu-list', '설정'], ['#canvas-lock-menu, .canvas-zoom-menu', '보기'],
+  ['#file-menu-list', '파일'], ['#canvas-lock-menu, .canvas-zoom-menu', '보기'],
   ['#tool-list, .tool-chooser, #panel-left', '도구'], ['#inspector, #panel-right', '속성'],
   ['.image-workflow-hub', '아래 줄'], ['.app-shell-header', '맨 위 줄'],
 ];

@@ -126,7 +126,7 @@ async function run(engine) {
     assert.equal(await page.locator('.ai-conversation').isVisible(), true);
     await page.screenshot({ path: path.join(evidence, `${engine.name()}-focused-edit.png`) });
 
-    await page.locator('#mode-toggle-btn').click();
+    await page.evaluate(() => { void window.fiveEModeSwitch(); });
     assert.equal(await page.locator('#ai-image-panel').isVisible(), false);
     assert.equal(await page.locator('.panel-center #canvas').count(), 1);
     assert.equal(await page.locator('.panel-right #inspector').count(), 1);

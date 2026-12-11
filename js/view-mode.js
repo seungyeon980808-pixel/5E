@@ -25,7 +25,6 @@ const LITE_TOOLS = new Set(["V", "rotate", "CROP", "L", "P", "T", "LABELER"]);
 const LITE_SHORTCUT_KEYS = new Set(["v", "r", "l", "p", "e", "t"]);
 
 let _state = null;
-let _btn = null;
 let _savedLayerId = null; // Lite 진입 직전 activeLayerId(Pro 복귀 시 복원용)
 let _switchMode = null;   // initViewMode가 채운다 — 모드 단추와 같은 전환(확인 창 포함)
 let _proNotice = null;    // 「정식판에서 됩니다」 안내가 이미 떠 있으면 같은 약속을 돌려준다(겹쳐 뜨지 않게)
@@ -90,11 +89,6 @@ function applyMode(mode, persist = true, detail = {}) {
   const m = MODES.includes(mode) ? mode : DEFAULT_MODE;
   document.documentElement.setAttribute("data-mode", m);
   if (persist) { try { localStorage.setItem(MODE_KEY, m); } catch (_) { /* ignore */ } }
-  if (_btn) {
-    _btn.textContent = m === "lite" ? "Lite" : "Pro";
-    _btn.setAttribute("aria-pressed", String(m === "lite"));
-    _btn.classList.toggle("is-on", m === "lite"); // 채워진 알약(켜짐) 표시
-  }
   const empty = document.getElementById("inspector-empty");
   if (empty) {
     empty.textContent = m === "lite"
@@ -134,21 +128,14 @@ export function initViewMode(state, { prepareNewAiWork } = {}) {
   _state = state;
   tagShortcuts();
 
-  const brand = document.querySelector(".app-brand");
-  _btn = document.createElement("button");
-  _btn.type = "button";
-  _btn.id = "mode-toggle-btn";
-  _btn.className = "mode-toggle-btn";
-  _btn.setAttribute("aria-pressed", "false");
-  _btn.title = "Pro / Lite 모드 전환 · Lite는 자주 쓰는 도구만 크게 보여줍니다";
-  if (brand && brand.parentElement) brand.insertAdjacentElement("afterend", _btn);
-  else document.body.appendChild(_btn);
+  // 1.8.0(A17): 머리줄 Pro/Lite 고르개는 뺐다 — 바꾸는 곳은 설정 › 일반 「화면 구성」과 이름 칸 메뉴(끔이면 「⋯」), ⌥M.
+  let busy = false;
 
   // 모드 바꾸기(단추·「정식판에서 됩니다」 안내의 「Pro로 바꾸기」가 같이 쓴다). 끝난 뒤의 모드를 돌려준다.
   _switchMode = async () => {
     const cur = document.documentElement.getAttribute("data-mode") || DEFAULT_MODE;
-    if (_btn.disabled) return cur;
-    _btn.disabled = true;
+    if (busy) return cur;
+    busy = true; document.documentElement.setAttribute("data-mode-switching", "");
     const target = cur === 'lite' ? 'pro' : 'lite';
     try {
 
@@ -191,10 +178,11 @@ export function initViewMode(state, { prepareNewAiWork } = {}) {
       window.history.replaceState(window.history.state, '', url);
     } catch (error) {
       await showAlert(error.message || '작업을 보관하지 못해 전환하지 않았습니다.', { title: '모드 전환 실패' });
-    } finally { _btn.disabled = false; _btn.focus(); }
+    } finally { busy = false; document.documentElement.removeAttribute("data-mode-switching"); }
     return document.documentElement.getAttribute("data-mode") || DEFAULT_MODE;
   };
-  _btn.addEventListener("click", () => { void _switchMode(); });
+  // 1.8.0(A01·A17): 이름 칸 메뉴·「⋯」의 「Pro/Lite로 바꾸기」가 같은 전환을 쓴다.
+  window.fiveEModeSwitch = () => _switchMode();
 
   window.addEventListener("keydown", (event) => {
     if (document.documentElement.dataset.mode !== "lite") return;

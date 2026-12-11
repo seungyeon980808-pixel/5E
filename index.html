@@ -94,30 +94,6 @@
         <nav class="app-switch app-switch-image" aria-label="5E 프로그램"><button type="button" class="app-switch-btn" data-app-switch="exam" title="출제 — 문항 만들기">exam</button><button type="button" class="app-switch-btn" data-app-switch="hwp" title="조판 — 시험지 인쇄 전 마무리">hwp</button></nav><button id="undo-btn" class="topbar-btn icon-btn" type="button"
                 title="실행 취소 (Ctrl+Z)" aria-label="실행 취소" disabled><svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button id="redo-btn" class="topbar-btn icon-btn" type="button"
                 title="다시 실행 (Ctrl+Shift+Z)" aria-label="다시 실행" disabled><svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><span class="tb-sep" aria-hidden="true"></span>
-        <!-- 설정 dropdown: 기본값 설정 (localStorage) + 단축키 설정 (준비 중) -->
-        <div class="file-menu">
-          <button id="settings-menu-btn" class="topbar-btn shell-icon-button" type="button"
-                  aria-haspopup="true" aria-expanded="false" aria-label="설정" data-shell-tip="설정">
-            <svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="var(--ds-bar)"/><circle cx="15" cy="12" r="2" fill="var(--ds-bar)"/><circle cx="10" cy="17" r="2" fill="var(--ds-bar)"/></svg>
-          </button>
-          <div id="settings-menu-list" class="file-menu-list" role="menu" hidden>
-            <button id="open-defaults" class="file-menu-item" type="button" role="menuitem"
-                    data-desc="새 도형과 글자의 선·채우기·글꼴 기본값을 정합니다.">도구 기본값…</button>
-            <button id="open-screen" class="file-menu-item" type="button" role="menuitem"
-                    data-desc="화면 크기와 편집 환경을 설정합니다.">환경 설정…</button>
-            <button id="settings-export" class="file-menu-item" type="button" role="menuitem"
-                    data-desc="개인 설정·라이브러리·현재 프로젝트를 백업 파일로 저장합니다.">백업 파일 만들기…</button>
-            <button id="settings-import" class="file-menu-item" type="button" role="menuitem"
-                    data-desc="저장해 둔 백업 파일에서 작업 환경을 복원합니다.">백업에서 복원…</button>
-            <button id="open-shortcuts" class="file-menu-item" type="button" role="menuitem"
-                    data-desc="현재 키보드 단축키를 기능별로 확인합니다.">키보드 단축키…</button>
-            <button id="open-font-defaults" class="file-menu-item" type="button" role="menuitem"
-                    data-desc="라벨·수식·그래프·시험지에 처음 쓸 글꼴을 정합니다(이 컴퓨터에 저장).">기본 글꼴…</button>
-            <button id="toggle-shortcut-hints" class="file-menu-item" type="button" role="menuitemcheckbox" aria-checked="false"
-                    data-desc="단추 옆 단축키를 늘 보입니다. 끄면 ⌘(Ctrl)을 누르고 있는 동안만 보입니다.">단축키 늘 보이기</button>
-            <div id="settings-menu-desc" class="file-menu-desc">설정 작업을 선택하세요.</div>
-          </div>
-        </div>
         <!-- 파일 dropdown: project I/O (JSON) + image export (PNG/SVG) -->
         <div class="file-menu">
           <button id="file-menu-btn" class="topbar-btn shell-icon-button" type="button"
@@ -125,10 +101,6 @@
             <svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
           </button>
           <div id="file-menu-list" class="file-menu-list" role="menu" hidden>
-            <button id="project-save" class="file-menu-item" type="button" role="menuitem"
-                    data-desc="현재 작업을 나중에 다시 편집할 수 있는 프로젝트 파일로 저장합니다.">프로젝트 저장 <span class="menu-kbd">Ctrl+S</span></button>
-            <button id="project-open" class="file-menu-item" type="button" role="menuitem"
-                    data-desc="저장해 둔 프로젝트 파일을 열어 이어서 편집합니다.">프로젝트 불러오기</button>
             <button id="image-import" class="file-menu-item file-menu-parent" type="button" role="menuitem"
                     aria-haspopup="true" aria-expanded="false"
                     data-desc="여러 이미지를 한 페이지에 모아 넣거나, 페이지별로 하나씩 나눠 불러옵니다.">이미지 불러오기 <span class="menu-caret" aria-hidden="true">▸</span></button>
@@ -182,13 +154,6 @@
           </div>
         </div>
         <!-- 11-14: 위쪽 「서랍」 단추는 빼고 「작업 도구 › 클립보드」로 옮김 -->
-        <button id="function-search-btn" class="topbar-btn shell-icon-button" type="button"
-                aria-label="기능 검색" aria-keyshortcuts="Meta+K Control+K" data-shell-tip="기능 검색 · ⌘K"><svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
-        <!-- 1.7.3(사용자 11-30): 단축키 늘 보이기 — 켜면 도구·단추 옆에 키를 늘 보인다(⌘를 누르지 않아도). 설정 메뉴 항목과 같은 값. -->
-        <button id="shortcut-hints-btn" class="topbar-btn shell-icon-button" type="button"
-                aria-label="단축키 늘 보이기" aria-pressed="false" data-shell-tip="단축키 늘 보이기 · 켜면 키가 늘 보입니다(끄면 ⌘를 누를 때만)">
-          <svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 9.5h.01M9.5 9.5h.01M13 9.5h.01M16.5 9.5h.01M6 12.5h.01M18 12.5h.01M9 12.5h6M8 15.5h8"/></svg>
-        </button>
 
       </div>
         <!-- 화면 확대 단추(11-04): 노트북 트랙패드가 불편할 때 — 맨 위 줄 가운데 칸 오른쪽 끝(옛 「zoom 1.00×」 자리) -->
@@ -212,13 +177,6 @@
         </div></div>
 <div class="toolbar-inspector-controls" role="group" aria-label="계정 및 화면 조작">
           <div class="canvas-global-controls" role="group" aria-label="계정 및 화면 조작">
-            <button id="theme-toggle" class="topbar-btn icon-btn theme-toggle" type="button" title="라이트 모드 켜기" aria-label="라이트 모드 켜기" aria-pressed="false">
-              <svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>
-            </button>
-            <button id="fullscreen-toggle" class="topbar-btn fullscreen-toggle" type="button"
-                    title="전체화면 (Alt+Enter)" aria-label="전체화면" aria-pressed="false">
-              <svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
-            </button>
           </div>
 
         </div>

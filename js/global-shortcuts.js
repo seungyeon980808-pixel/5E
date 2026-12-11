@@ -47,7 +47,7 @@ const shown = (doc, sel) => { const n = doc.querySelector(sel); return !!n && !n
 export async function runGlobalShortcut(id, doc = document) {
   const win = doc.defaultView;
   if (id === 'find') { win.fiveECommandPalette?.toggle(); return true; }
-  if (id === 'settings') { doc.getElementById('open-screen')?.click(); return true; }
+  if (id === 'settings') { if (win.fiveECommon) win.fiveECommon.run('settings'); else doc.getElementById('open-screen')?.click(); return true; }
   if (id === 'shortcuts') { const { openShortcutDialog } = await import('./shortcut-dialog.js?v=1.7.0-four-session-integration'); if (!doc.querySelector('.shortcut-modal')) openShortcutDialog(); return true; }
   if (id === 'fullscreen') { win.fiveEToggleFullscreen?.(); return true; }
   if (id === 'side') { win.fiveEHarnessToggleSide?.(); return !!win.fiveEHarnessToggleSide; }

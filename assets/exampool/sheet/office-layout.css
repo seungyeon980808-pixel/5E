@@ -677,7 +677,7 @@ html.hx-tool .top>.top-sep:first-of-type{display:none}
 /* 맨 위 막대 48px + 글씨 한 단계(10-24 시안 8 확정, 세 앱 같이 — 그림 graphite-shell.css · 조판 app-switch.css).
    단추 32 · 아이콘 20 · 로고 「5E」 23 · 「_exam」 18 · 앱 바꾸기 16.5 · 막대 안 글자 13.5. 로고 칸 폭 160과 구분선은 그대로. */
 /* 12-10 E-12: 57 = 56 + 아래선 1 — 본체·하네스 머리줄 아래선(y=56)과 같은 높이(56이면 선이 y=55). */
-.top{--ds-h-bar:57px;--ds-h-control:32px;--ds-text-body:13.5px;font-size:13.5px}
+.top{--ds-h-bar:44px;/* 1.8.0(B02): 세 도구·하네스 머리줄 44 */--ds-h-control:32px;--ds-text-body:13.5px;font-size:13.5px}
 .top button{font-size:13.5px}
 .top .top-cell .brand{height:32px;line-height:32px}
 .top .top-cell .brand-mark{font-size:23px}

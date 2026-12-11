@@ -55,7 +55,7 @@ export function renderNav(root,data,view){
   const poolItem=(k,icon)=>`<button type="button" class="nav" data-nav="library" data-pool="${k}" aria-current="${pool===k?'true':'false'}" title="문항 · ${POOLS[k]}">${icon}<span>${POOLS[k]}</span><b>${poolQuestions(data,k).length}</b></button>`;
   const trash=data.trash||{questions:[],exams:[]};
   // 만든 글이 지난번과 같으면 다시 넣지 않는다(12-01 점검 9) — 카드 입력마다 불리지만 목록 줄은 개수·고른 자리가 바뀔 때만 달라진다.
-  const html=`${view.name==='card'?`<button type="button" class="nav nav-lib" data-nav="lib" aria-pressed="${!!view.libOn}" title="${view.libOn?'카드 옆 라이브러리 끄기':'카드 옆 라이브러리 켜기'}">${LIB_ICO}<span>라이브러리</span></button><span class="pn-sep" aria-hidden="true"></span>`:''}<span class="pn-label">문항</span>
+  const html=`${view.name==='card'?`<button type="button" class="nav nav-lib" data-nav="lib" aria-pressed="${!!view.libOn}" title="${view.libOn?'기출 옆 칸 닫기':'카드 옆에 기출 칸 열기'}">${LIB_ICO}<span>기출 옆에 두기</span></button><span class="pn-sep" aria-hidden="true"></span>`:''}<span class="pn-label">문항</span>
     <button type="button" class="nav nav-idea" data-nav="ideas" aria-current="${view.name==='ideas'}" title="문항 · 아이디어">${qIcon('idea',.25,{title:false})}<span>아이디어</span><b>${(data.ideas||[]).length}</b></button>
     ${poolItem('drafting',qIcon('work',.5,{title:false}))}${poolItem('done',qIcon('done',.75,{title:false}))}<!-- 11-15(시안 문항목록-시험지 1): 「시험지에 담김」 칸 없앰 — 문항 목록의 「모든 문항」 범위로 -->
     <button type="button" class="nav nav-trash" data-nav="trash" data-trash="q" aria-current="${view.name==='trash'&&view.kind==='q'}" title="문항 휴지통 — 14일 뒤 자동으로 비워집니다" aria-label="문항 휴지통">${TRASH_ICO}<b>${trash.questions.length}</b></button>

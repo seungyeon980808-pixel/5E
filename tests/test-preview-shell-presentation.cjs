@@ -50,7 +50,7 @@ const previewUrl = process.env.PREVIEW_URL || "http://127.0.0.1:8794/";
         `${engine.name()} actual SVG workspace must be centered in the canvas surface`);
 
       const toolbarMetrics = await page.evaluate(() => {
-        const ids = ["settings-menu-btn", "file-menu-btn", "sharing-btn", "theme-toggle", "fullscreen-toggle"];
+        const ids = ["file-menu-btn", "sharing-btn"];
         return ids.map((id) => {
           const el = document.getElementById(id);
           const rect = el.getBoundingClientRect();
@@ -63,7 +63,7 @@ const previewUrl = process.env.PREVIEW_URL || "http://127.0.0.1:8794/";
         assert.equal(metric.radius, "8px", `${engine.name()} ${metric.id} radius must be 8px`);
       }
       const iconMetrics = await page.evaluate(() => {
-        const ids = ["settings-menu-btn", "file-menu-btn", "sharing-btn", "theme-toggle", "fullscreen-toggle"];
+        const ids = ["file-menu-btn", "sharing-btn"];
         return ids.map((id) => {
           const svg = document.querySelector(`#${id} svg`);
           const rect = svg.getBoundingClientRect();
@@ -82,16 +82,14 @@ const previewUrl = process.env.PREVIEW_URL || "http://127.0.0.1:8794/";
           return right.left - left.right;
         };
         return [
-          gap("settings-menu-btn", "file-menu-btn"),
           gap("file-menu-btn", "sharing-btn"),
-          gap("theme-toggle", "fullscreen-toggle"),
         ];
       });
-      assert.deepEqual(toolbarGaps.map(Math.round), [8, 8, 8],
+      assert.deepEqual(toolbarGaps.map(Math.round), [8],
         `${engine.name()} top shell button gaps must be 8px`);
 
       const textControls = await page.evaluate(() => {
-        const elements = [document.querySelector(".mode-toggle-btn"), document.querySelector(".web-account-status")];
+        const elements = [document.querySelector(".mode-toggle-btn")].filter(Boolean);
         return elements.map((el) => {
           const rect = el.getBoundingClientRect();
           return { height: rect.height, radius: getComputedStyle(el).borderRadius };
@@ -102,8 +100,7 @@ const previewUrl = process.env.PREVIEW_URL || "http://127.0.0.1:8794/";
         assert.equal(control.radius, "8px", `${engine.name()} text control radius must be 8px`);
       }
 
-      await page.locator("#settings-menu-btn").click();
-      await page.locator("#open-screen").click();
+      await page.evaluate(() => window.fiveECommon.run("settings"));
       assert.equal(await page.locator("#pref-zoom").count(), 0,
         `${engine.name()} preferences must not expose a free-range zoom control`);
       assert.deepEqual(await page.locator("[data-screen-size]").allTextContents(), ["80%", "90%", "100%", "110%"],
@@ -129,15 +126,16 @@ const previewUrl = process.env.PREVIEW_URL || "http://127.0.0.1:8794/";
       }
       await page.locator("html").evaluate((el) => el.setAttribute("data-screen", "large"));
 
-      await page.locator("#fullscreen-toggle").click();
+      // 1.8.0(A08): 전체 화면은 공통 메뉴 「⋯」 › 「전체 화면」(머리줄 단추는 뺐다).
+      await page.locator("#app-more-btn").click(); await page.locator('#app-more-list [data-common="fullscreen"]').click();
       assert.equal(await page.evaluate(() => window.__fullscreenRequests), 1,
         `${engine.name()} fullscreen control must use the browser Fullscreen API`);
       assert.equal(await page.locator("html").evaluate((el) => el.classList.contains("is-workspace-maximized")), false,
         `${engine.name()} fullscreen control must not use workspace-maximize mode`);
-      assert.equal(await page.locator("#fullscreen-toggle").getAttribute("aria-label"), "전체화면 해제");
-      await page.locator("#fullscreen-toggle").click();
+      await page.waitForFunction(() => document.documentElement.dataset.fullscreen === "on");
+      await page.evaluate(() => window.fiveEFullscreen.toggle());
 
-      await page.locator(".web-account-status").click();
+      await page.evaluate(() => window.fiveEAccount.open());
       const dialog = page.locator(".web-login-dialog");
       await dialog.waitFor({ state: "visible" });
       const state = await dialog.evaluate(element => ({

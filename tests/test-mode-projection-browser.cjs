@@ -20,7 +20,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       await page.route('**/api/codex/**', route => { paidCalls++; return route.abort(); });
       await page.emulateMedia({ reducedMotion: motion === 'reduced' ? 'reduce' : 'no-preference' });
       await page.goto(new URL('?mode=pro&mobile=0', base).href, { waitUntil: 'domcontentloaded' });
-      await page.locator('#mode-toggle-btn').waitFor({ state: 'visible' });
+      await page.waitForFunction(() => typeof window.fiveEModeSwitch === 'function');
       const skip = page.getByRole('button', { name: '건너뛰기', exact: true });
       if (await skip.isVisible()) await skip.click();
       await page.locator('[data-tool="L"]').click();
@@ -46,10 +46,10 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       assert.equal(before.native.objects.length, 1);
       const transitions = [];
       for (const mode of ['lite', 'pro']) {
-        await page.locator('#mode-toggle-btn').click();
+        await page.evaluate(() => { void window.fiveEModeSwitch(); });
         await page.getByRole('button', { name: '유지하고 전환', exact: true }).click();
         await page.waitForFunction(mode => document.documentElement.dataset.mode === mode
-          && !document.querySelector('#mode-toggle-btn').disabled
+          && !document.documentElement.hasAttribute('data-mode-switching')
           && !document.documentElement.classList.contains('mode-transition'), mode);
         const after = await read(); transitions.push({ mode, matrix: after.matrix });
         fs.writeFileSync(path.join(dir, 'receipt.json'), JSON.stringify({ engineName, motion, before: before.matrix, transitions, errors, paidCalls }, null, 2));

@@ -165,7 +165,7 @@ async function storageUpdate(browser, origin, engine) {
     // 설정: 화면 색 화이트, 과목 화학, 화면 크기 110%, 격자 간격 5mm(도구 기본값에 저장된 값)
     const settings = await page.evaluate(() => ({
       theme: document.documentElement.dataset.theme,
-      colorMode: document.getElementById('theme-toggle')?.dataset.colorMode,
+      colorMode: (document.documentElement.dataset.theme === 'light' ? 'white' : document.documentElement.dataset.palette === 'graphite' ? 'graphite' : 'navy'),
       subject: document.documentElement.dataset.subject,
       subjectTab: document.querySelector('#subject-switch [aria-selected="true"]')?.dataset.subject,
       screen: document.documentElement.dataset.screen,
@@ -222,7 +222,7 @@ async function filesUpdate(browser, origin, engine) {
 
     await page.locator('#file-menu-btn').click();
     const chooser = page.waitForEvent('filechooser');
-    await page.locator('#project-open').click();
+    await page.evaluate(() => { window.fiveEProject.open(); });
     await (await chooser).setFiles(projectFile);
     // 새로 연 화면도 "현재 작업을 이 프로젝트 파일로 대체할까요?"를 물을 수 있다 → 열기.
     const replaceCurrent = modal(page, '이 파일 내용으로 바뀝니다');
@@ -234,9 +234,10 @@ async function filesUpdate(browser, origin, engine) {
     await page.screenshot({ path: path.join(evidence, `${engine}-4-project-file.png`) });
 
     // 설정 백업: 그림까지 들어 있는 전체 백업 → "프로젝트도 복원"
-    await page.locator('#settings-menu-btn').click();
+    // 1.8.0(A14): 복원은 설정 › 백업 · 복원 한 곳.
+    await page.evaluate(() => window.fiveECommon.run('settings', { page: 'storage' }));
     const settingsChooser = page.waitForEvent('filechooser');
-    await page.locator('#settings-import').click();
+    await page.locator('#pref-import').click();
     await (await settingsChooser).setFiles(backupFile);
     const replace = modal(page, '프로젝트(그림)도 들어 있습니다');
     await replace.waitFor({ timeout: 15_000 });

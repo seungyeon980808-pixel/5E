@@ -13,9 +13,9 @@ const projection = page => page.locator('#canvas').evaluate(svg => {
   const m = svg.getScreenCTM(); return [m.a, m.e, m.f];
 });
 async function confirm(page, name) {
-  await page.locator('#mode-toggle-btn').click();
+  await page.evaluate(() => { void window.fiveEModeSwitch(); });
   await page.getByRole('button', { name, exact: true }).click();
-  await page.waitForFunction(() => !document.getElementById('mode-toggle-btn').disabled);
+  await page.waitForFunction(() => !document.documentElement.hasAttribute('data-mode-switching'));
   await page.waitForTimeout(150);
 }
 (async () => {
@@ -36,7 +36,7 @@ async function confirm(page, name) {
       await page.screenshot({ path: `${evidence}/${name}-before.png` });
       for (const width of [375, 768, 1440]) {
         await page.setViewportSize({ width, height: 960 });
-        await page.locator('#mode-toggle-btn').click();
+        await page.evaluate(() => { void window.fiveEModeSwitch(); });
         await page.waitForTimeout(350);
         const modal = page.locator('.mode-switch-dialog .modal');
         const box = await modal.boundingBox();
@@ -62,7 +62,7 @@ async function confirm(page, name) {
       const retained = await projection(page);
       stable.forEach((value, i) => assert.ok(Math.abs(value-retained[i]) < .01, `projection ${i}: ${value} → ${retained[i]}`));
       await page.screenshot({ path: `${evidence}/${name}-lite.png` });
-      await page.locator('#mode-toggle-btn').click(); await page.waitForTimeout(350);
+      await page.evaluate(() => { void window.fiveEModeSwitch(); }); await page.waitForTimeout(350);
       await page.screenshot({ path: `${evidence}/${name}-lite-dialog.png` });
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('html').getAttribute('data-mode'), 'lite');
@@ -70,7 +70,7 @@ async function confirm(page, name) {
       assert.deepEqual(await stateSnapshot(page), initial);
       // A failed checkpoint must not clear the document or change mode.
       await page.evaluate(() => { window.qaOpen = indexedDB.open.bind(indexedDB); indexedDB.open = () => { throw new Error('QA storage unavailable'); }; });
-      await page.locator('#mode-toggle-btn').click();
+      await page.evaluate(() => { void window.fiveEModeSwitch(); });
       await page.getByRole('button', { name: '새 작업으로 전환', exact: true }).click();
       await page.getByText('모드 전환 실패', { exact: true }).waitFor();
       assert.deepEqual(await stateSnapshot(page), initial);

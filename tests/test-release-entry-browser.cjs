@@ -51,12 +51,12 @@ async function drawLine(page, stateModule) {
 
       if (surface.name === 'root') { // preview/ 사본이 없어져 모드 전환 확인을 루트 진입점에서 한다
         await page.locator('#redo-btn').click();
-        await page.locator('#mode-toggle-btn').click();
+        await page.evaluate(() => { void window.fiveEModeSwitch(); });
         await page.getByRole('button', { name: '취소', exact: true }).click();
         assert.equal(await page.locator('html').getAttribute('data-mode'), 'pro');
-        await page.locator('#mode-toggle-btn').click();
+        await page.evaluate(() => { void window.fiveEModeSwitch(); });
         await page.getByRole('button', { name: '유지하고 전환', exact: true }).click();
-        await page.waitForFunction(() => !document.getElementById('mode-toggle-btn').disabled);
+        await page.waitForFunction(() => !document.documentElement.hasAttribute('data-mode-switching'));
         assert.equal(await page.locator('html').getAttribute('data-mode'), 'lite');
         assert.equal(await page.evaluate(async modulePath => {
           const { state } = await import(modulePath);

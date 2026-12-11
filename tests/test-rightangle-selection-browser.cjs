@@ -165,7 +165,7 @@ async function selectMoveResizeRotate(page, id) {
 
 async function saveAndReopen(page, browser, id) {
   await page.locator('#file-menu-btn').click();
-  await page.locator('#project-save').click();
+  await page.evaluate(() => { void window.fiveEProject.save(); });
   const downloadEvent = page.waitForEvent('download');
   const explicitDownload = page.locator('#project-save-download');
   if (await explicitDownload.isVisible().catch(() => false)) await explicitDownload.click();
@@ -187,7 +187,7 @@ async function saveAndReopen(page, browser, id) {
   await dismissWelcome(reopened);
   await reopened.locator('#file-menu-btn').click();
   const chooser = reopened.waitForEvent('filechooser');
-  await reopened.locator('#project-open').click();
+  await reopened.evaluate(() => { window.fiveEProject.open(); });
   await (await chooser).setFiles(savedPath);
   const open = reopened.getByRole('button', { name: '열기', exact: true });
   // FileReader opens this confirmation asynchronously. Await the real user

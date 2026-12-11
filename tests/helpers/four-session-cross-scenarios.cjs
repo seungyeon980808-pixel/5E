@@ -632,7 +632,7 @@ async function unionEqual(ctx, actual, expected, boundary) {
 
 async function drawingFile(ctx, page, name) {
   await closeAI(page);
-  await page.locator('#file-menu-btn').click(); await page.locator('#project-save').click();
+  await page.evaluate(() => { void window.fiveEProject.save(); });
   const dialog = page.locator('.modal-overlay:not([hidden])').last();
   await dialog.locator('.modal-input').fill(name);
   const waiting = page.waitForEvent('download');
@@ -643,7 +643,7 @@ async function drawingFile(ctx, page, name) {
 async function openDrawing(ctx, page, file) {
   await closeAI(page);
   await page.locator('#file-menu-btn').click(); const waiting = page.waitForEvent('filechooser');
-  await page.locator('#project-open').click(); const chooser = await waiting;
+  await page.evaluate(() => { window.fiveEProject.open(); }); const chooser = await waiting;
   await arm(page, 'open-reader', () => window.__cross.readerDone === true);
   await page.evaluate(name => { window.__cross.readerDone = false; window.addEventListener('qa:reader-complete', function done(event) { if (event.detail === name) { window.removeEventListener('qa:reader-complete', done); window.__cross.readerDone = true; window.__cross.notify(); } }); }, typeof file === 'string' ? path.basename(file) : file.name);
   await chooser.setFiles(file);
@@ -1873,7 +1873,7 @@ function openedImageDefaults(objects) {
     ? { ...object, recognized: object.recognized === true } : object);
 }
 async function chooseDrawing(page, file) {
-  await page.locator('#file-menu-btn').click(); const waiting = page.waitForEvent('filechooser'); await page.locator('#project-open').click(); await (await waiting).setFiles(file);
+  const waiting = page.waitForEvent('filechooser'); await page.evaluate(() => { window.fiveEProject.open(); }); await (await waiting).setFiles(file);
 }
 async function rejectedFile(ctx, page, file, baseline, { drop = false, message } = {}) {
   const name = typeof file === 'string' ? path.basename(file) : file.name;
@@ -1949,7 +1949,7 @@ scenarios.QA7 = async ctx => {
     ctx.alerts = [];
     // Native alert blocks page evaluation: record in the host and dismiss first.
     page.on('dialog', async dialog => { ctx.alerts.push(dialog.message()); ctx.result.actions.push({ name: 'actual file alert', message: dialog.message(), at: new Date().toISOString() }); await dialog.dismiss(); });
-    const canceled = page.waitForEvent('filechooser'); await page.locator('#file-menu-btn').click(); await page.locator('#project-open').click(); await (await canceled).setFiles([]);
+    const canceled = page.waitForEvent('filechooser'); await page.evaluate(() => { window.fiveEProject.open(); }); await (await canceled).setFiles([]);
     await ctx.check('canceled actual chooser preserves selected objects/history/draft', async () => assert.deepEqual(await fullState(page), baseline));
     await page.evaluate(() => {
       const limit = 134217728, descriptor = Object.getOwnPropertyDescriptor(File.prototype, 'size') || Object.getOwnPropertyDescriptor(Blob.prototype, 'size');
@@ -2459,8 +2459,8 @@ async function nativeTextMatrix(ctx) {
     const candidate = await makeLabel(ctx, page), rich = await richUnion(ctx, page, candidate);
     await selectTask(ctx, page, 'cross-label-task'); await insertSelected(ctx, page);
     if (await page.evaluate(()=>document.documentElement.dataset.mode==='lite')) {
-      await page.locator('#mode-toggle-btn').click();await page.getByRole('button',{name:'유지하고 전환',exact:true}).click();
-      await arm(page,'native-matrix-pro',()=>document.documentElement.dataset.mode==='pro'&&!document.querySelector('#mode-toggle-btn').disabled);await arrived(page,'native-matrix-pro');
+      await page.evaluate(() => { void window.fiveEModeSwitch(); });await page.getByRole('button',{name:'유지하고 전환',exact:true}).click();
+      await arm(page,'native-matrix-pro',()=>document.documentElement.dataset.mode==='pro'&&!document.documentElement.hasAttribute('data-mode-switching'));await arrived(page,'native-matrix-pro');
     }
     const initial = await objects(page), label = initial.find(o => o.aiAutoLabel), image = initial.find(o => o.type === 'image');
     await page.evaluate(() => __candidateQA.state.update(s => { s.objects.push({ id: 'matrix-manual', type: 'line', p1: { x: -15, y: -15 }, p2: { x: -10, y: -10 }, strokeWidth: .2, layerId: s.activeLayerId }); }));

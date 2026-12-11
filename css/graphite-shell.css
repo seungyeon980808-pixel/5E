@@ -82,28 +82,10 @@
     width: var(--ds-icon-bar); height: var(--ds-icon-bar);
   }
   /* 켜진 기능(격자·자동 정렬·고정·캡처): 면과 아이콘 색으로만 표시(아래 점 없음) */
-  :root:not([data-mode="lite"]) .app-shell-header :is(.auto-snap-btn, .grid-toggle-btn, [id="center-view-btn"], [id="shortcut-hints-btn"])[aria-pressed="true"] {
+  :root:not([data-mode="lite"]) .app-shell-header :is(.auto-snap-btn, .grid-toggle-btn, [id="center-view-btn"])[aria-pressed="true"] {
     background: var(--ds-selected); color: var(--ds-selected-ink);
   }
   :root:not([data-mode="lite"]) .app-shell-header .file-menu > .topbar-btn[aria-expanded="true"] { background: var(--ds-selected); color: var(--ds-selected-ink); }
-
-  /* Pro | Lite 두 칸 (버튼 하나·id 그대로) */
-  :root:not([data-mode="lite"]) .app-shell-header #mode-toggle-btn {
-    position: relative; display: inline-flex; align-items: center;
-    height: var(--ds-h-control); min-height: var(--ds-h-control); width: auto; padding: 2px; gap: 2px;
-    margin-right: 0; /* D-06: 뒤 구분선 왼쪽 간격 16→10(다른 구분선과 같게) */
-    border: 0 !important; border-radius: var(--ds-radius); background: var(--ds-hover);
-    font-size: 0; color: transparent; box-shadow: none !important;
-  }
-  :root:not([data-mode="lite"]) .app-shell-header #mode-toggle-btn::before,
-  :root:not([data-mode="lite"]) .app-shell-header #mode-toggle-btn::after {
-    display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 7px;
-    border-radius: var(--ds-radius-sm); font: 600 11.5px/1 var(--ds-font); color: var(--ds-ink-3);
-  }
-  :root:not([data-mode="lite"]) .app-shell-header #mode-toggle-btn::before { content: "Pro"; background: var(--ds-selected); color: var(--ds-ink); }
-  :root:not([data-mode="lite"]) .app-shell-header #mode-toggle-btn::after { content: "Lite"; }
-  :root:not([data-mode="lite"]) .app-shell-header #mode-toggle-btn:hover::after { color: var(--ds-ink-2); }
-  :root:not([data-mode="lite"]) .app-shell-header #mode-toggle-btn:disabled { opacity: .6; }
 
   /* 배율 — 가운데 칸 오른쪽 끝 */
   :root:not([data-mode="lite"]) .app-shell-header .toolbar-canvas > #zoom-readout {
@@ -122,15 +104,6 @@
   :root:not([data-mode="lite"]) .app-shell-header .canvas-global-controls { justify-content: flex-start; gap: 2px; }
   :root:not([data-mode="lite"]) .app[data-right-collapsed="true"] .app-shell-header .toolbar-inspector-controls { border-left-color: transparent; }
   :root:not([data-mode="lite"]) .app[data-right-collapsed="true"] .app-shell-header .canvas-global-controls { visibility: hidden; }
-  :root:not([data-mode="lite"]) .app-shell-header .web-account-status {
-    width: auto; min-width: 0; padding: 0 8px; gap: 6px;
-    font: 500 13px/1 var(--ds-font); color: var(--ds-ink-2);
-  }
-  :root:not([data-mode="lite"]) .app-shell-header .web-account-status [data-account-label] { font-size: 13px !important; overflow: visible; }
-  :root:not([data-mode="lite"]) .app-shell-header .web-account-status [data-account-label]::after { content: none !important; }
-  /* 연결 상태는 점 색만(11-04): 연결됨 밝은 초록, 안 됨 회색 테두리 점 */
-  :root:not([data-mode="lite"]) .app-shell-header .web-account-dot { width: 8px; height: 8px; border-radius: 50%; background: transparent; border: 1.5px solid var(--ds-ink-3); box-sizing: border-box; }
-  :root:not([data-mode="lite"]) .app-shell-header .web-account-status[data-state="connected"] .web-account-dot { background: #4ade80 !important; border-color: #4ade80 !important; box-shadow: 0 0 0 3px rgba(74,222,128,.18); }
 
   /* 패널 버튼 — 양 끝 12px 고정, 글자 숨김, 채워진 칸 = 열림 */
   :root:not([data-mode="lite"]) .app-shell-header .panel-shell-toggles { height: var(--ds-h-bar); }
@@ -338,13 +311,6 @@
   }
   :root:not([data-mode="lite"]) .app-footer .footer-badge { border: 0; background: transparent; color: var(--ds-ink-3); }
   :root:not([data-mode="lite"]) .app-footer .footer-badge:hover { color: var(--ds-ink); }
-  :root:not([data-mode="lite"]) .app-footer .bug-report-open {
-    display: inline-flex; align-items: center; gap: 5px; width: auto; height: 21px; padding: 0 8px 0 6px;
-    border: 0; border-radius: var(--ds-radius-sm); background: var(--ds-kbd); color: var(--ds-ink);
-  }
-  :root:not([data-mode="lite"]) .app-footer .bug-report-open::after { content: "문제 신고"; font: 500 var(--ds-text-meta)/1 var(--ds-font); }
-  :root:not([data-mode="lite"]) .app-footer .bug-report-open svg { width: 14px; height: 14px; }
-  :root:not([data-mode="lite"]) .app-footer .bug-report-open:hover { background: var(--ds-selected); }
 }
 
 /* 작업 도구 줄 아이콘(15px, 마크업 그대로) */
@@ -510,11 +476,11 @@
 
 /* ---------- 10. AI 이미지/그래프 창 — 버튼은 테두리 없음, 칸 버튼은 고른 칸만 진한 면 ---------- */
 :root:not([data-mode="lite"]) #ai-image-panel :is(
-  .ai-header-tool, .ai-head-status .panel-visibility-toggle, .ai-close, .ai-head-status .bug-report-open,
+  .ai-header-tool, .ai-head-status .panel-visibility-toggle, .ai-close,
   .ai-label-view > button, .ai-result-tools > button, .ai-rail-actions > button, .ai-setting-pair > button, .ai-setting-help
 ) { border-color: transparent !important; box-shadow: none !important; }
-:root:not([data-mode="lite"]) #ai-image-panel :is(.ai-header-tool, .ai-head-status .panel-visibility-toggle, .ai-close, .ai-head-status .bug-report-open) { background: transparent; color: var(--ds-ink-2); }
-:root:not([data-mode="lite"]) #ai-image-panel :is(.ai-header-tool, .ai-head-status .panel-visibility-toggle, .ai-close, .ai-head-status .bug-report-open):hover { background: var(--ds-hover); color: var(--ds-ink); }
+:root:not([data-mode="lite"]) #ai-image-panel :is(.ai-header-tool, .ai-head-status .panel-visibility-toggle, .ai-close) { background: transparent; color: var(--ds-ink-2); }
+:root:not([data-mode="lite"]) #ai-image-panel :is(.ai-header-tool, .ai-head-status .panel-visibility-toggle, .ai-close):hover { background: var(--ds-hover); color: var(--ds-ink); }
 :root:not([data-mode="lite"]) #ai-image-panel :is(.ai-label-view > button, .ai-result-tools > button, .ai-rail-actions > button, .ai-setting-pair > button, .ai-setting-help) { background: var(--ds-kbd); color: var(--ds-ink-2); }
 :root:not([data-mode="lite"]) #ai-image-panel :is(.ai-label-view > button, .ai-result-tools > button, .ai-rail-actions > button, .ai-setting-pair > button):hover:not(:disabled) { background: var(--ds-selected); color: var(--ds-ink); }
 :root:not([data-mode="lite"]) #ai-image-panel :is(.ai-rail-actions, .ai-setting-pair, .ai-result-tools, .ai-label-view) > :is(.is-on, [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]) {
@@ -547,7 +513,6 @@
 :root:not([data-mode="lite"]) .web-login-dialog:is([data-phase="waiting"], [data-phase="connected"]) [data-login-start]:not([data-copy-ready="true"]):not([data-authenticating="true"]) { background: var(--ds-kbd) !important; color: var(--ds-ink) !important; }
 :root:not([data-mode="lite"]) :is(.web-login-dialog [data-main-connection-summary], [data-login-code]) { border: 0; background: var(--ds-field); border-radius: var(--ds-radius); }
 :root:not([data-mode="lite"]) .web-login-toast { background: var(--ds-raise); border: 0; border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-float); color: var(--ds-ink); }
-:root[data-theme="dark"]:not([data-palette="classic"]) .web-account-status[data-state="connected"] .web-account-dot { background: var(--ds-success); border-color: var(--ds-success); }
 :root:not([data-mode="lite"]) .web-login-download {
   border: 0 !important; border-radius: var(--ds-radius) !important; background: var(--ds-kbd) !important; color: var(--ds-ink) !important; box-shadow: none !important;
 }
@@ -661,13 +626,13 @@
 @media (min-width: 768px) {
   /* 일반 버튼 */
   :root:not([data-mode="lite"]) :is(.unified-library-overlay, #graph-modal-overlay, .settings-preferences-overlay, #defaults-overlay, .settings-print-overlay, #ai-image-panel, #rhwp-exam-workspace .exam-sidebar)
-    :is(button, summary, .unilib-icon-button, .bug-report-open):not(.unilib-result-card, .unilib-figure-choice, .unilib-header-panel-toggle, .unilib-actions > button, .workbench-assignment-card-actions button, [data-ai-side-tab], .ai-task-tab, .ai-task-tab *):not([style*="background: #"], [style*="background:#"], [style*="background: rgb"], [style*="background-color"]):not([class*="swatch"], [class*="color-chip"], [class*="danger"]):not(.on, .active, .is-active, .is-selected, [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current="true"]) {
+    :is(button, summary, .unilib-icon-button):not(.unilib-result-card, .unilib-figure-choice, .unilib-header-panel-toggle, .unilib-actions > button, .workbench-assignment-card-actions button, [data-ai-side-tab], .ai-task-tab, .ai-task-tab *):not([style*="background: #"], [style*="background:#"], [style*="background: rgb"], [style*="background-color"]):not([class*="swatch"], [class*="color-chip"], [class*="danger"]):not(.on, .active, .is-active, .is-selected, [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current="true"]) {
     border-color: transparent !important;
     background: transparent !important;
     box-shadow: none !important;
   }
   :root:not([data-mode="lite"]) :is(.unified-library-overlay, #graph-modal-overlay, .settings-preferences-overlay, #defaults-overlay, .settings-print-overlay, #ai-image-panel, #rhwp-exam-workspace .exam-sidebar)
-    :is(button, summary, .unilib-icon-button, .bug-report-open):not(.unilib-result-card, .unilib-figure-choice, .unilib-header-panel-toggle, .unilib-actions > button, .workbench-assignment-card-actions button, [data-ai-side-tab], .ai-task-tab, .ai-task-tab *):not([style*="background: #"], [style*="background:#"], [style*="background: rgb"], [style*="background-color"]):not([class*="swatch"], [class*="color-chip"], [class*="danger"]):not(.on, .active, .is-active, .is-selected, [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current="true"]):not(:disabled):hover {
+    :is(button, summary, .unilib-icon-button):not(.unilib-result-card, .unilib-figure-choice, .unilib-header-panel-toggle, .unilib-actions > button, .workbench-assignment-card-actions button, [data-ai-side-tab], .ai-task-tab, .ai-task-tab *):not([style*="background: #"], [style*="background:#"], [style*="background: rgb"], [style*="background-color"]):not([class*="swatch"], [class*="color-chip"], [class*="danger"]):not(.on, .active, .is-active, .is-selected, [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current="true"]):not(:disabled):hover {
     background: var(--ds-hover) !important;
   }
   /* 선택된 칸 · 실행(주) 버튼 — 은은한 버튼 */
@@ -826,13 +791,12 @@
   :root:not([data-mode="lite"]) .unified-library-overlay .unilib-brand h2 { font-size: var(--ds-text-title); font-weight: var(--ds-weight-medium, 600); }
   :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header > .ll { order: 1; }
   :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header-actions { order: 2; margin-left: auto; gap: 2px; }
-  :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header :is(.unilib-icon-button, .bug-report-open) {
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header :is(.unilib-icon-button) {
     display: grid; width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; place-items: center;
     border: 0 !important; border-radius: var(--ds-radius); background: transparent !important; box-shadow: none !important; color: var(--ds-ink-2) !important;
   }
-  :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header :is(.unilib-icon-button, .bug-report-open):hover { background: var(--ds-hover) !important; color: var(--ds-ink) !important; }
-  :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header :is(.unilib-icon-button, .bug-report-open) svg { width: 18px; height: 18px; }
-  :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header-actions .bug-report-open { order: 1; }
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header :is(.unilib-icon-button):hover { background: var(--ds-hover) !important; color: var(--ds-ink) !important; }
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header :is(.unilib-icon-button) svg { width: 18px; height: 18px; }
   :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header-actions [data-unilib-close] { order: 2; }
   :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header-actions [data-unilib-preview-toggle] { position: relative; order: 3; margin-left: 13px; }
   :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header-actions [data-unilib-preview-toggle]::before {
@@ -884,12 +848,11 @@
   }
 }
 
-/* ---------- 맨 위 막대 56px(11-04 위아래 여유, 처음 10-24 시안 8은 48px) + 글씨 한 단계(10-24 시안 8 확정, 세 앱 같이 — 출제 office-layout.css · 조판 app-switch.css) ----------
+/* ---------- 맨 위 막대: 1.8.0(B02 12-11) 세 도구·하네스 머리줄 44(막대 43 + 아래 구분선 1). 옛: 56px(11-04 위아래 여유, 처음 10-24 시안 8은 48px) + 글씨 한 단계(10-24 시안 8 확정, 세 앱 같이 — 출제 office-layout.css · 조판 app-switch.css) ----------
    막대 안에서만 높이·단추·아이콘·글자 토큰을 바꾼다: 막대 48 · 단추 32 · 아이콘 20 · 로고 23/18 · 막대 안 글자 13.5. 아래 구분선은 그대로. */
 @media (min-width: 768px) {
-  :root:not([data-mode="lite"]) .app-shell-header { --ds-h-bar: 56px; --ds-h-control: 32px; --ds-icon-bar: 20px; --shell-control-size: 32px; --shell-icon-size: 20px; --ds-text-body: 13.5px; font-size: 13.5px; }
+  :root:not([data-mode="lite"]) .app-shell-header { --ds-h-bar: 43px; --ds-h-control: 32px; --ds-icon-bar: 20px; --shell-control-size: 32px; --shell-icon-size: 20px; --ds-text-body: 13.5px; font-size: 13.5px; }
   :root:not([data-mode="lite"]) .app-shell-header :is(button, select, label) { font-size: 13.5px; }
-  :root:not([data-mode="lite"]) .app-shell-header .web-account-status [data-account-label] { font-size: 13.5px !important; }
   .app-brand .app-brand-mark { font-size: 23px; }
   .app-brand .app-brand-name { font-size: 18px; }
 }
@@ -940,8 +903,6 @@
   /* 11-04: 오른쪽 위 ChatGPT · ◐ · ⛶ — 패널 단추가 빠진 뒤 헐렁해진 자리를 오른쪽 끝으로 붙여 한 묶음으로, ChatGPT 뒤에 얇은 세로선 */
   :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .toolbar-inspector-controls { justify-content: flex-end; }
   :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls { justify-content: flex-end; gap: 4px; margin-left: auto; }
-  :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls .web-account-status { margin-right: 4px; position: relative; } /* D-06: 오른쪽 묶음은 좁은 속성 칸(212)에 맞춰야 해 간격은 그대로, 구분선만 가운데로 */
-  :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls .web-account-status::after { content: ""; position: absolute; right: -4.5px; top: 50%; width: 1px; height: 20px; margin-top: -10px; background: var(--ds-line-strong, #2b3442); }
 }
 
 /* 5E 클립보드 줄(11-14): 개수는 오른쪽 끝에 흐리게, 열려 있으면 눌린 회색 */
@@ -949,7 +910,6 @@
 #tool-list #clipboard-open[aria-pressed="true"] { background: var(--ds-selected); color: var(--ds-ink); }
 
 /* 11-21 시안(로그인관리-시안): 오른쪽 위 「AI」 아래 연결 관리 카드 */
-:root:not([data-mode="lite"]) .app-shell-header .web-account-status[data-state="missing"] .web-account-dot { background: #d29922 !important; border-color: #d29922 !important; }
 .desktop-account-card { position: fixed; z-index: 9000; box-sizing: border-box; padding: 14px; border: 1px solid var(--border, #262c34); border-radius: var(--ds-radius-lg); background: var(--bg-panel, #161b22); color: var(--text-primary, #e6edf3); box-shadow: 0 18px 48px rgba(0,0,0,.55); font-size: 13px; line-height: 1.4; animation: dac-in .14s ease-out; }
 .desktop-account-card[hidden] { display: none; }
 @keyframes dac-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
@@ -1023,6 +983,13 @@
 .app-shell-header .hdr-more-check { visibility: hidden; color: var(--ds-focus, #6ba4f8); font-size: 12px; text-align: center; grid-column: 4; }
 .app-shell-header .hdr-more-item[aria-checked="true"] .hdr-more-check { visibility: visible; }
 .app-shell-header .hdr-more-sep { height: 1px; margin: 4px 6px; background: var(--ds-line, #30363d); }
+/* 1.8.0(A02): 하네스를 끈 화면의 「⋯」 공통 메뉴 — 하네스 이름 칸 메뉴와 같은 줄. 머리는 「선생님 · AI 상태」. */
+.app-shell-header .app-more { position: relative; }
+.app-shell-header .app-more-list { min-width: 248px; }
+.app-shell-header .app-more-head { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px 6px; font: 500 13px/1.3 var(--ds-font, inherit); color: var(--ds-ink, inherit); }
+.app-shell-header .app-more-head small { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 400; color: var(--ds-ink-3, #7d8590); }
+.app-shell-header .app-more-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ds-ink-3, #7d8590); flex: 0 0 auto; }
+.app-shell-header .app-more-dot[data-state="connected"] { background: var(--ds-success, #3fb950); }
 
 /* =====================================================================
    12-05 시안 47(승인): 그라파이트에서 남색·파랑이 박혀 있던 곳을 테마 토큰으로 — 앱 메뉴·클립보드·이미지 객체화·라이브러리

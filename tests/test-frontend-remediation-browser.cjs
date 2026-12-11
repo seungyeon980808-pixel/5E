@@ -313,8 +313,11 @@ test('browser zoom remains available outside canvas and is prevented inside canv
  // 11-05(15a825be, js/main.js): ⌘/Ctrl +·−·=·0 키는 화면 어디서든 캔버스 배율을 바꾼다(입력 중·창이 덮였을 때만 제외). 마우스 휠 확대만 캔버스·크롭 칸 안에서만 막고 바깥은 브라우저 배율 그대로.
  for(const entry of result){assert.equal(entry.outside,entry.type==='keydown');assert.equal(entry.inside,true);}
 });
-test('GPT account badge remains visible without overlapping header buttons at 390px',async t=>{
- const page=await fixture(t,true);await page.evaluate(async()=>{if(!document.querySelector('.web-account-status')) { window.fiveEWebAI={status:async()=>({login:{loggedIn:false}})}; const {initWebLoginUi}=await import(window.__runtime.base + "web-login-ui.js" + window.__runtime.query);initWebLoginUi({openAi:()=>{}}); }});await page.setViewportSize({width:390,height:844});await page.locator('.web-account-status').waitFor({state:'attached'});
+test('1.8.0(A13): header has no AI badge — connection lives in the common menu',async t=>{
+ const page=await fixture(t,true);await page.evaluate(async()=>{window.fiveEWebAI={status:async()=>({login:{loggedIn:false}})}; const {initWebLoginUi}=await import(window.__runtime.base + "web-login-ui.js" + window.__runtime.query);initWebLoginUi({openAi:()=>{}});});
+ assert.equal(await page.locator('.app-shell-header .web-account-status').count(),0);
+ assert.equal(await page.evaluate(()=>typeof window.fiveEAccount?.open),'function');
+});
  await page.screenshot({path:path.join(evidence,'gpt-390.png')});
  const result=await page.locator('.web-account-status').evaluate(el=>{const r=el.getBoundingClientRect();return {width:r.width,x:r.x,right:r.right,visible:!!el.getClientRects().length,overlaps:[...document.querySelectorAll('.app-shell-header button')].filter(b=>b!==el&&b.getClientRects().length).filter(b=>{const s=b.getBoundingClientRect();return s.left<r.right&&s.right>r.left&&s.top<r.bottom&&s.bottom>r.top;}).map(b=>b.id)};});record('gpt-390',result);assert.ok(result.visible&&result.width>0&&result.x>=0&&result.right<=390);assert.deepEqual(result.overlaps,[]);
 });

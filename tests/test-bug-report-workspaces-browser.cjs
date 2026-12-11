@@ -29,7 +29,6 @@ for (const engine of ['chromium','webkit']) test(engine+' CS links and selected 
  const scopes=[''];
  for(let i=0;i<2;i++){
   const imported=await page.evaluate(i=>__task2Manager.openIndependentReferences({references:[{name:'독립 원본 '+i,dataUrl:__task2.original}],startGeneration:false,reveal:true}),i);scopes.push(imported[0].scope);
-  const link=page.locator('#ai-image-panel .bug-report-open');assert.equal(await link.getAttribute('href'),'https://5e.ai.kr/bug/');assert.equal(await link.getAttribute('target'),'_blank');
  }
  assert.equal(await page.evaluate(()=>__reportProviderCount()),scopes.length);
  const replacement=await page.evaluate(async()=>{

@@ -505,8 +505,7 @@ body { zoom: var(--ui-zoom, 1); }
 }
 
 .tool-btn.is-active,
-.tool-btn.is-open,
-#fullscreen-toggle[aria-pressed="true"] {
+.tool-btn.is-open {
   color: var(--control-selected-text);
   background: var(--control-selected-bg);
   border-color: var(--control-selected-border);
@@ -589,29 +588,6 @@ body { zoom: var(--ui-zoom, 1); }
 }
 .app-brand:visited { color: var(--accent-2); }
 .app-brand:hover { color: var(--accent); }
-
-/* ===== Pro/Lite 모드 전환 버튼 (5E 브랜드 오른쪽) =====
-   글씨 색·크기는 5E 브랜드(과목별 accent-2, serif italic)를 따라간다. */
-.mode-toggle-btn {
-  display: inline-flex; align-items: center;
-  /* 툴바 컨테이너의 flex gap(6px)을 음수 마진으로 상쇄해 브랜드에 바짝 붙인다.
-     컨테이너 gap 자체를 줄이면 툴바의 다른 묶음까지 좁아진다. */
-  height: 32px; margin-left: 8px; margin-right: 6px; padding: 0 8px;
-  font-family: Georgia, "Times New Roman", serif;
-  font-style: italic; font-size: 15px; font-weight: 600; line-height: 1;
-  color: var(--accent-2);
-  background: var(--btn-tool-bg);
-  border: 1px solid var(--c-border); border-radius: 8px;
-  cursor: pointer; transition: background .12s, border-color .12s, color .12s;
-}
-.mode-toggle-btn:hover { border-color: var(--accent); color: var(--accent); }
-/* Lite = 파란 테두리와 옅은 배경으로 토글 상태를 표시.
-   조상 선택자(:root[data-mode]) 대신 버튼 자신의 상태 클래스로 걸어(view-mode.js가
-   토글) 어떤 환경에서도 확실히 적용되게 한다. */
-.mode-toggle-btn.is-on {
-  color: var(--control-selected-text); background: var(--control-selected-bg); border-color: var(--accent);
-}
-.mode-toggle-btn.is-on:hover { color: var(--control-selected-text); }
 
 /* ===== LITE 모드 =====
    구조는 그대로 두고 CSS로만 숨기거나 키운다(display:none / 크기 조정). */
@@ -797,23 +773,6 @@ body { zoom: var(--ui-zoom, 1); }
 }
 .topbar-btn:disabled:hover { background: var(--btn-tool-bg); }
 
-.fullscreen-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--shell-control-size);
-  height: var(--shell-control-size);
-  padding: 4px;
-}
-.fullscreen-toggle svg {
-  width: var(--shell-icon-size);
-  height: var(--shell-icon-size);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 /* ===== FILE MENU (파일 ▾ dropdown in the canvas toolbar) ===== */
 .file-menu {
   position: relative;
@@ -1891,21 +1850,6 @@ body { zoom: var(--ui-zoom, 1); }
 }
 
 
-.theme-toggle {
-  color: var(--text-secondary);
-}
-.theme-toggle svg {
-  width: var(--shell-icon-size);
-  height: var(--shell-icon-size);
-  display: block;
-}
-.theme-toggle[aria-pressed="true"] {
-  color: var(--control-selected-text);
-  background: var(--control-selected-bg);
-  border-color: var(--control-selected-border);
-}
-.theme-toggle:hover { background: var(--btn-tool-hover); }
-.theme-toggle[aria-pressed="true"]:hover { background: var(--control-selected-bg);  border:1px solid var(--control-selected-border);}
 
 .canvas-wrap {
   flex: 1 1 auto;
@@ -3608,9 +3552,6 @@ textarea.unified-text-input {
 #graph-modal-overlay .gm-modal > .modal-title { flex-wrap: nowrap !important; padding-right: 36px; position: relative; }
 #graph-modal-overlay .gm-close { position: absolute; top: -4px; right: 0; width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-input); color: var(--text-primary); font-size: 24px; cursor: pointer; }
 /* 11-05: 그래프 창 버그 신고 — 닫기(×) 바로 왼쪽, 같은 크기 */
-#graph-modal-overlay .modal-title .gm-bug { position: absolute; top: -4px; right: 40px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px; color: var(--ds-ink-3, var(--text-secondary)); }
-#graph-modal-overlay .modal-title .gm-bug:hover { background: var(--ds-hover); color: var(--ds-ink, var(--text-primary)); }
-#graph-modal-overlay .modal-title .gm-bug svg { width: 17px; height: 17px; }
 #graph-modal-overlay .gm-export-actions { display: flex; justify-content: flex-end; flex: 0 0 auto; padding-top: 6px; }
 #graph-modal-overlay .gm-export-actions .modal-btn { min-height: 30px; padding: 4px 10px; font-size: 12px; }
 #graph-modal-overlay .gm-export-actions { gap:6px; }
@@ -3675,7 +3616,6 @@ textarea.unified-text-input {
 .canvas-view-controls .grid-detail { position:absolute; top:calc(100% + 8px); left:0; z-index:400; padding:10px; border:1px solid var(--border); border-radius:7px; background:var(--bg-panel); white-space:nowrap; }
 .canvas-view-controls .canvas-lock-menu { top:calc(100% + 8px); bottom:auto; left:0; transform:none; }
 .canvas-global-controls .zoom-readout { font-size:11px; white-space:nowrap; margin-inline-end:4px; }
-.app-shell-header .canvas-global-controls .web-account-status { flex:0 0 auto; min-width:max-content; }
 .auto-snap-btn { min-height:28px; padding:3px 6px; border:1px solid var(--border); border-radius:6px; color:var(--text-secondary); background:var(--bg-input); font:inherit; font-size:10px; white-space:nowrap; cursor:pointer; }
 .auto-snap-btn[aria-pressed="true"] { border-color:var(--text-secondary); color:var(--text-primary); }
 .auto-snap-btn:focus-visible { outline:2px solid var(--text-primary); outline-offset:2px; }
@@ -3777,15 +3717,6 @@ html.desktop-shell body { -webkit-user-select: none; user-select: none; }
 html.desktop-shell :is(input, textarea, [contenteditable]:not([contenteditable="false"]), [contenteditable]:not([contenteditable="false"]) *, pre, code, .ai-log, .ai-log *) { -webkit-user-select: text; user-select: text; }
 
 /* 12-05 화면 색 단추(◑) 드롭다운: 모드 · 선명도. 색은 테마 토큰만(그라파이트에서 파란색 없음). */
-.appearance-menu { position: fixed; z-index: 4000; width: 264px; padding: 8px; border: 1px solid var(--ds-line-strong, #3d444d); border-radius: 10px; background: var(--ds-raise, #161b22); color: var(--ds-ink, #e6edf3); box-shadow: 0 12px 30px rgba(0,0,0,.4); font-size: 13px; }
-.appearance-menu[hidden] { display: none; }
-.appearance-menu-title { margin: 4px 4px 6px; font-size: 11.5px; color: var(--ds-ink-3, #8b949e); }
-.appearance-menu-row { display: flex; gap: 4px; margin-bottom: 8px; }
-.appearance-menu-row:last-child { margin-bottom: 0; }
-.appearance-menu-row button { flex: 1; height: 30px; padding: 0 6px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--ds-ink-2, #c9d1d9); font: inherit; cursor: pointer; white-space: nowrap; }
-.appearance-menu-row button:hover { background: var(--ds-hover, rgba(255,255,255,.06)); }
-.appearance-menu-row button[aria-checked="true"] { background: var(--ds-selected-strong, rgba(255,255,255,.16)); border-color: var(--ds-line-strong, #3d444d); color: var(--ds-ink, #fff); font-weight: 600; }
-.appearance-menu-row button:focus-visible { outline: 2px solid var(--ds-focus, rgba(255,255,255,.55)); outline-offset: 1px; }
 
 /* 12-07 시안(지시선라벨칸): AI 이미지 › 직접 편집 › 라벨 편집 오른쪽 칸 — 「글자」「지시선」 두 묶음 + 맨 아래 한 줄.
    테두리 단추만, 고른 것은 밝은 테두리(파란·남색 채움 없음). ai-panel.css보다 먼저 읽히므로 선택자를 한 단계 더 좁힌다. */

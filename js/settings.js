@@ -1,8 +1,10 @@
 import { openShortcutDialog } from "./shortcut-dialog.js?v=1.7.0-four-session-integration";
+import { harnessEnabled, setHarnessEnabled } from "./harness-flag.js?v=1.8.0-harness";
+import { openFontDefaultsDialog } from "./settings-extra.js?v=1.7.0-four-session-integration";
 import { shortcutsAlwaysShown, setShortcutsAlwaysShown } from "./shortcut-hints.js?v=1.7.0-four-session-integration";
 import { escapeHtml } from "./html-escape.js?v=1.7.0-four-session-integration";
 import { initSettingsShortcuts } from './settings-shortcuts.js?v=1.7.0-four-session-integration';
-import { COLOR_MODES, COLOR_MODE_LABELS, getColorMode, setColorMode, syncThemeButton } from './color-mode.js?v=1.7.0-four-session-integration';
+import { COLOR_MODES, COLOR_MODE_LABELS, CONTRAST_LABELS, getColorMode, setColorMode, getContrast, setContrast } from './color-mode.js?v=1.7.0-four-session-integration';
 import { previewStorage as localStorage } from './preview-storage.js?v=1.7.0-four-session-integration';
 import { IMAGE_CHROME_ITEMS, imageChromeShown, setImageChromeShown } from './image-chrome-prefs.js?v=1.7.0-four-session-integration';
 import {
@@ -29,7 +31,6 @@ import {
   ptToMm,
   MIN_TEXT_PT,
 } from "./state.js?v=1.7.0-four-session-integration";
-import { registerTopMenu } from "./top-menu.js?v=1.7.0-four-session-integration";
 import { showAlert, showConfirm } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
 import {
   PREVIEW_BG_KEY,
@@ -252,8 +253,8 @@ const EXPORT_CHOICES = [
   { key: DEFAULTS_KEY,          label: "도구 기본값·격자 설정" },
   { key: THEME_KEY,             label: "화면 테마 (다크/화이트)" },
   { key: SUBJECT_KEY,           label: "과목 선택" },
-  { key: SCREEN_KEY,            label: "환경 설정 (화면 크기)" },
-  { key: SHORTCUT_PLATFORM_KEY, label: "환경 설정 (단축키 운영체제)" },
+  { key: SCREEN_KEY,            label: "설정 (화면 크기)" },
+  { key: SHORTCUT_PLATFORM_KEY, label: "설정 (단축키 운영체제)" },
   { key: PERSONAL_OBJECTS_KEY,  label: "퍼스널 오브젝트 라이브러리" },
   { key: PREVIEW_BG_KEY,        label: "인쇄 비교 배경 이미지" },
   { key: REF_MEMO_KEY,          label: "참고 창 문항별 메모" },
@@ -275,7 +276,7 @@ const PREF_PAGES = [
   { id: "hwp", group: "도구", label: "hwp", brand: true, icon: "hwp", desc: "한글 시험지 조판과 인쇄 비교예요." },
   { id: "library", group: "자료", label: "라이브러리", icon: "book", desc: "기출 참고 창에 적어 둔 문항별 메모예요." },
   { id: "storage", group: "자료", label: "백업 · 복원", icon: "disk", desc: "개인 설정·퍼스널 라이브러리·현재 작업을 한 파일로 묶어 다른 PC로 옮겨요." },
-  { id: "about", group: "5E", label: "정보 · 실험", icon: "info", desc: "판 정보와 아직 실험 중인 기능이에요." },
+  { id: "about", group: "5E", label: "정보", icon: "info", desc: "판 정보와 라이선스예요." },
 ];
 const PREF_ICONS = {
   half: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
@@ -287,7 +288,6 @@ const PREF_ICONS = {
   disk: '<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
-  bug: '<rect x="8" y="6" width="8" height="14" rx="4"/><path d="M12 10v10M4 13h4M16 13h4M5 7l3 2M19 7l-3 2M5 19l3-2M19 19l-3-2"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
 };
 const prefIcon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${PREF_ICONS[name] || ""}</svg>`;
@@ -399,7 +399,7 @@ function prefRow(name, desc, control, { wide = false, keys = "" } = {}) {
   return `<div class="ag-r${wide ? " is-wide" : ""}" data-keys="${keys}"><span class="n"><span class="t">${name}</span>${desc ? `<small>${desc}</small>` : ""}</span><span class="ctl">${control}</span></div>`;
 }
 const prefSwitch = (attrs) => `<button type="button" class="ag-switch" role="switch" aria-checked="false" ${attrs}></button>`;
-const harnessOn = () => { if (document.getElementById("harness-workspace")) return true; try { return globalThis.localStorage.getItem("5e.harness") === "1"; } catch { return false; } };
+const harnessOn = () => !!document.getElementById("harness-workspace") || harnessEnabled();
 
 function prefPagesHtml(currentScreen) {
   const releaseVersion = document.querySelector("[data-release-version]")?.textContent.trim() || "";
@@ -413,9 +413,12 @@ function prefPagesHtml(currentScreen) {
         </div>
         <div class="ag-c">
           ${harnessOn() ? prefRow("시스템 색 따라가기", "맥이 밝으면 화이트, 어두우면 마지막으로 고른 어두운 색", prefSwitch('id="pref-color-auto"'), { keys: "테마 다크 라이트 자동" }) : ""}
+          ${prefRow("선명도", "선명하게는 경계선·선이 더 진하고 층 간격이 넓어요", `<span class="ag-seg" role="group" aria-label="선명도">${Object.entries(CONTRAST_LABELS).map(([v, t]) => `<button type="button" class="pref-scale-btn" data-contrast-choice="${v}" aria-pressed="false">${t}</button>`).join("")}</span>`, { keys: "대비 진하게 경계선 contrast" })}
           ${prefRow("화면 크기", "글씨와 도구 칸이 함께 바뀌어요. 브라우저 확대와는 따로예요", `<span class="ag-seg" role="group" aria-label="화면 크기">${SCREEN_PRESETS.map((preset) => `<button type="button" class="pref-scale-btn" data-screen-size="${preset.id}" aria-pressed="${preset.id === currentScreen}">${preset.label}</button>`).join("")}</span>`, { keys: "글씨 크기 글자 크기 배율 패널" })}
         </div>
       </section>
+      ${sec("시작", prefRow("대화 화면", "켜면 왼쪽 옆줄과 대화 화면으로 시작하고 image·exam·hwp가 그 오른쪽에 열려요. 끄면 1.7처럼 도구 화면으로 시작해요(다시 열 때 적용)", `<span class="ag-seg" role="group" aria-label="대화 화면"><button type="button" class="pref-scale-btn" data-harness-toggle="1" aria-pressed="false">켜기</button><button type="button" class="pref-scale-btn" data-harness-toggle="0" aria-pressed="false">끄기</button></span>`, { keys: "하네스 첫 화면 시작 화면 옆줄" })
+        + prefRow("화면 구성", "Lite는 image의 자주 쓰는 도구만 크게 보여 줘요. 바꾸기 전에 지금 작업을 어떻게 할지 물어요", `<span class="ag-seg" role="group" aria-label="화면 구성"><button type="button" class="pref-scale-btn" data-view-mode-choice="pro" aria-pressed="false">Pro</button><button type="button" class="pref-scale-btn" data-view-mode-choice="lite" aria-pressed="false">Lite</button></span>`, { keys: "Pro Lite 프로 라이트 모드 간단" }))}
       ${harnessOn() ? sec("입력칸", `
         ${prefRow("일하는 중에 쓴 말", "AI가 일하는 동안 보낸 말을 언제 전할지 정해요", `<span class="ag-seg" role="group" aria-label="일하는 중에 쓴 말"><button type="button" class="pref-scale-btn" data-hx-busy="queue" aria-pressed="false">줄 세우기</button><button type="button" class="pref-scale-btn" data-hx-busy="steer" aria-pressed="false">바로 보내기</button></span>`, { keys: "대화 입력 보내기 대기" })}
         ${prefRow("보내기 키", "다른 쪽 키는 줄바꿈이에요", `<span class="ag-seg" role="group" aria-label="보내기 키"><button type="button" class="pref-scale-btn" data-hx-send="enter" aria-pressed="false">Enter</button><button type="button" class="pref-scale-btn" data-hx-send="mod" aria-pressed="false">⌘Enter</button></span>`, { keys: "엔터 전송 줄바꿈" })}`) : ""}
@@ -455,9 +458,7 @@ function prefPagesHtml(currentScreen) {
         ${prefRow("전체 저장 (백업)", "설정·퍼스널 라이브러리·현재 작업을 고르고 한 파일로 내려받아요", open("저장", 'id="pref-export"'), { keys: "백업 내보내기" })}
         ${prefRow("불러오기 (복원)", "백업 파일을 골라 되살려요", open("불러오기", 'id="pref-import"'), { keys: "복원 가져오기" })}`)}`,
     about: `${sec("판", `
-        ${prefRow("지금 판", '<a href="https://github.com/seungyeon980808-pixel/5E/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0</a> · <a href="https://github.com/seungyeon980808-pixel/5E" target="_blank" rel="noopener">소스 코드</a>', `<span class="pref-zoom-val">${escapeHtml(releaseVersion)}${harnessOn() ? " · Preview 1.8.0" : ""}</span>`, { keys: "버전 라이선스 소스" })}`)}
-      ${sec("실험", `
-        ${prefRow("1.8.0 출제 하네스", "켜면 첫 화면이 하네스가 되고 image·exam·hwp가 그 안의 도구가 돼요", `<span class="ag-seg" role="group" aria-label="1.8.0 출제 하네스"><button type="button" class="pref-scale-btn" data-harness-toggle="1" aria-pressed="false">켜기</button><button type="button" class="pref-scale-btn" data-harness-toggle="0" aria-pressed="false">끄기</button></span><button type="button" class="modal-btn" id="pref-harness-open">지금 열기</button>`, { keys: "하네스 실험 출제" })}`)}`,
+        ${prefRow("지금 판", '<a href="https://github.com/seungyeon980808-pixel/5E/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0</a> · <a href="https://github.com/seungyeon980808-pixel/5E" target="_blank" rel="noopener">소스 코드</a>', `<span class="pref-zoom-val">${escapeHtml(releaseVersion)}${harnessOn() ? " · Preview 1.8.0" : ""}</span>`, { keys: "버전 라이선스 소스" })}`)}`,
   };
   return PREF_PAGES.map((p) => `<section class="ag-page" data-panel="${p.id}" role="tabpanel" aria-label="${p.label}">
       <h2 class="ag-h1">${p.label}</h2><p class="ag-d1">${p.desc}</p>${pages[p.id]}</section>`).join("");
@@ -480,11 +481,10 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
     <div class="modal pref-modal ag-sheet" role="dialog" aria-modal="true" aria-labelledby="pref-title">
       <style>${prefStyles()}</style>
       <nav class="ag-nav" aria-label="설정 목록">
-        <h2 class="ag-title" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"><span id="pref-title">환경 설정</span></h2>
+        <h2 class="ag-title" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"><span id="pref-title">설정</span></h2>
         <label class="ag-search">${prefIcon("search")}<input id="pref-search" type="text" placeholder="설정 찾기" autocomplete="off" aria-label="설정 찾기"><kbd>⌘F</kbd></label>
         <div role="tablist" aria-orientation="vertical" style="display:contents">${navHtml}</div>
         <div class="ag-sp"></div>
-        <a class="ag-item" href="https://5e.ai.kr/bug/" target="_blank" rel="noopener noreferrer">${prefIcon("bug")}<span>버그 신고</span></a>
         <div class="ag-me"><span class="av">선</span><span><b>선생님</b><small id="pref-me-ai">${providerName()}</small></span></div>
       </nav>
       <div class="ag-body">
@@ -542,29 +542,25 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   });
   syncGeminiUi();
 
-  // 12-09: 설정 › AI 이미지 — 1.8.0 출제 하네스 켜기/끄기 및 바로 열기(설치판에서 콘솔 없이 바로 사용).
+  // 1.8.0(G02): 설정 › 일반 「대화 화면」 켜기/끄기 — 다음에 열 때 적용(지금 화면은 그대로).
   const harnessBtns = [...overlay.querySelectorAll("[data-harness-toggle]")];
-  const getHarnessOn = () => { try { return globalThis.localStorage.getItem("5e.harness") === "1"; } catch { return false; } };
   const syncHarnessUi = () => {
-    const on = getHarnessOn();
+    const on = harnessEnabled();
     harnessBtns.forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.harnessToggle === "1") === on)));
   };
-  harnessBtns.forEach((b) => b.addEventListener("click", () => {
-    try { globalThis.localStorage.setItem("5e.harness", b.dataset.harnessToggle); } catch {}
-    syncHarnessUi();
-  }));
-  overlay.querySelector("#pref-harness-open")?.addEventListener("click", async () => {
-    try { globalThis.localStorage.setItem("5e.harness", "1"); } catch {}
-    syncHarnessUi();
-    overlay.remove();
-    try {
-      const m = await import("./harness-workspace.js?v=1.8.0-harness");
-      m.initHarness?.();
-    } catch (err) {
-      showAlert(`출제 하네스를 열지 못했습니다: ${err?.message || err}`, { title: "1.8.0 출제 하네스" });
-    }
-  });
+  harnessBtns.forEach((b) => b.addEventListener("click", () => { setHarnessEnabled(b.dataset.harnessToggle === "1"); syncHarnessUi(); }));
   syncHarnessUi();
+  // 1.8.0(A17): 설정 › 일반 「화면 구성」 Pro/Lite — 머리줄 고르개 대신. 이름 칸 메뉴·⌥M과 같은 전환(window.fiveEModeSwitch).
+  const modeBtns = [...overlay.querySelectorAll("[data-view-mode-choice]")];
+  const syncModeUi = () => { const cur = document.documentElement.dataset.mode === "lite" ? "lite" : "pro"; modeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.viewModeChoice === cur))); };
+  modeBtns.forEach((b) => b.addEventListener("click", () => {
+    const cur = document.documentElement.dataset.mode === "lite" ? "lite" : "pro";
+    if (b.dataset.viewModeChoice === cur || !window.fiveEModeSwitch) return;
+    overlay.querySelector("#pref-close")?.click();
+    void window.fiveEModeSwitch();
+  }));
+  window.addEventListener("5e:view-mode-change", syncModeUi);
+  syncModeUi();
 
   const colorButtons = [...overlay.querySelectorAll("[data-color-mode-choice]")];
   const syncColorButtons = () => {
@@ -572,6 +568,11 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
     colorButtons.forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.colorModeChoice === current)));
   };
   colorButtons.forEach((btn) => btn.addEventListener("click", () => setColorMode(btn.dataset.colorModeChoice)));
+  // 선명도(1.8.0 A07: ◐ 드롭다운에만 있던 것을 여기로)
+  const contrastButtons = [...overlay.querySelectorAll("[data-contrast-choice]")];
+  const syncContrast = () => { const c = getContrast(); contrastButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.contrastChoice === c))); };
+  contrastButtons.forEach((b) => b.addEventListener("click", () => { setContrast(b.dataset.contrastChoice); syncContrast(); }));
+  syncContrast();
   window.addEventListener("5e:color-mode-change", syncColorButtons);
   // 창이 닫히면 듣기와 관찰을 함께 끝낸다. 예전에는 관찰자가 남아 설정 창을 열 때마다 쌓였다(점검 하).
   const colorWatch = new MutationObserver(() => { if (!overlay.isConnected) { window.removeEventListener("5e:color-mode-change", syncColorButtons); colorWatch.disconnect(); } });
@@ -719,7 +720,7 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   hintSwitch?.addEventListener("click", () => { setShortcutsAlwaysShown(!shortcutsAlwaysShown()); syncHints(); });
   syncHints();
   overlay.querySelector("#pref-open-shortcuts")?.addEventListener("click", () => { close(); openShortcutDialog(); });
-  overlay.querySelector("#pref-open-fonts")?.addEventListener("click", () => { close(); document.getElementById("open-font-defaults")?.click(); });
+  overlay.querySelector("#pref-open-fonts")?.addEventListener("click", () => { close(); void openFontDefaultsDialog(); });
   overlay.querySelectorAll("[data-pref-open-tool]").forEach((b) => b.addEventListener("click", () => {
     close();
     const name = b.dataset.prefOpenTool;
@@ -733,19 +734,11 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
     scaleButtons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
   }));
 
-  // --- 다른 대화상자는 드롭다운의 원래 버튼을 눌러 재사용한다(배선 중복 방지) ---
-  const relay = (btnId, targetId) => {
-    const btn = overlay.querySelector(btnId);
-    if (!btn) return;
-    btn.addEventListener("click", () => {
-      const target = document.getElementById(targetId);
-      close();
-      if (target) target.click();
-    });
-  };
-  relay("#pref-open-defaults", "open-defaults");
-  relay("#pref-export", "settings-export");
-  relay("#pref-import", "settings-import");
+  // --- 다른 대화상자(도구 기본값·백업·복원): 설정 단추 메뉴를 뺀 뒤(1.8.0 A14) 이 창이 유일한 입구 ---
+  const relay = (btnId, action) => overlay.querySelector(btnId)?.addEventListener("click", () => { close(); _settingsActions[action]?.(); });
+  relay("#pref-open-defaults", "defaults");
+  relay("#pref-export", "backup");
+  relay("#pref-import", "restore");
   overlay.querySelector("#pref-print-comparison").addEventListener("click", () => { close(); openPrintComparisonSettings(); });
 
   // --- 라이브러리: 문항별 메모 개수 + 전체 삭제 ---
@@ -921,7 +914,6 @@ async function applyImportedSettings(data) {
 // theme를 리로드 없이 즉시 반영(main.js initTheme의 동작을 그대로 재현).
 function applyThemeLive(theme) {
   document.documentElement.setAttribute("data-theme", theme);
-  syncThemeButton();
 }
 
 // 설정 불러오기: 파일 파싱 → 검증 → 반영. 실패 시 한국어로 알리고 아무것도 바꾸지 않는다.
@@ -995,27 +987,6 @@ function importSettingsFile(file) {
   reader.readAsArrayBuffer(file);   // ZIP(바이너리)·JSF 공용 — onload에서 형식 감지
 }
 
-/* ----- dropdown: registered with the shared top-menu (exclusive with 파일) -----
- * 하단 설명 영역(#settings-menu-desc): 파일 메뉴와 동일 패턴 — hover/focus한
- * 항목의 data-desc를 보여주고, 벗어나면 기본 안내로 되돌린다. */
-const DEFAULT_SETTINGS_DESC = "설정 작업을 선택하세요.";
-function initSettingsMenu() {
-  const btn = document.getElementById("settings-menu-btn");
-  const list = document.getElementById("settings-menu-list");
-  const desc = document.getElementById("settings-menu-desc");
-  const reset = () => { if (desc) desc.textContent = DEFAULT_SETTINGS_DESC; };
-  if (desc && list) {
-    list.querySelectorAll(".file-menu-item").forEach((item) => {
-      const text = item.getAttribute("data-desc");
-      const show = () => { if (text) desc.textContent = text; };
-      item.addEventListener("mouseenter", show);
-      item.addEventListener("focus", show);
-      item.addEventListener("mouseleave", reset);
-      item.addEventListener("blur", reset);
-    });
-  }
-  registerTopMenu("settings", btn, list, { onOpen: reset });
-}
 
 
 /* ----- 도구 기본값: 새 도형·글자에 필요한 항목만 표시 ----- */
@@ -1113,21 +1084,23 @@ export function openPrintComparisonSettings() {
   overlay.querySelector("#defaults-pbg-file").focus({ preventScroll: true });
 }
 
+// 1.8.0(A14): 설정 단추 메뉴(톱니)를 뺐다 — 그 안의 창들은 설정 창 줄·⌘K가 이 표로 연다.
+const _settingsActions = { preferences: (page) => openPreferencesDialog({ page: page || "general" }), fonts: () => openFontDefaultsDialog() };
+export function runSettingsAction(name, arg) { const run = _settingsActions[name]; if (!run) return false; run(arg); return true; }
+if (typeof window !== "undefined") window.fiveESettingsAction = runSettingsAction;
+
 export function initSettings(state) {
   ensureSettingsStyles();
   initSettingsShortcuts();
   _state = state;
-  initSettingsMenu();
   applyGridDefaults(loadDefaults());
   window.addEventListener("5e:open-print-comparison-settings", openPrintComparisonSettings);
 
   document.documentElement.style.removeProperty("--ui-zoom");
   try { localStorage.removeItem("5e.uiZoom"); } catch (_) { /* ignore */ }
   applyScreenSize(loadScreenSize());
-  document.getElementById("open-screen")?.addEventListener("click", () => openPreferencesDialog());
   // 12-10: 하네스 이름 칸 메뉴 「AI 연결」처럼 쪽을 골라 연다.
   window.addEventListener("5e:open-settings", (e) => openPreferencesDialog({ page: e.detail?.page || "general" }));
-  document.getElementById("open-shortcuts")?.addEventListener("click", openShortcutDialog);
   const overlay = buildModal();
   const form = overlay.querySelector("form");
   const fields = {
@@ -1201,7 +1174,7 @@ export function initSettings(state) {
   overlay.querySelectorAll("[data-gray]").forEach(button => button.addEventListener("click", () => {
     fields[button.dataset.gray + "Level"].value = button.dataset.level; renderPreview();
   }));
-  document.getElementById("open-defaults")?.addEventListener("click", showModal);
+  _settingsActions.defaults = showModal;
   overlay.querySelector("#defaults-cancel").addEventListener("click", hideModal);
   overlay.addEventListener("mousedown", event => { if (event.target === overlay) hideModal(); });
   overlay.addEventListener("keydown", event => { if (event.key === "Escape") { event.stopPropagation(); hideModal(); } });
@@ -1234,11 +1207,8 @@ export function initSettings(state) {
   settingsFileInput.style.display = "none";
   document.body.appendChild(settingsFileInput);
 
-  const exportBtn = document.getElementById("settings-export");
-  if (exportBtn) exportBtn.addEventListener("click", openExportDialog);
-
-  const importBtn = document.getElementById("settings-import");
-  if (importBtn) importBtn.addEventListener("click", () => settingsFileInput.click());
+  _settingsActions.backup = openExportDialog;
+  _settingsActions.restore = () => settingsFileInput.click();
 
   settingsFileInput.addEventListener("change", () => {
     const file = settingsFileInput.files && settingsFileInput.files[0];

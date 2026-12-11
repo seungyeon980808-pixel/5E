@@ -24,7 +24,7 @@ const evidence = process.env.EVIDENCE_DIR;
         assert.ok(await page.locator('#scene > *').count(), 'Artboard must render');
         assert.equal(await page.locator('.app-shell-header').count(), 1);
         const file = await page.locator('#file-menu-btn').boundingBox();
-        const theme = await page.locator('#theme-toggle').boundingBox();
+        const theme = await page.locator('#app-more-btn').boundingBox();// 1.8.0(A02): 오른쪽 끝은 「⋯」
         if (file && theme) assert.ok(file.x + file.width <= theme.x, 'Header controls must not overlap');
         assert.deepEqual(failures, []);
         if (evidence) await page.screenshot({ path: `${evidence}/${name}-${mode}.png` });
@@ -35,7 +35,7 @@ const evidence = process.env.EVIDENCE_DIR;
       // 10-27(W1): 되돌리기·다시 하기는 맨 위 줄 프로그램 전환 옆으로 옮겼다 — 머리줄 안에 하나만 있으면 된다.
       assert.equal(await page.locator('.app-shell-header #undo-btn').count(), 1);
       const file = await page.locator('#file-menu-btn').boundingBox();
-      const theme = await page.locator('#theme-toggle').boundingBox();
+      const theme = await page.locator('#sharing-btn').boundingBox();// 1.8.0(A07): ◐ 뺌 — 자바스크립트 없이도 있는 오른쪽 단추
       assert.ok(file && theme && file.x + file.width <= theme.x, 'Static header must not overlap');
       if (evidence) await page.screenshot({ path: `${evidence}/${name}-static.png` });
       console.log(`${name}: Pro/Lite startup and static header PASS`);

@@ -127,7 +127,7 @@
 .htl.appc small{margin-top:2px;font-size:11.5px}
 
 /* 도구 화면: 사이드바 위 줄 높이를 5E 본체 위 막대에 맞춤 */
-body.tool-on .srow{height:var(--hx-barh,57px)!important}
+body.tool-on .srow{height:var(--hx-barh,44px)!important}
 
 /* 꼭 정해야 해요: 눌러 고르는 보기 */
 .askb .askopts{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 10px 30px}
@@ -306,7 +306,7 @@ body.tool-on .nav[data-go=new]:hover+.nctip.on{display:block}
 .hcard.on{box-shadow:inset 0 0 0 1.5px var(--ds-accent);background:var(--ds-selected)}
 .hhint{margin:10px 0 0;text-align:center;font-size:12px;color:var(--ds-ink-3)}
 @media (max-width:900px){.hcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.umenu,#helpMenu{min-width:0!important;width:min(260px,calc(100vw - 16px))}
+.umenu{min-width:0!important;width:min(260px,calc(100vw - 16px))}
 /* 12-10 밤(N-19): 도구 화면에서 옆줄 바로 옆은 도구 왼칸(바탕이 옆줄과 비슷) — 경계선을 한 단계 진하게. */
 body.tool-on .side{border-right-color:var(--ds-line-strong)}
 /* 12-11 결정 C01(칸 구분): 옆줄(--hx-side)은 본문보다 한 단계 어둡게, 맞닿은 칸 경계선(--hx-divide)은 대비 1.3 이상.

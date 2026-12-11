@@ -1293,9 +1293,6 @@
 .unified-library-overlay .unilib-global-mirror { width: 30px; height: 30px; min-width: 30px; min-height: 30px; padding: 0; display: grid; place-items: center; border: 0 !important; border-radius: 7px; background: none !important; color: var(--ds-ink-2) !important; box-shadow: none !important; outline: 0; cursor: pointer; }
 .unified-library-overlay .unilib-global-mirror:hover { background: var(--ds-hover) !important; color: var(--ds-ink) !important; }
 .unified-library-overlay .unilib-global-mirror svg { width: 17px; height: 17px; }
-.unified-library-overlay .unilib-global-mirror.is-account { width: auto; display: inline-flex; gap: 6px; padding: 0 10px; font: inherit; font-size: 12.5px; }
-.unified-library-overlay .unilib-global-mirror.is-account .web-account-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ds-ink-3); }
-.unified-library-overlay .unilib-global-mirror.is-account[data-state="connected"] .web-account-dot { background: #3fb950; }
 .unified-library-overlay .unilib-global-controls:empty + .unilib-header-sep { display: none; }
 .unified-library-overlay .unilib-header-sep { width: 1px; height: 18px; margin: 0 6px; background: var(--ds-line-strong); }
 .unified-library-overlay .unilib .unilib-shell { gap: 14px; padding: 0 10px 10px; background: transparent; }
@@ -1395,9 +1392,6 @@
 }
 .unified-library-overlay .unilib .unilib-results { display: flex; flex-direction: column; }
 .unified-library-overlay .unilib .unilib-results > .unilib-result-scroll { flex: 1; min-height: 0; }
-.unified-library-overlay .unilib .unilib-global-mirror.is-account { display: inline-flex !important; align-items: center; width: auto !important; }
-.unified-library-overlay .unilib .unilib-global-controls > .bug-report-open { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; color: var(--ds-ink-2); }
-.unified-library-overlay .unilib .unilib-global-controls > .bug-report-open:hover { background: var(--ds-hover); color: var(--ds-ink); }
 /* 오른쪽 칸 머리줄: [문항 전체 | 그림만] 아이콘 · 제목 · (PDF) 일치 쪽 ‹ n / m › */
 .unified-library-overlay .unilib .unilib-preview-heading { display: flex !important; align-items: center; gap: 10px; padding: 0 12px; }
 .unified-library-overlay .unilib .unilib-preview-heading-main { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
