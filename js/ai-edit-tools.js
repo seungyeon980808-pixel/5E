@@ -1,21 +1,21 @@
 // 11-26 시안 v6 「직접 편집」 도구 격자. 1.7.3(11-29 시안 3장): 위 줄 그림·도형(선택·지우개·자르기·길이 표시),
 // 아래 줄 글자(텍스트·지시선 라벨·좌우 정렬·상하 정렬). 단추의 단축키 글자는 평소 숨기고 ⌘를 누르고 있을 때만 보인다(ui-kbd-hint).
-// 도구마다 기존 편집기(라벨 편집기·지우개·자르기)를 켜고 끈다. 단축키 V·T·⇧T·E·⇧E(정렬 W·H는 라벨 편집기가 받는다).
+// 도구마다 기존 편집기(라벨 편집기·지우개·자르기)를 켜고 끈다. 단축키 V·T·⇧T·E·⇧E·M(정렬 W·H는 라벨 편집기가 받는다).
 // 1.7.3 시안 23(12-01): 자르기는 5E_image와 같은 E. ⌥C는 빠른 캡처만 쓴다.
 // 1.7.3(사용자 12-01 「자르기 다시」): ⌘E(Ctrl+E) = 지연 자르기. 격자의 자르기 칸 하나가 둘 다 맡고, 지연 자르기가 켜지면 칸 이름이 「지연 자르기」로 바뀐다.
-import { CUT_OPEN_SCISSORS_INNER } from './cut-confirm-icon.js?v=1.7.0-four-session-integration';
+import { editToolIcon } from './edit-tool-icons.js?v=1.7.0-four-session-integration';
 import { shortcutKey, isComposingKey, isTextEntryTarget, keyLabel } from './platform.js?v=1.7.0-four-session-integration';
 
-const SVG = (path, inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner || `<path d="${path}"/>`}</svg>`;
+// 결정 E01(12-08 시안-선도구 ①): 아이콘은 캔버스 도구 칸과 한 벌(js/edit-tool-icons.js), 길이 표시 단축키 M(캔버스와 같게).
 export const EDIT_TOOLS = [
-  { id:'select', label:'선택', key:'V', path:'M5 3l13 10-6 1-3 6z' },
-  { id:'erase', label:'지우개', key:'⇧E', path:'M4 14l9-10 7 6-9 10H9zM9 9l7 6m-5 5h10' },
-  { id:'crop', label:'자르기', key:'E', inner:CUT_OPEN_SCISSORS_INNER },  // 12-03 시안 25: 자르기 칸 = 벌린 가위
-  { id:'dimension', label:'길이 표시', key:'', path:'M3 7v10m18-10v10M3 12h18m-14-3-4 3 4 3m10-6 4 3-4 3' },
-  { id:'text', label:'텍스트', key:'T', path:'M4 6V4h16v2M12 4v16m-4 0h8' },
-  { id:'leader', label:'지시선 라벨', key:'⇧T', path:'M3 19l7-11h10' },
-  { id:'align-y', label:'좌우 정렬', key:'W', tip:'같은 높이에 정렬', path:'M2 12h20M5 9h4v6H5zM15 6h4v12h-4z' },
-  { id:'align-x', label:'상하 정렬', key:'H', tip:'같은 X 위치에 정렬', path:'M12 2v20M9 5h6v4H9zM6 15h12v4H6z' },
+  { id:'select', label:'선택', key:'V' },
+  { id:'erase', label:'지우개', key:'⇧E' },
+  { id:'crop', label:'자르기', key:'E' },
+  { id:'dimension', label:'길이 표시', key:'M' },
+  { id:'text', label:'텍스트', key:'T' },
+  { id:'leader', label:'지시선 라벨', key:'⇧T' },
+  { id:'align-y', label:'좌우 정렬', key:'W', tip:'같은 높이에 정렬' },
+  { id:'align-x', label:'상하 정렬', key:'H', tip:'같은 X 위치에 정렬' },
 ];
 const LABEL_TOOLS = ['select','text','leader','dimension'];
 const isMacLike = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '');
@@ -29,7 +29,7 @@ export function createEditTools({ panel, labelEditor, eraser, crop, signal }) {
   grid.innerHTML = EDIT_TOOLS.map(t => {
     const align = t.id.startsWith('align');
     const name = `${t.label}${t.key ? ` (${keyLabel(t.key)})` : ''}`;
-    return `<button type="button" data-ai-edit-tool="${t.id}" ${align ? 'aria-disabled="true"' : 'aria-pressed="false"'} aria-label="${name}"${t.key ? ` aria-keyshortcuts="${t.key.replace('⇧','Shift+').replace('⌥','Alt+')}"` : ''} data-tip="${align ? `${name} · 라벨 두 개 이상 선택` : name}">${SVG(t.path, t.inner)}<span>${t.label}</span>${t.key ? `<kbd class="ai-edit-key ui-kbd-hint" aria-hidden="true">${keyLabel(t.key)}</kbd>` : ''}</button>`;
+    return `<button type="button" data-ai-edit-tool="${t.id}" ${align ? 'aria-disabled="true"' : 'aria-pressed="false"'} aria-label="${name}"${t.key ? ` aria-keyshortcuts="${t.key.replace('⇧','Shift+').replace('⌥','Alt+')}"` : ''} data-tip="${align ? `${name} · 라벨 두 개 이상 선택` : name}">${editToolIcon(t.id)}<span>${t.label}</span>${t.key ? `<kbd class="ai-edit-key ui-kbd-hint" aria-hidden="true">${keyLabel(t.key)}</kbd>` : ''}</button>`;
   }).join('') + `<p class="ai-edit-keynote ui-kbd-hint"><kbd>${isMacLike() ? '⌘' : 'Ctrl'}</kbd> 누르는 동안만 보입니다 · 늘 보이게: 설정 <b>「단축키 늘 보이기」</b></p>`;
   host.prepend(grid);
   const button = id => grid.querySelector(`[data-ai-edit-tool="${id}"]`);
@@ -132,7 +132,8 @@ export function createEditTools({ panel, labelEditor, eraser, crop, signal }) {
     if (isTextEntryTarget(t)) return; // 체크칸·슬라이더에 초점이 남아도 도구 키는 받는다(F031)
     if (doc.querySelector('dialog[open],.modal-overlay:not([hidden]):not(#ai-image-panel)')) return;
     const key = shortcutKey(event);
-    const id = key === 'v' ? 'select' : key === 't' ? (event.shiftKey ? 'leader' : 'text') : key === 'e' ? (event.shiftKey ? 'erase' : 'crop') : null;
+    const id = key === 'v' ? 'select' : key === 't' ? (event.shiftKey ? 'leader' : 'text') : key === 'e' ? (event.shiftKey ? 'erase' : 'crop')
+      : key === 'm' && !event.shiftKey ? 'dimension' : null;
     if (!id || (id === 'crop' && !crop)) return;
     event.preventDefault(); event.stopImmediatePropagation(); choose(id);
   },{capture:true,signal});

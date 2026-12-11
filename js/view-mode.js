@@ -3,7 +3,6 @@ import { checkpointBeforeModeSwitch } from './autosave.js?v=1.7.0-four-session-i
 import { serialize, applyLoaded } from './project-io.js?v=1.7.0-four-session-integration';
 import { showModeSwitch, showAlert, showConfirm } from './ui-dialogs.js?v=1.7.0-four-session-integration';
 import { previewStorage as localStorage } from './preview-storage.js?v=1.7.0-four-session-integration';
-import { setActiveTool } from './tools.js?v=1.7.0-four-session-integration';
 import { shortcutKey } from './platform.js?v=1.7.0-four-session-integration';
 /* ===== VIEW MODE: Pro / Lite 모드 전환 =====
  *
@@ -196,13 +195,6 @@ export function initViewMode(state, { prepareNewAiWork } = {}) {
     return document.documentElement.getAttribute("data-mode") || DEFAULT_MODE;
   };
   _btn.addEventListener("click", () => { void _switchMode(); });
-
-  document.getElementById("tool-cut-merged")?.addEventListener("click", (event) => {
-    if (document.documentElement.dataset.mode !== "lite") return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    setActiveTool("CROP");
-  }, { capture: true });
 
   window.addEventListener("keydown", (event) => {
     if (document.documentElement.dataset.mode !== "lite") return;

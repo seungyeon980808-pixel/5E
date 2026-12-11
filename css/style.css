@@ -643,9 +643,15 @@ body { zoom: var(--ui-zoom, 1); }
   white-space: nowrap;
 }
 :root[data-mode="lite"] #tool-list .tool-btn.is-active[data-lite-label]::after { color: rgba(255, 255, 255, .85); }
-:root[data-mode="lite"] #chooser-cut [data-tool="CUT"],
-:root[data-mode="lite"] #chooser-cut [data-tool="DELAYED_CUT"],
-:root[data-mode="lite"] #chooser-cut [data-tool="ERASE"] { display: none !important; }
+/* 결정 E01: 도구 칸이 「두 편집기 공통 / 캔버스 전용」으로 나뉘어도 Lite는 예전 순서(선택·회전·자르기·선·꺾은선·텍스트·지시선) 그대로 */
+:root[data-mode="lite"] #tool-list :is(.tool-group-label, .tool-group-sep) { display: none !important; }
+:root[data-mode="lite"] #tool-list [data-tool="V"] { order: 1; }
+:root[data-mode="lite"] #tool-list [data-tool="rotate"] { order: 2; }
+:root[data-mode="lite"] #tool-list [data-tool="CROP"] { order: 3; }
+:root[data-mode="lite"] #tool-list [data-tool="L"] { order: 4; }
+:root[data-mode="lite"] #tool-list [data-tool="P"] { order: 5; }
+:root[data-mode="lite"] #tool-list [data-tool="T"] { order: 6; }
+:root[data-mode="lite"] #tool-list [data-symbol="labeler"] { order: 7; }
 
 /* Beta label: red "[시범공개]" badge before the program name (brand + footer) */
 .beta-label {

@@ -237,6 +237,20 @@ export const TEMPLATES = {
   ef_single:   { hidden: true, kind: "shape", category: "전자기학", label: "점전하 전기력선", keywords: ["점전하", "전기력선", "단일", "field"], create: { tool: "CHARGEFIELD", props: { kind: "single", q1: 1 } } },
   ef_uniform:  { kind: "shape", category: "전자기학", label: "평행판 균일장", keywords: ["평행판", "균일장", "전기장", "uniform"], create: { tool: "CHARGEFIELD", props: { kind: "uniform" } } },
   mag_bar:     { kind: "shape", category: "전자기학", label: "자기력선",     keywords: ["자기력선", "자석", "자기장", "magnet", "field"], create: { tool: "FIELDLINES", props: { kind: "bar" } } },
+  /* 결정 E01(12-08 시안-선도구): 「직선·화살표」 묶음의 화살표(⇧L)와 「길이 표시」(M) 도구.
+   * 둘 다 직선(L) 도구에 선 모양 필드를 얹어 켠다 — 그린 뒤에는 보통 직선과 같은 속성 칸(화살표 종류)으로 고친다.
+   * 길이 표시 기본값은 AI 이미지 창 「길이 표시」와 같게(양 끝 세로선 · 글자 L). */
+  arrowline: {
+    kind: "shape", category: "공통", label: "화살표",
+    keywords: ["화살표", "벡터", "힘", "arrow"],
+    create: { tool: "L", props: { lineMode: "arrow", lineStyle: "arrow", arrowVariant: "right", arrowHead: "end" } },
+  },
+  lengthline: {
+    kind: "shape", category: "공통", label: "길이 표시",
+    keywords: ["길이", "치수", "치수선", "길이 화살표", "dimension", "length"],
+    create: { tool: "L", props: { lineMode: "lengthArrow", lineStyle: "dimensionArrow", dimensionVariant: "bothBars", dimensionLabel: "L", arrowHead: "none" } },
+  },
+
   mag_wire:    { kind: "shape", category: "전자기학", label: "도선 자기장",  keywords: ["도선", "자기장", "동심원", "앙페르", "wire"], create: { tool: "FIELDLINES", props: { kind: "wire" } } },
   stw_string:  { hidden: true, kind: "shape", category: "광학", label: "정상파(줄)",   keywords: ["정상파", "줄", "마디", "배", "standing"], create: { tool: "STANDINGWAVE", props: { medium: "string" } } },
   stw_open:    { hidden: true, kind: "shape", category: "광학", label: "정상파(열린관)", keywords: ["정상파", "열린관", "기주", "standing"], create: { tool: "STANDINGWAVE", props: { medium: "open" } } },
@@ -416,7 +430,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const ICON_PX = 19;          // tool-ico render box (matches css .tool-btn kbd .tool-ico)
 const ICON_STROKE_PX = 1.3;  // target on-screen stroke weight (≈ the base-tool icons)
 const CIRCUIT_PALETTE_LABELS = { resistor: "R", inductor: "L", capacitor: "C", voltmeter: "V", ammeter: "A" };
-const SHORTCUT_LABELS = { anglearc: "A", rightangle: "Shift+A", node: "N", labeler: "Shift+T", funcgraph: "F" };
+const SHORTCUT_LABELS = { anglearc: "A", rightangle: "Shift+A", node: "N", labeler: "Shift+T", funcgraph: "F", arrowline: "Shift+L", lengthline: "M" };
 
 // Representative bounding boxes (world mm) per OPTICS kind — only drives the icon's
 // aspect ratio; the viewBox auto-fits afterwards. fillNone keeps shapes hollow.

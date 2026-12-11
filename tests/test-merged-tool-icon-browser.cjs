@@ -10,7 +10,8 @@ test('묶음 단추 아이콘이 지금 고른 하위 도구를 따른다',{time
     const icon=sel=>page.evaluate(s=>document.querySelector(s)?.innerHTML.replace(/\s+/g,' ')||'',sel);
     const opt=(chooser,attr)=>page.evaluate(([c,a])=>{const s=document.querySelector(`#${c} [${a}] .chooser-ico svg`);return s?s.innerHTML.replace(/\s+/g,' '):'';},[chooser,attr]);
     const groups=[
-      ['#tool-cut-merged kbd svg','chooser-cut',[['KeyE','data-tool="CROP"'],['Shift+KeyE','data-tool="ERASE"']]],
+      // 결정 E01: 자르기·지우개는 따로 칸, 직선·화살표가 묶음
+      ['#tool-line-merged kbd svg','chooser-line',[['KeyL','data-line-tool="L"'],['Shift+KeyL','data-symbol="arrowline"']]],
       ['#tool-text-merged kbd svg','chooser-text',[['KeyT','data-tool="T"'],['Shift+KeyT','data-symbol="labeler"']]],
       ['#tool-angle-merged kbd svg','chooser-angle',[['KeyA','data-symbol="anglearc"'],['Shift+KeyA','data-symbol="rightangle"']]],
     ];

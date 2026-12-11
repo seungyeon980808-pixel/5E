@@ -12,6 +12,11 @@ export const IMAGE_SHORTCUTS = [
   // 1.7.3(사용자 11-30): 아래 줄 네 기능 — 키 두 개로 ⌥ + 첫 글자(옛 ⇧⌘ + 첫 글자는 시안 28에서 뺐다)
   ['[data-bottom-feature="object"]', 'Alt+O'], ['[data-bottom-feature="library"]', 'Alt+L'],
   ['[data-bottom-feature="graph"]', 'Alt+G'], ['[data-bottom-feature="image"]', 'Alt+I'],
+  // 결정 E01: 직선·화살표 묶음·길이 표시·정렬 묶음(AI 이미지 창 직접 편집과 같은 키)
+  ['[data-line-tool="L"]', 'L'], ['[data-symbol="arrowline"]', 'Shift+L'], ['[data-symbol="lengthline"]', 'M'],
+  ['[data-arrange-cmd="align-y"]', 'W'], ['[data-arrange-cmd="align-x"]', 'H'],
+  ['[data-arrange-cmd="even-x"]', 'Shift+W'], ['[data-arrange-cmd="even-y"]', 'Shift+H'],
+  ['[data-arrange-cmd="tight-x"]', 'Ctrl+Alt+W'], ['[data-arrange-cmd="tight-y"]', 'Ctrl+Alt+H'],
   ['[data-symbol="node"]', 'N'], ['[data-symbol="labeler"]', 'Shift+T'], ['[data-symbol="anglearc"]', 'A'], ['[data-symbol="rightangle"]', 'Shift+A'],
   ['[data-graph-entry="direct"]', 'F'],
   ['#fullscreen-toggle', 'Alt+Enter'],
@@ -25,8 +30,9 @@ const MAC_KEY = { Enter: '↩', '-': '−', '=': '+' }, WIN_KEY = { '-': '−', 
 // 'Mod+Shift+Z' → 맥 「⇧⌘Z」 / 윈도우 「Ctrl+Shift+Z」
 export function formatShortcut(spec) {
   const parts = spec.split('+').filter(Boolean), key = parts.pop(), mods = new Set(parts);
-  if (macLabels()) return `${mods.has('Alt') ? '⌥' : ''}${mods.has('Shift') ? '⇧' : ''}${mods.has('Mod') ? '⌘' : ''}${MAC_KEY[key] || key}`;
-  return [mods.has('Mod') && 'Ctrl', mods.has('Alt') && 'Alt', mods.has('Shift') && 'Shift', WIN_KEY[key] || key].filter(Boolean).join('+');
+  // 'Ctrl' = 맥에서도 control(⌃) — ⌃⌥W 간격 줄이기(맥 ⌥⌘H는 시스템 「기타 가리기」라 못 씀).
+  if (macLabels()) return `${mods.has('Ctrl') ? '⌃' : ''}${mods.has('Alt') ? '⌥' : ''}${mods.has('Shift') ? '⇧' : ''}${mods.has('Mod') ? '⌘' : ''}${MAC_KEY[key] || key}`;
+  return [(mods.has('Mod') || mods.has('Ctrl')) && 'Ctrl', mods.has('Alt') && 'Alt', mods.has('Shift') && 'Shift', WIN_KEY[key] || key].filter(Boolean).join('+');
 }
 
 // 단추의 원래 이름(괄호 속 옛 단축키·「· ⌘K」 꼬리 뺀 것)을 한 번만 기억해 두고, 그 뒤로는 그 이름에 붙인다.
@@ -45,7 +51,7 @@ function applyChooserKeys(table, root) {
       if (!spec) { key?.remove(); parts.push(name); continue; }
       if (!key) { key = document.createElement('kbd'); key.className = 'chooser-key'; key.setAttribute('aria-hidden', 'true'); opt.append(key); }
       key.textContent = formatShortcut(spec);
-      opt.setAttribute('aria-keyshortcuts', spec.replace('Mod', IS_MAC ? 'Meta' : 'Control'));
+      opt.setAttribute('aria-keyshortcuts', spec.replace('Mod', IS_MAC ? 'Meta' : 'Control').replace('Ctrl', 'Control'));
       parts.push(`${name} (${formatShortcut(spec)})`);
     }
     const trigger = root.getElementById?.(chooser.id.replace(/^chooser-/, 'tool-') + '-merged');
@@ -57,6 +63,7 @@ export function applyShortcutTips(table = IMAGE_SHORTCUTS, root = document) {
   try { applyChooserKeys(table, root); } catch { /* 표시만 — 실패해도 단축키는 그대로 동작 */ }
   for (const [selector, spec] of table) {
     for (const el of root.querySelectorAll(selector)) {
+      if (el.matches('.tool-btn.is-group')) continue; // 묶음 칸(직선·화살표)은 위 applyChooserKeys가 「직선 (L) / 화살표 (⇧L)」로 붙인다
       const name = baseName(el);
       if (!name) continue;
       const tip = `${name} (${formatShortcut(spec)})`;

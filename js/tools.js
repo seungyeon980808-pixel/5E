@@ -73,7 +73,7 @@ export { startEditingTextObject, openLabelerTextEditor, openAngleArcLabelEditor,
 import { guideCursorAt } from "./ruler.js?v=1.7.0-four-session-integration";
 import { SELECTION_COLOR, SELECTION_MARQUEE_FILL } from "./selection-visuals.js?v=1.7.0-four-session-integration";
 
-import { snapKey, modKey, shortcutKey, blocksCanvasShortcut } from "./platform.js?v=1.7.0-four-session-integration";
+import { snapKey, modKey, shortcutKey, blocksCanvasShortcut, IS_MAC } from "./platform.js?v=1.7.0-four-session-integration";
 import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 // Default look until the inspector exists (DESIGN 짠3-2: border only, hollow).
 export const DEFAULT_STROKE_WIDTH = 0.2; // world units (mm)
@@ -130,11 +130,18 @@ const SYMBOL_TOOLS = new Set(["CIRCUIT", "OPTICS", "ARC", "APPARATUS", "SVGASSET
   // 화학 부품 (2026-07-31) — docs/CHEM_PARTS_SPEC.md
   "VESSEL", "CHEMMODEL", "PARTICLEBOX", "ORBITAL", "BONDGROUP",
   "CHEMCHART", "AXISBREAK", "CHEMGRAPH", "ELECTRODE", "PERIODIC", "BUBBLE"]);
+// 결정 E01(12-08 시안-선도구): 묶음 칸은 마우스를 올리면 옆에 목록이 뜨고(persistent:false = 올림/내림으로 열고 닫음),
+// 누르면 마지막에 고른 것으로 바로 시작한다. 단추 그림도 마지막에 고른 것. 정렬은 도구가 아니라 한 번 하는 일(action)이다.
 const TOOL_CHOOSER_GROUPS = [
-  { btn: "tool-text-merged", chooser: "chooser-text", persistent: true, tools: ["T", "LABELER"] },
-  { btn: "tool-angle-merged", chooser: "chooser-angle", persistent: true, tools: ["ARC", "RIGHTANGLE"] },
-  { btn: "tool-cut-merged", chooser: "chooser-cut", persistent: true, tools: ["CROP", "DELAYED_CUT", "ERASE"] },
+  { btn: "tool-text-merged", chooser: "chooser-text", persistent: false, tools: ["T", "LABELER"] },
+  { btn: "tool-line-merged", chooser: "chooser-line", persistent: false, tools: ["L"] },
+  { btn: "tool-align-merged", chooser: "chooser-align", persistent: false, tools: [], action: true },
+  { btn: "tool-angle-merged", chooser: "chooser-angle", persistent: false, tools: ["ARC", "RIGHTANGLE"] },
 ];
+// 직선(L) 도구에 선 모양을 얹어 켜는 부품 — 켜져 있는 동안 그 부품 칸(목록 안)이 고른 것으로 보인다.
+const LINE_SYMBOLS = new Set(["arrowline", "lengthline"]);
+// 묶음마다 마지막에 고른 목록 단추(처음엔 맨 위).
+const _lastChoice = new Map();
 
 /* ----- public: wire buttons, keyboard, and the drawing gestures ----- */
 export function initTools(svg, state) {
@@ -168,7 +175,15 @@ export function initTools(svg, state) {
 /* ----- tool selection: the one path that changes the armed tool ----- */
 export function setActiveTool(tool) {
   if (tool === "CUT") tool = "CROP";   // 1.7.3(12-01): 옛 「가르기」는 자르기의 직선·자유곡선 모양으로 합쳤다
-  if (_state.get().activeTool === tool) return;
+  if (_state.get().activeTool === tool) {
+    // 화살표·길이 표시(직선 L 위의 부품)가 켜진 채 L·직선을 고르면 맨 직선으로 돌아간다.
+    if (tool === "L" && LINE_SYMBOLS.has(_activeSymbolId)) {
+      _symbolProps = null; _activeSymbolId = null; clearClickLocals();
+      _state.update((s) => { s.draft = null; });
+      syncButtons(tool);
+    }
+    return;
+  }
   /* 팔레트가 얹어둔 추가 필드를 여기서 버린다. 곡선·꺾은선이 심볼 도구가 되면서
    * (지구과학 전선·등치선·산점) 팔레트로 '한랭 전선'을 고른 뒤 C 키로 맨 곡선을
    * 그리면 옛 필드가 따라붙는 사고가 가능해졌다. armSymbol 은 이 함수를 부른 **뒤에**
@@ -214,6 +229,7 @@ function setupToolChoosers() {
     anyBound = true;
     let closeTimer = 0;
     const open = () => {
+      if (document.documentElement.dataset.mode === "lite") return; // Lite는 묶음 목록 없이 그 칸 하나(선·텍스트·지시선 따로)
       closeAll();
       c.hidden = false;
       c.dataset.persistent = persistent ? "true" : "false";
@@ -254,16 +270,25 @@ function setupToolChoosers() {
         if (!b.matches(":hover") && !c.matches(":hover")) closeAll();
       }, 160);
     };
+    // 결정 E01: 누르면 마지막에 고른 것으로 바로 시작(목록은 마우스를 올리면). 키보드는 → / ↓로 목록을 연다.
     b.addEventListener("click", (e) => {
       e.stopPropagation();               // 바깥클릭 닫기 리스너가 방금 연 걸 닫지 않게
-      const willOpen = c.hidden;
       closeAll();
-      if (willOpen) {
-        // A merged button is a chooser, not the previously armed drawing
-        // tool. Clear the old tool highlight while child options are open;
-        // choosing an option arms the actual tool afterwards.
-        open();
-      }
+      lastChoiceOf(btn, c)?.click();
+    });
+    // 직선·화살표 칸은 자신이 직선(data-tool="L") 단추다 — 마지막에 고른 것이 화살표면 직선을 켜기 전에 가로채 화살표로.
+    if (b.dataset.tool) b.addEventListener("click", (e) => {
+      const last = lastChoiceOf(btn, c);
+      if (!last || last === c.querySelector(".tool-chooser-opt")) return;
+      e.stopImmediatePropagation();
+      closeAll();
+      last.click();
+    }, true);
+    b.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      open();
+      c.querySelector(".tool-chooser-opt")?.focus();
     });
     if (!persistent) {
       b.addEventListener("mouseenter", () => { window.clearTimeout(closeTimer); open(); });
@@ -271,8 +296,26 @@ function setupToolChoosers() {
       c.addEventListener("mouseenter", () => window.clearTimeout(closeTimer));
       c.addEventListener("mouseleave", scheduleClose);
     }
-    // 옵션 클릭 = 도구 선택(기존 위임이 처리) + 팝오버 닫기.
-    c.addEventListener("click", () => { if (!persistent) closeAll(); });
+    // 옵션 클릭 = 도구 선택(기존 위임이 처리) + 마지막 고른 것 기억 + 팝오버 닫기.
+    c.addEventListener("click", (e) => {
+      const opt = e.target.closest(".tool-chooser-opt");
+      if (opt) rememberChoice(btn, opt);
+      if (!persistent) closeAll();
+    });
+  });
+  // 직선·화살표 목록의 「직선」 = L(묶음 칸 자신이 data-tool="L"이라 목록 칸은 따로 켠다).
+  document.getElementById("chooser-line")?.addEventListener("click", (e) => {
+    if (e.target.closest("[data-line-tool]")) setActiveTool("L");
+  });
+  // 정렬 목록 칸 = 속성 칸의 정렬과 같은 일(js/inspector/section-arrange.js가 받는다).
+  document.getElementById("chooser-align")?.addEventListener("click", (e) => {
+    const opt = e.target.closest("[data-arrange-cmd]");
+    if (opt) window.dispatchEvent(new CustomEvent("5e:arrange-command", { detail: { cmd: opt.dataset.arrangeCmd } }));
+  });
+  // W·H·⇧W·⇧H·⌃⌥W·⌃⌥H로 정렬해도 정렬 칸 그림이 그것으로 바뀐다.
+  window.addEventListener("5e:arrange-ran", (e) => {
+    const opt = document.querySelector(`#chooser-align [data-arrange-cmd="${e.detail?.cmd}"]`);
+    if (opt) rememberChoice("tool-align-merged", opt);
   });
   if (anyBound) {
     // 팝오버 바깥을 누르면 닫는다(통합 버튼 자신은 stopPropagation으로 제외됨).
@@ -327,22 +370,36 @@ export function getActiveSymbolId() { return _activeSymbolId; }
  * 이 경로에도 병합이 필요해졌다 — 값의 주인은 그대로 armSymbol 이고 여기선 읽기만 한다. */
 export function getSymbolProps() { return _symbolProps; }
 
+function lastChoiceOf(btn, chooser) {
+  const kept = _lastChoice.get(btn);
+  return kept && kept.isConnected ? kept : chooser.querySelector(".tool-chooser-opt");
+}
+function rememberChoice(btn, opt) {
+  if (_lastChoice.get(btn) === opt) return;
+  _lastChoice.set(btn, opt);
+  if (_state) syncMergedIcons(_state.get().activeTool);
+}
+
 function syncButtons(activeTool) {
   // A library symbol stays armed only while its placement tool is active; any plain
   // tool (or the auto-return to V after a commit) clears the symbol highlight.
-  if (!SYMBOL_TOOLS.has(activeTool)) _activeSymbolId = null;
+  // 화살표·길이 표시는 직선(L) 도구 위의 부품이라 L인 동안은 남긴다.
+  if (!SYMBOL_TOOLS.has(activeTool) && !(activeTool === "L" && LINE_SYMBOLS.has(_activeSymbolId))) _activeSymbolId = null;
   for (const group of TOOL_CHOOSER_GROUPS) {
     if (group.tools.includes(activeTool)) continue;
     const chooser = document.getElementById(group.chooser);
     const button = document.getElementById(group.btn);
+    // 마우스를 올려 연 목록은 마우스가 떠날 때 닫는다(그림 상태가 바뀌었다고 닫지 않는다).
+    if (button?.matches(":hover") || chooser?.matches(":hover") || chooser?.contains(document.activeElement)) continue;
     // 12-02: 매 갱신마다 불리므로 값이 다를 때만 쓴다(같은 값도 변경 기록을 남겨 관찰자들을 깨웠다).
     if (chooser && !chooser.hidden) chooser.hidden = true;
     if (button?.classList.contains("is-open")) button.classList.remove("is-open");
     if (button && button.getAttribute("aria-expanded") !== "false") button.setAttribute("aria-expanded", "false");
   }
   // Plain tool buttons: one button ↔ one tool (unchanged behavior).
+  const lineSymbol = activeTool === "L" && LINE_SYMBOLS.has(_activeSymbolId);
   document.querySelectorAll("[data-tool]").forEach((btn) => {
-    btn.classList.toggle("is-active", btn.dataset.tool === activeTool);
+    btn.classList.toggle("is-active", btn.dataset.tool === activeTool && !(lineSymbol && btn.dataset.tool === "L"));
   });
   // Symbol buttons share a placement tool but each has a UNIQUE data-symbol, so
   // exactly one highlights — keyed on the armed symbol id, not the shared tool.
@@ -354,8 +411,18 @@ function syncButtons(activeTool) {
   if (tm) tm.classList.toggle("is-active", activeTool === "T" || _activeSymbolId === "labeler");
   const am = document.getElementById("tool-angle-merged");
   if (am) am.classList.toggle("is-active", _activeSymbolId === "anglearc" || _activeSymbolId === "rightangle");
-  const cm = document.getElementById("tool-cut-merged");
-  if (cm) cm.classList.toggle("is-active", activeTool === "CROP" || activeTool === "DELAYED_CUT" || activeTool === "ERASE");
+  const lm = document.getElementById("tool-line-merged");
+  if (lm) lm.classList.toggle("is-active", activeTool === "L" && (!_activeSymbolId || _activeSymbolId === "arrowline"));
+  document.querySelector('#chooser-line [data-line-tool="L"]')?.classList.toggle("is-active", activeTool === "L" && !_activeSymbolId);
+  // 자르기 칸 하나가 자르기(E)·지연 자르기(⌘E)를 맡는다 — AI 이미지 창 자르기 칸과 같게, 지연이면 이름이 바뀐다.
+  const crop = document.getElementById("tool-crop");
+  if (crop) {
+    const defer = activeTool === "DELAYED_CUT";
+    crop.classList.toggle("is-active", activeTool === "CROP" || defer);
+    const tip = defer ? `지연 자르기 (${IS_MAC ? "⌘E" : "Ctrl+E"})` : (crop.dataset.cropTip || crop.getAttribute("title"));
+    if (!crop.dataset.cropTip) crop.dataset.cropTip = crop.getAttribute("title") || "자르기 (E)";
+    if (crop.getAttribute("title") !== tip) { crop.setAttribute("title", tip); crop.setAttribute("aria-label", tip); }
+  }
   // 12-01 사용자: 묶음 단추에는 지금 고른 하위 도구의 아이콘이 보여야 한다(단축키로 골라도).
   syncMergedIcons(activeTool);
 }
@@ -368,11 +435,15 @@ function syncMergedIcons(activeTool) {
     const holder = b?.querySelector("kbd");
     if (!b || !c || !holder) continue;
     if (!_mergedDefaultIcon.has(btn)) _mergedDefaultIcon.set(btn, holder.innerHTML);
-    let icon = null;
     if (tools.includes(activeTool)) {
-      // 지시선 라벨·각도·직각은 data-tool이 아니라 data-symbol 단추라, 도구 이름(LABELER·ARC…)으로는 못 찾는다 — 고른 부품 이름으로 찾는다.
-      icon = c.querySelector(`[data-tool="${activeTool}"] .chooser-ico svg`) || (_activeSymbolId && c.querySelector(`[data-symbol="${_activeSymbolId}"] .chooser-ico svg`)) || null;
+      // 지시선 라벨·각도·직각·화살표는 data-tool이 아니라 data-symbol 단추라, 도구 이름(LABELER·ARC…)으로는 못 찾는다 — 고른 부품 이름으로 찾는다.
+      // 길이 표시(M)도 직선 L 위의 부품이지만 따로 칸이라 직선·화살표 묶음에 넣지 않는다.
+      const opt = _activeSymbolId ? c.querySelector(`[data-symbol="${_activeSymbolId}"]`) : c.querySelector(`[data-tool="${activeTool}"],[data-line-tool="${activeTool}"]`);
+      if (opt && _lastChoice.get(btn) !== opt) _lastChoice.set(btn, opt);
     }
+    // 결정 E01: 단추 그림은 마지막에 고른 것(도구를 놓아도 그대로).
+    const last = _lastChoice.get(btn);
+    const icon = last && last !== c.querySelector(".tool-chooser-opt") ? last.querySelector(".chooser-ico svg") : null;
     let want = _mergedDefaultIcon.get(btn);
     if (icon) { const clone = icon.cloneNode(true); clone.classList.add("tool-ico"); clone.setAttribute("aria-hidden", "true"); want = clone.outerHTML; }
     if (holder.dataset.subFor === (icon ? want : "")) continue;
@@ -404,13 +475,15 @@ function setupKeyboard() {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.shiftKey && (key === "c" || key === "v")) return;
     // F014: ⇧ 짝이 있는 키(⇧A 직각 · ⇧E 지우개 · ⇧T 지시선 라벨 · Tab)만 ⇧와 함께 받는다 — ⇧S·⇧R 등이 도구를 켜던 것.
-    if (e.shiftKey && !["a", "e", "t", "tab"].includes(key)) return;
+    if (e.shiftKey && !["a", "e", "t", "l", "tab"].includes(key)) return;
     if (key === "v") setActiveTool("V");
     else if (key === "s") setActiveTool("RECT");       // 사각형 — shortcut is S, not R (see SHAPE_TYPE note)
     else if (key === "r") setActiveTool("rotate");
     else if (key === "o") setActiveTool("O");
     else if (key === "y") setActiveTool("Y");
+    else if (key === "l" && e.shiftKey) activateSymbolShortcut("arrowline", "Shift+L"); // 화살표 (결정 E01)
     else if (key === "l") setActiveTool("L");
+    else if (key === "m") activateSymbolShortcut("lengthline", "M");                   // 길이 표시 (결정 E01)
     else if (key === "p") setActiveTool("P");              // 꺾은선 (polyline)
     else if (key === "d" && !e.shiftKey) setActiveTool("F"); // 자유 그리기 (Draw) — 도구코드는 "F"; Shift+D는 좌표 디버그 오버레이(main.js) 몫
     else if (key === "n") activateSymbolShortcut("node", "N"); // 점 (node, mnemonic: node)
