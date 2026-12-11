@@ -139,7 +139,8 @@ const lateHtml=t=>`<div class="msg u hx-late"><p>${E(t)}</p><span class="late">�
 const mathHtml=(t,display)=>window.katex?katex.renderToString(t,{throwOnError:false,displayMode:!!display,output:'html'}):null;
 const mdHtml=text=>mdLines(text,{math:mathHtml}).map(l=>`<p class="tx${l.kind==='p'?'':' md-'+l.kind}">${citeHtml(l.html)}</p>`).join('');
 // 보통 답(새 엔진이 아닌 답): 마크다운 없이 줄만 나누고 수식만 그린다.
-const plainHtml=text=>mdLines(text,{math:mathHtml,md:false}).map(l=>`<p class="tx">${l.html}</p>`).join('');
+// 12-11 A7: 보통 답도 성취기준 코드는 근거 칩으로(citeHtml이 [근거:] 없이 나온 코드도 찾음).
+const plainHtml=text=>mdLines(text,{math:mathHtml,md:false}).map(l=>`<p class="tx">${citeHtml(l.html)}</p>`).join('');
 let agentRun=null;// 지금 도는 새 엔진 차례의 진행 줄(끼어들기에 씀)
 function stepAct({onStop}={}){const t0=Date.now(),rows=[],late=[];let text='',stopping=false;
   const el=document.createElement('div');el.className='msg a hx-live';

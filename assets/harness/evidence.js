@@ -186,10 +186,20 @@ export function sampleTitle(id){const m=/^s2028_(2409|2504)_(\d+)$/.exec(String(
 export async function sampleById(id){try{return ((await loadSamples()).items||[]).find(x=>x.id===id)||null;}catch{return null;}}
 
 // ── 화면: 답 글 속 [근거:코드] · [기출:id]를 눌러 볼 수 있는 칩으로 ──
+// 12-11 A7: 성취기준 코드 꼴(2022 [9과19-01]·[10통과1-01-02], 2015 [12물리Ⅰ01-03])은 AI가 [근거:]를 빠뜨려도 칩으로.
+//  태그 밖 글에서만, 이미 칩(<button class="cite">…</button>) 안이면 두 번 바꾸지 않는다. 칩 모양은 그대로.
+const CODE_SRC='\\d{1,2}[가-힣]{1,4}[ⅠⅡ]?\\d{1,2}(?:-\\d{2}){1,2}';
+const STD=new RegExp(`^\\[?${CODE_SRC}\\]?$`);
+const stdChip=x=>`<button class="cite" data-std="${x}" title="원문 보기">근거 ${x}</button>`;
+const BARE=new RegExp(`\\[\\s*(${CODE_SRC}(?:\\s*[,，]\\s*${CODE_SRC})*)\\s*\\]|(^|[^0-9A-Za-z가-힣ⅠⅡ\\-])(${CODE_SRC})(?![0-9\\-])`,'g');
+function chipBareCodes(html){let inCite=0;
+  return String(html).split(/(<[^>]*>)/).map(part=>{
+    if(part.startsWith('<')){if(/^<button\b[^>]*\bclass="cite\b/.test(part))inCite++;else if(inCite&&/^<\/button>/.test(part))inCite--;return part;}
+    if(inCite||!part)return part;
+    return part.replace(BARE,(m,list,pre,one)=>list!=null?list.split(/\s*[,，]\s*/).map(stdChip).join(' '):pre+stdChip(one));}).join('');}
 export function citeHtml(html){
   // 11-30: 성취기준 코드 꼴만 칩으로(「교과서 32쪽」 같은 것은 글 그대로), 쉼표로 여러 개면 칩 여러 개
-  const STD=/^\[?\d{1,2}[가-힣]{1,4}[ⅠⅡ12]?\d{2}-\d{2}\]?$/;
-  return String(html).replace(/\[근거:\s*((?:[^\[\]]|\[[^\[\]]*\])+?)\]/g,(m,c)=>{const cs=c.replace(/[\[\]]/g,'').split(/\s*[,，]\s*/).map(x=>x.trim()).filter(Boolean);return cs.length&&cs.every(x=>STD.test(x))?cs.map(x=>`<button class="cite" data-std="${x}" title="원문 보기">근거 ${x}</button>`).join(' '):m;})
+  return chipBareCodes(String(html).replace(/\[근거:\s*((?:[^\[\]]|\[[^\[\]]*\])+?)\]/g,(m,c)=>{const cs=c.replace(/[\[\]]/g,'').split(/\s*[,，]\s*/).map(x=>x.trim()).filter(Boolean);return cs.length&&cs.every(x=>STD.test(x))?cs.map(stdChip).join(' '):m;})
     .replace(/\[기출:\s*((?:[pcbe][12]_\d{4}_\d{2}_\d{2}\s*,?\s*)+)\]/g,(_,ids)=>ids.split(/[\s,]+/).filter(Boolean).map(id=>`<button class="cite kice" data-kice="${id}" title="원문 문항 보기">${kiceTitle(id)}</button>`).join(' '))
-    .replace(/\[(?:기출|예시):\s*(s2028_(?:2409|2504)_\d+)\]/g,(_,id)=>`<button class="cite kice" data-sample="${id}" title="예시문항 보기">${sampleTitle(id)}</button>`);
+    .replace(/\[(?:기출|예시):\s*(s2028_(?:2409|2504)_\d+)\]/g,(_,id)=>`<button class="cite kice" data-sample="${id}" title="예시문항 보기">${sampleTitle(id)}</button>`));
 }

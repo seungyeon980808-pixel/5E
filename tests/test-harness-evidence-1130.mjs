@@ -16,3 +16,15 @@ test('평가 때만: 검토 문항 자신을 근거에서 뺀다',async()=>{cons
 test('출제 틀 묶음·안 쓴 조합',async()=>{const r=await E.findKice({query:'운동량 보존 충돌',subject:'물리학Ⅰ'});assert.ok(Object.keys(r.summary.frames).length>0);
   const s=await E.standardStats('[12물리Ⅰ01-03]');assert.ok(s.combosUntried.length===5&&s.combosUsed.length>0);});
 test('임베딩 순위 다듬기가 결과를 잃지 않는다',async()=>{const r=await E.findKice({query:'v-t 그래프 충돌 속도',subject:'물리학Ⅰ',limit:10});assert.equal(r.results.length,10);assert.equal(new Set(r.results.map(x=>x.ref)).size,10);});
+
+// 12-11 A7: [근거:]를 빠뜨려도 성취기준 코드 꼴이면 칩으로, 이미 칩이면 두 번 안 바꿈.
+test('근거 칩: 맨 코드(대괄호 있든 없든)도 칩, 이미 칩인 것은 그대로',()=>{
+  const n=h=>(h.match(/class="cite"/g)||[]).length;
+  assert.equal(n(E.citeHtml('성취기준 [9과19-01]과 9과19-02')),2);
+  assert.match(E.citeHtml('[12물리Ⅰ01-03]'),/^<button class="cite" data-std="12물리Ⅰ01-03"[^>]*>근거 12물리Ⅰ01-03<\/button>$/);
+  assert.equal(n(E.citeHtml('[9과19-01, 9과19-02] 와 10통과1-01-02')),3);
+  assert.equal(n(E.citeHtml('[근거:9과19-01] 그리고 [근거:12물리Ⅰ01-03]')),2);// 두 번 바꾸지 않음
+  const twice=E.citeHtml(E.citeHtml('9과19-01'));assert.equal(n(twice),1);
+  for(const t of ['2024-11-03','3-01','a9과19-01','[기출:p1_2025_11_05]','교과서 32쪽'])assert.equal(n(E.citeHtml(t)),0,t);
+  assert.match(E.citeHtml('<b>9과19-01</b>'),/^<b><button class="cite"/);
+});
