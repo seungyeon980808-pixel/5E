@@ -93,7 +93,7 @@ const COMMANDS = [
   { id: "flowchart",   label: "흐름도 만들기",     category: "기능", keywords: ["flow", "흐름도", "순서도", "과정", "도식"], keys: "",         run: () => window.dispatchEvent(new CustomEvent("5e:figure-studio-open", { detail: { mode: "flow" } })) },
   { id: "dataPlot",    label: "데이터 그래프 만들기", category: "기능", keywords: ["plot", "데이터", "측정", "그래프", "표", "csv", "엑셀"], keys: "", run: () => window.dispatchEvent(new CustomEvent("5e:figure-studio-open", { detail: { mode: "plot" } })) },
   { id: "imageObjectify", label: "이미지 객체화",  category: "창 열기", keywords: ["objectify", "객체화", "벡터", "이미지"], keys: "Alt+B",   run: () => clickById("image-objectify-open") },
-  // 11-07: 「AI 이미지/그래프」를 둘로 — 이미지는 AI 이미지 창, 그래프는 「그래프」 세 갈래(js/graph-entry-menu.js)와 같은 길.
+  // 11-07: 「AI 이미지/그래프」를 둘로 — 이미지는 AI 이미지 창, 그래프는 아래 탭 「그래프」(js/graph-entry-menu.js)와 같은 길.
   { id: "aiImage", label: "AI 이미지", category: "창 열기", keywords: ["ai", "인공지능", "이미지 변환", "이미지 생성", "변환"], keys: "Alt+I", run: () => clickById("ai-image-install-open") },
   { id: "graphDirect", label: "그래프 · 직접 만들기", category: "기능", keywords: ["graph", "그래프", "좌표", "함수", "직접", "만들기"], keys: "F", run: () => window.dispatchEvent(new CustomEvent("5e:graph-entry", { detail: { kind: "direct" } })) },
   { id: "graphRestore", label: "그래프 · 사진에서 복원", category: "기능", keywords: ["graph", "그래프", "복원", "사진", "기출", "ai"], keys: "", run: () => window.dispatchEvent(new CustomEvent("5e:graph-entry", { detail: { kind: "graph" } })) },

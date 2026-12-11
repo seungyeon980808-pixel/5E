@@ -55,7 +55,7 @@ async function drawerSettled(page,side,expanded) {
 
 async function assertWorkflowState(page,id,open,selected) {
   await page.waitForFunction(({id,open})=>document.getElementById(id)?.dataset.workflowOpen===String(open),{id,open});
-  // 11-07: 「그래프」의 aria-expanded는 세 갈래 메뉴(js/graph-entry-menu.js)의 열림이다 — 편집기 열림은 data-workflow-open으로 본다.
+  // 「그래프」는 AI 창으로 열려 aria-expanded를 달지 않는다 — 편집기 열림은 data-workflow-open으로 본다.
   if(id!=='exam-send' && id!=='graph-tool-open')assert.equal(await page.locator('#'+id).getAttribute('aria-expanded'),String(open));
   if(open)assert.deepEqual(await readStateStyle(page,'#'+id),selected,`${id} uses the same active state as the toolbar`);
 }

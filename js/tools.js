@@ -158,7 +158,7 @@ export function initTools(svg, state) {
   setupNodePlacement(_svg, _state);
   initTextEditing(_svg, _state); // text tool + click-to-edit + shortcuts + context menu
 
-  // 아래 「그래프」 단추는 11-07부터 세 갈래 메뉴를 연다(js/graph-entry-menu.js — 직접 만들기가 이 편집기).
+  // 아래 「그래프」 단추는 AI 창 「복원」을 연다(js/graph-entry-menu.js) — 「직접」·F 키가 이 편집기.
 
   // Keep the tool buttons in sync with state.activeTool on every change.
   state.subscribe((s) => syncButtons(s.activeTool));

@@ -31,8 +31,8 @@ export function initLiteShell(state) {
   graph.id = 'lite-graph-open';
   graph.type = 'button';
   graph.className = 'lite-quick-action';
-  graph.setAttribute('aria-label', '좌표·함수');
-  graph.innerHTML = `${icon('<path d="M4 16V4M4 16h12M6 14c2-5 5-7 10-9"/>')}<span>좌표·함수</span>`;
+  graph.setAttribute('aria-label', '그래프');
+  graph.innerHTML = `${icon('<path d="M4 16V4M4 16h12M6 14c2-5 5-7 10-9"/>')}<span>그래프</span>`;
   graph.addEventListener('click', () => document.getElementById('graph-tool-open')?.click());
   // 11-14 5E 클립보드: Lite도 같은 클립보드(넣기는 캔버스, ⌥V). 정식판과 같은 아이콘.
   const clip = document.createElement('button');

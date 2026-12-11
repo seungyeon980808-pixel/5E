@@ -69,8 +69,8 @@ export const TEMPLATES = {
   graph: {
     kind: "graph",
     category: "공통",
-    hidden: true,   // 좌측 팔레트에서 뺌 — 고급 기능 "좌표/함수 생성" 버튼 + F 단축키로 진입(요구)
-    label: "좌표/함수 생성",
+    hidden: true,   // 좌측 팔레트에서 뺌 — 아래 탭 「그래프」 + F 단축키로 진입(1.8.0 E03 이름 「그래프」 하나)
+    label: "그래프",
     keywords: ["그래프", "좌표", "좌표평면", "함수", "중간점", "축", "틀", "graph", "axis", "coordinate", "plane", "격자", "L자", "ㄴ자", "sin", "cos"],
     create: {},
   },
