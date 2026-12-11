@@ -43,18 +43,6 @@ function guardModeHalves() {
   }, true);
 }
 
-function wireFunctionSearch() {
-  const button = document.getElementById('function-search-btn');
-  if (!button) return;
-  button.title = `기능 검색 (${IS_MAC ? '⌘K' : 'Ctrl+K'})`;
-  button.dataset.shellTip = button.title;
-  button.addEventListener('click', () => {
-    document.dispatchEvent(new KeyboardEvent('keydown', {
-      key: 'k', code: 'KeyK', metaKey: IS_MAC, ctrlKey: !IS_MAC, bubbles: true, cancelable: true,
-    }));
-  });
-}
-
 // 패널 레일: 패널을 접으면 그 자리에 52px 줄을 보여 준다. 접힌 패널 자체는 기존대로
 // hidden·inert로 두고, 레일 버튼은 숨은 원래 버튼을 대신 눌러 준다(기능·id 그대로).
 //  · 왼쪽: 공통 도구를 한 열로. 선택 메뉴가 있는 묶음 버튼은 패널을 연 뒤 원래 버튼을 누른다.
@@ -161,7 +149,6 @@ export function setPalette(name) {
 }
 
 export function initGraphiteShell() {
-  wireFunctionSearch();
   installRails();
   guardModeHalves();
   if (!placeModeToggle()) {
