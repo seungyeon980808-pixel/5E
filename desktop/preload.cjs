@@ -216,6 +216,15 @@ contextBridge.exposeInMainWorld("fiveEDesktop", {
       return () => ipcRenderer.removeListener("antigravity-agent:event", listener);
     },
   },
+  // 12-11: 하네스 대화를 이 맥의 Claude Code(claude -p)에게 맡기는 통로(desktop/claude-agent.cjs).
+  claudeAgent: {
+    call: (payload) => ipcRenderer.invoke("claude-agent:call", payload),
+    onEvent: (callback) => {
+      const listener = (_, value) => callback(value);
+      ipcRenderer.on("claude-agent:event", listener);
+      return () => ipcRenderer.removeListener("claude-agent:event", listener);
+    },
+  },
   onLog: (callback) => {
     const listener = (_, value) => callback(value);
     ipcRenderer.on("codex:log", listener);

@@ -2334,6 +2334,19 @@ const antigravityAgent = require("./antigravity-agent.cjs").createAntigravityAge
   },
 });
 handleTrustedIpc("antigravity-agent:call", (_event, payload = {}) => antigravityAgent.call(payload));
+// 12-11: 하네스 대화를 이 맥의 Claude Code(본인 구독)에게 맡기는 다리(desktop/claude-agent.cjs). 고치지 않은 공식 `claude -p`만 실행하고,
+// 토큰·키는 읽지 않는다(인증은 CLI가). 5E 도구는 로컬 MCP로 넘긴다. 설정 › 연결에서 Claude(내 맥의 Claude Code)를 고르지 않으면 아무 일도 하지 않는다.
+const claudeAgent = require("./claude-agent.cjs").createClaudeAgent({
+  log: entry => appendAiTurnLog(entry),
+  cwd: () => path.join(app.getPath("userData"), "claude-harness"),
+  emit: event => {
+    if (!win || win.isDestroyed()) return;
+    const expectedUrl = pathToFileURL(path.join(__dirname, "..", "index.html")).href;
+    if (!isTrustedIpcSender({ sender: win.webContents, senderFrame: win.webContents.mainFrame }, win, expectedUrl)) return;
+    win.webContents.send("claude-agent:event", event);
+  },
+});
+handleTrustedIpc("claude-agent:call", (_event, payload = {}) => claudeAgent.call(payload));
 handleTrustedIpc("capture:sources", async () => {
   const sources = await desktopCapturer.getSources({
     types: ["screen", "window"],
@@ -2489,6 +2502,7 @@ app.on("window-all-closed", () => {
 app.on("will-quit", stopServer);
 app.on("will-quit", () => harnessAgent.stop());
 app.on("will-quit", () => antigravityAgent.stop());
+app.on("will-quit", () => claudeAgent.stop());
 app.on('will-quit',()=>{ if (examServerPromise) void examServerPromise.then(host=>host.close()).catch(()=>{}); });
 
 module.exports = { createSmokeFixtureTurn, isValidSmokeFixtureRequest, shortcutModifiersForPlatform, resolveDesktopEntryResource, createDesktopEntryProtocolHandler, resolveSmokeStateModuleUrl };

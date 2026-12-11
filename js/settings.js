@@ -19,6 +19,7 @@ import {
   createGeminiEngineAi,
 } from './gemini-provider.js?v=1.7.0-four-session-integration';
 import { getDeepSeekApiKey, setDeepSeekApiKey, getDeepSeekModel, setDeepSeekModel, DEEPSEEK_MODEL_CHOICES, callDeepSeek } from './deepseek-harness-agent.js?v=1.8.0-harness';
+import { getClaudeApiKey, setClaudeApiKey, getClaudeModel, setClaudeModel, getClaudeMode, setClaudeMode, CLAUDE_MODEL_CHOICES, claudeApiModelId, callClaude } from './claude-harness-agent.js?v=1.8.0-harness';
 /* ===== SETTINGS (설정 dropdown + 기본값 설정 modal) ===== */
 //
 // 도구 기본값은 새 객체 생성용, 격자는 환경 설정용이다. 입력 중에는 미리보기만
@@ -368,7 +369,7 @@ function prefStyles() {
     .ag-sw[data-sw="navy"] i:nth-child(1) { background: #151b26; } .ag-sw[data-sw="navy"] i:nth-child(2) { background: #0f141c; } .ag-sw[data-sw="navy"] i:nth-child(3) { background: #1b2331; }
     .ag-sw[data-sw="graphite"] i:nth-child(1) { background: #222; } .ag-sw[data-sw="graphite"] i:nth-child(2) { background: #181818; } .ag-sw[data-sw="graphite"] i:nth-child(3) { background: #2a2a2a; }
     .ag-sw[data-sw="white"] i:nth-child(1) { background: #f3f4f6; } .ag-sw[data-sw="white"] i:nth-child(2) { background: #fff; } .ag-sw[data-sw="white"] i:nth-child(3) { background: #eceef1; }
-    .ag-sheet .modal-select, .ag-sheet .modal-input, .ag-sheet #pref-gemini-key, .ag-sheet #pref-gemini-model, .ag-sheet #pref-deepseek-key, .ag-sheet #pref-deepseek-model { height: 30px; box-sizing: border-box; }
+    .ag-sheet .modal-select, .ag-sheet .modal-input, .ag-sheet #pref-gemini-key, .ag-sheet #pref-gemini-model, .ag-sheet #pref-deepseek-key, .ag-sheet #pref-deepseek-model, .ag-sheet #pref-claude-key, .ag-sheet #pref-claude-model { height: 30px; box-sizing: border-box; }
     .ag-sheet .ag-r .modal-btn { white-space: nowrap; height: 30px; min-height: 0; padding: 0 12px; border-radius: var(--ds-radius); border: 1px solid var(--ds-line-strong, rgba(127,127,127,.4)) !important; background: var(--ds-raise, transparent) !important; }
     .ag-sheet .ag-r .modal-btn:hover { background: var(--ds-hover, var(--btn-tool-hover)); }
     .ag-card .t { padding: 0 2px; }
@@ -437,12 +438,16 @@ function prefPagesHtml(currentScreen) {
       <p class="ag-keyless" data-shortcut-keyless>키 없이 <span data-sc-find>${escapeHtml(formatKey("Mod+K"))}</span>로 찾기: ${KEYLESS_NAMES.map(escapeHtml).join(" · ")}</p></div>`,
     connect: `
       <section class="ag-sec"><h3 class="ag-h2"><span class="crumbs"></span>AI 공급자 <span id="pref-gemini-status" class="pref-zoom-val" style="margin-left:8px;font-weight:400"></span></h3><div class="ag-c">
-        ${prefRow("쓸 AI", "자동은 Gemini 키가 있으면 Gemini, 없으면 ChatGPT / Codex를 써요", `<span class="ag-seg" role="group" aria-label="AI 공급자"><button type="button" class="pref-scale-btn" data-ai-provider="auto" aria-pressed="false">자동</button><button type="button" class="pref-scale-btn" data-ai-provider="codex" aria-pressed="false">ChatGPT / Codex</button><button type="button" class="pref-scale-btn" data-ai-provider="gemini" aria-pressed="false">Gemini API</button><button type="button" class="pref-scale-btn" data-ai-provider="antigravity" aria-pressed="false">Antigravity</button><button type="button" class="pref-scale-btn" data-ai-provider="deepseek" aria-pressed="false">DeepSeek</button></span>`, { keys: "공급자 codex gemini gpt 제미나이 antigravity 안티그래비티 deepseek 딥시크" })}
+        ${prefRow("쓸 AI", "자동은 Gemini 키가 있으면 Gemini, 없으면 ChatGPT / Codex를 써요", `<span class="ag-seg" role="group" aria-label="AI 공급자"><button type="button" class="pref-scale-btn" data-ai-provider="auto" aria-pressed="false">자동</button><button type="button" class="pref-scale-btn" data-ai-provider="codex" aria-pressed="false">ChatGPT / Codex</button><button type="button" class="pref-scale-btn" data-ai-provider="gemini" aria-pressed="false">Gemini API</button><button type="button" class="pref-scale-btn" data-ai-provider="antigravity" aria-pressed="false">Antigravity</button><button type="button" class="pref-scale-btn" data-ai-provider="deepseek" aria-pressed="false">DeepSeek</button><button type="button" class="pref-scale-btn" data-ai-provider="claude" aria-pressed="false">Claude</button></span>`, { keys: "공급자 codex gemini gpt 제미나이 antigravity 안티그래비티 deepseek 딥시크 claude 클로드" })}
         ${prefRow("Gemini API 키", "이 브라우저에만 저장되고 Google 공식 API 말고는 보내지 않아요. 한도 초과(429)면 알아서 다시 해요", `<input id="pref-gemini-key" class="modal-input" type="password" autocomplete="off" spellcheck="false" placeholder="AIzaSy…" style="flex:1;min-width:0;"><button type="button" class="modal-btn" id="pref-gemini-test">연결 확인</button><button type="button" class="modal-btn" id="pref-gemini-clear">지우기</button>`, { wide: true, keys: "키 api 제미나이" })}
         ${prefRow('<label for="pref-gemini-model">이미지 모델</label>', "", `<select id="pref-gemini-model" class="modal-select">${GEMINI_IMAGE_MODEL_CHOICES.map((m) => `<option value="${m}">${m === "gemini-nano-banana-3" ? `${m} (나노바나나 3 · 기본)` : m}</option>`).join("")}</select>`, { keys: "그림 모델 나노바나나" })}
         ${prefRow("Antigravity", "대화만 맡겨요(그림은 위 Gemini·Codex). 이 컴퓨터의 Antigravity(agy)에 Google로 로그인해 두면 돼요", `<span id="pref-agy-status" class="pref-zoom-val">확인 중</span><a class="modal-btn" id="pref-agy-guide" href="https://antigravity.google/" target="_blank" rel="noopener" hidden>설치 안내</a>`, { keys: "antigravity 안티그래비티 agy 구글" })}
         ${prefRow("DeepSeek API 키", "대화만 맡겨요(그림은 못 봐요). 입력한 내용이 중국에 있는 DeepSeek 서버로 갑니다. 키는 이 기기에만 저장돼요", `<input id="pref-deepseek-key" class="modal-input" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" style="flex:1;min-width:0;"><button type="button" class="modal-btn" id="pref-deepseek-test">연결 확인</button><button type="button" class="modal-btn" id="pref-deepseek-clear">지우기</button>`, { wide: true, keys: "deepseek 딥시크 키 api" })}
         ${prefRow('<label for="pref-deepseek-model">DeepSeek 모델</label>', "", `<select id="pref-deepseek-model" class="modal-select">${DEEPSEEK_MODEL_CHOICES.map((m) => `<option value="${m}">${m === "deepseek-flash" ? `${m} (기본)` : m}</option>`).join("")}</select>`, { keys: "deepseek 딥시크 모델" })}
+        ${prefRow("Claude 연결 방식", "대화만 맡겨요(그림은 위 Gemini·Codex). 5E는 Claude 로그인 정보나 토큰을 읽지 않아요", `<span class="ag-seg" role="group" aria-label="Claude 연결 방식"><button type="button" class="pref-scale-btn" data-claude-mode="code" aria-pressed="false">내 맥의 Claude Code로(본인 구독)</button><button type="button" class="pref-scale-btn" data-claude-mode="api" aria-pressed="false">Anthropic API 키</button></span>`, { wide: true, keys: "claude 클로드 claude code 구독 api 방식" })}
+        ${prefRow("내 맥의 Claude Code", "이 맥에 Claude Code가 깔려 있고 본인 계정으로 로그인돼 있어야 해요. 로그인은 터미널에서 claude를 실행해 직접 해요", `<span id="pref-claude-code-status" class="pref-zoom-val">확인 중</span><a class="modal-btn" id="pref-claude-code-guide" href="https://code.claude.com/docs/en/setup" target="_blank" rel="noopener" hidden>설치 안내</a>`, { keys: "claude code 클로드 코드 구독 로그인" })}
+        ${prefRow("Anthropic API 키", "본인 키로 쓴 만큼 Anthropic에 요금이 나가요. 키는 이 기기에만 저장되고 Anthropic 공식 API 말고는 보내지 않아요", `<input id="pref-claude-key" class="modal-input" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" style="flex:1;min-width:0;"><button type="button" class="modal-btn" id="pref-claude-test">연결 확인</button><button type="button" class="modal-btn" id="pref-claude-clear">지우기</button>`, { wide: true, keys: "anthropic claude 클로드 키 api" })}
+        ${prefRow('<label for="pref-claude-model">Claude 모델</label>', "", `<select id="pref-claude-model" class="modal-select">${CLAUDE_MODEL_CHOICES.map((m) => `<option value="${m}">${m === "opus" ? "Opus (기본)" : m === "sonnet" ? "Sonnet" : "Haiku"}</option>`).join("")}</select>`, { keys: "claude 클로드 모델 opus sonnet haiku" })}
       </div></section>`,
     image: `
       ${sec("캔버스", IMAGE_VIEW_TOGGLES.map((item) => prefRow(item.label, item.desc, `${item.key ? `<kbd class="ag-kbd" data-sc-spec="${escapeHtml(JSON.stringify(item.key))}">${escapeHtml(formatKey(item.key))}</kbd>` : ""}${prefSwitch(`data-img-view="${item.id}" aria-label="${item.label}"`)}`, { keys: item.keys })).join(""))}
@@ -478,7 +483,7 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   const overlay = document.createElement("div");
   overlay.className = "modal-overlay settings-preferences-overlay";
   const currentScreen = loadScreenSize();
-  const providerName = () => { const p = getAiProvider(); return p === "antigravity" ? "Antigravity" : p === "deepseek" ? "DeepSeek" : p === "codex" ? "ChatGPT / Codex" : getGeminiApiKey().length > 10 ? "Gemini 키" : "ChatGPT / Codex"; };
+  const providerName = () => { const p = getAiProvider(); return p === "claude" ? "Claude" : p === "antigravity" ? "Antigravity" : p === "deepseek" ? "DeepSeek" : p === "codex" ? "ChatGPT / Codex" : getGeminiApiKey().length > 10 ? "Gemini 키" : "ChatGPT / Codex"; };
   let lastGroup = "";
   const navHtml = PREF_PAGES.map((p) => {
     const head = p.group !== lastGroup ? `<div class="ag-g">${p.group}</div>` : "";
@@ -524,7 +529,7 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
     if (geminiKeyInput && document.activeElement !== geminiKeyInput) geminiKeyInput.value = getGeminiApiKey();
     if (geminiModelSelect) geminiModelSelect.value = getGeminiImageModel();
     if (geminiStatus) {
-      geminiStatus.textContent = customStatus ?? (prov === "antigravity" ? "대화 Antigravity" : prov === "deepseek" ? (getDeepSeekApiKey().length > 10 ? `대화 DeepSeek · ${getDeepSeekModel()}` : "DeepSeek 키 없음") : prov === "codex" ? "ChatGPT / Codex 사용" : hasKey ? "Gemini 연결 준비됨" : "키 없음 (Codex 사용)");
+      geminiStatus.textContent = customStatus ?? (prov === "claude" ? `대화 Claude · ${getClaudeMode() === "code" ? "내 맥의 Claude Code" : getClaudeApiKey().length > 10 ? "API 키" : "API 키 없음"} · ${getClaudeModel()}` : prov === "antigravity" ? "대화 Antigravity" : prov === "deepseek" ? (getDeepSeekApiKey().length > 10 ? `대화 DeepSeek · ${getDeepSeekModel()}` : "DeepSeek 키 없음") : prov === "codex" ? "ChatGPT / Codex 사용" : hasKey ? "Gemini 연결 준비됨" : "키 없음 (Codex 사용)");
     }
   };
   aiProvButtons.forEach((b) => b.addEventListener("click", () => { if (b.disabled) return; setAiProvider(b.dataset.aiProvider); syncGeminiUi(); }));
@@ -541,6 +546,40 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
       if (agyGuide) agyGuide.hidden = !!st?.installed;
     }, () => { if (agyStatus) agyStatus.textContent = "확인 못 함"; if (agyGuide) agyGuide.hidden = false; });
   }
+  // 12-11: Claude 두 방식 — 내 맥의 Claude Code(설치판에서만, 공식 CLI가 알아서 인증) · 본인 Anthropic API 키(이 기기에만).
+  const claudeCode = window.fiveEDesktop?.claudeAgent;
+  const claudeModeButtons = [...overlay.querySelectorAll("[data-claude-mode]")];
+  const claudeCodeStatus = overlay.querySelector("#pref-claude-code-status"), claudeCodeGuide = overlay.querySelector("#pref-claude-code-guide");
+  const syncClaudeMode = () => { const m = getClaudeMode(); claudeModeButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.claudeMode === m))); };
+  claudeModeButtons.forEach((b) => b.addEventListener("click", () => { if (b.disabled) return; setClaudeMode(b.dataset.claudeMode); syncClaudeMode(); syncGeminiUi(); }));
+  if (!claudeCode?.call) {
+    const codeBtn = overlay.querySelector('[data-claude-mode="code"]');
+    if (codeBtn) { codeBtn.disabled = true; codeBtn.title = "설치판에서만"; codeBtn.style.opacity = "0.45"; }
+    if (claudeCodeStatus) claudeCodeStatus.textContent = "설치판에서만";
+  } else {
+    void claudeCode.call({ action: "status" }).then((st) => {
+      if (claudeCodeStatus) claudeCodeStatus.textContent = !st?.installed ? "설치 안 됨" : st.loggedIn === false ? "로그인 필요 — 터미널에서 claude 실행 뒤 /login" : st.loggedIn ? "이 맥에 있음 · 로그인됨" : "이 맥에 있음";
+      if (claudeCodeGuide) claudeCodeGuide.hidden = !!st?.installed;
+    }, () => { if (claudeCodeStatus) claudeCodeStatus.textContent = "확인 못 함"; if (claudeCodeGuide) claudeCodeGuide.hidden = false; });
+  }
+  syncClaudeMode();
+  const clKeyInput = overlay.querySelector("#pref-claude-key"), clModelSelect = overlay.querySelector("#pref-claude-model");
+  if (clKeyInput) clKeyInput.value = getClaudeApiKey();
+  if (clModelSelect) clModelSelect.value = getClaudeModel();
+  clKeyInput?.addEventListener("change", () => { setClaudeApiKey(clKeyInput.value); syncGeminiUi(); });
+  clModelSelect?.addEventListener("change", () => { setClaudeModel(clModelSelect.value); syncGeminiUi(); });
+  overlay.querySelector("#pref-claude-clear")?.addEventListener("click", () => { setClaudeApiKey(""); if (clKeyInput) clKeyInput.value = ""; syncGeminiUi("Anthropic 키 비워짐"); });
+  overlay.querySelector("#pref-claude-test")?.addEventListener("click", async () => {
+    const key = (clKeyInput?.value || getClaudeApiKey()).trim();
+    if (!key) { syncGeminiUi("먼저 Anthropic API 키를 입력해 주세요"); return; }
+    setClaudeApiKey(key);
+    const model = claudeApiModelId(getClaudeModel());
+    syncGeminiUi("Claude 연결 확인 중…");
+    try {
+      await callClaude({ apiKey: key, model, messages: [{ role: "user", content: "OK" }], delays: [], maxTokens: 64 });
+      syncGeminiUi(`Claude 연결 성공 · ${model}`);
+    } catch (err) { syncGeminiUi(`Claude 연결 실패: ${String(err?.message || err).slice(0, 48)}`); }
+  });
   const dsKeyInput = overlay.querySelector("#pref-deepseek-key"), dsModelSelect = overlay.querySelector("#pref-deepseek-model");
   if (dsKeyInput) dsKeyInput.value = getDeepSeekApiKey();
   if (dsModelSelect) dsModelSelect.value = getDeepSeekModel();
