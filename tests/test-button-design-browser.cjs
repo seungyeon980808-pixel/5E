@@ -128,9 +128,6 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   assert.equal((await page.locator('#auto-snap-btn').textContent()).trim(),'');
   const neutral=await readStateStyle(page,'#file-menu-btn');
   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
-  assert.equal(await page.locator('#theme-toggle').getAttribute('aria-pressed'),'false');
-  const darkStyle=await readStateStyle(page,'#theme-toggle');
-  assert.equal(darkStyle.border,neutral.border);assert.equal(darkStyle.background,neutral.background);
   // 11-04(15a825be): 새 화면은 「좌표 고정」으로 시작한다. 이 검사는 꺼진(자유) 단추 모양부터 보므로 먼저 자유로 돌린다.
   assert.equal(await page.locator('#center-view-btn').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#center-view-btn').getAttribute('data-mode'),'coordinate');
@@ -253,12 +250,11 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   await page.locator('#ai-image-panel').waitFor({state:'hidden'});
   await assertWorkflowState(page,'ai-image-install-open',false,selected);
   // 12-09: 테마 버튼은 이제 순환하지 않고 「화면 모양」 드롭다운을 연다(12-05 a05531a0) — 메뉴에서 그라파이트 → 화이트 → 다크네이비를 고른다.
-  const pickMode=async mode=>{if(await page.locator('.appearance-menu').isHidden())await page.locator('#theme-toggle').click();await page.locator(`.appearance-menu [data-mode="${mode}"]`).click();await page.keyboard.press('Escape');};
+  // 1.8.0(A07): ◐ 드롭다운을 뺐다 — 설정 › 일반 「화면 색」 카드로 고른다.
+  const pickMode=async mode=>{await page.evaluate(()=>window.fiveECommon.run('settings'));await page.locator(`[data-color-mode-choice="${mode}"]`).click();await page.locator('#pref-close').click();};
   await pickMode('graphite');
   assert.equal(await page.locator('html').getAttribute('data-palette'),'graphite');
-  assert.equal(await page.locator('#theme-toggle').getAttribute('aria-pressed'),'false');
   await pickMode('white');
-  assert.equal(await page.locator('#theme-toggle').getAttribute('aria-pressed'),'true');
   await page.waitForFunction(()=>{
     const style=getComputedStyle(document.getElementById('graph-tool-open'));
     return document.documentElement.dataset.theme==='light' && style.backgroundColor==='rgba(0, 0, 0, 0)';
@@ -267,7 +263,6 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   await assertOriginalAppearance(page,'.insp-layer-eye');
   await page.screenshot({path:path.join(evidence,'main-light.png')});
   await pickMode('navy');
-  assert.equal(await page.locator('#theme-toggle').getAttribute('aria-pressed'),'false');
   assert.equal(await page.locator('html').getAttribute('data-palette'),'classic');
   await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark' && getComputedStyle(document.getElementById('graph-tool-open')).backgroundColor==='rgba(0, 0, 0, 0)');
   await page.setViewportSize({width:320,height:780});

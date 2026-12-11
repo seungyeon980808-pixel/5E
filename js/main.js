@@ -9,7 +9,7 @@ import './ai-label-background.js?v=1.7.0-four-session-integration';
 import { initVisitorStats } from './visitor-stats.js?v=1.7.0-four-session-integration';
 import { initBugReporter } from './bug-report.js?v=1.7.0-four-session-integration';
 import { initLiteShell } from "./lite-shell.js?v=1.7.0-four-session-integration";
-import { CONTRAST_KEY, attachAppearanceMenu, defaultContrast, getColorMode, nextColorMode, setColorMode, syncThemeButton } from './color-mode.js?v=1.7.0-four-session-integration';
+import { CONTRAST_KEY, defaultContrast, getColorMode, nextColorMode, setColorMode } from './color-mode.js?v=1.7.0-four-session-integration';
 import { initButtonDesign } from './button-design.js?v=1.7.0-four-session-integration';
 import { initGraphEntryMenu } from './graph-entry-menu.js?v=1.7.0-four-session-integration';
 import { initAppSwitch } from './app-switch.js?v=1.7.0-four-session-integration';
@@ -286,11 +286,8 @@ let graphEntryMenu = null;
   try { saved = localStorage.getItem("theme"); } catch { /* Use the default when storage is blocked. */ }
   root.setAttribute("data-theme", saved === "light" || saved === "dark" ? saved : "dark");
 
-  const btn = document.getElementById("theme-toggle");
-  syncThemeButton(root);
-  // 12-05: 누르면 드롭다운 — 모드(화이트·다크네이비·그라파이트)와 선명도(보통·선명하게). 선명도 처음 값: 맥 보통 · 윈도우 선명하게.
+  // 선명도 처음 값: 맥 보통 · 윈도우 선명하게. 화면 색·선명도는 설정 › 일반에서 고른다(1.8.0 A07, 머리줄 ◐ 뺌).
   if (!root.hasAttribute("data-contrast")) { let c = null; try { c = localStorage.getItem(CONTRAST_KEY); } catch {} root.setAttribute("data-contrast", c === "strong" || c === "normal" ? c : defaultContrast()); }
-  attachAppearanceMenu(btn, root);
 })();
 
 /* ----- projection of viewBox onto the SVG element ----- */

@@ -227,7 +227,7 @@ for (const engine of ['chromium', 'webkit']) for (const count of [1, 10, 30]) {
     }
     await select(page, 0);
     // 12-09: 1.7.3(12-05) 화면 색 단추는 드롭다운(모드·선명도) — 단추를 열고 「다크네이비」를 고른다.
-    await page.click(`${active} [data-ai-close]`); await page.click('#theme-toggle'); await page.click('.appearance-menu [data-mode="navy"]'); await page.click('#ai-image-install-open');
+    await page.click(`${active} [data-ai-close]`); await page.evaluate(async () => (await import('/js/color-mode.js?v=1.7.0-four-session-integration')).setColorMode('navy')); await page.click('#ai-image-install-open');
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
     assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true);

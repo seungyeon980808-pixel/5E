@@ -4,7 +4,7 @@ import { openFontDefaultsDialog } from "./settings-extra.js?v=1.7.0-four-session
 import { shortcutsAlwaysShown, setShortcutsAlwaysShown } from "./shortcut-hints.js?v=1.7.0-four-session-integration";
 import { escapeHtml } from "./html-escape.js?v=1.7.0-four-session-integration";
 import { initSettingsShortcuts } from './settings-shortcuts.js?v=1.7.0-four-session-integration';
-import { COLOR_MODES, COLOR_MODE_LABELS, getColorMode, setColorMode, syncThemeButton } from './color-mode.js?v=1.7.0-four-session-integration';
+import { COLOR_MODES, COLOR_MODE_LABELS, CONTRAST_LABELS, getColorMode, setColorMode, getContrast, setContrast } from './color-mode.js?v=1.7.0-four-session-integration';
 import { previewStorage as localStorage } from './preview-storage.js?v=1.7.0-four-session-integration';
 import {
   GEMINI_IMAGE_MODEL_CHOICES,
@@ -410,6 +410,7 @@ function prefPagesHtml(currentScreen) {
         </div>
         <div class="ag-c">
           ${harnessOn() ? prefRow("시스템 색 따라가기", "맥이 밝으면 화이트, 어두우면 마지막으로 고른 어두운 색", prefSwitch('id="pref-color-auto"'), { keys: "테마 다크 라이트 자동" }) : ""}
+          ${prefRow("선명도", "선명하게는 경계선·선이 더 진하고 층 간격이 넓어요", `<span class="ag-seg" role="group" aria-label="선명도">${Object.entries(CONTRAST_LABELS).map(([v, t]) => `<button type="button" class="pref-scale-btn" data-contrast-choice="${v}" aria-pressed="false">${t}</button>`).join("")}</span>`, { keys: "대비 진하게 경계선 contrast" })}
           ${prefRow("화면 크기", "글씨와 도구 칸이 함께 바뀌어요. 브라우저 확대와는 따로예요", `<span class="ag-seg" role="group" aria-label="화면 크기">${SCREEN_PRESETS.map((preset) => `<button type="button" class="pref-scale-btn" data-screen-size="${preset.id}" aria-pressed="${preset.id === currentScreen}">${preset.label}</button>`).join("")}</span>`, { keys: "글씨 크기 글자 크기 배율 패널" })}
         </div>
       </section>
@@ -551,6 +552,11 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
     colorButtons.forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.colorModeChoice === current)));
   };
   colorButtons.forEach((btn) => btn.addEventListener("click", () => setColorMode(btn.dataset.colorModeChoice)));
+  // 선명도(1.8.0 A07: ◐ 드롭다운에만 있던 것을 여기로)
+  const contrastButtons = [...overlay.querySelectorAll("[data-contrast-choice]")];
+  const syncContrast = () => { const c = getContrast(); contrastButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.contrastChoice === c))); };
+  contrastButtons.forEach((b) => b.addEventListener("click", () => { setContrast(b.dataset.contrastChoice); syncContrast(); }));
+  syncContrast();
   window.addEventListener("5e:color-mode-change", syncColorButtons);
   // 창이 닫히면 듣기와 관찰을 함께 끝낸다. 예전에는 관찰자가 남아 설정 창을 열 때마다 쌓였다(점검 하).
   const colorWatch = new MutationObserver(() => { if (!overlay.isConnected) { window.removeEventListener("5e:color-mode-change", syncColorButtons); colorWatch.disconnect(); } });
@@ -885,7 +891,6 @@ async function applyImportedSettings(data) {
 // theme를 리로드 없이 즉시 반영(main.js initTheme의 동작을 그대로 재현).
 function applyThemeLive(theme) {
   document.documentElement.setAttribute("data-theme", theme);
-  syncThemeButton();
 }
 
 // 설정 불러오기: 파일 파싱 → 검증 → 반영. 실패 시 한국어로 알리고 아무것도 바꾸지 않는다.

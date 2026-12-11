@@ -27,11 +27,11 @@ function centered(p) {
       if (await skip.isVisible()) await skip.click();
       await page.waitForTimeout(400);
       assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
-      for (const id of ['fullscreen-toggle', 'theme-toggle', 'grid-btn', 'center-view-btn', 'zoom-readout', 'panel-left', 'panel-right']) {
+      for (const id of ['fullscreen-toggle', 'grid-btn', 'center-view-btn', 'zoom-readout', 'panel-left', 'panel-right']) {
         assert.equal(await page.locator(`#${id}`).isVisible(), false, `${id} must be hidden`);
       }
       await page.locator('#mode-toggle-btn').click();
-      await page.locator('#theme-toggle').click();
+      await page.evaluate(async () => { const m = await import('/js/color-mode.js?v=1.7.0-four-session-integration'); m.setColorMode(m.nextColorMode()); });// 1.8.0(A07): ◐ 뺌
       const proTheme = await page.locator('html').getAttribute('data-theme');
       await page.locator('#grid-btn').click();
       const proGrid = await page.locator('#grid-btn').getAttribute('aria-pressed');

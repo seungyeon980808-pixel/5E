@@ -165,7 +165,7 @@ async function storageUpdate(browser, origin, engine) {
     // 설정: 화면 색 화이트, 과목 화학, 화면 크기 110%, 격자 간격 5mm(도구 기본값에 저장된 값)
     const settings = await page.evaluate(() => ({
       theme: document.documentElement.dataset.theme,
-      colorMode: document.getElementById('theme-toggle')?.dataset.colorMode,
+      colorMode: (document.documentElement.dataset.theme === 'light' ? 'white' : document.documentElement.dataset.palette === 'graphite' ? 'graphite' : 'navy'),
       subject: document.documentElement.dataset.subject,
       subjectTab: document.querySelector('#subject-switch [aria-selected="true"]')?.dataset.subject,
       screen: document.documentElement.dataset.screen,

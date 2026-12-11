@@ -15,7 +15,6 @@ const snap = page => page.evaluate(async () => {
 const REMOVED = [
   ['.gm-step-btns [data-step="1"]', { code: 'Quote', key: "'", meta: true, alt: true }],
   ['.gm-step-btns [data-step="-1"]', { code: 'Quote', key: "'", meta: true, alt: true, shift: true }],
-  ['#theme-toggle', { code: 'KeyT', key: 't', meta: true, alt: true }],
   ['#sharing-btn', { code: 'KeyS', key: 's', alt: true, shift: true }],
   ['#drawer-left-toggle', { code: 'BracketLeft', key: '[', meta: true, alt: true }],
   ['#drawer-right-toggle', { code: 'BracketRight', key: ']', meta: true, alt: true }],

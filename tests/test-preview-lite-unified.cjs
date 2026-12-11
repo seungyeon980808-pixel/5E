@@ -137,7 +137,7 @@ const projection = page => page.locator('#canvas').evaluate(canvas => {
       assert.equal(await page.locator('#lite-stepbar').count(), 0);
       assert.equal(await page.locator('#tool-list .tool-btn:visible').count(), 9);
       assert.equal(await page.locator('#lite-save span').textContent(), '이미지로 저장');
-      for (const selector of ['#file-menu-btn', '#fullscreen-toggle', '#theme-toggle', '.web-account-status']) {
+      for (const selector of ['#file-menu-btn', '#fullscreen-toggle', '.web-account-status']) {
         assert.equal(await page.locator(selector).isVisible(), false, `${selector} is hidden in Lite`);
       }
       assert.equal(await page.locator('#lite-reference-toggle').count(), 0);
