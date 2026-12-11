@@ -917,13 +917,12 @@ function renderSheet(){if(editing&&editing.el?.closest?.('#t-sheet')&&document.c
   return `<div class="kq qblock" data-q="${E(q.id)}">${paperHtml(q,{ins:insMap(q,props),locks:true})}${props.map(p=>suggHtml(q,p,open.indexOf(p)+1,open.length)).join('')}${resolvedHtml(q)}<span class="pins">${cs.length?`<span class="pin" data-pin="${E(q.id)}" title="코멘트 ${cs.length}개 · 누르면 보기">${++pinNo}</span>`:''}${warn?`<span class="pin w" data-pin="${E(q.id)}" title="풀이 검사: ${E(({doubt:'두 모델 답이 갈림',fail:'두 모델 모두 정답과 다름'})[ck.verdict])}">!</span>`:''}</span></div>`;}).join('')||'<p class="empty-note">문항이 없어요.</p>'}</div></div>
 <div class="anskey"><b>정답표 · ${E(work.head||'v0.0')}</b><table><tr>${qs.map(q=>`<th>${E(q.number)}</th>`).join('')}</tr><tr>${qs.map(q=>`<td data-ans="${E(q.id)}">${q.answer!=null?CIRCLED[q.answer]:'서술'}</td>`).join('')}</tr><tr>${qs.map(q=>`<td>${E(q.points)}</td>`).join('')}</tr></table><p class="note2">${E(statsLine(s))}</p></div></div>`;placeSuggs();}
 const STAGE={design:'설계 중',draft:'쓰는 중',review:'검토 중',typeset:'조판 중',final:'확정'};
-const termOf=t=>{const d=t?new Date(t):new Date(),y=d.getFullYear(),m=d.getMonth()+1;return m>=3&&m<=8?y+'-1':m>=9?y+'-2':(y-1)+'-2';};
 // 시안 v7: 제안 상자는 바뀌는 문단 바로 아래
 // 도구 화면: 부모가 하네스 칸을 사이드바 폭(펼침 224 · 접힘 rail)만큼만 남기게 알려 준다
 // 결과물 칸 열고 닫기: 칸 폭을 px로 옮겨 가며 부드럽게(격자 minmax ↔ 0은 애니메이션이 안 돼 확 튀었다)
+let panelAnim=null;
 // 12-12: 오른쪽 칸 기본 폭 = 창 폭의 30%(380~600), 대화 칸은 460 이상 남김 — harness.css .v8 --pw-def와 같은 식
 const panelDefaultW=total=>Math.round(Math.max(0,Math.min(Math.max(380,innerWidth*.3),600,total-460)));
-let panelAnim=null;
 function setPanel(open){const w=$('#work');if(!w)return;const isOff=w.classList.contains('panel-off');if(open===undefined)open=isOff;if(open===!isOff)return;
   const rp=$('#rp'),total=w.getBoundingClientRect().width;clearTimeout(panelAnim);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -943,10 +942,10 @@ function applyToolLook(){const r=document.documentElement,on=document.body.class
 function toggleSide(){$('#app').classList.toggle('side-off');postSideW();if(railTipOn){const b=railTipOn;railTipOn=null;if(b.dataset.railTitle){b.setAttribute('title',b.dataset.railTitle);delete b.dataset.railTitle;}}post({action:'rail-tip',tip:null});}
 function postSideW(){const off=$('#app').classList.contains('side-off');const w=off?(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-rail'))||52):224;post({action:'side-width',width:w});}
 function placeSuggs(){for(const sg of $$('#t-sheet .sugg[data-skey]')){const k=sg.dataset.skey;if(!k)continue;const blk=sg.closest('.qblock');const cell=blk?.querySelector(`[data-cell="${CSS.escape(blk.dataset.q+'|'+k)}"]`);if(!cell)continue;const host=cell.closest('.box,.bogi,.choices')||cell.closest('p')||cell;if(blk.contains(host))host.after(sg);}}
-function renderSide(list){sideList=list||[];const box=$('#examList');if(!box)return;const rows=sideList.filter(x=>!x.empty||(work&&x.id===work.projectId&&view==='work'));const now=termOf();
+function renderSide(list){sideList=list||[];const box=$('#examList');if(!box)return;const rows=sideList.filter(x=>!x.empty||(work&&x.id===work.projectId&&view==='work'));
   const btn=x=>`<button class="exam${work&&x.id===work.projectId&&view==='work'?' on':''}" data-open="${E(x.id)}">${E(x.title)}<small>${E(x.head||'v0.0')} · ${E(STAGE[x.stage]||'')}</small></button>`;
-  const cur=rows.filter(x=>termOf(x.at)===now),old=rows.filter(x=>termOf(x.at)!==now);
-  box.innerHTML=`<div class="grp">이번 학기</div>${cur.slice(0,12).map(btn).join('')||'<div class="side-empty">아직 없어요</div>'}${old.length?`<div class="grp">지난 학기</div>${old.slice(0,8).map(btn).join('')}`:''}`;}
+  // 12-12 사용자: 「이번 학기·지난 학기」 묶음은 뺌 — 옆줄 「대화」 머리 아래 최근 것부터 한 목록.
+  box.innerHTML=rows.slice(0,30).map(btn).join('')||'<div class="side-empty">아직 없어요</div>';}
 function showOriginNotices(){for(const n of work.originNotices||[])if(!n.shown){n.shown=true;const wasSub=sub;sub=null;say('ai',`원본 「${n.file}」이 이 시험지로 가져온 뒤에 고쳐졌어요: ${n.nos.map(x=>x+'번').join(', ')}. 이 시험지의 문항은 그대로예요. 원본처럼 바꾸려면 그 문항에서 말해 주세요.`);sub=wasSub;}}
 function render(){if(!work)return;if(view==='home'&&$('#homeModes')?.children.length)drawHomeModes(false);showOriginNotices();const title=work.meta.title||'새 시험지';$('#exTitleT').textContent=title;$('#pTitle').textContent=title;work.ui={...(work.ui||{}),tab};renderChrome();
   $('#verChat').textContent=work.head||'v0.0';$('#verBtn').firstChild.textContent=(work.head||'v0.0')+' ';
@@ -1157,7 +1156,9 @@ function paintAI(){const t={ok:providerLabel||'GPT 연결됨',login:'AI 로그�
   const cls='dot'+(bad?' bad':aiState==='ok'||providerLabel?' ok':'');
   for(const id of ['usageDot','meDot']){const d=$('#'+id);if(d)d.className=cls;}
   const u=$('#usageDot');if(u)u.setAttribute('aria-label',t);const me=$('#bMe');if(me)me.title=`선생님 메뉴 — AI: ${t}`;
-  const c=$('#meAI');if(c)c.textContent=bad?'연결 필요':(providerLabel||(aiState==='ok'?'연결됨':'확인 중'));}
+  const c=$('#meAI');if(c){c.textContent=bad?'연결 필요':(shortProvider(providerLabel)||(aiState==='ok'?'연결됨':'확인 중'));c.title=providerLabel||'';}}
+// 메뉴 한 줄엔 대화 모델만 짧게(「Gemini · gemini-3.8-flash / …」 → 「Gemini 3.8 flash」), 전체는 풍선 설명에.
+function shortProvider(l){if(!l)return '';const[name,rest]=String(l).split(' · ');if(!rest)return name;const m=rest.split(' / ')[0].replace(new RegExp('^'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'-','i'),'').replace(/-/g,' ');return `${name} ${m}`;}
 const PAST_KEY='5e.harness.past';
 const pastOn=()=>{try{return localStorage.getItem(PAST_KEY)!=='0';}catch{return true;}};
 const pristine=w=>!!w&&!w.questions.length&&!w.plan.length&&!w.chat.some(m=>m.role==='me');

@@ -269,7 +269,7 @@ img.aichg+.aitag,table.aichg+.aitag{display:block;width:max-content;margin:2px 0
 .me.me2{gap:10px}
 .me.me2 .who{display:flex;align-items:center;gap:7px;overflow:hidden}
 .me.me2 .who .dot{margin-top:1px}
-#miConnectT{display:inline-flex;align-items:center;gap:6px}
+#miConnect{white-space:nowrap}#miConnectT{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:62%;overflow:hidden}#meAI{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .me.me2 .ud{color:var(--ds-ink-3);opacity:0;transition:opacity .15s}
 .me.me2:hover .ud,.me.me2:focus-visible .ud,.me.me2[aria-expanded=true] .ud{opacity:1}
 .dot{width:6px;height:6px;border-radius:50%;flex:none;background:var(--ds-ink-3)}
