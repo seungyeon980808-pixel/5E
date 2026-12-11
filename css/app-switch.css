@@ -76,7 +76,7 @@
 .app-switch-btn { font-size: 16.5px !important; height: 32px !important; }
 @media (max-width: 760px) { .app-switch-btn { font-size: 14px !important; } }
 /* 12-10 E-12: 57 = 56 + 아래선 1 — 본체·하네스 머리줄 아래선(y=56)과 같게. */
-#rhwp-exam-workspace .exam-topbar { height: 57px; font-size: 13.5px; --ds-h-control: 32px; --ds-text-body: 13.5px; }
+#rhwp-exam-workspace .exam-topbar { height: 44px; /* 1.8.0(B02): 세 도구·하네스 머리줄 44 */ font-size: 13.5px; --ds-h-control: 32px; --ds-text-body: 13.5px; }
 #rhwp-exam-workspace .exam-topbar :is(button, select, label, span) { font-size: 13.5px; }
 #rhwp-exam-workspace .exam-panel-toggle { width: 32px; height: 32px; margin-top: -16px; }
 #rhwp-exam-workspace .exam-panel-toggle svg, #rhwp-exam-workspace .exam-topbar .exam-history svg { width: 20px; height: 20px; }

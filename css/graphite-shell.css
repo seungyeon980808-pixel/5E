@@ -854,10 +854,10 @@
   }
 }
 
-/* ---------- 맨 위 막대 56px(11-04 위아래 여유, 처음 10-24 시안 8은 48px) + 글씨 한 단계(10-24 시안 8 확정, 세 앱 같이 — 출제 office-layout.css · 조판 app-switch.css) ----------
+/* ---------- 맨 위 막대: 1.8.0(B02 12-11) 세 도구·하네스 머리줄 44(막대 43 + 아래 구분선 1). 옛: 56px(11-04 위아래 여유, 처음 10-24 시안 8은 48px) + 글씨 한 단계(10-24 시안 8 확정, 세 앱 같이 — 출제 office-layout.css · 조판 app-switch.css) ----------
    막대 안에서만 높이·단추·아이콘·글자 토큰을 바꾼다: 막대 48 · 단추 32 · 아이콘 20 · 로고 23/18 · 막대 안 글자 13.5. 아래 구분선은 그대로. */
 @media (min-width: 768px) {
-  :root:not([data-mode="lite"]) .app-shell-header { --ds-h-bar: 56px; --ds-h-control: 32px; --ds-icon-bar: 20px; --shell-control-size: 32px; --shell-icon-size: 20px; --ds-text-body: 13.5px; font-size: 13.5px; }
+  :root:not([data-mode="lite"]) .app-shell-header { --ds-h-bar: 43px; --ds-h-control: 32px; --ds-icon-bar: 20px; --shell-control-size: 32px; --shell-icon-size: 20px; --ds-text-body: 13.5px; font-size: 13.5px; }
   :root:not([data-mode="lite"]) .app-shell-header :is(button, select, label) { font-size: 13.5px; }
   .app-brand .app-brand-mark { font-size: 23px; }
   .app-brand .app-brand-name { font-size: 18px; }

@@ -127,7 +127,7 @@
 .htl.appc small{margin-top:2px;font-size:11.5px}
 
 /* 도구 화면: 사이드바 위 줄 높이를 5E 본체 위 막대에 맞춤 */
-body.tool-on .srow{height:var(--hx-barh,57px)!important}
+body.tool-on .srow{height:var(--hx-barh,44px)!important}
 
 /* 꼭 정해야 해요: 눌러 고르는 보기 */
 .askb .askopts{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 10px 30px}

@@ -873,3 +873,6 @@ body.resizing,body.resizing *{cursor:col-resize!important;user-select:none}
 .main.tool-on .flow,.main.tool-on .v8{display:none}
 .dock2{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:var(--ds-raise);box-shadow:var(--ds-shadow-float);border-radius:var(--ds-radius-lg);padding:6px 6px 6px 14px;font-size:13px;white-space:nowrap;z-index:5}
 .menu .mi[hidden]{display:none}
+/* 1.8.0(B02 12-11): 하네스 머리줄도 도구 머리줄과 같은 44, 머리줄 단추 32 */
+.srow,.head{height:44px}
+.srow .ib,.head .ib{width:32px;height:32px}

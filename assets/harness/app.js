@@ -926,7 +926,7 @@ function setPanel(open){const w=$('#work');if(!w)return;const isOff=w.classList.
 let toolLook=null;
 function applyToolLook(){const r=document.documentElement,on=document.body.classList.contains('tool-on')&&toolLook;
   for(const v of Object.keys(toolLook?.vars||{}))on?r.style.setProperty(v,toolLook.vars[v]):r.style.removeProperty(v);
-  on?r.style.setProperty('--hx-barh',(toolLook.barH||57)+'px'):r.style.removeProperty('--hx-barh');}
+  on?r.style.setProperty('--hx-barh',(toolLook.barH||44)+'px'):r.style.removeProperty('--hx-barh');}
 // 옆줄 접기(단추·⌘\ 같은 길): 도구 화면에서는 본체에 폭을 알려 iframe도 같이 줄인다(N-13).
 function toggleSide(){$('#app').classList.toggle('side-off');postSideW();}
 function postSideW(){const off=$('#app').classList.contains('side-off');const w=off?(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-rail'))||52):224;post({action:'side-width',width:w});}
