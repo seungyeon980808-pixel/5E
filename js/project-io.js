@@ -933,8 +933,6 @@ export function initProjectFileOpening(state, ready, { onReceive } = {}) {
 export function initProjectIO(state, svg) {
   // initPages wraps the initial drawing later in the same boot task.
   queueMicrotask(() => initProjectStatus(state, serialize));
-  const saveBtn = document.getElementById("project-save");
-  const openBtn = document.getElementById("project-open");
   const imageImportBtn = document.getElementById("image-import");
 
   _placementHint = document.createElement("div");
@@ -969,9 +967,9 @@ export function initProjectIO(state, svg) {
   fileInput.style.display = "none";
   document.body.appendChild(fileInput);
 
-  if (saveBtn) saveBtn.addEventListener("click", () => saveProject(state));
-
-  if (openBtn) openBtn.addEventListener("click", () => fileInput.click());
+  // 1.8.0(A19): 프로젝트(.5e) 저장·열기는 ⌘S/⌘O(아래 initProjectShortcuts)와 아래 줄 저장 상태 — 파일 메뉴에는 이미지 불러오기·내보내기만.
+  // ⌘K·시작 화면 등 다른 길은 이 한 벌을 부른다.
+  window.fiveEProject = { save: () => saveProject(state), open: () => fileInput.click() };
   // 5E_exam·5E_hwp에서 다른 종류의 .5e를 골랐을 때 여기로 넘어온다 — 종류를 보고 맞는 프로그램에서 연다.
   window.addEventListener("5e:project-open", (e) => {
     const { name, bytes } = e.detail || {};

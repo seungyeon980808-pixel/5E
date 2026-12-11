@@ -82,8 +82,8 @@ const COMMANDS = [
   { id: "lockToggle",  label: "잠금 켜기·끄기",    category: "편집", keywords: ["lock", "잠금 토글", "고정", "unlock"], keys: "K", run: () => runIfSelectionOk(
     (s) => s.activeTool === "V" && (s.selectedIds || []).length >= 1,
     "선택 도구(V)에서 오브젝트를 선택해야 잠금을 바꿀 수 있어요.", "k") },
-  { id: "projectSave", label: "프로젝트 저장",     category: "파일", keywords: ["save", "저장", "project"],          keys: "Mod+S",       run: () => clickById("project-save") },
-  { id: "projectOpen", label: "프로젝트 불러오기", category: "파일", keywords: ["open", "load", "불러오기", "열기"], keys: "Mod+O",       run: () => clickById("project-open") },
+  { id: "projectSave", label: "프로젝트 저장",     category: "파일", keywords: ["save", "저장", "project"],          keys: "Mod+S",       run: () => window.fiveEProject?.save() },
+  { id: "projectOpen", label: "프로젝트 불러오기", category: "파일", keywords: ["open", "load", "불러오기", "열기"], keys: "Mod+O",       run: () => window.fiveEProject?.open() },
   { id: "imageImport", label: "이미지 가져오기",   category: "파일", keywords: ["image", "import", "가져오기", "삽입", "이미지 불러오기"], keys: "", run: () => clickById("image-import") },
   { id: "imageExport", label: "이미지로 내보내기", category: "파일", keywords: ["export", "내보내기", "png", "svg"], keys: "Alt+P",       run: () => clickById("image-export") },
   { id: "objectSearch", label: "그림 찾기(오브젝트 검색)", category: "창 열기", keywords: ["object", "오브젝트", "검색", "찾기"], keys: "Mod+F", run: () => clickById("object-search-trigger") },

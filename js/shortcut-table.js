@@ -16,7 +16,7 @@ export const IMAGE_SHORTCUTS = [
   ['[data-graph-entry="direct"]', 'F'],
   ['#fullscreen-toggle', 'Alt+Enter'],
   ['#function-search-btn', 'Mod+K'], ['#object-search-trigger', 'Mod+F'], ['#quick-capture-btn', 'Alt+C'],
-  ['#project-save', 'Mod+S'], ['#image-export', 'Alt+P'],
+  ['#image-export', 'Alt+P'],
   ['[data-canvas-zoom="out"]', 'Mod+-'], ['[data-canvas-zoom="in"]', 'Mod+='], ['[data-canvas-zoom="fit"]', 'Shift+1'], ['[data-canvas-zoom="default"]', 'Mod+0'],
 ];
 

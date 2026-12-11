@@ -153,7 +153,7 @@ async function drawLine(page, from, to) {
       await page.screenshot({ path: path.join(evidence, `${engine.name()}-pro-unaffected.png`) });
 
       await page.locator("#file-menu-btn").click();
-      await page.locator("#project-save").click();
+      await page.evaluate(() => { void window.fiveEProject.save(); });
       await page.locator('#project-save-filename:visible, .modal-overlay input.modal-input:visible').fill("점 라벨러 검증.5e");
       let pendingDownload = page.waitForEvent("download");
       if (await page.locator("#project-save-download").isVisible()) await page.locator("#project-save-download").click();
@@ -171,7 +171,7 @@ async function drawLine(page, from, to) {
       // 1.7.0은 파일 메뉴의 #project-open으로 연다. 현재 작업 대체 확인 창이 뜨면 '열기'.
       if (await page.locator("#file-menu-btn").isVisible()) await page.locator("#file-menu-btn").click();
       const chooser = page.waitForEvent("filechooser");
-      await page.locator("#project-open").click();
+      await page.evaluate(() => { window.fiveEProject.open(); });
       await (await chooser).setFiles(projectFile);
       const replaceOpen = page.locator(".modal-overlay:not([hidden])").filter({ hasText: "이 파일 내용으로 바뀝니다" }).getByRole("button", { name: "열기", exact: true });
       await replaceOpen.waitFor({ timeout: 5000 }).then(() => replaceOpen.click(), () => {});

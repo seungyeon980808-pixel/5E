@@ -453,7 +453,7 @@ if (!startScreen) requestAnimationFrame(() => { fitDefault(state); window.dispat
   else if (picked?.kind === "open") setTimeout(() => {
     const input = document.getElementById("project-source-file");
     if (picked.file && input) { const dt = new DataTransfer(); dt.items.add(picked.file); input.files = dt.files; input.dispatchEvent(new Event("change", { bubbles: true })); }
-    else document.getElementById("project-open")?.click();
+    else window.fiveEProject?.open();
   }, 0);
 }
 const aiPanel = initAiPanel(state, { freshStart: recoveryChoice === "fresh", materializeCandidate });

@@ -18,7 +18,7 @@ const previewUrl = process.env.PREVIEW_URL || 'http://127.0.0.1:8765/';
     assert.equal(await page.evaluate(() => typeof window.showDirectoryPicker), 'undefined');
     assert.equal(await page.evaluate(() => typeof window.showSaveFilePicker), 'undefined');
     await page.locator('#file-menu-btn').click();
-    await page.locator('#project-save').click();
+    await page.evaluate(() => { void window.fiveEProject.save(); });
     const dialog = page.locator('.modal-overlay:not([hidden])').last();
     await dialog.locator('.modal-input').fill('왕복 확인');
     const downloadPromise = page.waitForEvent('download');

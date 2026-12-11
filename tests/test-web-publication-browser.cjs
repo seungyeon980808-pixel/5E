@@ -72,7 +72,7 @@ async function saveAndReopen(page, origin, modules, label, createContext) {
   assert.equal(before.pages[0].objects.find(object => object.type === 'image').src, fixtureSource, 'original PNG bytes survive import');
 
   await page.locator('#file-menu-btn').click();
-  await page.locator('#project-save').click();
+  await page.evaluate(() => { void window.fiveEProject.save(); });
   const dialog = page.locator('.modal-overlay:not([hidden])').last();
   await dialog.waitFor({ state: 'visible' });
   await dialog.locator('.modal-input').fill(label);
@@ -95,7 +95,7 @@ async function saveAndReopen(page, origin, modules, label, createContext) {
   await reopened.locator('#canvas').waitFor({ state: 'visible' });
   await reopened.locator('#file-menu-btn').click();
   const opening = reopened.waitForEvent('filechooser');
-  await reopened.locator('#project-open').click();
+  await reopened.evaluate(() => { window.fiveEProject.open(); });
   await (await opening).setFiles(projectFile);
   await reopened.getByRole('button', { name: '열기', exact: true }).click();
   await waitForDocument(reopened, modules, document => document.pages[0].objects.length === 2, 'project open completes');

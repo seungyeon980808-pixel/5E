@@ -65,7 +65,7 @@ async function draw(page, offset = 0) {
 async function choose(page, file) {
   await page.locator('#file-menu-btn').click();
   const wait = page.waitForEvent('filechooser');
-  await page.locator('#project-open').click();
+  await page.evaluate(() => { window.fiveEProject.open(); });
   await (await wait).setFiles(file);
 }
 async function openAndWait(page, file) {
@@ -90,7 +90,7 @@ async function openAndWait(page, file) {
 }
 async function downloadDrawing(page, label) {
   await page.locator('#file-menu-btn').click();
-  await page.locator('#project-save').click();
+  await page.evaluate(() => { void window.fiveEProject.save(); });
   const dialog = page.locator('.modal-overlay:not([hidden])').last();
   await dialog.locator('.modal-input').fill(label);
   const downloading = page.waitForEvent('download');
@@ -143,7 +143,7 @@ async function snapshot(page) {
       const before = await doc(page);
       assert.equal(before.pages[0].objects.length, 2);
       assert.equal(before.pages[0].objects.find(o => o.type === 'image').src, fixtureSrc);
-      await page.locator('#file-menu-btn').click(); await page.locator('#project-save').click();
+      await page.evaluate(() => { void window.fiveEProject.save(); });
       const savingDialog = page.locator('.modal-overlay:not([hidden])').last();
       const label = `${engine.name()}-A1-실제왕복`;
       await savingDialog.locator('.modal-input').fill(label);
@@ -169,7 +169,7 @@ async function snapshot(page) {
       }, modules);
       // Save this edited document through the real download path. Its receipt
       // takes precedence over an independently timed automatic recovery write.
-      await page.locator('#file-menu-btn').click(); await page.locator('#project-save').click();
+      await page.evaluate(() => { void window.fiveEProject.save(); });
       const preserveDialog = page.locator('.modal-overlay:not([hidden])').last();
       await preserveDialog.locator('.modal-input').fill(`${engine.name()}-A1-보존검증`);
       const preserving = page.waitForEvent('download');

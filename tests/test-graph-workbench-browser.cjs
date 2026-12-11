@@ -266,7 +266,7 @@ async function storedTabs(page) {
       assert.equal((await objects(page)).length, 0);
       await page.evaluate(async () => { const { state } = await import('/js/state.js?v=1.7.0-four-session-integration'); const { redo } = await import('/js/transform.js?v=1.7.0-four-session-integration'); redo(state); });
       assert.equal((await objects(page)).length, inserted.length);
-      await page.locator('#file-menu-btn').click(); await page.locator('#project-save').click();
+      await page.evaluate(() => { void window.fiveEProject.save(); });
       const projectDownload = page.waitForEvent('download');
       const explicit = page.locator('#project-save-download');
       if (await explicit.isVisible().catch(()=>false)) await explicit.click(); else await page.getByRole('button', {name:'저장',exact:true}).click();
@@ -274,7 +274,7 @@ async function storedTabs(page) {
       await (await projectDownload).saveAs(projectPath);
       await page.reload({waitUntil:'networkidle'}); await require('./helpers/rhwp-exam.cjs').declineRecovery(page);
       await page.locator('#file-menu-btn').click();
-      const chooser = page.waitForEvent('filechooser'); await page.locator('#project-open').click();
+      const chooser = page.waitForEvent('filechooser'); await page.evaluate(() => { window.fiveEProject.open(); });
       await (await chooser).setFiles(projectPath); await page.observeGraphSignal(async()=> (await import('/js/state.js?v=1.7.0-four-session-integration')).state.get().objects.some(o=>o.type==='funcgraph'), undefined, undefined, async () => { await page.getByRole('button', {name:'열기',exact:true}).click(); });
       const reopened = await objects(page);
       assert.equal(reopened.find(o=>o.type==='coordplane').labelX, '편집한 시간');

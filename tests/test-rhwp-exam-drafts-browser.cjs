@@ -9,7 +9,7 @@ h.withServer(async origin=>{fs.mkdirSync(path.resolve(process.env.EVIDENCE_DIR||
  {const bar=await p.locator('#rhwp-exam-workspace .exam-topbar').boundingBox(),studio=await p.locator('#exam-studio').boundingBox(),tools=await p.locator('#rhwp-exam-workspace .exam-inspector').isVisible()?await p.locator('#rhwp-exam-workspace .exam-inspector').boundingBox():null;assert.equal(studio.y,bar.y+bar.height);if(tools)assert.ok(Math.abs(tools.x-(studio.x+studio.width))<=1,'inspector is the column right of the paper');}// 10-20: 공통 맨 위 줄 바로 아래(10-23: 도구는 오른쪽 인스펙터 칸 — 종이 위에 도구 줄 없음)
  assert.equal(await p.locator('[data-exam-action="open-document"]').count(),0);
  // Normal drawing-window save retains an opened document before any picture is linked.
- await h.action(p,'close');await p.locator('#file-menu-btn').click();await p.locator('#project-save').click();
+ await h.action(p,'close');await p.evaluate(() => { void window.fiveEProject.save(); });
  const dialog=p.locator('.modal-overlay:not([hidden])').last();await dialog.locator('.modal-input').fill('그림 없는 시험지');
  const emptyWait=p.waitForEvent('download');await dialog.getByRole('button',{name:/^(저장|다운로드)$/}).click();const emptyDownload=await emptyWait;
  const empty=await p.evaluate(async bytes=>(await import('/js/fivee-project.js?v=1.7.0-four-session-integration')).parseFiveEProject(new Uint8Array(bytes)),[...fs.readFileSync(await emptyDownload.path())]);

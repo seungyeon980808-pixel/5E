@@ -88,7 +88,7 @@ fs.mkdirSync(evidence, { recursive: true });
       const styled = await snap();
       const styledPlane=styled.find(o=>o.id===planeId);assert.deepEqual(styledPlane.guideStyle,plane.guideStyle);for(const [key,value]of Object.entries({strokeWidth:.14,dashLength:.33,dashGap:0}/* 입력은 0.01mm 단위로 저장(0.333333 → 0.33) */))assert.equal(styledPlane.graphAnnotations[0][key],value);assert.deepEqual(styledPlane.gridStyle,plane.gridStyle);
       await page.locator('#file-menu-btn').click();
-      await page.locator('#project-save').click();
+      await page.evaluate(() => { void window.fiveEProject.save(); });
       const downloading = page.waitForEvent('download');
       const explicit = page.locator('#project-save-download');
       if (await explicit.isVisible().catch(() => false)) await explicit.click();
@@ -98,7 +98,7 @@ fs.mkdirSync(evidence, { recursive: true });
       await page.reload({ waitUntil: 'networkidle' }); await require('./helpers/rhwp-exam.cjs').declineRecovery(page); /* 12-02 F165: 새로 고치기 직전 편집이 자동 저장에 남아 켤 때 그림 복구를 묻는다 — 빈 캔버스로 넘긴다 */
       await page.locator('#file-menu-btn').click();
       const chooser = page.waitForEvent('filechooser');
-      await page.locator('#project-open').click();
+      await page.evaluate(() => { window.fiveEProject.open(); });
       await (await chooser).setFiles(projectPath);
       await page.observeGraphSignal(id => import('/js/state.js?v=1.7.0-four-session-integration').then(({ state }) => state.get().objects.some(o => o.id === id)), planeId, undefined, async () => { await page.getByRole('button', { name: '열기', exact: true }).click(); });
       const reopened = await snap();

@@ -357,7 +357,7 @@ async function inlineRoundtrip(exam,main,app,profile) {
  const fullFile=path.join(profile,'전체 프로젝트.5e');
  await main.evaluate(()=>{Object.defineProperty(window,'showSaveFilePicker',{configurable:true,value:undefined});Object.defineProperty(window,'showDirectoryPicker',{configurable:true,value:undefined});});
  const fullBytes=await nativeDownload(app,main,fullFile,async()=>{
-  await h.idle(exam);await main.bringToFront();await main.locator('#file-menu-btn').click();await main.locator('#project-save').click();
+  await h.idle(exam);await main.bringToFront();await main.evaluate(() => { void window.fiveEProject.save(); });
   const saveDialog=main.locator('.modal-overlay:not([hidden])').last();await saveDialog.locator('.modal-input').fill('전체 프로젝트',{timeout:10000}).catch(async error=>{console.log('primary save dialog:',await saveDialog.textContent());console.log('exam save status:',await exam.locator('#exam-status').textContent());throw error;});await saveDialog.getByRole('button',{name:/^(저장|다운로드)$/}).click();
  });
  const full=await parseProject(exam,fullBytes,true);
@@ -370,7 +370,7 @@ async function inlineRoundtrip(exam,main,app,profile) {
  assert.equal(await app.evaluate(({BrowserWindow},url)=>BrowserWindow.getAllWindows().find(window=>window.webContents.getURL()===url).isFocused(),primaryUrl),true,'the current source-return control focuses the actual primary window');
  const pending=await exam.evaluate(async()=>{try{await window.fiveEExam.requestEdit({requestId:'bad',figure:{}});return false;}catch{return true;}});assert.equal(pending,true,'invalid edit requests are rejected');
  await exam.reload();await ready(exam);await h.idle(exam);const recovery=exam.getByRole('button',{name:'새로 시작',exact:true});if(await recovery.isVisible())await recovery.click();await h.action(exam,'restore');await exam.locator('.exam-draft-dialog button').first().click();await h.idle(exam);assert.equal((await pictures(exam)).length,1,'draft survives exam reload');assert.equal((await pictures(exam))[0].figure.name,'데스크톱 탭 이름');
- await main.bringToFront();await main.locator('#file-menu-btn').click();const chooser=main.waitForEvent('filechooser');await main.locator('#project-open').click();
+ await main.bringToFront();const chooser=main.waitForEvent('filechooser');await main.evaluate(() => { window.fiveEProject.open(); });
  await projectInput(exam,async()=>{await (await chooser).setFiles(fullFile);});
  assert.equal((await pictures(exam))[0].figure.source.pages[0].objects[0].p2.y,10,'primary file picker routes .5e to the auxiliary document');
  await originalEdit(exam,main);assert.equal((await h.drawing(main,stateUrl)).objects[0].p2.y,5,'primary project reopen retains the unapplied draft');await main.locator('#exam-workspace-open').click();await main.locator('#exam-edit-bar').waitFor({state:'hidden'});

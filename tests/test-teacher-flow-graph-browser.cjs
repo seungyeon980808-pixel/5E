@@ -47,7 +47,7 @@ flow.runEngines('graph', {
     await page.keyboard.press('Escape');
     const saved = await flow.captureSave(page, async () => {
       await page.locator('#file-menu-btn').click();
-      await page.locator('#project-save').click();
+      await page.evaluate(() => { void window.fiveEProject.save(); });
       if (engine === 'webkit') {
         const dialog = page.locator('.modal-overlay:not([hidden])').last();
         await dialog.locator('.modal-input').fill('교사 흐름 그래프');
@@ -72,7 +72,7 @@ flow.runEngines('graph', {
     });
     await page.locator('#file-menu-btn').click();
     const chooser = page.waitForEvent('filechooser');
-    await page.locator('#project-open').click();
+    await page.evaluate(() => { window.fiveEProject.open(); });
     await (await chooser).setFiles(saved.path);
     // 지운 뒤 아직 저장하지 않은 상태면 "현재 작업을 이 프로젝트 파일로 대체할까요?"를 묻는다 → 열기.
     const replace = page.locator('.modal-overlay:not([hidden])').filter({ hasText: '이 파일 내용으로 바뀝니다' }).getByRole('button', { name: '열기', exact: true });

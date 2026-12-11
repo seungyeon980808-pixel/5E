@@ -18,7 +18,7 @@ const previewUrl = process.env.PREVIEW_URL || 'http://127.0.0.1:8765/';
     assert.match(await page.evaluate(() => Function.prototype.toString.call(window.showDirectoryPicker)), /\[native code\]/);
     assert.equal(await page.evaluate(() => typeof window.showSaveFilePicker), 'undefined');
     await page.locator('#file-menu-btn').click();
-    await page.locator('#project-save').click();
+    await page.evaluate(() => { void window.fiveEProject.save(); });
     const dialog = page.locator('#project-save-overlay');
     await dialog.waitFor({ state: 'visible' });
     assert.equal(await dialog.locator('#project-save-dir-pick').innerText(), '폴더 연결');

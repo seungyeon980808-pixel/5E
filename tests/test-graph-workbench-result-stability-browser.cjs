@@ -141,13 +141,13 @@ const evidence = process.env.EVIDENCE_DIR || require('node:fs').mkdtempSync(requ
       {const plain=svg.replace(/url\((['"]?)data:[^)]*\)/g,'url()');const m=/NaN|Infinity|undefined/.exec(plain);assert(!m,m?plain.slice(Math.max(0,m.index-160),m.index+60):'');}/* 내장 글꼴 base64 안의 우연한 「NaN」은 제외 */ assert(insertion.attachment.data.startsWith('data:image/png;base64,'));
       assert.equal(insertion.attachment.id, 'context');
       const before = await snap();
-      await page.locator('#file-menu-btn').click(); await page.locator('#project-save').click();
+      await page.evaluate(() => { void window.fiveEProject.save(); });
       const download = page.waitForEvent('download');
       const explicit = page.locator('#project-save-download');
       if (await explicit.isVisible().catch(() => false)) await explicit.click(); else await page.getByRole('button', { name: '저장', exact: true }).click();
       const saved = path.join(evidence, name + '-workbench.5e'); await (await download).saveAs(saved);
       await page.reload({ waitUntil: 'networkidle' }); await require('./helpers/rhwp-exam.cjs').declineRecovery(page); /* 12-02 F165: 새로 고치기 직전 편집이 자동 저장에 남아 켤 때 그림 복구를 묻는다 — 빈 캔버스로 넘긴다 */ await page.locator('#file-menu-btn').click();
-      const chooser = page.waitForEvent('filechooser'); await page.locator('#project-open').click(); await (await chooser).setFiles(saved);
+      const chooser = page.waitForEvent('filechooser'); await page.evaluate(() => { window.fiveEProject.open(); }); await (await chooser).setFiles(saved);
       await page.observeGraphSignal(id => import('/js/state.js?v=1.7.0-four-session-integration').then(({ state }) => state.get().objects.some(o => o.id === id)), insertion.first.planeId, undefined, async () => { await page.getByRole('button', { name: '열기', exact: true }).click(); });
       const loaded = await snap();
       for (const o of before) for (const key of Object.keys(o)) assert.deepEqual(loaded.find(x => x.id === o.id)[key], o[key], `${name}: ${o.id}.${key}`);

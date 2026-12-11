@@ -222,7 +222,7 @@ async function filesUpdate(browser, origin, engine) {
 
     await page.locator('#file-menu-btn').click();
     const chooser = page.waitForEvent('filechooser');
-    await page.locator('#project-open').click();
+    await page.evaluate(() => { window.fiveEProject.open(); });
     await (await chooser).setFiles(projectFile);
     // 새로 연 화면도 "현재 작업을 이 프로젝트 파일로 대체할까요?"를 물을 수 있다 → 열기.
     const replaceCurrent = modal(page, '이 파일 내용으로 바뀝니다');
