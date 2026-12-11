@@ -4,6 +4,7 @@
 //   문단 모양의 내어쓰기 값(indentOf)이 있으면 그것으로, 없으면 둘째 줄 위치에서 거꾸로 찾는다.
 // rhwp 화면(캔버스)은 건드리지 않고 편집기 문서 위에 투명한 층을 하나 얹는다. 화면에만 보이고 인쇄·HWPX·한글로 보내기에는 나가지 않는다.
 // 위치는 rhwp 조판 글자 정보(getPageTextLayout: 글자마다 charX)에서 읽고, 스크롤·확대·글 고침마다 다시 그린다.
+import { IS_MAC } from './platform.js?v=1.7.0-four-session-integration';
 const NS = 'http://www.w3.org/2000/svg';
 export const MARKS_KEY = '5e.typeset.marks';
 export const FIXED_SPACE = /[   ]/;
@@ -70,7 +71,7 @@ export function marksForRuns(runs, indentOf = null) {
 }
 
 // 켜고 끄기 단축키: 맥 ⌥⌘8, 윈도우 Ctrl+Alt+8(10-22 제안 — Safari·크롬의 ⌘8 탭 전환과 겹치지 않게).
-export const MARKS_SHORTCUT_LABEL = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || globalThis.navigator?.userAgent || '') ? '⌥⌘8' : 'Ctrl+Alt+8';
+const marksShortcutLabel = () => (IS_MAC ? '⌥⌘8' : 'Ctrl+Alt+8'); // 12-11 A22: platform.js 판별
 export const isMarksShortcut = e => e.code === 'Digit8' && e.altKey && !e.shiftKey && (e.metaKey ? !e.ctrlKey : e.ctrlKey);
 const keyDocs = new WeakSet();
 export function installMarksShortcut(doc) {
@@ -190,5 +191,5 @@ export function installExamMarks(bridge, { onToggle, onIndent } = {}) {
 export const MARKS_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.5 5 11.5 7.5 6.5" stroke="#da3633"/><path d="M11.5 3.5v9" stroke="rgba(46,160,67,.9)"/><path d="M9.8 3.5h3.4" stroke="rgba(46,160,67,.9)"/></svg>';
 export function marksButtonHtml(className = '') {
   const on = marksEnabled();
-  return `<button type="button" class="${className}" data-exam-marks aria-pressed="${on}" aria-label="조판 부호" title="조판 부호(${MARKS_SHORTCUT_LABEL}) — 고정 띄어쓰기(빨간 V)·내어쓰기 기준점(초록 선)을 화면에만 표시합니다. 인쇄·HWPX에는 나가지 않습니다.">${MARKS_ICON}<span>조판 부호</span></button>`;
+  return `<button type="button" class="${className}" data-exam-marks aria-pressed="${on}" aria-label="조판 부호" title="조판 부호(${marksShortcutLabel()}) — 고정 띄어쓰기(빨간 V)·내어쓰기 기준점(초록 선)을 화면에만 표시합니다. 인쇄·HWPX에는 나가지 않습니다.">${MARKS_ICON}<span>조판 부호</span></button>`;
 }

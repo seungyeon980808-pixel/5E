@@ -4,7 +4,7 @@
 //   「⋯」 메뉴는 기존 .file-menu / .file-menu-list / .file-menu-item 을 그대로 쓴다(아이콘 + 이름 + 단축키, 켜짐은 ✓).
 import { registerTopMenu } from './top-menu.js?v=1.7.0-four-session-integration';
 
-const IS_MAC = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '');
+import { IS_MAC } from './platform.js?v=1.7.0-four-session-integration';
 const MOD = IS_MAC ? '⌘' : 'Ctrl+';
 // 오른쪽에서부터 접는 차례(배열 앞이 먼저 접힘). menu = 「⋯」 안에서의 줄 순서(왼쪽 → 오른쪽 단추 순서).
 const FOLD_ORDER = [

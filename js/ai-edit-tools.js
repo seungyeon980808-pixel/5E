@@ -4,7 +4,7 @@
 // 1.7.3 시안 23(12-01): 자르기는 5E_image와 같은 E. ⌥C는 빠른 캡처만 쓴다.
 // 1.7.3(사용자 12-01 「자르기 다시」): ⌘E(Ctrl+E) = 지연 자르기. 격자의 자르기 칸 하나가 둘 다 맡고, 지연 자르기가 켜지면 칸 이름이 「지연 자르기」로 바뀐다.
 import { CUT_OPEN_SCISSORS_INNER } from './cut-confirm-icon.js?v=1.7.0-four-session-integration';
-import { shortcutKey, isComposingKey, isTextEntryTarget, keyLabel } from './platform.js?v=1.7.0-four-session-integration';
+import { shortcutKey, isComposingKey, isTextEntryTarget, keyLabel, IS_MAC } from './platform.js?v=1.7.0-four-session-integration';
 
 const SVG = (path, inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner || `<path d="${path}"/>`}</svg>`;
 export const EDIT_TOOLS = [
@@ -18,7 +18,7 @@ export const EDIT_TOOLS = [
   { id:'align-x', label:'상하 정렬', key:'H', tip:'같은 X 위치에 정렬', path:'M12 2v20M9 5h6v4H9zM6 15h12v4H6z' },
 ];
 const LABEL_TOOLS = ['select','text','leader','dimension'];
-const isMacLike = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '');
+const isMacLike = () => IS_MAC; // 12-11 A22: 판별은 platform.js 하나
 
 export function createEditTools({ panel, labelEditor, eraser, crop, signal }) {
   const doc = panel.ownerDocument;

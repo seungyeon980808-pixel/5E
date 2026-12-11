@@ -6,6 +6,7 @@ import {RhwpExamBridge} from '../../../js/rhwp-exam-bridge.js?v=1.7.0-four-sessi
 import {snapshotTable,tableFromSnapshot} from './table-read.js';
 import {ask} from './ask-dialog.js';
 
+import {IS_MAC} from '../../../js/platform.js?v=1.7.0-four-session-integration';
 const CSS=`
 .tw-ov{position:fixed;inset:0;z-index:1400;background:rgba(13,17,23,.38);display:grid;place-items:center;opacity:0;transition:opacity .16s ease}
 .tw-ov.show{opacity:1}
@@ -25,7 +26,7 @@ const CSS=`
 @media (prefers-reduced-motion:reduce){.tw-ov,.tw-win{transition:none}}`;
 
 let busy=false;
-const mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||'');
+const mac=IS_MAC;// 12-11 A22: platform.js 판별
 const mod=mac?'⌘':'Ctrl';
 
 // open({title,load:()=>Promise<{bytes}>,base:카드 표,apply:newTable=>boolean,status})

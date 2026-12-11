@@ -1256,6 +1256,9 @@ function setActiveTool(name){$$('.side .nav[data-tool]').forEach(n=>n.classList.
 let attach=null;const queued=[];
 const prefGet=k=>{try{return localStorage.getItem(k);}catch{return null;}};
 const sendKey=()=>prefGet('5e.harness.sendKey')==='enter'?'enter':'mod';
+// 12-11 A22: 보내기 단추 설명은 설정 › 보내기 키를 따른다(↵ 또는 ⌘↵). 표기 바꾸기(윈도우)는 본체 localizeShortcutLabels가 한다.
+const paintSendTip=()=>{const b=$('#bSend');if(b)b.title=`보내기  ${sendKey()==='enter'?'↵':'⌘↵'}`;};
+paintSendTip();addEventListener('storage',e=>{if(e.key==='5e.harness.sendKey')paintSendTip();});$('#input')?.addEventListener('focus',paintSendTip);
 const busyMode=()=>prefGet('5e.harness.busyInput')==='queue'?'queue':'steer';
 function drawAtt(){const box=$('#atts');if(!box)return;box.hidden=!attach;box.innerHTML=attach?`<span class="att"><svg class="i s"><use href="#i-${{image:'img',exam:'cards',hwp:'hwp'}[attach.tool]||'img'}"/></svg><span class="b">${E(attach.tool)}</span><span class="tt">${E(attach.title)}</span><button class="ib" id="attX" type="button" title="떼기" aria-label="붙은 작업 떼기"><svg class="i s"><use href="#i-x"/></svg></button></span>`:'';}
 function newChat(){closeAll();const tl=document.body.classList.contains('tool-on')?curTool:null;post({action:'home'});document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);

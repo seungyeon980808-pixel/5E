@@ -9,6 +9,7 @@
 
 import { previewStorage } from "../preview-storage.js?v=1.7.0-four-session-integration";
 
+import { IS_MAC } from "../platform.js?v=1.7.0-four-session-integration";
 export const MODE_KEY = "5e.inspector.mode";
 export const MODES = ["detail", "icons"];
 
@@ -37,7 +38,7 @@ export function headTitle(selectedObjects, { grouped = false } = {}) {
   return TYPE_NAMES[selectedObjects[0].type] || "오브젝트";
 }
 
-export const isMac = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || "");
+export const isMac = () => IS_MAC; // 12-11 A22: platform.js 판별
 /** 키 글자 표기: 맥 ⇧G / 윈도우 Shift+G */
 export function keyLabel(key, { shift = false } = {}) {
   return shift ? (isMac() ? "⇧" + key : "Shift+" + key) : key;

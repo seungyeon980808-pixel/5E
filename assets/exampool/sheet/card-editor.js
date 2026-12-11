@@ -26,6 +26,7 @@ import {copyToClipboard} from '../../../js/clip-copy.js?v=1.7.0-four-session-int
 import {attachMathFields} from '../../../js/eq/eq-fields.js?v=1.7.0-four-session-integration';
 import {mathToHtml} from '../../../js/eq/eq-input.js?v=1.7.0-four-session-integration';
 
+import {IS_MAC} from '../../../js/platform.js?v=1.7.0-four-session-integration';
 // 완성 조건: 발문·자료(그림/표가 모두 찬 자리)·보기(합답형)·선지·정답. 모두 차면 AI 검토를 요청할 수 있다.
 // 「변형」 진행 표시 지우기: 고리·단계 글, 흐림, 단추 바쁨 표시.
 export function clearPastBusy(root){
@@ -290,7 +291,7 @@ export function createCardEditor(root,api){
   const FOLD_ICO='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M15 4.5v15M10 9.5l2.5 2.5L10 14.5"/></svg>';
   function barHtml(){const dis=!!(bench.board&&!bench.bfold),on=tsOn(),x=bench.card?q():null;
     // 11-15(시안 regap-1115 B): 「✓ 저장하고 시험지로」(시험지에서 연 카드) · 「✓ 저장하고 닫기」(그 밖) — 지금 내용을 저장으로 확정하고 돌아간다(⌘Enter).
-    const back=x?api.saveBackLabel?.(x):'',mk=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||'')?'⌘':'Ctrl';
+    const back=x?api.saveBackLabel?.(x):'',mk=IS_MAC?'⌘':'Ctrl';
     return `<div class="cv-bar">${paneRole('card','문항 카드')}<span class="sp"></span>${back?`<button type="button" class="cv-savebtn" data-cv="save-back" title="고친 내용을 저장하고 ${back==='저장하고 시험지로'?'시험지의 이 문항 자리로 돌아갑니다':'카드를 닫습니다'} (${mk}Enter)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>${back}</span></button>`:''}<button type="button" class="cv-headbtn cv-tsbtn${on?' on':''}" data-cv="toggle-right" aria-pressed="${on}"${dis?' disabled':''} title="${dis?'아이디어 판과 나란히 쓸 때는 조판 미리보기가 카드 뒤에 접혀 있습니다':on?'조판 미리보기 접기':'조판 미리보기 열기 — 시험지에 찍힐 모양·자간·문단 간격'}" aria-label="조판 미리보기 켜고 끄기">${TS_ICO()}<span>조판</span></button>${dis?`<button type="button" class="cv-headbtn" data-cv="card-fold" title="문항 카드 접기 (판을 넓게)" aria-label="문항 카드 접기">${FOLD_ICO}</button>`:''}<button type="button" class="cv-headbtn" data-cv="card-close" title="문항 카드 닫기" aria-label="문항 카드 닫기">${ICON.close}</button></div>`;
   }
   // 시험지 전체 보기: 조판 칸(미리보기)이 열려 있을 때만. 그때 가운데 문항 카드는 세로 띠로 접히고 조판 칸이 그 자리까지 넓어진다.

@@ -3,11 +3,11 @@
 // 표기는 한 가지 — 맥 ⇧⌘Z / 윈도우 Ctrl+Shift+Z. 키를 뺀 기능은 맨 아래 한 줄 「키 없이 ⌘K로 찾기」.
 import { SHORTCUT_GROUPS, KEYLESS_NAMES, formatKey, formatKeys } from './shortcut-catalog.js?v=1.7.0-four-session-integration';
 import { escapeHtml } from './html-escape.js?v=1.7.0-four-session-integration';
-import { getShortcutPlatform, setShortcutPlatform, localizeShortcutLabels } from './platform.js?v=1.7.0-four-session-integration';
+import { getShortcutPlatform, setShortcutPlatform, localizeShortcutLabels, IS_MAC } from './platform.js?v=1.7.0-four-session-integration';
 
-const STYLE = `.shortcut-modal{width:min(680px,calc(100vw - 32px));max-height:min(760px,calc(100vh - 32px));overflow:auto}.shortcut-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.shortcut-platform{min-width:150px}.shortcut-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}.shortcut-group{padding:12px;border:1px solid var(--border);border-radius:8px}.shortcut-group h3{margin:0 0 8px;font-size:13px}.shortcut-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 0;color:var(--text-secondary);font-size:12px}.shortcut-row kbd{flex:none;padding:2px 6px;border:1px solid var(--border);border-bottom-width:2px;border-radius:5px;background:var(--bg-input);color:var(--text-primary);font:11px/1.5 "IBM Plex Mono",monospace}.shortcut-keyless{margin:0 0 12px;color:var(--text-secondary);font-size:12px}@media(max-width:560px){.shortcut-list{grid-template-columns:1fr}}`;
+const STYLE = `.shortcut-modal{width:min(680px,calc(100vw - 32px));max-height:min(760px,calc(100vh - 32px));overflow:auto}.shortcut-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.shortcut-platform{min-width:150px}.shortcut-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}.shortcut-group{padding:12px;border:1px solid var(--border);border-radius:8px}.shortcut-group h3{margin:0 0 8px;font-size:13px}.shortcut-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 0;color:var(--text-secondary);font-size:13px}.shortcut-row kbd{flex:none;padding:2px 6px;border:1px solid var(--border);border-bottom-width:2px;border-radius:5px;background:var(--bg-input);color:var(--text-primary);font:11.5px/1.5 "IBM Plex Mono",monospace}.shortcut-keyless{margin:0 0 12px;color:var(--text-secondary);font-size:12px}@media(max-width:560px){.shortcut-list{grid-template-columns:1fr}}`;
 
-const isMac = () => getShortcutPlatform() === 'mac' || (getShortcutPlatform() === 'auto' && /mac/i.test(navigator.platform));
+const isMac = () => IS_MAC; // 12-11 A22: 「자동 감지」도 platform.js 판별(userAgentData 먼저)
 
 export function shortcutDialogGroups(mac = isMac()) {
   return SHORTCUT_GROUPS.map(([title, rows]) => [title, rows.map(([label, keys]) => [label, formatKeys(keys, mac)])]);

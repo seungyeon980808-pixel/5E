@@ -4,6 +4,7 @@
 import { toLatex, latexToHwp, hwpToLatex, detectSyntax } from './hwp-latex.js?v=1.7.0-four-session-integration';
 import { TABS } from './palette.js?v=1.7.0-four-session-integration';
 
+import { IS_MAC } from '../platform.js?v=1.7.0-four-session-integration';
 const BASE = new URL('../../vendor/mathlive/', import.meta.url).href;
 let mlPromise = null, ML = null;
 export function loadMath(doc = document) {
@@ -50,7 +51,7 @@ const slotShow = t => t.replace(/\\text\{#\?\}/g, '\\text{가}').replace(/#\?/g,
 const slotText = t => t.replace(/#@/g, '').replace(/#\?/g, '');
 const slotName = x => x ? (x[1] || x[0].replace(/\\/g, '')) : '';
 const EMPTY_STRUCT = /(\\frac\{\}\{\}|\\sqrt\{\}|\\sqrt\[\]\{\}|\^\{\}|_\{\}|_\{\}\^\{\}|\\vec\{\}|\\overline\{\}|\\int_\{\}\^\{\}|\\sum_\{\}\^\{\}|\\prod_\{\}\^\{\}|\\lim_\{\})$/;
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const isMac = IS_MAC; // 12-11 A22: platform.js 판별
 const MOD = isMac ? '⌘' : 'Ctrl+';
 
 // ── 글 속 수식 띠 ──

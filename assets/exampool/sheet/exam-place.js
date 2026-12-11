@@ -4,7 +4,8 @@
 import { ANSWER_MARK } from './exam-review.js';
 import { goalOf, frameOf, propsMarkup } from './exam-flow.js';
 import { questionTitle, questionSubtitle } from './views.js';
-const MODK=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||'')?'⌘':'Ctrl';
+import {IS_MAC} from '../../../js/platform.js?v=1.7.0-four-session-integration';
+const MODK=IS_MAC?'⌘':'Ctrl';// 12-11 A22: platform.js 판별
 
 const E = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SVG = {
