@@ -24,7 +24,7 @@ h.withServer(async origin => {
       await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b => b.click());
       const frame = await page.waitForSelector('#exampool-sheet-workspace iframe'), sheet = await frame.contentFrame();
       sheet.on?.('pageerror', e => errors.push(e.message));
-      await sheet.waitForSelector('.side [data-pool="drafting"]'); await sheet.waitForFunction(() => document.querySelector('#status').textContent !== '준비 중');
+      await sheet.waitForSelector('.pool-nav [data-pool="drafting"]'); await sheet.waitForFunction(() => document.querySelector('#status').textContent !== '준비 중');
       const q = structuredClone(examples.questions[0]);
       const fig = q.blocks.find(b => b.kind === 'figure'); fig.figure = { name: '시험 그림.png', data: PNG };
       ['ㄱ', 'ㄷ', 'ㄱ, ㄴ', 'ㄴ, ㄷ', 'ㄱ, ㄴ, ㄷ'].forEach((t, i) => { q.choices[i].text = t; });

@@ -16,20 +16,20 @@ for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!proc
   const context=await browser.newContext({viewport:{width:1600,height:1100},acceptDownloads:true}),page=await context.newPage(),errors=[];page.setDefaultTimeout(60000);page.on('pageerror',e=>errors.push(e.message));
   await h.navigate(page,origin+'/?mode=pro&mobile=0');await h.ready(page);
   await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b=>b.click());const frame=await page.waitForSelector('#exampool-sheet-workspace iframe'),sheet=await frame.contentFrame();
-  await sheet.waitForSelector('.side [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중');
+  await sheet.waitForSelector('.pool-nav [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중');
   const qs=[question(1),question(2)];
   // 1.7.3: 발문이 빈 문항(빈 칸) — 학교 양식으로 묶을 때도 기본 틀처럼 막는지 마지막에 본다.
   const gap=question(3);gap.ask='';
   await sheet.setInputFiles('#excel-file',{name:'form.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:examples.format,questions:[...qs,gap],documents:[]}))});
   await sheet.waitForSelector('#import-dialog[open]');await sheet.evaluate(()=>{const u=document.querySelector('input[name="import-mode"][value="update"]');if(u)u.checked=true;});await sheet.click('#apply-import');
-  const open=async q=>{await sheet.evaluate(()=>{if(document.querySelector('.shell-body.nav-off'))document.querySelector('#toggle-nav')?.click();});await sheet.evaluate(()=>document.querySelector('.side [data-pool="drafting"]')?.click()); /* 11-15: 카드는 「작업 중」 문항 목록에서 연다 — 열린 카드 위 번호 탭은 없어짐 */ await sheet.waitForFunction(id=>[...document.querySelectorAll(`[data-cv-open="${id}"],[data-open-card="${id}"]`)].some(n=>n.getClientRects().length),q.id);
+  const open=async q=>{await sheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="drafting"]')?.click()); /* 11-15: 카드는 「작업 중」 문항 목록에서 연다 — 열린 카드 위 번호 탭은 없어짐 */ await sheet.waitForFunction(id=>[...document.querySelectorAll(`[data-cv-open="${id}"],[data-open-card="${id}"]`)].some(n=>n.getClientRects().length),q.id);
     await sheet.evaluate(id=>[...document.querySelectorAll(`[data-cv-open="${id}"],[data-open-card="${id}"]`)].find(n=>n.getClientRects().length).click(),q.id);
     await sheet.waitForFunction(n=>document.querySelector('#typeset-title')?.textContent.startsWith(n+'번')&&document.querySelector('#native-editor')?.dataset.ready==='true'&&document.querySelector('#preview-dialog')?.getAttribute('aria-busy')!=='true',q.number);};
   const save=async()=>{for(let i=0;i<3;i++){await sheet.evaluate(()=>(document.querySelector('#card-view:not([hidden]) [data-cv="hwp-save"]')||document.querySelector('#typeset-save')).click()) /* 10-23 A2: 조판은 자동 저장 — 단추는 숨겼지만 같은 저장 명령을 부른다 */;await sheet.waitForFunction(()=>{const n=document.querySelector('#typeset-status');return /조판 저장됨|다시 누르세요/.test(n.textContent)||n.dataset.error==='true';});const s=await sheet.locator('#typeset-status').textContent();if(/조판 저장됨/.test(s))return;assert.notEqual(await sheet.locator('#typeset-status').getAttribute('data-error'),'true',s);await sheet.waitForTimeout(400);}throw Error('조판을 저장하지 못했습니다');};
   await open(qs[0]);await save();await open(qs[1]);await save();
-  if(await sheet.locator('.shell-body.nav-off').count()||await sheet.locator('.side').isHidden())await sheet.click('#toggle-nav');
+  
   // 새 시험지는 「새 시험지」 창(이름 · 틀 · 핵심 목표)에서 「만들기」 → 바로 문항 고르기(10-24 시안 17). 틀은 머리의 「틀 · 이름」 표로 바꾼다.
-  await sheet.click('.side [data-nav="new-exam"]');await sheet.waitForSelector('.ef-new [data-new-make]');
+  await sheet.click('.pool-nav [data-nav="new-exam"]');await sheet.waitForSelector('.ef-new [data-new-make]');
   await h.pickIntoExam(sheet,qs.map(q=>q.id));
   // 머리 「틀 · 이름」 표 → 「틀 바꾸기」 창의 「＋ 내 틀」 → 「학교 시험지 양식」으로 등록하면 문항 기준은 그대로, 이 시험지 틀로 바로 고른다(10-24 결정 2).
   await sheet.click('#examd-view .ef-pill');await sheet.click('.ef-frpick [data-new-register]');await sheet.click('[data-reg-kind="school"]');

@@ -118,14 +118,15 @@ const NAMES = { text: ['글자', '문단 안에 커서가 있음'], table: ['표
 export const SIMPLE_KEY = '5e.hwp.simpleMode';
 // 12-01(사용자 「한글 쪽 기획이 하나도 반영 안 됐다」): 시안 18 「① 간단 모드 기본」대로 처음은 간단 — 전체를 고르면 기억한다.
 export const simpleOn = () => { try { return localStorage.getItem(SIMPLE_KEY) !== '0'; } catch { return true; } };
-const simpleSeg = () => `<div class="ei-mini-seg" role="group" aria-label="간단 · 전체 (⌥0)"><button type="button" data-ei-simple="1" title="간단 — 자주 쓰는 것만 (⌥0)">간단</button><button type="button" data-ei-simple="0" title="전체 — 모든 기능 (⌥0)">전체</button></div>`;
+// 12-11 A25(E-28): 간단·전체 고르개는 왼쪽·오른쪽 칸에 하나씩 있던 것을 머리줄 모드 고르개 옆 하나로(rhwp-exam-modes.js가 놓는다).
+export const simpleSegButtons = () => `<button type="button" data-ei-simple="1" aria-pressed="false" title="간단 — 자주 쓰는 것만 (⌥0)">간단</button><button type="button" data-ei-simple="0" aria-pressed="false" title="전체 — 모든 기능 (⌥0)">전체</button>`;
 /** 간단·전체 바꾸기 — 양쪽 칸이 같은 값을 쓴다(「5e:hwp-simple」 알림으로 함께 바뀜). */
 export function setSimpleMode(on) {
   try { localStorage.setItem(SIMPLE_KEY, on ? '1' : '0'); } catch {}
   window.dispatchEvent(new CustomEvent('5e:hwp-simple', { detail: { on: !!on } }));
 }
 export function inspectorMarkup() {
-  return `<div class="ei-top"><div class="ei-what"><b data-ei-title>글자</b><span data-ei-sub>문단 안에 커서가 있음</span>${simpleSeg()}</div>
+  return `<div class="ei-top"><div class="ei-what"><b data-ei-title>글자</b><span data-ei-sub>문단 안에 커서가 있음</span></div>
     <div class="ei-seg" role="tablist">${[['text', '글자·문단'], ['table', '표'], ['pic', '그림'], ['page', '쪽']].map(([k, l]) => `<button type="button" role="tab" data-ei-pane="${k}" aria-pressed="false">${l}</button>`).join('')}</div></div>
     <div class="ei-body">${Object.entries(SIMPLE).map(([k, f]) => `<div class="ei-simple" data-ei-simple-panel="${k}" hidden>${f()}</div>`).join('')}${Object.entries(PANES).map(([k, f]) => `<div class="ei-pane" data-ei-panel="${k}" hidden>${f()}<div class="ei-sec"><button type="button" class="el-more" data-ei-more title="이 칸의 나머지 기능(모양 복사·형광펜 지우기·표 넣기·머리 줄 음영·그림 나란히 등)">⋯ 더 보기</button></div></div>`).join('')}</div>
     <div class="ei-foot"><button type="button" class="ei-ghost" data-exam-fx="symbols" title="특수기호 창: 기출 3년 빈도로 고른 첫 줄 16칸 + 묶음 탭">${icon('omega')} 문자표</button><button type="button" class="ei-ghost exam-marks-toggle" data-exam-marks aria-pressed="false" title="조판 부호 — 고정 띄어쓰기 빨간 V · 내어쓰기·여백 초록 선 (화면에만)">조판 부호 보기</button></div>`;
@@ -134,7 +135,7 @@ export function inspectorMarkup() {
 // 왼쪽 5E 기능 칸
 export function leftToolsMarkup() {
   const tiles = list => `<div class="ei-tiles">${list.map(([key, label, title, ic]) => `<button type="button" class="ei-cb" data-el-act="${key}" title="${esc(title)}">${icon(ic)}<span>${label}</span></button>`).join('')}</div>`;
-  return `<div class="ei-top el-top"><div class="el-simple-head"><b>문서의 그림</b>${simpleSeg()}</div><button type="button" class="el-new" data-el-act="new">${icon('plus')}새 시험지</button>
+  return `<div class="ei-top el-top"><button type="button" class="el-new" data-el-act="new">${icon('plus')}새 시험지</button>
       <div class="ei-seg el-seg" role="tablist">${MODES.map(([k, l]) => `<button type="button" role="tab" data-exam-ltab="${k}" aria-pressed="false">${l}</button>`).join('')}</div>
       <p class="el-note" data-el-note></p></div>
     <div class="ei-body el-body">
@@ -159,7 +160,6 @@ export function installInspector(root, { ctx, getBridge, run, studio, onPane }) 
     pane = next;
     $$('[data-ei-pane]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.eiPane === pane)));
     const simple = simpleOn(); root.dataset.simple = simple ? '1' : '0';
-    $$('[data-ei-simple]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.eiSimple === '1') === simple)));
     $$('[data-ei-simple-panel]').forEach(p => { p.hidden = !(simple && p.dataset.eiSimplePanel === pane); });
     $$('[data-ei-panel]').forEach(p => { p.hidden = p.dataset.eiPanel !== pane || (simple && !!SIMPLE[pane]); });
     $('[data-ei-title]').textContent = NAMES[pane][0];
@@ -334,7 +334,6 @@ export function installInspector(root, { ctx, getBridge, run, studio, onPane }) 
   };
   root.addEventListener('mousedown', e => { if (e.target.closest('button') && !e.target.closest('input,select')) e.preventDefault(); }); // 누를 때 문서 커서를 잃지 않게
   root.addEventListener('click', e => {
-    const simpleBtn = e.target.closest('[data-ei-simple]'); if (simpleBtn) { setSimpleMode(simpleBtn.dataset.eiSimple === '1'); return; }
     const tab = e.target.closest('[data-ei-pane]'); if (tab) { auto = tab.dataset.eiPane !== 'page'; const at = cursorAt(); manualAt = at?.key || '?'; if (at) lastKind = at.kind; show(tab.dataset.eiPane, tab.dataset.eiPane === 'page' ? '쪽 전체 설정(누른 곳과 상관없이)' : ''); return; }
     const step = e.target.closest('[data-ei-step]');
     if (step) { const [key, d] = step.dataset.eiStep.split(':'); void run(async () => { const b = getBridge(); await STEP[key](b, Number(d)); ctx.refocus(); setTimeout(() => sync(), 60); }); return; }
@@ -380,7 +379,7 @@ export function installLeftTools(root, { ctx, run, focusTabs, palette, actions, 
   }
   if (figures) root.querySelector('.el-figs-slot').append(...figures);
   // 간단 모드(시안 20): 왼쪽은 「문서의 그림」만 — 나머지 묶음은 숨긴다(전체·⌘K 기능 검색으로).
-  const syncSimple = () => { const on = simpleOn(); root.dataset.simple = on ? '1' : '0'; root.querySelectorAll('[data-ei-simple]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.eiSimple === '1') === on))); };
+  const syncSimple = () => { root.dataset.simple = simpleOn() ? '1' : '0'; };
   window.addEventListener('5e:hwp-simple', syncSimple); syncSimple();
   // ⌥0 = 간단 ↔ 전체(한글 화면이 보일 때만). 문서 안(편집기)에서 누른 ⌥0은 rhwp-exam-shortcuts가 같은 알림을 보낸다.
   const toggleSimple = () => setSimpleMode(!simpleOn());
@@ -400,7 +399,6 @@ export function installLeftTools(root, { ctx, run, focusTabs, palette, actions, 
   const PALETTE = new Set(['palette']);
   const showPalette = () => requestAnimationFrame(() => root.querySelector('.el-palette-slot')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   root.addEventListener('click', e => {
-    const simpleBtn = e.target.closest('[data-ei-simple]'); if (simpleBtn) { setSimpleMode(simpleBtn.dataset.eiSimple === '1'); return; }
     const t = e.target.closest('[data-exam-ltab]'); if (t) { mode = t.dataset.examLtab; render(); return; }
     const a = e.target.closest('[data-el-act]'); if (a && ACT[a.dataset.elAct]) { if (a.dataset.elAct === 'tour') return ACT.tour(a);
       // 「새 시험지」는 파일 메뉴의 같은 단추를 누르고 그 단추가 스스로 작업 잠금(run)을 건다 — 여기서 run으로 감싸면 안쪽 실행이 「작업 중」으로 무시돼 아무 일도 없었다(10-26).

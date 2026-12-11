@@ -140,19 +140,9 @@
 .iv-rail span{writing-mode:vertical-rl;letter-spacing:2px;white-space:nowrap}.iv-rail .st-ico{width:17px;height:17px}.iv-rail:hover{background:var(--ds-hover,#151b23);color:var(--ds-ink,#fff)}
 .iv-ctx{position:fixed;z-index:70;width:200px}
 /* 왼쪽 메뉴: 아이디어가 열려 있으면 빨간 점 */
-.side .nav.nav-idea{position:relative}
-.side .nav.nav-idea.open::after{content:'';position:absolute;left:21px;top:5px;width:6px;height:6px;border-radius:50%;background:#c0716a;box-shadow:0 0 0 2px var(--ds-panel,#0d1117)}
+.pool-nav .nav.nav-idea.open::after{content:'';position:absolute;left:21px;top:5px;width:6px;height:6px;border-radius:50%;background:#c0716a;box-shadow:0 0 0 2px var(--ds-panel,#0d1117)}
 
-/* ── 11-12 왼쪽 메뉴: 맨 위 줄은 메뉴 접기 단추 자리(단추는 #toggle-nav가 그 자리에 뜸) · 라이브러리 켜기(바탕 + 점) · 휴지통 · 지금 작업으로 ── */
-.side .side-top{flex:none;height:30px}
-.shell-body.nav-off>.side .side-top{display:none}
-.side .nav-lib[aria-pressed=true]{background:var(--ds-selected);color:var(--ds-selected-ink)}
-.side .nav-lib .nav-led{margin-left:auto;width:7px;height:7px;border-radius:50%;background:#6ba4f8;box-shadow:0 0 0 3px rgba(107,164,248,.18),0 0 8px rgba(107,164,248,.6);flex:none}
-.shell-body.nav-off>.side .nav-lib .nav-led{display:none}
-.side .side-div{height:1px;background:var(--ds-line);margin:6px 4px 2px;flex:none}
-.side .nav-trash{color:var(--ds-ink-3)}.side .nav-trash .st-ico{color:var(--st-trash,#8b949e)}
-.side .side-sp{flex:1}
-.side .nav-bench{border-top:1px solid var(--ds-line)!important;border-radius:0!important;margin-top:6px}
+.pool-nav .nav-trash{color:var(--ds-ink-3)}.pool-nav .nav-trash .st-ico{color:var(--st-trash,#8b949e)}
 /* ── 11-12 작업 칸(시안 exam-panes-1112): 라이브러리 1 · 판 2 · 카드(1·2) · 조판 1, 칸 사이 틈, 칸이 바뀔 때 폭이 부드럽게 ── */
 #card-view.bench{gap:var(--cv-gutter,8px);position:relative}
 #card-view.bench .cv-left{flex:1 1 0px!important;width:auto!important;min-width:0}
@@ -215,8 +205,6 @@
 /* 11-13: 판 카드 맞춤 안내선 */
 .ib-guide{position:absolute;z-index:6;pointer-events:none;background:#e5534b}.ib-guide.v{width:1px}.ib-guide.h{height:1px}
 /* 11-13: 접힌 메뉴 — 덩어리(라이브러리 / 문항 / 시험지) 사이에 보이는 선 하나만. 구분선과 제목 선이 겹쳐 붕 떠 보이던 것. */
-.shell-body.nav-off>.side .side-div{display:none}
-.shell-body.nav-off>.side .side-label{width:22px;height:1px;margin:7px auto;background:#3a424d}
 /* 11-13: 서랍 그림을 자료 칸 위로 끌고 왔을 때 */
 #card-view .cv-grid .cv-matrow.cv-drop-on{box-shadow:inset 0 0 0 2px #6ba4f8;background:#f6f9ff}
 /* 11-13: 고른 메모는 글을 끌어 문장을 고를 수 있다(문항 카드로 보내기). 옮기기는 테두리·제목 줄. */
@@ -240,9 +228,7 @@ dialog:modal{animation:ep-modal-in 300ms var(--ease-out)}
 /* 11-13: 「＋ 메모」만 바탕·테두리·단축키 배지로 튀던 것 — 그림·표·링크와 같은 모양(단축키는 설명에) */
 .ib-tb.primary{background:none;box-shadow:none;color:#c4c8ce}.ib-tb.primary:hover{background:#25292f;color:#fff}
 /* 11-13: 라이브러리는 문항 카드·아이디어 판에서만 켜진다 — 그 밖에서는 흐리게(눌러도 반응 없는 단추를 두지 않음) */
-.side .nav-lib:disabled{opacity:.38;cursor:default;background:none!important}
 /* 11-13: 메뉴 접기 단추 켜짐 — 은은한 남색 바탕 + 파란 아이콘(시인성) */
-.top .top-cell #toggle-nav[aria-pressed="false"]{background:var(--ds-selected)!important;color:var(--ds-selected-ink,var(--ds-ink))!important;box-shadow:inset 0 0 0 1px var(--ds-line-strong)}
 /* 11-13: 스크롤 막대 — 가늘고 둥글게, 평소엔 숨었다가 그 칸에 마우스를 올리면 보임 */
 ::-webkit-scrollbar{width:10px;height:10px;background:transparent}
 ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}

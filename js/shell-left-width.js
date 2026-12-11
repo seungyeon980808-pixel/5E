@@ -134,16 +134,7 @@ export function installLeftWidth(doc, selectors) {
 export function initShellLeftWidth(doc = document) {
   width = readWidth();
   installLeftWidth(doc, ['#panel-left', '#rhwp-exam-workspace .exam-sidebar']);
-  // 출제 칸 iframe: 처음 열 때 생기고, 안 문서가 다 읽히면 그 문서에 넣는다.
-  const hookFrame = frame => {
-    if (frame.dataset.shellLeftWidth) return; frame.dataset.shellLeftWidth = '1';
-    const install = () => { const d = frame.contentDocument; if (d?.body) installLeftWidth(d, ['.side']); };
-    frame.addEventListener('load', install);
-    if (frame.contentDocument?.readyState === 'complete') install();
-  };
-  const scan = () => doc.querySelectorAll('#exampool-sheet-workspace iframe').forEach(hookFrame);
-  scan();
-  new MutationObserver(scan).observe(doc.body, { childList: true });
+  // 12-11 B01: 출제 칸(iframe)의 왼쪽 옆줄(.side)은 본문 맨 위 목록 줄로 바뀌어 폭 손잡이를 달지 않는다.
   // 다른 탭에서 바꾼 폭도 따라간다.
   doc.defaultView.addEventListener('storage', event => { if (event.key === LEFT_WIDTH_KEY) setLeftWidth(event.newValue ?? LEFT_DEFAULT, { save: false }); });
 }

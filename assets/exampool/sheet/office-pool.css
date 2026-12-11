@@ -7,25 +7,31 @@
 .st-q-idea{color:var(--st-q-idea)}.st-q-work{color:var(--st-q-work)}.st-q-done{color:var(--st-q-done)}.st-q-used{color:var(--st-q-used)}
 .st-e-work{color:var(--st-e-work)}.st-e-done{color:var(--st-e-done)}.st-e-ended{color:var(--st-e-ended)}.st-trash{color:var(--st-trash)}.st-q-new,.st-e-new{color:var(--ds-ink-3)}
 .st-ico .st-mark{stroke:var(--ds-panel)}
-.side .nav .st-ico{width:18px;height:18px}.side .nav.sub .st-ico{width:15px;height:15px}.side .side-add .st-ico{width:16px;height:16px}
 .pv-st .st-ico{width:15px;height:15px;margin-right:4px}.pv-exam>.st-ico{width:22px;height:22px}
 .dot{width:7px;height:7px;border-radius:50%;display:inline-block;background:var(--st-draft);flex-shrink:0}
 .dot.st-review{background:var(--st-review)}.dot.st-complete{background:var(--st-complete)}
-.shell-body.nav-off>.side{display:none}
 .top-icon{width:var(--ds-h-control);height:var(--ds-h-control);display:grid;place-items:center;padding:0;border:0;border-radius:var(--ds-radius);background:transparent;color:var(--ds-icon);margin-right:var(--ds-space-2)}
 .top-icon[aria-pressed=false]{color:var(--ds-ink-3)}.top-icon:hover{background:var(--ds-hover)}
-.side .nav{display:flex;align-items:center;gap:var(--ds-space-3);border:0;border-radius:var(--ds-radius);background:transparent}
-.side .nav[aria-current=true]{background:var(--ds-selected);color:var(--ds-selected-ink)}
-.side .nav>span{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.side .nav>b{font-weight:var(--ds-weight-regular);font-size:var(--ds-text-meta);color:var(--ds-ink-3);font-variant-numeric:tabular-nums}
-.side .nav.sub{padding-left:calc(var(--ds-space-4) + 18px);font-size:12px;height:28px}
-.side-label{display:flex;align-items:center}
-.side>.side-label:first-child{margin-top:4px}
-.side .side-add{margin-left:auto;width:22px;height:22px;padding:0;justify-content:center;color:var(--ds-ink-3)}
-.side .side-add .ico{width:14px;height:14px}
-@media(max-width:1100px){.side .nav>span,.side .nav>b,.side .nav.sub{font-size:0}.side .nav.sub{display:none}
-  /* 12-10 E-09: 좁은 옆줄(52)에서도 「새 시험지」 ＋는 남긴다(숨기면 ⋯ 메뉴로만 만들 수 있었다) — 묶음 이름 자리 가운데 아이콘만. */
-  .side .side-label .side-add{display:flex;margin:0 auto}}
+/* 12-11 B01(결정 21): exam 목록 줄 — 옛 왼쪽 옆줄(192px) 항목을 본문 맨 위 한 줄로. 문항 | 시험지 묶음, 오른쪽 끝 지금 작업으로·클립보드.
+   좁으면 줄이 가로로 흐르고(스크롤 막대 없이), 1100 이하 칸에서는 묶음 이름을 접는다. */
+.pool-nav{flex:none;display:flex;align-items:center;gap:2px;height:44px;padding:0 calc(var(--ds-space-6) * 1.5 - 8px);border-bottom:1px solid var(--ds-line);background:var(--ds-bench);overflow-x:auto;scrollbar-width:none;container-type:inline-size;container-name:poolnav}
+.pool-nav::-webkit-scrollbar{display:none}
+.pool-nav[hidden]{display:none}
+.pool-nav .pn-label{flex:none;margin:0 6px 0 8px;font-size:11.5px;color:var(--ds-ink-3);white-space:nowrap}
+.pool-nav .pn-sep{flex:none;width:1px;height:18px;margin:0 10px;background:var(--ds-line)}
+.pool-nav .pn-sp{flex:1;min-width:12px}
+.pool-nav .nav{flex:none;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--ds-ink-2);font-size:13px;font-weight:var(--ds-weight-regular);white-space:nowrap;cursor:pointer}
+.pool-nav .nav:hover{background:var(--ds-hover)}
+.pool-nav .nav[aria-current=true],.pool-nav .nav[aria-pressed=true]{background:var(--ds-selected);color:var(--ds-selected-ink)}
+.pool-nav .nav .st-ico{width:16px;height:16px;flex:none}
+.pool-nav .nav>b{font-weight:var(--ds-weight-regular);font-size:11.5px;color:var(--ds-ink-3);font-variant-numeric:tabular-nums}
+.pool-nav .nav.nav-idea{position:relative}
+.pool-nav .pn-add{width:30px;padding:0;justify-content:center;color:var(--ds-ink-3)}
+/* 하네스가 켜져 있으면 클립보드는 하네스 옆줄 「클립보드」·⌥V 하나로(결정 4) */
+html.hx-host .pool-nav .nav-drawer{display:none}
+@container poolnav (max-width:1100px){.pool-nav .pn-label{display:none}.pool-nav .pn-sep{margin:0 6px}.pool-nav .nav{padding:0 7px}}
+/* 900 이하 칸(1024 창 + 하네스 옆줄): 옛 52px 아이콘 줄처럼 아이콘 + 개수만(이름은 단추 설명). 문항은 원, 시험지는 종이 아이콘이라 갈린다. */
+@container poolnav (max-width:900px){.pool-nav .nav:not(.nav-bench)>span{display:none}}
 .pv{gap:var(--ds-space-5)}
 .pv-head{display:flex;align-items:flex-end;gap:var(--ds-space-5);flex-wrap:wrap}
 .pv-head h1{margin:0;font-size:18px}.pv-head p{margin:4px 0 0;color:var(--ds-ink-3);font-size:var(--ds-text-meta)}

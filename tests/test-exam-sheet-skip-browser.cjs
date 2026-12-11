@@ -11,7 +11,7 @@ test('exam sheet is not re-laid out when nothing printed changed',{timeout:40000
     const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];page.setDefaultTimeout(60000);page.on('pageerror',e=>errors.push(e.message));
     await h.navigate(page,origin+'/?mode=pro&mobile=0');await h.ready(page);
     await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b=>b.click());const sheet=await (await page.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();
-    await sheet.waitForSelector('.side [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중');
+    await sheet.waitForSelector('.pool-nav [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중');
     const exam={id:'exam-skip',title:'다시 묶기 시험',status:'drafting',items:qs.map(q=>q.id),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
     await sheet.setInputFiles('#excel-file',{name:'skip.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'5e-question-sheet-v2',questions:qs,documents:[],exams:[exam]}))});
     await sheet.waitForSelector('#import-dialog[open]');await sheet.evaluate(()=>{const u=document.querySelector('input[name="import-mode"][value="update"]');if(u)u.checked=true;});await sheet.click('#apply-import');

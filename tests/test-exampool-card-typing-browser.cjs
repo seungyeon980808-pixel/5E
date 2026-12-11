@@ -16,12 +16,12 @@ for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!proc
   const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];page.setDefaultTimeout(60000);page.on('pageerror',e=>errors.push(e.message));
   await h.navigate(page,origin+'/?mode=pro&mobile=0');await h.ready(page);
   await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b=>b.click());const sheet=await (await page.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();
-  await sheet.waitForSelector('.side [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중');
+  await sheet.waitForSelector('.pool-nav [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중');
   await sheet.setInputFiles('#excel-file',{name:'many.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'5e-question-sheet-v2',questions,documents:[]}))});
   await sheet.waitForSelector('#import-dialog[open]');await sheet.check('input[name="import-mode"][value="update"]');await sheet.click('#apply-import');// 같은 ID로 들여온다
   // 완성 문항 하나를 고른다(고치면 검토 중으로 돌아가는 계산도 함께 지난다). 11-15: 카드 위 번호 탭은 없어져, 목록에 보이는 완성 문항(i%3===0)의 카드를 바로 연다.
   const completeIds=questions.filter(q=>q.workflow==='complete').map(q=>q.id);
-  await sheet.evaluate(()=>{if(document.querySelector('.shell-body.nav-off'))document.querySelector('#toggle-nav')?.click();});await sheet.evaluate(()=>document.querySelector('.side [data-pool="done"]')?.click()); // 완성 문항은 「완료」 목록에 있다
+  await sheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="done"]')?.click()); // 완성 문항은 「완료」 목록에 있다
   await sheet.waitForFunction(ids=>[...document.querySelectorAll('[data-open-card]')].some(el=>ids.includes(el.dataset.openCard)&&el.getClientRects().length),completeIds);
   const openedId=await sheet.evaluate(ids=>{const n=[...document.querySelectorAll('[data-open-card]')].find(el=>ids.includes(el.dataset.openCard)&&el.getClientRects().length);if(!n)return null;const id=n.dataset.openCard;n.click();return id;},completeIds);
   assert.ok(openedId,'a complete question card is listed');const target=questions.find(q=>q.id===openedId);

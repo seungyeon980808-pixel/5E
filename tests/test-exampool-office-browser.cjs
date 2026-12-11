@@ -50,7 +50,7 @@ h.withServer(async origin => {
       await page.hover('.app-shell-header .app-brand');await page.locator('.app-menu.is-open [data-app-switch="exam"]').evaluate(b=>b.click());
       const frameHandle=await page.waitForSelector('#exampool-sheet-workspace iframe');const sheet=await frameHandle.contentFrame();
       sheet.on?.('pageerror',e=>errors.push(e.message));
-      await sheet.waitForSelector('.side [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중',null,{timeout:30000});
+      await sheet.waitForSelector('.pool-nav [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중',null,{timeout:30000});
 
       // 화면 색: 5E의 팔레트·테마를 그대로 따른다.
       for(const [theme,palette] of [['dark','classic'],['dark','graphite'],['light','graphite']]){
@@ -63,7 +63,7 @@ h.withServer(async origin => {
       await page.evaluate(()=>{document.documentElement.setAttribute('data-theme','dark');document.documentElement.setAttribute('data-palette','classic');});
 
       // 새 문항: 유형(합답형) → 자료 구조(실험 상자), 클릭 2번.
-      await sheet.evaluate(()=>document.querySelector('.side [data-pool="drafting"]').click());await sheet.click('[data-lv-new]');await sheet.click('#new-dialog .nq-opt[data-step="form"][data-k="combo"]');await sheet.click('#new-dialog .nq-opt[data-step="struct"][data-k="experiment"]');
+      await sheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="drafting"]').click());await sheet.click('[data-lv-new]');await sheet.click('#new-dialog .nq-opt[data-step="form"][data-k="combo"]');await sheet.click('#new-dialog .nq-opt[data-step="struct"][data-k="experiment"]');
       assert.equal(await sheet.locator('#new-dialog [data-nq="go"]').isEnabled(),true);await sheet.click('#new-dialog [data-nq="go"]');
       // 새 문항은 문항 카드(입력 칸)로 열린다. 합답형 선지는 보기 조합 버튼, 오른쪽에는 라이브러리 탭.
       await sheet.waitForSelector('#card-view:not([hidden]) .cv-writer');
@@ -180,8 +180,8 @@ h.withServer(async origin => {
         assert.ok(await sheet.evaluate(()=>{const b=document.querySelector('#library-view .pv-thumb.is-blank').getBoundingClientRect(),t=document.querySelector('#library-view .pv-thumb.is-blank').closest('.lv-thumb').getBoundingClientRect(),f=[...document.querySelectorAll('#library-view .lv-thumb')].find(n=>!n.querySelector('.is-blank'))?.getBoundingClientRect();return Math.abs(b.height-t.height)<=1&&(!f||Math.abs(f.height-t.height)<=1);}),'the same height as a filled thumbnail');}
       else{await sheet.waitForFunction(()=>document.querySelector('#library-view .pv-doc')?.textContent.trim(),null,{timeout:10000});
       assert.ok(await sheet.evaluate(()=>{const t=document.querySelector('#library-view .pv-thumb').getBoundingClientRect(),d=document.querySelector('#library-view .pv-doc').getBoundingClientRect();return d.top>=t.top-0.5&&d.top<=t.top+1;}),'the library thumbnail starts at the top of the question');}
-      if(await sheet.locator('.side').isHidden())await sheet.click('#toggle-nav');
-      await sheet.click('.side [data-nav="new-exam"]');/* 새 시험지는 ① 틀 · 속성에서 열림 → ② 「담기」(10-24) */await h.pickIntoExam(sheet,null,1);
+      
+      await sheet.click('.pool-nav [data-nav="new-exam"]');/* 새 시험지는 ① 틀 · 속성에서 열림 → ② 「담기」(10-24) */await h.pickIntoExam(sheet,null,1);
       await sheet.click('[data-exam-more]');await sheet.click('.pv-more [data-exam-act="sheet"]');
       await sheet.waitForSelector('.workspace:not([hidden]) #registry');
       const ask=sheet.locator('#rows tr:has(th.field-label:text-is("발문")) td').first();
@@ -226,7 +226,7 @@ h.withServer(async origin => {
       // 표 화면의 「문항 조판」은 문항 카드로 가서 오른쪽 미리보기에 한글 조판(5e_hwp)을 연다.
       const toCardHwp=async()=>{await sheet.click('#preview');await sheet.waitForSelector('#card-view:not([hidden])');await sheet.waitForSelector('.cv-hwp-layer:not([hidden]) #preview-dialog:not([hidden])');await typesetReady(sheet);};
       // 표로 돌아가기: 시험지의 「표로 한꺼번에 고치기」.
-      const toSheet=async()=>{if(await sheet.locator('.side').isHidden())await sheet.click('#toggle-nav');await sheet.click('.side [data-nav="exams"][data-status="drafting"]');await sheet.click('#exams-view .pv-epage');await sheet.click('[data-exam-more]');await sheet.click('.pv-more [data-exam-act="sheet"]');await sheet.waitForSelector('.workspace:not([hidden]) #registry');};
+      const toSheet=async()=>{await sheet.click('.pool-nav [data-nav="exams"][data-status="drafting"]');await sheet.click('#exams-view .pv-epage');await sheet.click('[data-exam-more]');await sheet.click('.pv-more [data-exam-act="sheet"]');await sheet.waitForSelector('.workspace:not([hidden]) #registry');};
       await toCardHwp();
       assert.equal(await sheet.evaluate(()=>document.querySelector('.workspace').hidden),true,'the sheet is not shown beside the HWP window');
       assert.equal(await sheet.locator('#card-view [data-cvright="paper"]').getAttribute('aria-pressed'),'true','the HWP window is the preview tab');
@@ -313,8 +313,8 @@ h.withServer(async origin => {
       }
       assert.match(await sheet.locator('#typeset-status').textContent(),/조판 저장됨/);
       // 앞에서 만든 시험지(이 문항이 든)를 HWPX로 받는다.
-      if(await sheet.locator('.side').isHidden())await sheet.click('#toggle-nav');
-      await sheet.click('.side [data-nav="exams"][data-status="drafting"]');await sheet.click('#exams-view .pv-epage');await sheet.waitForSelector('#examd-view:not([hidden]) [data-exam-more]');
+      
+      await sheet.click('.pool-nav [data-nav="exams"][data-status="drafting"]');await sheet.click('#exams-view .pv-epage');await sheet.waitForSelector('#examd-view:not([hidden]) [data-exam-more]');
       const downloading=page.waitForEvent('download');await sheet.click('[data-exam-more]');await sheet.click('.pv-more [data-exam-act="download"]');const download=await downloading;
       const file=path.join(evidence,`${engineName}-exam.hwpx`);await download.saveAs(file);
       const zip=await JSZip.loadAsync(fs.readFileSync(file)),xml=await zip.file('Contents/section0.xml').async('string');
@@ -364,8 +364,8 @@ h.withServer(async origin => {
       await sheet.click('#card-view .proposal.old [data-act="reject"]');await sheet.waitForSelector('#card-view .proposal.old',{state:'detached'});
       await page.evaluate(()=>{window.__authorHold=null;});
       // 세 가지 화면 색 캡처(증거).
-      if(await sheet.locator('.side').isHidden())await sheet.click('#toggle-nav');// 카드 화면에서는 왼쪽 메뉴가 기본으로 접힌다
-      await sheet.click('.side [data-nav="library"][data-pool="drafting"]');
+      // 카드 화면에서는 왼쪽 메뉴가 기본으로 접힌다
+      await sheet.click('.pool-nav [data-nav="library"][data-pool="drafting"]');
       for(const [theme,palette] of [['dark','classic'],['dark','graphite'],['light','graphite']]){
         await page.evaluate(([t,p])=>{document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-palette',p);},[theme,palette]);
         await sheet.waitForFunction(([t,p])=>document.documentElement.dataset.theme===t&&document.documentElement.dataset.palette===p,[theme,palette]);
@@ -381,8 +381,8 @@ h.withServer(async origin => {
       {const skip=small.getByRole('button',{name:'건너뛰기',exact:true});await skip.waitFor({state:'visible',timeout:3000}).then(()=>skip.click()).catch(()=>{});}
       await small.evaluate(()=>document.querySelector('.app-switch-image [data-app-switch="exam"]').click());
       const smallSheet=await (await small.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();
-      await smallSheet.waitForSelector('.side [data-pool="drafting"]');await smallSheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중',null,{timeout:30000});
-      await smallSheet.evaluate(()=>document.querySelector('.side [data-pool="drafting"]').click());await smallSheet.click('[data-lv-new]');await smallSheet.waitForSelector('#new-dialog[open]');
+      await smallSheet.waitForSelector('.pool-nav [data-pool="drafting"]');await smallSheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중',null,{timeout:30000});
+      await smallSheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="drafting"]').click());await smallSheet.click('[data-lv-new]');await smallSheet.waitForSelector('#new-dialog[open]');
       await smallSheet.click('#new-dialog .nq-opt[data-step="form"][data-k="essay"]');await smallSheet.click('#new-dialog .nq-opt[data-step="struct"][data-k="two"]');
       const narrow=await smallSheet.evaluate(()=>{const d=document.querySelector('#new-dialog'),c=d.querySelector('.nq-col'),f=d.querySelector('.nq-foot').getBoundingClientRect(),r=d.getBoundingClientRect();return {clipped:c.scrollHeight>c.clientHeight+1,struct:!!d.querySelector('.nq-opt[data-step="struct"][aria-pressed="true"]'),foot:f.bottom<=r.bottom+1&&f.top>=r.top};});
       assert.deepEqual(narrow,{clipped:false,struct:true,foot:true},'the narrow new-question dialog keeps every option reachable');

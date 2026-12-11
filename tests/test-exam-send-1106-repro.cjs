@@ -10,7 +10,7 @@ test('1106 exam send repro',{skip:!SRC||!fs.existsSync(SRC),timeout:900000},asyn
     const browser=await chromium.launch();t.after(()=>browser.close());
     const page=await browser.newPage({viewport:{width:1600,height:1100}}),errors=[];page.setDefaultTimeout(120000);page.on('pageerror',e=>errors.push(e.message));
     const open=async()=>{await h.navigate(page,origin+'/?mode=pro&mobile=0');await h.ready(page);await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b=>b.click());
-      const sheet=await (await page.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();await sheet.waitForSelector('.side [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중');return sheet;};
+      const sheet=await (await page.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();await sheet.waitForSelector('.pool-nav [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중');return sheet;};
     let sheet=await open();
     await sheet.setInputFiles('#excel-file',{name:'t.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:d.format,questions:d.questions,documents:[],exams:[d.exam]}))});
     await sheet.waitForSelector('#import-dialog[open]');await sheet.evaluate(()=>{const u=document.querySelector('input[name="import-mode"][value="update"]');if(u)u.checked=true;});await sheet.click('#apply-import');await sheet.waitForTimeout(2500);

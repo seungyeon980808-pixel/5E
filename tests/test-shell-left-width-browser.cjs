@@ -1,7 +1,7 @@
 'use strict';
 
 // 세 앱 왼쪽 칸 폭 하나 + 한글 집중 도구 줄(10-22, 시안 shell-layout-1022):
-// 1) 1440에서 그림·출제·한글(집중) 왼쪽 칸이 모두 160, 한글 도구 줄은 52px이고 문서 쪽 열에만(첫 탭 = 칸 경계 + 10).
+// 1) 1440에서 그림·한글(집중) 왼쪽 칸이 모두 160(출제는 12-11 B01부터 옆줄 없음), 한글 도구 줄은 52px이고 문서 쪽 열에만(첫 탭 = 칸 경계 + 10).
 // 2) 칸 160에서는 칸 안이 좁은 목록(공통 도구 1열, 물감 1열 — 교사가 짠 배치 값은 그대로).
 // 3) 경계를 끌어 240 → 다른 앱도 240, 새로고침 뒤에도 240. 두 번 누르면 160. ←/→ 8px씩.
 // 4) 900px 이하 화면은 끈 폭을 쓰지 않고 160, 손잡이 숨김.
@@ -81,14 +81,13 @@ h.withServer(async origin => {
       assert.ok(near(g.studio.x, g.side.right), `${name}: paper follows the wider panel`);
       assert.equal(g.common, 2, `${name}: wide panel keeps the two-column common tools`);
 
-      // 출제도 320
+      // 출제는 12-11 B01부터 왼쪽 옆줄이 없다(맨 위 목록 줄) — 폭 손잡이도 없어야 한다.
       step = 'exam';
       await page.locator('.exam-topbar [data-app-switch="exam"]').evaluate(b => b.click());
       const sheet = await (await page.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();
-      await sheet.waitForSelector('.side [data-pool="drafting"]', { state: 'attached' });
+      await sheet.waitForSelector('.pool-nav [data-pool="drafting"]', { state: 'attached' });
       await page.waitForFunction(() => !document.querySelector('.app-leaving'));
-      await sheet.waitForFunction(() => Math.abs(document.querySelector('.side').getBoundingClientRect().width - 320) <= 1.5, null, { timeout: 5000 });
-      assert.equal(await sheet.locator('.shell-left-grip:not([hidden])').count(), 1, `${name}: exam panel has its own resize grip`);
+      assert.equal(await sheet.locator('.shell-left-grip').count(), 0, `${name}: exam has no left panel grip (list bar on top)`);
 
       // 그림도 320, 새로고침 뒤에도
       await sheet.locator('.top [data-app-switch="image"]').evaluate(b => b.click());

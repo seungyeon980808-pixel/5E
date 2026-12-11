@@ -11,7 +11,7 @@ import { installExamMarks, marksButtonHtml, marksEnabled, setMarksEnabled } from
 const examPoolOpen = () => import('./rhwp-exam-exampool-open.js?v=1.7.0-four-session-integration');
 import { applyScienceScripts, fixUnitGaps } from './rhwp-exam-science-text.js?v=1.7.0-four-session-integration';
 import { insertExamHeader, setQuestionSpacing, extraChecks, BOX_PRESETS, insertBox, insertAnswerLines, insertRubric, setColumns, setPaper, STEMS, shadeHeaderRow, PAGE_NUMBER_STYLES, insertPageNumbers, unifyQuestionFonts, fitEquationSizes, underlineNegativeWords, examSummary, insertRunningHeader, pickQuestionsCopy, TABLE_PRESETS, insertTablePreset } from './rhwp-exam-worksheet.js?v=1.7.0-four-session-integration';
-import { inspectorMarkup, leftToolsMarkup, installInspector, installLeftTools } from './rhwp-exam-inspector.js?v=1.7.0-four-session-integration';
+import { inspectorMarkup, leftToolsMarkup, installInspector, installLeftTools, simpleSegButtons, simpleOn, setSimpleMode } from './rhwp-exam-inspector.js?v=1.7.0-four-session-integration';
 import { SYMBOL_ROW, SYMBOL_TABS, SYMBOL_CHUNKS, symbolCells, recentSymbols, rememberSymbol } from './rhwp-exam-symbols.js?v=1.7.0-four-session-integration';
 
 const MODE_KEY = '5e.hwp.toolMode';
@@ -164,6 +164,14 @@ export function installExamModes(panel, services) {
   const actionsNav = panel.querySelector('.exam-actions');
   const sep = document.createElement('span'); sep.className = 'exam-top-sep exam-modes-sep'; sep.setAttribute('aria-hidden', 'true');
   actionsNav.before(sep, modes);
+  // 12-11 A25(E-28): 간단·전체(⌥0)는 모드 고르개 바로 옆 하나 — 집중 모드에서만 뜻이 있어(오른쪽 인스펙터·왼쪽 5E 기능) 그때만 보인다.
+  const simpleSeg = document.createElement('span');
+  simpleSeg.className = 'exam-modes exam-simple-seg'; simpleSeg.setAttribute('role', 'group'); simpleSeg.setAttribute('aria-label', '간단 · 전체 (⌥0)');
+  simpleSeg.innerHTML = simpleSegButtons();
+  modes.after(simpleSeg);
+  const syncSimpleSeg = () => { const on = simpleOn(); simpleSeg.querySelectorAll('[data-ei-simple]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.eiSimple === '1') === on))); };
+  simpleSeg.addEventListener('click', event => { const b = event.target.closest('[data-ei-simple]'); if (b) setSimpleMode(b.dataset.eiSimple === '1'); });
+  window.addEventListener('5e:hwp-simple', syncSimpleSeg); syncSimpleSeg();
 
   // ── 집중 도구 줄 ──
   const bar = document.createElement('div');
@@ -208,7 +216,7 @@ export function installExamModes(panel, services) {
   topMarksButton.innerHTML = '조판 부호';
   topMarksButton.style.cssText = 'height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--exam-line,#d0d7de);background:transparent;color:inherit;font:500 12px/1 var(--font-sans,sans-serif);cursor:pointer;margin-left:6px;';
   // 12-08: 위쪽 「겹침 정리」 단추는 뺐다 — 조판 점검 결과의 「겹친 본문 바로 내리기」와 같은 일(덜어내기).
-  modes.after(topMarksButton);
+  simpleSeg.after(topMarksButton);
   const marksButtons = () => [...panel.querySelectorAll('[data-exam-marks]')];
   const applyTransparentBorders = on => {
     const b = getBridge();
@@ -675,24 +683,59 @@ export function installExamModes(panel, services) {
     if (!style) {
       style = doc.createElement('style'); style.id = 'exam-mode-style';
       // 집중·없음 모드에서는 스튜디오 메뉴·리본·서식 줄을 감춘다(칸은 살아 있어 도구 줄이 값을 넘겨 쓴다).
-      style.textContent = 'html[data-exam-tools="focus"] #studio-header,html[data-exam-tools="none"] #studio-header{display:none!important}html[data-exam-tools="none"] #status-bar{display:none!important}'
+      // 12-11 C07(E-27): 집중 모드의 한글 상태 줄(흰 바탕 「1 / 1 쪽 · 구역 · 삽입」)은 숨기고, 쪽·배율만 5E 아래 줄(meta)로 옮긴다. 기본 모드는 한글 화면 그대로.
+      style.textContent = 'html[data-exam-tools="focus"] #studio-header,html[data-exam-tools="none"] #studio-header{display:none!important}html[data-exam-tools="none"] #status-bar,html[data-exam-tools="focus"] #status-bar{display:none!important}'
         // 좁은 창(767px 이하)에서 편집기가 상태 줄 구분선을 숨겨 「1 / 1 쪽구역: 1 / 1삽입」처럼 붙었다(10-25 H5) — 칸 사이를 띄운다.
         + '@media (width<=767px){#status-bar .stb-item~.stb-item{margin-left:10px}}';
       doc.head.append(style);
     }
     doc.documentElement.dataset.examTools = mode;
     doc.defaultView?.dispatchEvent(new doc.defaultView.Event('resize'));
+    watchMeta(doc);
   }
+  // ── 12-11 C07: 쪽·배율 아래 줄 ──
+  // 하네스가 켜져 있으면 본체 아래 줄(body>.app-footer) 오른쪽 자리, 꺼져 있으면 종이 칸(#exam-studio) 맨 아래 한 줄. 누르면 한글 상태 줄의 같은 단추를 누른다.
+  // 아래 줄 자체는 조판 창이 떠 있는 동안 잠기므로(app-lock.js inert) 그 안에 넣지 않고 body에 따로 붙여 아래 줄 위에 띄운다.
+  const meta = document.createElement('div');
+  meta.className = 'exam-meta'; meta.setAttribute('role', 'group'); meta.setAttribute('aria-label', '쪽 · 배율'); meta.hidden = true;
+  meta.innerHTML = '<button type="button" data-exam-meta="sb-page" title="쪽 찾아가기 (⌥G)">1 / 1 쪽</button><span class="exam-meta-sep" aria-hidden="true"></span><button type="button" data-exam-meta="sb-zoom-out" title="축소 (⌘−)" aria-label="축소">−</button><button type="button" data-exam-meta="sb-zoom-fit" title="쪽 맞춤">100%</button><button type="button" data-exam-meta="sb-zoom-in" title="확대 (⌘+)" aria-label="확대">+</button>';
+  meta.addEventListener('mousedown', event => event.preventDefault());
+  meta.addEventListener('click', event => { const b = event.target.closest('[data-exam-meta]'); if (b) studio()?.getElementById(b.dataset.examMeta)?.click(); });
+  let metaDoc = null, metaObserver = null;
+  function paintMeta() {
+    const doc = studio(), page = doc?.getElementById('sb-page')?.textContent?.trim(), zoom = doc?.getElementById('sb-zoom-val')?.textContent?.trim();
+    if (page) meta.querySelector('[data-exam-meta="sb-page"]').textContent = page;
+    if (zoom) meta.querySelector('[data-exam-meta="sb-zoom-fit"]').textContent = zoom;
+    const onHarness = document.documentElement.classList.contains('harness-on');
+    const host = onHarness ? document.body : panel.querySelector('#exam-studio');
+    if (host && meta.parentElement !== host) host.append(meta);
+    if (onHarness) meta.querySelectorAll('button').forEach(b => { b.disabled = false; }); // 칸 안에 있을 때 작업 잠금(setBusy)이 걸어 둔 것을 푼다
+    meta.classList.toggle('in-footer', onHarness);
+    const pvw = onHarness ? document.querySelector('body>.app-footer>.hx-pv')?.getBoundingClientRect().width || 0 : 0;
+    meta.style.setProperty('--exam-meta-gap', `${pvw ? Math.round(pvw) + 14 : 0}px`);
+    const show = mode === 'focus' && !panel.hidden && !!page;
+    meta.hidden = !show; panel.classList.toggle('exam-meta-on', show && !onHarness);
+  }
+  function watchMeta(doc) {
+    if (doc !== metaDoc) {
+      metaObserver?.disconnect(); metaDoc = doc;
+      const bar = doc.getElementById('status-bar');
+      if (bar) { metaObserver = new doc.defaultView.MutationObserver(paintMeta); metaObserver.observe(bar, { subtree: true, childList: true, characterData: true }); }
+    }
+    paintMeta();
+  }
+  new MutationObserver(paintMeta).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
   function setMode(next, { announce = true } = {}) {
     if (!MODES.some(([m]) => m === next)) return;
     mode = next;
     try { localStorage.setItem(MODE_KEY, mode); } catch {}
     panel.dataset.toolMode = mode;
     modes.querySelectorAll('[data-exam-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.examMode === mode)));
-    bar.hidden = mode !== 'focus'; leftTools.hidden = mode !== 'focus';
+    bar.hidden = mode !== 'focus'; leftTools.hidden = mode !== 'focus'; simpleSeg.hidden = mode !== 'focus';
     peek.hidden = mode !== 'none';
     closePop();
     applyStudioChrome();
+    paintMeta();
     clearInterval(syncTimer);
     scheduleOutline();
     if (mode === 'focus') { inspector.sync(true); left.render(); }

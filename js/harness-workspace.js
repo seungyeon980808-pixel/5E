@@ -13,7 +13,8 @@ import {createGeminiHarnessAgent} from './gemini-harness-agent.js?v=1.7.0-four-s
 import {IS_MAC,localizeShortcutLabels} from './platform.js?v=1.7.0-four-session-integration';
 
 const FLAG='5e.harness';
-export function harnessEnabled(){try{if(new URLSearchParams(location.search).get('harness')==='1')return true;return localStorage.getItem(FLAG)==='1';}catch{return false;}}
+// 12-11 B10(P-08): 모바일 화면(mobile-image-mode, js/mobile-entry.js)에서는 하네스를 띄우지 않는다 — 옆줄 224 + 본문 166px이 본체 모바일 창 밑에 깔리기만 했다.
+export function harnessEnabled(){try{if(document.documentElement.classList.contains('mobile-image-mode'))return false;if(new URLSearchParams(location.search).get('harness')==='1')return true;return localStorage.getItem(FLAG)==='1';}catch{return false;}}
 const FILE_MODE=location.protocol==='file:',OWN=FILE_MODE?'*':location.origin;
 const SIDE_W=224;
 

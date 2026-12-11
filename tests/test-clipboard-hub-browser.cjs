@@ -68,10 +68,10 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     // 5E_exam: 왼쪽 메뉴 「클립보드」, 문항 카드 자료 칸에 넣기
     // 띠가 열린 채 다른 프로그램으로 가면 띠는 닫힌다(앞 화면에 넣지 않게).
     await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b=>b.click());await page.waitForFunction(()=>!document.querySelector('.cbs').classList.contains('show'));const sheet=await (await page.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();
-    await sheet.waitForSelector('.side [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중');
+    await sheet.waitForSelector('.pool-nav [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중');
     await sheet.setInputFiles('#excel-file',{name:'clip.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'5e-question-sheet-v2',questions:[q],documents:[],exams:[]}))});
     await sheet.waitForSelector('#import-dialog[open]');await sheet.click('#apply-import');await sheet.waitForTimeout(1200);
-    await sheet.evaluate(()=>document.querySelector('.side [data-pool="drafting"]').click());await sheet.locator('[data-open-card]').first().click();await sheet.waitForSelector('#card-view [data-pane="card"]');
+    await sheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="drafting"]').click());await sheet.locator('[data-open-card]').first().click();await sheet.waitForSelector('#card-view [data-pane="card"]');
     assert.match(await sheet.locator('[data-nav="drawer"]').getAttribute('title'),/^클립보드/);
     const figs=()=>sheet.evaluate(()=>document.querySelectorAll('#card-view .cv-tile img').length);const f0=await figs();
     // 5E_exam의 「클립보드」는 위 문서의 띠를 연다(띠는 하나). 넣는 말은 「이 문항에 넣기」.
