@@ -1951,11 +1951,14 @@ export function initRhwpExamWorkspace(state, services) {
   // 「기본」 모드(한글 리본 그대로)는 들어갈 때마다 접고, 그때 편 것은 그때만(기억하는 값은 집중 모드 것).
   const figsKey='5e.hwp.figsCollapsed';let figsPref=false,basicOpen=false;try{figsPref=localStorage.getItem(figsKey)==='1';}catch{}
   const isBasic=()=>panel.dataset.toolMode==='basic';
-  const paintFigsPane=()=>{const collapsed=isBasic()?!basicOpen:figsPref;panel.classList.toggle('exam-figs-collapsed',collapsed);const t=panel.querySelector('[data-exam-figs-toggle]');const label=collapsed?'문서의 그림 칸 펴기':'문서의 그림 칸 접기';t?.setAttribute('aria-pressed',String(!collapsed));t?.setAttribute('title',`${label} (⌘\\)`);t?.setAttribute('aria-label',label);};
+  const paintFigsPane=()=>{const collapsed=isBasic()?!basicOpen:figsPref;panel.classList.toggle('exam-figs-collapsed',collapsed);const label=collapsed?'문서의 그림 칸 펴기':'문서의 그림 칸 접기';for(const t of panel.querySelectorAll('[data-exam-figs-toggle]')){t.setAttribute('aria-pressed',String(!collapsed));t.setAttribute('title',`${label} (⌘\\)`);t.setAttribute('aria-label',label);}};
   paintFigsPane();
   new MutationObserver(()=>{if(!isBasic())basicOpen=false;paintFigsPane();}).observe(panel,{attributes:true,attributeFilter:['data-tool-mode']});
   const toggleFigsPane=()=>{if(isBasic())basicOpen=!basicOpen;else{figsPref=!figsPref;try{localStorage.setItem(figsKey,figsPref?'1':'0');}catch{}}paintFigsPane();};
-  panel.querySelector('[data-exam-figs-toggle]')?.addEventListener('click',toggleFigsPane);
+  // 「기본」 모드는 띠가 없어(한글 리본) 같은 단추를 머리줄 오른쪽에 둔다 — 띠 쪽 단추를 본떠 만든다.
+  {const src=panel.querySelector('.er-tabs [data-exam-figs-toggle]'),fileMenu=panel.querySelector('[data-exam-menu="file"]');if(src&&fileMenu){const top=src.cloneNode(true);top.classList.add('exam-figs-toggle-top');(fileMenu.closest('.exam-menu')||fileMenu).before(top);}}
+  panel.addEventListener('click',event=>{if(event.target.closest('[data-exam-figs-toggle]'))toggleFigsPane();});
+  paintFigsPane();
   window.fiveEHwpToggleFigures=()=>{if(panel.hidden)return false;toggleFigsPane();return true;};// ⌘\\(global-shortcuts.js 「초점 있는 칸 접기」)
   panel.addEventListener('click', event => {
     const menu = event.target.closest('[data-exam-menu]');

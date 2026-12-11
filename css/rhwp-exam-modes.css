@@ -12,7 +12,7 @@
 #rhwp-exam-workspace[data-tool-mode="basic"] #exam-palette { display: none; }
 
 /* 떠 있는 창: 기호·점검 */
-#rhwp-exam-workspace .exam-pop { position: absolute; z-index: 40; width: 440px; max-width: calc(100% - 16px); padding: 10px; border-radius: 12px; background: var(--ds-raise, #1c2128); color: var(--ds-ink-2, #b1bac4); box-shadow: 0 0 0 1px var(--ds-line-strong, #30363d), var(--ds-shadow-float, 0 16px 40px #000a); animation: exam-pop-in 160ms var(--ds-motion, ease); }
+#rhwp-exam-workspace .exam-pop { position: absolute; z-index: 40; width: 440px; max-width: calc(100% - 16px); padding: 10px; border-radius: 14px; background: var(--ds-raise, #1c2128); color: var(--ds-ink-2, #b1bac4); box-shadow: 0 0 0 1px var(--ds-line-strong, #30363d), var(--ds-shadow-float, 0 16px 40px #000a); animation: exam-pop-in 160ms var(--ds-motion, ease); }
 #rhwp-exam-workspace .exam-pop[hidden] { display: none; }
 @keyframes exam-pop-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
 #rhwp-exam-workspace .exam-pop-head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 8px; color: var(--ds-ink, #e6edf3); font-weight: 600; }
@@ -219,7 +219,7 @@ body > .exam-meta.in-footer { position: fixed; z-index: 30003; bottom: 0; right:
 #rhwp-exam-workspace.exam-w900 .er-tabs [data-ei-pane] { padding: 0 11px; }
 
 /* 떠 있는 칸: 문항 목록 · 조판 팔레트 */
-#rhwp-exam-workspace .exam-float { position: absolute; z-index: 42; width: 340px; max-height: calc(100% - 160px); display: flex; flex-direction: column; border-radius: 8px; background: var(--ds-panel); box-shadow: 0 0 0 1px var(--ds-line), var(--ds-shadow-float, 0 12px 32px rgb(0 0 0 / .35)); }
+#rhwp-exam-workspace .exam-float { position: absolute; z-index: 38; /* 띠 단추가 여는 작은 창(.exam-pop 40)보다 아래 */ width: 340px; max-height: calc(100% - 160px); display: flex; flex-direction: column; border-radius: 8px; background: var(--ds-panel); box-shadow: 0 0 0 1px var(--ds-line), var(--ds-shadow-float, 0 12px 32px rgb(0 0 0 / .35)); }
 #rhwp-exam-workspace .exam-float[hidden] { display: none; }
 #rhwp-exam-workspace .exam-float[data-kind="palette"] { width: 380px; }
 #rhwp-exam-workspace .exam-float-head { height: 40px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 14px; border-bottom: 1px solid var(--ds-line); font-size: 13px; color: var(--ds-ink); }
@@ -228,3 +228,10 @@ body > .exam-meta.in-footer { position: fixed; z-index: 30003; bottom: 0; right:
 #rhwp-exam-workspace .exam-float-body { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px; }
 #rhwp-exam-workspace .exam-float-body .exam-qlist { max-height: none; }
 #rhwp-exam-workspace .exam-float-body > .palette-dock { margin: 0; }
+/* 문항 목록 ↑↓⧉× 는 줄에 마우스를 올리거나 초점이 있을 때만(10-23 지적 3과 같은 규칙) */
+@media (hover: hover) { #rhwp-exam-workspace .exam-qlist li:not(:hover):not(:focus-within) .exam-qmove { display: none; } }
+/* 머리줄 「구조 잠금」은 자물쇠 아이콘만(시안 4절 머리줄) — 이름은 단추 설명에 */
+#rhwp-exam-workspace .exam-topbar .structure-lock { font-size: 0 !important; gap: 0 !important; }
+/* 「기본」 모드(띠 없음)에서만 머리줄에 「문서의 그림」 칸 접기 단추 */
+#rhwp-exam-workspace .exam-figs-toggle-top { display: none; }
+#rhwp-exam-workspace[data-tool-mode="basic"] .exam-figs-toggle-top { display: grid; }

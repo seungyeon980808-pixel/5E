@@ -396,7 +396,7 @@ export function installExamModes(panel, services) {
     for (const b of paneRoot.querySelectorAll('button')) {
       if (b.closest('.exam-morepop') || b.matches('[data-ei-more]')) continue;
       const names = [b.title, b.getAttribute('aria-label'), b.textContent].map(key).filter(Boolean);
-      const label = key(b.closest('.ei-row')?.querySelector('label')?.textContent);
+      const label = key(b.closest('.ei-row')?.querySelector('label')?.textContent || b.closest('.er-drop')?.querySelector('[data-er-drop] em')?.textContent); // 띠의 펼치는 큰 단추(「정렬」 안 「오른쪽」)도 짝지은 이름으로
       for (const n of names) { shown.add(n); if (label) { shown.add(label + n); shown.add(n + label); } }
     }
     // 누를 때 칸이 바뀌어도(사파리는 누르는 순간 커서 칸으로 돌아감) 그릴 때의 목록으로 실행한다.
