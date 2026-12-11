@@ -57,7 +57,7 @@ export function renderNav(root,data,view){
   const trash=data.trash||{questions:[],exams:[]};
   // 만든 글이 지난번과 같으면 다시 넣지 않는다(12-01 점검 9) — 카드 입력마다 불리지만 옆 메뉴는 개수·고른 자리가 바뀔 때만 달라진다.
   const html=`<div class="side-top" aria-hidden="true"></div>
-    <button type="button" class="nav nav-lib" data-nav="lib" aria-pressed="${!!view.libOn}"${view.name==='card'?'':' disabled aria-disabled="true"'} title="${view.name!=='card'?'문항 카드나 아이디어 판을 열면 라이브러리를 켤 수 있습니다':view.libOn?'라이브러리 끄기':'라이브러리 켜기'}">${LIB_ICO}<span>라이브러리</span>${view.libOn?'<i class="nav-led" aria-hidden="true"></i>':''}</button>
+    <button type="button" class="nav nav-lib" data-nav="lib" aria-pressed="${!!view.libOn}"${view.name==='card'?'':' disabled aria-disabled="true"'} title="${view.name!=='card'?'문항 카드나 아이디어 판을 열면 기출을 옆에 둘 수 있습니다':view.libOn?'기출 옆 칸 닫기':'카드 옆에 기출 칸 열기'}">${LIB_ICO}<span>기출 옆에 두기</span>${view.libOn?'<i class="nav-led" aria-hidden="true"></i>':''}</button>
     <div class="side-div"></div>
     <p class="side-label">문항</p>
     <button type="button" class="nav nav-idea" data-nav="ideas" aria-current="${view.name==='ideas'}" title="아이디어">${qIcon('idea',.25,{title:false})}<span>아이디어</span><b>${(data.ideas||[]).length}</b></button>

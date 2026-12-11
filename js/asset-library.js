@@ -149,7 +149,7 @@ export function initAssetLibrary(state) {
         try {
           await insertItem(state, item);
         } catch (error) {
-          void showAlert("에셋을 넣지 못했습니다. (" + (error && error.message ? error.message : error) + ")", { title: "에셋 라이브러리" });
+          void showAlert("에셋을 넣지 못했습니다. (" + (error && error.message ? error.message : error) + ")", { title: "에셋" });
         } finally {
           busy = false;
           card.removeAttribute("aria-busy");
