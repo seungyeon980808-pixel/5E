@@ -79,8 +79,9 @@ function collapseFocusedPane(frameDoc, doc) {
   if (hwp) { hwp.click(); return true; }
   return false;
 }
-// 굵게(⌘B)가 이기는 곳: 글 입력칸·글상자·hwp 문서 편집기(늘 글 편집 중)
-const boldWins = (event, frameDoc) => isTextEntryTarget(event.target) || !!frameDoc?.defaultView?.frameElement?.closest?.('#rhwp-exam-workspace');
+// hwp 문서 편집기(늘 글 편집 중)에서는 한글식 키가 이긴다: ⌘B 굵게, ⇧⌘L 왼쪽 정렬(한글 Ctrl+Shift+L). 글 입력칸·글상자에서도 ⌘B는 굵게.
+const inHwpDoc = frameDoc => !!frameDoc?.defaultView?.frameElement?.closest?.('#rhwp-exam-workspace');
+const boldWins = (event, frameDoc) => isTextEntryTarget(event.target) || inHwpDoc(frameDoc);
 
 function handler(doc, { frame = false } = {}) {
   const win = doc.defaultView;
@@ -91,6 +92,7 @@ function handler(doc, { frame = false } = {}) {
     const id = matchGlobalShortcut(event);
     if (!id || ownedByAiPanel(id, doc)) return;
     if (id === 'side' && (!win.fiveEHarnessToggleSide || boldWins(event, frameDoc))) return;
+    if (id === 'color' && inHwpDoc(frameDoc)) return;
     event.preventDefault();
     event.stopPropagation();
     void runGlobalShortcut(id, doc);
