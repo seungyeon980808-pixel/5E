@@ -38,10 +38,10 @@ test('editable clipboard items stay editable in 5E_hwp and 5E_exam; 고치기 ro
     // ②③ 5E_exam 문항 카드
     await h.navigate(page,origin+'/?mode=pro&mobile=0');await h.ready(page);await h.declineRecovery(page);
     await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b=>b.click());const sheet=await (await page.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();
-    await sheet.waitForSelector('.side [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중');
+    await sheet.waitForSelector('.pool-nav [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중');
     await sheet.setInputFiles('#excel-file',{name:'clip.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'5e-question-sheet-v2',questions:[q],documents:[],exams:[]}))});
     await sheet.waitForSelector('#import-dialog[open]');await sheet.click('#apply-import');await sheet.waitForTimeout(1200);
-    await sheet.evaluate(()=>document.querySelector('.side [data-pool="drafting"]').click());await sheet.locator('[data-open-card]').first().click();await sheet.waitForSelector('#card-view [data-pane="card"]');
+    await sheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="drafting"]').click());await sheet.locator('[data-open-card]').first().click();await sheet.waitForSelector('#card-view [data-pane="card"]');
     const put=async name=>{if(!await page.evaluate(()=>document.querySelector('.cbs')?.classList.contains('show')))await sheet.click('[data-nav="drawer"]');await page.waitForSelector('.cbs.show');const card=page.locator(`.cbs-card[aria-label="${name}"]`);await card.hover();await card.locator('[data-cbs-put]').click();await page.waitForTimeout(2500);await page.click('[data-cbs="close"]');};// 1.7.3(11-30): 넣어도 띠가 열려 있으므로 다 넣었으면 닫는다
     await put('편집 그림');
     const tiles=()=>sheet.locator('#card-view .cv-tile[data-cvtile] .pic img');

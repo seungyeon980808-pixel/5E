@@ -131,7 +131,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit }).filter(([k]) =
       await h.navigate(page, origin + '/?mode=pro&mobile=0'); await h.ready(page);
       await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b => b.click());
       const sheet = await (await page.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();
-      await sheet.waitForSelector('.side [data-pool="drafting"]');
+      await sheet.waitForSelector('.pool-nav [data-pool="drafting"]');
       await sheet.waitForFunction(() => document.querySelector('#status').textContent !== '준비 중');
       await sheet.waitForSelector('#library-view:not([hidden]) #lib-query');
       const box = sheet.locator('#lib-query');

@@ -42,8 +42,8 @@ h.withServer(async origin => {
       await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b => b.click());
       const sheet = await (await page.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();
       sheet.on?.('pageerror', e => errors.push(e.message));
-      await sheet.waitForSelector('.side [data-pool="drafting"]'); await sheet.waitForFunction(() => document.querySelector('#status').textContent !== '준비 중', null, { timeout: 30000 });
-      await sheet.evaluate(() => document.querySelector('.side [data-pool="drafting"]').click()); await sheet.click('[data-lv-new]');
+      await sheet.waitForSelector('.pool-nav [data-pool="drafting"]'); await sheet.waitForFunction(() => document.querySelector('#status').textContent !== '준비 중', null, { timeout: 30000 });
+      await sheet.evaluate(() => document.querySelector('.pool-nav [data-pool="drafting"]').click()); await sheet.click('[data-lv-new]');
       await sheet.click('#new-dialog .nq-opt[data-step="form"][data-k="combo"]'); await sheet.click('#new-dialog .nq-opt[data-step="struct"][data-k="experiment"]'); await sheet.click('#new-dialog [data-nq="go"]');
       await sheet.waitForSelector('#card-view:not([hidden]) .cv-writer');
       await openLibrary(sheet);

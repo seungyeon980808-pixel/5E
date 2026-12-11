@@ -17,7 +17,7 @@ async function openSheet(page, origin) {
   await h.navigate(page, origin + '/?mode=pro&mobile=0'); await h.ready(page);
   await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b => b.click());
   const frame = await page.waitForSelector('#exampool-sheet-workspace iframe'), sheet = await frame.contentFrame();
-  await sheet.waitForSelector('.side [data-pool="drafting"]');
+  await sheet.waitForSelector('.pool-nav [data-pool="drafting"]');
   await sheet.waitForFunction(() => document.querySelector('#status').textContent !== '준비 중');
   return sheet;
 }
@@ -30,7 +30,7 @@ async function importAndOpen(sheet, questions) {
 }
 async function openCard(sheet, id, tileId) {
   // 목록(출제 중)으로 돌아가서 연다. 고친 카드에서 다른 카드로 가면 확인 창이 뜨므로, 고치지 않는 카드(B)를 먼저 본다.
-  await sheet.evaluate(() => document.querySelector('.side [data-pool="drafting"]').click());
+  await sheet.evaluate(() => document.querySelector('.pool-nav [data-pool="drafting"]').click());
   await sheet.waitForSelector(`[data-open-card="${id}"]`);
   await sheet.evaluate(i => document.querySelector(`[data-open-card="${i}"]`).click(), id);
   await sheet.waitForSelector(`.cv-tiles .cv-tile[data-cvtile="${tileId}"]`);

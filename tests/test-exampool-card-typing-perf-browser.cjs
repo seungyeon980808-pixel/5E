@@ -12,13 +12,12 @@ const N = 12, TEXT = '가나다라마바사아자차카타파하'.repeat(3).slic
 async function openPool(page,origin){
   await h.navigate(page,origin+'/?mode=pro&mobile=0');await h.ready(page);
   await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b=>b.click());const sheet=await (await page.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();
-  await sheet.waitForSelector('.side [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중',null,{timeout:60000});
+  await sheet.waitForSelector('.pool-nav [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중',null,{timeout:60000});
   return sheet;
 }
 async function newCard(sheet,first){
   // 11-15: 카드 위 번호 탭(＋)은 없어졌다 — 왼쪽 메뉴 「작업 중」 목록의 「새 문항」으로 만든다.
-  if(!first&&await sheet.locator('.side').isHidden())await sheet.click('#toggle-nav');
-  await sheet.evaluate(()=>document.querySelector('.side [data-pool="drafting"]').click());await sheet.waitForSelector('#library-view:not([hidden]) [data-lv-new]');await sheet.evaluate(()=>document.querySelector('[data-lv-new]').click()); // 화면 전환 움직임 중에도 누르도록 직접 클릭
+  await sheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="drafting"]').click());await sheet.waitForSelector('#library-view:not([hidden]) [data-lv-new]');await sheet.evaluate(()=>document.querySelector('[data-lv-new]').click()); // 화면 전환 움직임 중에도 누르도록 직접 클릭
   // 새 문항 창은 지난 선택을 기억한다 — 이미 눌린 선택지를 다시 누르면 풀리므로, 눌려 있지 않을 때만 누른다. 자료 구조는 그림이 있는 「큰 자료 1개」로 고정.
   for(const [step,k] of [['form','combo'],['struct','big']]){const o=sheet.locator(`#new-dialog .nq-opt[data-step="${step}"][data-k="${k}"]`);if(await o.getAttribute('aria-pressed')!=='true')await o.click();}
   await sheet.click('#new-dialog [data-nq="go"]');
@@ -37,11 +36,11 @@ h.withServer(async origin => {
       assert.equal(qs.filter(q=>q.blocks.some(b=>b.figure)).length,N,'every question got a figure');
       await sheet.setInputFiles('#excel-file',{name:'perf.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'5e-question-sheet-v2',questions:qs,documents:[]}))});
       await sheet.waitForSelector('#import-dialog[open]');await sheet.check('input[name="import-mode"][value="update"]');await sheet.click('#apply-import');
-      await sheet.waitForFunction(n=>document.querySelector('.side [data-pool="drafting"] b')?.textContent===String(n),N);
+      await sheet.waitForFunction(n=>document.querySelector('.pool-nav [data-pool="drafting"] b')?.textContent===String(n),N);
       await sheet.waitForFunction(()=>/저장됨/.test(document.querySelector('#status').textContent),null,{timeout:60000});
       await page.reload();sheet=await openPool(page,origin);
-      if(await sheet.locator('.shell-body.nav-off').count()||await sheet.locator('.side').isHidden())await sheet.click('#toggle-nav');
-      await sheet.click('.side [data-nav="library"][data-pool="drafting"]');await sheet.locator('#library-view [data-open-card]').first().evaluate(b=>b.click());/* WebKit에서만 Playwright 클릭 자리가 옆 .lv-meta로 잡힌다(같은 자리 elementFromPoint는 단추, 11-17 진단; body CSS zoom 추정) — 다른 5E_exam 검사처럼 요소를 직접 누른다 */await sheet.waitForSelector('#card-view:not([hidden]) .cv-writer');
+      
+      await sheet.click('.pool-nav [data-nav="library"][data-pool="drafting"]');await sheet.locator('#library-view [data-open-card]').first().evaluate(b=>b.click());/* WebKit에서만 Playwright 클릭 자리가 옆 .lv-meta로 잡힌다(같은 자리 elementFromPoint는 단추, 11-17 진단; body CSS zoom 추정) — 다른 5E_exam 검사처럼 요소를 직접 누른다 */await sheet.waitForSelector('#card-view:not([hidden]) .cv-writer');
       await sheet.click('#card-view [data-cvright="paper"]');await sheet.waitForSelector('.cv-hwp-layer:not([hidden])');await sheet.waitForTimeout(3000);
       await sheet.evaluate(()=>{const M=window.__typing={lat:[]};let at=0;
         document.addEventListener('beforeinput',()=>{at=performance.now();},true);
@@ -55,8 +54,8 @@ h.withServer(async origin => {
       // 입력이 저장되고 다시 열어도 남는다.
       await sheet.waitForFunction(()=>/저장됨/.test(document.querySelector('#status').textContent),null,{timeout:20000});
       await page.reload();sheet=await openPool(page,origin);
-      if(await sheet.locator('.shell-body.nav-off').count()||await sheet.locator('.side').isHidden())await sheet.click('#toggle-nav');
-      await sheet.click('.side [data-nav="library"][data-pool="drafting"]');await sheet.locator('#library-view [data-open-card]').first().evaluate(b=>b.click());/* WebKit에서만 Playwright 클릭 자리가 옆 .lv-meta로 잡힌다(같은 자리 elementFromPoint는 단추, 11-17 진단; body CSS zoom 추정) — 다른 5E_exam 검사처럼 요소를 직접 누른다 */await sheet.waitForSelector('#card-view:not([hidden]) .cv-writer');
+      
+      await sheet.click('.pool-nav [data-nav="library"][data-pool="drafting"]');await sheet.locator('#library-view [data-open-card]').first().evaluate(b=>b.click());/* WebKit에서만 Playwright 클릭 자리가 옆 .lv-meta로 잡힌다(같은 자리 elementFromPoint는 단추, 11-17 진단; body CSS zoom 추정) — 다른 5E_exam 검사처럼 요소를 직접 누른다 */await sheet.waitForSelector('#card-view:not([hidden]) .cv-writer');
       assert.equal(await sheet.inputValue('#cv-passage'),TEXT,'the typed passage is saved');
       assert.deepEqual(errors,[],'no page errors');
       console.log(`${engineName}: card typing with ${N} figure questions verified`,JSON.stringify(rows.at(-1)));

@@ -30,7 +30,7 @@ h.withServer(async origin => {
       const examButton = page.locator('[data-tool="L"]').first();
       await examButton.focus();
       await page.evaluate(() => window.fiveEAppSwitch('exam'));
-      await (await sheet()).waitForSelector('.side [data-pool="drafting"]', { state: 'attached' });
+      await (await sheet()).waitForSelector('.pool-nav [data-pool="drafting"]', { state: 'attached' });
       await settled('exam');
       await page.waitForTimeout(400); // 두 번 누름 막기(0.35초) 뒤에 누른다
       await (await sheet()).locator('.top [data-app-switch="image"]').evaluate(b => b.click());

@@ -331,7 +331,7 @@ function renderView(){queueMicrotask(paintLockBar);queueMicrotask(paintExamStep)
   $('#cards-view').hidden=true;$('#exam-view').hidden=true;$('.workspace').hidden=view.name!=='desk';
   view.cardPool=view.name==='card'&&current?poolOf(data,current):'';
   document.dispatchEvent(new Event('ex-rerender'));
-  renderNav($('.side'),data,view);
+  renderNav($('.pool-nav'),data,view);
   if(view.name==='library')renderLibraryView($('#library-view'),data,view,libApi);else closeViewer(libApi);
   if(view.name==='exams'){view.formNames=Object.fromEntries(typesetForms.map(f=>[f.id,f.name]));renderExams($('#exams-view'),data,view);void ensureBuiltinForms();}
   if(view.name==='ideas')renderIdeasView();
@@ -343,10 +343,8 @@ function renderView(){queueMicrotask(paintLockBar);queueMicrotask(paintExamStep)
     const keep=$('#examd-view .ep-grid')?.scrollTop||0,oldSheet=$('#exam-sheet'),oldPages=oldSheet?.dataset.exam===String(ex?.id)&&oldSheet.querySelector('.pv-pg')?[...oldSheet.childNodes]:null,deskScroll=$('#examd-view .ex-desk')?.scrollTop||0;
     renderExam($('#examd-view'),data,view.examId,{forms:typesetForms,step:view.examStep||3,step2:e=>renderStep2(e,data,typesetForms,pickState(view),{busy:pastBusy}),place:placeState(view)});// 다시 그려도 이미 그린 쪽은 그대로 두고, 새 조판이 끝나면 한 번에 바꾼다 — 「그리는 중…」으로 비었다가 다시 나타나 깜빡였다(10-27 지적).
     if((view.examStep||3)===3){const n=$('#exam-sheet');if(n&&oldPages){n.replaceChildren(...oldPages);const d=$('#examd-view .ex-desk');if(d)d.scrollTop=deskScroll;}void fillExamSheet(ex);}fillEngineCards($('#examd-view'));if(view.examStep===2){fillStep2($('#examd-view'),data);if(!pastData.items)loadPast().then(()=>{if(view.name==='exam'&&view.examStep===2)renderView();}).catch(e=>status(e.message,true));const g=$('#examd-view .ep-grid');if(g)g.scrollTop=keep;}}
-  // 11-13 밤: 화면을 바꿀 때 메뉴 접기·펴기도 메뉴 단추와 같은 곡선으로(뚝 접히던 것), 카드·판은 고른 자리에서 커지며 열린다.
-  {let pref=null;try{pref=localStorage.getItem(CHANNEL+'exampool-nav');}catch{}const off=view.name==='card'?(pref===null||pref==='0'):pref==='0',entering=view.name==='card'&&lastViewName!=='card';
-    if(view.name==='card'){if(pref!=='1')$('#toggle-nav').setAttribute('aria-pressed','false');cardEditor.render();if(entering)cardEditor.enterFrom(takeZoomSource());}
-    if(navIsOff()!==off)navTo(off,{animate:lastViewName!==view.name});}
+  // 11-13 밤: 카드·판은 고른 자리에서 커지며 열린다. (12-11 B01: 옆줄 접기·펴기는 옆줄과 함께 뺐다.)
+  if(view.name==='card'){const entering=lastViewName!=='card';cardEditor.render();if(entering)cardEditor.enterFrom(takeZoomSource());}
   lastViewName=view.name;
   $('#toggle-lib').hidden=true;
   // 위쪽 막대: 카드 화면에서는 단계 칩이 카드에 있으므로 상태 선택을 숨기고, 시험지 문항이면 5E_hwp로 보내기를 보인다.
@@ -1144,16 +1142,15 @@ function openCard(id){const q=data.questions.find(x=>x.id===id);if(!q)return;if(
     {const probe=clone(q);if(adoptBoxMaterial(probe)&&mutate(()=>adoptBoxMaterial(q),{render:false}))status('자료 아래 따로 있던 상자를 자료 상자 칸으로 옮겼습니다 · ⌘Z로 되돌립니다');}if(prev&&prev.id!==id)dropIfBlank(prev.id);cardEditor.setCard(true);const exam=examOf(data,id);view.examId=exam?.id||null;show('card');});}
 function createExam(title){let exam;if(mutate(()=>{exam=newExam(title||`새 시험지 ${data.exams.length+1}`);data.exams.push(exam);}))return exam;return null;}
 // 5E 클립보드(11-14, 옛 서랍): 왼쪽 메뉴 맨 아래 「클립보드」·⌥V(설정에서 바꿈)로 여는 오른쪽 서랍. 넣는 자리 = 열린 문항 카드의 자료 칸, 아니면 열린 아이디어 판.
-const clipboard=mountClipboard(document,{top:52,onToggle:v=>{view.drawerOn=v;renderNav($('.side'),data,view);if(!v)cardEditor?.clearTileSel?.();},hosts:[
+const clipboard=mountClipboard(document,{top:52,onToggle:v=>{view.drawerOn=v;renderNav($('.pool-nav'),data,view);if(!v)cardEditor?.clearTileSel?.();},hosts:[
   {active:()=>view.name==='card'&&!!cardEditor?.clipCardOn?.(),label:()=>cardEditor.clipLabel?.()||'자료 칸에 넣기',accepts:it=>!!it.src,insert:it=>cardEditor.insertClipFigure(it)},
   {active:()=>(view.name==='card'&&!!cardEditor?.clipBoardOn?.())||(view.name==='ideas'&&!!ideaBoard?.boardId?.()&&ideaBoard.el.isConnected),label:'판에 넣기',insert:it=>{ideaBoard.addClip(it);}},
 ]});
-window.fiveEClipboard=clipboard;clipboard.onCount(n=>{if(view.clipCount!==n){view.clipCount=n;renderNav($('.side'),data,view);}});
-// 왼쪽 메뉴(다시 그려지므로 위임으로 받는다).
-$('.side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+window.fiveEClipboard=clipboard;clipboard.onCount(n=>{if(view.clipCount!==n){view.clipCount=n;renderNav($('.pool-nav'),data,view);}});
+// 목록 줄(12-11 B01, 다시 그려지므로 위임으로 받는다).
+$('.pool-nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   const nav=b.dataset.nav;if(!nav)return;
-  if(nav==='toggle-nav'){$('#toggle-nav').click();return;}
-  if(nav==='lib'){cardEditor.toggleLib();renderNav($('.side'),data,view);return;}
+  if(nav==='lib'){cardEditor.toggleLib();renderNav($('.pool-nav'),data,view);return;}
   if(nav==='bench'){show('card');return;}
   if(nav==='drawer'){clipboard.toggle();return;}
   if(nav==='trash'){show('trash',{kind:b.dataset.trash||'q'});return;}
@@ -1170,7 +1167,7 @@ const libApi={data:()=>data,view:()=>view,engine:(node,q)=>engineCard(node,q),re
   openExam:id=>{if(!examById(data,id))return;view.examId=id;show('exam');},
   duplicateMany:ids=>{const src=ids.map(id=>data.questions.find(q=>q.id===id)).filter(Boolean);if(!src.length)return;let made=0;if(mutate(()=>{for(const q of src){const c=duplicateQuestion(q);c.workflow=q.workflow==='complete'?'complete':'draft';c.createdAt=c.updatedAt=new Date().toISOString();delete c.origin;data.questions.push(c);made++;}}))status(`문항 ${made}개를 복제해 작업대에 두었습니다 · ⌘Z로 되돌립니다`);},
   trashGroup:(examId,ids)=>askDeleteGroup(examId,ids),
-  newCard:()=>$('#new').click(),importExcel:()=>$('#excel-file').click(),excelTemplate:()=>void excelTemplate(),openCard:id=>openCard(id),askDelete:ids=>askDelete(ids),convertPast:item=>pastQueued(item.id)?unqueuePast(item.id):queuePast(item),pastBusy:()=>pastBusy,navChanged:()=>renderNav($('.side'),data,view),
+  newCard:()=>$('#new').click(),importExcel:()=>$('#excel-file').click(),excelTemplate:()=>void excelTemplate(),openCard:id=>openCard(id),askDelete:ids=>askDelete(ids),convertPast:item=>pastQueued(item.id)?unqueuePast(item.id):queuePast(item),pastBusy:()=>pastBusy,navChanged:()=>renderNav($('.pool-nav'),data,view),
   // 위쪽 경로: 문항 보기 창이 열려 있으면 「문항 보관함 › 제목」, 앞 단계를 누르면 창을 닫는다.
   crumb:title=>{if(view.name!=='library')return;$('#crumb-question').textContent=title;$('#crumb-question').title=title;document.querySelector('.crumb-sep').hidden=!title;$('#crumb-view').disabled=!title;$('#crumb-view').title=title?'문항 보관함으로 돌아가기':'';},
   toExamMenu:(qid,button)=>{const exams=data.exams.filter(e=>e.status==='drafting'),sel=document.createElement('select');sel.className='lv-btn';sel.setAttribute('aria-label','시험지에 넣기');
@@ -1606,12 +1603,12 @@ const cardEditor=createCardEditor($('#card-view'),{
   benchEmpty:kind=>{if(view.name!=='card')return;if(kind==='board')show('ideas',{board:null});else{view.examId=null;show('library');}},
   restoreQuestion:snap=>{const i=data.questions.findIndex(x=>x.id===snap.id);if(i<0)return;mutate(()=>{data.questions[i]=snap;if(current?.id===snap.id)current=snap;},{render:false});},
   restoreBoard:(id,snap)=>{const b=data.ideas.find(x=>x.id===id);if(!b)return;Object.assign(b,snap);markDirty(null);remember({validated:true});},
-  ideaChanged:st=>{const open=!!st;if(view.ideaOpen!==open){view.ideaOpen=open;renderNav($('.side'),data,view);}if(view.name==='card'){const ic=st&&data.ideas.find(b=>b.id===st.id),cq=cardEditor.cardOn?.()&&current;$('#crumb-question').textContent=[ic?`아이디어 「${ic.title}」`:'',cq?questionTitle(current):''].filter(Boolean).join(' + ');document.querySelector('.crumb-sep').hidden=!(ic||cq);}},
+  ideaChanged:st=>{const open=!!st;if(view.ideaOpen!==open){view.ideaOpen=open;renderNav($('.pool-nav'),data,view);}if(view.name==='card'){const ic=st&&data.ideas.find(b=>b.id===st.id),cq=cardEditor.cardOn?.()&&current;$('#crumb-question').textContent=[ic?`아이디어 「${ic.title}」`:'',cq?questionTitle(current):''].filter(Boolean).join(' + ');document.querySelector('.crumb-sep').hidden=!(ic||cq);}},
   context:()=>{const exam=view.examId&&examById(data,view.examId);return exam?{label:exam.title,numbered:true,questions:exam.items.map(id=>data.questions.find(q=>q.id===id)).filter(Boolean)}:{label:'문항 보관함',numbered:false,questions:libraryQuestions(data)};},
   open:id=>openCard(id),
   newQuestion:()=>$('#new').click(),
   status,
-  edit:(fn,{key,light}={})=>{if(lockedNotice(current))return false;const ok=mutate(fn,light?{render:false,key}:{});if(ok&&light)renderNav($('.side'),data,view);return ok;},
+  edit:(fn,{key,light}={})=>{if(lockedNotice(current))return false;const ok=mutate(fn,light?{render:false,key}:{});if(ok&&light)renderNav($('.pool-nav'),data,view);return ok;},
   slot:(act,q,id,opt={})=>{
     if(lockedNotice(q))return false;
     if(act==='pick')return pickFigure(q,id);
@@ -1906,53 +1903,11 @@ import('../../../js/app-switch-menu.js?v=1.7.0-four-session-integration').then((
 document.addEventListener('click',e=>{const b=e.target.closest?.('button[data-app-switch]');if(!b)return;e.preventDefault();if(e.detail>1)return;/* 두 번 누름(M8) */askAppSwitch(b.dataset.appSwitch);});
 for(const [top,src] of [['#top-undo','#undo'],['#top-redo','#redo']]){const t=$(top),o=$(src);if(!t||!o)continue;t.onclick=()=>o.click();const sync=()=>{t.disabled=o.disabled;};sync();new MutationObserver(sync).observe(o,{attributes:true,attributeFilter:['disabled']});}
 $('#crumb-view').onclick=()=>{if(view.name==='library'){libView.close();renderView();return;}if(view.examId&&examById(data,view.examId)&&view.name!=='exam')show('exam');else{view.examId=null;if(current)libState(view).pool=poolOf(data,current);show('library');}};
-// 왼쪽 메뉴·오른쪽 라이브러리 접기.
-// 11-17(승인 시안 BL3/B15-메뉴접기.html): 폭은 0.28초 감속 곡선, 글자는 크기를 바꾸지 않고 투명도로.
-//  접을 때: 펼친 모양 그대로 폭만 줄이며(넘치는 것은 잘림) 글자가 앞 0.12초에 사라지고, 폭이 다 줄어든 뒤 접힌 모양(nav-off)으로 바꿔 줄 위치만 짧게 맞춘다.
-//  펼 때: 펼친 모양으로 바꾸고 폭을 늘리며, 글자는 0.12초 뒤부터 나타난다. 가운데 칸은 메뉴 폭을 따라 같이 움직이고, 접기 단추도 같은 곡선으로.
-//  줄(단추)은 아이콘만이 아니라 고른 표시까지 한 덩어리로 옮긴다. 「동작 줄이기」면 움직임 없이 바로.
-var navPending=null;// 접는 중이라 아직 nav-off를 붙이지 않은 목표 상태
-function navIsOff(){return navPending?navPending.off:document.querySelector('.shell-body').classList.contains('nav-off');}
-function navTo(off,{save=false,animate=true}={}){const NAV_EASE='cubic-bezier(.2,.8,.2,1)',NAV_MS=280,FADE_MS=120,SETTLE_MS=200;const body=document.querySelector('.shell-body'),side=body.querySelector(':scope>.side'),tog=$('#toggle-nav');
-  if(navPending){const p=navPending;navPending=null;p.finish();}
-  const still=!animate||matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const rows=()=>[...side.querySelectorAll('button.nav,.side-label')],texts=()=>[...side.querySelectorAll('.nav>span,.nav>b,.side-label,.side-add,.side-top,.side-div,kbd')];
-  const w0=side.getBoundingClientRect().width,t0=tog.getBoundingClientRect();
-  side.getAnimations().forEach(a=>a.cancel());tog.getAnimations().forEach(a=>a.cancel());
-  tog.setAttribute('aria-pressed',String(!off));if(save)try{localStorage.setItem(CHANNEL+'exampool-nav',off?'0':'1');}catch{}
-  const apply=()=>{body.classList.toggle('nav-off',off);placeNavToggle();};
-  // 바뀐 뒤 폭: 잠깐 바꿔 재고 되돌린다(그리기 전이라 화면에는 안 보임).
-  const had=body.classList.contains('nav-off');body.classList.toggle('nav-off',off);const w1=side.getBoundingClientRect().width;body.classList.toggle('nav-off',had);
-  if(still||!(w0>0)||!(w1>0)||Math.abs(w1-w0)<1){apply();return;}
-  const o={duration:NAV_MS,easing:NAV_EASE},W=w=>({width:w+'px',minWidth:w+'px',maxWidth:w+'px'});
-  // 폭을 바꾸는 동안 안쪽 줄은 펼친 폭에 묶어 둬 글자가 줄바꿈되며 출렁이지 않게 하고, 넘치는 것은 자른다.
-  const pin=()=>{const ws=[...side.children].map(c=>c.getBoundingClientRect().width);side.style.overflow='hidden';[...side.children].forEach((c,k)=>{if(ws[k]>0){c.style.minWidth=ws[k]+'px';c.style.flexShrink='0';}});},unpin=()=>{side.style.overflow='';for(const c of side.children){c.style.minWidth='';c.style.flexShrink='';}};
-  // 줄을 옛 자리에서 새 자리로 미끄러지게(FLIP).
-  const slide=(before,ms)=>rows().forEach((r,k)=>{const b=before[k];if(!b)return;const a=r.getBoundingClientRect(),dx=b.left-a.left,dy=b.top-a.top;if(Math.abs(dx)+Math.abs(dy)>.5)r.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:ms,easing:NAV_EASE});});
-  if(off){
-    navPending={off,finish:()=>{clearTimeout(timer);fades.forEach(a=>a.cancel());unpin();apply();}};placeNavToggle();
-    {const r=tog.getBoundingClientRect(),dx=t0.left-r.left,dy=t0.top-r.top;if(Math.abs(dx)+Math.abs(dy)>.5)tog.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],o);}
-    pin();const width=side.animate([W(w0),W(w1)],{...o,fill:'forwards'});
-    const fades=texts().map(n=>n.animate([{opacity:1},{opacity:0}],{duration:FADE_MS,easing:'ease',fill:'forwards'}));
-    const timer=setTimeout(()=>{if(!navPending||navPending.off!==off)return;navPending=null;
-      const before=rows().map(r=>r.getBoundingClientRect());fades.forEach(a=>a.cancel());unpin();apply();width.cancel();
-      slide(before,SETTLE_MS);side.querySelectorAll('.side-label').forEach(n=>n.animate([{opacity:0},{opacity:1}],{duration:SETTLE_MS,easing:'ease'}));},NAV_MS);
-    return;}
-  const before=rows().map(r=>r.getBoundingClientRect());apply();
-  {const r=tog.getBoundingClientRect(),dx=t0.left-r.left,dy=t0.top-r.top;if(Math.abs(dx)+Math.abs(dy)>.5)tog.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],o);}
-  pin();const width=side.animate([W(w0),W(w1)],o);width.finished.then(unpin,unpin);
-  slide(before,NAV_MS);
-  texts().forEach(n=>n.animate([{opacity:0},{opacity:0,offset:FADE_MS/NAV_MS},{opacity:1}],o));}
-$('#toggle-nav').onclick=()=>navTo(!navIsOff(),{save:true});
 // 11-13 밤: 카드·판을 연 자리(라이브러리 문항·문항 보기·판 목록 그림) — 작업 칸이 그 자리에서 커지며 열린다.
 var lastViewName='',zoomSource=null;
 function takeZoomSource(){const z=zoomSource;zoomSource=null;return z&&performance.now()-z.t<4000?z.rect:null;}
 for(const ev of ['pointerdown','keydown'])document.addEventListener(ev,e=>{const n=e.target?.closest?.('[data-iv-open],.lv-card,.lv-list li,.lv-viewer [data-lv-act="card"]');if(!n)return;
   const src=n.matches('[data-lv-act]')?(n.closest('.lv-viewer')?.querySelector('.lv-vbody,.lv-pic,img,canvas')||n.closest('.lv-viewer')):n;const r=src?.getBoundingClientRect();if(r&&r.width>4)zoomSource={rect:r,t:performance.now()};},true);
-// 11-04: 접힌 상태면 ▢를 44px 줄 맨 위로(펼친 상태는 「문항」 머리줄 오른쪽)
-function placeNavToggle(){const off=navIsOff();const t=$('#toggle-nav');if(t)t.style.left=off?'8px':'';}
-new MutationObserver(placeNavToggle).observe(document.querySelector('.shell-body'),{attributes:true,attributeFilter:['class']});
-try{if(localStorage.getItem(CHANNEL+'exampool-nav')==='0'){document.querySelector('.shell-body').classList.add('nav-off');$('#toggle-nav').setAttribute('aria-pressed','false');}}catch{}
 $('#toggle-lib').onclick=()=>$('#card-view [data-cv="toggle-lib"]')?.click();
 
 await boot();
