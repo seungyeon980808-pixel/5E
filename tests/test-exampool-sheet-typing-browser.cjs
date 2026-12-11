@@ -16,7 +16,7 @@ for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!proc
   await sheet.waitForSelector('#card-view:not([hidden]) #cv-ask + .eq-ce');await sheet.fill('#cv-ask + .eq-ce','앞 문항');
   await sheet.click('#brand-home');await sheet.waitForSelector('#library-view:not([hidden])');
   
-  await sheet.click('.pool-nav [data-nav="new-exam"]');/* 새 시험지는 ① 틀 · 속성에서 열림 → ② 「담기」(10-24) */await h.pickIntoExam(sheet,null,1);
+  await sheet.click('.pool-nav [data-nav="more"]');await sheet.click('.pool-nav [data-nav="new-exam"]');/* 12-11 개편 안 B: 새 시험지는 목록 줄 ⋯ 안 *//* 새 시험지는 ① 틀 · 속성에서 열림 → ② 「담기」(10-24) */await h.pickIntoExam(sheet,null,1);
   await sheet.click('[data-exam-more]');await sheet.click('.pv-more [data-exam-act="sheet"]');await sheet.waitForSelector('.workspace:not([hidden]) #registry');
   const typed='실험 결과로 옳은 것만을 <보기>에서 있는 대로 고른 것은?';
   await sheet.locator('#rows tr:has(th.field-label:text-is("발문")) td').first().click();await page.keyboard.type(typed);

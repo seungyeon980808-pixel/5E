@@ -26,7 +26,7 @@ for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!proc
   const save=async()=>{for(let i=0;i<3;i++){await sheet.evaluate(()=>(document.querySelector('#card-view:not([hidden]) [data-cv="hwp-save"]')||document.querySelector('#typeset-save')).click()) /* 10-23 A2: 조판은 자동 저장 — 단추는 숨겼지만 같은 저장 명령을 부른다 */;await sheet.waitForFunction(()=>{const n=document.querySelector('#typeset-status');return /조판 저장됨|다시 누르세요/.test(n.textContent)||n.dataset.error==='true';});const s=await sheet.locator('#typeset-status').textContent();if(/조판 저장됨/.test(s))return;assert.notEqual(await sheet.locator('#typeset-status').getAttribute('data-error'),'true',s);await sheet.waitForTimeout(400);}throw Error('조판을 저장하지 못했습니다');};
   await open(qs[0]);await save();await open(qs[1]);await save();
   
-  await sheet.click('.pool-nav [data-nav="new-exam"]');/* 새 시험지는 ① 틀 · 속성에서 열림 → ② 「담기」(10-24) */await h.pickIntoExam(sheet,qs.map(q=>q.id));
+  await sheet.click('.pool-nav [data-nav="more"]');await sheet.click('.pool-nav [data-nav="new-exam"]');/* 12-11 개편 안 B: 새 시험지는 목록 줄 ⋯ 안 *//* 새 시험지는 ① 틀 · 속성에서 열림 → ② 「담기」(10-24) */await h.pickIntoExam(sheet,qs.map(q=>q.id));
   // 점검 칸(10-24 ③): 정답 분포 5칸 · 목표 대비 배점 합(100점이 아님)
   assert.equal(await sheet.locator('.pv-answers span').count(),5);
   // 배점 합은 「목표 대비 지금」 줄(기본 틀 목표 100점)에서 보이고, 100점이 아니면 ! 표시.

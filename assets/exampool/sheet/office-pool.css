@@ -12,26 +12,37 @@
 .dot.st-review{background:var(--st-review)}.dot.st-complete{background:var(--st-complete)}
 .top-icon{width:var(--ds-h-control);height:var(--ds-h-control);display:grid;place-items:center;padding:0;border:0;border-radius:var(--ds-radius);background:transparent;color:var(--ds-icon);margin-right:var(--ds-space-2)}
 .top-icon[aria-pressed=false]{color:var(--ds-ink-3)}.top-icon:hover{background:var(--ds-hover)}
-/* 12-11 B01(결정 21): exam 목록 줄 — 옛 왼쪽 옆줄(192px) 항목을 본문 맨 위 한 줄로. 문항 | 시험지 묶음, 오른쪽 끝 지금 작업으로·클립보드.
-   좁으면 줄이 가로로 흐르고(스크롤 막대 없이), 1100 이하 칸에서는 묶음 이름을 접는다. */
-.pool-nav{flex:none;display:flex;align-items:center;gap:2px;height:44px;padding:0 calc(var(--ds-space-6) * 1.5 - 8px);border-bottom:1px solid var(--ds-line);background:var(--ds-bench);overflow-x:auto;scrollbar-width:none;container-type:inline-size;container-name:poolnav}
+/* 12-11 B01(결정 21): exam 목록 줄 — 옛 왼쪽 옆줄(192px) 항목을 본문 맨 위 한 줄로.
+   12-11 개편 안 B(시안 개편.html 3절): 문항 | 시험지 칸은 아이콘+숫자만, 오른쪽 끝 ⋯(휴지통 둘 · 새 시험지) · 「+ 새 문항」. 높이 44, 아래 선 하나.
+   고른 칸은 은은한 고름(강조 바탕 + 1px 선, 흰 채움 없음). 좁으면 묶음 이름을 접고, 그래도 넘치면 가로로 흐른다(막대 없이). */
+.pool-nav{flex:none;display:flex;align-items:center;gap:2px;height:44px;box-sizing:border-box;padding:0 calc(var(--ds-space-6) * 1.5 - 8px);border-bottom:1px solid var(--ds-line);background:var(--ds-bench);overflow-x:auto;scrollbar-width:none;container-type:inline-size;container-name:poolnav}
 .pool-nav::-webkit-scrollbar{display:none}
 .pool-nav[hidden]{display:none}
-.pool-nav .pn-label{flex:none;margin:0 6px 0 8px;font-size:11.5px;color:var(--ds-ink-3);white-space:nowrap}
+.pool-nav .pn-label{flex:none;margin:0 6px 0 8px;font-size:12.5px;color:var(--ds-ink-3);white-space:nowrap}
 .pool-nav .pn-sep{flex:none;width:1px;height:18px;margin:0 10px;background:var(--ds-line)}
 .pool-nav .pn-sp{flex:1;min-width:12px}
-.pool-nav .nav{flex:none;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--ds-ink-2);font-size:13px;font-weight:var(--ds-weight-regular);white-space:nowrap;cursor:pointer}
+.pool-nav .nav{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--ds-ink-2);font-size:13px;font-weight:var(--ds-weight-regular);white-space:nowrap;cursor:pointer}
 .pool-nav .nav:hover{background:var(--ds-hover)}
-.pool-nav .nav[aria-current=true],.pool-nav .nav[aria-pressed=true]{background:var(--ds-selected);color:var(--ds-selected-ink)}
-.pool-nav .nav .st-ico{width:16px;height:16px;flex:none}
-.pool-nav .nav>b{font-weight:var(--ds-weight-regular);font-size:11.5px;color:var(--ds-ink-3);font-variant-numeric:tabular-nums}
+.pool-nav .nav[aria-current=true],.pool-nav .nav[aria-pressed=true]{background:var(--ds-selected-fill,var(--ds-selected));box-shadow:inset 0 0 0 1px var(--ds-selected-ring,transparent);color:var(--ds-ink)}
+.pool-nav .nav .st-ico,.pool-nav .nav>.ico{width:16px;height:16px;flex:none}
+.pool-nav .nav>b{font-weight:var(--ds-weight-regular);font-size:13px;color:var(--ds-ink-3);font-variant-numeric:tabular-nums}
+.pool-nav .nav[aria-current=true]>b{color:var(--ds-ink-2)}
 .pool-nav .nav.nav-idea{position:relative}
-.pool-nav .pn-add{width:30px;padding:0;justify-content:center;color:var(--ds-ink-3)}
-/* 하네스가 켜져 있으면 클립보드는 하네스 옆줄 「클립보드」·⌥V 하나로(결정 4) */
-html.hx-host .pool-nav .nav-drawer{display:none}
-@container poolnav (max-width:1100px){.pool-nav .pn-label{display:none}.pool-nav .pn-sep{margin:0 6px}.pool-nav .nav{padding:0 7px}}
-/* 900 이하 칸(1024 창 + 하네스 옆줄): 옛 52px 아이콘 줄처럼 아이콘 + 개수만(이름은 단추 설명). 문항은 원, 시험지는 종이 아이콘이라 갈린다. */
-@container poolnav (max-width:900px){.pool-nav .nav:not(.nav-bench)>span{display:none}}
+.pool-nav .nav-lib,.pool-nav .nav-bench,.pool-nav .pn-more-btn{width:32px;padding:0;justify-content:center}
+.pool-nav .pn-more{flex:none;display:inline-flex}
+.pool-nav .pn-menu{position:fixed;z-index:60;min-width:200px;padding:4px;border-radius:8px;background:var(--ds-raise);box-shadow:0 0 0 1px var(--ds-line),var(--ds-shadow-float,0 8px 24px rgba(0,0,0,.4));display:flex;flex-direction:column}
+.pool-nav .pn-menu[hidden]{display:none}
+.pool-nav .pn-mi{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--ds-ink-2);font-size:13px;text-align:left;white-space:nowrap;cursor:pointer}
+.pool-nav .pn-mi:hover,.pool-nav .pn-mi:focus-visible{background:var(--ds-hover);color:var(--ds-ink);outline:0}
+.pool-nav .pn-mi[aria-current=true]{background:var(--ds-selected-fill,var(--ds-selected));color:var(--ds-ink)}
+.pool-nav .pn-mi .st-ico{width:16px;height:16px;flex:none;color:var(--st-trash,var(--ds-ink-3))}
+.pool-nav .pn-mi>span{flex:1}
+.pool-nav .pn-mi>b{font-weight:var(--ds-weight-regular);color:var(--ds-ink-3);font-variant-numeric:tabular-nums}
+.pool-nav .pn-msep{height:1px;margin:4px 6px;background:var(--ds-line)}
+.pool-nav .pn-new{flex:none;display:inline-flex;align-items:center;gap:6px;height:30px;margin-left:6px;padding:0 10px;border:0;border-radius:8px;background:transparent;box-shadow:inset 0 0 0 1px var(--ds-line);color:var(--ds-ink);font-size:13px;white-space:nowrap;cursor:pointer}
+.pool-nav .pn-new:hover{background:var(--ds-hover)}
+.pool-nav .pn-new .ico{width:15px;height:15px}
+@container poolnav (max-width:520px){.pool-nav .pn-label{display:none}.pool-nav .pn-sep{margin:0 4px}.pool-nav .nav{padding:0 7px}}
 .pv{gap:var(--ds-space-5)}
 .pv-head{display:flex;align-items:flex-end;gap:var(--ds-space-5);flex-wrap:wrap}
 .pv-head h1{margin:0;font-size:18px}.pv-head p{margin:4px 0 0;color:var(--ds-ink-3);font-size:var(--ds-text-meta)}

@@ -15,7 +15,7 @@ const qs=files.map((f,i)=>{const q=JSON.parse(fs.readFileSync(path.join(src,f),'
  await sheet.setInputFiles('#excel-file',{name:'k.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:FORMAT,questions:qs,documents:[]}))});
  step('import');await sheet.waitForSelector('#import-dialog[open]');await sheet.evaluate(()=>{const u=document.querySelector('input[name="import-mode"][value="update"]');if(u)u.checked=true;});await sheet.click('#apply-import');
  
- step('imported '+await sheet.evaluate(()=>document.querySelector('#status').textContent));await sheet.click('.pool-nav [data-nav="new-exam"]');await h.pickIntoExam(sheet,qs.map(q=>q.id));
+ step('imported '+await sheet.evaluate(()=>document.querySelector('#status').textContent));await sheet.click('.pool-nav [data-nav="more"]');await sheet.click('.pool-nav [data-nav="new-exam"]');/* 12-11 개편 안 B: 새 시험지는 목록 줄 ⋯ 안 */await h.pickIntoExam(sheet,qs.map(q=>q.id));
  step('picked');await sheet.click('[data-ex-lv="card"]');
  await sheet.waitForFunction(n=>{const d=[...document.querySelectorAll('.ex-cc .ep-doc')];return d.length===n&&d.every(x=>!x.classList.contains('is-loading'));},qs.length,{timeout:900000});
  for(const [i,q] of qs.entries()){const el=sheet.locator('.ex-cc .ep-doc').nth(i);await el.scrollIntoViewIfNeeded();await el.screenshot({path:path.join(out,q.managementId+'.png')});}

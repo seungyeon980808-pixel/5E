@@ -29,7 +29,7 @@ for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!proc
   await open(qs[0]);await save();await open(qs[1]);await save();
   
   // 새 시험지는 「새 시험지」 창(이름 · 틀 · 핵심 목표)에서 「만들기」 → 바로 문항 고르기(10-24 시안 17). 틀은 머리의 「틀 · 이름」 표로 바꾼다.
-  await sheet.click('.pool-nav [data-nav="new-exam"]');await sheet.waitForSelector('.ef-new [data-new-make]');
+  await sheet.click('.pool-nav [data-nav="more"]');await sheet.click('.pool-nav [data-nav="new-exam"]');/* 12-11 개편 안 B: 새 시험지는 목록 줄 ⋯ 안 */await sheet.waitForSelector('.ef-new [data-new-make]');
   await h.pickIntoExam(sheet,qs.map(q=>q.id));
   // 머리 「틀 · 이름」 표 → 「틀 바꾸기」 창의 「＋ 내 틀」 → 「학교 시험지 양식」으로 등록하면 문항 기준은 그대로, 이 시험지 틀로 바로 고른다(10-24 결정 2).
   await sheet.click('#examd-view .ef-pill');await sheet.click('.ef-frpick [data-new-register]');await sheet.click('[data-reg-kind="school"]');

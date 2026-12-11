@@ -346,7 +346,6 @@ function renderView(){queueMicrotask(paintLockBar);queueMicrotask(paintExamStep)
   // 11-13 밤: 카드·판은 고른 자리에서 커지며 열린다. (12-11 B01: 옆줄 접기·펴기는 옆줄과 함께 뺐다.)
   if(view.name==='card'){const entering=lastViewName!=='card';cardEditor.render();if(entering)cardEditor.enterFrom(takeZoomSource());}
   lastViewName=view.name;
-  $('#toggle-lib').hidden=true;
   // 위쪽 막대: 카드 화면에서는 단계 칩이 카드에 있으므로 상태 선택을 숨기고, 시험지 문항이면 5E_hwp로 보내기를 보인다.
   // 시험지 화면에는 머리 줄에 같은 단추가 있으므로 위쪽 막대에는 두지 않는다(같은 단추 두 개).
   document.querySelector('.workflow-pick').hidden=view.name==='card';
@@ -1142,17 +1141,26 @@ function openCard(id){const q=data.questions.find(x=>x.id===id);if(!q)return;if(
     {const probe=clone(q);if(adoptBoxMaterial(probe)&&mutate(()=>adoptBoxMaterial(q),{render:false}))status('자료 아래 따로 있던 상자를 자료 상자 칸으로 옮겼습니다 · ⌘Z로 되돌립니다');}if(prev&&prev.id!==id)dropIfBlank(prev.id);cardEditor.setCard(true);const exam=examOf(data,id);view.examId=exam?.id||null;show('card');});}
 function createExam(title){let exam;if(mutate(()=>{exam=newExam(title||`새 시험지 ${data.exams.length+1}`);data.exams.push(exam);}))return exam;return null;}
 // 5E 클립보드(11-14, 옛 서랍): 왼쪽 메뉴 맨 아래 「클립보드」·⌥V(설정에서 바꿈)로 여는 오른쪽 서랍. 넣는 자리 = 열린 문항 카드의 자료 칸, 아니면 열린 아이디어 판.
-const clipboard=mountClipboard(document,{top:52,onToggle:v=>{view.drawerOn=v;renderNav($('.pool-nav'),data,view);if(!v)cardEditor?.clearTileSel?.();},hosts:[
+const clipboard=mountClipboard(document,{top:52,onToggle:v=>{if(!v)cardEditor?.clearTileSel?.();},hosts:[
   {active:()=>view.name==='card'&&!!cardEditor?.clipCardOn?.(),label:()=>cardEditor.clipLabel?.()||'자료 칸에 넣기',accepts:it=>!!it.src,insert:it=>cardEditor.insertClipFigure(it)},
   {active:()=>(view.name==='card'&&!!cardEditor?.clipBoardOn?.())||(view.name==='ideas'&&!!ideaBoard?.boardId?.()&&ideaBoard.el.isConnected),label:'판에 넣기',insert:it=>{ideaBoard.addClip(it);}},
 ]});
-window.fiveEClipboard=clipboard;clipboard.onCount(n=>{if(view.clipCount!==n){view.clipCount=n;renderNav($('.pool-nav'),data,view);}});
+window.fiveEClipboard=clipboard;// 12-11 개편: 목록 줄의 클립보드 단추는 뺐다 — 옆줄 「clipboard」·⌥V(설정 키)로 연다.
 // 목록 줄(12-11 B01, 다시 그려지므로 위임으로 받는다).
+// 12-11 개편 안 B: 「⋯」 메뉴(휴지통 둘 · 새 시험지) — 목록 줄은 가로로 흐를 수 있어 메뉴는 화면 기준(fixed)으로 단추 아래 오른쪽 끝에 맞춘다.
+const poolMenu=open=>{const btn=$('.pool-nav .pn-more-btn'),m=$('.pool-nav .pn-menu');if(!btn||!m)return;
+  if(open){const r=btn.getBoundingClientRect();m.style.top=Math.round(r.bottom+4)+'px';m.style.right=Math.max(8,Math.round(document.documentElement.clientWidth-r.right))+'px';}
+  m.hidden=!open;btn.setAttribute('aria-expanded',String(open));if(open)m.querySelector('[role=menuitem]')?.focus({preventScroll:true});};
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.pn-more'))poolMenu(false);},true);
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||$('.pool-nav .pn-menu')?.hidden!==false)return;e.preventDefault();e.stopPropagation();poolMenu(false);$('.pool-nav .pn-more-btn')?.focus();},true);
+$('.pool-nav').addEventListener('keydown',e=>{const m=e.target.closest('.pn-menu');if(!m||!['ArrowDown','ArrowUp'].includes(e.key))return;e.preventDefault();const l=[...m.querySelectorAll('[role=menuitem]')],i=l.indexOf(document.activeElement);l[(i+(e.key==='ArrowDown'?1:-1)+l.length)%l.length]?.focus();});
 $('.pool-nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   const nav=b.dataset.nav;if(!nav)return;
+  if(nav==='more'){poolMenu($('.pool-nav .pn-menu')?.hidden!==false);return;}
+  if(b.closest('.pn-menu'))poolMenu(false);
   if(nav==='lib'){cardEditor.toggleLib();renderNav($('.pool-nav'),data,view);return;}
   if(nav==='bench'){show('card');return;}
-  if(nav==='drawer'){clipboard.toggle();return;}
+  if(nav==='new-question'){$('#new').click();return;}
   if(nav==='trash'){show('trash',{kind:b.dataset.trash||'q'});return;}
   if(nav==='library'){view.examId=null;Object.assign(libState(view),{pool:b.dataset.pool||'drafting',limit:40,open:-1});show('library');}
   else if(nav==='exams')show('exams',{status:b.dataset.status||'drafting'});
@@ -1908,7 +1916,6 @@ var lastViewName='',zoomSource=null;
 function takeZoomSource(){const z=zoomSource;zoomSource=null;return z&&performance.now()-z.t<4000?z.rect:null;}
 for(const ev of ['pointerdown','keydown'])document.addEventListener(ev,e=>{const n=e.target?.closest?.('[data-iv-open],.lv-card,.lv-list li,.lv-viewer [data-lv-act="card"]');if(!n)return;
   const src=n.matches('[data-lv-act]')?(n.closest('.lv-viewer')?.querySelector('.lv-vbody,.lv-pic,img,canvas')||n.closest('.lv-viewer')):n;const r=src?.getBoundingClientRect();if(r&&r.width>4)zoomSource={rect:r,t:performance.now()};},true);
-$('#toggle-lib').onclick=()=>$('#card-view [data-cv="toggle-lib"]')?.click();
 
 await boot();
 // 대화 창이 열리고 닫힐 때 바깥 5E에 알린다(상태 줄·튜토리얼 말풍선을 같이 흐리게).
