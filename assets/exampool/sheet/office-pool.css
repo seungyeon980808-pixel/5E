@@ -878,3 +878,14 @@ body.card-locked #card-view .cv-grid textarea,body.card-locked #card-view .cv-gr
 #card-view .cv-writer>.w-head>.cv-shape-wrap{overflow:visible;flex:none}
 #card-view .cv-writer>.w-head>.cv-shape-wrap>.cv-shape{max-width:none}
 #card-view .cv-writer>.w-head>.cv-shape-wrap>.cv-shape .st{display:inline;overflow:visible}/* 「합답형 | 자료 2개 ▾」 — 말줄임이 없어져 구조도 다시 보인다 */
+/* 12-11 개편-E(사용자 「레이아웃이 엉망」): 카드 왼쪽 「기출문제」 칸 — 그림 칸이 1:1 정사각에 잘려 긴 문항은 아래가 넘쳐 잘리고,
+   카드 바탕이 없어 문항 이름이 그림 사이에 떠 보였다. → 그림과 이름을 한 카드(표면 + 1px 선)에 담고, 그림 칸은 5E 라이브러리와 같은 정사각 그대로 두고 문항 전체를 줄여 넣는다(잘림 없음). */
+#card-view .cv-left .past-list{gap:10px}
+#card-view .cv-left .past{padding:6px;background:var(--ds-raise);box-shadow:inset 0 0 0 1px var(--ex-ctl-line);border-radius:var(--cv-sec-radius,10px)}
+#card-view .cv-left .past:hover{background:var(--ds-raise);box-shadow:inset 0 0 0 1px var(--ex-on-line)}
+#card-view .cv-left .past-pic{aspect-ratio:1/1;border-radius:var(--cv-ctl-radius,6px)}
+#card-view .cv-left .past-pic img{width:100%;height:100%;object-fit:contain;object-position:top center}
+#card-view .cv-left .past.pick img{aspect-ratio:1/1}
+#card-view .cv-left .past figcaption{padding:8px 2px 2px}
+#card-view .cv-left .past .past-busy{left:6px;right:6px;top:6px;aspect-ratio:1/1}
+#card-view .cv-left .past .past-check{top:12px;left:12px}
