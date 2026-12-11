@@ -1760,3 +1760,25 @@
   .unified-library-overlay .unilib.folders-collapsed .unilib-rail-button[data-unilib-fly="conditions"] { margin-top: 0; }
   .unified-library-overlay .unilib.folders-collapsed .unilib-rail-button[data-unilib-fly="conditions"]::before { top: 0; }
 }
+
+/* 12-11 L3(사용자): 크게 보기(여러 영역 자르기) 창 = 화면 가운데 떠 있는 창. 옆줄을 포함한 창 전체 기준 가운데, 둘레 여백 32 이상,
+   최대 폭 1100(창이 작으면 줄어듦), 머리줄 44 한 줄 안에 단추가 모두 보이게. 뒤는 흐리게(6px) + 옅게 어둡게, 바깥을 누르면 닫힘.
+   라이브러리 창의 backdrop-filter는 fixed의 기준 상자·흐림의 경계가 되어(창이 라이브러리 칸 기준으로 놓이고 옆줄은 안 흐려짐)
+   크게 보기가 열린 동안만 끈다 — 그동안 라이브러리 칸은 불투명이라 보이는 차이는 없다. */
+.unified-library-overlay .unilib-crop-backdrop { display: none; }
+@media (min-width: 768px) {
+  .unified-library-overlay:has(.unilib-crop:not([hidden])) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .unified-library-overlay[data-crop-open="true"]::after { display: none; } /* 옛 불투명 덮개(967줄) 대신 아래 흐린 덮개 */
+  .unified-library-overlay .unilib:has(> .unilib-crop:not([hidden])) > .unilib-crop-backdrop { display: block; position: fixed; z-index: 64; inset: 0; background: rgba(0, 0, 0, .28); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .unified-library-overlay .unilib-crop {
+    width: min(1100px, calc(100dvw / var(--ui-zoom, 1) - 64px));
+    height: calc(100dvh / var(--ui-zoom, 1) - 64px);
+    border-radius: 14px;
+  }
+  .unified-library-overlay .unilib-crop > header { flex-wrap: nowrap; height: 44px; min-height: 44px; box-sizing: border-box; gap: 8px; padding: 0 8px 0 14px; }
+  .unified-library-overlay .unilib-crop > header strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+  .unified-library-overlay .unilib-crop-view-controls { flex: none; gap: 4px; }
+  .unified-library-overlay .unilib-crop-view-controls .unilib-button { height: 28px !important; min-height: 28px !important; padding: 0 8px !important; }
+  .unified-library-overlay .unilib-crop-view-controls output { min-width: 5ch; font-size: 12px; }
+}
+
