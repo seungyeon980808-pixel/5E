@@ -871,3 +871,10 @@ body.card-locked #card-view .cv-grid textarea,body.card-locked #card-view .cv-gr
 /* 문항 카드·목록: 바탕보다 밝은 표면 + 1px 선 */
 #library-view .lv-card{background:var(--ds-raise);border-color:var(--ex-ctl-line)}
 #library-view .lv-card:hover,#library-view .lv-card:focus-visible{border-color:var(--ex-on-line)}
+/* 12-11 개편-E: 틀 단추 메뉴 맨 아래 「자료 구조·학교 틀 바꾸기…」(새 문항은 기본 틀로 바로 열리고, 틀은 여기서 바꾼다). 카드 메뉴는 흰 종이 위라 같은 줄의 선 색을 쓴다. */
+.cv-shape-menu .m-sep{height:1px;margin:4px 2px;background:#d5d8dd}
+.cv-shape-menu .m-reshape .n{font-weight:600}
+/* 12-11 개편-E: 틀 단추 감싸개가 overflow:hidden(11-05)이라 유형 메뉴가 잘려 안 보이고 단추 글자도 「합답형 <보」처럼 잘렸다 — 메뉴는 보이게, 단추는 제 폭대로(문항 이름 칸이 줄어든다). */
+#card-view .cv-writer>.w-head>.cv-shape-wrap{overflow:visible;flex:none}
+#card-view .cv-writer>.w-head>.cv-shape-wrap>.cv-shape{max-width:none}
+#card-view .cv-writer>.w-head>.cv-shape-wrap>.cv-shape .st{display:inline;overflow:visible}/* 「합답형 | 자료 2개 ▾」 — 말줄임이 없어져 구조도 다시 보인다 */

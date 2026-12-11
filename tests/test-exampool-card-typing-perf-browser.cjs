@@ -1,6 +1,7 @@
 // 5E_ExamPool 문항 카드 입력 반응: 그림이 든 문항이 많아도(12개, 약 15MB) 카드 칸에 치는 글자가 바로 보이고 빠지지 않는다.
 // 예전에는 키마다 문항 전체 검사(그림 data URL 정규식·JSON 전체 문자열)와 저장 전 전체 읽기 때문에 키 하나에 160ms(CPU 4배 느리게 1.7초)가 걸렸다.
 const assert = require('node:assert/strict');
+const {newCard:newCardOf}=require('./helpers/exampool-new-card.cjs');
 const fs = require('node:fs');const path = require('node:path');
 const {chromium,webkit} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const h = require('./helpers/rhwp-exam.cjs');
@@ -19,9 +20,8 @@ async function openPool(page,origin){
 async function newCard(sheet,first){
   // 11-15: 카드 위 번호 탭(＋)은 없어졌다 — 왼쪽 메뉴 「작업 중」 목록의 「새 문항」으로 만든다.
   await sheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="drafting"]').click());await sheet.waitForSelector('#library-view:not([hidden]) [data-lv-new]');await sheet.evaluate(()=>document.querySelector('[data-lv-new]').click()); // 화면 전환 움직임 중에도 누르도록 직접 클릭
-  // 새 문항 창은 지난 선택을 기억한다 — 이미 눌린 선택지를 다시 누르면 풀리므로, 눌려 있지 않을 때만 누른다. 자료 구조는 그림이 있는 「큰 자료 1개」로 고정.
-  for(const [step,k] of [['form','combo'],['struct','big']]){const o=sheet.locator(`#new-dialog .nq-opt[data-step="${step}"][data-k="${k}"]`);if(await o.getAttribute('aria-pressed')!=='true')await o.click();}
-  await sheet.click('#new-dialog [data-nq="go"]');
+  // 12-11: 새 문항은 기본 틀로 바로 열린다 — 자료 구조는 그림이 있는 「큰 자료 1개」로 틀 바꾸기 창에서 고정.
+  await newCardOf(sheet,{open:false,form:'combo',struct:'big'});
 }
 
 h.withServer(async origin => {

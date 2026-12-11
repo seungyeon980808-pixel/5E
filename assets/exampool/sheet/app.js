@@ -1,4 +1,4 @@
-import {FORMAT,WORKFLOWS,TYPES,PRESETS,STYLES,KINDS,targetDisplay,uid,clone,copyTree,block,newQuestion,applyPreset,parentOptions,tableCovered,cellValue,mergeCells,migrate,fromLegacy,validate,STORE_LIMIT_MB,duplicateQuestion,isBlankQuestion} from './model.js';
+import {FORMAT,WORKFLOWS,TYPES,PRESETS,STYLES,KINDS,targetDisplay,uid,clone,copyTree,block,newQuestion,applyPreset,parentOptions,tableCovered,cellValue,mergeCells,migrate,fromLegacy,validate,STORE_LIMIT_MB,duplicateQuestion,isBlankQuestion,formOf,formLosses} from './model.js';
 import {workflowOf,questionTitle,questionSubtitle,TITLES,previewHtml,columnPreview} from './views.js';
 import {renderNav,renderExams,renderExam,setFrameNames,isBlank} from './pool-views.js';
 import {applyFrame,goalOf,frameOf,frameKey,openRegister,openNewExam,openFramePicker} from './exam-flow.js';
@@ -23,8 +23,8 @@ import {ROWS,fieldValue,writeField,applyVerticalValues} from './vertical.js';
 import {ensureAuthoring,syncRevision,restoreRevision,makeRequest,classifyResponse,storeProposal,applyProposal,rejectProposal,proposalChanges,recordReview,recordConversation,previewStructure,labelOf} from '../authoring/session.js';
 import {AXIS_LABEL} from '../authoring/schema.js';
 import {reviewVersion} from '../authoring/review-version.js';
-import {questionFromShape,relabelMaterials,adoptBoxMaterial} from './templates.js';
-import {createNewQuestionDialog} from './new-question.js';
+import {questionFromShape,reshapeQuestion,relabelMaterials,adoptBoxMaterial,FORMS,STRUCTS} from './templates.js';
+import {createNewQuestionDialog,DEFAULT_SHAPE,lastFrame} from './new-question.js';
 import {validateStandard,standardFor,copyStandard,KICE_STANDARD,KICE_ID,exportStandard as exportStandardText,importStandard} from './typeset-standard.js';
 import {createTypesetter} from './typeset.js?v=1018-card';
 import {ask,openStaticConfirm} from './ask-dialog.js';
@@ -720,9 +720,18 @@ document.addEventListener('pointerdown',e=>{const n=document.querySelector('#who
 setFrameNames(id=>{const s=typesetStandards.find(x=>x.id===id);return s?.source?.kind==='hwp'?s.name:'';});
 const schoolFrames=()=>typesetForms.filter(f=>f.kind!=='sheet'&&f.standardId&&typesetStandards.some(s=>s.id===f.standardId)).map(f=>({id:f.standardId,name:f.name}));
 // 11-13 밤: 새 문항은 문항 카드로 바로 연다(작업 칸에 카드가 없으면 열리지 않던 결함). 앞 카드가 빈 카드면 저장하지 않는다.
-const newDialog=createNewQuestionDialog($('#new-dialog'),{frames:schoolFrames,onCreate:shape=>{const prevId=cardEditor.cardOn?.()?current?.id:null;return mutate(()=>{if(data.questions.length>=500)throw Error('문항은 500개까지 만들 수 있습니다.');current=questionFromShape(shape,nextNumber());
-  if(shape.frame&&shape.frame!==KICE_ID){const s=typesetStandards.find(x=>x.id===shape.frame);if(s){current.standardId=s.id;if(s.paper?.size)current.paper=s.paper.size;}}data.questions.push(current);activeTab='composition';const exam=['exam','card','desk'].includes(view.name)&&view.examId&&examById(data,view.examId);if(exam){addToExam(data,exam.id,current.id);renumberExam(data,exam.id);}})&&(cardEditor.setCard(true),prevId&&prevId!==current.id&&dropIfBlank(prevId),show('card'),true);}});
-$('#new').onclick=()=>newDialog.open();
+function createQuestion(shape){const prevId=cardEditor.cardOn?.()?current?.id:null;return mutate(()=>{if(data.questions.length>=500)throw Error('문항은 500개까지 만들 수 있습니다.');current=questionFromShape(shape,nextNumber());
+  if(shape.frame&&shape.frame!==KICE_ID){const s=typesetStandards.find(x=>x.id===shape.frame);if(s){current.standardId=s.id;if(s.paper?.size)current.paper=s.paper.size;}}data.questions.push(current);activeTab='composition';const exam=['exam','card','desk'].includes(view.name)&&view.examId&&examById(data,view.examId);if(exam){addToExam(data,exam.id,current.id);renumberExam(data,exam.id);}})&&(cardEditor.setCard(true),prevId&&prevId!==current.id&&dropIfBlank(prevId),show('card'),true);}
+// 12-11 개편-E(사용자): 새 문항 카드는 유형 고르기 창을 거치지 않고 기본 틀(합답형 + 자료 2개 (가)·(나))로 바로 연다. 학교 틀은 마지막에 쓴 것.
+function createDefaultQuestion(){const f=lastFrame();return createQuestion({...DEFAULT_SHAPE,subject:'all',frame:f===KICE_ID||schoolFrames().some(x=>x.id===f)?f:KICE_ID});}
+// 유형·자료 구조·학교 틀 바꾸기: 카드 머리 틀 단추 → 틀 바꾸기 창(같은 창, 같은 기출 통계). 쓴 글·자료는 새 칸으로 옮긴다(templates.js reshapeQuestion).
+function reshapeCurrent(shape){const q=current;if(!q||lockedNotice(q))return false;
+  const run=()=>{if(mutate(()=>{reshapeQuestion(q,shape);if(shape.frame&&shape.frame!==KICE_ID){const s=typesetStandards.find(x=>x.id===shape.frame);if(s){q.standardId=s.id;if(s.paper?.size)q.paper=s.paper.size;}}else if(shape.frame===KICE_ID&&q.standardId&&typesetStandards.some(x=>x.id===q.standardId&&x.source?.kind==='hwp'))delete q.standardId;}))status(`틀을 ${FORMS[shape.form].name} · ${STRUCTS[shape.struct].name}(으)로 바꿨습니다. ⌘Z로 되돌릴 수 있습니다.`);};
+  const lost=formLosses(q,shape.form);if(lost.length){const n=lost.reduce((a,b)=>a+b.lines.filter(l=>l.text.trim()).length,0);setTimeout(()=>void ask(`${FORMS[shape.form].name}(으)로 바꾸면 ${lost[0].kind==='bogi'?'보기':'대화'} ${n}줄을 지웁니다. ⌘Z로 되돌릴 수 있습니다.`,{title:'틀을 바꿀까요?',ok:'바꾸기',icon:'warn'}).then(yes=>{if(yes)run();}));return true;}
+  run();return true;}
+const newDialog=createNewQuestionDialog($('#new-dialog'),{frames:schoolFrames,onCreate:shape=>shape.change?reshapeCurrent(shape):createQuestion(shape)});
+$('#new').onclick=()=>createDefaultQuestion();
+function openReshape(){const q=current;if(!q)return;newDialog.open({change:true,form:formOf(q),struct:STRUCTS[q.structure]?q.structure:null,frame:q.standardId&&schoolFrames().some(f=>f.id===q.standardId)?q.standardId:KICE_ID});}
 $('#edit-detail').onclick=()=>openDetail();
 $('#detail-dialog').addEventListener('close',()=>{grid?.finish();renderRows();renderSheetView();grid?.refresh({questionId:current?.id});});
 $('#add').onclick=()=>{addParent=null;$('#add-dialog').showModal();};$('#duplicate').onclick=()=>mutate(()=>{if(data.questions.length>=500)throw Error('문항은 500개까지 만들 수 있습니다.');current=duplicateQuestion(current);current.number=nextNumber();data.questions.push(current);});
@@ -1615,6 +1624,7 @@ const cardEditor=createCardEditor($('#card-view'),{
   context:()=>{const exam=view.examId&&examById(data,view.examId);return exam?{label:exam.title,numbered:true,questions:exam.items.map(id=>data.questions.find(q=>q.id===id)).filter(Boolean)}:{label:'문항 보관함',numbered:false,questions:libraryQuestions(data)};},
   open:id=>openCard(id),
   newQuestion:()=>$('#new').click(),
+  reshape:()=>openReshape(),
   status,
   edit:(fn,{key,light}={})=>{if(lockedNotice(current))return false;const ok=mutate(fn,light?{render:false,key}:{});if(ok&&light)renderNav($('.pool-nav'),data,view);return ok;},
   slot:(act,q,id,opt={})=>{

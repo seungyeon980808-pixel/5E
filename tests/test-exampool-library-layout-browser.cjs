@@ -5,6 +5,7 @@
 //  - 자료 PDF는 한 쪽이 통째로 보이고, 상태 문장은 아래 상태 막대로 · 빨간 오류 글은 6초 뒤 사라짐
 //  (5E 라이브러리 창 「보내기」는 test-teacher-flow-library-send-browser.cjs)
 const assert = require('node:assert/strict');
+const {newCard}=require('./helpers/exampool-new-card.cjs');
 const fs = require('node:fs');const path = require('node:path');
 const {chromium,webkit} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const h = require('./helpers/rhwp-exam.cjs');
@@ -37,7 +38,7 @@ h.withServer(async origin => {
       const frameHandle=await page.waitForSelector('#exampool-sheet-workspace iframe');const sheet=await frameHandle.contentFrame();
       sheet.on?.('pageerror',e=>errors.push(e.message));
       await sheet.waitForSelector('.pool-nav [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중',null,{timeout:30000});
-      await sheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="drafting"]').click());await sheet.click('[data-lv-new]');await sheet.click('#new-dialog .nq-opt[data-step="form"][data-k="combo"]');await sheet.click('#new-dialog .nq-opt[data-step="struct"][data-k="experiment"]');await sheet.click('#new-dialog [data-nq="go"]');
+      await newCard(sheet,{form:'combo',struct:'experiment'});
       await sheet.waitForSelector('#card-view:not([hidden]) .cv-writer');
 
       // 1. 머리 한 줄(시안 library-one-row.html): [검색 범위 ▾][검색창][상세검색][5E 라이브러리][근거 N] — 높이 44, 칸 맨 위, 가운데 머리 줄과 같은 줄.

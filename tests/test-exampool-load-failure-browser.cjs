@@ -1,6 +1,7 @@
 // 5E_ExamPool 저장된 입력을 열지 못할 때(예: 24 MB를 넘는 저장) 그 이유가 상태 막대와 문항 보관함에 계속 남는다.
 // 예전에는 빨간 안내가 6초 뒤 지워져 「보관함이 비어 있습니다」만 남아, 저장이 없어진 것처럼 보였다(저장 자체는 보존됨).
 const assert = require('node:assert/strict');
+const {newCard}=require('./helpers/exampool-new-card.cjs');
 const {chromium,webkit} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const h = require('./helpers/rhwp-exam.cjs');
 
@@ -18,7 +19,7 @@ h.withServer(async origin => {
       const page = await (await browser.newContext({viewport:{width:1440,height:900}})).newPage(), errors=[];page.on('pageerror',e=>errors.push(e.message));
       let sheet=await openPool(page,origin);
       await sheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="drafting"]').click());await sheet.click('[data-lv-new]');
-      await sheet.click('#new-dialog .nq-opt[data-step="form"][data-k="combo"]');await sheet.locator('#new-dialog .nq-opt[data-step="struct"]').first().click();await sheet.click('#new-dialog [data-nq="go"]');
+      await newCard(sheet,{open:false}); // 12-11: 새 문항은 기본 틀(합답형 · 자료 2개)로 바로 열린다
       await sheet.waitForFunction(()=>/저장됨/.test(document.querySelector('#status').textContent),null,{timeout:20000});
       // 저장소에 열 수 없는 자료(검사를 통과하지 못하는 큰 그림)를 직접 넣어 「열지 못함」 상태를 만든다.
       const stored=await sheet.evaluate(async()=>{const db=await new Promise((r,j)=>{const o=indexedDB.open('5e-exampool-structure');o.onsuccess=()=>r(o.result);o.onerror=()=>j(o.error);});

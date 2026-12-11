@@ -1,4 +1,4 @@
-// 새 문항 창: ① 유형 → ② 자료 구조, 클릭 2번으로 문항 틀을 확정한다. 배치는 자동.
+// 틀 고르기 창: ① 유형 → ② 자료 구조(+ 학교 틀). 배치는 자동. 12-11부터 새 문항은 기본 틀로 바로 열리고, 이 창은 카드의 「틀 바꾸기」로 뜬다.
 // 승인된 시안(5e-design-mockups/new-question.html)과 같은 동작: 빈도순 정렬·추천 2개·물음표로 설명과 비율·마우스를 올리면 예시 문항과 '엑셀에서 채울 칸' 강조.
 import {SUBJECTS,FORMS,STRUCTS,rankForms,rankStructs,sameShape,autoLayout,sheetCells} from './templates.js';
 import {previewHtml} from './new-question-preview.js';
@@ -27,15 +27,17 @@ const pct=(n,d)=>d?n/d*100:0,fmt=v=>v.toFixed(1);
 // frames(10-29 학교 양식): 고를 수 있는 학교 양식 틀 [{id,name}]. 하나도 없으면 「틀」 줄을 숨긴다(예전과 같음). 처음엔 마지막으로 쓴 틀.
 const LAST_FRAME='5e.newQuestion.lastFrame';
 const lastFrame=()=>{try{return localStorage.getItem(LAST_FRAME)||'kice';}catch{return 'kice';}};
+export const DEFAULT_SHAPE={form:'combo',struct:'two'};// 12-11 사용자: 새 문항 카드는 합답형 + 자료 2개 (가)·(나)로 바로
+export {lastFrame};
 export function createNewQuestionDialog(dialog,{onCreate,frames=()=>[]}){
-  dialog.innerHTML=`<header class="nq-head"><h2 id="nq-title">새 문항</h2><div class="nq-crumbs" data-nq="crumbs"></div><div class="nq-spacer"></div><button type="button" class="nq-tool nq-icon" data-nq="close" aria-label="닫기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+  dialog.innerHTML=`<header class="nq-head"><h2 id="nq-title" data-nq="title">새 문항</h2><div class="nq-crumbs" data-nq="crumbs"></div><div class="nq-spacer"></div><button type="button" class="nq-tool nq-icon" data-nq="close" aria-label="닫기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
 <section class="nq-col" data-nq="steps"></section>
 <section class="nq-preview"><div class="nq-pv"><div class="nq-preview-head"><span>예시 문항</span><span data-nq="match"></span></div><div data-nq="paper"></div><div class="nq-sources" data-nq="sources"></div></div></section>
 <aside class="nq-cells"><h3>문항 카드에서 채울 칸</h3><p class="nq-muted">틀을 확정하면 이 칸만 흰색으로 열립니다. ①·ㄱ. 같은 번호는 적지 않습니다.</p><div class="nq-sheet" data-nq="sheet"></div></aside>
-<footer class="nq-foot"><div class="nq-summary" data-nq="summary"></div><div class="nq-spacer"></div><span class="nq-frame" data-nq="frame" hidden></span><button type="button" class="nq-tool" data-nq="reset">처음부터</button><button type="button" class="nq-go" data-nq="go" disabled><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3.5" width="15" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>문항 카드로 만들기 <span class="nq-kbd">Enter</span></button></footer>`;
+<footer class="nq-foot"><div class="nq-summary" data-nq="summary"></div><div class="nq-spacer"></div><span class="nq-frame" data-nq="frame" hidden></span><button type="button" class="nq-tool" data-nq="reset">처음부터</button><button type="button" class="nq-go" data-nq="go" disabled><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3.5" width="15" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span data-nq="golabel">문항 카드로 만들기</span> <span class="nq-kbd">Enter</span></button></footer>`;
   dialog.setAttribute('aria-labelledby','nq-title');
   const part=k=>dialog.querySelector(`[data-nq="${k}"]`);
-  const pick={form:null,struct:null},info={form:false,struct:false};let hover=null,frame='kice';const subject='all';
+  const pick={form:null,struct:null},info={form:false,struct:false};let hover=null,frame='kice',mode='new';const subject='all';
   function renderFrame(){const list=frames(),n=part('frame');n.hidden=!list.length;if(!list.length){frame='kice';n.innerHTML='';return;}
     if(frame!=='kice'&&!list.some(f=>f.id===frame))frame='kice';
     n.innerHTML=`<span class="nq-frame-k">틀</span><span class="nq-seg" role="group" aria-label="틀">${[{id:'kice',name:'수능 틀'},...list].map(f=>`<button type="button" data-nq-frame="${E(f.id)}" aria-pressed="${f.id===frame}">${E(f.name)}</button>`).join('')}</span>`;}
@@ -73,9 +75,9 @@ export function createNewQuestionDialog(dialog,{onCreate,frames=()=>[]}){
     part('sources').innerHTML=ex.length?`<b>같은 모양 기출</b> ${E(ex.join(' · '))}${same.length>3?` 외 ${same.length-3}문항`:''}`:'';
     part('crumbs').innerHTML=[['form',FORMS,'유형'],['struct',STRUCTS,'자료 구조']].map(([k,m,t])=>`<span data-on="${!!pick[k]}">${E(pick[k]?m[pick[k]].name:t)}</span>`).join('<span aria-hidden="true">/</span>');
     const done=pick.form&&pick.struct;part('go').disabled=!done;
-    part('summary').innerHTML=done?`<b>${E(FORMS[pick.form].name)} · ${E(STRUCTS[pick.struct].name)}</b> · 2번 클릭으로 확정 · 배치 자동`:`${(pick.form?1:0)+(pick.struct?1:0)} / 2 선택 · 유형과 자료 구조만 고르면 됩니다`;
+    part('summary').innerHTML=done?`<b>${E(FORMS[pick.form].name)} · ${E(STRUCTS[pick.struct].name)}</b> · ${mode==='change'?'쓴 글·자료는 새 칸으로 옮겨집니다 · ⌘Z로 되돌리기':'2번 클릭으로 확정 · 배치 자동'}`:`${(pick.form?1:0)+(pick.struct?1:0)} / 2 선택 · 유형과 자료 구조만 고르면 됩니다`;
   }
-  const create=()=>{if(pick.form&&pick.struct&&onCreate({form:pick.form,struct:pick.struct,subject,frame})!==false){try{localStorage.setItem(LAST_FRAME,frame);}catch{}dialog.close();}};
+  const create=()=>{if(pick.form&&pick.struct&&onCreate({form:pick.form,struct:pick.struct,subject,frame,change:mode==='change'})!==false){try{localStorage.setItem(LAST_FRAME,frame);}catch{}dialog.close();}};
   dialog.addEventListener('click',e=>{
     const fr=e.target.closest('[data-nq-frame]');if(fr){frame=fr.dataset.nqFrame;renderFrame();return;}
     const h=e.target.closest('.nq-help');if(h){info[h.dataset.help]=!info[h.dataset.help];render();return;}
@@ -92,5 +94,9 @@ export function createNewQuestionDialog(dialog,{onCreate,frames=()=>[]}){
     else if(e.key==='Backspace'){if(pick.struct)pick.struct=null;else pick.form=null;render();e.preventDefault();}
     else if(e.key==='Enter'&&pick.form&&pick.struct&&!e.target.closest('[data-nq="close"],[data-nq="reset"],.nq-help')){create();e.preventDefault();}
   });
-  return {open(){pick.form=pick.struct=null;hover=null;frame=lastFrame();renderFrame();render();dialog.showModal();dialog.querySelector('.nq-opt')?.focus();},get pick(){return {...pick,subject};}};
+  // 12-11 개편-E: 새 문항은 이 창을 거치지 않고 기본 틀(합답형 · 자료 2개)로 바로 열린다. 이 창은 카드 머리 틀 단추의 「틀 바꾸기」로만 뜬다(mode 'change').
+  function open({change=false,form=null,struct=null,frame:f=null}={}){mode=change?'change':'new';pick.form=form;pick.struct=struct;hover=null;frame=f||lastFrame();
+    part('title').textContent=change?'틀 바꾸기':'새 문항';part('golabel').textContent=change?'이 틀로 바꾸기':'문항 카드로 만들기';
+    renderFrame();render();dialog.showModal();(change?part('go'):dialog.querySelector('.nq-opt'))?.focus();}
+  return {open,get pick(){return {...pick,subject};}};
 }

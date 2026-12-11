@@ -193,8 +193,8 @@ export function createCardEditor(root,api){
     h.nextElementSibling.querySelector('button:not(:disabled)')?.focus({preventScroll:true});}
   function shapeHtml(x){
     const f=formOf(x),st=STRUCTS[x.structure]?x.structure:null;
-    const menu=shapeOpen?`<div class="cv-shape-menu" role="menu" aria-label="유형 바꾸기"><div class="m-head">유형 <span>보기·선지 칸만 바뀌고 쓴 글은 남습니다</span></div>${Object.entries(FORMS).map(([k,v])=>`<button type="button" role="menuitemradio" aria-checked="${k===f}" data-cvform="${k}">${shapeIco(k)}<span class="n">${E(v.name)}</span><span class="d">${E(v.desc)}</span>${k===f?CHECK:''}</button>`).join('')}</div>`:'';
-    return `<div class="cv-shape-wrap"><button type="button" class="cv-shape" data-cv="shape" aria-haspopup="menu" aria-expanded="${shapeOpen}" title="새 문항 창에서 정한 틀 · 눌러서 유형 바꾸기">${shapeIco(f)}<b>${E(FORMS[f].name)}</b>${st?`<span class="st">${E(STRUCT_SHORT[st])}</span>`:''}${CHEV}</button>${menu}</div>`;
+    const menu=shapeOpen?`<div class="cv-shape-menu" role="menu" aria-label="유형 바꾸기"><div class="m-head">유형 <span>보기·선지 칸만 바뀌고 쓴 글은 남습니다</span></div>${Object.entries(FORMS).map(([k,v])=>`<button type="button" role="menuitemradio" aria-checked="${k===f}" data-cvform="${k}">${shapeIco(k)}<span class="n">${E(v.name)}</span><span class="d">${E(v.desc)}</span>${k===f?CHECK:''}</button>`).join('')}<div class="m-sep" role="separator"></div><button type="button" role="menuitem" class="m-reshape" data-cvreshape><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg><span class="n">자료 구조·학교 틀 바꾸기…</span><span class="d">같은 모양 기출 통계를 보며 고르기 · 쓴 글·자료는 새 칸으로 옮김</span></button></div>`:'';
+    return `<div class="cv-shape-wrap"><button type="button" class="cv-shape" data-cv="shape" aria-haspopup="menu" aria-expanded="${shapeOpen}" title="문항 틀 · 눌러서 유형·자료 구조·학교 틀 바꾸기">${shapeIco(f)}<b>${E(FORMS[f].name)}</b>${st?`<span class="st">${E(STRUCT_SHORT[st])}</span>`:''}${CHEV}</button>${menu}</div>`;
   }
   function setShape(open){if(shapeOpen===open)return;shapeOpen=open;const w=root.querySelector('.cv-shape-wrap'),x=q();if(w&&x)w.outerHTML=shapeHtml(x);if(open)fitShapeMenu();}
   // 좁은 카드 칸에서 메뉴가 칸 밖으로 나가 잘리지 않게: 칸 폭에 맞추고, 넘치면 왼쪽으로 당긴다.
@@ -510,7 +510,7 @@ export function createCardEditor(root,api){
   // 한글 창이 이미 이 문항을 그려 두었으면 바로 연다(가벼움: 맞춤만 다시) — 늦춰 열면 빈 종이가 미끄러져 들어온 뒤 한 번 더 깜빡였다(11-14 ③).
   // 다른 문항을 새로 그려야 할 때만 움직임이 끝난 뒤로 미룬다(무거운 조판이 움직임을 끊지 않게).
   function placeHwp(show,{defer=false}={}){hwpWanted=show;hwpSlotWatch?.disconnect();clearTimeout(placeHwp.t);
-    const slot=root.querySelector('#cv-hwp');if(show&&slot){hwpSlotWatch=new ResizeObserver(()=>requestAnimationFrame(alignHwp));hwpSlotWatch.observe(slot);api.hwpDock?.(hwpLayer);if(defer&&!api.hwpCurrent?.())placeHwp.t=setTimeout(()=>{if(hwpWanted)api.hwpOpen?.();},PANE_MS+60);else api.hwpOpen?.();}else api.hwpClose?.();
+    const slot=root.querySelector('#cv-hwp');if(show&&slot){hwpSlotWatch=new ResizeObserver(()=>requestAnimationFrame(alignHwp));hwpSlotWatch.observe(slot);api.hwpDock?.(hwpLayer);if(defer&&!api.hwpCurrent?.())placeHwp.t=setTimeout(()=>{if(hwpWanted&&!root.hidden&&!root.closest('[hidden]'))api.hwpOpen?.();},PANE_MS+60);/* 12-11: 미룬 사이 다른 화면(보관함)으로 떠났으면 열지 않는다 — 카드 화면으로 도로 끌려오던 것 */else api.hwpOpen?.();}else api.hwpClose?.();
     alignHwp();}
   new MutationObserver(alignHwp).observe(root,{attributes:true,attributeFilter:['hidden']});window.addEventListener('resize',alignHwp);
   function markAiSeen(){const x=q();if(x)store.set('aiSeen:'+x.id,(x.reviews||[]).length);}
@@ -912,6 +912,7 @@ export function createCardEditor(root,api){
     if(d.cvlink){const i=pastItem(d.cvlink);if(i&&x)api.edit(()=>{x.references.push({target:'question',label:i.title,quote:[...i.parts,...i.tags].join(', ')});});api.status?.(`${i?.title} 을(를) 근거로 연결했습니다.`);return;}
     if(!x)return;
     if(d.cv==='shape'){setShape(!shapeOpen);if(shapeOpen)root.querySelector('.cv-shape-menu [aria-checked="true"]')?.focus();return;}
+    if(d.cvreshape!==undefined){setShape(false);api.reshape?.();return;}
     if(d.cvform){const k=d.cvform;setShape(false);if(k===formOf(x))return;
       const change=()=>{if(api.edit(()=>applyForm(x,k)))api.status?.(`${FORMS[k].name}(으)로 바꿨습니다.`);};
       const lost=formLosses(x,k);if(lost.length){const n=lost.reduce((s,b)=>s+b.lines.filter(l=>l.text.trim()).length,0);void ask(`${FORMS[k].name}(으)로 바꾸면 ${lost[0].kind==='bogi'?'보기':'대화'} ${n}줄을 지웁니다. ⌘Z로 되돌릴 수 있습니다.`,{title:`${FORMS[k].name}(으)로 바꿀까요?`,ok:'바꾸기',icon:'warn',doc:root.ownerDocument}).then(yes=>{if(yes)change();});return;}
@@ -973,7 +974,7 @@ export function createCardEditor(root,api){
   document.addEventListener('pointerdown',e=>{if(shapeOpen&&!e.target.closest?.('.cv-shape-wrap'))setShape(false);});
   root.addEventListener('keydown',e=>{if(!shapeOpen)return;if(e.key==='Escape'){e.preventDefault();setShape(false);root.querySelector('.cv-shape')?.focus();return;}
     // 메뉴(role=menu) 안에서 ↑↓·Home·End로 항목을 옮긴다.
-    const items=[...root.querySelectorAll('.cv-shape-menu [data-cvform]')],i=items.indexOf(document.activeElement);
+    const items=[...root.querySelectorAll('.cv-shape-menu [data-cvform],.cv-shape-menu [data-cvreshape]')],i=items.indexOf(document.activeElement);
     const to={ArrowDown:(i+1)%items.length,ArrowUp:(i-1+items.length)%items.length,Home:0,End:items.length-1}[e.key];
     if(to!==undefined&&items.length){e.preventDefault();items[i<0&&e.key==='ArrowUp'?items.length-1:i<0&&e.key==='ArrowDown'?0:to].focus();}});
   // 한글 입력: 조합 중에는 목록을 다시 그리지 않고(입력 칸이 바뀌면 조합이 끊김), 조합 중 Enter는 마지막 글자가 확정된 뒤(compositionend) 조각으로 넣는다.

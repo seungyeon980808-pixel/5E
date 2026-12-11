@@ -2,6 +2,7 @@
 // AI 오류 → 변경안 없음, 그림 엔진 실패 → 그림 칸 그대로, 취소 뒤 늦은 답 무시, 기다리는 동안 문항 삭제,
 // 같은 응답 두 번 도착, 그래프 결과(편집 가능한 원본)와 그림 결과(비트맵)의 연결.
 const assert=require('node:assert/strict');
+const {newCard}=require('./helpers/exampool-new-card.cjs');
 const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const h=require('./helpers/rhwp-exam.cjs');
 const PNG='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
@@ -24,7 +25,7 @@ h.withServer(async origin=>{
       await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b=>b.click());
       const sheet=await (await page.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();
       await sheet.waitForSelector('.pool-nav [data-pool="drafting"]');await sheet.waitForFunction(()=>document.querySelector('#status').textContent!=='준비 중',null,{timeout:30000});
-      await sheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="drafting"]').click());await sheet.click('[data-lv-new]');await sheet.click('#new-dialog .nq-opt[data-step="form"][data-k="combo"]');await sheet.click('#new-dialog .nq-opt[data-step="struct"][data-k="big"]');await sheet.click('#new-dialog [data-nq="go"]');
+      await newCard(sheet,{form:'combo',struct:'big'});
       await sheet.waitForSelector('#card-view:not([hidden]) .cv-writer');
       const openAi=async()=>{await sheet.click('#card-view [data-cvright="ai"]');await sheet.waitForSelector('#cv-ai-input');};
       const send=async text=>{const n=await page.evaluate(()=>window.__calls.length);await sheet.fill('#cv-ai-input',text);await sheet.click('#card-view [data-cv="ai-send"]');await sheet.waitForSelector('#card-view .msg.ai.pending');await page.waitForFunction(n=>window.__calls.length>n,n,{timeout:10000});};
