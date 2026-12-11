@@ -1942,9 +1942,13 @@ export function initRhwpExamWorkspace(state, services) {
     if(/\.(5e|5exam|json|hwp|hwpx)$/i.test(file.name)) void run(()=>importFile(file));
   });
   // 왼쪽 칸 접기(5E_image·5E_exam과 같은 자리·모양, 10-20): 상태는 기억한다.
-  const leftKey='5e.hwp.leftCollapsed';const setLeft=collapsed=>{panel.classList.toggle('exam-left-collapsed',collapsed);const t=panel.querySelector('[data-exam-panel]');t?.setAttribute('aria-pressed',String(!collapsed));t?.setAttribute('title',collapsed?'왼쪽 칸 펴기':'왼쪽 칸 접기');t?.setAttribute('aria-label',collapsed?'왼쪽 칸 펴기':'왼쪽 칸 접기');try{localStorage.setItem(leftKey,collapsed?'1':'0');}catch{}};
-  try{setLeft(localStorage.getItem(leftKey)==='1');}catch{setLeft(false);}
-  panel.querySelector('[data-exam-panel]')?.addEventListener('click',()=>setLeft(!panel.classList.contains('exam-left-collapsed')));
+  // 12-11 B08(E-26): 「기본」 모드는 왼쪽 칸에 이름 칸만 남아 거의 비므로 들어갈 때마다 자동으로 접는다. 기본 모드에서 편 것은 그때만(기억하는 값은 집중·없음 모드 것).
+  const leftKey='5e.hwp.leftCollapsed';let leftPref=false,basicOpen=false;try{leftPref=localStorage.getItem(leftKey)==='1';}catch{}
+  const isBasic=()=>panel.dataset.toolMode==='basic';
+  const paintLeft=()=>{const collapsed=isBasic()?!basicOpen:leftPref;panel.classList.toggle('exam-left-collapsed',collapsed);const t=panel.querySelector('[data-exam-panel]');t?.setAttribute('aria-pressed',String(!collapsed));t?.setAttribute('title',collapsed?'왼쪽 칸 펴기':'왼쪽 칸 접기');t?.setAttribute('aria-label',collapsed?'왼쪽 칸 펴기':'왼쪽 칸 접기');};
+  paintLeft();
+  new MutationObserver(()=>{if(!isBasic())basicOpen=false;paintLeft();}).observe(panel,{attributes:true,attributeFilter:['data-tool-mode']});
+  panel.querySelector('[data-exam-panel]')?.addEventListener('click',()=>{if(isBasic())basicOpen=!basicOpen;else{leftPref=!leftPref;try{localStorage.setItem(leftKey,leftPref?'1':'0');}catch{}}paintLeft();});
   panel.addEventListener('click', event => {
     const menu = event.target.closest('[data-exam-menu]');
     if (menu && !menu.disabled) {if (menu.getAttribute('aria-expanded') === 'true') closeMenus(); else openMenu(menu);return;}
