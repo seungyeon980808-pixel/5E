@@ -57,7 +57,7 @@ async function scenario(origin,engine,surface) {
       assert.equal(await page.locator('#exam-name').inputValue(),`${tag}-foreign`);
       assert.equal(await page.locator('.exam-figure[data-connection="unlinked"]').count(),1);
       assert.equal((await h.pictures(page))[0].figure,null,'foreign pixels are not invented editable objects');
-      const counter=page.frameLocator('#exam-studio iframe').locator('#sb-page');
+      const counter=page.locator('.exam-meta [data-exam-meta="sb-page"]');/* 12-11 C07: 집중 모드의 쪽 표시는 한글 상태 줄이 아니라 5E 아래 줄(.exam-meta) */
       await counter.waitFor();
       assert.doesNotMatch(await counter.textContent(),/undefined|NaN/,'native page status retains the total page argument');
     }

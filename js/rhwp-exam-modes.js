@@ -683,14 +683,48 @@ export function installExamModes(panel, services) {
     if (!style) {
       style = doc.createElement('style'); style.id = 'exam-mode-style';
       // 집중·없음 모드에서는 스튜디오 메뉴·리본·서식 줄을 감춘다(칸은 살아 있어 도구 줄이 값을 넘겨 쓴다).
-      style.textContent = 'html[data-exam-tools="focus"] #studio-header,html[data-exam-tools="none"] #studio-header{display:none!important}html[data-exam-tools="none"] #status-bar{display:none!important}'
+      // 12-11 C07(E-27): 집중 모드의 한글 상태 줄(흰 바탕 「1 / 1 쪽 · 구역 · 삽입」)은 숨기고, 쪽·배율만 5E 아래 줄(meta)로 옮긴다. 기본 모드는 한글 화면 그대로.
+      style.textContent = 'html[data-exam-tools="focus"] #studio-header,html[data-exam-tools="none"] #studio-header{display:none!important}html[data-exam-tools="none"] #status-bar,html[data-exam-tools="focus"] #status-bar{display:none!important}'
         // 좁은 창(767px 이하)에서 편집기가 상태 줄 구분선을 숨겨 「1 / 1 쪽구역: 1 / 1삽입」처럼 붙었다(10-25 H5) — 칸 사이를 띄운다.
         + '@media (width<=767px){#status-bar .stb-item~.stb-item{margin-left:10px}}';
       doc.head.append(style);
     }
     doc.documentElement.dataset.examTools = mode;
     doc.defaultView?.dispatchEvent(new doc.defaultView.Event('resize'));
+    watchMeta(doc);
   }
+  // ── 12-11 C07: 쪽·배율 아래 줄 ──
+  // 하네스가 켜져 있으면 본체 아래 줄(body>.app-footer) 오른쪽 자리, 꺼져 있으면 종이 칸(#exam-studio) 맨 아래 한 줄. 누르면 한글 상태 줄의 같은 단추를 누른다.
+  // 아래 줄 자체는 조판 창이 떠 있는 동안 잠기므로(app-lock.js inert) 그 안에 넣지 않고 body에 따로 붙여 아래 줄 위에 띄운다.
+  const meta = document.createElement('div');
+  meta.className = 'exam-meta'; meta.setAttribute('role', 'group'); meta.setAttribute('aria-label', '쪽 · 배율'); meta.hidden = true;
+  meta.innerHTML = '<button type="button" data-exam-meta="sb-page" title="쪽 찾아가기 (⌥G)">1 / 1 쪽</button><span class="exam-meta-sep" aria-hidden="true"></span><button type="button" data-exam-meta="sb-zoom-out" title="축소 (⌘−)" aria-label="축소">−</button><button type="button" data-exam-meta="sb-zoom-fit" title="쪽 맞춤">100%</button><button type="button" data-exam-meta="sb-zoom-in" title="확대 (⌘+)" aria-label="확대">+</button>';
+  meta.addEventListener('mousedown', event => event.preventDefault());
+  meta.addEventListener('click', event => { const b = event.target.closest('[data-exam-meta]'); if (b) studio()?.getElementById(b.dataset.examMeta)?.click(); });
+  let metaDoc = null, metaObserver = null;
+  function paintMeta() {
+    const doc = studio(), page = doc?.getElementById('sb-page')?.textContent?.trim(), zoom = doc?.getElementById('sb-zoom-val')?.textContent?.trim();
+    if (page) meta.querySelector('[data-exam-meta="sb-page"]').textContent = page;
+    if (zoom) meta.querySelector('[data-exam-meta="sb-zoom-fit"]').textContent = zoom;
+    const onHarness = document.documentElement.classList.contains('harness-on');
+    const host = onHarness ? document.body : panel.querySelector('#exam-studio');
+    if (host && meta.parentElement !== host) host.append(meta);
+    if (onHarness) meta.querySelectorAll('button').forEach(b => { b.disabled = false; }); // 칸 안에 있을 때 작업 잠금(setBusy)이 걸어 둔 것을 푼다
+    meta.classList.toggle('in-footer', onHarness);
+    const pvw = onHarness ? document.querySelector('body>.app-footer>.hx-pv')?.getBoundingClientRect().width || 0 : 0;
+    meta.style.setProperty('--exam-meta-gap', `${pvw ? Math.round(pvw) + 14 : 0}px`);
+    const show = mode === 'focus' && !panel.hidden && !!page;
+    meta.hidden = !show; panel.classList.toggle('exam-meta-on', show && !onHarness);
+  }
+  function watchMeta(doc) {
+    if (doc !== metaDoc) {
+      metaObserver?.disconnect(); metaDoc = doc;
+      const bar = doc.getElementById('status-bar');
+      if (bar) { metaObserver = new doc.defaultView.MutationObserver(paintMeta); metaObserver.observe(bar, { subtree: true, childList: true, characterData: true }); }
+    }
+    paintMeta();
+  }
+  new MutationObserver(paintMeta).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
   function setMode(next, { announce = true } = {}) {
     if (!MODES.some(([m]) => m === next)) return;
     mode = next;
@@ -701,6 +735,7 @@ export function installExamModes(panel, services) {
     peek.hidden = mode !== 'none';
     closePop();
     applyStudioChrome();
+    paintMeta();
     clearInterval(syncTimer);
     scheduleOutline();
     if (mode === 'focus') { inspector.sync(true); left.render(); }
