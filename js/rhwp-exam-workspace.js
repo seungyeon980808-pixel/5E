@@ -26,7 +26,7 @@ import { ExamInlineEditor, chooseInlineCrop } from './rhwp-exam-inline-editor.js
 const hwpInSeparateWindow = () => location.protocol === 'file:' && !!window.__fiveEHwpSeparateWindow;
 import { getContentBounds } from './svg-export.js?v=1.7.0-four-session-integration';
 import { registerTopMenu } from './top-menu.js?v=1.7.0-four-session-integration';
-import { showConfirm, showExamDocumentChoice } from './ui-dialogs.js?v=1.7.0-four-session-integration';
+import { showConfirm, showExamDocumentChoice, showPrompt } from './ui-dialogs.js?v=1.7.0-four-session-integration';
 import { consumeConfirmationPress } from './ui-confirm-key.js?v=1.7.0-four-session-integration';
 import { syncAppLock } from './app-lock.js?v=1.7.0-four-session-integration';
 import { installGapCaret } from './rhwp-exam-gap-caret.js?v=1.7.0-four-session-integration';
@@ -46,7 +46,8 @@ const contentFingerprint = value => {
 const sameContent = (a, b) => !!a && !!b && a.json === b.json && a.sources.length === b.sources.length && a.sources.every((source, index) => source === b.sources[index]);
 // base64 → 바이트. Uint8Array.from(문자열, 함수)는 8MB에 0.5초쯤 걸려 for 루프로 푼다(약 18배 빠름).
 const base64Bytes=value=>{const s=atob(value),out=new Uint8Array(s.length);for(let i=0;i<s.length;i++)out[i]=s.charCodeAt(i);return out;};
-const safeName = name => (name.trim() || '새 시험지').replace(/[\\/:*?"<>|]/g, '_').slice(0, 120);
+const UNTITLED = '제목 없음';
+const safeName = name => (name.trim() || UNTITLED).replace(/[\\/:*?"<>|]/g, '_').slice(0, 120);
 // 그림 바이트 지문: 길이 + 고르게 뽑은 4096개 바이트의 FNV 합(썸네일을 다시 만들지 정할 때만 씀).
 const thumbPrint=bytes=>{const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes||[]),n=b.length,step=Math.max(1,Math.floor(n/4096));let h=2166136261;for(let i=0;i<n;i+=step)h=Math.imul(h^b[i],16777619);return `${n}:${h>>>0}`;};
 const pictureKey=ref=>ref ? JSON.stringify([ref.sec,ref.ppi,ref.ci,(ref.cellPath || []).map(step=>[
@@ -77,7 +78,7 @@ export function initRhwpExamWorkspace(state, services) {
   panel.setAttribute('aria-label', '시험지 작업 공간');
   panel.setAttribute('role', 'dialog');
   panel.innerHTML = `
-    <div class="exam-topbar"><div class="exam-top-cell"><button type="button" class="exam-panel-toggle" data-exam-panel aria-pressed="true" aria-label="왼쪽 칸 접기" title="왼쪽 칸 접기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path class="exam-panel-fill" d="M3.8 4.8h5.2v14.4H3.8z"/><path d="M9 4v16"/></svg></button><span class="exam-brand app-brand" title="5E_hwp · 조판"><b class="app-brand-mark">${logo5eSvg('')}</b><span class="app-brand-name">_hwp</span></span></div><div class="exam-heading"><nav class="app-switch" aria-label="5E 프로그램">${appSwitchHtml('hwp')}</nav>
+    <div class="exam-topbar"><div class="exam-top-cell"><span class="exam-brand app-brand" title="5E_hwp · 조판"><b class="app-brand-mark">${logo5eSvg('')}</b><span class="app-brand-name">_hwp</span></span></div><div class="exam-heading"><nav class="app-switch" aria-label="5E 프로그램">${appSwitchHtml('hwp')}</nav>
       <span class="exam-top-sep" aria-hidden="true"></span><button type="button" class="exam-history" data-exam-action="undo" title="실행 취소 (⌘Z)" aria-label="실행 취소"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><button type="button" class="exam-history" data-exam-action="redo" title="다시 실행 (⇧⌘Z)" aria-label="다시 실행"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button><span class="exam-top-sep" aria-hidden="true"></span>
       <nav class="exam-actions" aria-label="시험지 작업">
         <div class="exam-menu">
@@ -103,28 +104,24 @@ export function initRhwpExamWorkspace(state, services) {
         <!-- aria-label을 「닫기」 그대로 두면 escape-layers가 Esc마다 이 단추를 눌러 편집기 자체 취소(그림 크기 바꾸기 등)를 가로챈다 -->
         <button type="button" class="exam-close" data-exam-action="close" title="닫기 · 그림 편집기로 돌아가기 (Esc)" aria-label="5E_hwp 닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </nav></div></div>
-    <div class="exam-body"><aside class="exam-sidebar"><header class="exam-header">
-      <input id="exam-name" value="새 시험지" maxlength="200" aria-label="시험지 이름">
+    <div class="exam-body"><div id="exam-studio"><div class="exam-loading">시험지 편집기를 준비합니다…</div></div>
+    <aside class="exam-figs-pane" aria-label="문서의 그림"><header class="exam-header">
       <div class="exam-placement" hidden><img alt="보낼 영역 미리보기"><div><strong>삽입할 위치를 선택하세요</strong><span data-placement-hint>본문이나 표 셀에서 위치를 클릭한 뒤 확인하세요.</span></div><button type="button" data-exam-action="cancel-placement">취소</button><button type="button" data-exam-action="confirm-placement" class="exam-primary" disabled>확인</button></div>
     </header>
-    <h2>문서의 그림</h2>
+    <h2 class="exam-figs-head">문서의 그림 <em data-figs-count></em></h2>
       <p class="exam-hint" hidden>더블클릭: 라벨 · 원본 편집: 전체 그림</p>
       <div id="exam-figures"></div>
-    <footer class="exam-footer"><span id="exam-status" role="status" aria-live="polite">준비 중</span></footer></aside><div id="exam-studio"><div class="exam-loading">시험지 편집기를 준비합니다…</div></div></div>
+      <p class="exam-figs-empty" hidden>그림을 끌어다 놓거나<br>한글 파일을 열면 여기에 모여요</p>
+    <div class="exam-figs-actions"><button type="button" data-fb="picked" title="고른 그림 카드만 지정한 종류(그림/그래프)로 바로 변환 (⌥I)">고른 것만</button><button type="button" class="exam-figs-pri" data-fb="all" title="아직 바꾸지 않은 그림을 모두 지정한 종류로 바로 변환 (⌥B는 종류를 고르는 창)">✦ 모두 변환</button></div>
+    <footer class="exam-footer"><span id="exam-status" role="status" aria-live="polite">준비 중</span></footer></aside></div>
     <input id="exam-hwp-file" type="file" accept=".hwp,.hwpx" hidden>
     <input id="exam-project-file" type="file" accept=".5e" hidden>
     <input id="exam-png-file" type="file" accept=".png" hidden>`;
   document.body.append(panel);
-  // 12-10 E-08: 좁은 창 규칙(900·760·700px)은 창 폭으로만 걸려, 하네스 옆줄(--hx-sw)이 조판 칸을 밀어 칸이 좁아져도 넓은 배치(왼쪽 288 + 오른쪽 340)가 그대로였다
-  // → 1024 창에서 닫기·버그 단추가 화면 밖, 종이 칸 약 170px. 칸 자체 폭으로 같은 단계를 표시해 css가 「칸 폭 기준」으로도 좁은 규칙을 쓰게 한다.
+  // 12-10 E-08: 좁은 창 규칙은 칸 자체 폭으로 단계를 표시한다(하네스 옆줄이 칸을 밀어 칸만 좁아질 때도) — 12-11 개편: 900 이하는 띠 큰 단추를 아이콘만.
   if (typeof ResizeObserver === 'function') {
     const narrowSteps = [[900, 'exam-w900'], [760, 'exam-w760'], [700, 'exam-w700']];
-    // 12-11 B07: 좁은 칸 인스펙터 서랍(position:fixed)은 top 41·bottom 0으로 고정돼 위 머리줄(56)과 아래 줄을 덮었다 → 문서 칸(.exam-body) 위·아래 끝을 재어 넘긴다.
-    const body = panel.querySelector('.exam-body');
-    const placeDrawer = () => { const r = body?.getBoundingClientRect(); if (!r?.height) return; panel.style.setProperty('--exam-insp-top', `${Math.round(r.top)}px`); panel.style.setProperty('--exam-insp-bottom', `${Math.max(0, Math.round(window.innerHeight - r.bottom))}px`); };
-    const ro = new ResizeObserver(() => { const w = panel.getBoundingClientRect().width; if (!w) return; for (const [px, cls] of narrowSteps) panel.classList.toggle(cls, w <= px); placeDrawer(); });
-    ro.observe(panel); if (body) ro.observe(body);
-    window.addEventListener('resize', placeDrawer);
+    new ResizeObserver(() => { const w = panel.getBoundingClientRect().width; if (!w) return; for (const [px, cls] of narrowSteps) panel.classList.toggle(cls, w <= px); }).observe(panel);
   }
   attachAppMenu(panel.querySelector('.exam-topbar .app-brand'), 'hwp');// 로고에 올리면 프로그램 목록(11-04)
   if (window.fiveEExam) {
@@ -141,7 +138,7 @@ export function initRhwpExamWorkspace(state, services) {
   window.fiveEHwpPalette = palette; // 화면 색(graphite-shell)의 window.fiveEPalette와 이름이 겹쳐 덮어쓰이던 것을 피함
   // 도구 모드 3개(기본·집중·없음)와 집중 도구 줄. 동작(actions)·그림 설정은 아래에서 정의되므로 누를 때 찾는다.
   const toolModes = installExamModes(panel, { getBridge:() => bridge, palette, message:(...args) => message(...args), run:task => run(task),
-    actions:{ edit:() => actions.edit(), insertFromImage:() => actions['insert-from-image']() }, offerDocument:() => offerDocument(), download:(blob,name) => download(blob,name), documentName:() => nameInput.value.trim(), loadExam:async(bytes,title) => { if (bridge?.input) await stableSave(); await loadDocument(new Uint8Array(bytes),`${String(title||'시험지').replace(/[\\/:*?"<>|]/g,' ').slice(0,180)}.hwpx`); }, openPictureSettings:anchor => openPictureSettings(anchor) });
+    actions:{ edit:() => actions.edit(), insertFromImage:() => actions['insert-from-image']() }, offerDocument:() => offerDocument(), download:(blob,name) => download(blob,name), documentName:() => docName.value.trim(), loadExam:async(bytes,title) => { if (bridge?.input) await stableSave(); await loadDocument(new Uint8Array(bytes),`${String(title||'시험지').replace(/[\\/:*?"<>|]/g,' ').slice(0,180)}.hwpx`); }, openPictureSettings:anchor => openPictureSettings(anchor) });
   const nativeRegion = new ExamRegionSurface(document.body, {
     onSettings:anchor => openPictureSettings(anchor),onFit:() => void run(cyclePictureFit),onUndo:redo=>run(()=>{if(redo)bridge.input.performRedo();else bridge.input.performUndo();renderFigures();}), onError:error=>message(error.message,true),
   });
@@ -173,7 +170,17 @@ export function initRhwpExamWorkspace(state, services) {
   regionInspector.innerHTML=`<h3>시험지에 보낼 영역</h3><div class="exam-region-fields">${['x','y','w','h'].map((k,i)=>`<label><span>${['X','Y','너비','높이'][i]}</span><input type="number" step="0.5" data-source-region="${k}" aria-label="보내는 영역 ${['X','Y','너비','높이'][i]}">mm</label>`).join('')}</div><div class="exam-region-fields">${['top','bottom','left','right'].map((k,i)=>`<label><span>${['위','아래','왼쪽','오른쪽'][i]} 여백</span><input type="number" step="0.5" data-source-padding="${k}" aria-label="그림 ${['위','아래','왼쪽','오른쪽'][i]} 여백">mm</label>`).join('')}</div><div class="exam-region-history"><button type="button" data-region-undo>영역 실행 취소</button><button type="button" data-region-redo>다시 실행</button></div><button type="button" data-source-recrop>영역 다시 드래그</button><button type="button" data-source-settings>문서 배치·간격</button><p>영역을 넓히면 원본 또는 빈 공간이 보입니다. 객체의 크기는 유지됩니다.</p><p data-region-status role="status" hidden></p>`;
   document.querySelector('#panel-right')?.prepend(regionInspector);
   let selectedRegionKey='',sourcePositionFrame=0;
-  const nameInput = panel.querySelector('#exam-name');
+  // 12-11 개편(시안 1-3): 이름 칸은 뺐다 — 한글 파일을 열면 그 파일 이름, 새로 만들면 「제목 없음」. 이름은 저장할 때 정한다(askName).
+  let documentTitle = UNTITLED;
+  const docName = { get value() { return documentTitle; }, set value(next) { documentTitle = String(next ?? '').slice(0, 200) || UNTITLED; panel.dataset.documentName = documentTitle; } };
+  docName.value = UNTITLED;
+  async function askName() {
+    if (documentTitle !== UNTITLED) return documentTitle;
+    const next = await showPrompt('저장할 파일 이름을 정하세요.', { title: '이름 정하기', value: '', placeholder: '예: 2학기 기말 물리학', okText: '저장', maxLength: 200 });
+    if (next == null) throw Object.assign(new Error('저장을 취소했습니다.'), { cancelled: true });
+    if (String(next).trim()) { docName.value = String(next).trim(); changed(); }
+    return documentTitle;
+  }
   const status = panel.querySelector('#exam-status');
   const token = () => `${projectId}:${bridge?.generation}:${bridge?.revision}:${stamp}:${workspaceStamp}`;
   const message = (text, error = false) => { status.textContent = text; status.dataset.error = String(error); bar.title=text;if(editing){const note=regionInspector.querySelector('[data-region-status]');note.hidden=!error;note.textContent=error?text:'';} };
@@ -197,11 +204,10 @@ export function initRhwpExamWorkspace(state, services) {
     // 11-18 CI2: 프로그램 이름(exam·image)은 바쁠 때도 눌리게 둔다 — 첫 열기에서 한글 엔진을 읽는 동안(느린 컴퓨터는 몇 초)
     // 누른 exam이 꺼진 단추에 막혀 아무 일도 없었다. 전환(app-switch.js)이 바쁜 일이 끝날 때까지 기다렸다가 이 칸을 닫는다.
     panel.querySelectorAll('button').forEach(button => { button.disabled = (button.matches('[data-app-switch]') ? false : value) || !!editing; });
-    nameInput.disabled = value || !!editing;
     panel.querySelectorAll('select').forEach(select => { select.disabled = value || !!editing; });
     [nativeRegion.root,sourceRegion.root,regionInspector,pictureSettings.root].forEach(root=>root.querySelectorAll('button,input,select').forEach(button=>{button.disabled=value;}));
     if(!value){if(editing)syncSourceControls();if(!pictureSettings.root.hidden)pictureSettings.refresh();}
-    updatePlacement(); renderFigures();
+    updatePlacement(); renderFigures(); paintFigureActions(pictureKey(bridge?.input?.cursor?.getSelectedPictureRef?.()));
   }
   // 닫을 때 휙 사라지지 않게 0.16초 흐려지며 사라진다(app-switch.css의 .app-leaving). 움직임 줄이기 설정이면 바로 닫는다.
   async function fadeOut(element) {
@@ -219,6 +225,7 @@ export function initRhwpExamWorkspace(state, services) {
       // 1.7.1 B6 막다른 경고 없애기: 문서가 없으면 파일 메뉴로, 조각 편집 중이면 저장/버리기를 물은 뒤 이어서.
       if(error?.code==='no-document')next=offerDocument;
       else if(error?.code==='content-editing')next=()=>continueAfterContentEdit(error.retry);
+      else if(error?.cancelled)message(error.message);
       else {const text=error.message || '작업을 완료하지 못했습니다.';message(text,true);if(panel.hidden)void services.reportError?.(text);}
     }
     finally { setBusy(false); }
@@ -314,15 +321,29 @@ export function initRhwpExamWorkspace(state, services) {
   }
   const figureKinds = new Map();
   let thumbBatchToken = 0;
-  function ensureFigureCardStyle() {
-    if (document.getElementById('exam-figure-kind-style')) return;
-    const s = document.createElement('style'); s.id = 'exam-figure-kind-style';
-    s.textContent = `#rhwp-exam-workspace .exam-fig-batch{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 8px;align-items:center}#rhwp-exam-workspace .exam-fig-batch button{min-height:0;height:24px;padding:0 8px;border-radius:6px;border:1px solid var(--ds-line-strong,#30363d);background:#161b22;color:#d6dde6;font:inherit;font-size:11px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}#rhwp-exam-workspace .exam-fig-batch button.pri{background:linear-gradient(#2a4673,#203659);border-color:#4469a3;color:#fff;font-weight:600}#rhwp-exam-workspace .exam-fig-batch button:disabled{opacity:.45;cursor:default}#rhwp-exam-workspace #exam-figures .exam-figure-cell{flex-direction:column;border-radius:8px;overflow:hidden;background:var(--ds-raise,#161b22);box-shadow:0 0 0 1px var(--ds-line-strong,#30363d)}#rhwp-exam-workspace #exam-figures .exam-figure-cell>.exam-figure{width:100%;flex:none;border-radius:0;box-shadow:none}#rhwp-exam-workspace #exam-figures .exam-figure-cell .exam-figure-text{padding:5px 8px 4px}#rhwp-exam-workspace #exam-figures .exam-fig-krow{display:flex;align-items:center;gap:4px;padding:4px 5px 5px;border-top:1px solid rgba(255,255,255,.06);background:#11161d;min-width:0}#rhwp-exam-workspace #exam-figures .exam-fig-kseg{display:grid;grid-template-columns:1fr 1fr;flex:1;min-width:0;background:#0b0f14;border:1px solid #30363d;border-radius:5px;padding:1px;gap:1px}#rhwp-exam-workspace #exam-figures .exam-fig-kseg button{min-height:0;min-width:0;height:20px;line-height:1;margin:0;padding:0 2px;border:0;background:transparent;color:#8b949e;font:inherit;font-size:10.5px;border-radius:4px;display:flex;align-items:center;justify-content:center;white-space:nowrap;cursor:pointer}#rhwp-exam-workspace #exam-figures .exam-fig-kseg button[aria-pressed="true"]{background:#1e3252;color:#fff;font-weight:600}#rhwp-exam-workspace #exam-figures .exam-fig-krow .exam-figure-convert{position:static;min-height:0;height:22px;line-height:1;margin:0;padding:0 6px;flex-shrink:0;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;font-size:10.5px}`;
-    document.head.append(s);
+  // 변환할 카드 고르기: picked = 고른 카드 하나, all = 아직 바꾸지 않은 모두, graph·image = 그 종류만.
+  function pickFigures(which, selectedKey = pictureKey(bridge?.input?.cursor?.getSelectedPictureRef?.())) {
+    const open = figureRows.filter(r => !confirmedFigures.has(r.id));
+    if (which === 'picked') return figureRows.filter(r => selectedKey && pictureKey(r.ref) === selectedKey).map(r => r.id);
+    if (which === 'graph') return open.filter(r => figureKinds.get(r.id) === 'graph').map(r => r.id);
+    if (which === 'image') return open.filter(r => figureKinds.get(r.id) !== 'graph').map(r => r.id);
+    return open.map(r => r.id);
   }
+  function paintFigureActions(selectedKey) {
+    for (const button of panel.querySelectorAll('button[data-fb]')) {
+      const n = pickFigures(button.dataset.fb, selectedKey).length;
+      button.disabled = busy || !!editing || !n;
+      if (button.dataset.fb === 'graph' || button.dataset.fb === 'image') button.textContent = `✦ ${button.dataset.fb === 'graph' ? '그래프만' : '그림만'}${n ? ` (${n})` : ''}`;
+    }
+  }
+  panel.addEventListener('click', event => {
+    const button = event.target.closest('button[data-fb]'); if (!button || button.disabled) return;
+    const ids = pickFigures(button.dataset.fb);
+    if (!ids.length) { message(button.dataset.fb === 'picked' ? '변환할 그림 카드를 먼저 고르세요.' : '변환할 그림이 없습니다.'); return; }
+    void quickConvertDirect(ids).catch(error => message(error.message, true));
+  });
   function renderFigures() {
     if (compositionActive()) return;
-    ensureFigureCardStyle();
     refreshFigureNames();
     const pictures = bridge?.documentPictures() || [], seen = new Set(), rows = [];
     for (const [index,picture] of pictures.entries()) {
@@ -341,27 +362,16 @@ export function initRhwpExamWorkspace(state, services) {
     if (signature === renderedFigures) return;
     renderedFigures = signature;
     // 10-24 결정 9: 묶음 제목 옆에 개수(「n개 · 5E에서 보낸 것」). 제목은 rhwp-exam-modes.js가 왼쪽 칸으로 옮겨 만든다.
-    { const em = panel.querySelector('.el-h em'); if (em && em.closest('.el-figs-slot')) {
-      const gCnt = rows.filter(r => figureKinds.get(r.id) === 'graph').length;
-      em.textContent = rows.length ? `${rows.length}개 · 그림 ${rows.length - gCnt} · 그래프 ${gCnt}` : '5E에서 보낸 것'; } }
+    // 12-11 개편(시안 4절 태그 20): 오른쪽 칸 머리 「문서의 그림 · n개 · 그림 a · 그래프 b」, 비면 안내 글, 아래 단추 줄.
+    { const gCnt = rows.filter(r => figureKinds.get(r.id) === 'graph').length;
+      panel.querySelector('[data-figs-count]').textContent = rows.length ? `${rows.length}개 · 그림 ${rows.length - gCnt} · 그래프 ${gCnt}` : '';
+      panel.querySelector('.exam-figs-empty').hidden = !!rows.length; }
     const live = new Set(rows.map(({id}) => id));
     for (const [id,entry] of thumbnails) if (!live.has(id)) {URL.revokeObjectURL(entry.url);thumbnails.delete(id);}
     const list = panel.querySelector('#exam-figures'); list.replaceChildren();
     figureRows = rows;
-    // 12-08 시안 3절: 상단 일괄 변환 바 (정해진 대로 전체 / 그래프만 / 그림만)
-    const updateBatchBar = () => {
-      let batchBar = list.parentElement?.querySelector('.exam-fig-batch');
-      if (figureRows.length > 1) {
-        if (!batchBar) { batchBar = document.createElement('div'); batchBar.className = 'exam-fig-batch'; list.before(batchBar); }
-        const gIds = figureRows.filter(r => figureKinds.get(r.id) === 'graph' && !confirmedFigures.has(r.id)).map(r => r.id);
-        const iIds = figureRows.filter(r => figureKinds.get(r.id) !== 'graph' && !confirmedFigures.has(r.id)).map(r => r.id);
-        const allIds = figureRows.filter(r => !confirmedFigures.has(r.id)).map(r => r.id);
-        batchBar.innerHTML = `<button type="button" class="pri" data-fb="all" ${!allIds.length?'disabled':''}>✦ 전체 변환 (${allIds.length})</button><button type="button" data-fb="graph" ${!gIds.length?'disabled':''}>그래프만 (${gIds.length})</button><button type="button" data-fb="image" ${!iIds.length?'disabled':''}>그림만 (${iIds.length})</button>`;
-        batchBar.onclick = ev => { const b = ev.target.closest('button[data-fb]'); if (!b || b.disabled) return;
-          const pick = b.dataset.fb === 'graph' ? gIds : b.dataset.fb === 'image' ? iIds : allIds;
-          if (pick.length) void quickConvertDirect(pick).catch(err => message(err.message, true)); };
-      } else batchBar?.remove();
-    };
+    // 아래 단추 줄(고른 것만 · ✦ 모두 변환)과 띠 「그림」 탭의 그래프만·그림만은 같은 목록을 쓴다(pickFigures).
+    const updateBatchBar = () => paintFigureActions(selectedKey);
     updateBatchBar();
     let pictureSeats;
     const revisionKey = `${bridge?.generation ?? 0}:${bridge?.revision ?? 0}`;
@@ -439,10 +449,6 @@ export function initRhwpExamWorkspace(state, services) {
         if (lazyQueue.length) requestAnimationFrame(pump);
       };
       requestAnimationFrame(pump);
-    }
-    if (!rows.length) {
-      const empty = document.createElement('p'); empty.className = 'exam-empty';
-      empty.textContent = '한글 파일을 열거나 5E에서 그림을 보내세요.'; list.append(empty);
     }
   }
   // Update only the portable title metadata, retaining the exact bitmap and
@@ -547,7 +553,7 @@ export function initRhwpExamWorkspace(state, services) {
       const start = token();
       // 1.7.3 2차 점검: 여기서 목록을 강제로 통째 다시 만들지 않는다 — 「수정」 점(draft)은 목록 지문에 이미 들어 있어 바뀔 때만 다시 그린다.
       const workspace = await captureWorkspace();latestWorkspace=workspace;renderFigures();
-      const title = nameInput.value.trim() || '새 시험지';
+      const title = docName.value.trim() || UNTITLED;
       // 한글 문서 판(generation·revision)과 그림 목록 판(stamp)이 같으면 문서 바이트도 같다.
       const documentKey = `${projectId}:${bridge.generation}:${bridge.revision}:${stamp}`;
       // 화면 위치(viewBox)·고른 것은 내용이 아니다 — 그것만 바뀌었으면 자동 저장은 쓰지 않는다(다음 저장에 함께 들어간다).
@@ -1652,17 +1658,17 @@ export function initRhwpExamWorkspace(state, services) {
     const project = parseExamProject(bytes, prepareLoadedProject);
     validateWorkspace(project.workspace);
     const wasBlank = blankDocument();
-    const previous = {bytes:wasBlank ? null : new Uint8Array(await bridge.exportDraftHwpx()),generation:bridge.generation,figures,projectId,name:nameInput.value,workspace:wasBlank ? null : await captureWorkspace()};
+    const previous = {bytes:wasBlank ? null : new Uint8Array(await bridge.exportDraftHwpx()),generation:bridge.generation,figures,projectId,name:docName.value,workspace:wasBlank ? null : await captureWorkspace()};
     initializing = true;
     try {
       await bridge.load(project.documentBytes,'document.hwpx');
       figures=new Map(project.figures.map(figure=>[figure.id,normalizeExamFigure(figure)]));
       projectId=project.projectId || crypto.randomUUID();
       inlineRecoveries.clear();
-      await restoreWorkspace(project.workspace);await repairLinks();nameInput.value=project.name;
+      await restoreWorkspace(project.workspace);await repairLinks();docName.value=project.name;
     } catch(error) {
       if (previous.bytes && bridge.generation !== previous.generation) await bridge.load(previous.bytes,'previous.hwpx');
-      figures=previous.figures;projectId=previous.projectId;nameInput.value=previous.name;
+      figures=previous.figures;projectId=previous.projectId;docName.value=previous.name;
       if (previous.workspace) try {await restoreWorkspace(previous.workspace);} catch {}
       throw error;
     } finally {documentGeneration=bridge.generation;initializing=false;}
@@ -1673,17 +1679,17 @@ export function initRhwpExamWorkspace(state, services) {
     if (!/\.(hwp|hwpx)$/i.test(filename)) throw new Error('한글 파일(.hwp 또는 .hwpx)을 선택해주세요.');
     if (!bytes.length) throw new Error('빈 한글 파일입니다. 다른 파일을 선택해주세요.');
     await flushInline(true);await closeInline();
-    const previous={bytes:new Uint8Array(await bridge.exportDraftHwpx()),generation:bridge.generation,figures,projectId,name:nameInput.value,recoveries:new Map(inlineRecoveries)};
+    const previous={bytes:new Uint8Array(await bridge.exportDraftHwpx()),generation:bridge.generation,figures,projectId,name:docName.value,recoveries:new Map(inlineRecoveries)};
     initializing=true;
     try {
       await bridge.load(bytes,filename);
       figures=new Map();projectId=crypto.randomUUID();inlineRecoveries.clear();
       await repairLinks();
-      nameInput.value=filename.replace(/\.(hwp|hwpx)$/i,'').slice(0,200) || '불러온 시험지';
+      docName.value=filename.replace(/\.(hwp|hwpx)$/i,'').slice(0,200) || '불러온 시험지';
       cancelPlacement();
     } catch(error) {
       if (bridge.generation !== previous.generation) await bridge.load(previous.bytes,'previous.hwpx');
-      figures=previous.figures;projectId=previous.projectId;nameInput.value=previous.name;
+      figures=previous.figures;projectId=previous.projectId;docName.value=previous.name;
       inlineRecoveries.clear();for(const [id,draft]of previous.recoveries)inlineRecoveries.set(id,draft);
       throw new Error(`한글 파일을 열지 못했습니다. 파일이 손상되지 않았는지 확인하거나 HWPX로 저장해 다시 열어주세요. ${error.message || ''}`);
     } finally {documentGeneration=bridge.generation;initializing=false;renderedFigures='';renderFigures();updatePlacement();}
@@ -1710,7 +1716,7 @@ export function initRhwpExamWorkspace(state, services) {
       onBeforeReplace:stableSave,
       onReplace:()=>{
         if(initializing) return;
-        cancelPlacement();void closeInline().catch(error=>message(error.message,true));endEdit();figures=new Map();projectId=crypto.randomUUID();documentGeneration=bridge.generation;nameInput.value='불러온 시험지';stamp++;
+        cancelPlacement();void closeInline().catch(error=>message(error.message,true));endEdit();figures=new Map();projectId=crypto.randomUUID();documentGeneration=bridge.generation;docName.value='불러온 시험지';stamp++;
       },
       onEdit:(id, ref) => { if (!busy) void run(() => editPicture(id, ref)); },
     });
@@ -1818,7 +1824,7 @@ export function initRhwpExamWorkspace(state, services) {
   nativeRegion.root.addEventListener('click',e=>{const b=e.target.closest('[data-exam-action]');if(b&&!b.disabled){nativeRegion.closeMenu();void run(()=>actions[b.dataset.examAction]?.());}});
   const actions = {
     close:async () => {await flushInline(true);await closeInline();if (window.fiveEExam) return window.fiveEExam.returnToSource(); await fadeOut(panel); panel.hidden = true; syncBackground(); await resumeLinkedPage();document.querySelector('.app-switch-image [data-app-switch="hwp"]')?.focus(); },
-    new:async () => { cancelPlacement();await stableSave();await closeInline(); initializing=true;await bridge.newDocument();initializing=false;documentGeneration=bridge.generation;markBlank();projectId=crypto.randomUUID();figures = new Map(); nameInput.value = '새 시험지'; changed(); },
+    new:async () => { cancelPlacement();await stableSave();await closeInline(); initializing=true;await bridge.newDocument();initializing=false;documentGeneration=bridge.generation;markBlank();projectId=crypto.randomUUID();figures = new Map(); docName.value = UNTITLED; changed(); },
     insert:() => startSend(),
     // 집중 도구 줄 「그림 화면에서 넣기」: 그림 화면이 비었으면 막지 않고 그림 화면으로 데려가, 다 그린 뒤 그 자리에서 넣게 한다(10-27).
     'insert-from-image':() => { if (!state.get().objects.length) return drawThenSend(); return startSend(); },
@@ -1829,7 +1835,7 @@ export function initRhwpExamWorkspace(state, services) {
     'picture-ai-image':() => pictureAi('image'),
     'picture-ai-graph':() => pictureAi('graph'),
     labels:() => { const ref=bridge.input.cursor.getSelectedPictureRef();if(ref?.type!=='image') throw new Error('시험지에서 그림을 선택해주세요.');return editPicture(bridge.selectedFigureId(),ref); },
-    save:async () => { const blob = await stableSave(); download(blob, `${safeName(nameInput.value)}.5e`); message('작업 파일 다운로드를 시작했습니다. 그림 원본도 함께 들어 있습니다.'); },
+    save:async () => { await askName(); const blob = await stableSave(); download(blob, `${safeName(docName.value)}.5e`); message('작업 파일 다운로드를 시작했습니다. 그림 원본도 함께 들어 있습니다.'); },
     // 맨 위 줄 공통 되돌리기·다시 실행(세 프로그램 같은 자리): 한글 편집 기록을 되돌린다.
     undo:() => { bridge.input?.performUndo?.(); renderFigures(); },
     redo:() => { bridge.input?.performRedo?.(); renderFigures(); },
@@ -1846,7 +1852,7 @@ export function initRhwpExamWorkspace(state, services) {
         // 5E에서 만들지 않은 그림(한글 파일·붙여 넣은 그림)도 고른 그림을 PNG로 저장한다(F093). 예전에는 「먼저 선택」이라 하고 끝났다.
         const ref = bridge.input?.cursor?.getSelectedPictureRef?.();
         if (ref?.type !== 'image') throw new Error('시험지에서 저장할 그림을 먼저 선택해주세요.');
-        download(await foreignPicturePng(ref), `${safeName(nameInput.value)}_그림.png`);
+        download(await foreignPicturePng(ref), `${safeName(docName.value)}_그림.png`);
         message('PNG 다운로드를 시작했습니다.');
         return;
       }
@@ -1897,10 +1903,11 @@ export function initRhwpExamWorkspace(state, services) {
     const close=document.createElement('button');close.textContent='닫기';close.onclick=()=>{box.close();box.remove();};box.append(close);document.body.append(box);box.showModal();
   }
   async function exportDocument(format) {
+    await askName();
     await stableSave();
     // .hwp는 아직 그대로(1.7.1 B4 보류): 상자(CFB)를 다시 쓰면 내용이 같아도 rhwp가 다시 열 때 줄이 밀린다(BL2 보고서).
     const bytes = format === 'hwp' ? await bridge.exportHwp() : await forHancom(await bridge.exportHwpx());
-    download(new Blob([bytes]), `${safeName(nameInput.value)}.${format}`);
+    download(new Blob([bytes]), `${safeName(docName.value)}.${format}`);
     message('한글 파일 다운로드를 시작했습니다. 연결된 PNG에 그림 원본이 들어 있습니다.');
   }
   let fileMenuFocus, menuFocusLifetime=0;
@@ -1940,14 +1947,16 @@ export function initRhwpExamWorkspace(state, services) {
     bridge?.editor?.element?.contentDocument?.getElementById('scroll-container')?.classList.remove('drag-over');
     if(/\.(5e|5exam|json|hwp|hwpx)$/i.test(file.name)) void run(()=>importFile(file));
   });
-  // 왼쪽 칸 접기(5E_image·5E_exam과 같은 자리·모양, 10-20): 상태는 기억한다.
-  // 12-11 B08(E-26): 「기본」 모드는 왼쪽 칸에 이름 칸만 남아 거의 비므로 들어갈 때마다 자동으로 접는다. 기본 모드에서 편 것은 그때만(기억하는 값은 집중·없음 모드 것).
-  const leftKey='5e.hwp.leftCollapsed';let leftPref=false,basicOpen=false;try{leftPref=localStorage.getItem(leftKey)==='1';}catch{}
+  // 12-11 개편: 왼쪽 칸은 없앴다. 접는 칸은 오른쪽 「문서의 그림」(띠 탭 줄 오른쪽 끝 단추 · ⌘\\), 상태는 기억한다.
+  // 「기본」 모드(한글 리본 그대로)는 들어갈 때마다 접고, 그때 편 것은 그때만(기억하는 값은 집중 모드 것).
+  const figsKey='5e.hwp.figsCollapsed';let figsPref=false,basicOpen=false;try{figsPref=localStorage.getItem(figsKey)==='1';}catch{}
   const isBasic=()=>panel.dataset.toolMode==='basic';
-  const paintLeft=()=>{const collapsed=isBasic()?!basicOpen:leftPref;panel.classList.toggle('exam-left-collapsed',collapsed);const t=panel.querySelector('[data-exam-panel]');t?.setAttribute('aria-pressed',String(!collapsed));t?.setAttribute('title',collapsed?'왼쪽 칸 펴기':'왼쪽 칸 접기');t?.setAttribute('aria-label',collapsed?'왼쪽 칸 펴기':'왼쪽 칸 접기');};
-  paintLeft();
-  new MutationObserver(()=>{if(!isBasic())basicOpen=false;paintLeft();}).observe(panel,{attributes:true,attributeFilter:['data-tool-mode']});
-  panel.querySelector('[data-exam-panel]')?.addEventListener('click',()=>{if(isBasic())basicOpen=!basicOpen;else{leftPref=!leftPref;try{localStorage.setItem(leftKey,leftPref?'1':'0');}catch{}}paintLeft();});
+  const paintFigsPane=()=>{const collapsed=isBasic()?!basicOpen:figsPref;panel.classList.toggle('exam-figs-collapsed',collapsed);const t=panel.querySelector('[data-exam-figs-toggle]');const label=collapsed?'문서의 그림 칸 펴기':'문서의 그림 칸 접기';t?.setAttribute('aria-pressed',String(!collapsed));t?.setAttribute('title',`${label} (⌘\\)`);t?.setAttribute('aria-label',label);};
+  paintFigsPane();
+  new MutationObserver(()=>{if(!isBasic())basicOpen=false;paintFigsPane();}).observe(panel,{attributes:true,attributeFilter:['data-tool-mode']});
+  const toggleFigsPane=()=>{if(isBasic())basicOpen=!basicOpen;else{figsPref=!figsPref;try{localStorage.setItem(figsKey,figsPref?'1':'0');}catch{}}paintFigsPane();};
+  panel.querySelector('[data-exam-figs-toggle]')?.addEventListener('click',toggleFigsPane);
+  window.fiveEHwpToggleFigures=()=>{if(panel.hidden)return false;toggleFigsPane();return true;};// ⌘\\(global-shortcuts.js 「초점 있는 칸 접기」)
   panel.addEventListener('click', event => {
     const menu = event.target.closest('[data-exam-menu]');
     if (menu && !menu.disabled) {if (menu.getAttribute('aria-expanded') === 'true') closeMenus(); else openMenu(menu);return;}
@@ -2043,7 +2052,6 @@ export function initRhwpExamWorkspace(state, services) {
   };
   window.fiveEExam?.onNames(receiveNames);
   if (window.fiveEExam) void window.fiveEExam.getNames().then(receiveNames).catch(error => message(error.message,true));
-  nameInput.addEventListener('input', changed);
   function saveShortcut(event) {
     if ((panel.hidden && bar.hidden) || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 's') return;
     event.preventDefault(); event.stopImmediatePropagation();

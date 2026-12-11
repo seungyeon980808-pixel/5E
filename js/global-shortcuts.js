@@ -84,10 +84,9 @@ function ownedByAiPanel(id, doc) {
 }
 
 // ⌘\(12-11 A18 바뀐 결정): 「초점 있는 칸 접기」 — image는 도구·속성 두 패널(panel-heads.js), 하네스는 결과물 칸(하네스 문서),
-// hwp는 왼쪽 칸(exam은 12-11 B01로 옆 목록 칸이 없어져 접을 칸이 없다). 옆줄 접기는 ⌘B.
+// hwp는 오른쪽 「문서의 그림」 칸(exam은 12-11 B01로 옆 목록 칸이 없어져 접을 칸이 없다). 옆줄 접기는 ⌘B.
 function collapseFocusedPane(frameDoc, doc) {
-  const hwp = doc.querySelector('#rhwp-exam-workspace:not([hidden]) .exam-panel-toggle');
-  if (hwp) { hwp.click(); return true; }
+  if (doc.defaultView?.fiveEHwpToggleFigures?.()) return true; // hwp: 오른쪽 「문서의 그림」 칸(12-11 개편으로 왼쪽 칸 없앰)
   return false;
 }
 // hwp 문서 편집기(늘 글 편집 중)에서는 한글식 키가 이긴다: ⌘B 굵게, ⇧⌘L 왼쪽 정렬(한글 Ctrl+Shift+L). 글 입력칸·글상자에서도 ⌘B는 굵게.

@@ -11,8 +11,6 @@
 .exam-header { display:flex; flex-direction:column; gap:8px; padding:0 0 12px; margin-bottom:12px; border-bottom:1px solid var(--border); }
 .exam-heading { display:flex; align-items:center; gap:8px; width:100%; min-width:0; }
 .exam-brand { font-weight:800; font-size:20px; color:var(--ds-ink, #e6edf3); line-height:1; }
-#exam-name { width:100%; min-width:0; height:32px; font:inherit; font-weight:600; padding:4px 6px; border:1px solid transparent; border-radius:5px; color:var(--text-primary); background:transparent; text-overflow:ellipsis; }
-#exam-name:hover, #exam-name:focus { border-color:var(--border); background:var(--bg-app); }
 .exam-actions { display:flex; align-items:center; gap:4px; width:auto; margin-left:auto; }
 #rhwp-exam-workspace .exam-actions button { display:flex; align-items:center; justify-content:center; gap:4px; width:auto; min-height:28px; padding:4px 7px; font-size:11px; }
 #rhwp-exam-workspace .exam-actions > [data-exam-action="close"] { width:28px; padding:4px; }
@@ -26,8 +24,6 @@
 #rhwp-exam-workspace .exam-menu-popup[hidden], #rhwp-exam-workspace .exam-menu-popup button[hidden] { display:none; }
 #rhwp-exam-workspace[data-placing] .exam-actions { display:none; }
 .exam-body { display:flex; flex:1; min-height:0; }
-.exam-sidebar { width:var(--ds-panel-left, 160px); flex-shrink:0; padding:14px 12px 0; border-right:1px solid var(--border); overflow:auto; display:flex; flex-direction:column; }
-.exam-sidebar h2 { font-size:13px; margin:0 4px 4px; }
 .exam-hint, .exam-empty { font-size:11px; color:var(--text-secondary); line-height:1.6; }
 .exam-hint { margin:0 4px 10px; }
 .exam-empty { margin:8px 4px; }
@@ -62,11 +58,9 @@
 .exam-draft-dialog { max-width:min(500px,90vw); max-height:75vh; overflow:auto; padding:20px; border:1px solid var(--border); border-radius:10px; background:var(--bg-panel); color:var(--text-primary); }
 .exam-draft-dialog button { display:block; width:100%; margin:8px 0; padding:10px; text-align:left; border:1px solid var(--border); border-radius:6px; background:var(--bg-app); color:inherit;cursor:pointer; }
 @media (max-width:760px) {
- .exam-sidebar {width:180px;padding:12px 8px 0;}
  .exam-figure-thumbnail {width:40px;}
 }
 @media (max-width:480px) {
- .exam-sidebar {width:146px;}
  .exam-heading {gap:4px;}
  .exam-figure-thumbnail {width:32px;height:32px;}
  .exam-hint {font-size:10px;}
@@ -345,3 +339,30 @@ body.exam-float-edit .exam-ai-toast, body.exam-editing .exam-ai-jobs {display:no
 @keyframes exam-quick-pulse { from { opacity:.6; } to { opacity:1; } }
 /* 12-10 E-11: 하네스 켬 — 조판 칸이 본체 아래 줄까지 덮어 아래 줄이 없었다(하네스 옆줄 밑에만 빈 띠). 아래 줄 높이만큼 띄워 본체 하네스 아래 줄 한 벌이 보이게. */
 html.harness-tool #rhwp-exam-workspace { bottom: var(--footer-h, 27px); }
+
+/* ===== 12-11 개편(시안 4절 태그 20): 오른쪽 칸 = 「문서의 그림」 전용(280) — 띠 바로 아래에서 바닥까지, 카드 2열, 비면 안내, 맨 아래 단추 줄. ===== */
+#rhwp-exam-workspace .exam-figs-pane { width: 280px; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; background: var(--ds-panel); border-left: 1px solid var(--ds-line); }
+#rhwp-exam-workspace .exam-figs-pane > .exam-header { padding: 0 14px; margin: 0; border: 0; gap: 0; }
+#rhwp-exam-workspace .exam-figs-pane > .exam-header:has(.exam-placement:not([hidden])) { padding: 12px 14px; border-bottom: 1px solid var(--ds-line); }
+#rhwp-exam-workspace .exam-figs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; padding: 14px 14px 8px; font-size: 14px; font-weight: 600; color: var(--ds-ink); }
+#rhwp-exam-workspace .exam-figs-head em { font-style: normal; font-weight: 400; font-size: 12px; color: var(--ds-ink-3); }
+#rhwp-exam-workspace .exam-figs-pane > .exam-hint { margin: 0 14px 8px; }
+#rhwp-exam-workspace .exam-figs-pane > #exam-figures { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 2px 14px 12px; }
+#rhwp-exam-workspace .exam-figs-empty { margin: 4px 14px; text-align: center; font-size: 12px; line-height: 1.6; color: var(--ds-ink-3); }
+#rhwp-exam-workspace .exam-figs-empty[hidden] { display: none; }
+#rhwp-exam-workspace .exam-figs-actions { margin-top: auto; flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--ds-line); }
+#rhwp-exam-workspace .exam-figs-actions button { height: 32px; min-height: 0; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ds-ink); box-shadow: inset 0 0 0 1px var(--ds-line); font-size: 13px; }
+#rhwp-exam-workspace .exam-figs-actions button:hover:not(:disabled) { background: var(--ds-hover); }
+#rhwp-exam-workspace .exam-figs-actions .exam-figs-pri { background: var(--ds-selected-fill); box-shadow: inset 0 0 0 1px var(--ds-selected-ring); color: var(--ds-selected-ink, var(--ds-ink)); font-weight: 600; }
+#rhwp-exam-workspace .exam-figs-actions .exam-figs-pri:hover:not(:disabled) { background: var(--ds-selected-fill); filter: brightness(1.12); }
+#rhwp-exam-workspace .exam-figs-pane > .exam-footer { margin-top: 0; padding: 6px 14px 10px; border: 0; font-size: 11.5px; }
+/* 그림 카드: 그림 · 이름 · 상태, 아래 [그림 | 그래프] 고르개 + ✦ (예전 붙여 넣던 style 태그를 토큰으로 옮김) */
+#rhwp-exam-workspace #exam-figures .exam-figure-cell { flex-direction: column; border-radius: 8px; overflow: hidden; background: var(--ds-raise, var(--ds-panel)); box-shadow: 0 0 0 1px var(--ds-line); }
+#rhwp-exam-workspace #exam-figures .exam-figure-cell > .exam-figure { width: 100%; flex: none; border-radius: 0; box-shadow: none; }
+#rhwp-exam-workspace #exam-figures .exam-figure-cell > .exam-figure[aria-current="true"] { box-shadow: inset 0 0 0 2px var(--ds-selected-ring); }
+#rhwp-exam-workspace #exam-figures .exam-figure-cell .exam-figure-text { padding: 5px 8px 4px; }
+#rhwp-exam-workspace #exam-figures .exam-fig-krow { display: flex; align-items: center; gap: 4px; padding: 4px 5px 5px; border-top: 1px solid var(--ds-line); min-width: 0; }
+#rhwp-exam-workspace #exam-figures .exam-fig-kseg { display: grid; grid-template-columns: 1fr 1fr; flex: 1; min-width: 0; border-radius: 6px; padding: 1px; gap: 1px; box-shadow: inset 0 0 0 1px var(--ds-line); }
+#rhwp-exam-workspace #exam-figures .exam-fig-kseg button { min-height: 0; min-width: 0; height: 22px; margin: 0; padding: 0 2px; border: 0; background: transparent; color: var(--ds-ink-3); font-size: 11.5px; border-radius: 5px; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+#rhwp-exam-workspace #exam-figures .exam-fig-kseg button[aria-pressed="true"] { background: var(--ds-selected-fill); color: var(--ds-selected-ink, var(--ds-ink)); font-weight: 600; }
+#rhwp-exam-workspace #exam-figures .exam-fig-krow .exam-figure-convert { position: static; min-height: 0; height: 24px; margin: 0; padding: 0 7px; flex-shrink: 0; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; font-size: 11.5px; }
