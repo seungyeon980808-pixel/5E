@@ -1736,3 +1736,27 @@
   .unified-library-overlay .unilib.folders-collapsed.preview-hidden .unilib-shell { grid-template-columns: 52px minmax(0, 1fr) !important; }
 }
 :root[data-mode="lite"] .unified-library-overlay .unilib .unilib-preview-toggle { display: none !important; }
+
+/* 12-11 L4(사용자): 머리줄 이름 칸을 image·exam·hwp와 같게 — 하네스 경로 칸(#hx-crumb)과 같은 왼쪽 여백 14 · italic 700 17px Georgia ·
+   이름 칸 폭 192(오른쪽 끝 선 하나). 설치판 맥의 신호등 자리(84px 들여쓰기)는 하네스 옆줄이 맡으므로 도구 화면에서는 쓰지 않는다
+   (이 들여쓰기 때문에 설치판에서만 이름이 칸 가운데쯤으로 밀려 보였다). */
+@media (min-width: 768px) {
+  :root.harness-tool:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-header { padding-inline-start: 0 !important; }
+  :root.harness-tool:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-header .unilib-brand { box-sizing: border-box; width: 192px !important; height: 100%; margin-right: 12px; padding-inline-start: 14px; border-inline-end: 1px solid var(--ds-line); }
+  :root.harness-tool:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-header h2 { display: flex; align-items: center; height: 100%; line-height: 1; }
+  :root.harness-tool:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-header h2 .unilib-title-name { font: italic 700 17px/1 Georgia, serif; }
+}
+
+/* 12-11 L5(사용자): 종류 아이콘은 색 칠한 타일 없이 옆줄과 같은 단색 선 아이콘(17px) — 고른 것만 강조색 고름 바탕. */
+.unified-library-overlay .unilib .unilib-kind-icon { width: 24px; height: 24px; background: none !important; color: inherit !important; }
+.unified-library-overlay .unilib .unilib-kind-icon svg { width: 17px; height: 17px; }
+/* 접힌 찾기 칸 아이콘 줄 = 하네스 접힌 옆줄과 같은 격자: 칸 34 · 사이 0 · 아이콘 17, 첫 아이콘(전체)이 옆줄 첫 도구(image)와 같은 높이(위 끝 107). */
+@media (min-width: 768px) {
+  .unified-library-overlay .unilib.folders-collapsed .unilib-folders > .unilib-rail { gap: 0; padding: calc(107px - var(--unilib-header-height)) 0 8px; }
+  .unified-library-overlay .unilib.folders-collapsed .unilib-rail-button { width: 34px; height: 34px; min-width: 34px; min-height: 34px; color: var(--ds-ink-2) !important; }
+  .unified-library-overlay .unilib.folders-collapsed .unilib-rail-button > svg { width: 17px; height: 17px; }
+  .unified-library-overlay .unilib.folders-collapsed .unilib-rail-button.is-on,
+  .unified-library-overlay .unilib.folders-collapsed .unilib-rail-button[aria-pressed="true"] { background: var(--unilib-selected-fill) !important; color: var(--ds-ink) !important; }
+  .unified-library-overlay .unilib.folders-collapsed .unilib-rail-button[data-unilib-fly="conditions"] { margin-top: 0; }
+  .unified-library-overlay .unilib.folders-collapsed .unilib-rail-button[data-unilib-fly="conditions"]::before { top: 0; }
+}

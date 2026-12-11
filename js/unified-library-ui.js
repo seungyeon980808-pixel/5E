@@ -1434,6 +1434,9 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       mirror.type = "button"; mirror.className = `unilib-rail-button unilib-kind-${button.dataset.unilibType}`; mirror.dataset.unilibRailType = button.dataset.unilibType;
       mirror.title = button.title; mirror.innerHTML = `<span class="unilib-kind-icon">${KIND_ICONS[button.dataset.unilibType] ?? ""}</span>`;
       mirror.addEventListener("click", () => button.click());
+      // 12-11 L5: 접힌 줄의 고름 표시는 펼친 종류 단추(aria-pressed)를 그대로 따른다 — 처음 열 때 「전체」가 고름으로 안 보였다.
+      const syncOn = () => mirror.classList.toggle("is-on", button.getAttribute("aria-pressed") === "true");
+      syncOn(); new MutationObserver(syncOn).observe(button, { attributes: true, attributeFilter: ["aria-pressed"] });
       return mirror;
     }));
   }
