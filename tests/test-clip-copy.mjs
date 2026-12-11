@@ -105,13 +105,13 @@ test('1.7.3: 여는 단축키를 ⚙에서 바꿀 수 있다(⌃V · ⌥⌘V · 
   } finally { if (saved === undefined) delete globalThis.localStorage; else globalThis.localStorage = saved; }
 });
 
-test('⇧⌘V는 클립보드 코드에서 없앴다', () => {
-  for (const f of ['../js/clipboard-view.js', '../js/main.js', '../js/clip-copy.js', '../js/editor-clipboard.js']) {
-    // 12-10 밤샘(K2-02): 본체는 ⇧⌘V를 받지 않는다. 다만 하네스가 켜져 있으면 하네스의 ⇧⌘V가 같은 클립보드를 열므로
-    // 단추 설명에 그 키를 적는 한 줄(harnessKey)만은 허용한다.
-    const src = readFileSync(new URL(f, import.meta.url), 'utf8').split('\n').filter(l => !/^const harnessKey = /.test(l)).join('\n');
-    assert.ok(!/clipKey\(["']⇧⌘V["']\)|[^!]e\.shiftKey && !e\.altKey && \(e\.code === 'KeyV'/.test(src), `${f}에 ⇧⌘V가 남음`);
+test('⇧⌘V는 클립보드 코드에서 없앴다(하네스 포함, 12-11 A04: 여는 키는 ⌥V 하나)', () => {
+  for (const f of ['../js/clipboard-view.js', '../js/main.js', '../js/clip-copy.js', '../js/editor-clipboard.js', '../js/harness-workspace.js', '../assets/harness/app.js']) {
+    const src = readFileSync(new URL(f, import.meta.url), 'utf8');
+    assert.ok(!/clipKey\(["']⇧⌘V["']\)|harnessKey|e\.shiftKey&&!e\.altKey&&\(?e\.code==='KeyV'|[^!]e\.shiftKey && !e\.altKey && \(e\.code === 'KeyV'/.test(src), `${f}에 ⇧⌘V가 남음`);
   }
+  const html = readFileSync(new URL('../assets/harness/index.html', import.meta.url), 'utf8');
+  assert.ok(!html.includes('⇧⌘V'), '하네스 화면에 ⇧⌘V 안내가 남음');
 });
 
 test('설치판 쓰기: 맥은 PNG 바이트를 그대로(public.png) + 5E 형식, 윈도우는 PNG + 웹 형식', () => {

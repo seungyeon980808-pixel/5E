@@ -1304,14 +1304,14 @@ const drawerMod=()=>import('../../js/drawer.js?v=1.7.0-four-session-integration'
 const CLIP_MIME='application/x-5e-drawer',CKIND={img:'그림',graph:'그래프',eq:'수식',text:'글',obj:'5E 그림'};
 async function figToImage(img){const [qid]=(img.dataset.cell||'').split('|');const q=work.questions.find(x=>x.id===qid);
   try{await (await drawerMod()).clipAdd({src:img.src,name:`${q?.number||''}번 그림`,source:'5E 출제',w:img.naturalWidth,h:img.naturalHeight});}catch(e){toast('클립보드에 넣지 못했어요: '+e.message);return;}
-  post({action:'tool',tool:'image'});note('fig-to-image',{no:q?.number});toast(`${q?.number}번 그림을 클립보드에 넣고 image를 열었어요 · ${clipKeyLabel()}로 클립보드를 열어 캔버스에 넣고 고치세요`,6000);}
+  post({action:'tool',tool:'image'});note('fig-to-image',{no:q?.number});toast(`${q?.number}번 그림을 클립보드에 넣고 image를 열었어요 · ${clipKeyLabel()?clipKeyLabel()+'로 ':'옆줄 「클립보드」로 '}클립보드를 열어 캔버스에 넣고 고치세요`,6000);}
 let clipOn=false,clipSub=null;
-// 12-10 밤(N-02~06): 클립보드는 본체 5E 클립보드(띠·크게) 하나로 연다. 옆줄 단추·⇧⌘V는 본체에 알리고(본체가 5e:clipboard-toggle을 쏨),
-// ⌥V(설정에서 고른 여는 키)는 본체 클립보드가 이 문서의 키를 직접 받는다. 옛 서랍(toggleClip·renderClip)은 되돌리기 쉽게 남겨 두되 쓰지 않는다.
+// 12-10 밤(N-02~06): 클립보드는 본체 5E 클립보드(띠·크게) 하나로 연다. 옆줄 단추는 본체에 알리고(본체가 5e:clipboard-toggle을 쏨),
+// ⌥V(설정에서 고른 여는 키 하나, 12-11 A04 — 옛 ⇧⌘V는 뺐다)는 본체 클립보드가 이 문서의 키를 직접 받는다.
 function openBodyClip(open){closeAll();post({action:'clipboard',...(typeof open==='boolean'?{open}:{})});note('clip-body');}
-// 단추·메뉴에 적는 여는 키: 본체 클립보드 설정 값(⌥V·⌃V·⌥⌘V, 윈도우 Alt+V…). 꺼 두었으면 ⇧⌘V.
-function clipKeyLabel(){try{return window.parent.fiveEClipboard?.openKey?.()||'⇧⌘V';}catch{return '⇧⌘V';}}
-function paintClipKeys(){const k=clipKeyLabel();const kb=$('#bClip kbd');if(kb)kb.textContent=k;const hm=$('#hmClipKey');if(hm)hm.textContent=k;}
+// 단추·메뉴에 적는 여는 키: 본체 클립보드 설정 값(⌥V·⌃V·⌥⌘V, 윈도우 Alt+V…). 꺼 두었으면 키 글을 감춘다(옆줄 단추로 엶).
+function clipKeyLabel(){try{return window.parent.fiveEClipboard?.openKey?.()||'';}catch{return '';}}
+function paintClipKeys(){const k=clipKeyLabel();for(const el of [$('#bClip kbd'),$('#hmClipKey')]){if(!el)continue;el.textContent=k;el.hidden=!k;}}
 async function toggleClip(on=!clipOn){clipOn=on;$('#clipD').classList.toggle('on',on);if(on){await renderClip();if(!clipSub){try{clipSub=(await drawerMod()).onClipChange(()=>{if(clipOn)void renderClip();});}catch{}}}note('clip',{on});}
 async function renderClip(){const box=$('#clipList');let list=[];try{list=await (await drawerMod()).clipList();}catch(e){box.innerHTML=`<p class="empty-note">클립보드를 읽지 못했어요: ${E(e.message)}</p>`;return;}
   box.innerHTML=list.length?list.map(it=>`<div class="clipi" draggable="true" data-clip="${E(it.id)}" title="끌어서 대화·그림 칸에 넣기 · 두 번 누르면 대화에 붙이기"><div class="k">${E(CKIND[it.kind]||'그림')} · ${E(it.source)}<span class="sp"></span>${E(ago(it.at))}</div><div class="im"><img src="${it.src}" alt="${E(it.name)}"></div>${it.text?`<p class="ct">${E(it.text.slice(0,140))}</p>`:''}</div>`).join(''):'<p class="empty-note">클립보드가 비어 있어요. image·exam·hwp에서 ⌘C로 넣거나, 시험지 그림을 두 번 누르면 들어와요.</p>';}
@@ -1401,7 +1401,6 @@ document.addEventListener('keydown',e=>{const m=e.metaKey||e.ctrlKey;const inFie
   // 12-11 A03·A21: 앱 공통 키(⌘K 찾기·⌘, 설정·⌘/ 단축키·⇧⌘L 화면 색·⌥⌘L 라이브러리·전체 화면)는 본체 표(js/global-shortcuts.js) 하나 — 본체가 돌린다.
   const gk=matchGlobalShortcut(e);if(gk){e.preventDefault();if(gk==='find')void openFind();else post({action:'global-key',id:gk});return;}
   if(m&&!e.shiftKey&&!e.altKey&&(e.key==='n'||e.key==='N')){e.preventDefault();newChat();return;}
-  if(m&&e.shiftKey&&!e.altKey&&(e.code==='KeyV')){e.preventDefault();openBodyClip();return;}
   if(m&&e.key==='Enter'&&tab==='sheet'&&!inField&&openProposals().length){e.preventDefault();void applyAllOpen();return;}
   // 고르기 카드: 입력칸 밖에서 숫자 키
   if(!inField&&!m&&/^[1-4]$/.test(e.key)){const list=sub?subThread(sub):work?.chat||[];const i=list.length-1,c=list[i]?.choices?.findIndex(x=>x.picked==null);if(i>=0&&c>=0){const j=+e.key-1;if(list[i].choices[c].options[j]){e.preventDefault();pickChoice(i,c,j);}}}

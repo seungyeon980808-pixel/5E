@@ -261,7 +261,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     // 12-10 이름 칸 메뉴: AI 연결(설치판은 로그인 창, 그 밖은 설정 › 연결) · 전체 화면 · 버그 신고.
     if(m.action==='connect'){if(!openConnection())win.dispatchEvent(new CustomEvent('5e:open-settings',{detail:{page:'connect'}}));return;}
     if(m.action==='fullscreen'){win.fiveEToggleFullscreen?.();return;}
-    // 12-10 밤(N-02~06): 하네스 옆줄 「클립보드」·⇧⌘V → 본체 5E 클립보드(띠·크게)를 연다. 받는 쪽은 본체 클립보드(5e:clipboard-toggle).
+    // 12-10 밤(N-02~06): 하네스 옆줄 「클립보드」 → 본체 5E 클립보드(띠·크게)를 연다. 받는 쪽은 본체 클립보드(5e:clipboard-toggle). 키는 ⌥V 하나(12-11 A04).
     if(m.action==='clipboard'){win.dispatchEvent(new CustomEvent('5e:clipboard-toggle',typeof m.open==='boolean'?{detail:{open:m.open}}:undefined));return;}
     if(m.action==='bug'){win.open('https://5e.ai.kr/bug/','_blank','noopener,noreferrer');return;}
     if(m.action==='crumb'){crumbTitle=String(m.title||'5E').slice(0,80);if(tool)paintCrumb();return;}
@@ -348,11 +348,9 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(doc.querySelector('dialog[open]'))return;
     const editable=!!e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])');
     let what='';
-    // 화면 색·라이브러리·찾기 등 앱 공통 키는 js/global-shortcuts.js가 받는다(12-11 A03). 여기는 하네스만의 ⌘N(새 대화).
+    // 화면 색·라이브러리·찾기 등 앱 공통 키는 js/global-shortcuts.js가, 클립보드 ⌥V는 clipboard-view.js가 받는다(12-11 A03·A04). 여기는 하네스만의 ⌘N(새 대화).
     if(!e.shiftKey&&!e.altKey&&e.code==='KeyN')what='new';
-    else if(e.shiftKey&&!e.altKey&&e.code==='KeyV'&&!editable&&!win.fiveEClipboard?.isOpenKey?.(e))what='clipboard';
     if(!what)return;e.preventDefault();
-    if(what==='clipboard'){win.dispatchEvent(new CustomEvent('5e:clipboard-toggle'));return;}
     send({action:'key',key:what});});
   // 11-25 완주 1: exam·hwp 칸(iframe) 안에 포커스가 있으면 ⌥⌘0이 본창까지 오지 않아 하네스로 못 돌아왔다 → 도구 칸 문서에도 단다(같은 출처만).
   // 12-10 밤(E-19): exam 안에서 뜬 창의 가림막이 exam 머리줄까지 덮으면, 본체 위에 따로 얹힌 경로 칸도 같이 흐리게 한다.
