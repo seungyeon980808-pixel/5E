@@ -278,16 +278,16 @@ const scenes = {
       assert.equal(await page.evaluate(() => document.querySelector('.unilib').classList.contains('folders-collapsed')), false, 'search pane starts open at 1024');
       const r = await page.evaluate(() => {
         const q = s => document.querySelector(s), box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
-        const sort = q('[data-unilib-sort]'), sr = sort?.getBoundingClientRect();
-        const hit = sr ? document.elementFromPoint(sr.left + sr.width / 2, sr.top + sr.height / 2) : null;
+        // 12-11 A5: 정렬 단추는 뺐다(검색어 있으면 정확도순·없으면 최신순 저절로) — 단추가 없어야 한다.
+        const sortButtons = document.querySelectorAll('[data-unilib-sort], .unilib-sort').length;
         const card = q('.unilib-result-card'), thumb = card?.querySelector('.unilib-thumb');
-        return { tab: q('.unilib').dataset.activeTab, collapsed: q('.unilib').classList.contains('folders-collapsed'), folders: box(q('.unilib-folders')), results: box(q('.unilib-results')), preview: box(q('.unilib-preview')), sortHit: !sort || sort === hit || sort.contains(hit), card: card && box(card), thumb: thumb && box(thumb) };
+        return { tab: q('.unilib').dataset.activeTab, collapsed: q('.unilib').classList.contains('folders-collapsed'), folders: box(q('.unilib-folders')), results: box(q('.unilib-results')), preview: box(q('.unilib-preview')), sortButtons, card: card && box(card), thumb: thumb && box(thumb) };
       });
       assert.ok(!r.collapsed && r.folders[2] - r.folders[0] === 200, `search pane stays 200px wide at 1024 ${JSON.stringify(r)}`);
       assert.ok(r.folders[2] <= r.results[0] + 1, `search pane does not cover results ${JSON.stringify(r)}`);
       assert.equal(r.preview[2] - r.preview[0], 260, `preview pane is 260px at 1024 ${JSON.stringify(r)}`);
       assert.ok(r.results[2] <= r.preview[0] + 1, `preview does not cover results ${JSON.stringify(r)}`);
-      assert.ok(r.sortHit, 'sort button is reachable');
+      assert.equal(r.sortButtons, 0, 'sort buttons removed — order follows the query (score) or recency');
       assert.ok(r.preview[2] <= 1024 + 1, 'preview inside window');
       if (r.tab === 'all' || r.tab === 'question') { const cw = r.card[2] - r.card[0], tw = r.thumb[2] - r.thumb[0]; assert.ok(tw / cw > 0.8, `thumbnail uses most of the card width ${JSON.stringify(r)}`); }
       await shot(page, `F181-${engine.name()}-1024x700`);

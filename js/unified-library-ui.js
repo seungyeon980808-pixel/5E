@@ -926,7 +926,6 @@ function buildShell() {
               <strong class="unilib-result-count library-result-count" data-unilib-count>0개</strong>
               <details class="unilib-help library-help" data-unilib-help><summary aria-label="검색 도움말">?</summary><p>여러 단어는 같은 페이지에 모두 있는 자료를 찾습니다. 결과 종류는 하나씩 선택하며, 전체는 문항·이미지·PDF를 모두 포함합니다.</p></details>
         </div>
-        <div class="unilib-sort" role="group" aria-label="정렬"><button type="button" data-unilib-sort="score" aria-pressed="true">정확도순</button><button type="button" data-unilib-sort="recent" aria-pressed="false">최신순</button></div>
         <div class="unilib-header-actions">
           <span class="unilib-global-controls" data-unilib-global-controls></span><span class="unilib-header-sep" aria-hidden="true"></span>
           <button type="button" class="unilib-icon-button" data-unilib-close aria-label="라이브러리 닫기" title="닫기 (Esc)">${ICONS.close}</button>
@@ -1023,7 +1022,7 @@ const LIBRARY_ROOT_GROUPS = Object.freeze([["provided", "5E 제공", "공용"], 
   ["local", "내 자료", "연결한 폴더"]]);
 const GROUP_ICONS = Object.freeze({ provided: ICONS.provided, drive: ICONS.cloud, local: ICONS.laptop });
 const KIND_ICONS = Object.freeze({ all: ICONS.kindAll, question: ICONS.kindQuestion, pdf: ICONS.kindPdf, image: ICONS.kindImage });
-// 최신순: 기출은 학년도·시험 순(provider와 같은 비교), 그 밖의 자료는 원래 순서 그대로 뒤에.
+// 최신순(검색어가 없을 때 저절로, 12-11 A5): 기출은 학년도·시험 순(provider와 같은 비교), 그 밖의 자료는 원래 순서 그대로 뒤에.
 function compareRecent(left, right) {
   const a = left.metadata?.academicYear, b = right.metadata?.academicYear;
   if (!Number.isInteger(a) || !Number.isInteger(b)) return Number(Number.isInteger(b)) - Number(Number.isInteger(a));
@@ -1728,14 +1727,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   overlay.addEventListener("pointerdown", (event) => { if (root.dataset.fly && !event.target.closest(".unilib-folders")) setFly(null); });
   overlay.addEventListener("keydown", (event) => { if (event.key === "Escape" && root.dataset.fly) { event.stopPropagation(); setFly(null); } }, true);
   foldersToggle.addEventListener("click", () => setFly(null));
-  // 정렬: 정확도순(검색 점수) · 최신순(학년도·시험)
-  let sortMode = "score";
-  overlay.querySelectorAll("[data-unilib-sort]").forEach((button) => button.addEventListener("click", () => {
-    if (sortMode === button.dataset.unilibSort) return;
-    sortMode = button.dataset.unilibSort;
-    overlay.querySelectorAll("[data-unilib-sort]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
-    void runSearch();
-  }));
+  // 12-11 A5: 정렬 단추(정확도순·최신순)는 뺐다 — 검색어가 있으면 정확도순(검색 점수), 없으면 최신순(학년도·시험)으로 저절로.
   // 맨 위 줄 오른쪽: Lite에서만 5E_image 맨 위 줄의 클립보드 단추를 비춰 보인다.
   // 1.8.0(A01·A13): AI 연결·설정·전체 화면 같은 공통 기능은 하네스 이름 칸 메뉴(끔이면 「⋯」) 한 곳 — 여기에 다시 비추지 않는다.
   // 1.8.0 개편(태그 21): Lite가 아닌 판에서는 클립보드 단추를 뺐다 — ⌥V · 옆줄 clipboard로 연다.
@@ -2383,7 +2375,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         // Explicit searches and filters still use the provider's fresh order.
         const positions = new Map(results.map((item, index) => [item.id, index]));
         found.sort((a, b) => (positions.get(a.id) ?? positions.size) - (positions.get(b.id) ?? positions.size));
-      } else if (sortMode === "recent") found.sort(compareRecent);
+      } else if (!queryText) found.sort(compareRecent);
       // 11-05: 「전체」 탭은 종류별 묶음으로(시안) — 문항 6 · PDF 쪽 4 · 이미지 8, 묶음마다 「모두 보기 →」. 개수는 탭에도 붙는다.
       resultSections = null;
       resultTotal = null;
