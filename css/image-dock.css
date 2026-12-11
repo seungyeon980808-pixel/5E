@@ -104,7 +104,7 @@
 .page-menu-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-menu-caret { width: 12px; height: 12px; flex: none; color: var(--ds-ink-3); }
 .page-menu-list {
-  position: absolute; top: calc(100% + 6px); left: 0; z-index: 1100; min-width: 200px; max-height: 60vh; overflow: auto; padding: 6px;
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 1100; /* 합친 뒤 고침: 왼쪽 맞춤이면 오른쪽 속성 칸(크기 손잡이)에 덮여 목록을 못 눌렀다 — 「82% ▾」처럼 오른쪽 맞춤 */ min-width: 200px; max-height: 60vh; overflow: auto; padding: 6px;
   background: var(--ds-raise); border-radius: var(--ds-radius, 8px);
   box-shadow: 0 0 0 1px var(--ds-line), var(--ds-shadow-float, 0 14px 36px rgba(0, 0, 0, .35));
 }
@@ -156,3 +156,36 @@
 @container (max-width: 660px) {
   :root:not([data-mode="lite"]) #image-dock .image-workflow-hub .object-search-trigger { width: 36px; padding: 0 !important; justify-content: center; }
 }
+/* 좁은 창(767 이하, 합친 뒤 고침): 도구는 왼쪽 서랍에 있지만 아래 줄(오브젝트·그래프·AI 이미지)이 빠지면 그 셋을 누를 곳이 없었다 —
+   떠 있는 줄을 핵심 셋(아이콘만)과 「⋯」로 남긴다. 페이지는 머리줄 「페이지 ▾」 하나(아래 페이지 탭 줄은 Lite 몫). */
+@media (max-width: 767px) {
+  :root:not([data-mode="lite"]) #page-tab-bar { display: none !important; }
+  :root:not([data-mode="lite"]) .image-dock {
+    position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 30;
+    display: flex; align-items: center; gap: 2px; padding: 4px; max-width: calc(100% - 16px);
+    background: var(--ds-raise); color: var(--ds-ink); border-radius: var(--ds-radius-lg, 14px);
+    box-shadow: 0 0 0 1px var(--ds-line), var(--ds-shadow-float, 0 10px 28px rgba(0, 0, 0, .28));
+  }
+  :root:not([data-mode="lite"]) .image-dock :is(.dock-groups, .dock-sep) { display: none; }
+  :root:not([data-mode="lite"]) .image-dock .dock-core { display: flex; align-items: center; gap: 4px; padding: 0; margin: 0; border: 0; background: transparent; }
+  :root:not([data-mode="lite"]) .image-dock .dock-core .object-search-trigger {
+    display: inline-grid; place-items: center; width: 36px; height: 34px; min-height: 34px; padding: 0; margin: 0;
+    border: 0; border-radius: var(--ds-radius, 8px); background: transparent; color: var(--ds-ink); box-shadow: inset 0 0 0 1px var(--ds-line);
+  }
+  :root:not([data-mode="lite"]) .image-dock .dock-core .search-trigger-label,
+  :root:not([data-mode="lite"]) .image-dock .dock-core #exam-pool-open { display: none !important; }
+  :root:not([data-mode="lite"]) .image-dock .dock-core .search-trigger-ico { width: 18px; height: 18px; }
+  :root:not([data-mode="lite"]) .image-dock .dock-btn {
+    display: grid; place-items: center; width: 36px; height: 34px; padding: 0; border: 0; border-radius: var(--ds-radius, 8px);
+    background: transparent; color: var(--ds-ink-2);
+  }
+  :root:not([data-mode="lite"]) .image-dock .dock-btn svg { width: 20px; height: 20px; }
+}
+/* 확정 키 칩: 도구 줄 바로 위 가운데(자르기 중에만) */
+.image-dock .dock-confirm {
+  position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%);
+  padding: 4px 10px; border-radius: var(--ds-radius, 8px); white-space: nowrap;
+  background: var(--ds-raise); color: var(--ds-ink); box-shadow: 0 0 0 1px var(--ds-line);
+  font: 600 var(--ds-text-meta, 12px)/1.4 var(--ds-font, inherit);
+}
+.image-dock .dock-confirm[hidden] { display: none; }

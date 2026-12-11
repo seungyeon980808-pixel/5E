@@ -149,5 +149,16 @@ export function initImageDock(doc = document) {
   if (panel) new MutationObserver(sync).observe(panel, { subtree: true, attributes: true, attributeFilter: ['class', 'title'] });
   window.addEventListener('5e:shortcut-platform-change', () => { for (const g of groups) delete g.btn.dataset.sig; sync(); });
   sync();
+  // 확정 키 칩(합친 뒤 고침): Pro는 왼쪽 칸(아래 안내줄 #tool-hint)이 숨어 자르기 「Enter 자르기 확정」이 안 보였다 —
+  // 안내줄의 확정 칩을 도구 줄 위에 그대로 비춘다(속성 칸을 접어도 보임).
+  const src = doc.querySelector('#tool-hint .tool-hint-confirm');
+  if (src) {
+    const chip = doc.createElement('span');
+    chip.className = 'dock-confirm'; chip.setAttribute('role', 'status'); chip.hidden = true;
+    dock.append(chip);
+    const mirror = () => { chip.hidden = src.hidden || !src.textContent; chip.textContent = src.textContent; };
+    new MutationObserver(mirror).observe(src, { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true });
+    mirror();
+  }
   return { groups, closeMenu };
 }
