@@ -38,7 +38,12 @@ const clipItems = page => page.evaluate(async () => {
       for (const [how, from, to] of [['Enter', [.14, .26], [.82, .62]], ['button', [.2, .3], [.6, .5]]]) {
         await page.evaluate(() => { window.__clipWrites = 0; });
         await flow.dragCropRegion(page, ui, from, to);
-        if (how === 'Enter') await page.keyboard.press('Enter');
+        if (how === 'Enter') {
+          // 12-11: 끌기 뒤 초점이 가끔 검색 칸(INPUT)에 남아 Enter를 글자 입력으로 보고 놓쳤다(6번 중 4번). 자르기 칸으로 초점을 옮겨 놓고 누른다.
+          await page.waitForFunction(() => document.querySelector('[data-unilib-crop-stage]'), null, { timeout: 8000 });
+          await ui.locator('[data-unilib-crop-stage]').evaluate(stage => stage.focus({ preventScroll: true }));
+          await page.keyboard.press('Enter');
+        }
         else await ui.locator('[data-unilib-crop] .crop-region-bar [data-crop-action="copy"]').click();
         await page.waitForFunction(() => window.__clipWrites >= 1, null, { timeout: 8000 }).catch(() => {});
         await page.waitForTimeout(1500);

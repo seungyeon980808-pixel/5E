@@ -15,9 +15,9 @@ export const IMAGE_SHORTCUTS = [
   ['[data-symbol="node"]', 'N'], ['[data-symbol="labeler"]', 'Shift+T'], ['[data-symbol="anglearc"]', 'A'], ['[data-symbol="rightangle"]', 'Shift+A'],
   ['[data-graph-entry="direct"]', 'F'],
   ['#fullscreen-toggle', 'Alt+Enter'],
-  ['#function-search-btn', 'Mod+K'], ['#object-search-trigger', 'Mod+F'], ['#quick-capture-btn', 'Alt+C'],
+  ['#function-search-btn', 'Mod+K'], ['#object-search-trigger', 'Mod+F'],
   ['#project-save', 'Mod+S'], ['#image-export', 'Alt+P'],
-  ['[data-canvas-zoom="out"]', 'Mod+-'], ['[data-canvas-zoom="in"]', 'Mod+='], ['[data-canvas-zoom="fit"]', 'Shift+1'], ['[data-canvas-zoom="default"]', 'Mod+0'],
+  ['[data-canvas-zoom="default"]', 'Mod+0'],
 ];
 
 const macLabels = () => IS_MAC;// platform.js의 IS_MAC은 설정의 단축키 기준을 따라 바뀐다

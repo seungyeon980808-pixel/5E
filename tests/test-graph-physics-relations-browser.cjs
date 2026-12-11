@@ -3,6 +3,7 @@
 // This tests rendering/editing, not AI recognition. No provider requests.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium,webkit}=require('./helpers/graph-source-signals.cjs').loadPlaywright();
+require('./helpers/exam-library-images.cjs').skipSuiteWithoutExamImages(['p1_2019_11_09.png','p1_2020_11_13.png','p1_2021_11_12.png','p1_2021_11_13.png','p1_2022_11_19.png']);
 const root=path.resolve(__dirname,'..'),out=path.resolve(process.env.EVIDENCE_DIR || 'outputs/physics-relations-20261007');
 const base=process.env.PREVIEW_URL || 'http://127.0.0.1:62759/';
 const ids=['p1_2019_11_09','p1_2020_11_13','p1_2021_11_12','p1_2021_11_13','p1_2022_11_19'];

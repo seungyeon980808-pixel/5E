@@ -7,6 +7,7 @@ const JSZip = require('../assets/exampool/sheet/vendor/jszip.min.js');
 const h = require('./helpers/rhwp-exam.cjs');
 const {openLibrary} = require('./helpers/exampool-open.cjs');
 const evidence = path.resolve(process.env.EVIDENCE_DIR || '_work/exampool/office-verification');
+require('./helpers/exam-library-images.cjs').skipSuiteWithoutExamImages(['b1_2007_11_05.png']);
 const figure = path.resolve(__dirname,'../assets/exam-library/images/b1_2007_11_05.png');
 
 async function typesetReady(sheet){

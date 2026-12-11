@@ -226,7 +226,7 @@ test('product entries and actual request signal mount the approved effect', {tim
  assert.deepEqual(errors,[]);
 });
 
-test('graph workbench cards switch from padding and status icons while requests stay isolated', {timeout:60000},async t=>{
+test('graph workbench cards switch from padding and status icons while requests stay isolated', {timeout:120000},async t=>{
  const evidence=path.join(out,'graph-card');fs.mkdirSync(evidence,{recursive:true});
  const {page,errors}=await fixture(t,2,evidence,{beforeNavigate:page=>page.addInitScript(()=>{
   window.__seedReady=window.__seedReady.then(()=>new Promise((resolve,reject)=>{
@@ -242,10 +242,12 @@ test('graph workbench cards switch from padding and status icons while requests 
  // 11-19 E10 다시 씀: 그래프 입구로 열면 마지막 그래프 작업이 앞에 온다(옛 검사는 task-0이 앞이라고 보고 nth(1)을 눌렀다) — 지금 고른 칸(A)에서 보내고 다른 칸(B)에서 또 보낸다.
  const ids=await page.evaluate(()=>({on:document.querySelector('#ai-image-panel .ai-task-tab.is-on')?.dataset.tabId,all:[...document.querySelectorAll('#ai-image-panel .ai-task-tab[data-tab-id]')].map(t=>t.dataset.tabId)}));
  const A=ids.on,B=ids.all.find(id=>id!==A);assert.ok(A&&B,JSON.stringify(ids));
- await panel.locator('[data-ai-send]').click();await page.waitForFunction(()=>__task2.sends.length===1);
+ // 12-11: 보내기 단추는 칸의 원본이 올라온 뒤에야 켜진다 — 전체 실행 때 느리면 못 누르고 10초 만에 시간 초과였다. 켜질 때까지 먼저 기다린다.
+ const sendReady=()=>page.waitForFunction(()=>{const b=document.querySelector('#ai-image-panel [data-ai-send]');return !!b&&!b.disabled;},null,{timeout:40000});
+ await sendReady();await panel.locator('[data-ai-send]').click();await page.waitForFunction(()=>__task2.sends.length===1);
  await panel.locator(`.ai-task-tab[data-tab-id="${B}"] .ai-task-tab-select`).click();
  await page.waitForFunction(id=>document.querySelector('#ai-image-panel .ai-task-tab.is-on')?.dataset.tabId===id,B);
- await panel.locator('[data-ai-send]').click();await page.waitForFunction(()=>__task2.sends.length===2);
+ await sendReady();await panel.locator('[data-ai-send]').click();await page.waitForFunction(()=>__task2.sends.length===2);
  for(const id of [A,B]) assert.equal(await panel.locator(`.ai-task-tab[data-tab-id="${id}"]`).getAttribute('data-work-state'),'busy');
  const activate=async(id,point)=>{
   const row=panel.locator(`.ai-task-tab[data-tab-id="${id}"]`),box=await row.boundingBox();

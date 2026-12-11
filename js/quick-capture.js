@@ -1,5 +1,5 @@
 // 1.7.3(사용자 12-01): 「빠른 캡처」는 자르기 도구의 상자 「복사」로 합쳤다.
-//   · 머리줄 빠른 캡처 단추는 숨긴다. ⌥C는 「자르기 · 상자」를 바로 켠다(cut-tool.js가 5e:crop-box-request를 받는다).
+//   · 머리줄 빠른 캡처 단추는 12-11에 지웠다(키만 남음). ⌥C는 「자르기 · 상자」를 바로 켠다(cut-tool.js가 5e:crop-box-request를 받는다).
 //   · 상자 막대의 「복사」 = 보이는 그대로(텍스트·라벨 포함) 600dpi 흰 바탕으로 복사 — 예전 빠른 캡처와 같은 길(아래 copyVisibleRegion).
 import { ensureEmbeddedFonts, rasterizeExportCanvas } from './svg-export.js?v=1.7.0-four-session-integration';
 import { copyToClipboard, clipRasterSize } from './clip-copy.js?v=1.7.0-four-session-integration';
@@ -16,8 +16,6 @@ export function copyVisibleRegion(state, region, sourceRect = null) {
 }
 
 export function initQuickCapture() {
-  const button = document.getElementById('quick-capture-btn');
-  if (button) { button.hidden = true; button.style.display = 'none'; button.setAttribute('aria-hidden', 'true'); }
   window.addEventListener('keydown', event => {
     if (event.repeat || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || shortcutKey(event) !== 'c' || blocksCanvasShortcut(event)) return;
     event.preventDefault();

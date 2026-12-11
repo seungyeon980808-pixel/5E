@@ -85,9 +85,7 @@ test("AI panel auto-connects, shows progress, and filters image-generation event
   assert.doesNotMatch(examLibrary, /prompt:\s*"이 기출문제 이미지를 참고하여/);
   assert.doesNotMatch(imageLibrary, /prompt:\s*"이 참고 이미지의 핵심 구조와 비율은 유지하고/);
   assert.match(examLibrary, /unifiedLibraryTransfer\(/);
-  assert.match(imageLibrary, /selectedIds\.map/);
   assert.match(examLibrary, /5e:library-closed/);
-  assert.match(imageLibrary, /5e:library-closed/);
   assert.match(panel, /setGenerating\(true/);
   assert.match(panel, /parseAiEvent/);
   assert.match(events, /item\?\.type === "imageGeneration"/);

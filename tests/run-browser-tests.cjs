@@ -146,7 +146,8 @@ async function run() {
   const server = startServer();
   const failures = [], knownFailures = [], knownPassing = [], flaky = [];
   const report = { entry: config.entry, requested: config, serverPid: server.child.pid, runtime: [], suites: [], cleanup: false };
-  const evidenceBase = process.env.EVIDENCE_DIR;
+  // 12-11: EVIDENCE_DIR을 안 주면 임시 폴더를 기본값으로 쓴다(주면 그대로).
+  const evidenceBase = process.env.EVIDENCE_DIR || fs.mkdtempSync(path.join(require("node:os").tmpdir(), "5e-evidence-"));
   let transferServer, transferOrigin;
   try {
     const origin = await server.ready;

@@ -254,7 +254,7 @@ async function filesUpdate(browser, origin, engine) {
     const recovery = modal(page, '이어서 할 작업 고르기');
     if (await recovery.isVisible().catch(() => false)) await recovery.getByRole('button', { name: '나중에 (목록에 남김)', exact: true }).click();
     // 내 오브젝트는 IndexedDB를 읽은 뒤 그려진다.
-    await page.locator('#personal-parts .personal-item-btn').first().waitFor({ state: 'attached', timeout: 15_000 });
+    await page.locator('#personal-parts .personal-item-btn').first().waitFor({ state: 'attached', timeout: 60_000 }); // 12-11: 전체 실행 때 느린 맥에서 15초를 넘겼다(혼자는 3초)
     const settings = await page.evaluate(() => ({
       theme: document.documentElement.dataset.theme, subject: document.documentElement.dataset.subject, screen: document.documentElement.dataset.screen,
       defaults: JSON.parse(localStorage.getItem('5e.preview:phyDraw.defaults') || 'null'),

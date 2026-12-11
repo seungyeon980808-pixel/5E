@@ -60,9 +60,7 @@ function captureFixture({ withButton = true } = {}) {
   vm.runInContext(code,ctx);
   return {ctx,button,win,copied,rendered,requests};
 }
-test('initQuickCapture hides the old header button (folded into the crop box copy)', () => {
-  const f=captureFixture();f.ctx.initQuickCapture();
-  assert.equal(f.button.hidden,true);assert.equal(f.button.style.display,'none');assert.equal(f.button.attrs['aria-hidden'],'true');
+test('initQuickCapture works without a header button (12-11: the button was removed, only the key remains)', () => {
   assert.doesNotThrow(()=>captureFixture({withButton:false}).ctx.initQuickCapture());
 });
 test('Option+C uses the physical key even when its character is ç, asks for the crop box and respects blocks', () => {
