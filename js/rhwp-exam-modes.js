@@ -11,7 +11,7 @@ import { installExamMarks, marksButtonHtml, marksEnabled, setMarksEnabled } from
 const examPoolOpen = () => import('./rhwp-exam-exampool-open.js?v=1.7.0-four-session-integration');
 import { applyScienceScripts, fixUnitGaps } from './rhwp-exam-science-text.js?v=1.7.0-four-session-integration';
 import { insertExamHeader, setQuestionSpacing, extraChecks, BOX_PRESETS, insertBox, insertAnswerLines, insertRubric, setColumns, setPaper, STEMS, shadeHeaderRow, PAGE_NUMBER_STYLES, insertPageNumbers, unifyQuestionFonts, fitEquationSizes, underlineNegativeWords, examSummary, insertRunningHeader, pickQuestionsCopy, TABLE_PRESETS, insertTablePreset } from './rhwp-exam-worksheet.js?v=1.7.0-four-session-integration';
-import { inspectorMarkup, leftToolsMarkup, installInspector, installLeftTools } from './rhwp-exam-inspector.js?v=1.7.0-four-session-integration';
+import { inspectorMarkup, leftToolsMarkup, installInspector, installLeftTools, simpleSegButtons, simpleOn, setSimpleMode } from './rhwp-exam-inspector.js?v=1.7.0-four-session-integration';
 import { SYMBOL_ROW, SYMBOL_TABS, SYMBOL_CHUNKS, symbolCells, recentSymbols, rememberSymbol } from './rhwp-exam-symbols.js?v=1.7.0-four-session-integration';
 
 const MODE_KEY = '5e.hwp.toolMode';
@@ -164,6 +164,14 @@ export function installExamModes(panel, services) {
   const actionsNav = panel.querySelector('.exam-actions');
   const sep = document.createElement('span'); sep.className = 'exam-top-sep exam-modes-sep'; sep.setAttribute('aria-hidden', 'true');
   actionsNav.before(sep, modes);
+  // 12-11 A25(E-28): 간단·전체(⌥0)는 모드 고르개 바로 옆 하나 — 집중 모드에서만 뜻이 있어(오른쪽 인스펙터·왼쪽 5E 기능) 그때만 보인다.
+  const simpleSeg = document.createElement('span');
+  simpleSeg.className = 'exam-modes exam-simple-seg'; simpleSeg.setAttribute('role', 'group'); simpleSeg.setAttribute('aria-label', '간단 · 전체 (⌥0)');
+  simpleSeg.innerHTML = simpleSegButtons();
+  modes.after(simpleSeg);
+  const syncSimpleSeg = () => { const on = simpleOn(); simpleSeg.querySelectorAll('[data-ei-simple]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.eiSimple === '1') === on))); };
+  simpleSeg.addEventListener('click', event => { const b = event.target.closest('[data-ei-simple]'); if (b) setSimpleMode(b.dataset.eiSimple === '1'); });
+  window.addEventListener('5e:hwp-simple', syncSimpleSeg); syncSimpleSeg();
 
   // ── 집중 도구 줄 ──
   const bar = document.createElement('div');
@@ -208,7 +216,7 @@ export function installExamModes(panel, services) {
   topMarksButton.innerHTML = '조판 부호';
   topMarksButton.style.cssText = 'height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--exam-line,#d0d7de);background:transparent;color:inherit;font:500 12px/1 var(--font-sans,sans-serif);cursor:pointer;margin-left:6px;';
   // 12-08: 위쪽 「겹침 정리」 단추는 뺐다 — 조판 점검 결과의 「겹친 본문 바로 내리기」와 같은 일(덜어내기).
-  modes.after(topMarksButton);
+  simpleSeg.after(topMarksButton);
   const marksButtons = () => [...panel.querySelectorAll('[data-exam-marks]')];
   const applyTransparentBorders = on => {
     const b = getBridge();
@@ -689,7 +697,7 @@ export function installExamModes(panel, services) {
     try { localStorage.setItem(MODE_KEY, mode); } catch {}
     panel.dataset.toolMode = mode;
     modes.querySelectorAll('[data-exam-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.examMode === mode)));
-    bar.hidden = mode !== 'focus'; leftTools.hidden = mode !== 'focus';
+    bar.hidden = mode !== 'focus'; leftTools.hidden = mode !== 'focus'; simpleSeg.hidden = mode !== 'focus';
     peek.hidden = mode !== 'none';
     closePop();
     applyStudioChrome();

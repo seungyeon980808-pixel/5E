@@ -251,9 +251,6 @@ body { --hwp-shared-left: var(--ds-panel-left, 160px); }
 
 /* 1.7.3 간단 모드(시안 18·20, 11-30 사용자): [간단 | 전체](⌥0) — 오른쪽은 자주 쓰는 것만, 왼쪽은 「문서의 그림」만. */
 #rhwp-exam-workspace .ei-what { align-items: center; }
-#rhwp-exam-workspace .ei-mini-seg { margin-left: auto; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--ds-line-strong, #30363d); border-radius: 7px; background: var(--ds-panel, #0d1117); flex: none; }
-#rhwp-exam-workspace .ei-mini-seg button { height: 24px; min-height: 0; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--ds-ink-3, #7d8590); font-size: 12px; cursor: pointer; }
-#rhwp-exam-workspace .ei-mini-seg button[aria-pressed="true"] { background: var(--ds-hover, #21262d); color: var(--ds-ink, #e6edf3); font-weight: 600; }
 #rhwp-exam-workspace .exam-inspector[data-simple="1"] .ei-top .ei-seg { display: none; }
 #rhwp-exam-workspace .exam-inspector[data-simple="1"] .ei-what { margin-bottom: 0; }
 #rhwp-exam-workspace .ei-simple[hidden] { display: none !important; }
@@ -267,10 +264,9 @@ body { --hwp-shared-left: var(--ds-panel-left, 160px); }
 #rhwp-exam-workspace .ei-hl-dot.on { box-shadow: 0 0 0 2px var(--ds-panel, #0d1117), 0 0 0 3.5px var(--ds-soft-line, #6ba4f8); }
 #rhwp-exam-workspace .ei-hl-clear { height: 22px; min-height: 0; padding: 0 6px; border: 0; background: none; color: var(--ds-ink-3, #7d8590); font-size: 11.5px; cursor: pointer; }
 #rhwp-exam-workspace .ei-hl-clear:hover { color: var(--ds-ink, #e6edf3); }
-/* 왼쪽: 머리 오른쪽에 [간단 | 전체] — 간단이면 새 시험지·모드·내용 넣기·다듬기·문항 쓰기·점검을 숨기고 그림 목록만 */
-#rhwp-exam-workspace .el-simple-head { display: flex; align-items: center; justify-content: flex-end; margin-bottom: 10px; }
-#rhwp-exam-workspace .el-simple-head > b { display: none; }
-#rhwp-exam-workspace .exam-left-tools[data-simple="1"] .el-simple-head { margin-bottom: 0; }
+/* 12-11 A25: [간단 | 전체]는 머리줄 모드 고르개 옆 하나(.exam-simple-seg, 모양은 .exam-modes와 같음). 간단이면 왼쪽은 새 시험지·모드·내용 넣기·다듬기·문항 쓰기·점검을 숨기고 그림 목록만 */
+#rhwp-exam-workspace .exam-simple-seg { margin-left: 0; }
+#rhwp-exam-workspace .exam-simple-seg[hidden] { display: none; }
 #rhwp-exam-workspace .exam-left-tools[data-simple="1"] :is(.el-new, .el-seg, .el-note) { display: none !important; }
 #rhwp-exam-workspace .exam-left-tools[data-simple="1"] .ei-body > .ei-sec:not(.el-figs-slot) { display: none !important; }
 #rhwp-exam-workspace .exam-left-tools[data-simple="1"] .ei-foot { display: none !important; }
@@ -292,3 +288,6 @@ body { --hwp-shared-left: var(--ds-panel-left, 160px); }
 #rhwp-exam-workspace.exam-w900 .exam-left-tools .ei-tiles, #rhwp-exam-workspace.exam-w900 .ei-foot { grid-template-columns: 1fr; }
 #rhwp-exam-workspace.exam-w900 .ei-foot { padding: 8px 10px; gap: 6px; }
 #rhwp-exam-workspace.exam-w900 .exam-left-tools .el-seg button { padding: 0 2px; font-size: 12px; }
+/* 12-11 A25: 간단·전체가 머리줄로 올라와 좁은 칸(900 이하)에서 닫기 단추가 밀려 나갔다 → 「구조 잠금」은 자물쇠 아이콘만(이름은 단추 설명). 간단이면 왼쪽 맨 위 빈 띠도 없앤다. */
+#rhwp-exam-workspace.exam-w900 .exam-topbar .structure-lock { font-size: 0 !important; gap: 0 !important; }
+#rhwp-exam-workspace .exam-left-tools[data-simple="1"] .el-top { display: none; }
