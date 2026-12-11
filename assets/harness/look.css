@@ -344,6 +344,13 @@ body.tool-on .side{border-right-color:var(--ds-line-strong)}
 .side-off .cvs{display:none}
 .side-off .side .nav{padding:0;gap:0}
 .side-off .side .nav kbd{display:none}
+/* 12-11 A3: 접으면 묶음 글자(「도구」)는 숨기고 선 하나로, 사용자 줄은 맨 아래 그대로·아이콘은 옆줄 가운데 한 줄.
+   look.css의 .side .grp.tools(글자 12px)와 .me.me2 .who(flex)가 harness.css의 접힘 규칙을 이겨 글자가 아이콘에 겹치고 「선」이 위로 올라왔다. */
+.side-off .side .grp.tools{display:block;height:1px;margin:10px 8px;padding:0;font-size:0;line-height:0;color:transparent;overflow:hidden;background:var(--ds-line)}
+.side-off .side .sbody{padding:8px 8px 10px;display:flex;flex-direction:column;align-items:center}
+.side-off .side .sbody .grp.tools{align-self:stretch}
+.side-off .side .me.me2{margin-top:auto;justify-content:center;gap:0;padding:12px 0}
+.side-off .side .me.me2 .who,.side-off .side .me.me2 .ud{display:none}
 .side .srow{background:transparent}
 .side .srow .mark{font-size:22px}
 /* 개편 1절(4): 첫 화면 참고 칩은 회색 — 켜짐은 글자를 진하게만(강조색은 고른 것 하나에만) */
