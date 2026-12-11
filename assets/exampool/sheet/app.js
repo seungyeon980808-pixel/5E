@@ -346,7 +346,6 @@ function renderView(){queueMicrotask(paintLockBar);queueMicrotask(paintExamStep)
   // 11-13 밤: 카드·판은 고른 자리에서 커지며 열린다. (12-11 B01: 옆줄 접기·펴기는 옆줄과 함께 뺐다.)
   if(view.name==='card'){const entering=lastViewName!=='card';cardEditor.render();if(entering)cardEditor.enterFrom(takeZoomSource());}
   lastViewName=view.name;
-  $('#toggle-lib').hidden=true;
   // 위쪽 막대: 카드 화면에서는 단계 칩이 카드에 있으므로 상태 선택을 숨기고, 시험지 문항이면 5E_hwp로 보내기를 보인다.
   // 시험지 화면에는 머리 줄에 같은 단추가 있으므로 위쪽 막대에는 두지 않는다(같은 단추 두 개).
   document.querySelector('.workflow-pick').hidden=view.name==='card';
@@ -1917,7 +1916,6 @@ var lastViewName='',zoomSource=null;
 function takeZoomSource(){const z=zoomSource;zoomSource=null;return z&&performance.now()-z.t<4000?z.rect:null;}
 for(const ev of ['pointerdown','keydown'])document.addEventListener(ev,e=>{const n=e.target?.closest?.('[data-iv-open],.lv-card,.lv-list li,.lv-viewer [data-lv-act="card"]');if(!n)return;
   const src=n.matches('[data-lv-act]')?(n.closest('.lv-viewer')?.querySelector('.lv-vbody,.lv-pic,img,canvas')||n.closest('.lv-viewer')):n;const r=src?.getBoundingClientRect();if(r&&r.width>4)zoomSource={rect:r,t:performance.now()};},true);
-$('#toggle-lib').onclick=()=>$('#card-view [data-cv="toggle-lib"]')?.click();
 
 await boot();
 // 대화 창이 열리고 닫힐 때 바깥 5E에 알린다(상태 줄·튜토리얼 말풍선을 같이 흐리게).
