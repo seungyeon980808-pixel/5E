@@ -1434,6 +1434,15 @@
   .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] .unilib-thumb { position: relative; height: 300px !important; min-height: 0; padding: 0; overflow: hidden; background: #fff; }
   .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] .unilib-thumb img { position: absolute; inset: 0 0 auto 0 !important; width: 100% !important; height: auto !important; max-height: none; object-fit: initial !important; object-position: top; }
 }
+/* 12-11 A2: 문항 카드 높이 = 문항 그림 높이(긴 문항은 300에서 자름). 「행 맞춤」 — 줄 위끝은 가지런히, 줄 높이는 그 줄에서 가장 긴 카드.
+   짧은 문항은 카드가 그림 바로 아래에서 끝나 아래가 텅 비지 않는다. 그림이 오기 전(·실패)에는 자리 160을 잡아 둬 줄이 출렁이지 않게. */
+@media (min-width: 768px) {
+  .unified-library-overlay .unilib:is([data-active-tab="question"], [data-active-tab="all"]) .unilib-result-list:has(.unilib-result-card[data-result-kind="crop"]) { align-items: start; }
+  .unified-library-overlay .unilib .unilib-result-row:has([data-result-kind="crop"]) > .unilib-result-card,
+  .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] { height: auto !important; min-height: 0 !important; align-content: start; }
+  .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] .unilib-thumb { display: block; height: auto !important; max-height: 300px; contain-intrinsic-size: auto 160px; }
+  .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] .unilib-thumb[data-thumbnail-state] { height: 160px !important; }
+  .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] .unilib-thumb img { position: static !important; display: block; width: 100% !important; height: auto !important; }
 }
 
 /* ── 11-05 시안 v13: PDF 칩 목록(로고 목록과 같은 모양·움직임) */
