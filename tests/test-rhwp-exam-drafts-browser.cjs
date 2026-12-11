@@ -6,7 +6,7 @@ h.withServer(async origin=>{fs.mkdirSync(path.resolve(process.env.EVIDENCE_DIR||
  await p.addInitScript(()=>{Object.defineProperty(window,'showSaveFilePicker',{configurable:true,value:undefined});Object.defineProperty(window,'showDirectoryPicker',{configurable:true,value:undefined});});
  const url='/js/state.js?v=1.7.0-four-session-integration';
  await h.navigate(p,new URL(surface,origin).href+'?mode=pro&mobile=0&exam=1',{waitUntil:'domcontentloaded'});await h.ready(p);
- {const bar=await p.locator('#rhwp-exam-workspace .exam-topbar').boundingBox(),studio=await p.locator('#exam-studio').boundingBox(),tools=await p.locator('#rhwp-exam-workspace .exam-inspector').isVisible()?await p.locator('#rhwp-exam-workspace .exam-inspector').boundingBox():null;assert.equal(studio.y,bar.y+bar.height);if(tools)assert.ok(Math.abs(tools.x-(studio.x+studio.width))<=1,'inspector is the column right of the paper');}// 10-20: 공통 맨 위 줄 바로 아래(10-23: 도구는 오른쪽 인스펙터 칸 — 종이 위에 도구 줄 없음)
+ {const bar=await p.locator('#rhwp-exam-workspace .exam-topbar').boundingBox(),studio=await p.locator('#exam-studio').boundingBox(),rib=await p.locator('#rhwp-exam-workspace .exam-ribbon').isVisible()?await p.locator('#rhwp-exam-workspace .exam-ribbon').boundingBox():null,tools=await p.locator('#rhwp-exam-workspace .exam-figs-pane').isVisible()?await p.locator('#rhwp-exam-workspace .exam-figs-pane').boundingBox():null;assert.ok(Math.abs(studio.y-(rib?rib.y+rib.height:bar.y+bar.height))<=1);if(tools)assert.ok(Math.abs(tools.x-(studio.x+studio.width))<=1,'figures pane is the column right of the paper');}// 10-20: 공통 맨 위 줄 바로 아래(12-11 개편: 그 아래 도구 띠, 종이 오른쪽은 「문서의 그림」 칸)
  assert.equal(await p.locator('[data-exam-action="open-document"]').count(),0);
  // Normal drawing-window save retains an opened document before any picture is linked.
  await h.action(p,'close');await p.evaluate(() => { void window.fiveEProject.save(); });
@@ -59,7 +59,7 @@ h.withServer(async origin=>{fs.mkdirSync(path.resolve(process.env.EVIDENCE_DIR||
  assert.equal((await h.pictures(q))[0].figure.source.pages[0].objects[0].x,registered.objects[0].x);
  assert.match(await q.locator('.exam-figure span').textContent(),/미반영/);
  await h.originalEdit(q);await q.locator('#exam-edit-bar').waitFor({state:'visible'});assert.equal((await h.drawing(q,url)).objects[0].x,registered.objects[0].x+7);
- await q.locator('#exam-edit-bar .exam-region-actions button:last-child').click();await h.idle(q);await h.action(q,'new');await h.idle(q);await q.locator('#exam-name').fill('두 번째 시험지');
+ await q.locator('#exam-edit-bar .exam-region-actions button:last-child').click();await h.idle(q);await h.action(q,'new');await h.idle(q);/* 12-11: 이름은 저장할 때 묻는다(h.action이 답함) */
  const second=q.waitForEvent('download');await h.action(q,'save');await second;await h.idle(q);
  const drafts=await q.evaluate(async()=>{const{listExamDrafts}=await import('/js/rhwp-exam-project.js?v=1.7.0-four-session-integration');return listExamDrafts();});assert.ok(drafts.length>=2);assert.ok(drafts.some(d=>d.projectId===saved.projectId));
  // M4: 초안은 최근 20개만 남고, meta: 줄이 없던 옛 초안도 목록에 나온 뒤 정리된다.

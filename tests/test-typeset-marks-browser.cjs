@@ -84,7 +84,7 @@ h.withServer(async origin => {
       await sheet.locator('.top [data-app-switch="hwp"]').evaluate(b=>b.click());
       await page.locator('#rhwp-exam-workspace').waitFor({ state: 'visible' }); await h.idle(page);
       if (await page.locator('#rhwp-exam-workspace').getAttribute('data-tool-mode') !== 'focus') await page.locator('[data-exam-mode="focus"]').click();
-      const hwpButton = page.locator('.exam-inspector [data-exam-marks]');
+      const hwpButton = page.locator('.exam-ribbon [data-exam-marks]'); await page.locator('.exam-ribbon [data-ei-pane="check"]').click(); // 12-11 개편: 띠 「점검」 탭
       await hwpButton.waitFor();
       assert.equal(await hwpButton.getAttribute('aria-pressed'), 'true', `${name}: 5E_hwp shares the on setting`);
       await page.evaluate(() => { const b = window.fiveEHwpPalette.native.bridge(), d = b.wasm.borrowDocumentHandle(); d.insertText(0, 0, 0, '가 나'); b.deps.eventBus.emit('document-changed'); });

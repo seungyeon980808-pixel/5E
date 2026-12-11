@@ -184,7 +184,7 @@ const scenes = {
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   },
-  // F155: 5E_hwp 왼쪽 칸 접기 단추는 왼쪽 칸 안에 있고(리본·종이 위에 뜨지 않음), 「없음」 모드에서는 없다.
+  // F155(12-11 개편): 5E_hwp 「문서의 그림」 칸 접기 단추는 집중 모드에서 도구 띠 탭 줄 오른쪽 끝, 기본 모드(띠 없음)는 머리줄, 없음 모드에서는 없다.
   async hwpPanelToggleInside(engine, origin) {
     for (const [w, hgt] of [[1024, 700], [1280, 800]]) {
       const { browser, page, errors } = await open(engine, origin, { width: w, height: hgt, query: '?mode=pro&mobile=0&exam=1' });
@@ -195,13 +195,16 @@ const scenes = {
           await page.waitForFunction(m => document.querySelector('#rhwp-exam-workspace').dataset.toolMode === m, mode);
           await page.waitForTimeout(250);
           const r = await page.evaluate(() => {
-            const t = document.querySelector('#rhwp-exam-workspace [data-exam-panel]'), s = document.querySelector('#rhwp-exam-workspace .exam-sidebar'), f = document.querySelector('#rhwp-exam-workspace iframe');
-            const tr = t.getBoundingClientRect(), sr = s.getBoundingClientRect(), fr = f?.getBoundingClientRect();
-            const shown = getComputedStyle(t).display !== 'none' && tr.width > 0;
-            return { shown, tr: [tr.left, tr.top, tr.right, tr.bottom].map(Math.round), side: [sr.left, sr.right].map(Math.round), sideShown: getComputedStyle(s).display !== 'none', frameLeft: fr ? Math.round(fr.left) : null };
+            const vis = [...document.querySelectorAll('#rhwp-exam-workspace [data-exam-figs-toggle]')].filter(t => t.getClientRects().length && t.getBoundingClientRect().width > 0);
+            const t = vis[0], s = document.querySelector('#rhwp-exam-workspace .er-tabs'), top = document.querySelector('#rhwp-exam-workspace .exam-topbar'), f = document.querySelector('#exam-studio');
+            if (!t) return { shown: false, count: 0 };
+            const tr = t.getBoundingClientRect(), sr = s.getBoundingClientRect(), br = top.getBoundingClientRect(), fr = f.getBoundingClientRect();
+            return { shown: true, count: vis.length, inTabs: !!t.closest('.er-tabs'), inTop: !!t.closest('.exam-topbar'), tr: [tr.left, tr.top, tr.right, tr.bottom].map(Math.round), tabs: [sr.left, sr.top, sr.right, sr.bottom].map(Math.round), top: [br.top, br.bottom].map(Math.round), frameTop: Math.round(fr.top) };
           });
           if (mode === 'none') { assert.equal(r.shown, false, `${w} none: no toggle ${JSON.stringify(r)}`); continue; }
-          assert.ok(r.shown && r.tr[0] >= r.side[0] && r.tr[2] <= r.side[1], `${w} ${mode}: toggle inside left panel ${JSON.stringify(r)}`);
+          assert.equal(r.count, 1, `${w} ${mode}: exactly one toggle ${JSON.stringify(r)}`);
+          if (mode === 'focus') assert.ok(r.inTabs && r.tr[1] >= r.tabs[1] - 1 && r.tr[3] <= r.tabs[3] + 1, `${w} focus: toggle sits in the ribbon tab row ${JSON.stringify(r)}`);
+          else assert.ok(r.inTop && r.tr[1] >= r.top[0] && r.tr[3] <= r.top[1], `${w} basic: toggle sits in the top bar (no ribbon) ${JSON.stringify(r)}`);
           await shot(page, `F155-${engine.name()}-${w}-${mode}`);
         }
         assert.deepEqual(errors, []);
@@ -331,11 +334,11 @@ const scenes = {
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   },
-  // F156: 왼쪽 칸을 접어 둔 채 「한글에 넣기」 위치 고르기에 들어가도 펴기 단추가 시험지 이름 칸을 가리지 않는다.
+  // F156(12-11 개편): 「문서의 그림」 칸을 접어 둔 채 「한글에 넣기」 위치 고르기에 들어가도 위치 확인 줄이 보이고 접기 단추가 가리지 않는다.
   async hwpPlacingToggleClear(engine, origin) {
     const { browser, page, errors } = await open(engine, origin, { width: 1024, height: 700, query: '?mode=pro&mobile=0&exam=0' });
     try {
-      await page.evaluate(() => { document.querySelector('#rhwp-exam-workspace').classList.add('exam-left-collapsed'); });
+      await page.evaluate(() => { document.querySelector('#rhwp-exam-workspace').classList.add('exam-figs-collapsed'); });
       await page.evaluate(async () => { const { state } = await import('/js/state.js?v=1.7.0-four-session-integration'); state.update(s => { s.objects = [{ id: 'pl-line', type: 'line', p1: { x: -15, y: -10 }, p2: { x: 15, y: 10 }, layerId: 1, order: 0, rotation: 0, strokeWidth: .3, strokeLevel: 0, lineMode: 'solid', arrowHead: 'none' }]; s.selectedIds = []; }); });
       await h.crop(page);
       const dialog = page.locator('[data-dialog-purpose="hwp"]');
@@ -344,11 +347,11 @@ const scenes = {
       await page.locator('#rhwp-exam-workspace[data-placing]').waitFor({ state: 'attached', timeout: 30000 });
       await page.waitForTimeout(400);
       const r = await page.evaluate(() => {
-        const t = document.querySelector('#rhwp-exam-workspace [data-exam-panel]').getBoundingClientRect(), n = document.querySelector('#exam-name').getBoundingClientRect();
+        const t = document.querySelector('#rhwp-exam-workspace .er-tabs [data-exam-figs-toggle]').getBoundingClientRect(), n = document.querySelector('#rhwp-exam-workspace .exam-placement').getBoundingClientRect();
         const hit = document.elementFromPoint(n.left + 8, n.top + n.height / 2);
-        return { t: [t.left, t.right].map(Math.round), n: [n.left, n.right].map(Math.round), hitIsToggle: !!hit?.closest('[data-exam-panel]') };
+        return { t: [t.left, t.right].map(Math.round), n: [n.left, n.right, n.width].map(Math.round), hitIsToggle: !!hit?.closest('[data-exam-figs-toggle]') };
       });
-      assert.ok(!r.hitIsToggle && (r.t[0] >= r.n[1] - 1 || r.t[1] <= r.n[0] + 1), `toggle does not cover the exam name ${JSON.stringify(r)}`);
+      assert.ok(r.n[2] > 0 && !r.hitIsToggle, `placement bar shows with the figures pane folded and the toggle does not cover it ${JSON.stringify(r)}`);
       await shot(page, `F156-${engine.name()}`);
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }

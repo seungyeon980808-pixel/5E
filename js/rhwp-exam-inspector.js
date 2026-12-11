@@ -1,14 +1,11 @@
-// 5E_hwp 양쪽 인스펙터(10-23 다시 하기, 시안 5e-design-mockups/hwp-inspector.html 그대로).
-// 오른쪽 340px = 한글에 있는 기능: 글자·문단 / 표 / 그림 / 쪽 네 칸. 누른 것(글·표·그림·빈 곳)에 따라 저절로 바뀐다.
-//   묶음(소제목 + 줄) · 줄 = 이름(78px) + 값 칸(−/값/+)·단추·고르기 · 맨 아래 늘 보이는 문자표·조판 부호.
-// 왼쪽 288px = 5E에서 만든 기능: 새 시험지 · 모드(문항·학습지·판짜기) · 내용 넣기 · 자동 다듬기 · 모드 도구 · 문서의 그림 · 점검·양식 저장.
+// 5E_hwp 위 도구 띠(12-11 개편 시안 4절 「한글식 위 도구 띠」, 태그 18·19).
+// 한글처럼 탭 여섯 — 넣기 · 서식 · 다듬기 · 그림 · 쪽 · 점검 — 과 고른 탭의 단추 줄. 커서가 표 칸 안에 들어가면 「표」 탭이 덧붙는다(한글의 표 탭과 같은 자리).
+// 예전 왼쪽 칸(5E 기능)과 오른쪽 인스펙터(한글 기능)의 단추를 모두 이 띠로 옮겼다(대조표: 개편-hwp/대조표.md). 오른쪽 칸은 「문서의 그림」 전용.
 // 값은 엔진에서 읽어 보이고, 바꿀 때는 단축키와 같은 명령(ctx.command)이나 엔진 쓰기(bridge.transaction 안 — 되돌리기 한 번)를 쓴다.
 import { applyHangingIndent } from './rhwp-exam-table-controls.js?v=1.7.0-four-session-integration';
 import { fitTableToColumn, fitCellPicture, renumberQuestions } from './rhwp-exam-layout-tools.js?v=1.7.0-four-session-integration';
 import { applyScienceScripts } from './rhwp-exam-science-text.js?v=1.7.0-four-session-integration';
 import { setColumns, setPaper, PAPERS } from './rhwp-exam-worksheet.js?v=1.7.0-four-session-integration';
-// 클립보드 여는 키는 설정을 따른다(⌥V 기본·⌃V·⌥⌘V·끔, 윈도우 Alt+V) — 12-10 E-04.
-const clipKeyNote = () => { const k = window.fiveEClipboard?.openKey?.() ?? '⌥V'; return k ? ` (${k})` : ''; };
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const parse = v => typeof v === 'string' ? JSON.parse(v) : v;
@@ -17,13 +14,11 @@ const mm = units => Math.round(units / HU * 10) / 10;
 const round1 = v => Math.round(v * 10) / 10;
 const LINE_SPACINGS = [100, 130, 150, 160, 180, 200, 250];
 const SVG = {
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  book: '<path d="M4 5h11a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3z"/><path d="M8 9h6M8 13h6"/>',
   md: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15V9l2.5 3L12 9v6M16 9v6M14 13l2 2 2-2"/>',
   grid: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
   form: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/>',
   photo: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/>',
-  clip: '<path d="M8.6 4.6H6.6a2.1 2.1 0 0 0-2.1 2.1v12.2a2.1 2.1 0 0 0 2.1 2.1h10.8a2.1 2.1 0 0 0 2.1-2.1V6.7a2.1 2.1 0 0 0-2.1-2.1h-2"/><rect x="8.6" y="2.8" width="6.8" height="3.6" rx="1.2"/><path d="M10.4 10.4v-.3c0-.5.4-.9.9-.9h4.4c.5 0 .9.4.9.9v3.6c0 .5-.4.9-.9.9h-.4"/><rect x="7.8" y="11.4" width="6.8" height="5.6" rx=".9"/>',
+  palette: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/>',
   fit: '<path d="M4 6h16M4 12h11M4 18h16"/><path d="M18 10l2 2-2 2"/>',
   oneline: '<path d="M4 12h16"/><path d="M7 9l-3 3 3 3M17 9l3 3-3 3"/>',
   sub: '<path d="M4 6l7 9M11 6l-7 9"/><path d="M15 15h4l-4 4h4"/>',
@@ -31,141 +26,139 @@ const SVG = {
   check: '<path d="m5 12 4 4 10-10"/>',
   save: '<rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 2"/>',
   omega: '<path d="M6 19h4v-2a6 6 0 1 1 4 0v2h4"/>',
+  marks: '<path d="M10 4v16M15 4v16M17 4h-7.5a4 4 0 0 0 0 8H15"/>',
+  align: '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>',
+  lines: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M5 4v16M3 6l2-2 2 2M3 18l2 2 2-2"/>',
+  dim: '<path d="M4 6v12M20 6v12M4 12h16"/><path d="M7 9l-3 3 3 3M17 9l3 3-3 3"/>',
+  size: '<rect x="4" y="6" width="16" height="12" rx="1.5"/><path d="M8 10v4M16 10v4M8 12h8"/>',
+  margin: '<rect x="4" y="3" width="16" height="18" rx="1.5"/><rect x="8" y="7" width="8" height="10" stroke-dasharray="2 2"/>',
+  list: '<path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>',
   tool: '<path d="M14 6l4 4M4 20l6-6M13 7l4 4-7 7-4-4z"/>',
+  panel: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M15 5v14"/>',
 };
-const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[name] || SVG.tool}</svg>`;
+export const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[name] || SVG.tool}</svg>`;
 const MODES = [['item', '문항', '문항 모드 — 시험 문항을 쓰고 다듬기'], ['sheet', '학습지', '학습지 모드 — 상자·답란·평가 기준표 넣기'], ['layout', '판짜기', '판짜기 모드 — 쪽·단에 문항 배치']];
 const MODE_TOOLS = { item: '문항 쓰기', sheet: '학습지 도구', layout: '판짜기 도구' };
+/** 머리줄 [문항 | 학습지 | 판짜기] 고르개(시안 4절 머리줄). 고른 모드의 도구는 띠 「넣기」 탭 뒤쪽 묶음에 나온다. */
+export const workModeButtons = () => MODES.map(([k, l, t]) => `<button type="button" data-exam-ltab="${k}" aria-pressed="false" title="${esc(t)}">${l}</button>`).join('');
 
-// ── 오른쪽: 묶음·줄 그리기 ──
-const numCtl = (key, value, title = '') => `<div class="ei-num" data-ei-num="${key}"${title ? ` title="${esc(title)}"` : ''}><button type="button" data-ei-step="${key}:-1" aria-label="줄이기">−</button><span data-ei-val="${key}">${esc(value)}</span><button type="button" data-ei-step="${key}:1" aria-label="늘리기">+</button></div>`;
-const btns = (cols, list) => `<div class="ei-btns c${cols}">${list.map(([key, label, title]) => `<button type="button" class="ei-b" data-ei-act="${key}" title="${esc(title || '')}">${label}</button>`).join('')}</div>`;
-const row = (label, control) => `<div class="ei-row"><label>${label}</label>${control}</div>`;
-const sel = (key, label, title = '') => `<button type="button" class="ei-ctl sel" data-ei-act="${key}" title="${esc(title)}"><span data-ei-val="${key}">${label}</span></button>`;
+// ── 띠 조각 ──
+const numCtl = (key, value, title = '') => `<div class="ei-num" data-ei-num="${key}"${title ? ` title="${esc(title)}"` : ''}><button type="button" data-ei-step="${key}:-1" aria-label="${esc(title || key)} 줄이기">−</button><span data-ei-val="${key}">${esc(value)}</span><button type="button" data-ei-step="${key}:1" aria-label="${esc(title || key)} 늘리기">+</button></div>`;
+const sm = (key, label, title = '') => `<button type="button" class="er-sm" data-ei-act="${key}" title="${esc(title)}">${label}</button>`;
+const sq = (key, label, title = '') => `<button type="button" class="er-sq" data-ei-act="${key}" title="${esc(title)}" aria-label="${esc(title)}">${label}</button>`;
+const sel = (key, label, title = '') => `<button type="button" class="er-sm er-selbtn" data-ei-act="${key}" title="${esc(title)}"><span data-ei-val="${key}">${label}</span></button>`;
 const sw = (key, label, title = '') => `<button type="button" class="ei-sw" data-ei-act="${key}" aria-pressed="false" title="${esc(title)}"><span>${label}</span><i></i></button>`;
-const sec = (title, em, body) => `<div class="ei-sec"><h4>${title}${em ? `<em>${em}</em>` : ''}</h4>${body}</div>`;
-
-const PANES = {
-  text: () => sec('글자', '⌥L',
-    row('글꼴', '<select class="ei-ctl" data-ei-font aria-label="글꼴"></select>') +
-    row('크기', numCtl('size', '10.0 pt')) +
-    row('모양', btns(4, [['bold', '<b>가</b>', '굵게 (⌘B)'], ['italic', '<i>가</i>', '기울임 (⌘I)'], ['underline', '<u>가</u>', '밑줄 (⌘U)'], ['strike', '<s>가</s>', '취소선']])) +
-    row('첨자', btns(2, [['sup', 'x² 위 첨자', '위 첨자 (Alt+Shift+P)'], ['sub', 'x₂ 아래 첨자', '아래 첨자 (Alt+Shift+S)']])) +
-    row('자간', numCtl('spacing', '0 %', '자간 (Alt+Shift+N / W)')) +
-    row('장평', numCtl('ratio', '100 %', '장평 (Alt+Shift+J / K)')) +
-    row('색', `<div class="ei-pair">${sel('color', '<span class="ei-chip" data-ei-chip="color"></span> 글자색', '글자 모양 창(글자색) — Alt+L')}${sel('shade', '<span class="ei-chip" data-ei-chip="shade"></span> 형광펜', '고른 글자에 형광펜 켜기·끄기')}</div>`))
-    + sec('문단', '⌥T',
-    row('정렬', btns(4, [['justify', '양쪽'], ['left', '왼쪽'], ['center', '가운데'], ['right', '오른쪽']])) +
-    row('줄 간격', numCtl('line', '160 %')) +
-    row('문단 위', numCtl('before', '0 pt')) +
-    row('문단 아래', numCtl('after', '0 pt')) +
-    row('왼쪽 여백', numCtl('left', '0 mm')) +
-    row('첫 줄', `<div class="ei-pair"><select class="ei-ctl" data-ei-first aria-label="첫 줄"><option value="none">보통</option><option value="indent">들여쓰기</option><option value="hang">내어쓰기</option></select>${numCtl('indent', '0 pt')}</div>`)),
-  table: () => sec('표 크기', '',
-    row('너비', sel('tfit', '단 너비에 맞춤', '표를 단 폭에 맞추기(칸 비율 그대로)')) +
-    row('줄·칸', `<div class="ei-pair">${numCtl('rows', '— 줄', '줄 넣기·지우기(커서 줄 아래)')}${numCtl('cols', '— 칸', '칸 넣기·지우기(커서 칸 오른쪽)')}</div>`) +
-    row('칸 너비', btns(2, [['equalw', '똑같이 나누기', '고른 칸 너비를 같게 (W)'], ['contentw', '내용에 맞춤', '칸 너비를 글에 맞추기']])))
-    + sec('칸', '',
-    row('합치기', btns(2, [['merge', '칸 합치기', '셀 합치기 (M)'], ['split', '칸 나누기', '셀 나누기 (S)']])) +
-    row('세로 정렬', btns(3, [['vtop', '위'], ['vmid', '가운데'], ['vbot', '아래']])) +
-    row('칸 여백', numCtl('pad', '0.5 mm', '커서 칸(고른 칸)의 안 여백 네 방향')) +
-    row('배경', sel('fill', '<span class="ei-chip" data-ei-chip="fill"></span> <span data-ei-val="filltext">없음</span>', '셀 테두리·배경 창')))
-    + sec('테두리', '',
-    row('선', `<div class="ei-pair">${sel('bline', '실선', '셀 테두리·배경 창')}${sel('bwidth', '0.12 mm', '셀 테두리·배경 창')}</div>`) +
-    row('적용', btns(4, [['ball', '전체', '모든 칸에 실선'], ['bout', '바깥', '표 바깥 선만'], ['bin', '안쪽', '안쪽 선만'], ['bnone', '없음', '모든 선 지우기']])))
-    + sec('배치', '', sw('tchar', '글자처럼 취급', '표를 글자처럼 취급(시험지 겹침 방지)') + '<p class="ei-hint">시험지에서는 켜진 채로 잠김 (겹침 방지)</p>'),
-  pic: () => sec('크기', '',
-    row('너비', numCtl('pw', '— mm')) + row('높이', numCtl('ph', '— mm')) +
-    sw('pratio', '비율 유지', '너비·높이를 함께 바꾸기').replace('aria-pressed="false"', 'aria-pressed="true"') +
-    `<div class="ei-row" style="margin-top:6px"><label>맞춤</label>${btns(2, [['pcol', '단 너비', '그림을 단(칸) 너비에 맞춤'], ['porig', '원래 크기', '그림 원래 크기로']])}</div>`)
-    + sec('위치', '', sw('pchar', '글자처럼 취급', '그림을 글자처럼 취급(시험지 겹침 방지)') + '<p class="ei-hint">시험지에서는 켜진 채로 잠김 (겹침 방지)</p>' +
-    `<div class="ei-row" style="margin-top:8px"><label>정렬</label>${btns(3, [['pleft', '왼쪽'], ['pcenter', '가운데'], ['pright', '오른쪽']])}</div>` +
-    row('바깥 여백', numCtl('pmargin', '1.0 mm', '그림 위·아래 바깥 여백')))
-    + sec('모양', '',
-    row('테두리', `<div class="ei-pair">${sel('pborder', '없음', '개체 속성 창(테두리)')}${sel('pbwidth', '0.12 mm', '개체 속성 창(테두리)')}</div>`) +
-    row('자르기', btns(2, [['pcrop', '자르기', '그림 원본 편집(5E_image)에서 자르기'], ['puncrop', '원래대로', '그림 원본 편집에서 자르기 되돌리기']])) +
-    row('캡션', btns(3, [['capnone', '없음'], ['capbottom', '아래'], ['captop', '위', '개체 속성 창(캡션 위치)']]))),
-  page: () => sec('용지', 'F7',
-    row('종류', `<select class="ei-ctl" data-ei-paper aria-label="용지">${Object.entries(PAPERS).map(([n, [w, h]]) => `<option value="${n}">${n} (${w} × ${h})</option>`).join('')}</select>`) +
-    row('방향', btns(2, [['portrait', '세로'], ['landscape', '가로']])))
-    + sec('여백', '',
-    row('위·아래', `<div class="ei-pair">${numCtl('mtop', '—')}${numCtl('mbottom', '—')}</div>`) +
-    row('왼쪽·오른쪽', `<div class="ei-pair">${numCtl('mleft', '—')}${numCtl('mright', '—')}</div>`) +
-    row('머리·꼬리', `<div class="ei-pair">${numCtl('mheader', '—')}${numCtl('mfooter', '—')}</div>`))
-    + sec('단', '',
-    row('단 수', btns(3, [['col1', '1단'], ['col2', '2단'], ['col3', '3단']])) +
-    row('단 간격', numCtl('colgap', '— mm')) +
-    sw('colline', '구분선', '단 설정 창(구분선)'))
-    + sec('머리말 · 꼬리말 · 쪽 번호', '', btns(3, [['header', '머리말'], ['footer', '꼬리말'], ['pagenum', '쪽 번호']]) + '<p class="ei-hint">학교 양식을 쓰는 시험지에서는 쪽 설정이 잠김</p>'),
-};
-// 1.7.3 간단 모드(시안 18, 11-30 사용자): 오른쪽은 자주 쓰는 것만 — 자간·문단 간격·들여쓰기·형광펜, 그림이면 배치 다섯. 단축키를 옆에 적는다.
-// 같은 동작 이름(data-ei-step·data-ei-act)을 써서 「전체」 칸과 같은 동작·같은 값 표시를 쓴다. 표·쪽은 간단 칸이 없어 전체 칸을 그대로 보인다.
+// 큰 단추(아이콘 + 이름). 좁은 칸(1024)에서는 이름을 감추고 아이콘만(설명은 title).
+const big = (attrs, ic, label, title) => `<button type="button" class="er-big" ${attrs} title="${esc(title)}">${icon(ic)}<em>${label}</em></button>`;
+const grp = (inner, cls = '') => `<div class="er-g${cls ? ` ${cls}` : ''}">${inner}</div>`;
+const lab = (text, control) => `<span class="er-lab"><b>${text}</b>${control}</span>`;
+const sep = '<span class="er-sep" aria-hidden="true"></span>';
+// 펼치는 큰 단추: 누르면 아래로 작은 칸(같은 data-ei-* 단추라 값 읽기·누르기가 그대로 동작).
+const row = (label, control) => `<div class="ei-row"><label>${label}</label>${control}</div>`;
+const btns = (cols, list) => `<div class="ei-btns c${cols}">${list.map(([key, label, title]) => `<button type="button" class="ei-b" data-ei-act="${key}" title="${esc(title || '')}">${label}</button>`).join('')}</div>`;
+const drop = (key, ic, label, title, menu) => `<div class="er-drop">${big(`data-er-drop="${key}" aria-haspopup="true" aria-expanded="false"`, ic, label, title)}<div class="er-menu" data-er-menu="${key}" role="group" aria-label="${esc(label)}" hidden>${menu}</div></div>`;
+const more = title => `<button type="button" class="er-sm er-more" data-ei-more title="${esc(title)}">⋯ 더 보기</button>`;
 const HL_COLORS = [['#fff176', '노랑'], ['#b9f6ca', '연두'], ['#b3e5fc', '하늘'], ['#f8bbd0', '분홍']];
-const BSL = String.fromCharCode(92);
-const kbd = k => `<kbd class="ei-kbd">${k}</kbd>`;
-const srow = (label, control, key) => `<div class="ei-row ei-srow"><label>${label}</label>${control}${key ? kbd(key) : ''}</div>`;
-const SIMPLE = {
-  text: () => sec('글자 · 문단', '',
-    srow('자간', numCtl('spacing', '0 %', '자간 — 글을 고른 뒤 ⌥← / ⌥→'), '⌥←→') +
-    srow('문단 간격', numCtl('after', '0 pt', '문단 아래 간격 2pt씩 — ⌥↓ / ⌥↑'), '⌥↓↑') +
-    srow('들여쓰기', btns(3, [['indout', '내어', '첫 줄 내어쓰기 (⌥[)'], ['indnone', '보통', `첫 줄 보통 (⌥${BSL})`], ['indin', '들여', '첫 줄 들여쓰기 (⌥])']]), `⌥[ ${BSL} ]`) +
-    srow('형광펜', `<div class="ei-hl">${HL_COLORS.map(([c, n]) => `<button type="button" class="ei-hl-dot" data-ei-act="hl" data-color="${c}" style="--hl:${c}" title="형광펜 ${n}" aria-label="형광펜 ${n}"></button>`).join('')}<button type="button" class="ei-hl-clear" data-ei-act="hlclear" title="형광펜 지우기">지우기</button></div>`, '⌥H')),
-  pic: () => sec('배치', '', [['pl1', '글자처럼 취급', '⌥1'], ['pl2', '어울림', '⌥2'], ['pl3', '자리 차지', '⌥3'], ['pl4', '글 앞으로', '⌥4'], ['pl5', '글 뒤로', '⌥5']]
-    .map(([k, l, key]) => `<div class="ei-row ei-srow ei-lay"><button type="button" class="ei-b" data-ei-act="${k}">${l}</button>${kbd(key)}</div>`).join('')),
+
+// 탭 여섯(+ 표). [열쇠, 이름, 설명]
+export const RIBBON_TABS = [['insert', '넣기', '내용 넣기 · 팔레트 · 문자표 · 지금 모드 도구'], ['text', '서식', '글자 · 문단'], ['trim', '다듬기', '자동 다듬기(고른 곳에)'], ['pic', '그림', '고른 그림 · 그림 변환'], ['page', '쪽', '용지 · 여백 · 단 · 머리말 · 문항 목록'], ['check', '점검', '조판 점검 · 양식 저장 · 조판 부호'], ['table', '표', '표 칸 안에 커서가 있을 때']];
+const RIBBON = {
+  insert: () =>
+    grp(big('data-el-act="md"', 'md', '마크다운', '고른 마크다운을 한글 문서로 (팔레트)') + big('data-el-act="excel"', 'grid', '문항 엑셀', '엑셀 표에 채워 문항 만들기 (팔레트)') +
+      big('data-el-act="form"', 'form', '양식 채우기', '양식 빈칸을 채워 새 문서로 (팔레트)') + big('data-el-act="photo"', 'photo', '사진', '그림 파일을 커서 자리에 넣기')) + sep +
+    grp(big('data-er-float="palette" aria-expanded="false"', 'palette', '팔레트', '조판 팔레트(문자·서식·템플릿·양식 블록) 열기·닫기') + big('data-exam-fx="symbols"', 'omega', '문자표', '특수기호 창: 기출 3년 빈도로 고른 첫 줄 16칸 + 묶음 탭')) + sep +
+    grp(`<span class="er-modehead" data-el-modetitle>문항 쓰기</span><div class="er-modetools" data-el-modetools></div>`, 'er-mode') +
+    `<button type="button" class="er-sm er-more" data-el-more title="이 모드의 나머지 기능(문항을 그림으로·고른 문항만 새 파일로·글상자·각주 등)">⋯ 더 보기</button>`,
+  text: () =>
+    grp(`<select class="er-font" data-ei-font aria-label="글꼴"></select>${numCtl('size', '10.0 pt', '글자 크기')}`, 'er-fontg') + sep +
+    grp(sq('bold', '<b>가</b>', '굵게 (⌘B)') + sq('italic', '<i>가</i>', '기울임 (⌘I)') + sq('underline', '<u>가</u>', '밑줄 (⌘U)') + sq('strike', '<s>가</s>', '취소선') +
+      sq('sup', 'x<sup>2</sup>', '위 첨자 (Alt+Shift+P)') + sq('sub', 'x<sub>2</sub>', '아래 첨자 (Alt+Shift+S)')) + sep +
+    grp(drop('align', 'align', '정렬', '문단 정렬', btns(4, [['justify', '양쪽'], ['left', '왼쪽'], ['center', '가운데'], ['right', '오른쪽']])) +
+      drop('lines', 'lines', '줄 간격', '줄 간격 · 문단 간격 · 여백 · 첫 줄 (⌥T)',
+        row('줄 간격', numCtl('line', '160 %', '줄 간격')) + row('문단 위', numCtl('before', '0 pt', '문단 위 간격')) + row('문단 아래', numCtl('after', '0 pt', '문단 아래 간격 — ⌥↓ / ⌥↑')) +
+        row('왼쪽 여백', numCtl('left', '0 mm', '왼쪽 여백')) +
+        row('첫 줄', `<div class="ei-pair"><select class="ei-ctl" data-ei-first aria-label="첫 줄"><option value="none">보통</option><option value="indent">들여쓰기</option><option value="hang">내어쓰기</option></select>${numCtl('indent', '0 pt', '첫 줄 들여·내어쓰기')}</div>`)) +
+      drop('spacing', 'dim', '자간', '자간 · 장평 (⌥L)', row('자간', numCtl('spacing', '0 %', '자간 — 글을 고른 뒤 ⌥← / ⌥→')) + row('장평', numCtl('ratio', '100 %', '장평 (Alt+Shift+J / K)')))) + sep +
+    grp(`<span class="ei-hl">${HL_COLORS.map(([c, n]) => `<button type="button" class="ei-hl-dot" data-ei-act="hl" data-color="${c}" style="--hl:${c}" title="형광펜 ${n} (⌥H)" aria-label="형광펜 ${n}"></button>`).join('')}</span>` +
+      sm('hlclear', '지우기', '형광펜 지우기') + sm('color', '<span class="ei-chip" data-ei-chip="color"></span>글자색', '글자 모양 창(글자색) — Alt+L')) + sep +
+    more('이 탭의 나머지 기능(모양 복사·문단 간격 2pt·들여쓰기·조판 부호 보기 등)'),
+  trim: () =>
+    grp(big('data-el-act="fit"', 'fit', '자간 맞춤', '줄 끝에서 단어가 잘리지 않게 — 넘친 한두 글자를 자간으로 줄 안에 (팔레트 자간 맞춤)') +
+      big('data-el-act="oneline"', 'oneline', '한 줄에 맞추기', '고른 문단을 한 줄에 들어가게 자간으로 (팔레트 한 줄 맞춤)') +
+      big('data-el-act="chem"', 'sub', '화학식 첨자', 'H2O → H₂O 숫자를 아래 첨자로(문서 전체)') + big('data-el-act="renum"', 'num', '문항 번호', '문항 번호를 1부터 순서대로 다시 매기기')),
+  pic: () =>
+    grp(drop('psize', 'size', '크기', '그림 너비·높이·맞춤',
+      row('너비', numCtl('pw', '— mm', '그림 너비')) + row('높이', numCtl('ph', '— mm', '그림 높이')) +
+      sw('pratio', '비율 유지', '너비·높이를 함께 바꾸기').replace('aria-pressed="false"', 'aria-pressed="true"') +
+      row('맞춤', btns(2, [['pcol', '단 너비', '그림을 단(칸) 너비에 맞춤'], ['porig', '원래 크기', '그림 원래 크기로']])))) + sep +
+    grp(`<div class="er-two c3">${sm('pl1', '글자처럼', '글자처럼 취급 (⌥1) — 시험지 겹침 방지')}${sm('pl2', '어울림', '어울림 (⌥2)')}${sm('pl3', '자리 차지', '자리 차지 (⌥3)')}${sm('pl4', '글 앞으로', '글 앞으로 (⌥4)')}${sm('pl5', '글 뒤로', '글 뒤로 (⌥5)')}</div>`) + sep +
+    grp(`<div class="er-two c3">${sm('pleft', '왼쪽', '그림 왼쪽 정렬')}${sm('pcenter', '가운데', '그림 가운데 정렬')}${sm('pright', '오른쪽', '그림 오른쪽 정렬')}<span class="er-span3">${numCtl('pmargin', '1.0 mm', '그림 위·아래 바깥 여백')}</span></div>`) + sep +
+    grp(`<div class="er-two c2">${sel('pborder', '테두리', '개체 속성 창(테두리)')}${sel('pbwidth', '0.12 mm', '개체 속성 창(테두리 굵기)')}${sm('pcrop', '자르기', '그림 원본 편집(5E_image)에서 자르기')}${sm('puncrop', '원래대로', '그림 원본 편집에서 자르기 되돌리기')}</div>`) + sep +
+    grp(`<div class="er-two c3"><span class="er-cap">캡션</span>${sm('capnone', '없음', '캡션 없애기')}${sm('capbottom', '아래', '그림 아래 캡션')}${sm('captop', '위', '개체 속성 창(캡션 위치)')}</div>`) + sep +
+    grp(`<div class="er-two c1"><button type="button" class="er-sm" data-fb="graph" title="문서의 그래프만 바로 변환(카드에서 그래프로 지정한 것)">✦ 그래프만</button><button type="button" class="er-sm" data-fb="image" title="문서의 그림만 바로 변환(카드에서 그림으로 지정한 것)">✦ 그림만</button></div>`) + sep +
+    more('이 탭의 나머지 기능(그림 화면에서 넣기·그림 설정·칸 너비 맞춤·2×N 나란히·원본 편집 등)'),
+  page: () =>
+    grp(big('data-er-float="outline" aria-expanded="false"', 'list', '문항 목록', '문항 목록 — 누르면 그 문항으로, 끌거나 ⌥↑↓로 순서 바꾸기')) + sep +
+    grp(`<div class="er-two c2"><select class="er-paper" data-ei-paper aria-label="용지">${Object.entries(PAPERS).map(([n, [w, h]]) => `<option value="${n}">${n} (${w} × ${h})</option>`).join('')}</select><span class="er-pair">${sm('portrait', '세로', '용지 세로')}${sm('landscape', '가로', '용지 가로')}</span></div>`) + sep +
+    grp(drop('margin', 'margin', '여백', '쪽 여백(F7)',
+      row('위·아래', `<div class="ei-pair">${numCtl('mtop', '—', '위 여백')}${numCtl('mbottom', '—', '아래 여백')}</div>`) +
+      row('왼쪽·오른쪽', `<div class="ei-pair">${numCtl('mleft', '—', '왼쪽 여백')}${numCtl('mright', '—', '오른쪽 여백')}</div>`) +
+      row('머리·꼬리', `<div class="ei-pair">${numCtl('mheader', '—', '머리말 여백')}${numCtl('mfooter', '—', '꼬리말 여백')}</div>`))) + sep +
+    grp(`<div class="er-two c3">${sm('col1', '1단', '1단')}${sm('col2', '2단', '2단')}${sm('col3', '3단', '3단')}<span class="er-span3">${numCtl('colgap', '— mm', '단 간격')}</span></div>`) + sep +
+    grp(`<div class="er-two c3">${sm('header', '머리말', '머리말 만들기·고치기')}${sm('footer', '꼬리말', '꼬리말 만들기·고치기')}${sm('pagenum', '쪽 번호', '모든 쪽 아래 쪽 번호')}<span class="er-span3">${sw('colline', '단 구분선', '단 설정 창(구분선)')}</span></div>`) + sep +
+    more('이 탭의 나머지 기능(쪽 테두리·쪽 설정·단 설정·시험지 머리·인쇄 등)'),
+  check: () =>
+    grp(big('data-exam-fx="check"', 'check', '점검', '조판 점검: 넓은 그림·표, 흐린 그림, 빈칸, 번호 빠짐을 찾아 목록으로') +
+      big('data-exam-fx="capture"', 'save', '양식 저장', '고른 부분을 양식(조각)으로 저장 → 팔레트 「템플릿」에 담김') +
+      big('data-exam-marks aria-pressed="false"', 'marks', '조판 부호', '조판 부호 켜기·끄기 (⌥⌘8) — 고정 띄어쓰기 빨간 V · 내어쓰기·여백 초록 선 · 투명 표 테두리 (화면에만)')),
+  table: () =>
+    grp(`<div class="er-two c1">${sel('tfit', '단 너비에 맞춤', '표를 단 폭에 맞추기(칸 비율 그대로)')}${sm('tchar', '글자처럼 취급', '표를 글자처럼 취급(시험지 겹침 방지 — 켜진 채로 잠김)')}</div>`) + sep +
+    grp(`<div class="er-two c1">${numCtl('rows', '— 줄', '줄 넣기·지우기(커서 줄 아래)')}${numCtl('cols', '— 칸', '칸 넣기·지우기(커서 칸 오른쪽)')}</div>`) + sep +
+    grp(`<div class="er-two c2">${sm('equalw', '너비 같게', '고른 칸 너비를 같게 (W)')}${sm('contentw', '내용에 맞춤', '칸 너비를 글에 맞추기')}${sm('merge', '칸 합치기', '셀 합치기 (M)')}${sm('split', '칸 나누기', '셀 나누기 (S)')}</div>`) + sep +
+    grp(`<div class="er-two c3">${sm('vtop', '위', '세로 정렬 위')}${sm('vmid', '가운데', '세로 정렬 가운데')}${sm('vbot', '아래', '세로 정렬 아래')}<span class="er-span3">${numCtl('pad', '0.5 mm', '커서 칸(고른 칸)의 안 여백 네 방향')}</span></div>`) + sep +
+    grp(`<div class="er-two c2">${sel('fill', '<span class="ei-chip" data-ei-chip="fill"></span> <span data-ei-val="filltext">없음</span>', '셀 테두리·배경 창')}${sel('bline', '실선', '셀 테두리·배경 창(선 종류)')}<span class="er-span2">${sel('bwidth', '0.12 mm', '셀 테두리·배경 창(선 굵기)')}</span></div>`) + sep +
+    grp(`<div class="er-two c2">${sm('ball', '선 전체', '모든 칸에 실선')}${sm('bout', '바깥', '표 바깥 선만')}${sm('bin', '안쪽', '안쪽 선만')}${sm('bnone', '선 없음', '모든 선 지우기')}</div>`) + sep +
+    more('이 탭의 나머지 기능(표 넣기·머리 줄 음영·표 가운데·위에 줄·표 나누기 등)'),
 };
-const NAMES = { text: ['글자', '문단 안에 커서가 있음'], table: ['표', '표 칸 안에 커서'], pic: ['그림', '그림을 골랐음'], page: ['쪽', '쪽 전체 설정'] };
 
-export const SIMPLE_KEY = '5e.hwp.simpleMode';
-// 12-01(사용자 「한글 쪽 기획이 하나도 반영 안 됐다」): 시안 18 「① 간단 모드 기본」대로 처음은 간단 — 전체를 고르면 기억한다.
-export const simpleOn = () => { try { return localStorage.getItem(SIMPLE_KEY) !== '0'; } catch { return true; } };
-// 12-11 A25(E-28): 간단·전체 고르개는 왼쪽·오른쪽 칸에 하나씩 있던 것을 머리줄 모드 고르개 옆 하나로(rhwp-exam-modes.js가 놓는다).
-export const simpleSegButtons = () => `<button type="button" data-ei-simple="1" aria-pressed="false" title="간단 — 자주 쓰는 것만 (⌥0)">간단</button><button type="button" data-ei-simple="0" aria-pressed="false" title="전체 — 모든 기능 (⌥0)">전체</button>`;
-/** 간단·전체 바꾸기 — 양쪽 칸이 같은 값을 쓴다(「5e:hwp-simple」 알림으로 함께 바뀜). */
-export function setSimpleMode(on) {
-  try { localStorage.setItem(SIMPLE_KEY, on ? '1' : '0'); } catch {}
-  window.dispatchEvent(new CustomEvent('5e:hwp-simple', { detail: { on: !!on } }));
-}
-export function inspectorMarkup() {
-  return `<div class="ei-top"><div class="ei-what"><b data-ei-title>글자</b><span data-ei-sub>문단 안에 커서가 있음</span></div>
-    <div class="ei-seg" role="tablist">${[['text', '글자·문단'], ['table', '표'], ['pic', '그림'], ['page', '쪽']].map(([k, l]) => `<button type="button" role="tab" data-ei-pane="${k}" aria-pressed="false">${l}</button>`).join('')}</div></div>
-    <div class="ei-body">${Object.entries(SIMPLE).map(([k, f]) => `<div class="ei-simple" data-ei-simple-panel="${k}" hidden>${f()}</div>`).join('')}${Object.entries(PANES).map(([k, f]) => `<div class="ei-pane" data-ei-panel="${k}" hidden>${f()}<div class="ei-sec"><button type="button" class="el-more" data-ei-more title="이 칸의 나머지 기능(모양 복사·형광펜 지우기·표 넣기·머리 줄 음영·그림 나란히 등)">⋯ 더 보기</button></div></div>`).join('')}</div>
-    <div class="ei-foot"><button type="button" class="ei-ghost" data-exam-fx="symbols" title="특수기호 창: 기출 3년 빈도로 고른 첫 줄 16칸 + 묶음 탭">${icon('omega')} 문자표</button><button type="button" class="ei-ghost exam-marks-toggle" data-exam-marks aria-pressed="false" title="조판 부호 — 고정 띄어쓰기 빨간 V · 내어쓰기·여백 초록 선 (화면에만)">조판 부호 보기</button></div>`;
+/** 위 도구 띠 전체(탭 줄 + 단추 줄). 오른쪽 끝에 「문서의 그림」 칸 접기(⌘\). */
+export function ribbonMarkup() {
+  return `<div class="er-tabs" role="tablist" aria-label="도구 띠 탭">${RIBBON_TABS.map(([k, l, t]) => `<button type="button" role="tab" data-ei-pane="${k}" aria-pressed="false" aria-selected="false" title="${esc(t)}"${k === 'table' ? ' hidden' : ''}>${l}</button>`).join('')}<span class="er-tabs-sp"></span><button type="button" class="exam-figs-toggle" data-exam-figs-toggle aria-pressed="true" title="문서의 그림 칸 접기 (⌘\\)" aria-label="문서의 그림 칸 접기">${icon('panel')}</button></div>
+    <div class="er-body">${Object.entries(RIBBON).map(([k, f]) => `<div class="ei-pane er-pane" data-ei-panel="${k}" role="tabpanel" hidden>${f()}</div>`).join('')}</div>`;
 }
 
-// 왼쪽 5E 기능 칸
-export function leftToolsMarkup() {
-  const tiles = list => `<div class="ei-tiles">${list.map(([key, label, title, ic]) => `<button type="button" class="ei-cb" data-el-act="${key}" title="${esc(title)}">${icon(ic)}<span>${label}</span></button>`).join('')}</div>`;
-  return `<div class="ei-top el-top"><button type="button" class="el-new" data-el-act="new">${icon('plus')}새 시험지</button>
-      <div class="ei-seg el-seg" role="tablist">${MODES.map(([k, l]) => `<button type="button" role="tab" data-exam-ltab="${k}" aria-pressed="false">${l}</button>`).join('')}</div>
-      <p class="el-note" data-el-note></p></div>
-    <div class="ei-body el-body">
-      ${sec('내용 넣기', '밖에서 가져오기', tiles([['md', '마크다운', '고른 마크다운을 한글 문서로 (팔레트)', 'md'], ['excel', '문항 엑셀', '엑셀 표에 채워 문항 만들기 (팔레트)', 'grid'], ['form', '양식 채우기', '양식 빈칸을 채워 새 문서로 (팔레트)', 'form'], ['photo', '사진', '그림 파일을 커서 자리에 (팔레트 사진)', 'photo'], ['clip', '클립보드', `5E 클립보드에서 골라 커서 자리에 넣기${clipKeyNote()}`, 'clip']]) + '<button type="button" class="el-more" data-el-act="palette">조판 팔레트로 가기 ↓</button>')}
-      ${sec('자동 다듬기', '고른 곳에 적용', tiles([['fit', '자간 맞춤', '줄 끝에서 단어가 잘리지 않게 — 넘친 한두 글자를 자간으로 줄 안에 (팔레트 자간 맞춤)', 'fit'], ['oneline', '한 줄에 맞추기', '고른 문단을 한 줄에 들어가게 자간으로 (팔레트 한 줄 맞춤)', 'oneline'], ['chem', '화학식 첨자', 'H2O → H₂O 숫자를 아래 첨자로(문서 전체)', 'sub'], ['renum', '문항 번호', '문항 번호를 1부터 순서대로 다시 매기기', 'num']]))}
-      <div class="ei-sec el-figs-slot"></div>
-      <div class="ei-sec el-mode"><h4 data-el-modetitle>문항 쓰기<em>지금 모드</em></h4><div class="ei-tiles" data-el-modetools></div><button type="button" class="el-more" data-el-more title="이 모드의 나머지 기능(문항을 그림으로·고른 문항만 새 파일로·글상자·각주 등)">⋯ 더 보기</button></div>
-      <div class="ei-sec el-outline-slot"></div>
-      <div class="ei-sec el-palette-slot"></div>
-    </div>
-    <div class="ei-foot"><button type="button" class="ei-ghost" data-exam-fx="check" title="조판 점검: 넓은 그림·표, 흐린 그림, 빈칸, 번호 빠짐을 찾아 목록으로">${icon('check')} 점검</button><button type="button" class="ei-ghost" data-exam-fx="capture" title="고른 부분을 양식(조각)으로 저장 → 팔레트 「템플릿」에 담김">${icon('save')} 양식 저장</button></div>`;
-}
-
-// 오른쪽 인스펙터 동작: 값 읽기(sync)·누르기. ctx = rhwp-exam-modes의 ctx(command·withBridge·message·openPicker·paraSpacing·highlight 등).
+// 띠 동작: 값 읽기(sync)·누르기. ctx = rhwp-exam-modes의 ctx(command·withBridge·message·openPicker·paraSpacing·highlight 등).
 export function installInspector(root, { ctx, getBridge, run, studio, onPane }) {
   let pane = 'text', auto = true, lastKind = '';
   const $ = s => root.querySelector(s), $$ = s => root.querySelectorAll(s);
   const setText = (key, v) => { for (const el of root.querySelectorAll(`[data-ei-val="${key}"]`)) if (el.textContent !== v) el.textContent = v; };
   const press = (key, on) => { for (const el of root.querySelectorAll(`[data-ei-act="${key}"]`)) el.classList.toggle('on', !!on); };
   const swOn = (key, on) => root.querySelector(`[data-ei-act="${key}"]`)?.setAttribute('aria-pressed', String(!!on));
-  function show(next, sub) {
+  // 커서를 따라가는 탭은 서식·표·그림 셋뿐(한글 띠와 같이) — 넣기·다듬기·쪽·점검은 손으로 고르면 머문다.
+  const FOLLOW = new Set(['text', 'table', 'pic']);
+  let inTable = false;
+  const paintTableTab = () => { const t = $('[data-ei-pane="table"]'); if (t) t.hidden = !(inTable || pane === 'table'); };
+  function show(next) {
     pane = next;
-    $$('[data-ei-pane]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.eiPane === pane)));
-    const simple = simpleOn(); root.dataset.simple = simple ? '1' : '0';
-    $$('[data-ei-simple-panel]').forEach(p => { p.hidden = !(simple && p.dataset.eiSimplePanel === pane); });
-    $$('[data-ei-panel]').forEach(p => { p.hidden = p.dataset.eiPanel !== pane || (simple && !!SIMPLE[pane]); });
-    $('[data-ei-title]').textContent = NAMES[pane][0];
-    $('[data-ei-sub]').textContent = sub || NAMES[pane][1];
+    closeDrops();
+    $$('[data-ei-pane]').forEach(b => { const on = b.dataset.eiPane === pane; b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-selected', String(on)); });
+    $$('[data-ei-panel]').forEach(p => { p.hidden = p.dataset.eiPanel !== pane; });
+    paintTableTab();
     onPane?.(pane); sync(true);
   }
+  // 펼치는 큰 단추(정렬·줄 간격·자간·크기·여백): 아래로 작은 칸. 띠가 옆으로 밀려도 잘리지 않게 화면 기준(fixed)으로 놓는다.
+  function closeDrops(except) { for (const m of $$('[data-er-menu]')) if (m !== except && !m.hidden) { m.hidden = true; m.previousElementSibling?.setAttribute('aria-expanded', 'false'); } }
+  function openDrop(button) {
+    const menu = button.nextElementSibling; if (!menu) return;
+    if (!menu.hidden) { closeDrops(); return; }
+    closeDrops(menu); menu.hidden = false; button.setAttribute('aria-expanded', 'true');
+    const r = button.getBoundingClientRect(), w = menu.offsetWidth || 280;
+    menu.style.left = `${Math.round(Math.max(8, Math.min(r.left, window.innerWidth - w - 8)))}px`;
+    menu.style.top = `${Math.round(r.bottom + 4)}px`;
+    sync();
+  }
+  document.addEventListener('mousedown', e => { if (!e.target.closest?.('.er-drop')) closeDrops(); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && [...$$('[data-er-menu]')].some(m => !m.hidden)) { e.preventDefault(); e.stopImmediatePropagation(); closeDrops(); } }, true);
   // 커서·고른 것에 따라: 그림을 고르면 그림, 표 칸 안이면 표, 아니면 글자(쪽은 손으로 고를 때만 머문다).
   // 11-20(MISC172): 손으로 고른 칸은 커서가 「다른 것」(다른 그림·다른 표 칸·다른 문단)으로 옮겨 갈 때까지 그대로 둔다.
   // 예전엔 lastKind가 빈 값으로 시작해, 문서를 연 뒤 처음 0.5초 따라가기가 손으로 고른 「그림」을 「글자」로 덮어썼다
@@ -187,11 +180,12 @@ export function installInspector(root, { ctx, getBridge, run, studio, onPane }) 
   let manualAt = '';
   function follow() {
     const at = cursorAt(); if (!at) return;
+    if (inTable !== (at.kind === 'table')) { inTable = at.kind === 'table'; paintTableTab(); }
+    if (!FOLLOW.has(pane)) { lastKind = at.kind; return; } // 넣기·다듬기·쪽·점검은 커서가 움직여도 머문다
     if (!auto || manualAt) {
       if (manualAt === '?') { manualAt = at.key; lastKind = at.kind; return; } // 편집기가 준비되기 전에 골랐으면 첫 커서 자리를 기준으로
       if (at.key === manualAt) return; // 손으로 고른 뒤 커서가 그대로면 손으로 고른 칸을 둔다
       manualAt = '';
-      if (!auto && pane === 'page' && at.kind === 'text') { lastKind = at.kind; return; } // 쪽은 글 안에서 커서가 움직여도 머문다
     } else if (at.kind === lastKind) return;
     lastKind = at.kind; auto = true; show(at.kind);
   }
@@ -211,7 +205,7 @@ export function installInspector(root, { ctx, getBridge, run, studio, onPane }) 
         press('bold', c.bold); press('italic', c.italic); press('underline', c.underline); press('strike', c.strikethrough); press('sup', c.superscript); press('sub', c.subscript);
         setText('spacing', `${c.spacings?.[0] ?? 0} %`); setText('ratio', `${c.ratios?.[0] ?? 100} %`);
         const chip = (k, color) => { const el = root.querySelector(`[data-ei-chip="${k}"]`); if (el) el.style.background = color; };
-        chip('color', c.textColor || '#000'); chip('shade', c.shadeColor && c.shadeColor !== '#ffffff' ? c.shadeColor : '#ffffff'); press('shade', c.shadeColor && c.shadeColor.toLowerCase() !== '#ffffff');
+        chip('color', c.textColor || '#000');
         for (const a of ['justify', 'left', 'center', 'right']) press(a, String(p.alignment).toLowerCase() === a);
         setText('line', `${p.lineSpacing ?? 160} %`);
         // 엔진은 문단 위·아래 간격을 쓴 값(1pt=200)의 1/75, 여백·첫 줄은 1/150로 돌려준다(10-21 실측).
@@ -220,7 +214,6 @@ export function installInspector(root, { ctx, getBridge, run, studio, onPane }) 
         const ind = (p.indent || 0) * 150 / 200, first = $('[data-ei-first]');
         if (first && document.activeElement !== first) first.value = ind > 0.05 ? 'indent' : ind < -0.05 ? 'hang' : 'none';
         setText('indent', `${round1(Math.abs(ind))} pt`);
-        press('indout', ind < -0.05); press('indnone', Math.abs(ind) <= 0.05); press('indin', ind > 0.05);
         const shade = (c.shadeColor || '#ffffff').toLowerCase();
         for (const el of root.querySelectorAll('[data-ei-act="hl"]')) el.classList.toggle('on', el.dataset.color === shade);
       } else if (pane === 'table' && b.input.cursor.isInCell?.()) {
@@ -303,7 +296,6 @@ export function installInspector(root, { ctx, getBridge, run, studio, onPane }) 
     bold: () => ctx.command('format:bold'), italic: () => ctx.command('format:italic'), underline: () => ctx.command('format:underline'), strike: () => ctx.command('format:strikethrough'),
     sup: () => ctx.command('format:superscript'), sub: () => ctx.command('format:subscript'),
     color: () => ctx.command('format:char-shape'),
-    shade: b => { const c = b.input.getCharProperties() || {}; ctx.highlight(c.shadeColor && c.shadeColor.toLowerCase() !== '#ffffff' ? '#ffffff' : '#fff176'); },
     justify: () => ctx.command('format:align-justify'), left: () => ctx.command('format:align-left'), center: () => ctx.command('format:align-center'), right: () => ctx.command('format:align-right'),
     tfit: b => { if (!fitTableToColumn(b)) ctx.message('이미 단 폭에 맞습니다.'); },
     equalw: () => ctx.command('equal-width'),
@@ -317,7 +309,6 @@ export function installInspector(root, { ctx, getBridge, run, studio, onPane }) 
     pcol: b => { if (b.input.cursor?.getSelectedPictureRef?.()?.cellPath?.length) { if (!fitCellPicture(b)) ctx.message('이미 칸 너비에 맞습니다.'); return; } const ref = pictureRef(b), p = parse(b.properties(ref)), d = doc(b), pg = parse(d.getPageDef(ref.sec || 0)), cd = parse(d.getColumnDef(ref.sec || 0)), colW = (pg.width - pg.marginLeft - pg.marginRight - (cd.columnCount > 1 ? cd.spacing * (cd.columnCount - 1) : 0)) / Math.max(1, cd.columnCount); b.transaction('inspector-picture-fit', () => { b.setProperties(ref, { width: Math.round(colW), height: Math.round(colW * p.height / p.width) }); return true; }); },
     porig: b => { const ref = pictureRef(b), p = parse(b.properties(ref)); if (!(p.originalWidth > 0 && p.originalHeight > 0)) throw new Error('이 그림은 원래 크기 정보가 없습니다.'); b.transaction('inspector-picture-orig', () => { b.setProperties(ref, { width: p.originalWidth, height: p.originalHeight }); return true; }); },
     pchar: b => picture(b, l => { if (l.treatAsChar) { ctx.message('시험지에서는 그림을 글자처럼 취급한 채로 둡니다(겹침 방지).'); return l; } return { ...l, treatAsChar: true }; }),
-    indout: b => { if (!applyHangingIndent(b)) b.input.applyParaFormat({ indent: -2000 }); }, indnone: b => b.input.applyParaFormat({ indent: 0 }), indin: () => ctx.command('para:indent-in'),
     hl: (b, button) => ctx.highlight(button.dataset.color), hlclear: () => ctx.highlight('#ffffff'),
     pl1: b => picture(b, l => ({ ...l, treatAsChar: true })), pl2: b => picture(b, l => ({ ...l, treatAsChar: false, textWrap: 'Square' })),
     pl3: b => picture(b, l => ({ ...l, treatAsChar: false, textWrap: 'TopAndBottom' })), pl4: b => picture(b, l => ({ ...l, treatAsChar: false, textWrap: 'InFrontOfText' })),
@@ -334,7 +325,8 @@ export function installInspector(root, { ctx, getBridge, run, studio, onPane }) 
   };
   root.addEventListener('mousedown', e => { if (e.target.closest('button') && !e.target.closest('input,select')) e.preventDefault(); }); // 누를 때 문서 커서를 잃지 않게
   root.addEventListener('click', e => {
-    const tab = e.target.closest('[data-ei-pane]'); if (tab) { auto = tab.dataset.eiPane !== 'page'; const at = cursorAt(); manualAt = at?.key || '?'; if (at) lastKind = at.kind; show(tab.dataset.eiPane, tab.dataset.eiPane === 'page' ? '쪽 전체 설정(누른 곳과 상관없이)' : ''); return; }
+    const tab = e.target.closest('[data-ei-pane]'); if (tab) { auto = FOLLOW.has(tab.dataset.eiPane); const at = cursorAt(); manualAt = at?.key || '?'; if (at) lastKind = at.kind; show(tab.dataset.eiPane); return; }
+    const dropButton = e.target.closest('[data-er-drop]'); if (dropButton) { openDrop(dropButton); return; }
     const step = e.target.closest('[data-ei-step]');
     if (step) { const [key, d] = step.dataset.eiStep.split(':'); void run(async () => { const b = getBridge(); await STEP[key](b, Number(d)); ctx.refocus(); setTimeout(() => sync(), 60); }); return; }
     const act = e.target.closest('[data-ei-act]');
@@ -360,51 +352,32 @@ export function installInspector(root, { ctx, getBridge, run, studio, onPane }) 
     const now = parseFloat(v.textContent) || 10, next = window.prompt('글자 크기(pt)', String(now)); if (!next) return;
     void run(async () => { const sdoc = studio(), s = sdoc?.getElementById('font-size'); if (!s) return; s.value = next; s.dispatchEvent(new sdoc.defaultView.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); ctx.refocus(); setTimeout(() => sync(), 60); });
   });
-  window.addEventListener('5e:hwp-simple', () => show(pane));
   show('text');
   return { sync, follow, show, get pane() { return pane; } };
 }
 
-// 왼쪽 5E 기능 칸 동작
-export function installLeftTools(root, { ctx, run, focusTabs, palette, actions, onMode, figures }) {
+// 5E 기능(예전 왼쪽 칸): 넣기 탭의 내용 넣기·지금 모드 도구, 다듬기 탭의 자동 다듬기. 모드 고르개는 머리줄(modeSeg).
+export function installWorkTools(root, modeSeg, { ctx, run, focusTabs, palette, onMode }) {
   let mode = 'item';
   const tiles = root.querySelector('[data-el-modetools]');
+  const items = () => focusTabs(ctx)[mode].filter(it => it !== '|' && it.length > 1);
   function render() {
-    const items = focusTabs(ctx)[mode].filter(it => it !== '|' && it.length > 1);
-    tiles.innerHTML = items.map((it, i) => `<button type="button" class="ei-cb plain" data-el-i="${i}" title="${esc(it[1])}"><span>${it[0]}</span></button>`).join('');
-    root.querySelectorAll('[data-exam-ltab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.examLtab === mode)));
-    root.querySelector('[data-el-note]').textContent = MODES.find(m => m[0] === mode)[2];
-    root.querySelector('[data-el-modetitle]').innerHTML = `${MODE_TOOLS[mode]}<em>지금 모드</em>`;
+    tiles.innerHTML = items().map((it, i) => `<button type="button" class="er-sm" data-el-i="${i}" title="${esc(it[1])}">${it[0]}</button>`).join('');
+    modeSeg.querySelectorAll('[data-exam-ltab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.examLtab === mode)));
+    root.querySelector('[data-el-modetitle]').textContent = MODE_TOOLS[mode];
     onMode?.(mode);
   }
-  if (figures) root.querySelector('.el-figs-slot').append(...figures);
-  // 간단 모드(시안 20): 왼쪽은 「문서의 그림」만 — 나머지 묶음은 숨긴다(전체·⌘K 기능 검색으로).
-  const syncSimple = () => { root.dataset.simple = simpleOn() ? '1' : '0'; };
-  window.addEventListener('5e:hwp-simple', syncSimple); syncSimple();
-  // ⌥0 = 간단 ↔ 전체(한글 화면이 보일 때만). 문서 안(편집기)에서 누른 ⌥0은 rhwp-exam-shortcuts가 같은 알림을 보낸다.
-  const toggleSimple = () => setSimpleMode(!simpleOn());
-  window.addEventListener('5e:hwp-simple-toggle', toggleSimple);
-  document.addEventListener('keydown', e => {
-    if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.code !== 'Digit0' || root.closest('[hidden]') || !root.isConnected) return;
-    if (e.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
-    e.preventDefault(); e.stopImmediatePropagation(); toggleSimple();
-  }, true);
   const ACT = {
-    new: () => actions.newDocument(),
-    md: () => palette?.tool('convert'), excel: () => palette?.tool('exam_excel'), form: () => palette?.tool('form_fill'), photo: () => ctx.command('insert:image') /* 11-22: 팔레트 「사진」 창고는 집중 모드에서 안 보여 눌러도 아무 일이 없었다 — 리본 「그림」과 같은 그림 파일 넣기로 */, clip: () => window.fiveEClipboard?.toggle(), palette: () => {},
+    md: () => palette?.tool('convert'), excel: () => palette?.tool('exam_excel'), form: () => palette?.tool('form_fill'), photo: () => ctx.command('insert:image') /* 11-22: 팔레트 「사진」 창고는 집중 모드에서 안 보여 눌러도 아무 일이 없었다 — 리본 「그림」과 같은 그림 파일 넣기로 */,
     fit: () => palette?.tool('spacing_fit'), oneline: () => palette?.tool('spacing_fit'),
     chem: () => ctx.withBridge(b => { const n = applyScienceScripts(b); ctx.message(n ? `첨자 ${n}곳을 입혔습니다(실행 취소 ⌘Z).` : '첨자를 입힐 화학식·단위를 찾지 못했습니다.'); }),
     renum: () => ctx.withBridge(b => ctx.message(`문항 번호 ${renumberQuestions(b)}곳을 고쳤습니다.`)),
   };
-  const PALETTE = new Set(['palette']);
-  const showPalette = () => requestAnimationFrame(() => root.querySelector('.el-palette-slot')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  modeSeg.addEventListener('click', e => { const t = e.target.closest('[data-exam-ltab]'); if (!t) return; mode = t.dataset.examLtab; render(); });
   root.addEventListener('click', e => {
-    const t = e.target.closest('[data-exam-ltab]'); if (t) { mode = t.dataset.examLtab; render(); return; }
-    const a = e.target.closest('[data-el-act]'); if (a && ACT[a.dataset.elAct]) { if (a.dataset.elAct === 'tour') return ACT.tour(a);
-      // 「새 시험지」는 파일 메뉴의 같은 단추를 누르고 그 단추가 스스로 작업 잠금(run)을 건다 — 여기서 run으로 감싸면 안쪽 실행이 「작업 중」으로 무시돼 아무 일도 없었다(10-26).
-      if (a.dataset.elAct === 'new') return ACT.new(a); void run(async () => { await ACT[a.dataset.elAct](a); if (PALETTE.has(a.dataset.elAct)) showPalette(); }); return; }
+    const a = e.target.closest('[data-el-act]'); if (a && ACT[a.dataset.elAct]) { void run(async () => { await ACT[a.dataset.elAct](a); }); return; }
     const i = e.target.closest('[data-el-i]'); if (!i) return;
-    const item = focusTabs(ctx)[mode].filter(it => it !== '|' && it.length > 1)[Number(i.dataset.elI)];
+    const item = items()[Number(i.dataset.elI)];
     void run(async () => { await item[2](ctx, i); });
   });
   render();

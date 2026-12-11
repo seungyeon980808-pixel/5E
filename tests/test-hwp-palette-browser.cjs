@@ -10,7 +10,7 @@ async function exercise(page, origin) {
   page.on("pageerror", (e) => errors.push(e.message));
   await h.navigate(page, origin + "/?mode=pro&mobile=0&exam=1");
   await h.ready(page);
-  await page.waitForSelector("#exam-palette [data-block]");
+  await page.waitForSelector("#exam-palette [data-block]",{state:"attached"});await require("./helpers/rhwp-exam.cjs").openPalette(page);
   const result = await page.evaluate(async () => {
     const {
         read,

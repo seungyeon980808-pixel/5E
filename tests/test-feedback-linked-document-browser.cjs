@@ -13,7 +13,7 @@ h.withServer(async origin=>{
    const metadata=()=>page.evaluate(async()=>{const {state}=await import('/js/state.js?v=1.7.0-four-session-integration');return structuredClone(state.get().pages.find(p=>p.id===state.get().activePageId).meta);});
    assert.equal((await metadata()).examLink,undefined);assert.equal(await page.locator('.page-tab.is-exam-linked').count(),0);
    await h.crop(page);await h.idle(page);assert.equal((await metadata()).examLink,undefined);assert.equal(await page.locator('.page-tab.is-exam-linked').count(),0);
-   await page.locator('#exam-name').focus();await page.keyboard.press('Escape');assert.equal((await h.pictures(page)).length,0);await h.action(page,'close');
+   await page.locator('.exam-ribbon [data-ei-panel="text"] .ei-num input').focus();await page.keyboard.press('Escape');/* 12-11: 이름 칸을 빼서 5E 쪽 입력칸은 띠의 글자 크기 칸 */assert.equal((await h.pictures(page)).length,0);await h.action(page,'close');
    await h.crop(page);await h.place(page);await h.originalEdit(page);
    // 11-06 사용자 결정: 한글 위에 뜨는 편집 창 안에서는 AI 입구를 뺀다(AI는 그림 단추에서 따로 연다).
    await page.locator('#exam-edit-bar').waitFor({state:'visible'});

@@ -133,7 +133,7 @@ export function installLeftWidth(doc, selectors) {
 
 export function initShellLeftWidth(doc = document) {
   width = readWidth();
-  installLeftWidth(doc, ['#panel-left', '#rhwp-exam-workspace .exam-sidebar']);
+  installLeftWidth(doc, ['#panel-left']); // 12-11 개편: hwp 왼쪽 칸은 없앰
   // 12-11 B01: 출제 칸(iframe)의 왼쪽 옆줄(.side)은 본문 맨 위 목록 줄로 바뀌어 폭 손잡이를 달지 않는다.
   // 다른 탭에서 바꾼 폭도 따라간다.
   doc.defaultView.addEventListener('storage', event => { if (event.key === LEFT_WIDTH_KEY) setLeftWidth(event.newValue ?? LEFT_DEFAULT, { save: false }); });

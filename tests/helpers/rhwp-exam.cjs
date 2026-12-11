@@ -175,6 +175,11 @@ async function action(page,name) {
     else if(['edit','labels'].includes(name))await page.locator('[data-picture-modify]').click();
   }
   await button.click();
+  // 12-11 개편: 이름 칸을 뺐다 — 「제목 없음」 문서를 저장·내보내면 이름을 묻는다. 검사는 「시험지」로 답한다(이름이 있으면 묻지 않음).
+  if (['save','export-hwpx','export-hwp'].includes(name)) {
+    const ask = page.locator('.modal-input:visible').last();
+    if (await ask.waitFor({ timeout: 1500 }).then(() => true, () => false)) { await ask.fill('시험지'); await ask.press('Enter'); }
+  }
   if (name === 'close') {
     await idle(page);
     assert.equal(await page.locator('#exam-status').getAttribute('data-error'),'false',await page.locator('#exam-status').textContent());
@@ -389,3 +394,10 @@ module.exports.waitDirect=async function(page,timeout=30000){await page.waitForF
 module.exports.openGraphEditor=async function(page,index=0){await doubleClick(page,index);await module.exports.waitDirect(page);await page.locator('#ai-image-panel [data-ai-hwp-graph-edit]').click();await page.locator('#exam-inline-editor:not([hidden])').waitFor();};
 // 수정 화면에서 AI 이미지로/AI 그래프로 넘기기: 줄에 보이면(보통 그림의 「그래프로 다시 그리기」) 그것을, 아니면 「⋯」 안의 것을 누른다.
 module.exports.directTo=async function(page,to){await module.exports.waitDirect(page);const shown=page.locator(`#ai-image-panel .ai-hwp-direct-row > [data-ai-hwp-to="${to}"]:not([hidden])`);if(await shown.count()&&await shown.first().isVisible()){await shown.first().click();return;}await page.locator('#ai-image-panel [data-ai-hwp-more]').click();await page.locator(`#ai-image-panel .ai-hwp-direct-menu [data-ai-hwp-to="${to}"]`).click();};
+// 12-11 개편: 조판 팔레트는 띠 「넣기」 탭의 「팔레트」 단추로 여는 떠 있는 칸 안에 있다.
+module.exports.openPalette=async function(page){if(await page.locator('#exam-palette').isVisible())return;await page.locator('.exam-ribbon [data-ei-pane="insert"]').click();await page.locator('.exam-ribbon [data-er-float="palette"]').click();await page.locator('#exam-palette').waitFor();};
+// 12-11 개편: 띠의 단추를 누른다 — 탭이 숨었으면 그 탭을, 펼치는 큰 단추(정렬·줄 간격 등) 안이면 그것을 먼저 연다.
+module.exports.ribbonClick=async function(page,selector){const el=page.locator(`.exam-ribbon ${selector}`).first();const where=await el.evaluate(n=>({pane:n.closest('[data-ei-panel]')?.dataset.eiPanel,drop:n.closest('.er-menu')?.dataset.erMenu}));
+  if(where.pane&&!(await page.locator(`.exam-ribbon [data-ei-panel="${where.pane}"]`).isVisible()))await page.locator(`.exam-ribbon [data-ei-pane="${where.pane}"]`).click();
+  if(where.drop&&!(await page.locator(`.exam-ribbon [data-er-menu="${where.drop}"]`).isVisible()))await page.locator(`.exam-ribbon [data-er-drop="${where.drop}"]`).click();
+  await el.click();};

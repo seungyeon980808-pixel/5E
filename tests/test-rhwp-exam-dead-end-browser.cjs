@@ -30,7 +30,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit }).filter(([k]) =
     const page = await browser.newPage({ viewport: { width: 1440, height: 950 } }), errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await h.navigate(page, origin + '/?mode=pro&mobile=0&exam=1'); await h.ready(page);
-    await page.waitForSelector('#exam-palette [data-block]'); await h.idle(page);
+    await page.waitForSelector('#exam-palette [data-block]',{state:'attached'}); await h.idle(page);
 
     // ① 문서가 없는 순간(편집기 입력이 없음)에 조판 점검을 누르면 → 파일 메뉴가 펼쳐지고 안내는 오류가 아니다.
     await page.evaluate(() => { const b = window.fiveEHwpPalette.native.bridge(); Object.defineProperty(b, 'input', { configurable: true, get: () => null }); window.__noDocBridge = b; });
