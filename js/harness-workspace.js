@@ -285,7 +285,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     items:()=>new Promise(resolve=>{const requestId=crypto.randomUUID();findWait.set(requestId,resolve);send({action:'find-items',requestId});setTimeout(()=>{if(findWait.delete(requestId))resolve([]);},800);}),
     run:id=>{send({action:'find-run',id});},
   });
-  // exam·hwp 칸 안의 ⌘\도 하네스 옆줄을 접고 편다(12-11 A18 — 옆줄 접기는 하네스 것 하나). 도구를 연 동안만.
+  // 하네스 옆줄 접기 ⌘B(12-11 A18): 본체·exam·hwp에 초점이 있어도(글 입력 중이 아니면) 옆줄을 접고 편다. 도구를 연 동안만(첫 화면은 하네스 문서가 받음).
   win.fiveEHarnessToggleSide=()=>{if(tool)send({action:'key',key:'side'});};
   // ── 도구 오가기 ──
   let crumbTitle='5E';

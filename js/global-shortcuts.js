@@ -5,7 +5,7 @@
 //  · 하네스(iframe): assets/harness/app.js가 matchGlobalShortcut으로 같은 표를 보고 본체에 {action:'global-key'}로 알린다.
 // 키를 바꾸면 이 표만 고친다. 단축키 목록 창(shortcut-catalog.js)·하네스 안내 글도 이 표의 키를 읽는다.
 // 키 적는 법(shortcut-catalog와 같음): 'Mod' = 맥 ⌘·윈도우 Ctrl, 'Ctrl' = 맥에서도 ⌃, 'Alt' = ⌥·Alt.
-import { IS_MAC } from './platform.js?v=1.7.0-four-session-integration';
+import { IS_MAC, isTextEntryTarget } from './platform.js?v=1.7.0-four-session-integration';
 
 // 전체 화면: 맥은 시스템과 같은 ⌃⌘F(설치판 윈도우 메뉴와 같은 키), 윈도우는 F11(⌃⌘F를 윈도우 글로 바꾸면 Ctrl+F가 되어 그림 찾기와 겹친다).
 const fullscreenSpec = () => IS_MAC ? 'Ctrl+Mod+F' : 'F11';
@@ -16,6 +16,8 @@ export const GLOBAL_SHORTCUTS = [
   { id: 'color', spec: () => 'Mod+Shift+L', label: '화면 색 바꾸기' },
   { id: 'library', spec: () => 'Mod+Alt+L', label: '라이브러리' },
   { id: 'fullscreen', spec: fullscreenSpec, label: '전체 화면' },
+  // 12-11 A18(바뀐 결정): 하네스 옆줄 접기 전용 키 ⌘B(윈도우 Ctrl+B). 글 입력에 초점이 있으면 굵게(⌘B)가 이긴다 — 아래 handler·하네스가 넘긴다.
+  { id: 'side', spec: () => 'Mod+B', label: '옆줄 접기·펴기 (하네스)' },
 ];
 export const globalShortcutSpec = id => GLOBAL_SHORTCUTS.find(s => s.id === id)?.spec() || '';
 
@@ -48,6 +50,7 @@ export async function runGlobalShortcut(id, doc = document) {
   if (id === 'settings') { doc.getElementById('open-screen')?.click(); return true; }
   if (id === 'shortcuts') { const { openShortcutDialog } = await import('./shortcut-dialog.js?v=1.7.0-four-session-integration'); if (!doc.querySelector('.shortcut-modal')) openShortcutDialog(); return true; }
   if (id === 'fullscreen') { win.fiveEToggleFullscreen?.(); return true; }
+  if (id === 'side') { win.fiveEHarnessToggleSide?.(); return !!win.fiveEHarnessToggleSide; }
   if (id === 'color') {
     if (win.fiveEColorNext) { win.fiveEColorNext(); return true; }
     const { getColorMode, nextColorMode, setColorMode } = await import('./color-mode.js?v=1.7.0-four-session-integration');
@@ -68,14 +71,26 @@ function ownedByAiPanel(id, doc) {
   return id === 'library' && shown(doc, '#ai-image-panel');
 }
 
+// ⌘\(12-11 A18 바뀐 결정): 「초점 있는 칸 접기」 — image는 도구·속성 두 패널(panel-heads.js), 하네스는 결과물 칸(하네스 문서),
+// exam은 왼쪽 목록 칸, hwp는 왼쪽 칸. 옆줄 접기는 ⌘B.
+function collapseFocusedPane(frameDoc, doc) {
+  if (frameDoc.querySelector('#toggle-nav')) { frameDoc.getElementById('toggle-nav').click(); return true; }
+  const hwp = doc.querySelector('#rhwp-exam-workspace:not([hidden]) .exam-panel-toggle');
+  if (hwp) { hwp.click(); return true; }
+  return false;
+}
+// 굵게(⌘B)가 이기는 곳: 글 입력칸·글상자·hwp 문서 편집기(늘 글 편집 중)
+const boldWins = (event, frameDoc) => isTextEntryTarget(event.target) || !!frameDoc?.defaultView?.frameElement?.closest?.('#rhwp-exam-workspace');
+
 function handler(doc, { frame = false } = {}) {
   const win = doc.defaultView;
   return event => {
     if (event.defaultPrevented) return;
-    // exam·hwp 칸 안의 ⌘\(12-11 A18): 옆줄 접기는 하네스 옆줄 하나 — 하네스가 켜져 있으면 그 옆줄을 접고 편다(image 안에서는 지금처럼 두 패널).
-    if (frame && win.fiveEHarnessToggleSide && keyMatches(event, 'Mod+\\')) { event.preventDefault(); event.stopPropagation(); win.fiveEHarnessToggleSide(); return; }
+    const frameDoc = frame ? event.target?.ownerDocument || null : null;
+    if (frame && keyMatches(event, 'Mod+\\') && collapseFocusedPane(frameDoc, doc)) { event.preventDefault(); event.stopPropagation(); return; }
     const id = matchGlobalShortcut(event);
     if (!id || ownedByAiPanel(id, doc)) return;
+    if (id === 'side' && (!win.fiveEHarnessToggleSide || boldWins(event, frameDoc))) return;
     event.preventDefault();
     event.stopPropagation();
     void runGlobalShortcut(id, doc);
