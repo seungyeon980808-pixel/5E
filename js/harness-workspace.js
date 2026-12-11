@@ -42,7 +42,7 @@ html.harness-tool .ow-back{left:var(--hx-sw,${SIDE_W}px)!important}
 html.harness-tool[data-mode=lite] .lite-brand-slot .app-brand{display:none!important}
 html.harness-tool[data-mode=lite] .lite-brand-slot{justify-content:flex-end!important;padding-right:12px!important}
 html.harness-tool[data-mode=lite] #hx-crumb{border-right:0}
-#hx-crumb.lite,#hx-crumb.lite button,#hx-crumb.lite .sl{color:#4b5563}
+#hx-crumb.lite,#hx-crumb.lite .sl{color:var(--ds-ink-2,#4b5563)}
 #hx-crumb.lite .sl,#hx-crumb.lite b{display:none}
 #hx-crumb.dim{filter:brightness(.5);pointer-events:none}
 html.harness-tool #rhwp-exam-workspace .exam-heading>span.exam-top-sep:first-of-type{display:none}
@@ -56,8 +56,6 @@ html.harness-tool.hx-exam body>.app-footer>#hx-tstatus{display:block;grid-column
 html.harness-tool.hx-exam body>.app-footer>#hx-tstatus[data-error=true]{color:var(--ds-danger,#e5484d)}
 html.harness-tool.hx-exam body>.app-footer>:is(.footer-actions,#project-save-status){display:none!important}
 .hx-pv{display:none;grid-column:3;grid-row:1;justify-self:end;align-items:center;height:18px;padding:0 7px;border-radius:5px;font-size:11.5px;color:var(--ds-ink-3,#889);background:var(--ds-hover,rgba(255,255,255,.06))}
-#hx-crumb button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:3px;min-width:0;border-radius:6px;padding:4px 6px;margin-left:-6px;color:var(--ds-ink-2,#aab)}
-#hx-crumb button:hover{background:var(--ds-hover,rgba(255,255,255,.06));color:var(--ds-ink,#fff)}
 #hx-crumb .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92px}
 #hx-crumb .sl{color:var(--ds-ink-3,#778)}
 #hx-crumb b{font:italic 700 17px/1 Georgia,serif;color:var(--ds-ink,#fff)}
@@ -276,7 +274,8 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   });
   // ── 도구 오가기 ──
   let crumbTitle='5E';
-  const crumb=doc.createElement('div');crumb.id='hx-crumb';crumb.innerHTML='<button type="button" title="시험지로 돌아가기  ⌥⌘0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg><span class="t"></span></button><span class="sl">/</span><b></b>';doc.body.append(crumb);
+  const crumb=doc.createElement('div');crumb.id='hx-crumb';// 1.8.0(A16): 경로 칸은 표시만 — 도구를 바꾸거나 돌아가는 길은 옆줄·⌥⌘0~3. 누르는 단추를 두지 않는다.
+  crumb.innerHTML='<span class="t"></span><span class="sl">/</span><b></b>';crumb.setAttribute('aria-label','지금 보는 곳');doc.body.append(crumb);
   const paintCrumb=()=>{root.classList.toggle('hx-exam',tool==='exam');crumb.querySelector('.t').textContent=crumbTitle||'5E';crumb.querySelector('b').textContent=tool||'';const hd=doc.querySelector('.app-shell-header');const lb=root.dataset.mode==='lite'&&doc.querySelector('.app-shell-header .canvas-toolbar');const lbg=lb&&getComputedStyle(lb).backgroundColor;crumb.style.background=(lbg&&lbg!=='rgba(0, 0, 0, 0)'?lbg:null)||(hd&&getComputedStyle(hd).backgroundColor)||'var(--ds-bar,#0d1117)';crumb.classList.toggle('lite',root.dataset.mode==='lite');
     if(!tool){crumb.classList.toggle('dim',false);return;}const sw=parseFloat(getComputedStyle(root).getPropertyValue('--hx-sw'))||SIDE_W,{h,right}=toolHead();
     crumb.style.width=right?Math.max(120,Math.round(right-sw))+'px':'';crumb.style.height=Math.max(40,h)+'px';queueDim();};
@@ -293,7 +292,6 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   // 12-11(g7): 왼쪽 칸 손잡이로 폭만 바꾸면 창 크기가 그대로라 경로 칸이 옛 폭에 남아 「image ⌄」가 삐져나오거나 Pro/Lite를 덮었다 → 이름 칸 크기를 지켜본다.
   let roT=0;const headRO=win.ResizeObserver?new win.ResizeObserver(()=>{if(!tool)return;clearTimeout(roT);roT=setTimeout(paintCrumb,60);}):null;
   const watchHead=()=>{if(headRO)for(const el of doc.querySelectorAll('.app-shell-header .toolbar-history,#rhwp-exam-workspace .exam-top-cell'))headRO.observe(el);};
-  crumb.querySelector('button').onclick=()=>{closeTool();send({action:'tool-back'});frame.contentWindow?.focus();};
   win.addEventListener('5e:color-mode-change',()=>setTimeout(paintCrumb,50));
   // 12-09: 하네스가 화면 전체를 덮는 동안 뒤에 남은 출제·조판 칸은 Tab·포커스가 닿지 않게 inert로 둔다(도구를 열면 다시 풂).
   const coverSurfaces=on=>{for(const id of ['exampool-sheet-workspace','rhwp-exam-workspace']){const el=doc.getElementById(id);if(el)el.inert=on;}};
