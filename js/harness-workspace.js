@@ -278,6 +278,8 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
         await openPdfReferencePicker({onAdd:r=>{send({action:'library-picked',items:[{data:r.dataUrl||r.src,name:String(r.name||'라이브러리 자료').slice(0,200)}]});closeTool();return ['harness'];},onAddMany:list=>{send({action:'library-picked',items:list.map(r=>({data:r.dataUrl||r.src,name:String(r.name||'').slice(0,200)}))});closeTool();return list.map(()=>'harness');},onStatus:()=>{},onClose:()=>closeTool(),bindClose:()=>{}});}
       catch(error){send({action:'library-picked',items:[],error:error.message});closeTool();}}
   win.fiveEHarnessLibrary=()=>{void openLibrary();};
+  // exam·hwp 칸 안의 ⌘\도 하네스 옆줄을 접고 편다(12-11 A18 — 옆줄 접기는 하네스 것 하나). 도구를 연 동안만.
+  win.fiveEHarnessToggleSide=()=>{if(tool)send({action:'key',key:'side'});};
   // ── 도구 오가기 ──
   let crumbTitle='5E';
   const crumb=doc.createElement('div');crumb.id='hx-crumb';crumb.innerHTML='<button type="button" title="시험지로 돌아가기  ⌥⌘0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg><span class="t"></span></button><span class="sl">/</span><b></b>';doc.body.append(crumb);

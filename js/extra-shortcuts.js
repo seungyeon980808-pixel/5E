@@ -12,7 +12,6 @@ export const EXTRA_SHORTCUTS = [
   ['.file-submenu-item[data-mode="single-page"]', 'Mod+Shift+O', '이미지 불러오기(한 페이지에)'],
   ['#grid-btn', "Mod+'", '격자 켜기/끄기'],
   ['#auto-snap-btn', 'Mod+Shift+;', '자동 정렬(스냅) 켜기/끄기'],
-  ['#open-shortcuts', 'Mod+/', '키보드 단축키 목록'],
   ['#mode-toggle-btn', 'Alt+M', 'Pro ↔ Lite'],
   ['#exam-pool-open', 'Alt+E', '5E_exam 열기'],
   ['#exampool-open', 'Alt+D', '문항 설계'],
@@ -67,6 +66,7 @@ function decorate(root = document) {
   }
 }
 
+// ⌘/(단축키 목록)·⌘,(설정)·⌘K(찾기) 같은 앱 공통 키는 여기가 아니라 js/global-shortcuts.js(exam·hwp·하네스 안에서도 받음, 12-11 A21).
 export function initExtraShortcuts() {
   const parsed = EXTRA_SHORTCUTS.map(([selector, spec]) => [selector, parse(spec)]);
   document.addEventListener('keydown', event => {

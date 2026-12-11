@@ -68,9 +68,12 @@ function ownedByAiPanel(id, doc) {
   return id === 'library' && shown(doc, '#ai-image-panel');
 }
 
-function handler(doc) {
+function handler(doc, { frame = false } = {}) {
+  const win = doc.defaultView;
   return event => {
     if (event.defaultPrevented) return;
+    // exam·hwp 칸 안의 ⌘\(12-11 A18): 옆줄 접기는 하네스 옆줄 하나 — 하네스가 켜져 있으면 그 옆줄을 접고 편다(image 안에서는 지금처럼 두 패널).
+    if (frame && win.fiveEHarnessToggleSide && keyMatches(event, 'Mod+\\')) { event.preventDefault(); event.stopPropagation(); win.fiveEHarnessToggleSide(); return; }
     const id = matchGlobalShortcut(event);
     if (!id || ownedByAiPanel(id, doc)) return;
     event.preventDefault();
@@ -103,8 +106,7 @@ export function initGlobalShortcuts(doc = document) {
   const win = doc.defaultView;
   if (win.__fiveEGlobalShortcuts) return;
   win.__fiveEGlobalShortcuts = true;
-  const onKey = handler(doc);
-  win.addEventListener('keydown', onKey, true);
-  hookFrames(doc, onKey);
+  win.addEventListener('keydown', handler(doc), true);
+  hookFrames(doc, handler(doc, { frame: true }));
   win.fiveEGlobalShortcut = id => runGlobalShortcut(id, doc);
 }
