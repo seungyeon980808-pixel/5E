@@ -1434,15 +1434,17 @@
   .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] .unilib-thumb { position: relative; height: 300px !important; min-height: 0; padding: 0; overflow: hidden; background: #fff; }
   .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] .unilib-thumb img { position: absolute; inset: 0 0 auto 0 !important; width: 100% !important; height: auto !important; max-height: none; object-fit: initial !important; object-position: top; }
 }
-/* 12-11 A2: 문항 카드 높이 = 문항 그림 높이(긴 문항은 300에서 자름). 「행 맞춤」 — 줄 위끝은 가지런히, 줄 높이는 그 줄에서 가장 긴 카드.
-   짧은 문항은 카드가 그림 바로 아래에서 끝나 아래가 텅 비지 않는다. 그림이 오기 전(·실패)에는 자리 160을 잡아 둬 줄이 출렁이지 않게. */
+/* 12-11 L1(사용자 「좀 덜 보여도 되니까 카드 사이즈 통일」): 문항 카드는 모두 같은 폭·같은 높이.
+   그림 칸 = 폭 × 7/9(가로 198일 때 154) — 기출 문항 429개 그림 높이(가로 198 기준)의 아래 사분위 153에 맞춤:
+   문항 4개 중 3개는 칸이 꽉 차고(아래 빈 곳 없음), 긴 문항은 아래가 잘린다(아래 끝 18px 아주 옅게 흐림).
+   그림은 위에 붙임, 이름 줄은 그림 바로 아래. 그림이 오기 전·실패도 같은 칸이라 줄이 출렁이지 않는다. */
 @media (min-width: 768px) {
   .unified-library-overlay .unilib:is([data-active-tab="question"], [data-active-tab="all"]) .unilib-result-list:has(.unilib-result-card[data-result-kind="crop"]) { align-items: start; }
   .unified-library-overlay .unilib .unilib-result-row:has([data-result-kind="crop"]) > .unilib-result-card,
   .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] { height: auto !important; min-height: 0 !important; align-content: start; }
-  .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] .unilib-thumb { display: block; height: auto !important; max-height: 300px; contain-intrinsic-size: auto 160px; }
-  .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] .unilib-thumb[data-thumbnail-state] { height: 160px !important; }
-  .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] .unilib-thumb img { position: static !important; display: block; width: 100% !important; height: auto !important; }
+  .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] .unilib-thumb { display: block; position: relative; width: 100% !important; height: auto !important; min-height: 0 !important; max-height: none; aspect-ratio: 9 / 7; overflow: hidden; }
+  .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] .unilib-thumb img { position: absolute !important; inset: 0 0 auto 0 !important; display: block; width: 100% !important; height: auto !important; }
+  .unified-library-overlay .unilib .unilib-result-card[data-result-kind="crop"] .unilib-thumb::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 18px; pointer-events: none; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--unilib-paper, #fff) 70%, transparent)); }
 }
 
 /* ── 11-05 시안 v13: PDF 칩 목록(로고 목록과 같은 모양·움직임) */
