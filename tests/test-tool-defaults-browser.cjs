@@ -109,7 +109,7 @@ h.withServer(async origin => {
       const canvas = await page.locator('#canvas').boundingBox();
       assert.ok(canvas && canvas.width > 300, 'The real drawing canvas is visible');
       for (const [tool, type, offset] of [['RECT', 'rect', .3]]) {
-        await page.locator('[data-tool="' + tool + '"]').click();
+        await page.evaluate(t => document.querySelector('#tool-list [data-tool="' + t + '"]').click(), tool); // 1.8.0 개편: Pro는 아래 도구 줄이 이 진짜 단추를 대신 누른다
         const ids = (await objects()).map(o => o.id);
         await startReadProbe();
         const drawCanvas = await page.locator('#canvas').boundingBox();
@@ -140,9 +140,8 @@ h.withServer(async origin => {
         assert.equal(created.strokeLevel, saved.strokeLevel);
         if (type === 'rect') assert.equal(created.fillLevel, saved.fillLevel);
       }
-      // 결정 E01: 묶음 칸은 마우스를 올리면 목록
-      await page.locator('#tool-text-merged').hover();
-      await page.locator('#chooser-text [data-tool="T"]').click();
+      // 1.8.0 개편: Pro는 왼쪽 도구 칸(묶음 칸 #tool-text-merged)이 없고 아래 도구 줄 「글자」 묶음 — 숨은 고르개의 T를 그대로 누른다
+      await page.evaluate(() => document.querySelector('#chooser-text [data-tool="T"]').click());
       await page.mouse.click(canvas.x + canvas.width * .4, canvas.y + canvas.height * .65);
       const editor = page.locator('.unified-text-editor');
       await editor.waitFor({ state: 'visible' });
@@ -157,7 +156,7 @@ h.withServer(async origin => {
       assert.deepEqual((await objects()).find(o => o.id === 'existing-ruler'), before[0], 'Actual creation leaves the earlier gauge unchanged');
       // Line uses two clicks, not the rect drag pipeline. Test it separately so
       // a makeShape-only integration cannot appear to cover every toolbar tool.
-      await page.locator('[data-tool="L"]').click();
+      await page.evaluate(() => document.querySelector('#tool-list [data-tool="L"]').click());
       const lineCanvas = await page.locator('#canvas').boundingBox();
       const x = lineCanvas.x + lineCanvas.width * .55, y = lineCanvas.y + lineCanvas.height * .38;
       await startReadProbe();
@@ -180,7 +179,7 @@ h.withServer(async origin => {
       // Enter to finish. Each gesture must capture once, style every preview,
       // and retain that snapshot through later clicks and the final commit.
       for (const [tool, type, row] of [['P', 'polyline', .56], ['C', 'curve', .76]]) {
-        await page.locator('[data-tool="' + tool + '"]').click();
+        await page.evaluate(t => document.querySelector('#tool-list [data-tool="' + t + '"]').click(), tool); // 1.8.0 개편: Pro는 아래 도구 줄이 이 진짜 단추를 대신 누른다
         assert.equal((await snapshot()).activeTool, tool, type + ': toolbar arms the tool');
         const ids = (await objects()).map(o => o.id);
         const box = await page.locator('#canvas').boundingBox();
@@ -224,11 +223,14 @@ h.withServer(async origin => {
       await pref.getByRole('tab', { name: 'image', exact: true }).click();
       const grid = () => page.evaluate(async query => structuredClone((await import('/js/state.js' + query)).state.get().grid), moduleQuery);
       const beforeGrid = await grid();
-      await page.locator('#pref-grid-visible').check(); await page.locator('#pref-grid-interval').fill('17');
+      // 1.8.0 개편(태그 8): 「격자 보이기」 체크칸은 설정 › image › 캔버스 「격자」 스위치(바로 켜고 끔)로 — 간격·진하기만 저장 단추를 거친다.
+      await page.locator('#pref-grid-interval').fill('17');
       assert.deepEqual(await grid(), beforeGrid, 'Preference draft has no live canvas effect');
       await page.locator('#pref-grid-reset').click();
       assert.equal(await page.locator('#pref-grid-interval').inputValue(), '10');
-      await page.locator('#pref-grid-visible').check(); await page.locator('#pref-grid-interval').fill('17');
+      await page.locator('[data-img-view="grid"]').click();
+      assert.equal((await grid()).visible, true, 'grid switch is live');
+      await page.locator('#pref-grid-interval').fill('17');
       await page.locator('#pref-grid-save').click();
       assert.equal((await grid()).visible, true); assert.equal((await grid()).interval, 17);
       assert.equal((await stored()).textSizeMm, saved.textSizeMm, 'Grid save preserves tool defaults');

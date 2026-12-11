@@ -27,20 +27,21 @@ function centered(p) {
       if (await skip.isVisible()) await skip.click();
       await page.waitForTimeout(400);
       assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
-      for (const id of ['grid-btn', 'center-view-btn', 'zoom-readout', 'panel-left', 'panel-right']) {
+      // 1.8.0 개편(태그 8): 격자·기준 좌표 머리줄 단추는 Pro에서도 빠졌다(설정 스위치·⌘') — Lite에서 숨는 것은 배율·두 칸.
+      for (const id of ['zoom-readout', 'panel-left', 'panel-right']) {
         assert.equal(await page.locator(`#${id}`).isVisible(), false, `${id} must be hidden`);
       }
       await page.evaluate(() => { void window.fiveEModeSwitch(); });
       await page.evaluate(async () => { const m = await import('/js/color-mode.js?v=1.7.0-four-session-integration'); m.setColorMode(m.nextColorMode()); });// 1.8.0(A07): ◐ 뺌
       const proTheme = await page.locator('html').getAttribute('data-theme');
-      await page.locator('#grid-btn').click();
-      const proGrid = await page.locator('#grid-btn').getAttribute('aria-pressed');
+      await page.evaluate(() => window.fiveEImageView.toggleGrid());
+      const proGrid = await page.evaluate(() => window.fiveEImageView.gridOn());
       await page.evaluate(() => { void window.fiveEModeSwitch(); });
       assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
       assert.equal(await page.locator('#grid-layer').count(), 0);
       await page.evaluate(() => { void window.fiveEModeSwitch(); });
       assert.equal(await page.locator('html').getAttribute('data-theme'), proTheme);
-      assert.equal(await page.locator('#grid-btn').getAttribute('aria-pressed'), proGrid);
+      assert.equal(await page.evaluate(() => window.fiveEImageView.gridOn()), proGrid);
       await page.evaluate(() => { void window.fiveEModeSwitch(); });
       await page.evaluate(() => window.dispatchEvent(new CustomEvent('5e:lite-result-edit')));
       await page.locator('#canvas').waitFor({ state: 'visible' });

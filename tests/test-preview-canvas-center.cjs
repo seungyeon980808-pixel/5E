@@ -90,10 +90,10 @@ async function togglePanel(page, side) {
       await dismissWelcome(page);
 
       // 기본값은 기준 좌표 고정(11-04 사용자: 중앙 고정이 기본). 10-13에는 「자유 이동」이 기본이었다.
-      assert.equal(await page.locator('#center-view-btn').getAttribute('data-mode'), 'coordinate');
-      await page.click('#center-view-btn');
-      await page.click('[data-canvas-lock-mode="coordinate"]');
-      assert.equal(await page.locator('#center-view-btn').getAttribute('data-mode'), 'coordinate');
+      // 1.8.0 개편(태그 8): 기준 좌표 단추·메뉴는 빠지고 설정 › image › 캔버스 「중앙 고정」 스위치(켬 = 기준 좌표 고정, 끔 = 자유 이동).
+      assert.equal(await page.evaluate(() => window.fiveEImageView.centerOn()), true);
+      await page.evaluate(() => window.fiveEImageView.setCenter(true));
+      assert.equal(await page.evaluate(() => window.fiveEImageView.centerOn()), true);
       await page.waitForTimeout(100);
       const baseline = await snapshot(page);
       assertAligned(baseline, 0, true, `${engine.name()} Pro coordinate lock centers the origin`);
@@ -115,16 +115,13 @@ async function togglePanel(page, side) {
       await togglePanel(page, 'right');
       await assertLockedCenter(page, baseline, true, `${engine.name()} right collapse`);
       await togglePanel(page, 'right');
-      await togglePanel(page, 'left');
-      await assertLockedCenter(page, baseline, true, `${engine.name()} left collapse`);
-      await togglePanel(page, 'left');
+      // Pro image는 왼쪽 도구 칸이 없다(아래 떠 있는 도구 줄) — 왼쪽 접기는 Lite·좁은 화면 몫.
 
       await page.evaluate(() => document.querySelector('#ruler-container').classList.add('rulers-hidden'));
       await page.waitForTimeout(100);
       await assertLockedCenter(page, baseline, false, `${engine.name()} rulers hidden`);
 
-      await page.click('#center-view-btn');
-      await page.click('[data-canvas-lock-mode="free"]');
+      await page.evaluate(() => window.fiveEImageView.setCenter(false));
       const beforeFreePan = await snapshot(page);
       await page.locator('#canvas').hover();
       await page.mouse.wheel(0, 120);

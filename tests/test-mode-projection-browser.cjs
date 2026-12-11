@@ -6,7 +6,7 @@ const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || 'playwrigh
 
 const base = process.env.RELEASE_URL || process.env.EXAM_URL || process.env.PREVIEW_URL;
 const evidence = path.resolve(process.env.EVIDENCE_DIR || '.omo/evidence/mode-projection');
-for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]]) {
+for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]].filter(([n]) => !process.env.BROWSER_ENGINE || n === process.env.BROWSER_ENGINE)) {
   for (const motion of ['normal', 'reduced', 'fallback']) {
     test(`${engineName}/${motion}: keep-work mode switches retain panned projection and native data`, { timeout: 60000 }, async t => {
       assert.ok(base, 'Use the actual retained candidate server');
@@ -23,12 +23,12 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       await page.waitForFunction(() => typeof window.fiveEModeSwitch === 'function');
       const skip = page.getByRole('button', { name: '건너뛰기', exact: true });
       if (await skip.isVisible()) await skip.click();
-      await page.locator('[data-tool="L"]').click();
+      // 1.8.0 개편(태그 5·8): Pro image는 왼쪽 도구 칸 대신 아래 떠 있는 도구 줄(진짜 도구 단추를 대신 누름), 기준 좌표 단추 대신 설정 › 「중앙 고정」 스위치.
+      await page.evaluate(() => document.querySelector('#tool-list [data-tool="L"]').click());
       await page.mouse.click(720, 410); await page.mouse.click(810, 510);
       await page.keyboard.press('Escape');
       if (motion === 'fallback') await page.evaluate(() => { document.startViewTransition = undefined; });
-      await page.locator('#center-view-btn').click();
-      await page.locator('[data-canvas-lock-mode="free"]').click();
+      await page.evaluate(() => window.fiveEImageView.setCenter(false));
       await page.locator('#canvas').hover();
       await page.mouse.wheel(0, 65);
       const read = () => page.evaluate(async () => {

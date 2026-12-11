@@ -37,7 +37,10 @@ h.withServer(async origin=>{fs.mkdirSync(path.resolve(process.env.EVIDENCE_DIR||
  await h.originalEdit(p);await p.locator('#exam-edit-bar').waitFor({state:'visible'});
  const registered=await h.drawing(p,url);assert.equal(registered.objects.length,1);assert.equal(registered.objects[0].type,'image');
  await p.evaluate(async url=>{const{state}=await import(url);state.update(s=>{s.objects[0].x+=7;});},url);
- const wait=p.waitForEvent('download');await p.keyboard.press('Meta+s');const download=await wait;
+ const wait=p.waitForEvent('download');await p.keyboard.press('Meta+s');
+ // 12-11 개편: 이름 칸을 뺐다 — 「제목 없음」 문서를 저장하면 이름을 묻는다(h.action과 같은 답).
+ {const ask=p.locator('.modal-input:visible').last();if(await ask.waitFor({timeout:3000}).then(()=>true,()=>false)){await ask.fill('시험지');await ask.press('Enter');}}
+ const download=await wait;
  assert.match(download.suggestedFilename(),/\.5e$/);
  const file=path.resolve(process.env.EVIDENCE_DIR||'_work/rhwp/verification',name+(surface?'-preview':'')+'-draft.5e');await download.saveAs(file);await h.idle(p);
  const saved=await p.evaluate(async bytes=>{const{parseExamProject}=await import('/js/rhwp-exam-project.js?v=1.7.0-four-session-integration');return parseExamProject(new Uint8Array(bytes));},[...fs.readFileSync(file)]);

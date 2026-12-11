@@ -35,11 +35,17 @@ h.withServer(async origin => {
       step = label; reloading++;
       try { await h.navigate(page, origin + '/?mode=pro&mobile=0'); await h.ready(page); } finally { reloading--; }
     };
+    // 1.8.0 개편(태그 5): Pro image는 왼쪽 도구 칸 없이 아래 떠 있는 도구 줄 — 공용 왼쪽 폭은 Lite image 왼쪽 칸이 쓴다.
+    const reloadLite = async label => {
+      step = label; reloading++;
+      try { await h.navigate(page, origin + '/?mode=lite&mobile=0'); await page.waitForFunction(() => document.documentElement.dataset.mode === 'lite' && document.getElementById('panel-left')?.getBoundingClientRect().width > 0); } finally { reloading--; }
+    };
     try {
       await reload('boot');
       await page.evaluate(() => localStorage.removeItem('5e.shell.leftWidth'));
       const imageLeft = () => page.evaluate(() => document.getElementById('panel-left').getBoundingClientRect().width);
-      assert.ok(near(await imageLeft(), 192), `${name}: image left panel starts at 192 (11-04 기본 20% 넓게)`);
+      assert.equal(await imageLeft(), 0, `${name}: Pro image has no left panel (dock below the canvas)`);
+      assert.equal(await page.locator('body > .shell-left-grip:not([hidden])').count(), 0, `${name}: Pro image has no left width grip`);
 
       // 한글(집중)
       step = 'hwp';
@@ -70,28 +76,16 @@ h.withServer(async origin => {
       await page.waitForFunction(() => !document.querySelector('.app-leaving'));
       assert.equal(await sheet.locator('.shell-left-grip').count(), 0, `${name}: exam has no left panel grip (list bar on top)`);
 
-      // 그림도 320, 새로고침 뒤에도
-      await sheet.locator('.top [data-app-switch="image"]').evaluate(b => b.click());
-      await page.waitForFunction(() => document.getElementById('exampool-sheet-workspace').hidden && !document.querySelector('.app-leaving'));
-      assert.ok(near(await imageLeft(), 320), `${name}: image left panel follows the shared width`);
-      await reload('reload-320');
-      await page.waitForFunction(() => Math.abs(document.getElementById('panel-left').getBoundingClientRect().width - 320) <= 1.5);
-
-      step = 'grip';
-      // 두 번 누르면 160, 키보드 ←/→ 8px
-      const imageGrip = page.locator('body > .shell-left-grip:not([hidden])');
-      await imageGrip.waitFor({ state: 'visible' });
-      await imageGrip.dblclick();
-      await page.waitForFunction(() => localStorage.getItem('5e.shell.leftWidth') === null && Math.abs(document.getElementById('panel-left').getBoundingClientRect().width - 192) <= 1.5);
-      await imageGrip.waitFor({ state: 'visible' });
-      await imageGrip.focus(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
-      await page.waitForFunction(() => localStorage.getItem('5e.shell.leftWidth') === '208');
-      await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft');
-      await page.waitForFunction(() => localStorage.getItem('5e.shell.leftWidth') === null, null, { timeout: 3000 });
+      // 1.8.0 개편: 공용 폭을 쓰던 그림 왼쪽 칸은 Pro에서 빠졌다. Lite 그림 왼쪽 칸은 1.7.x부터 제 폭(--lite-tools-w 224)을 쓰고
+      // 공용 폭을 따르지 않았다(apply/1211에서도 224) — 저장된 320에 흔들리지 않고, 끄는 손잡이도 없어야 한다.
+      await reloadLite('lite-320');
+      assert.ok(near(await imageLeft(), 224), `${name}: Lite image left panel keeps its own 224 width`);
+      assert.equal(await page.locator('body > .shell-left-grip:visible').count(), 0, `${name}: Lite has no shared width grip`);
+      assert.equal(await page.evaluate(() => localStorage.getItem('5e.shell.leftWidth')), '320', `${name}: shared width value stays stored`);
 
       // 900 이하: 끈 폭을 쓰지 않음
       await page.evaluate(() => localStorage.setItem('5e.shell.leftWidth', '280'));
-      await reload('reload-narrow'); step = 'narrow';
+      await reloadLite('reload-narrow'); step = 'narrow';
       await page.setViewportSize({ width: 880, height: 900 });
       await page.waitForTimeout(200);
       assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ds-panel-left').trim()), '160px', `${name}: narrow screens keep 160`);

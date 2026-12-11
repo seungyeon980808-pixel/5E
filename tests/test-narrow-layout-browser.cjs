@@ -74,10 +74,13 @@ const scenes = {
     for (const [w, hgt] of [[1024, 700], [1280, 800]]) {
       const { browser, page, errors } = await open(engine, origin, { width: w, height: hgt });
       try {
-        for (let i = 0; i < 9; i++) await page.locator('#page-add').click();
+        // 1.8.0 개편(태그 7): 아래 페이지 탭 줄은 Lite 몫 — Pro는 머리줄 「페이지 ▾」 목록. 지금 페이지 줄이 목록 안·창 안에 보여야 한다.
+        for (let i = 0; i < 9; i++) { await page.locator('#page-menu-btn').click(); await page.locator('#page-menu-list [data-page-add]').click(); }
         await page.waitForTimeout(150);
-        const r = await page.evaluate(() => { const a = document.querySelector('#page-tabs .page-tab.is-active').getBoundingClientRect(), t = document.querySelector('#page-tabs').getBoundingClientRect(); return { a: [a.left, a.right], t: [t.left, t.right] }; });
-        assert.ok(r.a[0] >= r.t[0] - 1 && r.a[1] <= r.t[1] + 1, `${w}: active tab inside strip ${JSON.stringify(r)}`);
+        assert.equal((await page.locator('#page-menu-btn .page-menu-name').textContent()).trim(), '페이지 10');
+        await page.locator('#page-menu-btn').click();
+        const r = await page.evaluate(() => { const a = document.querySelector('#page-menu-list .page-menu-item.is-active').getBoundingClientRect(), t = document.querySelector('#page-menu-list').getBoundingClientRect(); return { a: [a.top, a.bottom], t: [t.top, t.bottom], H: innerHeight }; });
+        assert.ok(r.a[0] >= r.t[0] - 1 && r.a[1] <= r.t[1] + 1 && r.t[1] <= r.H, `${w}: active page inside the menu ${JSON.stringify(r)}`);
         await shot(page, `F104-${engine.name()}-${w}`);
         assert.deepEqual(errors, []);
       } finally { await browser.close(); }
@@ -245,7 +248,9 @@ const scenes = {
       try {
         const rightW = () => page.evaluate(() => Math.round(document.querySelector('.panel-right').getBoundingClientRect().width));
         const leftW = () => page.evaluate(() => Math.round(document.querySelector('.panel-left').getBoundingClientRect().width));
-        await dragEdge(page, '.shell-left-grip:not([hidden])', 400);
+        // 1.8.0 개편: Pro image는 왼쪽 칸이 없다(폭 0·손잡이 없음) — 손잡이가 있을 때만 끈다.
+        const hasLeft = await page.locator('.shell-left-grip:not([hidden])').count() > 0 && await page.locator('.shell-left-grip:not([hidden])').first().isVisible();
+        if (hasLeft) await dragEdge(page, '.shell-left-grip:not([hidden])', 400);
         const lw = await leftW();
         await dragEdge(page, '#inspector-resize', -600);
         const rw = await rightW();
@@ -253,7 +258,7 @@ const scenes = {
         if (w === 1024) assert.ok(lw === 320 ? rw <= 324 : true, `${w}: right max with left ${lw} is ${rw}`);
         assert.deepEqual(await headerOverlaps(page), [], `${w}: header overlap with widest panels (left ${lw}, right ${rw})`);
         await shot(page, `F101-${engine.name()}-${w}x${hgt}-wide`);
-        await dragEdge(page, '.shell-left-grip:not([hidden])', -600);
+        if (hasLeft) await dragEdge(page, '.shell-left-grip:not([hidden])', -600);
         await dragEdge(page, '#inspector-resize', 900);
         const rmin = await rightW();
         assert.equal(rmin, 212, `${w}: narrowest right panel is 212 (got ${rmin})`);

@@ -57,7 +57,7 @@ async function assertWorkflowState(page,id,open,selected) {
   await page.waitForFunction(({id,open})=>document.getElementById(id)?.dataset.workflowOpen===String(open),{id,open});
   // 「그래프」는 AI 창으로 열려 aria-expanded를 달지 않는다 — 편집기 열림은 data-workflow-open으로 본다.
   if(id!=='exam-send' && id!=='graph-tool-open')assert.equal(await page.locator('#'+id).getAttribute('aria-expanded'),String(open));
-  if(open)assert.deepEqual(await readStateStyle(page,'#'+id),selected,`${id} uses the same active state as the toolbar`);
+  if(open&&selected)assert.deepEqual(await readStateStyle(page,'#'+id),selected,`${id} uses the same active state as the toolbar`);
 }
 
 for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.name()===process.env.BROWSER_ENGINE)) test(`canonical button design and unread conversion lifecycle in ${engine.name()}`,{timeout:90000},async t=>{
@@ -89,34 +89,36 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   await page.waitForFunction(()=>window.__task2Manager && document.getElementById('graph-tool-open')?.classList.contains('ui-core-action'));
   await page.evaluate(()=>window.__task2Manager.sharingSnapshot());
   const welcome=page.locator('.tut-welcome-overlay .tut-banner-no');if(await welcome.isVisible())await welcome.click();
-  const core=['exam-library-open','ai-image-install-open','graph-tool-open']; // 10-21: 아래 막대 「한글에 넣기」(exam-send)는 없앴다
+  // 1.8.0 개편(태그 5·6·8): 핵심 단추는 캔버스 아래 떠 있는 도구 줄(.image-dock .dock-core) 안 — 라이브러리 단추는 Pro image에서 빼고 Lite 칸 몫(옆줄 · ⌥⌘L).
+  // 머리줄 스냅·격자·기준 좌표 단추는 설정 › image › 캔버스 스위치로 옮겨 머리줄에는 파일·공유만 남는다.
+  const core=['ai-image-install-open','graph-tool-open'];
+  assert.equal(await page.locator('#exam-library-open').evaluate(el=>el.getClientRects().length),0,'Pro image에는 라이브러리 단추가 보이지 않는다(Lite 몫)');
   await page.evaluate(()=>document.fonts.ready);
   const layout=await page.evaluate(ids=>ids.map(id=>{
     const el=document.getElementById(id),rect=el.getBoundingClientRect(),style=getComputedStyle(el);
     return {id,inHub:!!el.closest('.image-workflow-hub'),height:rect.height,radius:style.borderRadius,border:style.borderTopWidth,animation:getComputedStyle(el,'::before').animationName};
   }),core);
-  // 그라파이트 규격(css/design-tokens.css): 기능 줄 버튼 28px·테두리 없음·장식 회전 없음. 곡률은 12-11 B안(C03) --ds-radius 8.
-  assert.ok(layout.every(x=>x.inHub && x.height===28 && x.radius==='8px' && x.border==='0px' && x.animation==='none'),JSON.stringify(layout));
+  // 도구 줄 단추 34px·테두리 없음·장식 회전 없음, 곡률 --ds-radius 8.
+  assert.ok(layout.every(x=>x.inHub && x.height===34 && x.radius==='8px' && x.border==='0px' && x.animation==='none'),JSON.stringify(layout));
   const idle=await page.locator('.image-workflow-hub .ui-core-action').evaluateAll(els=>els.map(el=>{
     const s=getComputedStyle(el),icon=getComputedStyle(el.querySelector('svg'));
     return {background:s.backgroundColor,border:s.borderTopColor,color:s.color,padding:s.padding,weight:s.fontWeight,gap:s.gap,iconWidth:icon.width,iconHeight:icon.height};
   }));
-  assert.equal(idle.length,3); // 10-21: 아래 막대 「한글에 넣기」를 없애 핵심 단추는 셋
+  assert.equal(idle.length,2);
   assert.ok(idle.every(s=>JSON.stringify(s)===JSON.stringify(idle[0])),JSON.stringify(idle));
   assert.equal(await page.locator('.image-workflow-divider').count(),0);
   assert.equal(idle[0].background,'rgba(0, 0, 0, 0)');
-  const toolbar=await page.locator('#file-menu-btn,#sharing-btn,#auto-snap-btn,#grid-btn,#center-view-btn').evaluateAll(els=>els.map(el=>{
+  assert.equal(await page.locator('#auto-snap-btn,#grid-btn,#center-view-btn').count(),0,'뺀 머리줄 단추');
+  const toolbar=await page.locator('#file-menu-btn,#sharing-btn').evaluateAll(els=>els.map(el=>{
     const s=getComputedStyle(el),icon=getComputedStyle(el.querySelector('svg'));
     return {id:el.id,width:s.width,height:s.height,radius:s.borderRadius,padding:s.padding,iconWidth:icon.width,iconHeight:icon.height};
   }));
-  assert.equal(toolbar.length,5); // 1.8.0: 설정 단추(p1 A14)·빠른 캡처(p6) 뺌
-  // 그라파이트 규격: 위쪽 막대 버튼 32px·모서리 6px·아이콘 20px, 버튼 사이 2px(10-24 시안 8 확정: 막대 48 · 단추 28→32 · 아이콘 18→20).
+  assert.equal(toolbar.length,2);
   assert.ok(toolbar.every(s=>s.width==='32px' && s.height==='32px' && s.radius==='8px' && s.padding==='0px' && s.iconWidth==='20px' && s.iconHeight==='20px'),JSON.stringify(toolbar));
-  assert.equal(await page.locator('.canvas-view-controls').evaluate(el=>getComputedStyle(el).gap),'2px');
   const tools=await assertOriginalAppearance(page,'.tool-btn');
   const eyes=await assertOriginalAppearance(page,'.insp-layer-eye');
   assert.ok(eyes.every(x=>x.width==='22px' && x.height==='22px' && x.borderTopWidth==='0px' && x.backgroundColor==='rgba(0, 0, 0, 0)'),JSON.stringify(eyes));
-  assert.equal(await page.locator('#panel-right').evaluate(el=>getComputedStyle(el).width),'240px');// 1.8.0 C04: 속성 칸 224→240
+  assert.equal(await page.locator('#panel-right').evaluate(el=>getComputedStyle(el).width),'280px');// 1.8.0 개편(태그 9): 속성 칸 280
   await page.evaluate(()=>{
     window.__clickMotions=[];
     document.addEventListener('click',event=>{
@@ -125,55 +127,13 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
       if(animation)window.__clickMotions.push({id:el.id,duration:animation.effect.getTiming().duration,scales:animation.effect.getKeyframes().map(frame=>frame.scale)});
     },true);
   });
-  assert.equal(await page.locator('#auto-snap-btn svg').count(),1);
-  assert.equal((await page.locator('#auto-snap-btn').textContent()).trim(),'');
-  const neutral=await readStateStyle(page,'#file-menu-btn');
   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
-  // 11-04(15a825be): 새 화면은 「좌표 고정」으로 시작한다. 이 검사는 꺼진(자유) 단추 모양부터 보므로 먼저 자유로 돌린다.
-  assert.equal(await page.locator('#center-view-btn').getAttribute('aria-pressed'),'true');
-  assert.equal(await page.locator('#center-view-btn').getAttribute('data-mode'),'coordinate');
-  await page.locator('#center-view-btn').click();await page.locator('[data-canvas-lock-mode="free"]').click();
-  assert.equal(await page.locator('#center-view-btn').getAttribute('aria-pressed'),'false');
-  assert.equal(await page.locator('#center-view-btn').getAttribute('data-mode'),'free');
-  assert.equal(await page.locator('#auto-snap-btn').getAttribute('aria-pressed'),'false');
-  assert.deepEqual(await readStateStyle(page,'#center-view-btn'),neutral);
-  assert.deepEqual(await readStateStyle(page,'#auto-snap-btn'),neutral);
-  // 11-04(15a825be): 칸 접기 단추는 맨 위 단추줄이 아니라 칸 머리줄에 있어 머리줄 아이콘처럼 한 단계 옅다(--ds-ink-3).
-  for(const side of ['left','right'])assert.deepEqual(await readStateStyle(page,'#drawer-'+side+'-toggle'),{background:'rgba(0, 0, 0, 0)',border:'rgb(125, 133, 144)',color:'rgb(125, 133, 144)'});
+  // 스냅·중앙 고정은 설정 스위치와 같은 함수 — 기본값: 중앙 고정 켬(11-04), 스냅 끔.
+  assert.equal(await page.evaluate(()=>window.fiveEImageView.centerOn()),true);
+  assert.equal(await page.evaluate(()=>window.fiveEImageView.snapOn()),false);
   await page.screenshot({path:path.join(evidence,'main-defaults.png')});
-  await page.locator('#center-view-btn').click();await page.locator('[data-canvas-lock-mode="coordinate"]').click();
-  await page.locator('#auto-snap-btn').click();
-  const selected=await readStateStyle(page,'#center-view-btn');
-  assert.notEqual(selected.border,neutral.border);
-  assert.deepEqual(await readStateStyle(page,'#auto-snap-btn'),selected);
-  const drawerNeutral={background:'rgba(0, 0, 0, 0)',border:'rgb(125, 133, 144)',color:'rgb(125, 133, 144)'};// 칸 머리줄 아이콘(11-04)
-  for(const side of ['left','right']) {
-    const selector='#drawer-'+side+'-toggle';
-    assert.deepEqual(await readStateStyle(page,selector),drawerNeutral);
-    assert.equal(await page.locator(selector+' svg').evaluate(el=>getComputedStyle(el).color),drawerNeutral.color,'Open panel uses the panel-head default');
-    await drawerSettled(page,side,true);
-    await page.locator(selector).click();
-    await page.waitForFunction(side=>document.querySelector('#drawer-'+side+'-toggle')?.getAttribute('aria-expanded')==='false',side);
-    await page.mouse.move(1000,400);
-    // 그라파이트: 접힌 패널 버튼은 면 대신 아이콘의 채운 칸이 사라지는 것으로 구별한다.
-    // 11-04: 접히면 단추가 칸 머리줄을 떠나 가장자리에 남으므로 아이콘만 또렷하게(--ds-ink) — 면·테두리는 여전히 없다.
-    assert.deepEqual(await readStateStyle(page,selector),{background:'rgba(0, 0, 0, 0)',border:'rgba(0, 0, 0, 0)',color:'rgb(230, 237, 243)'});
-    assert.equal(await page.locator(selector+' .ds-fillcol').evaluate(el=>getComputedStyle(el).opacity),'0');
-    await drawerSettled(page,side,false);
-    await page.locator(selector).click();
-    await page.waitForFunction(side=>document.querySelector('#drawer-'+side+'-toggle')?.getAttribute('aria-expanded')==='true',side);
-    await page.mouse.move(1000,400);
-    assert.deepEqual(await readStateStyle(page,selector),drawerNeutral);
-  }
-  await page.locator('#auto-snap-btn').click();assert.equal(await page.locator('#auto-snap-btn').getAttribute('aria-pressed'),'false');
-  await page.mouse.move(1000,400);
-  assert.deepEqual(await readStateStyle(page,'#auto-snap-btn'),await readStateStyle(page,'#file-menu-btn'));
-  await page.locator('#grid-btn').click();assert.equal(await page.locator('#grid-btn').getAttribute('aria-pressed'),'true');
-  assert.deepEqual(await readStateStyle(page,'#grid-btn'),selected);await page.locator('#grid-btn').click();
-  await page.locator('#center-view-btn').click();await page.locator('[data-canvas-lock-mode="free"]').click();
-  await page.mouse.move(1000,400);
-  assert.deepEqual(await readStateStyle(page,'#center-view-btn'),await readStateStyle(page,'#file-menu-btn'));
-  assert.equal(await page.locator('#auto-snap-btn svg').count(),1);
+  // 고른 모양(열린 작업 단추): 그래프 창이 열린 동안의 「그래프」 단추 모양을 기준으로 삼는다(아래 라이브러리·AI 이미지가 같은 모양).
+  let selected=null;
   await page.mouse.move(1000,400);await page.screenshot({path:path.join(evidence,'main-idle.png')});
   // 10-21: 아래 막대 「한글에 넣기」(#exam-send)는 없앴다 — 한글 문서는 맨 위 이름 줄 「hwp」로만 열고, 그림 넣기는 5E_hwp 안 「그림 화면에서 넣기」로.
   assert.equal(await page.locator('#exam-send').count(),0);
@@ -182,7 +142,9 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   assert.ok(await page.locator('.app-menu [data-app-switch="hwp"]').count()>=1);
   // 11-14: 「그래프」 단추는 메뉴 없이 AI 창을 연다(ONE_ENTRY) — 직접 만들기는 명령 팔레트·F와 같은 5e:graph-entry로 연다.
   await page.evaluate(()=>window.dispatchEvent(new CustomEvent('5e:graph-entry',{detail:{kind:'direct'}})));await page.locator('#graph-modal-overlay').waitFor({state:'visible'});
-  await assertWorkflowState(page,'graph-tool-open',true,selected);
+  await assertWorkflowState(page,'graph-tool-open',true,null);
+  selected=await readStateStyle(page,'#graph-tool-open');
+  assert.notEqual(selected.background,idle[0].background,'열린 작업 단추는 고름 바탕');
   await assertOriginalAppearance(page,'#graph-modal-overlay button');
   await page.locator('#gm-variant-sel button[data-variant="cross"]').click();await page.mouse.move(400,400);
   assert.equal(await page.locator('#gm-variant-sel button.on').getAttribute('data-variant'),'cross');
@@ -191,14 +153,15 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   assert.notEqual(graphSelection.find(x=>x.selected).look,graphSelection.find(x=>!x.selected).look,'Selected graph tools remain distinguishable under the shared skin');
   await page.screenshot({path:path.join(evidence,'graph.png')});await page.keyboard.press('Escape');
   await assertWorkflowState(page,'graph-tool-open',false,selected);
-  await page.locator('#exam-library-open').click();await page.locator('[data-unilib-close]').waitFor({state:'visible'});
-  await assertWorkflowState(page,'exam-library-open',true,selected);
+  // 라이브러리는 Pro image 안 단추 없이 옆줄·⌥⌘L·공통 메뉴로 연다(같은 #exam-library-open 동작). 단추가 숨어 있어 모양은 보지 않는다.
+  await page.evaluate(()=>document.getElementById('exam-library-open').click());await page.locator('[data-unilib-close]').waitFor({state:'visible'});
+  await assertWorkflowState(page,'exam-library-open',true,null);
   await assertOriginalAppearance(page,'[data-unilib-close]');
   const libraryMotion=await page.evaluate(()=>window.__clickMotions.find(x=>x.id==='exam-library-open'));
   // 그라파이트(Pro): 누를 때 커지는 장식 효과가 없다.
   assert.equal(libraryMotion,undefined);
   await page.screenshot({path:path.join(evidence,'library.png')});await page.keyboard.press('Escape');
-  await assertWorkflowState(page,'exam-library-open',false,selected);
+  await assertWorkflowState(page,'exam-library-open',false,null);
   // 이미지 변환 화면의 주 실행 버튼은 아래쪽 실행 줄의 버튼이다(준비 영역의 [data-ai-send]는 그래프 복원에서만 보인다).
   // 이 버튼은 [data-ai-send]의 동작을 그대로 부른다(js/ai-panel.js).
   const runButton='#ai-image-panel [data-ai-send][data-ai-comments-apply]'; // 11-11: 실행 단추가 [data-ai-send]와 함께 갖는다(예전 「코멘트 반영하기」 단추도 같은 표시라 구분).
@@ -267,8 +230,7 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   assert.equal(await page.locator('html').getAttribute('data-palette'),'classic');
   await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark' && getComputedStyle(document.getElementById('graph-tool-open')).backgroundColor==='rgba(0, 0, 0, 0)');
   await page.setViewportSize({width:320,height:780});
-  const narrowGaps=await page.evaluate(()=>({toolbar:getComputedStyle(document.querySelector('.toolbar-document')).gap,view:getComputedStyle(document.querySelector('.canvas-view-controls')).gap}));
-  assert.equal(narrowGaps.view,narrowGaps.toolbar,'The narrow toolbar retains the same spacing across both groups');
+  const narrowGaps=null;// 1.8.0 개편: 머리줄 보기 단추 묶음(.canvas-view-controls)을 빼 견줄 두 묶음이 없다
   await page.screenshot({path:path.join(evidence,'main-320.png')});
   const mobile=await page.evaluate(ids=>ids.map(id=>{const r=document.getElementById(id).getBoundingClientRect();return{id,left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};}),core);
   assert.ok(mobile.every(r=>r.width>0 && r.left>=0 && r.right<=320 && r.bottom<=780),JSON.stringify(mobile));
@@ -281,7 +243,7 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   await touchPage.waitForFunction(()=>document.getElementById('graph-tool-open')?.classList.contains('ui-core-action'));
   const touchWelcome=touchPage.locator('.tut-welcome-overlay .tut-banner-no');if(await touchWelcome.isVisible())await touchWelcome.click();
   const coarse=await touchPage.evaluate(ids=>ids.map(id=>({id,height:document.getElementById(id).getBoundingClientRect().height})),core);
-  assert.ok(coarse.every(x=>x.height===27),JSON.stringify(coarse));
+  assert.ok(coarse.every(x=>x.height===34),JSON.stringify(coarse));// 1.8.0 개편: 좁은 창도 떠 있는 도구 줄 핵심 셋(아이콘만 36×34) — 옛 아래 막대 27은 없음
   await touchPage.screenshot({path:path.join(evidence,'main-touch-320.png')});await touch.close();
   assert.deepEqual(errors,[]);
   fs.writeFileSync(path.join(evidence,'receipt.json'),JSON.stringify({engine:engine.name(),layout,idle,toolbar,selected,tools,eyes,libraryMotion,mobile,narrowGaps,coarse,pulse,workflowStateLifecycle:true,panelStateLifecycle:true,unreadPersisted:true,acknowledgmentPreservesResults:true,providerCalls:0,fixtureTransportOnly:true,errors},null,2));

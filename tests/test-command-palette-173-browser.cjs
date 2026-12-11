@@ -34,7 +34,8 @@ async function run(engineName, engine, origin) {
     // 키를 뺀 기능 — 이름으로 찾고, 키는 안 보임
     await input(page).fill('격자');
     rows = await options(page);
-    for (const want of ['격자 간격 늘리기 · 보기', '격자 간격 줄이기 · 보기', "격자 보이기 ⌘' · 보기"]) if (!rows.some(r => r.endsWith(want))) bad.push(`격자: ${want} 없음 (${rows.slice(0, 6).join(' | ')})`);
+    // 1.8.0 개편(태그 8): 격자 간격 −/+ 단추를 뺐다 — 간격은 설정 「격자 진하기 · 간격」 한 곳
+    for (const want of ["격자 진하기 · 간격 · 설정", "격자 보이기 ⌘' · 보기"]) if (!rows.some(r => r.endsWith(want))) bad.push(`격자: ${want} 없음 (${rows.slice(0, 6).join(' | ')})`);
     if (engineName === 'chromium') await page.locator('#command-palette-title').locator('..').screenshot({ path: path.join(process.env.SHOT_DIR || require('node:os').tmpdir(), 'command-palette-grid.png') });
     // 이름과 키 칸이 나뉜다: 「확대⌘+」처럼 이름에 키가 붙어 보이지 않게(대조 검수 12-03)
     await input(page).fill('확대');
@@ -45,16 +46,17 @@ async function run(engineName, engine, origin) {
     const glued = await page.evaluate(() => [...document.querySelectorAll('#command-palette-results .object-search-row')]
       .map(r => r.children[1]?.textContent.trim() || '').filter(n => /[⌘⌥⇧⌃]/.test(n)));
     if (glued.length) bad.push(`이름에 키 기호가 붙음: ${glued.join(', ')}`);
-    for (const name of ['화면 색 바꾸기', 'AI 작업 링크 공유', '백업 만들기', '백업에서 복원', '단축키 늘 보이기', '도구 기본값', '기본 글꼴', '도구 패널 접기·펴기', '속성 패널 접기·펴기', '가운데 고정', '맨 위로(맨 앞으로)', '한 겹 위로']) {
+    for (const name of ['화면 색 바꾸기', 'AI 작업 링크 공유', '백업 만들기', '백업에서 복원', '단축키 늘 보이기', '도구 기본값', '기본 글꼴', '속성 패널 접기·펴기', '중앙 고정 켜기·끄기', '맨 위로(맨 앞으로)', '한 겹 위로']) {
       await input(page).fill(name);
       rows = await options(page);
       if (!rows.some(r => r.includes(name))) bad.push(`${name} 못 찾음`);
     }
     // 화면의 단추·메뉴(따로 적지 않은 것)도 찾음: 가운데 고정 메뉴 줄 · 파일 메뉴 줄
-    for (const name of ['기준 좌표 고정', '자유 이동']) {
+    // 1.8.0 개편: 머리줄 고정 메뉴는 빠지고 설정 스위치 「중앙 고정」 하나 — 옛 이름으로 찾아도 그 줄이 나온다
+    for (const name of ['기준 좌표 고정', '자유 이동', '가운데 고정']) {
       await input(page).fill(name);
       rows = await options(page);
-      if (!rows.some(r => r.includes(name))) bad.push(`화면 메뉴 「${name}」 못 찾음`);
+      if (!rows.some(r => r.includes('중앙 고정 켜기·끄기'))) bad.push(`옛 이름 「${name}」으로 중앙 고정을 못 찾음`);
     }
     // 설정 창 칸
     await input(page).fill('단축키 기준');
@@ -96,23 +98,22 @@ async function run(engineName, engine, origin) {
     });
     if (!Array.isArray(saved) || saved.length > 5) bad.push(`최근 검색어 저장: ${JSON.stringify(saved)}`);
 
-    // 합친 뒤 고침(narrow × keys): 좁은 창(800px)에서 위 막대 단추가 「⋯」 안으로 접혀도 ⌘K에서 「격자」「공유」가 찾아지고 실행된다.
+    // 합친 뒤 고침(narrow × keys): 좁은 창(800px)에서도 ⌘K에서 「격자」「공유」가 찾아지고 실행된다.
+    // 1.8.0 개편(태그 8): 격자 머리줄 단추는 뺐다 — ⌘K 「격자 보이기」는 설정 › image 스위치와 같은 함수(window.fiveEImageView)를 부른다.
     await page.setViewportSize({ width: 800, height: 800 });
     await page.waitForTimeout(500);
-    const gridBtnFolded = await page.evaluate(() => document.querySelector('#grid-btn')?.classList.contains('hdr-folded'));
-    if (!gridBtnFolded) bad.push('800px에서 격자 단추가 안 접힘 — 검사 전제가 달라짐');
+    if (await page.locator('#grid-btn').count()) bad.push('뺀 격자 머리줄 단추가 남아 있음');
     await openPalette(page);
     for (const name of ['격자', '공유']) {
       await input(page).fill(name);
       rows = await options(page);
       if (!rows.some(r => r.includes(name))) bad.push(`좁은 창(800px)에서 「${name}」을 ⌘K로 못 찾음 (${rows.slice(0, 4).join(' | ')})`);
     }
-    // 접힌 「격자 보이기」를 ⌘K로 실행하면 접힌 단추가 그대로 눌린다.
-    const gridBefore = await page.evaluate(() => document.querySelector('#grid-btn').getAttribute('aria-pressed'));
+    const gridBefore = await page.evaluate(() => window.fiveEImageView?.gridOn());
     await input(page).fill('격자 보이기');
     await page.keyboard.press('Enter');
     await page.waitForTimeout(400);
-    const gridAfter = await page.evaluate(() => document.querySelector('#grid-btn').getAttribute('aria-pressed'));
+    const gridAfter = await page.evaluate(() => window.fiveEImageView?.gridOn());
     if (gridBefore === gridAfter) bad.push(`좁은 창에서 ⌘K 「격자 보이기」가 안 먹음 (${gridBefore} → ${gridAfter})`);
     assert.deepEqual(bad, [], `${engineName}: ${bad.join(' / ')}`);
     assert.deepEqual(app.errors, [], `${engineName}: 페이지 오류`);

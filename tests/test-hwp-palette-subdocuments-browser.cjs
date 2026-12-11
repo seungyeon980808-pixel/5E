@@ -569,6 +569,8 @@ async function exercise(page, origin) {
     manager.setScrollTop(0);
     manager.setScrollLeft(0);
   });
+  // 12-11 개편: 팔레트는 띠에서 여는 떠 있는 칸 — 첫 그림을 가리므로 그림을 누르기 전에 닫는다(같은 단추로 열기·닫기).
+  if (await page.locator("#exam-palette").isVisible()) { await page.locator('.exam-ribbon [data-er-float="palette"]').click(); await page.locator("#exam-palette").waitFor({ state: "hidden" }); }
   await h.originalEdit(page, 0);
   await page.locator("[data-source-apply]").click();
   await page.locator("#exam-edit-bar").waitFor({ state: "hidden" });

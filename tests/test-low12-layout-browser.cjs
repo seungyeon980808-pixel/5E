@@ -50,14 +50,20 @@ const scenes = {
       assert.deepEqual(bad, [], '키 표는 단추 안, 이름은 잘리지 않는다');
     } finally { await browser.close(); }
   },
-  // 격자 상자가 오른쪽 속성 칸·눈금자를 덮지 않는다
+  // 격자 상자가 오른쪽 속성 칸·눈금자를 덮지 않는다.
+  // 1.8.0 개편(태그 8): 머리줄 격자 단추·떠 있는 진하기/간격 상자는 뺐다 — 격자는 ⌘'(설정 › image › 캔버스 스위치와 같은 함수),
+  // 진하기·간격은 설정 창 안. 그래서 캔버스 위에 뜨는 상자 자체가 없고, 켜도 속성 칸·눈금자는 그대로여야 한다.
   async F110(engine, origin) {
     const { browser, page } = await open(engine, origin);
     try {
-      await page.locator('#grid-btn').click(); await page.waitForTimeout(300);
-      const r = await page.evaluate(() => { const g = document.querySelector('#grid-detail').getBoundingClientRect(), p = document.querySelector('#panel-right').getBoundingClientRect(), ruler = document.querySelector('.ruler-top, #ruler-top, .ruler-h'); return { gRight: g.right, gLeft: g.left, gTop: g.top, panelLeft: p.left, rulerBottom: ruler ? ruler.getBoundingClientRect().bottom : 0 }; });
-      assert.ok(r.gRight <= r.panelLeft + 1, `격자 상자가 속성 칸 안으로 들어감 ${JSON.stringify(r)}`);
-      assert.ok(r.gTop >= r.rulerBottom - 1, `격자 상자가 눈금자를 덮음 ${JSON.stringify(r)}`);
+      const box = () => page.evaluate(() => { const p = document.querySelector('#panel-right').getBoundingClientRect(), ruler = document.querySelector('.ruler-top, #ruler-top, .ruler-h'); return { panel: [Math.round(p.left), Math.round(p.width)], ruler: ruler ? Math.round(ruler.getBoundingClientRect().bottom) : 0, popups: ['#grid-detail', '#grid-btn'].filter(s => document.querySelector(s)).length }; });
+      const before = await box();
+      await page.locator('#canvas').focus();
+      const on0 = await page.evaluate(() => window.fiveEImageView.gridOn());
+      await page.keyboard.press("Meta+Quote"); await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(() => window.fiveEImageView.gridOn()), !on0, "⌘'로 격자가 바뀐다");
+      assert.deepEqual(await box(), before, '격자를 켜도 속성 칸·눈금자가 그대로, 뜨는 상자 없음');
+      assert.equal(before.popups, 0);
     } finally { await browser.close(); }
   },
   // 백업 창: 낮은 창에서도 저장·취소 단추가 처음부터 보임
@@ -77,7 +83,8 @@ const scenes = {
       await page.locator('#canvas').focus(); await page.keyboard.press('ControlOrMeta+e');
       await page.locator('#cut-mode-tabs [data-cut-mode=box]').click();
       await page.locator('#drawer-right-toggle').click(); await page.waitForTimeout(400);
-      const c = page.locator('#tool-hint .tool-hint-confirm');
+      // 1.8.0 개편: Pro는 왼쪽 안내줄이 없어 도구 줄 위 확정 칩으로 본다(Lite는 아래 안내줄 그대로)
+      const c = page.locator('#image-dock .dock-confirm');
       assert.equal(await c.isVisible(), true, '확정 키 칩이 보인다');
       assert.match(await c.textContent(), /(Enter|↩).*자르기 확정/);
     } finally { await browser.close(); }

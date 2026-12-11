@@ -11,6 +11,7 @@ const MIME = {
   '.css': 'text/css',
   '.html': 'text/html',
   '.js': 'text/javascript',
+  '.mjs': 'text/javascript', // 오브젝트 창이 .mjs 모듈을 부른다(1.8.0 개편: 내 오브젝트는 오브젝트 창에서 봄)
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
 };
@@ -36,14 +37,25 @@ function startStaticServer() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
+// 1.8.0 개편(태그 5): 왼쪽 칸 「내 오브젝트」 묶음은 빠지고 오브젝트 창(아래 도구 줄 「오브젝트」) 「내 오브젝트」 탭이 그 자리.
 async function waitForPersonalLibrary(page) {
-  await page.locator('#personal-parts').waitFor({ state: 'attached' });
+  await page.locator('#object-window-open').waitFor({ state: 'visible' });
+}
+async function openMine(page) {
+  for (let i = 0; i < 20 && !(await page.locator('[data-ow-tab="mine"]').isVisible().catch(() => false)); i++) {
+    await page.locator('#object-window-open').click(); // 첫 화면 바로 뒤엔 창 모듈이 아직 붙지 않았을 수 있어 다시 누른다
+    await page.locator('[data-ow-tab="mine"]').waitFor({ state: 'visible', timeout: 500 }).catch(() => {});
+  }
+  await page.locator('[data-ow-tab="mine"]').click();
+  await page.locator('[data-ow-tab="mine"][aria-selected="true"]').waitFor();
 }
 
 async function initPersonalLibrary(page) {
   await page.evaluate(async () => {
     const { initPersonalObjects } = await import('/js/personal-objects.js?v=1.7.0-four-session-integration');
-    await initPersonalObjects({ get: () => ({}) });
+    // 1.8.0 개편: 오브젝트 창이 열릴 때 고른 것(state.objects)을 읽으므로 가짜 빈 상태 대신 실제 상태로 붙인다.
+    const { state } = await import('/js/state.js?v=1.7.0-four-session-integration');
+    await initPersonalObjects(state);
   });
 }
 
@@ -61,21 +73,25 @@ async function importCategory(page, category) {
   }, { category });
 }
 
-async function observe(page) {
-  return page.evaluate(() => {
-    const header = document.querySelector('#personal-parts .subject-part-header');
-    const category = header?.querySelector(':scope > span:first-child');
+async function observe(page, expected) {
+  await openMine(page);
+  return page.evaluate((expected) => {
+    // 옆 목록 「내가 붙인 분류」 단추와 본문 묶음 제목(h3) — 둘 다 분류 글을 그대로 글자로 보여야 한다.
+    const sides = [...document.querySelectorAll('[data-ow-cat^="cat:"]')];
+    const side = sides.find(b => b.dataset.owCat === 'cat:' + expected) || sides[0];
+    const category = side?.querySelector(':scope > span');
+    const heads = [...document.querySelectorAll('.ow-grp h3')];
     return {
       probe: window.__categoryProbe,
-      headerText: header?.textContent || null,
+      headerText: side?.textContent || null,
       categoryText: category?.textContent || null,
       categoryHtml: category?.innerHTML || null,
-      nestedImages: category?.querySelectorAll('img').length || 0,
+      nestedImages: (category?.querySelectorAll('img').length || 0) + heads.reduce((n, h) => n + h.querySelectorAll('img').length, 0),
       nestedElements: category?.children.length || 0,
-      collapsed: header?.parentElement?.classList.contains('is-collapsed') || false,
+      headTexts: heads.map(h => h.firstChild?.textContent || ''),
       stored: JSON.parse(localStorage.getItem('5e.preview:5e.personalObjects') || 'null'),
     };
-  });
+  }, expected);
 }
 
 (async () => {
@@ -105,31 +121,29 @@ async function observe(page) {
     await initPersonalLibrary(page);
     await importCategory(page, initialCategory);
     await page.waitForTimeout(50);
-    const initial = await observe(page);
+    const initial = await observe(page, initialCategory);
     assert.equal(initial.categoryText, initialCategory, 'CJK, quotes, and angle brackets must remain literal after import');
     assert.equal(initial.nestedElements, 0, 'Normal category punctuation must not create child elements');
     await importCategory(page, category);
     await page.waitForTimeout(150);
-    const imported = await observe(page);
+    const imported = await observe(page, category);
     assert.equal(imported.categoryText, category, 'Imported category must remain literal text in the library header');
     assert.equal(imported.nestedImages, 0, 'Markup-looking category text must not create an image element');
     assert.equal(imported.nestedElements, 0, 'Markup-looking category text must not create child elements');
     assert.equal(imported.probe, 0, 'Category markup must not execute an event handler');
     assert.deepEqual(probeRequests, [], 'Literal category text must not request a probe URL');
 
-    const header = page.locator('#personal-parts .subject-part-header');
-    await header.evaluate((element) => element.click());
-    assert.equal((await observe(page)).collapsed, false, 'Category header button must still toggle its section');
-    await page.locator('.personal-store-btn').evaluate((element) => element.click());
-    await page.locator('#postore-cat').waitFor({ state: 'visible' });
-    assert.equal(await page.locator('#postore-cat option').filter({ hasText: category }).count(), 1, 'Store filter must preserve the literal category label');
+    assert.ok(imported.headTexts.includes(category), 'Object window group heading must keep the literal category label');
+    // 분류 단추를 누르면 그 분류만 — 제목도 글자 그대로
+    await page.locator('[data-ow-cat^="cat:"]').filter({ hasText: '역학' }).last().click();
+    assert.ok((await observe(page, category)).headTexts.includes(category), 'Category filter keeps the literal label');
     await page.screenshot({ path: path.join(EVIDENCE, 'category-import-render.png'), fullPage: true });
-    await page.locator('#postore-close').evaluate((element) => element.click());
+    await page.keyboard.press('Escape');
 
     await page.reload({ waitUntil: 'domcontentloaded' });
     await waitForPersonalLibrary(page);
     await initPersonalLibrary(page);
-    const reloaded = await observe(page);
+    const reloaded = await observe(page, category);
     assert.equal(reloaded.categoryText, category, 'Persisted category must remain literal text after reload');
     assert.equal(reloaded.nestedImages, 0, 'Reload must not interpret persisted category markup');
     assert.equal(reloaded.probe, 0, 'Reload must not execute persisted category markup');

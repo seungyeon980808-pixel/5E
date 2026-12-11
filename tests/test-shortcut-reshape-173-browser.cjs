@@ -13,16 +13,15 @@ const snap = page => page.evaluate(async () => {
 });
 // 뺀 키: 단추를 누른 것으로 치지 않아야 한다(단추·메뉴는 그대로 있다).
 const REMOVED = [
-  ['.gm-step-btns [data-step="1"]', { code: 'Quote', key: "'", meta: true, alt: true }],
-  ['.gm-step-btns [data-step="-1"]', { code: 'Quote', key: "'", meta: true, alt: true, shift: true }],
+  // 1.8.0 개편(태그 8): 격자 간격 ▲▼(.gm-step-btns)는 머리줄 격자 상자와 함께 빠져 설정 창 「격자 간격」 칸으로 — 뺀 키 ⌥⌘'는 아래에서 간격이 그대로인지로 본다.
   ['#sharing-btn', { code: 'KeyS', key: 's', alt: true, shift: true }],
   ['#drawer-left-toggle', { code: 'BracketLeft', key: '[', meta: true, alt: true }],
   ['#drawer-right-toggle', { code: 'BracketRight', key: ']', meta: true, alt: true }],
   ['#exam-library-open', { code: 'KeyL', key: 'l', meta: true, shift: true }],
   ['#ai-image-install-open', { code: 'KeyI', key: 'i', meta: true, shift: true }],
   ['#graph-tool-open', { code: 'KeyG', key: 'g', meta: true, shift: true }],
-  ['#center-view-btn', { code: 'Space', key: ' ', meta: true }],
 ];
+// 1.8.0 개편(태그 8): 기준 좌표 단추(#center-view-btn)는 머리줄에서 빠지고 설정 › image › 캔버스 「중앙 고정」 스위치로 — ⌘Space는 그 스위치도 바꾸지 않아야 한다.
 
 async function drawRects(page, n = 3) {
   const box = await page.locator('#canvas').boundingBox();
@@ -58,6 +57,16 @@ async function run(engineName, engine, origin) {
       else if (hit) bad.push(`${selector}: 뺀 키가 아직 동작함`);
     }
     if (await page.locator('#graph-modal-overlay:not([hidden])').count()) bad.push('⇧⌘G가 AI 그래프 창을 엶');
+    {
+      await page.locator('#canvas').focus();
+      const before = await page.evaluate(() => window.fiveEImageView?.centerOn());
+      await page.evaluate(() => { const init = { key: ' ', code: 'Space', metaKey: true, bubbles: true, cancelable: true }; const t = document.activeElement || document.body; t.dispatchEvent(new KeyboardEvent('keydown', init)); t.dispatchEvent(new KeyboardEvent('keyup', init)); });
+      if (await page.evaluate(() => window.fiveEImageView?.centerOn()) !== before) bad.push('⌘Space가 아직 중앙 고정을 바꿈');
+      const gridInterval = () => page.evaluate(async () => { const u = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/state\.js(\?|$)/.test(n)); return (await import(u)).state.get().grid.interval; });
+      const g0 = await gridInterval();
+      await page.keyboard.press("Meta+Alt+Quote"); await page.keyboard.press("Meta+Alt+Shift+Quote");
+      if (await gridInterval() !== g0) bad.push("뺀 키 ⌥⌘'가 아직 격자 간격을 바꿈");
+    }
 
     // 2) ⌘G 묶기 · ⇧⌘G 풀기
     await drawRects(page);
@@ -111,7 +120,8 @@ async function run(engineName, engine, origin) {
     await page.locator('#canvas').focus();
     await page.keyboard.press('Meta+Backslash'); await page.waitForTimeout(400);
     const c1 = await collapsed();
-    if (c1 !== 'true,true') bad.push(`⌘\\ 두 패널 접기 안 됨 (${c0}→${c1})`);
+    // 1.8.0 개편(태그 5·9): Pro image는 왼쪽 도구 칸 없이 아래 떠 있는 도구 줄 — ⌘\가 접는 칸은 속성 칸 하나.
+    if (c1 !== 'false,true') bad.push(`⌘\\ 속성 칸 접기 안 됨 (${c0}→${c1})`);
     await page.keyboard.press('Meta+Shift+Backslash'); await page.waitForTimeout(400);
     const c2 = await collapsed();
     if (c2 !== 'false,false') bad.push(`옛 ⇧⌘\\ 펴기 안 됨 (${c1}→${c2})`);

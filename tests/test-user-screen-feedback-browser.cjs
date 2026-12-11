@@ -60,10 +60,14 @@ const out=path.resolve(process.env.EVIDENCE_DIR || '_work/feedback/parts/screen-
   await page.setViewportSize({width:740,height:900});await page.screenshot({path:path.join(out,name+'-graph-editor-narrow.png')});await page.setViewportSize({width:1600,height:1050});
   await modal.locator('#gm-cancel').click();
   await page.evaluate(async version=>{const{state}=await import('/js/state.js'+version);const{addPage}=await import('/js/pages.js'+version);addPage(state);state.update(s=>{s.pages[0].name='아주 긴 이름을 가진 첫 번째 문서 탭 제목';s.pages[1].name='짧음';});},version);
-  const tabs=await page.locator('.page-tab').evaluateAll(nodes=>nodes.map(node=>({width:node.getBoundingClientRect().width,align:getComputedStyle(node.querySelector('.page-tab-name')).textAlign,name:node.querySelector('.page-tab-name')&&getComputedStyle(node.querySelector('.page-tab-name')).textOverflow})));
-  assert(tabs.length>=2);assert(tabs.every(tab=>tab.width===90&&tab.name==='ellipsis'&&tab.align==='center'));
-  // 2026-10-16(0a2db4a0): 고급 기능 줄은 다른 도구 줄과 같은 16px 시작선(왼쪽 정렬)으로 맞췄다.
-  for(const id of ['personal-object-save','image-objectify-open']) assert.equal(await page.locator('#'+id).evaluate(n=>getComputedStyle(n).textAlign),'left');
+  // 1.8.0 개편(태그 7): 아래 페이지 탭 줄은 Lite 몫 — Pro는 머리줄 「페이지 ▾」. 긴 이름은 단추에서 말줄임, 목록에는 두 페이지가 다 있다.
+  await page.locator('#page-menu-btn').click();await page.locator('#page-menu-list .page-menu-item').first().click();// 새 페이지가 지금 페이지가 되므로 긴 이름의 첫 페이지로
+  const pageMenu=await page.evaluate(()=>{const n=document.querySelector('#page-menu-btn .page-menu-name'),b=document.getElementById('page-menu-btn').getBoundingClientRect();return {text:n.textContent,overflow:getComputedStyle(n).textOverflow,clipped:n.scrollWidth>n.clientWidth,width:b.width};});
+  assert(pageMenu.text.startsWith('아주 긴 이름')&&pageMenu.overflow==='ellipsis'&&pageMenu.clipped&&pageMenu.width<=180,JSON.stringify(pageMenu));
+  await page.locator('#page-menu-btn').click();assert.equal(await page.locator('#page-menu-list .page-menu-item').count(),2);await page.locator('#page-menu-btn').click();
+  // 1.8.0 개편(태그 9): 「오브젝트 저장」 단추는 오브젝트 창 안으로, 「이미지 객체화」는 속성 칸 아래 단추 줄(가운데 맞춤 은은한 단추).
+  assert.equal(await page.locator('#personal-object-save').count(),0);
+  assert.equal(await page.locator('#image-objectify-open').evaluate(n=>!!n.closest('#image-props-actions')),true);
   // 1.8.0(A06): 버그 신고는 머리줄 「⋯」 공통 메뉴 한 자리(따로 단 아이콘은 뺐다).
   await page.locator('#app-more-btn').click();assert.equal(await page.locator('#app-more-list [data-common="bug"]').innerText(),'버그 신고');await page.keyboard.press('Escape');assert.equal(await page.locator('.bug-report-open').count(),0);
   // Help stays in the headings even with every image classified.

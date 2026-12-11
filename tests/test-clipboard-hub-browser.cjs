@@ -18,22 +18,23 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=300;c.height=180;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,300,180);x.strokeStyle='#123';x.lineWidth=5;x.strokeRect(20,20,260,140);return c.toDataURL('image/png');});
     // 옛 서랍 단추는 없고 「작업 도구 › 클립보드」가 있다.
     assert.equal(await page.locator('#drawer-btn').count(),0,'top bar drawer button removed');
-    assert.equal((await page.locator('#advanced-section .tool-section-header').textContent()).trim().replace(/\s*▾$/,''),'작업 도구');
-    assert.equal(await page.locator('#clipboard-open').count(),0,'왼쪽 작업 도구에는 클립보드 줄이 없다(아래 막대·⌥V로 연다)');
+    // 1.8.0 개편(태그 5·8·9): Pro image는 왼쪽 도구 칸(「작업 도구」 칸 포함)과 머리줄 클립보드 「9+」 단추를 뺐다 — 클립보드는 옆줄·⌥V, 담기는 속성 칸 아래 「클립보드에 담기」.
+    assert.equal(await page.locator('#advanced-section').count(),0);
+    assert.equal(await page.locator('#clipboard-open').count(),0,'왼쪽 작업 도구에는 클립보드 줄이 없다(⌥V로 연다)');
+    assert.equal(await page.locator('#image-clip-put').isVisible(),true,'속성 칸 아래 「클립보드에 담기」');
     // 옛 서랍에 담긴 것(출처 없음)도 그대로 보인다 — 같은 저장소.
     await page.evaluate(async src=>{const d=await new Promise(r=>{const q=indexedDB.open('fivee-drawer',1);q.onupgradeneeded=()=>q.result.createObjectStore('items',{keyPath:'id'});q.onsuccess=()=>r(q.result);});
       await new Promise(r=>{const t=d.transaction('items','readwrite');t.objectStore('items').put({id:'old1',src,name:'옛 서랍 그림',w:300,h:180,at:Date.now()-60000});t.oncomplete=r;});},png);
     assert.deepEqual((await list()).map(i=>[i.name,i.source]),[['옛 서랍 그림','옛 서랍']]);
     // ⌘C: 사각형을 그리고 복사하면 객체 원본과 함께 들어간다. ⌘X는 옮기는 중, ⌘V로 붙이면 빠진다.
-    await page.mouse.click(154,196);await page.mouse.move(600,350);await page.mouse.down();await page.mouse.move(760,470,{steps:6});await page.mouse.up();
-    await page.mouse.click(35,160);await page.mouse.click(600,350);
+    await page.evaluate(()=>document.querySelector('#tool-list [data-tool="RECT"]').click());/* 도구 줄이 대신 누르는 진짜 단추 */await page.mouse.move(600,350);await page.mouse.down();await page.mouse.move(760,470,{steps:6});await page.mouse.up();
+    await page.evaluate(()=>document.querySelector('#tool-list [data-tool="V"]').click());await page.mouse.click(600,350);
     await page.keyboard.press(MOD+'+KeyC');await until(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');return (await m.clipList()).length===2;});
     { const all=await list(); assert.deepEqual(all.find(i=>i.source==='5E_image'),{name:'사각형',kind:'obj',source:'5E_image',moving:false,objects:true},JSON.stringify(all)); }
     await page.keyboard.press(MOD+'+KeyX');await until(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');return (await m.clipList()).some(i=>i.moving);});
     await page.keyboard.press(MOD+'+KeyV');await until(async()=>{const m=await import('/js/drawer.js?v=1.7.0-four-session-integration');return !(await m.clipList()).some(i=>i.moving);});
-    // 1.7.3: 머리줄 클립보드 단추(개수 배지)와 ⌥V. ⇧⌘V는 없앴다.
-    assert.equal(await page.locator('.app-shell-header [data-clip-hbtn]').isVisible(),true);
-    await page.waitForFunction(()=>document.querySelector('.app-shell-header [data-clip-hbtn] .clip-hbtn-n')?.textContent==='2');
+    // 1.7.3: ⌥V. ⇧⌘V는 없앴다. 1.8.0 개편(태그 8): 머리줄 클립보드 단추(개수 배지)는 뺐다.
+    assert.equal(await page.locator('.app-shell-header [data-clip-hbtn]').count(),0);
     await page.mouse.click(900,600);await page.keyboard.press(MOD+'+Shift+KeyV');await page.waitForTimeout(300);assert.equal(await page.locator('.cbs.show').count(),0,'⇧⌘V no longer opens');
     // 글 입력칸에 커서가 있어도 ⌥V로 열린다(11-14: AI 그래프 창은 열자마자 입력칸에 커서가 있어 안 열렸다). ⌥V 한 번 더 = 닫기.
     await page.evaluate(()=>{const i=document.createElement('input');i.id='clip-probe';i.style.cssText='position:fixed;left:300px;top:300px;z-index:5';document.body.append(i);i.focus();});
@@ -42,8 +43,8 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     await page.keyboard.press('Alt+KeyV');await page.waitForSelector('.cbs.show.big');
     await page.keyboard.press('Alt+KeyV');await page.waitForFunction(()=>!document.querySelector('.cbs').classList.contains('show'));
     await page.evaluate(()=>document.getElementById('clip-probe').remove());
-    // 머리줄 단추 → 띠 → 「크게」 = 크게 보기(누르면 하나, ⌘누르면 더하기, ⌘A 모두) → Esc = 닫기
-    await page.click('.app-shell-header [data-clip-hbtn]');await page.waitForSelector('.cbs.show');
+    // 옆줄 「clipboard」(하네스 옆줄과 같은 5e:clipboard-toggle) → 띠 → 「크게」 = 크게 보기(누르면 하나, ⌘누르면 더하기, ⌘A 모두) → Esc = 닫기. 1.8.0 개편: 머리줄 단추는 뺐다.
+    await page.evaluate(()=>window.dispatchEvent(new CustomEvent('5e:clipboard-toggle',{detail:{open:true}})));await page.waitForSelector('.cbs.show');
     assert.equal(await page.locator('.cbs.show .cbs-card[aria-selected="true"]').count(),0,'opens with nothing selected');
     await page.click('[data-cbs="big"]');await page.waitForSelector('.cbs.show.big');
     await page.locator('.cbs-card').nth(0).click();await page.locator('.cbs-card').nth(1).click({modifiers:[MOD]});
