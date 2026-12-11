@@ -102,6 +102,12 @@
  <symbol id="i-pal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2" fill="currentColor"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor"/><circle cx="16" cy="10" r="1.2" fill="currentColor"/></symbol>
  <symbol id="i-tbl" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/></symbol>
  <symbol id="i-box" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M8 10h8M8 14h5"/></symbol>
+ <!-- 12-12 옆줄 대화 메뉴 -->
+ <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/></symbol>
+ <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6"/></symbol>
+ <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></symbol>
+ <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="1"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+ <symbol id="i-arch" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></symbol>
  <symbol id="g-two" viewBox="0 0 260 112">
   <g font-family="Pretendard Variable,sans-serif" font-size="9" fill="#141414">
   <g transform="translate(6,4)"><text x="64" y="8" text-anchor="middle">(가)</text><path d="M14 14v74h100" fill="none" stroke="#141414"/><path d="M14 70 C34 70 40 28 54 30 S80 64 112 66" fill="none" stroke="#141414" stroke-width="1.3"/><text x="0" y="22">혈</text><text x="0" y="32">당</text><text x="100" y="99">시간</text><text x="34" y="99">t₁</text><path d="M37 88v-3" stroke="#141414"/></g>
@@ -198,6 +204,16 @@
 <!-- 시험지 이름 메뉴(시안 v7) -->
 <div id="exMenu" class="menu" hidden>
  <button class="mi" id="exRename">이름 바꾸기</button><button class="mi" id="exDup">복제해 새 시험지로</button><button class="mi" id="exShare">시험지 공유 파일 저장(.html)</button><button class="mi" id="exSave">프로젝트 저장(.5e)<small>⌘S</small></button><div class="sepl"></div><button class="mi" id="exHwp"><svg class="i"><use href="#i-hwp"/></svg>hwp에서 열기</button><button class="mi" id="exPool"><svg class="i"><use href="#i-cards"/></svg>문항을 exam 보관함에 넣기</button>
+</div>
+<!-- 12-12 옆줄 대화 메뉴(Claude 앱 세션 메뉴처럼): 줄 오른쪽 ⋯ 또는 우클릭 · 열린 동안 오른쪽 글자 키로 바로 -->
+<div id="sideMenu" class="menu xmenu" role="menu" tabindex="-1" hidden>
+ <button class="mi" role="menuitem" data-sm="pin" data-smk="KeyP"><svg class="i"><use href="#i-pin"/></svg><span data-smt>고정</span><small>P</small></button>
+ <button class="mi" role="menuitem" data-sm="rename" data-smk="KeyR"><svg class="i"><use href="#i-pen"/></svg>이름 변경<small>R</small></button>
+ <button class="mi" role="menuitem" data-sm="window"><svg class="i"><use href="#i-ext"/></svg>새 창에서 열기</button>
+ <button class="mi" role="menuitem" data-sm="dup" data-smk="KeyF"><svg class="i"><use href="#i-copy"/></svg>복제<small>F</small></button>
+ <button class="mi" role="menuitem" data-sm="arch" data-smk="KeyA"><svg class="i"><use href="#i-arch"/></svg><span data-smt>보관</span><small>A</small></button>
+ <div class="sepl"></div>
+ <button class="mi danger" role="menuitem" data-sm="del"><svg class="i"><use href="#i-trash"/></svg><span data-smt>삭제</span></button>
 </div>
 <!-- 코멘트 팝오버(시안 v7) -->
 <div id="cPop" class="pop" hidden>

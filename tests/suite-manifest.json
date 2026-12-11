@@ -3263,6 +3263,13 @@
       "reason": "12-12: the harness result panel opens at about 30% of the window (380-600) keeping the chat at least 460 wide; dragged width is remembered and double-click restores the default; the fade above the composer passes clicks and the list has matching bottom space, in Chromium/WebKit."
     },
     {
+      "path": "tests/test-harness-side-menu-browser.cjs",
+      "findingIds": [
+        "HARNESS-SIDE-SESSION-MENU"
+      ],
+      "reason": "12-12: harness side conversation list has a per-row menu (hover dots / right-click) like the Claude app: pin (P) to a Pinned head, inline rename (R or double-click, Esc cancels), archive (A) into a collapsed archive at the bottom, duplicate (F), delete with one confirm and undo; survives reload, in Chromium/WebKit."
+    },
+    {
       "path": "tests/test-exam-focus-return-browser.cjs",
       "findingIds": [
         "EXAM-FOCUS-RETURN-COVERED"
