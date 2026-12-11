@@ -883,7 +883,8 @@ body { zoom: var(--ui-zoom, 1); }
   .file-submenu:not([hidden]) { animation: none; }
 }
 /* 옵션 = 제목 + 설명 2줄 */
-.file-submenu-item { flex-direction: column; align-items: flex-start; gap: 3px; padding: 8px 10px; }
+/* 1.8.0 E02: 아래 .file-menu-item { align-items:center }가 이겨 제목만 가운데로 갔다 — 제목·설명 모두 왼쪽 */
+.file-menu-item.file-submenu-item { flex-direction: column; align-items: flex-start; gap: 3px; padding: 8px 10px; text-align: left; }
 .file-submenu-item .fsi-title { font-size: 14px; color: var(--text-primary); }
 .file-submenu-item .fsi-desc {
   font-size: 11.5px; line-height: 1.4; color: var(--text-secondary);
