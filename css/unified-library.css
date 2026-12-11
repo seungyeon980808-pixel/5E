@@ -140,7 +140,7 @@
   --unilib-loading-delay-long: 240ms;
   --unilib-reduced-motion-duration: .01ms;
   color: var(--unilib-text);
-  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
+  font-family: var(--ds-font);
   font-size: var(--unilib-type-body);
   line-height: var(--unilib-line-height-body);
 }

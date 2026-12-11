@@ -4,7 +4,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: "Pretendard", "Apple SD Gothic Neo", system-ui, sans-serif;
+  font-family: var(--ds-font, "Apple SD Gothic Neo", system-ui, sans-serif);
   font-size: 12px;
   font-weight: 500;
   color: #c9d3e4;

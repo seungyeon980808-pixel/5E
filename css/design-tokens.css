@@ -26,6 +26,9 @@
   --ds-font: "IBM Plex Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --ds-font-mono: "SF Mono", ui-monospace, Menlo, monospace;
   --ds-font-brand: Georgia, "Times New Roman", serif;
+  /* 12-11 C02: 화면 글꼴은 하나(IBM Plex Sans KR). 옛 이름 --font-sans·--font-ui로 부르는 곳도 같은 글꼴로(정의가 없어 sans-serif로 떨어지던 것). 수식·시험지 본문 글꼴은 따로. */
+  --font-sans: var(--ds-font);
+  --font-ui: var(--ds-font);
   --ds-text-title: 14px;
   --ds-text-body: 13px;   /* E-15·D-11: 기준서 본문 13 이상 */
   --ds-text-meta: 11.5px; /* E-15·D-11: 보조 글 11.5 이상 */
