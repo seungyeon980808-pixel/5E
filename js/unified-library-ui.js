@@ -1746,20 +1746,19 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     overlay.querySelectorAll("[data-unilib-sort]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
     void runSearch();
   }));
-  // 맨 위 줄 오른쪽: 5E_image 맨 위 줄의 ChatGPT·버그 신고·테마·전체화면 단추를 그대로 비춰 보이고, 누르면 그 단추를 누른다.
+  // 맨 위 줄 오른쪽: 5E_image 맨 위 줄의 클립보드 단추만 비춰 보인다.
+  // 1.8.0(A01·A13): AI 연결·설정·전체 화면 같은 공통 기능은 하네스 이름 칸 메뉴(끔이면 「⋯」) 한 곳 — 여기에 다시 비추지 않는다.
   const globalHost = overlay.querySelector("[data-unilib-global-controls]");
   const syncGlobalControls = () => {
     if (!globalHost) return;
-    const sources = [...document.querySelectorAll(".canvas-global-controls > button")].filter((button) => !button.closest(".unified-library-overlay"));
+    const sources = [...document.querySelectorAll(".canvas-global-controls > button.clip-hbtn")].filter((button) => !button.closest(".unified-library-overlay"));
     globalHost.replaceChildren(...sources.map((source) => {
       const mirror = document.createElement("button");
       mirror.type = "button";
-      mirror.className = `unilib-icon-button unilib-global-mirror${source.classList.contains("web-account-status") ? " is-account" : ""}`;
+      mirror.className = "unilib-icon-button unilib-global-mirror";
       mirror.innerHTML = source.innerHTML;
       for (const name of ["title", "aria-label", "aria-pressed", "data-state"]) { const value = source.getAttribute(name); if (value != null) mirror.setAttribute(name, value); }
       mirror.addEventListener("click", () => {
-        // AI 작업대(ChatGPT)는 라이브러리 뒤에서 열리므로 라이브러리를 먼저 닫는다.
-        if (source.classList.contains("web-account-status")) overlay.querySelector("[data-unilib-close]")?.click();
         source.click();
         requestAnimationFrame(syncGlobalControls);
       });
@@ -1767,7 +1766,6 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     }));
   };
   new MutationObserver(() => { if (!overlay.hidden) syncGlobalControls(); }).observe(overlay, { attributes: true, attributeFilter: ["hidden"] });
-  document.addEventListener("fullscreenchange", () => { if (!overlay.hidden) syncGlobalControls(); });
   {
     const heading = overlay.querySelector(".unilib-preview-heading");
     heading?.prepend(overlay.querySelector("[data-unilib-representations]"));

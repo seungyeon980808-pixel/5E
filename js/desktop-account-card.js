@@ -242,7 +242,7 @@ export function createDesktopAccountCard({ desktop, badge, onAuthChanged = () =>
   }
 
   const onOutside = event => { if (!open) return; if (card.contains(event.target) || badge.contains(event.target) || event.target.closest?.('.cd-overlay')) return; hide(); };
-  const onKey = event => { if (open && event.key === 'Escape' && !document.querySelector('.cd-overlay')) { event.preventDefault(); hide(); badge.focus(); } };
+  const onKey = event => { if (open && event.key === 'Escape' && !document.querySelector('.cd-overlay')) { event.preventDefault(); hide(); } };
   function show() {
     if (open) return;
     open = true; card.hidden = false; place();

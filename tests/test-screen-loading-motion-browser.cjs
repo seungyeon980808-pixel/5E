@@ -69,7 +69,7 @@ const out=path.resolve(process.env.EVIDENCE_DIR||'_work/feedback/parts/screen-lo
    const header=document.createElement('div');header.className='canvas-global-controls';document.body.append(header);
    const {initWebLoginUi}=await import('/js/web-login-ui.js'+version);window.loginUi=initWebLoginUi({openAi:()=>{}});
   },version);
-  await page.locator('.web-account-status').click();
+  await page.evaluate(()=>window.fiveEAccount.open());
   await page.evaluate(()=>{
    window.dispatchEvent(new CustomEvent('5e:web-login-progress',{detail:{state:'ready',userCode:'TEST-CODE'}}));
    window.dispatchEvent(new CustomEvent('5e:web-login-progress',{detail:{state:'layout',paired:true,codeLeft:64,codeWidth:480}}));

@@ -141,13 +141,14 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
     });
 
     await scenario('R06 connected account badge opens live connection information', async (page, directory) => {
-      await page.locator('.web-account-status[data-state="connected"]').click();
+      // 1.8.0(A13): 머리줄 배지는 뺐다 — 공통 메뉴 「AI 연결」과 같은 길(window.fiveEAccount).
+      await page.waitForFunction(()=>window.fiveEAccount?.status?.().state==='connected');
+      await page.evaluate(()=>window.fiveEAccount.open());
       const dialog = page.locator('.web-login-dialog'); await dialog.waitFor({state:'visible'});
       assert.equal(await dialog.locator('h2').textContent(),'연결 정보');
       await waitForDom(page,()=>document.querySelector('[data-main-connection-summary]')?.textContent.includes('로그인 계정'));
       assert.equal(await dialog.locator('[data-ai-account]').count(),0,'copied account fields do not duplicate AI controller selectors');
       assert.equal(await page.locator('#ai-image-panel').isVisible(),false);
-      assert.equal(await page.locator('.web-account-status').evaluate(n=>getComputedStyle(n).cursor),'pointer');
       await dialog.screenshot({path:path.join(directory,'main-connection.png')});
       await dialog.locator('.web-login-close').click(); await dialog.waitFor({state:'hidden'});
       assert.equal(await page.evaluate(()=>loginResumeFixture.calls.login),0);
@@ -168,7 +169,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
     }, { connected: true });
 
     await scenario('generic account login does not open AI', async page => {
-      await page.locator('.web-account-status').click();
+      await page.evaluate(()=>window.fiveEAccount.open());
       const dialog = page.locator('.web-login-dialog'); await dialog.locator('[data-login-start]').click();
       await page.evaluate(() => loginResumeFixture.connect());
       await dialog.waitFor({ state: 'hidden', timeout: 2000 });

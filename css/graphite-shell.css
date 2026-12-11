@@ -122,15 +122,6 @@
   :root:not([data-mode="lite"]) .app-shell-header .canvas-global-controls { justify-content: flex-start; gap: 2px; }
   :root:not([data-mode="lite"]) .app[data-right-collapsed="true"] .app-shell-header .toolbar-inspector-controls { border-left-color: transparent; }
   :root:not([data-mode="lite"]) .app[data-right-collapsed="true"] .app-shell-header .canvas-global-controls { visibility: hidden; }
-  :root:not([data-mode="lite"]) .app-shell-header .web-account-status {
-    width: auto; min-width: 0; padding: 0 8px; gap: 6px;
-    font: 500 13px/1 var(--ds-font); color: var(--ds-ink-2);
-  }
-  :root:not([data-mode="lite"]) .app-shell-header .web-account-status [data-account-label] { font-size: 13px !important; overflow: visible; }
-  :root:not([data-mode="lite"]) .app-shell-header .web-account-status [data-account-label]::after { content: none !important; }
-  /* 연결 상태는 점 색만(11-04): 연결됨 밝은 초록, 안 됨 회색 테두리 점 */
-  :root:not([data-mode="lite"]) .app-shell-header .web-account-dot { width: 8px; height: 8px; border-radius: 50%; background: transparent; border: 1.5px solid var(--ds-ink-3); box-sizing: border-box; }
-  :root:not([data-mode="lite"]) .app-shell-header .web-account-status[data-state="connected"] .web-account-dot { background: #4ade80 !important; border-color: #4ade80 !important; box-shadow: 0 0 0 3px rgba(74,222,128,.18); }
 
   /* 패널 버튼 — 양 끝 12px 고정, 글자 숨김, 채워진 칸 = 열림 */
   :root:not([data-mode="lite"]) .app-shell-header .panel-shell-toggles { height: var(--ds-h-bar); }
@@ -528,7 +519,6 @@
 :root:not([data-mode="lite"]) .web-login-dialog:is([data-phase="waiting"], [data-phase="connected"]) [data-login-start]:not([data-copy-ready="true"]):not([data-authenticating="true"]) { background: var(--ds-kbd) !important; color: var(--ds-ink) !important; }
 :root:not([data-mode="lite"]) :is(.web-login-dialog [data-main-connection-summary], [data-login-code]) { border: 0; background: var(--ds-field); border-radius: var(--ds-radius); }
 :root:not([data-mode="lite"]) .web-login-toast { background: var(--ds-raise); border: 0; border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-float); color: var(--ds-ink); }
-:root[data-theme="dark"]:not([data-palette="classic"]) .web-account-status[data-state="connected"] .web-account-dot { background: var(--ds-success); border-color: var(--ds-success); }
 :root:not([data-mode="lite"]) .web-login-download {
   border: 0 !important; border-radius: var(--ds-radius) !important; background: var(--ds-kbd) !important; color: var(--ds-ink) !important; box-shadow: none !important;
 }
@@ -869,7 +859,6 @@
 @media (min-width: 768px) {
   :root:not([data-mode="lite"]) .app-shell-header { --ds-h-bar: 56px; --ds-h-control: 32px; --ds-icon-bar: 20px; --shell-control-size: 32px; --shell-icon-size: 20px; --ds-text-body: 13.5px; font-size: 13.5px; }
   :root:not([data-mode="lite"]) .app-shell-header :is(button, select, label) { font-size: 13.5px; }
-  :root:not([data-mode="lite"]) .app-shell-header .web-account-status [data-account-label] { font-size: 13.5px !important; }
   .app-brand .app-brand-mark { font-size: 23px; }
   .app-brand .app-brand-name { font-size: 18px; }
 }
@@ -920,8 +909,6 @@
   /* 11-04: 오른쪽 위 ChatGPT · ◐ · ⛶ — 패널 단추가 빠진 뒤 헐렁해진 자리를 오른쪽 끝으로 붙여 한 묶음으로, ChatGPT 뒤에 얇은 세로선 */
   :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .toolbar-inspector-controls { justify-content: flex-end; }
   :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls { justify-content: flex-end; gap: 4px; margin-left: auto; }
-  :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls .web-account-status { margin-right: 4px; position: relative; } /* D-06: 오른쪽 묶음은 좁은 속성 칸(212)에 맞춰야 해 간격은 그대로, 구분선만 가운데로 */
-  :root:not([data-mode="lite"]) .app.pf-on .app-shell-header .canvas-global-controls .web-account-status::after { content: ""; position: absolute; right: -4.5px; top: 50%; width: 1px; height: 20px; margin-top: -10px; background: var(--ds-line-strong, #2b3442); }
 }
 
 /* 5E 클립보드 줄(11-14): 개수는 오른쪽 끝에 흐리게, 열려 있으면 눌린 회색 */
@@ -929,7 +916,6 @@
 #tool-list #clipboard-open[aria-pressed="true"] { background: var(--ds-selected); color: var(--ds-ink); }
 
 /* 11-21 시안(로그인관리-시안): 오른쪽 위 「AI」 아래 연결 관리 카드 */
-:root:not([data-mode="lite"]) .app-shell-header .web-account-status[data-state="missing"] .web-account-dot { background: #d29922 !important; border-color: #d29922 !important; }
 .desktop-account-card { position: fixed; z-index: 9000; box-sizing: border-box; padding: 14px; border: 1px solid var(--border, #262c34); border-radius: 12px; background: var(--bg-panel, #161b22); color: var(--text-primary, #e6edf3); box-shadow: 0 18px 48px rgba(0,0,0,.55); font-size: 13px; line-height: 1.4; animation: dac-in .14s ease-out; }
 .desktop-account-card[hidden] { display: none; }
 @keyframes dac-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }

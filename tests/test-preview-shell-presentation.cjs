@@ -89,7 +89,7 @@ const previewUrl = process.env.PREVIEW_URL || "http://127.0.0.1:8794/";
         `${engine.name()} top shell button gaps must be 8px`);
 
       const textControls = await page.evaluate(() => {
-        const elements = [document.querySelector(".mode-toggle-btn"), document.querySelector(".web-account-status")];
+        const elements = [document.querySelector(".mode-toggle-btn")].filter(Boolean);
         return elements.map((el) => {
           const rect = el.getBoundingClientRect();
           return { height: rect.height, radius: getComputedStyle(el).borderRadius };
@@ -135,7 +135,7 @@ const previewUrl = process.env.PREVIEW_URL || "http://127.0.0.1:8794/";
       await page.waitForFunction(() => document.documentElement.dataset.fullscreen === "on");
       await page.evaluate(() => window.fiveEFullscreen.toggle());
 
-      await page.locator(".web-account-status").click();
+      await page.evaluate(() => window.fiveEAccount.open());
       const dialog = page.locator(".web-login-dialog");
       await dialog.waitFor({ state: "visible" });
       const state = await dialog.evaluate(element => ({
