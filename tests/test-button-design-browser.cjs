@@ -116,7 +116,7 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   const tools=await assertOriginalAppearance(page,'.tool-btn');
   const eyes=await assertOriginalAppearance(page,'.insp-layer-eye');
   assert.ok(eyes.every(x=>x.width==='22px' && x.height==='22px' && x.borderTopWidth==='0px' && x.backgroundColor==='rgba(0, 0, 0, 0)'),JSON.stringify(eyes));
-  assert.equal(await page.locator('#panel-right').evaluate(el=>getComputedStyle(el).width),'224px');
+  assert.equal(await page.locator('#panel-right').evaluate(el=>getComputedStyle(el).width),'240px');// 1.8.0 C04: 속성 칸 224→240
   await page.evaluate(()=>{
     window.__clickMotions=[];
     document.addEventListener('click',event=>{
