@@ -157,6 +157,9 @@ function renderHint(hint) {
   _panel.hidden = false;
 }
 
+// 도구 줄(js/image-dock.js) 단추 설명에 붙일 한 줄 안내 — 옛 아래 안내 줄의 「무엇을 하나」 글.
+export function toolHintText(tool) { return HINTS[tool]?.action || ""; }
+
 export function initToolHint(state) {
   injectStyles();
   _panel = document.createElement("div");
@@ -172,8 +175,8 @@ export function initToolHint(state) {
   _keys = document.createElement("span");
   _keys.className = "tool-hint-keys";
   _panel.append(_title, _action, _confirm, _keys);
-  const bar = document.querySelector(".canvas-bottom-bar");
-  (bar || document.body).appendChild(_panel);
+  // 1.8.0 개편(태그 10): 캔버스 아래 안내 줄은 뺐다 — Pro는 도구 줄 단추 설명(toolHintText)으로, Lite는 머리줄 안내 칸으로 옮겨 쓴다(lite-shell.js).
+  (document.getElementById("panel-left") || document.body).appendChild(_panel);
 
   const sync = (s) => {
     const isCut = s.activeTool === "CROP" || s.activeTool === "CUT" || s.activeTool === "DELAYED_CUT";

@@ -15,6 +15,7 @@ import { escapeHtml } from "./html-escape.js?v=1.7.0-four-session-integration";
 import { showPrompt, showConfirm } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
 import { rebuildGroups } from "./transform.js?v=1.7.0-four-session-integration";
 import { savePageRuntime, restorePageRuntime } from "./page-history.js?v=1.7.0-four-session-integration";
+import { registerEscapeLayer } from "./escape-layers.js?v=1.7.0-four-session-integration";
 
 let _seq = 0;
 function newPageId() {
@@ -72,15 +73,17 @@ export function initPages(state) {
   });
 
   buildBar(state);
+  buildHeaderMenu(state);
 
   // 페이지 목록/이름/메타/활성이 바뀌었을 때만 탭을 다시 그린다(캔버스 편집 때마다
   // DOM을 재생성하지 않도록 시그니처 비교).
   let lastSig = "";
   state.subscribe((s) => {
     const sig = pagesSignature(s);
-    if (sig !== lastSig) { lastSig = sig; renderTabs(state); }
+    if (sig !== lastSig) { lastSig = sig; renderTabs(state); renderHeaderMenu(state); }
   });
   renderTabs(state);
+  renderHeaderMenu(state);
 }
 
 function pagesSignature(s) {
@@ -323,7 +326,7 @@ function closeContextMenu() {
   document.removeEventListener("mousedown", _onDocDown, true);
   document.removeEventListener("keydown", _onDocKey, true);
   window.removeEventListener("blur", closeContextMenu);
-  if (_menuTabId) [...(_tabsEl?.children || [])].find(tab => tab.dataset.id === _menuTabId)?.focus();
+  if (_menuTabId && !_headerMenu?.contains(document.activeElement)) [...(_tabsEl?.children || [])].find(tab => tab.dataset.id === _menuTabId)?.focus();
   _menuTabId = null;
 }
 function _onDocDown(e) { if (_menuEl && !_menuEl.contains(e.target)) closeContextMenu(); }
@@ -333,7 +336,8 @@ function openContextMenu(state, id, tab, x) {
   closeContextMenu();
   // Switching to an inactive page rebuilds the tabs before this handler runs.
   // Measure the live replacement; the former tab reports an empty rectangle.
-  tab = [...(_tabsEl?.children || [])].find(candidate => candidate.dataset.id === id);
+  const anchorRow = tab?.closest?.("#page-menu-list") ? tab : null;
+  tab = anchorRow || [...(_tabsEl?.children || [])].find(candidate => candidate.dataset.id === id);
   if (!tab) return;
   const s = state.get();
   const idx = (s.pages || []).findIndex((p) => p.id === id);
@@ -368,10 +372,11 @@ function openContextMenu(state, id, tab, x) {
   // 하단 탭 위로 열고, 작은 화면이나 큰 UI 배율에서도 화면 안에 가둔다.
   const tabRect = tab.getBoundingClientRect();
   const scale = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom")) || 1;
-  menu.style.maxHeight = `${Math.max(96, tabRect.top - 16) / scale}px`;
+  menu.style.maxHeight = `${Math.max(96, anchorRow ? window.innerHeight - tabRect.bottom - 16 : tabRect.top - 16) / scale}px`;
   const r = menu.getBoundingClientRect();
   const px = Math.min(Math.max(8, x), Math.max(8, window.innerWidth - r.width - 8));
-  const py = Math.max(8, tabRect.top - r.height - 8);
+  // 머리줄 「페이지 ▾」 목록에서 연 메뉴는 그 줄 아래로(위에 자리가 없다).
+  const py = anchorRow ? Math.min(tabRect.bottom + 4, window.innerHeight - r.height - 8) : Math.max(8, tabRect.top - r.height - 8);
   menu.style.left = `${px / scale}px`;
   menu.style.top = `${py / scale}px`;
 
@@ -399,4 +404,66 @@ function openContextMenu(state, id, tab, x) {
   document.addEventListener("mousedown", _onDocDown, true);
   document.addEventListener("keydown", _onDocKey, true);
   window.addEventListener("blur", closeContextMenu);
+}
+
+/* ===== 1.8.0 개편(태그 7): 머리줄 「페이지 1 ▾」 — 페이지 목록 + 새 페이지 =====
+ * 아래 페이지 탭 줄(Lite 화면 몫)과 같은 일: 누르면 그 페이지로, 줄 끝 「⋯」(또는 우클릭·F2)은 이름 변경·복제·순서·삭제. */
+let _headerBtn = null, _headerMenu = null;
+function closeHeaderMenu() {
+  if (!_headerMenu || _headerMenu.hidden) return;
+  _headerMenu.hidden = true;
+  _headerBtn?.setAttribute("aria-expanded", "false");
+}
+function buildHeaderMenu(state) {
+  _headerBtn = document.getElementById("page-menu-btn");
+  _headerMenu = document.getElementById("page-menu-list");
+  if (!_headerBtn || !_headerMenu) return;
+  _headerBtn.addEventListener("click", () => {
+    if (!_headerMenu.hidden) { closeHeaderMenu(); return; }
+    _headerMenu.hidden = false;
+    renderHeaderMenu(state);
+    _headerBtn.setAttribute("aria-expanded", "true");
+    _headerMenu.querySelector(".page-menu-item.is-active")?.focus({ preventScroll: true });
+  });
+  _headerMenu.addEventListener("click", (e) => {
+    const more = e.target.closest("[data-page-more]");
+    if (more) { e.stopPropagation(); const row = more.closest(".page-menu-row"); openContextMenu(state, row.dataset.id, row, row.getBoundingClientRect().left); return; }
+    if (e.target.closest("[data-page-add]")) { closeHeaderMenu(); addPage(state); return; }
+    const item = e.target.closest(".page-menu-item");
+    if (item) { closeHeaderMenu(); switchPage(state, item.closest(".page-menu-row").dataset.id); }
+  });
+  _headerMenu.addEventListener("contextmenu", (e) => {
+    const row = e.target.closest(".page-menu-row");
+    if (!row) return;
+    e.preventDefault();
+    openContextMenu(state, row.dataset.id, row, e.clientX);
+  });
+  _headerMenu.addEventListener("keydown", (e) => {
+    const row = e.target.closest(".page-menu-row");
+    if (row && e.key === "F2") { e.preventDefault(); openContextMenu(state, row.dataset.id, row, row.getBoundingClientRect().left); return; }
+    if (!["ArrowDown", "ArrowUp"].includes(e.key)) return;
+    e.preventDefault();
+    const items = [..._headerMenu.querySelectorAll(".page-menu-item, [data-page-add]")];
+    const i = items.indexOf(document.activeElement);
+    items[(i + (e.key === "ArrowUp" ? -1 : 1) + items.length) % items.length]?.focus();
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (_headerMenu.hidden || _headerMenu.contains(e.target) || _headerBtn.contains(e.target) || e.target.closest?.(".page-ctx-menu")) return;
+    closeHeaderMenu();
+  }, true);
+  registerEscapeLayer(_headerMenu, () => { closeHeaderMenu(); _headerBtn.focus(); return true; });
+}
+function renderHeaderMenu(state) {
+  if (!_headerBtn || !_headerMenu) return;
+  const s = state.get();
+  const pages = s.pages || [];
+  const active = pages.find((p) => p.id === s.activePageId) || pages[0];
+  const name = _headerBtn.querySelector(".page-menu-name");
+  if (name && active && name.textContent !== active.name) name.textContent = active.name;
+  _headerBtn.title = `페이지 — ${active?.name || ""} · 목록 ${pages.length}개 · 새 페이지`;
+  if (_headerMenu.hidden) return;
+  _headerMenu.innerHTML = pages.map((p) => {
+    const on = p.id === s.activePageId;
+    return `<div class="page-menu-row${on ? " is-active" : ""}" data-id="${escapeHtml(p.id)}"><button type="button" class="page-menu-item${on ? " is-active" : ""}" role="menuitemradio" aria-checked="${on}">${escapeHtml(p.name)}</button><button type="button" class="page-menu-more" data-page-more aria-label="${escapeHtml(p.name)} 관리 — 이름 변경 · 복제 · 순서 · 삭제" title="이름 변경 · 복제 · 순서 · 삭제">⋯</button></div>`;
+  }).join("") + `<div class="page-menu-sep" role="separator"></div><button type="button" class="page-menu-add" data-page-add role="menuitem">＋ 새 페이지</button>`;
 }

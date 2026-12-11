@@ -1,0 +1,158 @@
+/* 1.8.0 개편(12-11, 시안 개편.html 2절 「image — 확정: 아래 떠 있는 도구 줄」) — Pro image 화면.
+   · 왼쪽 도구 칸·아래 두 줄(페이지 탭·아래 탭)을 없애고 캔버스 아래 가운데 떠 있는 도구 줄 하나(태그 5·6·24·10).
+   · 머리줄 「페이지 1 ▾」(태그 7) · 머리줄 44 · 오른쪽 속성 칸 280 + 맨 아래 단추 줄(태그 9).
+   · 왼쪽 칸(#panel-left)은 Lite 화면과 좁은 화면(767 이하) 서랍이 그대로 쓴다 — 여기 규칙은 모두 Pro 넓은 화면만. 색은 --ds-* 토큰만. */
+
+.image-dock, .lite-entry-slot { display: none; }
+.insp-actions { display: none; }
+
+@media (min-width: 768px) {
+  /* --- 틀: 왼쪽 칸 자리 0, 오른쪽 280, 머리줄 44 --- */
+  :root:not([data-mode="lite"]) .app {
+    --panel-left-w: 0px;
+    --editor-left-track: 0px;
+    --shell-right-panel-size: 280px;
+  }
+  :root:not([data-mode="lite"]) .app > .panel-left,
+  :root:not([data-mode="lite"]) .app > .ds-rail-left,
+  :root:not([data-mode="lite"]) .app > .pf-mini-left,
+  :root:not([data-mode="lite"]) #drawer-left-toggle,
+  :root:not([data-mode="lite"]) #page-tab-bar { display: none !important; }
+  :root:not([data-mode="lite"]) .app-shell-header { --ds-h-bar: calc(var(--ds-h-head, 44px) - 1px); }
+  :root:not([data-mode="lite"]) .app-shell-header .canvas-toolbar { grid-template-columns: auto minmax(0, 1fr) var(--panel-right-w); }
+
+  /* --- 떠 있는 도구 줄 --- */
+  :root:not([data-mode="lite"]) .image-dock {
+    position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 30;
+    display: flex; align-items: center; gap: 2px; padding: 4px;
+    max-width: calc(100% - 24px);
+    background: var(--ds-raise); color: var(--ds-ink);
+    border-radius: var(--ds-radius-lg, 14px);
+    box-shadow: 0 0 0 1px var(--ds-line), var(--ds-shadow-float, 0 10px 28px rgba(0, 0, 0, .28));
+    white-space: nowrap;
+  }
+  .image-dock .dock-groups { display: flex; align-items: center; gap: 2px; }
+  .image-dock .dock-sep { flex: none; width: 1px; height: 22px; margin: 0 4px; background: var(--ds-line); }
+  .image-dock .dock-group { position: relative; display: inline-flex; }
+  .image-dock .dock-btn {
+    flex: none; display: grid; place-items: center; width: 36px; height: 34px; padding: 0;
+    border: 0; border-radius: var(--ds-radius, 8px); background: transparent; color: var(--ds-ink-2); cursor: pointer;
+  }
+  .image-dock .dock-btn:hover { background: var(--ds-hover); color: var(--ds-ink); }
+  .image-dock .dock-btn:focus-visible { outline: 2px solid var(--ds-focus, var(--ds-selected-strong)); outline-offset: 1px; }
+  .image-dock .dock-btn.is-active, .image-dock .dock-btn.is-open {
+    background: var(--ds-selected-fill, var(--ds-selected)); color: var(--ds-selected-ink, var(--ds-ink));
+  }
+  .image-dock .dock-btn :is(svg, .dock-ico) { width: 20px; height: 20px; }
+  .image-dock .dock-caret {
+    position: absolute; right: 2px; bottom: 2px; width: 10px; height: 10px; padding: 0; border: 0; background: transparent; cursor: pointer;
+  }
+  .image-dock .dock-caret::before {
+    content: ""; position: absolute; right: 1px; bottom: 1px; border-style: solid; border-width: 0 0 5px 5px;
+    border-color: transparent transparent var(--ds-ink-3) transparent;
+  }
+  .image-dock .dock-caret:hover::before { border-bottom-color: var(--ds-ink); }
+  /* 핵심 셋: 아이콘 + 글자, 은은한 단추(1px 선, 흰 채움 없음) */
+  :root:not([data-mode="lite"]) .image-dock .dock-core { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 4px; padding: 0; margin: 0; border: 0; background: transparent; }
+  :root:not([data-mode="lite"]) .image-dock .dock-core .object-search-trigger {
+    display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; margin: 0;
+    border: 0; border-radius: var(--ds-radius, 8px); background: transparent; color: var(--ds-ink);
+    box-shadow: inset 0 0 0 1px var(--ds-line); font-size: 13px; font-weight: 500; white-space: nowrap;
+  }
+  :root:not([data-mode="lite"]) .image-dock .dock-core .object-search-trigger:hover { background: var(--ds-hover); }
+  :root:not([data-mode="lite"]) .image-dock .dock-core .object-search-trigger[aria-expanded="true"],
+  :root:not([data-mode="lite"]) .image-dock .dock-core .object-search-trigger[data-workflow-open="true"] { background: var(--ds-selected-fill, var(--ds-selected)); }
+  :root:not([data-mode="lite"]) .image-dock .dock-core .search-trigger-ico { width: 18px; height: 18px; flex: none; }
+  :root:not([data-mode="lite"]) .image-dock .dock-core .search-trigger-label { font-size: 13px; }
+  :root:not([data-mode="lite"]) .image-dock .dock-core #exam-pool-open { display: none !important; }
+  .image-dock .dock-more { margin-left: 2px; }
+}
+/* 좁은 캔버스(1024 창 등): 핵심 셋은 아이콘만, 이름은 단추 설명으로(태그 6 「좁은 창은 아이콘만」) */
+@container (max-width: 660px) {
+  :root:not([data-mode="lite"]) .image-dock .dock-core .search-trigger-label { display: none; }
+  :root:not([data-mode="lite"]) .image-dock .dock-core .object-search-trigger { width: 36px; padding: 0; justify-content: center; }
+  .image-dock .dock-btn { width: 32px; }
+}
+
+/* --- 묶음 펼친 메뉴(태그 24) · 「⋯」 --- */
+.dock-menu {
+  position: fixed; z-index: 1200; min-width: 200px; padding: 6px;
+  background: var(--ds-raise); color: var(--ds-ink); border-radius: var(--ds-radius, 8px);
+  box-shadow: 0 0 0 1px var(--ds-line), var(--ds-shadow-float, 0 14px 36px rgba(0, 0, 0, .35));
+  font-size: 13px;
+}
+.dock-menu[hidden] { display: none; }
+.dock-menu .dock-mi {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  width: 100%; height: 32px; padding: 0 10px; border: 0; border-radius: var(--ds-radius-sm, 6px);
+  background: transparent; color: var(--ds-ink); font: inherit; text-align: left; cursor: pointer;
+}
+.dock-menu .dock-mi:is(:hover, :focus-visible) { background: var(--ds-hover); outline: none; }
+.dock-menu .dock-mi.is-active { background: var(--ds-selected-fill, var(--ds-selected)); }
+.dock-menu .dock-mi-ico { display: grid; place-items: center; color: var(--ds-ink-2); }
+.dock-menu .dock-mi-ico svg { width: 18px; height: 18px; }
+.dock-menu .dock-mi-k { font: 12px/1 var(--ds-font-mono, ui-monospace, monospace); color: var(--ds-ink-3); background: none; border: 0; padding: 0; }
+.dock-menu .dock-msep { height: 1px; margin: 5px 4px; background: var(--ds-line); }
+
+/* --- 머리줄 「페이지 1 ▾」(태그 7) --- */
+.page-menu { position: relative; display: inline-flex; }
+.page-menu-btn {
+  display: inline-flex; align-items: center; gap: 4px; height: var(--ds-h-control, 32px); max-width: 180px; padding: 0 8px 0 10px;
+  border: 0; border-radius: var(--ds-radius, 8px); background: transparent; color: var(--ds-ink); font-size: 13px; cursor: pointer;
+}
+.page-menu-btn:hover, .page-menu-btn[aria-expanded="true"] { background: var(--ds-hover); }
+.page-menu-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-menu-caret { width: 12px; height: 12px; flex: none; color: var(--ds-ink-3); }
+.page-menu-list {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 1100; min-width: 200px; max-height: 60vh; overflow: auto; padding: 6px;
+  background: var(--ds-raise); border-radius: var(--ds-radius, 8px);
+  box-shadow: 0 0 0 1px var(--ds-line), var(--ds-shadow-float, 0 14px 36px rgba(0, 0, 0, .35));
+}
+.page-menu-list[hidden] { display: none; }
+.page-menu-row { display: flex; align-items: center; gap: 2px; }
+.page-menu-item, .page-menu-add {
+  flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 0; border-radius: var(--ds-radius-sm, 6px);
+  background: transparent; color: var(--ds-ink); font-size: 13px; text-align: left; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.page-menu-add { width: 100%; color: var(--ds-ink-2); }
+.page-menu-item.is-active { background: var(--ds-selected-fill, var(--ds-selected)); }
+.page-menu-item:is(:hover, :focus-visible), .page-menu-add:is(:hover, :focus-visible) { background: var(--ds-hover); outline: none; }
+.page-menu-more { flex: none; width: 28px; height: 28px; border: 0; border-radius: var(--ds-radius-sm, 6px); background: transparent; color: var(--ds-ink-3); cursor: pointer; }
+.page-menu-more:hover { background: var(--ds-hover); color: var(--ds-ink); }
+.page-menu-sep { height: 1px; margin: 5px 4px; background: var(--ds-line); }
+:root[data-mode="lite"] .page-menu { display: none; }
+
+/* --- 속성 칸 280 + 맨 아래 단추 줄(태그 9) --- */
+@media (min-width: 768px) {
+  :root:not([data-mode="lite"]) #panel-right { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+  :root:not([data-mode="lite"]) #panel-right > #inspector { flex: 1 1 auto; min-height: 0; height: auto; overflow-y: auto; }
+  :root:not([data-mode="lite"]) .insp-actions {
+    display: flex; flex: none; gap: 8px; margin: 0; padding: 12px; border-top: 1px solid var(--ds-line);
+  }
+  :root:not([data-mode="lite"]) .insp-actions .insp-act {
+    flex: 1 1 0; min-width: 0; height: 32px; padding: 0 8px; border: 0; border-radius: var(--ds-radius, 8px);
+    background: transparent; color: var(--ds-ink); box-shadow: inset 0 0 0 1px var(--ds-line);
+    font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+  }
+  :root:not([data-mode="lite"]) .insp-actions .insp-act:hover { background: var(--ds-hover); }
+  /* 주 단추 하나: 고름 바탕 + 1px 선(흰 채움 없음) */
+  :root:not([data-mode="lite"]) .insp-actions .insp-act.is-primary { background: var(--ds-selected-fill, var(--ds-selected)); font-weight: 600; }
+  :root:not([data-mode="lite"]) .insp-actions .insp-act:focus-visible { outline: 2px solid var(--ds-focus, var(--ds-selected-strong)); outline-offset: 1px; }
+  /* 설정 › image › 캔버스 「이미지 객체화」 끔: 단추가 빠지고 「클립보드에 담기」 하나가 줄을 채운다 */
+  :root.img-objectify-off #image-objectify-open { display: none !important; }
+}
+/* 머리줄 오른쪽: 「페이지 1 ▾」 · 「82% ▾」 (시안 태그 7·8) */
+:root:not([data-mode="lite"]) .app-shell-header .page-menu { margin-left: auto; }
+:root:not([data-mode="lite"]) .app-shell-header .page-menu + .canvas-zoom { margin-left: 4px; }
+/* graphite-shell.css의 옛 「아래 탭」 꼴(!important)을 도구 줄 핵심 셋 꼴로 덮는다: 은은한 단추(1px 선, 채움 없음) */
+@media (min-width: 768px) {
+  :root:not([data-mode="lite"]) #image-dock .image-workflow-hub .object-search-trigger {
+    height: 34px !important; min-height: 34px !important; padding: 0 10px !important;
+    box-shadow: inset 0 0 0 1px var(--ds-line) !important; color: var(--ds-ink) !important;
+  }
+  :root:not([data-mode="lite"]) #image-dock .image-workflow-hub .object-search-trigger > svg { color: var(--ds-ink-2); }
+}
+@container (max-width: 660px) {
+  :root:not([data-mode="lite"]) #image-dock .image-workflow-hub .object-search-trigger { width: 36px; padding: 0 !important; justify-content: center; }
+}

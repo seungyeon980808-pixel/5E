@@ -59,8 +59,10 @@ export function initPanelHeads() {
     if (!mod || event.altKey || event.shiftKey || event.code !== 'Backslash') return;
     if (!app.classList.contains('pf-on')) return;
     event.preventDefault();
-    const open = ['left', 'right'].filter(side => app.dataset[`${side}Collapsed`] !== 'true');
-    const targets = open.length ? open : ['left', 'right'];
+    // 1.8.0 개편: Pro image는 왼쪽 칸 없이 아래 떠 있는 도구 줄이라 접을 칸은 속성 하나.
+    const sides = document.getElementById('image-dock')?.offsetParent ? ['right'] : ['left', 'right'];
+    const open = sides.filter(side => app.dataset[`${side}Collapsed`] !== 'true');
+    const targets = open.length ? open : sides;
     for (const side of targets) document.getElementById(`drawer-${side}-toggle`)?.click();
   });
 }

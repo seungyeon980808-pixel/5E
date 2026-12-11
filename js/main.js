@@ -4,7 +4,7 @@ import { mountCommonMore } from './app-common-menu.js?v=1.8.0-harness';
 import { clipConsumeRef, clipKindFor, clipAiReference, clipList, clipThumbSrc, clipCanvasMm } from "./drawer.js?v=1.7.0-four-session-integration";
 import { mountClipboard, mountClipHeaderButton, makeOSFollower, clipKey, clipOpenKey } from "./clipboard-view.js?v=1.7.0-four-session-integration";
 import { copyToClipboard, clipRasterSize } from "./clip-copy.js?v=1.7.0-four-session-integration";
-import { setClipboardHook, insertClipObjects } from "./editor-clipboard.js?v=1.7.0-four-session-integration";
+import { setClipboardHook, insertClipObjects, copyObjectsToClip } from "./editor-clipboard.js?v=1.7.0-four-session-integration";
 import './ai-label-background.js?v=1.7.0-four-session-integration';
 import { initVisitorStats } from './visitor-stats.js?v=1.7.0-four-session-integration';
 import { initBugReporter } from './bug-report.js?v=1.7.0-four-session-integration';
@@ -53,6 +53,8 @@ import { initProjectIO, initProjectFileOpening, configurePortableProjectIO, save
 import { ensureEmbeddedFonts, getContentBounds, rasterizeExportCanvas, insertPngPhys } from "./svg-export.js?v=1.7.0-four-session-integration";
 import { initExportDialog, runAreaCapture } from "./export-dialog.js?v=1.7.0-four-session-integration";
 import { initRuler, setRulerVisible } from "./ruler.js?v=1.7.0-four-session-integration";
+import { initImageViewToggles } from "./image-view-toggles.js?v=1.8.0-1211";
+import { initImageDock } from "./image-dock.js?v=1.8.0-1211";
 import { initSettings } from "./settings.js?v=1.7.0-four-session-integration";
 import { initImageObjectify } from "./image-objectify.js?v=1.7.0-four-session-integration";
 import { initImagePaste, insertImageFromSrc, prepareImageCandidateRevision } from "./image-paste.js?v=1.7.0-four-session-integration";
@@ -605,7 +607,7 @@ initRangeFill();
 /* ----- 참고 문항 창(별도 브라우저 창) — 최소화 칩 막대 준비 ----- */
 initReferenceWindows(state);
 
-initShortcutTips();initExtraShortcuts();initGlobalShortcuts();// 단추 설명에 「이름 (단축키)」 — 표는 shortcut-table.js 하나
+initShortcutTips();initExtraShortcuts();initGlobalShortcuts();initImageDock();// 단추 설명에 「이름 (단축키)」 — 표는 shortcut-table.js 하나
 
 /* Canvas and crop views own their zoom; surrounding UI keeps browser zoom. */
 const ownsZoom = target => target instanceof Element && target.closest("#ruler-container, [data-unilib-crop-stage]");
@@ -655,114 +657,11 @@ initDataPlot();
   });
 })();
 
-/* ===== CANVAS VIEW CONTROLS ===== */
-(function initAutoSnapControl() {
-  const button = document.getElementById('auto-snap-btn');
-  if (!button) return;
-  try { state.update(s => { s.autoSnap = localStorage.getItem('5e.autoSnap') === 'true'; }); } catch (_) {}
-  let last;
-  const sync = () => {
-    const on = state.get().autoSnap !== false;
-    if (on === last) return;
-    last = on;
-    button.setAttribute('aria-pressed', String(on));
-    button.setAttribute('aria-label', `자동 스냅 · ${on ? '켜짐' : '꺼짐'}`);
-    button.title = `자동 정렬 ${on ? '켜짐' : '꺼짐'} · 클릭하여 전환 · Shift를 누르면 수동 스냅`;
-  };
-  button.addEventListener('click', () => {
-    const on = state.get().autoSnap === false;
-    if (!on) setSmartGuides([]);
-    state.update(s => { s.autoSnap = on; });
-    try { localStorage.setItem('5e.autoSnap', String(on)); } catch (_) {}
-  });
-  state.subscribe(sync);
-  sync();
-})();
-
-(function initGridControls() {
-  const gridBtn  = document.getElementById("grid-btn");
-  const detail   = document.getElementById("grid-detail");
-  const slider   = document.getElementById("grid-opacity");
-  const interval = document.getElementById("grid-interval");
-  const centerBtn = document.getElementById("center-view-btn");
-  if (!gridBtn || !slider) return;
-  // 격자 = 토글 버튼: 켰을 때만 진하기/간격 세부 컨트롤 표시
-  const syncGridBtn = (on) => {
-    gridBtn.classList.toggle("is-active", on);
-    gridBtn.setAttribute("aria-pressed", String(on));
-    if (detail) detail.hidden = !on;
-  };
-  gridBtn.addEventListener("click", () => {
-    if (document.documentElement.dataset.mode === "lite") return;
-    const on = !state.get().grid.visible;
-    state.update((s) => { s.grid.visible = on; });
-    syncGridBtn(on);
-  });
-  syncGridBtn(!!state.get().grid.visible);
-  slider.addEventListener("input", () => {
-    state.update((s) => { s.grid.opacity = Number(slider.value); });
-  });
-  if (interval) {
-    interval.addEventListener("input", () => {
-      // 음수/0/빈값이 렌더러로 들어가면 격자 루프가 무한 반복해 탭이 멈춘다 → 하한 1로 클램프.
-      state.update((s) => { s.grid.interval = Math.max(1, Number(interval.value) || 10); });
-    });
-  }
-  if (centerBtn) {
-    const control = centerBtn.closest(".canvas-lock-control");
-    const menu = document.getElementById("canvas-lock-menu");
-    const xInput = document.getElementById("canvas-lock-x");
-    const yInput = document.getElementById("canvas-lock-y");
-    const options = [...menu.querySelectorAll("[data-canvas-lock-mode]")];
-    const labels = {
-      free: "자유 이동",
-      current: "현재 위치 고정",
-      coordinate: "기준 좌표 고정",
-    };
-    let mode = "free";
-    const point = () => ({ x: Number(xInput.value) || 0, y: Number(yInput.value) || 0 });
-    const closeMenu = () => {
-      menu.hidden = true;
-      centerBtn.setAttribute("aria-expanded", "false");
-    };
-    const applyCanvasLock = (next) => {
-      mode = next;
-      setCanvasLockMode(mode, state, point());
-      centerBtn.dataset.mode = mode;
-      centerBtn.classList.toggle("is-active", mode !== "free");
-      centerBtn.setAttribute("aria-pressed", String(mode !== "free"));
-      centerBtn.setAttribute("aria-label", labels[mode]);
-      centerBtn.title = labels[mode];
-      for (const option of options) {
-        option.setAttribute("aria-checked", String(option.dataset.canvasLockMode === mode));
-      }
-      closeMenu();
-    };
-    centerBtn.addEventListener("click", () => {
-      if (document.documentElement.dataset.mode === "lite") return;
-      menu.hidden = !menu.hidden;
-      centerBtn.setAttribute("aria-expanded", String(!menu.hidden));
-    });
-    for (const option of options) {
-      option.addEventListener("click", () => applyCanvasLock(option.dataset.canvasLockMode));
-    }
-    for (const input of [xInput, yInput]) {
-      input.addEventListener("change", () => {
-        if (mode === "coordinate") applyCanvasLock(mode);
-      });
-    }
-    document.addEventListener("pointerdown", (event) => {
-      if (!menu.hidden && !control.contains(event.target)) closeMenu();
-    });
-    // 1.7.3 시안 28: ⌘Space(가운데 고정) 키는 뺐다 — 맥은 Spotlight가 먼저 가져간다. Space 짧게 누르기·단추·⌘K로.
-    // 기본은 「기준 좌표 고정」(도화지가 화면 가운데에 고정) — 10-13에 「자유 이동」으로 바뀌었던 것을 11-04 사용자 요청으로 되돌림.
-    applyCanvasLock("coordinate");
-    // 설치형 시작 창이 끝나 창이 커지면 가운데 기준을 새 창 크기로 다시 잡는다.
-    window.addEventListener("5e:start-screen-done", () => { if (mode !== "free") applyCanvasLock(mode); });
-  }
-  // 눈금자는 항상 켜짐(토글 UI 제거) — 명시적으로 한 번 켜 둔다.
-  setRulerVisible(true);
-})();
+/* ===== CANVAS VIEW CONTROLS =====
+   1.8.0 개편(태그 8): 스냅·격자·중앙 고정은 머리줄 단추 없이 설정 › image 스위치·단축키로(js/image-view-toggles.js). */
+initImageViewToggles(state);
+// 눈금자는 항상 켜짐(토글 UI 제거) — 명시적으로 한 번 켜 둔다.
+setRulerVisible(true);
 
 initLiteShell(state);
 
@@ -824,12 +723,15 @@ if (document.fonts && document.fonts.load) {
   const clip = mountClipboard(document, { hosts, followOS: follow, top: 57, context: clipContext, onAi,
     onToggle: () => {} });
   window.fiveEClipboard = clip;
-  // 머리줄 단추: 5E_image(5E_exam·5E_hwp도 같은 머리줄) — 배율 오른쪽, 계정 단추 왼쪽. 라이브러리는 이 단추를 비춰 그린다.
-  const topHost = document.querySelector(".app-shell-header .canvas-global-controls");
-  const topBtn = mountClipHeaderButton(topHost, { className: "topbar-btn icon-btn", sep: true });
-  topBtn?.addEventListener("click", () => clip.toggle());
-  // 계정 단추(web-login-ui)가 맨 앞에 끼어들면 클립보드 단추를 다시 맨 앞으로.
-  if (topHost && topBtn) new MutationObserver(() => { if (topHost.firstElementChild !== topBtn) { const sep = topBtn.nextElementSibling?.classList.contains("clip-hsep") ? topBtn.nextElementSibling : null; topHost.prepend(topBtn); if (sep) topBtn.after(sep); } }).observe(topHost, { childList: true });
+  // 1.8.0 개편(태그 8): image 머리줄 클립보드 「9+」 단추는 뺐다 — 클립보드는 옆줄 공통(⌥V는 그대로). Lite는 왼쪽 「클립보드」 칸(lite-shell.js).
+  // 속성 칸 아래 「클립보드에 담기」(태그 9): 고른 것(없으면 이 페이지 전부)을 ⌘C와 같은 길로 5E 클립보드·맥 클립보드에 넣는다.
+  document.getElementById("image-clip-put")?.addEventListener("click", () => {
+    const s = state.get(), picked = new Set(s.selectedIds || []);
+    const planes = new Set(s.objects.filter(o => picked.has(o.id) && o.type === "coordplane").map(o => o.id));
+    const objects = picked.size ? s.objects.filter(o => picked.has(o.id) || planes.has(o.planeId)) : s.objects.slice();
+    if (!objects.length) { clip.say("캔버스가 비어 있습니다 · 그림을 그리거나 넣은 뒤 담아 주세요", 2600); return; }
+    copyObjectsToClip(objects, s);
+  });
   // AI 창 머리줄: 「결과 확인 사항」 왼쪽.
   { const aiHead = document.querySelector("#ai-image-panel .ai-head-status");
     const aiBtn = mountClipHeaderButton(aiHead, { before: aiHead?.querySelector("[data-ai-review-open]"), className: "ai-header-tool" });
