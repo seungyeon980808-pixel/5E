@@ -157,11 +157,15 @@ kbd{font:500 11.5px var(--ds-font);color:var(--tx3);letter-spacing:.02em}
 .work.panel-full{grid-template-columns:0px minmax(0,1fr)}
 .chat{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
 .panel-full .chat{visibility:hidden}
-.scroll{flex:1;min-height:0;overflow:auto;padding:4px 0 calc(24px + var(--hx-fade,40px))}
+.scroll{flex:1;min-height:0;overflow:auto;padding:calc(4px + var(--hx-fade-top,28px)) 0 calc(24px + var(--hx-fade,40px))}
 /* 12-12: 입력칸 바로 위 띠에서 대화 글이 바탕색으로 서서히 사라지게(Claude 앱처럼). 뚝 잘린 카드가 보이지 않게.
    스크롤 맨 아래에선 위 .scroll 아래 여백이 띠 높이만큼 더 있어 마지막 글이 가려지지 않는다. 클릭은 띠를 통과. */
 .composer{position:relative}
 .composer:before{content:"";position:absolute;left:0;right:0;bottom:100%;height:var(--hx-fade,40px);background:linear-gradient(to top,var(--ds-app),transparent);pointer-events:none;z-index:2}
+/* 12-12: 위쪽도 같은 원리 — 대화 머리줄(44) 바로 아래 28px 띠에서 위로 올라가는 글이 바탕색으로 서서히 사라진다(머리줄 아래에서 뚝 잘리지 않게).
+   맨 위로 올리면 .scroll 위 여백이 띠 높이만큼 더 있어 첫 글이 가려지지 않는다. 띠는 머리줄 밑줄(1px) 바로 아래부터, 클릭은 통과. */
+.chat>.head{position:relative;z-index:3}
+.chat>.head:after{content:"";position:absolute;left:0;right:0;top:calc(100% + 1px);height:var(--hx-fade-top,28px);background:linear-gradient(to bottom,var(--ds-app),transparent);pointer-events:none}
 .col{max-width:700px;margin:0 auto;padding:0 28px}
 .msg{margin:22px 0}
 .u{display:flex;justify-content:flex-end}
