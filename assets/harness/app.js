@@ -3,7 +3,7 @@
 // 원칙: 고치라는 뜻이 분명할 때만 고친다. AI가 낸 것은 모두 「제안」이고, 반영은 교사 말(wantsApply)이나 단추로만 한다.
 // 빈 칸을 처음 채우는 것(설계표 빈 행, 초안)은 알아서 하고 보여 준다(결정 7 가정).
 import * as X from './model/examset.js';
-import {matchGlobalShortcut} from '../../js/global-shortcuts.js?v=1.7.0-four-session-integration';
+import {matchGlobalShortcut,isAltGlyphKey} from '../../js/global-shortcuts.js?v=1.7.0-four-session-integration';
 import {buildExamsetFile,parseExamsetFile} from './model/file.js';
 import {hwpxText,diffAgainst} from './model/hwpx.js';
 import {newQuestion,applyForm,clone,block} from '../exampool/sheet/model.js';
@@ -1139,10 +1139,13 @@ window.__harness={bumpVersion,get permission(){return permission();},setPermissi
 let view='work',sideList=[],aiState='';
 let providerLabel='';
 function setAI(s){if(aiState===s)return;aiState=s;paintAI();}
-// 12-10 시안 2판: 이름 칸 아래 줄·메뉴 머리·「AI 연결」 줄이 같은 말을 쓴다(점: 초록=연결, 주황=로그인·설치 필요).
+// 12-11 A13(원칙 ③): 이름 칸은 이름만, 상태는 이름 옆 작은 점 하나(초록=연결, 빨강=로그인·설치 필요, 회색=확인 전).
+// 공급자 이름·연결 상태 글은 이름 칸 메뉴 「AI 연결」 한 줄에만 둔다. 점의 뜻은 단추 설명·읽기 이름으로.
 function paintAI(){const t={ok:providerLabel||'GPT 연결됨',login:'AI 로그인 필요 — 누르면 연결',install:'Codex 설치 필요'}[aiState]||(providerLabel||'AI 연결 확인 전');const bad=aiState==='login'||aiState==='install';
-  for(const id of ['usage','meAI']){const u=$('#'+id);if(u)u.textContent=t;}for(const id of ['usageDot','meDot']){const d=$('#'+id);if(d)d.className='dot'+(bad?' bad':aiState==='ok'||providerLabel?' ok':'');}
-  const c=$('#miConnectT');if(c)c.textContent=bad?'연결 필요':(providerLabel||'');}
+  const cls='dot'+(bad?' bad':aiState==='ok'||providerLabel?' ok':'');
+  for(const id of ['usageDot','meDot']){const d=$('#'+id);if(d)d.className=cls;}
+  const u=$('#usageDot');if(u)u.setAttribute('aria-label',t);const me=$('#bMe');if(me)me.title=`선생님 메뉴 — AI: ${t}`;
+  const c=$('#meAI');if(c)c.textContent=bad?'연결 필요':(providerLabel||(aiState==='ok'?'연결됨':'확인 중'));}
 const PAST_KEY='5e.harness.past';
 const pastOn=()=>{try{return localStorage.getItem(PAST_KEY)!=='0';}catch{return true;}};
 const pristine=w=>!!w&&!w.questions.length&&!w.plan.length&&!w.chat.some(m=>m.role==='me');
@@ -1399,6 +1402,8 @@ document.addEventListener('click',async e=>{const t=e.target;if(!t.closest)retur
 document.addEventListener('keydown',e=>{const m=e.metaKey||e.ctrlKey;const inField=!!e.target.closest?.('input,textarea,select,[contenteditable]')||e.target.isContentEditable||!!editing;
   if(e.key==='Escape'){if(!$('#cPop').hidden||$$('.menu').some(x=>!x.hidden&&x.id!=='histMenu')){closeAll();return;}}
   // 12-11 A03·A21: 앱 공통 키(⌘K 찾기·⌘, 설정·⌘/ 단축키·⇧⌘L 화면 색·⌥⌘L 라이브러리·전체 화면)는 본체 표(js/global-shortcuts.js) 하나 — 본체가 돌린다.
+  // 12-11 원칙 ⑤: ⌥O·⌥G·⌥I·⌥P·⌥V가 입력칸에 ø©ˆπ√를 넣지 않게(⌥V 클립보드는 본체가 이 문서의 키도 받아 그대로 연다).
+  if(isAltGlyphKey(e)){e.preventDefault();return;}
   const gk=matchGlobalShortcut(e);if(gk==='side'){if(inField)return;e.preventDefault();toggleSide();return;}if(gk){e.preventDefault();closeAll();post({action:'global-key',id:gk});return;}
   if(m&&!e.shiftKey&&!e.altKey&&(e.key==='n'||e.key==='N')){e.preventDefault();newChat();return;}
   if(m&&e.key==='Enter'&&tab==='sheet'&&!inField&&openProposals().length){e.preventDefault();void applyAllOpen();return;}

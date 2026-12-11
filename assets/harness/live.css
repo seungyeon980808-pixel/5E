@@ -202,3 +202,7 @@ body.tool-on .app>.main{display:none!important}
 html.hx-wide,html.hx-wide body{background:transparent!important}
 html.hx-wide body.tool-on .app{width:var(--sw)}
 html.hx-wide body.tool-on .foot{display:none}
+/* 12-11 원칙 ⑧: 대화 화면만 있을 때(도구가 안 열림) 아래 줄은 띠 없이 흐리게 — 세 참고 앱엔 아래 줄이 없다.
+   글은 바탕과 대비 3:1 이상(ink-3 80% — 네이비 3.7 · 그래파이트 4.6 · 화이트 3.3). 도구 화면(tool-on)은 지금처럼 또렷이. */
+body:not(.tool-on) .foot{background:var(--ds-app);border-top-color:transparent;color:color-mix(in srgb,var(--ds-ink-3) 80%,var(--ds-app))}
+body:not(.tool-on) .foot .pv{background:transparent;color:inherit}

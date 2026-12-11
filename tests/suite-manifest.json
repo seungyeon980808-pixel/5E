@@ -1934,6 +1934,12 @@
       ]
     },
     {
+      "path": "tests/test-alt-glyph-keys-browser.cjs",
+      "findingIds": [
+        "DECISION-12-11-ALT-GLYPH-KEYS"
+      ]
+    },
+    {
       "path": "tests/test-letter-key-modifiers-browser.cjs",
       "findingIds": [
         "F014"

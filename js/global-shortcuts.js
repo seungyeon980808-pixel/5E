@@ -3,7 +3,7 @@
 //  · 본체 문서: 아래 window 캡처 처리기가 받는다.
 //  · exam·hwp 칸(같은 출처 iframe): 그 문서에 처리기를 달아 본체에서 돌린다(예전엔 키가 본체로 올라오지 않아 ⌘,·⌘/가 안 먹었다 — K2-11).
 //  · 하네스(iframe): assets/harness/app.js가 matchGlobalShortcut으로 같은 표를 보고 본체에 {action:'global-key'}로 알린다.
-// 키를 바꾸면 이 표만 고친다. 단축키 목록 창(shortcut-catalog.js)·하네스 안내 글도 이 표의 키를 읽는다.
+// 키를 바꾸면 이 표만 고친다. 설정 › 단축키 목록(shortcut-catalog.js)·하네스 안내 글도 이 표의 키를 읽는다.
 // 키 적는 법(shortcut-catalog와 같음): 'Mod' = 맥 ⌘·윈도우 Ctrl, 'Ctrl' = 맥에서도 ⌃, 'Alt' = ⌥·Alt.
 import { IS_MAC, isTextEntryTarget } from './platform.js?v=1.7.0-four-session-integration';
 
@@ -41,6 +41,17 @@ export function matchGlobalShortcut(event) {
   return GLOBAL_SHORTCUTS.find(s => keyMatches(event, s.spec()))?.id || '';
 }
 
+// 12-11 원칙 ⑤: 맥에서 ⌥+글자는 특수 글자를 친다(⌥O ø · ⌥G © · ⌥I ˆ · ⌥P π · ⌥V √). 5E가 단축키로 쓰는(썼던) 이 다섯 키는
+// 글 입력칸에 초점이 있어도 글자가 들어가지 않게 막는다(키 동작은 그대로 — ⌥V 클립보드처럼 입력칸에서도 여는 키는 연다).
+// 윈도우 Alt+글자는 글자를 치지 않으므로(key가 그 글자 그대로) 막지 않는다. hwp 문서는 한글식 키가 따로 받으므로 뺀다.
+export const ALT_GLYPH_CODES = ['KeyO', 'KeyG', 'KeyI', 'KeyP', 'KeyV'];
+export function isAltGlyphKey(event) {
+  if (!event?.altKey || event.metaKey || event.ctrlKey || event.shiftKey || !ALT_GLYPH_CODES.includes(event.code)) return false;
+  const key = String(event.key || '');
+  if (key !== 'Dead' && key.toLowerCase() === event.code.slice(3).toLowerCase()) return false;
+  return isTextEntryTarget(event.target);
+}
+
 const shown = (doc, sel) => { const n = doc.querySelector(sel); return !!n && !n.hidden && n.getClientRects().length > 0; };
 
 // 공통 단축키 실행. 하네스가 켜져 있으면 라이브러리·화면 색은 하네스 쪽 길(옆줄과 같은 동작)로 간다.
@@ -48,7 +59,8 @@ export async function runGlobalShortcut(id, doc = document) {
   const win = doc.defaultView;
   if (id === 'find') { win.fiveECommandPalette?.toggle(); return true; }
   if (id === 'settings') { win.fiveECommon?.run('settings'); return true; }
-  if (id === 'shortcuts') { const { openShortcutDialog } = await import('./shortcut-dialog.js?v=1.7.0-four-session-integration'); if (!doc.querySelector('.shortcut-modal')) openShortcutDialog(); return true; }
+  // ⌘/ = 설정 › 단축키(12-11 원칙 ②). 공통 메뉴가 아직 없으면 설정 열기 알림을 바로 보낸다.
+  if (id === 'shortcuts') { if (!win.fiveECommon?.run('help')) win.dispatchEvent(new CustomEvent('5e:open-settings', { detail: { page: 'shortcuts' } })); return true; }
   if (id === 'fullscreen') { win.fiveEToggleFullscreen?.(); return true; }
   if (id === 'side') { win.fiveEHarnessToggleSide?.(); return !!win.fiveEHarnessToggleSide; }
   if (id === 'color') {
@@ -87,6 +99,7 @@ function handler(doc, { frame = false } = {}) {
   return event => {
     if (event.defaultPrevented) return;
     const frameDoc = frame ? event.target?.ownerDocument || null : null;
+    if (isAltGlyphKey(event) && !inHwpDoc(frameDoc)) { event.preventDefault(); return; }
     if (frame && keyMatches(event, 'Mod+\\') && collapseFocusedPane(frameDoc, doc)) { event.preventDefault(); event.stopPropagation(); return; }
     const id = matchGlobalShortcut(event);
     if (!id || ownedByAiPanel(id, doc)) return;
