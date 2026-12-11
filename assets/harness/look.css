@@ -9,9 +9,9 @@
 :root[data-theme="light"]{
   --ds-app:#f4f4f5;--ds-panel:#e9eaed;--ds-bar:#fbfbfc;--ds-raise:#ffffff;--ds-field:#ffffff;
   --ds-line:#e0e1e5;--ds-line-strong:#d0d3d8;--ds-ink:#15171c;--ds-ink-2:#4b5060;--ds-ink-3:#666b73;
-  --ds-hover:#f3f4f6;--ds-selected:#eceef1;--ds-selected-ink:#15171c;--ds-selected-strong:#e4e6ea;
-  --ds-selected-icon:#15171c;--ds-accent:#15171c;--ds-accent-ink:#ffffff;--ds-bench:#f3f4f6;
-  --ds-soft-bg:#eef3fe;--ds-soft-line:#bfd3fb;--ds-soft-ink:#2563eb;--ds-check:#2563eb;
+  --ds-hover:#f3f4f6;--ds-selected:rgba(77,108,150,.13);--ds-selected-ink:#15171c;--ds-selected-strong:rgba(77,108,150,.18);
+  --ds-selected-icon:#3f5d86;--ds-accent:#4d6c96;--ds-accent-ink:#ffffff;--ds-bench:#f3f4f6;
+  --ds-soft-bg:rgba(77,108,150,.10);--ds-soft-line:rgba(77,108,150,.45);--ds-soft-ink:#3f5d86;--ds-check:#4d6c96;
   --hx-sh-card:0 0 0 1px #e7e8eb,0 1px 3px rgba(20,22,26,.04);
   --hx-sh-comp:0 0 0 1px #e7e8eb,0 2px 4px rgba(20,22,26,.03),0 10px 30px rgba(20,22,26,.06);
   --hx-sh-pop:0 0 0 1px #e1e3e7,0 12px 32px rgba(20,22,26,.12);
@@ -19,9 +19,9 @@
 :root[data-theme="dark"][data-palette="classic"]{
   --ds-app:#0d1117;--ds-panel:#010409;--ds-bar:#161b22;--ds-raise:#161b22;--ds-field:#010409;
   --ds-line:#2d333b;--ds-line-strong:#30363d;--ds-ink:#e6ebf2;--ds-ink-2:#a9b4c4;--ds-ink-3:#7d8590;
-  --ds-hover:#1b2331;--ds-selected:#1f2938;--ds-selected-ink:#e6ebf2;--ds-selected-strong:#263245;
-  --ds-selected-icon:#e6ebf2;--ds-accent:#e6ebf2;--ds-accent-ink:#0f141c;--ds-bench:#0a0e14;
-  --ds-soft-bg:#152137;--ds-soft-line:#2b4a78;--ds-soft-ink:#6ba4f8;--ds-check:#6ba4f8;
+  --ds-hover:#1b2331;--ds-selected:rgba(77,108,150,.26);--ds-selected-ink:#e6ebf2;--ds-selected-strong:rgba(77,108,150,.34);
+  --ds-selected-icon:#9db3d3;--ds-accent:#6f8cb5;--ds-accent-ink:#0d1117;--ds-bench:#0a0e14;
+  --ds-soft-bg:rgba(77,108,150,.20);--ds-soft-line:#6f8cb5;--ds-soft-ink:#9db3d3;--ds-check:#6f8cb5;
   --hx-sh-card:0 0 0 1px #232c3b,0 2px 8px rgba(0,0,0,.25);
   --hx-sh-comp:0 0 0 1px #2c3748,0 10px 30px rgba(0,0,0,.35);
   --hx-sh-pop:0 0 0 1px #2c3748,0 14px 36px rgba(0,0,0,.5);
@@ -29,9 +29,9 @@
 :root[data-theme="dark"]:not([data-palette="classic"]){
   --ds-app:#1e1e1e;--ds-panel:#252525;--ds-bar:#2c2c2c;--ds-raise:#333333;--ds-field:#1f1f1f;
   --ds-line:#3f3f3f;--ds-line-strong:#3d3d3d;--ds-ink:#ececee;--ds-ink-2:#a8a8b0;--ds-ink-3:#a0a0a0;
-  --ds-hover:#232326;--ds-selected:#28282c;--ds-selected-ink:#ececee;--ds-selected-strong:#303036;
-  --ds-selected-icon:#ececee;--ds-accent:#ececee;--ds-accent-ink:#161618;--ds-bench:#0e0e10;
-  --ds-soft-bg:#1d2534;--ds-soft-line:#34476b;--ds-soft-ink:#8ab4ff;--ds-check:#8ab4ff;
+  --ds-hover:#232326;--ds-selected:rgba(255,255,255,.13);--ds-selected-ink:#ffffff;--ds-selected-strong:rgba(255,255,255,.16);
+  --ds-selected-icon:#ffffff;--ds-accent:#ececee;--ds-accent-ink:#161618;--ds-bench:#0e0e10;
+  --ds-soft-bg:rgba(255,255,255,.08);--ds-soft-line:rgba(255,255,255,.5);--ds-soft-ink:#ffffff;--ds-check:#ececee;
   --hx-sh-card:0 0 0 1px #2b2b30,0 2px 8px rgba(0,0,0,.25);
   --hx-sh-comp:0 0 0 1px #36363c,0 10px 30px rgba(0,0,0,.35);
   --hx-sh-pop:0 0 0 1px #36363c,0 14px 36px rgba(0,0,0,.5);
@@ -43,13 +43,15 @@
 .btn,.pill,.chip,.seg2 button,.c,.extitle,.nav,.ib{border-radius:var(--ds-radius)!important}
 .btn{box-shadow:inset 0 0 0 1px var(--ds-line)}
 .btn:hover{background:var(--ds-hover)}
-.btn.pri,:root[data-theme] .btn.pri{background:var(--ds-accent)!important;color:var(--ds-accent-ink)!important;box-shadow:none!important}
-.btn.pri:hover{opacity:.88}
+/* 12-11 개편 6·7절: 흰(검은) 채움 단추 없음 — 주 단추는 옅은 강조 바탕 + 1px 선. 채움은 보내기 하나(글자색을 뒤집은 색). */
+.btn.pri,:root[data-theme] .btn.pri{background:var(--ds-selected)!important;color:var(--ds-ink)!important;box-shadow:inset 0 0 0 1px var(--ds-line-strong)!important;font-weight:600}
+.btn.pri:hover{background:var(--ds-selected-strong)!important}
 .btn.gh{box-shadow:none}
 .pill{height:30px;padding:0 10px;background:transparent!important;box-shadow:inset 0 0 0 1px var(--ds-line)!important;color:var(--ds-ink-2)!important}
 .pill:hover{background:var(--ds-hover)!important;color:var(--ds-ink)!important}
 .pill.on,:root[data-theme] .pill.on{background:var(--ds-soft-bg)!important;color:var(--ds-soft-ink)!important;box-shadow:inset 0 0 0 1px var(--ds-soft-line)!important}
-.composer .send,.send{border-radius:var(--ds-radius)!important;background:var(--ds-accent)!important;color:var(--ds-accent-ink)!important;box-shadow:none!important}
+:root{--hx-fill:var(--ds-ink);--hx-fill-ink:var(--ds-field)}
+.composer .send,.send{border-radius:var(--ds-radius)!important;background:var(--hx-fill)!important;color:var(--hx-fill-ink)!important;box-shadow:none!important}
 .composer .send:disabled,.send:disabled{opacity:.35}
 .composer .box{border-radius:var(--ds-radius-xl)!important;box-shadow:var(--hx-sh-comp)!important;border:0!important;background:var(--ds-raise)!important}
 .composer .box:focus-within{box-shadow:var(--hx-sh-comp),0 0 0 3px var(--ds-soft-bg)!important}
@@ -81,7 +83,7 @@
 .hplus{width:30px;height:30px;border-radius:var(--ds-radius);display:grid;place-items:center;color:var(--ds-ink-2);box-shadow:inset 0 0 0 1px var(--ds-line)}
 .hplus:hover{background:var(--ds-hover)}
 .hmodel{font-size:12px;color:var(--ds-ink-3);margin-right:6px;white-space:nowrap}
-.hsend{width:32px;height:32px;border-radius:var(--ds-radius);display:grid;place-items:center;background:var(--ds-accent);color:var(--ds-accent-ink)}
+.hsend{width:32px;height:32px;border-radius:var(--ds-radius);display:grid;place-items:center;background:var(--hx-fill);color:var(--hx-fill-ink)}
 .hsend:hover{opacity:.88}
 .hflowlab{display:flex;align-items:center;gap:8px;margin:26px 4px 6px;font-size:12px;color:var(--ds-ink-3)}
 .hflowlab .ln{flex:1;height:1px;background:var(--ds-line)}
@@ -236,7 +238,7 @@ img.aichg+.aitag,table.aichg+.aitag{display:block;width:max-content;margin:2px 0
 :root[data-theme] .sugg.hx-sg .why{color:#5b6170;font-size:11.5px;margin-top:4px}
 :root[data-theme] .sugg.hx-sg .btn{height:28px;color:#15171c!important;box-shadow:inset 0 0 0 1px #d6d8dd!important;background:#fff!important;border:0!important;border-radius:var(--ds-radius)}
 :root[data-theme] .sugg.hx-sg .btn:hover{background:#f3f4f6!important}
-:root[data-theme] .sugg.hx-sg .btn.pri{background:#15171c!important;color:#fff!important;box-shadow:none!important}
+:root[data-theme] .sugg.hx-sg .btn.pri{background:#eef1f6!important;color:#15171c!important;box-shadow:inset 0 0 0 1px #c9d2df!important}
 :root[data-theme] .sugg.hx-sg .btn.pri:hover{opacity:.88;filter:none}
 .hx-batch.hx-in,.hx-pnote.hx-in,.aitag.hx-in{animation:hxinl .25s ease-out}
 /* 11-28 · 되돌리기 장부가 없을 때(앱을 다시 엶·그 뒤 바뀜): 단추 없이, 참일 때만 판 기록 안내 */
