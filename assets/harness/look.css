@@ -320,7 +320,7 @@ body.tool-on .side{border-right-color:var(--ds-line-strong)}
 :root[data-theme="dark"]:not([data-palette="classic"]){--hx-side:#181818}
 :root[data-theme="light"]{--hx-divide:var(--ds-line-strong)}
 .side{background:var(--hx-side);border-right-color:var(--hx-divide)}
-.head{border-bottom-color:var(--hx-divide)}
+.head,.phead{border-bottom-color:var(--hx-divide)}
 .foot{border-top-color:var(--hx-divide)}
 body.tool-on .side{border-right-color:var(--ds-line-strong)}
 
