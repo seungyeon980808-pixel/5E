@@ -292,7 +292,8 @@ function snapshotHasWork(data) {
   return data.pages.some(p => p && (
     p.objects?.length || p.guides?.length ||
     (p.name && p.name !== '페이지 1') || p.meta?.number || p.meta?.points ||
-    (p.artboard && (p.artboard.w !== 90 || p.artboard.h !== 60)) ||
+    // 기본 도화지(1.8.0부터 160×80, 그 전 90×60)는 손댄 것으로 보지 않는다.
+    (p.artboard && !((p.artboard.w === 160 && p.artboard.h === 80) || (p.artboard.w === 90 && p.artboard.h === 60))) ||
     (p.layers && JSON.stringify(p.layers) !== JSON.stringify(
       [1, 2, 3].map(id => ({ id, name: `레이어 ${id}`, visible: true }))
     ))
