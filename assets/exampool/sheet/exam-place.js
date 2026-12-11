@@ -109,7 +109,7 @@ export function checkMarkup(exam, data, forms, items, st, sheet) {
   const place = placeRows(exam, items, sheet);
   if (sheet && (sheet.oversized || []).length) warn.place++;
   const total = warn.goal + warn.rule + warn.place;
-  return `<div class="ex-sum"><span class="big ${total ? 'wn' : 'ok'}">${total || '✓'}</span><span class="lb"><b>${total ? '확인할 것' : '모두 맞습니다'}</b><small>목표 ${warn.goal} · 규칙 ${warn.rule} · 배치 ${warn.place}</small></span></div>
+  return `<div class="ex-sum"><span class="big ${total ? 'wn' : 'ok'}" title="${total ? `확인할 것 ${total}개` : '모두 맞습니다'} · 접혀 있으면 눌러 펼치기" aria-label="${total ? `확인할 것 ${total}개` : '모두 맞습니다'}">${total || '✓'}</span><span class="lb"><b>${total ? '확인할 것' : '모두 맞습니다'}</b><small>목표 ${warn.goal} · 규칙 ${warn.rule} · 배치 ${warn.place}</small></span></div>
     <div class="ex-sec ex-goalsec"><div class="ex-chd"><b>목표 대비 지금</b>${useGoal ? '' : '<em>목표 없이 · 숫자만</em>'}<button type="button" class="ex-goalbtn" data-ex-goal-open aria-expanded="${!!st.goalPop}"${useGoal ? ' style="margin-left:auto"' : ''}>${SVG.pen}목표 고치기</button></div>${goalHtml}
       ${st.goalPop ? `<div class="ex-goalpop" role="dialog" aria-label="목표 고치기"><div class="ex-gph"><b>목표 고치기</b><small>시험지 속성</small></div><div class="ex-gpb">${propsMarkup(exam, data, forms)}</div><div class="ex-gpf"><span class="sp"></span><button type="button" class="ef-btn" data-ex-goal-close>닫기</button><button type="button" class="ef-btn go" data-ex-goal-apply>적용</button></div></div>` : ''}</div>
     <div class="ex-sec"><div class="ex-chd"><b>규칙 점검</b><em>AI 없이 · 움직일 때마다</em></div>${rules}</div>

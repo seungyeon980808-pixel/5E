@@ -419,7 +419,8 @@ div.ef-new-l{flex-direction:row;align-items:baseline;gap:8px;margin-top:6px}.ef-
 .ex-checkpane[data-open="false"] .ef-ph{display:none}
 .ex-checkpane[data-open="false"] .ex-rp>:not(.ex-sum){display:none}
 .ex-checkpane[data-open="false"] .ex-sum{flex-direction:column;align-items:center;gap:10px;padding:14px 0;border:0}
-.ex-checkpane[data-open="false"] .ex-sum .lb small{display:none}
-.ex-checkpane[data-open="false"] .ex-sum .lb b{writing-mode:vertical-rl;font-weight:500;color:var(--ds-ink-3);font-size:12px;letter-spacing:.1em}
+/* 12-11 B09(E-29): 접힌 줄은 숫자 배지만 — 「확/인/할/것」 세로 글은 뺐다(이름은 배지 설명·읽기 이름으로). */
+.ex-checkpane[data-open="false"] .ex-sum .lb{display:none}
+.ex-checkpane[data-open="false"] .ex-sum .big{display:grid;place-items:center;min-width:28px;height:24px;padding:0 6px;box-sizing:border-box;border-radius:6px;font-size:13px;background:var(--ds-hover);border:1px solid var(--ds-line)}
 /* 펼쳤을 때: 문제 없는 줄(✓)은 숨겨 문제 있는 것만 보이게 */
 .ex-checkpane[data-open="true"] .ex-rl:has(> .si.ok),.ex-checkpane[data-open="true"] .ex-gr:has(> .si.ok){display:none}
