@@ -331,6 +331,10 @@ body.tool-on .side{border-right-color:var(--ds-line-strong)}
 .side .nav .i{color:var(--ds-ink-2)}
 .side .nav kbd{opacity:1;margin-left:auto;font:11px var(--ds-font);color:var(--ds-ink-3);background:none;box-shadow:none;padding:0}
 .side .nav.on{background:var(--ds-selected);color:var(--ds-ink)}
+/* 12-11 A1: 누를 때 자리·크기는 그대로, 바탕색만 120ms로 바뀐다 — 켜짐에서 글꼴 굵기(400→500)가 바뀌어 폭이 흔들리던 것을 막는다. */
+.side .nav{font-weight:400;transition:background-color .12s ease,color .12s ease;transform:none}
+.side .nav.on,.side .nav:active{font-weight:400;transform:none;box-shadow:none}
+.side .nav .i{transition:color .12s ease}
 .side .nav.on .i{color:var(--ds-selected-icon)}
 .side .nav.tl .brandname{font:italic 600 15.5px/1 var(--ds-font-brand)}
 .side .grp.tools{margin:16px 12px 4px;font-size:12px;color:var(--ds-ink-3)}

@@ -88,19 +88,20 @@ html[data-theme=light] #harness-workspace iframe{color-scheme:light}`;
   // 도구 화면에서는 하네스 사이드바가 5E 본체와 한 몸처럼 보여야 한다(11-27 지적: 두께·색이 어긋남) → 본체의 색 토큰과 위 막대 높이를 함께 넘긴다.
   // 12-10 밤(N-19): 옆줄 바탕(--ds-panel)은 넘기지 않는다 — 도구 화면에서도 옆줄이 본문보다 한 단계 어둡게(고친 색) 나뉘고, 첫 화면과 같은 색으로 남게.
   const TOOL_VARS=['--ds-app','--ds-bar','--ds-raise','--ds-field','--ds-line','--ds-line-strong','--ds-ink','--ds-ink-2','--ds-ink-3','--ds-hover','--ds-selected','--ds-selected-ink','--ds-selected-strong','--ds-accent','--ds-accent-ink','--ds-soft-bg','--ds-soft-line'];
-  // 12-10 밤(N-10·E-07): 도구마다 머리줄 높이(image 57 · exam 56 · hwp 56)와 왼쪽 이름 칸 끝을 실제로 잰다.
+  // 12-10 밤(N-10·E-07): 도구마다 머리줄 높이와 왼쪽 이름 칸 끝을 실제로 잰다.
+  // 12-11 A1: 아직 못 잰 동안(도구가 뜨는 중)의 기본값은 개편 비율 규칙의 머리줄 44 — 옛 56·57을 쓰면 옆줄이 12px 내려갔다 올라와 「들뜨듯」 보였다.
   // 옆줄 윗칸 아래선을 그 도구 머리줄 아래선에 맞추고, 경로 칸은 도구의 이름 칸만 덮는다(되돌리기 단추·「베타」를 덮지 않게).
   const toolHead=()=>{const sw=parseFloat(getComputedStyle(root).getPropertyValue('--hx-sw'))||SIDE_W;
     const box=el=>{const r=el?.getBoundingClientRect();return r&&r.width>0&&r.height>20?r:null;};
     if(tool==='exam'){const f=doc.querySelector('#exampool-sheet-workspace iframe');let hd=null,end=null;
       try{const d=f?.contentDocument,top=d?.querySelector('header.top,.top'),fr=f.getBoundingClientRect();hd=box(top);const u=d?.querySelector('#top-undo');const ur=u?.getBoundingClientRect();if(ur?.width)end=fr.left+ur.left-10;}catch{}
-      return {h:hd?Math.round(hd.height):56,right:end};}
-    if(tool==='hwp'){const hd=box(doc.querySelector('#rhwp-exam-workspace .exam-topbar'));const cell=box(doc.querySelector('#rhwp-exam-workspace .exam-top-cell'));return {h:hd?Math.round(hd.height):56,right:cell?cell.right:null};}
+      return {h:hd?Math.round(hd.height):44,right:end};}
+    if(tool==='hwp'){const hd=box(doc.querySelector('#rhwp-exam-workspace .exam-topbar'));const cell=box(doc.querySelector('#rhwp-exam-workspace .exam-top-cell'));return {h:hd?Math.round(hd.height):44,right:cell?cell.right:null};}
     const hd=box(doc.querySelector('.app-shell-header'));
     // 12-10 밤(D-09): Lite는 머리줄 왼칸(로고·Pro/Lite)이 다르다 — 로고 자리는 경로 칸이 맡고, Pro/Lite 단추는 칸 오른쪽에 남겨 덮지 않는다.
     if(root.dataset.mode==='lite'){const t=doc.querySelector('.lite-brand-slot')?.getBoundingClientRect();return {h:hd?Math.round(hd.height):64,right:t?.width?t.right+8:sw+150};}
     const hist=box(doc.querySelector('.app-shell-header .toolbar-history'));
-    return {h:hd?Math.round(hd.height):57,right:hist?hist.right:sw+192};};
+    return {h:hd?Math.round(hd.height):44,right:hist?hist.right:sw+192};};
   const toolLook=()=>{const cs=getComputedStyle(root);const vars={};for(const v of TOOL_VARS){const x=cs.getPropertyValue(v).trim();if(x)vars[v]=x;}return {vars,barH:toolHead().h};};
   const theme=()=>({mode:root.dataset.mode||'pro',theme:root.getAttribute('data-theme')||'dark',palette:root.getAttribute('data-palette')||'classic',pref:colorPref(),toolLook:toolLook()});
   const applyAuto=()=>{if(store.get(AUTO_KEY)!=='1')return;const dark=store.get(DARK_KEY)||'navy';const want=mq?.matches===false?'white':dark;if(getColorMode(root)!==want)setColorMode(want);else send({action:'theme',...theme()});};
