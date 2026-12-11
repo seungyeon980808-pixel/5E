@@ -47,19 +47,9 @@ export function initButtonDesign(doc = document) {
   });
   observer.observe(doc.body, { childList: true, subtree: true, attributes:true, attributeFilter:['hidden'] });
   syncOpenStates();
-  const graph = doc.getElementById('graph-tool-open');
+  // 1.8.0 개편(태그 6): 그래프·AI 이미지·오브젝트는 index.html에서 바로 캔버스 아래 떠 있는 도구 줄의 핵심 셋(.image-workflow-hub)으로 둔다.
   const hub = doc.querySelector('.image-workflow-hub');
-  const ai = doc.getElementById('ai-image-install-open');
-  if (graph && hub && ai) {
-    graph.classList.remove('advanced-tool-btn');
-    graph.classList.add('object-search-trigger');
-    // 10-24 시안 20: 좌표축 + 곡선 아이콘. 11-07(시안 graph-hub-1107 G1): 이름 「그래프」 — 올리거나 누르면 세 갈래.
-    graph.innerHTML = '<svg class="search-trigger-ico ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4v16h16"/><path d="M6 16c2.3-6.2 4.5-8 6.4-5.3s3.1 .9 4.4-3.2"/><path d="M19.5 2.5v4M17.5 4.5h4"/></svg><span class="search-trigger-label">그래프</span>';
-    // 1.8.0 E03: 이름은 「그래프」 하나(옛 「AI 그래프」·「좌표/함수 생성」). 아이콘의 반짝임은 AI 창으로 열린다는 표시로 남긴다.
-    graph.title = '그래프 — 사진에서 복원 · 대화로 만들기 · 직접 만들기'; graph.setAttribute('aria-label', '그래프');
-    ai.before(graph);
-  }
-  // 아래 줄 기능 단축키 — ⌥ + 첫 글자(윈도우 Alt). G 그래프 · I AI 이미지. 오브젝트는 ⌘F 하나(object-window.js, 12-11 A03 — 옛 ⌥O 뺌).
+  // 도구 줄 핵심 기능 단축키 — ⌥ + 첫 글자(윈도우 Alt). G 그래프 · I AI 이미지. 오브젝트는 ⌘F 하나(object-window.js, 12-11 A03 — 옛 ⌥O 뺌).
   // 12-11 A03·A20: 라이브러리는 앱 공통 ⌥⌘L 하나(js/global-shortcuts.js) — 옛 ⌥L은 뺐다(data-bottom-feature 표시는 단추 설명용으로 둔다).
   if (hub && !doc.documentElement.dataset.libraryShortcut) {
     doc.documentElement.dataset.libraryShortcut = 'on';
@@ -82,10 +72,7 @@ export function initButtonDesign(doc = document) {
       if (hasBlockingModal()) return;
       const target = doc.getElementById(feature[0]);
       if (!target || target.disabled) return;
-      // 1.8.0 D03: 설정에서 아래 탭을 꺼 숨겼으면 단추 대신 image 화면이 보이는지로 본다(키는 그대로 먹게).
-      const shownHere = target.offsetParent !== null
-        || (doc.documentElement.classList.contains('img-hide-bottomTabs') && doc.querySelector('.panel-center')?.offsetParent != null);
-      if (!shownHere) return;
+      if (target.offsetParent === null) return;
       event.preventDefault(); target.click();
     });
   }

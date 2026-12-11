@@ -7,6 +7,7 @@ import { initSettingsShortcuts } from './settings-shortcuts.js?v=1.7.0-four-sess
 import { COLOR_MODES, COLOR_MODE_LABELS, CONTRAST_LABELS, getColorMode, setColorMode, getContrast, setContrast } from './color-mode.js?v=1.7.0-four-session-integration';
 import { previewStorage as localStorage } from './preview-storage.js?v=1.7.0-four-session-integration';
 import { IMAGE_CHROME_ITEMS, imageChromeShown, setImageChromeShown } from './image-chrome-prefs.js?v=1.7.0-four-session-integration';
+import { IMAGE_VIEW_TOGGLES } from './image-view-toggles.js?v=1.8.0-1211';
 import {
   GEMINI_IMAGE_MODEL_CHOICES,
   getAiProvider,
@@ -89,15 +90,6 @@ function applyGridDefaults(d) {
     interval: finiteDefault(d.gridInterval, 10, 1),
   };
   _state?.update(s => { Object.assign(s.grid, grid); });
-  const button = document.getElementById("grid-btn");
-  button?.classList.toggle("is-active", grid.visible);
-  button?.setAttribute("aria-pressed", String(grid.visible));
-  const detail = document.getElementById("grid-detail");
-  if (detail) detail.hidden = !grid.visible;
-  const opacity = document.getElementById("grid-opacity");
-  if (opacity) opacity.value = grid.opacity;
-  const interval = document.getElementById("grid-interval");
-  if (interval) interval.value = grid.interval;
 }
 // 저장공간 부족(QuotaExceededError) 등으로 setItem이 실패할 수 있다 — 예외가
 // 그대로 전파되면 호출자(저장 버튼 클릭 핸들러)의 나머지 코드(hideModal 등)까지
@@ -449,8 +441,8 @@ function prefPagesHtml(currentScreen) {
         ${prefRow('<label for="pref-gemini-model">이미지 모델</label>', "", `<select id="pref-gemini-model" class="modal-select">${GEMINI_IMAGE_MODEL_CHOICES.map((m) => `<option value="${m}">${m === "gemini-nano-banana-3" ? `${m} (나노바나나 3 · 기본)` : m}</option>`).join("")}</select>`, { keys: "그림 모델 나노바나나" })}
       </div></section>`,
     image: `
-      <section class="ag-sec settings-grid" aria-labelledby="pref-grid-title"><h3 class="ag-h2" id="pref-grid-title"><span class="crumbs"></span>캔버스 격자</h3><div class="ag-c">
-        ${prefRow('<label for="pref-grid-visible">시작할 때 격자 보이기</label>', "", '<input type="checkbox" class="ag-switch" id="pref-grid-visible">', { keys: "격자 그리드" })}
+      ${sec("캔버스", IMAGE_VIEW_TOGGLES.map((item) => prefRow(item.label, item.desc, `${item.key ? `<kbd class="ag-kbd" data-sc-spec="${escapeHtml(JSON.stringify(item.key))}">${escapeHtml(formatKey(item.key))}</kbd>` : ""}${prefSwitch(`data-img-view="${item.id}" aria-label="${item.label}"`)}`, { keys: item.keys })).join(""))}
+      <section class="ag-sec settings-grid" aria-labelledby="pref-grid-title"><h3 class="ag-h2" id="pref-grid-title"><span class="crumbs"></span>격자 모양</h3><div class="ag-c">
         ${prefRow('<label for="pref-grid-opacity">격자 진하기</label>', "", '<input type="range" id="pref-grid-opacity" min="1" max="10" step="1"><output id="pref-grid-opacity-value" class="pref-zoom-val"></output>', { keys: "격자 진하기 그리드" })}
         ${prefRow('<label for="pref-grid-interval">격자 간격</label>', "", '<span class="settings-number-unit"><input class="modal-input" type="number" id="pref-grid-interval" min="1" step="any"><span>mm</span></span>', { keys: "격자 간격 그리드" })}
         ${prefRow("격자 저장", '<span id="pref-grid-status" role="status">저장하면 현재 화면과 다음 시작에 적용돼요. 그림에는 들어가지 않아요.</span>', '<button type="button" class="modal-btn" id="pref-grid-reset">변경 취소</button><button type="button" class="modal-btn modal-btn-primary" id="pref-grid-save">격자 저장</button>', { keys: "격자" })}
@@ -591,14 +583,12 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   colorWatch.observe(document.body, { childList: true });
   syncColorButtons();
 
-  const gridVisible = overlay.querySelector("#pref-grid-visible");
   const gridOpacity = overlay.querySelector("#pref-grid-opacity");
   const gridInterval = overlay.querySelector("#pref-grid-interval");
   const gridStatus = overlay.querySelector("#pref-grid-status");
   const showGridOpacity = () => { overlay.querySelector("#pref-grid-opacity-value").textContent = `${gridOpacity.value}/10`; };
   const resetGrid = () => {
     const d = loadDefaults();
-    gridVisible.checked = !!d.gridVisible;
     gridOpacity.value = finiteDefault(d.gridOpacity, 3, 1, 10);
     gridInterval.value = finiteDefault(d.gridInterval, 10, 1);
     showGridOpacity();
@@ -609,7 +599,7 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   overlay.querySelector("#pref-grid-reset").addEventListener("click", resetGrid);
   overlay.querySelector("#pref-grid-save").addEventListener("click", () => {
     if (!gridInterval.reportValidity()) return;
-    const d = { ...loadDefaults(), gridVisible: gridVisible.checked, gridOpacity: Number(gridOpacity.value), gridInterval: Number(gridInterval.value) };
+    const d = { ...loadDefaults(), gridVisible: !!_state?.get().grid.visible, gridOpacity: Number(gridOpacity.value), gridInterval: Number(gridInterval.value) };
     if (!saveDefaults(d)) { gridStatus.textContent = "저장 공간이 부족해 격자를 저장하지 못했습니다. 변경값은 유지됩니다."; return; }
     applyGridDefaults(d);
     gridStatus.textContent = "격자 설정을 저장했습니다.";
@@ -705,6 +695,20 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   });
   window.addEventListener("5e:color-mode-change", syncAuto);
   syncAuto();
+
+  // --- image › 캔버스(1.8.0 개편 태그 8·9): 스냅 · 격자 · 중앙 고정 · 이미지 객체화 — 바로 켜고 끔. 격자는 다음 시작에도 그대로. ---
+  overlay.querySelectorAll("[data-img-view]").forEach((sw) => {
+    const item = IMAGE_VIEW_TOGGLES.find((t) => t.id === sw.dataset.imgView);
+    const sync = () => { if (sw.isConnected) sw.setAttribute("aria-checked", String(!!item.get())); };
+    sw.addEventListener("click", () => {
+      const on = !item.get();
+      item.set(on);
+      if (item.id === "grid") saveDefaults({ ...loadDefaults(), gridVisible: on });
+      sync();
+    });
+    window.addEventListener("5e:image-view-toggle", sync);
+    sync();
+  });
 
   // --- image: 화면에 보일 것(1.8.0 D02·D03) — 끄면 바로 숨고, 다음에 열 때도 그대로 ---
   overlay.querySelectorAll("[data-img-chrome]").forEach((sw) => {

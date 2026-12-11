@@ -60,14 +60,13 @@ const FIXED = [
   ['layer-front', '맨 위로(맨 앞으로)', '편집', '', ['맨 앞', '겹침', '순서', 'front'], () => moveToEdge('front')],
   ['layer-back', '맨 아래로(맨 뒤로)', '편집', '', ['맨 뒤', '겹침', '순서', 'back'], () => moveToEdge('back')],
   ['select-all', '모두 고르기', '편집', 'Mod+A', ['전체 선택'], () => press('KeyA', 'a', { mod: true })],
-  ['grid-step-up', '격자 간격 늘리기', '보기', '', ['격자', '간격', '모눈'], click('.gm-step-btns [data-step="1"]'), '.gm-step-btns [data-step="1"]'],
-  ['grid-step-down', '격자 간격 줄이기', '보기', '', ['격자', '간격', '모눈'], click('.gm-step-btns [data-step="-1"]'), '.gm-step-btns [data-step="-1"]'],
-  ['grid', '격자 보이기', '보기', "Mod+'", ['격자 켜기', '격자 끄기', '모눈', 'grid'], click('#grid-btn'), '#grid-btn'],
-  ['snap', '자동 정렬(스냅) 켜기·끄기', '보기', 'Mod+Shift+;', ['스냅', 'snap'], click('#auto-snap-btn'), '#auto-snap-btn'],
+  // 1.8.0 개편(태그 8): 격자·스냅·중앙 고정은 머리줄 단추 없이 설정 › image 스위치와 같은 함수(js/image-view-toggles.js).
+  ['grid', '격자 보이기', '보기', "Mod+'", ['격자 켜기', '격자 끄기', '모눈', 'grid'], () => window.fiveEImageView?.toggleGrid()],
+  ['snap', '자동 정렬(스냅) 켜기·끄기', '보기', 'Mod+Shift+;', ['스냅', 'snap'], () => window.fiveEImageView?.toggleSnap()],
+  ['center', '중앙 고정 켜기·끄기', '보기', '', ['화면 고정', '캔버스 잠금', '자유 이동', '기준 좌표 고정', '가운데 고정'], () => window.fiveEImageView?.setCenter(!window.fiveEImageView.centerOn())],
+  ['page-menu', '페이지 목록 · 새 페이지', '보기', '', ['페이지', '쪽', '새 페이지'], click('#page-menu-btn'), '#page-menu-btn'],
   ['hints', '단축키 늘 보이기', '보기', '', ['단축키 보이기'], openSetting('단추에 단축키 늘 보이기')],
   ['theme', '화면 색 바꾸기', '보기', 'Mod+Shift+L', ['테마', '다크', '라이트', '네이비', '화면 색'], () => window.fiveEGlobalShortcut?.('color')],
-  ['center', '가운데 고정', '보기', '', ['화면 고정', '캔버스 잠금', '자유 이동', '기준 좌표 고정'], click('#center-view-btn'), '#center-view-btn'],
-  ['panel-left', '도구 패널 접기·펴기', '보기', '', ['패널 하나씩', '왼쪽 패널'], click('#drawer-left-toggle'), '#drawer-left-toggle'],
   ['panel-right', '속성 패널 접기·펴기', '보기', '', ['패널 하나씩', '오른쪽 패널'], click('#drawer-right-toggle'), '#drawer-right-toggle'],
   ['panels', '두 패널 한꺼번에 접기·펴기', '보기', 'Mod+\\', ['패널', '화면 정리'], () => press('Backslash', '\\', { mod: true })],
   ['defaults', '도구 기본값', '설정', '', ['기본값', '선 굵기 기본', 'defaults'], () => window.fiveESettingsAction?.('defaults')],
@@ -85,7 +84,7 @@ const FIXED = [
   ['pref-size', '화면 크기', '설정', '', ['글씨 크기', '패널 크기'], openSetting('화면 크기')],
   ['pref-colors', '화면 색 순서', '설정', '', ['테마 순서'], openSetting('화면 색')],
   ['pref-platform', '단축키 기준 (Mac · Windows)', '설정', '', ['맥', '윈도우', '단축키 기준'], openSetting('단축키 기준')],
-  ['pref-grid', '격자 시작 값 (보이기 · 진하기 · 간격)', '설정', '', ['격자', '진하기', '간격', '시작 시 표시'], openSetting('캔버스 격자')],
+  ['pref-grid', '격자 진하기 · 간격', '설정', '', ['격자', '진하기', '간격'], openSetting('격자 진하기')],
   ['pref-memo', '문항별 메모 지우기', '설정', '', ['메모'], openSetting('문항별 메모')],
   ['pref-print', '인쇄 비교 이미지 관리', '설정', '', ['인쇄 비교'], openSetting('인쇄 비교')],
 ].map(([id, label, category, keys, keywords, run, needs]) => ({ id: `fixed:${id}`, label, category, keys, keywords, run, needs }));
@@ -93,9 +92,9 @@ const FIXED = [
 const SKIP = '#canvas, .modal-overlay, #ai-image-panel, #rhwp-exam-workspace, #exampool-sheet-workspace, #start-screen, .ow-back, .unified-library-overlay, .cbs, .cbs-menu, .text-editor-overlay, [data-command-palette]';
 const MENUS = '[role="menu"], .tool-chooser';
 const CATEGORY = [
-  ['#file-menu-list', '파일'], ['#canvas-lock-menu, .canvas-zoom-menu', '보기'],
-  ['#tool-list, .tool-chooser, #panel-left', '도구'], ['#inspector, #panel-right', '속성'],
-  ['.image-workflow-hub', '아래 줄'], ['.app-shell-header', '맨 위 줄'],
+  ['#file-menu-list', '파일'], ['#page-menu-list, .canvas-zoom-menu', '보기'],
+  ['#image-dock, .dock-menu, #tool-list, .tool-chooser, #panel-left', '도구'], ['#inspector, #panel-right', '속성'],
+  ['.app-shell-header', '맨 위 줄'],
 ];
 const KEY_IN_TITLE = /\s*[(（]([^()（）]*)[)）]\s*$/;
 

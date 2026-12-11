@@ -10,8 +10,9 @@ import { formatShortcut } from './shortcut-table.js?v=1.7.0-four-session-integra
 export const EXTRA_SHORTCUTS = [
   ['#project-open', 'Mod+O', '프로젝트 불러오기'],
   ['.file-submenu-item[data-mode="single-page"]', 'Mod+Shift+O', '이미지 불러오기(한 페이지에)'],
-  ['#grid-btn', "Mod+'", '격자 켜기/끄기'],
-  ['#auto-snap-btn', 'Mod+Shift+;', '자동 정렬(스냅) 켜기/끄기'],
+  // 1.8.0 개편(태그 8): 격자·스냅 머리줄 단추는 뺐다 — 키는 같은 일(설정 › image 스위치와 같은 함수)을 부른다.
+  [null, "Mod+'", '격자 켜기/끄기', () => window.fiveEImageView?.toggleGrid()],
+  [null, 'Mod+Shift+;', '자동 정렬(스냅) 켜기/끄기', () => window.fiveEImageView?.toggleSnap()],
   // 1.8.0(A17·A13): 머리줄 Pro/Lite 고르개·AI 배지는 뺐다 — 키는 공통 메뉴(app-common-menu.js) 같은 동작을 부른다(선택자 없이 run).
   [null, 'Alt+M', 'Pro ↔ Lite', () => window.fiveECommon?.run('mode')],
   ['#exam-pool-open', 'Alt+E', '5E_exam 열기'],
@@ -74,7 +75,7 @@ export function initExtraShortcuts() {
   document.addEventListener('keydown', event => {
     if (blocked(event)) return;
     const hit = parsed.find(([, p]) => matches(event, p)); if (!hit) return;
-    if (hit[2]) { if (!window.fiveECommon) return; event.preventDefault(); event.stopPropagation(); hit[2](); return; }
+    if (hit[2]) { if (!window.fiveECommon && !window.fiveEImageView) return; event.preventDefault(); event.stopPropagation(); hit[2](); return; }
     const el = document.querySelector(hit[0]); if (!el || el.disabled) return;
     event.preventDefault(); event.stopPropagation();
     el.click();

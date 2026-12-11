@@ -1,18 +1,8 @@
 /* 1.8.0 결정 D02·D03(12-11): 설정 › image 「화면에 보일 것」에서 끈 것을 숨긴다(js/image-chrome-prefs.js가 <html>에 class를 단다). */
-:root.img-hide-pageTabs #page-tab-bar,
-:root.img-hide-workTools #advanced-section,
-:root.img-hide-bottomTabs .canvas-bottom-bar,
-:root.img-hide-gridBtn #grid-btn,
-:root.img-hide-gridBtn #grid-detail,
-:root.img-hide-snapBtn #auto-snap-btn,
-:root.img-hide-originBtn .canvas-lock-control,
 :root.img-hide-layers #inspector-layers { display: none !important; }
 /* 자: style.css의 rulers-hidden과 같은 방법(자 폭 0 → 캔버스가 그 자리까지) */
 :root.img-hide-ruler .ruler-container { --ruler-size: 0px; }
 :root.img-hide-ruler .ruler-container > :is(.ruler, .ruler-corner) { display: none; }
-/* 머리줄 「격자와 화면 기준」 묶음이 통째로 비면 묶음과 앞 구분선도 뺀다. */
-:root.img-hide-gridBtn.img-hide-snapBtn.img-hide-originBtn .canvas-view-controls { display: none !important; }
-:root.img-hide-gridBtn.img-hide-snapBtn.img-hide-originBtn .tb-sep:has(+ .canvas-view-controls) { display: none !important; }
 /* 12-11 원칙 ⑦: 레이어 칸 머리는 왼쪽 ▸ 하나로 접고 편다(다른 속성 묶음의 오른쪽 ⌄와 달리 칸 머리 관례 — Figma·일러스트레이터).
    펼치면 ▸가 아래(▾)로 돈다. 오른쪽 ⌄는 같은 뜻이 두 번이라 뺀다. */
 :root #inspector-layers > .insp-summary::after { content: none !important; display: none !important; }

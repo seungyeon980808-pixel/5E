@@ -81,6 +81,7 @@
   <link rel="stylesheet" href="/css/ai-create.css?v=1.7.3-1207" />
   <link rel="stylesheet" href="/css/ai-layout-fit.css?v=1.7.3-lane3" />
   <link rel="stylesheet" href="/css/ui-presel.css?v=1.7.3-1130" />
+  <link rel="stylesheet" href="/css/image-dock.css?v=1.8.0-1211" />
 </head>
 <body>
   <div class="desktop-titlebar" aria-hidden="true"></div>
@@ -113,50 +114,16 @@
                 aria-label="AI 작업 링크 공유" data-shell-tip="AI 작업 링크 공유" aria-haspopup="dialog">
           <svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="17" cy="6" r="2.5"/><circle cx="7" cy="12" r="2.5"/><circle cx="17" cy="18" r="2.5"/><path d="m9.2 10.8 5.6-3.6M9.2 13.2l5.6 3.6"/></svg>
         </button>
-        <span class="tb-sep" aria-hidden="true"></span>
-        <div class="canvas-view-controls" role="group" aria-label="격자와 화면 기준">
-          <button id="auto-snap-btn" class="auto-snap-btn" type="button" aria-label="자동 스냅 · 꺼짐" aria-pressed="false" title="자동 정렬 켜기/끄기"><svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h4.5V12a2.5 2.5 0 0 0 5 0V3.5H19V12a7 7 0 0 1-14 0z"/><path d="M5 8h4.5M14.5 8H19"/></svg></button>
-  <!-- 격자: 토글 버튼 — 켰을 때만 진하기/간격이 나타남. 눈금자는 항상 켜짐(토글 제거) -->
-          <button id="grid-btn" class="grid-toggle-btn" type="button" aria-pressed="false"
-                  title="격자 켜기/끄기" aria-label="격자 켜기/끄기">
-            <svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="1.5"/><path d="M4.5 9.5h15M4.5 14.5h15M9.5 4.5v15M14.5 4.5v15"/></svg>
-          </button>
-          <span id="grid-detail" class="grid-detail" hidden>
-            <label>
-              진하기
-              <input type="range" id="grid-opacity" min="1" max="10" value="3" data-range-readout="fraction" /><output class="grid-opacity-value" for="grid-opacity" aria-hidden="true">3/10</output>
-            </label>
-            <label>
-              간격
-              <span class="gm-step"><input type="number" id="grid-interval" min="5" max="50" step="5" value="10" /><span class="gm-step-btns"><button type="button" data-step="1" tabindex="-1" aria-label="격자 간격 늘리기">▲</button><button type="button" data-step="-1" tabindex="-1" aria-label="격자 간격 줄이기">▼</button></span></span>
-              <span class="grid-unit">mm</span>
-            </label>
-          </span>
-          <div class="canvas-lock-control">
-            <button id="center-view-btn" type="button" aria-pressed="false" aria-haspopup="menu"
-                    aria-expanded="false" aria-controls="canvas-lock-menu" aria-label="자유 이동"
-                    data-mode="free" title="자유 이동"><svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></svg></button>
-            <div id="canvas-lock-menu" class="canvas-lock-menu" role="menu" hidden>
-              <button type="button" role="menuitemradio" aria-checked="true" data-canvas-lock-mode="free">
-                <strong>자유 이동</strong><span>캔버스를 자유롭게 이동합니다.</span>
-              </button>
-              <button type="button" role="menuitemradio" aria-checked="false" data-canvas-lock-mode="current">
-                <strong>현재 위치 고정</strong><span>지금 보이는 위치를 그대로 고정합니다.</span>
-              </button>
-              <button type="button" role="menuitemradio" aria-checked="false" data-canvas-lock-mode="coordinate">
-                <strong>기준 좌표 고정</strong><span>지정 좌표를 화면 중심에 고정합니다.</span>
-              </button>
-              <div class="canvas-lock-coordinates">
-                <label>X <input id="canvas-lock-x" type="number" step="1" value="0" /></label>
-                <label>Y <input id="canvas-lock-y" type="number" step="1" value="0" /></label>
-              </div>
-            </div>
-          </div>
-        </div>
-        <!-- 11-14: 위쪽 「서랍」 단추는 빼고 「작업 도구 › 클립보드」로 옮김 -->
+        <!-- 1.8.0 개편(태그 8): 스냅·격자·기준 좌표 단추는 머리줄에서 빼고 설정 › image › 캔버스 스위치로(js/image-view-toggles.js, 단축키 ⌘'·⇧⌘; 그대로).
+             클립보드 「9+」 단추도 뺐다(옆줄 공통 · ⌥V). -->
 
       </div>
         <!-- 화면 확대 단추(11-04): 노트북 트랙패드가 불편할 때 — 맨 위 줄 가운데 칸 오른쪽 끝(옛 「zoom 1.00×」 자리) -->
+        <!-- 1.8.0 개편(태그 7): 아래 페이지 탭 줄 → 머리줄 「페이지 1 ▾」(목록 + 새 페이지). 내용은 js/pages.js가 채운다. -->
+        <div class="page-menu" role="group" aria-label="페이지">
+          <button type="button" id="page-menu-btn" class="page-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="page-menu-list" title="페이지 — 목록 · 새 페이지"><span class="page-menu-name">페이지 1</span><svg class="page-menu-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <div id="page-menu-list" class="page-menu-list" role="menu" aria-label="페이지" hidden></div>
+        </div>
         <div class="canvas-zoom" role="group" aria-label="화면 배율" data-shortcut-label-fixed>
           <button type="button" id="zoom-readout" class="zoom-readout" data-canvas-zoom="menu" title="배율 고르기" aria-label="현재 화면 배율 · 누르면 배율 목록" aria-haspopup="menu" aria-expanded="false">82%</button>
           <button type="button" data-canvas-zoom="default" title="기본 크기(82%)로" aria-label="기본 크기로" hidden><svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg></button>
@@ -324,20 +291,15 @@
             </div>
           </div>
         </div>
-        <div class="tool-section is-collapsed" id="personal-section">
-          <div class="tool-section-header">내 오브젝트 <span class="toggle-icon">▾</span></div>
-          <div class="tool-section-body tool-section-body-wide">
-            <div id="personal-parts"><p class="subject-part-empty">저장된 오브젝트가 없습니다.</p></div>
-          </div>
-        </div>
-        <div class="tool-section" id="advanced-section">
-          <div class="tool-section-header">작업 도구 <span class="toggle-icon">▾</span></div>
-          <div class="tool-section-body tool-section-body-wide">
-            <button id="personal-object-save" class="advanced-tool-btn" type="button">오브젝트 저장</button>
-            <button id="image-objectify-open" class="advanced-tool-btn" type="button" title="이미지 객체화">이미지 객체화</button>
-            <button id="graph-tool-open" class="advanced-tool-btn" type="button">그래프</button>
-          </div>
-        </div>
+      </div>
+      <!-- 1.8.0 개편: 이 왼쪽 칸은 Lite 화면(과 좁은 화면 서랍)에서만 쓴다 — Pro는 캔버스 아래 떠 있는 도구 줄(js/image-dock.js).
+           라이브러리 단추는 Pro image에서 뺐다(옆줄 · ⌥⌘L). Lite는 그대로 이 단추를 「추가 기능」 칸으로 옮겨 쓴다(lite-shell.js). -->
+      <div class="lite-entry-slot">
+        <button class="object-search-trigger" type="button" id="exam-library-open"
+                title="라이브러리" aria-label="라이브러리">
+          <svg class="search-trigger-ico ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><rect x="5" y="5" width="3.2" height="15" rx=".6"/><rect x="9.6" y="7.5" width="3.2" height="12.5" rx=".6"/><path d="m14.6 8.6 3-.8 3 11.4-3 .8z"/></svg>
+          <span class="search-trigger-label">라이브러리</span>
+        </button>
       </div>
     </aside>
 
@@ -364,31 +326,31 @@
             <g id="scene"></g>
           </svg>
         </div>
-      </div>
-
-      <!-- ===== PAGE TAB BAR: 다중 아트보드 페이지 탭(추가/복제/순서/삭제 + 문항 메타) =====
-           내용은 js/pages.js가 채운다(마크업 최소화). -->
-      <div class="page-tab-bar" id="page-tab-bar"></div>
-
-      <!-- ===== CANVAS BOTTOM BAR: 검색 · 격자 토글(+세부) · 중앙 정렬 ===== -->
-      <div class="canvas-bottom-bar">
-        <div class="image-workflow-hub" role="group" aria-label="이미지 작업">
-          <!-- 10-24 시안 20 → 11-07 시안 graph-hub-1107: 아래 탭 「오브젝트 · 라이브러리 · 그래프 · AI 이미지」. 오브젝트 창은 js/object-window.js. -->
-          <button class="object-search-trigger" type="button" id="object-window-open" title="오브젝트 — 도구 · 그림 · 내 오브젝트" aria-label="오브젝트" aria-haspopup="dialog" aria-expanded="false">
-            <svg class="search-trigger-ico ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="9" r="4.5"/><path d="M14 4.5 19.5 14h-11z"/><rect x="11" y="13" width="8.5" height="7" rx="1"/></svg>
-            <span class="search-trigger-label">오브젝트</span>
-          </button>
-          <button class="object-search-trigger" type="button" id="exam-library-open"
-                  title="라이브러리" aria-label="라이브러리">
-            <svg class="search-trigger-ico ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><rect x="5" y="5" width="3.2" height="15" rx=".6"/><rect x="9.6" y="7.5" width="3.2" height="12.5" rx=".6"/><path d="m14.6 8.6 3-.8 3 11.4-3 .8z"/></svg>
-            <span class="search-trigger-label">라이브러리</span>
-          </button>
-          <button class="object-search-trigger image-workflow-ai" type="button" id="ai-image-install-open" title="AI 이미지" aria-label="AI 이미지">
-            <svg class="search-trigger-ico ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="6.5" width="13" height="13" rx="1.5"/><path d="m4.5 17.5 3.5-3.5 3 3 1.5-1.5 3 3"/><path d="M18.5 2.5c.3 2 1 2.7 3 3-2 .3-2.7 1-3 3-.3-2-1-2.7-3-3 2-.3 2.7-1 3-3z"/></svg>
-            <span class="search-trigger-label">AI 이미지</span>
-          </button>
+        <!-- 1.8.0 개편(태그 5·6·24·10): 캔버스 아래 가운데 떠 있는 도구 줄 하나(Pro). 묶음 여섯(선택·지우개 | 글자·선·도형·각도)은
+             js/image-dock.js가 왼쪽 칸(Lite 화면)의 진짜 도구 단추를 대신 눌러 주는 단추로 채운다. 그 뒤 핵심 셋(오브젝트·그래프·AI 이미지)과 「⋯」. -->
+        <div class="image-dock" id="image-dock" role="toolbar" aria-label="그리기 도구">
+          <div class="dock-groups" data-dock-groups></div>
+          <span class="dock-sep" aria-hidden="true"></span>
+          <div class="image-workflow-hub dock-core" role="group" aria-label="핵심 기능">
+            <button class="object-search-trigger" type="button" id="object-window-open" title="오브젝트 — 도구 · 그림 · 내 오브젝트" aria-label="오브젝트" aria-haspopup="dialog" aria-expanded="false">
+              <svg class="search-trigger-ico ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="9" r="4.5"/><path d="M14 4.5 19.5 14h-11z"/><rect x="11" y="13" width="8.5" height="7" rx="1"/></svg>
+              <span class="search-trigger-label">오브젝트</span>
+            </button>
+            <button class="object-search-trigger" type="button" id="graph-tool-open" title="그래프 — 사진에서 복원 · 대화로 만들기 · 직접 만들기" aria-label="그래프">
+              <svg class="search-trigger-ico ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4v16h16"/><path d="M6 16c2.3-6.2 4.5-8 6.4-5.3s3.1 .9 4.4-3.2"/><path d="M19.5 2.5v4M17.5 4.5h4"/></svg>
+              <span class="search-trigger-label">그래프</span>
+            </button>
+            <button class="object-search-trigger image-workflow-ai" type="button" id="ai-image-install-open" title="AI 이미지" aria-label="AI 이미지">
+              <svg class="search-trigger-ico ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="6.5" width="13" height="13" rx="1.5"/><path d="m4.5 17.5 3.5-3.5 3 3 1.5-1.5 3 3"/><path d="M18.5 2.5c.3 2 1 2.7 3 3-2 .3-2.7 1-3 3-.3-2-1-2.7-3-3 2-.3 2.7-1 3-3z"/></svg>
+              <span class="search-trigger-label">AI 이미지</span>
+            </button>
+          </div>
+          <button type="button" class="dock-btn dock-more" id="image-dock-more" aria-haspopup="menu" aria-expanded="false" title="더 보기 — 사진 가져오기 · 정렬" aria-label="더 보기"><svg class="ds-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg></button>
         </div>
       </div>
+      <!-- 페이지 탭 줄은 Lite 화면 몫(Pro는 머리줄 「페이지 ▾」). 내용은 js/pages.js가 채운다. -->
+      <div class="page-tab-bar" id="page-tab-bar"></div>
+
     </main>
 
     <!-- ----- RIGHT: inspector ----- -->
@@ -400,6 +362,11 @@
         <div id="inspector-content" style="display:none">
           <!-- sections injected by inspector.js -->
         </div>
+      </div>
+      <!-- 1.8.0 개편(태그 9): 속성 칸 맨 아래 단추 줄(위에 선 하나). 「이미지 객체화」는 설정 › image 스위치로 켜고 끔(끄면 「클립보드에 담기」 하나가 줄을 채움). -->
+      <div class="insp-actions" id="image-props-actions" role="group" aria-label="고른 것으로">
+        <button id="image-objectify-open" class="insp-act" type="button" title="이미지 객체화 — 사진을 고칠 수 있는 선·도형으로">이미지 객체화</button>
+        <button id="image-clip-put" class="insp-act is-primary" type="button" title="고른 것을 5E 클립보드에 담기 (⌘C와 같음)">클립보드에 담기</button>
       </div>
     </aside>
 
