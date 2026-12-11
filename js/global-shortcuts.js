@@ -41,6 +41,17 @@ export function matchGlobalShortcut(event) {
   return GLOBAL_SHORTCUTS.find(s => keyMatches(event, s.spec()))?.id || '';
 }
 
+// 12-11 원칙 ⑤: 맥에서 ⌥+글자는 특수 글자를 친다(⌥O ø · ⌥G © · ⌥I ˆ · ⌥P π · ⌥V √). 5E가 단축키로 쓰는(썼던) 이 다섯 키는
+// 글 입력칸에 초점이 있어도 글자가 들어가지 않게 막는다(키 동작은 그대로 — ⌥V 클립보드처럼 입력칸에서도 여는 키는 연다).
+// 윈도우 Alt+글자는 글자를 치지 않으므로(key가 그 글자 그대로) 막지 않는다. hwp 문서는 한글식 키가 따로 받으므로 뺀다.
+export const ALT_GLYPH_CODES = ['KeyO', 'KeyG', 'KeyI', 'KeyP', 'KeyV'];
+export function isAltGlyphKey(event) {
+  if (!event?.altKey || event.metaKey || event.ctrlKey || event.shiftKey || !ALT_GLYPH_CODES.includes(event.code)) return false;
+  const key = String(event.key || '');
+  if (key !== 'Dead' && key.toLowerCase() === event.code.slice(3).toLowerCase()) return false;
+  return isTextEntryTarget(event.target);
+}
+
 const shown = (doc, sel) => { const n = doc.querySelector(sel); return !!n && !n.hidden && n.getClientRects().length > 0; };
 
 // 공통 단축키 실행. 하네스가 켜져 있으면 라이브러리·화면 색은 하네스 쪽 길(옆줄과 같은 동작)로 간다.
@@ -87,6 +98,7 @@ function handler(doc, { frame = false } = {}) {
   return event => {
     if (event.defaultPrevented) return;
     const frameDoc = frame ? event.target?.ownerDocument || null : null;
+    if (isAltGlyphKey(event) && !inHwpDoc(frameDoc)) { event.preventDefault(); return; }
     if (frame && keyMatches(event, 'Mod+\\') && collapseFocusedPane(frameDoc, doc)) { event.preventDefault(); event.stopPropagation(); return; }
     const id = matchGlobalShortcut(event);
     if (!id || ownedByAiPanel(id, doc)) return;
