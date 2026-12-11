@@ -17,8 +17,11 @@ export const COMMON_ITEMS = [
   { id: 'bug', label: '버그 신고' },
   { sep: true },
   { id: 'mode', label: () => (lite() ? 'Pro로 바꾸기' : 'Lite로 바꾸기'), key: 'Alt+M' },
-  { id: 'fullscreen', label: '전체 화면', key: 'Ctrl+Mod+F' },
+  // 12-11 바뀐 결정(A08): 설치판은 OS 보기 메뉴 + ⌃⌘F 만 — 이 줄은 웹판에서만 보인다.
+  { id: 'fullscreen', label: '전체 화면', key: 'Ctrl+Mod+F', webOnly: true },
 ];
+const isDesktop = () => typeof window !== 'undefined' && !!window.fiveEDesktop;
+export const visibleCommonItems = () => COMMON_ITEMS.filter(it => !(it.webOnly && isDesktop()));
 
 const ACTIONS = {
   // AI 연결: 설치판은 연결 관리 카드(계정·한도·로그인·로그아웃), 웹은 ChatGPT 연결 창. 둘 다 없으면 설정 › 연결.
@@ -52,7 +55,7 @@ export function mountCommonMore(host = document.querySelector('.app-shell-header
   if (!host || host.querySelector('#app-more-btn')) return null;
   const wrap = document.createElement('div');
   wrap.className = 'file-menu app-more';
-  wrap.innerHTML = `<button type="button" id="app-more-btn" class="topbar-btn shell-icon-button" aria-haspopup="true" aria-expanded="false" aria-label="메뉴 — 설정 · 도움말 · 버그 신고 · 전체 화면" data-shell-tip="메뉴 — 설정 · 도움말 · 버그 신고 · 전체 화면">
+  wrap.innerHTML = `<button type="button" id="app-more-btn" class="topbar-btn shell-icon-button" aria-haspopup="true" aria-expanded="false" aria-label="메뉴 — 설정 · 도움말 · 버그 신고" data-shell-tip="메뉴 — 설정 · 도움말 · 버그 신고">
     <svg class="ds-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg></button>
     <div id="app-more-list" class="file-menu-list hdr-more-list app-more-list" role="menu" hidden></div>`;
   host.append(wrap);
@@ -60,7 +63,7 @@ export function mountCommonMore(host = document.querySelector('.app-shell-header
   const paint = () => {
     const st = window.fiveEAccount?.status?.() || null;
     list.innerHTML = `<div class="app-more-head" role="presentation"><b>선생님</b><small><span class="app-more-dot" data-state="${st?.state || 'idle'}"></span>${st?.text || 'AI 연결 확인 중'}</small></div><div class="hdr-more-sep" role="separator"></div>`
-      + COMMON_ITEMS.map(it => it.sep ? '<div class="hdr-more-sep" role="separator"></div>'
+      + visibleCommonItems().map(it => it.sep ? '<div class="hdr-more-sep" role="separator"></div>'
         : `<button type="button" class="file-menu-item hdr-more-item" role="menuitem" data-common="${it.id}"><span class="hdr-more-ico">${icon(it.id)}</span><span class="hdr-more-name">${typeof it.label === 'function' ? it.label() : it.label}</span>${it.key ? `<kbd class="hdr-more-key">${formatKey(it.key)}</kbd>` : '<span></span>'}</button>`).join('');
   };
   list.addEventListener('click', e => {
