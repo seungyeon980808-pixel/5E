@@ -56,7 +56,7 @@ export async function graphFigure(graph, name, { state, services }) {
   source.pages = source.pages.filter(p => p.id === source.activePageId);
   services.prepareLoadedProject(source);
   const page = source.pages[0], id = crypto.randomUUID(), layerId = page.layers?.find(l => l.visible !== false)?.id || page.layers?.[0]?.id || 1;
-  page.id = `card_${id}`; source.activePageId = page.id; page.name = String(name || 'AI 그래프').replace(/\.png$/i, '');
+  page.id = `card_${id}`; source.activePageId = page.id; page.name = String(name || '그래프').replace(/\.png$/i, '');
   page.guides = []; page.meta = { number: '', points: '' };
   page.objects = objects.map(o => ({ ...o, layerId })); page.groups = copy(graph.groups || []);
   // 영역은 축 이름·눈금 숫자·라벨까지 실제 그려진 범위 전체(여백 2mm) — 잘리지 않게(지적 21).

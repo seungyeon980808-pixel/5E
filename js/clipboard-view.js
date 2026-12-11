@@ -212,7 +212,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     lanesEl.querySelectorAll('[data-lane-add]').forEach(b => { b.disabled = !n; b.textContent = n ? `고른 ${n}개 넣기` : '카드를 고르면 넣기'; });
   }
   // ── 크게 보기 오른쪽 줄: AI 이미지 · AI 그래프 칸 ──
-  const LANE = { image: ['✦ AI 이미지', '그림을 AI로 다시 그리기'], graph: ['⌇ AI 그래프', '그래프 그림을 편집 가능한 그래프로'] };
+  const LANE = { image: ['✦ AI 이미지', '그림을 AI로 다시 그리기'], graph: ['⌇ 그래프', '그래프 그림을 편집 가능한 그래프로'] };
   // 12-08(시안-클립보드 1): AI 이미지·그래프 창에서 열면 「AI로 보내기」 칸이 겹치는 놓기 자리라 뺀다.
   const lanesOn = () => big && ctx !== 'ai' && !picking && !pickOnce && typeof onAi === 'function';
   // 12-10 밤샘(N-08): 빈 점선 칸 두 개가 판을 열 때마다 폭의 1/4을 차지했다 — 보낼 카드가 있을 때만 편다

@@ -4097,7 +4097,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
           if (!isCurrent()) return;
           close({ restoreFocus: false });
           window.fiveEClipboard.openBig({ select: item?.id ? [item.id] : [] });
-          window.fiveEClipboard.say?.("고른 그림을 클립보드에 넣었습니다 · 오른쪽 AI 이미지·AI 그래프 칸으로 보내세요", 3200);
+          window.fiveEClipboard.say?.("고른 그림을 클립보드에 넣었습니다 · 오른쪽 AI 이미지·그래프 칸으로 보내세요", 3200);
           return;
         } else {
           await openAiDestination([reference], { assignment, isCurrent });

@@ -191,7 +191,7 @@ export function initQuestionSheet(state,services,examWorkspace){
   window.addEventListener('5e:hwp-inplace-ai',async event=>{const d=event.detail,card=d?.target?.examCard;if(!card||!frame?.contentWindow)return;
     // 11-14 지적 19·20: 그래프 결과는 객체를 그림으로 그리고 그래프 원본을 품어 넣는다(칸을 열면 그래프 편집 창).
     if(d.graph){host.hidden=false;syncAppLock?.();
-      try{const {graphFigure}=await import('./exampool-card-figure-edit.js?v=1.7.0-four-session-integration');const figure=await graphFigure(d.graph,d.name||'AI 그래프',{state,services});
+      try{const {graphFigure}=await import('./exampool-card-figure-edit.js?v=1.7.0-four-session-integration');const figure=await graphFigure(d.graph,d.name||'그래프',{state,services});
         frame.contentWindow.postMessage({channel:'5e-question-sheet',action:'figure-ready',qid:card.qid,key:card.key,figure},OWN);}
       catch(error){frame.contentWindow.postMessage({channel:'5e-question-sheet',qid:card.qid,key:card.key,error:`그래프를 칸에 넣지 못했습니다: ${error.message||error} — AI 창의 「캔버스에 넣기」로 그래프를 고친 뒤 다시 넣어 보세요.`},OWN);}
       return;}

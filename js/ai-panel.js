@@ -3257,7 +3257,7 @@ function initAiTaskPanel(state, { panel, desktop: rawDesktop, clientScope, newWo
     const target = hwpInPlaceTargets.get(activeTaskTabId);
     // 11-11: 제목은 「AI 이미지」「AI 그래프」만 쓴다(5E_ 표기 없음). 한글에서 열었을 때만 뒤에 출처를 붙인다.
     // 11-11 사용자 「말줄임표는 뭐냐」: 제목은 「AI 이미지」「AI 그래프」만, 어디에 이어졌는지는 아래 작은 줄로 따로(왼쪽 칸 폭에 잘리지 않게).
-    const text = graph ? 'AI 그래프' : 'AI 이미지';
+    const text = graph ? '그래프' : 'AI 이미지';
     const linkText = target ? `↳ ${target.examCard ? '문항 카드' : '한글'} · ${target.label || '그림'}` : '';
     // 11-11: 제목은 오브젝트 창처럼 아이콘 + 글자. 끌기 손잡이(modal-drag)는 그대로 둔다.
     if (title) {
@@ -9930,7 +9930,7 @@ ${chatText}` : ''}`;
       void (async () => {
         try {
           const result = await shared({ blob, ...(objects ? { objects } : {}), ...(sourceRect?.width ? { sourceRect } : {}),
-            name: item.name || 'AI 결과', kind: objects ? 'graph' : 'img', from: isGraphWorkflow(conversionKind) ? 'AI 그래프' : 'AI 이미지' });
+            name: item.name || 'AI 결과', kind: objects ? 'graph' : 'img', from: isGraphWorkflow(conversionKind) ? '그래프' : 'AI 이미지' });
           if (result && (result.ok === false || result.error)) throw new Error(result.error?.message || result.error || result.message || '복사하지 못했습니다.');
           if (output.isCurrent()) setStatus('현재 보이는 이미지와 라벨을 복사했습니다 · 5E 클립보드에도 넣었습니다.','ok');
         } catch (error) {

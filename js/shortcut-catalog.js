@@ -41,7 +41,7 @@ export const SHORTCUT_GROUPS = [
   ]],
   ['창 열기', [
     ['그림 찾기', 'Mod+F'], ['Pro ↔ Lite', 'Alt+M'], ['AI 연결', 'Alt+A'], ['이미지 객체화', 'Alt+B'],
-    ['오브젝트 · AI 그래프 · AI 이미지', ['Alt+O', 'Alt+G', 'Alt+I']], ['5E_exam 열기 / 문항 설계', [['Alt+E', 'Alt+D']]],
+    ['오브젝트 · 그래프 · AI 이미지', ['Alt+O', 'Alt+G', 'Alt+I']], ['5E_exam 열기 / 문항 설계', [['Alt+E', 'Alt+D']]],
   ]],
   ['AI 편집', [
     ['원본 · 수정본 · 비교', ['Alt+1', 'Alt+2', 'Alt+3']], ['원본 → 수정본 → 비교 넘기기 / 거꾸로 (그림 칸)', [['Tab', 'Shift+Tab']]], ['이미지 추가 (새 작업대)', 'Mod+N'], ['변환하기 / 실행 중이면 멈추기', 'Mod+Enter'], ['수정본 라벨 켜기·끄기', 'Space'],

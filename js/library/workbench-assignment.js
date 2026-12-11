@@ -98,7 +98,7 @@ export async function chooseWorkbenchAssignment({ references, host, returnFocus,
           <div class="workbench-assignment-drop" data-drop-target="image" tabindex="0" role="button" aria-label="선택 이미지를 새 작업대에 넣기">여기에 놓으면 새 작업대</div>
         </section>
         <section class="workbench-assignment-bench-panel" data-graph-destination ${allowConversionChoice ? '' : 'hidden'} data-drop-target="graph" tabindex="0" role="group" aria-label="선택 이미지를 그래프 작업대에 넣기">
-          <h3>AI 그래프 복원 <button type="button" class="workbench-assignment-help" aria-label="AI 그래프 복원 도움말" title="그래프는 작업대 구분 없이 한 목록으로 보냅니다. 각 이미지를 따로 복원합니다.">?</button><span data-graph-count></span></h3><div class="workbench-assignment-graph-list" data-graphs></div>
+          <h3>그래프 복원 <button type="button" class="workbench-assignment-help" aria-label="그래프 복원 도움말" title="그래프는 작업대 구분 없이 한 목록으로 보냅니다. 각 이미지를 따로 복원합니다.">?</button><span data-graph-count></span></h3><div class="workbench-assignment-graph-list" data-graphs></div>
         </section>
       </div>
       <p class="workbench-assignment-error" data-error role="status" aria-live="polite"></p>

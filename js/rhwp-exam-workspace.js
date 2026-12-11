@@ -1232,7 +1232,7 @@ export function initRhwpExamWorkspace(state, services) {
     const reference=await figureRaster(session,source);
     await closeInline();
     window.dispatchEvent(new CustomEvent('5e:ai-open-reference',{detail:{reference:{dataUrl:reference.data,name:reference.name,sourceKind:'exam-figure'},conversionKind:kind,hwpTarget:{figureId:id,generation:bridge.generation,label:session.figure?.name || '그림'}}}));
-    message(kind==='graph' ? 'AI 그래프 창에서 복원한 뒤 「한글 파일에 넣기」를 누르면 이 그림이 그래프 객체로 바뀝니다.' : 'AI 이미지 창에서 다시 그린 뒤 「한글 파일에 넣기」를 누르면 이 그림 자리에 같은 폭으로 바뀝니다.');
+    message(kind==='graph' ? '그래프 창에서 복원한 뒤 「한글 파일에 넣기」를 누르면 이 그림이 그래프 객체로 바뀝니다.' : 'AI 이미지 창에서 다시 그린 뒤 「한글 파일에 넣기」를 누르면 이 그림 자리에 같은 폭으로 바뀝니다.');
   }
   async function applyAiInPlace(detail){
     const id=detail?.target?.figureId,figure=id&&figures.get(id),ref=id&&bridge?.findFigure(id);
@@ -1349,7 +1349,7 @@ export function initRhwpExamWorkspace(state, services) {
       quickWaiters.get(id)?.(workState);
       // 11-11: AI 창이 열려 있어도 알린다(다른 그림 작업이 끝났을 수 있다).
       {aiToast.dataset.figureId=id;aiToast.dataset.state=workState;
-        aiToast.querySelector('[data-ai-toast-text]').textContent=`${target.label || '그림'} — ${target.kind==='graph'?'AI 그래프 복원':'AI 이미지 변환'}${workState==='failed'?'에 실패했습니다':'이 끝났습니다'}`;aiToast.hidden=false;}
+        aiToast.querySelector('[data-ai-toast-text]').textContent=`${target.label || '그림'} — ${target.kind==='graph'?'그래프 복원':'AI 이미지 변환'}${workState==='failed'?'에 실패했습니다':'이 끝났습니다'}`;aiToast.hidden=false;}
     }else return;
     paintAiJobs();renderFigures();
   });
@@ -1431,7 +1431,7 @@ export function initRhwpExamWorkspace(state, services) {
     const reference=await figureRaster(session,clone(prepared.source));
     nativeRegion.hide();
     window.dispatchEvent(new CustomEvent('5e:ai-open-reference',{detail:{reference:{dataUrl:reference.data,name:reference.name,sourceKind:'exam-figure'},conversionKind:kind,hwpTarget:{figureId:id,generation:bridge.generation,label:tabs.pageForLink(figure.link)?.name || figure.name || '그림'}}}));
-    message(kind==='graph' ? 'AI 그래프 창에서 복원한 뒤 「한글 파일에 넣기」를 누르면 이 그림 자리에 바뀝니다.' : 'AI 이미지 창에서 다시 그린 뒤 「한글 파일에 넣기」를 누르면 이 그림 자리에 바뀝니다.');
+    message(kind==='graph' ? '그래프 창에서 복원한 뒤 「한글 파일에 넣기」를 누르면 이 그림 자리에 바뀝니다.' : 'AI 이미지 창에서 다시 그린 뒤 「한글 파일에 넣기」를 누르면 이 그림 자리에 바뀝니다.');
   }
   // 그림 맞춤 단추(좌우 → 상하 → 자유). 모드는 그림(5E에서 보낸 그림이면 그 그림 정보)에 기억하고, 기본값은 좌우 맞춤.
   const fitModes=new Map();

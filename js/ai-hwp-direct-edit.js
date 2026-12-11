@@ -20,11 +20,11 @@ export function installHwpDirectEdit({ panel, getTarget, selectedItem, close, sa
       // 나머지 길(AI 이미지로·AI 그래프로 바꾸기)은 「⋯」 안에. 종류는 한글 쪽이 알려 준다(window.fiveEHwpFigureKind, 없으면 target.figureKind).
       row.innerHTML = `<button type="button" class="ai-hwp-direct-main" data-ai-hwp-original title="5E_image에서 라벨·선·도형을 객체 그대로 고칩니다(「한글에 넣기」로 이 자리에 돌아옵니다).">그림 편집</button>`
         + `<button type="button" class="ai-hwp-direct-main" data-ai-hwp-graph-edit title="한글 위에서 그래프(좌표·곡선)를 고칩니다." hidden>그래프 편집</button>`
-        + `<button type="button" data-ai-hwp-to="graph" data-ai-hwp-redraw title="그림 속 그래프를 AI 그래프 작업으로 다시 그립니다. 결과는 같은 한글 그림 자리에 넣을 수 있습니다.">그래프로 다시 그리기</button>`
+        + `<button type="button" data-ai-hwp-to="graph" data-ai-hwp-redraw title="그림 속 그래프를 그래프 작업으로 다시 그립니다. 결과는 같은 한글 그림 자리에 넣을 수 있습니다.">그래프로 다시 그리기</button>`
         + `<span class="ai-hwp-direct-more"><button type="button" class="ai-hwp-direct-more-toggle" data-ai-hwp-more aria-haspopup="menu" aria-expanded="false" aria-label="다른 방법" title="다른 방법">⋯</button><div class="ai-hwp-direct-menu" role="menu" hidden>`
         + `<button type="button" role="menuitem" data-ai-hwp-menu-original title="5E_image에서 그래프에 단 라벨·선을 객체 그대로 고칩니다.">그림 편집</button>`
         + `<button type="button" role="menuitem" data-ai-hwp-to="image" title="고치던 그림(직접 고친 것 포함)을 AI 이미지 작업으로 넘깁니다.">${AI_ICON} AI 이미지로 바꾸기</button>`
-        + `<button type="button" role="menuitem" data-ai-hwp-to="graph" data-ai-hwp-menu-graph title="고치던 그림을 AI 그래프 작업으로 넘깁니다.">${GRAPH_ICON} AI 그래프로 바꾸기</button>`
+        + `<button type="button" role="menuitem" data-ai-hwp-to="graph" data-ai-hwp-menu-graph title="고치던 그림을 그래프 작업으로 넘깁니다.">${GRAPH_ICON} 그래프로 바꾸기</button>`
         + `</div></span>`;
       footer.prepend(row);
       const menu = row.querySelector('.ai-hwp-direct-menu'), more = row.querySelector('[data-ai-hwp-more]');
