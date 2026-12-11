@@ -1,6 +1,8 @@
 // 1.7.3 시안 29 · 위 막대가 좁아지면 「겹침·잘림 없이」 오른쪽 단추부터 「⋯」 안으로 접는다(F147·F101).
 //   접는 순서: 자유 이동 → 격자 → 자동 스냅 → 공유.
-//   되돌리기·설정·파일·배율은 끝까지 그대로. 창을 넓히면 다시 펼쳐진다.
+//   되돌리기·파일·배율은 끝까지 그대로. 창을 넓히면 다시 펼쳐진다.
+//   1.8.0(A15·A02): 하네스 끔이라 머리줄 오른쪽 끝에 공통 「⋯」(app-common-menu.js)가 있으면 「⋯」는 그것 하나 —
+//   넘친 단추는 그 메뉴 맨 위에 담고, 여기 따로 「⋯」를 보이지 않는다.
 //   「⋯」 메뉴는 기존 .file-menu / .file-menu-list / .file-menu-item 을 그대로 쓴다(아이콘 + 이름 + 단축키, 켜짐은 ✓).
 import { registerTopMenu } from './top-menu.js?v=1.7.0-four-session-integration';
 
@@ -31,16 +33,16 @@ export function initHeaderOverflow(root = document) {
   let folded = 0;
   const iconOf = el => el.querySelector('svg')?.cloneNode(true);
 
-  function rebuildMenu() {
-    list.replaceChildren();
+  function rebuildMenu(target = list) {
+    target.replaceChildren();
     const open = nodes.slice(0, folded).reverse();// 단추가 놓인 왼쪽 → 오른쪽 순서
     for (const n of open) {
       if (n.lock) {
-        const sep = doc.createElement('div'); sep.className = 'hdr-more-sep'; sep.setAttribute('role', 'separator'); if (list.children.length) list.append(sep);
-        for (const [mode, label] of LOCK_MODES) list.append(item({ label, radio: true, checked: () => n.el.querySelector(`[data-canvas-lock-mode="${mode}"]`)?.getAttribute('aria-checked') === 'true', icon: null, run: () => n.el.querySelector(`[data-canvas-lock-mode="${mode}"]`)?.click() }));
+        const sep = doc.createElement('div'); sep.className = 'hdr-more-sep'; sep.setAttribute('role', 'separator'); if (target.children.length) target.append(sep);
+        for (const [mode, label] of LOCK_MODES) target.append(item({ label, radio: true, checked: () => n.el.querySelector(`[data-canvas-lock-mode="${mode}"]`)?.getAttribute('aria-checked') === 'true', icon: null, run: () => n.el.querySelector(`[data-canvas-lock-mode="${mode}"]`)?.click() }));
         continue;
       }
-      list.append(item({ label: n.label, key: n.key, icon: iconOf(n.el), checkbox: n.toggle, checked: () => n.el.getAttribute('aria-pressed') === 'true', run: () => n.el.click() }));
+      target.append(item({ label: n.label, key: n.key, icon: iconOf(n.el), checkbox: n.toggle, checked: () => n.el.getAttribute('aria-pressed') === 'true', run: () => n.el.click() }));
     }
   }
   function item({ label, key, icon, checkbox, radio, checked, run }) {
@@ -76,8 +78,9 @@ export function initHeaderOverflow(root = document) {
     for (const n of nodes) n.el.classList.remove('hdr-folded');
     group?.classList.remove('hdr-folded'); if (group?.previousElementSibling?.classList.contains('tb-sep')) group.previousElementSibling.classList.remove('hdr-folded');
     wrap.hidden = true; folded = 0;
+    const merged = !!doc.getElementById('app-more-list');
     if (overflow()) {
-      wrap.hidden = false;
+      wrap.hidden = merged;
       while (folded < nodes.length && overflow()) { nodes[folded].el.classList.add('hdr-folded'); folded++; syncGroup(); }
     }
     wrap.dataset.folded = String(folded);
@@ -92,5 +95,8 @@ export function initHeaderOverflow(root = document) {
   // 단축키 늘 보이기·왼쪽/오른쪽 칸 폭처럼 막대 안 크기가 바뀌는 때
   new view.MutationObserver(schedule).observe(doc.documentElement, { attributes: true, attributeFilter: ['data-screen', 'data-mode', 'data-shortcut-hints', 'class'] });
   schedule();
-  return { layout, get folded() { return folded; } };
+  // 공통 「⋯」가 열릴 때 넘친 단추 줄을 받아 간다(줄마다 원래 단추를 누름 · 켜짐 ✓).
+  const api = { layout, get folded() { return folded; }, items() { const box = doc.createElement('div'); rebuildMenu(box); for (const b of box.querySelectorAll('[role^="menuitemc"],[role="menuitemradio"]')) b.setAttribute('aria-checked', String(!!b._checked?.())); return [...box.children]; } };
+  view.fiveEHeaderOverflow = api;
+  return api;
 }

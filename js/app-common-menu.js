@@ -63,14 +63,21 @@ export function mountCommonMore(host = document.querySelector('.app-shell-header
   const paint = () => {
     const st = window.fiveEAccount?.status?.() || null;
     list.innerHTML = `<div class="app-more-head" role="presentation"><b>선생님</b><small><span class="app-more-dot" data-state="${st?.state || 'idle'}"></span>${st?.text || 'AI 연결 확인 중'}</small></div><div class="hdr-more-sep" role="separator"></div>`
+      + '<div data-overflow-slot></div>'
       + visibleCommonItems().map(it => it.sep ? '<div class="hdr-more-sep" role="separator"></div>'
         : `<button type="button" class="file-menu-item hdr-more-item" role="menuitem" data-common="${it.id}"><span class="hdr-more-ico">${icon(it.id)}</span><span class="hdr-more-name">${typeof it.label === 'function' ? it.label() : it.label}</span>${it.key ? `<kbd class="hdr-more-key">${formatKey(it.key)}</kbd>` : '<span></span>'}</button>`).join('');
+  };
+  const paintOverflow = () => {
+    // 1.8.0(A15): 좁아서 머리줄에서 넘친 단추가 있으면 이 메뉴 맨 위에(넘친 것만).
+    const slot = list.querySelector('[data-overflow-slot]'); if (!slot) return;
+    const rows = window.fiveEHeaderOverflow?.items?.() || [];
+    if (rows.length) { const sep = document.createElement('div'); sep.className = 'hdr-more-sep'; sep.setAttribute('role', 'separator'); slot.replaceWith(...rows, sep); } else slot.remove();
   };
   list.addEventListener('click', e => {
     const row = e.target.closest?.('[data-common]');
     if (row) runCommon(row.dataset.common, { anchor: () => btn.getBoundingClientRect() });
   });
-  registerTopMenu('app-more', btn, list, { onOpen: paint });
+  registerTopMenu('app-more', btn, list, { onOpen: () => { paint(); paintOverflow(); } });
   paint();
   return wrap;
 }
