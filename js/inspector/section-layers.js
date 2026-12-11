@@ -8,7 +8,11 @@ export function buildLayersSection(ctx) {
 
   /* ---- Section: 레이어 (always visible — lives outside contentEl) ---- */
   const layerDetails = document.createElement("details");
-  layerDetails.open = true;
+  // 12-11 원칙 ⑦: 칸 머리 ▸로 접고 편다(Figma·일러스트레이터 레이어 칸처럼). 접은 상태는 다음에 열어도 그대로.
+  // 설정 › image 「레이어 칸」 스위치는 칸 자체를 보이고 숨기는 것, ▸는 보이는 칸 안을 접는 것 — 둘은 따로다.
+  const OPEN_KEY = "5e.image.layersOpen";
+  try { layerDetails.open = globalThis.localStorage?.getItem(OPEN_KEY) !== "0"; } catch { layerDetails.open = true; }
+  layerDetails.addEventListener("toggle", () => { try { globalThis.localStorage?.setItem(OPEN_KEY, layerDetails.open ? "1" : "0"); } catch { /* 저장 못 해도 접기는 됨 */ } });
   layerDetails.className = "insp-section";
   layerDetails.id = "inspector-layers"; // 1.8.0 D02: 설정 › image 「레이어 칸」 스위치(기본 끔)가 숨긴다
   // Pin to the bottom of the inspector. #inspector is already a full-height
@@ -17,6 +21,7 @@ export function buildLayersSection(ctx) {
   const layerSummary = document.createElement("summary");
   layerSummary.className = "insp-summary";
   layerSummary.textContent = "레이어";
+  layerSummary.title = "레이어 칸 접기 · 펴기";
   layerDetails.appendChild(layerSummary);
 
   const layerBody = document.createElement("div");

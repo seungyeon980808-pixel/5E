@@ -13,3 +13,12 @@
 /* 머리줄 「격자와 화면 기준」 묶음이 통째로 비면 묶음과 앞 구분선도 뺀다. */
 :root.img-hide-gridBtn.img-hide-snapBtn.img-hide-originBtn .canvas-view-controls { display: none !important; }
 :root.img-hide-gridBtn.img-hide-snapBtn.img-hide-originBtn .tb-sep:has(+ .canvas-view-controls) { display: none !important; }
+/* 12-11 원칙 ⑦: 레이어 칸 머리는 왼쪽 ▸ 하나로 접고 편다(다른 속성 묶음의 오른쪽 ⌄와 달리 칸 머리 관례 — Figma·일러스트레이터).
+   펼치면 ▸가 아래(▾)로 돈다. 오른쪽 ⌄는 같은 뜻이 두 번이라 뺀다. */
+:root #inspector-layers > .insp-summary::after { content: none !important; display: none !important; }
+:root #inspector-layers > .insp-summary::before {
+  content: "" !important; display: inline-block !important; flex: none; width: 0; height: 0; margin: 0 4px 0 2px;
+  border-style: solid; border-width: 4.5px 0 4.5px 6px; border-color: transparent transparent transparent var(--ds-ink-2, var(--text-secondary));
+  transition: transform .12s;
+}
+:root #inspector-layers[open] > .insp-summary::before { transform: rotate(90deg); }
