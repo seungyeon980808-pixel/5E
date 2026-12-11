@@ -21,29 +21,23 @@ fs.mkdirSync(evidence, {recursive:true});
         const {registerBugReportContext} = await import('/js/bug-report.js?v=1.7.0-four-session-integration');
         registerBugReportContext('navigation-privacy', () => {window.__contextReads++; throw new Error('Navigation must not read editor images');});
       });
-      const open = async link => {
-        assert.equal(await link.getAttribute('href'), destination);
-        assert.equal(await link.getAttribute('target'), '_blank');
-        assert.match(await link.getAttribute('rel'), /noopener/);
-        const popupPromise = page.waitForEvent('popup'); await link.click();
+      // 1.8.0(A06): 버그 신고는 공통 메뉴 한 자리 — 하네스 끔이면 머리줄 「⋯」, 켬이면 이름 칸 메뉴(같은 동작). AI 창 오류 글도 같은 길.
+      const open = async trigger => {
+        const popupPromise = page.waitForEvent('popup'); await trigger();
         const popup = await popupPromise; await popup.waitForLoadState();
         assert.equal(popup.url(), destination); assert.equal(await popup.evaluate(() => window.opener), null);
         await popup.close();
         assert.equal(await page.locator('#bug-report-dialog').count(), 0);
       };
-      await open(page.locator('.canvas-global-controls .bug-report-open'));
+      await open(async () => { await page.locator('#app-more-btn').click(); await page.locator('#app-more-list [data-common="bug"]').click(); });
+      assert.equal(await page.locator('.bug-report-open, .exam-bug, #top-bug').count(), 0, 'no second bug-report entry');
       await page.locator('#ai-image-install-open').click();
-      await open(page.locator('#ai-image-panel .bug-report-open'));
-      // 11-11(7992a89c): 빈 칸 불러오기는 「라이브러리에서 불러오기」 단추로 바뀌었다(select 아님).
-      await page.locator('#ai-image-panel [data-ai-empty-library]:visible').click();
-      const library = page.locator('.unified-library-overlay'); await library.waitFor();
-      await open(library.locator('.unilib-header-actions .bug-report-open'));
-      assert.equal(await library.isVisible(), true, 'support navigation preserves the open library');
+      await open(() => page.evaluate(() => document.querySelector('#ai-image-panel').dispatchEvent(new CustomEvent('5e:bug-report-open', { bubbles: true }))));
       assert.equal(await page.evaluate(() => __contextReads), 0);
       assert.deepEqual(uploads, [], 'a support link never uploads documents, images or logs');
       assert.deepEqual(errors, []);
       await page.screenshot({path:path.join(evidence,name + '-links.png')});
-      console.log(name + ': footer/AI/library open CS Center in a new tab; current editor and private data preserved');
+      console.log(name + ': common menu and AI error path open CS Center in a new tab; current editor and private data preserved');
     } finally {await browser.close();}
   }
 }))().catch(error => {console.error(error);process.exitCode = 1;});

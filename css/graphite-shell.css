@@ -326,13 +326,6 @@
   }
   :root:not([data-mode="lite"]) .app-footer .footer-badge { border: 0; background: transparent; color: var(--ds-ink-3); }
   :root:not([data-mode="lite"]) .app-footer .footer-badge:hover { color: var(--ds-ink); }
-  :root:not([data-mode="lite"]) .app-footer .bug-report-open {
-    display: inline-flex; align-items: center; gap: 5px; width: auto; height: 21px; padding: 0 8px 0 6px;
-    border: 0; border-radius: 5px; background: var(--ds-kbd); color: var(--ds-ink);
-  }
-  :root:not([data-mode="lite"]) .app-footer .bug-report-open::after { content: "문제 신고"; font: 500 var(--ds-text-meta)/1 var(--ds-font); }
-  :root:not([data-mode="lite"]) .app-footer .bug-report-open svg { width: 14px; height: 14px; }
-  :root:not([data-mode="lite"]) .app-footer .bug-report-open:hover { background: var(--ds-selected); }
 }
 
 /* 작업 도구 줄 아이콘(15px, 마크업 그대로) */
@@ -498,11 +491,11 @@
 
 /* ---------- 10. AI 이미지/그래프 창 — 버튼은 테두리 없음, 칸 버튼은 고른 칸만 진한 면 ---------- */
 :root:not([data-mode="lite"]) #ai-image-panel :is(
-  .ai-header-tool, .ai-head-status .panel-visibility-toggle, .ai-close, .ai-head-status .bug-report-open,
+  .ai-header-tool, .ai-head-status .panel-visibility-toggle, .ai-close,
   .ai-label-view > button, .ai-result-tools > button, .ai-rail-actions > button, .ai-setting-pair > button, .ai-setting-help
 ) { border-color: transparent !important; box-shadow: none !important; }
-:root:not([data-mode="lite"]) #ai-image-panel :is(.ai-header-tool, .ai-head-status .panel-visibility-toggle, .ai-close, .ai-head-status .bug-report-open) { background: transparent; color: var(--ds-ink-2); }
-:root:not([data-mode="lite"]) #ai-image-panel :is(.ai-header-tool, .ai-head-status .panel-visibility-toggle, .ai-close, .ai-head-status .bug-report-open):hover { background: var(--ds-hover); color: var(--ds-ink); }
+:root:not([data-mode="lite"]) #ai-image-panel :is(.ai-header-tool, .ai-head-status .panel-visibility-toggle, .ai-close) { background: transparent; color: var(--ds-ink-2); }
+:root:not([data-mode="lite"]) #ai-image-panel :is(.ai-header-tool, .ai-head-status .panel-visibility-toggle, .ai-close):hover { background: var(--ds-hover); color: var(--ds-ink); }
 :root:not([data-mode="lite"]) #ai-image-panel :is(.ai-label-view > button, .ai-result-tools > button, .ai-rail-actions > button, .ai-setting-pair > button, .ai-setting-help) { background: var(--ds-kbd); color: var(--ds-ink-2); }
 :root:not([data-mode="lite"]) #ai-image-panel :is(.ai-label-view > button, .ai-result-tools > button, .ai-rail-actions > button, .ai-setting-pair > button):hover:not(:disabled) { background: var(--ds-selected); color: var(--ds-ink); }
 :root:not([data-mode="lite"]) #ai-image-panel :is(.ai-rail-actions, .ai-setting-pair, .ai-result-tools, .ai-label-view) > :is(.is-on, [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]) {
@@ -649,13 +642,13 @@
 @media (min-width: 768px) {
   /* 일반 버튼 */
   :root:not([data-mode="lite"]) :is(.unified-library-overlay, #graph-modal-overlay, .settings-preferences-overlay, #defaults-overlay, .settings-print-overlay, #ai-image-panel, #rhwp-exam-workspace .exam-sidebar)
-    :is(button, summary, .unilib-icon-button, .bug-report-open):not(.unilib-result-card, .unilib-figure-choice, .unilib-header-panel-toggle, .unilib-actions > button, .workbench-assignment-card-actions button, [data-ai-side-tab], .ai-task-tab, .ai-task-tab *):not([style*="background: #"], [style*="background:#"], [style*="background: rgb"], [style*="background-color"]):not([class*="swatch"], [class*="color-chip"], [class*="danger"]):not(.on, .active, .is-active, .is-selected, [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current="true"]) {
+    :is(button, summary, .unilib-icon-button):not(.unilib-result-card, .unilib-figure-choice, .unilib-header-panel-toggle, .unilib-actions > button, .workbench-assignment-card-actions button, [data-ai-side-tab], .ai-task-tab, .ai-task-tab *):not([style*="background: #"], [style*="background:#"], [style*="background: rgb"], [style*="background-color"]):not([class*="swatch"], [class*="color-chip"], [class*="danger"]):not(.on, .active, .is-active, .is-selected, [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current="true"]) {
     border-color: transparent !important;
     background: transparent !important;
     box-shadow: none !important;
   }
   :root:not([data-mode="lite"]) :is(.unified-library-overlay, #graph-modal-overlay, .settings-preferences-overlay, #defaults-overlay, .settings-print-overlay, #ai-image-panel, #rhwp-exam-workspace .exam-sidebar)
-    :is(button, summary, .unilib-icon-button, .bug-report-open):not(.unilib-result-card, .unilib-figure-choice, .unilib-header-panel-toggle, .unilib-actions > button, .workbench-assignment-card-actions button, [data-ai-side-tab], .ai-task-tab, .ai-task-tab *):not([style*="background: #"], [style*="background:#"], [style*="background: rgb"], [style*="background-color"]):not([class*="swatch"], [class*="color-chip"], [class*="danger"]):not(.on, .active, .is-active, .is-selected, [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current="true"]):not(:disabled):hover {
+    :is(button, summary, .unilib-icon-button):not(.unilib-result-card, .unilib-figure-choice, .unilib-header-panel-toggle, .unilib-actions > button, .workbench-assignment-card-actions button, [data-ai-side-tab], .ai-task-tab, .ai-task-tab *):not([style*="background: #"], [style*="background:#"], [style*="background: rgb"], [style*="background-color"]):not([class*="swatch"], [class*="color-chip"], [class*="danger"]):not(.on, .active, .is-active, .is-selected, [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current="true"]):not(:disabled):hover {
     background: var(--ds-hover) !important;
   }
   /* 선택된 칸 · 실행(주) 버튼 — 은은한 버튼 */
@@ -814,13 +807,12 @@
   :root:not([data-mode="lite"]) .unified-library-overlay .unilib-brand h2 { font-size: var(--ds-text-title); font-weight: var(--ds-weight-medium, 600); }
   :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header > .ll { order: 1; }
   :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header-actions { order: 2; margin-left: auto; gap: 2px; }
-  :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header :is(.unilib-icon-button, .bug-report-open) {
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header :is(.unilib-icon-button) {
     display: grid; width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; place-items: center;
     border: 0 !important; border-radius: var(--ds-radius); background: transparent !important; box-shadow: none !important; color: var(--ds-ink-2) !important;
   }
-  :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header :is(.unilib-icon-button, .bug-report-open):hover { background: var(--ds-hover) !important; color: var(--ds-ink) !important; }
-  :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header :is(.unilib-icon-button, .bug-report-open) svg { width: 18px; height: 18px; }
-  :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header-actions .bug-report-open { order: 1; }
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header :is(.unilib-icon-button):hover { background: var(--ds-hover) !important; color: var(--ds-ink) !important; }
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header :is(.unilib-icon-button) svg { width: 18px; height: 18px; }
   :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header-actions [data-unilib-close] { order: 2; }
   :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header-actions [data-unilib-preview-toggle] { position: relative; order: 3; margin-left: 13px; }
   :root:not([data-mode="lite"]) .unified-library-overlay .unilib-header-actions [data-unilib-preview-toggle]::before {

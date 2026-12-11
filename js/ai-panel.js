@@ -1300,7 +1300,7 @@ function initAiTaskPanel(state, { panel, desktop: rawDesktop, clientScope, newWo
     status.toggleAttribute('data-ai-status-quiet', kind === 'busy' || /^(준비됨|상태 확인 중…?)$/.test(String(text)));
     status.setAttribute('role', kind === 'error' ? 'button' : 'status');
     status.tabIndex = kind === 'error' ? 0 : -1;
-    if (kind === 'error') status.title = `${text} · 클릭하여 문제 신고`;
+    if (kind === 'error') status.title = `${text} · 누르면 버그 신고`;
     if (busy && !insertingOutput && kind === "error") setTaskState("failed");
   };
   const reportStatusError = () => {

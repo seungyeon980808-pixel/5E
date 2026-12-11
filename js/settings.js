@@ -287,7 +287,6 @@ const PREF_ICONS = {
   disk: '<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
-  bug: '<rect x="8" y="6" width="8" height="14" rx="4"/><path d="M12 10v10M4 13h4M16 13h4M5 7l3 2M19 7l-3 2M5 19l3-2M19 19l-3-2"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
 };
 const prefIcon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${PREF_ICONS[name] || ""}</svg>`;
@@ -480,7 +479,6 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
         <label class="ag-search">${prefIcon("search")}<input id="pref-search" type="text" placeholder="설정 찾기" autocomplete="off" aria-label="설정 찾기"><kbd>⌘F</kbd></label>
         <div role="tablist" aria-orientation="vertical" style="display:contents">${navHtml}</div>
         <div class="ag-sp"></div>
-        <a class="ag-item" href="https://5e.ai.kr/bug/" target="_blank" rel="noopener noreferrer">${prefIcon("bug")}<span>버그 신고</span></a>
         <div class="ag-me"><span class="av">선</span><span><b>선생님</b><small id="pref-me-ai">${providerName()}</small></span></div>
       </nav>
       <div class="ag-body">

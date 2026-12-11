@@ -1765,9 +1765,6 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       });
       return mirror;
     }));
-    // 라이브러리 자신의 버그 신고 단추(js/bug-report.js가 닫기 앞에 붙임)는 ChatGPT 바로 뒤로.
-    const bug = overlay.querySelector(".unilib-header-actions > .bug-report-open");
-    if (bug) globalHost.querySelector(".is-account") ? globalHost.querySelector(".is-account").after(bug) : globalHost.prepend(bug);
   };
   new MutationObserver(() => { if (!overlay.hidden) syncGlobalControls(); }).observe(overlay, { attributes: true, attributeFilter: ["hidden"] });
   document.addEventListener("fullscreenchange", () => { if (!overlay.hidden) syncGlobalControls(); });

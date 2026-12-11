@@ -1396,8 +1396,6 @@
 .unified-library-overlay .unilib .unilib-results { display: flex; flex-direction: column; }
 .unified-library-overlay .unilib .unilib-results > .unilib-result-scroll { flex: 1; min-height: 0; }
 .unified-library-overlay .unilib .unilib-global-mirror.is-account { display: inline-flex !important; align-items: center; width: auto !important; }
-.unified-library-overlay .unilib .unilib-global-controls > .bug-report-open { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; color: var(--ds-ink-2); }
-.unified-library-overlay .unilib .unilib-global-controls > .bug-report-open:hover { background: var(--ds-hover); color: var(--ds-ink); }
 /* 오른쪽 칸 머리줄: [문항 전체 | 그림만] 아이콘 · 제목 · (PDF) 일치 쪽 ‹ n / m › */
 .unified-library-overlay .unilib .unilib-preview-heading { display: flex !important; align-items: center; gap: 10px; padding: 0 12px; }
 .unified-library-overlay .unilib .unilib-preview-heading-main { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
