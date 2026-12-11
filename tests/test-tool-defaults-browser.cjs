@@ -139,7 +139,8 @@ h.withServer(async origin => {
         assert.equal(created.strokeLevel, saved.strokeLevel);
         if (type === 'rect') assert.equal(created.fillLevel, saved.fillLevel);
       }
-      await page.locator('#tool-text-merged').click();
+      // 결정 E01: 묶음 칸은 마우스를 올리면 목록
+      await page.locator('#tool-text-merged').hover();
       await page.locator('#chooser-text [data-tool="T"]').click();
       await page.mouse.click(canvas.x + canvas.width * .4, canvas.y + canvas.height * .65);
       const editor = page.locator('.unified-text-editor');

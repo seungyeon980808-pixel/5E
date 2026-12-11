@@ -103,9 +103,9 @@ function buildLeftRail(app) {
         source.click();
       }
     });
-    // 11-04: 묶음 사이 얇은 선(선택·회전·자르기 | 도형 | 선 | 글자·그래프 | 점·자·각도기)
+    // 결정 E01: 묶음 사이 얇은 선(선택·회전·지우개·자르기 | 글자·선·길이·정렬 | 캔버스 전용 도형·그리기)
     const key = source.dataset.tool || source.dataset.symbol || source.id;
-    if (['O', 'L', 'tool-text-merged', 'node'].includes(key) && rail.childElementCount) { const sep = document.createElement('span'); sep.className = 'ds-rail-sep'; sep.setAttribute('aria-hidden', 'true'); rail.append(sep); }
+    if (['tool-text-merged', 'P'].includes(key) && rail.childElementCount) { const sep = document.createElement('span'); sep.className = 'ds-rail-sep'; sep.setAttribute('aria-hidden', 'true'); rail.append(sep); }
     rail.append(proxy);
     return [source, proxy];
   });

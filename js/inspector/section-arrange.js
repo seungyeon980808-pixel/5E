@@ -270,12 +270,22 @@ export function buildArrangeSection(ctx) {
       const tighten = e.ctrlKey && e.altKey && !e.shiftKey;
       if (!plain && !tighten) return;
       if ((state.get().selectedIds || []).length < 2) return;
-      const firstId = (state.get().selectedIds || [])[0];
       e.preventDefault();
-      if (tighten) run((objs) => tightenObjects(objs, firstId, axisKey === "w" ? "h" : "v"));
-      else if (e.shiftKey) run((objs) => distributeObjects(objs, axisKey === "w" ? "h" : "v"));
-      else run((objs) => alignToFirst(objs, firstId, axisKey === "w" ? "y" : "x"));
+      const axis = axisKey === "w" ? "x" : "y";
+      runCommand(tighten ? `tight-${axis}` : e.shiftKey ? `even-${axis}` : `align-${axisKey === "w" ? "y" : "x"}`);
     });
+    // 결정 E01: 왼쪽 도구 칸 「정렬」 묶음(js/tools.js)이 보내는 같은 일. 이름은 AI 이미지 창 정렬과 같다
+    // (align-y 좌우 정렬 · align-x 상하 정렬 · even-x/y 등간격 · tight-x/y 간격 줄이기).
+    window.addEventListener("5e:arrange-command", (e) => runCommand(e.detail?.cmd));
+  }
+  function runCommand(cmd) {
+    const ids = state.get().selectedIds || [];
+    const firstId = ids[0];
+    if (cmd === "align-y" || cmd === "align-x") run((objs) => alignToFirst(objs, firstId, cmd === "align-y" ? "y" : "x"));
+    else if (cmd === "even-x" || cmd === "even-y") run((objs) => distributeObjects(objs, cmd === "even-x" ? "h" : "v"));
+    else if (cmd === "tight-x" || cmd === "tight-y") run((objs) => tightenObjects(objs, firstId, cmd === "tight-x" ? "h" : "v"));
+    else return;
+    window.dispatchEvent(new CustomEvent("5e:arrange-ran", { detail: { cmd } }));
   }
 
   /** populate()가 부른다. 고른 것이 없으면 숨김. */

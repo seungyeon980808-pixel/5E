@@ -242,51 +242,29 @@
       <div class="tool-list" id="tool-list">
         <div class="tool-section">
           <div class="tool-section-header">공통 도구 <span class="toggle-icon">▾</span></div>
-          <!-- 공통 도구 그리드(3열). 순서는 사용자 지정(선택/회전/자르기 → 도형 → 선 →
-               자유그리기/텍스트/라벨러 → 함수/점 → 각도호/직각). 뒤쪽 5개(라벨러·함수·
-               점·각도호·직각)는 data-symbol을 달아 templates.js의 심볼 활성화 경로를
-               그대로 탄다(클릭은 #tool-list [data-symbol] 위임). initTemplates는
+          <!-- 공통 도구 그리드(4열, 결정 E01). 뒤쪽 부품(라벨러·길이 표시·화살표·점·각도호·직각)은 data-symbol을 달아
+               templates.js의 심볼 활성화 경로를 그대로 탄다(클릭은 #tool-list [data-symbol] 위임). initTemplates는
                category:"공통" 심볼을 팔레트에 다시 그리지 않는다(중복 방지). -->
           <div class="tool-section-body">
-            <!-- 1줄: 선택 / 회전 / 자르기 -->
+            <!-- 12-08 시안-선도구(결정 E01): 「두 편집기 공통」 8칸은 AI 이미지 창 「직접 편집」과 같은 아이콘·같은 자리·같은 단축키.
+                 4열 × 2줄: 선택 V · 회전 R · 지우개 ⇧E · 자르기 E(⌘E 지연 자르기) / 텍스트·지시선 라벨(묶음 T·⇧T) ·
+                 직선·화살표(묶음 L·⇧L) · 길이 표시 M · 정렬(묶음 W·H·⇧W·⇧H·⌃⌥W·⌃⌥H).
+                 묶음 칸(.tool-btn.is-group)은 마우스를 올리면 옆에 목록(.tool-chooser), 누르면 마지막에 고른 것으로 바로 시작(tools.js).
+                 목록 안 단추가 진짜 도구를 켜므로(data-tool / data-symbol / data-arrange-cmd) 단축키도 그 단추를 그대로 찾는다. -->
+            <div class="tool-group-label">두 편집기 공통</div>
             <button class="tool-btn" type="button" data-tool="V" data-lite-label="선택" title="선택 (V)">
               <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3 L4 15.5 L7.5 12 L9.8 16.5 L11.7 15.6 L9.4 11.2 L14.5 11 Z"/></svg></kbd>
             </button>
             <button class="tool-btn" type="button" data-tool="rotate" data-lite-label="회전" title="회전 (R)">
               <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5.5 A6.5 6.5 0 1 0 16.5 10"/><polyline points="14,3 16.5,5.5 14,8"/></svg></kbd>
             </button>
-            <button class="tool-btn" type="button" id="tool-cut-merged" data-lite-label="자르기" aria-haspopup="true"
-                    title="자르기 도구" aria-label="자르기, 지연 자르기, 지우개 선택">
+            <button class="tool-btn" type="button" data-tool="ERASE" title="지우개 (Shift+E)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.2 15.5 L3.5 10.8 L10.8 3.5 L15.5 8.2 Z"/><line x1="7" y1="15.5" x2="16.5" y2="15.5"/><line x1="6.2" y1="8.1" x2="10.9" y2="12.8"/></svg></kbd>
+            </button>
+            <button class="tool-btn" type="button" data-tool="CROP" id="tool-crop" data-lite-label="자르기" title="자르기 (E)">
               <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="14" r="2.2"/><circle cx="5" cy="6" r="2.2"/><line x1="6.9" y1="12.8" x2="17" y2="5"/><line x1="6.9" y1="7.2" x2="17" y2="15"/></svg></kbd>
             </button>
-            <!-- 2줄: 타원 / 삼각형 / 사각형 -->
-            <button class="tool-btn" type="button" data-tool="O" title="타원 (O)">
-              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="10" cy="10" rx="7" ry="5"/></svg></kbd>
-            </button>
-            <button class="tool-btn" type="button" data-tool="Y" title="직각삼각형 (Y)">
-              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 4 L4.5 15.5 L16 15.5 Z"/></svg></kbd>
-            </button>
-            <button class="tool-btn" type="button" data-tool="RECT" title="사각형 (S)">
-              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="13" height="9"/></svg></kbd>
-            </button>
-            <!-- 3줄: 직선 / 꺾은선 / 곡선 -->
-            <button class="tool-btn" type="button" data-tool="L" data-lite-label="선" title="직선 (L)">
-              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4.5" y1="15.5" x2="15.5" y2="4.5"/><circle cx="4.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="4.5" r="1.2" fill="currentColor" stroke="none"/></svg></kbd>
-            </button>
-            <button class="tool-btn" type="button" data-tool="P" data-lite-label="꺾은선" title="꺾은선 (P)" aria-label="꺾은선 (P)">
-              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5,14 7.5,6.5 12,12.5 16.5,5.5"/></svg></kbd>
-            </button>
-            <button class="tool-btn" type="button" data-tool="C" title="곡선 (C)">
-              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5,14 C5,4 9,4 10,10 S15,16 16.5,6"/></svg></kbd>
-            </button>
-            <!-- 4줄: 자유그리기 / 텍스트·라벨러(통합) / 각도·직각(통합).
-                 통합 버튼(#tool-*-merged)은 누르면 아래 .tool-chooser 팝오버가 떠 둘 중 하나를 고른다.
-                 아이콘은 각각 텍스트·각도호로 통일, 단축키는 그대로(T/Shift+T, A/Shift+A). 실제 도구를
-                 켜는 버튼(data-tool/data-symbol)은 팝오버 안에 남아 있어 단축키 querySelector가 그대로 찾는다. -->
-            <button class="tool-btn" type="button" data-tool="F" title="자유 그리기 (D)">
-              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13 C5 7 7 6 8.5 9.5 S11.5 15.5 13.5 11 C14.5 8.8 16 9 16.5 11"/></svg></kbd>
-            </button>
-            <button class="tool-btn" type="button" id="tool-text-merged" aria-haspopup="true"
+            <button class="tool-btn is-group" type="button" id="tool-text-merged" aria-haspopup="true" aria-expanded="false"
                     title="텍스트 / 라벨러" aria-label="텍스트 / 라벨러">
               <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="5" x2="16" y2="5"/><line x1="10" y1="5" x2="10" y2="16"/></svg></kbd>
             </button>
@@ -298,18 +276,47 @@
                     title="지시선 라벨 (Shift+T)" aria-label="지시선 라벨 (Shift+T)">
               <kbd><svg class="tool-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17 L10 8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="3" cy="17" r="1.4" fill="currentColor"/><text x="13.5" y="8.5" font-size="9" font-family="serif" text-anchor="middle" dominant-baseline="middle" fill="currentColor">㉠</text></svg></kbd>
             </button>
-            <button class="tool-btn" type="button" id="tool-angle-merged" aria-haspopup="true"
-                    title="각도 / 직각" aria-label="각도 / 직각">
-              <kbd><svg class="tool-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 L4 5 M4 16 L15 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 16 A4 4 0 0 0 4 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><text x="8.8" y="12.8" font-size="6" font-family="serif" fill="currentColor">θ</text></svg></kbd>
+            <!-- 직선·화살표 묶음 칸은 직선 단추(data-tool="L") 자신이다 — Lite에서는 그냥 「선」, Pro에서는 마우스를 올리면 목록. -->
+            <button class="tool-btn is-group" type="button" id="tool-line-merged" data-tool="L" data-lite-label="선" aria-haspopup="true" aria-expanded="false"
+                    title="직선 (L)" aria-label="직선 (L)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4.5" y1="15.5" x2="15.5" y2="4.5"/><circle cx="4.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="4.5" r="1.2" fill="currentColor" stroke="none"/></svg></kbd>
             </button>
-            <!-- 5줄: 점 (1.7.3: 자·각도기 단추는 뺐다 — 예전 파일 속 자·각도기는 그대로 열림. 빈자리는 비워 둠) -->
+            <button class="tool-btn" type="button" data-symbol="lengthline" title="길이 표시 (M)" aria-label="길이 표시 (M)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3.5" y1="5" x2="3.5" y2="15"/><line x1="16.5" y1="5" x2="16.5" y2="15"/><line x1="6" y1="10" x2="14" y2="10"/><path d="M4 10 L7.5 8.2 L7 10 L7.5 11.8 Z M16 10 L12.5 8.2 L13 10 L12.5 11.8 Z" fill="currentColor" stroke="none"/></svg></kbd>
+            </button>
+            <button class="tool-btn is-group" type="button" id="tool-align-merged" aria-haspopup="true" aria-expanded="false"
+                    title="정렬" aria-label="정렬">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" y1="3" x2="10" y2="17"/><rect x="5" y="5.5" width="10" height="3"/><rect x="6.5" y="11.5" width="7" height="3"/></svg></kbd>
+            </button>
+            <div class="tool-group-sep" aria-hidden="true"></div>
+            <div class="tool-group-label">캔버스 전용 — 도형·그리기</div>
+            <button class="tool-btn" type="button" data-tool="P" data-lite-label="꺾은선" title="꺾은선 (P)" aria-label="꺾은선 (P)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5,14 7.5,6.5 12,12.5 16.5,5.5"/></svg></kbd>
+            </button>
+            <button class="tool-btn" type="button" data-tool="C" title="곡선 (C)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5,14 C5,4 9,4 10,10 S15,16 16.5,6"/></svg></kbd>
+            </button>
+            <button class="tool-btn" type="button" data-tool="F" title="자유 그리기 (D)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13 C5 7 7 6 8.5 9.5 S11.5 15.5 13.5 11 C14.5 8.8 16 9 16.5 11"/></svg></kbd>
+            </button>
+            <button class="tool-btn" type="button" data-tool="O" title="타원 (O)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="10" cy="10" rx="7" ry="5"/></svg></kbd>
+            </button>
+            <button class="tool-btn" type="button" data-tool="Y" title="직각삼각형 (Y)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 4 L4.5 15.5 L16 15.5 Z"/></svg></kbd>
+            </button>
+            <button class="tool-btn" type="button" data-tool="RECT" title="사각형 (S)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="13" height="9"/></svg></kbd>
+            </button>
             <button class="tool-btn" type="button" data-symbol="node" title="점 (N)" aria-label="점 (N)">
               <kbd><svg class="tool-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3" fill="currentColor" stroke="none"/></svg></kbd>
             </button>
+            <button class="tool-btn is-group" type="button" id="tool-angle-merged" aria-haspopup="true" aria-expanded="false"
+                    title="각도 / 직각" aria-label="각도 / 직각">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 L4 5 M4 16 L15 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 16 A4 4 0 0 0 4 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><text x="8.8" y="12.8" font-size="6" font-family="serif" fill="currentColor">θ</text></svg></kbd>
+            </button>
 
-            <!-- 통합 선택 팝오버(그리드 밖, position:fixed). 안의 버튼이 진짜 도구를 켠다
-                 (data-tool=setupButtons / data-symbol=#tool-list 위임). 숨겨져 있어도 단축키가
-                 querySelector로 찾아 click()하므로 T/Shift+T/A/Shift+A가 그대로 작동한다. -->
+            <!-- 묶음 목록(그리드 밖, position:fixed). 숨겨져 있어도 단축키가 안의 단추를 찾아 click()한다. -->
             <div class="tool-chooser" id="chooser-text" hidden role="menu" aria-label="텍스트 / 지시선 라벨 선택">
               <button class="tool-chooser-opt" type="button" data-tool="T" role="menuitem">
                 <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="5" x2="16" y2="5"/><line x1="10" y1="5" x2="10" y2="16"/></svg></span>
@@ -320,6 +327,42 @@
                 <span class="chooser-txt"><b>지시선 라벨</b></span>
               </button>
             </div>
+            <div class="tool-chooser" id="chooser-line" hidden role="menu" aria-label="직선 / 화살표 선택">
+              <button class="tool-chooser-opt" type="button" data-line-tool="L" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4.5" y1="15.5" x2="15.5" y2="4.5"/><circle cx="4.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="4.5" r="1.2" fill="currentColor" stroke="none"/></svg></span>
+                <span class="chooser-txt"><b>직선</b></span>
+              </button>
+              <button class="tool-chooser-opt" type="button" data-symbol="arrowline" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4.5" y1="15.5" x2="13" y2="7"/><path d="M16 4 L10.6 6.2 L12.4 7.6 L13.8 9.4 Z" fill="currentColor" stroke="none"/></svg></span>
+                <span class="chooser-txt"><b>화살표</b></span>
+              </button>
+            </div>
+            <div class="tool-chooser" id="chooser-align" hidden role="menu" aria-label="정렬 선택">
+              <button class="tool-chooser-opt" type="button" data-arrange-cmd="align-y" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" y1="3" x2="10" y2="17"/><rect x="5" y="5.5" width="10" height="3"/><rect x="6.5" y="11.5" width="7" height="3"/></svg></span>
+                <span class="chooser-txt"><b>좌우 정렬</b></span>
+              </button>
+              <button class="tool-chooser-opt" type="button" data-arrange-cmd="align-x" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="10" x2="17" y2="10"/><rect x="5.5" y="5" width="3" height="10"/><rect x="11.5" y="6.5" width="3" height="7"/></svg></span>
+                <span class="chooser-txt"><b>상하 정렬</b></span>
+              </button>
+              <button class="tool-chooser-opt" type="button" data-arrange-cmd="even-x" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="3" height="8"/><rect x="8.5" y="6" width="3" height="8"/><rect x="14.5" y="6" width="3" height="8"/><line x1="5.5" y1="17" x2="8.5" y2="17"/><line x1="11.5" y1="17" x2="14.5" y2="17"/></svg></span>
+                <span class="chooser-txt"><b>좌우 등간격</b></span>
+              </button>
+              <button class="tool-chooser-opt" type="button" data-arrange-cmd="even-y" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="8" height="3"/><rect x="6" y="8.5" width="8" height="3"/><rect x="6" y="14.5" width="8" height="3"/><line x1="17" y1="5.5" x2="17" y2="8.5"/><line x1="17" y1="11.5" x2="17" y2="14.5"/></svg></span>
+                <span class="chooser-txt"><b>상하 등간격</b></span>
+              </button>
+              <button class="tool-chooser-opt" type="button" data-arrange-cmd="tight-x" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="5" height="8"/><rect x="12" y="6" width="5" height="8"/><path d="M8.5 17h3M9.5 16l-1 1 1 1M10.5 16l1 1-1 1"/></svg></span>
+                <span class="chooser-txt"><b>좌우 간격 줄이기</b></span>
+              </button>
+              <button class="tool-chooser-opt" type="button" data-arrange-cmd="tight-y" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="8" height="5"/><rect x="6" y="12" width="8" height="5"/><path d="M17 8.5v3M16 9.5l1-1 1 1M16 10.5l1 1 1-1"/></svg></span>
+                <span class="chooser-txt"><b>상하 간격 줄이기</b></span>
+              </button>
+            </div>
             <div class="tool-chooser" id="chooser-angle" hidden role="menu" aria-label="각도 / 직각 선택">
               <button class="tool-chooser-opt" type="button" data-symbol="anglearc" role="menuitem">
                 <span class="chooser-ico"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 L4 5 M4 16 L15 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 16 A4 4 0 0 0 4 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><text x="8.8" y="12.8" font-size="6" font-family="serif" fill="currentColor">θ</text></svg></span>
@@ -328,20 +371,6 @@
               <button class="tool-chooser-opt" type="button" data-symbol="rightangle" role="menuitem">
                 <span class="chooser-ico"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4 L5 15 L16 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 11 L9 11 L9 15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
                 <span class="chooser-txt"><b>직각</b></span>
-              </button>
-            </div>
-            <div class="tool-chooser" id="chooser-cut" hidden role="menu" aria-label="자르기 / 지연 자르기 / 지우개 선택">
-              <button class="tool-chooser-opt" type="button" data-tool="CROP" role="menuitem">
-                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="14" r="2.2"/><circle cx="5" cy="6" r="2.2"/><line x1="6.9" y1="12.8" x2="17" y2="5"/><line x1="6.9" y1="7.2" x2="17" y2="15"/></svg></span>
-                <span class="chooser-txt"><b>자르기</b><small>E</small></span>
-              </button>
-              <button class="tool-chooser-opt" type="button" data-tool="DELAYED_CUT" role="menuitem">
-                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="14" r="2.2"/><circle cx="5" cy="6" r="2.2"/><line x1="6.9" y1="12.8" x2="17" y2="5"/><line x1="6.9" y1="7.2" x2="17" y2="15"/><circle cx="14.8" cy="14.2" r="3.1" fill="var(--bg-panel, #fff)"/><path d="M14.8 12.7v1.7l1.1.7"/></svg></span>
-                <span class="chooser-txt"><b>지연 자르기</b><small>Ctrl+E</small></span>
-              </button>
-              <button class="tool-chooser-opt" type="button" data-tool="ERASE" role="menuitem">
-                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.2 15.5 L3.5 10.8 L10.8 3.5 L15.5 8.2 Z"/><line x1="7" y1="15.5" x2="16.5" y2="15.5"/><line x1="6.2" y1="8.1" x2="10.9" y2="12.8"/></svg></span>
-                <span class="chooser-txt"><b>지우개</b><small>Shift+E</small></span>
               </button>
             </div>
           </div>
