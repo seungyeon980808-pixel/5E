@@ -46,7 +46,7 @@ async function scenario(origin,engine,surface) {
     // The file chooser must be triggered by the shipped menu in Safari/WebKit.
     const chooserWait=page.waitForEvent('filechooser');await h.action(page,'open-hwp');
     const chooser=await chooserWait;await h.idle(page);assert.equal(await chooser.element().getAttribute('accept'),'.hwp,.hwpx');
-    await chooser.setFiles([]);await h.idle(page);assert.equal(await page.locator('#exam-name').inputValue(),'새 시험지');
+    await chooser.setFiles([]);await h.idle(page);assert.equal(await page.locator('#rhwp-exam-workspace').getAttribute('data-document-name'),'제목 없음');
     await foreignPicture(page);
     const fixtures={};
     for(const format of ['hwp','hwpx']) fixtures[format]=await save(page,`export-${format}`,`${tag}-foreign.${format}`);
@@ -54,7 +54,7 @@ async function scenario(origin,engine,surface) {
       await h.action(page,'new');await h.idle(page);
       await h.nativeOpen(page,fixtures[format]);
       assert.equal(await page.locator('#exam-status').getAttribute('data-error'),'false',await page.locator('#exam-status').textContent());
-      assert.equal(await page.locator('#exam-name').inputValue(),`${tag}-foreign`);
+      assert.equal(await page.locator('#rhwp-exam-workspace').getAttribute('data-document-name'),`${tag}-foreign`,'12-11: 한글 파일을 열면 그 파일 이름');
       assert.equal(await page.locator('.exam-figure[data-connection="unlinked"]').count(),1);
       assert.equal((await h.pictures(page))[0].figure,null,'foreign pixels are not invented editable objects');
       const counter=page.locator('.exam-meta [data-exam-meta="sb-page"]');/* 12-11 C07: 집중 모드의 쪽 표시는 한글 상태 줄이 아니라 5E 아래 줄(.exam-meta) */
@@ -72,11 +72,11 @@ async function scenario(origin,engine,surface) {
       return {generation:d.wasm.documentGeneration,undo:input.history.undoStack.length,redo:input.history.redoStack.length};
     });
     assert.ok(nativeHistory.undo>0,'malformed-open fixture contains actual native history');
-    const before=await h.pictures(page),oldName=await page.locator('#exam-name').inputValue();
+    const before=await h.pictures(page),oldName=await page.locator('#rhwp-exam-workspace').getAttribute('data-document-name');
     await h.openFile(page,'open-hwp',{name:'손상된 문서.hwp',mimeType:'application/octet-stream',buffer:Buffer.from('invalid HWP')});
     assert.equal(await page.locator('#exam-status').getAttribute('data-error'),'true');
     assert.match(await page.locator('#exam-status').textContent(),/열지 못했습니다/);
-    assert.equal(await page.locator('#exam-name').inputValue(),oldName);
+    assert.equal(await page.locator('#rhwp-exam-workspace').getAttribute('data-document-name'),oldName);
     assert.deepEqual(await h.pictures(page),before,'a failed load restores the existing document');
     assert.deepEqual(await page.evaluate(()=>{
       const d=document.querySelector('#exam-studio iframe').contentWindow.rhwpStudio.plugins.deps,h=d.getInputHandler().history,b=window.__task6NativeHistory;

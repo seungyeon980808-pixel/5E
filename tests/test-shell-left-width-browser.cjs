@@ -1,7 +1,7 @@
 'use strict';
 
 // 세 앱 왼쪽 칸 폭 하나 + 한글 집중 도구 줄(10-22, 시안 shell-layout-1022):
-// 1) 1440에서 그림·한글(집중) 왼쪽 칸이 모두 160(출제는 12-11 B01부터 옆줄 없음), 한글 도구 줄은 52px이고 문서 쪽 열에만(첫 탭 = 칸 경계 + 10).
+// 1) 1440에서 그림 왼쪽 칸 192, 한글은 12-11 개편으로 왼쪽 칸 없음(위 도구 띠 + 오른쪽 「문서의 그림」 280), 출제는 옆줄 없음.
 // 2) 칸 160에서는 칸 안이 좁은 목록(공통 도구 1열, 물감 1열 — 교사가 짠 배치 값은 그대로).
 // 3) 경계를 끌어 240 → 다른 앱도 240, 새로고침 뒤에도 240. 두 번 누르면 160. ←/→ 8px씩.
 // 4) 900px 이하 화면은 끈 폭을 쓰지 않고 160, 손잡이 숨김.
@@ -46,40 +46,21 @@ h.withServer(async origin => {
       await page.locator('.app-switch-image [data-app-switch="hwp"]').evaluate(b => b.click()); // 11-04: 이 단추는 로고 목록으로 옮겨져 숨겨짐
       await page.locator('#rhwp-exam-workspace').waitFor({ state: 'visible' }); await h.idle(page);
       if (await page.locator('#rhwp-exam-workspace').getAttribute('data-tool-mode') !== 'focus') await page.locator('[data-exam-mode="focus"]').click();
-      await page.locator('.exam-inspector').waitFor({ state: 'visible' });
-      const hwp = () => page.evaluate(() => {
+      // 12-11 개편(시안 4절): hwp는 왼쪽 칸이 없다 — 맨 위 줄 아래 도구 띠가 가로지르고, 종이 | 오른쪽 「문서의 그림」 280. 폭 손잡이 없음.
+      await page.locator('.exam-ribbon').waitFor({ state: 'visible' });
+      const g = await page.evaluate(() => {
         const r = s => document.querySelector(s).getBoundingClientRect();
-        const side = r('#rhwp-exam-workspace .exam-sidebar'), bar = r('.exam-inspector'), top = r('.exam-topbar'), studio = r('#exam-studio');
-        const common = getComputedStyle(document.querySelector('#rhwp-exam-workspace .palette-common')).gridTemplateColumns.split(' ').length;
-        const grid = document.querySelector('#rhwp-exam-workspace .palette-grid');
-        const blocks = [...grid.querySelectorAll('.palette-block')].slice(0, 3).map(b => ({ x: b.getBoundingClientRect().x, inline: b.style.gridColumn }));
-        return { side: { x: side.x, right: side.right, top: side.top, w: side.width }, bar: { x: bar.x, right: bar.right, top: bar.top, w: bar.width }, view: innerWidth, topBottom: top.bottom, studio: { top: studio.top, x: studio.x, right: studio.right }, common, blocks };
+        const rib = r('.exam-ribbon'), figs = r('.exam-figs-pane'), top = r('.exam-topbar'), studio = r('#exam-studio');
+        return { rib: { top: rib.top, bottom: rib.bottom, x: rib.x, right: rib.right }, figs: { x: figs.x, w: figs.width, top: figs.top, right: figs.right }, studio: { top: studio.top, right: studio.right }, topBottom: top.bottom, view: innerWidth, sidebar: !!document.querySelector('#rhwp-exam-workspace .exam-sidebar') };
       });
-      let g = await hwp();
-      fs.writeFileSync(path.join(evidence, `${name}-hwp-160.json`), JSON.stringify(g, null, 2));
-      await page.screenshot({ path: path.join(evidence, `${name}-hwp-160.png`) });
-      // 10-23 양쪽 인스펙터(시안 hwp-inspector): 5E_hwp 집중 모드 왼쪽 칸은 공용 폭과 288 중 큰 값, 오른쪽 인스펙터 340, 위쪽 도구 줄 없음.
-      assert.ok(near(g.side.w, 288), `${name}: hwp focus left panel is 288 (mockup) while the shared width is 160: ${g.side.w}`);
-      assert.ok(near(g.side.top, g.topBottom), `${name}: sidebar starts right under the top bar`);
-      assert.ok(near(g.bar.w, 340) && near(g.bar.right, g.view) && near(g.bar.top, g.topBottom), `${name}: inspector is the 340px right column under the top bar: ${JSON.stringify(g.bar)}`);
-      assert.ok(near(g.studio.top, g.topBottom) && near(g.studio.x, g.side.right) && near(g.studio.right, g.bar.x), `${name}: paper fills between the two panels with no toolbar above: ${JSON.stringify(g.studio)}`);
-      assert.equal(g.common, 2, `${name}: the 288 panel keeps the two-column common tools`);
-      assert.ok(g.blocks.length >= 2, `${name}: palette blocks are listed`);
-      assert.ok(g.blocks.every(b => /\d/.test(b.inline)), `${name}: the teacher's saved grid placement stays on the blocks`);
-
-      // 끌어서 240
-      const grip = page.locator('#rhwp-exam-workspace .shell-left-grip:not([hidden])');
-      await grip.waitFor({ state: 'visible' });
-      const gb = await grip.boundingBox();
-      await page.mouse.move(gb.x + gb.width / 2, gb.y + 200); await page.mouse.down();
-      await page.mouse.move(gb.x + gb.width / 2 + 40, gb.y + 200, { steps: 4 });
-      await page.mouse.move(gb.x + gb.width / 2 + 80, gb.y + 200, { steps: 4 }); await page.mouse.up();
-      // 보이는 288에서 +80 → 최대 320(공용 폭도 320)
-      await page.waitForFunction(() => localStorage.getItem('5e.shell.leftWidth') === '320');
-      g = await hwp();
-      assert.ok(near(g.side.w, 320), `${name}: dragged from the visible 288 to the 320 maximum: ${g.side.w}`);
-      assert.ok(near(g.studio.x, g.side.right), `${name}: paper follows the wider panel`);
-      assert.equal(g.common, 2, `${name}: wide panel keeps the two-column common tools`);
+      fs.writeFileSync(path.join(evidence, `${name}-hwp.json`), JSON.stringify(g, null, 2));
+      assert.equal(g.sidebar, false, `${name}: hwp has no left panel`);
+      assert.ok(near(g.rib.top, g.topBottom) && near(g.rib.right, g.view), `${name}: ribbon spans under the top bar: ${JSON.stringify(g.rib)}`);
+      assert.ok(near(g.figs.w, 280) && near(g.figs.right, g.view) && near(g.figs.top, g.rib.bottom), `${name}: figures pane is the 280 right column right under the ribbon: ${JSON.stringify(g.figs)}`);
+      assert.ok(near(g.studio.top, g.rib.bottom) && near(g.studio.right, g.figs.x), `${name}: paper sits under the ribbon, left of the figures pane`);
+      assert.equal(await page.locator('#rhwp-exam-workspace .shell-left-grip:not([hidden])').count(), 0, `${name}: hwp has no left width grip`);
+      // 공용 폭 끌기는 그림 칸에서(160~320): 끝까지 → 320
+      await page.evaluate(async () => { const m = await import('/js/shell-left-width.js?v=1.7.0-four-session-integration'); m.setLeftWidth(320); });
 
       // 출제는 12-11 B01부터 왼쪽 옆줄이 없다(맨 위 목록 줄) — 폭 손잡이도 없어야 한다.
       step = 'exam';

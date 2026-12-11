@@ -11,21 +11,23 @@ const reset=s=>{const top=JSON.parse(d.getPageControlLayout(0)).controls.filter(
   while(d.getParagraphCount(0)>1)d.mergeParagraph(0,1);const n=d.getParagraphLength(0,0);if(n)d.deleteText(0,0,0,n);const lines=s.split('\\n');d.insertText(0,0,0,lines[0]);
   for(let i=1;i<lines.length;i++){d.splitParagraph(0,i-1,d.getParagraphLength(0,i-1));d.insertText(0,i,0,lines[i]);}b.deps.eventBus.emit('document-changed');};`;
 const inPage = (page, body, arg) => page.evaluate(new Function('arg', `return (async()=>{${prelude}${body}})()`), arg);
-// 10-23 양쪽 인스펙터(시안 hwp-inspector): 5E 기능(문항·학습지·판짜기)은 왼쪽 칸 모드, 한글 기능(글자·문단·표·그림·쪽)은 오른쪽 인스펙터 칸.
-// tab(page, k)는 예전 도구 줄 탭 이름을 새 자리로 옮겨 누르고, button(page, 설명)은 그 자리의 단추 → 없으면 「⋯ 더 보기」 안에서 찾는다.
+// 12-11 개편(시안 4절): 예전 왼쪽 5E 칸과 오른쪽 인스펙터는 위 도구 띠(.exam-ribbon) 하나 — 넣기·서식·다듬기·그림·쪽·점검(+표).
+// tab(page, k)는 예전 탭 이름을 새 자리로 옮겨 누르고(문항·학습지·판짜기는 머리줄 고르개 → 띠 「넣기」 탭), button(page, 설명)은 띠의 그 단추
+// (펼치는 큰 단추 안이면 먼저 연다) → 없으면 「⋯ 더 보기」 안에서 찾는다.
 const LEFT_TABS = ['item', 'sheet', 'layout'], PANE = { text: 'text', para: 'text', table: 'table', pic: 'pic' };
 let lastTab = 'text';
-const tab = async (page, k) => { lastTab = k; if (LEFT_TABS.includes(k)) await page.locator(`.exam-left-tools [data-exam-ltab="${k}"]`).click(); else await page.locator(`.exam-inspector [data-ei-pane="${PANE[k]}"]`).click(); };
-const direct = (page, title) => page.locator(`.exam-left-tools [data-el-i][title^="${title}"], .exam-left-tools [data-el-act][title^="${title}"], .exam-inspector .ei-pane:not([hidden]) [data-ei-act][title^="${title}"]`).first();
+const tab = async (page, k) => { lastTab = k; if (LEFT_TABS.includes(k)) await page.locator(`.exam-work-seg [data-exam-ltab="${k}"]`).click(); else await page.locator(`.exam-ribbon [data-ei-pane="${PANE[k]}"]`).click(); };
+const paneOf = k => LEFT_TABS.includes(k) ? 'insert' : PANE[k];
+const direct = (page, title) => page.locator(`.exam-ribbon [data-ei-panel="${paneOf(lastTab)}"] :is([data-el-i],[data-el-act],[data-ei-act])[title^="${title}"]`).first();
 const button = (page, title) => ({
   evaluate: fn => direct(page, title).evaluate(fn),
   async click() {
-    if (title === '자주 쓰지 않는 기능') return page.locator(LEFT_TABS.includes(lastTab) ? '.exam-left-tools [data-el-more]' : '.exam-inspector .ei-pane:not([hidden]) [data-ei-more]').click();
-    if (await direct(page, title).count()) return direct(page, title).click();
-    // 10-26(H4): 칸 숫자 줄에 있는 기능(「자간 줄이기」 = 「자간」 줄의 −)은 「더 보기」에서 뺐다 — 칸의 그 단추를 누른다.
+    if (title === '자주 쓰지 않는 기능') return page.locator(LEFT_TABS.includes(lastTab) ? '.exam-ribbon [data-el-more]' : `.exam-ribbon [data-ei-panel="${paneOf(lastTab)}"] [data-ei-more]`).click();
+    if (await direct(page, title).count()) { const t = String(title).replace(/"/g, '\\"'); return h.ribbonClick(page, `[data-ei-panel="${paneOf(lastTab)}"] :is([data-el-i],[data-el-act],[data-ei-act])[title^="${t}"]`); }
+    // 10-26(H4): 칸 숫자 줄에 있는 기능(「자간 줄이기」 = 「자간」 줄의 −)은 「더 보기」에서 뺐다 — 띠의 그 단추를 누른다.
     const step = String(title).match(/^(.+?) (줄이기|늘리기)$/);
-    if (step) { const b = page.locator(`.exam-inspector .ei-pane:not([hidden]) .ei-row:has(> label:text-is("${step[1]}")) [aria-label="${step[2]}"]`).first(); if (await b.count()) return b.click(); }
-    await page.locator('.exam-inspector .ei-pane:not([hidden]) [data-ei-more]').click(); await page.locator('.exam-morepop').waitFor();
+    if (step) { const sel = `[data-ei-panel="${paneOf(lastTab)}"] .ei-row:has(> label:text-is("${step[1]}")) [aria-label="${step[2]}"]`; if (await page.locator(`.exam-ribbon ${sel}`).count()) return h.ribbonClick(page, sel); }
+    await page.locator(`.exam-ribbon [data-ei-panel="${paneOf(lastTab)}"] [data-ei-more]`).click(); await page.locator('.exam-morepop').waitFor();
     return page.locator(`.exam-morepop [data-exam-old][title^="${title}"], .exam-morepop [data-exam-more][title^="${title}"]`).first().click();
   },
 });
@@ -38,18 +40,18 @@ for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!pr
     const page = await browser.newPage({ viewport: { width: 1440, height: 950 } }), errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await h.navigate(page, origin + '/?mode=pro&mobile=0&exam=1'); await h.ready(page);
-    await page.waitForSelector('#exam-palette [data-block]'); await h.idle(page);
+    await page.waitForSelector('#exam-palette [data-block]', { state: 'attached' }); await h.idle(page);
     const header = () => page.evaluate(() => getComputedStyle(document.querySelector('#exam-studio iframe').contentDocument.getElementById('studio-header')).display);
 
     // 1) 모드: 기본은 집중. 기본=리본·팔레트 없음, 없음=왼쪽 칸 없음·도구 보기, ⌘⌥5(Ctrl+Alt+5)로 집중(⌥⌘1~3은 프로그램 전환).
     assert.equal(await page.locator('#rhwp-exam-workspace').getAttribute('data-tool-mode'), 'focus');
-    assert.equal(await header(), 'none'); assert.ok(await page.locator('.exam-focusbar').isVisible());
+    assert.equal(await header(), 'none'); assert.ok(await page.locator('.exam-ribbon').isVisible()); assert.ok(await page.locator('.exam-figs-pane').isVisible());
     await page.locator('[data-exam-mode="basic"]').click();
-    assert.notEqual(await header(), 'none'); assert.equal(await page.locator('.exam-focusbar').isVisible(), false); assert.equal(await page.locator('#exam-palette').isVisible(), false);
+    assert.notEqual(await header(), 'none'); assert.equal(await page.locator('.exam-ribbon').isVisible(), false); assert.equal(await page.locator('#exam-palette').isVisible(), false);
     await page.locator('[data-exam-mode="none"]').click();
-    assert.equal(await page.locator('.exam-sidebar').isVisible(), false); assert.ok(await page.locator('.exam-peek').isVisible()); assert.equal(await header(), 'none');
+    assert.equal(await page.locator('.exam-figs-pane').isVisible(), false); assert.ok(await page.locator('.exam-peek').isVisible()); assert.equal(await header(), 'none');
     await page.keyboard.press('Control+Alt+Digit5');
-    assert.equal(await page.locator('#rhwp-exam-workspace').getAttribute('data-tool-mode'), 'focus'); assert.ok(await page.locator('#exam-palette').isVisible());
+    assert.equal(await page.locator('#rhwp-exam-workspace').getAttribute('data-tool-mode'), 'focus'); await h.openPalette(page); assert.ok(await page.locator('#exam-palette').isVisible()); await page.locator('[data-float-close]').click();
 
     // 2) 글자·문단: 고른 글자에 굵게·형광펜·자간, 줄 간격·문단 위 간격.
     await inPage(page, `reset('가나다라');b.input.cursor.selectRange({sectionIndex:0,paragraphIndex:0,charOffset:0},{sectionIndex:0,paragraphIndex:0,charOffset:4});`);
@@ -57,7 +59,7 @@ for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!pr
     const chars = await inPage(page, `return w.getCharPropertiesAt(0,0,1);`);
     assert.equal(chars.bold, true); assert.equal(chars.shadeColor, '#fff176'); assert.ok(chars.spacings[0] < 0);
     await tab(page, 'para');
-    await page.locator('.exam-inspector [data-ei-step="line:1"]').click(); await h.idle(page); await page.locator('.exam-inspector [data-ei-step="line:1"]').click(); // 160 → 180 → 200
+    await h.ribbonClick(page, '[data-ei-step="line:1"]'); await h.idle(page); await h.ribbonClick(page, '[data-ei-step="line:1"]'); // 160 → 180 → 200
     await inPage(page, `b.input.cursor.moveTo({sectionIndex:0,paragraphIndex:0,charOffset:1});`);
     await button(page, '문단 위 간격 2pt 늘리기').click(); await h.idle(page);
     const para = await inPage(page, `return w.getParaPropertiesAt(0,0);`);
@@ -70,12 +72,12 @@ for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!pr
     assert.equal(await page.locator('.exam-morepop [title^="굵게"]').count(), 0, '칸에 있는 굵게가 더 보기에 겹쳐 나옴');
     assert.ok(await page.locator('.exam-morepop [title^="문단 위 간격 2pt 늘리기"]').count(), '칸에 없는 2pt 간격은 더 보기에 남아야 함');
     await page.keyboard.press('Escape'); await page.locator('.exam-morepop').waitFor({ state: 'hidden' }).catch(() => {});
-    await page.locator('.exam-inspector .ei-pane:not([hidden]) [data-ei-act="right"]').click(); await h.idle(page);
+    await h.ribbonClick(page, '[data-ei-panel="text"] [data-ei-act="right"]'); await h.idle(page);
     assert.equal((await inPage(page, `return w.getParaPropertiesAt(0,0);`)).alignment, 'right');
 
     // 3) 기호 창: 첫 줄 ①, 따옴표 한 쌍(커서 가운데), 조각 「위첨자 ＋」(위 첨자 모양까지).
     await inPage(page, `reset('');b.input.cursor.moveTo({sectionIndex:0,paragraphIndex:0,charOffset:0});`);
-    await page.locator('[data-exam-fx="symbols"]').click(); await page.locator('.exam-sympop').waitFor();
+    await h.ribbonClick(page, '[data-exam-fx="symbols"]'); await page.locator('.exam-sympop').waitFor();
     await page.locator('.exam-symrow [data-exam-sym="①"]').click(); await h.idle(page);
     await page.locator('.exam-symrow [data-exam-sym="‘’"]').click(); await h.idle(page);
     assert.equal(await inPage(page, `return b.input.getCursorPosition().charOffset;`), 2, 'caret sits inside the quotes');
@@ -122,7 +124,7 @@ for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!pr
 
     // 6) 점검: 빈칸·번호 건너뜀을 찾고, 누르면 그 자리로 간다.
     await inPage(page, `reset('1. 발문 \\\\발문\\\\\\n3. 다음');`);
-    await page.locator('[data-exam-fx="check"]').click(); await page.locator('.exam-checkpop').waitFor();
+    await h.ribbonClick(page, '[data-exam-fx="check"]'); await page.locator('.exam-checkpop').waitFor();
     const issues = await page.locator('.exam-checklist button').allTextContents();
     assert.ok(issues.some(s => s.includes('빈칸')), issues.join(' / ')); assert.ok(issues.some(s => s.includes('1번 다음에 3번')), issues.join(' / '));
     await page.locator('.exam-checklist button', { hasText: '건너뜁니다' }).click(); await h.idle(page);
@@ -146,12 +148,12 @@ for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!pr
     const second = await inPage(page, `for(let p=0;p<d.getParagraphCount(0);p++){const t=d.getTextRange(0,p,0,d.getParagraphLength(0,p));if(t.startsWith('2.'))return Math.round(w.getParaPropertiesAt(0,p).spacingBefore*75/100)*100;}`);
     assert.equal(second, 2800, '14pt');
     // 9) 왼쪽 문항 목록: 마지막 문항 위로·첫 문항 아래로(번호 다시 매김), 누르면 그 문항으로. 쪽 경계에서 나뉜 문항 점검.
-    // 12-09: 37d2649b(12-08)부터 왼쪽은 「그림 | 문항」 탭이고 문항 목록은 「문항」 탭에서만 그린다.
-    await page.locator('[data-side-tab="outline"]').click();
+    // 12-11 개편: 문항 목록은 띠 「쪽」 탭의 「문항 목록」 단추로 여는 떠 있는 칸(열려 있을 때만 그린다).
+    await page.keyboard.press('Escape'); await h.ribbonClick(page, '[data-er-float="outline"]');
     await inPage(page, `reset('1. 첫 문항\\n가나\\n2. 둘째 문항\\n다라\\n3. 셋째 문항');`);
     await page.locator('.exam-q').nth(2).waitFor();
     if (await page.evaluate(() => matchMedia('(hover: hover)').matches)) {
-      await page.mouse.move(700, 500);
+      await page.mouse.move(1100, 820); // 12-11: 문항 목록은 띠 아래 떠 있는 칸 — 칸 밖으로
       assert.equal(await page.locator('[data-exam-qmove="2:-1"]').isVisible(), false, 'move buttons stay hidden until the row is hovered');
       await page.locator('.exam-q').nth(2).hover();
       assert.equal(await page.locator('[data-exam-qmove="2:-1"]').isVisible(), true, 'hovering a row shows its move buttons');
@@ -164,7 +166,7 @@ for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!pr
     await page.locator('.exam-q').nth(2).click(); await h.idle(page);
     assert.equal(await inPage(page, `return b.input.getCursorPosition().paragraphIndex;`), 3);
     await inPage(page, `reset(['1. 짧은 문항', '2. 긴 문항', ...Array.from({length:70},(_,i)=>'줄 '+i)].join('\\n'));`);
-    await page.locator('[data-exam-fx="check"]').click(); await page.locator('.exam-checkpop').waitFor();
+    await h.ribbonClick(page, '[data-exam-fx="check"]'); await page.locator('.exam-checkpop').waitFor();
     assert.ok((await page.locator('.exam-checklist button').allTextContents()).some(s => /2번 문항이 쪽.*경계에서 나뉩니다/.test(s)));
     await page.keyboard.press('Escape');
 
@@ -212,14 +214,14 @@ for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!pr
       const bytes=new Uint8Array(await (await new Promise(r=>cv.toBlob(r,'image/png'))).arrayBuffer());
       b.transaction('wide',()=>{N.insertValue(d,{sectionIndex:0,paragraphIndex:0,charOffset:0},[{image:'w'}],new Map([['w',{bytes,widthMm:120,heightMm:45,width:800,height:300,extension:'png',name:'w.png'}]]));return true;});
       const ref=b.documentPictures()[0].ref;b.setProperties(ref,{width:Math.round(250*7200/25.4),height:Math.round(94*7200/25.4)});b.deps.eventBus.emit('document-changed');`);
-    await page.locator('[data-exam-fx="check"]').click(); await page.locator('[data-exam-fixwide]').click(); await h.idle(page);
+    await h.ribbonClick(page, '[data-exam-fx="check"]'); await page.locator('[data-exam-fixwide]').click(); await h.idle(page);
     const fitted = await inPage(page, `const {columnWidth}=await import('/js/rhwp-exam-layout-tools.js');return [b.properties(b.documentPictures()[0].ref).width,columnWidth(d,0)];`);
     assert.ok(fitted[0] <= fitted[1], JSON.stringify(fitted));
     // 14) 2단에서 단 경계에 걸린 문항을 점검 창에서 다음 단으로 넘긴다(빈 줄 없이, 글은 그대로).
     await inPage(page, `reset(['1. 짧은', ...Array.from({length:30},(_,i)=>'가 '+i), '2. 긴 문항', ...Array.from({length:30},(_,i)=>'나 '+i)].join('\\n'));d.setColumnDef(0,2,0,true,2268);
       for(let p=0;p<d.getParagraphCount(0);p++){d.applyParaFormat(0,p,JSON.stringify({lineSpacing:160,spacingBefore:0,spacingAfter:0}));d.applyCharFormat(0,p,0,d.getParagraphLength(0,p),JSON.stringify({fontSize:1000,bold:false,spacings:[0,0,0,0,0,0,0]}));}b.deps.eventBus.emit('document-changed');`);
     const beforeWhole = await inPage(page, `return text();`);
-    await page.locator('[data-exam-fx="check"]').click(); await page.locator('[data-exam-keepwhole]').click(); await h.idle(page);
+    await h.ribbonClick(page, '[data-exam-fx="check"]'); await page.locator('[data-exam-keepwhole]').click(); await h.idle(page);
     assert.match(await page.locator('#exam-status').textContent(), /문항 1개를 다음 단/);
     assert.deepEqual(await inPage(page, `return text();`), beforeWhole, 'no text or empty line added');
     assert.deepEqual(await inPage(page, `const {splitQuestions}=await import('/js/rhwp-exam-layout-tools.js');return splitQuestions(d).map(x=>x.text);`), []);
@@ -260,7 +262,7 @@ for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!pr
     // 22) 점검 「문항 글꼴 맞추기」: 다른 글꼴·크기로 붙여 온 문항을 대부분 문항에 맞추고, 일부러 작게 둔 줄의 크기는 그대로.
     await inPage(page, `reset('1. 가\\n2. 나\\n3. 다른 글꼴\\nㄱ. 작은 보기');for(let p=0;p<4;p++)d.applyCharFormat(0,p,0,d.getParagraphLength(0,p),JSON.stringify({fontFamily:'함초롬바탕',fontSize:1000}));
       d.applyCharFormat(0,2,0,d.getParagraphLength(0,2),JSON.stringify({fontFamily:'함초롬돋움',fontSize:1200}));d.applyCharFormat(0,3,0,d.getParagraphLength(0,3),JSON.stringify({fontFamily:'함초롬돋움',fontSize:900}));b.deps.eventBus.emit('document-changed');`);
-    await page.locator('[data-exam-fx="check"]').click();
+    await h.ribbonClick(page, '[data-exam-fx="check"]');
     assert.match(await page.locator('.exam-checklist').textContent(), /글꼴이 다릅니다/);
     await page.locator('[data-exam-fixfont]').click(); await h.idle(page);
     assert.match(await page.locator('#exam-status').textContent(), /문항 1개의 글꼴/);
@@ -295,11 +297,11 @@ for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!pr
       assert.match(await page.locator('#exam-status').textContent(), new RegExp(`선지를 ${want}열로`), choices);
     }
     // 더 보기의 팔레트 도구(마크다운 → 문항)도 오류 없이 연다.
-    await page.locator('.exam-left-tools [data-el-more]').click();
+    await page.locator('.exam-ribbon [data-el-more]').click();
     await page.locator('.exam-morelist button', { hasText: '마크다운 → 문항' }).click(); await h.idle(page);
     assert.equal(await page.locator('#exam-status').getAttribute('data-error'), 'false', await page.locator('#exam-status').textContent());
     // 38) 「만드는 순서」는 없앴다(10-24 사용자 결정) — 단추·안내 칸이 다시 생기지 않는다.
-    assert.equal(await page.locator('.exam-left-tools [data-el-act="tour"], .exam-guide, [data-exam-guide]').count(), 0, '만드는 순서가 없어야 함');
+    assert.equal(await page.locator('.exam-ribbon [data-el-act="tour"], .exam-guide, [data-exam-guide]').count(), 0, '만드는 순서가 없어야 함');
     // 39) 점검 「수식 크기 맞추기」: 본문 수식은 그 문단 글자 크기, 표 칸 수식은 본문 크기로.
     await inPage(page, `reset('1. 식은');for(let p=0;p<d.getParagraphCount(0);p++)d.applyCharFormat(0,p,0,d.getParagraphLength(0,p),JSON.stringify({fontSize:1000}));
       d.insertEquation(0,0,d.getParagraphLength(0,0),'a over b',1600,0);const N=await import('/js/hwp-palette/native.js');
@@ -309,14 +311,14 @@ for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!pr
     const eqSizes = `const {equationSizeIssues}=await import('/js/rhwp-exam-worksheet.js');return JSON.parse(d.getPageControlLayout(0)).controls.filter(c=>c.type==='equation').map(c=>JSON.parse(d.getEquationProperties(0,c.paraIdx,c.controlIdx,Number.isInteger(c.cellIdx)?c.cellIdx:-1,Number.isInteger(c.cellIdx)?c.cellParaIdx:-1)).fontSize);`;
     const eqBefore = await inPage(page, eqSizes);
     assert.ok(eqBefore.length === 2 && eqBefore.every(s => s !== 1000), JSON.stringify(eqBefore));
-    await page.locator('[data-exam-fx="check"]').click();
+    await h.ribbonClick(page, '[data-exam-fx="check"]');
     assert.match(await page.locator('.exam-checklist').textContent(), /수식 2개의 크기가/);
     await page.locator('[data-exam-fixeq]').click(); await h.idle(page);
     assert.match(await page.locator('#exam-status').textContent(), /수식 2개의 크기를/);
     assert.deepEqual(await inPage(page, eqSizes), [1000, 1000]);
     // 40) 점검 「숫자·단위 띄어 쓰기」: 본문·표 칸의 10m → 10 m, 오비탈 2s는 그대로.
     await inPage(page, `reset('1. 높이 10m에서 2kg 물체, 2s 오비탈');const t=JSON.parse(d.createTable(0,0,0,1,1));d.insertTextInCell(0,t.paraIdx,t.controlIdx,0,0,0,'질량 5g');b.deps.eventBus.emit('document-changed');window.__u=t;`);
-    await page.locator('[data-exam-fx="check"]').click();
+    await h.ribbonClick(page, '[data-exam-fx="check"]');
     assert.match(await page.locator('.exam-checklist').textContent(), /띄어쓰기가 빠진 곳이 3곳/);
     await page.locator('[data-exam-fixunit]').click(); await h.idle(page);
     assert.match(await page.locator('#exam-status').textContent(), /3곳을 띄어 썼습니다/);
@@ -326,13 +328,13 @@ for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!pr
     await inPage(page, `reset('1. 가\\n① 가 ② 나 ③ 다 ③ 라 ⑤ 마\\n2. 나\\n① 가 ② 나 ③ 다 ④ 라 ⑤ 마\\n[정답] ②\\n3. 다\\n① 가 ② 나 ③ 다 ④ 라 ⑤ 마');const L=await import('/js/rhwp-exam-layout-tools.js');
       b.input.cursor.moveTo({sectionIndex:0,paragraphIndex:6,charOffset:0});L.relayoutChoices(b,5);
       const t=JSON.parse(d.getPageControlLayout(0)).controls.find(c=>c.type==='table');d.deleteTextInCell(0,t.paraIdx,t.controlIdx,3,0,0,1);b.deps.eventBus.emit('document-changed');`);
-    await page.locator('[data-exam-fx="check"]').click();
+    await h.ribbonClick(page, '[data-exam-fx="check"]');
     const choiceChecks = (await page.locator('.exam-checklist li').allTextContents()).filter(t => t.includes('선지 번호'));
     assert.deepEqual(choiceChecks, ['1번 선지 번호가 차례대로가 아닙니다(①②③③⑤).', '3번 선지 번호가 차례대로가 아닙니다(①②③⑤).']);
     await page.keyboard.press('Escape');
     // 43) 점검 「부정 표현에 밑줄」: 「?」로 끝나는 발문의 않은·아닌 것에 밑줄, 선지·지문은 그대로.
     await inPage(page, `reset('1. 이에 대한 설명으로 옳지 않은 것은? [2점]\\n① 변하지 않은 것\\n2. 산이 아닌 것은?\\n3. 옳은 것은?');for(let p=0;p<d.getParagraphCount(0);p++)d.applyCharFormat(0,p,0,d.getParagraphLength(0,p),JSON.stringify({underline:false}));b.deps.eventBus.emit('document-changed');`);
-    await page.locator('[data-exam-fx="check"]').click();
+    await h.ribbonClick(page, '[data-exam-fx="check"]');
     assert.equal((await page.locator('.exam-checklist li').allTextContents()).filter(t => t.includes('부정 표현')).length, 2);
     await page.locator('[data-exam-fixneg]').click(); await h.idle(page);
     assert.match(await page.locator('#exam-status').textContent(), /부정 표현 2곳에 밑줄/);
@@ -341,12 +343,12 @@ for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!pr
     await inPage(page, `reset('1. 옳은 것만을 〈보기〉에서 있는 대로 고른 것은?\\n① ㄱ ② ㄷ ③ ㄱ, ㄴ ④ ㄴ, ㄹ ⑤ ㄱ, ㄴ, ㄷ');const t=JSON.parse(d.createTable(0,0,0,1,1));
       d.insertTextInCell(0,t.paraIdx,t.controlIdx,0,0,0,'ㄱ. 첫째');d.splitParagraphInCell?d.splitParagraphInCell(0,t.paraIdx,t.controlIdx,0,0,d.getCellParagraphLength(0,t.paraIdx,t.controlIdx,0,0)):0;
       b.deps.eventBus.emit('document-changed');return d.getCellParagraphCount(0,t.paraIdx,t.controlIdx,0);`);
-    await page.locator('[data-exam-fx="check"]').click();
+    await h.ribbonClick(page, '[data-exam-fx="check"]');
     const bogi = (await page.locator('.exam-checklist li').allTextContents()).filter(t => t.includes('〈보기〉'));
     assert.deepEqual(bogi, ['1번 선지에 〈보기〉에 없는 ㄴ·ㄷ·ㄹ이 있습니다.']);
     await page.keyboard.press('Escape');
     await inPage(page, `reset('1. 고른 것은?\\nㄱ. 가\\nㄷ. 나\\n① ㄱ ② ㄷ ③ ㄱ, ㄷ ④ ㄱ ⑤ ㄷ');`);
-    await page.locator('[data-exam-fx="check"]').click();
+    await h.ribbonClick(page, '[data-exam-fx="check"]');
     assert.deepEqual((await page.locator('.exam-checklist li').allTextContents()).filter(t => t.includes('〈보기〉')), ['1번 〈보기〉 항목이 차례대로가 아닙니다(ㄱㄷ).']);
     await page.keyboard.press('Escape');
     // 45) 표 하나로 된 학교 시험 문항(첫 칸 「1.」, 둘째 칸 발문 「(3점)」, 아래 칸 선지): 목록·번호 다시·부정 표현·요약이 모두 칸 글을 읽는다.
@@ -358,7 +360,7 @@ for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!pr
     const cellOf = (q, cell) => `(()=>{const t=window.__qt[${q}],c=JSON.parse(d.getPageControlLayout(0)).controls.filter(x=>x.type==='table'&&!x.cellPath?.length)[${q}];return d.getTextInCell(0,c.paraIdx,c.controlIdx,${cell},0,0,d.getCellParagraphLength(0,c.paraIdx,c.controlIdx,${cell},0));})()`;
     await tab(page, 'item'); await button(page, '문항 번호 1부터').click(); await h.idle(page);
     assert.equal(await inPage(page, `return ${cellOf(1, 0)};`), '2.');
-    await page.locator('[data-exam-fx="check"]').click();
+    await h.ribbonClick(page, '[data-exam-fx="check"]');
     assert.equal(await page.locator('.exam-check-summary').textContent(), '문항 2 · 1쪽');
     assert.ok((await page.locator('.exam-checklist li').allTextContents()).includes('1번 발문의 부정 표현 「않은」에 밑줄이 없습니다(평가원 발문 규칙).'));
     await page.locator('[data-exam-fixneg]').click(); await h.idle(page);

@@ -26,7 +26,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit }).filter(([k]) =
     const page = await browser.newPage({ viewport: { width: 1440, height: 950 } }), errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await h.navigate(page, origin + '/?mode=pro&mobile=0&exam=1'); await h.ready(page);
-    await page.waitForSelector('#exam-palette [data-block]'); await h.idle(page);
+    await page.waitForSelector('#exam-palette [data-block]',{state:'attached'}); await h.idle(page);
 
     const before = await inPage(page, `build();return shape();`);
     assert.deepEqual(before, { cells: ['1.|문항 1 내용', '2.|문항 2 내용', '3.|문항 3 내용'], shared: false, overlap: false, blocks: [1, 2, 3] });

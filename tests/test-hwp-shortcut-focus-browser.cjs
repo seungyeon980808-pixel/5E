@@ -25,7 +25,7 @@ async function run(name, engine, origin) {
     const problems = [];
 
     // 맨 위 줄 단추에 초점을 둔 채(편집기 밖) 그림 프로그램 단축키.
-    const outside = () => page.evaluate(() => document.querySelector('#rhwp-exam-workspace [data-exam-panel]').focus());
+    const outside = () => page.evaluate(() => document.querySelector('#rhwp-exam-workspace [data-exam-figs-toggle]').focus());
     for (const key of ['Meta+KeyO', 'Meta+KeyK', 'Meta+KeyF', 'Alt+KeyO', 'Meta+Shift+KeyO']) {
       await outside();
       const chooser = page.waitForEvent('filechooser', { timeout: 600 }).then(c => c, () => null);

@@ -90,7 +90,7 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     await page.locator('.app-switch-image [data-app-switch="hwp"]').evaluate(b=>b.click());
     await page.waitForFunction(()=>window.fiveEClipHostHwp?.ready?.(),null,{timeout:120000});
     const svgLen=()=>page.evaluate(()=>window.fiveEHwpPalette.native.bridge().wasm.borrowDocumentHandle().renderPageSvg(0).length);const s0=await svgLen();
-    await page.evaluate(()=>document.querySelector('[data-el-act="clip"]').click());await page.waitForSelector('.cbs.show');
+    await page.evaluate(()=>window.fiveEClipboard.toggle());/* 12-11 개편: hwp 안 클립보드 단추는 뺌 — 옆줄·⌥V가 같은 일 */await page.waitForSelector('.cbs.show');
     const hcard=page.locator('.cbs-card[aria-label="옛 서랍 그림"]');await hcard.hover();assert.equal((await hcard.locator('[data-cbs-put]').textContent()).replace('↩','').trim(),'한글에 넣기');
     await hcard.locator('[data-cbs-put]').click();await page.waitForFunction(n=>window.fiveEHwpPalette.native.bridge().wasm.borrowDocumentHandle().renderPageSvg(0).length>n+500,s0);
     assert.deepEqual(errors,[]);

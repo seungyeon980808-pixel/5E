@@ -102,7 +102,7 @@ h.withServer(async origin=>{
    // Wait for a real passive autosave, rather than an explicit save action.
    // 12-02(F023): 자동 저장은 내용이 바뀌었을 때만 쓴다 — 알림만 보내지 않고 시험지 이름을 실제로 바꾼다.
    const savedAt=await page.evaluate(async()=>{const {listExamDrafts}=await import('/js/rhwp-exam-project.js?v=1.7.0-four-session-integration');return (await listExamDrafts())[0]?.updatedAt;});
-   await page.evaluate(()=>{const name=document.querySelector('#exam-name');name.value=`${name.value} `;name.dispatchEvent(new Event('input',{bubbles:true}));window.dispatchEvent(new Event('5e:exam-workspace-changed'));});
+   await page.evaluate(()=>{window.dispatchEvent(new Event('5e:exam-workspace-changed'));});/* 12-11: 이름 칸을 빼서 바뀜 알림만 */
    await h.waitForState(page,async previous=>{const {listExamDrafts}=await import('/js/rhwp-exam-project.js?v=1.7.0-four-session-integration');return (await listExamDrafts())[0]?.updatedAt>previous;},savedAt);
    assert.equal(await page.locator('#exam-status').getAttribute('data-error'),'true');
    await page.locator('[data-source-apply]').click();await h.idle(page);

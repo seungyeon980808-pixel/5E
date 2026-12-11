@@ -323,7 +323,7 @@ h.withServer(async origin => {
       // 5e_hwp로 보내기: 시험지 한 부가 5E 시험지 편집기에서 열리고 문항 창은 닫힌다.
       await sheet.click('[data-exam-act="send"]');
       await page.waitForFunction(()=>document.querySelector('#exampool-sheet-workspace')?.hidden===true&&!document.querySelector('#rhwp-exam-workspace')?.hidden,null,{timeout:60000});
-      assert.match(await page.locator('#exam-name').inputValue(),/새 시험지/,'the exam opens under its own name');
+      assert.match(await page.locator('#rhwp-exam-workspace').getAttribute('data-document-name'),/새 시험지/,'the exam opens under its own name (12-11: 이름 칸 대신 문서 이름 값)');
       // 10-21: 5E_hwp 「파일 → ExamPool 시험지 열기」로 같은 시험지를 바로 열면 보낸 것과 같은 글이 나온다.
       const docText=()=>page.evaluate(()=>{const b=window.fiveEHwpPalette.native.bridge(),d=b.wasm.borrowDocumentHandle();return [...Array(d.getParagraphCount(0)).keys()].map(p=>d.getTextRange(0,p,0,d.getParagraphLength(0,p))).join('\n');});
       const sent=await docText();

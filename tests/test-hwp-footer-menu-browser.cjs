@@ -43,6 +43,8 @@ h.withServer(async origin => {
         assert.ok(!result.send && result.hwp.topmost, `아래 「한글에 넣기」는 없고 맨 위 「hwp」가 실제로 눌린다 at ${width}/${theme}: ${JSON.stringify(result)}`);
         assert.ok(result.hwp.rect.right <= result.viewport.width, 'hwp stays in the viewport');
         await page.keyboard.press('Escape'); await page.locator('.app-menu.is-open').waitFor({state:'detached'}).catch(()=>{});
+        // 12-11 개편: 띠가 맨 위 줄 바로 아래라 열린 로고 목록이 띠 탭을 덮는다 — Esc로 안 닫혔으면 로고를 다시 눌러 닫는다.
+        if (await page.locator('.app-menu.is-open').count()) { await page.locator('.app-shell-header .app-brand').click(); await page.locator('.app-menu.is-open').waitFor({state:'detached'}).catch(()=>{}); }
         assert.equal(result.legacy,false,'no footer 5E_hwp menu (one entry: the top bar)');assert.equal(result.pool,'none','no footer 5E_ExamPool entry');
         await page.screenshot({ path:path.join(evidence, `${name}-${width}-${theme}.png`) });
         await page.locator('.app-switch-image [data-app-switch="hwp"]').evaluate(b=>b.click());
@@ -50,23 +52,18 @@ h.withServer(async origin => {
         // 5E_hwp 안에서 그림 화면의 영역을 골라 넣는다(예전 아래 막대 단추와 같은 동작). 취소하면 한글 문서로 돌아온다.
         // 아주 좁은 화면은 모드 단추를 감추므로(집중 모드로 씀) 스크립트로 고른다.
         await page.evaluate(() => document.querySelector('[data-exam-mode="focus"]').click());
-        // 900px 이하: 인스펙터는 오른쪽 서랍(「도구」 단추로 연다). 한 번만 재면 집중 모드 배치가 끝나기 전에 「안 보임」으로 읽어
-        // 서랍을 닫힌 채로 두고 「⋯ 더 보기」를 30초 기다리다 끝났다(11-19 CI 54줄). 모드가 바뀐 것을 확인한 뒤, 좁은 화면이면 단추가 보일 때까지 기다린다.
+        // 12-11 개편: 인스펙터 서랍은 없다 — 띠가 좁은 화면에서도 늘 보인다(큰 단추는 아이콘만). 모드가 바뀐 것만 확인한다.
         await page.waitForFunction(() => document.querySelector('#rhwp-exam-workspace')?.dataset.toolMode === 'focus');
-        if (await page.evaluate(() => matchMedia('(max-width: 900px)').matches)) {
-          await page.locator('.exam-insp-toggle').waitFor({ state:'visible' });
-          if (!(await page.locator('#rhwp-exam-workspace.insp-open').count())) await page.locator('.exam-insp-toggle').click();
-          await page.waitForFunction(() => { const i=document.querySelector('#rhwp-exam-workspace .exam-inspector'); return document.querySelector('#rhwp-exam-workspace')?.classList.contains('insp-open') && i && getComputedStyle(i).visibility==='visible'; });
-        }
+        await page.locator('.exam-ribbon').waitFor({ state: 'visible' });
         // 11-20(MISC172): 인스펙터는 손으로 고른 칸을 커서가 다른 것으로 옮겨 갈 때까지 둔다(js/rhwp-exam-inspector.js follow).
         // 예전(cf163ba4)엔 처음 한 번 「글자」로 덮어써 다시 누르기로 피했다. 이제 한 번만 누르고, 따라가기 세 번(1.5초) 뒤에도 그대로인지 본다.
-        await page.locator('.exam-inspector [data-ei-pane="pic"]').click();
+        await page.locator('.exam-ribbon [data-ei-pane="pic"]').click();
         const picKept = await page.evaluate(() => new Promise(resolve => { const t0 = performance.now(); const tick = () => {
-          const pic = document.querySelector('#rhwp-exam-workspace .exam-inspector [data-ei-panel="pic"]');
+          const pic = document.querySelector('#rhwp-exam-workspace .exam-ribbon [data-ei-panel="pic"]');
           if (!pic || pic.hidden) return resolve(false); if (performance.now() - t0 > 1600) return resolve(true); requestAnimationFrame(tick); }; tick(); }));
         assert.ok(picKept, `인스펙터 「그림」 칸이 한 번 눌러도 열린 채로 남는다 at ${width}/${theme}`);
         // 10-23 인스펙터: 「그림 화면에서 넣기」는 그림 칸의 「⋯ 더 보기」 안
-        await page.locator('.exam-inspector .ei-pane:not([hidden]) [data-ei-more]').click();
+        await page.locator('.exam-ribbon .ei-pane:not([hidden]) [data-ei-more]').click();
         await page.getByRole('button',{name:'그림 화면에서 넣기',exact:true}).click();
         await page.locator('.capture-overlay').waitFor({state:'visible'});
         await page.keyboard.press('Escape'); if(await page.locator('.capture-overlay').isVisible())await page.keyboard.press('Escape'); await page.locator('.capture-overlay').waitFor({state:'detached'});

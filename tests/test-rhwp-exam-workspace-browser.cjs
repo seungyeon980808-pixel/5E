@@ -17,15 +17,16 @@ h.withServer(async origin=>{
    for (const width of [1440,900,640,390]) {
     await page.setViewportSize({width,height:950});
     const layout = await page.evaluate(() => {
-      const panel=document.querySelector('#rhwp-exam-workspace'),header=panel.querySelector('.exam-header'),body=panel.querySelector('.exam-body'),tools=panel.querySelector('.exam-inspector');
-      return {height:header.getBoundingClientRect().height,bodyTop:body.getBoundingClientRect().top,studioTop:panel.querySelector('#exam-studio').getBoundingClientRect().top,toolsTop:tools&&!tools.hidden?tools.getBoundingClientRect().top:null,toolsLeft:tools&&!tools.hidden?tools.getBoundingClientRect().left:null,studioRight:panel.querySelector('#exam-studio').getBoundingClientRect().right,barBottom:panel.querySelector('.exam-topbar').getBoundingClientRect().bottom,bottom:header.getBoundingClientRect().bottom,overflow:panel.scrollWidth>innerWidth};
+      const panel=document.querySelector('#rhwp-exam-workspace'),header=panel.querySelector('.exam-header'),body=panel.querySelector('.exam-body'),tools=panel.querySelector('.exam-figs-pane'),ribbon=panel.querySelector('.exam-ribbon');
+      return {height:header.getBoundingClientRect().height,bodyTop:body.getBoundingClientRect().top,studioTop:panel.querySelector('#exam-studio').getBoundingClientRect().top,ribbonTop:ribbon&&!ribbon.hidden?ribbon.getBoundingClientRect().top:null,ribbonBottom:ribbon&&!ribbon.hidden?ribbon.getBoundingClientRect().bottom:null,toolsTop:tools&&!tools.hidden?tools.getBoundingClientRect().top:null,toolsLeft:tools&&!tools.hidden?tools.getBoundingClientRect().left:null,studioRight:panel.querySelector('#exam-studio').getBoundingClientRect().right,barBottom:panel.querySelector('.exam-topbar').getBoundingClientRect().bottom,bottom:header.getBoundingClientRect().bottom,overflow:panel.scrollWidth>innerWidth};
     });
     // 10-20: 5E 세 프로그램 공통 맨 위 줄(40px) 바로 아래에서 편집 본문이 시작한다.
-    // 10-23(시안 hwp-inspector): 위쪽 도구 줄은 없고 오른쪽 인스펙터 칸 — 종이(#exam-studio)는 맨 위 줄 바로 아래, 인스펙터는 종이 바로 오른쪽.
+    // 12-11 개편(시안 4절): 맨 위 줄(44) 바로 아래 도구 띠가 가로지르고, 그 아래 종이 | 오른쪽 「문서의 그림」 칸.
     assert.equal(layout.bodyTop,layout.barBottom,'editor body starts right under the shared top bar at '+width);
-    if(layout.toolsTop!=null&&width>900){assert.equal(layout.toolsTop,layout.bodyTop,'inspector column starts at the top of the body at '+width);assert.ok(Math.abs(layout.toolsLeft-layout.studioRight)<=1,'inspector sits right of the paper at '+width);}
-    if(width<=900)assert.equal(await page.locator('#rhwp-exam-workspace .exam-insp-toggle').isVisible(),await page.locator('#rhwp-exam-workspace').getAttribute('data-tool-mode')==='focus','narrow screens open the inspector as a drawer from the right edge at '+width);
-    assert.equal(layout.studioTop,layout.bodyTop,'paper starts right under the top bar (no tool row above it) at '+width);assert.ok(layout.barBottom<=57.5,'top bar is 56px (11-04 다듬기 15a825be: 48→56) '+JSON.stringify({width,surface,barBottom:layout.barBottom}));assert.equal(layout.overflow,false,'no outer horizontal overflow');
+    if(layout.ribbonTop!=null){assert.equal(layout.ribbonTop,layout.bodyTop,'ribbon starts right under the top bar at '+width);assert.equal(layout.studioTop,layout.ribbonBottom,'paper starts under the ribbon at '+width);}
+    else assert.equal(layout.studioTop,layout.bodyTop,'without the ribbon the paper starts right under the top bar at '+width);
+    if(layout.toolsTop!=null){assert.equal(layout.toolsTop,layout.ribbonBottom??layout.bodyTop,'figures pane starts under the ribbon at '+width);assert.ok(Math.abs(layout.toolsLeft-layout.studioRight)<=1,'figures pane sits right of the paper at '+width);}
+    assert.ok(layout.barBottom<=45.5,'top bar is 44px (12-11 개편 공통 머리줄) '+JSON.stringify({width,surface,barBottom:layout.barBottom}));assert.equal(layout.overflow,false,'no outer horizontal overflow');
    }
    await page.setViewportSize({width:1440,height:950});
    await page.locator('[data-exam-menu="file"]').focus();await page.keyboard.press('ArrowDown');
