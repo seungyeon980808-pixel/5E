@@ -56,7 +56,8 @@ export function libraryOpener(consumer, doc = globalThis.document) {
 
 const SOURCE_STORAGE_KEY = "5e.unified-library.sources.v1";
 const TREE_STORAGE_KEY = "5e.unified-library.tree-expanded.v1";
-const PREVIEW_PANE_STORAGE_KEY = "5e.unified-library.preview-pane-open.v1";
+// 12-11 A4: 미리보기 칸 접힘을 기억한다 — 다른 도구 오른쪽 칸과 같은 방식(hwp 「5e.hwp.figsCollapsed」처럼 '1'/'0').
+const PREVIEW_COLLAPSED_STORAGE_KEY = "5e.library.previewCollapsed";
 // 1.8.0 개편(태그 41): 찾기 칸은 줄마다 46 — 별표가 없을 때의 안내는 「별표」 줄에 마우스를 올리면 보인다.
 const BOOKMARK_EMPTY_HINT = "카드나 미리보기의 ☆(S)를 누르면 여기 모입니다. 별표할 때 폴더를 고를 수 있습니다.";
 const LIBRARY_TYPES = Object.freeze(["question", "image", "pdf"]);
@@ -926,6 +927,7 @@ function buildShell() {
               <strong class="unilib-result-count library-result-count" data-unilib-count>0개</strong>
               <details class="unilib-help library-help" data-unilib-help><summary aria-label="검색 도움말">?</summary><p>여러 단어는 같은 페이지에 모두 있는 자료를 찾습니다. 결과 종류는 하나씩 선택하며, 전체는 문항·이미지·PDF를 모두 포함합니다.</p></details>
         </div>
+        <button type="button" class="unilib-preview-toggle unilib-preview-reopen" data-unilib-preview-toggle aria-pressed="false" aria-label="미리보기 칸 펴기" title="미리보기 칸 펴기 (⌘\\)">${ICONS.panelRight}</button>
         <div class="unilib-header-actions">
           <span class="unilib-global-controls" data-unilib-global-controls></span><span class="unilib-header-sep" aria-hidden="true"></span>
           <button type="button" class="unilib-icon-button" data-unilib-close aria-label="라이브러리 닫기" title="닫기 (Esc)">${ICONS.close}</button>
@@ -965,7 +967,7 @@ function buildShell() {
           </section>
         </section>
         <aside class="unilib-pane unilib-preview library-reader" data-unilib-preview aria-label="선택 자료 미리보기">
-          <div class="unilib-pane-head unilib-preview-heading"><div class="unilib-preview-heading-main"><h3 data-unilib-preview-title>미리보기</h3><p data-unilib-preview-kind>자료를 선택하세요</p><span class="unilib-example-note" data-unilib-preview-example hidden>목업 · 예시 자료</span></div><button type="button" class="unilib-preview-star" data-unilib-preview-star hidden aria-pressed="false" title="별표 (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><span>별표</span></button><button type="button" class="unilib-answer-toggle" data-unilib-answers hidden aria-pressed="true" title="정답 선지 형광펜 보이기/숨기기 — 화면 표시만">정답</button></div>
+          <div class="unilib-pane-head unilib-preview-heading"><div class="unilib-preview-heading-main"><h3 data-unilib-preview-title>미리보기</h3><p data-unilib-preview-kind>자료를 선택하세요</p><span class="unilib-example-note" data-unilib-preview-example hidden>목업 · 예시 자료</span></div><button type="button" class="unilib-preview-star" data-unilib-preview-star hidden aria-pressed="false" title="별표 (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><span>별표</span></button><button type="button" class="unilib-answer-toggle" data-unilib-answers hidden aria-pressed="true" title="정답 선지 형광펜 보이기/숨기기 — 화면 표시만">정답</button><button type="button" class="unilib-preview-toggle" data-unilib-preview-toggle aria-pressed="true" aria-label="미리보기 칸 접기" title="미리보기 칸 접기 (⌘\\)">${ICONS.panelRight}</button></div>
           <div class="unilib-preview-scroll library-reader-main"><div class="unilib-representations" data-unilib-representations hidden role="group" aria-label="문항 표시 범위"></div><nav class="unilib-match-nav" data-unilib-match-nav hidden aria-label="PDF 일치 페이지"><button type="button" data-unilib-match-prev aria-label="이전 일치" title="이전 일치">‹</button><output data-unilib-match-position></output><button type="button" data-unilib-match-next aria-label="다음 일치" title="다음 일치">›</button></nav><details class="unilib-highlight-legend" data-unilib-highlight-legend hidden><summary>검색어 강조</summary><ul></ul></details><div class="unilib-stage library-reader-preview" data-unilib-stage><span>검색 결과를 선택하세요.</span></div><div class="unilib-match-context" data-unilib-match-context hidden></div><div class="unilib-part-options" data-unilib-part-options hidden></div></div>
           <div class="unilib-preview-foot library-reader-actions"><div class="unilib-source" hidden>${ICONS.file}<div class="unilib-source-inline"><strong data-unilib-source-name>—</strong><span data-unilib-source-meta>—</span></div><div class="unilib-source-actions" hidden><button type="button" data-unilib-source-open hidden>원문 페이지</button><button type="button" data-unilib-source-download hidden>컴퓨터에 저장</button></div></div><p data-unilib-ai-help hidden></p><div class="unilib-actions"><button type="button" class="unilib-button" data-unilib-adjust hidden>PDF에서 자르기<kbd class="unilib-kbd ui-kbd-hint" data-unilib-enter-hint>↩</kbd></button><button type="button" data-unilib-insert hidden disabled>캔버스에 삽입</button><button type="button" class="unilib-button" data-unilib-clip disabled title="고른 그림을 맥 클립보드와 5E 클립보드에 함께 넣습니다 (⌘C)">클립보드에 복사<kbd class="unilib-kbd ui-kbd-hint">⌘C</kbd></button><button type="button" class="unilib-button" data-unilib-ai disabled>AI 이미지/그래프</button><button type="button" class="unilib-button" data-unilib-here hidden disabled title="고른 그림을 이 문항의 그림 칸에 넣습니다 (↩)"><span data-unilib-here-label>이 문항에 넣기</span><kbd class="unilib-kbd">↩</kbd></button><button type="button" class="unilib-button unilib-whole" data-unilib-whole hidden title="이 시험지의 모든 문항을 원래 번호 순서대로 5E_exam 새 시험지로 바꿉니다">시험지 통째로 변환</button><div class="unilib-whole-confirm" data-unilib-whole-confirm role="group" aria-label="시험지 통째로 변환 확인" hidden></div></div></div>
         </aside>
@@ -1400,8 +1402,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   let treeExpansionInitialized = (() => { try { return storage.getItem(TREE_STORAGE_KEY) !== null; } catch { return false; } })();
   // 1.8.0 개편(태그 41): 찾기 칸 접기 단추는 뺐다 — 넓은 화면에서는 하네스 옆줄과 함께 접히고 펴진다(⌘B, --hx-sw). 손으로 접은 옛 기록은 읽지 않는다.
   let searchPaneOpen = true;
-  // 11-05: 미리보기 접기 단추는 뺐다(사용자) — 미리보기는 늘 열어 둔다(전에 접어 둔 기록도 무시).
-  let previewPaneOpen = true;
+  // 12-11 A4: 미리보기 칸도 다른 도구 오른쪽 칸처럼 접는다(머리 단추 · ⌘\\) — 11-05에 뺀 옛 기록(preview-pane-open.v1)은 읽지 않는다.
+  let previewPaneOpen = (() => { try { return storage.getItem(PREVIEW_COLLAPSED_STORAGE_KEY) !== "1"; } catch { return true; } })();
   const isLiteMode = () => document.documentElement.dataset.mode === "lite";
   const foldersToggle = overlay.querySelector("[data-unilib-folders-open]");
   const setSearchPaneOpen = (open) => {
@@ -1755,16 +1757,31 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     heading?.prepend(overlay.querySelector("[data-unilib-representations]"));
     heading?.append(overlay.querySelector("[data-unilib-match-nav]"));
   }
-  const previewToggle = overlay.querySelector("[data-unilib-preview-toggle]");
-  const setPreviewPaneOpen = (open) => {
+  const previewToggles = [...overlay.querySelectorAll("[data-unilib-preview-toggle]")];
+  const setPreviewPaneOpen = (open, { remember = false } = {}) => {
     if (isLiteMode()) open = true;
     else previewPaneOpen = open;
     root.classList.toggle("preview-hidden", !open);
     root.classList.toggle("preview-open", open);
-    previewToggle?.setAttribute("aria-pressed", String(open));
-    previewToggle?.setAttribute("aria-label", `미리보기 ${open ? "접기" : "펼치기"}`);
-    if (!isLiteMode()) { try { storage.setItem(PREVIEW_PANE_STORAGE_KEY, String(open)); } catch {} }
+    const label = `미리보기 칸 ${open ? "접기" : "펴기"}`;
+    for (const toggle of previewToggles) { toggle.setAttribute("aria-pressed", String(open)); toggle.setAttribute("aria-label", label); toggle.setAttribute("title", `${label} (${/Mac|iPhone|iPad/u.test(globalThis.navigator?.platform || "") ? "⌘" : "Ctrl+"}\\)`); }
+    if (remember && !isLiteMode()) { try { storage.setItem(PREVIEW_COLLAPSED_STORAGE_KEY, open ? "0" : "1"); } catch {} }
   };
+  // ⌘\\(윈도우 Ctrl+\\): library가 떠 있으면 미리보기 칸을 접고 편다 — 뒤의 편집기 칸(panel-heads·panel-visibility)은 건드리지 않는다.
+  // 하네스 옆줄(iframe)에 초점이 있을 때는 global-shortcuts.js 「초점 있는 칸 접기」가 이 함수를 부른다.
+  const togglePreviewFromKey = () => {
+    if (overlay.hidden || !motion.isOpen() || isLiteMode() || globalThis.matchMedia?.("(max-width: 767px)").matches) return false;
+    setPreviewPaneOpen(!previewPaneOpen, { remember: true });
+    return true;
+  };
+  { const previous = globalThis.fiveELibraryTogglePreview; globalThis.fiveELibraryTogglePreview = () => togglePreviewFromKey() || Boolean(previous?.()); }
+  globalThis.addEventListener?.("keydown", (event) => {
+    if (event.code !== "Backslash" || event.altKey || event.shiftKey) return;
+    const mac = /Mac|iPhone|iPad/u.test(globalThis.navigator?.platform || "");
+    if (!(mac ? event.metaKey : event.ctrlKey) || (mac ? event.ctrlKey : event.metaKey)) return;
+    if (!togglePreviewFromKey()) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+  }, true);
   const setMobileFoldersOpen = (open) => {
     root.classList.toggle("folders-open", open);
     foldersToggle.setAttribute("aria-expanded", String(open));
@@ -3887,7 +3904,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   });
   setSearchPaneOpen(searchPaneOpen);
   setPreviewPaneOpen(previewPaneOpen);
-  previewToggle?.addEventListener("click", () => setPreviewPaneOpen(!previewPaneOpen));
+  for (const toggle of previewToggles) toggle.addEventListener("click", () => setPreviewPaneOpen(!previewPaneOpen, { remember: true }));
   overlay.querySelector("[data-unilib-result-retry]").addEventListener("click", () => void (searchReadiness === "error" && providedRetry ? providedRetry() : overlay.querySelector('[data-unilib-folder-loading]').dataset.state === 'error' ? open(returnFocus) : runSearch()));
   overlay.querySelector("[data-unilib-provided-retry]").addEventListener("click", () => { if (typeof providedRetry === "function") void providedRetry(); });
   overlay.querySelector("[data-unilib-scrim]").addEventListener("click", closeDrawers);

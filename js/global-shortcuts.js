@@ -86,6 +86,7 @@ function ownedByAiPanel(id, doc) {
 // ⌘\(12-11 A18 바뀐 결정): 「초점 있는 칸 접기」 — image는 도구·속성 두 패널(panel-heads.js), 하네스는 결과물 칸(하네스 문서),
 // hwp는 오른쪽 「문서의 그림」 칸(exam은 12-11 B01로 옆 목록 칸이 없어져 접을 칸이 없다). 옆줄 접기는 ⌘B.
 function collapseFocusedPane(frameDoc, doc) {
+  if (doc.defaultView?.fiveELibraryTogglePreview?.()) return true; // library가 떠 있으면 미리보기 칸(12-11 A4)
   if (doc.defaultView?.fiveEHwpToggleFigures?.()) return true; // hwp: 오른쪽 「문서의 그림」 칸(12-11 개편으로 왼쪽 칸 없앰)
   return false;
 }

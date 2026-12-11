@@ -1720,3 +1720,17 @@
 @media (min-width: 768px) and (max-width: 1099px) {
   .unified-library-overlay .unilib:is([data-active-tab="question"], [data-active-tab="all"]) .unilib-result-list { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)) !important; }
 }
+
+/* 12-11 A4: 미리보기 칸 접기 — 다른 도구 오른쪽 칸처럼 머리 단추(▯)와 ⌘\. 접으면 칸이 통째로 빠지고, 머리줄 오른쪽 끝에 펴는 단추가 남는다. */
+.unified-library-overlay .unilib .unilib-preview-toggle { flex: none; width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; display: grid; place-items: center; border: 0 !important; border-radius: 6px; background: none !important; box-shadow: none !important; color: var(--ds-ink-3) !important; }
+.unified-library-overlay .unilib .unilib-preview-toggle:hover { background: var(--ds-hover) !important; color: var(--ds-ink) !important; }
+.unified-library-overlay .unilib .unilib-preview-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.unified-library-overlay .unilib .unilib-preview-reopen { display: none; }
+@media (min-width: 768px) {
+  .unified-library-overlay .unilib.preview-hidden .unilib-preview-reopen { display: grid; margin-inline-start: auto; }
+  .unified-library-overlay .unilib.preview-hidden .unilib-preview-reopen ~ .unilib-header-actions { margin-inline-start: 4px; }
+  .unified-library-overlay .unilib.preview-hidden .unilib-preview { display: none !important; }
+  .unified-library-overlay .unilib.preview-hidden:not(.folders-collapsed) .unilib-shell { grid-template-columns: var(--unilib-folders-width) minmax(0, 1fr) !important; }
+  .unified-library-overlay .unilib.folders-collapsed.preview-hidden .unilib-shell { grid-template-columns: 52px minmax(0, 1fr) !important; }
+}
+:root[data-mode="lite"] .unified-library-overlay .unilib .unilib-preview-toggle { display: none !important; }
