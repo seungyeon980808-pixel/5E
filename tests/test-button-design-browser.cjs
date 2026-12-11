@@ -109,7 +109,7 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
     const s=getComputedStyle(el),icon=getComputedStyle(el.querySelector('svg'));
     return {id:el.id,width:s.width,height:s.height,radius:s.borderRadius,padding:s.padding,iconWidth:icon.width,iconHeight:icon.height};
   }));
-  assert.equal(toolbar.length,6);
+  assert.equal(toolbar.length,5); // 1.8.0: 설정 단추(p1 A14)·빠른 캡처(p6) 뺌
   // 그라파이트 규격: 위쪽 막대 버튼 32px·모서리 6px·아이콘 20px, 버튼 사이 2px(10-24 시안 8 확정: 막대 48 · 단추 28→32 · 아이콘 18→20).
   assert.ok(toolbar.every(s=>s.width==='32px' && s.height==='32px' && s.radius==='8px' && s.padding==='0px' && s.iconWidth==='20px' && s.iconHeight==='20px'),JSON.stringify(toolbar));
   assert.equal(await page.locator('.canvas-view-controls').evaluate(el=>getComputedStyle(el).gap),'2px');

@@ -66,7 +66,7 @@ async function run(engineName, engine, origin) {
     await closeAll(page);
 
     // 오브젝트 창이 떠 있으면 뒤 그림 단축키가 먹지 않는다.
-    for (const key of ['KeyE', 'Delete', `${Mod}+KeyZ`, 'ArrowRight', 'Alt+KeyF', 'Alt+KeyC', 'Alt+KeyL', 'Alt+KeyI', 'Alt+KeyP', `${Mod}+KeyK`, `${Mod}+KeyF`, 'KeyF', `${Mod}+KeyO`]) {
+    for (const key of ['KeyE', 'Delete', `${Mod}+KeyZ`, 'ArrowRight', 'Alt+KeyF', 'Alt+KeyC', 'Alt+KeyL', 'Alt+KeyI', 'Alt+KeyP', `${Mod}+KeyF`, 'KeyF', `${Mod}+KeyO`]) { // ⌘K는 앱 공통 찾기(12-11 A09) — 어느 창 위에서도 열리는 게 맞아 뺐다
       await closeAll(page);
       await page.locator('#canvas').focus();
       await page.keyboard.press(`${Mod}+KeyA`);
@@ -86,7 +86,7 @@ async function run(engineName, engine, origin) {
 
     // 라이브러리가 떠 있으면 아래 줄 기능 키·⌥P가 뒤에 창을 열지 않는다.
     await page.locator('#canvas').focus();
-    await page.keyboard.press('Alt+KeyL');
+    await page.keyboard.press(`${Mod}+Alt+KeyL`); // 12-11 A20: 라이브러리는 ⌥⌘L 하나(옛 ⌥L 뺌)
     await page.locator('.unified-library-overlay:not([hidden])').waitFor();
     for (const key of ['Alt+KeyO', 'Alt+KeyI', 'Alt+KeyG', 'Alt+KeyP', `${Mod}+Shift+KeyO`, `${Mod}+Shift+KeyI`]) {
       await page.evaluate(() => document.activeElement?.blur());
@@ -102,7 +102,7 @@ async function run(engineName, engine, origin) {
 
     // ⌥P: 다른 창(도구 기본값·설정 등)이 떠 있으면 내보내기 창을 그 뒤에 열지 않는다.
     await page.locator('#canvas').focus();
-    await page.evaluate(() => document.getElementById('open-defaults')?.click());
+    await page.evaluate(() => window.fiveECommon?.run('settings') /* 1.8.0: 머리줄 설정 메뉴(도구 기본값 줄)는 빠짐 — 설정 창으로 */);
     await page.waitForTimeout(300);
     if ((await snap(page)).otherModals.length) {
       await altP(page, 'p'); await page.waitForTimeout(200);
