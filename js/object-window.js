@@ -14,6 +14,7 @@ import { assetLibraryItems, assetThumbUrl, insertAssetItem } from "./asset-libra
 import { personalItems, personalThumbnail, selectedPersonalObjects, savePersonalObject, setPersonalStar, insertPersonalItem, PERSONAL_DEFAULT_CATEGORY } from "./personal-objects.js?v=1.7.0-four-session-integration";
 import { showAlert, showPrompt } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
 import { LAB_APPARATUS } from "./lab-apparatus.js?v=1.7.0-four-session-integration";
+import { modKey, shortcutKey, isComposingKey, hasBlockingModal } from "./platform.js?v=1.7.0-four-session-integration";
 
 // 11-11 사용자 결정(조작 도구 A안, 「조작할 수 있는 값이 있으면 다 지정」): 놓은 뒤 끝점을 끌거나 속성 칸의 값으로 모양을 바꾸는 도구.
 // 오브젝트 창 「전체」에서는 맨 위 「조작 도구」 묶음으로 모은다(과목을 고르면 그 과목 묶음 안에 그대로 보인다).
@@ -59,6 +60,11 @@ export function initObjectWindow(state) {
       }
       if (ids.length) out.push({ code, part: part.name, ids });
     }
+    // 1.8.0 E04: 옛 ⌘F 「그림 찾기」 창에 있던 공통 도구(각도 호·직각 표시·라벨러 등)는 찾을 때만 맨 끝 한 묶음으로.
+    if (st.q) {
+      const common = Object.entries(TEMPLATES).filter(([, def]) => !def.hidden && def.category === "공통").map(([id]) => id);
+      if (common.length) out.push({ code: "common", part: "공통 도구", note: "왼쪽 도구 칸에도 있음", ids: common });
+    }
     return out;
   }
   // 「전체」 보기: 조작 도구를 맨 위 한 묶음으로 옮기고 과목 묶음에서는 뺀다(A안).
@@ -76,8 +82,8 @@ export function initObjectWindow(state) {
   };
 
   /* ---------- 창 틀 ---------- */
-  function open({ tab } = {}) {
-    const sel = selectedPersonalObjects();
+  function open({ tab, find = false } = {}) {
+    const sel = find ? [] : selectedPersonalObjects();
     st.save = sel.length ? { objects: sel, name: sel.length === 1 && sel[0].name ? String(sel[0].name) : "새 오브젝트", category: myCats()[0] || PERSONAL_DEFAULT_CATEGORY, tags: [], star: false } : null;
     st.tab = st.save ? "mine" : (tab || st.tab);
     st.detail = null;
@@ -320,6 +326,12 @@ export function initObjectWindow(state) {
 
   /* ---------- 동작 ---------- */
   function onKey(e) {
+    // 1.8.0 E04: 찾기 칸에서 Enter = 맨 위 결과 넣기(옛 ⌘F 창처럼).
+    if (e.key === "Enter" && !isComposingKey(e) && e.target?.matches?.(".ow-q")) {
+      e.preventDefault(); clearTimeout(qTimer); st.q = e.target.value; render();
+      back.querySelector("[data-ow-tool-pick],[data-ow-mine-pick],[data-ow-asset-pick]")?.click();
+      return;
+    }
     // 창 위에 뜬 확인 창(분류·태그 입력)이 있으면 그 창이 Esc를 받는다.
     if (e.key === "Escape" && ![...document.querySelectorAll(".modal-overlay")].some((o) => !o.hidden && o.getClientRects().length && getComputedStyle(o).display !== "none")) { e.preventDefault(); e.stopPropagation(); if (st.detail) { st.detail = null; render(); } else close(); }
   }
@@ -378,4 +390,17 @@ export function initObjectWindow(state) {
 
   opener.addEventListener("click", () => (back && !back.hidden ? close() : open()));
   window.addEventListener("5e:open-object-window", (e) => open(e.detail || {}));
+  // 1.8.0 E04: ⌘F(윈도우 Ctrl+F)도 이 창 하나로 — 옛 「그림 찾기」 창(search.js)은 같은 항목을 한 번 더 보여 주던 것이라 뺐다.
+  // 도구 탭·찾기 칸에 커서를 두고 연다. 이미 열려 있으면 찾기 칸으로 간다.
+  document.addEventListener("keydown", (event) => {
+    if (isComposingKey(event) || event.defaultPrevented || !modKey(event) || event.shiftKey || event.altKey) return;
+    if (shortcutKey(event) !== "f" || document.documentElement.dataset.mode === "lite") return;
+    if (back && !back.hidden) { event.preventDefault(); back.querySelector(".ow-q")?.focus(); return; }
+    const t = event.target;
+    if (t instanceof HTMLElement && (t.matches("input, textarea, select") || t.isContentEditable)) return;
+    // 다른 창(5E_hwp·확인 창 등)이 떠 있으면 그 뒤에 열지 않는다(F072·F089).
+    if (document.querySelector(".modal-overlay:not([hidden])") || hasBlockingModal()) return;
+    event.preventDefault();
+    open({ tab: "tool", find: true });
+  }, true);
 }

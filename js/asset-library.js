@@ -3,14 +3,12 @@
  * 정적 파일: assets/asset-library/manifest.json + 과목 폴더의 PNG. 서버·API 없음.
  * 기존 이미지 라이브러리(parts-library, SVG)와는 파일·코드를 공유하지 않는다.
  *
- * · 과목 탭은 좌측 '오브젝트' 과목 전환을 따라가고, 탭을 눌러 따로 볼 수도 있다.
- * · 검색은 이름·분류·검색어에 모든 낱말이 들어 있어야 맞는다(AND).
+ * · 보이는 곳은 오브젝트 창 「그림」 탭(js/object-window.js) 하나다(1.8.0 E04).
  * · 클릭 한 번 = 뷰 중앙에 이미지 객체 1개(Undo 1스텝). 파일을 dataURL로 넣어
  *   저장 파일이 라이브러리 폴더 없이도 열린다.
- * · manifest는 섹션을 처음 펼칠 때 1회만 불러온다(앱 시작 비용 0). */
+ * · manifest는 그림 탭을 처음 열 때 1회만 불러온다(앱 시작 비용 0). */
 
 import { insertImageFromSrc } from "./image-paste.js?v=1.7.0-four-session-integration";
-import { showAlert } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
 
 const LIB_BASE = "assets/asset-library/";
 const SUBJECTS = [["p", "물리"], ["c", "화학"], ["b", "생명"], ["e", "지구"]];
@@ -44,12 +42,6 @@ function loadManifest() {
       throw error;
     });
   return loading;
-}
-
-function search(subject, query) {
-  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  return manifest.items.filter((item) => item.subject === subject
-    && tokens.every((t) => item._hay.includes(t) || item._hayNs.includes(t)));
 }
 
 function blobToDataUrl(blob) {
@@ -92,90 +84,7 @@ export function insertAssetItem(item) {
   if (!_assetState) return Promise.reject(new Error("캔버스가 준비되지 않았습니다."));
   return insertItem(_assetState, item);
 }
+// 1.8.0 E04: 왼쪽 칸 「에셋 라이브러리」 구역(늘 숨어 있던 것)은 뺐다 — 에셋은 오브젝트 창 「그림」 탭 하나로 본다.
 export function initAssetLibrary(state) {
   _assetState = state;
-  const section = document.getElementById("asset-library-section");
-  const tabs = document.getElementById("asset-library-tabs");
-  const input = document.getElementById("asset-library-query");
-  const status = document.getElementById("asset-library-status");
-  const grid = document.getElementById("asset-library-grid");
-  if (!section || !tabs || !input || !status || !grid) return;
-
-  let subject = document.documentElement.getAttribute("data-subject") || "p";
-  let busy = false;
-
-  for (const [code, label] of SUBJECTS) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.setAttribute("role", "tab");
-    button.dataset.subject = code;
-    button.textContent = label;
-    button.addEventListener("click", () => { subject = code; render(); });
-    tabs.appendChild(button);
-  }
-
-  function render() {
-    tabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.subject === subject)));
-    grid.innerHTML = "";
-    if (!manifest) return;
-    const found = search(subject, input.value);
-    const inSubject = manifest.items.some((item) => item.subject === subject);
-    status.textContent = !inSubject ? "이 과목은 아직 에셋이 없습니다."
-      : found.length ? "에셋 " + found.length + "개 · 클릭하면 넣습니다" : "검색 결과가 없습니다.";
-    for (const item of found) {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "asset-card";
-      card.title = item.name + " (" + item.category + ")\n참고: " + (item.referenceExam || "-") + "\nAI 생성 이미지 · 기출 원본 아님";
-      const thumb = document.createElement("img");
-      thumb.loading = "lazy";
-      thumb.alt = "";
-      thumb.src = LIB_BASE + (item.thumb || item.file);
-      const name = document.createElement("span");
-      name.className = "asset-card-name";
-      name.textContent = item.name;
-      card.append(thumb, name);
-      if (item.qa && item.qa !== "통과") {
-        const badge = document.createElement("span");
-        badge.className = "asset-card-badge";
-        badge.textContent = item.qa;
-        badge.title = item.qaNote || "";
-        card.appendChild(badge);
-      }
-      card.addEventListener("click", async () => {
-        if (busy) return;
-        busy = true;
-        card.setAttribute("aria-busy", "true");
-        try {
-          await insertItem(state, item);
-        } catch (error) {
-          void showAlert("에셋을 넣지 못했습니다. (" + (error && error.message ? error.message : error) + ")", { title: "에셋 라이브러리" });
-        } finally {
-          busy = false;
-          card.removeAttribute("aria-busy");
-        }
-      });
-      grid.appendChild(card);
-    }
-  }
-
-  async function ensureLoaded() {
-    if (manifest) { render(); return; }
-    status.textContent = "에셋 목록을 불러오는 중…";
-    try {
-      await loadManifest();
-      render();
-    } catch (error) {
-      status.textContent = "에셋 목록을 불러오지 못했습니다. (" + (error && error.message ? error.message : error) + ")";
-    }
-  }
-
-  input.addEventListener("input", render);
-  window.addEventListener("5e:subject-changed", (event) => {
-    subject = event.detail?.subject || subject;
-    if (manifest) render();
-  });
-  section.querySelector(".tool-section-header")?.addEventListener("click", () => void ensureLoaded());
-  render();
-  if (!section.classList.contains("is-collapsed")) void ensureLoaded();
 }

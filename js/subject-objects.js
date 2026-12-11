@@ -1,11 +1,5 @@
-import { escapeHtml } from "./html-escape.js?v=1.7.0-four-session-integration";
 import { previewStorage as localStorage } from './preview-storage.js?v=1.7.0-four-session-integration';
-import {
-  TEMPLATES,
-  renderSymbolsForCategories,
-  renderSymbolsForIds,
-  sizeIconViewBoxes,
-} from "./templates.js?v=1.7.0-four-session-integration";
+import { TEMPLATES } from "./templates.js?v=1.7.0-four-session-integration";
 
 const SUBJECTS = {
   p: {
@@ -55,8 +49,6 @@ const SUBJECTS = {
 const SUBJECT_KEY = "5e.subject";
 const BROWSER_KEY = "5e.objectBrowser.v1";
 const FAVORITES_KEY = "5e.objectFavorites.v1";
-const RECENT_KEY = "5e.objectRecent.v1";
-const MAX_RECENT = 6;
 
 const readJson = (key, fallback) => {
   try {
@@ -84,165 +76,13 @@ export function toggleObjectFavorite(id) {
   window.dispatchEvent(new CustomEvent("5e:object-favorites-changed"));
   return next.includes(id);
 }
+// 1.8.0 E04: 왼쪽 칸 「오브젝트」 구역(과목 전환·즐겨찾기·최근·단원 목록, 늘 숨어 있던 것)은 뺐다 — 오브젝트 창 하나로 본다.
+// 남은 일: 마지막으로 고른 과목을 <html data-subject>에 걸어 둔다(내 오브젝트 목록이 이 값을 읽는다).
 export function initSubjectObjects() {
-  const switcher = document.getElementById("subject-switch");
-  const partsHost = document.getElementById("subject-parts");
-  const quickHost = document.getElementById("object-quick-access");
-  if (!switcher || !partsHost || !quickHost) return;
-
   const savedBrowser = readJson(BROWSER_KEY, {});
   let legacySubject = null;
   try { legacySubject = localStorage.getItem(SUBJECT_KEY); } catch (_) {}
-  let subject = SUBJECTS[savedBrowser.subject]
-    ? savedBrowser.subject
-    : (SUBJECTS[legacySubject] ? legacySubject : "p");
-  const openParts = savedBrowser.openParts && typeof savedBrowser.openParts === "object"
-    ? savedBrowser.openParts : {};
-  let favorites = validIds(readJson(FAVORITES_KEY, []));
-  let recent = validIds(readJson(RECENT_KEY, []));
-
-  const saveBrowser = () => writeJson(BROWSER_KEY, { subject, openParts });
-  const saveSubject = () => {
-    try { localStorage.setItem(SUBJECT_KEY, subject); } catch (_) {}
-  };
-
-  function decorateGrid(grid) {
-    for (const button of [...grid.children]) {
-      const id = button.dataset.symbol || button.dataset.symbolGroup;
-      if (!id) continue;
-      const tile = document.createElement("div");
-      tile.className = "object-tile";
-      const favorite = document.createElement("button");
-      favorite.type = "button";
-      favorite.className = "object-favorite-toggle";
-      favorite.textContent = favorites.includes(id) ? "★" : "☆";
-      favorite.title = favorites.includes(id) ? "즐겨찾기에서 제거" : "즐겨찾기에 추가";
-      favorite.setAttribute("aria-label", favorite.title);
-      favorite.setAttribute("aria-pressed", String(favorites.includes(id)));
-      favorite.addEventListener("click", (event) => {
-        event.stopPropagation();
-        toggleObjectFavorite(id);
-      });
-      button.replaceWith(tile);
-      tile.append(button, favorite);
-    }
-  }
-
-  function symbolGrid(ids, categories) {
-    const grid = document.createElement("div");
-    grid.className = "object-quick-grid";
-    const pending = [];
-    if (ids) renderSymbolsForIds(grid, ids, pending);
-    else renderSymbolsForCategories(grid, categories, pending);
-    decorateGrid(grid);
-    requestAnimationFrame(() => sizeIconViewBoxes(pending));
-    return grid;
-  }
-
-  function quickGroup(title, ids) {
-    if (!ids.length) return null;
-    const group = document.createElement("section");
-    group.className = "object-quick-group";
-    const heading = document.createElement("h3");
-    heading.className = "object-quick-title";
-    heading.textContent = title;
-    group.appendChild(heading);
-    group.appendChild(symbolGrid(ids));
-    return group;
-  }
-
-  function renderQuickAccess() {
-    quickHost.replaceChildren(...[
-      quickGroup("즐겨찾기", favorites),
-      quickGroup("최근 사용", recent),
-    ].filter(Boolean));
-  }
-
-  function renderParts() {
-    partsHost.replaceChildren();
-    for (const part of SUBJECTS[subject].parts) {
-      const section = document.createElement("section");
-      const expanded = openParts[subject] === part.name;
-      section.className = "subject-part" + (expanded ? "" : " is-collapsed");
-      const header = document.createElement("button");
-      header.type = "button";
-      header.className = "subject-part-header";
-      header.setAttribute("aria-expanded", String(expanded));
-      header.innerHTML = "<span>" + escapeHtml(part.name) + "</span><span class=\"toggle-icon\">▾</span>";
-      const body = document.createElement("div");
-      body.className = "subject-part-body";
-      if (part.cats?.length) body.appendChild(symbolGrid(null, part.cats));
-      else {
-        const empty = document.createElement("p");
-        empty.className = "subject-part-empty";
-        empty.textContent = "준비 중입니다.";
-        body.appendChild(empty);
-      }
-      header.addEventListener("click", () => {
-        openParts[subject] = openParts[subject] === part.name ? null : part.name;
-        saveBrowser();
-        renderParts();
-      });
-      section.append(header, body);
-      partsHost.appendChild(section);
-    }
-  }
-
-  function syncSubjectButtons() {
-    for (const button of switcher.querySelectorAll("button")) {
-      button.setAttribute("aria-selected", String(button.dataset.subject === subject));
-      button.tabIndex = button.dataset.subject === subject ? 0 : -1;
-    }
-  }
-
-  function renderAll() {
-    syncSubjectButtons();
-    renderQuickAccess();
-    renderParts();
-  }
-
-  for (const [code, config] of Object.entries(SUBJECTS)) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.setAttribute("role", "tab");
-    button.dataset.subject = code;
-    button.textContent = config.label;
-    button.addEventListener("click", () => {
-      if (subject === code) return;
-      subject = code;
-      document.documentElement.setAttribute("data-subject", subject);
-      saveSubject();
-      saveBrowser();
-      renderAll();
-      window.dispatchEvent(new CustomEvent("5e:subject-changed", { detail: { subject } }));
-    });
-    switcher.appendChild(button);
-  }
-
-  switcher.addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-    const buttons = [...switcher.querySelectorAll("button")];
-    const current = buttons.findIndex((button) => button.dataset.subject === subject);
-    const delta = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
-    buttons[(current + delta + buttons.length) % buttons.length]?.click();
-    buttons[(current + delta + buttons.length) % buttons.length]?.focus();
-    event.preventDefault();
-  });
-
-  window.addEventListener("5e:template-activated", (event) => {
-    const id = event.detail?.symbolId;
-    if (!id || TEMPLATES[id]?.category === "공통") return;
-    recent = [id, ...recent.filter((item) => item !== id)].slice(0, MAX_RECENT);
-    writeJson(RECENT_KEY, recent);
-    renderQuickAccess();
-  });
-
-  window.addEventListener("5e:object-favorites-changed", () => { favorites = objectFavorites(); renderAll(); });
+  const subject = SUBJECTS[savedBrowser.subject] ? savedBrowser.subject : (SUBJECTS[legacySubject] ? legacySubject : "p");
   document.documentElement.setAttribute("data-subject", subject);
-  saveSubject();
-  renderAll();
-  document.querySelector("#subject-section > .tool-section-header")?.addEventListener("click", () => {
-    requestAnimationFrame(() => sizeIconViewBoxes([...document.querySelectorAll("#subject-section svg.tool-ico")]));
-  });
   window.dispatchEvent(new CustomEvent("5e:subject-changed", { detail: { subject } }));
 }

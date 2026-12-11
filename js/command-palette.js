@@ -86,7 +86,7 @@ const COMMANDS = [
   { id: "projectOpen", label: "프로젝트 불러오기", category: "파일", keywords: ["open", "load", "불러오기", "열기"], keys: "Mod+O",       run: () => clickById("project-open") },
   { id: "imageImport", label: "이미지 가져오기",   category: "파일", keywords: ["image", "import", "가져오기", "삽입", "이미지 불러오기"], keys: "", run: () => clickById("image-import") },
   { id: "imageExport", label: "이미지로 내보내기", category: "파일", keywords: ["export", "내보내기", "png", "svg"], keys: "Alt+P",       run: () => clickById("image-export") },
-  { id: "objectSearch", label: "그림 찾기(오브젝트 검색)", category: "창 열기", keywords: ["object", "오브젝트", "검색", "찾기"], keys: "Mod+F", run: () => clickById("object-search-trigger") },
+  { id: "objectSearch", label: "오브젝트 찾기", category: "창 열기", keywords: ["object", "오브젝트", "검색", "찾기", "그림 찾기"], keys: "Mod+F", run: () => window.dispatchEvent(new CustomEvent("5e:open-object-window", { detail: { tab: "tool", find: true } })) },
   { id: "examSearch",  label: "라이브러리 열기", category: "창 열기", keywords: ["exam", "기출", "문항", "검색", "라이브러리"], keys: "Alt+L", run: () => clickById("exam-library-open") },
   { id: "inspectorMode", label: "속성 칸 자세히/아이콘만 바꾸기", category: "보기", keywords: ["inspector", "속성", "아이콘", "자세히", "모드"], keys: "", run: () => window.dispatchEvent(new CustomEvent("5e:inspector-mode-toggle")) },
   // 10-22: 아래 막대 「도식 만들기」 대신 — AI 없는 흐름도·측정값 그래프는 명령 팔레트에서만 연다.
@@ -364,7 +364,7 @@ export function initCommandPalette() {
   overlay.addEventListener("mousedown", (event) => {
     if (event.target === overlay) close();
   });
-  // Ctrl+K 전역 토글(캡처 단계 — Ctrl+F 패턴과 동일). Ctrl+F는 search.js가 그대로 유지.
+  // Ctrl+K 전역 토글(캡처 단계 — Ctrl+F 패턴과 동일). Ctrl+F는 오브젝트 창(object-window.js)이 받는다.
   document.addEventListener("keydown", (event) => {
     if (isComposingKey(event) || event.defaultPrevented || !modKey(event) || event.shiftKey || event.altKey) return;
     if (shortcutKey(event) !== "k") return;

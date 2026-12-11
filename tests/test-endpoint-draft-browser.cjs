@@ -24,11 +24,10 @@ async function snapshot(page) {
 }
 
 async function selectTool(page, query) {
+  // 1.8.0 E04: ⌘F는 오브젝트 창(도구 탭·찾기 칸)을 연다 — 카드를 한 번 누르면 놓을 준비.
   await page.keyboard.press(process.platform === "darwin" ? "Meta+f" : "Control+f");
-  const input = page.getByRole("textbox", { name: "오브젝트 이름 검색", exact: true });
-  await input.fill(query);
-  const result = page.locator(".object-search-row").filter({ hasText: query }).first();
-  await result.dblclick();
+  await page.locator(".ow-back:not([hidden]) .ow-q").fill(query);
+  await page.locator(".ow-card").filter({ hasText: query }).first().locator("[data-ow-tool-pick]").click();
 }
 
 async function finiteRectAttributes(page) {

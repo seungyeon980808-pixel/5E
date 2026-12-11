@@ -617,12 +617,10 @@ body { zoom: var(--ui-zoom, 1); }
    구조는 그대로 두고 CSS로만 숨기거나 키운다(display:none / 크기 조정). */
 /* 좌측 패널을 조금 넓혀 큰 도구 버튼이 들어갈 공간 확보 */
 :root[data-mode="lite"] { --panel-left-w: var(--shell-left-panel-size); }
-/* Lite 숨김 항목: 과목별/퍼스널 오브젝트(+저장) · 오브젝트 검색 */
-:root[data-mode="lite"] #subject-section,
+/* Lite 숨김 항목: 퍼스널 오브젝트(+저장) · 작업 도구 */
 :root[data-mode="lite"] #personal-section,
 :root[data-mode="lite"] #advanced-section,
 :root[data-mode="lite"] #personal-object-save,
-:root[data-mode="lite"] #object-search-trigger,
 :root[data-mode="lite"] #image-objectify-open { display: none !important; }
 /* 레이어: 1만 표시(활성 레이어 고정은 view-mode.js가 처리) */
 :root[data-mode="lite"] .insp-layer-row:not([data-layer-id="1"]) { display: none; }

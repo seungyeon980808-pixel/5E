@@ -352,7 +352,7 @@ function setup(root, kind) {
   }
   backdrop.onclick = () => closeDrawer(layout);
   if (kind === 'editor') panels[0].addEventListener('click', event => {
-    if (narrow.matches && event.target.closest('[data-tool],[data-symbol],#object-search-trigger')) closeDrawer(layout);
+    if (narrow.matches && event.target.closest('[data-tool],[data-symbol]')) closeDrawer(layout);
   });
   if (kind === 'image') mountTaskMini(root);
   layouts.add(layout);

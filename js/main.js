@@ -61,7 +61,6 @@ import { renderCanvasImageForAi } from "./image-cutout.js?v=1.7.0-four-session-i
 import { handSelectedCanvasImageToAi } from "./ai-canvas-handoff.js?v=1.7.0-four-session-integration";
 import { initExamLibrary } from "./exam-library.js?v=1.7.0-four-session-integration";
 import { initTemplates } from "./templates.js?v=1.7.0-four-session-integration";
-import { initObjectSearch } from "./search.js?v=1.7.0-four-session-integration";
 import { initCommandPalette } from "./command-palette.js?v=1.7.0-four-session-integration";
 import { initSubjectObjects } from "./subject-objects.js?v=1.7.0-four-session-integration";
 import { initToolHint } from "./tool-hint.js?v=1.7.0-four-session-integration";
@@ -583,7 +582,6 @@ initImageCutout(state, svg);
 initTemplates(svg);
 
 /* ----- object search: Ctrl+F registry search + existing creation paths ----- */
-initObjectSearch();
 
 /* ----- command palette: Ctrl+K 통합 실행기(명령 + 오브젝트 검색) ----- */
 initCommandPalette();

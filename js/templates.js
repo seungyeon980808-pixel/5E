@@ -953,24 +953,6 @@ function makeSymbolButton(id, def, pending) {
   return btn;
 }
 
-/* 과목별 파트 아코디언(subject-objects.js)이 카테고리 심볼 버튼을 채울 때 사용.
- * 반환: 만든 버튼 수. 아이콘 svg들은 sizer 배열로 넘겨 '보이게 된 뒤' 크기를 맞춘다
- * (접힌 아코디언 안에서는 getBBox가 0이라 즉시 사이징 불가 → 첫 펼침 때 호출). */
-export function renderSymbolsForCategories(container, categories, sizer) {
-  // hidden 항목은 팔레트에서만 뺀다 — 레지스트리에는 남아 있어 오브젝트 검색(Ctrl+F)·
-  // 커맨드 팔레트·저장파일 호환은 그대로다.
-  const ids = Object.keys(TEMPLATES).filter((id) => categories.includes(TEMPLATES[id].category) && !TEMPLATES[id].hidden);
-  for (const id of ids) container.appendChild(makeSymbolButton(id, TEMPLATES[id], sizer));
-  return ids.length;
-}
-
-export function renderSymbolsForIds(container, ids, sizer) {
-  for (const id of ids) {
-    const def = TEMPLATES[id];
-    if (def) container.appendChild(makeSymbolButton(id, def, sizer));
-  }
-}
-
 function renderPanel() {
   const host = document.getElementById("symbol-sections");
   if (!host) return;
