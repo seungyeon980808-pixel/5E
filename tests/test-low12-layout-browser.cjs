@@ -38,7 +38,8 @@ const scenes = {
   async F105(engine, origin) {
     const { browser, page } = await open(engine, origin);
     try {
-      await page.locator('#shortcut-hints-btn').click(); await page.waitForTimeout(300);
+      // 1.8.0(A12): 켜는 곳은 설정 › 일반 하나 — 같은 값(shortcut-hints.js)을 바로 켠다.
+      await page.evaluate(async () => { const m = await import('/js/shortcut-hints.js?v=1.7.0-four-session-integration'); m.setShortcutsAlwaysShown(true); }); await page.waitForTimeout(300);
       const bad = await page.evaluate(() => [...document.querySelectorAll('#tool-list .tool-btn > .ui-tool-name')].filter(n => n.getClientRects().length).flatMap(n => {
         const b = n.closest('.tool-btn').getBoundingClientRect(), k = n.querySelector('.ui-tool-key'), l = n.querySelector('.ui-tool-label');
         const out = [];

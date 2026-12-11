@@ -63,7 +63,7 @@ const FIXED = [
   ['grid-step-down', '격자 간격 줄이기', '보기', '', ['격자', '간격', '모눈'], click('.gm-step-btns [data-step="-1"]'), '.gm-step-btns [data-step="-1"]'],
   ['grid', '격자 보이기', '보기', "Mod+'", ['격자 켜기', '격자 끄기', '모눈', 'grid'], click('#grid-btn'), '#grid-btn'],
   ['snap', '자동 정렬(스냅) 켜기·끄기', '보기', 'Mod+Shift+;', ['스냅', 'snap'], click('#auto-snap-btn'), '#auto-snap-btn'],
-  ['hints', '단축키 늘 보이기', '보기', '', ['단축키 보이기'], click('#shortcut-hints-btn'), '#shortcut-hints-btn'],
+  ['hints', '단축키 늘 보이기', '보기', '', ['단축키 보이기'], openSetting('단추에 단축키 늘 보이기')],
   ['theme', '화면 색 바꾸기', '보기', '', ['테마', '다크', '라이트', '네이비', '화면 색'], click('#theme-toggle'), '#theme-toggle'],
   ['center', '가운데 고정', '보기', '', ['화면 고정', '캔버스 잠금', '자유 이동', '기준 좌표 고정'], click('#center-view-btn'), '#center-view-btn'],
   ['panel-left', '도구 패널 접기·펴기', '보기', '', ['패널 하나씩', '왼쪽 패널'], click('#drawer-left-toggle'), '#drawer-left-toggle'],

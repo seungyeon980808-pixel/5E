@@ -1,5 +1,5 @@
 // 1.7.3 시안 29 · 위 막대가 좁아지면 「겹침·잘림 없이」 오른쪽 단추부터 「⋯」 안으로 접는다(F147·F101).
-//   접는 순서: 단축키 늘 보이기 → 기능 검색 → 자유 이동 → 격자 → 자동 스냅 → 공유.
+//   접는 순서: 기능 검색 → 자유 이동 → 격자 → 자동 스냅 → 공유.
 //   되돌리기·설정·파일·배율은 끝까지 그대로. 창을 넓히면 다시 펼쳐진다.
 //   「⋯」 메뉴는 기존 .file-menu / .file-menu-list / .file-menu-item 을 그대로 쓴다(아이콘 + 이름 + 단축키, 켜짐은 ✓).
 import { registerTopMenu } from './top-menu.js?v=1.7.0-four-session-integration';
@@ -8,7 +8,6 @@ const IS_MAC = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '');
 const MOD = IS_MAC ? '⌘' : 'Ctrl+';
 // 오른쪽에서부터 접는 차례(배열 앞이 먼저 접힘). menu = 「⋯」 안에서의 줄 순서(왼쪽 → 오른쪽 단추 순서).
 const FOLD_ORDER = [
-  { sel: '#shortcut-hints-btn', label: '단축키 늘 보이기', toggle: true },
   { sel: '#function-search-btn', label: '기능 검색', key: `${MOD}K` },
   { sel: '.canvas-lock-control', label: '화면 이동', lock: true },
   { sel: '#grid-btn', label: '격자', toggle: true },
