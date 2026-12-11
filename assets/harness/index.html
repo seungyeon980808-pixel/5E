@@ -118,23 +118,23 @@
   <div class="srow"><span class="mark" data-go="home" title="첫 화면  ⌥⌘0">5E</span><span class="sp"></span><button class="ib" id="bSide" title="옆줄 접기  ⌘B"><svg class="i"><use href="#i-side"/></svg></button></div>
   <div class="sbody">
    <button class="nav" data-go="new" data-key="home"><svg class="i"><use href="#i-plus"/></svg><span class="lab">새 대화</span><kbd>⌘N</kbd></button><div class="nctip" id="ncTip" role="tooltip"></div>
+   <!-- 12-11 개편 1절(32): 도구 다섯은 한 묶음·같은 급 — library·clipboard도 image·exam·hwp와 같은 줄 모양 -->
    <div class="grp tools rel">도구</div>
-   <button class="nav" data-tool="image"><svg class="i"><use href="#i-img"/></svg><span class="lab"><span class="brandname">image</span></span><kbd>⌥⌘1</kbd></button>
-   <button class="nav" data-tool="exam"><svg class="i"><use href="#i-cards"/></svg><span class="lab"><span class="brandname">exam</span></span><kbd>⌥⌘2</kbd></button>
-   <button class="nav" data-tool="hwp"><svg class="i"><use href="#i-hwp"/></svg><span class="lab"><span class="brandname">hwp</span></span><kbd>⌥⌘3</kbd></button>
-   <div class="grp tools">자료</div>
-   <button class="nav" data-tool="lib"><svg class="i"><use href="#i-book"/></svg><span class="lab">라이브러리</span><kbd>⌥⌘L</kbd></button>
-   <button class="nav" id="bClip"><svg class="i"><use href="#i-clip"/></svg><span class="lab">클립보드</span><kbd>⌥V</kbd></button>
-   <div id="examList"></div>
+   <button class="nav tl" data-tool="image"><svg class="i"><use href="#i-img"/></svg><span class="lab"><span class="brandname">image</span></span><kbd>⌥⌘1</kbd></button>
+   <button class="nav tl" data-tool="exam"><svg class="i"><use href="#i-cards"/></svg><span class="lab"><span class="brandname">exam</span></span><kbd>⌥⌘2</kbd></button>
+   <button class="nav tl" data-tool="hwp"><svg class="i"><use href="#i-hwp"/></svg><span class="lab"><span class="brandname">hwp</span></span><kbd>⌥⌘3</kbd></button>
+   <button class="nav tl" data-tool="lib"><svg class="i"><use href="#i-book"/></svg><span class="lab"><span class="brandname">library</span></span><kbd>⌥⌘L</kbd></button>
+   <button class="nav tl" id="bClip"><svg class="i"><use href="#i-clip"/></svg><span class="lab"><span class="brandname">clipboard</span></span><kbd>⌥V</kbd></button>
   </div>
+  <!-- 12-11 개편 1절(33): 도구 아래 선 하나 — 「대화」 칸(최근 대화 목록), 이 칸만 스크롤 -->
+  <div class="cvs" aria-label="대화"><div class="ch">대화</div><div id="examList"></div></div>
   <button class="me me2 rel" id="bMe" aria-haspopup="menu" title="선생님 메뉴 — AI 연결 · 설정 · 도움말 · 버그 신고 · 전체 화면"><span class="av">선</span><span class="who">선생님<span class="dot" id="usageDot" role="img" aria-label="AI 연결 확인 중"></span></span><svg class="i s ud"><use href="#i-updown"/></svg></button>
  </aside>
  <div class="main">
   <section id="vHome" class="main" style="flex:1" hidden>
    <div class="home2">
     <div class="hero">
-     <h1><span class="mk">5E</span>무엇을 만들까요?</h1>
-     <div class="hcards" id="homeModes" role="group" aria-label="무엇을 만들지 — 고르지 않으면 그냥 대화"></div>
+     <h1><span class="mk">5E</span>에서 무엇을 만들까요?</h1>
      <div class="hcomp">
       <div class="hta"><textarea id="homeIn" rows="2" aria-label="무엇을 만들지 말하기"></textarea><div class="hph" id="homePh" aria-hidden="true"></div></div>
       <div class="hrow">
@@ -145,7 +145,8 @@
        <button class="hsend" id="homeSend" title="시작  ↵"><svg class="i"><use href="#i-up"/></svg></button>
       </div>
      </div>
-     <p class="hhint">그냥 물어보려면 바로 입력칸에 쓰세요</p>
+     <!-- 12-11 개편 1절(4): 시작 네 줄 — 카드 대신 입력칸 아래 테두리 없는 글 줄. 고르지 않으면 그냥 대화. -->
+     <div class="hlines" id="homeModes" role="group" aria-label="무엇을 만들지 — 고르지 않으면 그냥 대화"></div>
      <div class="hflowlab" hidden><span>이렇게 말해 보세요</span><span class="ln"></span><span>누르면 입력칸에 채워져요</span></div>
      <div class="hflow" id="homeFlow" hidden><div class="hflowin" id="homeFlowIn"></div></div>
     </div>

@@ -297,18 +297,19 @@ body.tool-on .nav[data-go=new]:hover+.nctip.on{display:block}
 .att .b{font:italic 700 13px var(--ds-font-brand);color:var(--ds-ink)}
 .att .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .att .ib{width:20px;height:20px}
-/* 첫 화면 안 D: 큰 카드 4개 · 입력칸 · 안내 한 줄 */
-.home2 .hero{margin-top:max(40px,14vh)}
-.home2 h1{margin-bottom:22px}
-.hcards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
-.hcard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;border-radius:var(--ds-radius-lg);text-align:left;background:var(--ds-raise);box-shadow:inset 0 0 0 1px var(--ds-line);color:var(--ds-ink-3);font-size:12px;line-height:1.45;word-break:keep-all;transition:background .15s,box-shadow .15s}
-.hcard b{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;color:var(--ds-ink)}
-.hcard b .i{color:var(--ds-ink-2)}
-.hcard small{font-size:11.5px}
-.hcard:hover{background:var(--ds-hover)}
-.hcard.on{box-shadow:inset 0 0 0 1.5px var(--ds-accent);background:var(--ds-selected)}
-.hhint{margin:10px 0 0;text-align:center;font-size:12px;color:var(--ds-ink-3)}
-@media (max-width:900px){.hcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* 12-11 개편 1절(3·4): 첫 화면 — 「5E에서 무엇을 만들까요?」 한 줄(5E 42px) · 입력칸 · 시작 네 줄. 묶음은 화면 세로 가운데. */
+#vHome .home2{justify-content:center;padding-bottom:70px}
+.home2 .hero{margin-top:0;max-width:720px}
+.home2 h1{margin:0 0 26px;gap:0;align-items:baseline}
+.home2 h1 .mk{font-size:42px;margin-right:4px}
+.hlines{margin-top:14px;display:flex;flex-direction:column}
+.hln{display:flex;align-items:center;gap:12px;width:100%;height:40px;padding:0 14px;border-radius:var(--ds-radius);font-size:14px;color:var(--ds-ink-3);text-align:left;background:transparent}
+.hln .i{width:17px;height:17px;flex:none;color:var(--ds-ink-3)}
+.hln b{flex:none;font-weight:500;color:var(--ds-ink)}
+.hln span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hln:hover{background:var(--ds-hover)}
+.hln.on{background:var(--ds-selected)}
+.hln.on .i{color:var(--ds-selected-icon)}
 .umenu{min-width:0!important;width:min(260px,calc(100vw - 16px))}
 /* 12-10 밤(N-19): 도구 화면에서 옆줄 바로 옆은 도구 왼칸(바탕이 옆줄과 비슷) — 경계선을 한 단계 진하게. */
 body.tool-on .side{border-right-color:var(--ds-line-strong)}
@@ -322,3 +323,24 @@ body.tool-on .side{border-right-color:var(--ds-line-strong)}
 .head{border-bottom-color:var(--hx-divide)}
 .foot{border-top-color:var(--hx-divide)}
 body.tool-on .side{border-right-color:var(--ds-line-strong)}
+
+/* ── 12-11 개편 1절: 옆줄 = 이동 목록 하나(새 대화 / 도구 다섯 / 선 / 대화 칸 / 사용자 줄) ── */
+.side{display:flex;flex-direction:column}
+.side .sbody{flex:none;overflow:visible;padding:8px 8px 10px}
+.side .nav{height:34px;gap:12px;padding:0 12px;font-size:14px;color:var(--ds-ink)}
+.side .nav .i{color:var(--ds-ink-2)}
+.side .nav kbd{opacity:1;margin-left:auto;font:11px var(--ds-font);color:var(--ds-ink-3);background:none;box-shadow:none;padding:0}
+.side .nav.on{background:var(--ds-selected);color:var(--ds-ink)}
+.side .nav.on .i{color:var(--ds-selected-icon)}
+.side .nav.tl .brandname{font:italic 600 15.5px/1 var(--ds-font-brand)}
+.side .grp.tools{margin:16px 12px 4px;font-size:12px;color:var(--ds-ink-3)}
+.side .cvs{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--ds-line);padding:8px 8px 10px}
+.side .cvs .ch{display:flex;align-items:center;height:30px;padding:0 12px;font-size:12px;color:var(--ds-ink-3)}
+.side .cvs .grp{margin:8px 12px 2px;font-size:11.5px}
+.side-off .cvs{display:none}
+.side-off .side .nav{padding:0;gap:0}
+.side-off .side .nav kbd{display:none}
+.side .srow{background:transparent}
+.side .srow .mark{font-size:22px}
+/* 개편 1절(4): 첫 화면 참고 칩은 회색 — 켜짐은 글자를 진하게만(강조색은 고른 것 하나에만) */
+#homeRefs .pill.on,:root[data-theme] #homeRefs .pill.on{background:transparent!important;color:var(--ds-ink)!important;box-shadow:inset 0 0 0 1px var(--ds-line-strong)!important}
