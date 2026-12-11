@@ -233,5 +233,5 @@ body > .exam-meta.in-footer { position: fixed; z-index: 30003; bottom: 0; right:
 /* 머리줄 「구조 잠금」은 자물쇠 아이콘만(시안 4절 머리줄) — 이름은 단추 설명에 */
 #rhwp-exam-workspace .exam-topbar .structure-lock { font-size: 0 !important; gap: 0 !important; }
 /* 「기본」 모드(띠 없음)에서만 머리줄에 「문서의 그림」 칸 접기 단추 */
-#rhwp-exam-workspace .exam-figs-toggle-top { display: none; }
-#rhwp-exam-workspace[data-tool-mode="basic"] .exam-figs-toggle-top { display: grid; }
+#rhwp-exam-workspace .exam-topbar .exam-figs-toggle-top { display: none !important; }
+#rhwp-exam-workspace[data-tool-mode="basic"] .exam-topbar .exam-figs-toggle-top { display: grid !important; }
