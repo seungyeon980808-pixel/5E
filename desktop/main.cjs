@@ -1515,6 +1515,9 @@ function shrinkMainWindow(animate = true) {
   return true;
 }
 
+// 12-12: 맥 신호등 자리 — 커서가 창 맨 위에 닿으면 내려오는 32px 띠(desktop/preload.cjs #fivee-lights-bar)의 세로 가운데.
+// x·y는 단추 왼쪽 위 모서리(맥 26 단추 지름 14pt) → 가운데 16 = 9 + 7.
+const MAC_TRAFFIC_LIGHTS = { x: 12, y: 9 };
 function createWindow() {
   if (win && !win.isDestroyed()) {
     win.show();
@@ -1522,7 +1525,7 @@ function createWindow() {
   }
   // 11-04: 따로 뜨던 작은 로딩 창(splash.html)은 쓰지 않는다 — 앱 창 안의 시작 창(js/start-screen.js)이 첫 장면을 맡는다.
   const platformWindowOptions = process.platform === "darwin"
-    ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 14, y: 16 } }
+    ? { titleBarStyle: "hiddenInset", trafficLightPosition: MAC_TRAFFIC_LIGHTS }
     : {
         titleBarStyle: "hidden",
         titleBarOverlay: { color: "#0e1512", symbolColor: "#9fb8b0", height: 30 },
@@ -2359,7 +2362,11 @@ registerPdfLibraryIpc({ ipcMain, dialog, shell, getWindow: () => win, service: p
 handleTrustedIpc("window:start-expand", () => { expandMainWindow(true); return true; });
 handleTrustedIpc("window:start-shrink", () => { shrinkMainWindow(true); return true; });
 handleTrustedIpc("window:traffic-lights", (_event, visible) => {
-  if (process.platform === "darwin" && win && !win.isDestroyed() && typeof win.setWindowButtonVisibility === "function") win.setWindowButtonVisibility(Boolean(visible));
+  if (process.platform === "darwin" && win && !win.isDestroyed() && typeof win.setWindowButtonVisibility === "function") {
+    win.setWindowButtonVisibility(Boolean(visible));
+    // 12-12: 숨겼다 켜면 맥이 신호등을 기본 자리로 되돌린다(창 만들 때 준 trafficLightPosition이 풀림) — 켤 때마다 다시 놓는다.
+    if (visible && typeof win.setWindowButtonPosition === "function") win.setWindowButtonPosition(MAC_TRAFFIC_LIGHTS);
+  }
   return true;
 });
 

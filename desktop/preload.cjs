@@ -4,34 +4,46 @@ window.addEventListener("DOMContentLoaded", () => {
   // 시작 창이 뜨지 않는 경우(검사·화면 오류)에도 창이 작은 채로 남지 않게: 6초 안에 시작 창이 없으면 바로 키운다.
   setTimeout(() => { if (!document.getElementById("start-screen")) ipcRenderer.invoke("window:start-expand").catch(() => {}); }, 6000);
   if (process.platform !== "darwin") return;
-  // 11-14 지적 16: 위에서 내려오는 제목 줄은 없앴다 — 신호등은 로고 칸 감지로만 켜고, 창 끌기는 머리줄 빈 자리(-webkit-app-region)로 한다.
+  // 12-12(사용자): 신호등은 평소 숨기고, 커서가 창 맨 위 가장자리에 닿으면 위에서 얇은 띠(32px)가 스르륵 내려오고 그 안에 신호등이 켜진다.
+  // 띠는 화면을 밀어내리지 않고 위에 겹쳐 뜨며, 창 끌기 자리다. 커서가 띠 밖으로 나가면 0.4초 뒤 다시 올라가며 신호등을 끈다.
+  // (11-14 로고 칸 모서리 감지·로고 밀기 방식은 하네스 옆줄 로고 위에 신호등이 겹쳐 그려져서 걷어 냈다.) 전체 화면은 맥 기본 동작 그대로.
   const root = document.documentElement;
-  // 11-14(시안 review-1114 7번 안 B): 로고 칸(왼쪽 위)에 마우스를 올리면 로고가 오른쪽으로 0.2초 밀리고, 비운 자리에 진짜 신호등 단추가 0.12초 뒤 켜진다.
-  // 벗어나면 단추를 바로 끄고 로고는 0.15초에 돌아온다.
-  let lights = false, lightTimer = 0;
+  const BAR_H = 32, EDGE = 8, CLOSE_MS = 400;
+  const bar = document.createElement("div"); bar.id = "fivee-lights-bar"; bar.setAttribute("aria-hidden", "true");
+  const sensor = document.createElement("div"); sensor.id = "fivee-lights-edge"; sensor.setAttribute("aria-hidden", "true");
+  const barCss = document.createElement("style"); barCss.id = "fivee-lights-bar-style";
+  barCss.textContent = `#fivee-lights-bar{position:fixed;left:0;right:0;top:0;height:${BAR_H}px;z-index:2147483646;-webkit-app-region:no-drag;pointer-events:none;visibility:hidden;`
+    + "background:color-mix(in srgb,var(--ds-bar,var(--ds-app,#0e1512)) 86%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);"
+    + "box-shadow:0 1px 0 var(--ds-line,rgba(255,255,255,.08));transform:translateY(-100%);transition:transform .16s cubic-bezier(.32,.72,0,1),visibility 0s linear .16s}"
+    + "html.desktop-lights-bar #fivee-lights-bar{transform:none;pointer-events:auto;visibility:visible;-webkit-app-region:drag;transition-delay:0s}"
+    + `#fivee-lights-edge{position:fixed;left:0;right:0;top:0;height:${EDGE}px;z-index:2147483645;-webkit-app-region:no-drag}`
+    + "html.is-native-fullscreen :is(#fivee-lights-bar,#fivee-lights-edge){display:none}"
+    + "@media (prefers-reduced-motion:reduce){#fivee-lights-bar{transition:none}}";
+  let lights = false, lightTimer = 0, closeTimer = 0;
+  const blocked = () => root.classList.contains("is-native-fullscreen") || Boolean(document.getElementById("start-screen"));
   const lightsOn = (next) => {
+    clearTimeout(closeTimer); closeTimer = 0;
+    if (next && blocked()) next = false;
     if (lights === next) return;
     lights = next; clearTimeout(lightTimer);
-    root.classList.toggle("desktop-lights-on", next);
-    for (const frame of document.querySelectorAll("iframe")) { try { frame.contentDocument?.documentElement.classList.toggle("desktop-lights-on", next); } catch {} }
+    root.classList.toggle("desktop-lights-bar", next);
+    // 띠가 다 내려온 뒤 신호등을 켠다(먼저 켜면 빈 바탕 위에 단추만 떠 보인다). 끌 때는 단추부터 끄고 띠가 올라간다.
     if (next) lightTimer = setTimeout(() => ipcRenderer.invoke("window:traffic-lights", true).catch(() => {}), 120);
     else ipcRenderer.invoke("window:traffic-lights", false).catch(() => {});
   };
-  // 11-14 3차: 로고 칸 전체가 아니라 왼쪽 위 모서리(신호등 자리)에 갔을 때만 — 로고 목록으로 프로그램을 바꾸려 할 때 튀어나와 불편했다.
-  // 켜진 뒤에는 신호등을 누르러 가는 동안 꺼지지 않게 조금 넓게 본다.
-  const inCorner = (x, y) => x >= 0 && x <= 76 && y >= 0 && y <= 34;
-  const track = (x, y) => {
-    if (document.getElementById("start-screen")) return;
-    lightsOn(inCorner(x, y) || (lights && x <= 96 && y <= 46));
-  };
+  const closeSoon = () => { if (!lights || closeTimer) return; closeTimer = setTimeout(() => { closeTimer = 0; lightsOn(false); }, CLOSE_MS); };
+  // 띠는 끌기 자리라 그 위에서는 마우스 움직임이 오지 않는다 — 띠 아래 화면에서 움직임이 오면 띠를 벗어난 것.
+  const track = (x, y) => { if (y <= EDGE) { if (!blocked()) lightsOn(true); } else if (y > BAR_H) closeSoon(); else if (lights) { clearTimeout(closeTimer); closeTimer = 0; } };
+  sensor.addEventListener("mouseenter", () => { if (!blocked()) lightsOn(true); });
+  sensor.addEventListener("mousemove", () => { if (!blocked()) lightsOn(true); }, { passive: true });
+  (document.head || root).append(barCss); document.body?.append(sensor, bar);
   document.addEventListener("mousemove", (event) => track(event.clientX, event.clientY), { passive: true });
-  document.addEventListener("mouseleave", () => lightsOn(false));
-  // 출제 칸 같은 안쪽 문서(iframe)는 마우스 움직임이 바깥으로 오지 않는다 — 같은 출처 문서면 안에서도 듣고, 로고 밀림 모양도 넣는다.
-  // 11-14 밤 지적 15: 밀 것은 로고만 — 바로 옆 접기 단추와 겹치지 않게 오른쪽 끝을 기준으로 살짝 줄이며 비켜난다(신호등 자리 확보).
-  // 지적 16: 머리줄 빈 자리는 창 끌기 자리(단추·입력칸은 뺌).
-  // 11-14 2차 지적 26: 로고가 줄어도 마우스가 닿는 자리는 원래 크기 그대로(::after가 줄어든 만큼 왼쪽을 덮음) — 줄어든 로고 밖으로 커서가 빠져
-  // 드롭다운·신호등이 꺼지던 것. 로고 칸(.top-cell)은 끌기 자리가 아니다(끌기 자리에서는 마우스 움직임이 앱에 오지 않는다).
-  const SLIDE_CSS = '.top #brand-home{position:relative;transition:transform .15s cubic-bezier(.32,.72,0,1);transform-origin:right center}.top #brand-home::after{content:"";position:absolute;inset:0 0 0 -62%}html.desktop-lights-on .top #brand-home{transform:scale(.62);transition-duration:.2s}'
+  document.addEventListener("mouseleave", (event) => { if (event.clientY > EDGE) closeSoon(); });
+  window.addEventListener("blur", closeSoon);
+  new MutationObserver(() => { if (lights && blocked()) lightsOn(false); }).observe(root, { attributes: true, attributeFilter: ["class"] });
+  // 출제 칸·하네스 같은 안쪽 문서(iframe)는 마우스 움직임이 바깥으로 오지 않는다 — 같은 출처 문서면 안에서도 듣는다(12-12: 로고는 움직이지 않는다).
+  // 지적 16: 머리줄 빈 자리는 창 끌기 자리(단추·입력칸은 뺌). 끌기 자리에서는 마우스 움직임이 앱에 오지 않는다.
+  const SLIDE_CSS = ""
     + '.top{-webkit-app-region:drag}.top *{-webkit-app-region:no-drag}.top :is(.crumbs,.top-actions){-webkit-app-region:drag}';
   const hooked = new WeakSet();
   const hook = (frame) => { try {
