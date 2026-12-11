@@ -749,7 +749,7 @@ function openProject(state, file, { askReplace = true } = {}) {
       if (portable?.kind === 'sheet') {
         if (document.documentElement.dataset.mode === 'lite') {
           const toPro = await showConfirm("Lite에서는 그림 파일만 열 수 있습니다. 이 시험지는 Pro에서 열립니다.\nPro로 바꾼 뒤 다시 열어 주세요. 지금 작업은 그대로 남습니다.", { title: "Pro로 바꿀까요?", okText: "Pro로 바꾸기", cancelText: "닫기", icon: "swap" });
-          if (toPro) document.getElementById('mode-toggle-btn')?.click();
+          if (toPro) void window.fiveEModeSwitch?.();
           return;
         }
         await openSheetInExam(file.name, new Uint8Array(reader.result));
@@ -759,7 +759,7 @@ function openProject(state, file, { askReplace = true } = {}) {
         // Lite는 그림(image)만 연다 — 시험지는 막다른 경고 대신 Pro로 바꾸는 길로 이어 준다(11-14).
         if (document.documentElement.dataset.mode === 'lite') {
           const toPro = await showConfirm("Lite에서는 그림 파일만 열 수 있습니다. 이 시험지는 Pro에서 열립니다.\nPro로 바꾼 뒤 다시 열어 주세요. 지금 작업은 그대로 남습니다.", { title: "Pro로 바꿀까요?", okText: "Pro로 바꾸기", cancelText: "닫기", icon: "swap" });
-          if (toPro) document.getElementById('mode-toggle-btn')?.click();
+          if (toPro) void window.fiveEModeSwitch?.();
           return;
         }
         if (!portableProjectIO.openExam) throw new Error('시험지 작업 공간을 준비해주세요.');

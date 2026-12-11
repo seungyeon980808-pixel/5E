@@ -2459,8 +2459,8 @@ async function nativeTextMatrix(ctx) {
     const candidate = await makeLabel(ctx, page), rich = await richUnion(ctx, page, candidate);
     await selectTask(ctx, page, 'cross-label-task'); await insertSelected(ctx, page);
     if (await page.evaluate(()=>document.documentElement.dataset.mode==='lite')) {
-      await page.locator('#mode-toggle-btn').click();await page.getByRole('button',{name:'유지하고 전환',exact:true}).click();
-      await arm(page,'native-matrix-pro',()=>document.documentElement.dataset.mode==='pro'&&!document.querySelector('#mode-toggle-btn').disabled);await arrived(page,'native-matrix-pro');
+      await page.evaluate(() => { void window.fiveEModeSwitch(); });await page.getByRole('button',{name:'유지하고 전환',exact:true}).click();
+      await arm(page,'native-matrix-pro',()=>document.documentElement.dataset.mode==='pro'&&!document.documentElement.hasAttribute('data-mode-switching'));await arrived(page,'native-matrix-pro');
     }
     const initial = await objects(page), label = initial.find(o => o.aiAutoLabel), image = initial.find(o => o.type === 'image');
     await page.evaluate(() => __candidateQA.state.update(s => { s.objects.push({ id: 'matrix-manual', type: 'line', p1: { x: -15, y: -15 }, p2: { x: -10, y: -10 }, strokeWidth: .2, layerId: s.activeLayerId }); }));

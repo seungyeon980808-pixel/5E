@@ -87,24 +87,6 @@
   }
   :root:not([data-mode="lite"]) .app-shell-header .file-menu > .topbar-btn[aria-expanded="true"] { background: var(--ds-selected); color: var(--ds-selected-ink); }
 
-  /* Pro | Lite 두 칸 (버튼 하나·id 그대로) */
-  :root:not([data-mode="lite"]) .app-shell-header #mode-toggle-btn {
-    position: relative; display: inline-flex; align-items: center;
-    height: var(--ds-h-control); min-height: var(--ds-h-control); width: auto; padding: 2px; gap: 2px;
-    margin-right: 0; /* D-06: 뒤 구분선 왼쪽 간격 16→10(다른 구분선과 같게) */
-    border: 0 !important; border-radius: 7px; background: var(--ds-hover);
-    font-size: 0; color: transparent; box-shadow: none !important;
-  }
-  :root:not([data-mode="lite"]) .app-shell-header #mode-toggle-btn::before,
-  :root:not([data-mode="lite"]) .app-shell-header #mode-toggle-btn::after {
-    display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 7px;
-    border-radius: 5px; font: 600 11.5px/1 var(--ds-font); color: var(--ds-ink-3);
-  }
-  :root:not([data-mode="lite"]) .app-shell-header #mode-toggle-btn::before { content: "Pro"; background: var(--ds-selected); color: var(--ds-ink); }
-  :root:not([data-mode="lite"]) .app-shell-header #mode-toggle-btn::after { content: "Lite"; }
-  :root:not([data-mode="lite"]) .app-shell-header #mode-toggle-btn:hover::after { color: var(--ds-ink-2); }
-  :root:not([data-mode="lite"]) .app-shell-header #mode-toggle-btn:disabled { opacity: .6; }
-
   /* 배율 — 가운데 칸 오른쪽 끝 */
   :root:not([data-mode="lite"]) .app-shell-header .toolbar-canvas > #zoom-readout {
     margin-left: auto; flex: none; height: var(--ds-h-control); display: inline-flex; align-items: center;

@@ -414,7 +414,8 @@ function prefPagesHtml(currentScreen) {
           ${prefRow("화면 크기", "글씨와 도구 칸이 함께 바뀌어요. 브라우저 확대와는 따로예요", `<span class="ag-seg" role="group" aria-label="화면 크기">${SCREEN_PRESETS.map((preset) => `<button type="button" class="pref-scale-btn" data-screen-size="${preset.id}" aria-pressed="${preset.id === currentScreen}">${preset.label}</button>`).join("")}</span>`, { keys: "글씨 크기 글자 크기 배율 패널" })}
         </div>
       </section>
-      ${sec("시작", prefRow("대화 화면", "켜면 왼쪽 옆줄과 대화 화면으로 시작하고 image·exam·hwp가 그 오른쪽에 열려요. 끄면 1.7처럼 도구 화면으로 시작해요(다시 열 때 적용)", `<span class="ag-seg" role="group" aria-label="대화 화면"><button type="button" class="pref-scale-btn" data-harness-toggle="1" aria-pressed="false">켜기</button><button type="button" class="pref-scale-btn" data-harness-toggle="0" aria-pressed="false">끄기</button></span>`, { keys: "하네스 첫 화면 시작 화면 옆줄" }))}
+      ${sec("시작", prefRow("대화 화면", "켜면 왼쪽 옆줄과 대화 화면으로 시작하고 image·exam·hwp가 그 오른쪽에 열려요. 끄면 1.7처럼 도구 화면으로 시작해요(다시 열 때 적용)", `<span class="ag-seg" role="group" aria-label="대화 화면"><button type="button" class="pref-scale-btn" data-harness-toggle="1" aria-pressed="false">켜기</button><button type="button" class="pref-scale-btn" data-harness-toggle="0" aria-pressed="false">끄기</button></span>`, { keys: "하네스 첫 화면 시작 화면 옆줄" })
+        + prefRow("화면 구성", "Lite는 image의 자주 쓰는 도구만 크게 보여 줘요. 바꾸기 전에 지금 작업을 어떻게 할지 물어요", `<span class="ag-seg" role="group" aria-label="화면 구성"><button type="button" class="pref-scale-btn" data-view-mode-choice="pro" aria-pressed="false">Pro</button><button type="button" class="pref-scale-btn" data-view-mode-choice="lite" aria-pressed="false">Lite</button></span>`, { keys: "Pro Lite 프로 라이트 모드 간단" }))}
       ${harnessOn() ? sec("입력칸", `
         ${prefRow("일하는 중에 쓴 말", "AI가 일하는 동안 보낸 말을 언제 전할지 정해요", `<span class="ag-seg" role="group" aria-label="일하는 중에 쓴 말"><button type="button" class="pref-scale-btn" data-hx-busy="queue" aria-pressed="false">줄 세우기</button><button type="button" class="pref-scale-btn" data-hx-busy="steer" aria-pressed="false">바로 보내기</button></span>`, { keys: "대화 입력 보내기 대기" })}
         ${prefRow("보내기 키", "다른 쪽 키는 줄바꿈이에요", `<span class="ag-seg" role="group" aria-label="보내기 키"><button type="button" class="pref-scale-btn" data-hx-send="enter" aria-pressed="false">Enter</button><button type="button" class="pref-scale-btn" data-hx-send="mod" aria-pressed="false">⌘Enter</button></span>`, { keys: "엔터 전송 줄바꿈" })}`) : ""}
@@ -545,6 +546,17 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   };
   harnessBtns.forEach((b) => b.addEventListener("click", () => { setHarnessEnabled(b.dataset.harnessToggle === "1"); syncHarnessUi(); }));
   syncHarnessUi();
+  // 1.8.0(A17): 설정 › 일반 「화면 구성」 Pro/Lite — 머리줄 고르개 대신. 이름 칸 메뉴·⌥M과 같은 전환(window.fiveEModeSwitch).
+  const modeBtns = [...overlay.querySelectorAll("[data-view-mode-choice]")];
+  const syncModeUi = () => { const cur = document.documentElement.dataset.mode === "lite" ? "lite" : "pro"; modeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.viewModeChoice === cur))); };
+  modeBtns.forEach((b) => b.addEventListener("click", () => {
+    const cur = document.documentElement.dataset.mode === "lite" ? "lite" : "pro";
+    if (b.dataset.viewModeChoice === cur || !window.fiveEModeSwitch) return;
+    overlay.querySelector("#pref-close")?.click();
+    void window.fiveEModeSwitch();
+  }));
+  window.addEventListener("5e:view-mode-change", syncModeUi);
+  syncModeUi();
 
   const colorButtons = [...overlay.querySelectorAll("[data-color-mode-choice]")];
   const syncColorButtons = () => {

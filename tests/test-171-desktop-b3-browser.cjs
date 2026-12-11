@@ -167,7 +167,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit }).filter(([k]) =
       const page = await browser.newPage({ viewport: { width: 1440, height: 960 } }), errors = [];
       page.setDefaultTimeout(60000); page.on('pageerror', e => errors.push(e.message));
       await h.navigate(page, origin + '/?mode=lite&mobile=0');
-      await page.locator('#mode-toggle-btn').waitFor();
+      await page.waitForFunction(() => typeof window.fiveEModeSwitch === 'function');
       await page.waitForFunction(() => document.getElementById('rhwp-exam-workspace')?.dataset.examReady === 'true', null, { timeout: 30000 }).catch(() => {});
       assert.equal(await page.locator('html').getAttribute('data-mode'), 'lite');
       await page.locator('#canvas').click({ position: { x: 5, y: 5 } }).catch(() => {});

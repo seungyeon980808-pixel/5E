@@ -253,11 +253,11 @@ const projection = page => page.locator('#canvas').evaluate(canvas => {
       await page.screenshot({ path: path.join(evidence, `${engine.name()}-accepted.png`) });
 
       const liteProjection = await projection(page);
-      await page.locator('#mode-toggle-btn').click();
+      await page.evaluate(() => { void window.fiveEModeSwitch(); });
       await page.locator('.mode-switch-dialog').getByRole('button', { name: '유지하고 전환' }).click();
       assert.equal(await page.locator('#panel-left').isVisible(), true);
-      await page.locator('#mode-toggle-btn').waitFor({ state: 'visible' });
-      await page.locator('#mode-toggle-btn').click();
+      await page.waitForFunction(() => typeof window.fiveEModeSwitch === 'function');
+      await page.evaluate(() => { void window.fiveEModeSwitch(); });
       await page.locator('.mode-switch-dialog').getByRole('button', { name: '유지하고 전환' }).click();
       const roundtripProjection = await projection(page);
       assert.ok(Math.abs(roundtripProjection.x - liteProjection.x) < 1 && Math.abs(roundtripProjection.y - liteProjection.y) < 1,

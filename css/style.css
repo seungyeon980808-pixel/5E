@@ -589,29 +589,6 @@ body { zoom: var(--ui-zoom, 1); }
 .app-brand:visited { color: var(--accent-2); }
 .app-brand:hover { color: var(--accent); }
 
-/* ===== Pro/Lite 모드 전환 버튼 (5E 브랜드 오른쪽) =====
-   글씨 색·크기는 5E 브랜드(과목별 accent-2, serif italic)를 따라간다. */
-.mode-toggle-btn {
-  display: inline-flex; align-items: center;
-  /* 툴바 컨테이너의 flex gap(6px)을 음수 마진으로 상쇄해 브랜드에 바짝 붙인다.
-     컨테이너 gap 자체를 줄이면 툴바의 다른 묶음까지 좁아진다. */
-  height: 32px; margin-left: 8px; margin-right: 6px; padding: 0 8px;
-  font-family: Georgia, "Times New Roman", serif;
-  font-style: italic; font-size: 15px; font-weight: 600; line-height: 1;
-  color: var(--accent-2);
-  background: var(--btn-tool-bg);
-  border: 1px solid var(--c-border); border-radius: 8px;
-  cursor: pointer; transition: background .12s, border-color .12s, color .12s;
-}
-.mode-toggle-btn:hover { border-color: var(--accent); color: var(--accent); }
-/* Lite = 파란 테두리와 옅은 배경으로 토글 상태를 표시.
-   조상 선택자(:root[data-mode]) 대신 버튼 자신의 상태 클래스로 걸어(view-mode.js가
-   토글) 어떤 환경에서도 확실히 적용되게 한다. */
-.mode-toggle-btn.is-on {
-  color: var(--control-selected-text); background: var(--control-selected-bg); border-color: var(--accent);
-}
-.mode-toggle-btn.is-on:hover { color: var(--control-selected-text); }
-
 /* ===== LITE 모드 =====
    구조는 그대로 두고 CSS로만 숨기거나 키운다(display:none / 크기 조정). */
 /* 좌측 패널을 조금 넓혀 큰 도구 버튼이 들어갈 공간 확보 */

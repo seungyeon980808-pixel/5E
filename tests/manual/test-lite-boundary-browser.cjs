@@ -51,7 +51,7 @@ async function liteCase(p, name, dispatch) {
         const step = async (label, fn) => { try { await fn(); console.log(`${engine.name()} ✔ ${label}`); } catch (e) { failures.push(`${engine.name()} ${label}: ${e.message.split('\n')[0]}`); console.log(`${engine.name()} ✘ ${label}: ${e.message.split('\n')[0]}`); if (process.env.EVIDENCE_DIR) await p.screenshot({ path: path.join(process.env.EVIDENCE_DIR, `${engine.name()}-실패-${failures.length}.png`) }).catch(() => {}); await p.keyboard.press('Escape').catch(() => {}); await p.evaluate(() => document.querySelectorAll('.modal-overlay').forEach(el => el.remove())).catch(() => {}); } };
 
         await p.goto(`${server.url}/?mode=lite&mobile=0`);
-        await p.locator('#mode-toggle-btn').waitFor();
+        await p.waitForFunction(() => typeof window.fiveEModeSwitch === 'function');
         await p.waitForFunction(() => document.getElementById('rhwp-exam-workspace')?.dataset.examReady === 'true', null, { timeout: 30000 }).catch(() => {});
         assert.equal(await p.locator('html').getAttribute('data-mode'), 'lite');
 
@@ -75,12 +75,12 @@ async function liteCase(p, name, dispatch) {
         });
 
         await step('ⓓ Pro에서 조판 창을 연 채 Lite로 바꾸면 닫힘', async () => {
-          if (await p.locator('html').getAttribute('data-mode') !== 'pro') { await p.goto(`${server.url}/?mode=pro&mobile=0`); await p.locator('#mode-toggle-btn').waitFor(); }
+          if (await p.locator('html').getAttribute('data-mode') !== 'pro') { await p.goto(`${server.url}/?mode=pro&mobile=0`); await p.waitForFunction(() => typeof window.fiveEModeSwitch === 'function'); }
           await p.waitForFunction(() => document.getElementById('rhwp-exam-workspace')?.dataset.examReady === 'true', null, { timeout: 30000 });
           await p.evaluate(() => window.dispatchEvent(new CustomEvent('5e:hwp-open', { detail: {} })));
           await p.waitForFunction(() => { const el = document.getElementById('rhwp-exam-workspace'); return !!el && !el.hidden; }, null, { timeout: 30000 });
           // 조판 창이 그림 화면을 덮으므로 모드 단추를 직접 누른다(설치판 메뉴·단축키와 같은 신호).
-          await p.evaluate(() => document.getElementById('mode-toggle-btn').click());
+          await p.evaluate(() => void window.fiveEModeSwitch());
           await p.getByRole('button', { name: '유지하고 전환', exact: true }).click();
           await p.waitForFunction(() => document.documentElement.dataset.mode === 'lite', null, { timeout: 10000 });
           await p.waitForTimeout(1500);

@@ -93,7 +93,7 @@ html[data-theme=light] #harness-workspace iframe{color-scheme:light}`;
     if(tool==='hwp'){const hd=box(doc.querySelector('#rhwp-exam-workspace .exam-topbar'));const cell=box(doc.querySelector('#rhwp-exam-workspace .exam-top-cell'));return {h:hd?Math.round(hd.height):56,right:cell?cell.right:null};}
     const hd=box(doc.querySelector('.app-shell-header'));
     // 12-10 밤(D-09): Lite는 머리줄 왼칸(로고·Pro/Lite)이 다르다 — 로고 자리는 경로 칸이 맡고, Pro/Lite 단추는 칸 오른쪽에 남겨 덮지 않는다.
-    if(root.dataset.mode==='lite'){const t=doc.getElementById('mode-toggle-btn')?.getBoundingClientRect();return {h:hd?Math.round(hd.height):64,right:t?.width?t.left-8:sw+150};}
+    if(root.dataset.mode==='lite'){const t=doc.querySelector('.lite-brand-slot')?.getBoundingClientRect();return {h:hd?Math.round(hd.height):64,right:t?.width?t.right+8:sw+150};}
     const hist=box(doc.querySelector('.app-shell-header .toolbar-history'));
     return {h:hd?Math.round(hd.height):57,right:hist?hist.right:sw+192};};
   const toolLook=()=>{const cs=getComputedStyle(root);const vars={};for(const v of TOOL_VARS){const x=cs.getPropertyValue(v).trim();if(x)vars[v]=x;}return {vars,barH:toolHead().h};};

@@ -398,15 +398,15 @@ async function scenarioRoundtrip() {
   const { context, page } = await pageFor({ scenario: 'pro-roundtrip', loggedIn: true, controlled: true });
   try {
     await ensureAi(page, 'pro-roundtrip'); await setFixture(page, 'pro-roundtrip');
-    await page.locator('#mode-toggle-btn').click();
+    await page.evaluate(() => { void window.fiveEModeSwitch(); });
     await page.locator('#panel-left').waitFor({ state: 'visible', timeout: 10000 });
     await page.locator('[data-ai-background-policy]').evaluate((select) => { select.value = 'all-near-white'; select.dispatchEvent(new Event('change', { bubbles: true })); });
     await page.locator('[data-ai-separation-mode]').evaluate((select) => { select.value = 'auto'; select.dispatchEvent(new Event('change', { bubbles: true })); });
-    await page.locator('#mode-toggle-btn').click();
-    await page.locator('#mode-toggle-btn').click();
+    await page.evaluate(() => { void window.fiveEModeSwitch(); });
+    await page.evaluate(() => { void window.fiveEModeSwitch(); });
     await page.locator('#panel-left').waitFor({ state: 'visible', timeout: 10000 });
     if (await page.locator('[data-ai-background-policy]').inputValue() !== 'all-near-white') throw new Error('background preference leaked across Pro/Lite round trip');
-    await page.locator('#mode-toggle-btn').click();
+    await page.evaluate(() => { void window.fiveEModeSwitch(); });
     await shot(page, 'pro-roundtrip', 'chromium-1280-pro-roundtrip.png');
     return { artifactRefs: [image('pro-roundtrip', 'chromium-1280-pro-roundtrip.png')] };
   } finally { await closeBrowser(context); }

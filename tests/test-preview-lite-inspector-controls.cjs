@@ -136,7 +136,7 @@ async function drawLine(page, from, to) {
       assert.deepEqual(await targetDot.evaluate(c => ({ x: Number(c.getAttribute("cx")), y: Number(c.getAttribute("cy")) })), movedAnchor);
       await page.screenshot({ path: path.join(evidence, `${engine.name()}-leader-label.png`) });
 
-      await page.locator("#mode-toggle-btn").click();
+      await page.evaluate(() => { void window.fiveEModeSwitch(); });
       await page.getByRole("button", { name: "유지하고 전환", exact: true }).click();
       await page.locator('html[data-mode="pro"]').waitFor();
       assert.equal(await page.locator('[data-lite-control="text-label"]').isVisible(), false,

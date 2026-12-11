@@ -140,7 +140,7 @@ async function run() {
     await dismissTutorial(page);
     await setProject(page, projectA);
 
-    await page.locator('#mode-toggle-btn').click();
+    await page.evaluate(() => { void window.fiveEModeSwitch(); });
     const modeDialog = page.locator('.mode-switch-dialog [role="alertdialog"]');
     await modeDialog.waitFor();
     report.accessibility.modeDialog = await modeDialog.ariaSnapshot();
@@ -155,7 +155,7 @@ async function run() {
     assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), '취소');
     await page.keyboard.press('Enter');
     assert.equal(await page.locator('html').getAttribute('data-mode'), 'pro');
-    await page.locator('#mode-toggle-btn').click();
+    await page.evaluate(() => { void window.fiveEModeSwitch(); });
     await modeDialog.waitFor();
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('html').getAttribute('data-mode'), 'pro');
@@ -165,7 +165,7 @@ async function run() {
       window.__task10Open = indexedDB.open.bind(indexedDB);
       indexedDB.open = () => { throw new Error('forced checkpoint failure'); };
     });
-    await page.locator('#mode-toggle-btn').click();
+    await page.evaluate(() => { void window.fiveEModeSwitch(); });
     await page.getByRole('button', { name: '새 작업으로 전환', exact: true }).click();
     await page.getByText('모드 전환 실패', { exact: true }).waitFor();
     assert.deepEqual(await projectSnapshot(page), beforeFailure);
@@ -177,7 +177,7 @@ async function run() {
     });
     report.recovery.failureRefusedSwitch = true;
 
-    await page.locator('#mode-toggle-btn').click();
+    await page.evaluate(() => { void window.fiveEModeSwitch(); });
     await page.getByRole('button', { name: '새 작업으로 전환', exact: true }).click();
     await page.waitForFunction(() => document.documentElement.dataset.mode === 'lite');
     await page.waitForFunction(() => !document.documentElement.classList.contains('mode-transition'));
@@ -231,7 +231,7 @@ async function run() {
       'Lite canvas must not gain a viewport frame after pointer editing');
     await page.screenshot({ path: path.join(evidenceDir, 'lite-canvas-pointer-no-frame.png') });
 
-    await page.locator('#mode-toggle-btn').click();
+    await page.evaluate(() => { void window.fiveEModeSwitch(); });
     const keepDialog = page.locator('.mode-switch-dialog [role="alertdialog"]');
     await keepDialog.waitFor();
     const keepSnapshot = await keepDialog.ariaSnapshot();
@@ -262,7 +262,7 @@ async function run() {
     const canvas = page.locator('#canvas');
     const initialOutline = await canvas.evaluate(element => getComputedStyle(element).outlineStyle);
     assert.equal(initialOutline, 'none');
-    await page.locator('#mode-toggle-btn').focus();
+    await page.locator('#file-menu-btn').focus();
     let tabCount = 0;
     while (tabCount < 50 && await page.evaluate(() => document.activeElement?.id) !== 'canvas') {
       await page.keyboard.press('Tab');
