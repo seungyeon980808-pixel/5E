@@ -36,7 +36,7 @@ h.withServer(async origin=>{
    await page.evaluate(async url=>{const{state}=await import(url);state.update(s=>{s.objects=[{id:'line',type:'line',p1:{x:-15,y:-10},p2:{x:15,y:10},layerId:1,order:0,rotation:0,strokeWidth:.3,strokeLevel:0,lineMode:'solid',arrowHead:'none'}];s.undoStack=[[]];});},stateUrl);
    const original=await h.drawing(page,stateUrl);
    await h.crop(page);await page.locator('.exam-placement:not([hidden])').waitFor();await h.idle(page);
-   {const top=await page.locator('#rhwp-exam-workspace .exam-topbar').boundingBox();assert.equal((await page.locator('#exam-studio').boundingBox()).y,top.y+top.height,'placement leaves editor right under the shared top bar (10-23: tools are the right inspector column)');}
+   {const top=await page.locator('#rhwp-exam-workspace .exam-topbar').boundingBox(),rib=page.locator('#rhwp-exam-workspace .exam-ribbon'),r=await rib.isVisible()?await rib.boundingBox():null;assert.equal((await page.locator('#exam-studio').boundingBox()).y,r?r.y+r.height:top.y+top.height,'placement leaves editor right under the ribbon (12-11 개편: 띠는 맨 위 줄 바로 아래)');}
    assert.equal((await h.pictures(page)).length,0,'crop confirmation does not insert');
    assert.equal(await page.locator('[data-exam-action="confirm-placement"]').isDisabled(),true,'fresh document position is required');
    await page.screenshot({path:path.join(evidence,name+'-placement.png')});

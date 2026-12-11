@@ -177,7 +177,7 @@ async function action(page,name) {
   await button.click();
   // 12-11 개편: 이름 칸을 뺐다 — 「제목 없음」 문서를 저장·내보내면 이름을 묻는다. 검사는 「시험지」로 답한다(이름이 있으면 묻지 않음).
   if (['save','export-hwpx','export-hwp'].includes(name)) {
-    const ask = page.locator('.modal-overlay input');
+    const ask = page.locator('.modal-input:visible').last();
     if (await ask.waitFor({ timeout: 1500 }).then(() => true, () => false)) { await ask.fill('시험지'); await ask.press('Enter'); }
   }
   if (name === 'close') {
