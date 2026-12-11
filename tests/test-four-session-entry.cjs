@@ -98,7 +98,7 @@ function runner({ env = {}, args = ["--only", "test-project-file-size-browser.cj
   };
   const engine = name => ({ name: () => name, launch: async () => {
     calls.push({ kind: "browser", name });
-    return { newPage: async () => ({}), close: async () => { calls.push({ kind: "closedBrowser", name }); } };
+    return { newPage: async () => ({ screenshot: async () => {} }), close: async () => { calls.push({ kind: "closedBrowser", name }); } };
   } });
   const fakeProcess = { env: { ...env, PLAYWRIGHT_MODULE: "owned-test-playwright" },
     argv: [process.execPath, "tests/run-browser-tests.cjs", ...args], execPath: process.execPath };

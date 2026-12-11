@@ -162,9 +162,7 @@ const zoomReadout = document.getElementById("zoom-readout");
     if (set === "in" || set === "out") { zoomByStep(state, set === "in" ? 1 : -1); return; }
     if (set) { applyZoom(set); setMenu(false); return; }
     const action = event.target.closest?.("[data-canvas-zoom]")?.dataset.canvasZoom;
-    if (action === "in" || action === "out") zoomByStep(state, action === "in" ? 1 : -1);
-    else if (action === "menu") setMenu(zoomMenu?.hidden);
-    else if (action === "fit") fitArtboard(state);
+    if (action === "menu") setMenu(zoomMenu?.hidden);
     else if (action === "default") fitDefault(state);
   });
   document.addEventListener("pointerdown", event => { if (zoomMenu && !zoomMenu.hidden && !zoomBox.contains(event.target)) setMenu(false); }, true);
