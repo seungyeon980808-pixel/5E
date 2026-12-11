@@ -6097,7 +6097,7 @@ ${chatText}` : ''}`;
         b.innerHTML = `<span>${active ? '✓ ' : ''}Gemini · ${shortGeminiName(id)}</span><small>${id === 'gemini-nano-banana-3' ? '추천' : (hasKey ? '' : '키 필요')}</small>`;
         b.addEventListener('click', () => {
           modelMenu.hidden = true; modelBtn.setAttribute('aria-expanded', 'false');
-          if (!hasGeminiKey()) { document.getElementById('open-screen')?.click(); return; }
+          if (!hasGeminiKey()) { window.fiveECommon?.run('settings', { page: 'connect' }); return; }
           setGeminiImageModel(id); setAiProvider('gemini');
         });
         modelMenu.append(b);
@@ -6113,7 +6113,7 @@ ${chatText}` : ''}`;
       cfgBtn.innerHTML = '<span>AI 모델 · API 키 설정…</span><small>⌘,</small>';
       cfgBtn.addEventListener('click', () => {
         modelMenu.hidden = true; modelBtn.setAttribute('aria-expanded', 'false');
-        document.getElementById('open-screen')?.click();
+        window.fiveECommon?.run('settings', { page: 'connect' }); // 1.8.0: 머리줄 설정 단추(#open-screen)는 빠짐 — 공통 메뉴 설정 › 연결
       });
       modelMenu.append(hr, codexBtn, cfgBtn);
     };

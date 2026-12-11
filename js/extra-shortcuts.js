@@ -12,13 +12,14 @@ export const EXTRA_SHORTCUTS = [
   ['.file-submenu-item[data-mode="single-page"]', 'Mod+Shift+O', '이미지 불러오기(한 페이지에)'],
   ['#grid-btn', "Mod+'", '격자 켜기/끄기'],
   ['#auto-snap-btn', 'Mod+Shift+;', '자동 정렬(스냅) 켜기/끄기'],
-  ['#mode-toggle-btn', 'Alt+M', 'Pro ↔ Lite'],
+  // 1.8.0(A17·A13): 머리줄 Pro/Lite 고르개·AI 배지는 뺐다 — 키는 공통 메뉴(app-common-menu.js) 같은 동작을 부른다(선택자 없이 run).
+  [null, 'Alt+M', 'Pro ↔ Lite', () => window.fiveECommon?.run('mode')],
   ['#exam-pool-open', 'Alt+E', '5E_exam 열기'],
   ['#exampool-open', 'Alt+D', '문항 설계'],
   // 12-01 둘째 묶음(사용자 「단축키 반영 안 된 애들은 뭐야」): 머리줄·왼쪽 작업 도구에 남아 있던 단추.
   ['#file-menu-btn', 'Alt+F', '파일'],
   ['#zoom-readout', 'Alt+Z', '배율 고르기'],
-  ['.web-account-status', 'Alt+A', 'AI 연결'],
+  [null, 'Alt+A', 'AI 연결', () => window.fiveECommon?.run('connect')],
   ['#image-objectify-open', 'Alt+B', '이미지 객체화'],
 ];
 
@@ -45,6 +46,7 @@ function blocked(event) {
 
 function decorate(root = document) {
   for (const [selector, spec, name] of EXTRA_SHORTCUTS) {
+    if (!selector) continue;
     for (const el of root.querySelectorAll(selector)) {
       const label = formatShortcut(spec);
       el.setAttribute('aria-keyshortcuts', spec.replace('Mod', IS_MAC ? 'Meta' : 'Control'));
@@ -68,10 +70,11 @@ function decorate(root = document) {
 
 // ⌘/(단축키 목록)·⌘,(설정)·⌘K(찾기) 같은 앱 공통 키는 여기가 아니라 js/global-shortcuts.js(exam·hwp·하네스 안에서도 받음, 12-11 A21).
 export function initExtraShortcuts() {
-  const parsed = EXTRA_SHORTCUTS.map(([selector, spec]) => [selector, parse(spec)]);
+  const parsed = EXTRA_SHORTCUTS.map(([selector, spec, , run]) => [selector, parse(spec), run]);
   document.addEventListener('keydown', event => {
     if (blocked(event)) return;
     const hit = parsed.find(([, p]) => matches(event, p)); if (!hit) return;
+    if (hit[2]) { if (!window.fiveECommon) return; event.preventDefault(); event.stopPropagation(); hit[2](); return; }
     const el = document.querySelector(hit[0]); if (!el || el.disabled) return;
     event.preventDefault(); event.stopPropagation();
     el.click();

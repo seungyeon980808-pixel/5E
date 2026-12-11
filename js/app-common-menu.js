@@ -11,7 +11,7 @@ const lite = () => document.documentElement.dataset.mode === 'lite';
 
 // 메뉴 줄: 이름 칸 메뉴와 「⋯」가 같은 차례·같은 이름·같은 키.
 export const COMMON_ITEMS = [
-  { id: 'connect', label: 'AI 연결' },
+  { id: 'connect', label: 'AI 연결', key: 'Alt+A' },
   { id: 'settings', label: '설정', key: 'Mod+,' },
   { id: 'help', label: '도움말 · 단축키', key: 'Mod+/' },
   { id: 'bug', label: '버그 신고' },

@@ -318,9 +318,6 @@ test('1.8.0(A13): header has no AI badge — connection lives in the common menu
  assert.equal(await page.locator('.app-shell-header .web-account-status').count(),0);
  assert.equal(await page.evaluate(()=>typeof window.fiveEAccount?.open),'function');
 });
- await page.screenshot({path:path.join(evidence,'gpt-390.png')});
- const result=await page.locator('.web-account-status').evaluate(el=>{const r=el.getBoundingClientRect();return {width:r.width,x:r.x,right:r.right,visible:!!el.getClientRects().length,overlaps:[...document.querySelectorAll('.app-shell-header button')].filter(b=>b!==el&&b.getClientRects().length).filter(b=>{const s=b.getBoundingClientRect();return s.left<r.right&&s.right>r.left&&s.top<r.bottom&&s.bottom>r.top;}).map(b=>b.id)};});record('gpt-390',result);assert.ok(result.visible&&result.width>0&&result.x>=0&&result.right<=390);assert.deepEqual(result.overlaps,[]);
-});
 
 test('keyboard creates first crop then moves and resizes it with an announcement',async t=>{
  const page=await fixture(t);
