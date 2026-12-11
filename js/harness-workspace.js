@@ -256,6 +256,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(m.action==='color-mode'){if(m.mode==='next')win.fiveEColorNext();else pickColor(m.mode);return;}
     // 하네스 문서에서 누른 앱 공통 키(12-11 A21) — 본체 표대로 돌린다.
     if(m.action==='global-key'){win.fiveEGlobalShortcut?.(String(m.id||''));return;}
+    if(m.action==='find-items'){findWait.get(m.requestId)?.(Array.isArray(m.items)?m.items:[]);findWait.delete(m.requestId);return;}
     // 설정(⌘,)·키보드 단축키: 본창의 원래 창을 그대로 연다(하네스 위로 뜨게 .modal-overlay를 올려 둠).
     if(m.action==='settings'){if(m.which==='shortcuts'){doc.getElementById('open-shortcuts')?.click();return;}if(m.page){win.dispatchEvent(new CustomEvent('5e:open-settings',{detail:{page:String(m.page)}}));return;}doc.getElementById('open-screen')?.click();return;}
     // 12-10 이름 칸 메뉴: AI 연결(설치판은 로그인 창, 그 밖은 설정 › 연결) · 전체 화면 · 버그 신고.
@@ -278,6 +279,12 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
         await openPdfReferencePicker({onAdd:r=>{send({action:'library-picked',items:[{data:r.dataUrl||r.src,name:String(r.name||'라이브러리 자료').slice(0,200)}]});closeTool();return ['harness'];},onAddMany:list=>{send({action:'library-picked',items:list.map(r=>({data:r.dataUrl||r.src,name:String(r.name||'').slice(0,200)}))});closeTool();return list.map(()=>'harness');},onStatus:()=>{},onClose:()=>closeTool(),bindClose:()=>{}});}
       catch(error){send({action:'library-picked',items:[],error:error.message});closeTool();}}
   win.fiveEHarnessLibrary=()=>{void openLibrary();};
+  // ⌘K 찾기(본체 하나, 12-11 A09)에 하네스의 대화(시험지)·문항·하네스 기능을 넣는다. 하네스가 0.8초 안에 답하지 않으면 빈 목록.
+  const findWait=new Map();
+  (win.fiveEFindSources ||= []).push({
+    items:()=>new Promise(resolve=>{const requestId=crypto.randomUUID();findWait.set(requestId,resolve);send({action:'find-items',requestId});setTimeout(()=>{if(findWait.delete(requestId))resolve([]);},800);}),
+    run:id=>{send({action:'find-run',id});},
+  });
   // exam·hwp 칸 안의 ⌘\도 하네스 옆줄을 접고 편다(12-11 A18 — 옆줄 접기는 하네스 것 하나). 도구를 연 동안만.
   win.fiveEHarnessToggleSide=()=>{if(tool)send({action:'key',key:'side'});};
   // ── 도구 오가기 ──
@@ -344,7 +351,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   const homeKey=e=>{if((e.metaKey||e.ctrlKey)&&e.altKey&&e.code==='Digit0'){e.preventDefault();closeTool();frame.contentWindow?.focus();}};
   doc.addEventListener('keydown',homeKey);
   // 12-10 밤(N-14): 본체(도구 화면)에 초점이 있어도 하네스 공통 단축키가 먹게 한다. 본체·AI 창·hwp가 먼저 쓴 키(defaultPrevented)는 건드리지 않는다.
-  // ⌘K(본체 기능 찾기)·⌘S·⌘O·⌘\(본체 두 패널 접기)는 본체 것과 겹쳐 넘기지 않는다.
+  // ⌘K 찾기·⌘, 등 앱 공통 키는 js/global-shortcuts.js, ⌘S·⌘O·⌘\(본체 두 패널 접기)는 본체 것이라 넘기지 않는다.
   doc.addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.isComposing||e.repeat)return;const mod=e.metaKey||e.ctrlKey;if(!mod)return;
     if(doc.querySelector('dialog[open]'))return;

@@ -45,6 +45,8 @@ addEventListener('message',e=>{if(e.source!==window.parent||e.data?.channel!=='5
   if(m.action==='tool-opened'){document.body.classList.add('tool-on');applyToolLook();postSideW();curTool=m.tool||curTool;setActiveTool(curTool);paintNewTip();return;}
   // 본체에 초점이 있을 때 누른 공통 단축키(N-14): 본체가 넘겨준다.
   if(m.action==='key'){if(m.key==='new')newChat();else if(m.key==='side')toggleSide();return;}
+  if(m.action==='find-items'){void findItems().then(items=>post({action:'find-items',requestId:m.requestId,items}));return;}
+  if(m.action==='find-run'){const run=findRuns.get(String(m.id));if(run){run();note('find-run');}return;}
   if(m.action==='prefs'){render();return;}if(m.action==='tool-back'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);showView(pristine(work)?'home':'work');return;}
   if(m.action==='evidence-ready'){const p=pending.get(m.requestId);if(p){pending.delete(m.requestId);p.resolve(m.result);}return;}
   if(m.action==='author-progress'){pending.get(m.requestId)?.onProgress?.(m.progress);return;}
@@ -1270,11 +1272,11 @@ function renderChrome(){if(!work)return;const ct=work.meta.title||'새 시험지
   $('#footMid').textContent=`${qs.length}문항 · 판 ${work.versions.length}개`;}
 
 // ── 메뉴(시안 v7) ──
-function closeAll(){$$('.menu').forEach(m=>{if(m.id!=='histMenu')m.hidden=true;});$('#cPop').hidden=true;$('#findPop').hidden=true;$('#scrim').hidden=true;$$('.qblock.pick').forEach(x=>x.classList.remove('pick'));syncWide();}
+function closeAll(){$$('.menu').forEach(m=>{if(m.id!=='histMenu')m.hidden=true;});$('#cPop').hidden=true;$('#scrim').hidden=true;$$('.qblock.pick').forEach(x=>x.classList.remove('pick'));syncWide();}
 // 12-10 밤(N-01·N-12): 도구 화면에서는 이 문서가 옆줄 폭(52/224px)뿐이라 이름 칸 메뉴·도움말·찾기가 그 안에 갇혀 글자가 세로로 깨졌다.
 // 메뉴·찾기가 열려 있는 동안만 본체에 알려 이 칸을 창 전체로 넓히고(바탕 투명 · 바깥을 누르면 닫힘), 닫히면 옆줄 폭으로 되돌린다.
 var wideOn=false;
-function syncWide(){const want=document.body.classList.contains('tool-on')&&(!$('#findPop').hidden||$$('.menu').some(m=>!m.hidden&&m.id!=='histMenu'));
+function syncWide(){const want=document.body.classList.contains('tool-on')&&$$('.menu').some(m=>!m.hidden&&m.id!=='histMenu');
   document.documentElement.classList.toggle('hx-wide',want);if(want!==wideOn){wideOn=want;post({action:'wide',on:want});}}
 function openMenu(sel,anchor,{up=false,right=false}={}){closeAll();paintClipKeys();const m=$(sel);m.hidden=false;$('#scrim').hidden=false;syncWide();
   const place=()=>{const r=anchor.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;
@@ -1329,23 +1331,21 @@ document.addEventListener('drop',async e=>{const id=e.dataTransfer?.getData(CLIP
   toast(`${q.number}번 그림을 바꿨어요 · 직접 넣은 그림이라 잠겨 있고, 다음 「판 올리기」 때 판에 들어가요`,3200);note('clip-to-figure',{no:q.number});});
 document.addEventListener('dblclick',e=>{const hi=e.target.closest?.('.himg');if(hi){void (async()=>{try{await (await drawerMod()).clipAdd({src:hi.src,name:'그림 · 대화',source:'5E 출제',w:hi.naturalWidth,h:hi.naturalHeight});}catch{}post({action:'tool',tool:'image'});toast('클립보드에 넣었어요 · image에서 붙여 고치세요');})();return;}const it=e.target.closest?.('.clipi');if(!it)return;void (async()=>{const mod=await drawerMod(),x=await mod.clipGet(it.dataset.clip);if(!x?.src)return;pendingAttach.push({name:x.name+'.png',data:x.src});render();toast('다음에 보내는 말에 그림을 붙여요');})();});
 
-// ── 찾기(⌘K) ──
-let findItems=[],findSel=0;
-async function openFind(){closeAll();let list=[];try{list=((await idbGet('list'))||[]).filter(x=>!x.empty);}catch{}
-  const cmd=(label,kbd,run)=>({kind:'기능',label,kbd,run});
-  findItems=[cmd('새 대화','⌘N',()=>{if(!pristine(work))newWork();showView('home');}),cmd('시험지 열기','⌘O',()=>$('#fOpen').click()),cmd('시험지 파일 저장(.5e)','⌘S',()=>saveFile()),cmd('시험지 공유 파일 저장(.html)','',()=>shareHtml()),
-    cmd('image','⌥⌘1',()=>post({action:'tool',tool:'image'})),cmd('exam','⌥⌘2',()=>post({action:'tool',tool:'exam'})),cmd('hwp','⌥⌘3',()=>post({action:'tool',tool:'hwp'})),cmd('라이브러리','⌥⌘L',()=>post({action:'library'})),cmd('클립보드',clipKeyLabel(),()=>openBodyClip(true)),
-    cmd('화면 색 바꾸기','⌘⇧L',()=>post({action:'color-mode',mode:'next'})),cmd('설정','⌘,',()=>post({action:'settings'})),cmd('판 기록','',()=>{showView('work');$('#histMenu').hidden=false;drawHist();}),
-    ...list.map(x=>({kind:'시험지',label:x.title,sub:`${x.head||'v0.0'} · ${STAGE[x.stage]||''}`,run:()=>$(`#examList [data-open="${CSS.escape(x.id)}"]`)?.click()||openById(x.id)})),
-    ...X.orderedQuestions(work).map(q=>({kind:'문항',label:`${q.number}번 ${String(q.ask||q.blocks.find(b=>b.text)?.text||'').replace(/\$[^$]*\$/g,'').slice(0,60)}`,sub:work.meta.title||'',run:()=>{showView('work');tab='review';work.ui={...(work.ui||{}),tab,manual:true};render();$(`#t-review .qrow[data-q="${CSS.escape(q.id)}"]`)?.scrollIntoView({block:'start'});}}))];
-  $('#findPop').hidden=false;$('#scrim').hidden=false;syncWide();$('#findIn').value='';findSel=0;drawFind();setTimeout(()=>$('#findIn').focus(),10);note('find');}
+// ── 찾기(⌘K) ── 12-11 A09: 찾기 창은 본체 하나(js/command-palette.js). 하네스는 거기에 대화(시험지)·문항·하네스 기능을 넣어 준다.
+// 본체가 {action:'find-items'}로 물으면 목록을 보내고, 고르면 {action:'find-run'}으로 그 id를 돌린다.
+let findRuns=new Map();
+function openFind(){closeAll();post({action:'global-key',id:'find'});note('find');}
+async function findItems(){let list=[];try{list=((await idbGet('list'))||[]).filter(x=>!x.empty);}catch{}
+  findRuns=new Map();const out=[];const add=(it,run)=>{const id=String(out.length);findRuns.set(id,run);out.push({id,...it});};
+  // 「새 대화」는 ⌘N(하네스만의 키)
+  add({kind:'기능',label:'새 대화',keys:'Mod+N'},()=>{if(!pristine(work))newWork();showView('home');});
+  add({kind:'기능',label:'시험지 열기',keys:'Mod+O'},()=>$('#fOpen').click());add({kind:'기능',label:'시험지 파일 저장(.5e)',keys:'Mod+S'},()=>saveFile());
+  add({kind:'기능',label:'시험지 공유 파일 저장(.html)'},()=>shareHtml());add({kind:'기능',label:'판 기록'},()=>{showView('work');$('#histMenu').hidden=false;drawHist();});
+  add({kind:'기능',label:'옆줄 접기·펴기',keys:'Mod+\\'},()=>toggleSide());
+  for(const x of list)add({kind:'대화',label:x.title||'새 시험지',sub:`${x.head||'v0.0'} · ${STAGE[x.stage]||''}`},()=>$(`#examList [data-open="${CSS.escape(x.id)}"]`)?.click()||openById(x.id));
+  if(work)for(const q of X.orderedQuestions(work))add({kind:'문항',label:`${q.number}번 ${String(q.ask||q.blocks.find(b=>b.text)?.text||'').replace(/\$[^$]*\$/g,'').slice(0,60)}`,sub:work.meta.title||''},()=>{showView('work');tab='review';work.ui={...(work.ui||{}),tab,manual:true};render();$(`#t-review .qrow[data-q="${CSS.escape(q.id)}"]`)?.scrollIntoView({block:'start'});});
+  return out;}
 async function openById(id){const w=tidyWork(await idbGet('work:'+id));if(w){work=w;work.proposals ||= [];sub=null;compare=null;tab=initialTab(work);showView('work');render();}}
-const findShown=()=>{const v=$('#findIn').value.trim().toLowerCase();return findItems.filter(x=>!v||(x.label+' '+(x.sub||'')+' '+x.kind).toLowerCase().includes(v)).slice(0,14);};
-function drawFind(){const L=findShown();findSel=Math.min(findSel,Math.max(0,L.length-1));$('#findList').innerHTML=L.map((x,i)=>`<button class="fi${i===findSel?' on':''}" data-fi="${i}"><span class="fk">${E(x.kind)}</span><span class="fl">${E(x.label)}</span>${x.sub?`<small>${E(x.sub)}</small>`:''}${x.kbd?`<kbd>${E(x.kbd)}</kbd>`:''}</button>`).join('')||'<p class="empty-note">찾는 것이 없어요</p>';}
-function runFind(i){const x=findShown()[i];if(!x)return;closeAll();x.run();note('find-run',{kind:x.kind});}
-$('#findIn').addEventListener('input',()=>{findSel=0;drawFind();});
-$('#findIn').addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='ArrowDown'){e.preventDefault();findSel++;drawFind();}else if(e.key==='ArrowUp'){e.preventDefault();findSel=Math.max(0,findSel-1);drawFind();}else if(e.key==='Enter'){e.preventDefault();runFind(findSel);}else if(e.key==='Escape'){e.preventDefault();closeAll();}});
-$('#findList').onclick=e=>{const b=e.target.closest('[data-fi]');if(b)runFind(+b.dataset.fi);};
 
 // ── 시험지 이름 메뉴 ──
 function renameInline(){const t=$('#exTitleT');const inp=document.createElement('input');inp.className='hx-rename';inp.value=work.meta.title||'';t.replaceWith(inp);inp.focus();inp.select();
@@ -1369,7 +1369,7 @@ document.addEventListener('click',async e=>{const t=e.target;if(!t.closest)retur
   if(t.closest('#exRename')){closeAll();renameInline();return;}if(t.closest('#exDup')){closeAll();duplicateWork();return;}if(t.closest('#exShare')||t.closest('#bShare')){closeAll();await shareHtml();return;}if(t.closest('#exSave')){closeAll();await saveFile();return;}
   if(t.closest('#exPool')){closeAll();await sendToExam();return;}if(t.closest('#exHwp')){closeAll();await sendToExam();setTimeout(()=>post({action:'tool',tool:'hwp'}),1200);toast('시험지를 exam에 넣고 hwp를 열어요 · 불러올 내용 확인 창에서 「적용」',3500);return;}
   if(t.closest('#bHelp')){openMenu('#helpMenu',$('#bHelp'),{right:true});return;}
-  if(t.closest('#bFind')){await openFind();return;}
+  if(t.closest('#bFind')){openFind();return;}
   if(t.closest('#attX')){attach=null;drawAtt();$('#input').focus();return;}
   if(t.closest('#bPic')){post({action:'library'});return;}
   const hm=t.closest('[data-hmode]');if(hm){const i=+hm.dataset.hmode;homeMode=homeMode===i?CHAT_MODE:i;drawHomeModes();$('#homeIn').focus();return;}
@@ -1397,9 +1397,9 @@ document.addEventListener('click',async e=>{const t=e.target;if(!t.closest)retur
   const pin=t.closest('[data-pin]');if(pin){clearTimeout(clickT);openComment(pin);return;}
 });
 document.addEventListener('keydown',e=>{const m=e.metaKey||e.ctrlKey;const inField=!!e.target.closest?.('input,textarea,select,[contenteditable]')||e.target.isContentEditable||!!editing;
-  if(e.key==='Escape'){if(!$('#findPop').hidden||!$('#cPop').hidden||$$('.menu').some(x=>!x.hidden&&x.id!=='histMenu')){closeAll();return;}if(clipOn){toggleClip(false);return;}}
+  if(e.key==='Escape'){if(!$('#cPop').hidden||$$('.menu').some(x=>!x.hidden&&x.id!=='histMenu')){closeAll();return;}if(clipOn){toggleClip(false);return;}}
   // 12-11 A03·A21: 앱 공통 키(⌘K 찾기·⌘, 설정·⌘/ 단축키·⇧⌘L 화면 색·⌥⌘L 라이브러리·전체 화면)는 본체 표(js/global-shortcuts.js) 하나 — 본체가 돌린다.
-  const gk=matchGlobalShortcut(e);if(gk){e.preventDefault();if(gk==='find')void openFind();else post({action:'global-key',id:gk});return;}
+  const gk=matchGlobalShortcut(e);if(gk){e.preventDefault();closeAll();post({action:'global-key',id:gk});return;}
   if(m&&!e.shiftKey&&!e.altKey&&(e.key==='n'||e.key==='N')){e.preventDefault();newChat();return;}
   if(m&&e.key==='Enter'&&tab==='sheet'&&!inField&&openProposals().length){e.preventDefault();void applyAllOpen();return;}
   // 고르기 카드: 입력칸 밖에서 숫자 키

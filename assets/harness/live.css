@@ -158,16 +158,6 @@
 .menu div.mi{cursor:default}
 .menu div.mi:hover{background:none}
 /* 찾기(⌘K) */
-.findpop{position:fixed;left:50%;top:14vh;transform:translateX(-50%);width:min(580px,calc(100vw - 32px));background:var(--ds-raise);border-radius:var(--ds-radius-lg);box-shadow:var(--ds-shadow-float);z-index:60;overflow:hidden}
-.findpop .fbox{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--ds-line)}
-.findpop .fbox input{flex:1;border:0;background:none;color:var(--ds-ink);font:15px var(--ds-font);outline:none}
-.findpop kbd{font:11.5px var(--ds-font);color:var(--ds-ink-3)}
-.findpop .flist{max-height:52vh;overflow:auto;padding:6px}
-.findpop .fi{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:7px 10px;border-radius:var(--ds-radius);font-size:13.5px;color:var(--ds-ink)}
-.findpop .fi.on,.findpop .fi:hover{background:var(--ds-hover)}
-.findpop .fk{font-size:11.5px;color:var(--ds-ink-3);width:38px;flex:none}
-.findpop .fl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.findpop .fi small{color:var(--ds-ink-3);font-size:11.5px;white-space:nowrap}
 /* 클립보드 서랍(결정 V3) */
 .drawer{z-index:50}
 .clipi{border-radius:var(--ds-radius-lg);background:var(--ds-raise);padding:8px;cursor:grab;box-shadow:inset 0 0 0 1px var(--ds-line)}
