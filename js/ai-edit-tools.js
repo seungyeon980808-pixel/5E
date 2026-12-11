@@ -4,7 +4,7 @@
 // 1.7.3 시안 23(12-01): 자르기는 5E_image와 같은 E. ⌥C는 빠른 캡처만 쓴다.
 // 1.7.3(사용자 12-01 「자르기 다시」): ⌘E(Ctrl+E) = 지연 자르기. 격자의 자르기 칸 하나가 둘 다 맡고, 지연 자르기가 켜지면 칸 이름이 「지연 자르기」로 바뀐다.
 import { editToolIcon } from './edit-tool-icons.js?v=1.7.0-four-session-integration';
-import { shortcutKey, isComposingKey, isTextEntryTarget, keyLabel } from './platform.js?v=1.7.0-four-session-integration';
+import { shortcutKey, isComposingKey, isTextEntryTarget, keyLabel, IS_MAC } from './platform.js?v=1.7.0-four-session-integration';
 
 // 결정 E01(12-08 시안-선도구 ①): 아이콘은 캔버스 도구 칸과 한 벌(js/edit-tool-icons.js), 길이 표시 단축키 M(캔버스와 같게).
 export const EDIT_TOOLS = [
@@ -18,7 +18,7 @@ export const EDIT_TOOLS = [
   { id:'align-x', label:'상하 정렬', key:'H', tip:'같은 X 위치에 정렬' },
 ];
 const LABEL_TOOLS = ['select','text','leader','dimension'];
-const isMacLike = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '');
+const isMacLike = () => IS_MAC; // 12-11 A22: 판별은 platform.js 하나
 
 export function createEditTools({ panel, labelEditor, eraser, crop, signal }) {
   const doc = panel.ownerDocument;

@@ -3,7 +3,7 @@
 //    이미 선택된 칸을 누르면 아무 일도 하지 않는다(가운데를 누르면 원래처럼 전환).
 //  · 기능 검색 버튼은 기존 명령 팔레트(⌘K / Ctrl+K)를 연다.
 //  · 화면 색(팔레트) 선택을 localStorage("5e.palette")에 저장한다.
-const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+import { IS_MAC } from './platform.js?v=1.7.0-four-session-integration';
 
 function placeModeToggle() {
   const button = document.getElementById('mode-toggle-btn');

@@ -3,7 +3,7 @@
 // 1.7.1: 「편집」 메뉴가 없으면 ⌘A·⌘C·⌘V·⌘X·⌘Z가 아무 데서도 편집 명령이 되지 않았다 — 키는 화면에 오지만
 // 글 칸이 반응하지 않고, 5E 클립보드가 기대는 copy·cut·paste 이벤트도 생기지 않았다(실기 확인, 2단계 K 보고서).
 // 화면이 keydown에서 preventDefault한 키(캔버스 ⌘Z·⇧⌘Z·⌘A 등)는 메뉴 명령이 따로 돌지 않는다(실기 확인).
-// ⇧⌘V(5E 클립보드 열기)와 겹치지 않게 「스타일 없이 붙여넣기」(⌥⇧⌘V)·「삭제」는 넣지 않는다.
+// 「스타일 없이 붙여넣기」(⌥⇧⌘V)·「삭제」는 넣지 않는다(5E 클립보드 여는 키 ⌥V·⌥⌘V 고르기와 겹치지 않게).
 // PATHFIX(11-20): 「도움말 > AI 오류 기록 열기」 — 화면에서 사라진 AI 실패도 ai-turns.log에서 찾을 수 있게.
 function appMenuTemplate(name, { onOpenErrorLog = null } = {}) {
   const help = typeof onOpenErrorLog === "function"

@@ -3,6 +3,7 @@
 //  · 접힘: 패널 자리가 가장자리에 붙은 44px 줄(.ds-rail)로 줄어들고, 그 맨 위에 ▢(펴기)가 온다(11-04 확정 시안 panel-rail-1104).
 //  · 단추 자체(#drawer-left-toggle 등)는 panel-visibility.js가 만든 그대로 — 자리만 옮긴다.
 //  · 좁은 화면(서랍)과 Lite에서는 원래 자리(맨 위 줄)로 돌려놓는다.
+import { IS_MAC } from './platform.js?v=1.7.0-four-session-integration';
 const narrow = window.matchMedia('(max-width: 767px)');
 const NAMES = { left: '도구', right: '속성' };
 
@@ -52,10 +53,10 @@ export function initPanelHeads() {
   narrow.addEventListener?.('change', place);
   window.addEventListener('5e:view-mode-change', () => requestAnimationFrame(place));
   // ⌘\(윈도우 Ctrl+\): 두 패널을 한꺼번에 줄이거나 펼침 — 하나라도 펼쳐져 있으면 둘 다 줄임.
-  // 1.7.3 시안 28: ⇧⌘\(사파리 탭 모아보기와 겹침)에서 ⌘\로 — 옛 ⇧⌘\도 1.8까지 받는다.
+  // 1.7.3 시안 28: ⇧⌘\(사파리 탭 모아보기와 겹침)에서 ⌘\로. 12-11 A22: 옛 ⇧⌘\는 뺐다.
   document.addEventListener('keydown', event => {
-    const mod = /Mac|iPhone|iPad/.test(navigator.platform || '') ? event.metaKey : event.ctrlKey;
-    if (!mod || event.altKey || event.code !== 'Backslash') return;
+    const mod = IS_MAC ? event.metaKey : event.ctrlKey;
+    if (!mod || event.altKey || event.shiftKey || event.code !== 'Backslash') return;
     if (!app.classList.contains('pf-on')) return;
     event.preventDefault();
     const open = ['left', 'right'].filter(side => app.dataset[`${side}Collapsed`] !== 'true');

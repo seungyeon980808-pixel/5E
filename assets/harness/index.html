@@ -115,17 +115,16 @@
 
 <div class="app" id="app">
  <aside class="side rel">
-  <div class="srow"><span class="mark" data-go="home" title="첫 화면  ⌥⌘0">5E</span><span class="sp"></span><button class="ib" id="bSide" title="사이드바 접기  ⌘\"><svg class="i"><use href="#i-side"/></svg></button></div>
+  <div class="srow"><span class="mark" data-go="home" title="첫 화면  ⌥⌘0">5E</span><span class="sp"></span><button class="ib" id="bSide" title="옆줄 접기  ⌘B"><svg class="i"><use href="#i-side"/></svg></button></div>
   <div class="sbody">
    <button class="nav" data-go="new" data-key="home"><svg class="i"><use href="#i-plus"/></svg><span class="lab">새 대화</span><kbd>⌘N</kbd></button><div class="nctip" id="ncTip" role="tooltip"></div>
-   <button class="nav" id="bFind"><svg class="i"><use href="#i-search"/></svg><span class="lab">찾기</span><kbd>⌘K</kbd></button>
    <div class="grp tools rel">도구</div>
    <button class="nav" data-tool="image"><svg class="i"><use href="#i-img"/></svg><span class="lab"><span class="brandname">image</span></span><kbd>⌥⌘1</kbd></button>
    <button class="nav" data-tool="exam"><svg class="i"><use href="#i-cards"/></svg><span class="lab"><span class="brandname">exam</span></span><kbd>⌥⌘2</kbd></button>
    <button class="nav" data-tool="hwp"><svg class="i"><use href="#i-hwp"/></svg><span class="lab"><span class="brandname">hwp</span></span><kbd>⌥⌘3</kbd></button>
    <div class="grp tools">자료</div>
-   <button class="nav" data-tool="lib"><svg class="i"><use href="#i-book"/></svg><span class="lab">라이브러리</span><kbd>⌥⌘4</kbd></button>
-   <button class="nav" id="bClip"><svg class="i"><use href="#i-clip"/></svg><span class="lab">클립보드</span><kbd>⇧⌘V</kbd></button>
+   <button class="nav" data-tool="lib"><svg class="i"><use href="#i-book"/></svg><span class="lab">라이브러리</span><kbd>⌥⌘L</kbd></button>
+   <button class="nav" id="bClip"><svg class="i"><use href="#i-clip"/></svg><span class="lab">클립보드</span><kbd>⌥V</kbd></button>
    <div id="examList"></div>
   </div>
   <button class="me me2 rel" id="bMe" aria-haspopup="menu" title="선생님 메뉴 — AI 연결 · 설정 · 단축키"><span class="av">선</span><span class="who">선생님<small><span class="dot" id="usageDot"></span><span id="usage">AI 연결 확인 중</span></small></span><svg class="i s ud"><use href="#i-updown"/></svg></button>
@@ -166,12 +165,12 @@
   </section>
   <div class="v8" id="work">
    <div class="chat">
-    <div class="head"><div class="crumb2" id="crumb"><b id="exTitle" class="extitle" title="시험지 이름 메뉴"><span id="exTitleT">새 시험지</span><svg class="i s"><use href="#i-chev"/></svg></b><span class="sub"><span style="color:var(--ds-ink-3)">›</span><b id="subName"></b><span class="subtag">하위 세션</span><button class="btn sm gh" id="subBack">← 시험지 대화로</button></span></div><span class="sp" style="flex:1"></span><span class="ver" id="verChat">v0.0</span><button class="ib" id="bShare" title="시험지 공유 — 받는 사람이 브라우저로 열어 보는 파일(.html)"><svg class="i"><use href="#i-share"/></svg></button><button class="ib on" id="bPane" title="결과물 칸 열고 닫기  ⌘."><svg class="i"><use href="#i-pane"/></svg></button></div>
+    <div class="head"><div class="crumb2" id="crumb"><b id="exTitle" class="extitle" title="시험지 이름 메뉴"><span id="exTitleT">새 시험지</span><svg class="i s"><use href="#i-chev"/></svg></b><span class="sub"><span style="color:var(--ds-ink-3)">›</span><b id="subName"></b><span class="subtag">하위 세션</span><button class="btn sm gh" id="subBack">← 시험지 대화로</button></span></div><span class="sp" style="flex:1"></span><span class="ver" id="verChat">v0.0</span><button class="ib" id="bShare" title="시험지 공유 — 받는 사람이 브라우저로 열어 보는 파일(.html)"><svg class="i"><use href="#i-share"/></svg></button><button class="ib on" id="bPane" title="결과물 칸 열고 닫기  ⌘\"><svg class="i"><use href="#i-pane"/></svg></button></div>
     <div class="scroll" id="scroll"><div class="col" id="thread"></div></div>
     <div class="composer"><div class="col"><div class="box"><div class="atts" id="atts" hidden></div><textarea id="input" rows="2" placeholder="말로 시키기 · @3번처럼 문항 지목 · 고칠 때는 「반영해」라고 말해야 고쳐요"></textarea><div class="tools"><button class="ib" id="bPlus" title="파일 붙이기"><svg class="i"><use href="#i-plus"/></svg></button><button class="pill" id="bAt"><svg class="i s"><use href="#i-at"/></svg>문항</button><button class="pill" id="bPic" title="라이브러리·클립보드에서 그림 붙이기"><svg class="i s"><use href="#i-img"/></svg>그림</button><button class="pill" id="bFolder"><svg class="i s"><use href="#i-folder"/></svg>자료 폴더</button><span class="sp"></span><span class="meta" id="aiMeta">GPT · 두 모델 검토 켬</span><div class="hx-perm" id="permBox" hidden><button class="hx-permb" id="bPerm" type="button" title="AI가 시험지를 어디까지 고칠지  ⇧Tab"><svg class="i s" id="permIc"><use href="#i-hand"/></svg><span id="permT">제안 후 받기</span><svg class="i xs"><use href="#i-chev"/></svg></button><div class="hx-permm"><div class="lb">AI가 시험지를 어디까지 고칠까요</div><button class="hx-pm" type="button" data-perm="ask"><span class="pic"><svg class="i s"><use href="#i-hand"/></svg></span><span><b>제안 후 받기</b><small>AI는 제안만 해요. 시험지에 제안 카드가 뜨고, 「받기」를 눌러야 들어가요.</small></span><svg class="i s ck"><use href="#i-check"/></svg></button><button class="hx-pm" type="button" data-perm="direct"><span class="pic"><svg class="i s"><use href="#i-bolt"/></svg></span><span><b>바로 고침</b><small>분명한 지시는 바로 고쳐요. 고친 칸은 표시되고, 한 번에 되돌릴 수 있어요.</small></span><svg class="i s ck"><use href="#i-check"/></svg></button><div class="ft">어느 쪽이든 선생님이 직접 고친 칸(잠김)은 제안만 해요. ⇧Tab으로 바꿔요.</div></div></div><button class="send" id="bSend" title="보내기  ⌘↵"><svg class="i"><use href="#i-up"/></svg></button></div></div><div class="hint">AI가 만든 문항은 풀이 검사를 거쳐도 틀릴 수 있어요. 내보내기 전에 꼭 확인하세요.</div></div></div>
    </div>
    <div class="rp" id="rp"><div class="splitter" id="splitter" title="끌어서 넓이 조절 · 두 번 누르면 처음대로"><span class="w" id="splitW"></span></div>
-    <div class="phead"><span class="t" id="pTitle">새 시험지</span>&nbsp;<button class="ver" id="verBtn">v0.0 <svg class="i s"><use href="#i-chev"/></svg></button><span class="sp" style="flex:1"></span><button class="ib" id="bHist" title="판 기록"><svg class="i"><use href="#i-hist"/></svg></button><button class="btn sm pri" id="bExport" title="한글로 내보내기"><svg class="i s"><use href="#i-dl"/></svg>한글로 내보내기</button><button class="ib" id="bFull" title="크게 보기  ⌘⇧."><svg class="i"><use href="#i-full"/></svg></button><button class="ib" id="bClose" title="닫기  ⌘."><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="phead"><span class="t" id="pTitle">새 시험지</span>&nbsp;<button class="ver" id="verBtn">v0.0 <svg class="i s"><use href="#i-chev"/></svg></button><span class="sp" style="flex:1"></span><button class="ib" id="bHist" title="판 기록"><svg class="i"><use href="#i-hist"/></svg></button><button class="btn sm pri" id="bExport" title="한글로 내보내기"><svg class="i s"><use href="#i-dl"/></svg>한글로 내보내기</button><button class="ib" id="bFull" title="크게 보기  ⌘⇧."><svg class="i"><use href="#i-full"/></svg></button><button class="ib" id="bClose" title="닫기  ⌘\"><svg class="i"><use href="#i-x"/></svg></button></div>
     <div class="psub"><div class="seg" id="seg"><button data-tab="plan" class="on">설계표</button><button data-tab="review">문항 검토</button><button data-tab="sheet">시험지</button><button data-tab="check">점검</button></div><div class="steps" id="steps"></div><span class="sp" style="flex:1"></span><span style="font-size:11.5px;color:var(--ds-ink-3)" id="counts"></span></div>
     <div class="rbody" id="t-plan"></div>
     <div class="rbody" id="t-review" hidden></div>
@@ -204,8 +203,8 @@
 <div id="helpMenu" class="menu" hidden>
  <div class="lab">단축키</div>
  <div class="mi"><span>새 대화</span><small>⌘N</small></div><div class="mi"><span>찾기</span><small>⌘K</small></div><div class="mi"><span>시험지 열기 · 저장</span><small>⌘O · ⌘S</small></div>
- <div class="mi"><span>사이드바 접기</span><small>⌘\</small></div><div class="mi"><span>결과물 칸 · 크게</span><small>⌘. · ⌘⇧.</small></div><div class="mi"><span>첫 화면</span><small>⌥⌘0</small></div>
- <div class="mi"><span>image · exam · hwp · 라이브러리</span><small>⌥⌘1~4</small></div><div class="mi"><span>클립보드</span><small id="hmClipKey">⇧⌘V</small></div><div class="mi"><span>화면 색 바꾸기</span><small>⌘⇧L</small></div>
+ <div class="mi"><span>옆줄 접기</span><small>⌘B</small></div><div class="mi"><span>결과물 칸 · 크게</span><small>⌘\ · ⌘⇧.</small></div><div class="mi"><span>첫 화면</span><small>⌥⌘0</small></div>
+ <div class="mi"><span>image · exam · hwp</span><small>⌥⌘1~3</small></div><div class="mi"><span>라이브러리</span><small>⌥⌘L</small></div><div class="mi"><span>클립보드</span><small id="hmClipKey">⌥V</small></div><div class="mi"><span>화면 색 바꾸기</span><small>⌘⇧L</small></div>
  <div class="sepl"></div>
  <div class="lab">시험지에서</div>
  <div class="mi"><span>문항 글 누르기</span><small>코멘트</small></div><div class="mi"><span>칸 두 번 누르기</span><small>그 자리 고치기</small></div><div class="mi"><span>그림 두 번 누르기</span><small>image로</small></div>
@@ -218,13 +217,6 @@
  <div class="row"><button class="btn sm gh" id="cpEdit">직접 고치기</button><span class="sp"></span><button class="btn sm" id="cpCancel">취소</button><button class="btn sm pri" id="cpAdd">코멘트 쌓기</button></div>
  <div class="thread" id="cpThread" hidden></div>
 </div>
-<!-- 찾기(⌘K) -->
-<div id="findPop" class="findpop" hidden><div class="fbox"><svg class="i"><use href="#i-search"/></svg><input id="findIn" placeholder="시험지 · 문항 · 기능 찾기" autocomplete="off"><kbd>Esc</kbd></div><div class="flist" id="findList"></div></div>
-<!-- 클립보드 서랍(시안 v7) -->
-<aside class="drawer" id="clipD">
- <div class="dh">클립보드<span style="font-size:11.5px;font-weight:400;color:var(--ds-ink-3);margin-left:6px">끌어서 대화·그림 칸에 넣기</span><span class="sp"></span><button class="ib" id="clipX" title="닫기 Esc"><svg class="i"><use href="#i-x"/></svg></button></div>
- <div class="dl" id="clipList"></div>
-</aside>
 <div class="scrim" id="scrim" hidden></div>
 <div class="evpop" id="evpop" hidden></div>
 <div class="toast" id="toast"></div>

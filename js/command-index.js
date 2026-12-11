@@ -1,4 +1,4 @@
-// ⌘K 기능 찾기의 목록(1.7.3 시안 17 「모든 단추·메뉴·설정」 · 시안 28 「키를 뺀 것은 ⌘K로」).
+// ⌘K 찾기의 그림(image) 기능 목록(1.7.3 시안 17 「모든 단추·메뉴·설정」 · 시안 28 「키를 뺀 것은 ⌘K로」).
 //  · 단추·메뉴: 지금 화면의 단추와 펼침 메뉴 줄을 그때그때 읽는다(새 단추를 더해도 따로 적을 필요 없음).
 //  · 이름을 다듬을 단추(테마 단추처럼 상태 글만 있는 것), 단추가 없고 키로만 되던 것(복제·한 겹 위로…), 설정 창 칸은 아래 표.
 //  · 키가 있으면 옆에 보여 준다(shortcut-catalog.js 표기 한 가지). 최근 쓴 것 · 최근 검색어 5개는 이 기기에만 기억.
@@ -64,7 +64,7 @@ const FIXED = [
   ['grid', '격자 보이기', '보기', "Mod+'", ['격자 켜기', '격자 끄기', '모눈', 'grid'], click('#grid-btn'), '#grid-btn'],
   ['snap', '자동 정렬(스냅) 켜기·끄기', '보기', 'Mod+Shift+;', ['스냅', 'snap'], click('#auto-snap-btn'), '#auto-snap-btn'],
   ['hints', '단축키 늘 보이기', '보기', '', ['단축키 보이기'], click('#shortcut-hints-btn'), '#shortcut-hints-btn'],
-  ['theme', '화면 색 바꾸기', '보기', '', ['테마', '다크', '라이트', '네이비', '화면 색'], click('#theme-toggle'), '#theme-toggle'],
+  ['theme', '화면 색 바꾸기', '보기', 'Mod+Shift+L', ['테마', '다크', '라이트', '네이비', '화면 색'], () => window.fiveEGlobalShortcut?.('color')],
   ['center', '가운데 고정', '보기', '', ['화면 고정', '캔버스 잠금', '자유 이동', '기준 좌표 고정'], click('#center-view-btn'), '#center-view-btn'],
   ['panel-left', '도구 패널 접기·펴기', '보기', '', ['패널 하나씩', '왼쪽 패널'], click('#drawer-left-toggle'), '#drawer-left-toggle'],
   ['panel-right', '속성 패널 접기·펴기', '보기', '', ['패널 하나씩', '오른쪽 패널'], click('#drawer-right-toggle'), '#drawer-right-toggle'],

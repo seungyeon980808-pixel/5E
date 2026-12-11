@@ -599,14 +599,7 @@ body.anim *{transition:none}
 .libc .im{background:#fff;height:110px;display:grid;place-items:center}
 .libc .m{padding:7px 10px;font-size:11.5px;color:var(--ds-ink-3);display:flex;gap:6px}
 .libc .m b{color:var(--ds-ink-2);font-weight:500}
-.drawer{position:fixed;top:0;right:0;bottom:var(--ds-h-footer);width:300px;background:var(--ds-panel);box-shadow:var(--ds-shadow-float);z-index:45;display:flex;flex-direction:column;transform:translateX(105%)}
-.drawer.on{transform:none}
-.drawer .dh{height:var(--ds-h-bar);display:flex;align-items:center;gap:6px;padding:0 8px 0 14px;border-bottom:1px solid var(--ds-line);background:var(--ds-bar);font-size:14px;font-weight:600}
-.drawer .dl{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:8px}
-.clipi{background:var(--ds-raise);border-radius:var(--ds-radius);box-shadow:0 0 0 1px var(--ds-line);padding:8px;font-size:13px;cursor:grab}
-.clipi .k{font-size:11.5px;color:var(--ds-ink-3);margin-bottom:4px;display:flex}
 .tool>.statusb{display:none}
-.clipi .im{background:#fff;border-radius:var(--ds-radius-sm);display:grid;place-items:center;padding:6px}
 
 /* ═══ v6 ═══ */
 .realimg{display:block;max-width:100%;height:auto;margin:0 auto}
@@ -706,11 +699,11 @@ body.anim *{transition:none}
 /* 보통: 버튼·목록 줄·아이콘 단추 */
 .btn,.ib,.nav,.exam,.trow,.fb,.chip,.pill,.mark,.menu .mi,.send,.seg,.mseg,.rtabs,.grp3,.findin,.rl-s .q,.kinds button,.job,.toast,.u p,.layer{border-radius:var(--ds-radius)}
 /* 큰 것: 카드·떠 있는 창·질문 카드·서랍 안 항목 */
-.ask,.art,.done,.card,.appc,.qcard,.qc,.rl-c,.rlbox,.libc,.clipi,.menu,.pop,.dock,.sugg,.cmt,.aiw-in,.note{border-radius:var(--ds-radius-lg)}
+.ask,.art,.done,.card,.appc,.qcard,.qc,.rl-c,.rlbox,.libc,.menu,.pop,.dock,.sugg,.cmt,.aiw-in,.note{border-radius:var(--ds-radius-lg)}
 /* 가장 큰 것: 입력창 (손이 가장 많이 가는 곳) */
 .box{border-radius:var(--ds-radius-xl)}
 /* 안쪽 것은 바깥 곡률 − 여백 (동심원 규칙) */
-.rl-c .im,.clipi .im{border-radius:calc(var(--ds-radius-lg) - 6px)}
+.rl-c .im{border-radius:calc(var(--ds-radius-lg) - 6px)}
 .seg button,.mseg button,.rtabs button,.grp3 button{border-radius:calc(var(--ds-radius) - 2px)}
 .sugg .btn{border-radius:calc(var(--ds-radius-lg) - 4px)}
 /* 시험지 종이는 종이답게 직각 */

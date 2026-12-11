@@ -3,6 +3,7 @@
 // 원칙: 고치라는 뜻이 분명할 때만 고친다. AI가 낸 것은 모두 「제안」이고, 반영은 교사 말(wantsApply)이나 단추로만 한다.
 // 빈 칸을 처음 채우는 것(설계표 빈 행, 초안)은 알아서 하고 보여 준다(결정 7 가정).
 import * as X from './model/examset.js';
+import {matchGlobalShortcut} from '../../js/global-shortcuts.js?v=1.7.0-four-session-integration';
 import {buildExamsetFile,parseExamsetFile} from './model/file.js';
 import {hwpxText,diffAgainst} from './model/hwpx.js';
 import {newQuestion,applyForm,clone,block} from '../exampool/sheet/model.js';
@@ -43,7 +44,10 @@ addEventListener('message',e=>{if(e.source!==window.parent||e.data?.channel!=='5
   if(m.action==='tool-closed'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);syncWide();return;}
   if(m.action==='tool-opened'){document.body.classList.add('tool-on');applyToolLook();postSideW();curTool=m.tool||curTool;setActiveTool(curTool);paintNewTip();return;}
   // 본체에 초점이 있을 때 누른 공통 단축키(N-14): 본체가 넘겨준다.
-  if(m.action==='key'){if(m.key==='new')newChat();else if(m.key==='library')post({action:'library'});return;}
+  if(m.action==='key'){if(m.key==='new')newChat();else if(m.key==='side')toggleSide();return;}
+  if(m.action==='clip-drag'){document.body.classList.toggle('hx-dragging',!!m.count);if(!m.count)$$('.hx-drop').forEach(x=>x.classList.remove('hx-drop'));return;}
+  if(m.action==='find-items'){void findItems().then(items=>post({action:'find-items',requestId:m.requestId,items}));return;}
+  if(m.action==='find-run'){const run=findRuns.get(String(m.id));if(run){run();note('find-run');}return;}
   if(m.action==='prefs'){render();return;}if(m.action==='tool-back'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);showView(pristine(work)?'home':'work');return;}
   if(m.action==='evidence-ready'){const p=pending.get(m.requestId);if(p){pending.delete(m.requestId);p.resolve(m.result);}return;}
   if(m.action==='author-progress'){pending.get(m.requestId)?.onProgress?.(m.progress);return;}
@@ -925,7 +929,7 @@ let toolLook=null;
 function applyToolLook(){const r=document.documentElement,on=document.body.classList.contains('tool-on')&&toolLook;
   for(const v of Object.keys(toolLook?.vars||{}))on?r.style.setProperty(v,toolLook.vars[v]):r.style.removeProperty(v);
   on?r.style.setProperty('--hx-barh',(toolLook.barH||57)+'px'):r.style.removeProperty('--hx-barh');}
-// 옆줄 접기(단추·⌘\ 같은 길): 도구 화면에서는 본체에 폭을 알려 iframe도 같이 줄인다(N-13).
+// 옆줄 접기(단추·⌘B 같은 길, 12-11 A18 — ⌘\는 결과물 칸): 도구 화면에서는 본체에 폭을 알려 iframe도 같이 줄인다(N-13).
 function toggleSide(){$('#app').classList.toggle('side-off');postSideW();}
 function postSideW(){const off=$('#app').classList.contains('side-off');const w=off?(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-rail'))||52):224;post({action:'side-width',width:w});}
 function placeSuggs(){for(const sg of $$('#t-sheet .sugg[data-skey]')){const k=sg.dataset.skey;if(!k)continue;const blk=sg.closest('.qblock');const cell=blk?.querySelector(`[data-cell="${CSS.escape(blk.dataset.q+'|'+k)}"]`);if(!cell)continue;const host=cell.closest('.box,.bogi,.choices')||cell.closest('p')||cell;if(blk.contains(host))host.after(sg);}}
@@ -1059,8 +1063,8 @@ document.addEventListener('click',async e=>{const t=e.target;if(t.closest?.('.hx
 document.addEventListener('change',e=>{const ps=e.target.closest?.('select[data-pickq]');if(ps&&ps.value){const i=$$('#thread .msg').indexOf(ps.closest('.msg'));const msg=(sub?subThread(sub):work.chat)[i];if(msg?.pick)placePicked(msg,ps.value);return;}
   const sel=e.target.closest?.('select[data-cmpsel]');if(!sel||!compare)return;compare={...compare,[sel.dataset.cmpsel]:sel.value};render();});
 document.addEventListener('keydown',e=>{const ta=e.target.closest?.('textarea[data-comment]');if(ta&&e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();const text=ta.value.trim();if(!text)return;X.addComment(work,{qid:ta.dataset.comment,text,onVersion:work.head});ta.value='';save();render();note('comment',{qid:ta.dataset.comment});toast('코멘트를 쌓았어요 · 다 달면 「다 달았어」라고 말해 주세요');}
-  const m=e.metaKey||e.ctrlKey;if(m&&e.key==='s'){e.preventDefault();void saveFile();}if(m&&e.key==='o'){e.preventDefault();$('#fOpen').click();}if(m&&!e.shiftKey&&e.key==='.'){e.preventDefault();setPanel();}if(m&&e.shiftKey&&(e.key==='.'||e.key==='>')){e.preventDefault();$('#work').classList.toggle('panel-full');}if(m&&e.key==='\\'){e.preventDefault();toggleSide();}
-  if(m&&e.altKey){const k={Digit1:'image',Digit2:'exam',Digit3:'hwp'}[e.code];if(k){e.preventDefault();post({action:'tool',tool:k});}if(e.code==='Digit0'){e.preventDefault();post({action:'home'});}}});
+  const m=e.metaKey||e.ctrlKey;if(m&&e.key==='s'){e.preventDefault();void saveFile();}if(m&&e.key==='o'){e.preventDefault();$('#fOpen').click();}if(m&&!e.shiftKey&&!e.altKey&&e.code==='Backslash'){e.preventDefault();setPanel();}if(m&&e.shiftKey&&(e.key==='.'||e.key==='>')){e.preventDefault();$('#work').classList.toggle('panel-full');}
+  if(m&&e.altKey){const k={Digit1:'image',Digit2:'exam',Digit3:'hwp'}[e.code];if(k){e.preventDefault();post({action:'tool',tool:k});}if(e.code==='Digit0'){e.preventDefault();post({action:'home'});setActiveTool(null);showView('home');}}});
 function showEvidence(el){const [qid,key]=(el.dataset.cell||el.dataset.ev||'').split('|');const q=work.questions.find(x=>x.id===qid);if(!q||!key)return;$$('.kq .pick').forEach(x=>x.classList.remove('pick'));el.classList.add?.('pick');
   const list=(q.authoring?.evidence||[]).filter(e=>e.target===key),st=X.cellEvidence(q,key),label=X.cellKeys(q).find(k=>k.key===key)?.label||key;const pop=$('#evpop');
   pop.innerHTML=`<div class="h">${E(q.number)}번 · ${E(label)} 근거<span class="x">닫기</span></div>${list.length?list.map(e=>`<div class="ev${['missing','unreadable','refuted','conflict'].includes(e.judgement)?' ev-x':''}"><b>${E(({direct:'직접 지지',conditional:'조건부',derived:'도출',refuted:'반박',missing:'미확보',conflict:'충돌',unreadable:'판독 미확인'})[e.judgement]||e.judgement)}</b><span>${E((e.source?.title||'출처 없음')+(e.source?.page?` ${e.source.page}쪽`:''))} · ${E(e.claim)}</span></div>`).join(''):''}${st==='waived'?'<div class="ev ev-x"><span>근거 없음 — 예외로 진행</span></div>':st!=='ok'?`<div class="ev ev-x"><span>이 칸에 붙은 근거가 없어요 · 「예외로 진행」하려면 이유를 남겨 주세요</span></div><input id="wvReason" placeholder="예: 수업 시간에 실험으로 다룸" style="width:100%;margin-top:6px"><button class="btn sm" id="wvOk" style="margin-top:6px">예외로 진행</button>`:''}`;
@@ -1252,6 +1256,9 @@ function setActiveTool(name){$$('.side .nav[data-tool]').forEach(n=>n.classList.
 let attach=null;const queued=[];
 const prefGet=k=>{try{return localStorage.getItem(k);}catch{return null;}};
 const sendKey=()=>prefGet('5e.harness.sendKey')==='enter'?'enter':'mod';
+// 12-11 A22: 보내기 단추 설명은 설정 › 보내기 키를 따른다(↵ 또는 ⌘↵). 표기 바꾸기(윈도우)는 본체 localizeShortcutLabels가 한다.
+const paintSendTip=()=>{const b=$('#bSend');if(b)b.title=`보내기  ${sendKey()==='enter'?'↵':'⌘↵'}`;};
+paintSendTip();addEventListener('storage',e=>{if(e.key==='5e.harness.sendKey')paintSendTip();});$('#input')?.addEventListener('focus',paintSendTip);
 const busyMode=()=>prefGet('5e.harness.busyInput')==='queue'?'queue':'steer';
 function drawAtt(){const box=$('#atts');if(!box)return;box.hidden=!attach;box.innerHTML=attach?`<span class="att"><svg class="i s"><use href="#i-${{image:'img',exam:'cards',hwp:'hwp'}[attach.tool]||'img'}"/></svg><span class="b">${E(attach.tool)}</span><span class="tt">${E(attach.title)}</span><button class="ib" id="attX" type="button" title="떼기" aria-label="붙은 작업 떼기"><svg class="i s"><use href="#i-x"/></svg></button></span>`:'';}
 function newChat(){closeAll();const tl=document.body.classList.contains('tool-on')?curTool:null;post({action:'home'});document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);
@@ -1269,11 +1276,11 @@ function renderChrome(){if(!work)return;const ct=work.meta.title||'새 시험지
   $('#footMid').textContent=`${qs.length}문항 · 판 ${work.versions.length}개`;}
 
 // ── 메뉴(시안 v7) ──
-function closeAll(){$$('.menu').forEach(m=>{if(m.id!=='histMenu')m.hidden=true;});$('#cPop').hidden=true;$('#findPop').hidden=true;$('#scrim').hidden=true;$$('.qblock.pick').forEach(x=>x.classList.remove('pick'));syncWide();}
+function closeAll(){$$('.menu').forEach(m=>{if(m.id!=='histMenu')m.hidden=true;});$('#cPop').hidden=true;$('#scrim').hidden=true;$$('.qblock.pick').forEach(x=>x.classList.remove('pick'));syncWide();}
 // 12-10 밤(N-01·N-12): 도구 화면에서는 이 문서가 옆줄 폭(52/224px)뿐이라 이름 칸 메뉴·도움말·찾기가 그 안에 갇혀 글자가 세로로 깨졌다.
 // 메뉴·찾기가 열려 있는 동안만 본체에 알려 이 칸을 창 전체로 넓히고(바탕 투명 · 바깥을 누르면 닫힘), 닫히면 옆줄 폭으로 되돌린다.
 var wideOn=false;
-function syncWide(){const want=document.body.classList.contains('tool-on')&&(!$('#findPop').hidden||$$('.menu').some(m=>!m.hidden&&m.id!=='histMenu'));
+function syncWide(){const want=document.body.classList.contains('tool-on')&&$$('.menu').some(m=>!m.hidden&&m.id!=='histMenu');
   document.documentElement.classList.toggle('hx-wide',want);if(want!==wideOn){wideOn=want;post({action:'wide',on:want});}}
 function openMenu(sel,anchor,{up=false,right=false}={}){closeAll();paintClipKeys();const m=$(sel);m.hidden=false;$('#scrim').hidden=false;syncWide();
   const place=()=>{const r=anchor.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;
@@ -1300,51 +1307,46 @@ $('#cpEdit').onclick=()=>{const el=cmt?.el;closeAll();if(el&&document.contains(e
 
 // ── 그림: 두 번 누르면 클립보드에 넣고 image로(결정 V4) · 클립보드 서랍(결정 V3) ──
 const drawerMod=()=>import('../../js/drawer.js?v=1.7.0-four-session-integration');
-const CLIP_MIME='application/x-5e-drawer',CKIND={img:'그림',graph:'그래프',eq:'수식',text:'글',obj:'5E 그림'};
+const CLIP_MIME='application/x-5e-drawer';
 async function figToImage(img){const [qid]=(img.dataset.cell||'').split('|');const q=work.questions.find(x=>x.id===qid);
   try{await (await drawerMod()).clipAdd({src:img.src,name:`${q?.number||''}번 그림`,source:'5E 출제',w:img.naturalWidth,h:img.naturalHeight});}catch(e){toast('클립보드에 넣지 못했어요: '+e.message);return;}
-  post({action:'tool',tool:'image'});note('fig-to-image',{no:q?.number});toast(`${q?.number}번 그림을 클립보드에 넣고 image를 열었어요 · ${clipKeyLabel()}로 클립보드를 열어 캔버스에 넣고 고치세요`,6000);}
-let clipOn=false,clipSub=null;
-// 12-10 밤(N-02~06): 클립보드는 본체 5E 클립보드(띠·크게) 하나로 연다. 옆줄 단추·⇧⌘V는 본체에 알리고(본체가 5e:clipboard-toggle을 쏨),
-// ⌥V(설정에서 고른 여는 키)는 본체 클립보드가 이 문서의 키를 직접 받는다. 옛 서랍(toggleClip·renderClip)은 되돌리기 쉽게 남겨 두되 쓰지 않는다.
+  post({action:'tool',tool:'image'});note('fig-to-image',{no:q?.number});toast(`${q?.number}번 그림을 클립보드에 넣고 image를 열었어요 · ${clipKeyLabel()?clipKeyLabel()+'로 ':'옆줄 「클립보드」로 '}클립보드를 열어 캔버스에 넣고 고치세요`,6000);}
 function openBodyClip(open){closeAll();post({action:'clipboard',...(typeof open==='boolean'?{open}:{})});note('clip-body');}
-// 단추·메뉴에 적는 여는 키: 본체 클립보드 설정 값(⌥V·⌃V·⌥⌘V, 윈도우 Alt+V…). 꺼 두었으면 ⇧⌘V.
-function clipKeyLabel(){try{return window.parent.fiveEClipboard?.openKey?.()||'⇧⌘V';}catch{return '⇧⌘V';}}
-function paintClipKeys(){const k=clipKeyLabel();const kb=$('#bClip kbd');if(kb)kb.textContent=k;const hm=$('#hmClipKey');if(hm)hm.textContent=k;}
-async function toggleClip(on=!clipOn){clipOn=on;$('#clipD').classList.toggle('on',on);if(on){await renderClip();if(!clipSub){try{clipSub=(await drawerMod()).onClipChange(()=>{if(clipOn)void renderClip();});}catch{}}}note('clip',{on});}
-async function renderClip(){const box=$('#clipList');let list=[];try{list=await (await drawerMod()).clipList();}catch(e){box.innerHTML=`<p class="empty-note">클립보드를 읽지 못했어요: ${E(e.message)}</p>`;return;}
-  box.innerHTML=list.length?list.map(it=>`<div class="clipi" draggable="true" data-clip="${E(it.id)}" title="끌어서 대화·그림 칸에 넣기 · 두 번 누르면 대화에 붙이기"><div class="k">${E(CKIND[it.kind]||'그림')} · ${E(it.source)}<span class="sp"></span>${E(ago(it.at))}</div><div class="im"><img src="${it.src}" alt="${E(it.name)}"></div>${it.text?`<p class="ct">${E(it.text.slice(0,140))}</p>`:''}</div>`).join(''):'<p class="empty-note">클립보드가 비어 있어요. image·exam·hwp에서 ⌘C로 넣거나, 시험지 그림을 두 번 누르면 들어와요.</p>';}
-$('#clipX').onclick=()=>toggleClip(false);
-document.addEventListener('dragstart',e=>{const it=e.target.closest?.('.clipi');if(!it)return;e.dataTransfer.setData(CLIP_MIME,it.dataset.clip);e.dataTransfer.setData('text/plain',it.querySelector('img')?.alt||'그림');e.dataTransfer.effectAllowed='copy';document.body.classList.add('hx-dragging');});
-document.addEventListener('dragend',()=>{document.body.classList.remove('hx-dragging');$$('.hx-drop').forEach(x=>x.classList.remove('hx-drop'));});
+// 단추·메뉴에 적는 여는 키: 본체 클립보드 설정 값(⌥V·⌃V·⌥⌘V, 윈도우 Alt+V…). 꺼 두었으면 키 글을 감춘다(옆줄 단추로 엶).
+function clipKeyLabel(){try{return window.parent.fiveEClipboard?.openKey?.()||'';}catch{return '';}}
+function paintClipKeys(){const k=clipKeyLabel();for(const el of [$('#bClip kbd'),$('#hmClipKey')]){if(!el)continue;el.textContent=k;el.hidden=!k;}}
+// 12-11 A04: 옛 서랍(toggleClip·renderClip·.clipi)은 뺐다. 「끌어서 대화·그림 칸에 넣기」는 본체 5E 클립보드(띠·크게)의 카드가 한다 —
+// 카드를 이 문서의 대화 입력칸·시험지 그림 칸에 끌어 놓으면 받는다. 끄는 동안 놓을 칸 점선은 본체가 알려 준다({action:'clip-drag'}).
 const dropTarget=t=>t.closest?.('#t-review img.fig,#t-sheet img.fig,[data-figslot],.composer');
 document.addEventListener('dragover',e=>{if(![...(e.dataTransfer?.types||[])].includes(CLIP_MIME))return;const d=dropTarget(e.target);$$('.hx-drop').forEach(x=>{if(x!==d)x.classList.remove('hx-drop');});if(!d)return;e.preventDefault();d.classList.add('hx-drop');});
-document.addEventListener('drop',async e=>{const id=e.dataTransfer?.getData(CLIP_MIME);if(!id)return;const d=dropTarget(e.target);$$('.hx-drop').forEach(x=>x.classList.remove('hx-drop'));if(!d)return;e.preventDefault();
-  const mod=await drawerMod(),it=await mod.clipGet(id);if(!it?.src)return;
-  if(d.classList.contains('composer')){pendingAttach.push({name:it.name+'.png',data:it.src});render();toast('다음에 보내는 말에 그림을 붙여요');note('clip-to-chat');void mod.clipConsume(id);return;}
+document.addEventListener('drop',async e=>{const id=e.dataTransfer?.getData(CLIP_MIME);if(!id)return;const d=dropTarget(e.target);$$('.hx-drop').forEach(x=>x.classList.remove('hx-drop'));document.body.classList.remove('hx-dragging');if(!d)return;e.preventDefault();
+  const mod=await drawerMod();
+  // 대화 입력칸: 띠에서 고른 묶음을 끌면 모두 붙인다(본체 클립보드가 실은 id 목록).
+  if(d.classList.contains('composer')){let ids=[id];try{const many=JSON.parse(e.dataTransfer.getData('application/x-5e-drawer-ids')||'[]');if(Array.isArray(many)&&many.length)ids=many.filter(x=>typeof x==='string');}catch{}
+    let n=0;for(const one of ids){const x=await mod.clipGet(one);if(!x?.src)continue;pendingAttach.push({name:x.name+'.png',data:x.src});n++;void mod.clipConsume(one);}
+    if(n){render();toast(n>1?`다음에 보내는 말에 그림 ${n}장을 붙여요`:'다음에 보내는 말에 그림을 붙여요');note('clip-to-chat',{n});}return;}
+  const it=await mod.clipGet(id);if(!it?.src)return;
   const [qid,bid]=(d.dataset.figslot||d.dataset.cell||'').split('|');const q=work.questions.find(x=>x.id===qid);if(!q)return;const key=d.dataset.figslot?'block:'+bid:bid;const b=q.blocks.find(x=>'block:'+x.id===key);if(!b)return;
   b.figure={name:it.name+'.png',data:it.src,...(it.w?{width:it.w,height:it.h}:{})};X.lockCell(q,key);
   for(const p of openProposals().filter(p=>p.qid===q.id&&p.changes.length&&p.changes.every(c=>isFigChange(q,c)&&(c.id===b.id||c.id===b.label)))){p.state='applied';for(const cid of p.comments||[])if(work.comments.some(c=>c.id===cid))X.updateComment(work,cid,{status:'applied'});resolved.set(p.id,{kind:'edit',qid:q.id,summary:p.summary});}work.pendingEdits=[...(work.pendingEdits||[]),{qid:q.id,key,label:'그림 바꿈(클립보드)',at:nowIso()}];work.dirty=true;save();render();void mod.clipConsume(id);
   toast(`${q.number}번 그림을 바꿨어요 · 직접 넣은 그림이라 잠겨 있고, 다음 「판 올리기」 때 판에 들어가요`,3200);note('clip-to-figure',{no:q.number});});
-document.addEventListener('dblclick',e=>{const hi=e.target.closest?.('.himg');if(hi){void (async()=>{try{await (await drawerMod()).clipAdd({src:hi.src,name:'그림 · 대화',source:'5E 출제',w:hi.naturalWidth,h:hi.naturalHeight});}catch{}post({action:'tool',tool:'image'});toast('클립보드에 넣었어요 · image에서 붙여 고치세요');})();return;}const it=e.target.closest?.('.clipi');if(!it)return;void (async()=>{const mod=await drawerMod(),x=await mod.clipGet(it.dataset.clip);if(!x?.src)return;pendingAttach.push({name:x.name+'.png',data:x.src});render();toast('다음에 보내는 말에 그림을 붙여요');})();});
+document.addEventListener('dblclick',e=>{const hi=e.target.closest?.('.himg');if(hi){void (async()=>{try{await (await drawerMod()).clipAdd({src:hi.src,name:'그림 · 대화',source:'5E 출제',w:hi.naturalWidth,h:hi.naturalHeight});}catch{}post({action:'tool',tool:'image'});toast('클립보드에 넣었어요 · image에서 붙여 고치세요');})();return;}});
 
-// ── 찾기(⌘K) ──
-let findItems=[],findSel=0;
-async function openFind(){closeAll();let list=[];try{list=((await idbGet('list'))||[]).filter(x=>!x.empty);}catch{}
-  const cmd=(label,kbd,run)=>({kind:'기능',label,kbd,run});
-  findItems=[cmd('새 대화','⌘N',()=>{if(!pristine(work))newWork();showView('home');}),cmd('시험지 열기','⌘O',()=>$('#fOpen').click()),cmd('시험지 파일 저장(.5e)','⌘S',()=>saveFile()),cmd('시험지 공유 파일 저장(.html)','',()=>shareHtml()),
-    cmd('image','⌥⌘1',()=>post({action:'tool',tool:'image'})),cmd('exam','⌥⌘2',()=>post({action:'tool',tool:'exam'})),cmd('hwp','⌥⌘3',()=>post({action:'tool',tool:'hwp'})),cmd('라이브러리','⌥⌘4',()=>post({action:'library'})),cmd('클립보드',clipKeyLabel(),()=>openBodyClip(true)),
-    cmd('화면 색 바꾸기','⌘⇧L',()=>post({action:'color-mode',mode:'next'})),cmd('설정','⌘,',()=>post({action:'settings'})),cmd('판 기록','',()=>{showView('work');$('#histMenu').hidden=false;drawHist();}),
-    ...list.map(x=>({kind:'시험지',label:x.title,sub:`${x.head||'v0.0'} · ${STAGE[x.stage]||''}`,run:()=>$(`#examList [data-open="${CSS.escape(x.id)}"]`)?.click()||openById(x.id)})),
-    ...X.orderedQuestions(work).map(q=>({kind:'문항',label:`${q.number}번 ${String(q.ask||q.blocks.find(b=>b.text)?.text||'').replace(/\$[^$]*\$/g,'').slice(0,60)}`,sub:work.meta.title||'',run:()=>{showView('work');tab='review';work.ui={...(work.ui||{}),tab,manual:true};render();$(`#t-review .qrow[data-q="${CSS.escape(q.id)}"]`)?.scrollIntoView({block:'start'});}}))];
-  $('#findPop').hidden=false;$('#scrim').hidden=false;syncWide();$('#findIn').value='';findSel=0;drawFind();setTimeout(()=>$('#findIn').focus(),10);note('find');}
+// ── 찾기(⌘K) ── 12-11 A09: 찾기 창은 본체 하나(js/command-palette.js). 하네스는 거기에 대화(시험지)·문항·하네스 기능을 넣어 준다.
+// 본체가 {action:'find-items'}로 물으면 목록을 보내고, 고르면 {action:'find-run'}으로 그 id를 돌린다.
+let findRuns=new Map();
+function openFind(){closeAll();post({action:'global-key',id:'find'});note('find');}
+async function findItems(){let list=[];try{list=((await idbGet('list'))||[]).filter(x=>!x.empty);}catch{}
+  findRuns=new Map();const out=[];const add=(it,run)=>{const id=String(out.length);findRuns.set(id,run);out.push({id,...it});};
+  // 「새 대화」는 ⌘N(하네스만의 키)
+  add({kind:'기능',label:'새 대화',keys:'Mod+N'},()=>{if(!pristine(work))newWork();showView('home');});
+  add({kind:'기능',label:'시험지 열기',keys:'Mod+O'},()=>$('#fOpen').click());add({kind:'기능',label:'시험지 파일 저장(.5e)',keys:'Mod+S'},()=>saveFile());
+  add({kind:'기능',label:'시험지 공유 파일 저장(.html)'},()=>shareHtml());add({kind:'기능',label:'판 기록'},()=>{showView('work');$('#histMenu').hidden=false;drawHist();});
+  add({kind:'기능',label:'옆줄 접기·펴기',keys:'Mod+B'},()=>toggleSide());add({kind:'기능',label:'결과물 칸 열고 닫기',keys:'Mod+\\'},()=>setPanel());
+  for(const x of list)add({kind:'대화',label:x.title||'새 시험지',sub:`${x.head||'v0.0'} · ${STAGE[x.stage]||''}`},()=>$(`#examList [data-open="${CSS.escape(x.id)}"]`)?.click()||openById(x.id));
+  if(work)for(const q of X.orderedQuestions(work))add({kind:'문항',label:`${q.number}번 ${String(q.ask||q.blocks.find(b=>b.text)?.text||'').replace(/\$[^$]*\$/g,'').slice(0,60)}`,sub:work.meta.title||''},()=>{showView('work');tab='review';work.ui={...(work.ui||{}),tab,manual:true};render();$(`#t-review .qrow[data-q="${CSS.escape(q.id)}"]`)?.scrollIntoView({block:'start'});});
+  return out;}
 async function openById(id){const w=tidyWork(await idbGet('work:'+id));if(w){work=w;work.proposals ||= [];sub=null;compare=null;tab=initialTab(work);showView('work');render();}}
-const findShown=()=>{const v=$('#findIn').value.trim().toLowerCase();return findItems.filter(x=>!v||(x.label+' '+(x.sub||'')+' '+x.kind).toLowerCase().includes(v)).slice(0,14);};
-function drawFind(){const L=findShown();findSel=Math.min(findSel,Math.max(0,L.length-1));$('#findList').innerHTML=L.map((x,i)=>`<button class="fi${i===findSel?' on':''}" data-fi="${i}"><span class="fk">${E(x.kind)}</span><span class="fl">${E(x.label)}</span>${x.sub?`<small>${E(x.sub)}</small>`:''}${x.kbd?`<kbd>${E(x.kbd)}</kbd>`:''}</button>`).join('')||'<p class="empty-note">찾는 것이 없어요</p>';}
-function runFind(i){const x=findShown()[i];if(!x)return;closeAll();x.run();note('find-run',{kind:x.kind});}
-$('#findIn').addEventListener('input',()=>{findSel=0;drawFind();});
-$('#findIn').addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='ArrowDown'){e.preventDefault();findSel++;drawFind();}else if(e.key==='ArrowUp'){e.preventDefault();findSel=Math.max(0,findSel-1);drawFind();}else if(e.key==='Enter'){e.preventDefault();runFind(findSel);}else if(e.key==='Escape'){e.preventDefault();closeAll();}});
-$('#findList').onclick=e=>{const b=e.target.closest('[data-fi]');if(b)runFind(+b.dataset.fi);};
 
 // ── 시험지 이름 메뉴 ──
 function renameInline(){const t=$('#exTitleT');const inp=document.createElement('input');inp.className='hx-rename';inp.value=work.meta.title||'';t.replaceWith(inp);inp.focus();inp.select();
@@ -1368,7 +1370,6 @@ document.addEventListener('click',async e=>{const t=e.target;if(!t.closest)retur
   if(t.closest('#exRename')){closeAll();renameInline();return;}if(t.closest('#exDup')){closeAll();duplicateWork();return;}if(t.closest('#exShare')||t.closest('#bShare')){closeAll();await shareHtml();return;}if(t.closest('#exSave')){closeAll();await saveFile();return;}
   if(t.closest('#exPool')){closeAll();await sendToExam();return;}if(t.closest('#exHwp')){closeAll();await sendToExam();setTimeout(()=>post({action:'tool',tool:'hwp'}),1200);toast('시험지를 exam에 넣고 hwp를 열어요 · 불러올 내용 확인 창에서 「적용」',3500);return;}
   if(t.closest('#bHelp')){openMenu('#helpMenu',$('#bHelp'),{right:true});return;}
-  if(t.closest('#bFind')){await openFind();return;}
   if(t.closest('#attX')){attach=null;drawAtt();$('#input').focus();return;}
   if(t.closest('#bPic')){post({action:'library'});return;}
   const hm=t.closest('[data-hmode]');if(hm){const i=+hm.dataset.hmode;homeMode=homeMode===i?CHAT_MODE:i;drawHomeModes();$('#homeIn').focus();return;}
@@ -1396,21 +1397,15 @@ document.addEventListener('click',async e=>{const t=e.target;if(!t.closest)retur
   const pin=t.closest('[data-pin]');if(pin){clearTimeout(clickT);openComment(pin);return;}
 });
 document.addEventListener('keydown',e=>{const m=e.metaKey||e.ctrlKey;const inField=!!e.target.closest?.('input,textarea,select,[contenteditable]')||e.target.isContentEditable||!!editing;
-  if(e.key==='Escape'){if(!$('#findPop').hidden||!$('#cPop').hidden||$$('.menu').some(x=>!x.hidden&&x.id!=='histMenu')){closeAll();return;}if(clipOn){toggleClip(false);return;}}
-  if(m&&!e.shiftKey&&!e.altKey&&(e.key==='k'||e.key==='K')){e.preventDefault();void openFind();return;}
+  if(e.key==='Escape'){if(!$('#cPop').hidden||$$('.menu').some(x=>!x.hidden&&x.id!=='histMenu')){closeAll();return;}}
+  // 12-11 A03·A21: 앱 공통 키(⌘K 찾기·⌘, 설정·⌘/ 단축키·⇧⌘L 화면 색·⌥⌘L 라이브러리·전체 화면)는 본체 표(js/global-shortcuts.js) 하나 — 본체가 돌린다.
+  const gk=matchGlobalShortcut(e);if(gk==='side'){if(inField)return;e.preventDefault();toggleSide();return;}if(gk){e.preventDefault();closeAll();post({action:'global-key',id:gk});return;}
   if(m&&!e.shiftKey&&!e.altKey&&(e.key==='n'||e.key==='N')){e.preventDefault();newChat();return;}
-  if(m&&!e.shiftKey&&!e.altKey&&e.key==='/'){e.preventDefault();post({action:'settings',which:'shortcuts'});return;}
-  if(e.ctrlKey&&e.metaKey&&(e.key==='f'||e.key==='F')){e.preventDefault();post({action:'fullscreen'});return;}
-  if(m&&e.shiftKey&&!e.altKey&&(e.code==='KeyV')){e.preventDefault();openBodyClip();return;}
-  if(m&&e.shiftKey&&(e.code==='KeyL')){e.preventDefault();post({action:'color-mode',mode:'next'});return;}
-  if(m&&!e.shiftKey&&e.key===','){e.preventDefault();post({action:'settings'});return;}
-  if(m&&e.altKey&&e.code==='Digit4'){e.preventDefault();post({action:'library'});return;}
-  if(m&&e.altKey&&e.code==='Digit0'){setActiveTool(null);showView('home');return;}
   if(m&&e.key==='Enter'&&tab==='sheet'&&!inField&&openProposals().length){e.preventDefault();void applyAllOpen();return;}
   // 고르기 카드: 입력칸 밖에서 숫자 키
   if(!inField&&!m&&/^[1-4]$/.test(e.key)){const list=sub?subThread(sub):work?.chat||[];const i=list.length-1,c=list[i]?.choices?.findIndex(x=>x.picked==null);if(i>=0&&c>=0){const j=+e.key-1;if(list[i].choices[c].options[j]){e.preventDefault();pickChoice(i,c,j);}}}
 });
-window.__harness.showView=showView;window.__harness.openFind=openFind;window.__harness.toggleClip=toggleClip;window.__harness.openComment=openComment;window.__harness.acceptProposal=acceptProposal;window.__harness.rejectProposal=rejectProposal;window.__harness.applyAllOpen=applyAllOpen;Object.defineProperty(window.__harness,'view',{get:()=>view});Object.defineProperty(window.__harness,'tab',{get:()=>tab});
+window.__harness.showView=showView;window.__harness.openFind=openFind;window.__harness.openComment=openComment;window.__harness.acceptProposal=acceptProposal;window.__harness.rejectProposal=rejectProposal;window.__harness.applyAllOpen=applyAllOpen;Object.defineProperty(window.__harness,'view',{get:()=>view});Object.defineProperty(window.__harness,'tab',{get:()=>tab});
 // ── 대화: 알아서 정한 것 · 결과물 카드(시안 v7) · 설계표 분포 줄 ──
 const META_LABEL_H={subject:'과목',grade:'학년',term:'학기',examName:'시험',range:'범위',itemCount:'문항 수',pointsTotal:'총점',pointKinds:'배점',difficulty:'난이도',emphasis:'강조',form:'양식'};
 const fmtMeta=v=>Array.isArray(v)?v.join(' · '):v&&typeof v==='object'?Object.entries(v).map(([k,n])=>`${k} ${n}`).join(' · '):String(v);

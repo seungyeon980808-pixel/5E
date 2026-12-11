@@ -102,6 +102,8 @@ html[data-theme=light] #harness-workspace iframe{color-scheme:light}`;
   const pickColor=mode=>{if(mode==='auto'){store.set(AUTO_KEY,'1');applyAuto();send({action:'theme',...theme()});return;}
     store.set(AUTO_KEY,null);if(mode!=='white')store.set(DARK_KEY,mode);setColorMode(mode);send({action:'theme',...theme()});};
   win.addEventListener('5e:color-mode-change',()=>send({action:'theme',...theme()}));
+  // 12-11 A03: 화면 색 키(⇧⌘L)는 어느 화면에서든 이 길 하나(js/global-shortcuts.js가 부름).
+  win.fiveEColorNext=()=>pickColor(colorPref()==='auto'?'navy':nextColorMode(getColorMode(root)));
   // 설정 › 일반 「시스템 색 따라가기」도 같은 길로 고른다.
   win.addEventListener('5e:color-pref',e=>{const mode=e.detail?.mode;if(['auto','navy','graphite','white'].includes(mode))pickColor(mode);});
   win.addEventListener('5e:harness-pref',e=>send({action:'prefs',key:e.detail?.key||''}));
@@ -251,13 +253,16 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(m.action==='figure-edit-graph'){try{const en=await engines();const r=await en.editGraph(m.graph);
         send({action:'figure-ready',requestId:m.requestId,...(r?{result:{data:r.data,width:r.width,height:r.height,engine:r.engine||'native-graph',graph:r.graph||null,edited:true}}:{cancelled:true})});}
       catch(error){send({action:'figure-ready',requestId:m.requestId,error:aiErrorText(error)});}return;}
-    if(m.action==='color-mode'){pickColor(m.mode==='next'?(colorPref()==='auto'?'navy':nextColorMode(getColorMode(root))):m.mode);return;}
+    if(m.action==='color-mode'){if(m.mode==='next')win.fiveEColorNext();else pickColor(m.mode);return;}
+    // 하네스 문서에서 누른 앱 공통 키(12-11 A21) — 본체 표대로 돌린다.
+    if(m.action==='global-key'){win.fiveEGlobalShortcut?.(String(m.id||''));return;}
+    if(m.action==='find-items'){findWait.get(m.requestId)?.(Array.isArray(m.items)?m.items:[]);findWait.delete(m.requestId);return;}
     // 설정(⌘,)·키보드 단축키: 본창의 원래 창을 그대로 연다(하네스 위로 뜨게 .modal-overlay를 올려 둠).
     if(m.action==='settings'){if(m.which==='shortcuts'){doc.getElementById('open-shortcuts')?.click();return;}if(m.page){win.dispatchEvent(new CustomEvent('5e:open-settings',{detail:{page:String(m.page)}}));return;}doc.getElementById('open-screen')?.click();return;}
     // 12-10 이름 칸 메뉴: AI 연결(설치판은 로그인 창, 그 밖은 설정 › 연결) · 전체 화면 · 버그 신고.
     if(m.action==='connect'){if(!openConnection())win.dispatchEvent(new CustomEvent('5e:open-settings',{detail:{page:'connect'}}));return;}
-    if(m.action==='fullscreen'){try{doc.fullscreenElement?doc.exitFullscreen():root.requestFullscreen();}catch{}return;}
-    // 12-10 밤(N-02~06): 하네스 옆줄 「클립보드」·⇧⌘V → 본체 5E 클립보드(띠·크게)를 연다. 받는 쪽은 본체 클립보드(5e:clipboard-toggle).
+    if(m.action==='fullscreen'){win.fiveEToggleFullscreen?.();return;}
+    // 12-10 밤(N-02~06): 하네스 옆줄 「클립보드」 → 본체 5E 클립보드(띠·크게)를 연다. 받는 쪽은 본체 클립보드(5e:clipboard-toggle). 키는 ⌥V 하나(12-11 A04).
     if(m.action==='clipboard'){win.dispatchEvent(new CustomEvent('5e:clipboard-toggle',typeof m.open==='boolean'?{detail:{open:m.open}}:undefined));return;}
     if(m.action==='bug'){win.open('https://5e.ai.kr/bug/','_blank','noopener,noreferrer');return;}
     if(m.action==='crumb'){crumbTitle=String(m.title||'5E').slice(0,80);if(tool)paintCrumb();return;}
@@ -267,10 +272,23 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(m.action==='tool'){openTool(m.tool);return;}
     if(m.action==='home'){closeTool();return;}
     if(m.action==='open-project'){win.dispatchEvent(new CustomEvent('5e:project-open',{detail:{name:String(m.name||'시험지.5e'),bytes:new Uint8Array(m.bytes)}}));openTool('exam',{already:true});return;}
-    if(m.action==='library'){try{const {openPdfReferencePicker}=await import('./pdf-library/reference-picker.js?v=1.7.0-four-session-integration');openTool('image',{silent:true});
-        await openPdfReferencePicker({onAdd:r=>{send({action:'library-picked',items:[{data:r.dataUrl||r.src,name:String(r.name||'라이브러리 자료').slice(0,200)}]});closeTool();return ['harness'];},onAddMany:list=>{send({action:'library-picked',items:list.map(r=>({data:r.dataUrl||r.src,name:String(r.name||'').slice(0,200)}))});closeTool();return list.map(()=>'harness');},onStatus:()=>{},onClose:()=>closeTool(),bindClose:()=>{}});}
-      catch(error){send({action:'library-picked',items:[],error:error.message});closeTool();}return;}
+    if(m.action==='library'){await openLibrary();return;}
   });
+  // 라이브러리(옆줄 단추·⌥⌘L 같은 길, 12-11 A05·A20): 고른 자료를 하네스 대화로 보낸다.
+  async function openLibrary(){try{const {openPdfReferencePicker}=await import('./pdf-library/reference-picker.js?v=1.7.0-four-session-integration');openTool('image',{silent:true});
+        await openPdfReferencePicker({onAdd:r=>{send({action:'library-picked',items:[{data:r.dataUrl||r.src,name:String(r.name||'라이브러리 자료').slice(0,200)}]});closeTool();return ['harness'];},onAddMany:list=>{send({action:'library-picked',items:list.map(r=>({data:r.dataUrl||r.src,name:String(r.name||'').slice(0,200)}))});closeTool();return list.map(()=>'harness');},onStatus:()=>{},onClose:()=>closeTool(),bindClose:()=>{}});}
+      catch(error){send({action:'library-picked',items:[],error:error.message});closeTool();}}
+  win.fiveEHarnessLibrary=()=>{void openLibrary();};
+  // 본체 5E 클립보드에서 카드를 끄는 동안 하네스에도 놓을 칸(대화 입력칸·그림 칸) 점선을 보인다(12-11 A04).
+  doc.addEventListener('5e:clip-drag',e=>send({action:'clip-drag',count:Number(e.detail?.count)||0}));
+  // ⌘K 찾기(본체 하나, 12-11 A09)에 하네스의 대화(시험지)·문항·하네스 기능을 넣는다. 하네스가 0.8초 안에 답하지 않으면 빈 목록.
+  const findWait=new Map();
+  (win.fiveEFindSources ||= []).push({
+    items:()=>new Promise(resolve=>{const requestId=crypto.randomUUID();findWait.set(requestId,resolve);send({action:'find-items',requestId});setTimeout(()=>{if(findWait.delete(requestId))resolve([]);},800);}),
+    run:id=>{send({action:'find-run',id});},
+  });
+  // 하네스 옆줄 접기 ⌘B(12-11 A18): 본체·exam·hwp에 초점이 있어도(글 입력 중이 아니면) 옆줄을 접고 편다. 도구를 연 동안만(첫 화면은 하네스 문서가 받음).
+  win.fiveEHarnessToggleSide=()=>{if(tool)send({action:'key',key:'side'});};
   // ── 도구 오가기 ──
   let crumbTitle='5E';
   const crumb=doc.createElement('div');crumb.id='hx-crumb';crumb.innerHTML='<button type="button" title="시험지로 돌아가기  ⌥⌘0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg><span class="t"></span></button><span class="sl">/</span><b></b>';doc.body.append(crumb);
@@ -335,19 +353,15 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   const homeKey=e=>{if((e.metaKey||e.ctrlKey)&&e.altKey&&e.code==='Digit0'){e.preventDefault();closeTool();frame.contentWindow?.focus();}};
   doc.addEventListener('keydown',homeKey);
   // 12-10 밤(N-14): 본체(도구 화면)에 초점이 있어도 하네스 공통 단축키가 먹게 한다. 본체·AI 창·hwp가 먼저 쓴 키(defaultPrevented)는 건드리지 않는다.
-  // ⌘K(본체 기능 찾기)·⌘S·⌘O·⌘\(본체 두 패널 접기)는 본체 것과 겹쳐 넘기지 않는다.
+  // ⌘K 찾기·⌘, 등 앱 공통 키는 js/global-shortcuts.js, ⌘S·⌘O·⌘\(본체 두 패널 접기)는 본체 것이라 넘기지 않는다.
   doc.addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.isComposing||e.repeat)return;const mod=e.metaKey||e.ctrlKey;if(!mod)return;
     if(doc.querySelector('dialog[open]'))return;
     const editable=!!e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])');
     let what='';
+    // 화면 색·라이브러리·찾기 등 앱 공통 키는 js/global-shortcuts.js가, 클립보드 ⌥V는 clipboard-view.js가 받는다(12-11 A03·A04). 여기는 하네스만의 ⌘N(새 대화).
     if(!e.shiftKey&&!e.altKey&&e.code==='KeyN')what='new';
-    else if(e.shiftKey&&!e.altKey&&e.code==='KeyL')what='theme';
-    else if(e.altKey&&!e.shiftKey&&e.code==='Digit4')what='library';
-    else if(e.shiftKey&&!e.altKey&&e.code==='KeyV'&&!editable&&!win.fiveEClipboard?.isOpenKey?.(e))what='clipboard';
     if(!what)return;e.preventDefault();
-    if(what==='theme'){pickColor(colorPref()==='auto'?'navy':nextColorMode(getColorMode(root)));return;}
-    if(what==='clipboard'){win.dispatchEvent(new CustomEvent('5e:clipboard-toggle'));return;}
     send({action:'key',key:what});});
   // 11-25 완주 1: exam·hwp 칸(iframe) 안에 포커스가 있으면 ⌥⌘0이 본창까지 오지 않아 하네스로 못 돌아왔다 → 도구 칸 문서에도 단다(같은 출처만).
   // 12-10 밤(E-19): exam 안에서 뜬 창의 가림막이 exam 머리줄까지 덮으면, 본체 위에 따로 얹힌 경로 칸도 같이 흐리게 한다.

@@ -1,7 +1,12 @@
 import { registerEscapeLayer } from "./escape-layers.js?v=1.7.0-four-session-integration";
 
-import { modKey, shortcutKey, isEditingTarget, isComposingKey, keyLabel, IS_MAC, hasBlockingModal } from "./platform.js?v=1.7.0-four-session-integration";
-/* ===== COMMAND PALETTE (Ctrl+K unified runner: 명령 + 오브젝트 검색) =====
+import { isComposingKey, IS_MAC, hasBlockingModal } from "./platform.js?v=1.7.0-four-session-integration";
+import { coveringApp } from "./app-lock.js?v=1.7.0-four-session-integration";
+/* ===== COMMAND PALETTE (⌘K 찾기 하나: 대화 · 자료 · 기능 + 오브젝트) =====
+ * 12-11 결정 A09: 하네스 「찾기」(시험지·문항·기능)와 본체 「기능 찾기」를 이 창 하나로 합쳤다.
+ *  · 하네스가 켜져 있으면 하네스가 대화(시험지 목록)·문항·하네스 기능을 넣어 준다(window.fiveEFindSources, js/harness-workspace.js).
+ *  · exam·hwp가 앞에 있거나 하네스 첫 화면이면 그림(image) 명령·오브젝트는 빼고 앱 공통 기능만 보인다(뒤에 숨은 그림을 바꾸지 않게).
+ *  · 키(⌘K)는 js/global-shortcuts.js가 어느 화면(exam·hwp·하네스 안 포함)에서든 받아 이 창을 연다.
  *
  * Ctrl+F는 오브젝트만 찾는다. 이 팔레트는 같은 창에서 "명령"(실행취소·그룹묶기·
  * 내보내기·격자토글 등 이미 있는 기능)까지 타이핑으로 검색·실행한다. 모달 구조와
@@ -87,7 +92,7 @@ const COMMANDS = [
   { id: "imageImport", label: "이미지 가져오기",   category: "파일", keywords: ["image", "import", "가져오기", "삽입", "이미지 불러오기"], keys: "", run: () => clickById("image-import") },
   { id: "imageExport", label: "이미지로 내보내기", category: "파일", keywords: ["export", "내보내기", "png", "svg"], keys: "Alt+P",       run: () => clickById("image-export") },
   { id: "objectSearch", label: "그림 찾기(오브젝트 검색)", category: "창 열기", keywords: ["object", "오브젝트", "검색", "찾기"], keys: "Mod+F", run: () => clickById("object-search-trigger") },
-  { id: "examSearch",  label: "라이브러리 열기", category: "창 열기", keywords: ["exam", "기출", "문항", "검색", "라이브러리"], keys: "Alt+L", run: () => clickById("exam-library-open") },
+  { id: "examSearch",  label: "라이브러리 열기", category: "창 열기", keywords: ["exam", "기출", "문항", "검색", "라이브러리"], keys: "Mod+Alt+L", run: () => clickById("exam-library-open") },
   { id: "inspectorMode", label: "속성 칸 자세히/아이콘만 바꾸기", category: "보기", keywords: ["inspector", "속성", "아이콘", "자세히", "모드"], keys: "", run: () => window.dispatchEvent(new CustomEvent("5e:inspector-mode-toggle")) },
   // 10-22: 아래 막대 「도식 만들기」 대신 — AI 없는 흐름도·측정값 그래프는 명령 팔레트에서만 연다.
   { id: "flowchart",   label: "흐름도 만들기",     category: "기능", keywords: ["flow", "흐름도", "순서도", "과정", "도식"], keys: "",         run: () => window.dispatchEvent(new CustomEvent("5e:figure-studio-open", { detail: { mode: "flow" } })) },
@@ -105,6 +110,31 @@ const COMMANDS = [
   } },
 ];
 
+// 어느 화면에서든 보이는 앱 공통 기능(키는 js/global-shortcuts.js와 같은 표).
+const openTool = name => (window.fiveEHarnessOpenTool || window.fiveEAppSwitch)?.(name);
+const APP_COMMANDS = [
+  { id: "app:settings", label: "설정", category: "앱", keywords: ["환경 설정", "preferences"], keys: "Mod+,", run: () => window.fiveEGlobalShortcut?.("settings") },
+  { id: "app:shortcuts", label: "단축키 목록", category: "앱", keywords: ["단축키", "도움말", "shortcut"], keys: "Mod+/", run: () => window.fiveEGlobalShortcut?.("shortcuts") },
+  { id: "app:color", label: "화면 색 바꾸기", category: "앱", keywords: ["테마", "다크", "화이트", "네이비", "그라파이트"], keys: "Mod+Shift+L", run: () => window.fiveEGlobalShortcut?.("color") },
+  { id: "app:fullscreen", label: "전체 화면", category: "앱", keywords: ["fullscreen", "크게"], keys: "@fullscreen", run: () => window.fiveEGlobalShortcut?.("fullscreen") },
+  { id: "app:library", label: "라이브러리", category: "앱", keywords: ["기출", "교과서", "pdf", "자료"], keys: "Mod+Alt+L", run: () => window.fiveEGlobalShortcut?.("library") },
+  { id: "app:clipboard", label: "클립보드", category: "앱", keywords: ["clipboard", "붙여넣기", "복사한 것"], get keyText() { return window.fiveEClipboard?.openKey?.() || ""; }, run: () => window.dispatchEvent(new CustomEvent("5e:clipboard-toggle", { detail: { open: true } })) },
+  { id: "app:image", label: "image 열기", category: "도구", keywords: ["그림", "이미지"], keys: "Mod+Alt+1", run: () => openTool("image") },
+  { id: "app:exam", label: "exam 열기", category: "도구", keywords: ["출제", "문항", "시험지"], keys: "Mod+Alt+2", run: () => openTool("exam") },
+  { id: "app:hwp", label: "hwp 열기", category: "도구", keywords: ["한글", "조판"], keys: "Mod+Alt+3", run: () => openTool("hwp") },
+];
+// 그림 명령·오브젝트를 보일 때인가: 그림 화면이 앞에 있을 때만(exam·hwp가 덮었거나 하네스 첫 화면이면 아님).
+// 다른 창(오브젝트 창·확인 창 등)이 떠 있어도 그림 명령은 빼고 앱 공통 기능만(F072·F089: 뒤에 숨은 그림을 바꾸지 않게).
+function imageInFront() {
+  const root = document.documentElement;
+  if (coveringApp() || hasBlockingModal()) return false;
+  if (root.classList.contains("harness-on") && !root.classList.contains("harness-tool")) {
+    const host = document.getElementById("harness-workspace");
+    if (host && !host.hidden) return false;
+  }
+  return true;
+}
+
 export function initCommandPalette() {
   const iconCache = new Map();
   const overlay = document.createElement("div");
@@ -113,9 +143,9 @@ export function initCommandPalette() {
   overlay.hidden = true;
   overlay.innerHTML = `
     <section class="modal object-search-modal" role="dialog" aria-modal="true" aria-labelledby="command-palette-title">
-      <h2 class="modal-title" id="command-palette-title">기능 찾기</h2>
+      <h2 class="modal-title" id="command-palette-title">찾기</h2>
       <input class="modal-input object-search-input" type="text" autocomplete="off"
-             placeholder="기능·설정·오브젝트 이름 또는 초성 (Ctrl+K)" aria-label="기능·설정·오브젝트 찾기" aria-controls="command-palette-results">
+             placeholder="대화 · 문항 · 기능 · 오브젝트 이름 또는 초성 (Ctrl+K)" aria-label="대화·자료·기능 찾기" aria-controls="command-palette-results">
       <div class="object-search-results" id="command-palette-results" role="listbox" aria-label="명령/검색 결과"></div>
     </section>`;
   document.body.appendChild(overlay);
@@ -127,6 +157,9 @@ export function initCommandPalette() {
   let highlighted = 0;
   let returnFocus = null;
   let pool = [];// 열 때마다 새로 모은 명령(지금 화면의 단추·메뉴 포함)
+  let extras = [];// 하네스가 넣어 준 대화·문항(열 때마다 새로)
+  let withImage = true;// 그림 명령·오브젝트를 보일지(열 때 정함)
+  let openSeq = 0;
 
   function close() {
     input.blur();
@@ -142,11 +175,12 @@ export function initCommandPalette() {
     const match = matches[index];
     if (!match) return;
     if (match.kind === "query") { input.value = match.query; renderResults(); input.focus(); return; }
-    rememberUse(match.kind === "command" ? match.cmd.id : `${match.kind}:${match.id}`, input.value);
+    if (match.kind !== "ext") rememberUse(match.kind === "command" ? match.cmd.id : `${match.kind}:${match.id}`, input.value);
     close();
     // 모달을 먼저 닫아 포커스를 캔버스로 돌린 뒤 실행한다(그룹/잠금 단축키가 입력창
     // 포커스 가드에 막히지 않도록). run은 항상 기존 기능만 호출한다.
     if (match.kind === "command") match.cmd.run();
+    else if (match.kind === "ext") match.item.run();
     else if (match.kind === "personal") insertPersonalItem(match.id);
     else activateTemplate(match.id);
   }
@@ -173,12 +207,20 @@ export function initCommandPalette() {
     const iconBox = document.createElement("span");
     iconBox.className = "object-search-icon";
     const glyph = document.createElement("span");
-    glyph.textContent = match.kind === "query" ? "⌕" : (IS_MAC ? "⌘" : "Ctrl");
+    glyph.textContent = match.kind === "query" ? "⌕" : match.kind === "ext" ? match.item.kind.slice(0, 1) : (IS_MAC ? "⌘" : "Ctrl");
     glyph.style.cssText = "font-weight:700;font-size: 13px;opacity:.65;";
     iconBox.appendChild(glyph);
     const label = document.createElement("span");
-    label.textContent = match.kind === "query" ? match.query : match.cmd.label;
+    label.textContent = match.kind === "query" ? match.query : match.kind === "ext" ? match.item.label : match.cmd.label;
+    label.style.cssText = "min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
     row.append(iconBox, label);
+    if (match.kind === "ext") {
+      // 대화·문항: 옆에 흐리게 시험지 이름·판(하네스가 준 글).
+      const sub = document.createElement("span");
+      sub.textContent = match.item.sub ? `· ${match.item.sub}` : "";
+      sub.style.cssText = "white-space:nowrap;font-size:12px;opacity:.6;max-width:220px;overflow:hidden;text-overflow:ellipsis;";
+      row.append(sub);
+    }
     if (match.kind === "command") {
       // 「복제 ⌘D · 편집」: 키는 배지(있을 때만), 묶음은 옆에 흐리게.
       const key = keyTextOf(match.cmd);
@@ -223,6 +265,12 @@ export function initCommandPalette() {
       .sort((x, y) => (raw ? x.r - y.r || x.cmd.label.length - y.cmd.label.length : 0));
     const queries = raw ? [] : recentQueries().map((q) => ({ kind: "query", query: q, id: `query:${q}` }));
     matches.push(...queries);
+    // (0) 대화·문항(하네스): 빈 칸이면 갈래마다 앞의 몇 개, 글을 치면 맞는 것.
+    const extHits = extras.map((item) => ({ item, r: bestRank(item.label, [item.kind, item.sub || ""], raw) })).filter((h) => h.r >= 0);
+    for (const kind of [...new Set(extras.map((item) => item.kind))]) {
+      const list = extHits.filter((h) => h.item.kind === kind).sort((x, y) => (raw ? x.r - y.r : 0)).slice(0, raw ? 6 : 4);
+      matches.push(...list.map((h) => ({ kind: "ext", id: h.item.id, item: h.item, section: kind })));
+    }
     matches.push(...recent.map((hit) => ({ kind: "command", id: hit.cmd.id, cmd: hit.cmd, section: "최근" })));
     matches.push(...rest.map((hit) => ({ kind: "command", id: hit.cmd.id, cmd: hit.cmd, section: "전체" })));
     // (b) 오브젝트: search.js와 동일 데이터 재사용(TEMPLATES → 퍼스널)
@@ -241,7 +289,7 @@ export function initCommandPalette() {
         def: { label: it.name, category: `퍼스널 · ${it.category}`, kind: "atomic" } });
     }
     // 빈 검색어일 땐 오브젝트가 수십 개라 창을 덮으므로 명령만 먼저 보인다.
-    if (query) matches.push(...objMatches);
+    if (query && withImage) matches.push(...objMatches);
 
     highlighted = matches.findIndex((m) => m.kind !== "query");
     if (highlighted < 0) highlighted = matches.length ? 0 : -1;
@@ -258,8 +306,8 @@ export function initCommandPalette() {
     // ----- 최근 검색어(빈 칸일 때) · 최근 쓴 것 · 전체 -----
     let section = null;
     for (const [index, match] of matches.entries()) {
-      if (match.kind !== "query" && match.kind !== "command") continue;
-      const name = match.kind === "query" ? "최근 검색어" : (raw || match.section === "최근" ? match.section : "전체");
+      if (match.kind !== "query" && match.kind !== "command" && match.kind !== "ext") continue;
+      const name = match.kind === "query" ? "최근 검색어" : match.kind === "ext" ? match.section : (raw || match.section === "최근" ? match.section : "기능");
       if (name !== section) { heading(name); section = name; }
       results.appendChild(commandRow(match, index));
     }
@@ -317,20 +365,43 @@ export function initCommandPalette() {
     syncHighlight();
   }
 
-  function open() {
-    returnFocus = document.activeElement;
-    // 명령 표 + 고정 표 + 지금 화면의 단추·메뉴(같은 이름은 앞의 것 하나만).
+  function buildPool(extraCommands = []) {
+    // 앱 공통 + (그림이 앞이면) 명령 표 + 고정 표 + 지금 화면의 단추·메뉴 + 하네스 기능(같은 이름은 앞의 것 하나만).
     const seen = new Set();
-    pool = [...COMMANDS, ...fixedCommands(), ...collectDomCommands()].filter((cmd) => {
+    const image = withImage ? [...COMMANDS, ...fixedCommands(), ...collectDomCommands()] : [];
+    pool = [...APP_COMMANDS, ...extraCommands, ...image].filter((cmd) => {
       const key = cmd.label.replace(/\s+/g, "");
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     });
+  }
+
+  // 하네스 등 바깥 출처(window.fiveEFindSources): {items(): Promise<[{id, kind, label, sub, keys}]>, run(id)}.
+  // kind가 「기능」이면 기능 목록에 섞고, 그 밖(대화·문항)은 위에 갈래로 보인다.
+  async function loadSources(seq) {
+    const sources = window.fiveEFindSources || [];
+    const got = await Promise.all(sources.map(async (src) => {
+      try { return ((await src.items()) || []).map((it) => ({ ...it, run: () => src.run(it.id) })); } catch { return []; }
+    }));
+    if (seq !== openSeq || overlay.hidden) return;
+    const all = got.flat();
+    extras = all.filter((it) => it.kind !== "기능");
+    const cmds = all.filter((it) => it.kind === "기능").map((it) => ({ id: `ext:${it.id}`, label: it.label, category: it.category || "출제", keywords: it.sub ? [it.sub] : [], keys: it.keys || "", run: it.run }));
+    buildPool(cmds);
+    renderResults();
+  }
+
+  function open() {
+    returnFocus = document.activeElement;
+    withImage = imageInFront();
+    extras = [];
+    buildPool();
     overlay.hidden = false;
     input.value = "";
     renderResults();
     input.focus();
+    void loadSources(++openSeq);
   }
 
   input.addEventListener("input", renderResults);
@@ -364,15 +435,11 @@ export function initCommandPalette() {
   overlay.addEventListener("mousedown", (event) => {
     if (event.target === overlay) close();
   });
-  // Ctrl+K 전역 토글(캡처 단계 — Ctrl+F 패턴과 동일). Ctrl+F는 search.js가 그대로 유지.
-  document.addEventListener("keydown", (event) => {
-    if (isComposingKey(event) || event.defaultPrevented || !modKey(event) || event.shiftKey || event.altKey) return;
-    if (shortcutKey(event) !== "k") return;
-    if (isEditingTarget(event.target) && event.target !== input) return;
-    // 다른 창(오브젝트 창·5E_hwp 등 공통 판정 포함)이 떠 있으면 그 위에 그림 명령 팔레트를 띄우지 않는다(F072·F089).
-    if (overlay.hidden && (document.querySelector(".modal-overlay:not([hidden])") || hasBlockingModal())) return;
-    event.preventDefault();
-    if (overlay.hidden) open();
-    else input.focus();
-  }, true);
+  // ⌘K는 js/global-shortcuts.js가 받아 이 함수를 부른다(exam·hwp·하네스 안에서도). 열려 있으면 입력칸으로.
+  window.fiveECommandPalette = {
+    open,
+    close: () => { if (!overlay.hidden) close(); },
+    toggle: () => { if (overlay.hidden) open(); else input.focus(); },
+    isOpen: () => !overlay.hidden,
+  };
 }

@@ -243,7 +243,8 @@ html.five-clip-dragging .cbs-veil { visibility: hidden !important; pointer-event
 /* 12-07 시안(남은시안 4번): 띠에서 카드를 끄는 동안 머리 한 줄만 남긴다 — 아래 작업 목록·원본 칸(놓을 곳)이 가려지지 않게. */
 .cbs:not(.big).is-drag-collapsed { max-height: 46px; overflow: hidden; pointer-events: none; }
 .cbs:not(.big).is-drag-collapsed :is(.cbs-body, .cbs-bar, .cbs-search, .cbs-seg, [data-cbs="gear"]) { visibility: hidden; }
-.cbs:not(.big).is-drag-collapsed .cbs-head::after { content: "끌어서 작업 목록(장마다) 또는 원본 칸(한 작업대에 모두)에 놓으세요 · Esc 취소"; margin-left: 12px; color: var(--cbs-ink-2, #9aa3b2); font-size: 12px; white-space: nowrap; }
+/* 12-11 A04: 놓는 곳 안내는 연 화면에 따라(clipboard-view.js dragHint — 하네스 대화 입력칸·image 캔버스·AI 창) */
+.cbs:not(.big).is-drag-collapsed .cbs-head::after { content: attr(data-drag-hint); margin-left: 12px; color: var(--cbs-ink-2, #9aa3b2); font-size: 12px; white-space: nowrap; }
 
 /* 12-07 밤: 빈 곳에서 끌어 상자로 고르기(js/clipboard-view.js). 띠·크게 보기 위에 뜨는 반투명 상자. */
 .cbs-marquee { position: fixed; z-index: 10190; pointer-events: none; border: 1px solid rgb(120 160 255 / .9); background: rgb(120 160 255 / .14); border-radius: 2px; }

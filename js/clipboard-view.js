@@ -12,8 +12,8 @@ import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-int
 import { withoutCanvasRecords } from './canvas-mutations.js?v=1.7.0-four-session-integration';
 import { clipList, clipAdd, clipRemove, clipRemoveMany, clipPin, clipConsume, onClipChange, clipThumbSrc, clipEnsureThumbs, clipOsId, CLIP_MIME, CLIP_IDS_MIME } from './drawer.js?v=1.7.0-four-session-integration';
 
+import { IS_MAC } from './platform.js?v=1.7.0-four-session-integration';
 export const CLIP_ICON = '<svg class="clip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.6 4.6H6.6a2.1 2.1 0 0 0-2.1 2.1v12.2a2.1 2.1 0 0 0 2.1 2.1h10.8a2.1 2.1 0 0 0 2.1-2.1V6.7a2.1 2.1 0 0 0-2.1-2.1h-2"/><rect x="8.6" y="2.8" width="6.8" height="3.6" rx="1.2"/></svg>';
-const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
 export const clipKey = mac => IS_MAC ? mac : mac.replace('⇧⌘', 'Ctrl+Shift+').replace('⌥', 'Alt+').replace('⌘', 'Ctrl+');
 const OS_NAME = IS_MAC ? '맥' : '윈도우';
 const FOLLOW_KEY = 'fivee-clip-follow', SIG_KEY = 'fivee-clip-os-sig', BUTTON_KEY = 'fivee-clip-hbtn', OPEN_KEY = 'fivee-clip-key';
@@ -44,9 +44,8 @@ export const isOpenClipKey = e => {
   if (id === 'ctrlshift') return c && sh && !a && !m;
   return false;
 };
-// 12-10 밤샘(K2-01·K2-02): 하네스가 켜져 있으면 하네스의 ⇧⌘V(윈도우 Ctrl+Shift+V)도 이 클립보드를 연다('5e:clipboard-toggle') — 단추 설명에 함께, 플랫폼 표기로.
-const harnessKey = () => typeof document !== 'undefined' && document.documentElement.classList.contains('harness-on') ? clipKey('⇧⌘V') : '';
-const openKeyNote = () => { const keys = [clipOpenKey(), harnessKey()].filter((k, i, a) => k && a.indexOf(k) === i); return keys.length ? ` (${keys.join(' · ')})` : ''; };
+// 12-11 A03·A04: 여는 키는 ⚙에서 고른 것 하나(기본 ⌥V). 하네스의 옛 ⇧⌘V는 뺐다.
+const openKeyNote = () => clipOpenKey() ? ` (${clipOpenKey()})` : '';
 // 속성(1.7.3 A안): 출처 대신 무엇인지. 아이콘은 16칸 선 그림.
 const KIND_ICON = {
   img: '<rect x="2.5" y="3.5" width="11" height="9" rx="1"/><circle cx="6" cy="7" r="1.2"/><path d="m3 12 3.5-3 2 2 2-2 3 3"/>',
@@ -177,7 +176,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   const cardName = it => nameNo.has(it.id) ? `${baseName(it)} ${nameNo.get(it.id)}` : baseName(it);
   const cardTitle = it => { const parts = [cardName(it)], from = fromLabel(it); if (from && !baseName(it).includes(from)) parts.push(from); if (it.w && it.h) parts.push(`${it.w}×${it.h}`); return parts.join(' · '); };
   const meta = it => `<span class="cbs-kind${kindOf(it) === 'obj' || kindOf(it) === 'graph' ? ' is-editable' : ''}">${kindHtml(it)}</span>${it.moving ? '<span class="cbs-mv">옮기는 중</span>' : ''}<small>${E(ago(it.at))}</small>`;
-  const card = it => `<div class="cbs-card${focusId === it.id ? ' focus' : ''}" role="option" draggable="true" tabindex="-1" data-clp-id="${E(it.id)}" aria-selected="${sel.has(it.id)}" aria-label="${E(cardName(it))}" title="${E(cardTitle(it))}">
+  const card = it => `<div class="cbs-card${focusId === it.id ? ' focus' : ''}" role="option" draggable="true" tabindex="-1" data-clp-id="${E(it.id)}" aria-selected="${sel.has(it.id)}" aria-label="${E(cardName(it))}" title="${E(`${cardTitle(it)} · 끌어서 캔버스·대화 칸에 넣기`)}">
       <div class="cbs-im"><img src="${E(clipThumbSrc(it))}" alt="" loading="lazy">${it.id === frontId() ? `<span class="cbs-v" title="5E에서 ${clipKey('⌘V')}를 누르면 붙는 것(가장 나중에 넣은 것)">${clipKey('⌘V')}</span>` : ''}<div class="cbs-hover"><button type="button" data-cbs-put>${E(putLabel())} ↩</button></div></div>
       <div class="cbs-name">${E(cardName(it))}</div><div class="cbs-meta">${meta(it)}</div></div>`;
   function draw() {
@@ -546,6 +545,13 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     if (!pickOnce && lastMulti && lastMulti.ids.includes(it.id) && Date.now() - lastMulti.at < 800) { sel = new Set(lastMulti.ids); lastMulti = null; syncSel(); void insert(chosen()); return; }
     void insert([it]); });
   let dragOut = false, dragMany = false;
+  // 끌 때 접힌 띠에 보일 「어디에 놓는지」(12-11 A04: 하네스 대화 입력칸·image 캔버스로도 끌어 놓는다).
+  const harnessOn = () => root.classList.contains('harness-on');
+  const harnessFront = () => harnessOn() && !root.classList.contains('harness-tool');
+  const dragHint = () => ctx === 'ai' ? '끌어서 작업 목록(장마다) 또는 원본 칸(한 작업대에 모두)에 놓으세요 · Esc 취소'
+    : harnessFront() ? '끌어서 대화 입력칸(다음 말에 붙이기)이나 시험지 그림 칸에 놓으세요 · Esc 취소'
+    : ctx === 'image' ? (harnessOn() ? '끌어서 캔버스나 왼쪽 대화 입력칸에 놓으세요 · Esc 취소' : '끌어서 캔버스에 놓으세요 · Esc 취소')
+    : '끌어서 넣을 자리에 놓으세요 · Esc 취소';
   const watchDragOut = ev => { if (dragOut) return; const r = el.getBoundingClientRect();
     if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) { dragOut = true; el.classList.add('is-dragging-out'); } };
   body.addEventListener('dragstart', e => { const c = e.target.closest?.('.cbs-card'); if (!c) return; droppedInLane = false;
@@ -561,7 +567,9 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     if (!big && ctx !== 'ai') setTimeout(() => { if (doc.documentElement.classList.contains('five-clip-dragging')) el.classList.add('is-drag-collapsed'); }, 0); // 바로 끝난 끌기면 접지 않는다
     // 12-07 밤(사용자 「끌어서 넣을 때 클립보드가 안 보여야 하는데 흐리게 보인다」): AI 창 위 크게 보기는 놓을 곳(작업 목록·원본 칸)이
     // 창 밑에 있으므로, 끌기가 시작되면 창을 통째로 숨겨 끌기를 아래로 통과시킨다. 다른 화면은 창 밖으로 나갈 때 숨긴다(is-dragging-out).
-    if (ctx === 'ai') setTimeout(() => { if (doc.documentElement.classList.contains('five-clip-dragging')) el.classList.add('is-drag-hidden'); }, 0);
+    // 12-11 A04: 하네스 첫 화면(대화) 위 크게 보기도 놓을 곳(대화 입력칸·그림 칸)이 창 밑에 있다 — AI 창처럼 통째로 숨긴다.
+    if (ctx === 'ai' || (big && harnessFront())) setTimeout(() => { if (doc.documentElement.classList.contains('five-clip-dragging')) el.classList.add('is-drag-hidden'); }, 0);
+    el.querySelector(".cbs-head").dataset.dragHint = dragHint();
     e.dataTransfer.setData(CLIP_MIME, c.dataset.clpId); dragMany = !!groupFor(c.dataset.clpId); doc.dispatchEvent(new CustomEvent('5e:clip-drag', { detail: { count: groupFor(c.dataset.clpId)?.length || 1 } }));
     // 고른 묶음 안의 카드를 끌면 고른 것 모두를 싣는다(받는 곳: 캔버스·AI 창). CLIP_MIME에는 끈 카드 하나 — 한 장만 받는 곳은 그대로.
     { const g = groupFor(c.dataset.clpId); if (g) e.dataTransfer.setData(CLIP_IDS_MIME, JSON.stringify([c.dataset.clpId, ...g.map(i => i.id).filter(x => x !== c.dataset.clpId)])); }

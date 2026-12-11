@@ -1,4 +1,5 @@
-import { modKey, shortcutKey, blocksCanvasShortcut, keyLabel, IS_MAC } from './platform.js?v=1.7.0-four-session-integration';
+import { keyLabel, IS_MAC } from './platform.js?v=1.7.0-four-session-integration';
+// 12-11 A21: ⌘, 키 처리는 앱 공통 표(js/global-shortcuts.js)로 옮겼다 — exam·hwp 안에서도 같은 설정 창이 열린다. 여기는 메뉴 줄의 키 글만.
 
 export const SETTINGS_COMMANDS = [
   { id: 'open-screen', label: '환경 설정', key: ',', alt: false, shift: false, shortcut: 'Ctrl+,' },
@@ -30,12 +31,4 @@ export function initSettingsShortcuts() {
   };
   render();
   window.addEventListener('5e:shortcut-platform-change', render);
-  document.addEventListener('keydown', event => {
-    if (blocksCanvasShortcut(event) || event.repeat || !modKey(event)) return;
-    const key = event.code === 'Comma' ? ',' : shortcutKey(event);
-    const command = SETTINGS_COMMANDS.find(item => item.key === key && item.alt === event.altKey && item.shift === event.shiftKey);
-    if (!command) return;
-    event.preventDefault();
-    document.getElementById(command.id)?.click();
-  });
 }

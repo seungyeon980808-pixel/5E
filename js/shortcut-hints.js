@@ -1,8 +1,9 @@
 // 11-29 DESIGN 13-3: 단추 옆 단축키 표시는 평소 숨기고, ⌘(윈도우 Ctrl)을 누르고 있는 동안이나
 // 설정 「단축키 늘 보이기」가 켜져 있을 때만 보인다. 표시할 글자에는 class="ui-kbd-hint"를 붙인다.
+import { IS_MAC } from './platform.js?v=1.7.0-four-session-integration';
 export const SHOW_SHORTCUTS_KEY = '5e.ui.showShortcuts';
 
-const isMac = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '');
+const isMac = () => IS_MAC; // 12-11 A22: platform.js 판별
 
 export function shortcutsAlwaysShown() {
   try { return globalThis.localStorage?.getItem(SHOW_SHORTCUTS_KEY) === '1'; } catch { return false; }

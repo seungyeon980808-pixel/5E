@@ -16,7 +16,7 @@ import { DEFAULT_TEXT_FONT } from "./state.js?v=1.7.0-four-session-integration";
 import { MAX_PROCESS_DIMENSION } from "./image-analysis.js?v=1.7.0-four-session-integration";
 import { createImageAnalysisController } from "./image-analysis-controller.js?v=1.7.0-four-session-integration";
 import { measureFormula } from "./formula.js?v=1.7.0-four-session-integration";
-import { modKey, shortcutKey, keyLabel } from "./platform.js?v=1.7.0-four-session-integration";
+import { modKey, shortcutKey, keyLabel, IS_MAC } from "./platform.js?v=1.7.0-four-session-integration";
 import { selectedObjectifyImage, objectifyImageFile } from "./image-objectify-source.js?v=1.7.0-four-session-integration";
 import { renderSessionToDataUrl } from "./image-cutout.js?v=1.7.0-four-session-integration";
 
@@ -1063,7 +1063,7 @@ export function initImageObjectify(state) {
   // 11-14 5E 클립보드: 원본을 「클립보드에서」 고를 수 있다(크게 보기 고르기 모드). 클립보드 항목을 끌어 놓아도 된다.
   const updatePasteHint = () => {
     dropzone.innerHTML = `<span>${keyLabel("PNG/JPG/WEBP 파일을 여기에 끌어 놓기 · 클릭해 선택 · Ctrl+V 붙여넣기")}</span>`
-      + `<button type="button" class="modal-btn objectify-clip" data-objectify-clip title="5E 클립보드에서 원본 고르기 (${/Mac|iPhone|iPad/.test(navigator.platform || "") ? "⌥V" : "Alt+V"})">클립보드에서</button>`;
+      + `<button type="button" class="modal-btn objectify-clip" data-objectify-clip title="5E 클립보드에서 원본 고르기 (${IS_MAC ? "⌥V" : "Alt+V"})">클립보드에서</button>`;
   };
   const loadClipItem = async item => {
     if (!item?.src) return;

@@ -9,8 +9,8 @@ export const IMAGE_SHORTCUTS = [
   ['[data-tool="RECT"]', 'S'], ['[data-tool="L"]', 'L'], ['[data-tool="P"]', 'P'], ['[data-tool="C"]', 'C'],
   ['[data-tool="F"]', 'D'], ['[data-tool="T"]', 'T'], ['[data-tool="CROP"]', 'E'], ['[data-tool="DELAYED_CUT"]', 'Mod+E'],
   ['[data-tool="ERASE"]', 'Shift+E'],
-  // 1.7.3(사용자 11-30): 아래 줄 네 기능 — 키 두 개로 ⌥ + 첫 글자(옛 ⇧⌘ + 첫 글자는 시안 28에서 뺐다)
-  ['[data-bottom-feature="object"]', 'Alt+O'], ['[data-bottom-feature="library"]', 'Alt+L'],
+  // 1.7.3(사용자 11-30): 아래 줄 기능 — 키 두 개로 ⌥ + 첫 글자(옛 ⇧⌘ + 첫 글자는 시안 28에서 뺐다). 라이브러리는 앱 공통 ⌥⌘L(12-11 A20).
+  ['[data-bottom-feature="object"]', 'Alt+O'], ['[data-bottom-feature="library"]', 'Mod+Alt+L'],
   ['[data-bottom-feature="graph"]', 'Alt+G'], ['[data-bottom-feature="image"]', 'Alt+I'],
   // 결정 E01: 직선·화살표 묶음·길이 표시·정렬 묶음(AI 이미지 창 직접 편집과 같은 키)
   ['[data-line-tool="L"]', 'L'], ['[data-symbol="arrowline"]', 'Shift+L'], ['[data-symbol="lengthline"]', 'M'],
@@ -19,7 +19,6 @@ export const IMAGE_SHORTCUTS = [
   ['[data-arrange-cmd="tight-x"]', 'Ctrl+Alt+W'], ['[data-arrange-cmd="tight-y"]', 'Ctrl+Alt+H'],
   ['[data-symbol="node"]', 'N'], ['[data-symbol="labeler"]', 'Shift+T'], ['[data-symbol="anglearc"]', 'A'], ['[data-symbol="rightangle"]', 'Shift+A'],
   ['[data-graph-entry="direct"]', 'F'],
-  ['#fullscreen-toggle', 'Alt+Enter'],
   ['#function-search-btn', 'Mod+K'], ['#object-search-trigger', 'Mod+F'],
   ['#project-save', 'Mod+S'], ['#image-export', 'Alt+P'],
   ['[data-canvas-zoom="default"]', 'Mod+0'],

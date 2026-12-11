@@ -212,8 +212,7 @@ function loadAiClipCopy() {
   aiClipCopyLoading ||= import('./clip-copy.js?v=1.7.0-four-session-integration').then(module => (aiClipCopyModule = module)).catch(() => { aiClipCopyLoading = null; return null; });
   return aiClipCopyLoading;
 }
-const AI_IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
-const aiKey = mac => AI_IS_MAC ? mac : mac.replace('⇧⌘', 'Ctrl+Shift+').replace('⌘', 'Ctrl+');
+const aiKey = mac => IS_MAC ? mac : mac.replace('⇧⌘', 'Ctrl+Shift+').replace('⌘', 'Ctrl+');
 // 1.7.3(11-29 시안 3장): 빈 칸 불러오기 — 같은 크기 세 단추 「라이브러리 · 파일 · 클립보드」(＋ 메뉴 없음). 단축키는 ⌘를 누를 때만 보인다.
 const aiEmptyImportHtml = () => `<div class="ai-stage-import ai-stage-import-three"><button type="button" data-ai-empty-library title="라이브러리에서 불러오기 (${aiKey('⇧⌘L')})">${AI_IMPORT_ICONS.library}<span>라이브러리</span><kbd class="ui-kbd-hint">${aiKey('⇧⌘L')}</kbd></button><button type="button" data-ai-empty-file title="파일에서 불러오기 (${aiKey('⌘O')})">${AI_IMPORT_ICONS.file}<span>파일</span><kbd class="ui-kbd-hint">${aiKey('⌘O')}</kbd></button><button type="button" data-ai-empty-paste title="클립보드에서 붙여 넣기 (${aiKey('⌘V')})">${AI_IMPORT_ICONS.clip}<span>클립보드</span><kbd class="ui-kbd-hint">${aiKey('⌘V')}</kbd></button></div>`;
 export function scopedPngBytes(data) {
@@ -8641,10 +8640,11 @@ ${chatText}` : ''}`;
     else if (target.matches('[data-ai-empty-paste]')) void importFromClipboardButton();
   });
   document.addEventListener('keydown', event => {
-    if (panel.hidden || busy || !(event.metaKey || event.ctrlKey) || event.altKey) return;
-    if (event.target?.closest?.('input, textarea, [contenteditable="true"]') && !event.shiftKey) return;
-    if (event.shiftKey && (event.code === 'KeyL' || event.key?.toLowerCase() === 'l')) { event.preventDefault(); event.stopPropagation(); openLibraryImport(referenceSearchButton || panel); }
-    else if (!event.shiftKey && (event.code === 'KeyO' || event.key?.toLowerCase() === 'o')) { event.preventDefault(); event.stopPropagation(); if (!file.disabled) file.click(); }
+    if (panel.hidden || busy || !(event.metaKey || event.ctrlKey)) return;
+    // 12-11 A07·A20: 라이브러리 키는 어디서나 ⌥⌘L 하나 — AI 창이 열려 있으면 AI 작업으로 불러올 라이브러리(옛 ⇧⌘L은 화면 색에 돌려줌).
+    if (event.altKey && !event.shiftKey && event.code === 'KeyL') { event.preventDefault(); event.stopPropagation(); openLibraryImport(referenceSearchButton || panel); return; }
+    if (event.altKey || event.target?.closest?.('input, textarea, [contenteditable="true"]')) return;
+    if (!event.shiftKey && (event.code === 'KeyO' || event.key?.toLowerCase() === 'o')) { event.preventDefault(); event.stopPropagation(); if (!file.disabled) file.click(); }
   }, { capture: true, signal: lifecycle.signal });
   // 1.7.3: 결과 화면에서 ⌘C = 고른 결과(직접 고친 것·라벨 포함)를 「클립보드에 복사」와 같이 넣는다(전에는 아무 일도 없었음).
   // 글자 칸에 초점이 있거나 글자를 고른 중이면 보통 복사에 맡긴다.
