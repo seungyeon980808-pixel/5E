@@ -37,7 +37,7 @@
   --hx-sh-pop:0 0 0 1px #36363c,0 14px 36px rgba(0,0,0,.5);
 }
 :root{--pop-sh:var(--hx-sh-pop)}
-.menu,.pop,.drawer{box-shadow:var(--hx-sh-pop)!important}
+.menu,.pop{box-shadow:var(--hx-sh-pop)!important}
 
 /* ── 단추: 둥근 사각 + 얇은 테두리(알약 없음) ── */
 .btn,.pill,.chip,.seg2 button,.c,.extitle,.nav,.ib{border-radius:8px!important}

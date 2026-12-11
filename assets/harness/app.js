@@ -45,6 +45,7 @@ addEventListener('message',e=>{if(e.source!==window.parent||e.data?.channel!=='5
   if(m.action==='tool-opened'){document.body.classList.add('tool-on');applyToolLook();postSideW();curTool=m.tool||curTool;setActiveTool(curTool);paintNewTip();return;}
   // 본체에 초점이 있을 때 누른 공통 단축키(N-14): 본체가 넘겨준다.
   if(m.action==='key'){if(m.key==='new')newChat();else if(m.key==='side')toggleSide();return;}
+  if(m.action==='clip-drag'){document.body.classList.toggle('hx-dragging',!!m.count);if(!m.count)$$('.hx-drop').forEach(x=>x.classList.remove('hx-drop'));return;}
   if(m.action==='find-items'){void findItems().then(items=>post({action:'find-items',requestId:m.requestId,items}));return;}
   if(m.action==='find-run'){const run=findRuns.get(String(m.id));if(run){run();note('find-run');}return;}
   if(m.action==='prefs'){render();return;}if(m.action==='tool-back'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);showView(pristine(work)?'home':'work');return;}
@@ -1303,33 +1304,30 @@ $('#cpEdit').onclick=()=>{const el=cmt?.el;closeAll();if(el&&document.contains(e
 
 // ── 그림: 두 번 누르면 클립보드에 넣고 image로(결정 V4) · 클립보드 서랍(결정 V3) ──
 const drawerMod=()=>import('../../js/drawer.js?v=1.7.0-four-session-integration');
-const CLIP_MIME='application/x-5e-drawer',CKIND={img:'그림',graph:'그래프',eq:'수식',text:'글',obj:'5E 그림'};
+const CLIP_MIME='application/x-5e-drawer';
 async function figToImage(img){const [qid]=(img.dataset.cell||'').split('|');const q=work.questions.find(x=>x.id===qid);
   try{await (await drawerMod()).clipAdd({src:img.src,name:`${q?.number||''}번 그림`,source:'5E 출제',w:img.naturalWidth,h:img.naturalHeight});}catch(e){toast('클립보드에 넣지 못했어요: '+e.message);return;}
   post({action:'tool',tool:'image'});note('fig-to-image',{no:q?.number});toast(`${q?.number}번 그림을 클립보드에 넣고 image를 열었어요 · ${clipKeyLabel()?clipKeyLabel()+'로 ':'옆줄 「클립보드」로 '}클립보드를 열어 캔버스에 넣고 고치세요`,6000);}
-let clipOn=false,clipSub=null;
-// 12-10 밤(N-02~06): 클립보드는 본체 5E 클립보드(띠·크게) 하나로 연다. 옆줄 단추는 본체에 알리고(본체가 5e:clipboard-toggle을 쏨),
-// ⌥V(설정에서 고른 여는 키 하나, 12-11 A04 — 옛 ⇧⌘V는 뺐다)는 본체 클립보드가 이 문서의 키를 직접 받는다.
 function openBodyClip(open){closeAll();post({action:'clipboard',...(typeof open==='boolean'?{open}:{})});note('clip-body');}
 // 단추·메뉴에 적는 여는 키: 본체 클립보드 설정 값(⌥V·⌃V·⌥⌘V, 윈도우 Alt+V…). 꺼 두었으면 키 글을 감춘다(옆줄 단추로 엶).
 function clipKeyLabel(){try{return window.parent.fiveEClipboard?.openKey?.()||'';}catch{return '';}}
 function paintClipKeys(){const k=clipKeyLabel();for(const el of [$('#bClip kbd'),$('#hmClipKey')]){if(!el)continue;el.textContent=k;el.hidden=!k;}}
-async function toggleClip(on=!clipOn){clipOn=on;$('#clipD').classList.toggle('on',on);if(on){await renderClip();if(!clipSub){try{clipSub=(await drawerMod()).onClipChange(()=>{if(clipOn)void renderClip();});}catch{}}}note('clip',{on});}
-async function renderClip(){const box=$('#clipList');let list=[];try{list=await (await drawerMod()).clipList();}catch(e){box.innerHTML=`<p class="empty-note">클립보드를 읽지 못했어요: ${E(e.message)}</p>`;return;}
-  box.innerHTML=list.length?list.map(it=>`<div class="clipi" draggable="true" data-clip="${E(it.id)}" title="끌어서 대화·그림 칸에 넣기 · 두 번 누르면 대화에 붙이기"><div class="k">${E(CKIND[it.kind]||'그림')} · ${E(it.source)}<span class="sp"></span>${E(ago(it.at))}</div><div class="im"><img src="${it.src}" alt="${E(it.name)}"></div>${it.text?`<p class="ct">${E(it.text.slice(0,140))}</p>`:''}</div>`).join(''):'<p class="empty-note">클립보드가 비어 있어요. image·exam·hwp에서 ⌘C로 넣거나, 시험지 그림을 두 번 누르면 들어와요.</p>';}
-$('#clipX').onclick=()=>toggleClip(false);
-document.addEventListener('dragstart',e=>{const it=e.target.closest?.('.clipi');if(!it)return;e.dataTransfer.setData(CLIP_MIME,it.dataset.clip);e.dataTransfer.setData('text/plain',it.querySelector('img')?.alt||'그림');e.dataTransfer.effectAllowed='copy';document.body.classList.add('hx-dragging');});
-document.addEventListener('dragend',()=>{document.body.classList.remove('hx-dragging');$$('.hx-drop').forEach(x=>x.classList.remove('hx-drop'));});
+// 12-11 A04: 옛 서랍(toggleClip·renderClip·.clipi)은 뺐다. 「끌어서 대화·그림 칸에 넣기」는 본체 5E 클립보드(띠·크게)의 카드가 한다 —
+// 카드를 이 문서의 대화 입력칸·시험지 그림 칸에 끌어 놓으면 받는다. 끄는 동안 놓을 칸 점선은 본체가 알려 준다({action:'clip-drag'}).
 const dropTarget=t=>t.closest?.('#t-review img.fig,#t-sheet img.fig,[data-figslot],.composer');
 document.addEventListener('dragover',e=>{if(![...(e.dataTransfer?.types||[])].includes(CLIP_MIME))return;const d=dropTarget(e.target);$$('.hx-drop').forEach(x=>{if(x!==d)x.classList.remove('hx-drop');});if(!d)return;e.preventDefault();d.classList.add('hx-drop');});
-document.addEventListener('drop',async e=>{const id=e.dataTransfer?.getData(CLIP_MIME);if(!id)return;const d=dropTarget(e.target);$$('.hx-drop').forEach(x=>x.classList.remove('hx-drop'));if(!d)return;e.preventDefault();
-  const mod=await drawerMod(),it=await mod.clipGet(id);if(!it?.src)return;
-  if(d.classList.contains('composer')){pendingAttach.push({name:it.name+'.png',data:it.src});render();toast('다음에 보내는 말에 그림을 붙여요');note('clip-to-chat');void mod.clipConsume(id);return;}
+document.addEventListener('drop',async e=>{const id=e.dataTransfer?.getData(CLIP_MIME);if(!id)return;const d=dropTarget(e.target);$$('.hx-drop').forEach(x=>x.classList.remove('hx-drop'));document.body.classList.remove('hx-dragging');if(!d)return;e.preventDefault();
+  const mod=await drawerMod();
+  // 대화 입력칸: 띠에서 고른 묶음을 끌면 모두 붙인다(본체 클립보드가 실은 id 목록).
+  if(d.classList.contains('composer')){let ids=[id];try{const many=JSON.parse(e.dataTransfer.getData('application/x-5e-drawer-ids')||'[]');if(Array.isArray(many)&&many.length)ids=many.filter(x=>typeof x==='string');}catch{}
+    let n=0;for(const one of ids){const x=await mod.clipGet(one);if(!x?.src)continue;pendingAttach.push({name:x.name+'.png',data:x.src});n++;void mod.clipConsume(one);}
+    if(n){render();toast(n>1?`다음에 보내는 말에 그림 ${n}장을 붙여요`:'다음에 보내는 말에 그림을 붙여요');note('clip-to-chat',{n});}return;}
+  const it=await mod.clipGet(id);if(!it?.src)return;
   const [qid,bid]=(d.dataset.figslot||d.dataset.cell||'').split('|');const q=work.questions.find(x=>x.id===qid);if(!q)return;const key=d.dataset.figslot?'block:'+bid:bid;const b=q.blocks.find(x=>'block:'+x.id===key);if(!b)return;
   b.figure={name:it.name+'.png',data:it.src,...(it.w?{width:it.w,height:it.h}:{})};X.lockCell(q,key);
   for(const p of openProposals().filter(p=>p.qid===q.id&&p.changes.length&&p.changes.every(c=>isFigChange(q,c)&&(c.id===b.id||c.id===b.label)))){p.state='applied';for(const cid of p.comments||[])if(work.comments.some(c=>c.id===cid))X.updateComment(work,cid,{status:'applied'});resolved.set(p.id,{kind:'edit',qid:q.id,summary:p.summary});}work.pendingEdits=[...(work.pendingEdits||[]),{qid:q.id,key,label:'그림 바꿈(클립보드)',at:nowIso()}];work.dirty=true;save();render();void mod.clipConsume(id);
   toast(`${q.number}번 그림을 바꿨어요 · 직접 넣은 그림이라 잠겨 있고, 다음 「판 올리기」 때 판에 들어가요`,3200);note('clip-to-figure',{no:q.number});});
-document.addEventListener('dblclick',e=>{const hi=e.target.closest?.('.himg');if(hi){void (async()=>{try{await (await drawerMod()).clipAdd({src:hi.src,name:'그림 · 대화',source:'5E 출제',w:hi.naturalWidth,h:hi.naturalHeight});}catch{}post({action:'tool',tool:'image'});toast('클립보드에 넣었어요 · image에서 붙여 고치세요');})();return;}const it=e.target.closest?.('.clipi');if(!it)return;void (async()=>{const mod=await drawerMod(),x=await mod.clipGet(it.dataset.clip);if(!x?.src)return;pendingAttach.push({name:x.name+'.png',data:x.src});render();toast('다음에 보내는 말에 그림을 붙여요');})();});
+document.addEventListener('dblclick',e=>{const hi=e.target.closest?.('.himg');if(hi){void (async()=>{try{await (await drawerMod()).clipAdd({src:hi.src,name:'그림 · 대화',source:'5E 출제',w:hi.naturalWidth,h:hi.naturalHeight});}catch{}post({action:'tool',tool:'image'});toast('클립보드에 넣었어요 · image에서 붙여 고치세요');})();return;}});
 
 // ── 찾기(⌘K) ── 12-11 A09: 찾기 창은 본체 하나(js/command-palette.js). 하네스는 거기에 대화(시험지)·문항·하네스 기능을 넣어 준다.
 // 본체가 {action:'find-items'}로 물으면 목록을 보내고, 고르면 {action:'find-run'}으로 그 id를 돌린다.
@@ -1396,7 +1394,7 @@ document.addEventListener('click',async e=>{const t=e.target;if(!t.closest)retur
   const pin=t.closest('[data-pin]');if(pin){clearTimeout(clickT);openComment(pin);return;}
 });
 document.addEventListener('keydown',e=>{const m=e.metaKey||e.ctrlKey;const inField=!!e.target.closest?.('input,textarea,select,[contenteditable]')||e.target.isContentEditable||!!editing;
-  if(e.key==='Escape'){if(!$('#cPop').hidden||$$('.menu').some(x=>!x.hidden&&x.id!=='histMenu')){closeAll();return;}if(clipOn){toggleClip(false);return;}}
+  if(e.key==='Escape'){if(!$('#cPop').hidden||$$('.menu').some(x=>!x.hidden&&x.id!=='histMenu')){closeAll();return;}}
   // 12-11 A03·A21: 앱 공통 키(⌘K 찾기·⌘, 설정·⌘/ 단축키·⇧⌘L 화면 색·⌥⌘L 라이브러리·전체 화면)는 본체 표(js/global-shortcuts.js) 하나 — 본체가 돌린다.
   const gk=matchGlobalShortcut(e);if(gk==='side'){if(inField)return;e.preventDefault();toggleSide();return;}if(gk){e.preventDefault();closeAll();post({action:'global-key',id:gk});return;}
   if(m&&!e.shiftKey&&!e.altKey&&(e.key==='n'||e.key==='N')){e.preventDefault();newChat();return;}
@@ -1404,7 +1402,7 @@ document.addEventListener('keydown',e=>{const m=e.metaKey||e.ctrlKey;const inFie
   // 고르기 카드: 입력칸 밖에서 숫자 키
   if(!inField&&!m&&/^[1-4]$/.test(e.key)){const list=sub?subThread(sub):work?.chat||[];const i=list.length-1,c=list[i]?.choices?.findIndex(x=>x.picked==null);if(i>=0&&c>=0){const j=+e.key-1;if(list[i].choices[c].options[j]){e.preventDefault();pickChoice(i,c,j);}}}
 });
-window.__harness.showView=showView;window.__harness.openFind=openFind;window.__harness.toggleClip=toggleClip;window.__harness.openComment=openComment;window.__harness.acceptProposal=acceptProposal;window.__harness.rejectProposal=rejectProposal;window.__harness.applyAllOpen=applyAllOpen;Object.defineProperty(window.__harness,'view',{get:()=>view});Object.defineProperty(window.__harness,'tab',{get:()=>tab});
+window.__harness.showView=showView;window.__harness.openFind=openFind;window.__harness.openComment=openComment;window.__harness.acceptProposal=acceptProposal;window.__harness.rejectProposal=rejectProposal;window.__harness.applyAllOpen=applyAllOpen;Object.defineProperty(window.__harness,'view',{get:()=>view});Object.defineProperty(window.__harness,'tab',{get:()=>tab});
 // ── 대화: 알아서 정한 것 · 결과물 카드(시안 v7) · 설계표 분포 줄 ──
 const META_LABEL_H={subject:'과목',grade:'학년',term:'학기',examName:'시험',range:'범위',itemCount:'문항 수',pointsTotal:'총점',pointKinds:'배점',difficulty:'난이도',emphasis:'강조',form:'양식'};
 const fmtMeta=v=>Array.isArray(v)?v.join(' · '):v&&typeof v==='object'?Object.entries(v).map(([k,n])=>`${k} ${n}`).join(' · '):String(v);
