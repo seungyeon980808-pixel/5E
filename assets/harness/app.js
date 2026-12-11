@@ -43,6 +43,7 @@ function cancelGroup(group){let n=0;for(const [id,p] of pending)if(p.group===gro
 addEventListener('message',e=>{if(e.source!==window.parent||e.data?.channel!=='5e-harness')return;const m=e.data;
   if(m.action==='theme'){if(m.mode)appMode=m.mode;if(typeof m.desktop==='boolean'){const f=$('#miFull');if(f)f.hidden=m.desktop;}// A08: 설치판은 OS 보기 메뉴 + ⌃⌘F — 이름 칸 메뉴 「전체 화면」은 웹판에서만
     document.documentElement.dataset.theme=m.theme==='light'?'light':'dark';document.documentElement.dataset.palette=m.palette==='graphite'?'graphite':'classic';if(m.toolLook)toolLook=m.toolLook;if(typeof m.providerLabel==='string'){providerLabel=m.providerLabel;paintAI();}applyToolLook();paintClipKeys();return;}
+  if(m.action==='side-pick'){if(typeof m.lib==='boolean')sidePick.lib=m.lib;if(typeof m.clip==='boolean')sidePick.clip=m.clip;paintSidePick();return;}
   if(m.action==='tool-closed'){document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);syncWide();return;}
   if(m.action==='tool-opened'){document.body.classList.add('tool-on');applyToolLook();postSideW();curTool=m.tool||curTool;setActiveTool(curTool);paintNewTip();return;}
   // 본체에 초점이 있을 때 누른 공통 단축키(N-14): 본체가 넘겨준다.
@@ -1153,7 +1154,7 @@ function initialTab(w){if(w.ui?.tab)return w.ui.tab;return w.questions.length?([
 // V2: 문항 없음=설계표, 첫 문항=문항 검토, 초안 끝=시험지. 선생님이 탭을 직접 누른 뒤에는 넘기지 않는다.
 function autoTab(t){if(!work||work.ui?.manual)return;tab=t;work.ui={...(work.ui||{}),tab:t};}
 function newWork(){work=X.newExamset({title:''});X.setMeta(work,'stage','design');work.proposals=[];work.ui={tab:'plan',manual:false};sub=null;tab='plan';compare=null;save();render();}
-function showView(v){view=v;$('#vHome').hidden=v!=='home';$('#work').hidden=v!=='work';renderSide(sideList);if(v==='home'){void renderHome();setTimeout(()=>$('#homeIn')?.focus(),30);}note('view',{v});}
+function showView(v){view=v;$('#vHome').hidden=v!=='home';$('#work').hidden=v!=='work';renderSide(sideList);paintSidePick();if(v==='home'){void renderHome();setTimeout(()=>$('#homeIn')?.focus(),30);}note('view',{v});}
 
 // ── 첫 화면 ──
 const ago=t=>{const m=Math.round((Date.now()-new Date(t).getTime())/60000);if(m<1)return '방금';if(m<60)return m+'분 전';const h=Math.round(m/60);if(h<24)return h+'시간 전';if(h<48)return '어제';const d=new Date(t);return `${d.getMonth()+1}월 ${d.getDate()}일`;};
@@ -1169,12 +1170,12 @@ const HMODES=[
  {k:'chat',n:'그냥 대화',ic:'msg',refs:['past','std'],ex:['2022 개정에서 운동량 단원 성취기준이 뭐였지?','이 문항 정답률이 낮을 이유가 뭘까?','수행평가 채점 기준표 같이 생각해 보자']}];
 const HREF={past:['homePast','기출 참고','book','설계·초안 때 평가원·학평 기출을 근거로 찾아 봐요'],std:['homeStd','교육과정 참고','table','2022 개정 성취기준 원문을 근거로 붙여요'],fold:['homeFold','교과서·자료','folder','교과서·학습지 폴더를 등록해 근거로 써요'],form:['homeForm','학교 양식','file','학교 시험지 양식(.hwpx)을 고르면 그 양식으로 조판해요']};
 const HFLOW=[['exam','기말고사 한 벌','생명과학Ⅰ 1학기 기말고사 20문항, 범위는 항상성까지'],['q','문항 하나 바로','운동량 보존 충돌 문항 하나, 힘–시간 그래프로 4점'],['img','그림 그리기','포물선 운동 궤적, 최고점과 수평 거리 표시'],['lesson','수업 구상','중2 전기와 자기 3차시 흐름, 활동 하나 넣어서'],['exam','단원평가','물질과 에너지 단원평가 10문항, 하 3·중 5·상 2'],['q','기출 변형','이 기출 문항을 같은 난이도로 변형해 줘'],['lesson','수업 학습지','수업용 학습지 한 장, 개념 정리와 문항 6개'],['img','그래프 정확하게','속력–시간 그래프, 0~6초 등가속도 구간 두 개'],['chat','성취기준 찾기','운동량과 충격량 단원 성취기준 원문 보여 줘'],['exam','양식 맞춰 조판','이 학교 양식으로 중간고사 한 벌, 20문항 100점']];
-// 12-10 시안 2판 안 D: 큰 카드 4개(시험지 한 벌·문항 하나·그림·수업 구상). 아무것도 안 고르면 「그냥 대화」.
+// 12-11 개편 1절(4): 입력칸 아래 시작 네 줄(시험지 한 벌·문항 하나·그림·수업 구상). 아무것도 안 고르면 「그냥 대화」.
 const CHAT_MODE=4,HCARD_D=['과목·범위만 말하면 설계표부터','조건을 말하면 바로 한 문항','말한 그대로 그려 클립보드에','단원·차시로 흐름 잡기'];
 let homeMode=CHAT_MODE,homeTyper=null;
 const MODE_IDX=k=>Math.max(0,HMODES.findIndex(m=>m.k===k));
 function drawHomeModes(retype=true){const M=HMODES[homeMode];
-  $('#homeModes').innerHTML=HMODES.slice(0,CHAT_MODE).map((m,i)=>`<button class="hcard${i===homeMode?' on':''}" aria-pressed="${i===homeMode}" data-hmode="${i}"><b><svg class="i s"><use href="#i-${m.ic}"/></svg>${E(m.n)}</b><small>${E(HCARD_D[i])}</small></button>`).join('');
+  $('#homeModes').innerHTML=HMODES.slice(0,CHAT_MODE).map((m,i)=>`<button class="hln${i===homeMode?' on':''}" aria-pressed="${i===homeMode}" data-hmode="${i}"><svg class="i"><use href="#i-${m.ic}"/></svg><b>${E(m.n)}</b><span>${E(HCARD_D[i])}</span></button>`).join('');
   const f=pristine(work)&&work.meta.form?.by==='teacher'?work.meta.form.value:null,fold=!!work.sources?.folder;
   const on={past:pastOn(),std:stdOn(),fold,form:!!f};
   $('#homeRefs').innerHTML=M.refs.map(r=>{const [id,lab,ic,tip]=HREF[r];const text=r==='form'&&f?`양식 · ${String(f).replace(/\.[^.]+$/,'').slice(0,14)}`:r==='fold'&&fold?`자료 · ${String(work.sources.folder.label||'').slice(0,12)}`:lab;return `<button class="pill${on[r]?' on':''}" id="${id}" title="${E(tip)}"><svg class="i s"><use href="#i-${ic}"/></svg><span>${E(text)}</span></button>`;}).join('');
@@ -1254,9 +1255,16 @@ async function applyAllOpen(){const open=openProposals();if(!open.length){toast(
 function nextSugg(){const all=$$('#t-sheet .sugg');if(!all.length){toast('남은 제안이 없어요');return;}const top=$('#t-sheet').getBoundingClientRect().top+60;const s=all.find(x=>x.getBoundingClientRect().top>top)||all[0];s.scrollIntoView({block:'center',behavior:'smooth'});s.animate([{boxShadow:'0 0 0 0 rgba(107,164,248,.6)'},{boxShadow:'0 0 0 8px rgba(107,164,248,0)'}],{duration:900});}
 
 // ── 결과물 칸 머리·아래 줄 ──
-let curTool=null,lastCrumb='';
+let curTool=null;
 // 옆줄 도구 골라짐은 이 함수 하나로: 도구가 실제로 열렸을 때(tool-opened)만 켜고, 첫 화면·새 대화·돌아오기에서 끈다(N-09).
-function setActiveTool(name){$$('.side .nav[data-tool]').forEach(n=>n.classList.toggle('on',!!name&&n.dataset.tool===name));}
+// 12-11 개편 1절: library·clipboard는 겹 창으로 열려도 고른 표시는 다른 도구와 같게 — 맨 위에 보이는 것 하나만 켠다(클립보드 > 라이브러리 > 도구).
+// 도구도 겹 창도 없이 첫 화면이면 「새 대화」가 켜진다.
+let activeTool=null;const sidePick={lib:false,clip:false};
+function setActiveTool(name){activeTool=name||null;paintSidePick();}
+function paintSidePick(){const top=sidePick.clip?'clip':sidePick.lib?'lib':activeTool;
+  $$('.side .nav[data-tool]').forEach(n=>n.classList.toggle('on',!!top&&n.dataset.tool===top));
+  $('#bClip')?.classList.toggle('on',top==='clip');
+  document.querySelector('.side .nav[data-go="new"]')?.classList.toggle('on',!top&&view==='home');}
 // 12-10 시안 2판 PART 4: 「5E에 말로 시키기」를 「새 대화」 하나로. 도구 화면에서 누르면 그 도구 작업이 입력칸에 붙고(✕로 뗌), 보낼 때 @도구로 간다.
 let attach=null;const queued=[];
 const prefGet=k=>{try{return localStorage.getItem(k);}catch{return null;}};
@@ -1270,7 +1278,7 @@ function newChat(){closeAll();const tl=document.body.classList.contains('tool-on
   if(tl){showView('work');attach={tool:tl,title:work.meta.title||'새 시험지'};drawAtt();$('#input').focus();note('new-chat',{tool:tl});return;}
   attach=null;drawAtt();if(!pristine(work))newWork();showView('home');}
 function paintNewTip(){const tip=$('#ncTip');if(!tip)return;const on=document.body.classList.contains('tool-on')&&curTool;tip.innerHTML=on?`<b>새 대화</b> <kbd>⌘N</kbd><br>지금 <span class="b">${E(curTool)}</span> 작업(${E(work?.meta?.title||'새 시험지')})을 붙여서 시작해요.`:'';tip.classList.toggle('on',!!on);const b=document.querySelector('.nav[data-go="new"]');if(b)tip.style.top=(b.offsetTop+b.offsetHeight+4)+'px';}
-function renderChrome(){if(!work)return;const ct=work.meta.title||'새 시험지';if(ct!==lastCrumb){lastCrumb=ct;post({action:'crumb',title:ct});}const qs=work.questions,st=work.meta.stage;
+function renderChrome(){if(!work)return;const qs=work.questions,st=work.meta.stage;
   const nonEssay=qs.filter(q=>q.type!=='서술형'),checked=nonEssay.length>0&&nonEssay.every(q=>work.checks.some(k=>k.qid===q.id&&k.runs?.length)),exported=(work.outputs||[]).length>0||st==='final';
   const S=[['계획',work.plan.length>0&&!X.missingBlocking(work).length],['작성',qs.length>0&&!drafting&&work.plan.every(r=>r.qid||(r.status==='empty'&&!String(r.unit||'').trim()))],['검토',checked||exported],['검사',checked&&!work.checks.some(k=>['doubt','fail'].includes(k.verdict)&&k.version===work.head)],['내보내기',exported]];
   const now=S.findIndex(x=>!x[1]);$('#steps').innerHTML=S.map(([n,ok],i)=>i===now?`<b><span class="d now"></span>${n}</b>`:`<span><span class="d${ok?' ok':''}"></span>${n}</span>`).join('<i></i>');

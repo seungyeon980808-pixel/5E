@@ -38,6 +38,7 @@
 
   /* ---- 높이 ---- */
   --ds-h-bar: 40px;
+  --ds-h-head: 44px;      /* 12-11 개편 6절: 도구·대화 머리줄 높이 공통 44 */
   --ds-h-row2: 36px;
   --ds-h-row: 32px;
   --ds-h-control: 28px;
@@ -179,13 +180,14 @@
   --ds-ink-2: #b1bac4;          /* 시안: 대부분의 글자·도구 아이콘 */
   --ds-ink-3: #7d8590;          /* 시안: 막대 아이콘·보조 글자 */
   --ds-hover: rgba(177, 186, 196, .08);
-  --ds-selected: rgba(47, 129, 247, .24); /* 12-10 고친 색(navy2) */
+  /* 12-11 개편 7절: 강조는 하나 — 물 빠진 하늘색 #6f8cb5(진한 파랑 #2f81f7 금지). 고른 것 = 옅은 남청 바탕. */
+  --ds-selected: rgba(77, 108, 150, .26);
   --ds-selected-ink: #e6edf3;
-  --ds-selected-icon: #58a6ff;  /* 시안: 선택·켜짐 아이콘은 파란색 */
-  --ds-selected-strong: rgba(47, 129, 247, .28);
-  --ds-accent: #2f81f7;
-  --ds-accent-ink: #ffffff;
-  --ds-focus: rgba(88, 166, 255, .7);
+  --ds-selected-icon: #9db3d3;
+  --ds-selected-strong: rgba(77, 108, 150, .34);
+  --ds-accent: #6f8cb5;
+  --ds-accent-ink: #0d1117;
+  --ds-focus: rgba(111, 140, 181, .75);
   --ds-kbd: #21262d;
   --ds-bench: #0a0e14;
   --ds-watermark: rgba(255, 255, 255, .045);
@@ -197,10 +199,10 @@
   --control-selected-border: transparent;
 
   /* 창 안쪽 컨트롤 — 시안 controls.html: 남색 면 + 가는 파란 선 */
-  --ds-soft-bg: #152137;
-  --ds-soft-line: #6ba4f8;
+  --ds-soft-bg: rgba(77, 108, 150, .20);
+  --ds-soft-line: #6f8cb5;
   --ds-field-raise: rgba(177, 186, 196, .06);
-  --ds-check: #2f81f7;
+  --ds-check: #6f8cb5;
   --ds-switch-off: #7d8590;   /* 12-11 C05: 꺼진 스위치 바탕 — 칸과 5.5:1, 흰 점과 3.7:1 */
 }
 
@@ -219,12 +221,14 @@
   --ds-ink-2: #2f343a;
   --ds-ink-3: #666b73;
   --ds-hover: rgba(0, 0, 0, .04);
-  --ds-selected: rgba(0, 0, 0, .10);
+  /* 12-11 개편 7절: 화이트 강조 = 물 빠진 남청 #4d6c96(글자 #3f5d86, 바탕 13%). */
+  --ds-selected: rgba(77, 108, 150, .13);
   --ds-selected-ink: #111316;
-  --ds-selected-strong: rgba(0, 0, 0, .11);
-  --ds-accent: #2b2f35;
+  --ds-selected-icon: #3f5d86;
+  --ds-selected-strong: rgba(77, 108, 150, .18);
+  --ds-accent: #4d6c96;
   --ds-accent-ink: #ffffff;
-  --ds-focus: rgba(0, 0, 0, .45);
+  --ds-focus: rgba(77, 108, 150, .6);
   --ds-kbd: rgba(0, 0, 0, .06);
   --ds-bench: #dcdee2;
   --ds-watermark: rgba(0, 0, 0, .05);
@@ -244,7 +248,7 @@
   --text-label: var(--ds-ink-2);
   --text-muted: var(--ds-ink-3);
   --accent: var(--ds-accent);
-  --accent-hover: #000000;
+  --accent-hover: #3f5d86;
   --accent-2: #3a3f46;
   --accent-2-hover: #1b1e23;
   --btn-tool-active: var(--ds-accent);
@@ -255,10 +259,10 @@
   --control-selected-border: transparent;
 
   /* 창 안쪽 컨트롤 */
-  --ds-soft-bg: rgba(43, 47, 53, .07);
-  --ds-soft-line: rgba(43, 47, 53, .5);
+  --ds-soft-bg: rgba(77, 108, 150, .10);
+  --ds-soft-line: rgba(77, 108, 150, .55);
   --ds-field-raise: #ffffff;
-  --ds-check: #2b2f35;
+  --ds-check: #4d6c96;
   --ds-switch-off: #666b73;   /* 12-11 C05: 꺼진 스위치 바탕 — 칸과 4.5:1, 흰 점과 5.4:1 */
 }
 
@@ -290,7 +294,7 @@
 :where(:root[data-contrast="strong"]) *:not(svg):not(svg *) { border-width: 2px; }
 
 /* 12-06 시안 51: 「고른 것」 표시는 테마마다 이 두 이름 하나로(칠 + 1px 테두리). 고르기 단추는 모두 이것을 부른다.
-   네이비는 물 빠진 남색(DESIGN 13-3, 원색 파랑 금지), 그라파이트·화이트는 중립 회색. 키보드 포커스 고리도 같은 색. */
+   네이비는 물 빠진 남색(DESIGN 13-3, 원색 파랑 금지), 그라파이트는 흰색, 화이트는 물 빠진 남청(12-11 개편 7절). 키보드 포커스 고리도 같은 색. */
 :root[data-theme="dark"]:not([data-palette="classic"]) { --ds-selected-ring: rgba(255, 255, 255, .5); --ds-selected-fill: rgba(255, 255, 255, .10); }
 :root[data-theme="dark"][data-palette="classic"] { --ds-selected-ring: #6f8cb5; --ds-selected-fill: rgba(77, 108, 150, .26); }
-:root[data-theme="light"] { --ds-selected-ring: rgba(43, 47, 53, .5); --ds-selected-fill: rgba(0, 0, 0, .07); }
+:root[data-theme="light"] { --ds-selected-ring: #4d6c96; --ds-selected-fill: rgba(77, 108, 150, .13); }
