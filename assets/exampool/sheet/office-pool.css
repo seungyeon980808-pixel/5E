@@ -828,3 +828,46 @@ body.card-locked #card-view .cv-grid textarea,body.card-locked #card-view .cv-gr
 
 /* 11-22: 검색어가 세 개 찼는데 더 치면 칸 테두리로 알린다(안내 글은 입력칸 자리표시에) */
 .lp-search:has(input.lp-full){box-shadow:inset 0 0 0 1px #d29922!important}
+
+/* ===== 12-11 개편-E(사용자 「exam 시인성 엄청나게 떨어진다」): 목록 화면은 harness·library와 같은 바탕(--ds-app),
+   칸·입력·고르개는 한 단계 밝은 표면(--ds-raise) + 1px 선(--ex-ctl-line). 본문 글자는 --ds-ink/--ds-ink-2, 보조는 --ds-ink-3(대비 4.5 이상).
+   고른 칸 = 강조 고름 바탕(--ds-selected-fill) + 강조 글자(--ds-selected-icon) + 1px 강조 선. 점선 줄은 없애고 단추 셋은 은은한 단추.
+   고르개 세 무리(모두·별표·메모 / 단원·출처 / 정렬)·범위·보기 방식·찾기 칸은 모두 높이 28 · 곡률 8(안쪽 6). 카드 화면(#card-view)의 작업대 바탕은 그대로. ===== */
+:root{--ex-ctl-line:color-mix(in srgb,var(--ds-ink) 34%,transparent);--ex-on-ink:var(--ds-selected-icon,var(--ds-selected-ink));--ex-on-fill:var(--ds-selected-fill,var(--ds-selected));--ex-on-line:var(--ds-selected-ring,var(--ds-soft-line))}
+.pool-nav,#library-view,#exams-view,#trash-view,html #ideas-view{background:var(--ds-app)}
+.pool-nav .pn-label{color:var(--ds-ink-3)}
+.pool-nav .nav{color:var(--ds-ink-2)}
+.pool-nav .nav[aria-current=true],.pool-nav .nav[aria-pressed=true]{background:var(--ex-on-fill);box-shadow:inset 0 0 0 1px var(--ex-on-line);color:var(--ex-on-ink)}
+.pool-nav .nav[aria-current=true]>b{color:var(--ex-on-ink)}
+.pool-nav .pn-new{height:28px;background:var(--ds-soft-bg);box-shadow:inset 0 0 0 1px var(--ds-soft-line);color:var(--ex-on-ink);font-weight:600}
+.pool-nav .pn-new:hover{background:var(--ex-on-fill)}
+#library-view .lv-head h1{color:var(--ds-ink)}
+#library-view .lv-head p{color:var(--ds-ink-3)}
+/* 고르개: 같은 높이 28, 같은 모양 */
+#library-view .lv-seg{height:28px;box-sizing:border-box;padding:2px;gap:2px;border-radius:8px;background:var(--ds-raise);box-shadow:inset 0 0 0 1px var(--ex-ctl-line)}
+#library-view .lv-seg button{height:24px;border-radius:6px;color:var(--ds-ink-2)}
+#library-view .lv-seg button:hover{background:var(--ds-hover);color:var(--ds-ink)}
+#library-view .lv-seg button[aria-pressed=true]{background:var(--ex-on-fill);box-shadow:inset 0 0 0 1px var(--ex-on-line);color:var(--ex-on-ink);font-weight:600}
+#library-view .lv-seg small{color:var(--ds-ink-3)}
+#library-view .lv-seg button[aria-pressed=true] small{color:var(--ex-on-ink)}
+#library-view .lv-chip.lv-sel{height:28px;box-sizing:border-box;border-radius:8px;border:1px solid var(--ex-ctl-line);background:var(--ds-raise);color:var(--ds-ink-2)}
+#library-view .lv-chip.lv-sel:hover{background:color-mix(in srgb,var(--ds-raise),var(--ds-ink) 4%);color:var(--ds-ink)}
+#library-view .lv-chip.lv-sel.on{background:var(--ex-on-fill);border-color:var(--ex-on-line);color:var(--ex-on-ink)}
+#library-view .lv-search input{height:28px;box-sizing:border-box;border-radius:8px;border:1px solid var(--ex-ctl-line);background:var(--ds-field);color:var(--ds-ink)}
+#library-view .lv-search input::placeholder{color:var(--ds-ink-3);opacity:1}
+#library-view .lv-search input:focus{outline:0;border-color:var(--ex-on-line);box-shadow:0 0 0 2px var(--ex-on-fill)}
+#library-view .lv-vt{height:28px;box-sizing:border-box;padding:2px;border:0;border-radius:8px;background:var(--ds-raise);box-shadow:inset 0 0 0 1px var(--ex-ctl-line)}
+#library-view .lv-vt button{width:30px;height:24px;color:var(--ds-ink-2)}
+#library-view .lv-vt button[aria-pressed=true]{background:var(--ex-on-fill);box-shadow:inset 0 0 0 1px var(--ex-on-line);color:var(--ex-on-ink)}
+/* 추가 줄: 점선 상자 없이 은은한 단추 셋 */
+#library-view .lv-addbar{height:auto;margin:4px 20px 14px;padding:0;border:0;border-radius:0}
+#library-view .lv-add{height:28px;border-radius:8px;border:1px solid var(--ds-soft-line);background:var(--ds-soft-bg);color:var(--ds-ink);font-size:13px}
+#library-view .lv-add:hover{background:var(--ex-on-fill);color:var(--ds-ink)}
+#library-view .lv-add.go{border-color:var(--ex-on-line);background:var(--ex-on-fill);color:var(--ex-on-ink);font-weight:600}
+/* 빈 안내: 본문 글자는 진하게, 흐름은 보조 */
+#library-view .lv-emptyline{color:var(--ds-ink-2)}
+#library-view .lv-flow{color:var(--ds-ink-3)}
+#library-view .lv-flow em{color:var(--ds-ink-2)}
+/* 문항 카드·목록: 바탕보다 밝은 표면 + 1px 선 */
+#library-view .lv-card{background:var(--ds-raise);border-color:var(--ex-ctl-line)}
+#library-view .lv-card:hover,#library-view .lv-card:focus-visible{border-color:var(--ex-on-line)}
