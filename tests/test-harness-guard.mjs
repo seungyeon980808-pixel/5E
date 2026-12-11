@@ -155,3 +155,26 @@ test('범위를 좁히는 「다른 건 건드리지 마」는 의논이 아니�
   assert.equal(checkDirect({ permission: 'direct', intent: teacherIntent('8번 배점을 3점으로 바꿔. 다른 문항 배점은 건드리지 마.'), number: 8, questionCount: 8 }).direct, true);
   assert.equal(checkDirect({ permission: 'direct', intent: teacherIntent('8번 배점을 3점으로 바꿔. 다른 문항 배점은 건드리지 마.'), number: 7, questionCount: 8 }).direct, false);
 });
+
+// 12-11 A6: 말풍선 수식 — 수식을 먼저 떼어 내고 나머지만 이스케이프·마크다운, \가 빠진 흔한 명령은 살림.
+import {splitMath,fixTex} from '../assets/harness/guard.js';
+test('말풍선 수식: $…$ · $$…$$ · \\(…\\)를 떼어 그리고, 굵게는 수식 밖만', () => {
+  const m=(t,d)=>`[${d?'D:':''}${t}]`;
+  assert.deepEqual(mdLines('속력은 $\\sqrt{3}v$, 에너지는 $\\frac{1}{2}mv^2$',{math:m}),[{kind:'p',html:'속력은 [\\sqrt{3}v], 에너지는 [\\frac{1}{2}mv^2]'}]);
+  assert.equal(mdLines('**답** $a*b*c$ 와 **끝**',{math:m})[0].html,'<b>답</b> [a*b*c] 와 <b>끝</b>');
+  assert.equal(mdLines('$$\nE=mc^2\n$$ 그리고 \\(x^2\\)',{math:m})[0].html,'[D:E=mc^2] 그리고 [x^2]');
+  assert.equal(mdLines('- 넓이 $x<y$',{math:m})[0].kind,'li');
+  assert.equal(mdLines('값은 $5 와 $10',{math:m})[0].html,'값은 $5 와 $10');// 돈 표시는 수식 아님
+  assert.equal(mdLines('$x<y$')[0].html,'$x&lt;y$');// 그리는 함수가 없으면 글 그대로(이스케이프)
+  assert.ok(!/<img/.test(mdLines('$<img src=x>$ <img>',{math:()=>{throw new Error('x');}})[0].html));// 그리다 실패해도 이스케이프
+  assert.equal(mdLines('a $x$ b',{math:m,md:false})[0].html,'a [x] b');
+  assert.equal(mdLines('* 별 $a*b$',{math:m,md:false})[0].html,'* 별 [a*b]');
+});
+test('\\가 빠진 흔한 명령 살리기', () => {
+  assert.equal(fixTex('sqrt{3}v'),'\\sqrt{3}v');
+  assert.equal(fixTex('frac{1}{2}mv^2'),'\\frac{1}{2}mv^2');
+  assert.equal(fixTex('\\sqrt{2}+sqrt{3}'),'\\sqrt{2}+\\sqrt{3}');
+  assert.equal(fixTex('2 times 3, theta=30^circ'),'2 \\times 3, \\theta=30^\\circ');
+  assert.equal(fixTex('\\cdots ab'),'\\cdots ab');
+  assert.equal(splitMath('a $sqrt{2}$ b').find(p=>p.tex).tex,'\\sqrt{2}');
+});

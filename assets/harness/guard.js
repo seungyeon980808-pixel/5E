@@ -111,16 +111,33 @@ export function relTime(at,now=Date.now()){const t=Date.parse(at);if(!Number.isF
   if(m<1)return '방금';if(m<60)return m+'분 전';const h=Math.floor(m/60);if(h<24)return h+'시간 전';return Math.floor(h/24)+'일 전';}
 // 새 엔진 답에 섞여 오는 간단한 마크다운을 줄마다 나눈다. 먼저 모두 이스케이프하고, 굵게(**)만 <b>로 바꾼다.
 //  - 「- 」「* 」「• 」로 시작 → li · 「> 」 → qt · 「### 」 → h(굵게) · 나머지 → p. 빈 줄은 뺀다.
+// 12-11 A6: 수식($…$ · $$…$$ · \(…\) · \[…\])은 맨 먼저 떼어 두고(줄을 넘는 $$도), 나머지만 이스케이프·마크다운을 한 뒤
+//  opts.math(tex, display)로 그린 것을 제자리에 넣는다 — 굵게의 *가 수식 안 *를 건드리지 않는다. opts.md=false면 마크다운 없이 줄만.
+//  math를 주지 않으면 수식은 글자 그대로(이스케이프만).
 const ESC={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>ESC[c]);
-export function mdLines(text){const out=[];
-  for(const raw of String(text??'').split(/\n+/)){let s=raw.replace(/\s+$/,''),kind='p';if(!s.trim())continue;
-    if(/^\s*#{1,6}\s+/.test(s)){kind='h';s=s.replace(/^\s*#{1,6}\s+/,'');}
+const MATH=/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$(?![\s$])([^$\n]+?)(?<![\s\\])\$/g;
+// 「\」가 빠진 흔한 명령을 살린다: sqrt{3} → \sqrt{3}, frac{1}{2} → \frac{1}{2}, theta → \theta. 이미 \가 있거나 낱말 속이면 그대로.
+const CMD_BRACE='sqrt|frac|dfrac|tfrac|vec|overline|overrightarrow|hat|bar|text|mathrm|mathbf|boldsymbol';
+const CMD_WORD='times|cdot|div|pm|mp|theta|alpha|beta|gamma|delta|lambda|omega|sigma|rho|mu|pi|phi|Delta|Omega|Sigma|Phi|degree|circ|approx|neq|leq|geq|le|ge|infty|propto|rightarrow|to';
+export function fixTex(tex){return String(tex??'')
+  .replace(new RegExp(`(^|[^\\\\A-Za-z])(${CMD_BRACE})(?=\\s*[{\\[])`,'g'),'$1\\$2')
+  .replace(new RegExp(`(^|[^\\\\A-Za-z])(${CMD_WORD})(?![A-Za-z])`,'g'),'$1\\$2');}
+export function splitMath(text){const parts=[];let last=0;const s=String(text??'');
+  for(const m of s.matchAll(MATH)){if(m.index>last)parts.push({text:s.slice(last,m.index)});
+    const display=m[1]!=null||m[2]!=null;parts.push({tex:fixTex((m[1]??m[2]??m[3]??m[4]).trim()),display,raw:m[0]});last=m.index+m[0].length;}
+  if(last<s.length)parts.push({text:s.slice(last)});return parts;}
+const PH_A='\uE000',PH_B='\uE001';
+export function mdLines(text,opts={}){const out=[],md=opts.md!==false,math=typeof opts.math==='function'?opts.math:null;
+  const maths=[];const src=splitMath(text).map(p=>p.text!=null?p.text.replace(/[\uE000\uE001]/g,''):(maths.push(p),PH_A+(maths.length-1)+PH_B)).join('');
+  const put=h=>h.replace(/\uE000(\d+)\uE001/g,(_,i)=>{const p=maths[+i];if(!p)return '';if(math){try{const r=math(p.tex,p.display);if(r!=null)return String(r);}catch{}}return esc(p.raw);});
+  for(const raw of src.split(/\n+/)){let s=raw.replace(/\s+$/,''),kind='p';if(!s.trim())continue;
+    if(md){if(/^\s*#{1,6}\s+/.test(s)){kind='h';s=s.replace(/^\s*#{1,6}\s+/,'');}
     else if(/^\s*[-*•]\s+/.test(s)){kind='li';s=s.replace(/^\s*[-*•]\s+/,'');}
-    else if(/^\s*>\s?/.test(s)){kind='qt';s=s.replace(/^\s*>\s?/,'');}
-    let html=esc(s).replace(/\*\*([^*\n]+?)\*\*/g,'<b>$1</b>');
+    else if(/^\s*>\s?/.test(s)){kind='qt';s=s.replace(/^\s*>\s?/,'');}}
+    let html=esc(s);if(md)html=html.replace(/\*\*([^*\n]+?)\*\*/g,'<b>$1</b>');
     if(kind==='h')html='<b>'+html.replace(/<\/?b>/g,'')+'</b>';
-    out.push({kind,html});}
+    out.push({kind,html:put(html)});}
   return out;}
 // 목적격 조사(을/를): 「선지 ②를」「정답을」처럼 끝 글자로 고른다. 동그라미 숫자·숫자는 읽는 소리로(①일 ②이 …).
 const READ_DIGIT='영일이삼사오육칠팔구';
