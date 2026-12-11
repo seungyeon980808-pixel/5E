@@ -17,6 +17,7 @@ import { safeExternalSourceUrl } from "./library-import-policy.js?v=1.7.0-four-s
 import { queryHighlightTerms, highlightColorAt } from "./pdf-library/search.js?v=1.7.0-four-session-integration";
 import { markSpaceAction, loadSpaceActionStyle } from "./library/space-action.js?v=1.7.0-four-session-integration";
 import { compareExamResults } from "./library/provider.js?v=1.7.0-four-session-integration";
+import { keyLabel, modKey } from "./platform.js?v=1.7.0-four-session-integration";
 import { croppedPastImage } from "../assets/exampool/sheet/past-crop.js?v=1.7.0-four-session-integration";
 
 // 1.7.3 시안 4장: 「클립보드에 복사」 = 맥 클립보드 + 5E 클립보드 + 머리줄 단추로 날아가는 모습(js/clip-copy.js).
@@ -58,6 +59,8 @@ const SOURCE_STORAGE_KEY = "5e.unified-library.sources.v1";
 const TREE_STORAGE_KEY = "5e.unified-library.tree-expanded.v1";
 // 12-11 A4: 미리보기 칸 접힘을 기억한다 — 다른 도구 오른쪽 칸과 같은 방식(hwp 「5e.hwp.figsCollapsed」처럼 '1'/'0').
 const PREVIEW_COLLAPSED_STORAGE_KEY = "5e.library.previewCollapsed";
+// 12-11 L2: 「사진만 보기」 — 카드 이름·별표 줄을 숨기고 그림만 촘촘한 바둑판(켠 상태 기억).
+const IMAGE_ONLY_STORAGE_KEY = "5e.library.imageOnly";
 // 1.8.0 개편(태그 41): 찾기 칸은 줄마다 46 — 별표가 없을 때의 안내는 「별표」 줄에 마우스를 올리면 보인다.
 const BOOKMARK_EMPTY_HINT = "카드나 미리보기의 ☆(S)를 누르면 여기 모입니다. 별표할 때 폴더를 고를 수 있습니다.";
 const LIBRARY_TYPES = Object.freeze(["question", "image", "pdf"]);
@@ -926,6 +929,7 @@ function buildShell() {
               <label class="unilib-search library-search">${ICONS.search}<span class="unilib-chips" data-unilib-chips role="list" aria-label="검색 낱말"></span><input data-unilib-query-draft type="search" autocomplete="off" spellcheck="false" aria-label="라이브러리 통합 검색 — 낱말을 치고 Enter" placeholder="낱말을 치고 Enter" title="문항 코드, PDF 본문, 이미지 파일명 · Enter로 검색, 배지가 여러 개면 모두 들어간 것만"><input data-unilib-query type="hidden"><kbd class="unilib-enter-hint" data-unilib-enter-hint hidden aria-hidden="true">Enter ↵</kbd></label>
               <strong class="unilib-result-count library-result-count" data-unilib-count>0개</strong>
               <details class="unilib-help library-help" data-unilib-help><summary aria-label="검색 도움말">?</summary><p>여러 단어는 같은 페이지에 모두 있는 자료를 찾습니다. 결과 종류는 하나씩 선택하며, 전체는 문항·이미지·PDF를 모두 포함합니다.</p></details>
+              <button type="button" class="unilib-image-only-toggle" data-unilib-image-only aria-pressed="false" aria-label="사진만 보기">${ICONS.kindImage}</button>
         </div>
         <button type="button" class="unilib-preview-toggle unilib-preview-reopen" data-unilib-preview-toggle aria-pressed="false" aria-label="미리보기 칸 펴기" title="미리보기 칸 펴기 (⌘\\)">${ICONS.panelRight}</button>
         <div class="unilib-header-actions">
@@ -1760,6 +1764,25 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     heading?.prepend(overlay.querySelector("[data-unilib-representations]"));
     heading?.append(overlay.querySelector("[data-unilib-match-nav]"));
   }
+  // 12-11 L2: 「사진만 보기」 — 머리줄 단추 · ⇧⌘E(윈도우 Ctrl+Shift+E). 켜면 카드의 이름·별표 줄을 숨기고 그림만 같은 크기 바둑판.
+  // 커서를 올리면 이름(·별표·복사 단추)이 위에 작게 뜬다. 켠 상태는 5e.library.imageOnly에 기억한다.
+  const imageOnlyToggle = overlay.querySelector("[data-unilib-image-only]");
+  let imageOnly = (() => { try { return storage.getItem(IMAGE_ONLY_STORAGE_KEY) === "1"; } catch { return false; } })();
+  const setImageOnly = (on, { remember = false } = {}) => {
+    imageOnly = Boolean(on);
+    root.classList.toggle("image-only", imageOnly);
+    imageOnlyToggle.setAttribute("aria-pressed", String(imageOnly));
+    imageOnlyToggle.title = `사진만 보기 ${imageOnly ? "끄기" : "켜기"} (${keyLabel("⇧⌘E")})`;
+    if (remember) { try { storage.setItem(IMAGE_ONLY_STORAGE_KEY, imageOnly ? "1" : "0"); } catch {} }
+  };
+  setImageOnly(imageOnly);
+  imageOnlyToggle.addEventListener("click", () => setImageOnly(!imageOnly, { remember: true }));
+  globalThis.addEventListener?.("keydown", (event) => {
+    if (event.code !== "KeyE" || !event.shiftKey || event.altKey || !modKey(event) || event.isComposing) return;
+    if (overlay.hidden || !motion.isOpen()) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    if (!event.repeat) setImageOnly(!imageOnly, { remember: true });
+  }, true);
   const previewToggles = [...overlay.querySelectorAll("[data-unilib-preview-toggle]")];
   const setPreviewPaneOpen = (open, { remember = false } = {}) => {
     if (isLiteMode()) open = true;
@@ -2710,6 +2733,14 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         cols.innerHTML = `<span title="${pagesHit.join("·")}쪽">${pagesHit.length ? (pagesHit.length > 4 ? `${pagesHit.slice(0, 3).join("·")}쪽 외 ${pagesHit.length - 3}` : `${pagesHit.join("·")}쪽`) : (result.pageCount ? `전체 ${result.pageCount}쪽` : "—")}</span><span>${hits ? `${hits}곳` : "—"}</span>`;
         button.append(cols);
       }
+      // 12-11 L2: 사진만 보기에서 커서를 올리면 뜨는 작은 복사 단추(그 카드를 골라 「클립보드에 복사」와 같은 길로 넣음).
+      if (!(fileListMode && result.kind === "pdf")) {
+        const copyButton = document.createElement("button");
+        copyButton.type = "button"; copyButton.className = "unilib-card-copy"; copyButton.dataset.unilibCardCopy = result.id;
+        copyButton.title = `클립보드에 복사 (${keyLabel("⌘C")})`; copyButton.setAttribute("aria-label", "클립보드에 복사");
+        copyButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4.5" width="14" height="16.5" rx="2.5"/><path d="M9 3h6v3.2H9z"/></svg>';
+        item.append(copyButton);
+      }
       item.append(button);
       return item;
     };
@@ -3619,6 +3650,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   list.addEventListener("click", (event) => {
     const pick = event.target.closest("[data-unilib-pick]");
     if (pick) { event.preventDefault(); event.stopPropagation(); togglePick(pick.dataset.unilibPick); return; }
+    const cardCopy = event.target.closest("[data-unilib-card-copy]");
+    if (cardCopy) { event.preventDefault(); event.stopPropagation(); void copyCardToClipboard(cardCopy.dataset.unilibCardCopy); return; }
     const star = event.target.closest("[data-unilib-bm]");
     if (!star) return;
     event.preventDefault(); event.stopPropagation();
@@ -4013,6 +4046,17 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     return inserted;
   }
   overlay.querySelector("[data-unilib-clip]")?.addEventListener("click", () => void copyShownToClipboard());
+  // 12-11 L2: 카드 위 복사 단추 — 그 카드를 고르고(미리보기가 따라옴) 고른 그림을 「클립보드에 복사」와 같은 길로 넣는다.
+  async function copyCardToClipboard(id) {
+    if (selectedId !== id) list.querySelector(`.unilib-result-card[data-result-id="${CSS.escape(id)}"]`)?.click();
+    const clip = overlay.querySelector("[data-unilib-clip]");
+    for (let frame = 0; frame < 90; frame += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      if (frame > 0 && selectedId === id && !actionBusy && clip && !clip.disabled) break;
+    }
+    if (selectedId === id) return copyShownToClipboard();
+    return 0;
+  }
   // 5E_exam·5E_hwp에서 연 라이브러리: 「이 문항에 넣기 ↩」(5E_hwp는 「한글에 넣기」) — 원래 있던 보내기 길을 그대로 쓴다.
   // 5E_exam 문항 그림 칸 = 고르기 손님(onAdd), 5E_hwp = sendTo("hwp")(그림을 넣고 「한글로 보내기」로 이어짐).
   async function sendSelectedTo(target) {
