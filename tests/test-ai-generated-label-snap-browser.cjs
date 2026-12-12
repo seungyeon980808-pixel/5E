@@ -8,6 +8,7 @@
 //  3) 5E 지시선의 글자 쪽 끝이 실제 글자 상자 가장자리(그리는 쪽의 글자 틀·틈 포함 글자 높이의 0.6배 안)에서 멈추고 글자를 관통하지 않는다 — 선과 글자가 만난다
 //  4) 다시 그린 그림의 밀림을 재어 맞춘다(그림 선이 원본 자리)
 // LABEL_SNAP_RECORD=1이면 검사하지 않고 잰 값·그림만 남긴다(고치기 전 HEAD 비교용).
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -183,7 +184,7 @@ h.withServer(async origin => {
       if (out) await page.locator(`${PANEL} .ai-preview-stage >> visible=true`).first().screenshot({ path: path.join(out, `${name}-preview.png`) }).catch(error => console.log('preview shot', String(error).slice(0, 120)));
       const before = (await page.evaluate(async () => (await import('/js/state.js?v=1.7.0-four-session-integration')).state.get().objects.length));
       await page.locator(`${PANEL} [data-ai-insert-selected]`).click();
-      await page.waitForFunction(async n => (await import('/js/state.js?v=1.7.0-four-session-integration')).state.get().objects.length > n, before, { timeout: 20000 });
+      await waitForCondition(page, async n => (await import('/js/state.js?v=1.7.0-four-session-integration')).state.get().objects.length > n, before, { timeout: 20000 });
       await page.waitForTimeout(500);
       const rows = await measure(page);
       savePng(`${name}-overlay.png`, await overlay(page, rows, RECORD ? '고치기 전(HEAD)' : '고친 뒤'));

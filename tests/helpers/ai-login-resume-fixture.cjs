@@ -1,3 +1,4 @@
+const { openClipboard } = require('./workspace-shortcuts.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -160,7 +161,8 @@ async function clipboardToAi(page, { count = 1, kind = 'image', placement = 'sep
   }
   if (!await strip.count()) {
     const mirror = page.locator('.unified-library-overlay:not([hidden]) .unilib-global-mirror:has(.clip-hbtn-n)').last();
-    await (await mirror.isVisible().catch(() => false) ? mirror : page.locator('.app-shell-header [data-clip-hbtn]')).click();
+    if (await mirror.isVisible()) await mirror.click();
+    else await openClipboard(page);
     await strip.waitFor();
   }
   if (!await page.locator('.cbs.show.big').count()) await strip.locator('[data-cbs="big"]').click();

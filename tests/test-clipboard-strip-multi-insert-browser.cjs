@@ -1,6 +1,7 @@
 // 12-03(사용자 「띠로 되어 있는 경우에도 여러 개 넣기가 가능해야 한다」): 클립보드 띠에서도 여러 장을 넣는다.
 // 띠에서 2장 이상 고르면 크게 보기와 같은 아래 줄(「N개 고름」·넣기)이 보이고, 넣기·카드 위 넣기·더블클릭·끌어 놓기가 고른 것 모두를 넣는다.
 // AI 창이 열려 있으면 크게 보기와 같은 길(작업대 하나에 모두 · 12-07부터 묻지 않고 가로로).
+const { openClipboard } = require('./helpers/workspace-shortcuts.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const h=require('./helpers/rhwp-exam.cjs');
@@ -17,14 +18,18 @@ test('5E clipboard strip: select several and insert them all (bar, card put, dbl
     const barShown=()=>page.evaluate(()=>getComputedStyle(document.querySelector('.cbs-bar')).display!=='none');
     const pick2=async()=>{await page.locator('.cbs-card').nth(0).click();await page.locator('.cbs-card').nth(1).click({modifiers:[MOD]});};
 
-    await page.click('.app-shell-header [data-clip-hbtn]');await page.waitForSelector('.cbs.show');
+    await openClipboard(page);
     assert.equal(await page.locator('.cbs.big').count(),0,'띠 보기');
+    // 열림과 선택 줄의 높이 전환이 모두 끝난 뒤에 비교한다.
+    const settled=()=>page.locator('.cbs').evaluate(async el=>{await new Promise(requestAnimationFrame);await Promise.all(el.getAnimations().map(a=>a.finished));});
+    await settled();
     const h0=await page.evaluate(()=>document.querySelector('.cbs').getBoundingClientRect().height);
     assert.equal(await barShown(),false,'아무것도 안 고르면 아래 줄 없음');
     await page.locator('.cbs-card').nth(0).click();assert.equal(await barShown(),false,'1장이면 아래 줄 없음');
     await page.locator('.cbs-card').nth(1).click({modifiers:[MOD]});
     assert.equal(await barShown(),true,'2장 고르면 아래 줄');assert.match(await page.locator('.cbs-cnt').textContent(),/^2개 고름/);
     // 아래 줄은 띠 안(카드 아래)에 있고 카드를 덮지 않는다.
+    await settled();
     const geo=await page.evaluate(()=>{const s=document.querySelector('.cbs').getBoundingClientRect(),b=document.querySelector('.cbs-bar').getBoundingClientRect(),c=document.querySelector('.cbs-card').getBoundingClientRect();return {in:b.top>=s.top&&b.bottom<=s.bottom,below:b.top>=c.bottom,h:s.height};});
     assert.ok(geo.in&&geo.below,JSON.stringify(geo));assert.ok(geo.h-h0<=48,`띠가 아래 줄만큼만 늘어남: ${h0}→${geo.h}`);
     assert.equal((await page.locator('[data-cbs="put"]').textContent()).replace('↩','').trim(),'캔버스에 넣기');

@@ -29,7 +29,13 @@ h.withServer(async origin=>{
     assert.ok(layout.barBottom<=45.5,'top bar is 44px (12-11 개편 공통 머리줄) '+JSON.stringify({width,surface,barBottom:layout.barBottom}));assert.equal(layout.overflow,false,'no outer horizontal overflow');
    }
    await page.setViewportSize({width:1440,height:950});
-   await page.locator('[data-exam-menu="file"]').focus();await page.keyboard.press('ArrowDown');
+   // 좁은 창에서 돌아올 때 조판 프레임이 초점을 다시 잡을 수 있다. 크기 변경이 반영된 뒤 키를 보낸다.
+   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+   await h.idle(page);
+   const fileMenuButton=page.locator('[data-exam-menu="file"]');
+   await fileMenuButton.focus();
+   assert.ok(await fileMenuButton.evaluate(b=>document.activeElement===b),'아래 화살표를 누르기 전 파일 메뉴에 초점이 있어야 한다');
+   await page.keyboard.press('ArrowDown');
    assert.equal(await page.locator('[data-exam-action="new"]').evaluate(element=>element===document.activeElement),true);
    await page.keyboard.press('Escape');assert.equal(await page.locator('#exam-file-menu').isVisible(),false);
    await h.action(page,'close');
@@ -67,7 +73,10 @@ h.withServer(async origin=>{
    await page.locator('[data-exam-action="confirm-placement"]').click();await h.idle(page);assert.equal((await h.pictures(page)).length,1,'sending the same tab updates one picture');
    const geometryBeforeRename=(await h.pictures(page))[0],drawingBeforeRename=await h.drawing(page,stateUrl);
    await h.originalEdit(page);await page.locator('#exam-edit-bar').waitFor({state:'visible'});
-   await page.locator('.page-tab.is-active').focus();await page.keyboard.press('F2');await page.locator('.page-ctx-menu').getByRole('menuitem',{name:'이름 변경',exact:true}).click();
+   // Pro 화면에서 머리줄 페이지 목록을 열면 현재 쪽에 초점이 간다.
+   await page.locator('#page-menu-btn').click();
+   await page.locator('#page-menu-list .page-menu-item.is-active').press('F2');
+   await page.locator('.page-ctx-menu').getByRole('menuitem',{name:'이름 변경',exact:true}).click();
    const renameDialog=page.getByRole('dialog',{name:'페이지 이름 변경'});await renameDialog.locator('input').fill('수정한 탭 이름');await renameDialog.getByRole('button',{name:'확인',exact:true}).click();
    await page.locator('.app-switch-image [data-app-switch=\"hwp\"]').evaluate(b=>b.click());await h.idle(page);
    assert.equal(await page.locator('.exam-figure strong').textContent(),'수정한 탭 이름');
@@ -103,7 +112,7 @@ h.withServer(async origin=>{
    // A fresh browser has no live source pages or prior AI names to mask a stale bundle.
    const fresh=await browser.newContext({viewport:{width:1440,height:950}}),freshPage=await fresh.newPage();
    await h.navigate(freshPage,new URL(surface,origin).href+'?mode=pro&mobile=0&exam=1',{waitUntil:'domcontentloaded'});await h.ready(freshPage);
-   await freshPage.locator('#exam-project-file').setInputFiles(bundle);await h.idle(freshPage);
+   await h.openExamProject(freshPage, bundle);
    assert.equal(await freshPage.locator('.exam-figure strong').textContent(),'수정한 탭 이름');
    await h.originalEdit(freshPage);await freshPage.locator('#exam-edit-bar').waitFor({state:'visible'});
    const freshDrawing=await h.drawing(freshPage,stateUrl);assert.equal(freshDrawing.pages.find(p=>p.id===freshDrawing.activePageId).name,'수정한 탭 이름');

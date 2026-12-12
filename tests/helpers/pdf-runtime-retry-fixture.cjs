@@ -1,3 +1,4 @@
+const { openLibrary } = require('./workspace-shortcuts.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -91,7 +92,7 @@ async function runPdfRuntimeRetryCases({ origin, evidence, sourceRoot = path.res
         try {
           await page.goto(`${origin}?mode=pro&mobile=0`, { waitUntil: 'load' });
           await page.locator('#canvas').waitFor({ state: 'visible' });
-          await page.locator('#exam-library-open').click();
+          await openLibrary(page);
           const ui = page.locator('.unified-library-overlay').last();
           await page.waitForFunction(() => document.querySelector('.unified-library-overlay')?.dataset.searchReadiness === 'ready');
           await ui.locator('[data-unilib-type="question"]').click();

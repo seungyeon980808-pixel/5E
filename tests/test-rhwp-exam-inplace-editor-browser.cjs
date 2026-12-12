@@ -113,7 +113,7 @@ async function scenario(browser, origin, name) {
       if (how === 'pencil') await page.screenshot({ path: path.join(evidence, name + '-0-direct.png') });
       await page.locator('#ai-image-panel [data-ai-hwp-original]').click();
       await page.waitForFunction(() => document.body.classList.contains('exam-float-edit') && !!document.querySelector('#exam-edit-bar:not([hidden])')?.getClientRects().length, null, { timeout: 30000 }); await h.idle(page);
-      const shown = await page.evaluate(() => ({ hwp: getComputedStyle(document.querySelector('#rhwp-exam-workspace')).display, inert: document.querySelector('#rhwp-exam-workspace').inert, tools: !!document.querySelector('.tool-btn[data-tool="V"]')?.getClientRects().length, bg: [...document.querySelectorAll('#exam-edit-bar [data-edit-bg]')].map(b => b.textContent) }));
+      const shown = await page.evaluate(() => ({ hwp: getComputedStyle(document.querySelector('#rhwp-exam-workspace')).display, inert: document.querySelector('#rhwp-exam-workspace').inert, tools: !!document.querySelector('#image-dock button[data-dock-group="select"]')?.getClientRects().length, bg: [...document.querySelectorAll('#exam-edit-bar [data-edit-bg]')].map(b => b.textContent) }));
       assert.notEqual(shown.hwp, 'none', `${how}: the exam stays visible behind`); assert.equal(shown.inert, true); assert.equal(shown.tools, true, `${how}: the same 5E_image tools`);
       assert.deepEqual(shown.bg, ['흰 바탕', '투명 격자'], `${how}: background choice`);
       if (how === 'pencil') await page.screenshot({ path: path.join(evidence, name + '-1-editor.png') });

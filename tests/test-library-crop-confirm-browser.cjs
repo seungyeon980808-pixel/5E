@@ -1,3 +1,4 @@
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const assert = require('node:assert/strict');
 const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const h = require('./helpers/rhwp-exam.cjs');
@@ -42,7 +43,7 @@ async function scenario(engine, origin, surface) {
     await page.keyboard.press('Space'); await page.keyboard.press('Space'); await page.keyboard.press('Enter');
     assert.equal(await clips(), before, 'nothing reaches the clipboard before the crop is ready');
     await page.evaluate(() => window.cropGate.release());
-    await page.waitForFunction(async ([url, n]) => (await (await import(url)).clipList()).length > n, [drawerUrl, before]);
+    await waitForCondition(page, async ([url, n]) => (await (await import(url)).clipList()).length > n, [drawerUrl, before]);
     await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({ state: 'attached' });
     for (let i = 0; i < 5; i++) await page.evaluate(() => new Promise(requestAnimationFrame));
     assert.equal(await clips(), before + 1, 'duplicate keys while busy copy the region once');

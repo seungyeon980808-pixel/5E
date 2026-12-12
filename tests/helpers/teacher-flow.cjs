@@ -1,6 +1,7 @@
 // 교사 흐름 검사 공용 도우미: 실제 앱(/)을 열고, 바깥 네트워크 대신 고정 자료를 돌려준다.
 // - Drive 자료집: 직접 그린 교과서 PDF 한 권(실제 pdf.js가 그린다). SHA-256까지 앱이 검증한다.
 // - AI: 녹화된 이미지 응답(tests/fixtures/teacher-flows/ai-image-turn.json)을 재생한다. 실제 AI 호출 0회.
+const { openLibrary } = require('./workspace-shortcuts.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -246,7 +247,7 @@ async function captureSave(page, trigger, evidence, file) {
 
 // 라이브러리 → 교과서 PDF → 그림 영역을 끌어 놓기까지(12-01 시안 23: 「모음」 없음 — 영역 아래 막대에서 바로 넘긴다). 열린 라이브러리를 돌려준다.
 async function cropTextbookFigure(page) {
-  await page.locator('#exam-library-open').click();
+  await openLibrary(page);
   const ui = page.locator('.unified-library-overlay').last();
   await page.waitForFunction(() => document.querySelector('.unified-library-overlay')?.dataset.searchReadiness === 'ready', null, { timeout: T(30_000) });
   await ui.locator('[data-unilib-type="pdf"]').click();

@@ -1,5 +1,6 @@
 // 안정화 2차 ⑤ F073: 라이브러리 자르기 창의 「복사」(↩·⌘C·단추)도 라이브러리 「클립보드에 복사」처럼
 // 맥·윈도우 클립보드에 쓰고, 5E 클립보드 항목에 실제 크기(mm)를 적는다 — 알림의 「한글·PPT에서 ⌘V」가 참이 되게.
+const { openLibrary } = require('./helpers/workspace-shortcuts.cjs');
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const flow = require('./helpers/teacher-flow.cjs');
@@ -25,7 +26,7 @@ const clipItems = page => page.evaluate(async () => {
     try {
       await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin }).catch(() => {});
       await page.evaluate(install);
-      await page.locator('#exam-library-open').click();
+      await openLibrary(page);
       const ui = page.locator('.unified-library-overlay').last();
       await page.waitForFunction(() => document.querySelector('.unified-library-overlay')?.dataset.searchReadiness === 'ready', null, { timeout: 30000 });
       await ui.locator('[data-unilib-type="pdf"]').click();

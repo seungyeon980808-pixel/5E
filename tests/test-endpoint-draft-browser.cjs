@@ -1,3 +1,4 @@
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -7,7 +8,7 @@ const base = process.env.PREVIEW_URL || "http://127.0.0.1:8798/";
 const evidence = process.env.EVIDENCE_DIR;
 const endpointTools = [
   { type: "spring", query: "용수철" },
-  { type: "chargefield", query: "균일장" },
+  { type: "chargefield", query: "평행판 균일장" },
   { type: "fieldlines", query: "자기력선" },
   { type: "standingwave", query: "정상파(줄)" },
   { type: "parabola", query: "포물선 궤적" },
@@ -27,7 +28,8 @@ async function selectTool(page, query) {
   // 1.8.0 E04: ⌘F는 오브젝트 창(도구 탭·찾기 칸)을 연다 — 카드를 한 번 누르면 놓을 준비.
   await page.keyboard.press(process.platform === "darwin" ? "Meta+f" : "Control+f");
   await page.locator(".ow-back:not([hidden]) .ow-q").fill(query);
-  await page.locator(".ow-card").filter({ hasText: query }).first().locator("[data-ow-tool-pick]").click();
+  // 「용수철 저울」과 「용수철」처럼 일부 글자가 같은 도구를 구분한다.
+  await page.locator(".ow-card").getByRole("button", { name: query, exact: true }).first().click();
 }
 
 async function finiteRectAttributes(page) {
@@ -67,7 +69,7 @@ async function dragEndpointTool(page, tool, canvas, consoleErrors) {
   if (evidence) await page.screenshot({ path: path.join(evidence, `held-${tool.type}.png`), fullPage: true });
 
   await page.mouse.up();
-  await page.waitForFunction(({ ids, type }) => import("/js/state.js?v=1.7.0-four-session-integration")
+  await waitForCondition(page, ({ ids, type }) => import("/js/state.js?v=1.7.0-four-session-integration")
     .then(({ state }) => state.get().objects.some((object) => object.type === type && !ids.includes(object.id))),
   { ids: before.objects.map((object) => object.id), type: tool.type });
   const created = (await snapshot(page)).objects.find((object) => object.type === tool.type && !before.objects.some((old) => old.id === object.id));
@@ -77,7 +79,7 @@ async function dragEndpointTool(page, tool, canvas, consoleErrors) {
 }
 
 async function assertBoxDraftRegression(page, canvas, consoleErrors) {
-  await page.locator('[data-tool="RECT"]').click();
+  await page.keyboard.press('KeyS');
   const x = canvas.x + canvas.width * 0.55;
   const y = canvas.y + canvas.height * 0.42;
   await page.mouse.move(x, y);

@@ -71,7 +71,8 @@ const { chromium, webkit } = require("playwright");
       await page.setViewportSize(viewport);
       await stage.evaluate((el) => {
         const extent = parseFloat(getComputedStyle(el.closest('.unilib')).getPropertyValue('--unilib-pdf-page-extent'));
-        el.scrollTop = extent - el.clientHeight / 2 - 20;
+        // 두 쪽이 한 화면에 들어가도 기준선은 한 쪽 높이의 절반까지만 내려간다.
+        el.scrollTop = extent - Math.min(el.clientHeight, extent) / 2 - 20;
       });
       await ui.locator('[data-result-id="book:page:1"][aria-selected="true"]').waitFor();
       await stage.evaluate((el) => { el.scrollTop += 40; });
@@ -160,7 +161,8 @@ const { chromium, webkit } = require("playwright");
     await page.evaluate(() => window.setPageDelay(2));
     await ui.locator('[data-unilib-adjust]').click();
     await ui.locator('[data-unilib-crop][data-pdf-page="1"]').waitFor({ state: "visible" });
-    await cropStage.evaluate((el) => { el.scrollTop = 1200; });
+    // 이웃 쪽은 자동으로 미리 읽는다. 1쪽에서 다음 단추를 누르기 전에 2쪽으로 스크롤하지 않는다.
+    await ui.locator('[data-unilib-crop-load-state]').waitFor({ state: 'hidden' });
     await ui.locator('.unilib-crop-page[data-page="2"][data-loaded="loading"]').waitFor();
     assert.equal(await ui.locator('.unilib-crop-page[data-page="2"] .unilib-crop-page-placeholder').count(), 1, 'pending page should keep a neutral paper placeholder');
     await ui.locator('[data-unilib-crop-page-next]').click();
@@ -222,7 +224,11 @@ const { chromium, webkit } = require("playwright");
     await ui.locator('[data-result-id="question-1"]').click();
     await ui.locator('[data-unilib-adjust]').click();
     await ui.locator('[data-unilib-crop][data-pdf-page="1"]').waitFor({ state: "visible" });
-    await cropStage.evaluate((el) => { el.scrollTop = 1200; });
+    // 1쪽을 편집하는 상태로 2쪽 머리가 보이게 한다. 고정 거리로 넘기면 2쪽으로 전환될 수 있다.
+    await cropStage.evaluate(el => {
+      const next = el.querySelector('.unilib-crop-page[data-page="2"]');
+      el.scrollTop += next.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientHeight / 3;
+    });
     await ui.locator('.unilib-crop-page[data-page="2"][data-loaded="error"] .unilib-crop-page-status button').waitFor();
     const retryBounds = await ui.locator('.unilib-crop-page[data-page="2"] .unilib-crop-page-status button').boundingBox();
     const errorViewport = await cropStage.boundingBox();

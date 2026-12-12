@@ -4,6 +4,7 @@
 // 2) 이미지 생성: 새 그림 엔진(구체화→기출 3장→그리기→설명 지우기→흑백)이 돌고 결과 카드 → 캔버스, 캔버스 객체 meta에 참고 기출 3장.
 // 3) 실패: 엔진 그림이 모두 실패 → 옛 생성 길로 넘어감(그것도 실패) → 앞 결과 카드가 그대로 남음.
 // 4) 그래프 「그림으로 생성」(옵션 켬): 그림 + meta.graphPlan, 새로 고쳐 다시 열어도 남고, 그 설계로 AI 없이 다시 그리면 같은 그림.
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -72,7 +73,7 @@ async function insertSelected(page) {
   // 12-09: 12-05 시안 45로 그래프 작업의 아래 줄 「캔버스」(data-ai-insert-selected)는 숨고, 같은 동작은 결과 머리줄 「그래프 편집」이 맡는다.
   const graphFlow = /^graph/.test(await page.locator(PANEL).getAttribute('data-ai-workflow') || '');
   await page.locator(`${PANEL} ${graphFlow ? '[data-ai-graph-edit-entry]' : '[data-ai-insert-selected]'}`).click();
-  await page.waitForFunction(async ([V, before]) => { const { state } = await import('/js/state.js' + V); return state.get().objects.length > before; }, [V, before], { timeout: 20000 });
+  await waitForCondition(page, async ([V, before]) => { const { state } = await import('/js/state.js' + V); return state.get().objects.length > before; }, [V, before], { timeout: 20000 });
   return page.evaluate(async (V) => { const { state } = await import('/js/state.js' + V); const o = state.get().objects.filter((x) => x.type === 'image').at(-1); return { meta: o?.meta || null, src: o?.src || '' }; }, V);
 }
 

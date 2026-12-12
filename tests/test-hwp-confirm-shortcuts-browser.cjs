@@ -14,7 +14,14 @@ for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!proc
   await page.keyboard.down(key);await page.locator('[data-dialog-purpose="hwp"]').waitFor();
   await page.locator('[data-dialog-purpose="hwp"] [role="alertdialog"]').dispatchEvent('keydown',{key:key==='Space'?' ':key,code:key,repeat:true});assert.equal(await page.locator('[data-dialog-purpose="hwp"]').isVisible(),true,'held confirmation does not accept the next surface');
   await page.keyboard.up(key);await page.waitForTimeout(250);/* 확인 창은 뜬 뒤 150ms 동안 Enter·Space를 받지 않는다(confirm-dialog.js) */await page.keyboard.press(key);await page.locator('.exam-placement:not([hidden])').waitFor();await h.idle(page);
-  await page.locator('.exam-ribbon [data-ei-panel="text"] .ei-num input').fill('문서');await page.locator('.exam-ribbon [data-ei-panel="text"] .ei-num input').focus();await page.keyboard.press('Space');assert.equal(await page.locator('.exam-ribbon [data-ei-panel="text"] .ei-num input').inputValue(),'문서 ');/* 12-11: 이름 칸 대신 띠의 글자 크기 칸 */assert.equal((await h.pictures(page)).length,0);
+  // 글자 크기 표시는 입력란이 아니다. 문항 번호 입력란에서 공백을 실제로 입력한다.
+  await page.locator('.exam-work-seg [data-exam-ltab="item"]').click();
+  await page.locator('.exam-ribbon [data-el-more]').click();
+  await page.locator('.exam-morelist button',{hasText:'고른 문항만 새 파일로'}).click();
+  const field=page.locator('[data-exam-pick]');
+  await field.fill('2,');await field.press('Space');assert.equal(await field.inputValue(),'2, ');
+  assert.equal((await h.pictures(page)).length,0);
+  await page.locator('.exam-ribbon [data-ei-pane="text"]').click();
   await page.evaluate(()=>document.querySelector('#exam-studio iframe').contentWindow.rhwpStudio.plugins.deps.getInputHandler().focus());
   await page.keyboard.press(key);assert.equal((await h.pictures(page)).length,0,'placement requires a selected target');
   const point=await h.point(page);await page.mouse.click(point.x,point.y);await page.locator('[data-exam-action="confirm-placement"]:not(:disabled)').waitFor();

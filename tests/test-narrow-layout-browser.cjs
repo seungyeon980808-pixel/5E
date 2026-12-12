@@ -142,8 +142,8 @@ const scenes = {
   async libraryCropBarInStage(engine, origin) {
     const { browser, page, ui, errors } = await libraryFixture(engine, origin, { width: 1024, height: 700 });
     try {
-      await ui.locator('[data-unilib-type="pdf"]:visible, [data-unilib-rail-type="pdf"]:visible').first().click(); await page.waitForTimeout(300);
-      await page.locator('[data-unilib-pdf-pick="page"]').click(); await page.waitForTimeout(600);
+      await ui.locator('[data-unilib-type="pdf"]:visible, [data-unilib-rail-type="pdf"]:visible').first().hover();
+      await page.locator('.unilib-pdf-menu.is-open [data-unilib-pdf-pick="page"]').click();
       await page.mouse.move(5, 5);
       await ui.locator('[data-result-id]').first().click(); await page.waitForTimeout(600);
       await ui.locator('[data-unilib-adjust]').click();

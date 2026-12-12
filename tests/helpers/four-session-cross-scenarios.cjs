@@ -1,4 +1,6 @@
 'use strict';
+const { waitForCondition } = require('./wait-for-condition.cjs');
+const { openLibrary, openClipboard } = require('./workspace-shortcuts.cjs');
 const { openAiWorkflow } = require('./graph-entry.cjs');
 
 const assert = require('node:assert/strict');
@@ -797,7 +799,8 @@ async function clipboardToAi(page, { count, kind = 'image', placement = 'separat
   const strip = page.locator('.cbs.show');
   if (!await strip.count()) {
     const mirror = page.locator('.unified-library-overlay:not([hidden]) .unilib-global-mirror:has(.clip-hbtn-n)').last();
-    await (await mirror.isVisible().catch(() => false) ? mirror : page.locator('.app-shell-header [data-clip-hbtn]')).click();
+    if (await mirror.isVisible()) await mirror.click();
+    else await openClipboard(page);
     await strip.waitFor();
   }
   if (!await page.locator('.cbs.show.big').count()) await strip.locator('[data-cbs="big"]').click();
@@ -1242,8 +1245,8 @@ scenarios.QA3 = async ctx => app(ctx, 'labels-files-materializer', async page =>
 async function replayGraph(ctx, page) {
   const fixture = JSON.parse(ctx.input(replay));
   // 11-19 E10: 옛 입력 outputs/graph-restoration-20261008/…(응답·원본 PNG)와 .omo 영수증은 저장소에 없는 한 기계 전용 파일이라(.gitignore)
-  // 어디서도 돌지 않았다. 기록된 응답은 고정 자료의 plan 자체이고, 원본은 저장소의 같은 기출 그림(assets/exam-library/images, 831×370)을 쓴다.
-  const source = fs.readFileSync(path.join(root, 'assets/exam-library/images/p2_2021_09_03.png'));
+  // 어디서도 돌지 않았다. 기록된 응답은 고정 자료의 plan 자체이고, 원본은 검증한 같은 기출 그림(831×370)을 쓴다.
+  const source = fs.readFileSync(require('./exam-library-images.cjs').examImagePath('p2_2021_09_03.png'));
   ctx.result.inputs.push({ provenance: 'repository exam-library source PNG for recorded plan replay; no live/new quality claim', sha256: sha(source), bytes: source.length });
   await selectTask(ctx, page, 'task-1'); await openAiWorkflow(page,'graph');
   await transition(page, 'replay-upload', () => [...document.querySelectorAll('#ai-image-panel .ai-image-card img')].some(i => i.complete && i.naturalWidth === 831), null,
@@ -1743,7 +1746,7 @@ scenarios.QA5 = async ctx => {
     const clipBefore = await clipList();
     await page.locator('#gm-expr').fill('2*x'); await page.locator('#gm-expr').press('Tab');
     await page.locator('#gm-send-exam').click();
-    await page.waitForFunction(async ({ n, version }) => (await (await import('/js/drawer.js' + version)).clipList()).length === n + 1, { n: clipBefore.length, version }, { timeout: 30000 });
+    await waitForCondition(page, async ({ n, version }) => (await (await import('/js/drawer.js' + version)).clipList()).length === n + 1, { n: clipBefore.length, version }, { timeout: 30000 });
     const added = (await clipList()).filter(item => !clipBefore.some(old => old.id === item.id));
     await ctx.check('valid graph modal Send puts exactly one graph clip item and leaves canvas/document untouched', async () => {
       assert.equal(await page.evaluate(() => __cross.graphEvents.length), 0, 'no retired exam-send event');
@@ -1901,7 +1904,7 @@ function retryPack(ctx) {
 async function pdfRetry(ctx, page, controls) {
   await closeAI(page); const snapshot = await fullState(page);
   await arm(page, 'pdf-library-ready', () => document.querySelector('.unified-library-overlay')?.dataset.searchReadiness === 'ready', null, 60000);
-  await page.locator('#exam-library-open').click(); await arrived(page, 'pdf-library-ready');
+  await openLibrary(page); await arrived(page, 'pdf-library-ready');
   const library = page.locator('.unified-library-overlay').last();
   await setLibraryQuery(library, 'MODULE RETRY');
   await library.locator('[data-unilib-type="question"]').click(); await library.locator('[data-result-kind="crop"]').first().click();
@@ -2949,7 +2952,7 @@ async function latePdf(ctx){
   const pack=distinctPdfPack(ctx),requests=[];
   await app(ctx,'late-distinct-PDF-preserves-current-reader',async page=>{
     const label=await makeLabel(ctx,page),rich=await richUnion(ctx,page,label);await selectTask(ctx,page,'cross-label-task');await insertSelected(ctx,page);await closeAI(page);const drawing=await fullState(page);
-    await page.locator('#exam-library-open').click();await arm(page,'distinct-pdf-ready',()=>document.querySelector('.unified-library-overlay')?.dataset.searchReadiness==='ready',null,60000);await arrived(page,'distinct-pdf-ready');
+    await openLibrary(page);await arm(page,'distinct-pdf-ready',()=>document.querySelector('.unified-library-overlay')?.dataset.searchReadiness==='ready',null,60000);await arrived(page,'distinct-pdf-ready');
     const ui=page.locator('.unified-library-overlay').last();await setLibraryQuery(ui, 'CROSS PDF');await ui.locator('[data-unilib-type=question]').click();
     const a=ui.locator('[data-result-kind=crop][data-result-id*="cross-pdf-A"]').first(),b=ui.locator('[data-result-kind=crop][data-result-id*="cross-pdf-B"]').first();await a.waitFor();await b.waitFor();
     const aId=await a.getAttribute('data-result-id');
@@ -3011,7 +3014,7 @@ async function latePdf(ctx){
       assert.deepEqual(await fullState(page),drawing);
     });
     await ctx.act('5E clipboard AI 이미지 lane → AI window',()=>clipboardToAi(page,{count:1,kind:'image'}),page);
-    await page.waitForFunction(async data=>(await __task2Manager.sharingSnapshot()).workspaces.some(w=>w.tabs.some(t=>t.attachments.some(a=>a.data===data))),data,{timeout:30000});
+    await waitForCondition(page, async data=>(await __task2Manager.sharingSnapshot()).workspaces.some(w=>w.tabs.some(t=>t.attachments.some(a=>a.data===data))),data,{timeout:30000});
     await ctx.check('actual clipboard AI lane stages current original-resolution crop with correct document provenance and zero generation',async()=>{
       const snapshot=await workspace(page),attachment=snapshot.workspaces.flatMap(w=>w.tabs).flatMap(t=>t.attachments).find(a=>a.data===data);assert.ok(attachment);
       assert.equal(attachment.source.documentId,documentIds[1]);assert.equal(attachment.source.pageNumber,1);assert.equal(attachment.sourceKind,'unified-library');assert.equal(await page.evaluate(()=>__task2.sends.length),requestCount);assert.deepEqual(await objects(page),drawing.objects);

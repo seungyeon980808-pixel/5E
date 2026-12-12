@@ -1,6 +1,7 @@
 // 12-03(사용자, 1.7.3 막는 버그): 캔버스에서 잘라 낸·복사한 그림을 클립보드에 넣었다가 캔버스에 다시 넣으면 더 크게 나왔다(예: W 81.00 × H 46.43 mm).
 // 규칙: 캔버스에서 나온 그림은 캔버스로 돌아올 때 그때의 실제 크기(mm) 그대로. 밖에서 온 그림(캡처·파일)은 예전대로.
 // 길: ⌥C 상자 복사 → 띠(카드 넣기·더블클릭·아래 줄 넣기·캔버스로 끌어 놓기) / ⌘V, 잘라 낸 조각 ⌘C → 띠 넣기.
+const { openClipboard } = require('./helpers/workspace-shortcuts.cjs');
 const test = require('node:test'), assert = require('node:assert/strict');
 const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const h = require('./helpers/rhwp-exam.cjs');
@@ -64,7 +65,7 @@ for (const engine of ['chromium', 'webkit']) {
         const images = async () => (await st()).filter(o => o.type === 'image' && o.id !== 'img');
         const newImages = async (before, k) => { for (let i = 0; i < 200; i++) { const now = await images(); if (now.length >= before.length + k) { await page.waitForTimeout(200); return (await images()).filter(o => !before.some(b => b.id === o.id)); } await page.waitForTimeout(50); } throw new Error('그림이 들어오지 않았다'); };
         const expectMm = (got, mm, msg) => { near(got.w, mm.w, `${msg} W`); near(got.h, mm.h, `${msg} H`); };
-        await page.click('.app-shell-header [data-clip-hbtn]'); await page.waitForSelector('.cbs.show');
+        await openClipboard(page);
         const card = id => page.locator(`.cbs-card[data-clp-id="${id}"]`);
         const cardOf = async i => card(i.id);
         // 1) 카드 위 「캔버스에 넣기」
@@ -103,7 +104,7 @@ for (const engine of ['chromium', 'webkit']) {
         await run(page, async ([m, id]) => (await import(m)).state.update(s => { s.activeTool = 'V'; s.selectedIds = [id]; }), [mod('state.js'), piece.id]);
         const n = await clipCount(); await page.locator('#canvas').focus(); await page.keyboard.press(`${MOD}+KeyC`);
         await until(async ([m, n]) => (await (await import(m)).clipList()).length > n, [mod('drawer.js'), n]);
-        await page.click('.app-shell-header [data-clip-hbtn]'); await page.waitForSelector('.cbs.show');
+        await openClipboard(page);
         before = (await st()).filter(o => o.type === 'image');
         { const c = page.locator('.cbs-card').nth(0); await c.hover(); await c.locator('[data-cbs-put]').click(); }
         { let got = []; for (let i = 0; i < 200 && !got.length; i++) { got = (await st()).filter(o => o.type === 'image' && !before.some(b => b.id === o.id)); if (!got.length) await page.waitForTimeout(50); }
@@ -113,14 +114,14 @@ for (const engine of ['chromium', 'webkit']) {
         const outside = await run(page, async m => { const c = document.createElement('canvas'); c.width = 120; c.height = 80; c.getContext('2d').fillRect(0, 0, 120, 80);
           return (await (await import(m)).clipAdd({ src: c.toDataURL('image/png'), name: '밖 그림', w: 120, h: 80, source: '밖에서', mm: { w: 10, h: 5 } })).id; }, mod('drawer.js'));
         const ab = await run(page, async m => (await import(m)).state.get().artboard, mod('state.js'));
-        await page.click('.app-shell-header [data-clip-hbtn]'); await page.waitForSelector('.cbs.show');
+        await openClipboard(page);
         before = await images();
         { const c = card(outside); await c.hover(); await c.locator('[data-cbs-put]').click(); }
         { const got = (await newImages(before, 1))[0], s = Math.min(1, ab.w * 0.9 / 120, ab.h * 0.9 / 80); near(got.w, 120 * s, '밖 그림 W(예전대로)'); near(got.h, 80 * s, '밖 그림 H(예전대로)'); }
         // 7-2) 고치기 전에 넣어 둔 캔버스 그림(canvasMm 표시 없음, 출처 5E_image)도 적힌 mm로.
         const oldItem = await run(page, async m => { const c = document.createElement('canvas'); c.width = 472; c.height = 236; c.getContext('2d').fillRect(0, 0, 472, 236);
           return (await (await import(m)).clipAdd({ src: c.toDataURL('image/png'), name: '옛 상자 복사', w: 472, h: 236, source: '5E_image', mm: { w: 20, h: 10 } })).id; }, mod('drawer.js'));
-        await page.evaluate(() => window.fiveEClipboard.close()); await page.click('.app-shell-header [data-clip-hbtn]'); await page.waitForSelector('.cbs.show');
+        await page.evaluate(() => window.fiveEClipboard.close()); await openClipboard(page);
         before = await images();
         { const c = card(oldItem); await c.hover(); await c.locator('[data-cbs-put]').click(); }
         expectMm((await newImages(before, 1))[0], { w: 20, h: 10 }, '옛 캔버스 항목');

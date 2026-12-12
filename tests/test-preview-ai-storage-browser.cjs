@@ -23,6 +23,7 @@ for (const engine of ['chromium', 'webkit']) test(`${engine}: preview AI edits p
         '5e.aiConversationMessages':JSON.stringify([{role:'user',text:'stable-only-message'}]),
         '5e.unified-library.search-pane-open.v1':'false',
         '5e.unified-library.preview-pane-open.v1':'false',
+        '5e.library.previewCollapsed':'1',
       };
       for (const [key,value] of Object.entries(window.__stableStorage)) localStorage.setItem(key,value);
       sessionStorage.setItem('5e.aiModelExplicit','gpt-6-sol');
@@ -55,9 +56,20 @@ for (const engine of ['chromium', 'webkit']) test(`${engine}: preview AI edits p
   const library=await page.evaluate(async () => {
     const {createUnifiedLibraryUi}=await import('/js/unified-library-ui.js?v=1.7.0-four-session-integration');
     const ui=createUnifiedLibraryUi({getProvider:()=>null});
+    // 1.8.0에서는 미리보기 접기 상태를 새 키에 저장한다. 정식판의 접힌 상태와 분리되어야 한다.
+    const previewState = () => ({
+      expanded:ui.element.querySelector('.unilib').classList.contains('preview-open'),
+      stored:localStorage.getItem('5e.preview:5e.library.previewCollapsed'),
+      stable:localStorage.getItem('5e.library.previewCollapsed'),
+    });
+    const preview = [previewState()];
+    ui.element.querySelector('.unilib-preview-heading [data-unilib-preview-toggle]').click();
+    preview.push(previewState());
+    ui.element.querySelector('.unilib-preview-reopen').click();
+    preview.push(previewState());
     return {
+      preview,
       foldersExpanded:ui.element.querySelector('[data-unilib-folders-open]').getAttribute('aria-expanded'),
-      previewExpanded:String(!!ui.element.querySelector('.unilib.preview-open')),// 11-05: 미리보기 접기 단추를 뺐다 — 미리보기는 늘 열림
       stableFolders:localStorage.getItem('5e.unified-library.search-pane-open.v1'),
       stablePreview:localStorage.getItem('5e.unified-library.preview-pane-open.v1'),
       // 1.8.0 개편(태그 41): 찾기 칸 접기는 하네스 옆줄(⌘B)을 따라가고 더는 저장하지 않는다 — 단추를 눌러도 어느 키에도 쓰지 않는다.
@@ -66,7 +78,15 @@ for (const engine of ['chromium', 'webkit']) test(`${engine}: preview AI edits p
       previewPreview:localStorage.getItem('5e.preview:5e.unified-library.preview-pane-open.v1'),
     };
   });
-  assert.deepEqual(library,{foldersExpanded:'true',previewExpanded:'true',stableFolders:'false',stablePreview:'false',previewFolders:null,stableFoldersAfterToggle:'false',previewPreview:'true'});
+  assert.deepEqual(library,{
+    preview:[
+      {expanded:true,stored:null,stable:'1'},
+      {expanded:false,stored:'1',stable:'1'},
+      {expanded:true,stored:'0',stable:'1'},
+    ],
+    foldersExpanded:'true',stableFolders:'false',stablePreview:'false',
+    previewFolders:null,stableFoldersAfterToggle:'false',previewPreview:null,
+  });
   fs.writeFileSync(path.join(evidence,'library-settings.json'),JSON.stringify(library,null,2));
   await page.evaluate(() => window.__task2Manager.checkpointForClose());
   await page.reload({waitUntil:'domcontentloaded'});

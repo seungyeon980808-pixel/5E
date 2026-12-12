@@ -140,7 +140,12 @@ for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!proc
   for(const format of ['hwp','hwpx']){const file=path.join(out,name+'-shortcut-table.'+format);fs.writeFileSync(file,Buffer.from(exported[format]));await h.nativeOpen(page,file);await h.idle(page);
    await run(()=>{const c=window.examShortcutBridge().wasm.getPageControlLayout(0).controls.find(c=>c.type==='table');window.shortcutTable={paraIdx:c.paraIdx,controlIdx:c.controlIdx};});assert.deepEqual((await cellProps()).map(p=>({width:p.width,height:p.height})),persisted,format+' reopens real cell sizes');}
   await cellFocus();await page.keyboard.press('Shift+Escape');assert.equal(await run(()=>window.examShortcutBridge().input.cursor.isInCell()),false);
-  await page.locator('.exam-ribbon [data-ei-panel="text"] .ei-num input').focus();/* 12-11: 이름 칸 대신 띠의 글자 크기 칸 */await page.keyboard.press('Control+n');await page.keyboard.press('t');assert.equal(await frame.locator('.modal-overlay').count(),0);
+  // 글자 크기는 이제 단추와 숫자 표시다. 실제 입력을 받는 글꼴 선택 칸에 초점을 둔다.
+  await page.locator('.exam-ribbon [data-ei-pane="text"]').click();
+  const font = page.locator('.exam-ribbon [data-ei-panel="text"] [data-ei-font]');
+  await font.focus();
+  assert.ok(await font.evaluate(el => el === document.activeElement));
+  await page.keyboard.press('Control+n');await page.keyboard.press('t');assert.equal(await frame.locator('.modal-overlay').count(),0);
   await focus();await page.keyboard.press('Control+n');await page.keyboard.press('Escape');assert.equal(await page.locator('#rhwp-exam-workspace').isVisible(),true);
   assert.deepEqual(errors,[]);await page.screenshot({path:path.join(out,name+'-shortcuts.png')});
  });

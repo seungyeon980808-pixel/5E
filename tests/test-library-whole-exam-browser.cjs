@@ -2,6 +2,7 @@
 // 「시험지 통째로 변환」 → 한 줄 확인 → 5E_hwp 새 시험지(12-08 9162eec1 직행: 문항 카드·5E_exam 시트를 거치지 않고 3단계 로딩 뒤 수능 양식 HWPX가 5E_hwp에서 열린다).
 // 평가원: 2026학년도 수능 물리학Ⅰ 20문항. 학평: 2026학년도 10월 학평 물리학Ⅰ 20문항 — 둘 다 같은 5E_hwp 직행 길(문항 번호 순서·그림 문항 처리 세부는 test-exampool-whole-convert-fixes.mjs가 맡는다).
 // 실제 5E 공유 자료(게이트웨이)와 미리 변환한 문항(5e-exam-pdf)을 받는다(인터넷 필요).
+const { openLibrary } = require('./helpers/workspace-shortcuts.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -10,7 +11,7 @@ const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || 'playwrigh
 const URL_ = process.env.PREVIEW_URL || process.env.EXAM_URL;
 
 async function openPdf(page, name) {
-  await page.locator('#exam-library-open').click();
+  await openLibrary(page);
   const ui = page.locator('.unified-library-overlay').last();
   await page.waitForFunction(() => document.querySelector('.unified-library-overlay')?.dataset.searchReadiness === 'ready', null, { timeout: 90_000 });
   const label = ui.locator('[data-browse-source]').filter({ hasText: new RegExp(`^${name}$`) }).first();
@@ -126,7 +127,7 @@ async function waitHwpOpened(page, title, total) {
         const page = await context.newPage();
         await page.addInitScript(() => { for (const p of ['', '5e.preview:']) localStorage.setItem(`${p}5e.tutorial.bannerSeen`, 'true'); });
         await page.goto(URL_);
-        await page.locator('#exam-library-open').click();
+        await openLibrary(page);
         const ui = page.locator('.unified-library-overlay').last();
         await page.waitForFunction(() => document.querySelector('.unified-library-overlay')?.dataset.searchReadiness === 'ready', null, { timeout: 90_000 });
         // 12-08(437b4ed8): PDF 보기에서 고른 결과의 출처가 시험지면 여러 파일이 켜져 있어도 단추가 보인다. 그래서 「여러 파일이면 안 보인다」 대신

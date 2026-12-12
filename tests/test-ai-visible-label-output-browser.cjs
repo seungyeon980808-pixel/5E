@@ -91,8 +91,9 @@ h.withServer(async origin => {
             reopened.on('pageerror', error => errors.push(error.message));
             await reopened.addInitScript(() => localStorage.setItem('5e.tutorial.bannerSeen', 'true'));
             await h.navigate(reopened, origin + '/?mode=pro&mobile=0&exam=1'); await h.ready(reopened);
-            await reopened.locator('#exam-project-file').setInputFiles(project); await h.idle(reopened);
+            await h.openExamProject(reopened, project);
             const [restored] = await h.pictures(reopened);
+            assert.ok(restored?.figure, '저장본에 편집 가능한 원본 그림이 있어야 한다');
             assert.equal(restored.figure.source.pages[0].objects.filter(o => o.aiAutoLabel).length, Number(included));
             await h.originalEdit(reopened); await reopened.locator('#ai-image-panel').waitFor({ state:'visible' });
             assert.equal(await reopened.locator('#ai-image-panel [data-ai-label-toggle]').getAttribute('aria-checked'), String(included));

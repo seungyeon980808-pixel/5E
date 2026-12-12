@@ -27,7 +27,7 @@ h.withServer(async origin => {
       });
 
       // 1) 그림 화면 도구 단추에 포커스 → 출제 열기 → 닫고 그림으로: 예전처럼 그 단추로 돌아온다.
-      const examButton = page.locator('[data-tool="L"]').first();
+      const examButton = page.locator('#image-dock .dock-face[data-dock-group="line"]');
       await examButton.focus();
       await page.evaluate(() => window.fiveEAppSwitch('exam'));
       await (await sheet()).waitForSelector('.pool-nav [data-pool="drafting"]', { state: 'attached' });
@@ -36,7 +36,7 @@ h.withServer(async origin => {
       await (await sheet()).locator('.top [data-app-switch="image"]').evaluate(b => b.click());
       await settled('image');
       await page.waitForTimeout(400);
-      assert.equal((await focusInImage()).inImage, true, `${name}: 그림으로 돌아오면 포커스가 그림 화면 단추로 돌아온다`);
+      assert.equal(await examButton.evaluate(b=>document.activeElement===b), true, `${name}: 그림으로 돌아오면 포커스가 그림 화면 단추로 돌아온다`);
 
       // 2) 그림 화면 도구 단추에 포커스 → 출제 → 조판: 조판 뒤에 가려진 그림 화면으로 포커스가 가지 않는다.
       await examButton.focus();

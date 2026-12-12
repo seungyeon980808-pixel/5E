@@ -1,3 +1,4 @@
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -44,7 +45,7 @@ h.withServer(async origin => {
       const hiddenAgain = await prompt.count() === 0;
       assert.equal(await page.locator('[data-ow-save-cat]').inputValue(), '검수 분류', 'the new category is picked');
       await page.locator('[data-ow-save]').click();
-      await page.waitForFunction(async url => (await import(new URL('personal-objects.js?v=1.7.0-four-session-integration', url).href)).hasLibraryItems(), stateUrl);
+      await waitForCondition(page, async url => (await import(new URL('personal-objects.js?v=1.7.0-four-session-integration', url).href)).hasLibraryItems(), stateUrl);
       const saved = (await library())[0];
       const baseline = { engine: engine.name(), surface, hiddenInitially, hiddenAgain, savedCount: saved.objects.length, expectedCount: bundle.length };
       console.log(JSON.stringify(baseline));
@@ -54,7 +55,7 @@ h.withServer(async origin => {
       assert.deepEqual(saved.objects, bundle, 'Saving a selected plane preserves both functions and shade');
       await page.reload({ waitUntil: 'domcontentloaded' });
       await h.ready(page); await h.declineRecovery(page); /* 12-02 F165: 새로 고치기 직전 편집이 자동 저장에 남아 켤 때 그림 복구를 묻는다 — 빈 캔버스로 넘긴다 */
-      await page.waitForFunction(async url => (await import(new URL('personal-objects.js?v=1.7.0-four-session-integration', url).href)).hasLibraryItems(), stateUrl);
+      await waitForCondition(page, async url => (await import(new URL('personal-objects.js?v=1.7.0-four-session-integration', url).href)).hasLibraryItems(), stateUrl);
       assert.deepEqual((await library())[0], saved, 'Library survives a real browser reload');
       const before = await read();
       await page.locator('#object-window-open').click();await page.locator('.ow [data-ow-tab="mine"]').click();

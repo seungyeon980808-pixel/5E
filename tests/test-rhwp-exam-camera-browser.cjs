@@ -56,7 +56,7 @@ h.withServer(async origin=>{
       assert.ok(win.x>=20&&win.y>=20&&win.r<=win.vw-20&&win.b<=win.vh-20,`the editor is a window with the document around it: ${JSON.stringify(win)}`);
       assert.notEqual(win.hwp,'none','the exam stays visible behind the window');assert.equal(win.inert,true,'the exam behind cannot be clicked');
       assert.equal(await p.locator('#exam-edit-bar').isVisible(),true,'apply / return actions are shown');
-      assert.equal(await p.locator('.tool-btn[data-tool="V"]').first().isVisible(),true,'the same 5E_image tools are in the window');
+      assert.equal(await p.locator('#image-dock button[data-dock-group="select"]').first().isVisible(),true,'the same 5E_image tools are in the window');
       await p.screenshot({path:path.join(dir,engine+'-focused.png')});
       await closeFloat(p);
       // 움직임 줄이기: 떠오르기 없이 바로 창이 뜬다.

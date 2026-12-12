@@ -7,6 +7,7 @@ const test = require('node:test');
 const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 // 10-22(e704e45e)부터 「좌우·상하·슬라이더 비교」는 「비교 ▾」 메뉴 안에 있다 — 메뉴를 열고 누른다.
 const clickCompare = async (scope, selector = '[data-ai-compare]') => { const menu = scope.locator('.ai-compare-menu').first(); if (await menu.count() && !await menu.evaluate(d => d.open)) await menu.locator('summary').click(); await scope.locator(selector).first().click(); };
+const { openLibrary, openClipboard } = require('./helpers/workspace-shortcuts.cjs');
 const root = path.resolve(__dirname, '..');
 const evidenceDir = path.resolve(process.env.EVIDENCE_DIR || '.omo/evidence/smoke-contract-browser');
 const fixture = path.join(root, 'tests/fixtures/rights-clear-smoke.png');
@@ -22,7 +23,7 @@ async function transferCurrentLibraryReference(page, panel, mode, errors) {
   else {
     await panel.locator('[data-ai-close]').click();
     await page.locator('#ai-image-panel').waitFor({ state: 'hidden' });
-    await page.locator('#exam-library-open').click();
+    await openLibrary(page);
   }
   await page.locator('[data-unilib-close]').waitFor({ state: 'visible' });
   await waitForAnimations(page, '[data-unilib-close]');
@@ -40,6 +41,12 @@ async function transferCurrentLibraryReference(page, panel, mode, errors) {
   }, undefined, { timeout: 20_000 });
   // 크롭 화면은 PDF 쪽 그림이 준비된 뒤에야(cropReady) 끌기를 받는다. 준비 전 끌기는 무시되어 「추가」가 안 켜졌다.
   await page.waitForFunction(() => { const i = document.querySelector('[data-unilib-crop-image]'); const p = document.querySelector('[data-unilib-crop-load-paper]'); return i && i.complete && i.naturalWidth > 0 && !i.hidden && (!p || p.hidden); }, undefined, { timeout: 20_000 });
+  // 빠른 미리보기에서 원본으로 바뀌면 자르기 좌표도 다시 계산된다.
+  // 원본이 준비된 뒤에 좌표를 재고, 원본을 못 읽은 경우 복사 단계와 구분한다.
+  const quality = page.locator('[data-unilib-crop-quality]');
+  await page.locator('[data-unilib-crop-quality]:not([data-state="loading"])').waitFor({ state: 'attached' });
+  assert.equal(await quality.getAttribute('data-state'), null, '자르기에 쓸 고해상도 원본을 읽어야 한다');
+  traceLibrary('current-original-ready', { mode, engine: page.context().browser().browserType().name() });
   const cropBox = await page.locator('[data-unilib-crop-canvas]').boundingBox();
   const stageBox = await page.locator('[data-unilib-crop-stage]').boundingBox();
   assert.ok(cropBox, 'current unified-library crop canvas is visible');
@@ -51,7 +58,8 @@ async function transferCurrentLibraryReference(page, panel, mode, errors) {
     height: Math.min(cropBox.y + cropBox.height, stageBox.y + stageBox.height) - Math.max(cropBox.y, stageBox.y) - 16,
   };
   assert.ok(visibleCrop.width > 20 && visibleCrop.height > 20, 'a visible current crop surface is available');
-  await page.mouse.move(visibleCrop.x + visibleCrop.width * 0.15, visibleCrop.y + visibleCrop.height * 0.15);
+  // 원본의 왼쪽 여백도 포함한다. 글자를 가로질러 자르면 빈 테두리가 빠져 그림 판 폭이 달라진다.
+  await page.mouse.move(visibleCrop.x + visibleCrop.width * 0.03, visibleCrop.y + visibleCrop.height * 0.15);
   await page.mouse.down();
   await page.mouse.move(visibleCrop.x + visibleCrop.width * 0.45, visibleCrop.y + visibleCrop.height * 0.45, { steps: 5 });
   await page.mouse.up();
@@ -61,10 +69,19 @@ async function transferCurrentLibraryReference(page, panel, mode, errors) {
   traceLibrary('current-crop-saved');
   await page.screenshot({ path: path.join(evidenceDir, `${page.context().browser().browserType().name()}-${mode}-library-crop.png`), fullPage: true });
   // 1.7.3(786814d3·88b67b99): 작업대(크롭 모음 → 작업 나누기 창)가 없어졌다. 자른 그림은 5E 클립보드에 들어가고,
-  // AI로는 클립보드에서 보낸다 — Pro: 머리줄 클립보드 → 크게 보기 → 오른쪽 「AI 이미지」 칸 → 시작 / Lite(AI 창 위에서 연 라이브러리): AI 창 머리줄 클립보드 → 「AI 작업에 넣기」.
+  // AI로는 클립보드에서 보낸다 — Pro: ⌥V → 크게 보기 → 오른쪽 「AI 이미지」 칸 → 시작 / Lite(AI 창 위에서 연 라이브러리): ⌥V → 「AI 작업에 넣기」.
   await copyButton.click();
+  traceLibrary('current-crop-copy-clicked');
   // 넣은 뒤 창은 열린 채 영역만 지워진다 — 확인한 뒤 ✕로 닫는다.
-  await page.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({ state: 'attached' });
+  try {
+    await page.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({ state: 'attached' });
+  } catch (error) {
+    traceLibrary('current-crop-copy-failed', await page.evaluate(() => ({
+      ...window.__smokeLibrarySnapshot(), status: document.querySelector('[data-unilib-status]')?.textContent,
+    })));
+    throw error;
+  }
+  assert.deepEqual(await page.evaluate(() => window.__smokeCopies), [[137,80,78,71,13,10,26,10]], '자른 PNG 한 장을 복사한다');
   if (!await page.locator('[data-unilib-crop]').isVisible()) throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');
   await page.locator('[data-unilib-crop-cancel]').click(); await page.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
   traceLibrary('current-crop-added-to-clipboard');
@@ -77,7 +94,7 @@ async function transferCurrentLibraryReference(page, panel, mode, errors) {
   try {
     if (mode === 'lite') {
       transferPath = 'clipboard-put';
-      await page.locator('#ai-image-panel [data-clip-hbtn]').click();
+      await openClipboard(page);
       await card.waitFor({ state: 'visible' });
       await card.hover();
       const put = card.locator('[data-cbs-put]');
@@ -85,7 +102,7 @@ async function transferCurrentLibraryReference(page, panel, mode, errors) {
       await put.click();
     } else {
       transferPath = 'clipboard-lane';
-      await page.locator('.app-shell-header [data-clip-hbtn]').click();
+      await openClipboard(page);
       await clip.locator('[data-cbs="big"]').click();
       await page.locator('.cbs.show.big').waitFor();
       await card.click();
@@ -144,6 +161,16 @@ async function installDesktopStub(context) {
   const reviewIds = ['object-counts','inside-outside','liquid-occupancy','connections','composition-state','black-fill-meaning','presentation','request-scope','kice-flat-style','flat-gray-regions','raster-label-removal','editable-label-coverage','leader-relations','label-overlay-alignment','label-typography','leader-overlay'];
   const reviewReport = { verdict: 'pass', checks: reviewIds.map(id => ({ id, label: id, status: 'pass', detail: 'Controlled smoke transport; not provider quality evidence' })), issues: [] };
   await context.addInitScript(() => {
+    // 운영체제 클립보드 쓰기만 격리한다. 5E 내부 저장과 작업대 전송은 실제 경로를 거친다.
+    window.__smokeCopies = [];
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      async write(items) {
+        for (const item of items) {
+          const png = await item.getType('image/png');
+          window.__smokeCopies.push([...new Uint8Array(await png.slice(0, 8).arrayBuffer())]);
+        }
+      },
+    } });
     localStorage.setItem('5e.tutorial.bannerSeen', 'true');
     localStorage.setItem('5e.preview:5e.tutorial.bannerSeen', 'true');
     localStorage.setItem('5e.preview:5e.desktopHandoff.v1', JSON.stringify({ dismissed: true, remindUntil: 0, installStarted: false }));
@@ -260,6 +287,7 @@ test('TPK-005: current library and task workspace smoke contract has real contro
         const observed = anchor + ` window.__smokeLibrarySnapshot = () => ({
           accepted: [...acceptedAssets].map(([id, entry]) => ({id,kind:entry.result?.kind,materialized:!!entry.materialized,dataPrefix:String(entry.materialized?.dataUrl || entry.materialized?.src || '').slice(0,64)})),
           actionBusy, actionRevision, selectedId, overlayHidden:overlay.hidden,
+          cropActionBusy, cropReady, quality:cropSession?.quality, copies:window.__smokeCopies.length,
         });`;
         return route.fulfill({contentType:'text/javascript',body:original.replace(anchor, observed)});
       });
@@ -443,8 +471,10 @@ test('TPK-005: current library and task workspace smoke contract has real contro
       // 11-10(58240dda): 새 기본 생성 경로는 생성 PNG를 무채색으로 바꾸고(js/ai-image-label-run.js:491) 원본 판에 맞춘 뒤(같은 파일 fitCandidateToSource) 저장한다.
       // 그래서 기준은 「fixture 바이트」가 아니라 「저장된 실행 결과」 — Pro는 그것을 더 가공하지 않고 보여 준다.
       const storedGenerated = async () => { for (let attempt = 0; attempt < 50; attempt++) { const found = (await readRawPersistence()).find(result => result.data); if (found) return found.data; await new Promise(resolve => setTimeout(resolve, 100)); } return null; };
+      const stored = await storedGenerated();
+      assert.ok(stored && stored.startsWith('data:image/png;base64,'), 'the run result PNG is persisted independently from Lite display processing');
       if (mode === 'pro') {
-        assert.equal(selectedDisplaySource, await storedGenerated(), 'Pro displays the stored run result without further processing');
+        assert.equal(selectedDisplaySource, stored, 'Pro displays the stored run result without further processing');
       } else {
         const display = await generatedImage.evaluate(image => {
           const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
@@ -457,7 +487,9 @@ test('TPK-005: current library and task workspace smoke contract has real contro
           }
           return { width: canvas.width, height: canvas.height, ink };
         });
-        // 11-10: 결과는 원본 판에 맞춰 저장된다(fitCandidateToSource) — 생성 폭(1005)은 두고 가로세로 비율이 원본 그림과 같다(fixture 1005×399가 아님).
+        // 간단 모드의 화면 처리로 저장된 결과의 해상도가 줄어들면 안 된다.
+        const png = Buffer.from(stored.split(',')[1], 'base64');
+        assert.deepEqual([display.width, display.height], [png.readUInt32BE(16), png.readUInt32BE(20)], '화면과 저장한 PNG의 픽셀 크기가 같아야 한다');
         const sourceSize = await panel.locator('.ai-original-pane .ai-reference-card img').first().evaluate(image => ({ width: image.naturalWidth, height: image.naturalHeight }));
         // 12-01 자르기 통일 뒤: 판 폭은 자른 영역 안 먹 자리에 따라 달라진다(옛 자르기 430×445 → 1005, 새 영역 599×360 → 1121).
         // 그래서 정확한 폭 대신 「생성 해상도(1005)보다 줄이지 않는다」만 본다.
@@ -465,9 +497,7 @@ test('TPK-005: current library and task workspace smoke contract has real contro
         assert.ok(Math.abs(display.width / display.height - sourceSize.width / sourceSize.height) < 0.01, `Lite display keeps the source frame ratio (${display.width}x${display.height} vs ${sourceSize.width}x${sourceSize.height})`);
         assert.ok(display.ink > 100, 'the rendered diagram remains visible');
       }
-      const stored = await storedGenerated();
-      traceLibrary('raw-persistence', { mode, engine: engine.name(), bytes: stored?.length || 0 });
-      assert.ok(stored && stored.startsWith('data:image/png;base64,'), 'the run result PNG is persisted independently from Lite display processing');
+      traceLibrary('raw-persistence', { mode, engine: engine.name(), bytes: stored.length });
       // 무채색 여부는 단언하지 않는다: 흑백 변환이 실패하면 앞 결과를 그대로 쓰는 것이 제품 규칙이다(js/ai-grayscale-png.js grayscaleGeneratedPng).
       await clickCompare(panel);
       const comparisonDialog = panel.locator('.ai-inline-comparison .ai-comparison');

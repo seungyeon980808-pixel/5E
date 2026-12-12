@@ -6,6 +6,7 @@ const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || 'playwrigh
 const h = require('./helpers/rhwp-exam.cjs');
 
 const startContentEdit = async page => {
+  await h.openPalette(page);
   await page.getByRole('button', { name: '팔레트와 물감 설정', exact: true }).click();
   await page.locator('[data-category="템플릿"][data-palette-action]').click();
   await page.locator('[data-item]').first().click();

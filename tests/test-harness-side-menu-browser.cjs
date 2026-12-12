@@ -41,11 +41,14 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       assert.equal(await f.$$eval('#examList .grp', g => g.length), 0, `${name}: 고정 전에는 머리 없음`);
 
       // ⋯는 커서를 올린 줄에만 보인다.
+      const waitMenu = expected => f.waitForFunction(value => {
+        const row=[...document.querySelectorAll('#examList .xrow')].find(r=>r.querySelector('.exam')?.firstChild.textContent==='다 시험지');
+        return row && getComputedStyle(row.querySelector('.xmore')).opacity===value;
+      },expected);
       await page.mouse.move(900, 500);
-      await page.waitForTimeout(200);
-      assert.equal(await row('다 시험지').locator('.xmore').evaluate(b => getComputedStyle(b).opacity), '0', `${name}: 커서 없으면 ⋯ 숨김`);
-      await row('다 시험지').hover(); await page.waitForTimeout(200);
-      assert.equal(await row('다 시험지').locator('.xmore').evaluate(b => getComputedStyle(b).opacity), '1', `${name}: 커서 올리면 ⋯`);
+      await waitMenu('0');
+      await row('다 시험지').hover();
+      await waitMenu('1');
 
       // 고정(P 키) → 「고정」 머리 아래 맨 위, 새로 고침 뒤에도.
       await openMenuOf('나 시험지');
@@ -85,7 +88,6 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       assert.ok(!(await titles()).includes('가 시험지'), `${name}: 보관하면 목록에서 빠진다`);
 
       // 새로 고침 뒤: 고정·이름·보관이 남아 있다.
-      await page.waitForTimeout(600);
       await page.reload({ waitUntil: 'networkidle' });
       f = await frame();
       await f.waitForSelector('#examList .xarch');
@@ -102,7 +104,6 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       // 복제(F) → 「… 사본」, 삭제 → 확인 한 번 + 되돌리기.
       await openMenuOf('다 고친 이름');
       await page.keyboard.press('f');
-      await row('다 고친 이름 사본').waitFor();
       await openMenuOf('다 고친 이름 사본');
       await f.click('#sideMenu [data-sm="del"]');
       assert.equal(await menuOpen(), true, `${name}: 첫 번째 삭제는 확인만`);
@@ -110,7 +111,13 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       await f.click('#sideMenu [data-sm="del"]');
       await row('다 고친 이름 사본').waitFor({ state: 'detached' });
       await f.click('#toast .tact');
-      await row('다 고친 이름 사본').waitFor();
+      const restored = await row('다 고친 이름 사본').getAttribute('data-xid');
+      await page.reload({waitUntil:'domcontentloaded'});
+      f = await frame();
+      await f.locator('[data-open="'+restored+'"]').click();
+      await f.waitForFunction(id => window.__harness.work?.projectId===id, restored);
+      const reopened = await f.evaluate(()=>({name:__harness.work.meta.title,text:__harness.work.chat[0]?.text}));
+      assert.deepEqual(reopened,{name:'다 고친 이름 사본',text:'안녕'},'다시 연 사본의 이름과 본문');
       assert.equal(await f.$eval('#sideMenu [data-sm="del"]', b => getComputedStyle(b).color !== getComputedStyle(b.previousElementSibling.previousElementSibling).color), true, `${name}: 삭제는 다른 색`);
       assert.deepEqual(errors, [], `${name}: 페이지 오류 없음`);
       console.log(`PASS harness side menu ${name}`);

@@ -60,7 +60,7 @@ h.withServer(async origin => {
       await page.waitForFunction(() => document.getElementById('exampool-sheet-workspace').hidden && !document.querySelector('.app-leaving'));
 
       // 2) 조판이 바쁜 동안 누른 hwp: 「한글에 넣기」 영역 고르기 중(바쁨)에 누르고, 취소하면 열린다.
-      await page.locator('[data-tool="L"]').first().click();
+      await page.locator('#canvas').focus(); await page.keyboard.press('KeyL');
       const canvas = await page.locator('#canvas').boundingBox();
       await page.mouse.click(canvas.x + canvas.width * .35, canvas.y + canvas.height * .45);
       await page.mouse.click(canvas.x + canvas.width * .65, canvas.y + canvas.height * .55);

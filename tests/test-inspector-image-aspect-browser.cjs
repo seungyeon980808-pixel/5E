@@ -61,9 +61,11 @@ async function scenario(engine, origin, surface) {
     await seed({});
     await commit('W', 0); assert.equal((await read()).w, 40, 'invalid size does not enter undo history');
     await page.locator('#canvas').click({ position: { x: 10, y: 10 } });
-    await page.locator('#page-add').click();
+    await page.locator('#page-menu-btn').click();
+    await page.locator('#page-menu-list [data-page-add]').click();
     assert.equal((await h.drawing(page, stateUrl)).objects.length, 0);
-    await page.locator('.page-tab').first().click(); assert.equal((await read()).w, 40);
+    await page.locator('#page-menu-btn').click();
+    await page.locator('#page-menu-list .page-menu-item').first().click(); assert.equal((await read()).w, 40);
     assert.deepEqual(errors, []);
     console.log(engine.name() + ' ' + surface + ': numeric aspect lock, unlocked sizes, center lock, undo/redo, invalid input and page isolation passed');
   } finally { await browser.close(); }

@@ -1,3 +1,4 @@
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -334,7 +335,7 @@ async function holdScopedPredispatch(page, count) {
 async function waitForScopedCancellationHistory(page, taskIds) {
   // Queue cancellation is published before the held SHA continuation ends.
   // Observe the original product catch/history checkpoint, then assert sends=0.
-  await page.waitForFunction(async taskIds => {
+  await waitForCondition(page, async taskIds => {
     const tabs = (await window.__task2Manager.sharingSnapshot()).workspaces.flatMap(workspace => workspace.tabs);
     return taskIds.every(id => tabs.find(tab => tab.id === id)?.generated.find(item => item.id === `candidate-${id.slice(5)}`)?.scopedEditHistory?.at(-1)?.status === 'cancelled');
   }, taskIds);

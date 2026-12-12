@@ -1,3 +1,4 @@
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -53,10 +54,11 @@ async function ready(page) {
   await page.goto(`${entryUrl}?mode=pro&mobile=0`, { waitUntil: 'load' });
   assert.equal(new URL(page.url()).pathname, config.entry, 'navigation must exercise the configured entry');
   await page.locator('#canvas').waitFor({ state: 'visible' });
-  await page.waitForFunction(async m => (await import(m.state)).state.get().pages?.length > 0, modules);
+  await waitForCondition(page, async m => (await import(m.state)).state.get().pages?.length > 0, modules);
 }
 async function draw(page, offset = 0) {
-  await page.locator('[data-tool="L"]').click();
+  await page.locator('#canvas').focus();
+  await page.keyboard.press('KeyL');
   const b = await page.locator('#canvas').boundingBox();
   await page.mouse.click(b.x + b.width * (.25 + offset), b.y + b.height * .3);
   await page.mouse.click(b.x + b.width * (.4 + offset), b.y + b.height * .45);
@@ -138,7 +140,7 @@ async function snapshot(page) {
       const imgChooser = page.waitForEvent('filechooser');
       await page.locator('.file-submenu [data-mode="single-page"]').click();
       await (await imgChooser).setFiles(fixture);
-      await page.waitForFunction(async m => (await import(m.state)).state.get().objects.some(o => o.type === 'image'), modules);
+      await waitForCondition(page, async m => (await import(m.state)).state.get().objects.some(o => o.type === 'image'), modules);
       await page.keyboard.press('Enter');
       const before = await doc(page);
       assert.equal(before.pages[0].objects.length, 2);
@@ -158,7 +160,7 @@ async function snapshot(page) {
       // Fresh storage and actual file input, not reuse of in-memory objects.
       page = await (await context(browser, errors)).newPage(); await ready(page);
       await choose(page, savedPath); await page.getByRole('button', { name: '열기', exact: true }).click();
-      await page.waitForFunction(async m => (await import(m.state)).state.get().objects.length === 2, modules);
+      await waitForCondition(page, async m => (await import(m.state)).state.get().objects.length === 2, modules);
       const normalized = await page.evaluate(async ({ m, saved }) => (await import(m.project)).migrate(saved), { m: modules, saved });
       assert.deepEqual(await doc(page), normalized);
       // Populate both history stacks using actual drawing and undo actions.

@@ -20,7 +20,8 @@ h.withServer(async origin => {
     try {
       await h.navigate(page, origin + '/?mode=pro&mobile=0&exam=0'); await h.ready(page);
       // A real canvas drawing enables the second menu action.
-      await page.locator('[data-tool="L"]').first().click();
+      await page.locator('#canvas').focus();
+      await page.keyboard.press('KeyL');
       const canvas = await page.locator('#canvas').boundingBox();
       await page.mouse.click(canvas.x + canvas.width*.35, canvas.y + canvas.height*.45);
       await page.mouse.click(canvas.x + canvas.width*.65, canvas.y + canvas.height*.55);
@@ -42,9 +43,9 @@ h.withServer(async origin => {
         fs.writeFileSync(path.join(evidence, name+'-controls.json'), JSON.stringify(observations,null,2));
         assert.ok(!result.send && result.hwp.topmost, `아래 「한글에 넣기」는 없고 맨 위 「hwp」가 실제로 눌린다 at ${width}/${theme}: ${JSON.stringify(result)}`);
         assert.ok(result.hwp.rect.right <= result.viewport.width, 'hwp stays in the viewport');
-        await page.keyboard.press('Escape'); await page.locator('.app-menu.is-open').waitFor({state:'detached'}).catch(()=>{});
+        await page.keyboard.press('Escape');
         // 12-11 개편: 띠가 맨 위 줄 바로 아래라 열린 로고 목록이 띠 탭을 덮는다 — Esc로 안 닫혔으면 로고를 다시 눌러 닫는다.
-        if (await page.locator('.app-menu.is-open').count()) { await page.locator('.app-shell-header .app-brand').click(); await page.locator('.app-menu.is-open').waitFor({state:'detached'}).catch(()=>{}); }
+        if (await page.locator('.app-menu.is-open').count()) { await page.locator('.app-shell-header .app-brand').click(); await page.locator('.app-menu.is-open').waitFor({state:'detached'}); }
         assert.equal(result.legacy,false,'no footer 5E_hwp menu (one entry: the top bar)');assert.equal(result.pool,'none','no footer 5E_ExamPool entry');
         await page.screenshot({ path:path.join(evidence, `${name}-${width}-${theme}.png`) });
         await page.locator('.app-switch-image [data-app-switch="hwp"]').evaluate(b=>b.click());

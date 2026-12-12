@@ -81,6 +81,8 @@ async function state(page){return page.evaluate(()=>{
   const input=frame?.contentWindow?.rhwpStudio?.plugins?.deps?.getInputHandler();
   const node=document.activeElement;
   return {active:{id:node?.id,tag:node?.tagName,menu:node?.getAttribute('data-exam-menu'),action:node?.getAttribute('data-exam-action')},
+    busy:panel.getAttribute('aria-busy'),fileDisabled:panel.querySelector('[data-exam-menu="file"]').disabled,
+    inputReady:!!input?.textarea?.isConnected,editorStatus:panel.querySelector('#exam-status')?.textContent,
     panelHidden:panel.hidden,panelConnected:panel.isConnected,expanded:document.querySelector('[data-exam-menu="file"]').getAttribute('aria-expanded'),
     parentFrameFocused:node===frame,nativeInputFocused:frame?.contentDocument?.activeElement===input?.textarea,
     gate:window.__workspaceMenuContract.snapshot()};
@@ -95,7 +97,10 @@ async function nativeFocus(page){
 const batch=value=>{assert(value.gate.pending.length>0,'Actual preserve callback must be captured');return [...value.gate.pending];};
 async function release(page,ids){await page.evaluate(ids=>window.__workspaceMenuContract.release(ids),ids);}
 async function keyboardOpen(page){
-  await page.locator('[data-exam-menu="file"]').focus();await page.keyboard.press('ArrowDown');
+  const file=page.locator('[data-exam-menu="file"]');
+  await file.focus();
+  assert.ok(await file.evaluate(node=>document.activeElement===node),'아래 화살표를 누르기 전에 파일 메뉴에 초점이 있어야 한다');
+  await page.keyboard.press('ArrowDown');
   assert.equal((await state(page)).active.action,'new','Original ArrowDown precondition must actually work');
 }
 async function arm(page){await page.evaluate(()=>window.__workspaceMenuContract.arm());}
@@ -189,12 +194,23 @@ test('root real DOM menu-focus scheduler contracts',async t=>{
             }catch(error){row.errors.push('response: '+String(error));}})();pending.add(job);job.finally(()=>pending.delete(job));
           };
           page.on('response',recordResponse);
-          await h.navigate(page,entryUrl,{waitUntil:'domcontentloaded'});await h.ready(page);
+          await h.navigate(page,entryUrl,{waitUntil:'domcontentloaded'});
+          // examReady는 초기화가 끝났다는 표시다. 문서가 실제로 열려 입력을 받는 시점은 더 늦다.
+          row.phase='editor-opening';
+          await page.locator('#rhwp-exam-workspace[data-exam-ready="true"][aria-busy="false"] [data-exam-menu="file"]:enabled')
+            .waitFor({state:'visible',timeout:60000});
+          row.phase='editor-ready';
+          await h.ready(page);
           await Promise.all([...pending]);assert.equal(row.responses.length,1);
           assert.equal(row.responses[0].status,200);assert.equal(row.responses[0].sha256,expected);
           assert.equal(new URL(row.responses[0].url).search,runtime.moduleQuery);
           assert.equal(row.responses[0].url,workspaceUrl.href);
           const capture=async label=>{const value=await state(page);row.steps.push({label,value});persist();return value;};
+          row.phase='menu-input';
+          const initial=await capture('before-menu-input');
+          assert.equal(initial.inputReady,true,'한글 편집기 입력란이 연결되어야 한다');
+          assert.equal(initial.busy,'false');
+          assert.equal(initial.fileDisabled,false);
           await scenario(page,capture);assert.deepEqual(row.errors,[]);
           const final=await capture('case-finished');assert.deepEqual(final.gate.pending,[]);
           const held=final.gate.events.filter(x=>x.kind==='held').map(x=>x.id);

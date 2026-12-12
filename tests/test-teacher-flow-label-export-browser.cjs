@@ -1,4 +1,5 @@
 // 교사 흐름 3: 그림에 라벨을 붙이고(지시선 라벨) 더블클릭으로 고친 뒤, PNG·SVG로 내보내 실제 파일을 검사한다.
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -63,7 +64,7 @@ flow.runEngines('label-export', {
     await page.keyboard.press('Escape');
     const glyph = await screen(page, label.p2.x, label.p2.y);
     await page.mouse.click(glyph.x, glyph.y);
-    await page.waitForFunction(async id => {
+    await waitForCondition(page, async id => {
       const stateUrl = performance.getEntriesByType('resource').map(entry => entry.name).find(name => /\/state\.js(\?|$)/.test(name));
       const { state } = await import(stateUrl); return state.get().selectedIds.includes(id);
     }, label.id);

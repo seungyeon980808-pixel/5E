@@ -1,5 +1,6 @@
 // 교사 흐름 1: 라이브러리의 교과서 PDF에서 그림을 잘라 5E 클립보드에 넣는다(1.7.3: 작업대 대신 클립보드).
 // 실제 앱(/)·실제 pdf.js 렌더링·실제 클립보드 저장을 그대로 쓰고, Drive 자료집만 고정 자료로 바꾼다.
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -21,7 +22,7 @@ flow.runEngines('pdf-library', {
     if (!await ui.locator('[data-unilib-crop]').isVisible()) throw new Error('클립보드에 넣어도 자르기 창은 열려 있어야 한다');
     await ui.locator('[data-unilib-crop-cancel]').click(); await ui.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
     assert.equal(await ui.locator('[data-unilib-crop-tray]').isHidden(), true, '크롭 모음(작업대)에는 남지 않는다');
-    await page.waitForFunction(async n => (await (await import('/js/drawer.js?v=1.7.0-four-session-integration')).clipList()).length > n, before, { timeout: 30_000 });
+    await waitForCondition(page, async n => (await (await import('/js/drawer.js?v=1.7.0-four-session-integration')).clipList()).length > n, before, { timeout: 30_000 });
     await shot('2-clipboard');
     const item = await page.evaluate(async () => (await (await import('/js/drawer.js?v=1.7.0-four-session-integration')).clipList())[0]);
     assert.match(item.name, /circuit-textbook/);

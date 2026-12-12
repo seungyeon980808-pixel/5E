@@ -8,8 +8,9 @@ const JSZip = require('../assets/exampool/sheet/vendor/jszip.min.js');
 const h = require('./helpers/rhwp-exam.cjs');
 const {openLibrary} = require('./helpers/exampool-open.cjs');
 const evidence = path.resolve(process.env.EVIDENCE_DIR || '_work/exampool/office-verification');
-require('./helpers/exam-library-images.cjs').skipSuiteWithoutExamImages(['b1_2007_11_05.png']);
-const figure = path.resolve(__dirname,'../assets/exam-library/images/b1_2007_11_05.png');
+const { examImagePath, skipSuiteWithoutExamImages } = require('./helpers/exam-library-images.cjs');
+skipSuiteWithoutExamImages(['b1_2007_11_05.png']);
+const figure = examImagePath('b1_2007_11_05.png');
 
 async function typesetReady(sheet){
   await sheet.waitForFunction(()=>true);try{await sheet.waitForFunction(()=>{const s=document.querySelector('#typeset-status')?.textContent||'',busy=document.querySelector('#preview-dialog')?.getAttribute('aria-busy');return busy!=='true'&&!/조판하는 중/.test(s)&&document.querySelector('#native-editor')?.dataset.ready==='true';},null,{timeout:90000});}catch(e){throw Error('typesetting did not settle: '+JSON.stringify(await sheet.evaluate(()=>({status:document.querySelector('#typeset-status').textContent,busy:document.querySelector('#preview-dialog').getAttribute('aria-busy'),ready:document.querySelector('#native-editor').dataset.ready}))));}
@@ -350,12 +351,16 @@ h.withServer(async origin => {
       const packet=await page.evaluate(()=>window.__authorPackets[0]);
       assert.equal(packet.format,'exampool-authoring-request-v1');assert.equal(packet.kind,'review');assert.ok(packet.question.ask!==undefined&&packet.authoring&&Number.isInteger(packet.authoring.revision),'the packet carries the question and its version');
       assert.equal(packet.question.authoring,undefined,'the AI copy does not carry the stored authoring record');
-      assert.match(await sheet.locator('#card-view .au-strip').textContent(),/자료·그림 · 미검토/,'a review of a proposal waits until the proposal is applied');
+      // 검토는 요청한 현재 판에 속한다. 그림 원본을 읽지 않았으므로 통과할 수 없다.
+      const version = sheet.locator('#card-view .au-axes b');
+      assert.equal(await version.textContent(), '버전 ' + packet.authoring.revision);
+      assert.equal(await sheet.locator('#cv-ask').inputValue(),packet.question.ask,'적용 전에는 발문을 바꾸지 않는다');
+      assert.match(await sheet.locator('#card-view .au-axes').textContent(),/자료·그림 · 확인 필요/);
       assert.match(await sheet.locator('#card-view .au-ev').textContent(),/직접 지지/);
       await sheet.click('#card-view .proposal [data-act="apply"]');
       await sheet.waitForFunction(()=>/\(수정\)$/.test(document.querySelector('#cv-ask')?.value||''));
-      await sheet.waitForFunction(()=>/버전 1/.test(document.querySelector('#card-view .au-strip')?.textContent||''),null,{timeout:10000});
-      await sheet.waitForFunction(()=>/자료·그림 · 확인 필요/.test(document.querySelector('#card-view .au-strip')?.textContent||''),null,{timeout:10000});// 그림을 읽지 않은 검토는 그림 축을 통과시키지 않는다
+      await sheet.waitForFunction(next=>document.querySelector('#card-view .au-axes b')?.textContent==='버전 '+next,packet.authoring.revision+1,{timeout:10000});
+      assert.match(await sheet.locator('#card-view .au-axes').textContent(),/자료·그림 · 다시 검토/,'발문을 고친 뒤에는 이전 판의 검토를 이어 쓰지 않는다');
       assert.equal(await sheet.locator('#card-view .cv-writer .stage [aria-pressed="true"]').textContent(),'검토 중','a draft moves to review after an AI review');
       // 대기 중 직접 수정 → 늦게 온 응답은 지난 변경안(자동 적용 금지).
       await page.evaluate(()=>{window.__release=null;window.__authorHold=new Promise(r=>window.__release=r);});
@@ -396,8 +401,13 @@ h.withServer(async origin => {
       {const {questionFromShape}=await import('../assets/exampool/sheet/templates.js');const left=questionFromShape({form:'combo',struct:'none'},'90');
         left.type='객관식';left.form='single';left.style='문장·수식';left.ask='보기가 남은 문항';left.blocks.find(b=>b.kind==='bogi').lines[0].text='남은 보기';
         await smallSheet.setInputFiles('#excel-file',{name:'left-bogi.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'5e-question-sheet-v2',questions:[left],documents:[]}))});
-        await smallSheet.waitForSelector('#import-dialog[open]');await smallSheet.click('#apply-import');
-        await smallSheet.locator('[data-open-card]').first().click();await smallSheet.waitForFunction(()=>document.querySelector('#cv-ask')?.value==='보기가 남은 문항');
+        await smallSheet.waitForSelector('#import-dialog[open]');
+        await smallSheet.check('input[name="import-mode"][value="update"]');
+        await smallSheet.click('#apply-import');
+        // 불러오면 기존 카드가 열린 채다. 작업 중 목록에서 방금 들여온 문항만 고른다.
+        await smallSheet.click('.pool-nav [data-nav="library"][data-pool="drafting"]');
+        await smallSheet.locator('#library-view [data-open-card="'+left.id+'"]').click();
+        await smallSheet.waitForFunction(()=>document.querySelector('#cv-ask')?.value==='보기가 남은 문항');
         assert.equal(await smallSheet.locator('#card-view [data-cvline="bogi"]').count(),3,'a printed bogi stays visible on a non-combo card');
         for(let i=0;i<3;i++){await smallSheet.locator('#card-view [data-cvline-menu="bogi"]').first().click();await smallSheet.locator('#card-view .ig-menu [data-cvline-remove="bogi"]').click();await smallSheet.waitForTimeout(150);}// 줄 지우기는 줄 왼쪽 ⋮ 메뉴 안(10-27)
         await smallSheet.waitForFunction(()=>!document.querySelector('#card-view [data-cvline="bogi"]'));}

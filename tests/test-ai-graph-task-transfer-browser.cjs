@@ -1,4 +1,5 @@
 'use strict';
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -191,7 +192,7 @@ for (const engine of ['chromium','webkit']) test(`${engine}: native graph revisi
     await page.locator(panel + ' [data-tab-id="task-0"] .ai-task-tab-select').click({button:'right'});
     // 552279a9: 하위 메뉴가 없어졌다. 그래프 작업대에서 이미지로는 「보내기」, 같은 그래프로는 「현 작업대에 추가」(duplicate).
     await page.locator(`.ai-task-context-menu [data-task-action="${targetKind==='image'?'send':'duplicate'}"]`).click();
-    await page.waitForFunction(({targetKind,count}) => document.querySelector('#ai-image-panel')?.dataset.aiWorkflow === targetKind
+    await waitForCondition(page, ({targetKind,count}) => document.querySelector('#ai-image-panel')?.dataset.aiWorkflow === targetKind
       && document.querySelector('#ai-image-panel [data-ai-tab-list] .is-on')?.dataset.tabId !== 'task-0'
       && __graphTransferManager.sharingSnapshot().then(s => s.workspaces.flatMap(w => w.tabs).length === count+1),{targetKind,count:before.length});
     const after = await snap(page), target = after.find(tab => !before.some(old => old.id === tab.id));

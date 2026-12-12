@@ -66,11 +66,13 @@ try {
  assert(labelResult[0].glyphs.filter(g=>/[HAB]/.test(g.text)).every(g=>g.style==='normal'));
  assert(labelResult[2].glyphs.some(g=>g.text.includes('x')&&g.style==='italic'));
  assert.equal(labelResult[0].source,chemistrySource);
- fs.writeFileSync(path.join(out,'latex-label-report.json'),JSON.stringify({pass:true,actualResponsePath:process.env.GRAPH_LABEL_VALIDATION||null,sourceSha256:createHash('sha256').update(chemistrySource).digest('hex'),cases:labelResult.length,artifacts:['latex-labels.png','latex-label-results.json'],invocation:process.argv},null,2));
  fs.writeFileSync(path.join(out,'render-results.json'),JSON.stringify(result,null,2));
  assert(result.legacyGridTicksUnchanged);assert(result.waveVerticalFull);assert(result.waveHorizontalFull);assert(result.legacyAxes.some(([x1,y1,x2,y2])=>x1===0&&x2===0&&y1===60));
  assert(!result.closures.open.endsWith('Z'));assert(result.closures.closed.endsWith('Z'));assert(!result.closures.broken.endsWith('Z'));assert(result.closures.repeat.endsWith('Z'));assert.match(result.closures.smooth,/C 60 30 0 40 0 40 Z$/);assert.match(result.closures.line,/60 30 Z$/);
  assert.equal(result.annotationShapes,2);assert.equal(result.axisBottom,true);assert.match(result.path,/ L 30 20 C /);assert(result.lineSampleExact);assert.equal(result.annotationWeight,'300');assert(result.thinWeights.every(w=>w==='300'));assert(result.boldWeights.every(w=>w==='700'));// 11-19 FIN2: 굵기는 한글 런 너비 측정에 실린다. 단 이 맥(macOS 26)의 Apple SD Gothic Neo는 한글 글자 폭이 굵기와 상관없이 같아(0.865em)
  // 굵은 쪽이 넓다는 단언이 1.7.1 코드로도 늘 실패했다 — 글꼴이 굵기에 따라 폭을 바꿀 때만 「더 넓음」, 아니면 「같음」을 본다.
- if(result.fontWeightChangesKoWidth) assert(result.boldWidth>result.thinWidth,'bold label must be wider when the font widens bold glyphs'); else assert(result.boldWidth>=result.thinWidth,'bold label must never be narrower'); // 11-29: GitHub 러너 글꼴은 한글 폭은 같고 라틴(ABC)만 굵게 넓어져 0.5px 차이 — 「같음」 대신 「좁아지지 않음」assert(result.fractionLines>0);console.log(JSON.stringify(result,null,2));
+ if(result.fontWeightChangesKoWidth) assert(result.boldWidth>result.thinWidth,'bold label must be wider when the font widens bold glyphs'); else assert(result.boldWidth>=result.thinWidth,'bold label must never be narrower'); // 11-29: GitHub 러너 글꼴은 한글 폭은 같고 라틴(ABC)만 굵게 넓어져 0.5px 차이 — 「같음」 대신 「좁아지지 않음」
+ assert.equal(result.fractionLines,1,'분수 1/18에 가로선이 한 개 있어야 한다');
+ fs.writeFileSync(path.join(out,'latex-label-report.json'),JSON.stringify({pass:true,actualResponsePath:process.env.GRAPH_LABEL_VALIDATION||null,sourceSha256:createHash('sha256').update(chemistrySource).digest('hex'),cases:labelResult.length,artifacts:['latex-labels.png','latex-label-results.json'],invocation:process.argv},null,2));
+ console.log('그래프 축·주석·글자 굵기·분수선 확인 완료');
 } finally {await browser.close();}

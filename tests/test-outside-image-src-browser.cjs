@@ -1,5 +1,6 @@
 // F198·F205: 남이 준 프로젝트 파일·붙여 넣은 객체에 바깥 주소 그림이 들어 있어도 그 서버로 요청이 나가지 않아야 한다.
 // 다른 출처(localhost)의 수신 서버를 띄워 두고, 앱(127.0.0.1)이 거기로 보낸 요청을 센다.
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -20,7 +21,7 @@ const SAME_ORIGIN_SRC = 'tests/fixtures/rights-clear-smoke.png';
 async function ready(page) {
   await page.goto(`${origin}?mode=pro&mobile=0`, { waitUntil: 'load' });
   await page.locator('#canvas').waitFor({ state: 'visible' });
-  await page.waitForFunction(async m => (await import(m.state)).state.get().pages?.length > 0, modules);
+  await waitForCondition(page, async m => (await import(m.state)).state.get().pages?.length > 0, modules);
 }
 const objects = page => page.evaluate(async m => (await import(m.state)).state.get().objects
   .map(o => ({ id: o.id, type: o.type, src: o.src })), modules);
@@ -78,9 +79,9 @@ const settle = page => page.waitForTimeout(1200);
         const confirm = page.getByRole('button', { name: '열기', exact: true });
         await Promise.race([
           confirm.waitFor({ state: 'visible', timeout: 15000 }).then(() => confirm.click()),
-          page.waitForFunction(async m => (await import(m.state)).state.get().objects.some(o => o.id === 'img_ok'), modules, { timeout: 15000 }),
+          waitForCondition(page, async m => (await import(m.state)).state.get().objects.some(o => o.id === 'img_ok'), modules, { timeout: 15000 }),
         ]);
-        await page.waitForFunction(async m => (await import(m.state)).state.get().objects.some(o => o.id === 'img_ok'), modules);
+        await waitForCondition(page, async m => (await import(m.state)).state.get().objects.some(o => o.id === 'img_ok'), modules);
         await settle(page);
         noOutsideRequest('프로젝트 열기');
         const opened = await objects(page);
@@ -94,7 +95,7 @@ const settle = page => page.waitForTimeout(1200);
         // 두 번째 쪽으로 넘어가도 요청이 없어야 한다
         await page.evaluate(async m => { const { state } = await import(m.state); const { switchPage } = await import(m.pages); switchPage(state, 'p2'); },
           { ...modules, pages: mod('pages') });
-        await page.waitForFunction(async m => (await import(m.state)).state.get().objects.some(o => o.id === 'img_p2'), modules);
+        await waitForCondition(page, async m => (await import(m.state)).state.get().objects.some(o => o.id === 'img_p2'), modules);
         await settle(page);
         noOutsideRequest('두 번째 쪽');
         assert.equal((await objects(page)).find(o => o.id === 'img_p2').src, '');
@@ -111,7 +112,7 @@ const settle = page => page.waitForTimeout(1200);
           { id: 'x2', type: 'svgAsset', assetId: 'pulley', x: 30, y: 0, w: 20, h: 20, src: `${outside}/pasted-svgasset.png` },
           { id: 'x3', type: 'image', x: 60, y: 0, w: 20, h: 20, src: DATA_SRC },
         ] }));
-        await page.waitForFunction(async ({ m, n }) => (await import(m.state)).state.get().objects.length === n + 3, { m: modules, n: before });
+        await waitForCondition(page, async ({ m, n }) => (await import(m.state)).state.get().objects.length === n + 3, { m: modules, n: before });
         await settle(page);
         noOutsideRequest('객체 붙여넣기');
         assert.deepEqual((await objects(page)).slice(before).map(o => o.src), ['', '', DATA_SRC], '붙여 넣은 객체는 남고 바깥 주소만 빈다');

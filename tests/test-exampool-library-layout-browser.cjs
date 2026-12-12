@@ -68,7 +68,8 @@ h.withServer(async origin => {
       assert.equal(await sheet.locator('#card-view .lp-adv-pop').isVisible(),true,'stays open while choosing');
       assert.ok(Number((await sheet.locator('#card-view .lp-search .lp-n').textContent()).replace(/[^0-9]/g,''))<allPast,'subject narrows the list');
       await sheet.click('#card-view .lp-adv-pop [data-cvadvclear]');await sheet.waitForFunction(()=>document.querySelector('#card-view [data-cvslot="advn"]').hidden);
-      await sheet.click('#card-view .cv-center',{position:{x:200,y:300}});
+      // 본문 고정 좌표에는 그래프 등 편집 대상이 올 수 있다. 팝업 바깥의 검색 입력칸을 직접 누른다.
+      await sheet.click('#card-view [data-cvpast="query"]');
       assert.equal(await sheet.locator('#card-view .lp-adv-pop').isVisible(),false,'closes on outside click');
       await sheet.waitForSelector('#card-view .past-list figure.past',{timeout:30000});
 

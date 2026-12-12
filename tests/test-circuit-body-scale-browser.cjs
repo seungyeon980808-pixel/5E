@@ -1,3 +1,4 @@
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -77,7 +78,7 @@ async function exportDownload(page, format, filename) {
     await input.fill("1.6");
     await input.press("Enter");
     await input.blur();
-    await page.waitForFunction(() => import("/js/state.js?v=1.7.0-four-session-integration").then(({ state }) => state.get().objects[0].bodyScale === 1.6));
+    await waitForCondition(page, () => import("/js/state.js?v=1.7.0-four-session-integration").then(({ state }) => state.get().objects[0].bodyScale === 1.6));
     await twoFrames(page);
     const after = await body.evaluate((node) => node.outerHTML);
     assert.notEqual(after, before, "short resistor bodyScale 1→1.6 must change rendered geometry");
@@ -141,7 +142,7 @@ async function exportDownload(page, format, filename) {
     const chooser = await chooserPromise;
     await chooser.setFiles(savedPath);
     await reopened.getByRole("button", { name: "열기", exact: true }).click();
-    await reopened.waitForFunction(() => import("/js/state.js?v=1.7.0-four-session-integration").then(({ state }) => {
+    await waitForCondition(reopened, () => import("/js/state.js?v=1.7.0-four-session-integration").then(({ state }) => {
       const object = state.get().objects.find((candidate) => candidate.id === "scale-resistor");
       return object?.bodyScale === 1.6;
     }));

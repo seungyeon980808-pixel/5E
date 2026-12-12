@@ -140,7 +140,7 @@ h.withServer(async origin => {
         await reopened.route('**/js/main.js?*',route=>route.fulfill({contentType:'text/javascript',body:observation.body}));
         await reopened.addInitScript(()=>localStorage.setItem('5e.tutorial.bannerSeen','true'));
         await h.navigate(reopened,origin+'/?mode=pro&mobile=0&exam=1'); await h.ready(reopened);
-        await reopened.locator('#exam-project-file').setInputFiles(file); await h.idle(reopened);
+        await h.openExamProject(reopened, file);
         assert.equal((await h.pictures(reopened)).length,1);
         await h.action(reopened,'close'); if(!await reopened.locator('#ai-image-panel').isVisible()) await reopened.locator('#ai-image-install-open').click();
         const restored=reopened.locator('#ai-image-panel [data-tab-id="task-2"]'); await restored.waitFor({state:'visible'});
@@ -149,8 +149,11 @@ h.withServer(async origin => {
         assert.equal(await reopened.locator('#ai-image-panel [data-tab-id="task-1"].is-exam-linked').count(),0,'An unlinked task is not marked after reopen');
         await reopened.locator('#ai-image-panel [data-ai-close]').click();
         const pageId=await reopened.evaluate(link=>__directState.get().pages.find(p=>p.meta?.examLink?.tabId===link.tabId&&p.meta.examLink.assetId===link.assetId).id,firstPicture.figure.link);
-        const sourcePage=reopened.locator(`.page-tab[data-id="${pageId}"]`);
-        await sourcePage.click(); await sourcePage.click({button:'right'});
+        const sourcePage=reopened.locator(`#page-menu-list .page-menu-row[data-id="${pageId}"]`);
+        await reopened.locator('#page-menu-btn').click();
+        await sourcePage.locator('.page-menu-item').click();
+        await reopened.locator('#page-menu-btn').click();
+        await sourcePage.click({button:'right'});
         await reopened.getByText('문서 그림 연결 해제',{exact:true}).click();
         if(!await reopened.locator('#ai-image-panel').isVisible()) await reopened.locator('#ai-image-install-open').click();
         assert.equal(await reopened.locator('#ai-image-panel [data-tab-id="task-0"].is-exam-linked').count(),0,'Explicit unlink also clears retained AI navigation rows');

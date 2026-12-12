@@ -95,9 +95,18 @@ async function framePixels(page,ref) {
  }
  return{clip,colors};
 }
+// 화면 초기화와 한글 문서의 준비 시점이 다르다. 그림을 넣기 전에 편집기와 입력기를 확인한다.
+async function pictureReady(page) {
+ await h.ready(page);
+ await page.waitForFunction(()=>{
+  const frame=document.querySelector('#rhwp-exam-workspace[aria-busy="false"] #exam-studio iframe');
+  const deps=frame?.contentWindow?.rhwpStudio?.plugins?.deps;
+  return !!(deps?.wasm && deps.getInputHandler?.()?.executeOperation);
+ },null,{timeout:60000});
+}
 async function workflow(origin,browser,name,surface){
  const context=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true});await guard(context);const p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
- await h.navigate(p,origin+'/'+surface+'?mode=pro&mobile=0&exam=1',{waitUntil:'domcontentloaded'});await h.ready(p);
+ await h.navigate(p,origin+'/'+surface+'?mode=pro&mobile=0&exam=1',{waitUntil:'domcontentloaded'});await pictureReady(p);
  const initial=await pattern(p);await p.evaluate(image=>{
   const f=document.querySelector('#exam-studio iframe'),d=f.contentWindow.rhwpStudio.plugins.deps,w=d.wasm;
   d.getInputHandler().executeOperation({kind:'snapshot',operationType:'external-source',operation:()=>{const r=w.insertPicture(0,0,0,'',new Uint8Array(image.bytes),18000,12000,600,400,'png','foreign source',null,null);w.setPictureProperties(0,r.paraIdx,r.controlIdx,{treatAsChar:true,cropLeft:1800,cropTop:600});return{sectionIndex:0,paragraphIndex:r.paraIdx,charOffset:0};}});d.eventBus.emit('document-changed');
@@ -136,12 +145,18 @@ async function workflow(origin,browser,name,surface){
  ref={sec:after.control.secIdx,ppi:after.control.paraIdx,ci:after.control.controlIdx,type:'image'};await shown(p,ref,name+'/'+surface+'recrop',{pixels:false});
  // 11-06: 두 번 누르기 = 5E_image 편집 화면이 한글 위 창으로 — 라벨을 고쳐 반영해도 그림의 실제 크기는 그대로.
  await h.seedSourceLabel(p);
+ const seeded=(await h.pictures(p))[0];
  await h.doubleClick(p);/* 1.7.3(5725d464): 5E 객체 그림은 곧바로 5E 편집기, 보통 그림은 직접 편집 → 「5E_image에서 자세히 ↗」 */await h.openFloatEditor(p);
  await p.evaluate(async stateUrl=>{const {state}=await import(stateUrl);state.update(s=>{const label=s.objects.find(o=>o.type==='labeler');label.text='scale check';});},h.runtime(p).stateUrl);
  await p.locator('[data-source-apply]').click();await h.recrop(p);
- const labelled=(await h.pictures(p))[0];assert.equal(labelled.props.width,after.props.width);assert.equal(labelled.props.height,after.props.height);assert.deepEqual(labelled.figure.link,link);await shown(p,ref,name+'/'+surface+'labels',{pixels:false});
+ const labelled=(await h.pictures(p))[0];
+ // 실제 크기가 바뀌면 최초 라벨 추가와 글자 수정 중 어느 단계에서 달라졌는지 기록한다.
+ const dimensions=({props,figure})=>({width:props.width,height:props.height,bounds:figure.render.bounds});
+ report.checks.push({tag:name+'/'+surface+'label-size',recropped:dimensions(after),seeded:dimensions(seeded),edited:dimensions(labelled)});
+ assert.equal(seeded.props.width,after.props.width);assert.equal(seeded.props.height,after.props.height);
+ assert.equal(labelled.props.width,after.props.width);assert.equal(labelled.props.height,after.props.height);assert.deepEqual(labelled.figure.link,link);await shown(p,ref,name+'/'+surface+'labels',{pixels:false});
  const wait=p.waitForEvent('download');await h.action(p,'save');const file=await wait,target=path.join(evidence,name+'-'+(surface?'preview':'root')+'.5e');await file.saveAs(target);await h.idle(p);
- const fresh=await browser.newContext({viewport:{width:1440,height:1000}});await guard(fresh);const q=await fresh.newPage();await h.navigate(q,origin+'/'+surface+'?mode=pro&mobile=0&exam=1',{waitUntil:'domcontentloaded'});await h.ready(q);await q.locator('#exam-project-file').setInputFiles(target);await h.idle(q);
+ const fresh=await browser.newContext({viewport:{width:1440,height:1000}});await guard(fresh);const q=await fresh.newPage();await h.navigate(q,origin+'/'+surface+'?mode=pro&mobile=0&exam=1',{waitUntil:'domcontentloaded'});await pictureReady(q);await h.openExamProject(q,target);
  const portable=(await h.pictures(q))[0];assert.deepEqual(portable.figure.link,link);assert.equal(portable.props.width,labelled.props.width);assert.equal(portable.props.height,labelled.props.height);assert.equal(portable.figure.source.pages[0].objects.filter(o=>o.type==='labeler').length,1);
  await appBridge(q);
  await shown(q,ref,name+'/'+surface+'project-reopen',{pixels:false});await q.screenshot({path:path.join(evidence,name+'-'+(surface?'preview':'root')+'-fixed.png')});
@@ -151,7 +166,7 @@ async function externalCorpus(origin,browser,name) {
  const directory=process.env.EXAM_EXTERNAL_FIXTURES;
  if(!directory)return;
  const context=await browser.newContext({viewport:{width:1440,height:1000}});await guard(context);
- const p=await context.newPage();await h.navigate(p,origin+'/?mode=pro&mobile=0&exam=1',{waitUntil:'domcontentloaded'});await h.ready(p);await appBridge(p);
+ const p=await context.newPage();await h.navigate(p,origin+'/?mode=pro&mobile=0&exam=1',{waitUntil:'domcontentloaded'});await pictureReady(p);await appBridge(p);
  let edited=0;
  for(const file of fs.readdirSync(directory).filter(f=>/\.(hwp|hwpx)$/i.test(f))) {
   await h.nativeOpen(p,path.join(directory,file));

@@ -1,7 +1,8 @@
 // Fixed graph source: b1846e849656076b1c0c5da2f82abffff3813eb1:tests/test-physics-graph-result-audit-browser.cjs
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium, webkit } = require('./helpers/graph-source-signals.cjs').loadPlaywright();
-require('./helpers/exam-library-images.cjs').skipSuiteWithoutExamImages(['p1_2027_06_13.png']);
+const { examImagePath, skipSuiteWithoutExamImages } = require('./helpers/exam-library-images.cjs');
+skipSuiteWithoutExamImages(['p1_2027_06_13.png']);
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/graph-physics/matter-wave-observed.json')));
 const evidence = process.env.EVIDENCE_DIR || fs.mkdtempSync(path.join(require('node:os').tmpdir(), '5e-phys-audit-')); fs.mkdirSync(evidence, { recursive: true });
 (async () => {
@@ -10,6 +11,8 @@ const evidence = process.env.EVIDENCE_DIR || fs.mkdtempSync(path.join(require('n
     const browser = await engine.launch({ headless: true });
     try {
       const page = await browser.newPage();
+      await page.route('**/assets/exam-library/images/p1_2027_06_13.png', route =>
+        route.fulfill({ path: examImagePath('p1_2027_06_13.png'), contentType: 'image/png' }));
       await page.goto(process.env.PREVIEW_URL || 'http://127.0.0.1:62759/', { waitUntil: 'networkidle' });
       const result = await page.evaluate(async plan => {
         const v = '?v=1.7.0-four-session-integration';

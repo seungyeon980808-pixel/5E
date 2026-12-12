@@ -55,6 +55,8 @@ async function scenario(origin, engine) {
   try {
     await h.navigate(page, new URL('/?mode=pro&mobile=0&exam=1', origin).href);
     await h.ready(page);
+    // 자동 열기는 본체 초기화 뒤에 끝날 수 있다. 실제 편집기가 입력을 받을 때까지 기다린다.
+    await page.locator('#rhwp-exam-workspace[aria-busy="false"] #exam-studio iframe').waitFor({ state:'visible', timeout:60000 });
     await insertForeign(page, fixture, 'png', 1005, 399);
     const png = await saveSelected(page);
     assert.equal(png.width, 1005); assert.equal(png.height, 399);

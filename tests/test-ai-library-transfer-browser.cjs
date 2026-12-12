@@ -1,3 +1,4 @@
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const { openAiWorkflow } = require('./helpers/graph-entry.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -161,7 +162,7 @@ async function handLibraryPictureToAi(page, ui) {
   assert.equal(await lane.locator('.th span').count(), 1);
   await lane.locator('[data-lane-go]').click();
   await page.locator('#ai-image-panel').waitFor({state:'visible'});
-  await page.waitForFunction(async () => (await window.__manager.sharingSnapshot()).workspaces.some(w => w.tabs.some(t => t.attachments.length === 1)));
+  await waitForCondition(page, async () => (await window.__manager.sharingSnapshot()).workspaces.some(w => w.tabs.some(t => t.attachments.length === 1)));
 }
 const attachedLibraryPictures = page => page.evaluate(async () => (await window.__manager.sharingSnapshot()).workspaces.flatMap(w => w.tabs).filter(t => t.attachments.length).map(t => t.attachments.length));
 
@@ -267,7 +268,7 @@ for(const engine of ['chromium','webkit']) test(`${engine}: a PDF crop copied fr
   await crop(page,ui,.2);
   assert.deepEqual(await ui.locator('[data-unilib-crop] .crop-region-bar [data-crop-action]').evaluateAll(b=>b.map(x=>x.dataset.cropAction)),['copy']);
   await ui.locator('[data-unilib-crop] .crop-region-bar [data-crop-action="copy"]').click();
-  await page.waitForFunction(async([url,n])=>(await (await import(url)).clipList()).length>n,[drawerUrl,before]);
+  await waitForCondition(page, async([url,n])=>(await (await import(url)).clipList()).length>n,[drawerUrl,before]);
   await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({state:'attached'});
   const item=(await clips())[0];
   assert.match(item.src,/^data:image\//);
@@ -292,7 +293,7 @@ for(const engine of ['chromium','webkit']) test(`${engine}: the real canvas AI b
    window.__compositionState=state;return JSON.stringify(state.get().objects);
  });
  await page.locator('#ai-image-install-open').click();await page.locator('#ai-image-panel').waitFor({state:'visible'});
- await page.waitForFunction(async()=>{const snap=await window.__manager.sharingSnapshot();return snap.workspaces.some(w=>w.tabs.some(t=>t.attachments.length===1));});
+ await waitForCondition(page, async()=>{const snap=await window.__manager.sharingSnapshot();return snap.workspaces.some(w=>w.tabs.some(t=>t.attachments.length===1));});
  const result=await page.evaluate(async()=>{
    const snap=await window.__manager.sharingSnapshot(),tab=snap.workspaces.flatMap(w=>w.tabs).find(t=>t.attachments.length===1),reference=tab.attachments[0];
    const img=new Image();img.src=reference.data;await img.decode();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);

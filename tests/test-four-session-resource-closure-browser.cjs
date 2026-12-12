@@ -241,9 +241,12 @@ class ResourceCollector {
   detach() { for (const [event, handler] of Object.entries(this.handlers)) this.context.off(event, handler); }
 }
 
-// 1.8.0: 하네스 작업 화면은 설정 창·main.js가 늦게 불러오며 자기 판 꼬리표(?v=…)를 따로 단다. 판 번호는 박지 않고
-// 「?v= 꼬리표가 있고, 한 파일이 두 주소로 불리지 않는다」만 확인한다.
-const ownTagFiles = new Set(['/js/harness-workspace.js']);
+// 1.8.0 하네스와 그림 도구는 각자 버전이 있다. 한 파일의 선언 주소와 실제 로드 주소는 하나여야 한다.
+const ownTagFiles = new Set([
+  '/js/harness-workspace.js', '/js/harness-flag.js', '/js/app-common-menu.js',
+  '/js/claude-harness-agent.js', '/js/deepseek-harness-agent.js',
+  '/js/image-dock.js', '/js/image-view-toggles.js',
+]);
 const ownTagOk = search => /^\?v=[^&#]+$/.test(search);
 function assertModuleIdentities(runtime, records) {
   const urls = records.filter(record => record.classification === 'local-static')
@@ -303,7 +306,10 @@ function assertModuleIdentities(runtime, records) {
     assert.equal(url.pathname, decoded, `Encoded module alias: ${href}`);
     assert.equal(url.pathname, path.posix.normalize(url.pathname), `Module path alias: ${href}`);
     const engineBundle = decoded.startsWith('/js/ai-figure/') || decoded === '/js/loading/logo5e.js';
-    if (ownTagFiles.has(decoded)) assert.ok(ownTagOk(url.search), `Canonical module query identity: ${href}`);
+    if (ownTagFiles.has(decoded)) {
+      assert.ok(ownTagOk(url.search), `Canonical module query identity: ${href}`);
+      if (bundleIdentity.has(decoded)) assert.equal(href, bundleIdentity.get(decoded), '선언 주소와 실제 모듈 주소가 다릅니다.');
+    }
     else if (engineBundle) assert.ok(['', runtime.moduleQuery].includes(url.search), `Canonical module query identity: ${href}`);
     else assert.equal(url.search, runtime.moduleQuery, `Canonical module query identity: ${href}`);
     assert.equal(url.hash, '', `Module fragment alias: ${href}`);

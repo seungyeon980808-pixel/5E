@@ -15,8 +15,15 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         await page.goto(base + (base.includes('?') ? '&' : '?') + 'harness=1', { waitUntil: 'networkidle' });
         await page.waitForFunction(() => !!document.querySelector('#harness-workspace iframe')?.contentWindow?.__harness?.showView);
         const f = page.frames().find(x => /assets\/harness\/index\.html/.test(x.url()));
-        await f.evaluate(() => { const h = window.__harness; h.work.chat.push({ role: 'user', text: '점검해 줘', at: new Date().toISOString() }); h.showView('work'); h.render(); if (document.querySelector('#work').classList.contains('panel-off')) document.querySelector('#bPane').click(); });
-        await page.waitForTimeout(700);
+        await f.evaluate(() => { const h = window.__harness; h.work.chat.push({ role: 'me', text: '점검해 줘', at: new Date().toISOString() }); h.showView('work'); h.render(); if (document.querySelector('#work').classList.contains('panel-off')) document.querySelector('#bPane').click(); });
+        await f.locator('#thread .msg.u').filter({hasText:'점검해 줘'}).first().waitFor();
+        await f.evaluate(async()=>{
+          await document.fonts.ready;
+          const work=document.querySelector('#work');
+          await Promise.all(work.getAnimations({subtree:true})
+            .filter(a=>a.effect.getComputedTiming().endTime!==Infinity)
+            .map(a=>a.finished.catch(()=>{})));
+        });
         const m = () => f.evaluate(() => { const r = s => Math.round(document.querySelector(s).getBoundingClientRect().width); return { rp: r('#rp'), chat: r('#work .chat'), ls: localStorage.getItem('5e.harness.panelW') }; });
         let now = await m();
         assert.ok(now.rp >= want[0] && now.rp <= want[1], `${name} ${W}: 기본 결과물 칸 ${now.rp}`);
@@ -25,7 +32,7 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         assert.equal(fade.pe, 'none', `${name}: 흐림 띠는 클릭 통과`);
         assert.ok(fade.h >= 32 && fade.h <= 48 && fade.pad >= fade.h + 20, `${name}: 흐림 띠 ${fade.h}·아래 여백 ${fade.pad}`);
         // 12-12: 대화 머리줄 바로 아래에도 흐림 띠(위로 올라가는 글이 바탕색으로 사라짐) — 클릭 통과, 맨 위에선 첫 글이 띠 아래에서 시작.
-        const top = await f.evaluate(() => { const hd = document.querySelector('#work .chat>.head'), c = getComputedStyle(hd, '::after'), s = document.querySelector('#scroll'); s.scrollTop = 0; const first = document.querySelector('#thread .msg'); return { pe: c.pointerEvents, h: parseFloat(c.height), bg: c.backgroundImage, headBottom: hd.getBoundingClientRect().bottom, firstTop: first ? first.getBoundingClientRect().top : 9999 }; });
+        const top = await f.evaluate(() => { const hd = document.querySelector('#work .chat>.head'), c = getComputedStyle(hd, '::after'), s = document.querySelector('#scroll'); s.scrollTop = 0; const first = document.querySelector('#thread .msg'); return { pe: c.pointerEvents, h: parseFloat(c.height), bg: c.backgroundImage, headBottom: hd.getBoundingClientRect().bottom, firstTop: first.getBoundingClientRect().top }; });
         assert.equal(top.pe, 'none', `${name}: 위 흐림 띠는 클릭 통과`);
         assert.ok(top.h >= 24 && top.h <= 32 && /gradient/.test(top.bg), `${name}: 위 흐림 띠 ${top.h}`);
         assert.ok(top.firstTop >= top.headBottom + top.h, `${name}: 맨 위에서 첫 글이 띠에 가리지 않음 ${JSON.stringify(top)}`);

@@ -1,5 +1,5 @@
 // 결정 E01(12-08 시안-선도구): 캔버스 도구 칸 = 「두 편집기 공통」 8칸 + 「캔버스 전용」 8칸(4열).
-// 묶음 칸은 마우스를 올리면 목록, 누르면 마지막에 고른 것으로 바로 시작. 화살표 ⇧L · 길이 표시 M · 정렬 묶음.
+// 개편한 도구 줄은 펼침 단추로 목록, 누르면 마지막에 고른 것으로 바로 시작. 화살표 ⇧L · 길이 표시 M · 정렬 묶음.
 const test=require('node:test'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const h=require('./helpers/rhwp-exam.cjs');
@@ -23,23 +23,23 @@ test('캔버스 도구 칸 통일(E01)',{timeout:300000},async t=>{
     await draw(.4);assert.deepEqual(await last(),{type:'line',lineMode:'arrow',arrowHead:'end',dim:'basic',label:undefined});
     // 단추 그림 = 마지막에 고른 화살표, 누르면 바로 화살표
     await page.keyboard.press('KeyV');
-    assert.match(await page.locator('#tool-line-merged kbd').innerHTML(),/M16 4/);
-    await page.locator('#tool-line-merged').click();assert.equal(await tool(),'L/arrowline');
+    assert.match(await page.locator('#image-dock .dock-face[data-dock-group="line"]').innerHTML(),/M16 4/);
+    await page.locator('#image-dock .dock-face[data-dock-group="line"]').click();assert.equal(await tool(),'L/arrowline');
     // L은 맨 직선으로
     await page.keyboard.press('KeyL');assert.equal(await tool(),'L/null');
     // 길이 표시 M
     await page.keyboard.press('KeyM');assert.equal(await tool(),'L/lengthline');
     await draw(.55);const dim=await last();assert.equal(dim.lineMode,'lengthArrow');assert.equal(dim.dim,'bothBars');
-    // 마우스를 올리면 목록
+    // 도구 줄의 펼침 단추로 목록 열기
     await page.keyboard.press('KeyV');await page.mouse.move(box.x+box.width/2,box.y+box.height-10);
-    await page.locator('#tool-text-merged').hover();await page.locator('#chooser-text').waitFor({state:'visible'});
-    await page.locator('#chooser-text [data-symbol="labeler"]').click();assert.equal(await tool(),'LABELER/labeler');
+    await page.locator('#image-dock [data-dock-group="text"] .dock-caret').click();
+    await page.locator('.dock-menu .dock-mi').filter({hasText:'지시선 라벨'}).click();assert.equal(await tool(),'LABELER/labeler');
     await page.keyboard.press('Escape');await page.keyboard.press('KeyV');
-    await page.locator('#tool-text-merged').click();assert.equal(await tool(),'LABELER/labeler','누르면 마지막에 고른 지시선 라벨');
+    await page.locator('#image-dock .dock-face[data-dock-group="text"]').click();assert.equal(await tool(),'LABELER/labeler','누르면 마지막에 고른 지시선 라벨');
     await page.keyboard.press('Escape');await page.keyboard.press('KeyV');
     // 정렬 묶음: 두 선을 고르고 「상하 정렬」 → 같은 가로 위치(첫째 기준)
     await page.evaluate(async v=>{const s=await import('/js/state.js'+v);s.state.update(st=>{st.selectedIds=st.objects.slice(-2).map(o=>o.id);});},V);
-    await page.locator('#tool-align-merged').hover();await page.locator('#chooser-align [data-arrange-cmd="align-x"]').click();
+    await page.locator('#image-dock-more').click();await page.locator('.dock-menu .dock-mi').filter({hasText:'상하 정렬'}).click();
     assert.match(await page.locator('#tool-align-merged kbd').innerHTML(),/x1="3" y1="10"/,'정렬 칸 그림 = 마지막 상하 정렬');
     const xs=await page.evaluate(async v=>{const s=await import('/js/state.js'+v);return s.state.get().objects.slice(-2).map(o=>(o.p1.x+o.p2.x)/2);},V);
     assert.ok(Math.abs(xs[0]-xs[1])<1e-6,`상하 정렬 뒤 가운데 x 같음 ${xs}`);

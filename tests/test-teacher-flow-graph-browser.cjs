@@ -1,5 +1,6 @@
 // 교사 흐름 4: 그래프 창에서 좌표·함수 그래프를 만들고 → 프로젝트 파일로 저장 → 캔버스를 비운 뒤 그 파일을 열고
 // → 그래프를 더블클릭해 다시 열어 함수식을 고친다. 저장 파일과 고친 결과를 함께 확인한다.
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const assert = require('node:assert/strict');
 const flow = require('./helpers/teacher-flow.cjs');
 const { openGraphDirect } = require('./helpers/graph-entry.cjs');
@@ -66,7 +67,7 @@ flow.runEngines('graph', {
     await page.locator('#canvas').click({ position: { x: 20, y: 20 } });
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
     await page.keyboard.press('Delete');
-    await page.waitForFunction(async () => {
+    await waitForCondition(page, async () => {
       const stateUrl = performance.getEntriesByType('resource').map(entry => entry.name).find(entry => /\/state\.js(\?|$)/.test(entry));
       return (await import(stateUrl)).state.get().objects.length === 0;
     });

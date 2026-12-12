@@ -1,4 +1,5 @@
 'use strict';
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const { openAiWorkflow } = require('./helpers/graph-entry.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -166,7 +167,7 @@ for (const engine of ['chromium', 'webkit']) test(`${engine}: transfer and clipb
   await page.locator('.ai-task-context-menu [data-task-action="duplicate"]').click();
   await page.waitForFunction(() => document.querySelector('#ai-image-panel [data-ai-tab-list] .is-on')?.dataset.tabId !== 'task-0'
     && document.querySelector('#ai-image-panel [data-ai-tab-list] .is-on')?.dataset.tabId);
-  await page.waitForFunction(async count => (await __transferManager.sharingSnapshot()).workspaces.flatMap(w => w.tabs).length === count+1, beforeDuplicate.length);
+  await waitForCondition(page, async count => (await __transferManager.sharingSnapshot()).workspaces.flatMap(w => w.tabs).length === count+1, beforeDuplicate.length);
   const afterDuplicate = await snapshot(page), duplicate = afterDuplicate.find(tab => !beforeDuplicate.some(old => old.id === tab.id));
   assert.equal(duplicate.attachments[0].data === sourceBefore.generated[0].data, true, 'inactive source OFF is independent of active task');
   assert.deepEqual(afterDuplicate.find(tab => tab.id === 'task-0'), sourceBefore);

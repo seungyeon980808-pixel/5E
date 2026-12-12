@@ -1,3 +1,4 @@
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -32,14 +33,14 @@ async function createRightAngle(page) {
   await page.mouse.click(x, y);
   await page.mouse.click(x + 28, y);
   await page.mouse.click(x + 28, y + 24);
-  await page.waitForFunction((ids) => import('/js/state.js?v=1.7.0-four-session-integration')
+  await waitForCondition(page, (ids) => import('/js/state.js?v=1.7.0-four-session-integration')
     .then(({ state }) => state.get().objects.some((object) => object.type === 'rightangle' && !ids.includes(object.id))), before.objects.map((object) => object.id));
   return (await stateSnapshot(page)).objects.find((object) => object.type === 'rightangle' && !before.objects.some((old) => old.id === object.id));
 }
 
 async function createRect(page) {
   const before = await stateSnapshot(page);
-  await page.locator('[data-tool="RECT"]').click();
+  await page.keyboard.press('KeyS');
   const box = await page.locator('#canvas').boundingBox();
   assert.ok(box, 'canvas must have a visible box for rect');
   const x = box.x + box.width * 0.25;
@@ -48,7 +49,7 @@ async function createRect(page) {
   await page.mouse.down();
   await page.mouse.move(x + 30, y + 20);
   await page.mouse.up();
-  await page.waitForFunction((ids) => import('/js/state.js?v=1.7.0-four-session-integration')
+  await waitForCondition(page, (ids) => import('/js/state.js?v=1.7.0-four-session-integration')
     .then(({ state }) => state.get().objects.some((object) => object.type === 'rect' && !ids.includes(object.id))), before.objects.map((object) => object.id));
   return (await stateSnapshot(page)).objects.find((object) => object.type === 'rect' && !before.objects.some((old) => old.id === object.id));
 }
@@ -66,7 +67,7 @@ async function createAngleArc(page) {
   await page.mouse.click(x, y);
   await page.mouse.click(x + 24, y);
   await page.mouse.click(x + 24, y + 20);
-  await page.waitForFunction((ids) => import('/js/state.js?v=1.7.0-four-session-integration')
+  await waitForCondition(page, (ids) => import('/js/state.js?v=1.7.0-four-session-integration')
     .then(({ state }) => state.get().objects.some((object) => object.type === 'anglearc' && !ids.includes(object.id))), before.objects.map((object) => object.id));
   return (await stateSnapshot(page)).objects.find((object) => object.type === 'anglearc' && !before.objects.some((old) => old.id === object.id));
 }
@@ -138,7 +139,7 @@ async function selectMoveResizeRotate(page, id) {
   assert.notEqual(JSON.stringify(afterResize.objects.find((object) => object.id === id)), beforeResize, 'resize must change rightangle geometry');
   const resizeFrame = await assertRightAngleFrame(page, afterResize.objects.find((object) => object.id === id), 'resize');
 
-  await page.locator('[data-tool="rotate"]').click();
+  await page.keyboard.press('KeyR');
   const rotateHandle = page.locator('#handles [data-handle="ne"]');
   box = await rotateHandle.boundingBox();
   assert.ok(box, 'rightangle rotate handle must render');
@@ -150,13 +151,13 @@ async function selectMoveResizeRotate(page, id) {
   const afterRotate = await stateSnapshot(page);
   assert.notEqual(JSON.stringify(afterRotate.objects.find((object) => object.id === id)), beforeRotate, 'rotate must change rightangle geometry');
   assert.notEqual(afterRotate.objects.find((object) => object.id === id).angle, afterResize.objects.find((object) => object.id === id).angle, 'rotate must change rightangle angle');
-  await page.locator('[data-tool="V"]').click();
+  await page.keyboard.press('KeyV');
   const rotatedObject = afterRotate.objects.find((object) => object.id === id);
   const rotateFrame = await assertRightAngleFrame(page, rotatedObject, 'rotate');
 
   const orientation = page.locator('select.insp-input:has(option[value="-1"])');
   await orientation.selectOption('-1');
-  await page.waitForFunction((selectedId) => import('/js/state.js?v=1.7.0-four-session-integration')
+  await waitForCondition(page, (selectedId) => import('/js/state.js?v=1.7.0-four-session-integration')
     .then(({ state }) => state.get().objects.find((object) => object.id === selectedId)?.orientation === -1), id);
   const oppositeOrientation = (await stateSnapshot(page)).objects.find((object) => object.id === id);
   const oppositeFrame = await assertRightAngleFrame(page, oppositeOrientation, 'opposite orientation');

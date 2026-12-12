@@ -1,5 +1,6 @@
 // Retained source 6e2c55012461859cdc8afb4d9596d3f08d5409b4; current 1.4.0 synthetic protocol annotations.
 // Original seed PNG bytes stay unchanged; mock classifications do not prove AI quality.
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const { installLabelSourcePage, armSelection, selectionArrived } = require('./helpers/label-source-browser.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -130,7 +131,7 @@ for (const verdict of ['pass', 'fail']) test(`source label UI: observe, freeze, 
   }
   await page.screenshot({ path: path.join(evidence, 'review-result.png') });
   await page.locator('#ai-image-panel [data-ai-insert-selected]').click();
-  await page.waitForFunction(async () => (await import('/js/state.js?v=1.7.0-four-session-integration')).state.get().objects.some(o => o.aiAutoLabel));
+  await waitForCondition(page, async () => (await import('/js/state.js?v=1.7.0-four-session-integration')).state.get().objects.some(o => o.aiAutoLabel));
   await page.waitForFunction(() => document.querySelector('#ai-image-panel').hidden);
   const inserted = await page.evaluate(async () => {
     const { state } = await import('/js/state.js?v=1.7.0-four-session-integration');

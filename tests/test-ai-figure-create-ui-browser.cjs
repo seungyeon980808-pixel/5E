@@ -7,6 +7,7 @@
 //  5) 결과 비교: 카드 「비교」 → 슬라이더(왼쪽·오른쪽 표시) → 「비교 닫기」, 좌우 비교 왼쪽 = 비교 대상
 //  6) 확정하고 라벨 살리기 → 「생성 결과 3 · 라벨」(라벨 ON/OFF·편집), 요청 라벨을 읽기 기준으로, 캔버스에 라벨 객체로
 //  7) 작업 목록 ▢ 접기(44px 줄)·기억·⇧⌘\, 그림 설정 한 줄, 대화 칸 598px, 작업을 바꿨다 돌아와도 대화가 그대로
+const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -116,9 +117,9 @@ h.withServer(async origin => {
       assert.ok(await page.locator(`${PANEL} [data-ai-task-mini] [data-panel-toggle="left"][aria-expanded="false"]`).isVisible(), `${name}: ▢ on top of the rail`);
       assert.equal(await page.locator(`${PANEL} [data-ai-task-mini] .ai-task-mini-tab`).count(), 1);
       assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('5e.aiWorkbench.panels.v1'))), { left: false, right: true, leftManual: true }, `${name}: collapse is remembered`);
-      await page.keyboard.press(isMac ? 'Meta+Shift+Backslash' : 'Control+Shift+Backslash');
+      await page.keyboard.press(isMac ? 'Meta+Backslash' : 'Control+Backslash');
       await page.waitForFunction(p => document.querySelector(p).dataset.rightCollapsed === 'true', PANEL);
-      await page.keyboard.press(isMac ? 'Meta+Shift+Backslash' : 'Control+Shift+Backslash');
+      await page.keyboard.press(isMac ? 'Meta+Backslash' : 'Control+Backslash');
       await page.waitForFunction(p => document.querySelector(p).dataset.rightCollapsed === 'false' && document.querySelector(p).dataset.leftCollapsed === 'false', PANEL);
       await page.waitForTimeout(450);
 
@@ -418,7 +419,7 @@ h.withServer(async origin => {
       const before = (await objects(page)).length;
       assert.match(await page.locator(`${PANEL} [data-ai-insert-selected]`).textContent(), /캔버스/);
       await page.locator(`${PANEL} [data-ai-insert-selected]`).click();
-      await page.waitForFunction(async n => (await import('/js/state.js?v=1.7.0-four-session-integration')).state.get().objects.length > n, before, { timeout: 20000 });
+      await waitForCondition(page, async n => (await import('/js/state.js?v=1.7.0-four-session-integration')).state.get().objects.length > n, before, { timeout: 20000 });
       await page.waitForTimeout(500);
       const after = await objects(page);
       assert.ok(after.length - before >= 6, `${name}: the picture and its 5 labels go in as objects (${after.length - before})`);

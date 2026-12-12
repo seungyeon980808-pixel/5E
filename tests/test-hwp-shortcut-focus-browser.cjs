@@ -1,5 +1,5 @@
 // 안정화 2차 ⑤: 5E_hwp에서 초점이 편집기 밖(맨 위 줄 단추 등)에 있을 때.
-// F089 그림 프로그램 단축키(⌘O·⌘K·⌘F·⌥O·⇧⌘O)가 한글 화면 위로 새지 않는다.
+// F089 그림 프로그램 단축키(⌘O·⌘F·⌥O·⇧⌘O)가 한글 화면 위로 새지 않는다.
 // F092 ⌘Z·⇧⌘Z는 맨 위 줄 되돌리기·다시 실행과 같게 듣는다.
 const assert = require('node:assert/strict');
 const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -34,6 +34,14 @@ async function run(name, engine, origin) {
       if (picked) problems.push(`${key}: 파일 고르기`);
       if (await shown(page, '.ow-back')) problems.push(`${key}: 오브젝트 창`);
       const modals = await page.evaluate(() => [...document.querySelectorAll('.modal-overlay:not([hidden])')].filter(n => n.getClientRects().length > 0 && !n.closest('#rhwp-exam-workspace')).map(n => n.id || n.className));
+      // 1.8.0 공통 찾기(⌘K)는 한글 화면에서도 열려야 한다. 다른 창이 겹치면 실패한다.
+      if (key === 'Meta+KeyK') {
+        assert.equal(modals.length, 1);
+        assert.equal(await shown(page, '.modal-overlay:not([hidden]) #command-palette-title'), true);
+        await page.keyboard.press('Escape');
+        await page.locator('#command-palette-title').waitFor({ state: 'hidden' });
+        continue;
+      }
       if (modals.length) problems.push(`${key}: ${modals.join(',')}`);
       for (let i = 0; i < 3 && (await shown(page, '.ow-back') || modals.length); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(200); }
     }

@@ -167,10 +167,11 @@ async function storageUpdate(browser, origin, engine) {
       theme: document.documentElement.dataset.theme,
       colorMode: (document.documentElement.dataset.theme === 'light' ? 'white' : document.documentElement.dataset.palette === 'graphite' ? 'graphite' : 'navy'),
       subject: document.documentElement.dataset.subject,
-      subjectTab: document.querySelector('#subject-switch [aria-selected="true"]')?.dataset.subject,
+      // 과목 탭이 사라진 뒤에는 내 오브젝트가 html의 과목 값을 읽는다.
+      subjectTab: document.querySelector('#subject-switch [aria-selected="true"]')?.dataset.subject ?? null,
       screen: document.documentElement.dataset.screen,
     }));
-    assert.deepEqual(settings, { theme: 'light', colorMode: 'white', subject: 'c', subjectTab: 'c', screen: 'wide' }, '1.6.3 설정이 1.7.0 화면에 반영된다');
+    assert.deepEqual(settings, { theme: 'light', colorMode: 'white', subject: 'c', subjectTab: null, screen: 'wide' }, '1.6.3 설정이 현재 화면에 반영된다');
     assert.equal((await appState(page)).grid.interval, 5, '1.6.3 도구 기본값의 격자 간격');
 
     // 내 오브젝트(라이브러리): 1.6.3에서 저장한 "1.6.3 상자"를 눌러 캔버스에 넣는다.
@@ -190,7 +191,7 @@ async function storageUpdate(browser, origin, engine) {
     // 도구 기본값(선 굵기 0.35mm)이 새 사각형에 적용된다.
     await page.locator('#canvas').click({ position: { x: 20, y: 20 } });
     await page.keyboard.press('Escape');
-    await page.locator('[data-tool="RECT"]:visible').click();
+    await page.keyboard.press('KeyS');
     await page.mouse.move(330, 650); await page.mouse.down(); await page.mouse.move(430, 720, { steps: 6 }); await page.mouse.up();
     state = await appState(page);
     const drawn = state.objects.at(-1);
@@ -253,14 +254,22 @@ async function filesUpdate(browser, origin, engine) {
     await page.reload({ waitUntil: 'load' });
     await page.locator('#canvas').waitFor({ state: 'visible' });
     const recovery = modal(page, '이어서 할 작업 고르기');
-    if (await recovery.isVisible().catch(() => false)) await recovery.getByRole('button', { name: '나중에 (목록에 남김)', exact: true }).click();
+    // 복구 목록은 캔버스가 보인 뒤에도 열릴 수 있다. 이 단계에서만 같은 복구 창을 처리한다.
+    await page.addLocatorHandler(recovery, async dialog => {
+      await dialog.getByRole('button', { name: '나중에 (목록에 남김)', exact: true }).click();
+    }, { times: 1 });
     // 내 오브젝트는 IndexedDB를 읽은 뒤 그려진다.
-    await page.locator('#personal-parts .personal-item-btn').first().waitFor({ state: 'attached', timeout: 60_000 }); // 12-11: 전체 실행 때 느린 맥에서 15초를 넘겼다(혼자는 3초)
+    await page.locator('#object-window-open').click();
+    await page.locator('.ow [data-ow-tab="mine"]').click();
+    await page.locator('.ow [data-ow-mine-pick]').first().waitFor({ state: 'visible', timeout: 60_000 });
     const settings = await page.evaluate(() => ({
       theme: document.documentElement.dataset.theme, subject: document.documentElement.dataset.subject, screen: document.documentElement.dataset.screen,
       defaults: JSON.parse(localStorage.getItem('5e.preview:phyDraw.defaults') || 'null'),
       shortcut: localStorage.getItem('5e.preview:5e.shortcutPlatform'),
-      library: [...document.querySelectorAll('#personal-parts .personal-item-btn')].map(button => button.textContent),
+      // 같은 항목이 맨 위 '최근 만든 것'과 분류에 함께 보인다. 분류별 카드만 센다.
+      library: [...document.querySelectorAll('.ow .ow-grp')]
+        .filter(group => group.querySelector('h3')?.firstChild?.textContent !== '최근 만든 것')
+        .flatMap(group => [...group.querySelectorAll('[data-ow-mine-pick]')].map(button => button.getAttribute('aria-label'))),
     }));
     assert.deepEqual({ ...settings, defaults: undefined }, { theme: 'light', subject: 'c', screen: 'wide', defaults: undefined, shortcut: 'windows', library: [personalObjects[0].name] }, '백업의 설정·내 오브젝트');
     assert.equal(settings.defaults?.strokeWidth, 0.35, '백업의 도구 기본값');

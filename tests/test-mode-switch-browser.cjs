@@ -29,7 +29,8 @@ async function confirm(page, name) {
       await page.waitForTimeout(2200);
       const skip = page.getByRole('button', { name: '건너뛰기', exact: true });
       if (await skip.isVisible()) await skip.click();
-      await page.locator('[data-tool="L"]').click();
+      await page.locator('#canvas').focus();
+      await page.keyboard.press('KeyL');
       await page.mouse.click(720,410); await page.mouse.click(810,510); await page.keyboard.press('Escape');
       const initial = await stateSnapshot(page); assert.equal(initial.objects.length, 1);
       const before = await projection(page);

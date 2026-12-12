@@ -1,3 +1,4 @@
+const { openLibrary } = require('./helpers/workspace-shortcuts.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -44,7 +45,7 @@ async function setup(browser, { changed = false, fallback = false, indexFailure 
   await page.waitForTimeout(700);
   const skip = page.getByRole('button', { name: '건너뛰기', exact: true }); if (await skip.isVisible()) await skip.click();
   const ui = page.locator('.unified-library-overlay').last();
-  const open = async () => { await page.locator('#exam-library-open').click(); await ui.locator('[data-result-id]').first().waitFor(); };
+  const open = async () => { await openLibrary(page); await ui.locator('[data-result-id]').first().waitFor(); };
   return { context, page, ui, open, state };
 }
 async function cropBook(f) {

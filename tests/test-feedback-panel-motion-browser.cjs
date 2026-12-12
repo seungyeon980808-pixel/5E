@@ -23,7 +23,11 @@ h.withServer(async origin => {
         const rect=svg.getBoundingClientRect();
         return { centerX:rect.left+rect.width/2, centerY:rect.top+rect.height/2, x: point.x, y: point.y, updates: window.motionUpdates, footer: document.querySelector('.app-footer').getBoundingClientRect().height };
       });
-      for (const side of ['left', 'right']) {
+      // Pro의 왼쪽 도구 칸은 아래 도구 줄로 바뀌었다. 속성 칸만 접고 펼 수 있다.
+      assert.equal(await page.locator('#drawer-left-toggle').isVisible(), false);
+      assert.equal(await page.locator('#image-dock').isVisible(), true);
+      {
+        const side = 'right';
         const before = await projection(); await page.locator('#drawer-' + side + '-toggle').click(); await settle(page);
         const after = await projection();
         assert.ok(after.updates - before.updates <= 4, `600-object ${side} toggle paints only on layout changes: ${after.updates - before.updates}`);
@@ -36,8 +40,8 @@ h.withServer(async origin => {
         await page.locator('#drawer-' + side + '-toggle').click(); await settle(page);
       }
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.locator('#drawer-left-toggle').click();
-      assert.equal(await page.locator('#panel-left').isVisible(), false, 'reduced motion closes immediately');
+      await page.locator('#drawer-right-toggle').click();
+      assert.equal(await page.locator('#panel-right').isVisible(), false, 'reduced motion closes immediately');
       assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
       assert.equal(await page.locator('[data-visitor-stats]').textContent(), '누적 — · 오늘 —', 'local QA never fabricates visitor counts');
       console.log(name + ': loaded canvas projection, bounded repaint, rapid reversal, reduced motion and one-line footer passed');

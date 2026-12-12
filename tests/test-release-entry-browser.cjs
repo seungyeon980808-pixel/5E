@@ -7,7 +7,8 @@ const base = process.env.RELEASE_URL || 'http://127.0.0.1:8798/';
 const evidence = process.env.EVIDENCE_DIR;
 
 async function drawLine(page, stateModule) {
-  await page.locator('[data-tool="L"]').click();
+  await page.locator('#canvas').focus();
+  await page.keyboard.press('KeyL');
   const canvas = await page.locator('#canvas').boundingBox();
   assert.ok(canvas, 'canvas must be visible');
   await page.mouse.click(canvas.x + canvas.width * 0.4, canvas.y + canvas.height * 0.4);

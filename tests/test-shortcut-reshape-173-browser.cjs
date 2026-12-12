@@ -1,5 +1,5 @@
 // 1.7.3 시안 28 「단축키 다시 정하기」: 셋·넷 키 11개 빼기(⌘K로), 옛 ⇧⌘L·⇧⌘I 빼고 ⇧⌘G는 묶음 풀기,
-// ⌘Space 가운데 고정 키 빼기, ⌥, 톱니 키 빼기(⌘, 하나로), 더하기: ⌘D 복제 · ⌘G/⇧⌘G 묶기·풀기 · ⌘]/⌘[ 한 겹 위로·아래로 · ⌘\ 두 패널(⇧⌘\도 1.8까지).
+// ⌘Space 가운데 고정 키 빼기, ⌥, 톱니 키 빼기(⌘, 하나로), 더하기: ⌘D 복제 · ⌘G/⇧⌘G 묶기·풀기 · ⌘]/⌘[ 한 겹 위로·아래로 · ⌘\ 속성 칸.
 const assert = require('node:assert/strict');
 const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const flow = require('./helpers/teacher-flow.cjs');
@@ -114,7 +114,7 @@ async function run(engineName, engine, origin) {
       if (!(dup > src)) bad.push(`⌘D 복제본이 옆으로 비켜야 함 (${src}→${dup})`);
     }
 
-    // 5) ⌘\ 두 패널 · 옛 ⇧⌘\도 받음
+    // 5) ⌘\ 속성 칸 · 옛 ⇧⌘\는 동작하지 않음
     const collapsed = () => page.evaluate(() => { const a = document.querySelector('.app'); return [a.dataset.leftCollapsed, a.dataset.rightCollapsed].join(','); });
     const c0 = await collapsed();
     await page.locator('#canvas').focus();
@@ -123,8 +123,11 @@ async function run(engineName, engine, origin) {
     // 1.8.0 개편(태그 5·9): Pro image는 왼쪽 도구 칸 없이 아래 떠 있는 도구 줄 — ⌘\가 접는 칸은 속성 칸 하나.
     if (c1 !== 'false,true') bad.push(`⌘\\ 속성 칸 접기 안 됨 (${c0}→${c1})`);
     await page.keyboard.press('Meta+Shift+Backslash'); await page.waitForTimeout(400);
+    assert.equal(await collapsed(), c1, '예전 ⇧⌘\\는 현재 칸을 바꾸지 않는다');
+    await page.keyboard.press('Meta+Backslash');
+    await page.waitForFunction(() => document.querySelector('.app').dataset.rightCollapsed === 'false');
     const c2 = await collapsed();
-    if (c2 !== 'false,false') bad.push(`옛 ⇧⌘\\ 펴기 안 됨 (${c1}→${c2})`);
+    if (c2 !== 'false,false') bad.push(`⌘\\ 펴기 안 됨 (${c1}→${c2})`);
 
     assert.deepEqual(bad, [], `${engineName}: ${bad.join(' / ')}`);
     assert.deepEqual(app.errors, [], `${engineName}: 페이지 오류`);

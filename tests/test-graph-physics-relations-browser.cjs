@@ -3,7 +3,8 @@
 // This tests rendering/editing, not AI recognition. No provider requests.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium,webkit}=require('./helpers/graph-source-signals.cjs').loadPlaywright();
-require('./helpers/exam-library-images.cjs').skipSuiteWithoutExamImages(['p1_2019_11_09.png','p1_2020_11_13.png','p1_2021_11_12.png','p1_2021_11_13.png','p1_2022_11_19.png']);
+const { examImagePath, skipSuiteWithoutExamImages } = require('./helpers/exam-library-images.cjs');
+skipSuiteWithoutExamImages(['p1_2019_11_09.png','p1_2020_11_13.png','p1_2021_11_12.png','p1_2021_11_13.png','p1_2022_11_19.png']);
 const root=path.resolve(__dirname,'..'),out=path.resolve(process.env.EVIDENCE_DIR || 'outputs/physics-relations-20261007');
 const base=process.env.PREVIEW_URL || 'http://127.0.0.1:62759/';
 const ids=['p1_2019_11_09','p1_2020_11_13','p1_2021_11_12','p1_2021_11_13','p1_2022_11_19'];
@@ -20,7 +21,7 @@ async function capture(browser,id,objects,source){
   const page=await browser.newPage({viewport:{width:1400,height:1200}}),url=new URL('/__physics_relations_render__',base).href;
   await page.route(url,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/css/style.css"><body></body>'}));
   await page.goto(url);
-  const sourceData='data:image/png;base64,'+fs.readFileSync(path.join(root,'assets/exam-library/images',id+'.png')).toString('base64');
+  const sourceData='data:image/png;base64,'+fs.readFileSync(examImagePath(id+'.png')).toString('base64');
   await page.evaluate(async({objects,source,sourceData})=>{
     const v='?v=1.7.0-four-session-integration',{renderCoordplane,renderFuncgraph}=await import('/js/render/coordplane.js'+v);
     const fonts=await(await import('/js/svg-export.js'+v)).ensureEmbeddedFonts();

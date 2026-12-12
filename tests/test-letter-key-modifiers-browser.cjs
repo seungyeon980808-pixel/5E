@@ -1,5 +1,5 @@
 // F014: 글자 단축키가 ⌥·⇧를 거르지 않아 ⌥K 잠금, ⌥⇧F 삼각형 뒤집기, ⇧S·⇧R 등이 도구를 켜던 것.
-// 도구 키는 정해진 ⇧ 짝(⇧A·⇧E·⇧T·⇧C·⇧V·⇧G)만 받고, F·K·G는 ⌥가 눌리면 듣지 않는다.
+// 도구 키는 정해진 ⇧ 짝(⇧A·⇧E·⇧T·⇧C·⇧V·⇧G·⇧L)만 받고, F·K·G는 ⌥가 눌리면 듣지 않는다.
 const assert = require('node:assert/strict');
 const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const flow = require('./helpers/teacher-flow.cjs');
@@ -37,12 +37,18 @@ async function run(engineName, engine, origin) {
     if ((await st(page)).flip.some(Boolean)) bad.push('⌥⇧F가 삼각형 뒤집기');
     await key(page, 'KeyG', 'Ó', { alt: true, shift: true });
     if ((await st(page)).groups.some(Boolean)) bad.push('⌥⇧G가 묶기');
-    for (const [code, k] of [['KeyS', 'S'], ['KeyR', 'R'], ['KeyO', 'O'], ['KeyY', 'Y'], ['KeyL', 'L'], ['KeyP', 'P'], ['KeyN', 'N']]) {
+    for (const [code, k] of [['KeyS', 'S'], ['KeyR', 'R'], ['KeyO', 'O'], ['KeyY', 'Y'], ['KeyP', 'P'], ['KeyN', 'N']]) {
       await key(page, code, k, { shift: true });
       const tool = (await st(page)).tool;
       if (tool !== 'V') { bad.push(`⇧${k}가 도구 ${tool}을 켬`); await page.evaluate(() => document.querySelector('[data-tool="V"]')?.click()); }
     }
-    // 정해진 짝은 그대로
+    // E01에서 ⇧L은 직선과 같은 도구를 쓰는 화살표로 지정됐다.
+    await key(page, 'KeyL', 'L', { shift: true });
+    assert.equal((await st(page)).tool, 'L');
+    assert.equal(await page.evaluate(async () => {
+      const url = performance.getEntriesByType('resource').find(e => /\/tools\.js(\?|$)/.test(e.name)).name;
+      return (await import(url)).getActiveSymbolId();
+    }), 'arrowline');
     await key(page, 'KeyE', 'E', { shift: true });
     if ((await st(page)).tool !== 'ERASE') bad.push(`⇧E 지우개가 안 켜짐 (${(await st(page)).tool})`);
 

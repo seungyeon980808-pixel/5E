@@ -22,19 +22,24 @@ const removedControls = [
         page.on('pageerror', error => errors.push(error.message));
         await page.addInitScript(value => {
           localStorage.setItem('5e.preview:5e.shortcutPlatform', value);
+          localStorage.setItem('5e.tutorial.bannerSeen', 'true');
         }, platform);
         await page.goto(`${base}?mode=pro&mobile=0`);
-        await page.locator('#object-search-title').waitFor({ state: 'attached' });
+        await page.locator('#command-palette-title').waitFor({ state: 'attached' });
+        const search = page.getByRole('dialog', { name: '오브젝트', exact: true });
+        await page.locator('#canvas').focus();
 
         const modifier = platform === 'mac' ? 'Meta' : 'Control';
         await page.keyboard.press(`${modifier}+f`);
-        await page.locator('#object-search-title').waitFor({ state: 'visible' });
-        assert.ok(await page.locator('#object-search-title').locator('..').locator('input').getAttribute('aria-activedescendant'));
+        await search.getByRole('searchbox').waitFor({ state: 'visible' });
+        await page.waitForFunction(() => document.activeElement?.matches('.ow .ow-q'));
+        assert.equal(await search.locator('[data-ow-tab="tool"]').getAttribute('aria-selected'), 'true');
         await page.keyboard.press('Escape');
-        assert.equal(await page.locator('#object-search-title').isVisible(), false);
-        assert.equal(await page.evaluate(() => document.activeElement?.id), 'canvas');
+        assert.equal(await search.isVisible(), false);
+        assert.equal(await page.locator('#object-window-open').getAttribute('aria-expanded'), 'false');
+        await page.locator('#canvas').focus();
         await page.keyboard.press(`${modifier}+Alt+f`);
-        assert.equal(await page.locator('#object-search-title').isVisible(), false);
+        assert.equal(await search.isVisible(), false);
 
         await page.keyboard.press(`${modifier}+k`);
         await page.locator('#command-palette-title').waitFor({ state: 'visible' });
@@ -50,7 +55,8 @@ const removedControls = [
         const hits = await page.evaluate(({ platform, ids }) => {
           const counts = Object.fromEntries(ids.map(id => [id, 0]));
           for (const id of ids) {
-            document.getElementById(id).addEventListener('click', () => { counts[id]++; });
+            // 설정 항목은 창을 열 때 만들어지므로 동적으로 추가되는 단추도 감시한다.
+            document.addEventListener('click', event => { if (event.target.closest('#' + id)) counts[id]++; }, true);
           }
           for (const key of ['d', 'b', 'r', 'k', 'l', 't', 'a']) {
             document.dispatchEvent(new KeyboardEvent('keydown', {
@@ -64,12 +70,13 @@ const removedControls = [
               cancelable: true,
             }));
           }
+          counts.openDialogs = document.querySelectorAll('.modal-overlay:not([hidden]), .ow-back:not([hidden])').length;
           return counts;
         }, { platform, ids: removedControls });
         assert.ok(Object.values(hits).every(count => count === 0), `${engineName}/${platform}: ${JSON.stringify(hits)}`);
         await page.evaluate(() => { window.fiveECommon.run('settings'); document.getElementById('canvas').focus(); });
         await page.keyboard.press(`${modifier}+f`);
-        assert.equal(await page.locator('#object-search-title').isVisible(), false, 'search must not stack over settings');
+        assert.equal(await search.isVisible(), false, 'search must not stack over settings');
         assert.deepEqual(errors, [], `${engineName}/${platform} page errors`);
         console.log(`${engineName}/${platform}: search, commands, removed chords PASS`);
         await page.close();

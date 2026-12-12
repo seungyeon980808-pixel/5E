@@ -26,7 +26,7 @@ const button = (page, title) => ({
     if (await direct(page, title).count()) { const t = String(title).replace(/"/g, '\\"'); return h.ribbonClick(page, `[data-ei-panel="${paneOf(lastTab)}"] :is([data-el-i],[data-el-act],[data-ei-act])[title^="${t}"]`); }
     // 10-26(H4): 칸 숫자 줄에 있는 기능(「자간 줄이기」 = 「자간」 줄의 −)은 「더 보기」에서 뺐다 — 띠의 그 단추를 누른다.
     const step = String(title).match(/^(.+?) (줄이기|늘리기)$/);
-    if (step) { const sel = `[data-ei-panel="${paneOf(lastTab)}"] .ei-row:has(> label:text-is("${step[1]}")) [aria-label="${step[2]}"]`; if (await page.locator(`.exam-ribbon ${sel}`).count()) return h.ribbonClick(page, sel); }
+    if (step) { const sel = `[data-ei-panel="${paneOf(lastTab)}"] [data-ei-step][aria-label="${title}"]`; if (await page.locator(`.exam-ribbon ${sel}`).count()) return h.ribbonClick(page, sel); }
     await page.locator(`.exam-ribbon [data-ei-panel="${paneOf(lastTab)}"] [data-ei-more]`).click(); await page.locator('.exam-morepop').waitFor();
     return page.locator(`.exam-morepop [data-exam-old][title^="${title}"], .exam-morepop [data-exam-more][title^="${title}"]`).first().click();
   },
@@ -55,6 +55,7 @@ for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!pr
 
     // 2) 글자·문단: 고른 글자에 굵게·형광펜·자간, 줄 간격·문단 위 간격.
     await inPage(page, `reset('가나다라');b.input.cursor.selectRange({sectionIndex:0,paragraphIndex:0,charOffset:0},{sectionIndex:0,paragraphIndex:0,charOffset:4});`);
+    await tab(page, 'text');
     await button(page, '굵게').click(); await button(page, '고른 글자에 형광펜').click(); await button(page, '자간 줄이기').click(); await h.idle(page);
     const chars = await inPage(page, `return w.getCharPropertiesAt(0,0,1);`);
     assert.equal(chars.bold, true); assert.equal(chars.shadeColor, '#fff176'); assert.ok(chars.spacings[0] < 0);

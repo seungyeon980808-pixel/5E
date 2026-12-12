@@ -144,6 +144,15 @@ async function settleRecovery(page) {
   await page.waitForFunction(() => document.documentElement.dataset.autosaveRecovery === 'done', null, { timeout: 30000 });
   return 'restored';
 }
+// 새 창의 조판 초기화가 끝난 뒤에만 저장본을 불러올 수 있다.
+async function openExamProject(page, file) {
+  await page.locator('#rhwp-exam-workspace[aria-busy="false"] #exam-studio iframe').waitFor({state:'visible',timeout:60000});
+  await page.locator('#exam-project-file').setInputFiles(file);
+  await idle(page);
+  const status = page.locator('#exam-status');
+  assert.notEqual(await status.getAttribute('data-error'), 'true', await status.textContent());
+}
+
 async function idle(page) {
   await waitForState(page,()=>document.querySelector('#rhwp-exam-workspace')?.getAttribute('aria-busy')==='false');
 }
@@ -344,7 +353,7 @@ async function originalEdit(page,index=0) {
   }
 }
 async function drawing(page,stateUrl) {return page.evaluate(async url=>{const {state}=await import(url);const s=state.get();return{activePageId:s.activePageId,objects:JSON.parse(JSON.stringify(s.objects)),pages:JSON.parse(JSON.stringify(s.pages)),undo:s.undoStack.length,viewBox:s.viewBox};},stateUrl);}
-module.exports={navigate,ready,settleRecovery,idle,action,crop,sendCanvas,point,place,pictures,doubleClick,openFloatEditor,originalEdit,drawing,withServer,waitForState,runtime:page=>runtimes.get(page)};
+module.exports={navigate,ready,settleRecovery,idle,openExamProject,action,crop,sendCanvas,point,place,pictures,doubleClick,openFloatEditor,originalEdit,drawing,withServer,waitForState,runtime:page=>runtimes.get(page)};
 
 module.exports.recrop=async function(page){await module.exports.idle(page);assert.equal(await page.locator('.capture-overlay').count(),0,'Apply uses the continuously editable export region');assert.equal(await page.locator('#exam-status').getAttribute('data-error'),'false',await page.locator('#exam-status').textContent());};
 module.exports.openFile=async function(page,action,file){
