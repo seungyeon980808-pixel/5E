@@ -54,3 +54,41 @@ test('보이는 글자를 0·NaN으로 잰 값은 기억하지 않고 다음에 
   assert.equal(state.made,before+2);
   assert.equal(m(''),0);
 });
+
+test('겹쳐 조판해도 빈 문서와 배율은 분리하고, 완료·실패 때 모두 해제한다',async()=>{
+  const {Document,state}=fakeEngine(),m=createNativeTextMeasurer(Document,{factor:1});
+  let freed=0,restored=0;
+  Document.prototype.saveSnapshot=()=>0;
+  Document.prototype.restoreSnapshot=function(id){
+    assert.equal(id,0);
+    restored++;
+    this.text='';
+    return '{"ok":true}';
+  };
+  Document.prototype.free=()=>freed++;
+  await m.withBatch(async first=>{
+    first.factor=0.5;
+    assert.equal(first('가나'),10);
+    await m.withBatch(second=>{
+      assert.equal(second('가나'),20);
+      assert.equal(second('다라'),20);
+    });
+    assert.equal(first('마바사'),15);
+  });
+  assert.deepEqual([state.made,freed,restored],[2,2,1]);
+  await assert.rejects(m.withBatch(local=>{local('다른 낱말');throw Error('조판 중단');}),/조판 중단/);
+  assert.equal(freed,3);
+  await m.withBatch(local=>assert.equal(local('가나'),20));
+  assert.equal(state.made,3,'모두 기억한 폭이면 빈 문서가 필요 없다');
+});
+
+test('폭을 잰 뒤 빈 용지 복원이 안 되면 새 용지를 쓴다',async()=>{
+  const {Document,state}=fakeEngine(),m=createNativeTextMeasurer(Document,{factor:1});
+  Document.prototype.saveSnapshot=()=>0;
+  Document.prototype.restoreSnapshot=()=>({ok:false});
+  await m.withBatch(local=>{
+    assert.equal(local('앞'),10);
+    assert.equal(local('뒤쪽'),20);
+  });
+  assert.equal(state.made,2);
+});

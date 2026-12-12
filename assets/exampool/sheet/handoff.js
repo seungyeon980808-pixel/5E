@@ -194,7 +194,11 @@ export function cellStyleCss(style){const s=style&&typeof style==='object'?style
   if(['left','center','right','justify'].includes(s.align))out.align=s.align;if(['top','middle','bottom'].includes(s.valign))out.valign=s.valign;
   if(s.lines&&typeof s.lines==='object'){out.border=['top','right','bottom','left'].map(k=>{const l=s.lines[k];if(!l||l.type==='none'||!CSS_LINE[l.type])return `border-${k}:none`;const mm=HWP_LINE_MM[Math.max(0,Math.min(15,l.width|0))];return `border-${k}:${Math.round(mm*72/25.4*100)/100}pt ${CSS_LINE[l.type]} ${safeColor(l.color)||'#000'}`;}).join(';');}
   return out;}
-export async function buildQuestionHtml(value,prepareFigure=async f=>f,width=540,{native=false,measureText,skeleton=false,ghostFigure=null,standard=KICE_STANDARD,tableOnly=null}={}){
+export async function buildQuestionHtml(value,prepareFigure=async f=>f,width=540,options={}){
+  const build=measureText=>buildHtml(value,prepareFigure,width,{...options,measureText});
+  return options.measureText?.withBatch?options.measureText.withBatch(build):build(options.measureText);
+}
+async function buildHtml(value,prepareFigure,width,{native=false,measureText,skeleton=false,ghostFigure=null,standard=KICE_STANDARD,tableOnly=null}){
   const L=layoutValues(standard),RULE=L.rule||BASE_RULE;
   // 본문 글자 크기(pt): 틀 값. 수능 B4 틀은 원본 PDF 그대로 11.5pt(10-25 실측 — 11pt로 찍어 글자가 원본보다 6% 좁았다).
   const FS=L.textSize||11;

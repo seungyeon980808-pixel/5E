@@ -8,6 +8,7 @@ import {marksEnabled,setMarksEnabled} from '../../../js/rhwp-exam-marks.js?v=1.7
 import {fitQuestionLines,fitQuestionParagraph} from './line-fit.js';
 import {readSchoolForm as readSchoolDocument,formStructure} from './standard-from-hwp.js';
 import {KICE_STANDARD,standardForPaper,resolveStandard} from './typeset-standard.js';
+import {documentVersion,sameDocumentVersion,assertDocumentVersion} from '../../../js/rhwp-document.js';
 import {RhwpExamBridge} from '../../../js/rhwp-exam-bridge.js?v=1.7.0-four-session-integration';
 import {buildExamDocument,assembleExamChecked,assembleFormChecked,fillFormPageCount,clearFormBody} from './exam-build.js';
 import {examPage,examPlan} from './exam-layout.js';
@@ -36,9 +37,11 @@ const uniqueSvg=svg=>{const pre='u'+(++uniqueSeq)+'-';return svg.replace(/\bid="
 // 글자 폭 재기: 학교 양식 틀(source.kind 'hwp', 10-29)은 양식 글꼴·장평·자간으로, 그 밖(수능 틀·복제 틀)은 예전 그대로.
 // 12-01: 재기 함수(폭 기억)는 글꼴마다 하나만 둔다 — 예전에는 장평·자간 값마다 새로 만들어(조판 설정에서 값을 바꿀 때마다) 버리지 않았다.
 // 배율(장평 + 자간)은 조판마다 따로 감싼 함수에 담아 넘긴다. 함께 쓰는 함수에 적으면 겹쳐 도는 다른 틀 조판과 섞인다.
-const DEFAULT_MEASURE_FONT='함초롬바탕',measurers=new Map();
+const DEFAULT_MEASURE_FONT='함초롬바탕',engineMeasurers=new WeakMap();
 function measurerFor(Document,standard){
   const school=standard?.source?.kind==='hwp'&&standard.text?.font,font=school||DEFAULT_MEASURE_FONT;
+  if(!engineMeasurers.has(Document))engineMeasurers.set(Document,new Map());
+  const measurers=engineMeasurers.get(Document);
   if(!measurers.has(font))measurers.set(font,createNativeTextMeasurer(Document,{font}));
   return school?measurers.get(font).scoped((standard.text.ratio+standard.text.spacing)/100):measurers.get(font).scoped();
 }
@@ -68,10 +71,10 @@ export function createTypesetter({host,status,paper,columns,save,download,onSave
     // 빈 칸(회색 「자료」·「발문」 자리)이 있으면 저장하지 않는다 — 채우면 그때 자동 저장.
     if(skeletonKey(q)){message('비어 있는 칸이 있어 조판은 채운 뒤 자동 저장됩니다.');return;}
     if(bridge&&[...bridge.editor.element.contentDocument.querySelectorAll('.modal-overlay')].some(n=>n.getClientRects().length))return scheduleAuto(3000);
-    try{const s=await snapshot();if(!s){if(++autoTries<3)scheduleAuto(800);return;}autoTries=0;const id=q.id;await onSave(s,id);if(settleSaved(s,id))message('자동 저장됨');}
-    catch(e){autoTries=0;message(`조판을 자동 저장하지 못했습니다: ${e.message}`,true);}
+    try{const s=await snapshot();if(!s){if(++autoTries<3)scheduleAuto(800);return;}autoTries=0;if(await persistSnapshot(s))message('자동 저장됨');}
+    catch(e){autoTries=0;if(e.code==='document-changed'){if(ready&&dirty)scheduleAuto();return;}message(`조판을 자동 저장하지 못했습니다: ${e.message}`,true);}
   }
-  let settings=null,gaps=null,lockedFor='',lineFitTimer=0,lineFitting=false;
+  let settings=null,gaps=null,lineFitTimer=0,lineFitting=false;
   // 한글 창에서 글을 고치면 입력이 0.3초 멈춘 뒤 커서가 있는 문단만, 커서 줄부터 아래로 자간을 다시 맞춘다(10-22 O1). 한 번의 되돌리기 단계.
   // 표 칸 안·수식·그림이 든 문단은 건너뛴다(만들 때 규칙과 같음). 글자 위치(커서)는 그대로. host.dataset.lineFit: 마지막 결과(검사·문제 찾기용).
   function scheduleLineFit(){clearTimeout(lineFitTimer);lineFitTimer=setTimeout(()=>{try{
@@ -235,6 +238,7 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
     const seq=++opening;loading=true;ready=false;host.dataset.ready='false';metricsCache=null;guide.hidden=true;metricsOutput.textContent='';cancelAnimationFrame(fitFrame);fitFrame=0;save.disabled=true;download.disabled=true;paper.disabled=true;columns.disabled=true;message('실제 한글 문서로 조판하는 중…');placer?.clear();owners=null;textMap=null;clearTimeout(syncTimer);
     try{await ensure();if(seq!==opening)return;const next=structuredClone(value),nextFingerprint=await questionFingerprint(next);
       const saved=await typesetMatches(next.typeset,next)&&[9,10,LAYOUT_VERSION].includes(next.typeset.layoutVersion)?next.typeset:null;
+      if(seq!==opening)return;
       // 기준 용지: 문항에 정한 용지(q.paper) → 저장한 조판의 용지 → 수능 형태 B4(10-28: 새 문항도 기출과 같은 단 폭). 저장한 조판과 다르면 같은 단 폭 문서를 새 용지로 옮긴다.
       paper.value=next.paper||saved?.profile.paper||'B4';columns.value=String(saved?.profile.columns||2);
       let bytes;if(saved)bytes=fromBase64(saved.bytes);else({bytes,owners}=await generate(next));
@@ -254,13 +258,17 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
           bytes=exportLayoutHwpx(compact,XLSX.CFB);
         }finally{compact?.free();old.free();}
       }
+      if(seq!==opening)return;
       q=next;qStd=stdKey(next);fingerprint=nextFingerprint;
-      await loadKeepingFocus(bytes,`${q.number}번 문항.hwpx`);host.append(guideLayer);
-      // 다른 문항을 열면 다시 잠근다. 같은 문항을 다시 조판할 때(간격 조절·기준 바꾸기)는 사용자가 정한 잠금 상태를 그대로 둔다(10-22).
-      const keepLock=true;lockedFor=value.id;// 10-23: 조판 칸은 늘 구조 잠금(틀은 「조판 설정」에서만). 그림 세부 크기만 잠금 예외.
-      bridge.setTableLayoutLocked(keepLock);resize.setAttribute('aria-pressed',String(keepLock));
-      baselineText=normalized(parse(document().getTextFileText()));baselineEquations=await equationScripts(bytes);
-      baselineImages=await nativeImageSignature(document());ready=true;host.dataset.ready='true';dirty=!saved;userDirty=false;patchDirty=false;view.refresh();if(!saved)scheduleAuto(600);
+      await loadKeepingFocus(bytes,`${q.number}번 문항.hwpx`);if(seq!==opening)return;host.append(guideLayer);
+      // 조판을 열 때 구조는 잠그고 그림 크기 조절만 허용한다.
+      bridge.setTableLayoutLocked(true);resize.setAttribute('aria-pressed',String(bridge.tableLayoutLocked));
+      const equations=await equationScripts(bytes);
+      if(seq!==opening)return;
+      const images=await nativeImageSignature(document());
+      if(seq!==opening)return;
+      baselineText=normalized(parse(document().getTextFileText()));baselineEquations=equations;
+      baselineImages=images;ready=true;host.dataset.ready='true';dirty=!saved;userDirty=false;patchDirty=false;view.refresh();if(!saved)scheduleAuto(600);
       bridge.input.cursor.moveTo({sectionIndex:0,paragraphIndex:1,charOffset:0});
       validateQuestionPage(document(),profile());lastProfile=profile();message('문항 길이에 맞춰 용지 높이 자동 조절 · 구조 잠금(글만 고침) · 내어쓰기 Shift+Tab(표 칸 안 Ctrl+Shift+Tab · 맥은 ⌥⇧Tab)');
       try{assertNativeLayout(document());}catch(e){message(e.message,true);}
@@ -385,23 +393,42 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
   // 저장할 모습 뜨기(snapshot)는 시트 글 바로 넣기(patchFrom)와 같은 줄(updating)에서 차례로 돈다(12-01 점검 4).
   // 뜨는 도중(다시 열어 검수하는 await 사이)에 카드 입력이 한글 창 글·q·baselineText·fingerprint를 바꾸면, 옛 바이트를 새 지문으로 저장하거나
   // 「내용이 달라졌습니다」로 실패하거나, 옛 바이트를 한글 창에 다시 읽혀(최종 저장 모양으로 갱신) 방금 친 글이 옛 글로 되돌아갔다.
-  function snapshot(){const run=updating.then(snapshotNow);updating=run.catch(()=>{});return run;}
-  // 저장이 끝난 뒤: 저장하는 사이(onSave await)에 시트 글이 바로 들어와 지문이 달라졌으면 「저장됨」으로 치지 않고 다시 저장되게 둔다.
-  // 예전에는 그대로 dirty를 꺼서 저장본이 옛 글 기준으로 남았다(다른 문항에 갔다 오면 「내용이 다름」으로 새로 조판 → 서식 조정 사라짐, H14와 같은 결과).
-  function settleSaved(s,id){
-    if(q?.id!==id)return true;
-    if(s.fingerprint===fingerprint){dirty=false;userDirty=false;patchDirty=false;return true;}
+  // 저장 대기 중 문항을 바꿨거나 같은 문항을 다시 연 경우까지 구분한다.
+  function assertOwner(owner){
+    if(owner.seq!==opening||owner.id!==q?.id||loading||!ready)
+      throw Object.assign(Error('조판이 준비된 뒤 다시 시도하세요.'),{code:'document-changed'});
+  }
+  function snapshot(){
+    const owner={seq:opening,id:q?.id};
+    const run=updating.then(()=>{assertOwner(owner);return snapshotNow(owner);});
+    updating=run.catch(()=>{});
+    return run;
+  }
+  // 시트 지문이 같은 서식 수정도 한글 문서 판이 달라진다. 저장 완료로 표시하기 직전에 두 가지를 모두 확인한다.
+  function settleSaved({owner,version,data}){
+    assertOwner(owner);
+    if(data.fingerprint===fingerprint&&sameDocumentVersion(bridge,version)){
+      dirty=false;userDirty=false;patchDirty=false;return true;
+    }
     dirty=true;if(!userDirty)patchDirty=true;scheduleAuto(300);return false;
   }
-  async function snapshotNow(){
+  async function persistSnapshot(s){
+    assertOwner(s.owner);
+    assertDocumentVersion(bridge,s.version);
+    await onSave(s.data,s.owner.id);
+    return settleSaved(s);
+  }
+  async function snapshotNow(owner){
     if(!bridge||!q||loading||!ready)throw Error('조판이 준비된 뒤 다시 시도하세요.');
     if(skeletonKey(q)){const keys=skeletonKey(q).split('|'),count=k=>keys.filter(x=>x===k||x.startsWith(k+':')).length,names=[['ask','발문'],['block','글'],['figure','그림']].filter(([k])=>count(k)).map(([k,n])=>`${n} ${count(k)}곳`).join(', ');
       throw Error(`비어 있는 칸(${names})은 틀로만 보여 주므로 조판을 저장하지 않습니다. 채우거나 구성에서 지운 뒤 저장하세요.`);}
     fitLive();validateQuestionPage(document(),profile());assertNativeLayout(document());
+    const version=documentVersion(bridge);
     const bytes=exportLayoutHwpx(document(),XLSX.CFB),Document=document().constructor,reopened=new Document(bytes);
     try{
       assertNativeLayout(reopened);
       if(normalized(parse(reopened.getTextFileText()))!==baselineText||await equationScripts(bytes)!==baselineEquations||await nativeImageSignature(reopened)!==baselineImages)throw Error('글·수식·그림 내용이 시트와 달라졌습니다. 내용은 시트에서 수정하고 조판을 다시 여세요. 서식 조정은 그대로 저장할 수 있습니다.');
+      assertOwner(owner);assertDocumentVersion(bridge,version);
       validateQuestionPage(reopened,profile());
       // Compare every page's actual text positions, font size/spacing, table
       // geometry/merges and picture crop/wrap. Editor-only guides are omitted.
@@ -412,7 +439,8 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
         loading=true;try{await loadKeepingFocus(new Uint8Array(bytes),`${q.number}번 문항.hwpx`);}finally{loading=false;}
         message('최종 저장 모양으로 갱신했습니다 · 잠시 뒤 자동 저장됩니다.');return null;
       }
-      return {bytes:toBase64(bytes),fingerprint,baselineText,profile:profile(),pageMode:QUESTION_PAGE_MODE,metrics:questionPageMetrics(reopened,profile()),pageDef:parse(document().getPageDef(0)),columnDef:parse(document().getColumnDef(0)),savedAt:new Date().toISOString(),layoutVersion:LAYOUT_VERSION,verified:true};
+      const data={bytes:toBase64(bytes),fingerprint,baselineText,profile:profile(),pageMode:QUESTION_PAGE_MODE,metrics:questionPageMetrics(reopened,profile()),pageDef:parse(document().getPageDef(0)),columnDef:parse(document().getColumnDef(0)),savedAt:new Date().toISOString(),layoutVersion:LAYOUT_VERSION,verified:true};
+      return {owner,version,data};
     }finally{reopened.free();}
   }
   async function commit(){
@@ -425,13 +453,14 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
     // 경고는 문항 탭의 「!」로 남긴다. 예전에는 실패 → 원래 문항으로 되돌려 다시 그림 → 또 저장 시도가 끝없이 되풀이돼 화면이 멈췄다.
     // 저장하는 사이 시트 글이 또 들어왔으면(settleSaved가 거짓) 그 글까지 담아 한 번 더 저장한다(많아야 세 번).
     for(let round=0;round<3;round++){
-      let s;try{s=await snapshot();}catch(e){if(userDirty)throw e;skipped={id:q.id,message:e.message};dirty=false;patchDirty=false;return;}
+      let s;try{s=await snapshot();}catch(e){if(userDirty||e.code==='document-changed')throw e;skipped={id:q.id,message:e.message};dirty=false;patchDirty=false;return;}
       if(!s){if(!userDirty){dirty=false;patchDirty=false;return;}throw Error('저장될 모양으로 갱신했습니다 · 잠시 뒤 자동 저장됩니다.');}
-      const id=q.id;await onSave(s,id);if(settleSaved(s,id))return;
+      if(await persistSnapshot(s))return;
     }
+    throw Error('문서 편집을 잠시 멈춘 뒤 다시 저장해주세요.');
   }
-  save.onclick=async()=>{save.disabled=true;try{const s=await snapshot();if(!s)return;const id=q.id;await onSave(s,id);settleSaved(s,id);message('조판 저장됨 · HWPX 재열기 후 모양 검수 완료');}catch(e){message(e.message,true);}finally{save.disabled=!ready;}};
-  download.onclick=async()=>{download.disabled=true;try{const s=await snapshot();if(!s)return;const id=q.id;await onSave(s,id);settleSaved(s,id);const saved=await saveOut(fromBase64(s.bytes),`${q.managementId||q.number}번 문항.hwpx`,'application/vnd.hancom.hwpx',{open:true});message(saved.desktop?savedText(saved,'편집 가능한 HWPX'):'편집 가능한 HWPX를 내려받았습니다.');}catch(e){message(e.message,true);}finally{download.disabled=!ready;}};
+  save.onclick=async()=>{save.disabled=true;try{const s=await snapshot();if(!s)return;if(await persistSnapshot(s))message('조판 저장됨 · HWPX 재열기 후 모양 검수 완료');}catch(e){message(e.message,true);}finally{save.disabled=!ready;}};
+  download.onclick=async()=>{download.disabled=true;try{const s=await snapshot();if(!s)return;if(!await persistSnapshot(s))return;const saved=await saveOut(fromBase64(s.data.bytes),`${q.managementId||q.number}번 문항.hwpx`,'application/vnd.hancom.hwpx',{open:true});message(saved.desktop?savedText(saved,'편집 가능한 HWPX'):'편집 가능한 HWPX를 내려받았습니다.');}catch(e){message(e.message,true);}finally{download.disabled=!ready;}};
   const changeProfile=async()=>{
     if(!bridge||loading||!ready)return;loading=true;save.disabled=true;download.disabled=true;paper.disabled=true;columns.disabled=true;guide.hidden=true;
     try{const next=profile(),bytes=resizeQuestionDocument(document(),next,XLSX.CFB),cursor=bridge.input.getCursorPosition();
@@ -748,7 +777,15 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
   async function autoTypeset(value){
     await ensure();
     if(skeletonKey(value))throw blankSlotError(value);
-    if(ready&&!loading&&q?.id===value.id&&contentKey(q)===contentKey(value)){const s=await snapshot()||await snapshot();if(s){dirty=false;userDirty=false;patchDirty=false;return s;}}
+    if(ready&&!loading&&q?.id===value.id&&contentKey(q)===contentKey(value)){
+      const owner={seq:opening,id:value.id};
+      for(let round=0;round<2;round++){
+        assertOwner(owner);
+        const s=await snapshot();
+        if(s&&settleSaved(s))return s.data;
+      }
+      throw Error('문서 편집을 잠시 멈춘 뒤 다시 저장해주세요.');
+    }
     const own={paper:value.paper||value.typeset?.profile?.paper||'B4',columns:2,...frameProfile(std(value))},Document=document().constructor;
     const {bytes:raw}=await generate(structuredClone(value),own,{quiet:true}),d=new Document(raw);
     try{fitQuestionPage(d,own);assertNativeLayout(d);const bytes=exportLayoutHwpx(d,XLSX.CFB),re=new Document(bytes);
