@@ -175,7 +175,7 @@ for (const engine of ['chromium','webkit']) test(`${engine}: screen followup def
  const blank=panel.locator('.ai-task-tab.is-on:not(.ai-task-add)');
  assert.equal(await blank.locator('.ai-task-tab-thumb-frame img').count(),0);
  await page.evaluate(async()=>{await window.__localToolsManager.attachReference({src:window.__task5Expected[0].attachments[0].data,name:'나중에 추가한 원본'});});
- await page.waitForFunction(()=>{const img=document.querySelector('#ai-image-panel .ai-task-tab.is-on .ai-task-tab-thumb-frame img');return img?.complete&&img.naturalWidth===512;});
+ await page.waitForFunction(()=>{const img=document.querySelector('#ai-image-panel .ai-task-tab.is-on .ai-task-tab-thumb-frame img');return img?.complete&&Math.max(img.naturalWidth,img.naturalHeight)===96;});
  assert.ok((await blank.locator('.ai-task-tab-thumb-frame img').getAttribute('src')).startsWith('data:image/png'));
  await panel.locator('[data-tab-id="task-0"] .ai-task-tab-select').click();
  await selected(page,'candidate-0');

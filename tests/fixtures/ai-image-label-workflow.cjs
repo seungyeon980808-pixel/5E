@@ -229,4 +229,19 @@ async function finish(page,{sourcePlan=verifiedPlan,startIndex=0,allowIdle=false
   assert.equal(await page.locator('#ai-image-panel').getAttribute('data-ai-busy'),'false');
   return seen;
 }
-module.exports={fixture,plan,verifiedPlan,report,placement,sends,snapshot,emit,choose,finish,jointResponse};
+// 열려 있는 작업창의 메모리와 별개로 새 연결에서 실제 저장 결과를 복원한다.
+async function savedRecords(page, scopes) {
+  return page.evaluate(async scopes => {
+    const { IndexedDBOutputCacheBackend } = await import('/js/ai-output-cache-store.js?v=1.7.0-four-session-integration');
+    return Promise.all(scopes.map(async scope => {
+      const store = new IndexedDBOutputCacheBackend({
+        databaseName: '5e-ai-image-tasks' + (scope ? '-' + scope : ''), storeName: 'tasks',
+      });
+      const db = await store.open();
+      try { return await store.get('workspace'); }
+      finally { db.close(); }
+    }));
+  }, scopes);
+}
+
+module.exports={fixture,savedRecords,plan,verifiedPlan,report,placement,sends,snapshot,emit,choose,finish,jointResponse};

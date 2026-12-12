@@ -5,7 +5,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { chromium, webkit } = require('playwright');
-const { waitForDom, installApp, openCropLibrary, cropReferences, clipItems, clipboardToAi, importedTabs, beginMotionSamples, stopMotionSamples } = require('./helpers/ai-login-resume-fixture.cjs');
+const { failCropWrites, waitForDom, installApp, openCropLibrary, cropReferences, clipItems, clipboardToAi, importedTabs, beginMotionSamples, stopMotionSamples } = require('./helpers/ai-login-resume-fixture.cjs');
 const root = path.resolve(__dirname, '..');
 const evidence = path.resolve(process.env.EVIDENCE_DIR || '.omo/evidence/ai-login-resume-20261009');
 fs.mkdirSync(evidence, { recursive: true });
@@ -202,24 +202,13 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
     await scenario('partial hidden staging failure preserves all crops', async page => {
       const library = await openCropLibrary(page); const clipped = await cropReferences(page, library, 2);
       const datas = clipped.map(item => item.src);
-      await page.evaluate(datas => {
-        const nativePut = IDBObjectStore.prototype.put, crops = new Set(datas);
-        window.loginResumeStorageFault = { enabled: true, writes: 0, nativePut };
-        IDBObjectStore.prototype.put = function (value, ...args) {
-          if (window.loginResumeStorageFault.enabled && this.name === 'tasks' && value?.key === 'workspace'
-            && value.tabs?.some(tab => tab.attachments?.some(item => crops.has(item.data)))) {
-            window.loginResumeStorageFault.writes += 1;
-            throw new DOMException('Synthetic storage quota failure for the staged crops', 'QuotaExceededError');
-          }
-          return nativePut.call(this, value, ...args);
-        };
-      }, datas);
+      await failCropWrites(page, datas);
       await clipboardToAi(page, { count: 2, placement: 'separate' });
       await aiOverlay(page).first().waitFor({ state: 'visible' });
       await waitForDom(page,() => window.loginResumeStorageFault.writes > 0 && [...document.querySelectorAll('#ai-image-panel .ai-msg.error')].some(n => n.textContent.includes('작업 임시저장 실패')));
       assert.equal(await page.locator('.web-login-dialog').isVisible(), false, 'a storage failure does not start authentication');
       assert.deepEqual((await clipItems(page)).slice(0, 2).map(item => item.src), datas, 'both library crops remain in the 5E clipboard after a failed durable write');
-      await page.evaluate(() => { loginResumeStorageFault.enabled = false; IDBObjectStore.prototype.put = loginResumeStorageFault.nativePut; });
+      await page.evaluate(() => window.loginResumeStorageFault.restore());
       await page.evaluate(() => loginResumeApp.aiPanel.checkpointForClose());
       assertPreserved(await importedTabs(page, datas), clipped, [[0], [1]]);
       await page.reload({ waitUntil: 'domcontentloaded' });

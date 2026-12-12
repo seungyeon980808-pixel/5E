@@ -13,6 +13,9 @@ const toDocument=async page=>{const ai=page.locator('#ai-image-panel');await pag
 const evidence=path.resolve(process.env.EVIDENCE_DIR||'_work/rhwp/verification/ai');
 const data='data:image/png;base64,'+fs.readFileSync(path.resolve('tests/fixtures/rights-clear-smoke.png')).toString('base64');
 async function seed(page){await page.addInitScript(({data})=>{
+ // 한글 편집기의 하위 창과 재로딩이 이미 수정한 작업을 초기 자료로 덮어쓰지 않게 한다.
+ if (window !== window.top || sessionStorage.getItem('rhwp-ai-seeded')) return;
+ sessionStorage.setItem('rhwp-ai-seeded','1');
  const request=indexedDB.open('5e.preview:5e-ai-image-tasks',1);request.onupgradeneeded=()=>request.result.createObjectStore('tasks',{keyPath:'key'});
  request.onsuccess=()=>{const db=request.result,tx=db.transaction('tasks','readwrite');tx.objectStore('tasks').put({key:'workspace',activeTaskTabId:'task-a',taskTabSerial:2,imageSerial:2,tabs:['a','b'].map(letter=>({id:'task-'+letter,title:'작업 '+letter,workState:'completed',attachments:[{id:'ref-'+letter,name:'원본 '+letter,kind:'reference',data}],generated:[1,2].map(version=>({id:'candidate-'+letter+(version===1?'':'-2'),name:'결과 '+letter+' '+version,kind:'generated',data,comments:[{type:'point',number:1,x:50,y:50,w:0,h:0,text:'원래 코멘트 '+letter}],reviewState:'first-generated'})),selectedCandidateId:'candidate-'+letter,input:'원래 요청 '+letter,conversationMessages:[{role:'user',content:'수정 이력 '+letter}],uiMessages:[{kind:'user',text:'수정 이력 '+letter}],separationMode:'off',generationMode:'single'}))});tx.oncomplete=()=>db.close();};
 },{data});}

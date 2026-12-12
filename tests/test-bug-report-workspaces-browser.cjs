@@ -1,11 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const root=process.cwd(),{fixture}=require(path.join(root,'tests/fixtures/ai-image-label-workflow.cjs'));
-async function savedRecords(page,scopes){return page.evaluate(scopes=>Promise.all(scopes.map(scope=>new Promise((resolve,reject)=>{
- const request=indexedDB.open('5e.preview:5e-ai-image-tasks'+(scope?'-'+scope:''),1);
- request.onerror=()=>reject(request.error);request.onsuccess=()=>{const db=request.result,tx=db.transaction('tasks','readonly'),get=tx.objectStore('tasks').get('workspace');let value;
- get.onsuccess=()=>value=get.result;get.onerror=()=>reject(get.error);tx.oncomplete=()=>{db.close();resolve(value);};tx.onerror=()=>{db.close();reject(tx.error);};};
-}))),scopes);}
-
+const root=process.cwd(),{fixture,savedRecords}=require(path.join(root,'tests/fixtures/ai-image-label-workflow.cjs'));
 // Sparse historical tasks acquire default view fields when first activated.
 // Every saved content field must survive that hydration, including nested
 // image bytes, labels, comments, model settings and revision order.

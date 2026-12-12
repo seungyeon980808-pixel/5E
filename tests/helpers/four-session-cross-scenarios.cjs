@@ -866,27 +866,16 @@ scenarios.QA1 = async ctx => {
         await page.waitForFunction(() => Boolean(window.fiveEClipboard && window.__task2Manager));
         await ctx.check('5E clipboard keeps both crops through reload', async () => assert.deepEqual((await clipItems(page)).slice(0, 2).map(i => ({ name: i.name, data: i.src })), wanted));
       }
-      if (variant === 'partial') await page.evaluate(datas => {
-        const put = IDBObjectStore.prototype.put, crops = new Set(datas);
-        window.__cross.partialFault = { enabled: true, writes: 0 };
-        IDBObjectStore.prototype.put = function (value, ...args) {
-          const fault = window.__cross.partialFault;
-          if (fault.enabled && this.name === 'tasks' && value?.key === 'workspace' && value.tabs?.some(t => t.attachments?.some(a => crops.has(a.data)))) {
-            fault.writes++; throw new DOMException('Prepared crop transaction fault', 'QuotaExceededError');
-          }
-          return put.call(this, value, ...args);
-        };
-        window.__cross.disposers.push(() => { IDBObjectStore.prototype.put = put; });
-      }, wanted.map(r => r.data));
+      if (variant === 'partial') await login.failCropWrites(page, wanted.map(r => r.data));
       await ctx.act('5E clipboard AI lane → AI window', () => clipboardToAi(page, { count: 2, kind, placement }), page);
       await page.locator(panel).waitFor({ state: 'visible' });
       if (variant === 'partial') {
-        await page.waitForFunction(() => window.__cross.partialFault.writes > 0 && [...document.querySelectorAll('#ai-image-panel .ai-msg.error')].some(n => n.textContent.includes('작업 임시저장 실패')));
+        await page.waitForFunction(() => window.loginResumeStorageFault.writes > 0 && [...document.querySelectorAll('#ai-image-panel .ai-msg.error')].some(n => n.textContent.includes('작업 임시저장 실패')));
         await ctx.check('failed durable write is reported while both crops stay in the open task and the clipboard', async () => {
           assert.equal(await page.locator('.web-login-dialog').isVisible(), false);
           assert.deepEqual((await clipItems(page)).slice(0, 2).map(i => i.src), wanted.map(r => r.data));
         });
-        await page.evaluate(() => { __cross.partialFault.enabled = false; });
+        await page.evaluate(() => window.loginResumeStorageFault.restore());
       }
       await checkpoint(ctx, page);
       await ctx.check('anonymous web opens the AI window from the clipboard without a login prompt or generation', async () => {

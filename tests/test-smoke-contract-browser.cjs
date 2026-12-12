@@ -457,12 +457,29 @@ test('TPK-005: current library and task workspace smoke contract has real contro
             const request = indexedDB.open(name); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
           });
           try {
-            const snapshot = await new Promise((resolve, reject) => {
-              const request = db.transaction('tasks', 'readonly').objectStore('tasks').get('workspace');
-              request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
+            // 같은 읽기 트랜잭션에서 작업과 참조한 그림을 확인한다. 화면 복원 코드와 독립적으로 해시를 대조한다.
+            const data = await new Promise((resolve, reject) => {
+              const tx = db.transaction('tasks', 'readonly');
+              const tasks = tx.objectStore('tasks');
+              const request = tasks.get('workspace');
+              tx.onabort = () => reject(tx.error);
+              request.onsuccess = () => {
+                const snapshot = request.result;
+                const candidate = snapshot?.tabs?.find(tab => tab.id === taskId)?.generated?.find(item => item.id === candidateId);
+                const value = candidate?.data;
+                if (!value?.key) return resolve({ url: value });
+                if (!snapshot.workspaceImageRefsV1?.includes(value)) return reject(Error('그림 참조가 목록에 없습니다.'));
+                const image = tasks.get(value.key);
+                image.onsuccess = () => resolve({ url: image.result?.data, key: value.key });
+              };
             });
-            const candidate = snapshot?.tabs?.find(tab => tab.id === taskId)?.generated?.find(item => item.id === candidateId);
-            results.push({ name, tabIds: snapshot?.tabs?.map(tab => tab.id), candidateId: candidate?.id, bytes: candidate?.data?.length, data: candidate?.data || null });
+            if (data.key) {
+              if (!data.url) throw Error('저장된 그림 원본이 없습니다.');
+              const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data.url));
+              const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+              if (data.key !== 'workspace-image:' + hash) throw Error('저장된 그림 원본이 참조와 다릅니다.');
+            }
+            results.push({ name, data: data.url });
           } finally { db.close(); }
         }
         return results;

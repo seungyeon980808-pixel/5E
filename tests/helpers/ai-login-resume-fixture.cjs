@@ -189,6 +189,29 @@ async function importedTabs(page, datas) {
   }, datas || null);
 }
 
+// 저장소에는 작은 그림은 원문으로, 큰 그림은 원문 해시를 담은 참조로 들어간다.
+// 해당 조각을 가진 작업 저장에만 실패를 주고 다른 작업의 쓰기는 그대로 둔다.
+async function failCropWrites(page, datas) {
+  const { createHash } = require('node:crypto');
+  const keys = datas.map(data => 'workspace-image:' + createHash('sha256').update(data).digest('hex'));
+  await page.evaluate(({ datas, keys }) => {
+    const original = IDBObjectStore.prototype.put;
+    const fault = window.loginResumeStorageFault = {
+      writes: 0,
+      restore() { IDBObjectStore.prototype.put = original; },
+    };
+    window.__cross?.disposers?.push(fault.restore);
+    IDBObjectStore.prototype.put = function (value, ...args) {
+      if (this.name === 'tasks' && value?.key === 'workspace' && value.tabs?.some(tab =>
+        tab.attachments?.some(({data}) => datas.includes(data) || keys.includes(data?.key)))) {
+        fault.writes++;
+        throw new DOMException('잘라낸 그림 저장 실패 재현', 'QuotaExceededError');
+      }
+      return original.call(this, value, ...args);
+    };
+  }, { datas, keys });
+}
+
 async function beginMotionSamples(page) {
   await page.evaluate(() => {
     const samples = []; window.loginResumeMotion = { samples, active: true };
@@ -211,4 +234,4 @@ async function stopMotionSamples(page) {
   return page.evaluate(() => { window.loginResumeMotion.active = false; return window.loginResumeMotion.samples; });
 }
 
-module.exports = { waitForDom, installApp, openCropLibrary, cropReferences, clipItems, clipboardToAi, importedTabs, beginMotionSamples, stopMotionSamples };
+module.exports = { failCropWrites, waitForDom, installApp, openCropLibrary, cropReferences, clipItems, clipboardToAi, importedTabs, beginMotionSamples, stopMotionSamples };

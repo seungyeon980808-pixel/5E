@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const {fixture}=require('./fixtures/ai-image-label-workflow.cjs');
+const {fixture,savedRecords}=require('./fixtures/ai-image-label-workflow.cjs');
 const root=path.resolve(__dirname,'..');
 const evidence=process.env.EVIDENCE_DIR || path.join(root,'.omo/evidence/candidate-first-20261010/graph-owner');
 
@@ -113,7 +113,8 @@ for(const scenario of ['sharing-same-id','sharing-same-id-rejected','sharing-che
       assert.notEqual(owner.generated[1].data,prior.generated[1].data);
       assert.equal(owner.generated[1].graphEdit.parentCandidateId,'parent');
       assert.equal(after.snapshot.tabs.find(tab=>tab.id==='background').selectedCandidateId,null);
-      assert.equal(after.saved.tabs.find(tab=>tab.id===owner.id).generated[1].data,owner.generated[1].data);
+      const [restored] = await savedRecords(page,['']);
+      assert.equal(restored.tabs.find(tab=>tab.id===owner.id).generated[1].data,owner.generated[1].data);
     }else{
       assert.deepEqual(after.snapshot,before.snapshot,'stale renderer cannot change native data, selection or persisted snapshot');
       assert.deepEqual(after.saved,before.saved,'stale render and queued checkpoint cannot overwrite replacement IndexedDB data');
