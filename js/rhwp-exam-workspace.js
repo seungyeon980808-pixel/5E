@@ -1,3 +1,4 @@
+import {documentVersion,assertDocumentVersion,requireStructureEdit} from './rhwp-document.js';
 import { logo5eSvg } from './loading/logo5e.js';
 import { withoutCanvasRecords } from './canvas-mutations.js?v=1.7.0-four-session-integration';
 import { applyPictureFit, detectFitMode, nextFitMode, FIT_LABELS } from './rhwp-exam-picture-fit.js?v=1.7.0-four-session-integration';
@@ -8,7 +9,7 @@ import { registerUnsavedCheck } from './unsaved-work.js?v=1.7.0-four-session-int
 import { appSwitchHtml } from './app-switch.js?v=1.7.0-four-session-integration';
 import { attachAppMenu, appSwitchKey } from './app-switch-menu.js?v=1.7.0-four-session-integration';
 import {buildQuestionHtml,verifyNativeQuestion} from '../assets/exampool/sheet/handoff.js?v=1014-hwp-sheet';
-import {openApprovedQuestion,nativeInsertOptions,sameColumnGeometry} from '../assets/exampool/sheet/native-transfer.js?v=1014-compact-panel';
+import {openApprovedQuestion,insertApprovedQuestion,sameColumnGeometry} from '../assets/exampool/sheet/native-transfer.js?v=1014-compact-panel';
 import {forHancom} from '../assets/exampool/sheet/hancom-file.js';
 
 import { PictureSettings, ExamRegionSurface } from './rhwp-exam-picture-controls.js?v=1.7.0-four-session-integration';
@@ -543,16 +544,23 @@ export function initRhwpExamWorkspace(state, services) {
   const blankDocument = () => blankKey !== null && blankKey === docKey() && figures.size === 0 && !inlineRecoveries.size;
   function changed() { stamp++; hwpUsed = true; renderFigures(); scheduleSave(); }
   async function saveNow({auto=false}={}) {
+    // 대기열에 넣은 프로젝트가 바뀌면 새 문서로 이전 저장 요청을 수행하지 않는다.
+    const owner=projectId,generation=bridge?.generation;
+    const current=()=>projectId===owner&&bridge?.generation===generation;
     const capture = async () => {
-      if (!bridge?.input) return null;
+      if (!current()||!bridge?.input) return null;
       if (compositionActive()) {scheduleSave();return null;}
       await flushInline(true);
+      if(!current())return null;
       await maintainDocument();
+      if(!current())return null;
       if (compositionActive()) {scheduleSave();return null;}
       flushFigureNames();
       const start = token();
       // 1.7.3 2차 점검: 여기서 목록을 강제로 통째 다시 만들지 않는다 — 「수정」 점(draft)은 목록 지문에 이미 들어 있어 바뀔 때만 다시 그린다.
-      const workspace = await captureWorkspace();latestWorkspace=workspace;renderFigures();
+      const workspace = await captureWorkspace();
+      if(start!==token()){scheduleSave();return null;}
+      latestWorkspace=workspace;renderFigures();
       const title = docName.value.trim() || UNTITLED;
       // 한글 문서 판(generation·revision)과 그림 목록 판(stamp)이 같으면 문서 바이트도 같다.
       const documentKey = `${projectId}:${bridge.generation}:${bridge.revision}:${stamp}`;
@@ -574,20 +582,26 @@ export function initRhwpExamWorkspace(state, services) {
       // 내보내기를 기다린 뒤 같은 판인 것을 확인하고 바로 묶으며, buildExamProject는 받은 값을 바꾸지 않는다.
       const blob = buildExamProject({ projectId, name:title, documentBytes, figures:[...figures.values()], workspace });
       await writeExamDraft(blob,projectId,title);
+      if(!current())return null;
       lastSavedContent = contentPrint;
-      savedToken = start;panel.querySelector('[data-exam-action="restore"]').hidden=false;
-      if (start === token()) {
-        await bridge.editor.notifySaved();
-        if (start === token()) {if(status.dataset.error!=='true')message('자동 저장 완료 · 편집 중인 수정도 보관했습니다.');}
-        else scheduleSave();
-      }
-      else scheduleSave();
+      panel.querySelector('[data-exam-action="restore"]').hidden=false;
+      // 저장소 쓰기와 편집기 알림 사이에도 입력이 들어올 수 있다. 이전 파일로 전환을 승인하지 않는다.
+      if(start!==token()){scheduleSave();return null;}
+      await bridge.editor.notifySaved();
+      if(start!==token()){scheduleSave();return null;}
+      savedToken=start;
+      if(status.dataset.error!=='true')message('자동 저장 완료 · 편집 중인 수정도 보관했습니다.');
       return blob;
     };
     const next = saveQueue.then(capture, capture); saveQueue = next.catch(() => {}); return next;
   }
   async function stableSave() {
-    for (let attempt = 0; attempt < 3; attempt++) { const blob = await saveNow(); if (blob) return blob; }
+    const owner=projectId,generation=bridge?.generation;
+    for(let attempt=0;attempt<3;attempt++){
+      const blob=await saveNow();
+      if(projectId!==owner||bridge?.generation!==generation)break;
+      if(blob&&savedToken===token())return blob;
+    }
     throw new Error('문서 편집을 잠시 멈춘 뒤 다시 저장해주세요.');
   }
   function download(blob, filename) {
@@ -1906,7 +1920,9 @@ export function initRhwpExamWorkspace(state, services) {
     await askName();
     await stableSave();
     // .hwp는 아직 그대로(1.7.1 B4 보류): 상자(CFB)를 다시 쓰면 내용이 같아도 rhwp가 다시 열 때 줄이 밀린다(BL2 보고서).
+    const version=documentVersion(bridge);
     const bytes = format === 'hwp' ? await bridge.exportHwp() : await forHancom(await bridge.exportHwpx());
+    assertDocumentVersion(bridge,version);
     download(new Blob([bytes]), `${safeName(docName.value)}.${format}`);
     message('한글 파일 다운로드를 시작했습니다. 연결된 PNG에 그림 원본이 들어 있습니다.');
   }
@@ -2270,6 +2286,7 @@ export function initRhwpExamWorkspace(state, services) {
       if (cursor.cellPath?.length || input.cursor.isInHeaderFooter?.() || input.cursor.isInFootnote?.()) throw new Error('한글 본문에 커서를 놓고 문항을 다시 보내세요.');
       const textAlignment = bridge.wasm.getParaPropertiesAt(cursor.sectionIndex,cursor.paragraphIndex)?.alignment || 'justify';
       const lines = text => String(text).split(/\r?\n/);
+      if(image)requireStructureEdit(bridge);
       bridge.transaction('exampool-question', () => {
         if (bridge.wasm.getParagraphLength(cursor.sectionIndex,cursor.paragraphIndex)>0) bridge.insertParagraph();
         const append = text => {for (const line of lines(text)) {bridge.insertText(line);bridge.insertParagraph();}};
@@ -2325,8 +2342,11 @@ export function initRhwpExamWorkspace(state, services) {
         await flushInline(true);await closeInline();await repairLinks();
         const input=bridge.input,cursor=input.getCursorPosition();
         if(cursor.cellPath?.length||input.cursor.isInHeaderFooter?.()||input.cursor.isInFootnote?.())throw Error('한글 본문에 커서를 놓고 문항을 다시 보내세요.');
+        requireStructureEdit(bridge);
+        const version=documentVersion(bridge);
         const target=bridge.wasm.borrowDocumentHandle(),Document=target.constructor,source=await openApprovedQuestion(Document,packet.question,packet.typeset);
         try{
+          assertDocumentVersion(bridge,version);
           const empty=target.getSectionCount()===1&&target.getParagraphCount(0)===1&&target.getParagraphLength(0,0)===0;
           if(!empty&&!sameColumnGeometry(source,target,cursor.sectionIndex))throw Error(packet.typeset.pageMode==='question-column'?'문항 전용 용지와 현재 문서의 규격이 다릅니다. 문항 HWPX를 열어 작업하세요. 전체 시험지 조립은 추후 지원합니다.':`조판과 시험지의 용지·여백·단 너비가 다릅니다. 시험지를 ${packet.typeset.profile.paper}·${packet.typeset.profile.columns}단과 저장한 조판의 여백·단 간격으로 맞추거나 문항 HWPX를 열어 작업하세요.`);
           // 넣기가 실패하면 문서는 되돌아가므로 엄격 내보내기도 넣기 전 상태로 되돌린다(M2).
@@ -2334,14 +2354,16 @@ export function initRhwpExamWorkspace(state, services) {
           await bridge.enableApprovedQuestionExport();
           let recovered;
           try{bridge.transaction('approved-question',()=>{
+            assertDocumentVersion(bridge,version);
+            requireStructureEdit(bridge);
             if(empty){target.setPageDef(0,source.getPageDef(0));const col=JSON.parse(source.getColumnDef(0));target.setColumnDef(0,col.columnCount,col.columnType,col.sameWidth,col.spacing);}
             // Insert at a paragraph boundary; never split a native table or
             // replace the approved document with another HTML conversion.
             if(target.getParagraphLength(cursor.sectionIndex,cursor.paragraphIndex)>0)bridge.insertParagraph();
             const pos=input.getCursorPosition(),before=Math.max(1,pos.paragraphIndex);
-            target.importParagraphBlock(source,nativeInsertOptions(source,pos.sectionIndex,before,true));
-            const result=JSON.parse(target.importParagraphBlock(source,nativeInsertOptions(source,pos.sectionIndex,before))),inserted=result.operationResult?.result?.inserted;
-            if(!inserted)throw Error('저장한 문항 조판을 넣지 못했습니다.');
+            const inserted=insertApprovedQuestion(target,source,pos.sectionIndex,before,{
+              preflight:true,message:'저장한 문항 조판을 넣지 못했습니다.',
+            });
             input.cursor.moveTo({sectionIndex:pos.sectionIndex,paragraphIndex:inserted.end-1,charOffset:0});
             recovered=bridge.recoverFigures(prepareLoadedProject);
             if(new Set([...figures.keys(),...recovered.keys()]).size>500)throw Error('시험지의 5E 그림은 500개까지 보관할 수 있습니다.');
@@ -2376,6 +2398,7 @@ export function initRhwpExamWorkspace(state, services) {
       const input=bridge.input,cursor=input.getCursorPosition();
       if(cursor.cellPath?.length||input.cursor.isInHeaderFooter?.()||input.cursor.isInFootnote?.())throw Error('한글 본문에 커서를 놓고 문항을 다시 보내세요.');
       let recovered;
+      requireStructureEdit(bridge);
       bridge.transaction('question-sheet',()=>{
         if(bridge.wasm.getParagraphLength(cursor.sectionIndex,cursor.paragraphIndex)>0)bridge.insertParagraph();
         const pos=input.getCursorPosition(),result=JSON.parse(bridge.wasm.pasteHtml(pos.sectionIndex,pos.paragraphIndex,pos.charOffset,plan.html));

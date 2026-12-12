@@ -50,12 +50,67 @@ for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!proc
   await page.screenshot({path:path.join(out,name+'-page-view-mixed.png'),clip:{x:fr.x+pg.x,y:fr.y+pg.y,width:pg.width,height:pg.height}});
   // 10-22: 시험지 전체에서 다른 문항을 한 번 누르면 고르기만(옅은 테), 두 번 누르면 그 문항 카드로 돌아온다.
   // 11-12: 번호 탭 줄은 없어졌다 — 지금 문항은 카드 머리 「N번 문항」, 시험지 쪽은 카드를 닫고 보이는 전체 보기.
-  const currentNo=await sheet.locator('#card-view .qno').first().textContent().catch(()=>null);
   const other=sheet.locator('#cv-page .pg-q-hit').first();await other.waitFor();const otherId=await other.getAttribute('data-cvpg-q');
   assert.ok(otherId,'hit boxes exist');
   await other.click();assert.equal(await sheet.locator('#cv-page .pg-q-hit.is-picked').count(),1,'one click only picks');assert.equal(await sheet.locator('#cv-page').count(),1,'one click stays on the sheet');
   await other.dblclick();await sheet.waitForSelector('#card-view .cv-writer');
   assert.match(await sheet.locator('#card-view .cv-writer .qno').textContent(),new RegExp('^\\s*'+qs.find(q=>q.id===otherId).number+'번'),'double click opens that question card');
   assert.deepEqual(errors,[]);
+ });
+});
+
+for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!process.env.BROWSER_ENGINE||k===process.env.BROWSER_ENGINE)) test(`${name} 한글 문단을 다시 묶어도 저장 후 그림·표·줄·쪽 위치가 같다`,async t=>{
+ await h.withServer(async origin=>{
+  const browser=await engine.launch();t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(origin+'/vendor/rhwp-studio/index.html');
+  await page.waitForFunction(()=>window.rhwpStudio?.plugins?.deps?.wasm?.borrowDocumentHandle?.());
+  const check=await page.evaluate(async png=>{
+    const D=window.rhwpStudio.plugins.deps.wasm.borrowDocumentHandle().constructor;
+    const {assembleExamChecked,assembleExamDocument}=await import('/assets/exampool/sheet/exam-build.js');
+    const {nativeImageSignature}=await import('/assets/exampool/sheet/native-transfer.js');
+    const {createNativeTextMeasurer}=await import('/assets/exampool/sheet/native-text-measure.js');
+    const sample=['ㄱ. 기체',' ① 에너지 ㉠ ◦','표 안의 ± 3℃', '사이 < > & “ ”', 'x + y = 5','\u2060'];
+    const single=createNativeTextMeasurer(D),batch=createNativeTextMeasurer(D);
+    const widths=await batch.withBatch(m=>sample.map((text,i)=>single(text,i+9)===m(text,i+9)));
+    // 일부러 낮게 추정해 두 번 이상 단을 다시 나누게 한다.
+    const sheet={paper:'A4',columns:2,heightMm:267,gapMm:6};
+    const items=Array.from({length:8},(_,i)=>({id:'q'+i,height:10,q:{number:i+1}}));
+    const bytes=items.map(({id})=>{
+      const d=D.createEmpty();
+      try{
+        d.createBlankDocument();
+        d.pasteHtml(0,0,0,'<p>용지</p>'+('<p>'+id+' ㄱ. 에너지</p>').repeat(15)+
+          '<table><tr><td>'+id+'</td></tr></table>');
+        const image=Uint8Array.from(atob(png.split(',')[1]),c=>c.charCodeAt(0));
+        d.insertPicture(0,1,0,'',image,1200,1200,16,16,'png',id,null,null);
+        return d.exportHwpx();
+      }finally{d.free();}
+    });
+    let opens=0;
+    const open=async item=>{opens++;return new D(bytes[item.q.number-1]);};
+    const snapshot=async d=>{
+      const reopened=new D(d.exportHwpx());
+      try{
+        return JSON.stringify([await nativeImageSignature(reopened),...Array.from({length:reopened.pageCount()},(_,i)=>
+          [reopened.getPageTextLayout(i),reopened.getPageControlLayout(i)])]);
+      }finally{reopened.free();}
+    };
+    const result=await assembleExamChecked(D,{items,sheet,open});
+    try{
+      const attempts=result.moved.length+1,actual=opens;
+      const full=await assembleExamDocument(D,{items,sheet,open,pages:result.pages});
+      try{
+        const images=(await nativeImageSignature(result.document)).split('\n').filter(Boolean).length;
+        return {widths,images,attempts,actual,expected:attempts*items.length,
+          same:await snapshot(result.document)===await snapshot(full.document),
+          ranges:JSON.stringify([...result.ranges])===JSON.stringify([...full.ranges])};
+      }finally{full.document.free();}
+    }finally{result.document.free();}
+  },PNG);
+  assert.ok(check.widths.every(Boolean),'글자 폭은 각자 새 문서로 잰 값과 같아야 한다');
+  assert.ok(check.attempts>=3&&check.actual<check.expected,'이미 조판한 앞 문항을 다시 열지 않는다');
+  assert.equal(check.images,8);
+  assert.ok(check.same&&check.ranges,'처음부터 조립한 문서와 저장 후의 배치와 문항 범위가 같아야 한다');
  });
 });

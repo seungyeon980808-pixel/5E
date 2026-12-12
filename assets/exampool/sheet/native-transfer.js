@@ -1,3 +1,4 @@
+import {importParagraphs} from '../../../js/rhwp-document.js';
 import {typesetMatches,fromBase64,pageProfile,LAYOUT_VERSION} from './typeset-model.js?v=1014-compact-panel';
 import {exportLayoutHwpx} from './native-hwpx.js?v=1014-compact-panel';
 import {assertNativeLayout} from './native-layout-check.js?v=1014-compact-panel';
@@ -75,8 +76,11 @@ export async function openApprovedQuestion(Document,question,typeset){
     return source;
   }catch(e){source.free();throw e;}
 }
-export function nativeInsertOptions(source,section,insertBefore,dryRun=false){
-  return JSON.stringify({request:{sourceSection:0,sourceStart:1,sourceEnd:source.getParagraphCount(0),targetSection:section,insertBefore,count:1},dryRun});
+// 승인 문항의 첫 문단은 용지 설정이므로 본문만 옮긴다.
+export function insertApprovedQuestion(target,source,section,index,{preflight=false,message}={}){
+  const options={start:1,message};
+  if(preflight)importParagraphs(target,source,section,index,{...options,dryRun:true});
+  return importParagraphs(target,source,section,index,options);
 }
 export function sameColumnGeometry(source,target,section=0){
   const a=parse(source.getPageDef(0)),b=parse(target.getPageDef(section)),ac=parse(source.getColumnDef(0)),bc=parse(target.getColumnDef(section));

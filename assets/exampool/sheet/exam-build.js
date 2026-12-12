@@ -1,8 +1,9 @@
 // 저장한 문항 조판(한 단 폭 문항 용지)을 2단 시험지 한 문서로 모은다(문항들이 모두 B4로 조판됐으면 B4, 아니면 A4).
 // 문항 용지의 본문 폭은 시험지 한 단과 같아서, 문단을 그대로 옮기면 줄바꿈이 유지된다. HTML로 다시 만들지 않는다.
+import {restoreDocumentSnapshot} from '../../../js/rhwp-document.js';
 import {pageProfile,spaceTableOverlaps} from './typeset-model.js?v=1014-compact-panel';
 import {bodyControl,bodyPara} from './header-tables.js';
-import {openApprovedQuestion,nativeInsertOptions} from './native-transfer.js?v=1014-compact-panel';
+import {openApprovedQuestion,insertApprovedQuestion} from './native-transfer.js?v=1014-compact-panel';
 import {examPlan,paperMixMessage,paginateQuestions} from './exam-layout.js';
 
 const parse=v=>typeof v==='string'?JSON.parse(v):v;
@@ -22,22 +23,26 @@ export function clearFormBody(target,bodyStart,tailStart=-1){
   return Math.max(1,bodyStart);
 }
 // breaks(10-29): 학교 양식 위에서 그 앞에 단 나누기를 넣을 문항 id(그린 결과로 단에 걸친다고 본 문항).
-export async function assembleExamDocument(Document,{items,pages,sheet,open,between,template=null,bodyStart=-1,tailStart=-1,breaks=null,firstPage=false,keepTogether=true}){
+export async function assembleExamDocument(Document,{items,pages,sheet,open,between,template=null,bodyStart=-1,tailStart=-1,breaks=null,firstPage=false,keepTogether=true},restart=null){
   // 단이 시작되는 문항: 그 앞에 단 나누기를 넣는다(첫 문항 제외).
   const starts=new Set();for(const page of pages)for(const column of page.columns)if(column.length)starts.add(column[0]);
-  const target=template||Document.createEmpty(),ranges=new Map();
+  const prefix=!template&&restart&&resumePrefix(restart.previous,restart.index);
+  const target=template||prefix?.document||Document.createEmpty(),ranges=prefix?.ranges||new Map();
   try{
     // at: 다음 문항을 넣을 문단 자리. 빈 시험지·꼬리 없는 양식은 늘 끝(문단 수).
-    let at=-1,breaksAdded=false;
+    let at=-1,breaksAdded=prefix?.breaksAdded||false;
     if(template){const start=clearFormBody(target,bodyStart,tailStart);if(start<target.getParagraphCount(0))at=start;}
-    else{target.createBlankDocument();
+    else if(!prefix){target.createBlankDocument();
       const config=pageProfile({paper:sheet.paper,columns:sheet.columns});
       target.setPageDef(0,JSON.stringify(config.page));target.setColumnDef(0,sheet.columns,0,true,config.spacing);
       // 맨 위 빈 문단(쪽·단 설정이 든 문단이라 지우지 못함)은 줄 높이를 거의 0으로 — 첫 단만 한 줄 아래에서 시작해 옆 단과 위 끝이 어긋나지 않게(10-23).
       // 빈 문단의 줄 높이는 글자 크기를 따르므로 폭 없는 글자(U+2060) 하나를 1pt로 둔다(문항 조판의 빈 칸과 같은 방법).
       target.insertText(0,0,0,'\u2060');target.applyCharFormat(0,0,0,1,JSON.stringify({fontSize:100}));target.applyParaFormat(0,0,JSON.stringify({lineSpacingType:'Percent',lineSpacing:100,spacingBefore:0,spacingAfter:0}));}
-    for(const [i,item] of items.entries()){
-      const source=await open(item);
+    for(let i=prefix?.index||0;i<items.length;i++){
+      if(!template&&i===restart?.index&&i>0&&target.saveSnapshot&&target.restoreSnapshot&&target.discardSnapshot){
+        restart.saved={document:target,id:target.saveSnapshot(),index:i,count:target.getParagraphCount(0),ranges:new Map(ranges),breaksAdded};
+      }
+      const item=items[i],source=await open(item);
       try{
         // 11-14 빈 시험지: 단 나누기는 문항 문단을 쪼개지 않고, 앞 문항 끝에 폭 없는 1pt 글자를 둔 뒤 그 뒤에서 나눠 생긴 빈 문단에 건다.
         // 문항 첫 문단(옆 그림·수식 개체가 든)을 쪼개면 엔진이 개체 자리·줄 배치를 어긋내 글이 벌어지고 그림 밑으로 숨었다(1106 시험지 5·8번).
@@ -54,8 +59,7 @@ export async function assembleExamDocument(Document,{items,pages,sheet,open,betw
           preBroken=true;breaksAdded=true;
         }
         const before=at>=0?at:target.getParagraphCount(0),count0=target.getParagraphCount(0);
-        const result=parse(target.importParagraphBlock(source,nativeInsertOptions(source,0,before)));
-        if(!result?.operationResult?.result?.inserted&&result?.ok===false)throw Error(`${item.q.number}번 문항을 시험지에 넣지 못했습니다.`);
+        insertApprovedQuestion(target,source,0,before,{message:`${item.q.number}번 문항을 시험지에 넣지 못했습니다.`});
         // 첫 문항: 단 맨 위 문단처럼 「문단 위」 간격 없이(엔진은 단 나누기 뒤 첫 문단의 위 간격을 빼므로 옆 단 문항과 위 끝을 맞춘다).
         if(!template&&i===0)target.applyParaFormat(0,before,JSON.stringify({spacingBefore:0}));
         // 단 나누기는 넣은 문항의 첫 문단 앞에 건다(10-23 지적 2). 앞 문항 끝 문단에 걸면, 그 문단이 표(그림 선지 등)뿐일 때
@@ -149,17 +153,40 @@ export function itemBoxes(doc,ranges,columns,skip=null,{blank=true}={}){
   }
   return out;
 }
-// 묶고 → 그린 결과로 확인 → 걸친 문항은 그 앞에서 단을 나눠 다시 묶는다(안 바뀔 때까지, 많아야 문항 수만큼).
-// 단 맨 위에서 시작했는데도 걸치는 문항은 한 단보다 길어 옮겨도 소용없으므로 그대로 두고 tall로 알린다.
+// 단 나누기를 다시 넣을 때 직전에 바뀐 문항 앞까지만 보관한다.
+// 첫 시도와 학교 양식은 저장하지 않는다. 다음 수정이 더 앞이면 처음부터 다시 묶는다.
+function resumePrefix(saved,changed){
+  if(!saved)return null;
+  const doc=saved.document;
+  try{
+    if(changed>=saved.index){
+      restoreDocumentSnapshot(doc,saved.id);
+      doc.discardSnapshot(saved.id);
+      if(doc.getParagraphCount(0)===saved.count)return saved;
+    }
+  }catch{/* 복원이 안 되는 엔진에서는 새 시험지로 돌아간다. */}
+  doc.free();
+  return null;
+}
+// 그린 결과에서 걸친 문항 앞에 단 나누기를 하나씩 추가한다. 단 맨 위에서도 걸치면 tall로 알린다.
 export async function assembleExamChecked(Document,{items,sheet,open,between}){
   const forced=new Set();
+  let restart=null;
   for(;;){
     const plan=items.map(x=>forced.has(x.id)?{...x,breakBefore:true}:x),pages=paginateQuestions(plan,{height:sheet.heightMm,columns:sheet.columns,gap:sheet.gapMm});
-    const built=await assembleExamDocument(Document,{items:plan,pages,sheet,open,between});
-    const places=itemPlaces(built.document,built.ranges,sheet.columns),tops=new Set(pages.flatMap(p=>p.columns.map(c=>c[0]).filter(Boolean)));
-    const split=items.filter(x=>{const o=places.get(x.id);return o&&o.first!==o.last;}),next=split.find(x=>!tops.has(x.id)&&!forced.has(x.id));
-    if(!next||forced.size>=items.length)return {...built,pages,moved:[...new Set([...pages.flatMap(p=>p.moved||[]),...forced])],tall:split.map(x=>x.id)};
-    built.document.free();forced.add(next.id);
+    const built=await assembleExamDocument(Document,{items:plan,pages,sheet,open,between},restart);
+    try{
+      const places=itemPlaces(built.document,built.ranges,sheet.columns),tops=new Set(pages.flatMap(p=>p.columns.map(c=>c[0]).filter(Boolean)));
+      const split=items.filter(x=>{const o=places.get(x.id);return o&&o.first!==o.last;}),next=split.find(x=>!tops.has(x.id)&&!forced.has(x.id));
+      const saved=restart?.saved;
+      if(!next||forced.size>=items.length){
+        if(saved)built.document.discardSnapshot(saved.id);
+        return {...built,pages,moved:[...new Set([...pages.flatMap(p=>p.moved||[]),...forced])],tall:split.map(x=>x.id)};
+      }
+      forced.add(next.id);
+      if(!saved)built.document.free();
+      restart={index:items.indexOf(next),previous:saved};
+    }catch(error){built.document.free();throw error;}
   }
 }
 

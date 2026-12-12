@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import {importParagraphs} from '../js/rhwp-document.js';
+import {insertApprovedQuestion} from '../assets/exampool/sheet/native-transfer.js';
 import {validate} from '../assets/exampool/sheet/model.js';
 import {questionFingerprint} from '../assets/exampool/sheet/typeset-model.js';
 import {paginateQuestions,examPlan,paperMix,paperMixMessage} from '../assets/exampool/sheet/exam-layout.js';
@@ -79,4 +81,54 @@ test('an exam whose questions were typeset on different papers is reported as mi
 test('끌어 놓기: 파란 선(그 문항 앞)에 정확히 놓인다(M17)',()=>{
   const drop=(items,id,before)=>{const next=[...items],to=dropBeforeIndex(next,id,before);next.splice(next.indexOf(id),1);next.splice(to,0,id);return next.join('');};
   assert.equal(drop([...'ABCD'],'A','C'),'BACD');assert.equal(drop([...'ABCD'],'D','B'),'ADBC');assert.equal(drop([...'ABCD'],'B','C'),'ABCD');assert.equal(dropBeforeIndex([...'AB'],'A','Z'),-1);
+});
+
+function paragraphTarget(run){
+  let count=3;
+  const calls=[];
+  return {calls,getParagraphCount:()=>count,importParagraphBlock(_source,json){
+    const options=JSON.parse(json),{dryRun,request}=options;
+    calls.push(options);
+    const size=request.sourceEnd-request.sourceStart,start=request.insertBefore;
+    const result={targetSection:request.targetSection,inserted:{start,end:start+size}};
+    if(!dryRun)count+=size;
+    return run({dryRun,operationResult:{result}},()=>count++);
+  }};
+}
+const approved={getParagraphCount:()=>4};
+
+test('승인 문항은 용지 문단을 제외하고 사전 검사와 실제 삽입에서 같은 구역과 범위를 쓴다',()=>{
+  const target=paragraphTarget(reply=>JSON.stringify(reply));
+  assert.deepEqual(insertApprovedQuestion(target,approved,2,1,{preflight:true}),{start:1,end:4});
+  assert.deepEqual(target.calls.map(x=>x.dryRun),[true,false]);
+  for(const {request} of target.calls)assert.deepEqual(request,{
+    sourceSection:0,sourceStart:1,sourceEnd:4,targetSection:2,insertBefore:1,count:1,
+  });
+  assert.equal(target.getParagraphCount(),6);
+});
+
+test('사전 검사가 실패하거나 문서를 바꾸면 실제 삽입을 중단한다',()=>{
+  for(const run of [()=>({ok:false}),()=>({ok:true}),(r,add)=>{add();return r;}]){
+    const target=paragraphTarget(run);
+    assert.throws(()=>insertApprovedQuestion(target,approved,0,1,{preflight:true}));
+    assert.equal(target.calls.length,1);
+  }
+});
+
+test('문단 범위·구역·삽입 개수가 다르거나 오류가 함께 오면 성공으로 처리하지 않는다',()=>{
+  for(const run of [
+    r=>{r.operationResult.result.inserted.end--;return r;},
+    r=>{r.operationResult.result.targetSection++;return r;},
+    r=>({...r,ok:false}),r=>({...r,dryRun:true}),
+    (r,add)=>{add();return r;},()=>undefined,
+  ])assert.throws(()=>insertApprovedQuestion(paragraphTarget(run),approved,0,1));
+  const target=paragraphTarget(r=>r);
+  assert.throws(()=>insertApprovedQuestion(target,{getParagraphCount:()=>1},0,1));
+  assert.equal(target.calls.length,0);
+});
+
+test('문단을 이미 추가한 뒤의 오류는 팔레트의 대체 삽입을 다시 부르지 않는다',()=>{
+  const target=paragraphTarget(()=>{throw Error('paragraph block implicit source outline');});
+  assert.throws(()=>importParagraphs(target,approved,0,1,{dryRun:true}),/implicit source outline/);
+  assert.throws(()=>importParagraphs(target,approved,0,1),/^Error: 한글 문서 작업을 완료하지 못했습니다/);
 });

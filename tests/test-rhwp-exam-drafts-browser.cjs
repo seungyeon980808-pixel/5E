@@ -65,6 +65,27 @@ h.withServer(async origin=>{fs.mkdirSync(path.resolve(process.env.EVIDENCE_DIR||
  await q.locator('#exam-edit-bar .exam-region-actions button:last-child').click();await h.idle(q);await h.action(q,'new');await h.idle(q);/* 12-11: 이름은 저장할 때 묻는다(h.action이 답함) */
  const second=q.waitForEvent('download');await h.action(q,'save');await second;await h.idle(q);
  const drafts=await q.evaluate(async()=>{const{listExamDrafts}=await import('/js/rhwp-exam-project.js?v=1.7.0-four-session-integration');return listExamDrafts();});assert.ok(drafts.length>=2);assert.ok(drafts.some(d=>d.projectId===saved.projectId));
+ // 초안을 쓴 뒤 편집기가 저장을 확인하는 사이의 입력도 실제 다운로드 파일에 있어야 한다.
+ await q.evaluate(()=>{
+   const bridge=window.fiveEHwpPalette.native.bridge(),editor=bridge.editor,notify=editor.notifySaved;
+   bridge.insertText('저장 전 글');
+   editor.notifySaved=async function(...args){
+     editor.notifySaved=notify;
+     const result=await notify.apply(this,args);
+     bridge.insertText('저장 중 추가한 글');
+     return result;
+   };
+ });
+ const latest=q.waitForEvent('download');await h.action(q,'save');const bundle=await latest;await h.idle(q);
+ const texts=await q.evaluate(async data=>{
+   const {parseExamProject}=await import('/js/rhwp-exam-project.js?v=1.7.0-four-session-integration');
+   const project=parseExamProject(new Uint8Array(data));
+   const live=window.fiveEHwpPalette.native.bridge().wasm.borrowDocumentHandle();
+   const reopened=new live.constructor(project.documentBytes);
+   try{return {saved:reopened.getTextFileText(),live:live.getTextFileText()};}finally{reopened.free();}
+ },[...fs.readFileSync(await bundle.path())]);
+ assert.match(texts.live,/저장 중 추가한 글/);
+ assert.equal(texts.saved,texts.live,'파일을 다시 열면 저장 중 입력한 글까지 남아야 한다');
  // M4: 초안은 최근 20개만 남고, meta: 줄이 없던 옛 초안도 목록에 나온 뒤 정리된다.
  const pruned=await q.evaluate(async()=>{const m=await import('/js/rhwp-exam-project.js?v=1.7.0-four-session-integration');
   await new Promise((res,rej)=>{const r=indexedDB.open('5e-rhwp-exam',1);r.onsuccess=()=>{const tx=r.result.transaction('drafts','readwrite');tx.objectStore('drafts').put({bytes:new ArrayBuffer(4),projectId:'old-legacy',name:'옛 초안',updatedAt:1},'project:old-legacy');tx.oncomplete=()=>{r.result.close();res();};tx.onerror=()=>rej(tx.error);};r.onerror=()=>rej(r.error);});
