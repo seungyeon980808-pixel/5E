@@ -25,11 +25,23 @@ h.withServer(async origin => {
         await page.waitForFunction(n => window.__clipCount === n, want, { timeout: 10000 });
         assert.equal(await page.evaluate(() => window.__clipCount), want, `${name}: ${label}`);
       };
-      const add = (p, n) => p.evaluate(async ({ V, n }) => {
-        const d = await import('/js/drawer.js' + V); const ids = [];
-        for (let i = 0; i < n; i++) { const c = document.createElement('canvas'); c.width = 600; c.height = 400; const g = c.getContext('2d'); g.fillStyle = `hsl(${(Date.now() + i * 47) % 360},60%,50%)`; g.fillRect(0, 0, 600, 400); g.fillText(String(Math.random()), 10, 20); ids.push((await d.clipAdd({ src: c.toDataURL('image/png'), w: 600, h: 400, name: 'big' + i })).id); }
-        return ids;
-      }, { V, n });
+      // 두 창에서 같은 색을 뽑으면 앱이 같은 그림으로 합친다. 창을 넘어 이어지는 번호를 쓴다.
+      let nextImage = 0;
+      const add = (p, n) => {
+        const start = nextImage;
+        nextImage += n;
+        return p.evaluate(async ({ V, n, start }) => {
+          const d = await import('/js/drawer.js' + V); const ids = [];
+          for (let i = start; i < start + n; i++) {
+            const c = document.createElement('canvas'); c.width = 600; c.height = 400;
+            const g = c.getContext('2d');
+            g.fillStyle = `hsl(${(i * 47) % 360},60%,50%)`; g.fillRect(0, 0, 600, 400);
+            g.fillStyle = '#000'; g.fillText(String(i), 10, 20);
+            ids.push((await d.clipAdd({ src: c.toDataURL('image/png'), w: 600, h: 400, name: 'big' + i })).id);
+          }
+          return ids;
+        }, { V, n, start });
+      };
       const first = await add(page, 3);
       await waitCount(3, '처음 셋');
       await page.waitForTimeout(400);

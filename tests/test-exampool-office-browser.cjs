@@ -144,8 +144,17 @@ h.withServer(async origin => {
       assert.ok(picks.capHidden,'slot name under the box is hidden on the card (typesetting adds it)');
       // 지우기는 칸에 마우스를 올렸을 때만 보이고 눌린다(10-22).
       assert.equal(await added.locator('.cv-tile-tools').evaluate(e=>getComputedStyle(e).opacity),'0','slot tools stay hidden until hover');
-      await added.hover();await sheet.waitForFunction(()=>[...document.querySelectorAll('#card-view .cv-tile.empty .cv-tile-tools')].some(e=>getComputedStyle(e).opacity==='1'));
-      await added.locator('[data-cvslot-act="remove"]').click();await sheet.waitForFunction(n=>document.querySelectorAll('#card-view .cv-tile').length===n,tiles);
+      // 고정 머리줄에 가려진 칸을 먼저 보이게 한 뒤, 추가한 칸의 단추 자체가 클릭을 받는지 확인한다.
+      await added.evaluate(tile=>tile.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+      await added.hover();
+      const remove=added.locator('[data-cvslot-act="remove"]');
+      await sheet.waitForFunction(id=>{
+        const button=document.querySelector(`#card-view [data-cvslot-act="remove"][data-cvslot="${CSS.escape(id)}"]`);
+        if(!button||getComputedStyle(button.closest('.cv-tile-tools')).opacity!=='1')return false;
+        const box=button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+      },await remove.getAttribute('data-cvslot'));
+      await remove.click();await sheet.waitForFunction(n=>document.querySelectorAll('#card-view .cv-tile').length===n,tiles);
       // (번호 줄 「+」·휠 가로 이동 검사는 11-12 번호 탭 줄 삭제로 없앰)
       // 한글 창이 다시 그려져도 카드 칸에 이어 치는 글은 카드에 들어가고, ⌘Z는 카드 편집을 되돌린다(편집기가 초점을 가져가던 것).
       await sheet.click('#card-view [data-cvright="paper"]');await sheet.waitForSelector('.cv-hwp-layer:not([hidden]) #preview-dialog:not([hidden])');await typesetReady(sheet);
