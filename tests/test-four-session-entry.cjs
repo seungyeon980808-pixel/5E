@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const { PassThrough } = require("node:stream");
 const { EventEmitter } = require("node:events");
 const test = require("node:test");
 const helper = require("./helpers/four-session-entry.cjs");
@@ -83,7 +84,7 @@ test("inventory keeps every real classified path and rejects duplicate missing o
   helper.assertCompleteInventory(reordered, root);
 });
 
-function runner({ env = {}, args = ["--only", "test-project-file-size-browser.cjs"], validationError, status = 0, startupError, suiteError, statuses } = {}) {
+function runner({ env = {}, args = ["--only", "test-project-file-size-browser.cjs"], validationError, status = 0, startupError, hang, statuses } = {}) {
   const calls = [];
   const child = new EventEmitter();
   child.stdout = new EventEmitter();
@@ -105,7 +106,24 @@ function runner({ env = {}, args = ["--only", "test-project-file-size-browser.cj
   const module = { exports: {} };
   const mockRequire = name => {
     if (name === "node:child_process") return {
-      spawn: () => {
+      spawn: (command, args, options) => {
+        if (args[0].startsWith("tests/")) {
+          calls.push({ kind: "suite", command, args, env: options.env });
+          const suite = Object.assign(new EventEmitter(), {
+            stdout: new PassThrough(), stderr: new PassThrough(), exitCode: null, signalCode: null,
+          });
+          const finish = (code, signal) => {
+            suite.stdout.end();
+            suite.stderr.end();
+            setImmediate(() => suite.emit("close", code, signal));
+          };
+          suite.kill = signal => finish(null, signal);
+          if (!hang) {
+            const code = statuses ? statuses.shift() : status;
+            finish(code, code === null ? "SIGTERM" : null);
+          }
+          return suite;
+        }
         calls.push({ kind: "server" });
         queueMicrotask(() => {
           if (startupError) child.emit("error", startupError);
@@ -116,7 +134,6 @@ function runner({ env = {}, args = ["--only", "test-project-file-size-browser.cj
         });
         return child;
       },
-      spawnSync: (command, args, options) => { calls.push({ kind: "suite", command, args, env: options.env }); return suiteError ? { status: null, signal: "SIGKILL", error: suiteError } : { status: statuses ? statuses.shift() : status }; },
     };
     if (name === "owned-test-playwright") return { chromium: engine("chromium"), webkit: engine("webkit") };
     if (name === "./helpers/four-session-entry.cjs") return { ...helper, inspectEntry: async (page, origin, config) => {
@@ -142,7 +159,7 @@ test("runner overrides inherited exam origin with its owned combined server", as
 });
 
 test("runner rejects invalid entries and selectors before server or browser launch", async () => {
-  for (const options of [{ env: { APP_ENTRY: "/bad" } }, { args: ["--only"] }, { args: ["--only", "nonexistent.cjs"] }]) {
+  for (const options of [{ args: ["--mode", "typo"] }, { args: ["--mode", "performance", "--only", "test-project-file-size-browser.cjs"] }, { env: { BROWSER_ENGINE: "unknown" } }, { env: { APP_ENTRY: "/bad" } }, { args: ["--only"] }, { args: ["--only", "nonexistent.cjs"] }]) {
     const instance = runner(options);
     await assert.rejects(instance.run());
     assert.equal(instance.calls.length, 0);
@@ -203,9 +220,13 @@ test("listed known failures do not fail the run, unlisted failures still do", as
 });
 
 test("a timed-out suite counts as a failure instead of crashing the runner", async () => {
-  const error = Object.assign(new Error("spawnSync ETIMEDOUT"), { code: "ETIMEDOUT" });
-  const instance = runner({ suiteError: error, env: { BROWSER_SUITE_TIMEOUT_MS: "1000" } });
+  const base = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "5e-timeout-"));
+  const instance = runner({ hang: true, env: { EVIDENCE_DIR: base, BROWSER_SUITE_TIMEOUT_MS: "10" } });
   await instance.run();
+  const report = JSON.parse(fs.readFileSync(path.join(base, "entry-runtime.json")));
+  assert.equal(report.summary.failed, 1);
+  assert.equal(report.suites[0].timedOut, true);
+  assert.deepEqual(report.suites[0].causes, ["파일 실행 시간 초과"]);
   assert.equal(instance.process.exitCode, 1);
   assert.equal(instance.calls.at(-1).kind, "kill");
 });
@@ -231,4 +252,46 @@ test("a failing suite that passes on retry is not a new failure, but repeated fa
   await noRetry.run();
   assert.equal(noRetry.process.exitCode, 1);
   assert.equal(noRetry.calls.filter(call => call.kind === "suite").length, 1);
+});
+
+test("재검사는 이전 결과 파일을 보존하고 매번 독립된 경로와 종료 상태를 남긴다", async () => {
+  const base = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "5e-retry-"));
+  const instance = runner({ statuses: [1, 1, 0], env: {
+    EVIDENCE_DIR: base, TASK2_EVIDENCE: path.join(base, "task2"), TASK8_EVIDENCE: path.join(base, "task8"),
+    BROWSER_SUITE_RETRIES: "2",
+  } });
+  await instance.run();
+  const calls = instance.calls.filter(call => call.kind === "suite");
+  assert.equal(calls.length, 3);
+  for (const key of ["EVIDENCE_DIR", "TASK2_EVIDENCE", "TASK8_EVIDENCE"]) {
+    for (const [i, call] of calls.entries()) {
+      const dir = call.env[key];
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "contract-report.json"), String(i), { flag: "wx" });
+    }
+  }
+  const report = JSON.parse(fs.readFileSync(path.join(base, "entry-runtime.json")));
+  assert.equal(report.summary.passedAfterRetry, 1);
+  assert.equal(report.summary.failed, 0);
+  const [suite] = report.suites;
+  assert.deepEqual(suite.history[0].causes, ["검사 실패"]);
+  assert.equal(suite.causes, undefined);
+  assert.equal(suite.attempts, 3);
+  assert.deepEqual(suite.history.map(row => row.status), [1, 1, 0]);
+  for (const [i, row] of suite.history.entries()) {
+    const dir = path.join(base, row.evidenceDir);
+    assert.equal(dir, calls[i].env.EVIDENCE_DIR);
+    assert.equal(fs.readFileSync(path.join(dir, "contract-report.json"), "utf8"), String(i));
+  }
+  assert.notEqual(instance.process.exitCode, 1);
+});
+
+test("검사 모드는 명시적으로 선택하고 기본 실행으로 시간 기준을 복구한다", async () => {
+  for (const mode of ["all", "functional", "performance"]) {
+    const args = ["--only", "test-ai-workbench-polish-browser.cjs"];
+    if (mode !== "all") args.push("--mode", mode);
+    const instance = runner({ args, env: { FIVE_E_TEST_MODE: "functional" } });
+    await instance.run();
+    assert.equal(instance.calls.find(call => call.kind === "suite").env.FIVE_E_TEST_MODE, mode);
+  }
 });

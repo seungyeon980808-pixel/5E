@@ -1,17 +1,6 @@
 {
   "schemaVersion": 1,
-  "description": "전체 브라우저 검사에서 실패해도 Test를 막지 않는 검사 목록(봐주기 명단). 11-29 비움: 7개 중 고친 것 2개(그래프 글자 폭·그래프 단추를 가리던 작업 복구 창), 이미 통과하던 것 3개는 뺐고, GitHub 실행기 WebKit에서만 그리기가 멈추는 한글 편집기 검사 2개는 GitHub에서 크롬만 돌도록 범위를 검사 파일에 적었다. 규칙: 꼭 넣어야 하면 reason과 until(YYYY-MM-DD, 고칠 기한)을 적는다. 기한이 지나면 검사 실행기가 멈춰 알린다.",
-  "measuredAt": "2026-11-29",
-  "suites": [
-    {
-      "path": "tests/test-graph-workbench-stability-browser.cjs",
-      "reason": "12-09: GitHub 맥에서만 실패(이 맥에선 통과) — 그래프 후보 pendingCandidateId가 null로 먼저 비는 타이밍. 사용자가 출시를 위해 봐주기로 승인. 1.7.3 출시 뒤 원인 확인.",
-      "until": "2026-12-16"
-    },
-    {
-      "path": "tests/test-smoke-contract-browser.cjs",
-      "reason": "12-09: GitHub 맥에서만 TPK-005가 라이브러리→레퍼런스 보내기에서 시간 초과(이 맥에선 통과). 사용자가 출시를 위해 봐주기로 승인. 1.7.3 출시 뒤 원인 확인.",
-      "until": "2026-12-16"
-    }
-  ]
+  "description": "브라우저 검사 임시 예외 목록. 새 예외에는 검사 경로(path), 원인(reason), 고칠 기한(until)을 적는다. 기한이 지난 예외는 실행기가 거부한다.",
+  "measuredAt": "2026-12-12",
+  "suites": []
 }

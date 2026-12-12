@@ -4,18 +4,27 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
+const { buildFiveEProject, parseFiveEProject } = require('../js/fivee-project.js');
+async function readDrawing(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  assert.deepEqual([...bytes.slice(0, 2)], [80, 75], '프로젝트는 ZIP 묶음이다');
+  const project = parseFiveEProject(bytes);
+  assert.equal(project.kind, 'drawing');
+  return project.drawing;
+}
 const source = fs.readFileSync(path.join(root, 'js/project-io.js'), 'utf8');
 const saveCode = source.slice(source.indexOf('export async function saveProject('), source.indexOf('/* ----- defaultLayers')).replace('export ', '');
 function harness({ filename = '테스트.5e', picker, native, target, projectWriter } = {}) {
   const calls = { downloads: [], marks: [], alerts: [], writes: [], targets: [] };
   const state = { get: () => ({ pages: [{ id: 'a', name: '페이지 1', objects: [] }] }) };
   const context = vm.createContext({
-    window: { showSaveFilePicker: picker, fiveEDesktop: native ? { project: { save: native } } : undefined },
+    window: { showSaveFilePicker: picker, fiveEDesktop: native ? { project: { saveBytes: native } } : undefined },
     chooseProjectSaveTarget: async () => {
       calls.targets.push(true);
       return target ?? (filename ? { kind: 'download', filename } : { kind: 'cancelled' });
     },
-    FS_DIR_SUPPORTED: false,
+    portableProjectIO: {}, buildFiveEProject,
+    FS_DIR_SUPPORTED: !!projectWriter,
     loadSavedProjectDir: async () => null,
     currentProjectDirName: () => '',
     pickProjectDir: async () => null,
@@ -28,23 +37,22 @@ function harness({ filename = '테스트.5e', picker, native, target, projectWri
     markProjectStatus: (...args) => calls.marks.push(args),
     showAlert: async message => calls.alerts.push(message),
     document: { body: { appendChild() {} }, createElement: () => ({ click() { calls.downloads.push(this.download); }, remove() {} }) },
-    URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} }, Blob, setTimeout() {},
+    URL: { createObjectURL: blob => { calls.downloadBlob = blob; return 'blob:test'; }, revokeObjectURL() {} }, Blob, setTimeout() {},
   });
   vm.runInContext('const projectNames = new WeakMap(); let savingProject = false;\n' + saveCode, context);
   return { calls, save: () => context.saveProject(state) };
 }
-// 1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기 — 옛 사본은 JSON을 fiveEDesktop.project.save로 쓰고, 루트는 .5e 묶음을 saveBytes로 쓴다(js/project-io.js saveProject)
-test('filename dialog cancellation creates no file', { skip: '1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기' }, async () => {
+test('filename dialog cancellation creates no file', async () => {
   const { save, calls } = harness({ filename: null });
   assert.equal((await save()).kind, 'cancelled');
   assert.equal(calls.downloads.length, 0);
   assert.equal(calls.marks.length, 0);
 });
-// 1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기 — 옛 사본은 JSON을 fiveEDesktop.project.save로 쓰고, 루트는 .5e 묶음을 saveBytes로 쓴다(js/project-io.js saveProject)
-test('browser download uses the confirmed filename', { skip: '1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기' }, async () => {
+test('browser download uses the confirmed filename', async () => {
   const { save, calls } = harness();
   assert.equal((await save()).kind, 'download-requested');
   assert.deepEqual(calls.downloads, ['테스트.5e']);
+  assert.equal((await readDrawing(calls.downloadBlob)).pages[0].id, 'a');
   assert.equal(calls.marks[0][2], 'download');
 });
 test('picker failure cannot silently download or claim save success', async () => {
@@ -54,18 +62,16 @@ test('picker failure cannot silently download or claim save success', async () =
   assert.equal(calls.marks.length, 0);
   assert.equal(calls.alerts.length, 1);
 });
-// 1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기 — 옛 사본은 JSON을 fiveEDesktop.project.save로 쓰고, 루트는 .5e 묶음을 saveBytes로 쓴다(js/project-io.js saveProject)
-test('picker cancellation creates no download or error', { skip: '1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기' }, async () => {
+test('picker cancellation creates no download or error', async () => {
   const { save, calls } = harness({ picker: async () => { const e = new Error(); e.name = 'AbortError'; throw e; } });
   assert.equal((await save()).kind, 'cancelled');
   assert.equal(calls.downloads.length + calls.alerts.length, 0);
 });
-// 1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기 — 옛 사본은 JSON을 fiveEDesktop.project.save로 쓰고, 루트는 .5e 묶음을 saveBytes로 쓴다(js/project-io.js saveProject)
-test('native picker writes full document before marking saved', { skip: '1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기' }, async () => {
+test('native picker writes full document before marking saved', async () => {
   let written, suggestedName, closed = false;
   const { save, calls } = harness({ picker: async options => {
     suggestedName = options.suggestedName;
-    return { name: '다른 이름.5e', createWritable: async () => ({ write: async blob => { written = JSON.parse(await blob.text()); }, close: async () => { closed = true; } }) };
+    return { name: '다른 이름.5e', createWritable: async () => ({ write: async blob => { written = await readDrawing(blob); }, close: async () => { assert.equal(calls.marks.length, 0); closed = true; } }) };
   } });
   assert.equal((await save()).kind, 'saved');
   assert.equal(suggestedName, '20260921_0324.5e');
@@ -129,24 +135,25 @@ test('write failure does not mark saved or download', async () => {
   assert.equal((await save()).kind, 'failed');
   assert.equal(calls.downloads.length + calls.marks.length, 0);
   assert.equal(calls.alerts.length, 1);
+  assert.match(calls.alerts[0], /disk full/);
 });
-// 1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기 — 옛 사본은 JSON을 fiveEDesktop.project.save로 쓰고, 루트는 .5e 묶음을 saveBytes로 쓴다(js/project-io.js saveProject)
-test('desktop bridge gets timestamp without a web name prompt', { skip: '1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기' }, async () => {
+test('desktop bridge gets timestamp without a web name prompt', async () => {
   let payload;
   const { save, calls } = harness({ native: async value => { payload = value; return { kind: 'cancelled' }; } });
   assert.equal((await save()).kind, 'cancelled');
+  assert.equal((await readDrawing(new Blob([Uint8Array.from(payload.bytes)]))).pages[0].id, 'a');
   assert.equal(payload.suggestedName, '20260921_0324.5e');
   assert.equal(calls.targets.length, 0);
   assert.equal(calls.downloads.length + calls.marks.length, 0);
 });
 
-// 1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기 — 옛 사본은 JSON을 fiveEDesktop.project.save로 쓰고, 루트는 .5e 묶음을 saveBytes로 쓴다(js/project-io.js saveProject)
-test('connected project folder writes before marking saved', { skip: '1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기' }, async () => {
+test('connected project folder writes before marking saved', async () => {
   let saved;
   const { save, calls } = harness({
     target: { kind: 'directory', filename: '물리.5e' },
     projectWriter: async (filename, blob) => {
-      saved = { filename, document: JSON.parse(await blob.text()) };
+      assert.equal(calls.marks.length, 0);
+      saved = { filename, document: await readDrawing(blob) };
       return true;
     },
   });
@@ -167,8 +174,7 @@ test('project folder write failure cannot claim saved or download', async () => 
   assert.equal(calls.alerts.length, 1);
 });
 
-// 1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기 — 옛 사본은 JSON을 fiveEDesktop.project.save로 쓰고, 루트는 .5e 묶음을 saveBytes로 쓴다(js/project-io.js saveProject)
-test('project folder dialog cancellation has no file side effect', { skip: '1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기' }, async () => {
+test('project folder dialog cancellation has no file side effect', async () => {
   const { save, calls } = harness({ target: { kind: 'cancelled' } });
   assert.equal((await save()).kind, 'cancelled');
   assert.equal(calls.downloads.length + calls.marks.length + calls.writes.length, 0);

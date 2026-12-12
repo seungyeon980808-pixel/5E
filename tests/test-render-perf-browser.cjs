@@ -50,7 +50,9 @@ for (const engine of ['chromium', 'webkit']) {
         await seed(page, mod, 20);
         await page.mouse.move(5, 895);
         const canvas = page.locator('#canvas');
-        const before = await canvas.screenshot();
+        // 떠 있는 도구 줄은 장면 밖의 별도 요소다. 사진을 찍는 동안만 감춰 가려진 그림까지 비교한다.
+        const scene = () => canvas.screenshot({ style: '#image-dock { visibility: hidden !important; }' });
+        const before = await scene();
         await setTool(page, mod, 'LABELER');
         for (let i = 0; i < 6; i++) { await page.mouse.move(600 + i * 7, 420 + i * 4); await page.waitForTimeout(30); }
         await page.waitForFunction(() => { const l = document.getElementById('labeler-magnifier'); return l && !l.hidden; });
@@ -63,7 +65,7 @@ for (const engine of ['chromium', 'webkit']) {
         assert.deepEqual(await lens(page), { hidden: true, href: null }, '숨긴 확대경은 장면 거울을 떼어 둔다');
         await run(page, async m => (await import(m)).state.update(() => {}), mod('state.js'));
         assert.equal((await lens(page)).href, null, '숨긴 동안 다시 그려도 거울을 다시 붙이지 않는다');
-        assert.ok((await canvas.screenshot()).equals(before), '라벨 도구를 쓰고 돌아온 장면이 쓰기 전과 같다');
+        assert.ok((await scene()).equals(before), '라벨 도구를 쓰고 돌아온 장면이 쓰기 전과 같다');
         await setTool(page, mod, 'LABELER');
         for (let i = 0; i < 6; i++) { await page.mouse.move(640 + i * 7, 440 + i * 4); await page.waitForTimeout(30); }
         await page.waitForFunction(() => { const l = document.getElementById('labeler-magnifier'); return l && !l.hidden; });

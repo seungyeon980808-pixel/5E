@@ -1,4 +1,5 @@
-const { spawn, spawnSync } = require("node:child_process");
+const { selectSuites, runSuite, summary } = require("./helpers/browser-results.cjs");
+const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { once } = require("node:events");
@@ -119,19 +120,34 @@ function annotate(level, message) {
   else console.log(`${level === "error" ? "NEW FAILURE" : "NOTICE"}: ${message}`);
 }
 
+// 이전 그림 검사도 실행기에 지정한 브라우저와 같은 엔진을 써야 한다.
+function engineOptions({ BROWSER_ENGINE, TASK2_ENGINE }) {
+  for (const engine of [BROWSER_ENGINE, TASK2_ENGINE]) {
+    if (engine && !['chromium','webkit'].includes(engine)) throw new Error('브라우저는 chromium 또는 webkit이어야 합니다.');
+  }
+  if (BROWSER_ENGINE && TASK2_ENGINE && BROWSER_ENGINE !== TASK2_ENGINE) {
+    throw new Error('BROWSER_ENGINE과 TASK2_ENGINE이 서로 다릅니다.');
+  }
+  return BROWSER_ENGINE ? { TASK2_ENGINE:BROWSER_ENGINE } : {};
+}
+
 async function run() {
   const config = entryConfiguration(process.env);
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "suite-manifest.json"), "utf8"));
   assertCompleteInventory(manifest, root);
+  const mode = optionValue("--mode") || "all";
+  const entries = selectSuites(manifest.browser, mode);
   if (process.argv.includes("--list")) {
-    console.log(JSON.stringify(manifest, null, 2));
+    console.log(JSON.stringify({ ...manifest, browser: entries }, null, 2));
     return;
   }
+  require("./helpers/test-runtime.cjs").assertTestRuntime();
+  const engines = engineOptions(process.env);
   const onlyIndex = process.argv.indexOf("--only");
   const only = process.argv[onlyIndex + 1];
   if (onlyIndex >= 0 && (!only || only.startsWith("--"))) throw new Error("--only requires a suite path");
   const shard = parseShard(optionValue("--shard"));
-  let selected = onlyIndex >= 0 ? manifest.browser.filter(entry => entry.path.endsWith(only)) : manifest.browser;
+  let selected = onlyIndex >= 0 ? entries.filter(entry => entry.path.endsWith(only)) : entries;
   if (shard) {
     const extra = Number(process.env.BROWSER_SHARD1_EXTRA_SECONDS) || 0;
     const part = shardSuites(selected, shard, loadSuiteTimings(), extra);
@@ -143,11 +159,10 @@ async function run() {
   const reportPath = optionValue("--report");
   const timeoutMs = suiteTimeout(process.env.BROWSER_SUITE_TIMEOUT_MS);
   const retries = suiteRetries(process.env.BROWSER_SUITE_RETRIES);
+  const evidenceBase = process.env.EVIDENCE_DIR || fs.mkdtempSync(path.join(require("node:os").tmpdir(), "5e-evidence-"));
   const server = startServer();
   const failures = [], knownFailures = [], knownPassing = [], flaky = [];
-  const report = { entry: config.entry, requested: config, serverPid: server.child.pid, runtime: [], suites: [], cleanup: false };
-  // 12-11: EVIDENCE_DIR을 안 주면 임시 폴더를 기본값으로 쓴다(주면 그대로).
-  const evidenceBase = process.env.EVIDENCE_DIR || fs.mkdtempSync(path.join(require("node:os").tmpdir(), "5e-evidence-"));
+  const report = { mode, entry: config.entry, requested: config, serverPid: server.child.pid, runtime: [], suites: [], cleanup: false };
   let transferServer, transferOrigin;
   try {
     const origin = await server.ready;
@@ -179,6 +194,8 @@ async function run() {
       console.log(`Browser suite: ${entry.path} [${entry.findingIds.join(", ")}] entry=${config.entry}`);
       const environment = {
         ...process.env,
+        ...engines,
+        FIVE_E_TEST_MODE: mode,
         PLAYWRIGHT_MODULE: playwrightModule,
         APP_ENTRY: config.entry,
         APP_MODULE_BASE: runtime.moduleBase,
@@ -188,29 +205,45 @@ async function run() {
         EXAM_URL: `${origin}/`,
         ...(transferOrigin ? { CROSS_TRANSFER_URL: `${transferOrigin}/` } : {}),
       };
-      if (evidenceBase) environment.EVIDENCE_DIR = path.join(evidenceBase, path.basename(entry.path, ".cjs"));
+      const suiteDir = path.join(evidenceBase, path.basename(entry.path, ".cjs"));
+      fs.mkdirSync(suiteDir, { recursive: true });
+      try {
+        await require('./helpers/exam-library-images.cjs').prepareExamImages(entry.path, suiteDir, environment);
+      } catch (error) {
+        const message = '기출 원본 준비 실패 · ' + error.message;
+        console.error(message);
+        const failure = { path: entry.path, findingIds: entry.findingIds, status: 1, causes: ["기출 원본 준비 실패"] };
+        report.suites.push({ ...failure, entry: config.entry, attempts: 0, history: [] });
+        failures.push(failure);
+        continue;
+      }
+      const history = [];
       const startedAt = Date.now();
       const knownReason = known.get(entry.path);
-      const attempt = () => {
+      const attempt = async () => {
+        // 이전 실행의 증거를 덮어쓰지 않는다. 같은 폴더로 실행기를 다시 불러도 안전해야 한다.
+        const attemptDir = fs.mkdtempSync(path.join(suiteDir, `attempt-${history.length + 1}-`));
+        const env = { ...environment, EVIDENCE_DIR: attemptDir };
+        for (const key of ["TASK2_EVIDENCE", "TASK8_EVIDENCE"]) {
+          if (env[key]) env[key] = path.join(env[key], path.basename(suiteDir), path.basename(attemptDir));
+        }
         // 네 세션 통합 묶음은 시나리오 3개를 두 엔진으로 돌려 느린 GitHub 컴퓨터에서 11~12분 걸린다 — 이 묶음만 제한을 3배로 준다.
         const suiteTimeoutMs = timeoutMs * (SLOW_SUITES.has(entry.path) ? 3 : 1);
-        const result = spawnSync(process.execPath, [entry.path], { cwd: root, stdio: "inherit", env: environment,
-          ...(suiteTimeoutMs ? { timeout: suiteTimeoutMs, killSignal: "SIGKILL" } : {}) });
-        const timedOut = result.error?.code === "ETIMEDOUT";
-        if (result.error && !timedOut) throw result.error;
-        return { result, timedOut, passed: result.status === 0 && !timedOut };
+        const result = await runSuite(spawn, process.execPath, entry.path, root, env, suiteTimeoutMs);
+        history.push({ ...result, timeoutMs: suiteTimeoutMs, evidenceDir: path.relative(evidenceBase, attemptDir) });
+        return { result, passed: !result.causes };
       };
-      let { result, timedOut, passed } = attempt(), attempts = 1;
+      let { result, passed } = await attempt();
       // 느린 CI 컴퓨터의 타이밍 흔들림: 목록에 없는 검사가 실패하면 정해진 횟수만큼 다시 돌려 본다.
-      while (!passed && !knownReason && attempts <= retries) {
-        console.log(`Retrying browser suite: ${entry.path} (${attempts}/${retries})`);
-        ({ result, timedOut, passed } = attempt());
-        attempts++;
+      while (!passed && !knownReason && history.length <= retries) {
+        console.log(`Retrying browser suite: ${entry.path} (${history.length}/${retries})`);
+        ({ result, passed } = await attempt());
       }
+      const attempts = history.length;
       if (passed && attempts > 1) flaky.push({ path: entry.path, attempts });
-      report.suites.push({ path: entry.path, findingIds: entry.findingIds, entry: config.entry, status: result.status, signal: result.signal,
-        timedOut, attempts, elapsedMs: Date.now() - startedAt, ...(knownReason ? { knownFailure: knownReason } : {}) });
-      const outcome = { path: entry.path, findingIds: entry.findingIds, status: result.status, ...(timedOut ? { timedOut } : {}) };
+      report.suites.push({ path: entry.path, findingIds: entry.findingIds, entry: config.entry, ...result,
+        attempts, history, elapsedMs: Date.now() - startedAt, ...(knownReason ? { knownFailure: knownReason } : {}) });
+      const outcome = { path: entry.path, findingIds: entry.findingIds, status: result.status, ...(result.timedOut ? { timedOut: true } : {}), causes: result.causes, location: result.location };
       if (passed) { if (knownReason) knownPassing.push(outcome); }
       else if (knownReason) knownFailures.push(outcome);
       else failures.push(outcome);
@@ -222,6 +255,13 @@ async function run() {
     try { if (transferServer) await stopServer(transferServer.child); }
     finally { await stopServer(server.child); }
     report.cleanup = true;
+    report.summary = summary(report.suites);
+    const totals = report.summary;
+    console.log('검사 ' + totals.files + '개 · 실패 ' + totals.failed + '개 · 재검사 통과 ' + totals.passedAfterRetry
+      + '개 · 세부 사례 생략 ' + totals.skippedCases + '개 · 시간 경고 ' + totals.timingWarnings + '건');
+    for (const suite of report.suites) {
+      if (suite.skipped) annotate("warning", suite.path + " 생략 " + suite.skipped + "건 · " + suite.skipReasons.join(", "));
+    }
     if (evidenceBase) {
       fs.mkdirSync(evidenceBase, { recursive: true });
       fs.writeFileSync(path.join(evidenceBase, "entry-runtime.json"), JSON.stringify(report, null, 2) + "\n");
@@ -236,7 +276,7 @@ async function run() {
     for (const outcome of knownPassing) annotate("warning", `${outcome.path} 통과 — 알려진 실패 목록에서 빼세요`);
   }
   for (const outcome of flaky) annotate("warning", `${outcome.path} 다시 돌려서 통과(${outcome.attempts}번째) — 흔들리는 검사`);
-  for (const outcome of failures) annotate("error", `${outcome.path} 새 실패${outcome.timedOut ? " (시간 초과)" : ""}`);
+  for (const outcome of failures) annotate("error", (outcome.location || outcome.path) + " 새 실패 · " + outcome.causes.join(", "));
   if (failures.length) {
     console.error(`Mapped browser failures: ${JSON.stringify(failures)}`);
     process.exitCode = 1;
@@ -248,4 +288,4 @@ if (require.main === module) run().catch((error) => {
   process.exitCode = 1;
 });
 
-module.exports = { startServer, stopServer, run, parseShard, shardSuites, loadKnownFailures };
+module.exports = { engineOptions, startServer, stopServer, run, parseShard, shardSuites, loadKnownFailures };

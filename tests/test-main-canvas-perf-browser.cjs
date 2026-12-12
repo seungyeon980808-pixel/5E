@@ -24,8 +24,10 @@ h.withServer(async origin=>{for(const[name,engine]of Object.entries({chromium,we
   const moved=await page.evaluate(async V=>{const{state}=await import('/js/state.js'+V);return state.get().objects.find(o=>o.id==='perf_1').p1.x;},V);assert.ok(moved>-33+5,'선이 실제로 옮겨졌다');
   // 1.8.0 E04: ⌘F = 오브젝트 창(옛 「그림 찾기」 창은 뺐다). 도구 카드가 다 나온다.
   await page.keyboard.press('Escape');
-  const open=await page.evaluate(()=>{const t=performance.now();document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',code:'KeyF',ctrlKey:true,metaKey:true,bubbles:true}));return performance.now()-t;});
+  await page.locator('#canvas').focus();
+  const start=Date.now();await page.keyboard.press('ControlOrMeta+f');
   await page.locator('.ow-back:not([hidden]) .ow-card').first().waitFor();
+  const open=Date.now()-start;
   const icons=await page.locator('.ow-back:not([hidden]) .ow-card').count();
   assert.ok(icons>100,`오브젝트 창에 도구 카드가 다 나온다(${icons})`);
   await page.keyboard.press('Escape');

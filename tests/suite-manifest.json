@@ -1355,6 +1355,7 @@
     },
     {
       "path": "tests/test-ai-label-edit-perf-browser.cjs",
+      "performance": true,
       "findingIds": [
         "F061",
         "F062",
@@ -1422,6 +1423,7 @@
     },
     {
       "path": "tests/test-exampool-card-typing-perf-browser.cjs",
+      "performance": true,
       "findingIds": [
         "EXAMPOOL-CARD-TYPING-PERF"
       ]
@@ -1850,6 +1852,7 @@
     },
     {
       "path": "tests/test-ai-workbench-polish-browser.cjs",
+      "performance": true,
       "findingIds": [
         "B0",
         "R1",
@@ -2064,6 +2067,7 @@
     },
     {
       "path": "tests/test-ai-workspace-lifecycle-browser.cjs",
+      "performance": true,
       "findingIds": [
         "ARCH-160-01"
       ]
@@ -2771,12 +2775,14 @@
     },
     {
       "path": "tests/test-exampool-page-view-perf-browser.cjs",
+      "performance": true,
       "findingIds": [
         "EXAMPOOL-PAGE-VIEW-NO-FREEZE"
       ]
     },
     {
       "path": "tests/test-exampool-card-typing-browser.cjs",
+      "performance": true,
       "findingIds": [
         "EXAMPOOL-CARD-TYPING-PERF"
       ]
@@ -2807,6 +2813,7 @@
     },
     {
       "path": "tests/test-main-canvas-perf-browser.cjs",
+      "performance": true,
       "findingIds": [
         "MAIN-CANVAS-DRAG-LAYOUT-THRASH",
         "OBJECT-SEARCH-ICON-LAYOUT-THRASH"
@@ -3149,6 +3156,7 @@
     },
     {
       "path": "tests/test-render-perf-browser.cjs",
+      "performance": true,
       "findingIds": [
         "RENDER-PERF-HIDDEN-LENS-MIRROR",
         "RENDER-PERF-SELECTION-BBOX",

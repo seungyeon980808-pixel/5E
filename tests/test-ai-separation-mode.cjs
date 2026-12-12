@@ -8,26 +8,25 @@ const evidence = process.env.TASK6_EVIDENCE || path.join(root, '.omo/evidence/ai
 fs.mkdirSync(evidence, { recursive: true });
 const load = file => import(pathToFileURL(path.join(root, 'js', file)));
 
-// 1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기 — 옛 사본은 분리 중 배경을 connected로 묶었고, 루트(js/ai-separation-mode.js)는 11-09부터 묶지 않는다(backgroundLocked: false).
-test('separated modes force connected background and restore each previous single preference', { skip: '1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기' }, async () => {
+test('물체 분리는 흰색 제거 방식을 유지하고 한 장으로 돌아오면 원래 배경을 복원한다', async () => {
   const { transitionSeparationMode } = await load('ai-separation-mode.js');
-  for (const backgroundPolicy of ['preserve', 'connected', 'checkerboard']) {
-    // Given: a single image with independently chosen output options.
+  for (const backgroundPolicy of ['preserve', 'connected', 'checkerboard', 'all-near-white']) {
     const initial = { separationMode: 'off', outputOptions: { backgroundPolicy, lineThickness: 2, examPalette: true } };
     const frozen = structuredClone(initial);
-    // When: entering and changing separated modes, then returning to single.
-    let current = transitionSeparationMode(initial, 'auto');
-    for (const separationMode of ['grid', 'manual', 'auto']) current = transitionSeparationMode(current, separationMode);
-    // Then: forced background never overwrites the saved preference or input.
-    assert.equal(current.backgroundLocked, true);
-    assert.equal(current.outputOptions.backgroundPolicy, 'connected');
-    assert.equal(current.singleBackgroundPolicy, backgroundPolicy);
+    let current = initial;
+    for (const mode of ['auto', 'grid', 'manual', 'auto']) {
+      current = transitionSeparationMode(current, mode);
+      assert.equal(current.separationMode, mode);
+      assert.equal(current.backgroundLocked, false);
+      assert.equal(current.outputOptions.backgroundPolicy, backgroundPolicy === 'all-near-white' ? backgroundPolicy : 'connected');
+      assert.equal(current.singleBackgroundPolicy, backgroundPolicy);
+    }
     const restored = transitionSeparationMode(current, 'off');
     assert.deepEqual(restored.outputOptions, initial.outputOptions);
     assert.equal(restored.backgroundLocked, false);
     assert.deepEqual(initial, frozen);
   }
-  fs.writeFileSync(path.join(evidence, 'mode-contract.json'), JSON.stringify({ preferences: ['preserve', 'connected', 'checkerboard'], modes: ['auto', 'grid', 'manual'], restored: true }));
+  fs.writeFileSync(path.join(evidence, 'mode-contract.json'), JSON.stringify({ preferences: ['preserve', 'connected', 'checkerboard', 'all-near-white'], modes: ['auto', 'grid', 'manual'], restored: true }));
 });
 
 test('local separation retains every object pixel and enclosed white while leaving source bytes intact', async () => {

@@ -7,8 +7,9 @@ const {chromium,webkit} = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const h = require('./helpers/rhwp-exam.cjs');
 const {timingCheck} = require('./helpers/performance-reference.cjs');
 const evidence = path.resolve(process.env.EVIDENCE_DIR || '_work/exampool/card-typing-perf');
-require('./helpers/exam-library-images.cjs').skipSuiteWithoutExamImages(['e1_2010_11_02.png']);
-const png = 'data:image/png;base64,'+fs.readFileSync(path.resolve(__dirname,'../assets/exam-library/images/e1_2010_11_02.png')).toString('base64');
+const { examImagePath, skipSuiteWithoutExamImages } = require('./helpers/exam-library-images.cjs');
+skipSuiteWithoutExamImages(['e1_2010_11_02.png']);
+const png = 'data:image/png;base64,'+fs.readFileSync(examImagePath('e1_2010_11_02.png')).toString('base64');
 const N = 12, TEXT = '가나다라마바사아자차카타파하'.repeat(3).slice(0,30);
 
 async function openPool(page,origin){

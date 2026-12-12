@@ -56,3 +56,19 @@ test('hosted acceptance fails closed when its reference is missing', () => {
   assert.notEqual(run.status, 0);
   assert.match(run.stderr, /ENOENT/);
 });
+
+test('로컬에서는 기능 모드만 시간 위반을 경고로 남기고 기능 오류는 항상 실패한다', () => {
+  const { spawnSync } = require('node:child_process');
+  const root = require('node:path').resolve(__dirname, '..');
+  for (const mode of ['all', 'performance', 'functional']) {
+    const run = spawnSync(process.execPath, ['-e', [
+      "require('./tests/helpers/performance-reference.cjs').timingCheck(false, '100ms 초과');",
+      "require('node:assert').ok(false, '기능 오류');",
+    ].join('\n')], { cwd: root, encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: 'false', FIVE_E_TEST_MODE: mode } });
+    assert.notEqual(run.status, 0);
+    if (mode === 'functional') {
+      assert.match(run.stdout, /\[5E_TIMING\]/);
+      assert.match(run.stderr, /기능 오류/);
+    } else assert.match(run.stderr, /\[5E_TIME_LIMIT\]/);
+  }
+});

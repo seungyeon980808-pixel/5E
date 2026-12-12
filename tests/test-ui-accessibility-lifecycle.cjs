@@ -15,7 +15,7 @@ function cssRule(source, selector) {
   return match[1];
 }
 
-function renderTwoModeDialogs() {
+function renderTwoModeDialogs(focusLog = []) {
   // 1.7.1: 루트 ui-dialogs.js는 import 줄이 여러 개라 전부 걷어낸다.
   // 1.7.3: 창 안쪽은 공용 확인 창(js/confirm-dialog.js)이 만든다 — 같이 읽는다.
   const confirmSource = read('js/confirm-dialog.js')
@@ -34,7 +34,7 @@ function renderTwoModeDialogs() {
         dataset: { i: String(index), role: index === 2 ? 'confirm' : 'secondary' },
         classList: { add() {}, toggle() {} },
         isConnected: true,
-        focus() {},
+        focus(options) { focusLog.push([index, options?.preventScroll]); },
         addEventListener() {},
       }));
       const dialog = { focus() {}, addEventListener() {}, ownerDocument: null };
@@ -68,15 +68,15 @@ function referencedId(markup, attribute) {
   return markup.match(new RegExp(`${attribute}="([^"]+)"`))?.[1] || null;
 }
 
-// 1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기 — 옛 사본은 비와이드 대화창에서 Enter가 마지막 버튼을 확정했고, 루트(js/ui-dialogs.js:57)는 포커스된 버튼 클릭으로 바꿨다.
-test('characterization: mode switch keeps the approved three choices and quiet initial focus', { skip: '1.7.1: preview 삭제 뒤 루트 코드와 다름, T 판정 대기' }, () => {
-  const source = read('js/ui-dialogs.js');
-  assert.match(source, /wide:\s*true/);
-  assert.match(source, /\{ label: '취소', value: 'cancel' \}/);
-  assert.match(source, /\{ label: '새 작업으로 전환', value: 'new' \}/);
-  assert.match(source, /\{ label: '유지하고 전환', value: 'keep', primary: true \}/);
-  assert.match(source, /if \(wide\) dialog\.focus\(\{ preventScroll: true \}\)/);
-  assert.match(source, /if \(!wide && e\.key === "Enter"/);
+test('화면 전환 창은 선택지 셋을 유지하고 스크롤 없이 유지하고 전환에 초점을 둔다', () => {
+  const focusLog = [];
+  for (const markup of renderTwoModeDialogs(focusLog)) {
+    const choices = [...markup.matchAll(/<button [^>]*data-role="([^"]+)"[^>]*>([^<]*)<\/button>/g)];
+    assert.deepEqual(choices.map(m => [m[1], m[2]]), [
+      ['cancel', '취소'], ['secondary', '새 작업으로 전환'], ['confirm', '유지하고 전환'],
+    ]);
+  }
+  assert.deepEqual(focusLog, [[2, true], [2, true]]);
 });
 
 test('characterization: pointer focus remains deliberately quiet', () => {

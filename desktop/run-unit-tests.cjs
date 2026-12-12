@@ -15,6 +15,8 @@ if (process.argv.includes("--list")) {
   console.log(JSON.stringify({ desktop, unit, files, deferred: manifest.deferred }, null, 2));
   process.exit(0);
 }
+try { require("../tests/helpers/test-runtime.cjs").assertTestRuntime(); }
+catch (error) { console.error(error.message); process.exit(1); }
 if (files.length === 0) throw new Error("No unit tests were discovered");
 // 11-29: 작업 폴더에 꾸러미가 없으면 상위 폴더의 오래된 꾸러미를 집어 「Cannot find module」 실패가 여러 개 섞였다(이 맥에서만 실패 8개).
 // 검사를 돌리기 전에 package.json의 꾸러미가 이 작업 폴더에서 찾아지는지 먼저 보고, 빠졌으면 한 줄로 알리고 멈춘다.
