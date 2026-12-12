@@ -73,7 +73,8 @@ export { startEditingTextObject, openLabelerTextEditor, openAngleArcLabelEditor,
 import { guideCursorAt } from "./ruler.js?v=1.7.0-four-session-integration";
 import { SELECTION_COLOR, SELECTION_MARQUEE_FILL } from "./selection-visuals.js?v=1.7.0-four-session-integration";
 
-import { snapKey, modKey, shortcutKey, blocksCanvasShortcut, IS_MAC } from "./platform.js?v=1.7.0-four-session-integration";
+import { syncCropShortcut } from "./shortcut-table.js?v=1.7.0-four-session-integration";
+import { snapKey, modKey, shortcutKey, blocksCanvasShortcut } from "./platform.js?v=1.7.0-four-session-integration";
 import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 // Default look until the inspector exists (DESIGN 짠3-2: border only, hollow).
 export const DEFAULT_STROKE_WIDTH = 0.2; // world units (mm)
@@ -419,9 +420,8 @@ function syncButtons(activeTool) {
   if (crop) {
     const defer = activeTool === "DELAYED_CUT";
     crop.classList.toggle("is-active", activeTool === "CROP" || defer);
-    const tip = defer ? `지연 자르기 (${IS_MAC ? "⌘E" : "Ctrl+E"})` : (crop.dataset.cropTip || crop.getAttribute("title"));
-    if (!crop.dataset.cropTip) crop.dataset.cropTip = crop.getAttribute("title") || "자르기 (E)";
-    if (crop.getAttribute("title") !== tip) { crop.setAttribute("title", tip); crop.setAttribute("aria-label", tip); }
+    if (crop.dataset.delayedCut !== String(defer)) crop.dataset.delayedCut = String(defer);
+    syncCropShortcut(crop);
   }
   // 12-01 사용자: 묶음 단추에는 지금 고른 하위 도구의 아이콘이 보여야 한다(단축키로 골라도).
   syncMergedIcons(activeTool);

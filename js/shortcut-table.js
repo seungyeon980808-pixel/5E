@@ -57,11 +57,26 @@ function applyChooserKeys(table, root) {
   }
 }
 
+// 자르기와 지연 자르기는 단추 하나를 쓴다. 뒤늦은 단축키 갱신도 현재 도구를 따른다.
+export function syncCropShortcut(button) {
+  const tip = button.dataset.delayedCut === 'true'
+    ? `지연 자르기 (${formatShortcut('Mod+E')})` : '자르기 (E)';
+  for (const attr of ['title', 'aria-label', 'data-tip', 'data-shell-tip']) {
+    if (attr.startsWith('data-') && !button.hasAttribute(attr)) continue;
+    if (button.getAttribute(attr) !== tip) button.setAttribute(attr, tip);
+  }
+}
+
 export function applyShortcutTips(table = IMAGE_SHORTCUTS, root = document) {
   try { applyChooserKeys(table, root); } catch { /* 표시만 — 실패해도 단축키는 그대로 동작 */ }
   for (const [selector, spec] of table) {
     for (const el of root.querySelectorAll(selector)) {
       if (el.matches('.tool-btn.is-group')) continue; // 묶음 칸(직선·화살표)은 위 applyChooserKeys가 「직선 (L) / 화살표 (⇧L)」로 붙인다
+      if (el.id === 'tool-crop') {
+        el.setAttribute('data-shortcut-label-fixed', '');
+        syncCropShortcut(el);
+        continue;
+      }
       const name = baseName(el);
       if (!name) continue;
       const tip = `${name} (${formatShortcut(spec)})`;

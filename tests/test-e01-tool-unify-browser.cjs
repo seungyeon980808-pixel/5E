@@ -46,7 +46,25 @@ test('캔버스 도구 칸 통일(E01)',{timeout:300000},async t=>{
     // 자르기 칸이 지연 자르기도 맡는다
     await page.keyboard.press('ControlOrMeta+KeyE');
     assert.equal(await page.locator('#tool-crop').evaluate(b=>b.classList.contains('is-active')),true);
-    assert.match(await page.locator('#tool-crop').getAttribute('title'),/지연 자르기/);
+    const checkCrop = async (active, label) => {
+      assert.equal((await tool()).split('/')[0], active);
+      const crop = page.locator('#tool-crop');
+      assert.equal(await crop.getAttribute('title'),label);
+      assert.equal(await crop.getAttribute('aria-label'),label);
+    };
+    const delayed = process.platform === 'darwin' ? '지연 자르기 (⌘E)' : '지연 자르기 (Ctrl+E)';
+    await checkCrop('DELAYED_CUT',delayed);
+    // 단축키 표의 지연 재적용과 설정 변경을 같은 순서로 직접 일으킨다.
+    await page.evaluate(async v => (await import('/js/shortcut-table.js'+v)).applyShortcutTips(), V);
+    await checkCrop('DELAYED_CUT',delayed);
+    const setPlatform = mode => page.evaluate(async ({v,mode}) => (await import('/js/platform.js'+v)).setShortcutPlatform(mode),{v:V,mode});
+    await setPlatform('windows');
+    await checkCrop('DELAYED_CUT','지연 자르기 (Ctrl+E)');
+    await setPlatform('mac');
+    await checkCrop('DELAYED_CUT','지연 자르기 (⌘E)');
+    await setPlatform('auto');
+    await page.keyboard.press('KeyE');
+    await checkCrop('CROP','자르기 (E)');
     assert.deepEqual(errors,[]);
   });
 });
