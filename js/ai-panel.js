@@ -4444,7 +4444,7 @@ ${chatText}` : ''}`;
       if (source?.data) {
         const thumbnail = document.createElement("img");
         thumbnail.className = "ai-task-tab-thumb";
-        thumbnail.src = source.data;
+        // 목록에 실제로 붙는 사본에서만 축소본을 만든다. 원본은 작업과 내보내기에 쓴다.
         thumbnail.alt = "";
         thumbnailFrame.append(thumbnail);
       }

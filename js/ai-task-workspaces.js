@@ -583,18 +583,7 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
     for (const item of entries) {
       const panelId = item === entry ? 'ai-image-panel' : `ai-workspace-${item.scope || 'legacy'}`;
       if (item.panel.id !== panelId) item.panel.id = panelId;
-      // Navigation rows are view copies, not task data. Keep the copies for
-      // closed workspaces off the document; otherwise N warmed workspaces each
-      // retain the N-row navigation and every global selector walks N² rows.
       const visible = reveal && item === entry;
-      if (!visible && !item.panel.hidden) {
-        const list = item.panel.querySelector('[data-ai-tab-list]');
-        item.navigationCache ||= document.createDocumentFragment();
-        for (const row of [...(list?.children || [])]) if (row.hasAttribute('data-ai-workspace-link')) item.navigationCache.append(row);
-      } else if (visible && item.navigationCache?.childNodes.length) {
-        const list = item.panel.querySelector('[data-ai-tab-list]');
-        list?.insertBefore(item.navigationCache, list.firstChild);
-      }
       // 12-07 사용자 「방향키로 작업대를 바꿀 때 깜빡거린다」: 새 작업대 패널이 #ai-image-panel이 되면서 창 열기 효과
       // (modal-overlay-fade, 투명→보임)가 다시 돌아 한 프레임 화면이 비었다. 창이 열린 채 작업대만 바꿀 때는 효과를 끈다.
       // 같은 작업대를 한 번 더 여는 호출(작업 고르기가 이어 부름)에서 표시를 떼면 효과가 다시 돌므로, 창이 닫혀 있다 열릴 때만 뗀다.
@@ -780,8 +769,45 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
       pendingSelections.delete(key);
     }
   }
+  // 화면에는 한 목록만 보인다. 창마다 복제본을 모아 두지 않고 같은 행을 새 목록으로 옮긴다.
+  let navigationList;
+  const renderedRows = new WeakMap();
+  let previews = Promise.resolve();
+  const pendingPreviews = new WeakSet();
+  function showThumbnail(row) {
+    const data = row.aiThumbnailKey;
+    if (!data) return;
+    const img = row.querySelector('.ai-task-tab-thumb');
+    if (!img || img.hasAttribute('src') || pendingPreviews.has(img)) return;
+    if (!/^data:image\/(png|jpeg|webp);base64,/i.test(data)) {
+      img.src = data;
+      return;
+    }
+    // 동시에 큰 원본 여러 장을 풀지 않는다. 도중에 행이 바뀌면 새 그림을 건드리지 않는다.
+    pendingPreviews.add(img);
+    const current = () => row.aiThumbnailKey === data && row.contains(img) && row.isConnected;
+    previews = previews.then(async () => {
+      if (!current()) return;
+      const source = document.createElement('img');
+      try {
+        source.src = data;
+        await source.decode();
+        if (!current()) return;
+        const scale = 96 / Math.max(source.naturalWidth, source.naturalHeight);
+        if (scale >= 1) { img.src = data; return; }
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
+        canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
+        img.src = canvas.toDataURL('image/png');
+      } catch {
+        if (current()) img.src = data;
+      } finally {
+        source.removeAttribute('src');
+      }
+    }).finally(() => pendingPreviews.delete(img));
+  }
   function renderNavigation() {
-    // Hidden workspaces retain their cards; only the visible navigation needs reconciliation.
     if(restored) for(const [kind,selection] of workflowSelections)for(const selected of selection.values()) {
       const entry=resolveOwner(selected);
       if(!entry || taskKind(entry,selected.taskId)!==kind)selection.select(selected,{toggle:true});
@@ -790,18 +816,28 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
     if (!owner || owner.disposed) return;
     const list = owner.panel.querySelector('[data-ai-tab-list]');
     if (!list) return;
+    if (navigationList !== list) {
+      if (navigationList) {
+        const rows = navigationList.querySelectorAll(':scope > .ai-task-tab[data-ai-workspace-link]');
+        list.prepend(...rows);
+      }
+      navigationList = list;
+    }
     const retainedAddTask = list.querySelector(':scope > .ai-task-add');
     const existing = new Map([...list.querySelectorAll(':scope > .ai-task-tab[data-ai-workspace-link]')]
       .map(row => [`${row.dataset.aiWorkspaceLink}:${row.dataset.tabId}`, row]));
     const retained = new Set();
+    const kind = workflowKind();
+    const selection = new Set(selectedTasks.values().map(ownerKey));
     let position = 0;
     for (const entry of entries) {
       for (const source of entry.tabs || []) {
         const taskId = source.dataset.tabId;
-        if(taskKind(entry,taskId)!==workflowKind())continue;
+        if (taskKind(entry, taskId) !== kind) continue;
         const key = `${entry.scope || 'legacy'}:${taskId}`;
         const batchOwner=ownerFor(entry,taskId);
-        const batchSelected=selectedTasks.values().some(owner=>ownerKey(owner)===ownerKey(batchOwner));
+        const batchKey = ownerKey(batchOwner);
+        const batchSelected = selection.has(batchKey);
         let row = existing.get(key);
         if (!row) {
           row = source.cloneNode(true);
@@ -809,6 +845,18 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
           row.aiThumbnailKey = source.aiThumbnailKey;
         }
         retained.add(row);
+        if (list.children[position] !== row) list.insertBefore(row, list.children[position] || null);
+        position += 1;
+        const selected = entry === active && entry.controller?.activeTask() === taskId;
+        const job = batchJobs.find(candidate => ownerKey(candidate.sourceSnapshot?.owner) === batchKey
+          && ['queued', 'running', 'failed'].includes(candidate.state));
+        // 모양·제목·그림이 달라지면 작업 창이 새 원본 행을 보낸다. 시간 표시는 별도로 갱신된다.
+        const last = renderedRows.get(row);
+        if (!job && last?.source === source && last.entry === entry && last.ready === entry.ready
+            && last.batchKey === batchKey && last.batchSelected === batchSelected && last.selected === selected
+            && source.aiThumbnailKey !== undefined && row.aiThumbnailKey === source.aiThumbnailKey) {
+          continue;
+        }
         const select = row.querySelector('.ai-task-tab-select');
         const sourceSelect = source.querySelector('.ai-task-tab-select');
         // Retained navigation rows must follow attachments added after their
@@ -826,15 +874,12 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
           else thumbnail?.remove();
           row.aiThumbnailKey = source.aiThumbnailKey;
         }
-        const selected = entry === active && entry.controller?.activeTask() === taskId;
         row.classList.toggle('is-on', selected);
         row.classList.toggle('is-exam-linked', source.classList.contains('is-exam-linked'));
         row.classList.toggle('is-batch-selected', batchSelected);
         setAttributeIfChanged(row, 'data-ai-batch-selected', String(batchSelected));
         setAttributeIfChanged(row, 'data-work-state', source.dataset.workState || 'idle');
         setAttributeIfChanged(row, 'title', source.title || source.textContent.replace('×', '').trim());
-        const job = batchJobs.find(candidate => ownerKey(candidate.sourceSnapshot?.owner) === ownerKey(batchOwner)
-          && ['queued', 'running', 'failed'].includes(candidate.state));
         setAttributeIfChanged(row, 'data-ai-generation-active', String(job?.state === 'running' || row.dataset.workState === 'busy'));
         if (job) setAttributeIfChanged(row, 'data-ai-workspace-job', job.id);
         else if (row.hasAttribute('data-ai-workspace-job')) row.removeAttribute('data-ai-workspace-job');
@@ -892,7 +937,7 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
             // ⌘A(Ctrl+A): 목록에 초점이 있으면 작업을 모두 고른다.
             if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key?.toLowerCase() === 'a') { event.preventDefault(); event.stopPropagation(); void selectCollection(); return; }
             if (!['Home', 'End', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(event.key)) return;
-            const controls = [...list.querySelectorAll(':scope > .ai-task-tab .ai-task-tab-select:not(:disabled)')];
+            const controls = [...row.parentElement.querySelectorAll(':scope > .ai-task-tab .ai-task-tab-select:not(:disabled)')];
             const index = controls.indexOf(select);
             const next = event.key === 'Home' ? controls[0] : event.key === 'End' ? controls.at(-1)
               : controls[(index + (['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : controls.length - 1)) % controls.length];
@@ -940,8 +985,9 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
             finally { await refreshBatch(); }
           };
         } else jobAction?.remove();
-        if (list.children[position] !== row) list.insertBefore(row, list.children[position] || null);
-        position += 1;
+        showThumbnail(row);
+        if (job || source.dataset.workState === 'busy') renderedRows.delete(row);
+        else renderedRows.set(row, { source, entry, ready: entry.ready, batchKey, batchSelected, selected });
       }
     }
     for (const child of [...list.children]) if (!retained.has(child) && child !== retainedAddTask) child.remove();
