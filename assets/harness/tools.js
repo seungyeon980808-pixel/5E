@@ -299,6 +299,11 @@ export function createTools(api){
 }
 // 이번 차례에 바로 고친 것을 한 묶음으로 되돌린다(선생님이 누를 때). api.work()의 상태를 사본으로 되돌리고, 이번에 만든 제안은 닫는다.
 export function undoTurn(api,turn){const w=api.work();if(!turn?.undo)return false;const u=turn.undo;
-  w.questions=JSON.parse(u.questions);w.comments=JSON.parse(u.comments);w.pendingEdits=JSON.parse(u.pendingEdits);w.pendingApplied=JSON.parse(u.pendingApplied);
+  // AI가 만든 제안에 붙인 임시 코멘트만 제거한다. 그 뒤 선생님이 단 코멘트는 남긴다.
+  const questions=JSON.parse(u.questions),comments=JSON.parse(u.comments);
+  const previous=new Set(comments.map(c=>c.id));
+  const added=w.comments.filter(c=>!previous.has(c.id)&&!(c.proposals||[]).some(id=>turn.created.has(id)));
+  if(added.some(c=>c.qid&&!questions.some(q=>q.id===c.qid)))return false;
+  w.questions=questions;w.comments=[...comments,...added];w.pendingEdits=JSON.parse(u.pendingEdits);w.pendingApplied=JSON.parse(u.pendingApplied);
   const states=new Map(JSON.parse(u.proposals));for(const p of w.proposals||[]){if(states.has(p.id))p.state=states.get(p.id);else if(turn.created.has(p.id))p.state='rejected';}
   w.ui={...(w.ui||{}),aiMarks:JSON.parse(u.marks)};if(u.items)w.items=JSON.parse(u.items);if(u.plan)w.plan=JSON.parse(u.plan);w.dirty=true;turn.undo=null;turn.undone=true;return true;}

@@ -2,8 +2,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import {newQuestion,validate,block} from '../assets/exampool/sheet/model.js';
 import {writeField} from '../assets/exampool/sheet/vertical.js';
 import {ensureAuthoring} from '../assets/exampool/authoring/session.js';
@@ -13,7 +11,14 @@ import {hwpxText,diffAgainst,sectionParagraphs} from '../assets/harness/model/hw
 import {zipStore,unzipStore} from '../js/backup-zip.js';
 import {buildFiveEProject} from '../js/fivee-project.js';
 
-const STAR = process.env.FIVE_E_STAR_FIXTURE || path.join(os.homedir(), 'Work', '2026-11-15_별과우주-재출제', '초안', '5e', '별과우주_기말_5차.exampool');
+import {createProjectStore, copyWork, trimList} from '../assets/harness/project-store.js';
+import {readProject, noteOriginChanges} from '../assets/harness/project-files.js';
+import {createTurnQueue} from '../assets/harness/conversation-run.js';
+import {createProjectFolder} from '../assets/harness/project-folder.js';
+
+import {buildSheetProject} from '../assets/exampool/sheet/sheet-file.js';
+
+const STAR = process.env.FIVE_E_STAR_FIXTURE;
 
 function combo(no,{ask='이에 대한 설명으로 옳은 것만을 <보기>에서 있는 대로 고른 것은?',passage='그림은 별 A와 B를 나타낸 것이다.',bogi=['A는 B보다 밝다.','A의 표면 온도는 B보다 높다.','A와 B의 거리는 같다.'],answer=3,points=3}={}){
   const q=newQuestion(String(no),'합답형','글·수식');
@@ -312,8 +317,24 @@ test('HWPX 차이: 순서 바뀜·글 바뀜·배점 빠짐·빠진 글', async(
   assert.equal(d.text.length,2);assert.equal(d.missing.length,1);
 });
 
-test('별과우주 실제 16문항: 통계·묶음·파일 왕복', {skip:!existsSync(STAR)&&'별과우주 파일 없음'}, async()=>{
-  const src=JSON.parse(readFileSync(STAR,'utf8'));
+// 원본 시험지가 없어도 같은 문항 수와 배점으로 통계와 그림 묶음을 검증한다.
+test('가상 16문항의 통계·그림 중복 제거·파일 왕복', async()=>{
+  const answers=[3,3,4,4,3,2,4,1,2,5,5,1,2,1,2,5];
+  const questions=answers.map((answer,i)=>{
+    const q=combo(i+1,{answer,points:i<4?2:i<10?3:4});
+    withFigure(q,png(i%8+1,30000));
+    return q;
+  });
+  const src={exams:[{title:'가상 시험지',items:questions.map(q=>q.id)}],questions:questions.reverse()};
+  await checkExamset(src,Buffer.byteLength(JSON.stringify(src)));
+});
+
+test('별과우주 실제 16문항: 통계·묶음·파일 왕복', {skip:(!STAR||!existsSync(STAR))&&'별과우주 외부 검증 자료 미지정'}, async()=>{
+  const bytes=readFileSync(STAR);
+  await checkExamset(JSON.parse(bytes.toString('utf8')),bytes.length);
+});
+
+async function checkExamset(src,sourceLength){
   const w=M.newExamset({title:src.exams[0].title});
   for(const id of src.exams[0].items)M.addQuestion(w,structuredClone(src.questions.find(q=>q.id===id)),{by:'import'});
   const s=M.computeStats(M.orderedQuestions(w));
@@ -326,9 +347,9 @@ test('별과우주 실제 16문항: 통계·묶음·파일 왕복', {skip:!exist
   const man=JSON.parse(new TextDecoder().decode(unzipStore(bytes,{maxEntryBytes:1e9,maxTotalBytes:1e9}).get('manifest.json')));
   const imgs=new Set(JSON.stringify(src.questions).match(/data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+/g));
   assert.equal(man.blobs.length,imgs.size,'판 2개여도 그림 덩어리는 원본 그림 수만큼');
-  assert.ok(bytes.length<readFileSync(STAR).length,'base64를 바이트로 담아 원본 JSON보다 작다');
+  assert.ok(bytes.length<sourceLength,'base64를 바이트로 담아 원본 JSON보다 작다');
   const back=await parseExamsetFile(bytes);assert.deepEqual(back,JSON.parse(JSON.stringify(w)));
-});
+}
 
 // 11-25 밤샘 완주 1에서 나온 결함 두 가지
 test('완주 결함: 안 없는 「결정됨」은 「반영됨」이 되지 않고, 코멘트의 AI 답·요지는 남는다', ()=>{
@@ -377,4 +398,281 @@ test('「|」로 쓴 표 글줄은 표 칸으로 바뀌고 앞뒤 글은 나뉜�
 test('표가 아닌 「|」(한 줄·칸 수 다름)는 그대로 둔다', () => {
   const q=newQuestion('1');const t=block('text');t.text='절댓값 |x| 를 구한다.\nA | B\nC | D | E';q.blocks=[t];
   assert.equal(M.pipeTablesToBlocks(q),0);assert.equal(q.blocks.length,1);
+});
+
+// 하네스 전환·저장·검색은 실제 브라우저, 계정, 교사 자료 없이도 확인한다.
+function memoryProjects() {
+  const data = new Map(), failures = [];
+  const db = {
+    get: async key => structuredClone(data.get(key)),
+    set: async (key, value) => data.set(key, structuredClone(value)),
+    update: async (keys, fn) => {
+      const values = Object.fromEntries(keys.map(key => [key, structuredClone(data.get(key))]));
+      return fn(values, (key, value) => data.set(key, structuredClone(value)));
+    },
+  };
+  const projects = createProjectStore({
+    db, createSession: work => ({work}), onSaved() {}, note() {},
+    onFailure: (work, error) => failures.push([work.projectId, error.message]),
+  });
+  return {projects, db, data, failures};
+}
+
+test('새 대화로 바꾸면 400밀리초 전 편집이 남고 배경 저장은 최근 선택을 바꾸지 않는다', async () => {
+  const {projects, data} = memoryProjects();
+  const a = M.newExamset({title:'첫째'}), b = M.newExamset({title:'둘째'});
+  projects.activate(a);
+  projects.save(a);
+  projects.activate(b);
+  projects.save(b);
+  await projects.flush(b);
+  a.meta.title = '뒤늦게 완료한 첫째';
+  projects.save(a);
+  await projects.flush(a);
+  assert.equal(data.get('work:' + a.projectId).meta.title, a.meta.title);
+  assert.equal(data.get('last'), b.projectId);
+  assert.deepEqual(data.get('list').map(row => row.title), ['둘째', a.meta.title]);
+});
+
+test('저장이 실패한 대화는 다른 시험지 세 개를 지나도 남고 다시 저장할 수 있다', async () => {
+  const {projects, db, data, failures} = memoryProjects();
+  const a = M.newExamset({title:'재시도'});
+  const original = db.update;
+  db.update = async () => { throw Error('용량 부족'); };
+  projects.activate(a);
+  projects.save(a);
+  await projects.flush(a);
+  assert.deepEqual(failures, [[a.projectId, '용량 부족']]);
+  for (let i=0; i<4; i++) projects.activate(M.newExamset());
+  assert.equal(projects.owns(a), true);
+  db.update = original;
+  await projects.flush(a);
+  assert.equal(data.get('work:' + a.projectId).meta.title, '재시도');
+});
+
+test('자동 저장이 실패한 채 삭제하면 마지막 편집까지 함께 보존하고 이전 대화를 다시 열지 않는다', async () => {
+  const {projects, db, data} = memoryProjects();
+  const w = M.newExamset({title:'저장 직전'});
+  M.addQuestion(w);
+  const id = w.projectId;
+  projects.activate(w);
+  projects.save(w);
+  await projects.flush(w);
+  const update = db.update;
+  db.update = async () => { throw Error('용량 부족'); };
+  w.questions[0].ask = '마지막으로 고친 발문';
+  w.meta.title = '마지막 이름';
+  projects.save(w);
+  await projects.flush(w);
+  await assert.rejects(projects.remove(id), /용량 부족/);
+  assert.ok(projects.owns(w));
+  assert.equal(data.get('list')[0].id, id);
+  db.update = update;
+  const removed = await projects.remove(id);
+  assert.notEqual(data.get('last'), id);
+  assert.equal(data.get('list').length, 0);
+  const list = await projects.restore(removed);
+  assert.equal(list[0].title, w.meta.title);
+  assert.equal((await db.get('work:' + id)).questions[0].ask, w.questions[0].ask);
+  assert.deepEqual(data.get('trash'), []);
+});
+
+test('다른 창에 남아 있던 사본이 삭제한 대화를 되살리거나 본문을 덮지 않는다', async () => {
+  const {projects, db, data} = memoryProjects();
+  const w = M.newExamset({ title:'저장본' });
+  projects.activate(w);
+  projects.save(w);
+  await projects.flush(w);
+  const other = createProjectStore({ db, note() {} });
+  const removed = await other.remove(w.projectId);
+  w.meta.title = '다른 창의 내용';
+  projects.save(w);
+  await projects.flush(w);
+  assert.deepEqual(data.get('list'), []);
+  assert.equal(data.get('work:' + w.projectId).meta.title, '저장본');
+  assert.equal((await other.restore(removed))[0].title, '저장본');
+});
+
+test('목록에서 다른 대화 이름을 바꾸거나 복제해도 새 창에서 저장한 문항이 남는다', async () => {
+  const {projects, db, data} = memoryProjects();
+  const a = M.newExamset({title:'처음'}), id = a.projectId;
+  const session = projects.activate(a);
+  session.input = '보내지 않은 질문';
+  projects.save(a);
+  await projects.flush(a);
+  projects.activate(M.newExamset());
+  const latest = await db.get('work:' + id);
+  M.addQuestion(latest);
+  latest.questions[0].ask = '다른 창의 발문';
+  await db.set('work:' + id, latest);
+  const copy = await projects.duplicate(id);
+  assert.equal(data.get('work:' + copy.list[1].id).questions[0]?.ask, '다른 창의 발문');
+  await projects.rename(id, '이름만 변경');
+  const saved = await db.get('work:' + id);
+  assert.equal(saved.meta.title, '이름만 변경');
+  assert.equal(saved.questions[0]?.ask, '다른 창의 발문');
+  const opened = await projects.load(id, projects.beginOpen(), w => w);
+  assert.equal(opened.questions[0]?.ask, '다른 창의 발문');
+  assert.equal(projects.activate(opened).input, '보내지 않은 질문');
+  const other = createProjectStore({db, note() {}});
+  const removed = await other.remove(id);
+  assert.equal(await projects.rename(id, '늦은 이름'), undefined);
+  assert.equal(await projects.duplicate(id), undefined);
+  await other.restore(removed);
+  assert.deepEqual(await db.get('work:' + id), saved);
+});
+
+test('열린 대화 이름만 바꾸다 저장이 실패해도 다른 창의 최신 발문을 복구한다', async () => {
+  const {projects, db} = memoryProjects();
+  const a = M.newExamset({title:'처음'}), id = a.projectId;
+  projects.activate(a);
+  projects.save(a);
+  await projects.flush(a);
+  const latest = await db.get('work:' + id);
+  M.addQuestion(latest);
+  latest.questions[0].ask = '다른 창의 발문';
+  await db.set('work:' + id, latest);
+  a.meta.title = '새 이름';
+  projects.save(a, {titleOnly:true});
+  const update = db.update;
+  db.update = async () => { throw Error('용량 부족'); };
+  await projects.flush(a);
+  db.update = update;
+  const removed = await projects.remove(id);
+  assert.equal(removed.row.n, 1);
+  await projects.restore(removed);
+  const restored = await projects.read(id);
+  assert.equal(restored.meta.title, '새 이름');
+  assert.equal(restored.questions[0]?.ask, '다른 창의 발문');
+});
+
+test('이름과 본문을 연이어 바꿀 때는 순서와 관계없이 두 변경이 함께 남는다', async () => {
+  const {projects, db} = memoryProjects();
+  const a = M.newExamset();
+  M.addQuestion(a);
+  projects.activate(a);
+  projects.save(a);
+  await projects.flush(a);
+  for (const first of [true, false]) {
+    const title = () => { a.meta.title = first ? '먼저' : '나중'; projects.save(a, {titleOnly:true}); };
+    const body = () => { a.questions[0].ask = first ? '첫째' : '둘째'; projects.save(a); };
+    for (const change of first ? [title, body] : [body, title]) change();
+    await projects.flush(a);
+    const saved = await db.get('work:' + a.projectId);
+    assert.equal(saved.meta.title, a.meta.title);
+    assert.equal(saved.questions[0].ask, a.questions[0].ask);
+  }
+});
+
+test('일반 30개 뒤에 있는 고정·보관 대화를 꺼내거나 복구해도 목록과 본문을 다시 찾을 수 있다', async () => {
+  const {projects, data} = memoryProjects();
+  const rows = Array.from({length:30}, (_, i) => ({id:'행'+i}));
+  const row = {id:'복구',title:'마지막 행'};
+  data.set('work:'+row.id, {meta:{title:row.title}});
+  data.set('list', [...rows, row]);
+  const list = await projects.reveal(row.id);
+  assert.equal(list[0].id,row.id);
+  assert.equal(list.length,30);
+  data.set('list', [...rows, row]);
+  const removed = await projects.remove(row.id);
+  const restored = await projects.restore(removed);
+  assert.ok(restored.some(item=>item.id===row.id));
+  assert.equal(restored.length,30);
+  assert.deepEqual(data.get('trash'),[]);
+  assert.equal((await projects.read(row.id)).meta.title,row.title);
+});
+
+test('뒤늦게 읽은 이전 대화는 마지막으로 선택한 대화를 덮지 않는다', async () => {
+  const {projects, db} = memoryProjects();
+  const started = Promise.withResolvers(), result = Promise.withResolvers();
+  db.get = () => { started.resolve(); return result.promise; };
+  const current = projects.beginOpen();
+  const first = projects.load('first', current, w => w);
+  await started.promise;
+  const second = M.newExamset();
+  projects.activate(second);
+  result.resolve(M.newExamset());
+  assert.equal(await first, undefined);
+  assert.equal(projects.owns(second), true);
+});
+
+test('최근 30개와 고정·보관 대화를 따로 세고 복제본에서는 모든 작업 종류의 스레드를 뺀다', () => {
+  const rows = Array.from({length:34}, (_, id) => ({id}));
+  assert.deepEqual(trimList(rows, {32:{pinned:1},33:{archived:1}}), [...rows.slice(0,30),...rows.slice(32)]);
+  const original = M.newExamset({title:'원본'});
+  original.ui = {agentThread:{threadId:'a'}, 'agentThread:lesson':{threadId:'b'}, permission:'direct'};
+  const copy = copyWork(original);
+  assert.notEqual(copy.projectId, original.projectId);
+  assert.deepEqual(copy.ui, {permission:'direct',manual:false});
+  assert.equal(original.ui.agentThread.threadId,'a');
+});
+
+test('프로젝트 파일을 다시 읽을 때 시험지 식별자와 문항을 보존한다', async () => {
+  const source = M.newExamset({title:'불러오기'});
+  M.addQuestion(source, single(1));
+  const loaded = await readProject('가상.5e', await buildExamsetFile(source), false);
+  assert.equal(loaded.projectId,source.projectId);
+  assert.equal(loaded.questions[0].ask,source.questions[0].ask);
+});
+
+test('겹친 작업이 끝나야 대기 중인 문항을 보내고 실패한 작업도 대기열을 풀어 준다', async () => {
+  const received = [];
+  const queue = createTurnQueue({send:(target,text)=>received.push([target,text]),render(){}});
+  queue.begin();
+  queue.enqueue('문항1','첫 질문');
+  await assert.rejects(queue.withBusy(async()=>{throw Error('중단');}), /중단/);
+  assert.equal(received.length,0);
+  queue.end();
+  assert.deepEqual(received,[['문항1','첫 질문']]);
+  assert.equal(queue.busy,0);
+  assert.equal(queue.waiting,0);
+});
+
+test('같은 시험지에서 늦게 끝난 첫 폴더와 이전 색인 읽기는 새 폴더를 덮지 않는다', async () => {
+  const {projects,data} = memoryProjects();
+  const w = M.newExamset();
+  projects.activate(w);
+  const stale = Promise.withResolvers(), old = Promise.withResolvers();
+  const folder = createProjectFolder(w, {...projects,get:()=>stale.promise}, ()=>{});
+  const search = folder.folderHits('기존자료');
+  const file = (name,text) => ({name:'자료.txt',webkitRelativePath:name+'/자료.txt',size:10,text});
+  const first = folder.register([file('처음',()=>old.promise)]).read();
+  const latest = folder.register([file('나중',async()=>'공전주기와 궤도 반지름')]);
+  await latest.read();
+  old.resolve('기존자료');
+  stale.resolve([{rel:'이전',pages:['기존자료']}]);
+  assert.equal(await first, undefined);
+  assert.deepEqual(await search,[]);
+  assert.equal(w.sources.folder.path,'나중');
+  assert.equal(data.get('folder:'+w.projectId)[0].rel,'나중/자료.txt');
+  assert.equal((await folder.folderHits('공전주기'))[0].quote,'공전주기와 궤도 반지름');
+});
+
+test('기존 시험지의 근거를 옮기고 원본을 다시 열면 발문을 보존한 채 변경만 알린다', async () => {
+  const {projects, data} = memoryProjects();
+  const source = M.newExamset({title:'가상 원본'});
+  M.addQuestion(source);
+  const q = source.questions[0];
+  q.ask = '시험 발문';
+  q.references = [{id:'r1',label:'시험 자료',quote:'시험 근거',target:'question',page:2}];
+  const load = async () => {
+    const file = buildSheetProject(M.toSheetBundle(source), {name:'가상 원본'});
+    return readProject('가상.5e',new Uint8Array(await file.arrayBuffer()),true);
+  };
+  const copy = await load();
+  const question = copy.questions[0];
+  assert.equal(copy.plan[0].qid,question.id);
+  assert.equal(question.authoring.evidence[0].source.quote,'시험 근거');
+  assert.equal(question.authoring.evidence[0].source.page,2);
+  assert.equal(question.origin.source.hash,'1bw41iu.57');
+  projects.activate(copy);
+  projects.save(copy);
+  await projects.flush(copy);
+  await noteOriginChanges('가상.5e',await load(),projects,()=>{});
+  assert.equal(copy.originNotices?.length || 0,0);
+  q.ask = '달라진 원본 발문';
+  await noteOriginChanges('가상.5e',await load(),projects,()=>{});
+  const saved = data.get('work:' + copy.projectId);
+  assert.equal(saved.questions[0].ask,'시험 발문');
+  assert.deepEqual(saved.originNotices.map(n => n.nos),[[question.number]]);
 });

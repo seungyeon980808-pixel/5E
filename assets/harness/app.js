@@ -4,17 +4,20 @@
 // 빈 칸을 처음 채우는 것(설계표 빈 행, 초안)은 알아서 하고 보여 준다(결정 7 가정).
 import * as X from './model/examset.js';
 import {matchGlobalShortcut,isAltGlyphKey} from '../../js/global-shortcuts.js?v=1.7.0-four-session-integration';
-import {buildExamsetFile,parseExamsetFile} from './model/file.js';
+import {buildExamsetFile,peekKind} from './model/file.js';
+import {createProjectStore,copyWork,pristine,sideMeta,setSideMeta} from './project-store.js';
+import {readProject,tidyWork,noteOriginChanges} from './project-files.js';
 import {hwpxText,diffAgainst} from './model/hwpx.js';
 import {newQuestion,applyForm,clone,block} from '../exampool/sheet/model.js';
 import {explanationParts} from '../exampool/sheet/explanation.js';
 import {proposalChanges,ensureAuthoring,recordReview} from '../exampool/authoring/session.js';
 import {applyChanges,checkAnswerStructure} from '../exampool/authoring/contract.js';
 import {freshIds} from '../exampool/sheet/preconverted.js';
-import {buildSheetProject,readSheetFile} from '../exampool/sheet/sheet-file.js';
-import {peekKind} from './model/file.js';
-import {readFolder,searchFolder,folderPrompt,ocrImages} from './folder.js';
-import {createAgentClient,createAgentEngine} from './agent.js';
+import {buildSheetProject} from '../exampool/sheet/sheet-file.js';
+import {folderPrompt} from './folder.js';
+import {createProjectFolder,hitEvidence} from './project-folder.js';
+import {createAgentClient} from './agent.js';
+import {createConversationAgent,createTurnQueue} from './conversation-run.js';
 import {createTools,newTurnState,undoTurn,subjectCode,lengthCheck,SUNEUNG_LEN,EXPLANATION_MEMO,explanationAnswerIssue,missingMaterial} from './tools.js';
 import {find2015,notes2022,standardStats,findKice,checkPhrases,citeHtml,kiceTitle,originalUrl,cardById,mapEditions,samples2028,sampleById,sampleTitle} from './evidence.js';
 import {PERMISSIONS,PERMISSION_LABEL,relTime,mdLines,eulReul,pickFigureSlot} from './guard.js';
@@ -30,7 +33,7 @@ const toast=(t,ms=2200)=>{const e=$('#toast');e.textContent=t;e.classList.remove
 // 되돌리기 단추가 붙은 알림(12-12 옆줄 삭제): 누르면 fn 한 번, 알림은 닫힌다.
 const toastAct=(t,label,fn,ms=6000)=>{toast(t,ms);const e=$('#toast'),b=document.createElement('button');b.className='tact';b.textContent=label;e.append(b);e.classList.add('act');e._act=fn;};
 const nowIso=()=>new Date().toISOString();
-let work=null,tab='plan',sub=null,busy=0,drafting=null;
+let work=null,tab='plan',sub=null,session=null;
 const log=[];// 화면 사건 기록(검진용): window.__harnessLog
 window.__harnessLog=log;const note=(kind,data={})=>{log.push({at:nowIso(),kind,...data});if(log.length>500)log.shift();};
 
@@ -61,40 +64,95 @@ addEventListener('message',e=>{if(e.source!==window.parent||e.data?.channel!=='5
   const p=pending.get(m.requestId);if(!p)return;pending.delete(m.requestId);
   if(m.error){p.reject(Object.assign(Error(m.error),{need:m.need,cancelled:m.cancelled,opened:m.opened}));return;}p.resolve(m.result);});
 // 연결 화면에서 로그인을 마치면: 마지막 교사 말을 같은 대화에 이어서 다시 보낸다(말풍선은 다시 쌓지 않음).
-addEventListener('message',e=>{if(e.source!==window.parent||e.data?.channel!=='5e-harness'||e.data.action!=='resume'||busy)return;const last=[...(sub?subThread(sub):work.chat)].reverse().find(m=>m.role==='me');if(!last)return;note('resume');busy++;(sub?subSend(last.text):examSend(last.text)).catch(failMsg).finally(()=>{busy--;render();});});
+addEventListener('message',e=>{if(e.source===window.parent&&e.data?.channel==='5e-harness'&&e.data.action==='resume')session?.resume(sub);});
 
 // ── 저장(자동: IndexedDB 한 칸 / 파일: .5e examset) ──
-const DB='5e-harness';
-const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
-async function idbSet(key,val){const d=await idb();await new Promise((res,rej)=>{const t=d.transaction('files','readwrite');t.objectStore('files').put(val,key);t.oncomplete=res;t.onerror=()=>rej(t.error);});}
-async function idbGet(key){const d=await idb();return new Promise((res,rej)=>{const r=d.transaction('files').objectStore('files').get(key);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
-let saveTimer=0;
-function save(){clearTimeout(saveTimer);saveTimer=setTimeout(async()=>{try{await idbSet('work:'+work.projectId,work);const list=(await idbGet('list'))||[];const i=list.findIndex(x=>x.id===work.projectId);const row={id:work.projectId,title:work.meta.title||'새 시험지',head:work.head,stage:work.meta.stage,at:nowIso(),empty:pristine(work),n:work.questions.length,subs:subRows(work)};if(i>=0)list[i]=row;else list.unshift(row);await idbSet('list',trimList(list));await idbSet('last',work.projectId);$('#footSave').textContent='자동 저장됨 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});renderSide(list);}catch(e){$('#footSave').textContent='자동 저장 실패: '+e.message;note('save-fail',{error:e.message});}},400);}
-async function saveFile(){const bytes=await buildExamsetFile(work);const name=`${(work.meta.title||'시험지').replace(/[\\/:*?"<>|]/g,'_')}.5e`;
+const projects=createProjectStore({
+  createSession:createConversation,note,
+  onSaved(w,list){
+    if(work===w)$('#footSave').textContent='자동 저장됨 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
+    renderSide(list);
+  },
+  onFailure(w,error){
+    if(work===w)$('#footSave').textContent='자동 저장 실패: '+error.message;
+    note('save-fail',{error:error.message});
+  }
+});
+function save(w=work){projects.save(w);}
+function activate(w){
+  const switching=!session||work!==w;
+  if(session&&switching){
+    session.input=$('#input').value;
+    session.attachment=attach;
+  }
+  session=projects.activate(w);
+  work=w;sub=null;compare=null;
+  if(switching){
+    $('#input').value=session.input;
+    attach=session.attachment||null;drawAtt();
+  }
+  $('#bSend').disabled=!!session.busy&&!session.agentOn();
+}
+async function saveFile(){const owner=work;const bytes=await buildExamsetFile(owner);const name=`${(owner.meta.title||'시험지').replace(/[\\/:*?"<>|]/g,'_')}.5e`;
   const desk=window.parent.fiveEDesktop?.examFiles;if(desk){const r=await desk.save({name,ext:'5e',bytes});toast('저장했어요: '+r.name);note('file-save',{bytes:bytes.length,desktop:true});return;}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('프로젝트 파일(.5e)을 내려받았어요');note('file-save',{bytes:bytes.length});}
-// 1.7.x 시험지·문항 파일(.5e sheet·.exampool·엑셀)은 새 시험지로 「복사해 가져온다」(결정 17·18 가정). 문항은 그대로, 설계표는 문항에서 거꾸로 채움, 판 v0.1.
-// 원본 비교용 지문: 내용 칸만(출제 기록·조판 등은 뺌)
-const qHash=q=>{const t=JSON.stringify([q.ask,q.answer,q.points,(q.blocks||[]).map(b=>[b.kind,b.text||'',(b.lines||[]).map(l=>l.text),b.table?.cells?.map(r=>r.map(c=>c.value)),b.figure?.data?b.figure.data.length:0]),(q.choices||[]).map(c=>c.text)]);let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return (h>>>0).toString(36)+'.'+t.length;};
-async function importSheet(name,bytes){const read=await readSheetFile(name,bytes,{});if(read.kind!=='sheet')throw Error('그림·한글 시험지 파일은 image·hwp에서 여세요.');
-  const p=read.pending,exam=p.exams?.[0],ids=exam?.items?.length?exam.items:p.questions.map(q=>q.id),w=X.newExamset({title:exam?.title||name.replace(/\.[^.]+$/,'')});
-  const FORM_OF={합답형:'combo',서술형:'essay'};for(const id of ids){const q=clone(p.questions.find(x=>x.id===id));if(!q)continue;
-    // 명세 4-5: 옛 근거 references[]를 출제 기록 근거로 옮긴다(직접 지지·교사).
-    if(q.references?.length){const a=ensureAuthoring(q);for(const r of q.references){const t=/^(block|line|choice):/.test(r.target)?r.target:r.target==='question'?'question':q.blocks.some(b=>b.id===r.target)?'block:'+r.target:q.blocks.some(b=>b.lines?.some(l=>l.id===r.target))?'line:'+r.target:q.choices.some(c=>c.id===r.target)?'choice:'+r.target:'question';
-      a.evidence.push({id:crypto.randomUUID(),target:t,claim:String(r.quote||r.label||'').slice(0,4000)||'(옛 근거)',judgement:'direct',by:'teacher',note:'옛 파일 근거에서 옮김',reviewVersion:null,at:nowIso(),source:{kind:'document',title:String(r.label||'').slice(0,600),quote:String(r.quote||'').slice(0,6000),page:Number.isInteger(r.page)?r.page:null}});}}
-    const srcNo=q.number,h=qHash(q);X.addQuestion(w,q,{by:'import'});q.origin={...(q.origin||{}),by:'import',source:{file:name,no:srcNo,id,hash:h,at:nowIso()}};
-    w.plan.push({no:w.plan.length+1,qid:q.id,unit:q.unitSmall||q.unitMiddle||'',standards:q.standardCode?[q.standardCode]:[],difficulty:q.difficulty||'',points:q.points,form:q.form||FORM_OF[q.type]||'single',structure:q.structure||'',twist:q.intent||'',figure:q.blocks.some(b=>b.kind==='figure'&&b.figure?.data)?'reuse':'none',basis:[],status:'set',by:'teacher',seen:true});}
-  X.setMeta(w,'itemCount',w.items.length,'teacher');X.setMeta(w,'pointsTotal',X.computeStats(X.orderedQuestions(w)).pointsTotal,'teacher');w.meta.stage='review';
-  X.commitVersion(w,{summary:`가져옴: ${name}`});w.chat.push({role:'ai',text:`「${name}」에서 문항 ${w.items.length}개를 새 시험지로 복사해 왔어요(원래 파일은 그대로). 과목과 범위를 알려 주시면 근거 검토를 이어서 할게요.`,at:nowIso()});return w;}
-// 같은 원본 파일을 다시 열면: 그 파일에서 복사해 간 시험지들과 문항마다 비교해, 원본이 고쳐진 문항을 그 시험지에 알림으로 남긴다(지금 시험지 문항은 그대로).
-async function noteOriginChanges(name,w){try{const list=(await idbGet('list'))||[];const fresh=new Map(w.questions.map(q=>[q.origin?.source?.id,q.origin?.source?.hash]));
-    for(const row of list){if(row.id===w.projectId)continue;const old=await idbGet('work:'+row.id);if(!old)continue;const changed=old.questions.filter(q=>q.origin?.source?.file===name&&fresh.has(q.origin.source.id)&&fresh.get(q.origin.source.id)!==q.origin.source.hash);
-      if(!changed.length)continue;old.originNotices=[...(old.originNotices||[]),{file:name,at:nowIso(),nos:changed.map(q=>q.number),shown:false}];await idbSet('work:'+row.id,old);note('origin-changed',{exam:row.title,n:changed.length});}}catch(e){note('origin-check-fail',{error:e.message});}}
-async function openFile(file){const bytes=new Uint8Array(await file.arrayBuffer());if(peekKind(bytes)!=='examset'){try{work=await importSheet(file.name,bytes);void noteOriginChanges(file.name,work);sub=null;work.ui={tab:'review',manual:false};tab='review';showView('work');save();render();note('import-sheet',{n:work.items.length});toast('기존 시험지를 복사해 왔어요');}catch(e){toast('가져오지 못했어요: '+e.message);note('import-sheet-fail',{error:e.message});}return;}
-  try{const w=tidyWork(await parseExamsetFile(bytes));work=w;sub=null;tab=initialTab(work);showView('work');save();render();toast('시험지를 열었어요 · '+(work.head||'v0.0'));note('file-open',{head:work.head});}catch(e){toast('열지 못했어요: '+e.message);note('file-open-fail',{error:e.message});}}
+async function openFile(file){
+  const current=projects.beginOpen();
+  if(editing)await finishEdit();
+  let imported=false,loaded;
+  try{
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    if(!current())return;
+    imported=peekKind(bytes)!=='examset';
+    loaded=await readProject(file.name,bytes,imported);
+    if(!current())return;
+    activate(loaded);
+    if(imported){
+      void noteOriginChanges(file.name,work,projects,note);
+      work.ui={tab:'review',manual:false};
+    }
+    tab=imported?'review':initialTab(work);
+    showView('work');save();render();
+    if(imported){note('import-sheet',{n:work.items.length});toast('기존 시험지를 복사해 왔어요');}
+    else{toast('시험지를 열었어요 · '+(work.head||'v0.0'));note('file-open',{head:work.head});}
+  }catch(e){
+    if(!current()&&work!==loaded)return;
+    toast((imported?'가져오지 못했어요: ':'열지 못했어요: ')+e.message);
+    note(imported?'import-sheet-fail':'file-open-fail',{error:e.message});
+  }
+}
+
+// 본창과의 연결은 하나만 둔다. 대화마다 자기 시험지·도구·진행 상태를 닫아 두어
+// await 뒤에 화면이 바뀌어도 같은 시험지에 이어 쓴다. 화면 갱신은 보이는 대화만 한다.
+const agentClient=createAgentClient({post});
+const ui={render,renderThread,renderComposer,save,toast,autoTab,call,cancelGroup,
+  visible:w=>work===w,selected:()=>sub};
+function createConversation(work){
+  const visible=()=>ui.visible(work);
+  const save=()=>ui.save(work);
+  const render=()=>{if(visible())ui.render();};
+  const renderThread=()=>{if(visible())ui.renderThread();};
+  const renderComposer=()=>{if(visible())ui.renderComposer();};
+  const toast=(...args)=>{if(visible())ui.toast(...args);};
+  const autoTab=t=>{if(visible())ui.autoTab(t);else if(!work.ui?.manual)work.ui={...work.ui,tab:t};};
+  const groupKey=g=>g&&work.projectId+':'+g;
+  const call=(action,payload,options={})=>ui.call(action,payload,{...options,group:groupKey(options.group)});
+  const cancelGroup=g=>ui.cancelGroup(groupKey(g));
+  const openProposals=()=>proposalsFor(work);
+  const resolved=new Map(),pendingAttach=[];
+  const tasks=createTurnQueue({send,render});
+  const {withBusy}=tasks;
+  let drafting=null,sub=null;
+  function resume(target){
+    if(tasks.busy)return;
+    const last=[...(target?subThread(target):work.chat)].reverse().find(m=>m.role==='me');
+    if(!last)return;
+    sub=target;note('resume');
+    void withBusy(()=>(target?subSend(last.text):examSend(last.text)).catch(failMsg));
+  }
 
 // ── 대화 ──
-function say(role,text,extra={}){const m={role,text,at:nowIso(),...extra};if(role==='ai'&&!extra.error&&!extra.noStream&&String(text||'').length>1)streamAt.set(m,performance.now());if(extra.model){try{localStorage.setItem('5e.harness.lastModel',String(extra.model));}catch{}}if(role==='ai'&&doneLogs.length)m.logs=doneLogs.splice(0);(sub?subThread(sub):work.chat).push(m);save();renderThread();return m;}
+function say(role,text,extra={},target=sub){const m={role,text,at:nowIso(),...extra};if(role==='ai'&&!extra.error&&!extra.noStream&&String(text||'').length>1)streamAt.set(m,performance.now());if(extra.model){try{localStorage.setItem('5e.harness.lastModel',String(extra.model));}catch{}}if(role==='ai'&&doneLogs.length)m.logs=doneLogs.splice(0);(target?subThread(target):work.chat).push(m);save();renderThread();return m;}
 // 11-27: AI 답을 한 번에 붙이지 않고 주르륵(받은 글을 화면에서 흘려 보임 · 긴 답도 2.2초 안에). 다시 그려도 이어서 흐른다.
 const streamAt=new WeakMap();let streamRaf=0;
 function runStream(list){cancelAnimationFrame(streamRaf);const els=[...document.querySelectorAll('#thread .msg.a[data-st]')];if(!els.length)return;
@@ -124,7 +182,7 @@ const doneLogs=[];
 const PAST=[[/맞추는 안 만드는 중/,'맞추는 안 만듦'],[/쓰는 중/,'씀'],[/그리는 중/,'그림'],[/읽는 중/,'읽음'],[/생각하는 중/,'생각함'],[/비교하는 중/,'비교함'],[/만드는 중/,'만듦'],[/옮기는 중/,'옮김'],[/받는 중/,'받음'],[/찾는 중/,'찾음'],[/푸는 중/,'풂']];
 const pastOf=t=>{let x=String(t).replace(/…/g,'').replace(/\s*\(그동안 대화해도 돼요\)/,'');for(const [r,v] of PAST)x=x.replace(r,v);return x.trim();};
 function act(text,{onStop,stepMode}={}){if(stepMode)return stepAct({onStop});const t0=Date.now(),steps=[];let last=text;const el=document.createElement('div');el.className='msg a';el.innerHTML=`<div class="act"><span class="dot"></span><span class="at">${E(text)}</span>${onStop?'<button class="btn sm hx-stop" title="다 쓴 것은 남기고 나머지는 멈춰요">멈추기</button>':''}</div>`;
-  if(onStop)el.querySelector('.hx-stop').onclick=()=>{const b=el.querySelector('.hx-stop');b.disabled=true;b.textContent='멈추는 중…';onStop();};acts.add(el);$('#thread').append(el);$('#scroll').scrollTop=1e7;
+  if(onStop)el.querySelector('.hx-stop').onclick=()=>{const b=el.querySelector('.hx-stop');b.disabled=true;b.textContent='멈추는 중…';onStop();};acts.add(el);if(visible()){$('#thread').append(el);$('#scroll').scrollTop=1e7;}
   return {set:t=>{last=t;el.querySelector('.at').textContent=t;},step:t=>{steps.push(String(t));},done:()=>{acts.delete(el);el.remove();const sec=Math.round((Date.now()-t0)/1000);if(sec>=2||steps.length)doneLogs.push({title:pastOf(last)+(sec>=2?` · ${sec}초`:''),steps:steps.slice(-10),at:nowIso()});}};}
 // 11-27 엔진 화면 시안 v1 ①②⑥: 새 엔진의 진행 — 도구 한 번이 한 줄(지금 하는 줄은 숨 쉬는 점, 끝난 줄은 ✓와 초),
 // 끝에 「멈추기」와 안내 글. 답 글은 받는 대로 흐르고, 일하는 중에 받은 말은 단계 줄 사이에 끼운다.
@@ -143,19 +201,19 @@ const mdHtml=text=>mdLines(text,{math:mathHtml}).map(l=>`<p class="tx${l.kind===
 // 보통 답(새 엔진이 아닌 답): 마크다운 없이 줄만 나누고 수식만 그린다.
 // 12-11 A7: 보통 답도 성취기준 코드는 근거 칩으로(citeHtml이 [근거:] 없이 나온 코드도 찾음).
 const plainHtml=text=>mdLines(text,{math:mathHtml,md:false}).map(l=>`<p class="tx">${citeHtml(l.html)}</p>`).join('');
-let agentRun=null;// 지금 도는 새 엔진 차례의 진행 줄(끼어들기에 씀)
+
 function stepAct({onStop}={}){const t0=Date.now(),rows=[],late=[];let text='',stopping=false;
   const el=document.createElement('div');el.className='msg a hx-live';
   el.innerHTML=`<div class="hx-steps"><div class="hx-stlist"></div><div class="hx-stbar">${onStop?'<button class="btn hx-stopb" title="다 쓴 것은 남기고 나머지는 멈춰요"><svg class="i xs"><use href="#i-stop"/></svg>멈추기</button>':''}<span class="hint">일하는 중에도 말할 수 있어요</span></div></div>`;
   const list=el.querySelector('.hx-stlist'),bar=el.querySelector('.hx-stbar');
   if(onStop)el.querySelector('.hx-stopb').onclick=()=>{const b=el.querySelector('.hx-stopb');b.disabled=true;b.lastChild.textContent='멈추는 중…';stopping=true;onStop();};
-  const stick=()=>{const sc=$('#scroll');if(sc&&sc.scrollHeight-sc.scrollTop-sc.clientHeight<120)sc.scrollTop=1e7;};
+  const stick=()=>{if(!visible())return;const sc=$('#scroll');if(sc&&sc.scrollHeight-sc.scrollTop-sc.clientHeight<120)sc.scrollTop=1e7;};
   const add=(st,now)=>{const d=document.createElement('div');d.innerHTML=stlHtml(st,{now});const row=d.firstChild;list.append(row);return row;};
   // 첫 도구 전·도구 사이: 「생각하는 중…」 한 줄(답 글이 흐르기 시작하면 뺀다)
   let think=null;const thinkOn=()=>{if(think||text||rows.some(r=>!r.done))return;think={t:'생각하는 중…',t0:Date.now()};think.el=add(think,true);};
   const thinkOff=()=>{if(think){think.el.remove();think=null;}};
   const tick=setInterval(()=>{for(const r of [...rows.filter(r=>!r.done),...(think?[think]:[])]){const s=r.el.querySelector('.sec');if(s)s.textContent=secOf(Date.now()-r.t0);}},100);
-  thinkOn();acts.add(el);$('#thread').append(el);$('#scroll').scrollTop=1e7;
+  thinkOn();acts.add(el);if(visible()){$('#thread').append(el);$('#scroll').scrollTop=1e7;}
   const api={
     set:()=>{},step:t=>{rows.push({t:String(t),done:true,sec:'',el:add({t:String(t)},false)});},
     begin:(key,label)=>{thinkOff();const r={key,t:label+'…',t0:Date.now(),done:false};r.el=add(r,true);rows.push(r);bar.hidden=false;stick();},
@@ -170,26 +228,40 @@ function stepAct({onStop}={}){const t0=Date.now(),rows=[],late=[];let text='',st
       if(stopped)steps.push({t:changed?'멈춤':'멈춤 · 시험지는 그대로예요',sec:'',stop:true});
       doneLogs.push({kind:'steps',title:stopped?`${n}단계에서 멈춤 · ${sec}초`:n?`${n}단계 · ${sec}초`:`생각함 · ${sec}초`,steps,late,at:nowIso()});}};
   return api;}
-async function send(){const ta=$('#input');let text=ta.value.trim();if(!text)return;
-  if(busy&&busyMode()==='queue'){queued.push(text);ta.value='';toast(`AI 일이 끝나면 보낼게요 · 기다리는 말 ${queued.length}개`);return;}
-  if(busy){if(!(agentOn()&&agentRun&&agentRun.sub===sub))return;if(await steerAgent(text))return;}
-  if(!busy&&attach){text='@'+attach.tool+' '+text;note('tool-ask',{tool:attach.tool});attach=null;drawAtt();}if(busy)return;if(view!=='work')showView('work');if(work.ui?.manual)work.ui.manual=false;/* 결정 V2: 탭을 직접 누르면 그 뒤 자동 넘김을 멈추되, 선생님이 새로 시키면 다시 따라간다 */ta.value='';say('me',text);busy++;$('#bSend').disabled=!agentOn();
-  try{sub?await subSend(text):await examSend(text);}catch(e){failMsg(e);}finally{busy--;$('#bSend').disabled=false;render();if(!busy&&queued.length){$('#input').value=queued.shift();setTimeout(()=>void send(),0);}}}
+async function send(target,waitingText=null){
+  const ta=$('#input');let text=waitingText??ta.value.trim();if(!text)return;
+  if(tasks.busy&&busyMode()==='queue'){tasks.enqueue(target,text);ta.value='';toast(`AI 일이 끝나면 보낼게요 · 기다리는 말 ${tasks.waiting}개`);return;}
+  if(tasks.busy){
+    const run=agent.active;
+    if(!agentOn()||!run||run.sub!==target)return;
+    if(await steerAgent(run,text))return;
+  }
+  if(!waitingText&&!tasks.busy&&attach){text='@'+attach.tool+' '+text;note('tool-ask',{tool:attach.tool});attach=null;drawAtt();}if(tasks.busy)return;sub=target;if(visible()&&view!=='work')showView('work');if(work.ui?.manual)work.ui.manual=false;/* 결정 V2: 탭을 직접 누르면 그 뒤 자동 넘김을 멈추되, 선생님이 새로 시키면 다시 따라간다 */if(!waitingText)ta.value='';say('me',text);tasks.begin();if(visible())$('#bSend').disabled=!agentOn();
+  try{sub?await subSend(text):await examSend(text);}catch(e){failMsg(e);}
+  finally{
+    sub=null;
+    if(visible())$('#bSend').disabled=false;
+    tasks.end();
+    render();
+  }
+}
 // 끼어들기(시안 ⑥): 일하는 중이면 그 차례에 말을 더한다(true = 처리 끝). 엔진이 막 끝났으면(false) 끝나기를 잠깐 기다렸다가 새 차례로 보낸다.
-async function steerAgent(text){const ta=$('#input'),run=agentRun;ta.value='';let ok=false;try{ok=await agentEngine().steer(text);}catch(e){note('agent-steer-fail',{error:e.message});}
-  if(ok&&agentRun===run&&run){run.late(text);note('agent-steer',{n:text.length});return true;}
-  for(let i=0;i<100&&busy;i++)await new Promise(r=>setTimeout(r,50));
-  if(busy){ta.value=text;toast('아직 일하는 중이에요 · 조금 뒤 다시 보내 주세요');return true;}
-  ta.value=text;return false;}
+async function steerAgent(run,text){
+  const ta=$('#input');ta.value='';
+  if(await agent.steer(run,text))return true;
+  for(let i=0;i<100&&tasks.busy;i++)await new Promise(r=>setTimeout(r,50));
+  if(!visible()){
+    if(tasks.busy)tasks.enqueue(run.sub,text);else void send(run.sub,text);
+    return true;
+  }
+  ta.value=text;
+  if(tasks.busy){toast('아직 일하는 중이에요 · 조금 뒤 다시 보내 주세요');return true;}
+  return false;
+}
 function failMsg(e){note('ai-fail',{error:e.message,need:e.need});const text=e.need==='login'?(e.opened?'GPT 로그인이 필요해요. 연결 화면을 열었어요 — 로그인하면 같은 말을 이어서 보내요. 쓰던 내용은 그대로예요.':'GPT 로그인이 필요해요. 왼쪽 아래 「5E」를 눌러 5E 화면의 AI 연결에서 로그인한 뒤 같은 말을 다시 보내 주세요. 쓰던 내용은 그대로예요.'):e.need==='install'?(e.opened?'이 컴퓨터에 Codex가 없어요. 연결 화면을 열었어요 — 설치하면 같은 말을 이어서 보내요.':'이 컴퓨터에 Codex가 없어 AI를 부르지 못했어요. AI 연결 화면에서 설치한 뒤 다시 보내 주세요.'):e.cancelled?'요청을 취소했어요. 바뀐 것은 없어요.':`AI 답을 받지 못했어요: ${e.message} · 바뀐 것은 없어요. 같은 말을 다시 보내면 이어서 해요.`;say('ai',text,{error:true});}
 
-// 자료 폴더 색인(이 기기에만): 시험지마다 IndexedDB 'folder:<id>'.
-let folderIndex=null,folderFor=null;
-async function getFolder(){if(folderFor===work.projectId)return folderIndex;folderFor=work.projectId;folderIndex=await idbGet('folder:'+work.projectId).catch(()=>null);return folderIndex;}
-// 교사 말로 먼저 찾고(묻힌 낱말이 없게) 문항 글로 보탠다 — 폴더 시나리오: 문항 글이 섞여 「7등급 625배」가 든 학습지를 놓쳤다.
-async function folderHits(query,k=3,extra=''){const idx=await getFolder();let hits=idx?searchFolder(idx,query,{k}):[];if(idx&&extra&&hits.length<k){const more=searchFolder(idx,extra,{k}).filter(h=>!hits.some(x=>x.rel===h.rel&&x.title===h.title));hits=[...hits,...more].slice(0,k).map((h,i)=>({...h,ref:`fd-${i+1}-${h.ref.split('-').pop()}`}));}if(hits.length)note('folder-hits',{n:hits.length,top:hits[0].title});return hits;}
-const SRC_KIND={textbook:'textbook',past:'past',worksheet:'document',document:'document'};
-const hitEvidence=hits=>hits.map(h=>[h.ref,{kind:SRC_KIND[h.kind]||'document',title:(h.kind==='worksheet'?'학습지 · ':'')+h.title,quote:h.quote,page:h.page,ref:h.ref}]);
+const folder=createProjectFolder(work,projects,note);
+const {folderHits}=folder;
 // 시험지 대화(큰 세션)
 const globalRules=()=>{try{return JSON.parse(localStorage.getItem('5e.harness.rules')||'[]');}catch{return [];}};
 const setGlobalRules=list=>{try{localStorage.setItem('5e.harness.rules',JSON.stringify(list.slice(-200)));}catch{}};
@@ -293,11 +365,11 @@ const AGENT_MODE_RULES={q:'\n[작업 종류: 문항 하나] 시험지 정보의 
   lesson:'\n[작업 종류: 수업 구상] 시험지·설계표·문항을 만들지 않는다(그 도구도 없다). 차시 흐름·활동·발문·학습지 문항 안을 교육과정(find_standard)·자료(find_material) 근거와 함께 글로 정리한다.',
   chat:'\n[작업 종류: 그냥 대화] 시험지·설계표·문항을 만들지 않는다(그 도구도 없다). 묻는 말에 근거를 들어 답한다.'};
 const AGENT_TALK_TOOLS=['read_exam','read_question','read_comments','find_standard','find_kice','check_phrase','find_material','ask_teacher','save_rule'];
-const agentClient=createAgentClient({post});const agentEngines=new Map(),agentTurns=new Map();const agentLive={};
+const agentTurns=new Map();
 const plainBlocks=q=>(q.blocks||[]).map(b=>b.kind==='figure'?`[${b.label||'그림'}${b.figure?.data?'':' · 비어 있음'}]`:b.kind==='table'?'[표] '+(b.table?.cells||[]).map(r=>r.map(c=>c.value).join(' | ')).join(' / '):b.kind==='bogi'?'〈보기〉 '+(b.lines||[]).map(l=>`${l.label}. ${l.text}`).join(' / '):String(b.text||'')).filter(Boolean);
 // 제안 하나를 말없이 받는다(도구용): 그 제안에 딸린 코멘트만 「결정됨」으로 두고 반영한다. 판은 올리지 않는다(결정 13).
 function applyProposalQuiet(pid,why){const p=work.proposals.find(x=>x.id===pid);if(!p)return {ok:false,changed:[],skipped:[],errors:[{message:'제안이 없어요'}]};
-  const cids=ensureDecided(p,why);resolved.set(pid,{kind:'acc',qid:p.qid,summary:p.summary});
+  const cids=ensureDecided(p,why,work);resolved.set(pid,{kind:'acc',qid:p.qid,summary:p.summary});
   const hold=work.comments.filter(c=>c.status==='decided'&&!cids.includes(c.id));hold.forEach(c=>{c.status='talk';});let r;try{r=X.applyDecided(work);}finally{hold.forEach(c=>{c.status='decided';});}
   const changed=r.changedQids||[];
   if(changed.length){work.pendingApplied=mergeApplied(work.pendingApplied,r.applied);for(const id of changed)work.pendingEdits=[...(work.pendingEdits||[]),{qid:id,key:'apply',label:'반영('+String(why).replace(/^선생님 지시: /,'').slice(0,24)+')',at:nowIso()}];work.dirty=true;}
@@ -431,33 +503,34 @@ const toolLabel=(t,args,done,result)=>{let l=TOOL_LABEL[t];if(typeof l==='functi
 const agentToolKind=()=>['lesson','chat'].includes(workMode())?workMode():workMode()==='q'?'q':'exam';
 // 11-29: 자료 폴더가 없으면 find_material을 주지 않는다(빈 결과를 받으러 한 번 더 도는 것을 없앰).
 function agentToolsFor(kind){const all=createTools(agentApi);if(!work.sources?.folder)delete all.find_material;return ['lesson','chat'].includes(kind)?Object.fromEntries(AGENT_TALK_TOOLS.filter(n=>all[n]).map(n=>[n,all[n]])):all;}
-// 엔진은 시험지 × 작업 종류마다 하나(도구 묶음이 바뀌면 본체가 새 스레드를 연다). 시험지 종류는 예전 이름·스레드를 그대로 쓴다.
-function agentEngine(){const id=work.projectId,kind=agentToolKind(),key=id+'|'+kind,slot=kind==='exam'?'agentThread':'agentThread:'+kind;
-  if(!agentEngines.has(key))agentEngines.set(key,createAgentEngine({client:agentClient,conversation:kind==='exam'?'exam:'+id:`exam:${id}:${kind}`,tools:agentToolsFor(kind),toolsVersion:`${AGENT_TOOLS_VERSION}-${kind}`,instructions:AGENT_RULES+(AGENT_MODE_RULES[kind]||''),thread:work.ui?.[slot]||null,
-  hooks:{onThread:t=>{work.ui={...(work.ui||{}),[slot]:t};save();},onTool:e=>agentLive.onTool?.(e),onToolDone:e=>agentLive.onToolDone?.(e),onDelta:(d,all)=>agentLive.onDelta?.(d,all)}}));return agentEngines.get(key);}
+const agent=createConversationAgent({
+  work,client:agentClient,toolsFor:agentToolsFor,toolsVersion:AGENT_TOOLS_VERSION,
+  rulesFor:kind=>AGENT_RULES+(AGENT_MODE_RULES[kind]||''),save,toolLabel,note
+});
 // 매 차례 앞에 붙이는 지금 상태(짧게). 자세한 것은 AI가 도구로 읽는다.
 const agentContext=()=>`시험지 「${work.meta.title||'새 시험지'}」 · 문항 ${work.questions.length}개(${X.orderedQuestions(work).map(q=>q.number).join('·')||'없음'}) · 판 ${work.head||'v0.0'} · 판에 안 들어간 고침 ${pendingCount()} · 열린 제안 ${openProposals().length} · 열린 코멘트 ${work.comments.filter(c=>['new','talk','decided'].includes(c.status)).length} · 권한 「${PERMISSION_LABEL[permission()]}」${sub?` · 지금 열린 문항 ${work.questions.find(q=>q.id===sub)?.number}번`:''} · 설계표 ${work.plan.length}행(문항 없는 행 ${work.plan.filter(r=>!r.qid).length})${X.missingBlocking(work).length?` · 비어 있는 막는 칸 ${X.missingBlocking(work).map(k=>META_LABEL_H[k]).join('·')}`:''}${drafting?` · 초안 쓰는 중 ${drafting.done.length}/${drafting.rows.length}`:''}`;
 async function agentSend(text){if(!sub&&workMode()==='img'&&!work.questions.length){await figureChat(text);return;}// 그림만: 지금 길 그대로
   const headBefore=work.head||null;// 되돌리기 카드의 「판 기록에서 돌아갈 판」(이 차례 전에 있던 판)
-  const eng=agentEngine(),turn=newTurnState(text),a=act('생각하는 중…',{onStop:()=>{void eng.interrupt();},stepMode:true});a.sub=sub;agentRun=a;renderComposer();let r=null,err=null;
+  const turn=newTurnState(text);
+  const a=agent.start(agentToolKind(),sub,onStop=>act('생각하는 중…',{onStop,stepMode:true}));
+  renderComposer();let r=null,err=null;
   const metaBefore=Object.fromEntries(Object.entries(work.meta).map(([k,v])=>[k,JSON.stringify(v?.value??null)]));
-  agentLive.onTool=({tool,args})=>a.begin(args,toolLabel(tool,args));agentLive.onToolDone=({tool,args,result,ok,ms,late})=>{if(!late)a.end(args,toolLabel(tool,args,true,result)+(ok||result?.proposed?'':' — 안 됨'),ms);};agentLive.onDelta=(d,all)=>a.delta(all);
   // 생각 깊이(11-29 시험 40상황): 대화·수업 구상은 medium이 2배 빠르고 근거·정확성은 같았다 → 기본 medium. 시험지·문항 하나는 Codex 기본 그대로.
   //  시험용으로 localStorage 5e.harness.effort(low·medium·high·default)로 바꿀 수 있다.
   const effort=(()=>{let v=null;try{v=localStorage.getItem('5e.harness.effort');}catch{}if(v)return v==='default'?null:v;return ['chat','lesson'].includes(workMode())&&!sub?'medium':null;})();
   // 11-30 평가: 붙여 넣은 문항을 도구로 살펴보고도 「시험지가 비었다」며 일반 안내로 끝낸 적이 있다(60문항 중 1~2회) → 감지해 상태 안내에 적는다.
   const pasted=/(<보기>|〈보기〉|[ㄱㄴㄷ]\.\s)/.test(text)&&/[①②③④⑤]|고른 것은\?|것은\?/.test(text);
-  try{r=await eng.send(text,{context:agentContext()+(pasted?'\n· 선생님 말 안에 문항(발문·〈보기〉·선지)이 붙어 있음 — 이것이 이번 차례의 대상이다. 시험지가 비어 있어도 이 문항을 그대로 다룬다. 과목·배점은 이 문항에서 정하고 묻지 않는다. 변형·새 문항은 put_question으로 카드에 쓴다(기출이면 먼저 find_kice → import_kice).':''),state:turn,...(effort?{effort}:{})});}
+  try{r=await a.engine.send(text,{context:agentContext()+(pasted?'\n· 선생님 말 안에 문항(발문·〈보기〉·선지)이 붙어 있음 — 이것이 이번 차례의 대상이다. 시험지가 비어 있어도 이 문항을 그대로 다룬다. 과목·배점은 이 문항에서 정하고 묻지 않는다. 변형·새 문항은 put_question으로 카드에 쓴다(기출이면 먼저 find_kice → import_kice).':''),state:turn,...(effort?{effort}:{})});}
   catch(e){err=e;}
   // 진행 줄을 먼저 닫아야 작업 기록이 이 답에 붙는다.
-  finally{agentLive.onTool=agentLive.onToolDone=agentLive.onDelta=null;a.done({stopped:r?.status==='interrupted',changed:turn.changes.length>0});if(agentRun===a)agentRun=null;renderComposer();}
+  finally{agent.finish(a,{stopped:r?.status==='interrupted',changed:turn.changes.length>0});renderComposer();}
   // 도구가 거둔 5E의 말(정답 분포·코멘트 읽기): 답이 제대로 끝나면 그 답에 카드를 붙이고, 아니면 원래 말을 그대로 되살린다.
   const carry=turn.carry||[],restoreCarry=()=>{for(const c of carry)say('ai',c.text,{...(c.ledger?{ledger:true}:{}),...(c.art?{art:c.art}:{}),...(c.counts?{counts:c.counts}:{}),noStream:true});};
   if(err){restoreCarry();throw err;}
   note('agent-turn',{status:r.status,tools:r.toolLog.map(t=>t.tool),ms:r.ms,leak:r.leak,applied:turn.applied,proposed:turn.proposed.length,permission:permission()});
   const extra={model:'5E 도구 엔진',ms:r.ms,agent:true,noStream:true};
   if(turn.asks.length)extra.asks=turn.asks;
-  if(turn.changes.length){const id=crypto.randomUUID();turn.after=agentPrint();agentTurns.set(id,turn);extra.undo={id,head:headBefore,cells:turn.changes.flatMap(c=>c.cells.map(x=>`${c.no}번 ${x}`)).slice(0,12)};}
+  if(turn.changes.length){const id=crypto.randomUUID();turn.commentIds=new Set(work.comments.map(c=>c.id));turn.after=agentPrint(turn);agentTurns.set(id,turn);extra.undo={id,head:headBefore,cells:turn.changes.flatMap(c=>c.cells.map(x=>`${c.no}번 ${x}`)).slice(0,12)};}
   if(turn.proposed.length)extra.proposed={n:turn.proposed.length,locked:turn.proposed.filter(x=>work.proposals.find(p=>p.id===x.proposalId)?.touchesLock).length};// 시안 ④: 「고친 것 없음 · 제안 n개가 시험지에 있어요」
   // 만드는 도구: 알아서 정한 시험지 정보(지금 엔진과 같은 카드) · 판 · 처음 잡은 설계표 카드 · 규칙 저장 물음.
   const decided=Object.entries(work.meta).filter(([k,x])=>META_LABEL_H[k]&&x&&x.by==='ai'&&x.value!=null&&JSON.stringify(x.value)!==metaBefore[k]).map(([k,x])=>({k:META_LABEL_H[k],v:fmtMeta(x.value)}));if(decided.length)extra.decided=decided;
@@ -475,9 +548,12 @@ async function agentSend(text){if(!sub&&workMode()==='img'&&!work.questions.leng
   save();render();}
 // 이번 차례에 바로 고친 것을 한 묶음으로 되돌린다.
 // 되돌리기는 이 차례 직전의 문항 사본으로 통째로 돌린다 — 그 뒤에 시험지가 바뀌었으면(다른 차례·직접 고침·받기) 그것까지 지워지므로 하지 않는다.
-const agentPrint=()=>JSON.stringify(work.questions,(k,v)=>typeof v==='string'&&v.length>4000?'#'+v.length+':'+v.slice(-64):v);
+const agentPrint=turn=>JSON.stringify([
+  work.questions,work.plan,work.items,work.pendingEdits,work.pendingApplied,
+  work.comments.filter(c=>turn.commentIds.has(c.id)),work.proposals.map(p=>[p.id,p.state])
+],(k,v)=>typeof v==='string'&&v.length>4000?'#'+v.length+':'+v.slice(-64):v);
 function undoAgentTurn(id){const turn=agentTurns.get(id);if(!turn?.undo)return false;
-  if(turn.after!=null&&agentPrint()!==turn.after){for(const m of [...work.chat,...work.sessions.flatMap(x=>x.thread||[])])if(m.undo?.id===id)m.undo={...m.undo,stale:true};save();render();note('agent-undo-stale',{});toast('그 뒤 시험지가 바뀌어 이 묶음만 따로 되돌릴 수 없어요');return false;}
+  if(turn.after!=null&&agentPrint(turn)!==turn.after){for(const m of [...work.chat,...work.sessions.flatMap(x=>x.thread||[])])if(m.undo?.id===id)m.undo={...m.undo,stale:true};save();render();note('agent-undo-stale',{});toast('그 뒤 시험지가 바뀌어 이 묶음만 따로 되돌릴 수 없어요');return false;}
   if(!undoTurn(agentApi,turn))return false;for(const m of [...work.chat,...work.sessions.flatMap(x=>x.thread||[])])if(m.undo?.id===id)m.undo={...m.undo,undone:true};save();render();note('agent-undo',{cells:turn.changes.length});toast('이번에 고친 것을 되돌렸어요');return true;}
 async function examSend(text){
   if(agentOn()){await agentSend(text);return;}
@@ -728,7 +804,6 @@ async function subSend(text){if(agentOn()){await agentSend(text);return;}const q
 // ── 그림(제작 명세 → 기존 그림 엔진). 빈 그림 칸에 넣는 것은 빈 칸 채우기 ──
 const drawingQ=new Set();
 // 11-29: 옛 시험지를 열 때 문항 순서(설계표 번호)와 「|」 글줄 표를 바로잡는다(바뀐 게 있으면 저장).
-function tidyWork(w){if(!w?.questions)return w;let n=X.sortItems(w)?1:0;for(const q of w.questions)n+=X.pipeTablesToBlocks(q);if(n)w.dirty=true;return w;}
 // 그림 요청: 문항 본문에 표가 있으면 그림 안에 표를 다시 그리지 않게 한다(13번처럼 표가 두 번 나옴). 그림(image)만, 그래프는 그대로.
 const TABLE_LINE=/(\d+\s*열\s*표|표\s*의?\s*(첫|둘|셋|넷|다섯|여섯|마지막)\s*째?\s*(행|줄|열)|표로\s*(그린|나타낸|제작)|표를\s*(그린|그려|넣)|(가로|세로)\s*행.*표)/;
 // 12-03 시험: 새로 그린 그래프에 (그래프 엔진 설명에 직접 붙이면 엔진이 시간 초과로 실패 → 「그릴 것」을 쓰는 AI에게 준다: AGENT_RULES·초안 지시) 「각 화합물 1 mol 기준」 같은 설명 글·제목이 들어가고, 긴 범주 이름 두 줄이 겹치고, 선 이름표(A·B)가 원점 쪽에 지시선과 함께 붙었다 → 그래프 요청마다 평가원 그래프 글자 규칙을 붙인다.
@@ -778,7 +853,7 @@ async function checkedFigure(q,spec){const draw=desc=>call('figure',{qid:q.id,ki
     try{r2=await draw(used);}catch(e){if(e?.cancelled)throw e;note('figure-redraw-fail',{no:q.number,round,error:e.message});if(used===plain)break;try{r2=await draw(plain);used=plain;}catch(e2){if(e2?.cancelled)throw e2;note('figure-redraw-fail',{no:q.number,round,plain:true,error:e2.message});break;}}
     if(!String(r2?.data||'').startsWith('data:image'))break;best=r2;desc=used;spec.description=desc;note('figure-redraw',{no:q.number,round,plain:used===plain});}
   return best;}
-async function drawFigure(qid,i,{bg=false}={}){const q=work.questions.find(x=>x.id===qid),spec=q?.figureSpecs?.[i];if(!spec)return false;drawingQ.add(qid);render();if(!bg)busy++;const a=bg?{set(){},done(){}}:act(`${q.number}번 그림 그리는 중…`);
+async function drawFigure(qid,i,{bg=false}={}){const q=work.questions.find(x=>x.id===qid),spec=q?.figureSpecs?.[i];if(!spec)return false;drawingQ.add(qid);render();if(!bg)tasks.begin();const a=bg?{set(){},done(){}}:act(`${q.number}번 그림 그리는 중…`);
   try{const r=await checkedFigure(q,spec);
     // 12-04 11·12바퀴: 검사가 세 번 다 실패하거나 다시 그려도 남은 문제가 말없이 카드에 실렸다 → 선생님께 한 줄 알린다.
     {const c=spec.checked||{};if(c.problems)c.problems=c.problems.filter(t=>!/[\u4e00-\u9fff]/.test(t)||/[가-힣]{4}/.test(t)&&!/[\u4e00-\u9fff]{2}/.test(t)); // 검사 답에 중국어가 섞여 선생님께 나갔다(R15-5)
@@ -788,12 +863,12 @@ async function drawFigure(qid,i,{bg=false}={}){const q=work.questions.find(x=>x.
       // 12-04 13·14바퀴: 새 칸을 맨 끝에 붙여 「그래프 → 〈보기〉 → 그림」처럼 순서가 뒤섞였다 → 마지막 그림 칸 바로 뒤, 없으면 〈보기〉 앞에.
       const lastFig=q.blocks.map(b=>b.kind).lastIndexOf('figure'),bogi=q.blocks.findIndex(b=>b.kind==='bogi'),at=lastFig>=0?lastFig+1:bogi>=0?bogi:q.blocks.length;q.blocks.splice(at,0,slot);}
     slot.figure={name:`${spec.kind==='graph'?'그래프':'그림'}.png`,data:r.data,...(r.width?{width:r.width,height:r.height}:{})};spec.done=true;linkFigure(q,slot,spec,r);work.dirty=true;save();render();note('figure',{no:q.number,ms:r.ms,bg,engine:r.engine||null,warning:r.warning||null,fellBack:r.fellBack||false});if(!bg)toast(`${q.number}번 그림을 넣었어요`);return true;}
-  catch(e){note('figure-fail',{no:q?.number,error:e.message});const wasSub=sub;sub=null;if(!bg)say('ai',`${q?.number}번 ${spec.kind==='graph'?'그래프':'그림'}을 그리지 못했어요: ${e.message} · 문항의 그림 칸은 그대로예요. 「문항 검토」 → ${q?.number}번 「그림」에서 다시 「그리기」를 누르거나, image에서 직접 그려 넣을 수 있어요.`,{error:true});sub=wasSub;render();return false;}finally{drawingQ.delete(qid);a.done();if(!bg)busy--;}}
+  catch(e){note('figure-fail',{no:q?.number,error:e.message});const wasSub=sub;sub=null;if(!bg)say('ai',`${q?.number}번 ${spec.kind==='graph'?'그래프':'그림'}을 그리지 못했어요: ${e.message} · 문항의 그림 칸은 그대로예요. 「문항 검토」 → ${q?.number}번 「그림」에서 다시 「그리기」를 누르거나, image에서 직접 그려 넣을 수 있어요.`,{error:true});sub=wasSub;render();return false;}finally{drawingQ.delete(qid);a.done();if(!bg)tasks.end();}}
 // 그래프 하나를 다른 방식으로 다시 그리거나(mode), 객체 그래프를 5E 그래프 편집기로 고친다(edit). 그린 칸(spec.blockId)을 바꾸고 판에 안 들어간 고침으로 남긴다.
 async function regraph(qid,i,{mode=null,edit=false}={}){const q=work.questions.find(x=>x.id===qid),spec=q?.figureSpecs?.[i];if(!spec||spec.kind!=='graph')return false;
   const slot=q.blocks.find(b=>b.id===spec.blockId&&b.kind==='figure');if(!slot){toast('그 그래프 칸을 찾지 못했어요');return false;}
   const link=(q.authoring?.figures||[]).find(f=>f.blockId===slot.id);if(edit&&!link?.graph){toast('이 그래프는 객체 그래프에 담을 수 없어(역방향·로그 가로축 등) 그림으로 넣었어요 · 고치려면 대화로 다시 그려 달라고 해 주세요',3600);return false;}
-  const before=slot.figure?.data||null;drawingQ.add(qid);render();busy++;const a=edit?{set(){},done(){}}:act(`${q.number}번 그래프를 다시 그리는 중…`);
+  const before=slot.figure?.data||null;drawingQ.add(qid);render();tasks.begin();const a=edit?{set(){},done(){}}:act(`${q.number}번 그래프를 다시 그리는 중…`);
   try{const r=edit?await call('figure-edit-graph',{qid,graph:link.graph},{group:'figure'}):await call('figure',{qid,kind:'graph',description:spec.description,mustNot:spec.mustNot||[],graphMode:mode},{group:'figure'});
     if(!r?.data)return false;
     if((slot.figure?.data||null)!==before||!q.blocks.includes(slot)){toast('그리는 동안 그 칸이 바뀌어 넣지 않았어요');return false;}
@@ -801,7 +876,7 @@ async function regraph(qid,i,{mode=null,edit=false}={}){const q=work.questions.f
     work.pendingEdits=[...(work.pendingEdits||[]),{qid,key:'figure',label:edit?'그래프 편집':'그래프 다시 그림',at:nowIso()}];
     note(edit?'graph-edit':'graph-redraw',{no:q.number,mode,engine:r.engine||null,ms:r.ms||null,fellBack:r.fellBack||false});toast(`${q.number}번 그래프를 ${edit?'고쳤어요':'다시 그렸어요'}`);return true;}
   catch(e){note('graph-redraw-fail',{no:q.number,error:e.message});toast(`${q.number}번 그래프를 ${edit?'고치지':'다시 그리지'} 못했어요: ${e.message}`,3600);return false;}
-  finally{drawingQ.delete(qid);a.done();busy--;save();render();}}
+  finally{drawingQ.delete(qid);a.done();tasks.end();save();render();}}
 // v8 초안 단계(「초안 v0.1 · 그림 8장」): 초안 뒤 빈 그림 칸을 뒤에서 차례로 그린다(빈 칸 처음 채우기 — 결정 7). 대화는 막지 않는다. 다 그리면 판을 올리고 그 문항만 다시 푼다.
 async function drawAll(){const jobs=[];for(const q of X.orderedQuestions(work))(q.figureSpecs||[]).forEach((f,i)=>{if(!f.done&&q.blocks.some(b=>b.kind==='figure'&&!b.figure?.data))jobs.push({qid:q.id,i,no:q.number});});if(!jobs.length)return;
   const queue=[...jobs];let stopF=false;const a=act(`그림 ${jobs.length}장 그리는 중 · 0/${jobs.length} (그동안 대화해도 돼요)`,{onStop:()=>{stopF=true;queue.length=0;cancelGroup('figure');}});let done=0;const ok=[],fail=[];
@@ -823,20 +898,53 @@ async function sendToExam(){if(pendingCount()||work.dirty)bumpVersion('exam으�
   post({action:'open-project',name:`${work.meta.title||'시험지'}.5e`,bytes});work.outputs.push({version:work.head,kind:'exam-sheet',at:nowIso()});work.meta.stage=work.meta.stage==='final'?'final':'typeset';save();note('to-exam',{bytes:bytes.length});toast('exam으로 보냈어요 · 불러올 내용 확인 창에서 「적용」을 누르면 시험지로 들어가요');}
   catch(e){toast('exam으로 보내지 못했어요: '+e.message);note('to-exam-fail',{error:e.message});}}
 
+async function registerFolder(files){
+  if(!files.length)return;
+  const {root,current,read,pics,readImages}=folder.register(files);
+  save();const a=act(`자료 폴더 「${root}」 읽는 중…`);tasks.begin();
+  try{
+    const result=await read(p=>a.set('자료 폴더 읽는 중 · '+(p.i+1)+'/'+p.n+' '+p.rel.split('/').pop()));
+    if(!result||!current())return;
+    const {pages,bad,imgs}=result;
+    save();
+    say('ai',`자료 폴더 「${root}」를 등록했어요(파일 ${work.sources.files.length}개, 글을 읽은 쪽 ${pages}쪽${bad?` · 못 읽은 파일 ${bad}개`:''}${imgs?` · 사진 ${imgs}장은 뒤에서 글자를 읽는 중이에요`:''}). 이제 설계·초안·코멘트 때 이 폴더에서 근거 후보를 찾아 함께 봐요. 내용은 이 컴퓨터에만 두고 시험지 파일에는 경로만 남겨요.`);note('folder',{files:work.sources.files.length,pages,bad});}
+  catch(e){if(!current())return;say('ai','자료 폴더를 읽지 못했어요: '+e.message+' · 파일 목록만 기억했어요.',{error:true});note('folder-fail',{error:e.message});}finally{a.done();tasks.end();render();}
+  // 그림 파일은 뒤에서 글자를 읽는다(대화는 막지 않음). 다 읽으면 색인에 더하고 알린다.
+  if(!pics.length||!current())return;
+  const b=act('사진 '+pics.length+'장 글자 읽는 중…'),t0=Date.now();
+  try{
+    const ok=await readImages(p=>b.set('사진 글자 읽는 중 · '+(p.i+1)+'/'+p.n+' '+p.rel.split('/').pop()));
+    if(ok==null||!current())return;
+    say('ai',`사진 ${pics.length}장의 글자를 읽었어요(글이 나온 것 ${ok}장, ${Math.round((Date.now()-t0)/1000)}초). 이제 교과서 쪽 사진도 근거 후보로 써요. 사진에서 읽은 글은 틀린 글자가 있을 수 있어 근거에 「사진에서 읽은 글」이라고 적어요.`);note('ocr',{n:pics.length,ok,sec:Math.round((Date.now()-t0)/1000)});}
+  catch(e){if(!current())return;say('ai','사진 글자를 읽지 못했어요: '+e.message+' · 글 파일만 근거로 써요.',{error:true});note('ocr-fail',{error:e.message});}finally{b.done();render();}};
+  return {
+    work,input:'',resume,send,say,subThread,workMode,agentOn,permission,setPermission,graphMode,
+    runStream,streamAt,acts,mdHtml,plainHtml,stlHtml,lateHtml,globalRules,setGlobalRules,
+    splitIntroAndAsk,pendingCount,stripMeta,applyNow,triageComments,draftAll,declareFinal,
+    sendToExam,importHwpx,bumpVersion,regraph,drawFigure,drawingQ,undoAgentTurn,agentTurns,
+    resolved,pendingAttach,registerFolder,withBusy,
+    get busy(){return tasks.busy;},get drafting(){return drafting;},get agentRun(){return agent.active;},
+    get running(){return tasks.busy||drafting||acts.size||drawingQ.size||tasks.waiting;}
+  };
+}
+function send(){return session.send(ui.selected());}
+function say(role,text,extra){return session.say(role,text,extra,sub);}
+
+
 // ── 그리기 ──
 const tex=s=>String(s??'').split(/(\$[^$]+\$)/g).map(part=>{if(/^\$[^$]+\$$/.test(part)){try{return window.katex?katex.renderToString(part.slice(1,-1),{throwOnError:false}):E(part.slice(1,-1));}catch{return E(part);}}return E(part).replace(/\n/g,'<br>');}).join('');
 function dot(q,key){const s=X.cellEvidence(q,key);if(s==='ok')return '';return `<span class="edot ${s}" data-ev="${E(q.id)}|${E(key)}" title="${s==='waived'?'근거 없음 — 예외로 진행':s==='problem'?'근거와 맞지 않는 곳이 있어요':'근거가 아직 없어요 · 누르면 보기'}"></span>`;}
 // 11-29: 배점 꼬리는 exam 조판과 같게 — 평가원처럼 2점은 쓰지 않고 3점 등만 [N점].
 const ptMark=q=>{const n=Number(q.points);return n>0&&n!==2?` <span class="pt">[${E(q.points)}점]</span>`:'';};
 function paperHtml(q,opt={}){const LK=key=>opt.locks&&(q.locks||[]).some(l=>l.key===key)?'<span class="lockx" title="직접 고친 칸 — AI가 덮어쓰지 않아요"><svg class="i s"><use href="#i-lock"/></svg>직접 고침</span>':'';const T=(key,txt)=>{const x=opt.ins?.get(key);return (x?`<span class="del">${tex(txt)}</span> <span class="ins">${tex(x)}</span>`:tex(txt))+LK(key);};let h=`<p class="q" data-cell="${E(q.id)}|ask"><b>${E(q.number)}.</b> `;const blocks=q.blocks.filter(b=>!b.parent);const first=blocks.find(b=>b.kind==='text'&&b.text);
-  const splitAsk=!first&&blocks.some(b=>b.kind==='table'||b.kind==='figure')?splitIntroAndAsk(q.ask):null;
+  const splitAsk=!first&&blocks.some(b=>b.kind==='table'||b.kind==='figure')?session.splitIntroAndAsk(q.ask):null;
   const askBody=splitAsk?.intro?splitAsk.ask:q.ask;
   if(first)h+=`<span data-cell="${E(q.id)}|block:${E(first.id)}">${T('block:'+first.id,first.text)}${dot(q,'block:'+first.id)}</span></p>`;
   else if(splitAsk?.intro)h+=`<span data-cell="${E(q.id)}|ask">${tex(splitAsk.intro)}</span></p>`;
   else h+='</p>';
   for(const b of q.blocks){if(b===first||b.kind==='bogi')continue;
     if(b.kind==='text'&&b.text)h+=`<p data-cell="${E(q.id)}|block:${E(b.id)}">${T('block:'+b.id,b.text)}${dot(q,'block:'+b.id)}</p>`;
-    else if(b.kind==='figure')h+=b.figure?.data?`<img class="fig" src="${b.figure.data}" alt="${E(b.label)}" data-cell="${E(q.id)}|block:${E(b.id)}">`:drawingQ.has(q.id)?`<div class="drawing" data-figslot="${E(q.id)}|${E(b.id)}">${E(b.label||'그림')} 그리는 중…</div>`:`<span class="figslot" data-figslot="${E(q.id)}|${E(b.id)}">${E(b.label||'그림')} · 아직 그림 없음</span>`;
+    else if(b.kind==='figure')h+=b.figure?.data?`<img class="fig" src="${b.figure.data}" alt="${E(b.label)}" data-cell="${E(q.id)}|block:${E(b.id)}">`:session.drawingQ.has(q.id)?`<div class="drawing" data-figslot="${E(q.id)}|${E(b.id)}">${E(b.label||'그림')} 그리는 중…</div>`:`<span class="figslot" data-figslot="${E(q.id)}|${E(b.id)}">${E(b.label||'그림')} · 아직 그림 없음</span>`;
     else if(b.kind==='table')h+=`<table class="dt" data-cell="${E(q.id)}|block:${E(b.id)}">${b.table.cells.map((r,ri)=>`<tr>${r.map((c,ci)=>`<td data-tcell="${E(q.id)}|block:${E(b.id)}|${ri}|${ci}">${tex(c.value)}</td>`).join('')}</tr>`).join('')}</table>`;
     else if(b.lines)h+=`<div class="box">${b.lines.map(l=>`<p data-cell="${E(q.id)}|line:${E(l.id)}">${E(l.label)} ${T('line:'+l.id,l.text)}${dot(q,'line:'+l.id)}</p>`).join('')}</div>`;}
   h+=`<p data-cell="${E(q.id)}|ask">${T('ask',askBody)}${ptMark(q)}${dot(q,'ask')}</p>`;
@@ -855,10 +963,9 @@ function placePicked(msg,qid){const q=work.questions.find(x=>x.id===qid);if(!q)r
     slot.figure={name:p.name+'.png',data:p.data};X.lockCell(q,'block:'+slot.id);const a=ensureAuthoring(q);a.evidence.push({id:crypto.randomUUID(),target:'block:'+slot.id,claim:'라이브러리에서 가져온 그림',judgement:'direct',by:'teacher',note:'라이브러리',reviewVersion:null,at:nowIso(),source:{kind:'document',title:p.name,quote:'',page:null}});
     work.pendingEdits=[...(work.pendingEdits||[]),{qid:q.id,key:'block:'+slot.id,label:'라이브러리 그림',at:nowIso()}];}
   work.dirty=true;msg.pickDone=`${q.number}번 그림 칸에 넣었어요(${list.length}장). 직접 넣은 그림이라 잠겨 있고, 다음 「판 올리기」 때 판에 들어가요.`;save();render();note('library-place',{no:q.number,n:list.length});}
-let pendingAttach=[];
-function renderThread(){const list=sub?subThread(sub):work.chat;
-  $('#thread').innerHTML=list.map((m,i)=>m.role==='me'?`<div class="msg u"><p>${E(m.text)}</p></div>`:`<div class="msg a${m.error?' err':''}${streamAt.has(m)?' streaming':''}"${streamAt.has(m)?` data-st="${i}"`:''}>${logsHtml(m,i)}${m.agent?mdHtml(m.text):plainHtml(m.text)}${undoHtml(m,i)}${m.img?`<img class="himg" src="${E(m.img)}" data-himg="${i}" alt="그린 그림" title="두 번 누르면 클립보드에 넣고 image에서 고쳐요">`:''}${decHtml(m)}${artHtml(m)}${askHtml(m,i)}${choicesHtml(m,i)}${m.stats?`<p class="note2">${E(statsLine(m.stats))}</p>`:''}${m.ledger?ledgerHtml():''}${m.pick?pickHtml(m):''}${(m.ruleCards||[]).filter(r=>!r.done).map(r=>`<div class="rulec" data-rule="${E(r.id)}" data-msg="${i}"><svg class="i s"><use href="#i-book"/></svg> 이걸 규칙으로 저장할까요? <b>「${E(r.text)}」</b><span class="sp"></span><button class="btn sm" data-layer="global">전체</button><button class="btn sm" data-layer="subject">과목</button><button class="btn sm" data-layer="exam">이 시험지</button><button class="btn sm gh" data-layer="no">아니요</button></div>`).join('')}${m.model&&!m.agent?`<p class="note2">${E(m.model)}${m.ms?` · ${Math.round(m.ms/1000)}초`:''}</p>`:''}</div>`).join('');
-  for(const el of acts)$('#thread').append(el);$('#scroll').scrollTop=1e7;runStream(list);}
+function renderThread(){const list=sub?session.subThread(sub):work.chat;
+  $('#thread').innerHTML=list.map((m,i)=>m.role==='me'?`<div class="msg u"><p>${E(m.text)}</p></div>`:`<div class="msg a${m.error?' err':''}${session.streamAt.has(m)?' streaming':''}"${session.streamAt.has(m)?` data-st="${i}"`:''}>${logsHtml(m,i)}${m.agent?session.mdHtml(m.text):session.plainHtml(m.text)}${undoHtml(m,i)}${m.img?`<img class="himg" src="${E(m.img)}" data-himg="${i}" alt="그린 그림" title="두 번 누르면 클립보드에 넣고 image에서 고쳐요">`:''}${decHtml(m)}${artHtml(m)}${askHtml(m,i)}${choicesHtml(m,i)}${m.stats?`<p class="note2">${E(statsLine(m.stats))}</p>`:''}${m.ledger?ledgerHtml():''}${m.pick?pickHtml(m):''}${(m.ruleCards||[]).filter(r=>!r.done).map(r=>`<div class="rulec" data-rule="${E(r.id)}" data-msg="${i}"><svg class="i s"><use href="#i-book"/></svg> 이걸 규칙으로 저장할까요? <b>「${E(r.text)}」</b><span class="sp"></span><button class="btn sm" data-layer="global">전체</button><button class="btn sm" data-layer="subject">과목</button><button class="btn sm" data-layer="exam">이 시험지</button><button class="btn sm gh" data-layer="no">아니요</button></div>`).join('')}${m.model&&!m.agent?`<p class="note2">${E(m.model)}${m.ms?` · ${Math.round(m.ms/1000)}초`:''}</p>`:''}</div>`).join('');
+  for(const el of session.acts)$('#thread').append(el);$('#scroll').scrollTop=1e7;session.runStream(list);}
 const ST={new:'새 코멘트',talk:'의논 중',decided:'결정됨',applied:'반영됨',dropped:'안 함'},SC={new:'b-ok',talk:'b-talk',decided:'b-ok',applied:'b-done',dropped:'b-ok'};
 function ledgerHtml(){const list=work.comments.filter(c=>c.status!=='dropped').slice(-20);if(!list.length)return '';return `<div class="ledger"><div class="lh">코멘트 대장 · ${E(work.head||'v0.0')}</div>${list.map(c=>`<div class="lr"><span class="ln">${E(work.questions.find(q=>q.id===c.qid)?.number||'전체')}번</span><span>${E(c.gist||c.text).slice(0,80)}</span><span class="cst ${SC[c.status]}">${ST[c.status]}</span></div>`).join('')}</div>`;}
 function renderPlan(){const m=work.meta,chip=(k,label,fmt=v=>v,missLabel=label)=>{const x=m[k];if(!x||x.value==null||x.value==='')return `<span class="c miss" title="${missLabel} · 아직 정하지 않음">${missLabel}</span>`;const ai=x.by==='ai';return `<span class="c${ai?' ai':''}"${ai?' title="AI가 정한 값 · 아직 확인 안 함"':''}><b>${label}</b>${E(fmt(x.value))}${ai?'<i>AI</i>':''}</span>`;};// 12-12 시안 설계칩 A: 빈 칸은 항목 이름만, AI 값은 값 뒤 작은 「AI」
@@ -870,13 +977,13 @@ function renderPlan(){const m=work.meta,chip=(k,label,fmt=v=>v,missLabel=label)=
 }
 // ── 판 메뉴·두 판 나란히 보기(시안7 3·7번) ──
 let compare=null;
-function drawHist(){const m=$('#histMenu'),pn=pendingCount(),list=work.pendingEdits||[];
+function drawHist(){const m=$('#histMenu'),pn=session.pendingCount(),list=work.pendingEdits||[];
   m.innerHTML=(pn?`<div class="hvtop"><div class="hvrow"><b>고침 ${pn}</b><span>${E(list.slice(0,4).map(x=>`${work.questions.find(q=>q.id===x.qid)?.number||''}번 ${x.label}`).join(' · '))}${list.length>4?` 외 ${list.length-4}`:''}</span><button class="btn sm pri" id="bBump">판 올리기 ${E(X.nextLabel?X.nextLabel(work.head):'')}</button></div><div class="hvnote">「판 올려」라고 말해도 돼요. 풀이 검사·한글 내보내기·v1.0 선언 때는 자동으로 올라가요.</div></div>`:'')+
    (work.versions.slice().reverse().map(v=>`<div class="hv"><input type="checkbox" data-cmp="${E(v.label)}" title="두 판 비교에 고르기"><b>${E(v.label)}</b><span>${E(v.summary)} · ${new Date(v.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</span><button class="btn sm" data-restore="${E(v.label)}">이 판으로</button></div>`).join('')||'<div class="hv"><span>아직 판이 없어요</span></div>')+
    (work.versions.length>=2?`<div class="hvfoot"><span>판 두 개를 고르면</span><button class="btn sm pri" id="bCmp" disabled>두 판 비교</button></div>`:'');}
 function renderCompare(){const va=work.versions.find(v=>v.label===compare.a),vb=work.versions.find(v=>v.label===compare.b);if(!va?.snapshot||!vb?.snapshot){compare=null;return false;}
   const A=new Map(va.snapshot.questions.map(q=>[q.id,q])),B=new Map(vb.snapshot.questions.map(q=>[q.id,q])),order=[...vb.snapshot.items,...va.snapshot.items.filter(id=>!vb.snapshot.items.includes(id))];
-  const ch=order.filter(id=>JSON.stringify(stripMeta(A.get(id)||{}))!==JSON.stringify(stripMeta(B.get(id)||{})));const L=work.versions.map(v=>v.label);
+  const ch=order.filter(id=>JSON.stringify(session.stripMeta(A.get(id)||{}))!==JSON.stringify(session.stripMeta(B.get(id)||{})));const L=work.versions.map(v=>v.label);
   const sel=k=>`<select data-cmpsel="${k}">${L.map(l=>`<option${l===compare[k]?' selected':''}>${E(l)}</option>`).join('')}</select>`;
   const numOf=id=>(B.get(id)||A.get(id))?.number||'?';
   $('#t-review').innerHTML=`<div class="cmpbar"><b>두 판 비교</b>${sel('a')}<span>↔</span>${sel('b')}<span class="sp"></span><span>바뀐 문항 ${ch.length}개${ch.length?' · ':''}${ch.map(id=>`<u data-cmpgo="${E(id)}">${E(numOf(id))}번</u>`).join(' ')}</span><button class="btn sm" id="cmpClose">닫기</button></div>`+
@@ -890,7 +997,7 @@ function renderCompare(){const va=work.versions.find(v=>v.label===compare.a),vb=
   return true;}
 // 근거 없는 칸(시안7 6번, 섞은 안): 3개 이하면 칸마다 점, 많으면 문항 머리에 숫자 하나 — 누르면 그 칸들에 점이 켜짐(그림 시험지에서 점 93개가 읽기 어려웠음).
 const EV_DOTS_MAX=3,evShow=new Set();
-function renderReview(){if(compare&&renderCompare())return;const qs=X.orderedQuestions(work);if(!qs.length){$('#t-review').innerHTML=drafting?`<section class="qrow hx-writing"><span class="dot"></span>${drafting.rows.length}문항 쓰는 중 · 첫 문항이 나오면 여기에 바로 보여요</section>`:'<div class="empty-note">아직 문항이 없어요. 설계표가 잡히면 「초안 써 줘」라고 말해 주세요.</div>';return;}
+function renderReview(){if(compare&&renderCompare())return;const qs=X.orderedQuestions(work);if(!qs.length){$('#t-review').innerHTML=session.drafting?`<section class="qrow hx-writing"><span class="dot"></span>${session.drafting.rows.length}문항 쓰는 중 · 첫 문항이 나오면 여기에 바로 보여요</section>`:'<div class="empty-note">아직 문항이 없어요. 설계표가 잡히면 「초안 써 줘」라고 말해 주세요.</div>';return;}
   const html=qs.map(q=>{const cs=work.comments.filter(c=>c.qid===q.id&&c.status!=='dropped'),props=(work.proposals||[]).filter(p=>p.qid===q.id&&!['applied','rejected'].includes(p.state)),ph=paperHtml(q),missN=(ph.match(/class="edot missing"/g)||[]).length,miss=X.cellKeys(q).some(k=>X.cellEvidence(q,k.key)==='missing'),many=missN>EV_DOTS_MAX&&!evShow.has(q.id);
     const ck=work.checks.filter(c=>c.qid===q.id).at(-1),ex=explanationParts(q);
     return `<section class="qrow" data-q="${E(q.id)}"><div class="qleft kq${many?' dots-off':''}">${ph}</div><div class="qright">
@@ -903,7 +1010,7 @@ ${(q.figureSpecs||[]).length?`<div class="qpane" data-p="fig" hidden>${q.figureS
 <div class="cbox2"><div class="ch">문항 전체${cs.length?` · 코멘트 ${cs.length}`:''}<span class="sp"></span></div>
 <div class="clist">${cs.map(c=>`<div class="ci"><div class="ctext">${E(c.text)} <span class="cst ${SC[c.status]}">${ST[c.status]}</span></div>${c.answer?`<div class="cans">${E(c.answer).slice(0,600)}</div>`:''}</div>`).join('')}</div>
 ${props.map(p=>`<div class="prop"><b>지금 → 바꿀 안</b> · ${E(p.summary)}${p.changes.slice(0,6).map((c,i)=>`<div><span class="pb">${E(String(p.before?.[i]??'').slice(0,120))}</span> → <span class="pa">${E(String(c.value??'').slice(0,160))}</span></div>`).join('')}</div>`).join('')}
-<textarea data-comment="${E(q.id)}" placeholder="편하게 코멘트를 적어 주세요 · ⌘↵로 쌓기"></textarea></div></div></section>`;}).join('')+(drafting?`<section class="qrow hx-writing"><span class="dot"></span>${drafting.writing.size?[...drafting.writing].sort((x,y)=>x-y).join('·')+'번 쓰는 중':''}${(()=>{const w=drafting.rows.filter(r=>!r.qid&&!drafting.writing.has(r.no)).map(r=>r.no);return w.length?`${drafting.writing.size?' · ':''}${w.length>2?`${w[0]}~${w.at(-1)}`:w.join('·')}번 기다리는 중`:'';})()}</section>`:'')+'<div style="height:70px"></div>';
+<textarea data-comment="${E(q.id)}" placeholder="편하게 코멘트를 적어 주세요 · ⌘↵로 쌓기"></textarea></div></div></section>`;}).join('')+(session.drafting?`<section class="qrow hx-writing"><span class="dot"></span>${session.drafting.writing.size?[...session.drafting.writing].sort((x,y)=>x-y).join('·')+'번 쓰는 중':''}${(()=>{const w=session.drafting.rows.filter(r=>!r.qid&&!session.drafting.writing.has(r.no)).map(r=>r.no);return w.length?`${session.drafting.writing.size?' · ':''}${w.length>2?`${w[0]}~${w.at(-1)}`:w.join('·')}번 기다리는 중`:'';})()}</section>`:'')+'<div style="height:70px"></div>';
   // 칸 그 자리 편집 중이면 그 문항 칸은 다시 그리지 않는다(문항이 새로 들어오거나 코멘트가 붙어도 편집이 끊기지 않게). 노드를 옮기면 초점이 빠지므로 둘레만 바꾼다.
   const box=$('#t-review'),keep=editing&&box.querySelector(`.qrow[data-q="${editing.qid}"]`);
   if(keep){const tmp=document.createElement('div');tmp.innerHTML=html;const nodes=[...tmp.children],i=nodes.findIndex(n=>n.dataset?.q===editing.qid);
@@ -949,13 +1056,6 @@ function hxOpenParam(){try{const u=new URL(window.parent.location.href),id=u.sea
 // ── 옆줄 대화 목록(12-12: Claude 앱 세션 메뉴처럼) ──
 // 줄 오른쪽 ⋯(커서 올림·고른 줄) 또는 우클릭 → 고정·이름 변경·새 창·복제·보관·삭제. 열린 동안 오른쪽 글자 키(P·R·F·A)로 바로.
 // 고정·보관은 이 기기 localStorage 5e.harness.side(id별), 이름·복제는 시험지 자체(work.meta.title), 삭제는 목록에서 빼고 idb 'trash'에 남겨 되돌릴 수 있게.
-const SIDE_KEY='5e.harness.side';
-const sideMeta=()=>{try{return JSON.parse(localStorage.getItem(SIDE_KEY)||'{}')||{};}catch{return {};}};
-function setSideMeta(id,patch){const all=sideMeta(),v={...(all[id]||{}),...patch};for(const k of Object.keys(v))if(!v[k])delete v[k];if(Object.keys(v).length)all[id]=v;else delete all[id];try{localStorage.setItem(SIDE_KEY,JSON.stringify(all));}catch{}}
-// 목록은 최근 30개 — 고정·보관한 것은 밀려나지 않게 따로 남긴다(모두 200개까지).
-const trimList=l=>{const m=sideMeta();let n=0;return l.filter(x=>m[x.id]?.pinned||m[x.id]?.archived||n++<30).slice(0,200);};
-// 하위 대화(문항 안 대화): 말이 오간 문항만 옆줄에 「N번 문항 대화」 줄로(고른 대화 아래).
-const subRows=w=>(w.sessions||[]).filter(x=>String(x.scope||'').startsWith('q:')&&x.thread?.length).map(x=>{const qid=x.scope.slice(2),q=w.questions.find(y=>y.id===qid);return q?{qid,no:q.number}:null;}).filter(Boolean);
 let archOpen=false,sideRen=null,smId=null;
 function renderSide(list){sideList=list||[];const box=$('#examList');if(!box||sideRen)return;const rows=sideList.filter(x=>!x.empty||(work&&x.id===work.projectId&&view==='work'));
   const meta=sideMeta(),cur=work&&view==='work'?work.projectId:null;
@@ -972,26 +1072,42 @@ function openSideMenu(id,anchor){smId=id;const m=sideMeta()[id]||{},M=$('#sideMe
   openMenu('#sideMenu',anchor);$(`#examList .xrow[data-xid="${CSS.escape(id)}"]`)?.classList.add('menu-on');M.focus();note('side-menu');}
 function renameRow(id){let r=$(`#examList .xrow[data-xid="${CSS.escape(id)}"]`);if(!r&&sideMeta()[id]?.archived){archOpen=true;renderSide(sideList);r=$(`#examList .xrow[data-xid="${CSS.escape(id)}"]`);}if(!r)return;
   const x=sideList.find(y=>y.id===id),b=r.querySelector('.exam'),inp=document.createElement('input');inp.className='xren';inp.value=x?.title||'';inp.setAttribute('aria-label','대화 이름');b.hidden=true;r.classList.add('ren');r.prepend(inp);sideRen=id;inp.focus();inp.select();
-  let fin=false;const done=ok=>{if(fin)return;fin=true;const v=inp.value.trim();sideRen=null;inp.remove();b.hidden=false;r.classList.remove('ren');if(ok&&v&&v!==x?.title)void renameExam(id,v);else renderSide(sideList);};
+  let fin=false;const done=ok=>{if(fin)return;fin=true;const v=inp.value.trim();sideRen=null;inp.remove();b.hidden=false;r.classList.remove('ren');if(ok&&v&&v!==x?.title)void projects.serialize(()=>renameExam(id,v));else renderSide(sideList);};
   inp.addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='Enter'){e.preventDefault();done(true);}if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(false);}});inp.addEventListener('blur',()=>done(true));}
 // 이름 바꾸기: 지금 연 시험지면 위 이름 칸 바꾸기와 같은 길(work.meta.title → save), 아니면 저장된 시험지를 고쳐 다시 넣는다.
-async function renameExam(id,v){const r=sideList.find(x=>x.id===id);if(r)r.title=v;
-  if(work&&work.projectId===id){work.meta.title=v;work.meta.titleAuto=false;save();render();renderSide(sideList);note('rename',{side:true});return;}
-  const w=await idbGet('work:'+id);if(!w)return;w.meta.title=v;w.meta.titleAuto=false;await idbSet('work:'+id,w);const list=(await idbGet('list'))||[];const lr=list.find(x=>x.id===id);if(lr)lr.title=v;await idbSet('list',list);renderSide(list);note('rename',{side:true});}
-async function dupExam(id){const src=work&&work.projectId===id?work:await idbGet('work:'+id);if(!src)return;const w=JSON.parse(JSON.stringify(src));w.projectId=crypto.randomUUID();w.meta.title=(src.meta.title||'시험지')+' 사본';w.meta.titleAuto=false;w.ui={...(w.ui||{}),manual:false};
-  await idbSet('work:'+w.projectId,w);const list=(await idbGet('list'))||[];const i=list.findIndex(x=>x.id===id);const row={...(list[i]||{}),id:w.projectId,title:w.meta.title,head:w.head,stage:w.meta.stage,at:nowIso(),empty:false,n:w.questions.length,subs:subRows(w)};
-  list.splice(i<0?0:i+1,0,row);await idbSet('list',trimList(list));renderSide(list);toast(`복제했어요 · 「${w.meta.title}」 · 원래 대화는 그대로예요`);note('duplicate',{side:true});}
-async function delExam(id){const list=(await idbGet('list'))||[];const i=list.findIndex(x=>x.id===id);if(i<0)return;const [row]=list.splice(i,1);const meta=sideMeta()[id]||{};
-  await idbSet('list',list);const tr=(await idbGet('trash'))||[];tr.unshift({row,meta,at:nowIso()});await idbSet('trash',tr.slice(0,30));setSideMeta(id,{pinned:0,archived:0});
-  if(work&&work.projectId===id){newWork();showView('home');}else renderSide(list);note('side-delete');
-  toastAct(`「${row.title}」을 삭제했어요`,'되돌리기',async()=>{const l=(await idbGet('list'))||[];if(!l.some(x=>x.id===id))l.splice(Math.min(i,l.length),0,row);await idbSet('list',trimList(l));const t=((await idbGet('trash'))||[]).filter(x=>x.row?.id!==id);await idbSet('trash',t);setSideMeta(id,meta);renderSide(l);toast('되돌렸어요');note('side-undelete');});}
+async function renameExam(id,v){
+  if(work&&work.projectId===id){const r=sideList.find(x=>x.id===id);if(r)r.title=v;work.meta.title=v;work.meta.titleAuto=false;projects.save(work,{titleOnly:true});render();renderSide(sideList);note('rename',{side:true});return;}
+  const list=await projects.rename(id,v);if(!list)return;
+  renderSide(list);note('rename',{side:true});}
+async function dupExam(id){
+  const result=await projects.duplicate(id);if(!result)return;
+  renderSide(result.list);toast(`복제했어요 · 「${result.title}」 · 원래 대화는 그대로예요`);note('duplicate',{side:true});
+}
+async function delExam(id){
+  const removed=await projects.remove(id);if(!removed)return;
+  if(work&&work.projectId===id){newWork();showView('home');}else renderSide(removed.list);
+  note('side-delete');
+  toastAct(`「${removed.row.title}」을 삭제했어요`,'되돌리기',()=>projects.serialize(async()=>{
+    renderSide(await projects.restore(removed));toast('되돌렸어요');note('side-undelete');
+  }));
+}
 function openInWindow(id){try{const u=new URL(window.parent.location.href);u.searchParams.set('harness','1');u.searchParams.set('hxopen',id);window.parent.open(u.href,'_blank','noopener');note('side-window');}catch(e){toast('새 창을 열지 못했어요: '+e.message);}}
 async function runSide(act){const id=smId,M=$('#sideMenu');if(!id||!act)return;
   if(act==='del'){const d=M.querySelector('[data-sm="del"]');if(!d.dataset.confirm){d.dataset.confirm='1';d.querySelector('[data-smt]').textContent='한 번 더 누르면 삭제';d.focus();return;}}
   closeAll();
-  if(act==='pin'){const on=!sideMeta()[id]?.pinned;setSideMeta(id,{pinned:on?Date.now():0,archived:0});renderSide(sideList);note('side-pin',{on});return;}
-  if(act==='arch'){const on=!sideMeta()[id]?.archived;setSideMeta(id,{archived:on?Date.now():0,pinned:0});renderSide(sideList);toast(on?'보관했어요 · 목록 맨 아래 「보관함」에서 꺼낼 수 있어요':'보관함에서 꺼냈어요');note('side-archive',{on});return;}
-  if(act==='rename'){renameRow(id);return;}if(act==='dup'){await dupExam(id);return;}if(act==='window'){openInWindow(id);return;}if(act==='del')await delExam(id);}
+  if(act==='pin'||act==='arch'){
+    await projects.serialize(async()=>{
+      const pin=act==='pin',key=pin?'pinned':'archived',on=!sideMeta()[id]?.[key];
+      if(on)setSideMeta(id,{pinned:pin?Date.now():0,archived:pin?0:Date.now()});
+      const list=on?sideList:await projects.reveal(id);
+      if(!list)return;
+      renderSide(list);
+      if(!pin)toast(on?'보관했어요 · 목록 맨 아래 「보관함」에서 꺼낼 수 있어요':'보관함에서 꺼냈어요');
+      note(pin?'side-pin':'side-archive',{on});
+    });
+    return;
+  }
+  if(act==='rename'){renameRow(id);return;}if(act==='dup'){await projects.serialize(()=>dupExam(id));return;}if(act==='window'){openInWindow(id);return;}if(act==='del'){await projects.flushId(id);await projects.serialize(()=>delExam(id));}}
 // 메뉴가 열린 동안: ↑↓로 옮기고 Enter로 실행, Esc로 닫기, 오른쪽 글자(P·R·F·A — 한글 자판이어도 같은 자리)로 바로 실행.
 document.addEventListener('keydown',e=>{const M=$('#sideMenu');if(!M||M.hidden||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return;const items=[...M.querySelectorAll('.mi')].filter(b=>!b.hidden),i=items.indexOf(document.activeElement);
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();items[e.key==='ArrowDown'?(i+1)%items.length:(i<=0?items.length-1:i-1)].focus();return;}
@@ -1002,7 +1118,7 @@ document.addEventListener('contextmenu',e=>{const r=e.target.closest?.('#examLis
 function showOriginNotices(){for(const n of work.originNotices||[])if(!n.shown){n.shown=true;const wasSub=sub;sub=null;say('ai',`원본 「${n.file}」이 이 시험지로 가져온 뒤에 고쳐졌어요: ${n.nos.map(x=>x+'번').join(', ')}. 이 시험지의 문항은 그대로예요. 원본처럼 바꾸려면 그 문항에서 말해 주세요.`);sub=wasSub;}}
 function render(){if(!work)return;if(view==='home'&&$('#homeModes')?.children.length)drawHomeModes(false);showOriginNotices();const title=work.meta.title||'새 시험지';$('#exTitleT').textContent=title;$('#pTitle').textContent=title;work.ui={...(work.ui||{}),tab};renderChrome();
   $('#verChat').textContent=work.head||'v0.0';$('#verBtn').firstChild.textContent=(work.head||'v0.0')+' ';
-  let pc=$('#pendChip');if(!pc){pc=document.createElement('span');pc.id='pendChip';pc.className='pendchip';pc.title='판 메뉴에서 「판 올리기」 또는 「판 올려」라고 말하기';$('#verBtn').after(pc);}const pn=pendingCount();pc.hidden=!pn;pc.textContent=`판에 안 들어간 고침 ${pn}`;
+  let pc=$('#pendChip');if(!pc){pc=document.createElement('span');pc.id='pendChip';pc.className='pendchip';pc.title='판 메뉴에서 「판 올리기」 또는 「판 올려」라고 말하기';$('#verBtn').after(pc);}const pn=session.pendingCount();pc.hidden=!pn;pc.textContent=`판에 안 들어간 고침 ${pn}`;
   $('#crumb').classList.toggle('has-sub',!!sub);$$('#examList .xsub').forEach(b=>b.classList.toggle('on',b.dataset.opensub===sub));if(sub)$('#subName').textContent=(work.questions.find(q=>q.id===sub)?.number||'')+'번 문항';
   $$('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));for(const t of ['plan','review','sheet','check'])$('#t-'+t).hidden=t!==tab;
   const c=X.commentCounts(work);$('#counts').textContent=`코멘트 ${work.comments.length} · 의논 중 ${c.talk||0} · 결정 ${c.decided||0} · 반영 ${c.applied||0}`;
@@ -1010,19 +1126,19 @@ function render(){if(!work)return;if(view==='home'&&$('#homeModes')?.children.le
   renderComposer();
   if(tab==='plan')renderPlan();else if(tab==='review')renderReview();else if(tab==='check')renderCheck();else renderSheet();paintMarks();renderThread();}
 // 입력칸(시안 ③⑥): 새 엔진일 때만 권한 고르기를 보이고, 일하는 중에는 「일하는 중에도 말할 수 있어요」. 지금 엔진은 예전 그대로.
-function renderComposer(){const ta=$('#input'),on=agentOn(),running=on&&!!agentRun&&agentRun.sub===sub;
-  ta.placeholder=running?'일하는 중에도 말할 수 있어요':drafting?'쓰는 동안에도 나온 문항에 코멘트·질문할 수 있어요':on?'말로 시키기 · @3번처럼 문항 지목':'말로 시키기 · @3번처럼 문항 지목 · 고칠 때는 「반영해」라고 말해야 고쳐요';
-  ta.closest('.box')?.classList.toggle('working',running);if(on&&busy)$('#bSend').disabled=false;
+function renderComposer(){const ta=$('#input'),on=session.agentOn(),running=on&&!!session.agentRun&&session.agentRun.sub===sub;
+  ta.placeholder=running?'일하는 중에도 말할 수 있어요':session.drafting?'쓰는 동안에도 나온 문항에 코멘트·질문할 수 있어요':on?'말로 시키기 · @3번처럼 문항 지목':'말로 시키기 · @3번처럼 문항 지목 · 고칠 때는 「반영해」라고 말해야 고쳐요';
+  ta.closest('.box')?.classList.toggle('working',running);if(on&&session.busy)$('#bSend').disabled=false;
   const box=$('#permBox');if(!box)return;box.hidden=!on;if(!on){box.classList.remove('open');return;}
-  const v=work?permission():'ask';$('#permT').textContent=PERMISSION_LABEL[v];$('#permIc').innerHTML=`<use href="#i-${v==='direct'?'bolt':'hand'}"/>`;$('#bPerm').classList.toggle('fast',v==='direct');
+  const v=work?session.permission():'ask';$('#permT').textContent=PERMISSION_LABEL[v];$('#permIc').innerHTML=`<use href="#i-${v==='direct'?'bolt':'hand'}"/>`;$('#bPerm').classList.toggle('fast',v==='direct');
   for(const b of box.querySelectorAll('.hx-pm[data-perm]'))b.classList.toggle('on',b.dataset.perm===v);
 }
-function pickPermission(v){if(!work)return;setPermission(v);$('#permBox')?.classList.remove('open');renderComposer();}
+function pickPermission(v){if(!work)return;session.setPermission(v);$('#permBox')?.classList.remove('open');renderComposer();}
 // 고친 칸 표시(시안 ⑤): work.ui.aiMarks의 칸에 옅은 파랑과 「AI가 고침 · 방금」. 커서를 올리거나 누르면 그 표시를 지운다.
 const markShownAt=new Map();
 function markEls(k){const [qid,key]=[k.slice(0,k.indexOf('|')),k.slice(k.indexOf('|')+1)];const sel=key==='answer'?`[data-ans="${CSS.escape(qid)}"]`:`[data-cell="${CSS.escape(qid+'|'+key)}"]`;
   return $$(`#t-sheet ${sel},#t-review ${sel}`).filter(el=>!el.classList.contains('q')&&!el.closest('.cmppaper'));}
-function paintMarks(){if(!work||!agentOn())return;const now=Date.now();
+function paintMarks(){if(!work||!session.agentOn())return;const now=Date.now();
   for(const m of work.ui?.aiMarks||[]){const k=m.qid+'|'+m.key;let shown=false;
     for(const el of markEls(k)){shown=true;el.classList.add('aichg');el.classList.remove('seen');el.dataset.aimark=k;const tag=`<span class="aitag${markShownAt.has(k)?'':' hx-in'}" data-aitag="${E(k)}">AI가 고침 · ${E(relTime(m.at,now))}</span>`;
       if(['IMG','TABLE'].includes(el.tagName)){if(!el.nextElementSibling?.matches('.aitag'))el.insertAdjacentHTML('afterend',tag);}else if(!el.querySelector(':scope>.aitag'))el.insertAdjacentHTML('beforeend',tag);}
@@ -1054,8 +1170,8 @@ function renderCheck(){const qs=X.orderedQuestions(work);if(!qs.length){$('#t-ch
 $('#bSend').onclick=send;$('#input').addEventListener('keydown',e=>{const enterSends=sendKey()==='enter';
   if(e.key==='Enter'&&enterSends&&!e.shiftKey&&!e.metaKey&&!e.ctrlKey&&!e.isComposing){e.preventDefault();send();}
   else if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){if(enterSends)return;e.preventDefault();send();}
-  else if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&agentOn()&&agentRun&&agentRun.sub===sub){e.preventDefault();send();}// 시안 ⑥: 일하는 중에는 ↵로 끼어들기
-  else if(e.key==='Tab'&&e.shiftKey&&agentOn()&&work){e.preventDefault();pickPermission(permission()==='direct'?'ask':'direct');}});// 시안 ③: ⇧Tab
+  else if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&session.agentOn()&&session.agentRun&&session.agentRun.sub===sub){e.preventDefault();send();}// 시안 ⑥: 일하는 중에는 ↵로 끼어들기
+  else if(e.key==='Tab'&&e.shiftKey&&session.agentOn()&&work){e.preventDefault();pickPermission(session.permission()==='direct'?'ask':'direct');}});// 시안 ③: ⇧Tab
 $('#bPerm').onclick=e=>{e.stopPropagation();$('#permBox').classList.toggle('open');};
 for(const b of $$('#permBox .hx-pm[data-perm]'))b.onclick=e=>{e.stopPropagation();pickPermission(b.dataset.perm);};
 document.addEventListener('click',e=>{if(!e.target.closest?.('#permBox'))$('#permBox')?.classList.remove('open');});
@@ -1083,7 +1199,7 @@ document.addEventListener('click',async e=>{const t=e.target;if(!t.closest)retur
     citePop(`<p class="note2"><b>${E(kiceTitle(id))}</b>${card?.points?` · ${E(card.points)}점`:''}${card?.answer?` · 정답 ${(card.answer||[]).map(n=>CIRCLED[n-1]).join(',')}`:''}</p>${q?`<div class="cq">${kiceQuestionHtml(q)}</div>`:(card?'<p>원문을 받지 못했어요(인터넷 연결을 확인해 주세요).</p>':'<p>이 번호의 평가원 문항을 앱 자료에서 찾지 못했어요. 없는 번호일 수 있으니 그대로 믿지 마세요.</p>')}${sum}`,c);}
 });
 
-document.addEventListener('click',e=>{const u=e.target.closest?.('[data-undo]');if(!u)return;if(!agentTurns.get(u.dataset.undo)?.undo){toast('이 묶음은 이제 되돌릴 수 없어요');render();return;}undoAgentTurn(u.dataset.undo);});
+document.addEventListener('click',e=>{const u=e.target.closest?.('[data-undo]');if(!u)return;if(!session.agentTurns.get(u.dataset.undo)?.undo){toast('이 묶음은 이제 되돌릴 수 없어요');render();return;}session.undoAgentTurn(u.dataset.undo);});
 $('#seg').onclick=e=>{const b=e.target.closest('button[data-tab]');if(!b)return;tab=b.dataset.tab;work.ui={...(work.ui||{}),tab,manual:true};save();render();};
 document.addEventListener('click',async e=>{const t=e.target;if(t.closest?.('.hx-edit,.eq-help,.eq-back'))return;
   const subB=t.closest('[data-sub]');if(subB){sub=subB.dataset.sub;render();$('#input').focus();return;}
@@ -1091,21 +1207,21 @@ document.addEventListener('click',async e=>{const t=e.target;if(t.closest?.('.hx
   const qt=t.closest('.qtabs button');if(qt){const row=qt.closest('.qright'),on=!qt.classList.contains('on');row.querySelectorAll('.qtabs button').forEach(x=>x.classList.remove('on'));row.querySelectorAll('.qpane').forEach(p=>p.hidden=true);if(on){qt.classList.add('on');row.querySelector(`.qpane[data-p="${qt.dataset.pane}"]`).hidden=false;}return;}
   const cell=t.closest('[data-cell],.edot');if(cell){if(cell.closest('#t-sheet')&&!cell.classList.contains('edot')){sheetClick(cell);return;}showEvidence(cell);return;}
   const rule=t.closest('.rulec button');if(rule){const card=rule.closest('.rulec'),m=work.chat[+card.dataset.msg],r=m?.ruleCards?.find(x=>x.id===card.dataset.rule);if(!r)return;const layer=rule.dataset.layer;r.done=true;
-    if(layer==='exam')work.rules.exam.push({id:r.id,layer:'exam',text:r.text,at:nowIso()});else if(layer!=='no')setGlobalRules([...globalRules(),{id:r.id,layer,subject:work.meta.subject?.value||'',text:r.text,at:nowIso()}]);note('rule',{layer});save();render();toast(layer==='no'?'저장하지 않았어요':'규칙으로 저장했어요');return;}
-  if(t.closest('#bApply')){await applyNow('결정된 것만 반영');render();return;}
-  if(t.closest('#bTriage')){busy++;try{await triageComments('');}finally{busy--;render();}return;}
-  const draw=t.closest('[data-draw]');if(draw){const [qid,i]=draw.dataset.draw.split('|');await drawFigure(qid,+i);return;}
-  const rg=t.closest('[data-regraph]');if(rg){const [qid,i,mode]=rg.dataset.regraph.split('|');await regraph(qid,+i,{mode});return;}
-  const ge=t.closest('[data-gedit]');if(ge){const [qid,i]=ge.dataset.gedit.split('|');await regraph(qid,+i,{edit:true});return;}
-  if(t.closest('#bToExam')){await sendToExam();return;}if(t.closest('#bHwpx')){$('#fHwpx').click();return;}if(t.closest('#bFinal')){declareFinal();return;}if(t.closest('#bSaveFile')){await saveFile();return;}
+    if(layer==='exam')work.rules.exam.push({id:r.id,layer:'exam',text:r.text,at:nowIso()});else if(layer!=='no')session.setGlobalRules([...session.globalRules(),{id:r.id,layer,subject:work.meta.subject?.value||'',text:r.text,at:nowIso()}]);note('rule',{layer});save();render();toast(layer==='no'?'저장하지 않았어요':'규칙으로 저장했어요');return;}
+  if(t.closest('#bApply')){await session.applyNow('결정된 것만 반영');render();return;}
+  if(t.closest('#bTriage')){await session.withBusy(()=>session.triageComments(''));return;}
+  const draw=t.closest('[data-draw]');if(draw){const [qid,i]=draw.dataset.draw.split('|');await session.drawFigure(qid,+i);return;}
+  const rg=t.closest('[data-regraph]');if(rg){const [qid,i,mode]=rg.dataset.regraph.split('|');await session.regraph(qid,+i,{mode});return;}
+  const ge=t.closest('[data-gedit]');if(ge){const [qid,i]=ge.dataset.gedit.split('|');await session.regraph(qid,+i,{edit:true});return;}
+  if(t.closest('#bToExam')){await session.sendToExam();return;}if(t.closest('#bHwpx')){$('#fHwpx').click();return;}if(t.closest('#bFinal')){session.declareFinal();return;}if(t.closest('#bSaveFile')){await saveFile();return;}
   if(t.closest('#bExport')){tab='sheet';render();return;}
   if(t.closest('#verBtn')||t.closest('#bHist')||t.closest('#pendChip')){const m=$('#histMenu');m.hidden=!m.hidden;drawHist();return;}
   const ck=t.closest('#histMenu input[data-cmp]');if(ck){const on=$$('#histMenu input[data-cmp]:checked');if(on.length>2)on.filter(x=>x!==ck).slice(0,on.length-2).forEach(x=>x.checked=false);$('#bCmp').disabled=$$('#histMenu input[data-cmp]:checked').length!==2;return;}
   if(t.closest('#bCmp')){const on=$$('#histMenu input[data-cmp]:checked').map(x=>x.dataset.cmp);if(on.length!==2)return;const L=work.versions.map(v=>v.label);on.sort((a,b)=>L.indexOf(a)-L.indexOf(b));compare={a:on[0],b:on[1]};tab='review';$('#histMenu').hidden=true;render();note('compare',compare);return;}
-  if(t.closest('#bBump')){$('#histMenu').hidden=true;bumpVersion('판 올리기');return;}
+  if(t.closest('#bBump')){$('#histMenu').hidden=true;session.bumpVersion('판 올리기');return;}
   if(t.closest('#cmpClose')){compare=null;render();return;}
-  const pt=t.closest('[data-pickto],[data-pickchat]');if(pt){const i=$$('#thread .msg').indexOf(pt.closest('.msg'));const msg=(sub?subThread(sub):work.chat).filter(Boolean)[i];if(!msg?.pick)return;
-    if(pt.dataset.pickchat!==undefined){const list=msg.pick.map(id=>(work.sources.picked||[]).find(p=>p.id===id)).filter(Boolean);pendingAttach.push(...list.map(p=>({name:p.name+'.png',data:p.data})));msg.pickDone=`다음에 보내는 말에 그림 ${list.length}장을 함께 붙여요.`;save();render();$('#input').focus();return;}
+  const pt=t.closest('[data-pickto],[data-pickchat]');if(pt){const i=$$('#thread .msg').indexOf(pt.closest('.msg'));const msg=(sub?session.subThread(sub):work.chat).filter(Boolean)[i];if(!msg?.pick)return;
+    if(pt.dataset.pickchat!==undefined){const list=msg.pick.map(id=>(work.sources.picked||[]).find(p=>p.id===id)).filter(Boolean);session.pendingAttach.push(...list.map(p=>({name:p.name+'.png',data:p.data})));msg.pickDone=`다음에 보내는 말에 그림 ${list.length}장을 함께 붙여요.`;save();render();$('#input').focus();return;}
     placePicked(msg,pt.dataset.pickto);return;}
   const evn=t.closest('[data-evn]');if(evn){const id=evn.dataset.evn;evShow.has(id)?evShow.delete(id):evShow.add(id);render();return;}
   const ckg=t.closest('tr[data-ckgo]');if(ckg){tab='review';compare=null;render();$(`#t-review .qrow[data-q="${ckg.dataset.ckgo}"]`)?.scrollIntoView({block:'start'});return;}
@@ -1120,7 +1236,7 @@ document.addEventListener('click',async e=>{const t=e.target;if(t.closest?.('.hx
   const os=t.closest('[data-opensub]');if(os){if(view!=='work')showView('work');sub=os.dataset.opensub;render();$('#input').focus();return;}
   // 옆줄 줄을 두 번 누르면 그 자리에서 이름 변경(첫 번째 누름이 이미 그 대화를 열었다).
   if(e.detail>=2&&t.closest('#examList [data-open]')){renameRow(t.closest('[data-open]').dataset.open);return;}
-  const op=t.closest('[data-open]');if(op){closeAll();const w=tidyWork(await idbGet('work:'+op.dataset.open));if(w){work=w;work.proposals ||= [];sub=null;compare=null;tab=initialTab(work);post({action:'home'});showView('work');render();if(['img','lesson','chat'].includes(workMode()))setPanel(false);else setPanel(true);}return;}
+  const op=t.closest('[data-open]');if(op){closeAll();await openById(op.dataset.open);return;}
   if(t.closest('#bOpen')){$('#fOpen').click();return;}if(t.closest('#bFolder')){$('#fFolder').click();return;}
   if(t.closest('#bClip')){openBodyClip();return;}
   if(t.closest('#bPane')||t.closest('#bClose')){setPanel();$('#work').classList.remove('panel-full');return;}
@@ -1129,7 +1245,7 @@ document.addEventListener('click',async e=>{const t=e.target;if(t.closest?.('.hx
   if(!t.closest('#histMenu,#verBtn,#bHist,#pendChip'))$('#histMenu').hidden=true;
   if(!t.closest('#evpop,[data-cell],.edot'))$('#evpop').hidden=true;
 });
-document.addEventListener('change',e=>{const ps=e.target.closest?.('select[data-pickq]');if(ps&&ps.value){const i=$$('#thread .msg').indexOf(ps.closest('.msg'));const msg=(sub?subThread(sub):work.chat)[i];if(msg?.pick)placePicked(msg,ps.value);return;}
+document.addEventListener('change',e=>{const ps=e.target.closest?.('select[data-pickq]');if(ps&&ps.value){const i=$$('#thread .msg').indexOf(ps.closest('.msg'));const msg=(sub?session.subThread(sub):work.chat)[i];if(msg?.pick)placePicked(msg,ps.value);return;}
   const sel=e.target.closest?.('select[data-cmpsel]');if(!sel||!compare)return;compare={...compare,[sel.dataset.cmpsel]:sel.value};render();});
 document.addEventListener('keydown',e=>{const ta=e.target.closest?.('textarea[data-comment]');if(ta&&e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();const text=ta.value.trim();if(!text)return;X.addComment(work,{qid:ta.dataset.comment,text,onVersion:work.head});ta.value='';save();render();note('comment',{qid:ta.dataset.comment});toast('코멘트를 쌓았어요 · 다 달면 「다 달았어」라고 말해 주세요');}
   const m=e.metaKey||e.ctrlKey;if(m&&e.key==='s'){e.preventDefault();void saveFile();}if(m&&e.key==='o'){e.preventDefault();$('#fOpen').click();}if(m&&!e.shiftKey&&!e.altKey&&e.code==='Backslash'){e.preventDefault();/* 12-11 A4: library가 떠 있으면 그 미리보기 칸을 접고 편다 */let lib=false;try{lib=!!window.parent?.fiveELibraryTogglePreview?.();}catch{}if(!lib)setPanel();}if(m&&e.shiftKey&&(e.key==='.'||e.key==='>')){e.preventDefault();$('#work').classList.toggle('panel-full');}
@@ -1140,18 +1256,8 @@ function showEvidence(el){const [qid,key]=(el.dataset.cell||el.dataset.ev||'').s
   const r=el.getBoundingClientRect();pop.hidden=false;pop.style.left=Math.min(innerWidth-320,r.right+8)+'px';pop.style.top=Math.min(innerHeight-220,r.top)+'px';pop.querySelector('.x').onclick=()=>{pop.hidden=true;};
   const ok=pop.querySelector('#wvOk');if(ok)ok.onclick=()=>{const reason=pop.querySelector('#wvReason').value.trim();if(!reason){toast('이유를 한 줄 적어 주세요');return;}X.addWaiver(q,key,{reason,by:'teacher'});pop.hidden=true;save();render();note('waiver',{key});};}
 $('#fOpen').onchange=()=>{const f=$('#fOpen').files[0];$('#fOpen').value='';if(f)openFile(f);};
-$('#fHwpx').onchange=()=>{const f=$('#fHwpx').files[0];$('#fHwpx').value='';if(f)importHwpx(f);};
-$('#fFolder').onchange=async()=>{const files=[...$('#fFolder').files];$('#fFolder').value='';if(!files.length)return;const root=files[0].webkitRelativePath.split('/')[0];
-  work.sources={...work.sources,folder:{path:root,label:root},files:files.filter(f=>/\.(pdf|hwpx?|pptx?|docx?|png|jpe?g|txt)$/i.test(f.name)).slice(0,300).map(f=>({id:crypto.randomUUID(),rel:f.webkitRelativePath,kind:/교과서/.test(f.webkitRelativePath)?'textbook':/학습지/.test(f.webkitRelativePath)?'worksheet':/기출/.test(f.webkitRelativePath)?'past':'document',bytes:f.size,readAt:null}))};
-  save();const a=act(`자료 폴더 「${root}」 읽는 중…`);busy++;try{const idx=await readFolder(files,{onProgress:p=>a.set(`자료 폴더 읽는 중 · ${p.i+1}/${p.n} ${p.rel.split('/').pop()}`)});await idbSet('folder:'+work.projectId,idx);folderIndex=idx;folderFor=work.projectId;
-    const pages=idx.reduce((n,f)=>n+f.pages.filter(Boolean).length,0),bad=idx.filter(f=>f.error).length,imgs=files.filter(f=>/\.(png|jpe?g|webp|gif|heic)$/i.test(f.name)).length;for(const f of work.sources.files){const hit=idx.find(x=>x.rel===f.rel);if(hit){f.readAt=nowIso();f.pages=hit.pages.length;}}save();
-    say('ai',`자료 폴더 「${root}」를 등록했어요(파일 ${work.sources.files.length}개, 글을 읽은 쪽 ${pages}쪽${bad?` · 못 읽은 파일 ${bad}개`:''}${imgs?` · 사진 ${imgs}장은 뒤에서 글자를 읽는 중이에요`:''}). 이제 설계·초안·코멘트 때 이 폴더에서 근거 후보를 찾아 함께 봐요. 내용은 이 컴퓨터에만 두고 시험지 파일에는 경로만 남겨요.`);note('folder',{files:work.sources.files.length,pages,bad});}
-  catch(e){say('ai','자료 폴더를 읽지 못했어요: '+e.message+' · 파일 목록만 기억했어요.',{error:true});note('folder-fail',{error:e.message});}finally{a.done();busy--;render();}
-  // 그림 파일은 뒤에서 글자를 읽는다(대화는 막지 않음). 다 읽으면 색인에 더하고 알린다.
-  const pics=files.filter(f=>/\.(png|jpe?g|webp)$/i.test(f.name));if(!pics.length)return;const pid=work.projectId,b=act(`사진 ${pics.length}장 글자 읽는 중…`);const t0=Date.now();
-  try{const got=await ocrImages(pics,{onProgress:p=>b.set(`사진 글자 읽는 중 · ${p.i+1}/${p.n} ${p.rel.split('/').pop()}`)});const idx=[...((await idbGet('folder:'+pid))||[]).filter(f=>!f.ocr),...got];await idbSet('folder:'+pid,idx);if(work.projectId===pid){folderIndex=idx;folderFor=pid;}
-    const ok=got.filter(g=>g.pages[0]?.length>40).length;say('ai',`사진 ${pics.length}장의 글자를 읽었어요(글이 나온 것 ${ok}장, ${Math.round((Date.now()-t0)/1000)}초). 이제 교과서 쪽 사진도 근거 후보로 써요. 사진에서 읽은 글은 틀린 글자가 있을 수 있어 근거에 「사진에서 읽은 글」이라고 적어요.`);note('ocr',{n:pics.length,ok,sec:Math.round((Date.now()-t0)/1000)});}
-  catch(e){say('ai','사진 글자를 읽지 못했어요: '+e.message+' · 글 파일만 근거로 써요.',{error:true});note('ocr-fail',{error:e.message});}finally{b.done();render();}};
+$('#fHwpx').onchange=()=>{const f=$('#fHwpx').files[0];$('#fHwpx').value='';if(f)session.importHwpx(f);};
+$('#fFolder').onchange=()=>{const input=$('#fFolder'),files=[...input.files];input.value='';return session.registerFolder(files);};
 // 패널 넓이 끌기(시안 v8 그대로)
 // 12-12: 대화 칸은 460 이상, 결과물 칸은 380 이상(창이 좁으면 대화 칸이 먼저). 끈 폭은 기억하고, 두 번 누르면 기본 폭(창의 30%)으로.
 (()=>{const sp=$('#splitter'),wEl=$('#splitW'),w=$('#work'),KEY='5e.harness.panelW';let on=false,moved=false,last=0;
@@ -1193,16 +1299,16 @@ async function finishEdit(){const e=editing;if(!e)return;editing=null;const [,mi
     if(chips.length===tight.length)chips.forEach((chip,i)=>{const n=chip.nextSibling;if(tight[i]&&n?.nodeType===3&&n.data.startsWith(' '))n.data=n.data.slice(1);});
     v=mi.htmlToMath(ce);}
   v=v.replace(/ /g,' ');const q=work.questions.find(x=>x.id===e.qid);
-  if(q&&v!==e.orig&&e.fromProposal){const p=work.proposals.find(x=>x.id===e.fromProposal);if(p){p.state='rejected';for(const cid of p.comments||[])if(work.comments.some(c=>c.id===cid))X.updateComment(work,cid,{status:'applied'});resolved.set(p.id,{kind:'edit',qid:q.id,summary:p.summary});}}
+  if(q&&v!==e.orig&&e.fromProposal){const p=work.proposals.find(x=>x.id===e.fromProposal);if(p){p.state='rejected';for(const cid of p.comments||[])if(work.comments.some(c=>c.id===cid))X.updateComment(work,cid,{status:'applied'});session.resolved.set(p.id,{kind:'edit',qid:q.id,summary:p.summary});}}
   if(q&&v!==e.orig){e.F.set(v);X.lockCell(q,e.F.lock);work.pendingEdits=[...(work.pendingEdits||[]),{qid:q.id,key:e.F.lock,label:e.F.label,at:nowIso()}];work.dirty=true;save();note('cell-edit',{no:q.number,key:e.F.lock});toast(`${q.number}번 ${e.F.label}을 고쳤어요 · 직접 고친 칸은 AI가 덮어쓰지 않아요`);}
   render();}
 document.addEventListener('dblclick',e=>{if(!['review','sheet'].includes(tab)||!work)return;clearTimeout(clickT);const el=e.target.closest('#t-review .kq td[data-tcell],#t-review .kq [data-cell],#t-sheet .kq td[data-tcell],#t-sheet .kq [data-cell]');if(el?.tagName==='IMG'){e.preventDefault();void figToImage(el);return;}if(!el||el.tagName==='IMG'||el.classList.contains('q')||el.tagName==='TABLE'||el.closest('.hx-edit'))return;e.preventDefault();void startEdit(el);});
 
 // ── 시작 ──
-(async()=>{post({action:'ready'});try{const want=hxOpenParam(),last=want||await idbGet('last');if(last)work=tidyWork(await idbGet('work:'+last));if(want&&work)await idbSet('last',want);renderSide((await idbGet('list'))||[]);}catch{}
-  if(!work){work=X.newExamset({title:''});X.setMeta(work,'stage','design');work.chat.push({role:'ai',text:'어떤 시험지를 만들까요? 과목·범위·문항 수·총점을 알려 주시면 설계표부터 잡아요. 교과서·학습지가 있으면 「자료 폴더」로 등록해 주세요.',at:nowIso()});}
-  work.proposals ||= [];tab=initialTab(work);showView(pristine(work)?'home':'work');render();note('boot',{head:work.head});})();
-window.__harness={bumpVersion,get permission(){return permission();},setPermission,get graphMode(){return graphMode();},regraph,undoAgentTurn,get compare(){return compare;},setCompare:c=>{compare=c;render();},get drafting(){return drafting;},get editing(){return editing;},startEdit,finishEdit,get work(){return work;},get sub(){return sub;},openSub:id=>{sub=id;render();},closeSub:()=>{sub=null;render();},get busy(){return busy;},log,render,send:t=>{$('#input').value=t;return send();},applyNow,triageComments,draftAll,declareFinal,sendToExam,importHwpx,saveFile,openFile,X};
+(async()=>{post({action:'ready'});let initial=null;try{const want=hxOpenParam(),last=want||await projects.get('last');if(last)initial=tidyWork(await projects.read(last));if(want&&initial)await projects.set('last',want);renderSide((await projects.get('list'))||[]);}catch{}
+  if(!initial){initial=X.newExamset({title:''});X.setMeta(initial,'stage','design');initial.chat.push({role:'ai',text:'어떤 시험지를 만들까요? 과목·범위·문항 수·총점을 알려 주시면 설계표부터 잡아요. 교과서·학습지가 있으면 「자료 폴더」로 등록해 주세요.',at:nowIso()});}
+  activate(initial);work.proposals ||= [];tab=initialTab(work);showView(pristine(work)?'home':'work');render();note('boot',{head:work.head});})();
+window.__harness={bumpVersion:(...args)=>session.bumpVersion(...args),get permission(){return session?.permission();},setPermission:(...args)=>session.setPermission(...args),get graphMode(){return session?.graphMode();},regraph:(...args)=>session.regraph(...args),undoAgentTurn:(...args)=>session.undoAgentTurn(...args),get compare(){return compare;},setCompare:c=>{compare=c;render();},get drafting(){return session?.drafting;},get editing(){return editing;},startEdit,finishEdit,get work(){return work;},get sub(){return sub;},openSub:id=>{sub=id;render();},closeSub:()=>{sub=null;render();},get busy(){return session?.busy||0;},log,render,send:t=>{$('#input').value=t;return send();},applyNow:(...args)=>session.applyNow(...args),triageComments:(...args)=>session.triageComments(...args),draftAll:(...args)=>session.draftAll(...args),declareFinal:(...args)=>session.declareFinal(...args),sendToExam:(...args)=>session.sendToExam(...args),importHwpx:(...args)=>session.importHwpx(...args),saveFile,openFile,X};
 
 // ════════ 시안 v7 반영(11-26 오후 · 결정 V1~V6) ════════
 // 첫 화면 · 선생님 메뉴(화면 색·설정) · 시험지 이름 메뉴 · 시험지 위 코멘트·AI 제안(받기·거절·직접 고치기) · 아래 줄 · 지금 단계
@@ -1221,11 +1327,10 @@ function paintAI(){const t={ok:providerLabel||'GPT 연결됨',login:'AI 로그�
 function shortProvider(l){if(!l)return '';const[name,rest]=String(l).split(' · ');if(!rest)return name;const m=rest.split(' / ')[0].replace(new RegExp('^'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'-','i'),'').replace(/-/g,' ');return `${name} ${m}`;}
 const PAST_KEY='5e.harness.past';
 const pastOn=()=>{try{return localStorage.getItem(PAST_KEY)!=='0';}catch{return true;}};
-const pristine=w=>!!w&&!w.questions.length&&!w.plan.length&&!w.chat.some(m=>m.role==='me');
 function initialTab(w){if(w.ui?.tab)return w.ui.tab;return w.questions.length?(['typeset','final'].includes(w.meta.stage)?'sheet':'review'):'plan';}
 // V2: 문항 없음=설계표, 첫 문항=문항 검토, 초안 끝=시험지. 선생님이 탭을 직접 누른 뒤에는 넘기지 않는다.
 function autoTab(t){if(!work||work.ui?.manual)return;tab=t;work.ui={...(work.ui||{}),tab:t};}
-function newWork(){work=X.newExamset({title:''});X.setMeta(work,'stage','design');work.proposals=[];work.ui={tab:'plan',manual:false};sub=null;tab='plan';compare=null;save();render();}
+function newWork(){activate(X.newExamset({title:''}));X.setMeta(work,'stage','design');work.proposals=[];work.ui={tab:'plan',manual:false};sub=null;tab='plan';compare=null;save();render();}
 function showView(v){view=v;$('#vHome').hidden=v!=='home';$('#work').hidden=v!=='work';renderSide(sideList);paintSidePick();if(v==='home'){void renderHome();setTimeout(()=>$('#homeIn')?.focus(),30);}note('view',{v});}
 
 // ── 첫 화면 ──
@@ -1260,7 +1365,7 @@ function typeHome(){clearTimeout(homeTyper);const ph=$('#homePh');if(!ph)return;
     const s=exs[e];c+=dir;ph.innerHTML=E(pre)+'예: '+E(s.slice(0,c))+'<span class="car"></span>';
     if(dir>0&&c>=s.length){dir=-1;homeTyper=setTimeout(step,1900);return;}if(dir<0&&c<=0){dir=1;e=(e+1)%exs.length;homeTyper=setTimeout(step,300);return;}homeTyper=setTimeout(step,dir>0?55:16);};step();}
 function drawHomeFlow(){const rows=HFLOW.map(([k,b,t])=>{const i=MODE_IDX(k),m=HMODES[i];return `<button class="hex" data-fill="${E(t)}" data-hmode-fill="${i}"><span class="k"><svg class="i"><use href="#i-${m.ic}"/></svg></span><b>${E(b)}</b><span class="t">「${E(t)}」</span><i>${E(m.n)}</i></button>`;}).join('');$('#homeFlowIn').innerHTML=rows+`<div aria-hidden="true">${rows.replace(/<button /g,'<button tabindex="-1" ')}</div>`;}
-async function renderHome(){let list=[];try{list=(await idbGet('list'))||[];}catch{}const sm0=sideMeta(),rec=list.filter(x=>!x.empty&&!sm0[x.id]?.archived).slice(0,3);
+async function renderHome(){let list=[];try{list=(await projects.get('list'))||[];}catch{}const sm0=sideMeta(),rec=list.filter(x=>!x.empty&&!sm0[x.id]?.archived).slice(0,3);
   $('#recCards').innerHTML=rec.length?rec.map(x=>`<button class="hrr" data-open="${E(x.id)}"><span class="tt">${E(x.title)}</span><span class="st">${E(x.head&&x.head!=='v0.0'?x.head+' · ':'')}${E(STAGE[x.stage]||'')}</span><small>${E(ago(x.at))}</small></button>`).join(''):'<div class="hempty">아직 만든 시험지가 없어요. 위에서 말로 시작해 보세요.</div>';
   try{const lm=localStorage.getItem('5e.harness.lastModel');$('#homeModel').textContent=providerLabel||(lm?lm.replace(/^gpt/i,'GPT'):'GPT');}catch{}
   if(!$('#homeFlowIn').children.length)drawHomeFlow();drawHomeModes();}
@@ -1272,7 +1377,7 @@ function startFromHome(){const v=$('#homeIn').value.trim();if(!v){$('#homeIn').f
 $('#homeSend').onclick=startFromHome;
 $('#homeIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();startFromHome();}});
 $('#homeIn').addEventListener('input',()=>{$('#homePh').innerHTML='';});
-$('#fForm').onchange=async()=>{const f=$('#fForm').files[0];$('#fForm').value='';if(!f)return;if(view==='home'&&!pristine(work))newWork();X.setMeta(work,'form',f.name,'teacher');try{await idbSet('form:'+work.projectId,new Uint8Array(await f.arrayBuffer()));}catch{}save();render();void renderHome();toast(`학교 양식 「${f.name}」을 이 시험지에 걸었어요 · 조판 때 이 양식으로`);note('form',{name:f.name});};
+$('#fForm').onchange=async()=>{const f=$('#fForm').files[0];$('#fForm').value='';if(!f)return;if(view==='home'&&!pristine(work))newWork();X.setMeta(work,'form',f.name,'teacher');const owner=work;try{await projects.set('form:'+owner.projectId,new Uint8Array(await f.arrayBuffer()));}catch{}save(owner);if(work!==owner)return;render();void renderHome();toast(`학교 양식 「${f.name}」을 이 시험지에 걸었어요 · 조판 때 이 양식으로`);note('form',{name:f.name});};
 
 // ── 고르기 카드(시안 v7 7번) · 작업 기록 ──
 const cleanChoices=list=>(Array.isArray(list)?list:[]).filter(c=>c&&typeof c.ask==='string'&&Array.isArray(c.options)&&c.options.length>=2).slice(0,2).map(c=>({ask:c.ask.slice(0,300),why:String(c.why||'').slice(0,300),options:c.options.slice(0,4).map(o=>typeof o==='string'?{label:o.slice(0,120),desc:''}:{label:String(o?.label||'').slice(0,120),desc:String(o?.desc||'').slice(0,200)}).filter(o=>o.label),recommend:Number.isInteger(c.recommend)?c.recommend:-1})).filter(c=>c.options.length>=2);
@@ -1281,18 +1386,18 @@ const ASK_FALLBACK=[[/과목/,['중학교 과학','통합과학1','통합과학2
 const askItems=m=>(m.asks||[]).map(a=>{const o=typeof a==='string'?{ask:a}:{ask:String(a.ask||''),options:a.options};if(!o.options?.length)o.options=(ASK_FALLBACK.find(([re])=>re.test(o.ask))||[0,[]])[1];return o;});
 function askHtml(m,i){const items=askItems(m);if(!items.length)return '';const picks=m.askPicked||{};const sent=m.askSent;
   return `<div class="ledger askb"><div class="lh">꼭 정해야 해요${items.length>1?' · 하나씩 고르면 다 고른 뒤 보내요':''}</div>${items.map((a,k)=>`<div class="lr"><span class="ln">?</span><span>${E(a.ask)}</span></div>${sent&&picks[k]==null?'':`<div class="askopts">${a.options.map((o,j)=>`<button class="askopt${picks[k]===j?' on':''}" data-askpick="${i}|${k}|${j}"${sent?' disabled':''}>${E(o)}</button>`).join('')}${sent?'':`<button class="askopt typed" data-asktype="${i}|${k}">직접 쓰기</button>`}</div>`}`).join('')}</div>`;}
-function pickAsk(i,k,j){const list=sub?subThread(sub):work.chat,m=list[i];if(!m||m.askSent||busy)return;const items=askItems(m);m.askPicked={...(m.askPicked||{}),[k]:j};
+function pickAsk(i,k,j){const list=sub?session.subThread(sub):work.chat,m=list[i];if(!m||m.askSent||session.busy)return;const items=askItems(m);m.askPicked={...(m.askPicked||{}),[k]:j};
   const text=items.map((a,x)=>m.askPicked[x]!=null?a.options[m.askPicked[x]]:null).filter(Boolean).join(', ');
   if(items.every((a,x)=>m.askPicked[x]!=null)){m.askSent=true;save();$('#input').value=text;note('ask-pick',{n:items.length});void send();return;}
   save();renderThread();$('#input').value=text;$('#input').focus();}
 function choicesHtml(m,i){return (m.choices||[]).map((c,k)=>c.picked!=null?`<div class="done"><svg class="i s" style="color:var(--tx3)"><use href="#i-check"/></svg><span class="k">${E(c.ask.slice(0,40))}</span>${E(c.options[c.picked]?.label||c.typed||'')}</div>`:
   `<div class="ask" data-ask="${i}|${k}"><div class="hd"><span class="req">꼭 정해야 해요</span></div><div class="q">${E(c.ask)}${c.why?`<small>${E(c.why)}</small>`:''}</div>${c.options.map((o,j)=>`<button class="opt" data-opt="${i}|${k}|${j}"><span class="n">${j+1}</span><span><b>${E(o.label)}${j===c.recommend?'<span class="rc">추천</span>':''}</b>${o.desc?`<span class="d">${E(o.desc)}</span>`:''}</span></button>`).join('')}<div class="ft">숫자 키로 고르기 · 입력창에 직접 써도 돼요</div></div>`).join('');}
-function pickChoice(i,k,j){const list=sub?subThread(sub):work.chat,m=list[i],c=m?.choices?.[k];if(!c||c.picked!=null||busy)return;c.picked=j;save();$('#input').value=c.options[j].label;note('choice',{j});void send();}
+function pickChoice(i,k,j){const list=sub?session.subThread(sub):work.chat,m=list[i],c=m?.choices?.[k];if(!c||c.picked!=null||session.busy)return;c.picked=j;save();$('#input').value=c.options[j].label;note('choice',{j});void send();}
 // 시안 ④: 이번 답에서 바로 고친 묶음(되돌리기) · 고친 것 없이 제안만 했을 때의 안내 줄
 // 카드가 나타나는 움직임은 처음 한 번만(대화는 자주 다시 그려져서, 매번 움직이면 깜빡여 보인다)
 const shownCards=new WeakSet();
 // 되돌리기 단추는 이 묶음의 장부(메모리)가 있고 그 뒤 바뀐 것이 없을 때만. 앱을 다시 열면 장부가 없어 단추를 그리지 않는다.
-const undoable=u=>!u.stale&&!!agentTurns.get(u.id)?.undo;
+const undoable=u=>!u.stale&&!!session.agentTurns.get(u.id)?.undo;
 // 판 기록 안내는 참일 때만: 이 차례 전에 있던 판이 사본째 남아 있으면 그 판으로 돌아갈 수 있다(그 뒤 고친 것도 함께 돌아감).
 const undoHint=u=>{const v=u.head&&work.versions.find(x=>x.label===u.head);return v&&v.snapshot&&!v.missing?`<small class="hx-bh">판 기록에서 ${E(u.head)} 판으로 돌아갈 수 있어요(그 뒤 고친 것도 함께)</small>`:'';};
 function undoHtml(m,i){let h='';const u=m.undo;const nu=shownCards.has(m)?'':' hx-in';if(u||m.proposed)shownCards.add(m);
@@ -1300,30 +1405,30 @@ function undoHtml(m,i){let h='';const u=m.undo;const nu=shownCards.has(m)?'':' h
     :`<div class="hx-batch${nu}${undoable(u)?'':' gone'}"><span class="bi"><svg class="i s"><use href="#i-bolt"/></svg></span><span class="bt"><b>이번에 고친 것 ${(u.cells||[]).length}칸</b><span>· ${E(where)}</span>${undoable(u)?'':undoHint(u)}</span>${undoable(u)?`<button class="btn hx-undob" data-undo="${E(u.id)}"><svg class="i s"><use href="#i-undo"/></svg>되돌리기</button>`:''}</div>`;}
   const pr=m.proposed;if(pr?.n)h+=`<button class="hx-pnote${nu}" data-arttab="sheet"><svg class="i s"><use href="#i-${pr.locked?'lock':'hand'}"/></svg><span>${u?'':'고친 것 없음 · '}${pr.locked?`잠긴 칸 제안 ${pr.n}개가`:`제안 ${pr.n}개가`} 시험지에 있어요</span></button>`;
   return h;}
-function logsHtml(m,i){return (m.logs||[]).map((l,j)=>l.kind==='steps'?`<div class="hx-steps hx-folded"><button class="alog hx-stsum" data-log="${i}-${j}"><svg class="i xs chev"><use href="#i-right"/></svg>${E(l.title)}</button><div class="actlog hx-stfold" data-logp="${i}-${j}" hidden>${(l.steps||[]).map(st=>stlHtml(st)).join('')}</div></div>${(l.late||[]).map(lateHtml).join('')}`:`<button class="alog" data-log="${i}-${j}"><span class="dot"></span>${E(l.title)}${l.steps?.length?'<svg class="i s"><use href="#i-right"/></svg>':''}</button>${l.steps?.length?`<div class="actlog" data-logp="${i}-${j}" hidden>${l.steps.map(x=>`<div>${E(x)}</div>`).join('')}</div>`:''}`).join('');}
+function logsHtml(m,i){return (m.logs||[]).map((l,j)=>l.kind==='steps'?`<div class="hx-steps hx-folded"><button class="alog hx-stsum" data-log="${i}-${j}"><svg class="i xs chev"><use href="#i-right"/></svg>${E(l.title)}</button><div class="actlog hx-stfold" data-logp="${i}-${j}" hidden>${(l.steps||[]).map(st=>session.stlHtml(st)).join('')}</div></div>${(l.late||[]).map(session.lateHtml).join('')}`:`<button class="alog" data-log="${i}-${j}"><span class="dot"></span>${E(l.title)}${l.steps?.length?'<svg class="i s"><use href="#i-right"/></svg>':''}</button>${l.steps?.length?`<div class="actlog" data-logp="${i}-${j}" hidden>${l.steps.map(x=>`<div>${E(x)}</div>`).join('')}</div>`:''}`).join('');}
 
 // ── 시험지 위 AI 제안(결정 V1: 섞은 안) ──
-const resolved=new Map();// 이번에 받거나 거절한 제안(되돌리기 표시용)
-const openProposals=()=>(work.proposals||[]).filter(p=>['current','agreed'].includes(p.state)&&work.questions.some(q=>q.id===p.qid));
+const proposalsFor=work=>(work.proposals||[]).filter(p=>['current','agreed'].includes(p.state)&&work.questions.some(q=>q.id===p.qid));
+const openProposals=()=>proposalsFor(work);
 const TEXT_PATHS=new Set(['ask','passage','block','bogi','choice']);
 function insMap(q,props){const m=new Map();for(const p of props)p.changes.forEach(c=>{if(!TEXT_PATHS.has(c.path)||typeof c.value!=='string'||c.op==='add')return;const ks=X.changeKeys(q,c);if(ks.length!==1||ks[0]==='question')return;if(!m.has(ks[0]))m.set(ks[0],c.value);});return m;}
 const isFigChange=(q,c)=>c.path==='block'&&q.blocks.find(b=>b.id===c.id||b.label===c.id)?.kind==='figure';
 function otherChanges(q,p){return p.changes.map((c,i)=>isFigChange(q,c)?`그림: ${E(String(c.value||'').slice(0,80))}`:c.path==='answer'?`정답 ${Number.isInteger(+p.before?.[i])&&p.before[i]!==''?CIRCLED[+p.before[i]-1]||p.before[i]:'—'} → ${Number.isInteger(+c.value)?CIRCLED[+c.value-1]||c.value:E(c.value)}`:c.path==='points'?`배점 ${E(p.before?.[i]??'')} → ${E(c.value)}점`:['explanation','modelAnswer'].includes(c.path)?'해설 고침':c.path==='table'?'표 고침':c.path==='type'?'문항 유형 바꿈':c.op==='add'?'〈보기〉 줄 더함':!TEXT_PATHS.has(c.path)?E(c.path)+' 고침':'').filter(Boolean);}
 function suggHtml(q,p,i,n){const figOnly=p.changes.length>0&&p.changes.every(c=>isFigChange(q,c));const cm=(p.comments||[]).map(id=>work.comments.find(c=>c.id===id)).filter(Boolean)[0];const others=otherChanges(q,p);
   const firstKey=[...insMap(q,[p]).keys()][0]||'';
-  const lockHead=p.touchesLock&&agentOn();
-  return `<div class="sugg${agentOn()?' hx-sg':''}${lockHead?' hx-locked':''}" data-sugg="${E(p.id)}" data-skey="${E(firstKey)}"><div class="h">${lockHead?`<svg class="i s"><use href="#i-lock"/></svg><b>잠긴 칸이라 제안만 했어요</b> · ${E(q.number)}번`:`<svg class="i s"><use href="#i-spark"/></svg>AI 제안 · ${E(q.number)}번 ${E(String(p.summary||'').slice(0,48))}`}<span class="sp"></span>${i}/${n}</div>${cm?`<div class="why">코멘트 「${E(String(cm.gist||cm.text).slice(0,90))}」</div>`:''}${others.length?`<div class="why">${others.join(' · ')}</div>`:''}${p.touchesLock?'<div class="why">직접 고친 칸은 건드리지 않아요</div>':''}
+  const lockHead=p.touchesLock&&session.agentOn();
+  return `<div class="sugg${session.agentOn()?' hx-sg':''}${lockHead?' hx-locked':''}" data-sugg="${E(p.id)}" data-skey="${E(firstKey)}"><div class="h">${lockHead?`<svg class="i s"><use href="#i-lock"/></svg><b>잠긴 칸이라 제안만 했어요</b> · ${E(q.number)}번`:`<svg class="i s"><use href="#i-spark"/></svg>AI 제안 · ${E(q.number)}번 ${E(String(p.summary||'').slice(0,48))}`}<span class="sp"></span>${i}/${n}</div>${cm?`<div class="why">코멘트 「${E(String(cm.gist||cm.text).slice(0,90))}」</div>`:''}${others.length?`<div class="why">${others.join(' · ')}</div>`:''}${p.touchesLock?'<div class="why">직접 고친 칸은 건드리지 않아요</div>':''}
 ${figOnly?'<div class="why">그림은 글로 바꿀 수 없어요 · image에서 고친 뒤 클립보드 서랍에서 그림 칸으로 끌어 놓으면 이 제안은 끝나요</div>':''}
 <div class="acts">${figOnly?`<button class="btn pri" data-sfig="${E(p.id)}"><svg class="i s"><use href="#i-img"/></svg>image에서 고치기</button>`:`<button class="btn pri" data-acc="${E(p.id)}"><svg class="i s"><use href="#i-check"/></svg>받기</button>`}<button class="btn" data-rej="${E(p.id)}"><svg class="i s"><use href="#i-x"/></svg>거절</button>${figOnly?'':`<button class="btn" style="margin-left:auto" data-sedit="${E(p.id)}">직접 고치기</button>`}</div></div>`;}
-function resolvedHtml(q){return [...resolved.entries()].filter(([,r])=>r.qid===q.id).map(([pid,r])=>`<div class="resolved"><svg class="i s"><use href="#i-${r.kind==='rej'?'x':'check'}"/></svg>${({acc:'받음',rej:'거절함',edit:'직접 고침'})[r.kind]} · ${E(String(r.summary||'').slice(0,40))}${r.kind==='rej'?` <button class="btn sm gh" data-unrej="${E(pid)}">되돌리기</button>`:''}</div>`).join('');}
-function ensureDecided(p,why){p.state='agreed';let cids=(p.comments||[]).filter(id=>work.comments.some(c=>c.id===id));
-  if(!cids.length){const cid=X.addComment(work,{qid:p.qid,text:`(${why}) ${p.summary||'AI 제안'}`,onVersion:work.head});X.updateComment(work,cid,{proposals:[p.id]});p.comments=[...(p.comments||[]),cid];cids=[cid];}
-  for(const id of cids)X.updateComment(work,id,{status:'decided',decision:why});return cids;}
-async function acceptProposal(pid){const p=work.proposals.find(x=>x.id===pid);if(!p||busy)return;const cids=ensureDecided(p,'시험지에서 받기');resolved.set(pid,{kind:'acc',qid:p.qid,summary:p.summary});busy++;try{await applyNow('시험지에서 받기',{only:cids});}finally{busy--;render();}}
+function resolvedHtml(q){return [...session.resolved.entries()].filter(([,r])=>r.qid===q.id).map(([pid,r])=>`<div class="resolved"><svg class="i s"><use href="#i-${r.kind==='rej'?'x':'check'}"/></svg>${({acc:'받음',rej:'거절함',edit:'직접 고침'})[r.kind]} · ${E(String(r.summary||'').slice(0,40))}${r.kind==='rej'?` <button class="btn sm gh" data-unrej="${E(pid)}">되돌리기</button>`:''}</div>`).join('');}
+function ensureDecided(p,why,owner=work){p.state='agreed';let cids=(p.comments||[]).filter(id=>owner.comments.some(c=>c.id===id));
+  if(!cids.length){const cid=X.addComment(owner,{qid:p.qid,text:`(${why}) ${p.summary||'AI 제안'}`,onVersion:owner.head});X.updateComment(owner,cid,{proposals:[p.id]});p.comments=[...(p.comments||[]),cid];cids=[cid];}
+  for(const id of cids)X.updateComment(owner,id,{status:'decided',decision:why});return cids;}
+async function acceptProposal(pid){const p=work.proposals.find(x=>x.id===pid);if(!p||session.busy)return;const cids=ensureDecided(p,'시험지에서 받기');session.resolved.set(pid,{kind:'acc',qid:p.qid,summary:p.summary});await session.withBusy(()=>session.applyNow('시험지에서 받기',{only:cids}));}
 function rejectProposal(pid){const p=work.proposals.find(x=>x.id===pid);if(!p)return;p.state='rejected';for(const cid of p.comments||[]){const c=work.comments.find(x=>x.id===cid);if(c&&!['applied','dropped'].includes(c.status)&&!work.proposals.some(o=>o.id!==pid&&o.comments?.includes(cid)&&['current','agreed'].includes(o.state)))X.updateComment(work,cid,{status:'dropped'});}
-  resolved.set(pid,{kind:'rej',qid:p.qid,summary:p.summary});work.dirty=true;save();render();note('reject',{pid});toast(`${work.questions.find(q=>q.id===p.qid)?.number}번 제안을 거절했어요`);}
-function undoReject(pid){const p=work.proposals.find(x=>x.id===pid);if(!p)return;p.state='current';for(const cid of p.comments||[]){const c=work.comments.find(x=>x.id===cid);if(c?.status==='dropped')X.updateComment(work,cid,{status:'talk'});}resolved.delete(pid);save();render();}
-async function applyAllOpen(){const open=openProposals();if(!open.length){toast('반영할 제안이 없어요');return;}for(const p of open){ensureDecided(p,'모두 반영');resolved.set(p.id,{kind:'acc',qid:p.qid,summary:p.summary});}busy++;try{await applyNow('모두 반영');}finally{busy--;render();}}
+  session.resolved.set(pid,{kind:'rej',qid:p.qid,summary:p.summary});work.dirty=true;save();render();note('reject',{pid});toast(`${work.questions.find(q=>q.id===p.qid)?.number}번 제안을 거절했어요`);}
+function undoReject(pid){const p=work.proposals.find(x=>x.id===pid);if(!p)return;p.state='current';for(const cid of p.comments||[]){const c=work.comments.find(x=>x.id===cid);if(c?.status==='dropped')X.updateComment(work,cid,{status:'talk'});}session.resolved.delete(pid);save();render();}
+async function applyAllOpen(){const open=openProposals();if(!open.length){toast('반영할 제안이 없어요');return;}for(const p of open){ensureDecided(p,'모두 반영');session.resolved.set(p.id,{kind:'acc',qid:p.qid,summary:p.summary});}await session.withBusy(()=>session.applyNow('모두 반영'));}
 function nextSugg(){const all=$$('#t-sheet .sugg');if(!all.length){toast('남은 제안이 없어요');return;}const top=$('#t-sheet').getBoundingClientRect().top+60;const s=all.find(x=>x.getBoundingClientRect().top>top)||all[0];s.scrollIntoView({block:'center',behavior:'smooth'});s.animate([{boxShadow:'0 0 0 0 rgba(107,164,248,.6)'},{boxShadow:'0 0 0 8px rgba(107,164,248,0)'}],{duration:900});}
 
 // ── 결과물 칸 머리·아래 줄 ──
@@ -1338,7 +1443,7 @@ function paintSidePick(){const top=sidePick.clip?'clip':sidePick.lib?'lib':activ
   $('#bClip')?.classList.toggle('on',top==='clip');
   document.querySelector('.side .nav[data-go="new"]')?.classList.toggle('on',!top&&view==='home');}
 // 12-10 시안 2판 PART 4: 「5E에 말로 시키기」를 「새 대화」 하나로. 도구 화면에서 누르면 그 도구 작업이 입력칸에 붙고(✕로 뗌), 보낼 때 @도구로 간다.
-let attach=null;const queued=[];
+let attach=null;
 const prefGet=k=>{try{return localStorage.getItem(k);}catch{return null;}};
 const sendKey=()=>prefGet('5e.harness.sendKey')==='enter'?'enter':'mod';
 // 12-11 A22: 보내기 단추 설명은 설정 › 보내기 키를 따른다(↵ 또는 ⌘↵). 표기 바꾸기(윈도우)는 본체 localizeShortcutLabels가 한다.
@@ -1346,7 +1451,7 @@ const paintSendTip=()=>{const b=$('#bSend');if(b)b.title=`보내기  ${sendKey()
 paintSendTip();addEventListener('storage',e=>{if(e.key==='5e.harness.sendKey')paintSendTip();});$('#input')?.addEventListener('focus',paintSendTip);
 const busyMode=()=>prefGet('5e.harness.busyInput')==='queue'?'queue':'steer';
 function drawAtt(){const box=$('#atts');if(!box)return;box.hidden=!attach;box.innerHTML=attach?`<span class="att"><svg class="i s"><use href="#i-${{image:'img',exam:'cards',hwp:'hwp'}[attach.tool]||'img'}"/></svg><span class="b">${E(attach.tool)}</span><span class="tt">${E(attach.title)}</span><button class="ib" id="attX" type="button" title="떼기" aria-label="붙은 작업 떼기"><svg class="i s"><use href="#i-x"/></svg></button></span>`:'';}
-function newChat(){closeAll();const tl=document.body.classList.contains('tool-on')?curTool:null;post({action:'home'});document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);
+async function newChat(){if(editing)await finishEdit();closeAll();const tl=document.body.classList.contains('tool-on')?curTool:null;post({action:'home'});document.body.classList.remove('tool-on');applyToolLook();setActiveTool(null);
   if(tl){showView('work');attach={tool:tl,title:work.meta.title||'새 시험지'};drawAtt();$('#input').focus();note('new-chat',{tool:tl});return;}
   attach=null;drawAtt();if(!pristine(work))newWork();showView('home');}
 function paintNewTip(){const tip=$('#ncTip');if(!tip)return;const on=document.body.classList.contains('tool-on')&&curTool;tip.innerHTML=on?`<b>새 대화</b> <kbd>⌘N</kbd><br>지금 <span class="b">${E(curTool)}</span> 작업(${E(work?.meta?.title||'새 시험지')})을 붙여서 시작해요.`:'';tip.classList.toggle('on',!!on);const b=document.querySelector('.nav[data-go="new"]');if(b)tip.style.top=(b.offsetTop+b.offsetHeight+4)+'px';}
@@ -1363,12 +1468,12 @@ document.addEventListener('mouseover',e=>{const app=$('#app');if(!app?.classList
 document.addEventListener('mouseout',e=>{if(!railTipOn||railTipOn.contains(e.relatedTarget))return;const b=railTipOn;railTipOn=null;if(b.dataset.railTitle){b.setAttribute('title',b.dataset.railTitle);delete b.dataset.railTitle;}post({action:'rail-tip',tip:null});});
 function renderChrome(){if(!work)return;const qs=work.questions,st=work.meta.stage;
   const nonEssay=qs.filter(q=>q.type!=='서술형'),checked=nonEssay.length>0&&nonEssay.every(q=>work.checks.some(k=>k.qid===q.id&&k.runs?.length)),exported=(work.outputs||[]).length>0||st==='final';
-  const S=[['계획',work.plan.length>0&&!X.missingBlocking(work).length],['작성',qs.length>0&&!drafting&&work.plan.every(r=>r.qid||(r.status==='empty'&&!String(r.unit||'').trim()))],['검토',checked||exported],['검사',checked&&!work.checks.some(k=>['doubt','fail'].includes(k.verdict)&&k.version===work.head)],['내보내기',exported]];
+  const S=[['계획',work.plan.length>0&&!X.missingBlocking(work).length],['작성',qs.length>0&&!session.drafting&&work.plan.every(r=>r.qid||(r.status==='empty'&&!String(r.unit||'').trim()))],['검토',checked||exported],['검사',checked&&!work.checks.some(k=>['doubt','fail'].includes(k.verdict)&&k.version===work.head)],['내보내기',exported]];
   const now=S.findIndex(x=>!x[1]);$('#steps').innerHTML=S.map(([n,ok],i)=>i===now?`<b><span class="d now"></span>${n}</b>`:`<span><span class="d${ok?' ok':''}"></span>${n}</span>`).join('<i></i>');
   let dk=$('#dock');if(!dk){dk=document.createElement('div');dk.id='dock';dk.className='dock';$('#rp').append(dk);}
   const open=openProposals(),c=X.commentCounts(work),cm=(c.new||0)+(c.talk||0)+(c.decided||0);dk.hidden=tab!=='sheet'||!(open.length||cm)||!!compare;
   dk.innerHTML=`<span class="c"><b>제안 ${open.length}</b> · 코멘트 ${cm}</span><span class="sep"></span>${c.new?'<button class="btn sm" id="bTriage">코멘트 보내기</button>':''}<button class="btn sm" id="bNext"${open.length?'':' disabled'}>하나씩 보기</button><button class="btn sm" id="bApply"${c.decided?'':' disabled'}>결정된 것만 반영</button><button class="btn sm pri" id="bApplyAll"${open.length?'':' disabled'}>모두 반영 <kbd style="color:inherit;opacity:.6">⌘↵</kbd></button>`;
-  $('#aiMeta').textContent=`${pendingAttach.length?`그림 ${pendingAttach.length}장 붙임 · `:''}기출 참고 ${pastOn()?'켬':'끔'}`;$('#aiMeta').title='GPT로 쓰고, 풀이 검사는 두 모델이 따로 풀어요';
+  $('#aiMeta').textContent=`${session.pendingAttach.length?`그림 ${session.pendingAttach.length}장 붙임 · `:''}기출 참고 ${pastOn()?'켬':'끔'}`;$('#aiMeta').title='GPT로 쓰고, 풀이 검사는 두 모델이 따로 풀어요';
   $('#footMid').textContent=`${qs.length}문항 · 판 ${work.versions.length}개`;}
 
 // ── 메뉴(시안 v7) ──
@@ -1416,15 +1521,15 @@ function paintClipKeys(){const k=clipKeyLabel();const el=$('#bClip kbd');if(el){
 const dropTarget=t=>t.closest?.('#t-review img.fig,#t-sheet img.fig,[data-figslot],.composer');
 document.addEventListener('dragover',e=>{if(![...(e.dataTransfer?.types||[])].includes(CLIP_MIME))return;const d=dropTarget(e.target);$$('.hx-drop').forEach(x=>{if(x!==d)x.classList.remove('hx-drop');});if(!d)return;e.preventDefault();d.classList.add('hx-drop');});
 document.addEventListener('drop',async e=>{const id=e.dataTransfer?.getData(CLIP_MIME);if(!id)return;const d=dropTarget(e.target);$$('.hx-drop').forEach(x=>x.classList.remove('hx-drop'));document.body.classList.remove('hx-dragging');if(!d)return;e.preventDefault();
-  const mod=await drawerMod();
+  const target=session,mod=await drawerMod();
   // 대화 입력칸: 띠에서 고른 묶음을 끌면 모두 붙인다(본체 클립보드가 실은 id 목록).
   if(d.classList.contains('composer')){let ids=[id];try{const many=JSON.parse(e.dataTransfer.getData('application/x-5e-drawer-ids')||'[]');if(Array.isArray(many)&&many.length)ids=many.filter(x=>typeof x==='string');}catch{}
-    let n=0;for(const one of ids){const x=await mod.clipGet(one);if(!x?.src)continue;pendingAttach.push({name:x.name+'.png',data:x.src});n++;void mod.clipConsume(one);}
+    let n=0;for(const one of ids){const x=await mod.clipGet(one);if(!x?.src)continue;target.pendingAttach.push({name:x.name+'.png',data:x.src});n++;void mod.clipConsume(one);}
     if(n){render();toast(n>1?`다음에 보내는 말에 그림 ${n}장을 붙여요`:'다음에 보내는 말에 그림을 붙여요');note('clip-to-chat',{n});}return;}
-  const it=await mod.clipGet(id);if(!it?.src)return;
+  const it=await mod.clipGet(id);if(!it?.src||target!==session)return;
   const [qid,bid]=(d.dataset.figslot||d.dataset.cell||'').split('|');const q=work.questions.find(x=>x.id===qid);if(!q)return;const key=d.dataset.figslot?'block:'+bid:bid;const b=q.blocks.find(x=>'block:'+x.id===key);if(!b)return;
   b.figure={name:it.name+'.png',data:it.src,...(it.w?{width:it.w,height:it.h}:{})};X.lockCell(q,key);
-  for(const p of openProposals().filter(p=>p.qid===q.id&&p.changes.length&&p.changes.every(c=>isFigChange(q,c)&&(c.id===b.id||c.id===b.label)))){p.state='applied';for(const cid of p.comments||[])if(work.comments.some(c=>c.id===cid))X.updateComment(work,cid,{status:'applied'});resolved.set(p.id,{kind:'edit',qid:q.id,summary:p.summary});}work.pendingEdits=[...(work.pendingEdits||[]),{qid:q.id,key,label:'그림 바꿈(클립보드)',at:nowIso()}];work.dirty=true;save();render();void mod.clipConsume(id);
+  for(const p of openProposals().filter(p=>p.qid===q.id&&p.changes.length&&p.changes.every(c=>isFigChange(q,c)&&(c.id===b.id||c.id===b.label)))){p.state='applied';for(const cid of p.comments||[])if(work.comments.some(c=>c.id===cid))X.updateComment(work,cid,{status:'applied'});session.resolved.set(p.id,{kind:'edit',qid:q.id,summary:p.summary});}work.pendingEdits=[...(work.pendingEdits||[]),{qid:q.id,key,label:'그림 바꿈(클립보드)',at:nowIso()}];work.dirty=true;save();render();void mod.clipConsume(id);
   toast(`${q.number}번 그림을 바꿨어요 · 직접 넣은 그림이라 잠겨 있고, 다음 「판 올리기」 때 판에 들어가요`,3200);note('clip-to-figure',{no:q.number});});
 document.addEventListener('dblclick',e=>{const hi=e.target.closest?.('.himg');if(hi){void (async()=>{try{await (await drawerMod()).clipAdd({src:hi.src,name:'그림 · 대화',source:'5E 출제',w:hi.naturalWidth,h:hi.naturalHeight});}catch{}post({action:'tool',tool:'image'});toast('클립보드에 넣었어요 · image에서 붙여 고치세요');})();return;}});
 
@@ -1432,23 +1537,32 @@ document.addEventListener('dblclick',e=>{const hi=e.target.closest?.('.himg');if
 // 본체가 {action:'find-items'}로 물으면 목록을 보내고, 고르면 {action:'find-run'}으로 그 id를 돌린다.
 let findRuns=new Map();
 function openFind(){closeAll();post({action:'global-key',id:'find'});note('find');}
-async function findItems(){let list=[];try{list=((await idbGet('list'))||[]).filter(x=>!x.empty);}catch{}
+async function findItems(){let list=[];try{list=((await projects.get('list'))||[]).filter(x=>!x.empty);}catch{}
   findRuns=new Map();const out=[];const add=(it,run)=>{const id=String(out.length);findRuns.set(id,run);out.push({id,...it});};
   // 「새 대화」는 ⌘N(하네스만의 키)
   add({kind:'기능',label:'새 대화',keys:'Mod+N'},()=>{if(!pristine(work))newWork();showView('home');});
   add({kind:'기능',label:'프로젝트 열기(.5e)',keys:'Mod+O'},()=>$('#fOpen').click());add({kind:'기능',label:'프로젝트 저장(.5e)',keys:'Mod+S'},()=>saveFile());
   add({kind:'기능',label:'시험지 공유 파일 저장(.html)'},()=>shareHtml());add({kind:'기능',label:'판 기록'},()=>{showView('work');$('#histMenu').hidden=false;drawHist();});
   add({kind:'기능',label:'옆줄 접기·펴기',keys:'Mod+B'},()=>toggleSide());add({kind:'기능',label:'결과물 칸 열고 닫기',keys:'Mod+\\'},()=>setPanel());
-  for(const x of list)add({kind:'대화',label:x.title||'새 시험지',sub:`${x.head||'v0.0'} · ${STAGE[x.stage]||''}`},()=>$(`#examList [data-open="${CSS.escape(x.id)}"]`)?.click()||openById(x.id));
+  for(const x of list)add({kind:'대화',label:x.title||'새 시험지',sub:`${x.head||'v0.0'} · ${STAGE[x.stage]||''}`},()=>openById(x.id));
   if(work)for(const q of X.orderedQuestions(work))add({kind:'문항',label:`${q.number}번 ${String(q.ask||q.blocks.find(b=>b.text)?.text||'').replace(/\$[^$]*\$/g,'').slice(0,60)}`,sub:work.meta.title||''},()=>{showView('work');tab='review';work.ui={...(work.ui||{}),tab,manual:true};render();$(`#t-review .qrow[data-q="${CSS.escape(q.id)}"]`)?.scrollIntoView({block:'start'});});
   return out;}
-async function openById(id){const w=tidyWork(await idbGet('work:'+id));if(w){work=w;work.proposals ||= [];sub=null;compare=null;tab=initialTab(work);showView('work');render();}}
+async function openById(id){
+  const current=projects.beginOpen();
+  if(editing)await finishEdit();
+  const w=await projects.load(id,current,tidyWork);
+  if(!w||!current())return;
+  activate(w);work.proposals ||= [];tab=initialTab(work);
+  post({action:'home'});showView('work');render();
+  setPanel(!['img','lesson','chat'].includes(session.workMode()));
+  await projects.serialize(()=>projects.set('last',id));
+}
 
 // ── 시험지 이름 메뉴 ──
 function renameInline(){const t=$('#exTitleT');const inp=document.createElement('input');inp.className='hx-rename';inp.value=work.meta.title||'';t.replaceWith(inp);inp.focus();inp.select();
-  let fin=false;const done=ok=>{if(fin||!inp.isConnected)return;fin=true;inp.replaceWith(t);const v=inp.value.trim();if(ok&&v&&v!==work.meta.title){work.meta.title=v;work.meta.titleAuto=false;save();note('rename');}render();};
+  let fin=false;const done=ok=>{if(fin||!inp.isConnected)return;fin=true;inp.replaceWith(t);const v=inp.value.trim();if(ok&&v&&v!==work.meta.title){work.meta.title=v;work.meta.titleAuto=false;projects.save(work,{titleOnly:true});note('rename');}render();};
   inp.addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='Enter'){e.preventDefault();done(true);}if(e.key==='Escape'){e.preventDefault();done(false);}});inp.addEventListener('blur',()=>done(true));}
-function duplicateWork(){const w=JSON.parse(JSON.stringify(work));w.projectId=crypto.randomUUID();w.meta.title=(work.meta.title||'시험지')+' 사본';w.meta.titleAuto=false;w.ui={tab,manual:false};work=w;sub=null;compare=null;save();render();toast('복제해 새 시험지로 열었어요 · 원래 시험지는 그대로예요');note('duplicate');}
+function duplicateWork(){const w=copyWork(work);w.ui={tab,manual:false};activate(w);compare=null;save();render();toast('복제해 새 시험지로 열었어요 · 원래 시험지는 그대로예요');note('duplicate');}
 // 시험지 공유: 받는 사람이 브라우저로 열어 보는 한 파일(.html). 5E가 없어도 보인다. 코멘트·근거 점은 빼고 지금 판의 시험지만.
 async function shareHtml(){try{const css=(await Promise.all(['harness.css?v=1.8.0-harness','live.css?v=1.8.0-harness'].map(u=>fetch(u).then(r=>r.text())))).join('\n');const m=work.meta,qs=X.orderedQuestions(work);
   const body=`<div class="paper2"><div class="ph1"><span class="l">${E([m.term?.value,m.examName?.value].filter(Boolean).join(' '))}</span><span class="m">${E(m.subject?.value||'')}</span><span class="r">${E(m.grade?.value||'')}</span></div><div class="ph2"></div><div class="cols2">${qs.map(q=>`<div class="kq qblock">${paperHtml(q)}</div>`).join('')}</div></div>`.replace(/<span class="edot[^"]*"[^>]*><\/span>/g,'');
@@ -1463,7 +1577,7 @@ document.addEventListener('click',async e=>{const t=e.target;if(!t.closest)retur
   const cm=t.closest('#meMenu [data-common]');if(cm){closeAll();post({action:'common',id:cm.dataset.common});return;}
   if(t.closest('#exTitle')){openMenu('#exMenu',$('#exTitle'));return;}
   if(t.closest('#exRename')){closeAll();renameInline();return;}if(t.closest('#exDup')){closeAll();duplicateWork();return;}if(t.closest('#exShare')||t.closest('#bShare')){closeAll();await shareHtml();return;}if(t.closest('#exSave')){closeAll();await saveFile();return;}
-  if(t.closest('#exPool')){closeAll();await sendToExam();return;}if(t.closest('#exHwp')){closeAll();await sendToExam();setTimeout(()=>post({action:'tool',tool:'hwp'}),1200);toast('시험지를 exam에 넣고 hwp를 열어요 · 불러올 내용 확인 창에서 「적용」',3500);return;}
+  if(t.closest('#exPool')){closeAll();await session.sendToExam();return;}if(t.closest('#exHwp')){closeAll();await session.sendToExam();setTimeout(()=>post({action:'tool',tool:'hwp'}),1200);toast('시험지를 exam에 넣고 hwp를 열어요 · 불러올 내용 확인 창에서 「적용」',3500);return;}
   if(t.closest('#attX')){attach=null;drawAtt();$('#input').focus();return;}
   if(t.closest('#bPic')){post({action:'library'});return;}
   const hm=t.closest('[data-hmode]');if(hm){const i=+hm.dataset.hmode;homeMode=homeMode===i?CHAT_MODE:i;drawHomeModes();$('#homeIn').focus();return;}
@@ -1478,7 +1592,7 @@ document.addEventListener('click',async e=>{const t=e.target;if(!t.closest)retur
   const appc=t.closest('.appc[data-tool]');if(appc){post({action:'tool',tool:appc.dataset.tool});return;}
   const opt=t.closest('[data-opt]');if(opt){const [i,k,j]=opt.dataset.opt.split('|').map(Number);pickChoice(i,k,j);return;}
   const ap=t.closest('[data-askpick]');if(ap){const [i,k,j]=ap.dataset.askpick.split('|').map(Number);pickAsk(i,k,j);return;}
-  const at=t.closest('[data-asktype]');if(at){const [i,k]=at.dataset.asktype.split('|').map(Number);const list=sub?subThread(sub):work.chat,m=list[i];const a=askItems(m)[k];const inp=$('#input');inp.value=(inp.value?inp.value+', ':'')+'';inp.placeholder=a?.ask||inp.placeholder;inp.focus();return;}
+  const at=t.closest('[data-asktype]');if(at){const [i,k]=at.dataset.asktype.split('|').map(Number);const list=sub?session.subThread(sub):work.chat,m=list[i];const a=askItems(m)[k];const inp=$('#input');inp.value=(inp.value?inp.value+', ':'')+'';inp.placeholder=a?.ask||inp.placeholder;inp.focus();return;}
   const lg=t.closest('[data-log]');if(lg){const p=$(`[data-logp="${lg.dataset.log}"]`);if(p){p.hidden=!p.hidden;lg.querySelector('svg')?.style.setProperty('transform',p.hidden?'':'rotate(90deg)');}return;}
   const acc=t.closest('[data-acc]');if(acc){await acceptProposal(acc.dataset.acc);return;}
   const rej=t.closest('[data-rej]');if(rej){rejectProposal(rej.dataset.rej);return;}
@@ -1499,7 +1613,7 @@ document.addEventListener('keydown',e=>{const m=e.metaKey||e.ctrlKey;const inFie
   if(m&&!e.shiftKey&&!e.altKey&&(e.key==='n'||e.key==='N')){e.preventDefault();newChat();return;}
   if(m&&e.key==='Enter'&&tab==='sheet'&&!inField&&openProposals().length){e.preventDefault();void applyAllOpen();return;}
   // 고르기 카드: 입력칸 밖에서 숫자 키
-  if(!inField&&!m&&/^[1-4]$/.test(e.key)){const list=sub?subThread(sub):work?.chat||[];const i=list.length-1,c=list[i]?.choices?.findIndex(x=>x.picked==null);if(i>=0&&c>=0){const j=+e.key-1;if(list[i].choices[c].options[j]){e.preventDefault();pickChoice(i,c,j);}}}
+  if(!inField&&!m&&/^[1-4]$/.test(e.key)){const list=sub?session.subThread(sub):work?.chat||[];const i=list.length-1,c=list[i]?.choices?.findIndex(x=>x.picked==null);if(i>=0&&c>=0){const j=+e.key-1;if(list[i].choices[c].options[j]){e.preventDefault();pickChoice(i,c,j);}}}
 });
 window.__harness.showView=showView;window.__harness.openFind=openFind;window.__harness.openComment=openComment;window.__harness.acceptProposal=acceptProposal;window.__harness.rejectProposal=rejectProposal;window.__harness.applyAllOpen=applyAllOpen;Object.defineProperty(window.__harness,'view',{get:()=>view});Object.defineProperty(window.__harness,'tab',{get:()=>tab});
 // ── 대화: 알아서 정한 것 · 결과물 카드(시안 v7) · 설계표 분포 줄 ──

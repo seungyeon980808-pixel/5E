@@ -3271,6 +3271,13 @@
       "reason": "12-12: the harness result panel opens at about 30% of the window (380-600) keeping the chat at least 460 wide; dragged width is remembered and double-click restores the default; the fade above the composer passes clicks and the list has matching bottom space, in Chromium/WebKit."
     },
     {
+      "path": "tests/test-harness-isolation-browser.cjs",
+      "findingIds": [
+        "HARNESS-PROJECT-ISOLATION"
+      ],
+      "reason": "가상 대화로 저장·지연된 답변과 도구·근거 색인·복제·되돌리기의 시험지 경계를 확인한다."
+    },
+    {
       "path": "tests/test-harness-side-menu-browser.cjs",
       "findingIds": [
         "HARNESS-SIDE-SESSION-MENU"
