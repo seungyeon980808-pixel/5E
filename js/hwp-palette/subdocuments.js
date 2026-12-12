@@ -1,4 +1,5 @@
 // Editable HWPX subdocuments and cross-document native history. AGPL-3.0.
+import { restoreDocumentSnapshot } from "../rhwp-document.js";
 import { zipSync, unzipSync } from "../../vendor/fflate/index.js";
 import { xmlDocument } from "./workbook.js?v=1.7.0-four-session-integration";
 
@@ -283,7 +284,7 @@ export function installDocumentHistory(wasm) {
     }
     const before = current();
     try {
-      entry.document.restoreSnapshot(entry.id);
+      restoreDocumentSnapshot(entry.document, entry.id);
       if (before !== entry.document) {
         retired.add(before);
         wasm.doc = entry.document;

@@ -23,6 +23,7 @@ class Document {
     this.check();
     assert.ok(this.saved.has(id));
     this.value = this.saved.get(id);
+    return '{"ok":true}';
   }
   discardSnapshot(id) {
     this.check();
@@ -120,5 +121,22 @@ test("failed open preserves history; new document clears stale cross-document hi
   assert.deepEqual(adapter.stats(), { snapshots: 0, retired: 0 });
   assert.throws(() => wasm.restoreSnapshot(before), /유효하지/);
   wasm.discardSnapshot(before);
+  wasm.destroy();
+});
+
+test("이전 문서를 복원하지 못한 경우 현재 문서와 다시 시도할 기록을 유지한다", () => {
+  const wasm = bridge(), adapter = installDocumentHistory(wasm);
+  const original = wasm.doc, key = wasm.saveSnapshot();
+  const current = new Document("표와 그림을 수정한 문서");
+  adapter.adopt(current);
+  original.restoreSnapshot = () => '{"ok":false}';
+  assert.throws(() => wasm.restoreSnapshot(key), /유효하지/);
+  assert.equal(wasm.doc, current);
+  assert.equal(current.freed, false);
+  assert.deepEqual(adapter.stats(), { snapshots: 1, retired: 1 });
+  delete original.restoreSnapshot;
+  wasm.restoreSnapshot(key);
+  assert.equal(wasm.doc, original);
+  wasm.discardSnapshot(key);
   wasm.destroy();
 });

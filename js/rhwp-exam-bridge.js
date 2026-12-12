@@ -1,3 +1,4 @@
+import {documentVersion,assertDocumentVersion,requireStructureEdit} from './rhwp-document.js';
 import { createEditor } from '../vendor/rhwp-editor/index.js?v=1.7.0-four-session-integration';
 import { readEditablePng } from './editable-png.js?v=1.7.0-four-session-integration';
 import { DEFAULT_PICTURE_LAYOUT, validatePictureLayout, regionGeometry } from './rhwp-exam-region.js?v=1.7.0-four-session-integration';
@@ -128,24 +129,32 @@ export class RhwpExamBridge {
   get wasm() { return this.deps.wasm; }
   get generation() { return this.wasm.documentGeneration; }
   async enableApprovedQuestionExport() {
+    const version=documentVersion(this);
     if(!window.XLSX?.CFB)await new Promise((resolve,reject)=>{
       const script=document.createElement('script');script.src=new URL('../assets/exampool/sheet/vendor/xlsx.full.min.js',import.meta.url).href;script.onload=resolve;script.onerror=()=>reject(Error('한글 저장 도구를 불러오지 못했습니다.'));document.head.append(script);
     });
+    assertDocumentVersion(this,version);
     this.approvedQuestionGeneration=this.generation;
     if(this.approvedExportInstalled)return;
     this.approvedExportInstalled=true;const original=this.wasm.exportHwp.bind(this.wasm),originalHwpx=this.wasm.exportHwpx.bind(this.wasm);
     this.wasm.exportHwp=(...args)=>this.approvedQuestionGeneration===this.generation?exportCompatibleHwp(this.wasm.borrowDocumentHandle(),window.XLSX.CFB):original(...args);
-    this.wasm.exportHwpx=(...args)=>{
-      if(this.approvedQuestionGeneration!==this.generation)return originalHwpx(...args);
-      if(!this.draftExport)return exportVerifiedHwpx(this.wasm.borrowDocumentHandle(),window.XLSX.CFB);
-      // 자동 저장·바꾸기 전 백업은 5E 안에서 다시 여는 보관본이라 엄격 검사가 실패해도 막지 않는다. 문항을 한 번 넣은 뒤 그림을 옮기거나
-      // 표를 넓혀 검사에 걸리면 「자동 저장 실패」가 계속되고 저장 경로가 막혔다(M2). 파일로 저장할 때는 그대로 엄격 검사한다.
-      const fallback=error=>{this.lastDraftExportError=error;return originalHwpx(...args);};
-      try{const result=exportVerifiedHwpx(this.wasm.borrowDocumentHandle(),window.XLSX.CFB);return result?.then?result.catch(fallback):result;}
-      catch(error){return fallback(error);}
-    };
+    this.originalHwpx=originalHwpx;
+    this.wasm.exportHwpx=(...args)=>this.approvedQuestionGeneration===this.generation
+      ?exportVerifiedHwpx(this.wasm.borrowDocumentHandle(),window.XLSX.CFB):originalHwpx(...args);
   }
-  async exportDraftHwpx(){this.draftExport=true;try{return await this.exportHwpx();}finally{this.draftExport=false;}}
+  // 초안만 보관용 내보내기를 허용한다. 동시에 들어오는 파일 저장은 항상 엄격 검사를 거친다.
+  async exportDraftHwpx(){
+    if(!this.originalHwpx||this.approvedQuestionGeneration!==this.generation)return this.exportHwpx();
+    const version=documentVersion(this);
+    try{return await this.exportHwpx();}
+    catch(error){
+      assertDocumentVersion(this,version);
+      this.lastDraftExportError=error;
+      const bytes=await this.originalHwpx();
+      assertDocumentVersion(this,version);
+      return bytes;
+    }
+  }
 
   watchView(callback) {
     let frame=0;const schedule=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;callback();});};
@@ -383,6 +392,7 @@ export class RhwpExamBridge {
   }
 
   insertFigure({ id, bytes, widthMm, heightMm, pixelWidth, pixelHeight, cursorAfter = false }) {
+    requireStructureEdit(this);
     return this.transaction('insert-figure', input => {
       let pos = input.getCursorPosition();
       let cellPath = structuredClone(pos.cellPath || []);
@@ -942,6 +952,12 @@ export class RhwpExamBridge {
     } catch { return null; }
   }
 
-  async exportHwpx() { return this.editor.exportHwpx(); }
-  async exportHwp() { return this.editor.exportHwp(); }
+  async exportFile(format) {
+    const version=documentVersion(this);
+    const bytes=await (format==='hwp'?this.editor.exportHwp():this.editor.exportHwpx());
+    assertDocumentVersion(this,version);
+    return bytes;
+  }
+  exportHwpx() { return this.exportFile('hwpx'); }
+  exportHwp() { return this.exportFile('hwp'); }
 }
