@@ -128,7 +128,8 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
   const selectedLabels = plan => selection.map(id => plan.labels.find(label => label.id === id)).filter(Boolean);
   const selected = plan => selection.length === 1 ? plan.labels.find(label => label.id === selection[0]) : undefined;
   const objectOf = id => objects.find(object => object.aiSourceLabelId === id);
-  const editable = () => active && !destroyed && !isBusy() && !applying && panel.dataset.aiSharingMode !== 'view';
+  const canEdit = () => active && !destroyed && !isBusy() && panel.dataset.aiSharingMode !== 'view';
+  const editable = () => canEdit() && !applying;
   const resizeObserver = typeof win.ResizeObserver === 'function' ? new win.ResizeObserver(geometry) : null;
   const endpointDragging = () => editable() && Boolean(gesture && !['position','box','whole'].includes(gesture.part));
   const magnifier = createPointerMagnifier({
@@ -617,8 +618,14 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     else { paintedKey = ''; refresh(); }
   }
   async function change(fn, { growPaper = false, group = null } = {}) {
-    if (!editable()) return;
-    const item = getTarget(), plan = structuredClone(getPlan(item));
+    if (!canEdit()) return;
+    const item = getTarget(), editor = big, epoch = displayEpoch;
+    // 초안은 apply가 즉시 바꾸고, 글꼴과 미리보기만 뒤늦게 끝난다.
+    // 같은 확대 편집기에서 이어서 바꾼 값은 최신 초안에 순서대로 반영한다.
+    if (editor && (editor.item !== item || editor.epoch !== epoch || selection.length !== 1 || selection[0] !== editor.id)) return;
+    if (applying && !editor?.pending) return;
+    const plan = structuredClone(getPlan(item));
+    if (editor) editor.pending++;
     try {
       preserveLabelPresentation(plan,objects,frame); fn(plan);
       // Validate before adding an undo entry. 판 늘리기 표시도 같은 실행 취소 한 단계에 들어간다(⌘Z 한 번에 라벨 자리·판 크기가 함께 돌아옴).
@@ -626,7 +633,12 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       applying = true;
       await apply(item,plan,{ group });
     } catch (error) { status(error.message,'error'); }
-    finally { applying = false; paintedKey = ''; refresh(); }
+    finally {
+      if (editor) editor.pending--;
+      if (!destroyed && epoch === displayEpoch && !editor?.pending) {
+        applying = false; paintedKey = ''; refresh();
+      }
+    }
   }
   // 고른 라벨 모두에 같은 조작을 한 번에 넣는다 — 실행 취소 한 단계.
   function changeSelected(fn, options) {
@@ -925,8 +937,9 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       q('text').removeEventListener('input',onInput);
       if (!cancel) q('text').dispatchEvent(new Event('change',{bubbles:true}));
       for (const {node,home} of borrowed) { home.replaceWith(node); }
+      const restoring = cancel && change(next => { next.labels = structuredClone(snapshot); });
       overlay.remove(); big = null;
-      if (cancel) await change(next => { next.labels = structuredClone(snapshot); });
+      if (restoring) await restoring;
       refresh();
     };
     overlay.querySelector('[data-big-close]').addEventListener('click',() => void close(false));
@@ -939,7 +952,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey || !event.target.closest('textarea'))) { event.preventDefault(); void close(false); }
     });
     overlay.addEventListener('mousedown',event => { if (event.target === overlay) void close(false); });
-    big = { close };
+    big = { close, item:getTarget(), id, epoch:displayEpoch, pending:0 };
     paint(); q('text').focus({ preventScroll: true }); q('text').select?.();
   }
   listen(q('dim-text'),'change',() => {

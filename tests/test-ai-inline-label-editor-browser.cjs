@@ -375,12 +375,26 @@ test('adding a formula label leaves the bitmap intact and survives reopening', {
   await toolClick(panel,'[data-ai-label-edit]');await ready();
   await editor.locator('[data-label-add]').dispatchEvent('click');await ready();
   const text=editor.locator('[data-label-text]'),bigEdit=bigEditor(page,editor,ready);
-  await bigEdit.open();await bigEdit.change('text','F_{A}');
-  await bigEdit.select('content','formula');
-  await bigEdit.select('role','quantity');
-  await bigEdit.field('text').evaluate(el=>{el.focus();el.setSelectionRange(3,4);});
-  await bigEdit.select('script-role','name');
-  await bigEdit.apply();
+  await bigEdit.open();
+  // 글꼴을 아직 읽는 동안 사용자가 서식을 바꿔도 선택한 첨자까지 저장해야 한다.
+  await page.evaluate(()=>{
+    const fonts=document.fonts, load=fonts.load;
+    const gate=new Promise(resolve=>{window.__finishFonts=()=>{fonts.load=load;resolve();};});
+    fonts.load=async function(...args){window.__preparingLabel=true;await gate;return load.apply(this,args);};
+  });
+  try {
+    await bigEdit.field('text').fill('F_{A}');
+    await bigEdit.field('text').blur();
+    await page.waitForFunction(()=>window.__preparingLabel);
+    await bigEdit.field('content').selectOption('formula');
+    await bigEdit.field('role').selectOption('quantity');
+    await bigEdit.field('text').evaluate(el=>{el.focus();el.setSelectionRange(3,4);});
+    await bigEdit.field('script-role').selectOption('name');
+    await bigEdit.big.locator('[data-big-apply]').click();
+  } finally { await page.evaluate(()=>window.__finishFonts()); }
+  await bigEdit.big.waitFor({state:'detached'});
+  await panel.locator('.ai-label-edit-overlay [data-ai-label-id]').filter({hasText:'A'}).waitFor();
+  await ready();
   assert.equal((await snapshot(page))[0].generated.length,1);
   await panel.locator('[data-ai-edit-save]').click();
   await page.waitForFunction(()=>document.querySelectorAll('#ai-image-panel .ai-generated-card').length===2);
@@ -390,7 +404,7 @@ test('adding a formula label leaves the bitmap intact and survives reopening', {
   assert.deepEqual(saved[0],parent);
   assert.equal(child.labelPlan.labels[0].text,'F_{A}');assert.equal(child.labelPlan.labels[0].mode,'text');
   assert.equal(child.labelPlan.labels[0].typography.role,'quantity');
-  assert.equal(child.labelPlan.labels[0].typography.scriptStyles[0].role,'name');
+  assert.equal(child.labelPlan.labels[0].typography.scriptStyles?.[0]?.role,'name','글꼴 준비 중 선택한 첨자 서체');
   assert.equal(child.labelPlan.labels[0].manualStyle.size,24/384);
   await page.reload({waitUntil:'domcontentloaded',timeout:30000});await page.locator('#ai-image-install-open').click();
   await page.waitForFunction(id=>document.querySelector('#ai-image-panel').dataset.aiSelectedCandidateId===id,child.id);
@@ -406,9 +420,14 @@ test('failed local storage preserves the label draft and retry saves exactly one
   const dir=path.join(evidence,'storage-failure');fs.mkdirSync(dir,{recursive:true});
   const {page,errors}=await fixture(t,1,dir,{selectedPartial:true,unlabeled:true});
   const panel=page.locator('#ai-image-panel'),parent=(await snapshot(page))[0].generated[0];
-  const ready=()=>page.waitForFunction(()=>!document.querySelector('#ai-image-panel [data-label-add]').disabled);
+  const ready=()=>page.waitForFunction(()=>{
+    const p=document.querySelector('#ai-image-panel'), image=p.querySelector('.is-ai-active-candidate .ai-preview-stage > img');
+    return image?.complete && image.naturalWidth && p.querySelector('.ai-label-edit-overlay:not(.is-preview-only)')
+      && !p.querySelector('[data-label-add]').disabled;
+  });
   await toolClick(panel,'[data-ai-label-edit]');await ready();
   await panel.locator('[data-label-add]').dispatchEvent('click');await ready();
+  await panel.locator('.ai-label-edit-overlay [data-ai-label-id]').filter({hasText:'라벨'}).waitFor();
   await page.evaluate(()=>{
     const put=IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put=function(value,...args){

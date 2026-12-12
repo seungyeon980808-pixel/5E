@@ -408,7 +408,10 @@ export function createLocalImageEraseController({ panel, getTarget, findItem = n
   }, true);
   listen(panel, '5e:ai-candidate-select', () => setActive(false));
   listen(win, '5e:ai-task-change', () => setActive(false));
-  listen(win, '5e:ai-workspace-activate', () => setActive(false));
+  listen(win, '5e:ai-workspace-activate', () => {
+    // 비활성 작업대에 도구 변경을 다시 알리지 않는다. 진행 중인 지우기와 저장은 취소한다.
+    if (active || gesture || pending) setActive(false);
+  });
   listen(win, 'blur', () => cancel());
   // 12-02 F175: 작업·판을 지우면 그 결과의 초안은 되살릴 길이 없다(getDraft가 결과를 찾아야 저장·취소가 된다).
   // 저장 안 한 편집을 셀 때 지금 없는 결과·바뀐 결과의 초안은 버려, 지운 작업 때문에 닫을 때마다 경고가 뜨지 않게 한다.

@@ -1,7 +1,7 @@
 // Fixed label source: 6e2c55012461859cdc8afb4d9596d3f08d5409b4; assertions and fixtures retained.
 const { installLabelSourcePage, armSelection, selectionArrived } = require('./helpers/label-source-browser.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {fixture,choose,finish,snapshot,sends}=require('./helpers/label-source-browser.cjs');
+const {fixture,choose,finish,snapshot,sends,verifiedPlan}=require('./helpers/label-source-browser.cjs');
 const evidence=path.resolve(process.env.EVIDENCE_DIR||'.omo/evidence/labeler-editable-drafts-browser');
 const panel='#ai-image-panel',version='?v=1.7.0-four-session-integration';
 function dir(id){const p=path.join(evidence,id);fs.mkdirSync(p,{recursive:true});return p;}
@@ -206,10 +206,58 @@ test('general draft-first UI offers native editing and optional verification wit
   assert.deepEqual(errors,[]);
   fs.writeFileSync(path.join(evidence,'result.json'),JSON.stringify({scope:'synthetic transport; real product UI',newPaidAiCalls:0,mandatoryRequests:2,optionalRequests:1,draftEdit,models,candidate},null,2));
 });
-const retained=process.env.LUNA_RETAINED_CASES||path.join(require('node:os').homedir(),'.codex/worktrees/5e-170-auto-labeler/5E/.omo/evidence/labeler-removal-fix-20261008/final-candidates/cases');
+// 보관 응답이 없는 환경에서도 부분 제거와 원본 유지 후 편집을 검증한다.
+// 실제 응답을 재생하는 검사는 아래에 따로 두어 자료가 없으면 생략으로 표시한다.
+function syntheticExamPlan(count, partial) {
+  const source = structuredClone(verifiedPlan);
+  const leader = source.labels[0];
+  for (let i=1; i<count; i++) {
+    const label = structuredClone(leader);
+    const x = 80*i, y = 110;
+    Object.assign(label, {id:'example-'+i, text:'자료 '+i, mode:'text', leaderPresence:'absent',
+      position:{x:x/512,y:y/384},
+      typography:{role:'text',bounds:{x:(x-20)/512,y:(y-8)/384,w:40/512,h:16/384}}});
+    delete label.leaderRoutes;
+    delete label.leaderDash;
+    source.labels.push(label);
+  }
+  if (!partial) source.removalRegions=[];
+  return source;
+}
+for (const [count,partial] of [[5,true],[4,false],[5,false]]) {
+  test('가상 시험 그림 라벨 '+count+'개 · '+(partial?'제거한 하나만 복원':'원본 유지와 별도 목록 편집'),{timeout:90000},async t=>{
+    const evidence=dir('synthetic-'+count+(partial?'-partial':'-preserved'));
+    const {page,errors}=await fixture(t,1,evidence,{beforeNavigate:p=>p.addInitScript(()=>{globalThis.__5eLegacyLabelPipeline=true;})});
+    const sourcePlan=syntheticExamPlan(count,partial);
+    const source=await page.evaluate(()=>window.__task2.original);
+    await choose(page,'exam','restore-editable');
+    await page.locator(panel+' [data-ai-send][data-ai-comments-apply]').click();
+    await finish(page,{sourcePlan});
+    const candidate=(await snapshot(page))[0].generated.at(-1);
+    const removed=candidate.removalReport.removedLabelIds;
+    if(partial){
+      assert.deepEqual(removed,['source-label']);
+      assert.notEqual(candidate.data,source);
+      assert.deepEqual(candidate.labelPlan.labels.map(label=>label.id),removed);
+    }else{
+      assert.deepEqual(removed,[]);
+      assert.equal(candidate.data,source);
+      assert.equal(candidate.labelPlan,null);
+      assert.equal(candidate.editableDraft.presentation,'external-list');
+      assert.deepEqual(candidate.editableDraft.labelIds,sourcePlan.labels.map(label=>label.id));
+    }
+    assert.equal(candidate.workflowMetrics.calls.sourceAnalysis,1);
+    assert.equal(candidate.workflowMetrics.calls.fullGeneration,0);
+    assert.equal(candidate.reviewState,'needs-attention');
+    const edit=await editMoveReopen(page,evidence,candidate.data,partial?1:count);
+    assert.deepEqual(errors,[]);
+    fs.writeFileSync(path.join(evidence,'result.json'),JSON.stringify({source:'가상 자료',count,removed,edit},null,2));
+  });
+}
+const retained=process.env.LUNA_RETAINED_CASES||path.join(__dirname,'fixtures','luna-retained');
 for(const [id,count] of [['holdout-exam-2004-physics-q11',5],['holdout-exam-2004-biology-q07',4],['holdout-exam-2004-physics-q07',5]]){
-  test(`annotated retained Luna fixture preserves only removed labels as overlays: ${id}`,{timeout:90000,skip:fs.existsSync(path.join(retained,id,'original.png'))?false:'보존된 Luna 응답 fixture(맥 밖 codex 작업 폴더)가 이 저장소·CI에 없어 건너뜀 — 1.7.1 T 갈래 기록 참고'},async t=>{
-    const evidence=dir(id);const {page,errors}=await fixture(t,1,evidence);
+  test(`annotated retained Luna fixture preserves only removed labels as overlays: ${id}`,{timeout:90000,skip:fs.existsSync(path.join(retained,id,'original.png'))?false:'보존된 루나 응답 자료 없음'},async t=>{
+    const evidence=dir(id);const {page,errors}=await fixture(t,1,evidence,{beforeNavigate:p=>p.addInitScript(()=>{globalThis.__5eLegacyLabelPipeline=true;})});
     const source='data:image/png;base64,'+fs.readFileSync(path.join(retained,id,'original.png')).toString('base64');
     const retainedResponse=JSON.parse(fs.readFileSync(path.join(retained,id,'1-sourceAnalysis-response.txt'),'utf8'));
     // Explicit synthetic contract annotations; archived response bytes stay unchanged.

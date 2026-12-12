@@ -83,12 +83,23 @@ test('partial draft retains the full observation and inserts only bound removed 
   assert.equal(JSON.stringify(candidate), before);
 });
 
-for (const field of ['source-plan', 'mask', 'restored-ids', 'source-label-text']) {
+test('부분 복원 뒤 측정한 글자 크기는 보존하면서 원본 라벨과 대조한다', async () => {
+  const { insertLabelReviewDraft } = await api, candidate = partialFixture();
+  candidate.labelPlan.labels[0].measuredSize = 0.03;
+  const labels = await insertLabelReviewDraft({candidate, taskId:'task', isCurrent:()=>true,
+    insert: (_data, options) => options.editableLabelPlan.labels});
+  assert.deepEqual(labels, [{...candidate.sourceLabelPlan.labels[0], measuredSize:0.03}]);
+  assert.equal(candidate.sourceLabelPlan.labels[0].measuredSize, undefined);
+});
+
+for (const field of ['source-plan', 'mask', 'restored-ids', 'source-label-text', 'position', 'restoration-text']) {
   test(`partial draft rejects mutated ${field} before any canvas write`, async () => {
     const { insertLabelReviewDraft } = await api, candidate = partialFixture();
     if (field === 'source-plan') candidate.sourceLabelPlan.labels[1].text = 'changed';
     if (field === 'mask') candidate.removalReport.removalMasks.regions[0].spans[0][0] = 1;
     if (field === 'restored-ids') candidate.labelPlan.removalBinding.restoredLabelIds.push('deferred');
+    if (field === 'position') Object.assign(candidate.labelPlan.labels[0], {measuredSize:0.03,position:{x:0.1,y:0.2}});
+    if (field === 'restoration-text') candidate.labelPlan.sourcePlan.labels[0].text = 'changed';
     if (field === 'source-label-text') candidate.labelPlan.labels[0].text = 'unbound';
     let writes = 0;
     await assert.rejects(insertLabelReviewDraft({ candidate, taskId: 'task', isCurrent: () => true,

@@ -981,15 +981,22 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
       // 나머지는 목록 끝 새 작업대로 가서 순서가 갈렸다. 목록은 작업대 순서대로 그리므로, 뒤에 작업이 있는 작업대면
       // ① 이 작업대에 다른 작업이 있으면 그 작업으로 돌려 두고 첫 장까지 모두 끝으로 옮기고, ② 새로 넣은 것뿐이면 작업대째 끝으로 보낸다.
       spreadTasks: ids => {
+        const requestedAt = selectionSequence;
+        const kind = workflowKind();
         spreading = spreading.catch(() => {}).then(async () => {
           if (entry.disposed || !entries.includes(entry)) return;
-          const kind = workflowKind();
           const hasKindTask = item => (item.tabs || []).some(tab => taskKind(item, tab.dataset.tabId) === kind);
           const index = entries.indexOf(entry);
           let move = ids, revealFirst = false;
           if (entries.slice(index + 1).some(hasKindTask)) {
             const others = (entry.tabs || []).map(tab => tab.dataset.tabId).filter(id => !ids.includes(id) && taskKind(entry, id) === kind);
-            if (others.length) { revealFirst = active === entry; entry.controller.selectTask?.(others[others.length - 1]); }
+            if (others.length) {
+              // 이동하는 작업이 열려 있을 때만 원래 작업대로 돌아간다.
+              if (ids.includes(entry.controller.activeTask())) {
+                revealFirst = active === entry && requestedAt === selectionSequence;
+                entry.controller.selectTask?.(others[others.length - 1]);
+              }
+            }
             else { entries.splice(index, 1); entries.push(entry); saveRegistry(); }
           }
           let firstTarget = null;
@@ -997,7 +1004,10 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
             if (entry.disposed || !entries.includes(entry) || !entry.controller.ownsTask(id) || entry.controller.activeTask() === id) continue;
             try { const target = await selectWorkspaceTask(entry, id, false); if (id === ids[0]) firstTarget = target; } catch (error) { batchError(error); break; }
           }
-          if (revealFirst && firstTarget && !firstTarget.disposed) { activate(firstTarget); rememberWorkflowTarget(firstTarget); }
+          if (revealFirst && active === entry && requestedAt === selectionSequence &&
+              kind === workflowKind() && firstTarget && !firstTarget.disposed) {
+            activate(firstTarget); rememberWorkflowTarget(firstTarget);
+          }
           renderNavigation(); saveSelection();
         });
         return spreading;

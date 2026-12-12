@@ -20,6 +20,22 @@ test('rotated and mirrored gestures keep a fixed source point at the same docume
   const d=sourceDelta(36,0,{w:360,h:216,rotation:rotationAngle,flipH:horzFlip,flipV:vertFlip},before);near(Math.hypot(d.x,d.y),10);
  }
 });
+test('라벨을 고치거나 영역을 옮겨도 원래 문서의 정수 크기를 보존한다',()=>{
+ const b={x:-46,y:-32,w:55.396883964538574,h:25.33332872390747};
+ for(const rotationAngle of [0,90,270])for(const sourceFrame of [true,false]){
+  const swapped=!sourceFrame && rotationAngle!==0;
+  const size=swapped?{width:12667,height:27698}:{width:27698,height:12667};
+  const props={...size,rotationAngle,sourceFrame,treatAsChar:true};
+  assert.deepEqual(regionGeometry(b,{...b},props),size);
+  assert.deepEqual(regionGeometry(b,{...b,x:b.x+2},props),size);
+ }
+ const floating={width:27698,height:12667,treatAsChar:false,horzOffset:25,vertOffset:73};
+ assert.deepEqual(regionGeometry(b,b,floating),{width:27698,height:12667,horzOffset:25,vertOffset:73});
+ const moved=regionGeometry(b,{...b,x:b.x+2},floating);
+ assert.equal(moved.horzOffset,1025);
+ assert.equal(moved.vertOffset,73);
+});
+
 test('unbounded or invalid crop and layout data cannot be persisted',()=>{
  for(const b of [{x:0,y:0,w:0,h:10},{x:NaN,y:0,w:10,h:10},{x:0,y:0,w:1e6,h:1e6}])assert.throws(()=>validRegion(b));
  for(const change of [{textWrap:'unknown'},{top:-1},{bottom:NaN},{alignment:'Justify'}])assert.throws(()=>validatePictureLayout({...DEFAULT_PICTURE_LAYOUT,...change}));

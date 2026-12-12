@@ -1068,7 +1068,10 @@ function initAiTaskPanel(state, { panel, desktop: rawDesktop, clientScope, newWo
   };
   let closeCapture = null;
   window.addEventListener('5e:ai-workspace-activate', event => {
-    if (event.detail?.panel !== panel) { closeComparison(); closeCapture?.(); }
+    if (event.detail?.panel === panel) return;
+    // 이미 닫힌 비교창을 다시 닫으면 숨은 작업대마다 생성 화면까지 갱신된다.
+    if (comparison || !comparisonHost.hidden) closeComparison();
+    closeCapture?.();
   }, { signal: lifecycle.signal });
   let liteSeparationMode = normalizeSeparationMode(localStorage.getItem('5e.aiLiteSeparationMode'));
   if (![AI_SEPARATION_MODES.OFF, AI_SEPARATION_MODES.AUTO].includes(liteSeparationMode)) {
@@ -4819,7 +4822,8 @@ ${chatText}` : ''}`;
     // 여러 개로 들어가, 누를 때마다 그 작업을 새 작업대로 옮기는 일(스냅숏·창 복제)이 돌았다 — 그 사이 「작업 1」이 잠깐 보이고
     // 옮긴 작업은 목록 끝으로 갔다. 넣은 직후 한 번에, 순서대로 작업대마다 하나씩 나눠 둔다(작업 공간 층이 처리).
     const ids = Array.isArray(distributed) ? distributed.filter(Boolean) : [];
-    if (ids.length > 1 && typeof spreadTasks === 'function') {
+    // 목록에 한 장 더 놓아도 기존 작업 사이에 끼지 않도록 같은 분리 순서를 거친다.
+    if ((ids.length > 1 || (forceSeparate && ids.length === 1)) && typeof spreadTasks === 'function') {
       if (activeTaskTabId !== ids[0] && taskTabs.has(ids[0])) { captureActiveTaskTab(); restoreTaskTab(ids[0]); persistTasks(); }
       spreadTasks(ids); // 첫 장을 남길지(목록 끝 작업대일 때만)는 작업 공간 층이 정한다.
     }

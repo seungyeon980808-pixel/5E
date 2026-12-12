@@ -12,7 +12,7 @@ const { fixtureContext, installAiMain } = require(path.join(root, 'tests/helpers
 const { runtime, inspectEntry } = fixtureContext(root);
 const evidenceRoot = path.resolve(process.env.TASK9_EVIDENCE || process.env.EVIDENCE_DIR || path.join(root, '.omo/evidence/ai-workbench-polish-0928/task9-polish/browser'));
 const { installCropFixture, pointerOnImage, captureCropEvidence, releaseCropFixture, libraryMagnifier: cropLibraryMagnifier } = require(path.join(root, 'tests/helpers/crop-loading-fixture.cjs'));
-const { identity, loadForHostedCi } = require('./helpers/performance-reference.cjs');
+const { identity, loadForHostedCi, timingCheck } = require('./helpers/performance-reference.cjs');
 const physicalReference = loadForHostedCi(root);
 const active = '#ai-image-panel';
 const canonicalRuntime = runtime.moduleBase === '/js/';
@@ -79,7 +79,11 @@ async function fixture(t, engine, name, count = null) {
   page = await context.newPage(); page.setDefaultTimeout(15000);
   page.on('pageerror', error => errors.push(error.message));
   const origin = `http://127.0.0.1:${resources.serverPort}`;
-  write(evidence, 'environment.json', { node: process.version, executable: process.execPath, engine, browserVersion: browser.version(), headless, measuredOutsideGitHubActions: process.env.GITHUB_ACTIONS !== 'true', performanceIdentity: identity(root), platform: os.platform(), release: os.release(), arch: os.arch(), cpu: os.cpus()[0]?.model, cpuCount: os.cpus().length, totalMemory: os.totalmem(), loadAverage: os.loadavg(), viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2, head: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), dirtyStatus: execFileSync('git', ['status', '--short'], { cwd: root, encoding: 'utf8' }), sourceHashes: sourceBefore, service: 'deterministic desktop fixture; no authenticated provider request', measurement: 'trusted pointer click event through decoded selected target plus two animation frames; automation actionability time excluded' });
+  // 로컬 무창 회귀 검사는 미커밋 코드의 실제 시간을 잰다. 이 기록은 정식 성능 기준으로 사용할 수 없다.
+  const dirtyStatus = execFileSync('git', ['status', '--short'], { cwd: root, encoding: 'utf8' });
+  const localDiagnostic = headless && !process.env.CI && process.env.GITHUB_ACTIONS !== 'true' && !!dirtyStatus;
+  const performanceIdentity = localDiagnostic ? null : identity(root);
+  write(evidence, 'environment.json', { node: process.version, executable: process.execPath, engine, browserVersion: browser.version(), headless, measuredOutsideGitHubActions: process.env.GITHUB_ACTIONS !== 'true', performanceIdentity, localDiagnostic, platform: os.platform(), release: os.release(), arch: os.arch(), cpu: os.cpus()[0]?.model, cpuCount: os.cpus().length, totalMemory: os.totalmem(), loadAverage: os.loadavg(), viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2, head: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), dirtyStatus, sourceHashes: sourceBefore, service: 'deterministic desktop fixture; no authenticated provider request', measurement: 'trusted pointer click event through decoded selected target plus two animation frames; automation actionability time excluded' });
   if (count !== null) {
     await page.addInitScript({ content: `${seed}\nseedRequestWorkspaces(${count}); localStorage.setItem('5e.preview:5e.mode','pro'); localStorage.setItem('5e.preview:theme','light'); localStorage.setItem('5e.preview:5e.tutorial.bannerSeen','true'); window.fiveEDesktop.captureSources=async()=>[{name:'검증 캡처',data:window.__task2.original}];` });
     await page.addInitScript(() => {
@@ -164,8 +168,14 @@ for (const engine of ['chromium', 'webkit']) for (const count of [1, 10, 30]) {
         window.__closedWorkspaceObserver = new MutationObserver(records => {
           window.__closedWorkspaceMutations.push(...records.map(row => ({ id: row.target.id, attribute: row.attributeName })));
         });
-        for (const node of panels) window.__closedWorkspaceObserver.observe(node, { attributes: true,
-          attributeFilter: ['id', 'hidden', 'inert', 'style', 'aria-hidden', 'data-modal-motion-state'] });
+        for (const node of panels) {
+          window.__closedWorkspaceObserver.observe(node, { attributes: true,
+            attributeFilter: ['id', 'hidden', 'inert', 'style', 'aria-hidden', 'data-modal-motion-state', 'data-ai-local-erase-active'] });
+          // 작업을 바꿔도 다른 작업대의 닫힌 비교창과 꺼진 지우개는 다시 설정하지 않는다.
+          const comparison = node.querySelector('.ai-inline-comparison[hidden]');
+          if (!comparison) throw Error('닫힌 작업대의 비교창을 찾지 못했습니다.');
+          window.__closedWorkspaceObserver.observe(comparison, { attributes: true, attributeFilter: ['hidden'] });
+        }
       });
       await select(page, 1);
       const closed = await page.evaluate(() => {
@@ -218,12 +228,11 @@ for (const engine of ['chromium', 'webkit']) for (const count of [1, 10, 30]) {
     if (physicalReference) {
       write(evidence, 'timing-acceptance.json', { source: 'physical-reference', sourceCommit: physicalReference.sourceCommit, identity: physicalReference.identity, scenario: `${engine}/tasks-${count}`, hostedVmTiming: report, reference: physicalReference.scenarios.find(row => row.engine === engine && row.name === `tasks-${count}`).performance });
       console.log(`${engine}/${count}: functional assertions remain live; hosted VM timing is diagnostic; verified physical Retina reference enforces every sample <100ms and no >50ms long tasks.`);
-    } else if (process.env.CI) {
-      // 1.7.1: GitHub 맥 실행기는 느려 속도 기준을 못 맞춘다. CI에서는 측정만 남기고(위 성능 보고), 기준은 맥 로컬에서만 강제한다.
-      console.log(`${engine}/${count}: CI diagnostic only; over100ms=${report.over100ms}, longTasksOver50ms=${report.longTasksOver50ms.length}`);
     } else {
-      assert.equal(report.over100ms, 0, JSON.stringify(report));
-      if (perf.longTaskSupported) assert.equal(report.longTasksOver50ms.length, 0, 'cached selection has no >50ms long tasks');
+      const diagnostic = !!process.env.CI;
+      timingCheck(report.over100ms === 0, engine + '/' + count + ' 선택 100ms 이상 ' + report.over100ms + '건', diagnostic);
+      if (perf.longTaskSupported) timingCheck(report.longTasksOver50ms.length === 0,
+        engine + '/' + count + ' 긴 작업 50ms 초과 ' + report.longTasksOver50ms.length + '건', diagnostic);
     }
     await select(page, 0);
     // 12-09: 1.7.3(12-05) 화면 색 단추는 드롭다운(모드·선명도) — 단추를 열고 「다크네이비」를 고른다.
@@ -286,8 +295,7 @@ for (const engine of ['chromium', 'webkit']) test(`${engine}: dark reduced-motio
   write(evidence, 'loading-transition.json', transition);
   assert.ok(transition.timings.every(item => item.timing.duration <= 1), 'reduced motion must not animate loading geometry for more than 1ms');
   if (physicalReference) write(evidence, 'timing-acceptance.json', { source: 'physical-reference', sourceCommit: physicalReference.sourceCommit, scenario: `${engine}/loading`, hostedVmTiming: transition, reference: physicalReference.scenarios.find(row => row.engine === engine && row.name === 'loading').transition });
-  else if (process.env.CI) console.log(`${engine}/loading: CI diagnostic only; settledMs=${transition.settledMs}`);
-  else assert.ok(transition.settledMs < 100, 'loading skeleton settles within 100ms');
+  else timingCheck(transition.settledMs < 100, engine + ' 로딩 전환 ' + transition.settledMs + 'ms (기준 100ms 미만)', !!process.env.CI);
   const skeleton = await ui.locator('.unilib-crop-load-paper').boundingBox();
   write(evidence, 'loading-geometry-diagnostic.json', { skeleton, diagnostic: await ui.evaluate(el => [...el.querySelectorAll('[data-unilib-crop-stage], [data-unilib-crop-load-state], .unilib-crop-load-paper, [data-unilib-crop-image], [data-unilib-crop-canvas]')].map(node => ({className: node.className, rect:node.getBoundingClientRect().toJSON(), style:node.getAttribute('style'), computed:{height:getComputedStyle(node).height,minHeight:getComputedStyle(node).minHeight,maxHeight:getComputedStyle(node).maxHeight,aspectRatio:getComputedStyle(node).aspectRatio}, hidden:node.hidden}))) });
   assert.ok(Math.abs(skeleton.width / skeleton.height - 2) < .01); assert.equal(await image.isVisible(), false);

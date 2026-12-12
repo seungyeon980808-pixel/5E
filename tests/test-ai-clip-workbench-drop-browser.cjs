@@ -1,7 +1,6 @@
 // 12-03(사용자 시험): 클립보드 그림 여러 장을 AI 창에 넣는 길.
 //  B1 왼쪽 작업대 목록에 끌어 놓으면 묻지 않고 한 장에 작업대 하나씩(놓을 자리 표시 포함).
 //  B3 작업대 창이 둘 이상이어도 「넣기」(window.fiveEAiAddSource)는 지금 보이는 창에 들어간다.
-//     배치 창 「장마다 따로」 → 작업대 여러 개. 「다음에도 이렇게」 뒤에는 안내가 뜨고, ⌥를 누른 채 넣으면 다시 묻는다.
 const test=require('node:test'),assert=require('node:assert/strict');
 const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const h=require('./helpers/rhwp-exam.cjs');
@@ -20,6 +19,10 @@ for(const [name,engine] of engines) test(`AI 창: 클립보드 그림을 작업�
         const it=await m.clipAdd({src:c.toDataURL('image/png'),name:'작업대 시험 '+i,w:120,h:80,source:'라이브러리'});out.push(it?.id||it);}
       return out;});
     assert.equal(ids.filter(x=>typeof x==='string').length,6,JSON.stringify(ids));
+    const expectedSources=await page.evaluate(async ids=>{
+      const drawer=await import('/js/drawer.js?v=1.7.0-four-session-integration');
+      return Promise.all(ids.map(async id=>(await drawer.clipGet(id)).src));
+    },ids.slice(0,3));
     await page.click('#ai-image-install-open');await page.waitForSelector(panel);
     // 그림이 든 작업대 수(빈 작업대는 첫 그림이 채운다 — 줄 수가 아니라 그림 든 줄을 센다).
     const filled=sel=>[...document.querySelectorAll(sel)].filter(row=>row.aiThumbnailKey).length;
@@ -35,10 +38,20 @@ for(const [name,engine] of engines) test(`AI 창: 클립보드 그림을 작업�
     const before=await count();
     const mark=await dropOnList([ids[0],ids[1]]);
     assert.deepEqual(mark,{marked:true,after:false},'끌어 오는 동안만 목록 테두리 표시');
+    // 목록이 채워지면 바로 한 장 더 놓는다. 분리가 끝나기를 미리 기다리지 않는다.
     await waitRows(before+2);
     assert.equal(await page.locator('.ai-mp').count(),0,'목록에 놓으면 묻지 않는다');
-    // 한 장도 새 작업대 하나.
-    await dropOnList([ids[2]]);await waitRows(before+3);
+    await dropOnList([ids[2]]);
+    await h.waitForState(page,([sel,n])=>{
+      const ready=[...document.querySelectorAll(sel)].filter(row=>row.aiThumbnailKey);
+      const owners=ready.map(row=>row.dataset.aiWorkspaceLink);
+      return ready.length===n && owners.every(Boolean) && new Set(owners).size===n && ready.at(-1).classList.contains('is-on');
+    },[rows,before+3],{timeout:30000});
+    const order=await page.evaluate(([sel,sources])=>[...document.querySelectorAll(sel)]
+      .filter(r=>r.aiThumbnailKey).slice(-3).map(r=>sources.indexOf(r.aiThumbnailKey)),[rows,expectedSources]);
+    assert.deepEqual(order,[0,1,2],'세 작업대가 클립보드에 넣은 그림 순서와 일치');
+    await page.waitForFunction(src=>[...document.querySelectorAll('#ai-image-panel .is-ai-active-source .ai-preview-stage > img')]
+      .some(img=>img.naturalWidth>0 && img.src===src),expectedSources[2]);
 
     // B3-1) 작업대 창을 하나 더 열고(＋ 이미지 추가) 그림을 넣은 뒤 처음 창으로 돌아가면, 넣기는 보이는(처음) 창으로.
     //   전에는 전역 넣기가 마지막에 만든 창을 가리켜 숨은 창에 들어갔다.

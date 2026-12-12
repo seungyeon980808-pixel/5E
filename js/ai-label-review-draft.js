@@ -1,4 +1,5 @@
 import { parseEditableImageLabelPlan } from './ai-editable-image-labels.js?v=1.7.0-four-session-integration';
+import { labelBindingJson } from './ai-label-target-placement.js?v=1.7.0-four-session-integration';
 import { normalizeLeaderRoutes } from './ai-label-leaders.js?v=1.7.0-four-session-integration';
 
 const digest = async value => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)))]
@@ -115,9 +116,10 @@ export async function insertLabelReviewDraft({ candidate, taskId, isCurrent, ins
       || new Set(binding.restoredLabelIds).size !== binding.restoredLabelIds.length
       || JSON.stringify(plan.labels.map(label => label.id)) !== JSON.stringify(binding.restoredLabelIds)
       || JSON.stringify(plan.sourcePlan.labels.map(label => label.id)) !== JSON.stringify(binding.restoredLabelIds)
-      || binding.restoredLabelIds.some(id => !binding.removedLabelIds?.includes(id)
-        || JSON.stringify(plan.labels.find(label => label.id === id))
-          !== JSON.stringify(sourcePlan.labels.find(label => label.id === id)))) {
+      // 배치 단계와 같은 기준으로 표시용 글자 크기를 제외하고 원문·좌표·지시선은 그대로 대조한다.
+      || labelBindingJson(plan.labels) !== labelBindingJson(plan.sourcePlan.labels)
+      || binding.restoredLabelIds.some((id, index) => !binding.removedLabelIds?.includes(id)
+        || labelBindingJson([plan.labels[index]]) !== labelBindingJson([sourcePlan.labels.find(label => label.id === id)]))) {
       throw new Error('부분 제거된 라벨의 원본 계획·제거 마스크·복원 목록 바인딩이 일치하지 않습니다.');
     }
   }

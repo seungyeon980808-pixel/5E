@@ -32,7 +32,10 @@ export function regionGeometry(before,after,props) {
   const cx=(after.x+after.w/2-before.x-before.w/2)*scale*fx,
     cy=(after.y+after.h/2-before.y-before.h/2)*scale*fy;
   const logicalWidth=Math.max(1,Math.round(after.w*scale)),logicalHeight=Math.max(1,Math.round(after.h*scale));
-  const width=quarter?logicalHeight:logicalWidth,height=quarter?logicalWidth:logicalHeight;
+  // 자른 크기가 같으면 기존 두 축을 그대로 쓴다. 정수 너비로 높이를 다시 계산하면 반올림 오차가 생긴다.
+  const sameSize=before.w===after.w && before.h===after.h && props.width>0 && props.height>0;
+  const width=sameSize?props.width:(quarter?logicalHeight:logicalWidth);
+  const height=sameSize?props.height:(quarter?logicalWidth:logicalHeight);
   const anchorX=props.horzAlign==='Center'?(width-props.width)/2:props.horzAlign==='Right'?width-props.width:0,anchorY=props.vertAlign==='Center'?(height-props.height)/2:props.vertAlign==='Bottom'?height-props.height:0;
   return {width,height,...(!props.treatAsChar?{
     horzOffset:Math.round((props.horzOffset||0)+cx*c-cy*s-(width-props.width)/2+anchorX),
