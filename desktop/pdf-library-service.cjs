@@ -1,4 +1,5 @@
 const crypto = require("node:crypto");
+const { createIndexStore } = require("./pdf-library-index-store.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const { MAX_IMAGE_BYTES, MAX_PDF_BYTES, hasPdfSignature, isPathInside, readFileBounded, scanPdfFolder } = require("./pdf-library-scanner.cjs");
@@ -92,12 +93,16 @@ function loadState(storagePath) {
   }
 }
 
-async function persistState(storagePath, value, signal) {
+function persistState(storagePath, value, signal) {
+  return writeAtomic(storagePath, JSON.stringify(value), signal);
+}
+
+async function writeAtomic(storagePath, text, signal) {
   if (signal?.aborted) throw new PdfLibraryError("PDF_LIBRARY_CANCELLED", "PDF folder scan was cancelled.");
   await fs.promises.mkdir(path.dirname(storagePath), { recursive: true });
   const temporaryPath = `${storagePath}.${process.pid}.${crypto.randomUUID()}.tmp`;
   try {
-    await fs.promises.writeFile(temporaryPath, JSON.stringify(value), { encoding: "utf8", flag: "wx" });
+    await fs.promises.writeFile(temporaryPath, text, { encoding: "utf8", flag: "wx" });
     if (signal?.aborted) throw new PdfLibraryError("PDF_LIBRARY_CANCELLED", "PDF folder scan was cancelled.");
     await fs.promises.rename(temporaryPath, storagePath);
   } catch (error) {
@@ -282,6 +287,7 @@ function createPdfLibraryService(options) {
   const readFile = options.readFile;
   const scanFolder = options.scanFolder || scanPdfFolder;
   const writeState = options.persistState || persistState;
+  const indexStore = createIndexStore(options.storagePath, writeAtomic);
   let commitTail = Promise.resolve();
 
   async function readBytes(filePath, maxBytes, signal) {
@@ -294,8 +300,7 @@ function createPdfLibraryService(options) {
     return bytes;
   }
 
-  // 12-09: persist:false는 잠깐 쓰이는 상태(「색인 중」)를 메모리에만 반영한다 — PDF 하나마다 전체 목록(색인 포함, 수십 MB)을
-  // 디스크에 다시 쓰던 횟수를 줄인다. 다음 저장(색인 결과 저장 등) 때 함께 디스크에 들어간다.
+  // 색인 중 표시는 메모리에만 반영하고 실제 저장은 한 번에 하나씩 순서대로 끝낸다.
   async function commitMutation(build, signal, { persist = true } = {}) {
     const previous = commitTail;
     let release;
@@ -303,8 +308,11 @@ function createPdfLibraryService(options) {
     await previous;
     try {
       const mutation = build(state);
-      if (persist) await writeState(options.storagePath, mutation.next, signal);
-      state = mutation.next;
+      if (persist) {
+        const { catalog, obsolete } = await indexStore.commit(state, mutation.next, writeState, signal);
+        state = catalog;
+        await indexStore.discard(obsolete);
+      } else state = mutation.next;
       return mutation.result;
     } finally {
       release();
@@ -615,8 +623,7 @@ function createPdfLibraryService(options) {
     return {
       documents: documents.map((document) => ({
         ...publicDocument(document),
-        indexState: structuredClone(state.indexStates[document.documentId]?.version === document.version
-          ? state.indexStates[document.documentId] : readingIndexState(document)),
+        indexState: currentIndexState(document),
       })),
       images: images.map(publicImage),
     };
@@ -721,14 +728,14 @@ function createPdfLibraryService(options) {
       if (currentDocument.version !== document.version) throw new PdfLibraryError("PDF_LIBRARY_STALE", "The PDF changed before its index was saved.");
       const next = {
         ...current,
-        indexes: { ...current.indexes, [id]: { version: document.version, index: JSON.parse(serialized) } },
+        indexes: { ...current.indexes, [id]: { version: document.version, serialized } },
         indexStates: { ...current.indexStates, [id]: savedIndexState },
       };
       return { next, result: { saved: true, indexState: structuredClone(savedIndexState) } };
     });
   }
 
-  function loadIndex(payload) {
+  async function loadIndex(payload) {
     const id = requireId(payload?.documentId, "document ID");
     const document = state.documents.find((item) => item.documentId === id);
     if (!document) throw new PdfLibraryError("PDF_LIBRARY_UNAUTHORIZED", "The PDF document is not authorized.");
@@ -737,8 +744,19 @@ function createPdfLibraryService(options) {
     if (!effectiveSelected(connection, parentPath(document.relativePath))) throw new PdfLibraryError("PDF_LIBRARY_UNAUTHORIZED", "The PDF document is excluded from search.");
     const saved = state.indexes[id];
     if (saved?.version !== document.version) return null;
+    const index = await indexStore.read(id, saved);
+    // 읽는 동안 폴더 선택·연결·문서 판이 바뀌면 이전 결과를 돌려주지 않는다.
+    if (!index || state.indexes[id] !== saved || unavailableConnections.has(connection.connectionId)) return null;
+    if (!effectiveSelected(connectionFor(document.connectionId), parentPath(document.relativePath))) return null;
     const corrections = (state.corrections[id] || []).filter((item) => item.version === document.version);
-    return { version: saved.version, index: applyCorrections(saved.index, corrections) };
+    return { version: saved.version, index: applyCorrections(index, corrections) };
+  }
+
+  function currentIndexState(document) {
+    const saved = state.indexStates[document.documentId];
+    if (saved?.version !== document.version || (saved.state === "searchable" &&
+        indexStore.damaged(state.indexes[document.documentId]))) return readingIndexState(document);
+    return structuredClone(saved);
   }
 
   function indexState(payload) {
@@ -749,8 +767,7 @@ function createPdfLibraryService(options) {
     if (!effectiveSelected(connection, parentPath(document.relativePath))) {
       return { ...readingIndexState(document), state: "excluded", updatedAt: new Date().toISOString() };
     }
-    const saved = state.indexStates[id];
-    return structuredClone(saved?.version === document.version ? saved : readingIndexState(document));
+    return currentIndexState(document);
   }
 
   async function saveIndexState(payload) {
@@ -765,7 +782,8 @@ function createPdfLibraryService(options) {
     return commitMutation((current) => {
       const currentDocument = current.documents.find((item) => item.documentId === id);
       if (!currentDocument || currentDocument.version !== document.version) throw new PdfLibraryError("PDF_LIBRARY_STALE", "The PDF changed before its index state was saved.");
-      if (record.state === "searchable" && current.indexes[id]?.version !== document.version) {
+      if (record.state === "searchable" &&
+          (current.indexes[id]?.version !== document.version || indexStore.damaged(current.indexes[id]))) {
         throw new PdfLibraryError("PDF_LIBRARY_PAYLOAD", "A searchable PDF must have a current saved index.");
       }
       const next = { ...current, indexStates: { ...current.indexStates, [id]: record } };
