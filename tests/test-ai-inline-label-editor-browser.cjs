@@ -448,14 +448,30 @@ test('failed local storage preserves the label draft and retry saves exactly one
   fs.writeFileSync(path.join(dir,'receipt.json'),JSON.stringify({rollback:true,draftRetained:true,retryVersions:1,errors},null,2));
 });
 
+// 실제 저장 경로는 그대로 두고 지정된 수정본 한 건만 보류한다.
+async function holdTaskWrite(page) {
+  await page.evaluate(async () => {
+    const { IndexedDBOutputCacheBackend } = await import('/js/ai-output-cache-store.js?v=1.7.0-four-session-integration');
+    const put = IndexedDBOutputCacheBackend.prototype.put;
+    IndexedDBOutputCacheBackend.prototype.put = function(entry) {
+      const matches = tab => window.__knownCandidates
+        ? tab.generated?.some(item => !window.__knownCandidates.includes(item.id))
+        : tab.generated?.length > 1;
+      if (!window.__holdLocalSave || !entry.tabs?.some(matches)) return put.call(this, entry);
+      window.__holdLocalSave = false;
+      return new Promise((resolve, reject) => {
+        window.__rejectLocalSave = () => reject(new DOMException('Delayed test quota', 'QuotaExceededError'));
+        window.__finishLocalSave = success => success
+          ? put.call(this, entry).then(resolve, reject) : window.__rejectLocalSave();
+      });
+    };
+  });
+}
+
 for(const success of [false,true])for(const view of ['parent','child'])test(`pending local save locks its ${view}, preserves other drafts, and releases after ${success?'success':'failure'}`,{timeout:90000},async t=>{
   const dir=path.join(evidence,`pending-save-${view}-${success?'success':'failure'}`);fs.mkdirSync(dir,{recursive:true});
-  const {page,errors}=await fixture(t,2,dir,{selectedPartial:true,unlabeled:true,beforeNavigate:async page=>{
-    const source=fs.readFileSync(path.resolve(__dirname,'../js/ai-output-cache-store.js'),'utf8');
-    const seam='  put(entry) { return this.request("readwrite", (store) => store.put(entry)); }';assert.equal(source.split(seam).length-1,1);
-    await page.route('**/js/ai-output-cache-store.js*',route=>route.fulfill({contentType:'text/javascript',body:source.replace(seam,
-      '  put(entry) { if(window.__holdLocalSave && entry.tabs?.some(tab=>tab.generated?.length>1)){window.__holdLocalSave=false;return new Promise((resolve,reject)=>{window.__finishLocalSave=success=>success?this.request("readwrite",store=>store.put(entry)).then(resolve,reject):reject(new DOMException("Delayed test quota","QuotaExceededError"));});} return this.request("readwrite", (store) => store.put(entry)); }')}));
-  }});
+  const {page,errors}=await fixture(t,2,dir,{selectedPartial:true,unlabeled:true});
+  await holdTaskWrite(page);
   const panel=page.locator('#ai-image-panel'),editor=panel.locator('[data-ai-inline-label-editor]');
   const ready=()=>page.waitForFunction(()=>{const p=document.querySelector('#ai-image-panel [data-ai-inline-label-editor]');return p&&!p.hidden&&!p.querySelector('[data-label-add]').disabled;});
   const edit=async text=>{
@@ -532,16 +548,12 @@ for(const switchTarget of ['task','candidate']) test(`late local save failure pr
         };r.onerror=()=>reject(r.error);
       }));
     });
-    const store=fs.readFileSync(path.resolve(__dirname,'../js/ai-output-cache-store.js'),'utf8');
-    const seam='  put(entry) { return this.request("readwrite", (store) => store.put(entry)); }';
-    assert.equal(store.split(seam).length-1,1);
-    await page.route('**/js/ai-output-cache-store.js*',route=>route.fulfill({contentType:'text/javascript',body:store.replace(seam,
-      '  put(entry) { if(window.__holdLocalSave && entry.tabs?.some(tab=>tab.generated?.some(item=>!window.__knownCandidates.includes(item.id)))){window.__holdLocalSave=false;return new Promise((resolve,reject)=>{window.__rejectLocalSave=()=>reject(new DOMException("Delayed test quota","QuotaExceededError"));});} return this.request("readwrite", (store) => store.put(entry)); }')}));
     const source=fs.readFileSync(path.resolve(__dirname,'../js/ai-panel.js'),'utf8');
     const failure='throw new Error(`수정본을 저장하지 못했습니다. 임시 편집을 유지했습니다. ${error.message}`);';
     assert.equal(source.split(failure).length-1,1);
     await page.route('**/js/ai-panel.js*',route=>route.fulfill({contentType:'text/javascript',body:source.replace(failure,'window.__localSaveRollback=true; '+failure)}));
   }});
+  await holdTaskWrite(page);
   const panel=page.locator('#ai-image-panel');
   const task=async (id,candidateId)=>{
     await panel.locator(`[data-tab-id="${id}"] .ai-task-tab-select`).click();

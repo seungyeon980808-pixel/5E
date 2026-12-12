@@ -742,18 +742,14 @@ test('X13: actual sharing, exam, project and root-preview-root writers retain th
   assert.equal(shared.tabs[0].conversionKind, 'graph');
   const checkpoint = await page.evaluate(async () => {
     await window.__task2Manager.checkpointForClose();
-    return new Promise((resolve, reject) => {
+    const { TaskImageStore } = await import(window.__runtime.base + 'ai-task-images.js' + window.__runtime.query);
+    const db = await new Promise((resolve, reject) => {
       const opening = indexedDB.open('5e.preview:5e-ai-image-tasks', 1);
       opening.onerror = () => reject(opening.error);
-      opening.onsuccess = () => {
-        const db = opening.result, tx = db.transaction('tasks', 'readonly');
-        let saved;
-        tx.oncomplete = () => { db.close(); resolve(saved); };
-        tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
-        const request = tx.objectStore('tasks').get('workspace');
-        request.onsuccess = () => { saved = request.result; };
-      };
+      opening.onsuccess = () => resolve(opening.result);
     });
+    try { return await new TaskImageStore(() => db).read(); }
+    finally { db.close(); }
   });
   prove('active task checkpoint / actual IndexedDB', checkpoint.tabs.find(tab => tab.id === 'task-0').generated[0]);
 

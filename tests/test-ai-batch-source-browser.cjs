@@ -278,11 +278,8 @@ test('selected workspaces queue both >1MiB PNGs with byte-identical persisted or
       });
       let workspace;
       try {
-        workspace = await new Promise((resolve, reject) => {
-          const request = db.transaction('tasks').objectStore('tasks').get('workspace');
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error);
-        });
+        const { TaskImageStore } = await import(window.__runtime.base + 'ai-task-images.js' + window.__runtime.query);
+        workspace = await new TaskImageStore(() => db).read();
       } finally { db.close(); }
       const tabs = workspace?.tabs?.filter(tab => tab.id === taskId);
       if (tabs?.length !== 1) throw new Error('Expected exactly one stored original task in its current owner database: ' + taskId);
@@ -381,11 +378,8 @@ async function installImmediateSceneCacheObservation(page) {
         });
         let workspace;
         try {
-          workspace = await new Promise((resolve,reject) => {
-            const request = db.transaction('tasks').objectStore('tasks').get('workspace');
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-          });
+          const { TaskImageStore } = await import(window.__runtime.base + 'ai-task-images.js' + window.__runtime.query);
+          workspace = await new TaskImageStore(() => db).read();
         } finally { db.close(); }
         const tabs = workspace?.tabs?.filter(tab => tab.id === taskId);
         if (tabs?.length !== 1) throw new Error('Expected one exact durable task owner: ' + taskId);
