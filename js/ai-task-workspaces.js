@@ -281,8 +281,9 @@ export function createTaskPersistence({
     waitingAuto = automatic ? job : null;
     const write = async () => {
       if (waitingAuto === job) waitingAuto = null;
+      let value;
       try {
-        const value = job.read();
+        value = job.read();
         if (!store) throw new Error('IndexedDB unavailable');
         await store.put(value);
         apply?.();
@@ -291,7 +292,7 @@ export function createTaskPersistence({
       } catch (error) {
         // 새 저장이 없을 때만 다음 flush에서 재시도한다. 타이머를 다시 걸지는 않는다.
         if (!required && epoch === writeEpoch) dirty = true;
-        if (!outage) warn(error);
+        if (!outage) warn(error, value?.activeTaskTabId);
         outage = true;
         return { ok: false, error };
       }
@@ -723,6 +724,16 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
     const sequence = reveal ? ++selectionSequence : selectionSequence;
     if (entry.controller.activeTask() === taskId || !entry.controller.snapshotTask) {
       if (reveal) { activate(entry); entry.controller.selectTask(taskId); saveSelection(); rememberWorkflowTarget(entry); }
+      return entry;
+    }
+    // 단순 선택은 저장소와 창을 복제하지 않는다. 전송·일괄 실행은 독립 작업대를 확보한다.
+    if (reveal && entry === active && entry.ready && !entry.panel.hidden && !entry.panel.inert
+        && !pendingSelections.size && !batchLaunching && !clearing
+        && !batchJobs.some(job => ['queued','running'].includes(job.state))
+        && entry.controller.canSwitchInPlace?.(taskId)) {
+      entry.controller.selectTask(taskId);
+      saveSelection();
+      rememberWorkflowTarget(entry);
       return entry;
     }
     const key = `${entry.scope}:${taskId}`;

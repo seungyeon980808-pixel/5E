@@ -202,10 +202,16 @@ for (const count of [1,3]) {
     assert.deepEqual(errors,[]);assert.deepEqual(alerts,[]);
   });
 }
+// 한글에 연결된 작업은 자기 창을 유지하므로 다른 탭 선택 시 실제 이동 절차를 거친다.
+async function linkFirstTask(page) {
+  const linked = await page.evaluate(() => window.__task2Manager.captureExamTask('task-0'));
+  assert.ok(linked?.snapshot.tabs[0].examLink?.assetId);
+}
 for (const transferGate of ['snapshot','import']) {
   test(`deleted task cannot return from pending ${transferGate} callback`, {timeout:60000},async context=>{
     const evidence=path.join(evidenceRoot,`pending-${transferGate}`);fs.mkdirSync(evidence,{recursive:true});
     const {page,errors}=await requestBrowserFixture(context,2,evidence,{transferGate});
+    await linkFirstTask(page);
     const alerts=[];page.on('dialog',async dialog=>{alerts.push(dialog.message());await dialog.dismiss();});
     await page.click(`${active} [data-tab-id="task-1"] .ai-task-tab-select`);
     await page.waitForFunction(()=>window.__transferWaiting===true);
@@ -224,7 +230,10 @@ for (const transferGate of ['snapshot','import']) {
 test('deleting a transferred workspace persists its empty state before disposal', {timeout:60000},async context=>{
   const evidence=path.join(evidenceRoot,'transferred');fs.mkdirSync(evidence,{recursive:true});
   const {page,errors}=await requestBrowserFixture(context,2,evidence);
-  await task(page,1);await removeTask(page,'task-1');
+  await linkFirstTask(page);
+  await task(page,1);
+  assert.equal(await page.evaluate(() => window.__transferSettled), true);
+  await removeTask(page,'task-1');
   const result=await record(page,evidence,'workspace-deleted');assert.deepEqual(result.cards,['task-0']);
   await task(page,0);await removeTask(page,'task-0');
   await page.evaluate(()=>window.__task2Manager.checkpointForClose());
@@ -234,6 +243,7 @@ test('deleting a transferred workspace persists its empty state before disposal'
 test('deleting the primary workspace preserves remaining task after reload', {timeout:60000},async context=>{
   const evidence=path.join(evidenceRoot,'primary');fs.mkdirSync(evidence,{recursive:true});
   const {page,errors}=await requestBrowserFixture(context,2,evidence);
+  await linkFirstTask(page);
   await task(page,1);await removeTask(page,'task-0');
   await page.waitForFunction(()=>document.querySelector('#ai-image-panel [data-tab-id="task-1"] .ai-task-tab-select')?.getAttribute('aria-pressed')==='true');
   const result=await record(page,evidence,'primary-deleted');assert.deepEqual(result.cards,['task-1']);
@@ -249,6 +259,7 @@ for (const engine of ['chromium', 'webkit']) test(`${engine}: completed task tra
   const evidence = path.join(evidenceRoot, 'receipt-cleanup', engine);
   fs.mkdirSync(evidence, {recursive:true});
   const {page,errors} = await requestBrowserFixture(context,2,evidence);
+  await linkFirstTask(page);
   const alerts = [];
   page.on('dialog', async dialog => { alerts.push(dialog.message()); await dialog.dismiss(); });
   await page.evaluate(() => {

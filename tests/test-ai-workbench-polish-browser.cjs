@@ -160,42 +160,9 @@ for (const engine of ['chromium', 'webkit']) for (const count of [1, 10, 30]) {
     write(evidence, 'last-task-content.json', await content(page, count));
     await select(page, 0);
     if (canonicalRuntime && count > 1) {
-      await page.evaluate(() => {
-        window.__initialTaskRows = new Set(document.querySelectorAll('#ai-image-panel [data-ai-workspace-link]'));
-        window.__closedWorkspaceMutations = [];
-        const panels = [...document.querySelectorAll('[id^="ai-workspace-"], #ai-image-panel')]
-          .filter(node => node.hidden && node.inert && node.dataset.aiSelectedCandidateId !== 'candidate-1');
-        window.__closedWorkspaceCount = panels.length;
-        window.__closedWorkspaceObserver = new MutationObserver(records => {
-          window.__closedWorkspaceMutations.push(...records.map(row => ({ id: row.target.id, attribute: row.attributeName })));
-        });
-        for (const node of panels) {
-          window.__closedWorkspaceObserver.observe(node, { attributes: true,
-            attributeFilter: ['id', 'hidden', 'inert', 'style', 'aria-hidden', 'data-modal-motion-state', 'data-ai-local-erase-active'] });
-          // 작업을 바꿔도 다른 작업대의 닫힌 비교창과 꺼진 지우개는 다시 설정하지 않는다.
-          const comparison = node.querySelector('.ai-inline-comparison[hidden]');
-          if (!comparison) throw Error('닫힌 작업대의 비교창을 찾지 못했습니다.');
-          window.__closedWorkspaceObserver.observe(comparison, { attributes: true, attributeFilter: ['hidden'] });
-        }
-      });
-      await select(page, 1);
-      await page.waitForFunction(count => {
-        const images = [...document.querySelectorAll('#ai-image-panel .ai-task-tab-thumb')];
-        return images.length === count && images.every(img => img.complete && img.naturalWidth > 0);
-      }, count);
-      const closed = await page.evaluate(() => {
-        window.__closedWorkspaceObserver.disconnect();
-        const rows = [...document.querySelectorAll('#ai-image-panel [data-ai-workspace-link]')];
-        return { count: window.__closedWorkspaceCount, mutations: window.__closedWorkspaceMutations,
-          reused: rows.filter(row => window.__initialTaskRows.has(row)).length,
-          widths: rows.map(row => row.querySelector('.ai-task-tab-thumb').naturalWidth) };
-      });
-      assert.equal(closed.reused, count, '작업을 바꿔도 같은 목록 행을 옮겨 쓴다');
-      assert.ok(closed.widths.every(width => width > 0 && width <= 96), '목록에는 축소본만 표시한다');
-      assert.ok(closed.count >= count - 2, 'The check covers retained closed workspaces');
-      assert.deepEqual(closed.mutations, [], 'Task switching does not restyle already closed workspaces');
-      write(evidence, 'closed-workspace-mutations.json', closed);
-      await select(page, 0);
+      await checkTaskNavigation(page, count, 0, evidence);
+      assert.equal(await page.locator('[id^="ai-workspace-"]').count(), 0);
+      assert.equal(await page.evaluate(async () => (await __task2Manager.sharingSnapshot()).workspaces.length), 1);
     }
     const screenshots = [];
     const capture = async name => { const file = path.join(evidence, `${name}.png`); await page.screenshot({ path: file }); screenshots.push({ file, content: await content(page, count) }); };
@@ -270,24 +237,38 @@ for (const engine of ['chromium', 'webkit']) for (const count of [1, 10, 30]) {
     assert.equal(await page.locator(`${active} [data-ai-capture]`).count(), 0, 'retired capture entry is absent');
     write(evidence, 'visual-content.json', { before, screenshots, comparison: { fitViews, zoomViews, left: 'source-0', right: 'candidate-0' }, errors, sends: await page.evaluate(() => window.__task2.sends.length) });
     if (canonicalRuntime && count === 30) {
-      // 작업이 한 곳에서만 다시 생성돼 검사를 통과하지 않도록 실제 저장된 작업대 수까지 대조한다.
+      // 초기 자료를 다시 만드는 경우를 잡기 위해 창을 옮기기 직전 서로 다른 입력을 남긴다.
+      await select(page, 0);
+      const chat = page.locator('#ai-image-panel [data-ai-chat-input]');
+      await chat.fill('첫 작업의 입력');
+      await select(page, 1);
+      assert.equal(await chat.inputValue(), '');
+      await chat.fill('둘째 작업의 입력');
+      await select(page, 0);
+      assert.equal(await chat.inputValue(), '첫 작업의 입력');
       const snapshot = () => page.evaluate(async () => {
         const manager = await window.__task2ManagerReady;
         const { workspaces } = await manager.sharingSnapshot();
-        const tasks = workspaces.flatMap(workspace => workspace.tabs.map(({id, attachments, generated}) => ({
-          id, originals: attachments.map(item => item.data),
+        const tasks = workspaces.flatMap(workspace => workspace.tabs.map(({id, input, chatDraft, attachments, generated}) => ({
+          id, input, chatDraft, originals: attachments.map(item => item.data),
           results: generated.map(({id, data, comments}) => ({id, data, comments})),
         }))).sort((a, b) => a.id.localeCompare(b.id));
         return { owners: workspaces.filter(workspace => workspace.tabs.length).length, tasks };
       });
-      await page.evaluate(() => window.__task2Manager.checkpointForClose());
+      // 종료 저장을 따로 요청하지 않고, 입력 직후 작업을 전환한 상태에서 새로고침한다.
       const saved = await snapshot();
-      assert.equal(saved.owners, count);
+      assert.equal(saved.owners, 1);
+      assert.equal(new Set(saved.tasks.map(item => item.id)).size, count);
+      assert.equal(saved.tasks.find(item => item.id === 'task-1').chatDraft, '둘째 작업의 입력');
+      assert.ok(saved.tasks.find(item => item.id === 'task-1').input.endsWith('둘째 작업의 입력'));
       assert.equal(saved.tasks.length, count);
       await page.reload({ waitUntil: 'domcontentloaded' });
       const reopened = await snapshot();
       assert.deepEqual(reopened, saved, '다시 연 각 작업의 원본·수정본·코멘트가 저장 전과 같다');
       await page.click('#ai-image-install-open');
+      assert.equal(await chat.inputValue(), '첫 작업의 입력');
+      await select(page, 1);
+      assert.equal(await chat.inputValue(), '둘째 작업의 입력');
       await select(page, count - 1);
       write(evidence, 'reopened.json', { owners: reopened.owners, selected: (await content(page, count)).selected });
     }
@@ -369,3 +350,56 @@ for (const engine of ['chromium', 'webkit']) test(`${engine}: dark reduced-motio
   assert.deepEqual(errors, []);
   write(evidence, 'results.json', { skeleton, slowTargetRatio: 2, decodedWidth: 800, retryWidth: 700, reopenedWidth: 600, touchHidesLens: true, dark: true, reducedMotion: true, errors });
 });
+
+async function checkTaskNavigation(page, count, expectedClosed, evidence) {
+  await page.evaluate(() => {
+    window.__initialTaskRows = new Set(document.querySelectorAll('#ai-image-panel [data-ai-workspace-link]'));
+    window.__closedWorkspaceMutations = [];
+    const panels = [...document.querySelectorAll('[id^="ai-workspace-"], #ai-image-panel')]
+      .filter(node => node.hidden && node.inert);
+    window.__closedWorkspaceCount = panels.length;
+    window.__closedWorkspaceObserver = new MutationObserver(records => {
+      window.__closedWorkspaceMutations.push(...records.map(row => ({ id: row.target.id, attribute: row.attributeName })));
+    });
+    for (const node of panels) {
+      window.__closedWorkspaceObserver.observe(node, { attributes: true,
+        attributeFilter: ['id', 'hidden', 'inert', 'style', 'aria-hidden', 'data-modal-motion-state', 'data-ai-local-erase-active'] });
+      // 작업을 바꿔도 다른 작업대의 닫힌 비교창과 꺼진 지우개는 다시 설정하지 않는다.
+      const comparison = node.querySelector('.ai-inline-comparison[hidden]');
+      if (!comparison) throw Error('닫힌 작업대의 비교창을 찾지 못했습니다.');
+      window.__closedWorkspaceObserver.observe(comparison, { attributes: true, attributeFilter: ['hidden'] });
+    }
+  });
+  await select(page, 1);
+  await page.waitForFunction(count => {
+    const images = [...document.querySelectorAll('#ai-image-panel .ai-task-tab-thumb')];
+    return images.length === count && images.every(img => img.complete && img.naturalWidth > 0);
+  }, count);
+  const closed = await page.evaluate(() => {
+    window.__closedWorkspaceObserver.disconnect();
+    const rows = [...document.querySelectorAll('#ai-image-panel [data-ai-workspace-link]')];
+    return { count: window.__closedWorkspaceCount, mutations: window.__closedWorkspaceMutations,
+      reused: rows.filter(row => window.__initialTaskRows.has(row)).length,
+      widths: rows.map(row => row.querySelector('.ai-task-tab-thumb').naturalWidth) };
+  });
+  assert.equal(closed.reused, count, '작업을 바꿔도 같은 목록 행을 옮겨 쓴다');
+  assert.ok(closed.widths.every(width => width > 0 && width <= 96), '목록에는 축소본만 표시한다');
+  assert.equal(closed.count, expectedClosed, '별도 작업창만 보존하고 단순 선택으로 창을 늘리지 않는다');
+  assert.deepEqual(closed.mutations, [], 'Task switching does not restyle already closed workspaces');
+  write(evidence, 'closed-workspace-mutations.json', closed);
+  await select(page, 0);
+}
+
+// 같은 창에 속한 탭과, 각자 실행·저장을 맡은 독립 창을 모두 확인한다.
+if (canonicalRuntime) for (const engine of ['chromium', 'webkit']) {
+  test(`${engine}: 다른 창을 건드리지 않고 같은 창의 탭을 전환한다`, {timeout:90000}, async t => {
+    const { page, evidence, errors } = await fixture(t, engine, 'independent-tasks', 2);
+    await page.evaluate(async () => {
+      const references = Array.from({length:8}, (_,i) => ({name:'독립 그림 '+i, dataUrl:__task2.original}));
+      await __task2Manager.openIndependentReferences({references, startGeneration:false, reveal:true});
+    });
+    await select(page, 0);
+    await checkTaskNavigation(page, 10, 8, evidence);
+    assert.deepEqual(errors, []);
+  });
+}

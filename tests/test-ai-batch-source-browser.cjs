@@ -618,8 +618,12 @@ for (const engine of ['chromium','webkit']) test('source-free workspaces expose 
     const input=page.locator('#ai-image-panel [data-ai-chat-input]'); assert.equal(await input.isVisible(),true); assert.equal(await input.isEnabled(),true); await input.fill(request);
     const typed=await page.evaluate(async()=>(await window.__task2Manager.sharingSnapshot()).workspaces.flatMap(workspace=>workspace.tabs));
     for(const tab of before) {
-      const expected=structuredClone(tab); if(tab.id===id) expected.input=request;
-      assert.deepEqual(typed.find(item=>item.id===tab.id),expected,'Physical typing changes only the exact owned input; every peer/owner field remains exact');
+      const expected=structuredClone(tab);
+      if(tab.id===id) {
+        expected.input=request;
+        expected.chatDraft=request;
+      }
+      assert.deepEqual(typed.find(item=>item.id===tab.id),expected,'입력한 작업에서 요청 본문과 미전송 글만 바뀌며 다른 모든 값은 유지된다');
     }
     const remove=page.locator('#ai-image-panel .ai-reference-card button[title="이미지 제거"]');
     assert.equal(await remove.count(),1); assert.equal(await remove.isVisible(),true); assert.equal(await remove.isEnabled(),true); await remove.click();

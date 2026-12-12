@@ -1213,7 +1213,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
   listen(panel,'load',event => { if (event.target === getTarget()?.card?.querySelector('.ai-preview-stage > img')) refresh(); },{capture:true});
   const switchTarget = () => { if (active) { owner = null; setActive(true); } };
   listen(panel,'5e:ai-candidate-select',switchTarget);
-  listen(win,'5e:ai-task-change',switchTarget);
+  listen(panel,'5e:ai-task-change',switchTarget);
   listen(panel,'5e:ai-local-erase-tool-change',() => { if (panel.dataset.aiLocalEraseActive === 'true' && active) setActive(false); });
   // 고른 것은 한 번에 한 층만(12-02 F032): 그림 조각을 고르면 라벨 선택을 비운다 — ⌫가 마지막에 고른 조각을 지우게.
   listen(panel,'5e:ai-cut-piece-select',() => { if (selection.length) { selection = []; refresh(); } });

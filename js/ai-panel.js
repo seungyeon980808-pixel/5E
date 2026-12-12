@@ -4272,6 +4272,9 @@ ${chatText}` : ''}`;
     const commentViewState=commentController?.getViewState?.();
     if(commentViewState)tab.commentViewState=structuredClone(commentViewState);
     tab.input = input.value;
+    // 요청 본문에는 이전 대화도 포함되므로 아직 보내지 않은 글은 따로 보존한다.
+    if (chatInput?.value) tab.chatDraft = chatInput.value;
+    else delete tab.chatDraft;
     tab.conversationId = conversationId;
     tab.mode = selectedMode;
     tab.qualityMode = selectedQualityMode;
@@ -4303,7 +4306,12 @@ ${chatText}` : ''}`;
     store: taskStore,
     capture: captureActiveTaskTab,
     snapshot: () => ({key:"workspace",tabs:[...taskTabs.values()],activeTaskTabId,taskTabSerial,imageSerial,sharingMode:panel.dataset.aiSharingMode || null}),
-    warn: error => addLog(`작업 임시저장 실패: ${error.message}. 창을 새로고침하지 마세요.`, "error"),
+    warn: (error, taskId) => {
+      const text = `작업 임시저장 실패: ${error.message}. 창을 새로고침하지 마세요.`;
+      const owner = taskTabs.get(taskId);
+      if (owner && taskId !== activeTaskTabId) (owner.uiMessages ??= []).push({ text: safeAiErrorText(text), kind: 'error' });
+      else addLog(text, 'error');
+    },
   });
   // 12-01: 저장된 작업을 되살리기 전에는 쓰지 않는다. 되살리는 동안 화면을 다시 그리며 나오는 알림(검수 상태 등)이
   // 저장을 걸어, 켤 때마다 작업 공간마다 그림을 통째로 한 번씩 다시 썼다(되살리기가 늦으면 빈 작업이 먼저 쓰일 수도 있었다).
@@ -4523,7 +4531,8 @@ ${chatText}` : ''}`;
     scopedSelectionRevision += 1;
     scopedTransport?.fail(new Error("작업 탭이 변경되었습니다."));
     activeTaskTabId = tab.id;
-    window.dispatchEvent(new CustomEvent('5e:ai-task-change', { detail: { taskId: tab.id } }));
+    // 이전 창의 편집·되돌리기 상태를 건드리지 않는다. 공통 표시만 버블링으로 받는다.
+    panel.dispatchEvent(new CustomEvent('5e:ai-task-change', { bubbles: true, detail: { taskId: tab.id } }));
     generationTiming = restoreGenerationTiming(tab.generationTiming, { interruptRunning: false });
     generationLongWaitShown = false;
     stopGenerationTimingTimer();
@@ -4642,6 +4651,7 @@ ${chatText}` : ''}`;
     compactSettings?.sync();
     if (preciseRestoreCheckbox) { preciseRestoreCheckbox.checked = tab.preciseRestore === true && imageKindSelect?.value === 'general'; preciseRestoreCheckbox.disabled = imageKindSelect?.value !== 'general'; }
     input.value = tab.input || "";
+    if (chatInput) chatInput.value = typeof tab.chatDraft === 'string' ? tab.chatDraft : '';
     log.replaceChildren();
     for (const message of tab.uiMessages || []) message.chat ? addChatEntry(message.chat) : addLog(message.text, message.kind);
     if (!log.children.length) {
@@ -5610,6 +5620,11 @@ ${chatText}` : ''}`;
 
   // 12-01: 숨어 있는 작업 공간은 연결 상태를 바로 읽지 않고 표시만 해 두었다가, 보이게 될 때 한 번 읽는다.
   let connectionStale = false;
+  // 뒤늦은 연결 확인이 해당 작업의 취소 안내를 지우지 않도록 한다.
+  const reportConnectionReady = () => {
+    if (busy || requestStates.snapshot(activeTaskTabId)?.phase === 'cancelled') return;
+    setStatus("준비됨", "ok");
+  };
   const refreshOnReveal = () => {
     if (!connectionStale || disposed) return;
     // 실행 중에는 refresh가 모델 목록을 건너뛰므로(고른 모델을 바꾸지 않게) 한 번도 못 읽은 목록만 따로 읽는다.
@@ -5646,13 +5661,14 @@ ${chatText}` : ''}`;
         }
       } else if (current.server) {
         // E9: 생성 중에 AI 창을 다시 열면(연결 확인) 「준비됨」이 진행 글을 덮어 아직 도는 작업이 끝난 것처럼 보였다.
-        if (!busy) setStatus("준비됨", "ok");
+        reportConnectionReady();
         await Promise.all([loadModels({ refresh: true, recent }), loadAccountOverview(recent)]);
       } else if (autoConnect) {
         setStatus("AI 자동 연결 중…", "busy");
         const result = await desktop.start();
         if (!result.ok && aiErrorCode(result) === 'CODEX_NOT_FOUND') { showCodexInstall(true); setStatus(CODEX_MISSING_STATUS, "warn"); return; }
-        setStatus(result.ok ? "준비됨" : `연결 실패: ${aiErrorText(result)}`, result.ok ? "ok" : "error", result.ok ? undefined : result);
+        if (result.ok) reportConnectionReady();
+        else setStatus(`연결 실패: ${aiErrorText(result)}`, "error", result);
         if (result.ok) await Promise.all([loadModels({ refresh: true, recent }), loadAccountOverview(recent)]);
       }
     } catch (error) {
@@ -6774,7 +6790,7 @@ ${chatText}` : ''}`;
       }
     } finally { if (imageLabelRunAbort === abort) imageLabelRunAbort = null; }
   }
-  window.addEventListener('5e:ai-task-change', () => { finishStatusBlock(); setCompareNote(null); clearNewChatUndo(); createComposeMode = 'auto'; createDrawScope = 'after-result'; resetPicked = false; scheduleCreateSync(); }, { signal: lifecycle.signal });
+  panel.addEventListener('5e:ai-task-change', () => { finishStatusBlock(); setCompareNote(null); clearNewChatUndo(); createComposeMode = 'auto'; createDrawScope = 'after-result'; resetPicked = false; scheduleCreateSync(); }, { signal: lifecycle.signal });
   // V5(태그 13): 「새 대화」 뒤 결과 목록·결과 카드에서 결과를 고르면 다시 「이 그림 고치기」
   panel.addEventListener('5e:ai-candidate-select', () => { if (resetIsLast(conversationMessages)) resetPicked = true; scheduleCreateSync(); }, { signal: lifecycle.signal });
   panel.addEventListener('click', event => { if (event.target.closest?.('[data-ai-layout-mode], [data-ai-compare], [data-ai-setting-value]')) setTimeout(scheduleCreateSync, 0); }, { signal: lifecycle.signal });
@@ -9326,7 +9342,7 @@ ${chatText}` : ''}`;
     // the review owner alive until that terminal signal, never for a user stop.
     if (current.state !== "running" && scopedTransport) scopedTransport.fail(new Error("AI 연결이 종료되었습니다."));
     if (current.state === "stopped" && imageReview?.isRecoveringImageTurn()) return;
-    if (current.state === "running" && !busy) setStatus("준비됨", "ok");
+    if (current.state === "running") reportConnectionReady();
     else if (current.state !== "running" && busy) {
       structureAnalysis.fail("AI 연결 종료로 구조 분석이 중단되었습니다.");
       abortSourceComposites();
@@ -10133,7 +10149,9 @@ ${chatText}` : ''}`;
     }
   });
   syncSelectedOutputActions();
-  panel.addEventListener('input',()=>persistTasks());
+  let editedSinceSelection = false;
+  panel.addEventListener('input', () => { editedSinceSelection = true; persistTasks(); }, { signal: lifecycle.signal });
+  panel.addEventListener('change', () => { editedSinceSelection = true; }, { signal: lifecycle.signal });
   panel.addEventListener('5e:ai-review',()=>{commentController.render();syncSelectedOutputActions();persistTasks();});
   // 12-03 F065: 확대 휠·이동마다 코멘트 전체를 동기로 다시 그리지 않는다 — 한 프레임에 한 번만.
   let commentGeometryFrame = 0;
@@ -10396,6 +10414,28 @@ ${chatText}` : ''}`;
     hwpTaskForFigure: (figureId, kind = null) => [...taskTabs.values()].filter(tab => tab.hwpTarget?.figureId === figureId && (kind === 'direct' ? tab.hwpTarget.direct : !kind || (tab.hwpTarget.kind === kind && !tab.hwpTarget.direct))).at(-1)?.id || null,
     // 11-11: 이 작업대가 지금 AI를 돌리는 중인지(한글에서 다른 그림을 열면 바쁜 작업대 대신 새 작업대로).
     isBusy: () => Boolean(busy || preflightRun || graphSubmitting),
+    // 한 창 안의 일반 그림 탭만 기존 보기 캐시로 오간다. 실행·편집·문서 연결은 소유 창에 남긴다.
+    canSwitchInPlace: id => {
+      if (!tasksRestored || disposed || restoringTaskTab || busy || preflightRun || batchRun || graphSubmitting
+          || imeComposing || createComposeMode === 'new'
+          || previewPending || scopedTransport || automaticSeparationRun || sourceChoicePending
+          || imageReview?.isActive() || graphWorkflow.isActive() || panel.dataset.aiCropActive === 'true'
+          || inlineLabelEditor?.drawing() || panel.querySelector('.ai-label-big:not([hidden])')
+          || panel.dataset.aiSharingMode || panel.querySelector('dialog[open], .ai-comment-popover:not([hidden])')) return false;
+      // 저장 중 다른 탭을 새 창으로 옮기면 그 저장이 끝날 때까지 전환도 멈춘다.
+      // 미저장 초안이 있는 탭은 초안을 보유한 창에서만 복원해야 한다.
+      const hasDraft = item => localEraseController?.getDraft(item);
+      if (!pendingLocalSaves.size && !taskTabs.get(id)?.generated?.some(hasDraft)) {
+        // 실행을 마친 작업의 안내와 객체 분리 전의 배경은 원래 창에 남긴다.
+        if (requestStates.snapshot(activeTaskTabId) || selectedSeparationMode !== AI_SEPARATION_MODES.OFF
+            || panel.dataset.aiLocalEraseActive === 'true' || inlineLabelEditor?.active() || generatedImages.some(hasDraft)) return false;
+      }
+      return [activeTaskTabId, id].every(key => {
+        const tab = taskTabs.get(key);
+        return tab && (tab.conversionKind || 'image') === 'image' && !tab.examLink && !tab.hwpTarget
+          && !hwpInPlaceTargets.has(key) && !tab.inFlightRequest && !['busy', 'running'].includes(tab.workState);
+      });
+    },
     taskVisibleImage: async id => {
       if (id === activeTaskTabId) captureActiveTaskTab();
       const owner = taskTabs.get(id);
@@ -10584,6 +10624,15 @@ ${chatText}` : ''}`;
         hasWork: [...taskTabs.values()].some((tab) => tab.attachments?.length || tab.generated?.length || tab.conversationMessages?.length || tab.uiMessages?.length || tab.input || tab.workState === "busy"),
       };
     },
-    selectTask: id => { if (busy || !taskTabs.has(id) || id === activeTaskTabId) return; captureActiveTaskTab(); restoreTaskTab(id); persistTasks(); },
+    selectTask: id => {
+      if (busy || !taskTabs.has(id) || id === activeTaskTabId) return;
+      const saveNow = editedSinceSelection && tasksRestored;
+      captureActiveTaskTab();
+      restoreTaskTab(id);
+      persistTasks();
+      // 입력 직후 전환하면 자동 저장 대기 시간을 건너뛴다. 단순 탐색에는 쓰기를 추가하지 않는다.
+      if (saveNow) void taskPersistence.flush();
+      editedSinceSelection = false;
+    },
   };
 }

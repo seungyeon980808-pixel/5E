@@ -807,7 +807,7 @@ async function installActualExportCapture(f) {
   const c=f.c;
   Object.assign(c,{taskItemCopy:snapshots.taskItemCopy,attachments:[],conversationMessages:[],
     log:{querySelectorAll:()=>[]},selectedCandidateId:f.current.id,referenceComposition:null,
-    panel:{},commentController:null,input:{value:''},conversationId:null,selectedMode:'kice',
+    panel:{},commentController:null,input:{value:''},chatInput:{value:''},conversationId:null,selectedMode:'kice',
     selectedQualityMode:'normal',selectedOutputEngine:'raster',selectedAssetGenerationMode:'single',
     readMarkPolicy:()=>({}),conversionKind:'image',readPreserveSourceLabels:()=>false,
     readImageLabelWorkflow:()=>({imageKind:'general',labelResult:'remove',explicit:true}),preciseRestoreCheckbox:null,
@@ -825,6 +825,18 @@ async function installActualExportCapture(f) {
   const arrays=sourcePart('    const savedView = taskViews.get(tab.id);','    referenceComposition = normalizeReferenceComposition(tab.referenceComposition, attachments);');
   vm.runInNewContext('globalThis.restoreExportArrays = tab => { let attachments, generatedImages;\n'+arrays+'\nreturn {attachments,generatedImages}; };',c);
 }
+
+test('보내지 않은 글과 요청 본문은 따로 보존하고 비운 글은 다시 살리지 않는다',async()=>{
+  const f=await managedExportFixture();await installActualExportCapture(f);
+  f.c.input.value='이전 대화\n수정 중';
+  f.c.chatInput.value='수정 중 ';
+  f.c.captureActiveTaskTab();
+  assert.equal(f.tab.input,'이전 대화\n수정 중');
+  assert.equal(f.tab.chatDraft,'수정 중 ');
+  f.c.chatInput.value='';
+  f.c.captureActiveTaskTab();
+  assert.equal(Object.hasOwn(f.tab,'chatDraft'),false);
+});
 
 test('ordinary actual capture and persistence snapshot reads preserve export owner and bytes',async()=>{
   const f=await managedExportFixture({held:true});await installActualExportCapture(f);

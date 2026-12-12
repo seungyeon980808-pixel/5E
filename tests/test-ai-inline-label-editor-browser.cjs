@@ -487,8 +487,7 @@ for(const success of [false,true])for(const view of ['parent','child'])test(`pen
       return p&&!p.hidden&&!p.inert&&p.dataset.aiSelectedCandidateId===candidateId&&img?.complete&&img.naturalWidth>0;
     },candidateId);
   };
-  // Establish both independent workspaces before delaying the owner's write.
-  // The first navigation durably transfers a seeded task to its own store.
+  // 일반 작업은 한 창을 쓴다. 지연된 저장이 다른 작업으로의 전환까지 막아선 안 된다.
   await task('task-1','selected-1');await task('task-0','selected-0');
   const before=await snapshot(page);
   await edit('저장할 라벨');await page.evaluate(()=>window.__holdLocalSave=true);
@@ -562,7 +561,7 @@ for(const switchTarget of ['task','candidate']) test(`late local save failure pr
       return p&&!p.hidden&&!p.inert&&p.dataset.aiSelectedCandidateId===candidateId&&img?.complete&&img.naturalWidth>0;
     },candidateId);
   };
-  // Complete the fixture's one-time durable task migration before saving.
+  // 두 작업을 먼저 한 번씩 열어, 전환 전후의 작업별 데이터를 비교한다.
   if(switchTarget==='task'){await task('task-1','selected-1');await task('task-0','selected-0');}
   const before=await snapshot(page);
   await toolClick(panel,'[data-ai-label-edit]');
@@ -581,6 +580,8 @@ for(const switchTarget of ['task','candidate']) test(`late local save failure pr
   assert.equal(await panel.getAttribute('data-ai-selected-candidate-id'),switchTarget==='task'?'selected-1':'alternate-0','another selection is retained');
   if(switchTarget==='candidate')assert.equal(await panel.locator('[data-ai-status]').innerText(),statusBefore,'another candidate keeps its status');
   assert.deepEqual(after[1],otherBefore,'another task keeps all data');
+  if(switchTarget==='task')assert.ok(after[0].uiMessages.some(message=>message.kind==='error' && message.text.includes('작업 임시저장 실패')),
+    '늦게 도착한 저장 경고는 저장을 시작한 작업에서만 확인한다');
   assert.deepEqual(after[0].generated,before[0].generated,'failed local candidate is removed only from its owner');
   if(switchTarget==='task'){
     await panel.locator('[data-tab-id="task-0"] .ai-task-tab-select').click();

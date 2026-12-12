@@ -407,7 +407,7 @@ export function createLocalImageEraseController({ panel, getTarget, findItem = n
     event.preventDefault(); event.stopImmediatePropagation(); setActive(false);
   }, true);
   listen(panel, '5e:ai-candidate-select', () => setActive(false));
-  listen(win, '5e:ai-task-change', () => setActive(false));
+  listen(panel, '5e:ai-task-change', () => setActive(false));
   listen(win, '5e:ai-workspace-activate', () => {
     // 비활성 작업대에 도구 변경을 다시 알리지 않는다. 진행 중인 지우기와 저장은 취소한다.
     if (active || gesture || pending) setActive(false);
