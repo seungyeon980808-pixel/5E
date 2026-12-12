@@ -1,4 +1,4 @@
-import {restoreDocumentSnapshot} from '../../../js/rhwp-document.js';
+import {restoreDocumentSnapshot} from '../../../js/rhwp-document.js?v=1.7.0-four-session-integration';
 import {normalizeEquationScript,TEXT_WIDTH} from './typeset-model.js?v=1014-compact-panel';
 // Measure with the same native font engine that paints and exports the paper.
 // font·factor: 학교 양식 틀(10-29)이면 양식 글꼴과 그 장평·자간으로 잰다. 주지 않으면 수능 틀(함초롬바탕) 그대로.

@@ -29,7 +29,7 @@ const mimeTypes = {
 const requiredModules = [
   'main', 'state', 'store', 'idb-store', 'text-editor', 'project-io', 'project-status',
   'ai-workbench', 'ai-task-workspaces', 'ai-candidate-snapshot', 'ai-image-review',
-  'ai-label-background', 'rhwp-exam-workspace', 'rhwp-exam-source-tabs',
+  'ai-label-background', 'rhwp-exam-workspace', 'rhwp-exam-source-tabs', 'rhwp-document',
 ];
 // Transcribed from preserved Task6 vendor-hashes.json (sourceSha256 and bytes),
 // not learned from the candidate at test time. Runtime receipts are fresh.
@@ -243,7 +243,7 @@ class ResourceCollector {
 
 // 1.8.0 하네스와 그림 도구는 각자 버전이 있다. 한 파일의 선언 주소와 실제 로드 주소는 하나여야 한다.
 const ownTagFiles = new Set([
-  '/js/harness-workspace.js', '/js/harness-flag.js', '/js/app-common-menu.js',
+  '/js/harness-workspace.js', '/js/harness-kice-evidence.js', '/js/harness-flag.js', '/js/app-common-menu.js',
   '/js/claude-harness-agent.js', '/js/deepseek-harness-agent.js',
   '/js/image-dock.js', '/js/image-view-toggles.js',
 ]);
@@ -563,7 +563,7 @@ async function browserScenario(engineName, entry) {
 if (process.argv.includes('--self-test')) {
   test('local resource mapper closes directory entries and rejects unknown/traversal paths', () => {
     assert.equal(ownedFile('/'), path.join(root, 'index.html'));
-    assert.equal(ownedFile('/preview/'), path.join(root, 'preview/index.html'));
+    assert.throws(() => ownedFile('/preview/'), { code: 'ENOENT' });
     assert.equal(ownedFile('/vendor/rhwp-studio/'), path.join(root, 'vendor/rhwp-studio/index.html'));
     assert.throws(() => ownedFile('/unknown-resource-closure-file.js'));
     assert.throws(() => ownedFile('/%2e%2e/package.json'));

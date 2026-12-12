@@ -1,6 +1,6 @@
 import { CATALOG } from "./catalog.js?v=1.7.0-four-session-integration";
 import { IMAGE_STYLES, physicalImageSize } from "./image.js?v=1.7.0-four-session-integration";
-import { documentVersion, assertDocumentVersion } from "../rhwp-document.js";
+import { documentVersion, assertDocumentVersion } from "../rhwp-document.js?v=1.7.0-four-session-integration";
 import {
   PaletteStore,
   CATEGORIES,

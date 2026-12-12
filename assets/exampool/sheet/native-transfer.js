@@ -1,4 +1,4 @@
-import {importParagraphs} from '../../../js/rhwp-document.js';
+import {importParagraphs} from '../../../js/rhwp-document.js?v=1.7.0-four-session-integration';
 import {typesetMatches,fromBase64,pageProfile,LAYOUT_VERSION} from './typeset-model.js?v=1014-compact-panel';
 import {exportLayoutHwpx} from './native-hwpx.js?v=1014-compact-panel';
 import {assertNativeLayout} from './native-layout-check.js?v=1014-compact-panel';

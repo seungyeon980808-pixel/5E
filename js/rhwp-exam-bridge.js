@@ -1,4 +1,4 @@
-import {documentVersion,assertDocumentVersion,requireStructureEdit} from './rhwp-document.js';
+import {documentVersion,assertDocumentVersion,requireStructureEdit} from './rhwp-document.js?v=1.7.0-four-session-integration';
 import { createEditor } from '../vendor/rhwp-editor/index.js?v=1.7.0-four-session-integration';
 import { readEditablePng } from './editable-png.js?v=1.7.0-four-session-integration';
 import { DEFAULT_PICTURE_LAYOUT, validatePictureLayout, regionGeometry } from './rhwp-exam-region.js?v=1.7.0-four-session-integration';

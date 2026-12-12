@@ -1,5 +1,5 @@
 // Editable HWPX subdocuments and cross-document native history. AGPL-3.0.
-import { restoreDocumentSnapshot } from "../rhwp-document.js";
+import { restoreDocumentSnapshot } from "../rhwp-document.js?v=1.7.0-four-session-integration";
 import { zipSync, unzipSync } from "../../vendor/fflate/index.js";
 import { xmlDocument } from "./workbook.js?v=1.7.0-four-session-integration";
 

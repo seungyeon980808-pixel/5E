@@ -1,4 +1,4 @@
-import {documentVersion,assertDocumentVersion,requireStructureEdit} from './rhwp-document.js';
+import {documentVersion,assertDocumentVersion,requireStructureEdit} from './rhwp-document.js?v=1.7.0-four-session-integration';
 import { logo5eSvg } from './loading/logo5e.js';
 import { withoutCanvasRecords } from './canvas-mutations.js?v=1.7.0-four-session-integration';
 import { applyPictureFit, detectFitMode, nextFitMode, FIT_LABELS } from './rhwp-exam-picture-fit.js?v=1.7.0-four-session-integration';

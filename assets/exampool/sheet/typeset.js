@@ -8,7 +8,7 @@ import {marksEnabled,setMarksEnabled} from '../../../js/rhwp-exam-marks.js?v=1.7
 import {fitQuestionLines,fitQuestionParagraph} from './line-fit.js';
 import {readSchoolForm as readSchoolDocument,formStructure} from './standard-from-hwp.js';
 import {KICE_STANDARD,standardForPaper,resolveStandard} from './typeset-standard.js';
-import {documentVersion,sameDocumentVersion,assertDocumentVersion} from '../../../js/rhwp-document.js';
+import {documentVersion,sameDocumentVersion,assertDocumentVersion} from '../../../js/rhwp-document.js?v=1.7.0-four-session-integration';
 import {RhwpExamBridge} from '../../../js/rhwp-exam-bridge.js?v=1.7.0-four-session-integration';
 import {buildExamDocument,assembleExamChecked,assembleFormChecked,fillFormPageCount,clearFormBody} from './exam-build.js';
 import {examPage,examPlan} from './exam-layout.js';

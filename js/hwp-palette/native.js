@@ -1,5 +1,5 @@
 // Native RHWP execution of HwpPalette operations. AGPL-3.0.
-import { importParagraphs, documentVersion, assertDocumentVersion, requireStructureEdit } from "../rhwp-document.js";
+import { importParagraphs, documentVersion, assertDocumentVersion, requireStructureEdit } from "../rhwp-document.js?v=1.7.0-four-session-integration";
 import { CATALOG } from "./catalog.js?v=1.7.0-four-session-integration";
 import { physicalImageSize, convertExamImage } from "./image.js?v=1.7.0-four-session-integration";
 import {
