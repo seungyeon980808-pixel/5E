@@ -124,3 +124,95 @@ test('dispose invalidates an already dispatched debounce callback without a writ
   persistence.schedule(); persistence.dispose(); callback(); await persistence.settled();
   assert.equal(writes, 0);
 });
+
+function autosaveFixture(put) {
+  const warnings = [];
+  const current = workspace('처음');
+  let timer;
+  return modules.then(({ createTaskPersistence }) => {
+    const persistence = createTaskPersistence({
+      capture() {}, snapshot: () => current, store: { put },
+      warn: error => warnings.push(error.message),
+      setTimer(fn) { timer = fn; return 0; }, clearTimer() { timer = null; },
+    });
+    function save(text) {
+      current.tabs[0].input = text;
+      persistence.schedule();
+      timer();
+    }
+    return { current, persistence, warnings, save };
+  });
+}
+
+test('느린 쓰기 뒤에는 마지막 자동 저장만 남기고 직접 저장 앞뒤를 섞지 않는다', async () => {
+  const entered = gate(), release = gate(), writes = [];
+  const { current, persistence, save } = await autosaveFixture(async value => {
+    if (!writes.length) { entered.resolve(); await release.promise; }
+    writes.push(value.tabs[0].input);
+  });
+  save('시작');
+  await entered.promise;
+  for (let i = 1; i <= 20; i++) save('수정' + i);
+  current.tabs[0].input = '직접 저장';
+  const required = persistence.checkpoint();
+  save('뒤의 수정');
+  save('마지막 편집');
+  current.tabs[0].input = '아직 저장하지 않은 글';
+  release.resolve();
+  await required;
+  await persistence.settled();
+  assert.deepEqual(writes, ['시작', '수정20', '직접 저장', '마지막 편집']);
+});
+
+test('저장소가 복구되면 새 입력 없이 다시 저장하고 성공 전에는 같은 경고를 반복하지 않는다', async () => {
+  let failed = true, attempts = 0;
+  const stored = [];
+  const { persistence, save, warnings } = await autosaveFixture(async value => {
+    attempts++;
+    if (failed) throw Error('저장 불가');
+    stored.push(value.tabs[0].input);
+  });
+  save('다시 저장할 글');
+  await persistence.settled();
+  assert.equal(attempts, 1);
+  await persistence.flush();
+  assert.equal(attempts, 2);
+  assert.deepEqual(warnings, ['저장 불가']);
+  failed = false;
+  await persistence.flush();
+  await persistence.flush();
+  assert.equal(attempts, 3);
+  assert.deepEqual(stored, ['다시 저장할 글']);
+});
+
+test('다음 자동 저장의 복제가 실패해도 앞서 대기하던 정상 사본을 보존한다', async () => {
+  const writes = [];
+  const { current, persistence, save, warnings } = await autosaveFixture(async value => writes.push(value.tabs[0].input));
+  save('저장 가능한 글');
+  current.invalid = () => {};
+  save('고칠 글');
+  await persistence.settled();
+  assert.deepEqual(writes, ['저장 가능한 글']);
+  assert.equal(warnings.length, 1);
+  delete current.invalid;
+  await persistence.flush();
+  assert.deepEqual(writes, ['저장 가능한 글', '고칠 글']);
+});
+
+test('폐기 뒤 끝난 저장 실패는 닫힌 작업대의 재저장을 예약하지 않는다', async () => {
+  const entered = gate(), release = gate();
+  let attempts = 0;
+  const { persistence, save } = await autosaveFixture(async () => {
+    attempts++;
+    entered.resolve();
+    await release.promise;
+    throw Error('저장 중단');
+  });
+  save('닫을 작업');
+  await entered.promise;
+  persistence.dispose();
+  release.resolve();
+  await persistence.settled();
+  await persistence.flush();
+  assert.equal(attempts, 1);
+});

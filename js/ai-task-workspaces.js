@@ -258,6 +258,8 @@ export function createTaskPersistence({
   let queue = Promise.resolve();
   let pendingReplacements = 0;
   let timerEpoch = 0;
+  let writeEpoch = 0;
+  let waitingAuto = null;
   const cancelTimer = () => {
     timerEpoch += 1;
     if (timer !== null) clearTimer(timer);
@@ -267,16 +269,28 @@ export function createTaskPersistence({
     capture();
     return cloneTaskSnapshot(snapshot());
   };
-  const queueWrite = (read, { required = false, apply } = {}) => {
+  const queueWrite = (read, { required = false, apply, automatic = false } = {}) => {
+    // 이미 쓰기 시작한 값과 명시적인 저장·교체 순서는 유지한다.
+    // 아직 시작하지 않은 연속 자동 저장만 마지막 사본으로 바꾼다.
+    if (automatic && waitingAuto) {
+      waitingAuto.read = read;
+      return queue;
+    }
+    const job = { read };
+    const epoch = ++writeEpoch;
+    waitingAuto = automatic ? job : null;
     const write = async () => {
+      if (waitingAuto === job) waitingAuto = null;
       try {
-        const value = read();
+        const value = job.read();
         if (!store) throw new Error('IndexedDB unavailable');
         await store.put(value);
         apply?.();
         outage = false;
         return { ok: true, error: null };
       } catch (error) {
+        // 새 저장이 없을 때만 다음 flush에서 재시도한다. 타이머를 다시 걸지는 않는다.
+        if (!required && epoch === writeEpoch) dirty = true;
         if (!outage) warn(error);
         outage = true;
         return { ok: false, error };
@@ -290,23 +304,20 @@ export function createTaskPersistence({
       return true;
     });
   };
-  const captureAndQueue = ({ force = false, required = false } = {}) => {
+  const captureAndQueue = ({ force = false, required = false, automatic = false } = {}) => {
+    if (!automatic) waitingAuto = null;
     if (!dirty && !force) return queue;
     dirty = false;
     // A replacement owns both the persisted snapshot and its controller install.
     // Captures requested during that transaction must read the installed owner.
-    if (pendingReplacements) return queueWrite(readSnapshot, { required });
-    let value;
-    let captureError;
+    if (pendingReplacements) return queueWrite(readSnapshot, { required, automatic });
     try {
-      value = readSnapshot();
+      const value = readSnapshot();
+      return queueWrite(() => value, { required, automatic });
     } catch (error) {
-      captureError = error;
+      // 복제에 실패한 값으로 대기 중인 정상 사본을 지우지 않는다.
+      return queueWrite(() => { throw error; }, { required });
     }
-    return queueWrite(() => {
-      if (captureError) throw captureError;
-      return value;
-    }, { required });
   };
   const flush = () => {
     cancelTimer();
@@ -320,7 +331,7 @@ export function createTaskPersistence({
       timer = setTimer(() => {
         if (epoch !== timerEpoch) return;
         timer = null;
-        void captureAndQueue();
+        void captureAndQueue({ automatic: true });
       }, delayMs);
     },
     flush,
@@ -338,6 +349,8 @@ export function createTaskPersistence({
     },
     dispose() {
       cancelTimer();
+      writeEpoch += 1;
+      waitingAuto = null;
       dirty = false;
     },
     settled: () => queue,
