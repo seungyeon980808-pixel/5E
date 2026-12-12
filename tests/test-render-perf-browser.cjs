@@ -43,6 +43,75 @@ const setTool = (page, mod, tool) => run(page, async ([m, tool]) => (await impor
 const lens = page => page.evaluate(() => { const l = document.getElementById('labeler-magnifier'); return l ? { hidden: l.hidden, href: l.querySelector('use')?.getAttribute('href') ?? null } : null; });
 
 for (const engine of ['chromium', 'webkit']) {
+  test(`${engine}: 이동·확대 때 객체는 유지하고 클릭 범위와 편집 표시는 전체 그리기와 일치한다`, async () => {
+    await h.withServer(async origin => {
+      const { browser, page, errors, mod } = await open(engine, origin);
+      try {
+        await seed(page, mod, 20);
+        const result = await run(page, async ([m, vp]) => {
+          const { state } = await import(m);
+          const v = await import(vp);
+          v.setCanvasLockMode('free', state);
+          state.update(s => {
+            s.grid.visible = true;
+            s.artboardDisplay = 'checkerboard';
+            s.guides = [{ id: 'ruler', axis: 'x', position: 7 }];
+            s.objects.push({ id:'line', type:'line', p1:{x:-20, y:18}, p2:{x:20, y:18}, strokeWidth:.2, layerId:1 },
+              { id:'outside', type:'image', x:22, y:14, w:14, h:8, blockedSrc:true, src:'', layerId:1 });
+            s.selectedIds = ['o22'];
+            // 세로가 배율을 결정하도록 캔버스와 다른 종횡비를 쓴다.
+            s.viewBox.h *= 1.3;
+          });
+          const svg = document.getElementById('canvas'), scene = document.getElementById('scene');
+          const body = () => [...scene.querySelectorAll(':scope > [data-id]:not([data-ui])')];
+          const original = body(), grid = scene.querySelector('#grid-layer');
+          const start = { ...state.get().viewBox }, r = svg.getBoundingClientRect();
+          const wheel = (deltaY, flags) => svg.dispatchEvent(new WheelEvent('wheel', {
+            deltaY, ...flags, clientX:r.left+r.width/2, clientY:r.top+r.height/2, bubbles:true, cancelable:true,
+          }));
+          wheel(24, {}); wheel(16, { shiftKey:true }); wheel(-75, { ctrlKey:true });
+          const end = state.get().viewBox, scale = svg.getScreenCTM().a;
+          const current = body();
+          const kept = original.length === current.length && original.every((node, i) => current[i] === node);
+          const width = node => +node.getAttribute('width') * scale;
+          const checker = width(scene.querySelector('#artboard-display-checker'));
+          const handle = width(scene.querySelector('#handles rect[fill="#ffffff"]'));
+          const hits = [...scene.querySelectorAll('[data-ui="hit-twin"], [data-ui="hit-twin"] [pointer-events="stroke"]')];
+          const hitError = Math.max(...hits.map(node => Math.abs(+node.getAttribute('stroke-width') * scale - 12)));
+          const live = scene.innerHTML;
+          const probe = v.worldToScreen(svg, end, 0, 18);
+          const hit = dy => document.elementFromPoint(probe.x, probe.y + dy)?.dataset.id === 'line';
+          const flags = { moved: start.x !== end.x && start.y !== end.y, zoomed: start.w !== end.w,
+            kept, grid: grid.isConnected, count: original.length, checker, handle, hitError, inside:hit(5), outside:hit(7),
+            blocked: !!scene.querySelector('[data-ui="blocked-image"]'), guide: !!scene.querySelector('[data-guide-id]') };
+          state.update(() => {});
+          flags.same = live === scene.innerHTML;
+          // 동일 배열·객체를 직접 고치는 편집도 일반 갱신에서 반영한다.
+          state.update(s => { s.objects[1].text = '바뀐 글자'; s.grid.visible = false; s.selectedIds = ['o1']; });
+          v.zoomByStep(state, 1);
+          const text = scene.querySelector('[data-id="o1"]');
+          const frame = scene.querySelector('[data-selection-frame="single"]');
+          flags.edited = text.textContent.includes('바뀐') && !scene.querySelector('#grid-layer');
+          const box = text.getBBox();
+          flags.aligned = ['x','y','width','height'].every(k => Math.abs(+frame.getAttribute(k) - box[k]) < .01);
+          // 장면이 외부에서 비워지면 다음 이동 때 온전하게 복구한다.
+          scene.replaceChildren();
+          v.centerView(state);
+          flags.rebuilt = body().length === original.length && !!scene.querySelector('[data-id="line"]');
+          return flags;
+        }, [mod('state.js'), mod('viewport.js')]);
+        assert.ok(result.count >= 61);
+        for (const key of ['kept','moved','zoomed','grid','inside','blocked','guide','same','edited','aligned','rebuilt']) {
+          assert.ok(result[key], `${key} · ${JSON.stringify(result)}`);
+        }
+        assert.equal(result.outside, false);
+        assert.ok(Math.abs(result.checker-16) < .01 && Math.abs(result.handle-8) < .01 && result.hitError < .01,
+          `화면 배율을 적용한 칸·손잡이·클릭 폭 · ${JSON.stringify(result)}`);
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    });
+  });
+
   test(`${engine}: 숨긴 확대경은 장면 거울을 떼고, 다시 보일 때 붙인다`, async () => {
     await h.withServer(async origin => {
       const { browser, page, errors, mod } = await open(engine, origin);

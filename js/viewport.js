@@ -102,7 +102,7 @@ function placeLockAnchor(state, scale = getRenderScale()) {
     vb.h = rect.height / scale;
     vb.x = canvasLock.worldX - canvasLock.fx * vb.w;
     vb.y = canvasLock.worldY - canvasLock.fy * vb.h;
-  });
+  }, "viewBox");
 }
 
 let lockRetry = 0;
@@ -268,7 +268,7 @@ export function initViewport(svg, state, onChange) {
         : locked ? canvasLock.worldX - canvasLock.fx * s.viewBox.w : -s.viewBox.w / 2;
       s.viewBox.y = modeProjection ? (next.top - previous.y) / previous.scale
         : locked ? canvasLock.worldY - canvasLock.fy * s.viewBox.h : -s.viewBox.h / 2;
-    });
+    }, "viewBox");
     reapplyPendingFit();
     // 12-03: 미끄러지는 중에 배치가 한 번 더 바뀌면(WebKit은 접은 뒤 한 틀 늦게 상자를 다시 잰다) 지금 보이는 자리에서
     // 이어 미끄러지게 한다 — 취소만 하면 남은 거리를 한 번에 튀었다.
@@ -324,7 +324,7 @@ export function initViewport(svg, state, onChange) {
             const _rect = svg.getBoundingClientRect();
             s.viewBox.y += (d.y / _rect.height) * s.viewBox.h;
             clampViewBox(s);
-          });
+          }, "viewBox");
           commit();
         }
         return;
@@ -340,7 +340,7 @@ export function initViewport(svg, state, onChange) {
             const amount = Math.abs(d.x) > Math.abs(d.y) ? d.x : d.y;
             s.viewBox.x += (amount / _rect.height) * s.viewBox.h;
             clampViewBox(s);
-          });
+          }, "viewBox");
           commit();
         }
         return;
@@ -376,7 +376,7 @@ export function initViewport(svg, state, onChange) {
           vb.y = before.y - fy * newH;
         }
         clampViewBox(s);
-      });
+      }, "viewBox");
       commit();
     },
     { passive: false }
@@ -410,7 +410,7 @@ export function initViewport(svg, state, onChange) {
       s.viewBox.x = start.x - dxWorld;
       s.viewBox.y = start.y - dyWorld;
       clampViewBox(s);
-    });
+    }, "viewBox");
     commit();
   });
 
@@ -496,7 +496,7 @@ function applyFit(state, b, { fill = 0.8, top = 0 } = {}) {
     s.viewBox.x = b.x + b.w / 2 - s.viewBox.w / 2;
     s.viewBox.y = b.y + b.h / 2 - (top / 2) / zoom - s.viewBox.h / 2;
     clampViewBox(s);
-  });
+  }, "viewBox");
   return true;
 }
 
@@ -504,7 +504,7 @@ export function centerView(state) {
   state.update((s) => {
     s.viewBox.x = -s.viewBox.w / 2;
     s.viewBox.y = -s.viewBox.h / 2;
-  });
+  }, "viewBox");
 }
 
 /* ----- 화면 확대 단추(11-04): 캔버스 가운데를 기준으로 배율을 바꾼다 ----- */
@@ -533,7 +533,7 @@ export function setZoomLevel(state, zoom) {
     vb.x = cx - vb.w / 2;
     vb.y = cy - vb.h / 2;
     clampViewBox(s);
-  });
+  }, "viewBox");
   return true;
 }
 export function zoomByStep(state, direction) {

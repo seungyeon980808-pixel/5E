@@ -285,7 +285,8 @@ let graphEntryMenu = null;
 function applyViewBox(s, change) {
   if (change === 'native-text-input' && s.draftText?.nativeEditor) return;
   const { x, y, w, h } = s.viewBox;
-  svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
+  const next = `${x} ${y} ${w} ${h}`;
+  if (svg.getAttribute("viewBox") !== next) svg.setAttribute("viewBox", next);
   // 12-02: 배율 글자는 다음 프레임에 한 번만, 값이 바뀌었을 때만 쓴다. 장면을 갈아 끼운 직후 바로 재면
   // getBoundingClientRect·getScreenCTM이 갱신마다 레이아웃을 강제했다(끌기 한 걸음 비용의 약 1/3).
   if (zoomReadout && !zoomReadoutFrame) zoomReadoutFrame = requestAnimationFrame(syncZoomReadout);
@@ -301,11 +302,12 @@ function syncZoomReadout() {
 // render runs automatically on data change (data-as-truth, DESIGN 1-1).
 // 12-02: 장면을 바꾸기 전에 캔버스 상자를 한 번 재 둔다 — 바로 뒤 viewport 구독자가 장면을 갈아 끼운 뒤
 // 다시 재며 레이아웃을 강제하지 않게(캔버스 상자 크기는 장면 내용·viewBox와 관계없다).
+// 크롬은 같은 글자도 배율에 따라 getBBox 결과가 조금 달라진다. 선택 테두리를 재기 전에 새 배율을 적용한다.
+state.subscribe(applyViewBox);
 state.subscribe((s, change) => {
   if (!(change === 'native-text-input' && s.draftText?.nativeEditor)) primeCanvasBox(svg);
   render(s, change);
 });
-state.subscribe(applyViewBox);
 
 /* ----- viewport: zoom/pan mutate viewBox through the store ----- */
 // onChange is intentionally a no-op: initViewport mutates viewBox via

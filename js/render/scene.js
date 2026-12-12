@@ -11,7 +11,7 @@ import { deriveLabelLeaderGeometry } from '../label-leader-geometry.js?v=1.7.0-f
 // the projection stays anchored in world space through zoom/pan (the viewBox
 // alone changes what slice of that space is shown).
 
-import { getZoom, getRenderScale } from "../viewport.js?v=1.7.0-four-session-integration";
+import { getZoom } from "../viewport.js?v=1.7.0-four-session-integration";
 import { SVG_NS, rotPt, catmullRomPath } from "./core.js?v=1.7.0-four-session-integration";
 import { renderText } from "./labels.js?v=1.7.0-four-session-integration";
 import { hasLabelTypography, measureLabelTypography, renderNativeLabelTypography, nativeLabelBounds } from "../ai-label-typography.js?v=1.7.0-four-session-integration";
@@ -236,12 +236,12 @@ function releaseUnusedImageUrls(state) {
   }
 }
 
-/* ----- main draw: clear the scene group, repaint from state ----- */
+/* ----- main draw: project the drawing and editing aids ----- */
 export function render(state, change) {
   if (change === 'native-text-input' && state.draftText?.nativeEditor) return;
   // 12-02: 확대경 거울(<use href="#scene">)은 그리는 동안 떼었다가 다 그린 뒤 한 번만 다시 붙인다(scene-mirrors.js).
   const resumeMirrors = suspendSceneMirrors();
-  try { renderScene(state); } finally { selectionBBoxMemo = null; resumeMirrors(); }
+  try { renderScene(state, change); } finally { selectionBBoxMemo = null; resumeMirrors(); }
 }
 
 // 12-02: 선택 표시를 그리는 동안 글자·수식의 getBBox를 한 번씩만 읽는다.
@@ -269,25 +269,83 @@ function renderedElementBBox(scene, el) {
   return entry.box;
 }
 
-function renderScene(state) {
+// 화면만 움직일 때는 장면 앞쪽의 도화지·격자·객체를 그대로 둔다.
+// 보조선·손잡이·초안은 매번 뒤쪽에 붙인다. 일반 편집은 같은 배열을 직접 고쳐도 항상 다시 그린다.
+const sceneBases = new WeakMap();
+
+// 도화지가 세로에 맞춰지는 창에서도 격자 한 칸은 화면의 16픽셀이다.
+function updateChecker(pattern, zoom) {
+  const size = 16 / zoom;
+  pattern.setAttribute("width", size);
+  pattern.setAttribute("height", size);
+  const half = size / 2;
+  for (const [i, tile] of Array.from(pattern.children).entries()) {
+    tile.setAttribute("x", i === 2 ? half : 0);
+    tile.setAttribute("y", i === 2 ? half : 0);
+    tile.setAttribute("width", i ? half : size);
+    tile.setAttribute("height", i ? half : size);
+  }
+}
+
+function updateView(scene, state, zoom) {
+  const base = sceneBases.get(scene);
+  if (!base || base.page !== state.activePageId || base.objects !== state.objects
+      || base.w !== state.artboard.w || base.h !== state.artboard.h || base.display !== state.artboardDisplay
+      || base.grid !== state.grid?.visible || base.interval !== state.grid?.interval || base.opacity !== state.grid?.opacity
+      || base.layers.length !== (state.layers?.length || 0)
+      || base.layers.some(([id, visible], i) => id !== state.layers[i].id || visible !== state.layers[i].visible)
+      || base.count !== state.objects.length || base.layer !== state.activeLayerId
+      || base.editing !== state.draftText?.editingId || base.formula !== state.editingFormulaId
+      || base.session !== state.imageEditSession) return false;
+
+  // 다른 도구가 중간에 노드를 넣거나 뺐다면 전체 그리기로 복구한다.
+  let next = scene.firstChild;
+  for (const node of base.nodes) {
+    if (node !== next) return false;
+    next = next.nextSibling;
+  }
+  while (next) {
+    const aid = next;
+    next = next.nextSibling;
+    aid.remove();
+  }
+  if (base.zoom !== zoom) {
+    if (base.checker) updateChecker(base.checker, zoom);
+    const width = HIT_PX / zoom;
+    for (const hit of base.hits) hit.setAttribute("stroke-width", width);
+    for (const { index, obj } of base.blocked) {
+      const mark = blockedImageMark(obj, zoom);
+      base.nodes[index].replaceWith(mark);
+      base.nodes[index] = mark;
+    }
+    base.zoom = zoom;
+  }
+  return true;
+}
+
+function renderScene(state, change) {
   const scene = document.getElementById("scene");
   if (!scene) return;
+  // 장면을 고치기 전에 배율을 한 번만 읽어 손잡이와 클릭 범위에 함께 쓴다.
   const selectionScale = selectionScaleForSvg(scene.ownerSVGElement, state.viewBox);
-  // 배율은 한 번만 읽는다. getZoom()은 getScreenCTM()이라, 아래에서 장면을 고치는 도중에 부르면 매번 레이아웃을
-  // 다시 계산한다(오브젝트 120개면 끌기 한 걸음에 60ms+). 장면 안 자식을 바꿔도 배율은 그대로다.
-  const zoom = getZoom();
+  const zoom = Number.isFinite(selectionScale) && selectionScale > 0 ? selectionScale : getZoom();
+  if (change !== "viewBox" || !updateView(scene, state, zoom)) {
+    sceneBases.delete(scene);
+    drawObjects(scene, state, zoom);
+  }
+  drawEditingAids(scene, state, zoom);
+}
 
+function drawObjects(scene, state, zoom) {
+  const hits = [], blocked = [];
+  let checker = null;
   imageUrlGeneration += 1;
   releaseUnusedImageUrls(state);
-  // Simplest correct projection: wipe and rebuild. Fine at this scale; a
-  // keyed/diffing pass can replace this once object counts grow.
   // 12-02: 객체 층은 조각(fragment)에 다 만든 뒤 한 번에 갈아 끼운다. 노드마다 붙이면 body 전체를 보는
   // MutationObserver들이 렌더 한 번에 기록 수백 개를 받았다. 그리는 결과·순서는 같다.
   const built = document.createDocumentFragment();
 
-  // ----- per-object fill patterns: regenerated every render into a fresh <defs> -----
-  // (matches the wipe-and-rebuild model ??each object's pattern carries its own
-  // fillLevel as the mark color, so different levels never collide).
+  // ----- per-object fill patterns -----
   const defs = document.createElementNS(SVG_NS, "defs");
   built.appendChild(defs);
   for (const obj of state.objects) {
@@ -304,17 +362,16 @@ function renderScene(state) {
   artboard.setAttribute("width", _abW);
   artboard.setAttribute("height", _abH);
   if (state.artboardDisplay === "checkerboard") {
-    const pattern = document.createElementNS(SVG_NS, "pattern");
-    pattern.id = "artboard-display-checker";
-    pattern.setAttribute("patternUnits", "userSpaceOnUse");
-    const size = state.viewBox.w / Math.max(1, scene.ownerSVGElement?.clientWidth || 1000) * 16;
-    pattern.setAttribute("width", size); pattern.setAttribute("height", size);
-    for (const [x, y, w, h, fill] of [[0, 0, size, size, "#e5e7eb"], [0, 0, size / 2, size / 2, "#b9bec6"], [size / 2, size / 2, size / 2, size / 2, "#b9bec6"]]) {
+    checker = document.createElementNS(SVG_NS, "pattern");
+    checker.id = "artboard-display-checker";
+    checker.setAttribute("patternUnits", "userSpaceOnUse");
+    for (const fill of ["#e5e7eb", "#b9bec6", "#b9bec6"]) {
       const tile = document.createElementNS(SVG_NS, "rect");
-      for (const [key, value] of Object.entries({ x, y, width: w, height: h, fill })) tile.setAttribute(key, value);
-      pattern.append(tile);
+      tile.setAttribute("fill", fill);
+      checker.append(tile);
     }
-    defs.append(pattern);
+    updateChecker(checker, zoom);
+    defs.append(checker);
   }
   artboard.setAttribute("fill", state.artboardDisplay === "checkerboard" ? "url(#artboard-display-checker)" : "#ffffff");
   artboard.setAttribute("stroke", "#d0d7de");
@@ -362,12 +419,14 @@ function renderScene(state) {
     if (!_isActive) el.setAttribute("pointer-events", "none");
     built.appendChild(el);
     // 1.7.3 시안 30 2절: 불러오지 않은 바깥 그림 자리 — 편집 화면에만 빗금 칸 + 꼬리표(내보내기 길에는 없음).
-    if (isBlockedImage(obj)) built.appendChild(blockedImageMark(obj, zoom));
+    if (isBlockedImage(obj)) {
+      blocked.push({ index: built.childNodes.length, obj });
+      built.appendChild(blockedImageMark(obj, zoom));
+    }
     // Open-path hit twin: only on the active layer (other layers stay non-interactive).
-    // The twin width is HIT_PX / getZoom(), so a zoom/viewBox change recomputes it via
-    // the store subscribe → render path (main.js: state.subscribe(render)).
+    // 클릭 영역은 화면에서 같은 폭을 유지한다. 확대할 때에는 폭만 바꾼다.
     if (_isActive && !isLockedTracingImage(obj)) {
-      const twin = makeHitTwin(obj, zoom);
+      const twin = makeHitTwin(obj, zoom, hits);
       if (twin) {
         el.setAttribute("pointer-events", "none"); // only the twin receives events
         built.appendChild(twin);
@@ -390,6 +449,19 @@ function renderScene(state) {
     scene.replaceChildren(built);
   }
 
+  sceneBases.set(scene, {
+    page: state.activePageId, objects: state.objects, count: state.objects.length,
+    w: state.artboard.w, h: state.artboard.h, display: state.artboardDisplay,
+    grid: state.grid?.visible, interval: state.grid?.interval, opacity: state.grid?.opacity,
+    layers: (state.layers || []).map(layer => [layer.id, layer.visible]),
+    layer: state.activeLayerId, editing: state.draftText?.editingId, formula: state.editingFormulaId,
+    session: state.imageEditSession, nodes: Array.from(scene.childNodes), hits, blocked, zoom, checker,
+  });
+}
+
+function drawEditingAids(scene, state, zoom) {
+  const { w: _abW, h: _abH } = state.artboard;
+  const _editingId = state.draftText?.editingId;
   // ----- ruler guides: editing aids only; export builds from objects separately -----
   const vb = state.viewBox;
   for (const guide of state.guides || []) {
@@ -703,10 +775,10 @@ function renderScene(state) {
     const _hVisible = !(_hLayer && _hLayer.visible === false);
     if (handleSel && handleSel.id !== _editingId && _hVisible && !state.targetedId) {
       if (isLabApparatus(handleSel)) {
-        if (["V","rotate"].includes(state.activeTool)) renderLabApparatusHandles(handleSel, scene, selectionScale, state.activeTool);
-      } else renderHandles(handleSel, scene, selectionScale, state.activeTool);
+        if (["V","rotate"].includes(state.activeTool)) renderLabApparatusHandles(handleSel, scene, zoom, state.activeTool);
+      } else renderHandles(handleSel, scene, zoom, state.activeTool);
       if (isOpticalBench(handleSel) && !handleSel.locked && state.activeTool === "V") {
-        renderOpticalBenchHandles(handleSel, scene, selectionScale);
+        renderOpticalBenchHandles(handleSel, scene, zoom);
       }
     }
   } else if (_selIds.length > 1 && !state.targetedId) {
@@ -716,7 +788,7 @@ function renderScene(state) {
       if (_box) {
         renderHandles(
           { type: "rect", id: "__group__", x: _box.x, y: _box.y, w: _box.w, h: _box.h, rotation: 0 },
-          scene, selectionScale, state.activeTool
+          scene, zoom, state.activeTool
         );
       }
     }
@@ -775,7 +847,7 @@ function renderScene(state) {
         const dot = document.createElementNS(SVG_NS, "circle");
         dot.setAttribute("cx", point.x);
         dot.setAttribute("cy", point.y);
-        dot.setAttribute("r", 4 / selectionScale);
+        dot.setAttribute("r", 4 / zoom);
         dot.style.fill = "var(--c-main, #0969da)";
         dot.setAttribute("pointer-events", "none");
         dot.dataset.ui = "labeler-draft-point";
@@ -793,7 +865,7 @@ function renderScene(state) {
     scene.appendChild(tEl);
     try {
       const bb = scaleBBoxForWidth(dt, tEl.getBBox()); // 장평 보정(위 규칙과 동일)
-      const pad = 3 / getRenderScale(); // ~3 screen px of padding, zoom-stable
+      const pad = 3 / zoom; // ~3 screen px of padding, zoom-stable
       const box = document.createElementNS(SVG_NS, "rect");
       box.setAttribute("x", bb.x - pad);
       box.setAttribute("y", bb.y - pad);
@@ -937,7 +1009,7 @@ function isLockedTracingImage(obj) {
   return !!obj && obj.type === "image" && (obj.imageSelectionLocked === true || (obj.mode === "background" && obj.locked === true));
 }
 
-function makeHitTwin(obj, zoom = getZoom()) {
+function makeHitTwin(obj, zoom, hits) {
   let twin = null;
   if (obj.type === "line") {
     twin = document.createElementNS(SVG_NS, "line");
@@ -987,6 +1059,7 @@ function makeHitTwin(obj, zoom = getZoom()) {
     for (const part of twin.querySelectorAll('line, path, polyline, circle')) {
       part.setAttribute('stroke', 'transparent');
       part.setAttribute('fill', 'none');
+      hits.push(part);
       part.setAttribute('stroke-width', HIT_PX / zoom);
       part.setAttribute('pointer-events', 'stroke');
     }
@@ -1015,6 +1088,7 @@ function makeHitTwin(obj, zoom = getZoom()) {
   const isRectTwin = twin.tagName.toLowerCase() === "rect";
   twin.setAttribute("fill", isRectTwin ? "transparent" : "none");
   twin.setAttribute("stroke", "transparent");
+  hits.push(twin);
   twin.setAttribute("stroke-width", HIT_PX / zoom); // zoom-invariant screen px
   twin.setAttribute("stroke-linecap", "round");
   twin.setAttribute("stroke-linejoin", "round");
