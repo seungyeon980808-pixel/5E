@@ -1,5 +1,6 @@
 import { CATALOG } from "./catalog.js?v=1.7.0-four-session-integration";
 import { IMAGE_STYLES, physicalImageSize } from "./image.js?v=1.7.0-four-session-integration";
+import { documentVersion, assertDocumentVersion } from "../rhwp-document.js";
 import {
   PaletteStore,
   CATEGORIES,
@@ -1436,7 +1437,9 @@ export function initPaletteWorkspace(panel, services) {
   async function editContent(item) {
     const context = native.capture(),
       bytes = await itemBytes(store.state, item);
+    native.assertContext(context);
     const restore = await services.beginContentEdit(bytes, item.name);
+    const generation = services.getBridge().generation;
     restoreContent = restore;
     closeManager();
     const bar = document.createElement("div");
@@ -1446,9 +1449,13 @@ export function initPaletteWorkspace(panel, services) {
     const stopPlacing = placeContentEditBar(bar);
     bar.querySelector('[data-palette-action="content-save"]').onclick = () =>
       void perform(async () => {
-        const bytes = new Uint8Array(await services.getBridge().exportHwpx()),
+        const bridge = services.getBridge();
+        const version = { ...documentVersion(bridge), generation };
+        assertDocumentVersion(bridge, version);
+        const bytes = new Uint8Array(await bridge.exportHwpx()),
           info = await native.inspectFile(bytes);
         await store.update((s) => {
+          assertDocumentVersion(services.getBridge(), version);
           const cat = CATEGORIES.find((c) =>
               s.library[c].some((i) => i.id === item.id),
             ),
@@ -1459,6 +1466,7 @@ export function initPaletteWorkspace(panel, services) {
           Object.assign(next, info);
           next.file = "edited.hwpx";
         });
+        assertDocumentVersion(services.getBridge(), version);
         await restore();
         stopPlacing();
         bar.remove();

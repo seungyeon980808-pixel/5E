@@ -24,6 +24,21 @@ for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!proc
   assert.equal(await lockButton.getAttribute('aria-pressed'),'false','5E_hwp starts unlocked');
   await lockButton.click();assert.equal(await lockButton.getAttribute('aria-pressed'),'true');
   assert.match(await page.locator('#exam-status').textContent(),/구조 잠금/);
+  // 메뉴 명령을 거치지 않는 팔레트와, 자료를 준비하는 사이 잠근 경우도 같은 규칙을 따른다.
+  const guards=await run(async()=>{
+    const native=window.fiveEHwpPalette.native,bridge=native.bridge();
+    const plan={ops:[['table',1,1,[['잠긴 자료']]]],warnings:[]};
+    const blocked=async task=>{try{await task();return false;}catch(e){return /구조 잠금/.test(e.message);}};
+    const before=bridge.revision;
+    const table=await blocked(()=>native.executePlan(plan));
+    const nested=await blocked(()=>native.executePlan({ops:[['text',{kind:'multiline',lines:[[{image:'가상 그림'}]]}]],warnings:[]}));
+    bridge.setTableLayoutLocked(false);
+    const pending=native.executePlan(plan);
+    bridge.setTableLayoutLocked(true);
+    const late=await blocked(()=>pending);
+    return {table,nested,late,unchanged:before===bridge.revision};
+  });
+  assert.deepEqual(guards,{table:true,nested:true,late:true,unchanged:true});
   const structural=[[['F5'],'Shift+ArrowRight'],[['F5'],'Control+ArrowRight'],[['F5'],'Alt+ArrowRight'],[['F5'],'Shift+ArrowDown'],[['Shift+F5','ArrowRight'],'w']];
   for(const [prep,key] of structural){await focusCell();for(const k of prep)await page.keyboard.press(k);const before=await sizes();await page.keyboard.press(key);assert.deepEqual(await sizes(),before,`locked: ${key} keeps cell sizes`);}
   {await focusCell();const before=await dims();await page.keyboard.press('Control+Enter');assert.deepEqual(await dims(),before,'locked: no row insert');}

@@ -1,4 +1,5 @@
 // Native RHWP execution of HwpPalette operations. AGPL-3.0.
+import { importParagraphs, documentVersion, assertDocumentVersion, requireStructureEdit } from "../rhwp-document.js";
 import { CATALOG } from "./catalog.js?v=1.7.0-four-session-integration";
 import { physicalImageSize, convertExamImage } from "./image.js?v=1.7.0-four-session-integration";
 import {
@@ -737,6 +738,12 @@ export function insertTable(d, p, rows, cols, grid, assets, options) {
         );
   return t.after;
 }
+// 여러 줄 안의 표와 글 사이에 놓인 그림도 삽입 전에 확인한다.
+function hasStructure(value) {
+  if (Array.isArray(value)) return value.some(hasStructure);
+  return !!value?.image || value?.kind === "table" ||
+    (value?.kind === "multiline" && value.lines.some(hasStructure));
+}
 export function insertValue(d, p, value, assets) {
   if (value == null) return p;
   if (value.kind === "multiline") {
@@ -1313,24 +1320,8 @@ function nativeImport(
     end = source.getParagraphCount(sourceSection),
   } = {},
 ) {
-  let r;
   try {
-    r = checked(
-      d.importParagraphBlock(
-        source,
-        JSON.stringify({
-          request: {
-            sourceSection,
-            sourceStart: start,
-            sourceEnd: end,
-            targetSection: sec,
-            insertBefore: index,
-            count: 1,
-          },
-          dryRun,
-        }),
-      ),
-    );
+    return importParagraphs(d, source, sec, index, { sourceSection, start, end, dryRun });
   } catch (error) {
     if (!d[REPLACE_DETACHED] || !requiresPackageImport(error)) throw error;
     const imported = importHwpxParagraphs(d, source, sec, index, {
@@ -1341,12 +1332,6 @@ function nativeImport(
     if (!dryRun) d[REPLACE_DETACHED](imported.bytes);
     return { start: imported.start, end: imported.end };
   }
-  return (
-    r.operationResult?.result?.inserted || {
-      start: index,
-      end: index + end - start,
-    }
-  );
 }
 function requiresPackageImport(error) {
   return /paragraph block.*(?:opaque HWPX paraHead|implicit source outline|AutoNumber|Footnote|Endnote)/i.test(
@@ -1513,8 +1498,7 @@ export class NativePalette {
         : null;
     }
     return {
-      generation: b.generation,
-      revision: b.revision,
+      ...documentVersion(b),
       position,
       selection,
       text: selection ? this.contextText(position, selection) : "",
@@ -1563,9 +1547,9 @@ export class NativePalette {
     };
     const bridge = {
       detached: true,
+      get tableLayoutLocked() { return b.tableLayoutLocked; },
       input,
-      generation: b.generation,
-      revision: b.revision,
+      ...documentVersion(b),
       wasm: new Proxy(b.wasm, {
         get: (_, key) =>
           key === "borrowDocumentHandle"
@@ -1601,10 +1585,7 @@ export class NativePalette {
   }
   assertContext(context) {
     const b = this.bridge();
-    if (context.generation !== b.generation || context.revision !== b.revision)
-      throw new Error(
-        "문서가 바뀌었습니다. 위치를 다시 선택한 뒤 실행해주세요.",
-      );
+    assertDocumentVersion(b, context);
     return b;
   }
   async assetsFor(values) {
@@ -1676,6 +1657,7 @@ export class NativePalette {
     item,
     { form = false, fills = [], context = this.capture() } = {},
   ) {
+    if (!form) requireStructureEdit(this.assertContext(context));
     if (!form && inSubdocument(context.position))
       return this.inContainer(context, (n, c) =>
         n.useItem(item, { form, fills, context: c }),
@@ -1725,6 +1707,7 @@ export class NativePalette {
             );
           throw error;
         }
+        requireStructureEdit(b);
         b.transaction("palette-template", (input) => {
           const at = context.selection
             ? deleteRange(b.wasm.borrowDocumentHandle(), context.selection)
@@ -2029,6 +2012,10 @@ export class NativePalette {
     return this.executePlan(buildLibraryPlan(source, lookup), context);
   }
   async executePlan(plan, context = this.capture()) {
+    const changesStructure = plan.ops.some(([kind, value]) =>
+      kind === "table" || kind === "template" || hasStructure(value)
+    );
+    if (changesStructure) requireStructureEdit(this.assertContext(context));
     if (
       inSubdocument(context.position) &&
       !plan.ops.some((op) => op[0] === "form")
@@ -2073,6 +2060,7 @@ export class NativePalette {
           throw error;
         }
       }
+      if (changesStructure) requireStructureEdit(b);
       b.transaction("palette-convert", (input) => {
         let p = context.selection
           ? deleteRange(d, context.selection)
@@ -2144,6 +2132,7 @@ export class NativePalette {
             }
           : seg,
       );
+    requireStructureEdit(b);
     b.transaction("palette-exam", (input) => {
       let p = context.selection
         ? deleteRange(d, context.selection)
