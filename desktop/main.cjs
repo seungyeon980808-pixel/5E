@@ -1373,7 +1373,12 @@ async function sendWorkspaceTurn(payload, owner) {
   if (plan.resetChatThread) threadId = null;
 
   let requestThreadId = null;
-  if (plan.ephemeralRender) {
+  // 독립 풀이와 도판 검수는 매번 입력 전체를 받는다. 이전 답을 이어 쓰거나 사용자 대화 목록에 저장하지 않는다.
+  const oneShot = plan.purpose === 'chat' && /^harness:(solve|figure-check):/.test(owner.scope);
+  if (oneShot) {
+    const started = await rpc("thread/start", buildChatThreadStartParams({model, serviceTier, cwd:app.getPath("userData"), ephemeral:true}));
+    requestThreadId = started?.thread?.id || null;
+  } else if (plan.ephemeralRender) {
     const started = await rpc("thread/start", buildEphemeralThreadStartParams({
       purpose: plan.purpose,
       model,
@@ -1403,7 +1408,7 @@ async function sendWorkspaceTurn(payload, owner) {
   if (owner.done || owner.cancelled) throw new Error("AI 작업이 취소되었습니다.");
   if ([...workspaceConversations].some(([scope, id]) => scope !== owner.scope && id === requestThreadId) || [...workspaceRequests.values()].some(other => other !== owner && other.threadId === requestThreadId)) throw new Error("Conversation is active in another workspace");
   owner.threadId = requestThreadId;
-  if (!plan.ephemeralRender) workspaceConversations.set(owner.scope, requestThreadId);
+  if (!oneShot && !plan.ephemeralRender) workspaceConversations.set(owner.scope, requestThreadId);
 
   const safeAttachments = Array.isArray(attachments) ? attachments : [];
   let preparedAttachments = [];
@@ -1472,8 +1477,8 @@ async function sendWorkspaceTurn(payload, owner) {
     ? (threadId || plan.preservedConversationId || null)
     : requestThreadId;
   return {
-    threadId: plan.ephemeralRender ? null : requestThreadId,
-    conversationId: preservedConversationId,
+    threadId: oneShot || plan.ephemeralRender ? null : requestThreadId,
+    conversationId: oneShot ? null : preservedConversationId,
     renderThreadId: plan.ephemeralRender ? requestThreadId : null,
     ephemeralRender: plan.ephemeralRender,
     purpose: plan.purpose,
@@ -1542,6 +1547,12 @@ function createWindow() {
     ...platformWindowOptions,
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  const currentWindow = win;
+  for (const event of ["enter-full-screen", "leave-full-screen"]) {
+    currentWindow.on(event, () => {
+      if (!currentWindow.isDestroyed()) currentWindow.webContents.send("window:fullscreen-changed", currentWindow.isFullScreen());
+    });
+  }
   projectOpenFile.attachWindow(win);
   win.setMenu(null);
   win.setMenuBarVisibility(false);
@@ -1578,7 +1589,7 @@ function createWindow() {
   });
   win.webContents.setWindowOpenHandler(({ url, frameName }) => {
     // 칸 분리(11-05, assets/exampool/sheet/pane-detach.js): 빈 창(about:blank)에 출제 칸을 옮겨 담는 창만 허용한다.
-    if (String(url) === "about:blank" && /^five-e-pane-(left|center|adv)$/.test(String(frameName || ""))) {
+    if (String(url) === "about:blank" && /^five-e-pane-(left|center|adv|library)$/.test(String(frameName || ""))) {
       return { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: "#0d1117", minWidth: 200, minHeight: 300, title: "5E" } };
     }
     if (/^https:\/\//i.test(String(url))) void shell.openExternal(url);
@@ -2358,10 +2369,36 @@ handleTrustedIpc("capture:sources", async () => {
   });
   return sources.map((source) => ({ id: source.id, name: source.name, data: source.thumbnail.toDataURL() }));
 });
+require('./harness-browser.cjs').registerHarnessBrowser({
+  handle:handleTrustedIpc, getWindow:()=>win, WebContentsView:require('electron').WebContentsView, session:require('electron').session,
+});
 registerPdfLibraryIpc({ ipcMain, dialog, shell, getWindow: () => win, service: pdfLibraryService, bundledPack: bundledPdfPack, handle: handleTrustedIpc });
+handleTrustedIpc("window:get-fullscreen", () => !!win?.isFullScreen?.());
+handleTrustedIpc("window:toggle-fullscreen", () => {
+  if (win && !win.isDestroyed()) win.setFullScreen?.(!win.isFullScreen?.());
+  return true;
+});
 handleTrustedIpc("window:start-expand", () => { expandMainWindow(true); return true; });
 handleTrustedIpc("window:start-shrink", () => { shrinkMainWindow(true); return true; });
+let trafficWatch;
 handleTrustedIpc("window:traffic-lights", (_event, visible) => {
+  clearInterval(trafficWatch);
+  if (visible && process.platform === "darwin" && win?.getContentBounds && !win.isDestroyed()) {
+    const target=win, { screen }=require("electron");
+    let leftAt=0;
+    trafficWatch=setInterval(()=>{
+      if (target.isDestroyed() || target !== win || target.webContents.isDestroyed()) return clearInterval(trafficWatch);
+      const pt=screen.getCursorScreenPoint(), r=target.getContentBounds();
+      const inside=pt.x>=r.x && pt.x<r.x+r.width && pt.y>=r.y && pt.y<=r.y+32*target.webContents.getZoomFactor();
+      if (inside) leftAt=0;
+      else if (!leftAt) leftAt=Date.now();
+      else if (Date.now()-leftAt>=160) {
+        clearInterval(trafficWatch);
+        target.webContents.send("window:lights-outside");
+      }
+    },60);
+    trafficWatch.unref?.();
+  }
   if (process.platform === "darwin" && win && !win.isDestroyed() && typeof win.setWindowButtonVisibility === "function") {
     win.setWindowButtonVisibility(Boolean(visible));
     // 12-12: 숨겼다 켜면 맥이 신호등을 기본 자리로 되돌린다(창 만들 때 준 trafficLightPosition이 풀림) — 켤 때마다 다시 놓는다.
@@ -2476,14 +2513,116 @@ function guardWindowClose(target, nativeOptions) {
   });
   return state;
 }
+
+// 폴더 경로는 기기 안에만 보관하고 시험지에는 내보내지 않는다.
+const authorConfig=()=>path.join(app.getPath('userData'),'authoring-local.json');
+function authorPrefs(){
+  try{return JSON.parse(fs.readFileSync(authorConfig(),'utf8'))}
+  catch(e){if(e.code==='ENOENT')return {};throw e}
+}
+function saveAuthorPrefs(prefs){fs.writeFileSync(authorConfig(),JSON.stringify(prefs),{mode:0o600})}
+function folderKey(id){
+  if(typeof id!=='string'||!/^[-a-zA-Z0-9_]{1,100}$/.test(id))throw Error('시험지 번호를 확인해 주세요.');
+  return 'project:'+id;
+}
+function checkedDirectory(dir){
+  const real=fs.realpathSync(dir);
+  if(real!==dir||!fs.statSync(real).isDirectory())throw Error('폴더를 다시 연결해 주세요.');
+  return real;
+}
+function checkFolders(prefs){
+  const all=Object.keys(prefs).filter(k=>k.startsWith('project:')).map(k=>prefs[k]);
+  const clean=d=>path.resolve(d).normalize('NFC').toLowerCase()+path.sep;
+  for(const a of all)if(a.ref)for(const b of all)if(b.work){
+    if(clean(a.ref).startsWith(clean(b.work))||clean(b.work).startsWith(clean(a.ref)))
+      throw Error('레퍼런스와 작업 폴더는 서로 포함되지 않는 별도 폴더로 지정해 주세요.');
+  }
+}
+async function authorFolder(id,action,file,rel){
+  const key=folderKey(id);
+  let selected;
+  if(action==='work'){
+    const r=await dialog.showOpenDialog(win,{title:'시험지 작업 폴더 선택',properties:['openDirectory','createDirectory']});
+    if(r.canceled)return null;
+    selected=fs.realpathSync(r.filePaths[0]);
+  }
+  const prefs=authorPrefs(),item=prefs[key]??={};
+  if(action==='reference'){
+    if(!file||!rel||!path.isAbsolute(file))throw Error('레퍼런스 폴더를 다시 선택해 주세요.');
+    const parts=rel.split('/');
+    if(parts.length<2||parts.some(p=>!p||p==='.'||p==='..'))throw Error('폴더 위치를 확인해 주세요.');
+    let dir=file;
+    for(let n=1;n<parts.length;n++)dir=path.dirname(dir);
+    if(path.basename(dir).normalize()!==parts[0].normalize())throw Error('폴더 이름을 확인해 주세요.');
+    item.ref=fs.realpathSync(dir);
+  }else if(selected)item.work=selected;
+  else if(action==='unlink')delete item.work;
+  else if(action==='forget')delete item.ref;
+  else if(action!=='status')throw Error('지원하지 않는 폴더 작업입니다.');
+  if(action!=='status'){checkFolders(prefs);saveAuthorPrefs(prefs)}
+  return {work:item.work?path.basename(item.work):'',ref:item.ref?path.basename(item.ref):''};
+}
+handleTrustedIpc('author:folder',(_e,...args)=>authorFolder(...args));
+handleTrustedIpc('author:save',async(_e,id,name,bytes)=>{
+  const key=folderKey(id);
+  if(typeof name!=='string'||!/^([^./\\:\x00-\x1f])[^/\\:\x00-\x1f]*\.(5e|html|png|webp|jpg|hwpx?)$/i.test(name)||!(bytes instanceof Uint8Array))throw Error('저장할 파일을 확인해 주세요.');
+  if(!authorPrefs()[key]?.work&&!await authorFolder(id,'work'))return null;
+  const prefs=authorPrefs();checkFolders(prefs);
+  const dir=checkedDirectory(prefs[key].work);
+  const {name:stem,ext}=path.parse(name);
+  for(let n=0;n<1000;n++){
+    const label=stem+(n?' ('+n+')':'')+ext;
+    try{fs.writeFileSync(path.join(dir,label),bytes,{flag:'wx',mode:0o600});return {name:label,folder:path.basename(dir)}}
+    catch(e){if(e.code!=='EEXIST')throw Error('작업 폴더에 저장할 수 없어요. 쓰기 권한을 확인해 주세요.')}
+  }
+  throw Error('다른 파일 이름을 사용해 주세요.');
+});
+
+// 녹음은 메모리에서만 처리한다. 사용자 요청 직후 본창의 오디오 입력만 허용한다.
+let micUntil=0,voiceEngine=null,transcribing=false;
+handleTrustedIpc('author:mic',async()=>{
+  const cli=['/opt/homebrew/bin/whisper-cli','/usr/local/bin/whisper-cli','/usr/bin/whisper-cli'].find(f=>fs.existsSync(f));
+  if(!cli)throw Error('이 기기에 whisper-cli가 필요합니다.');
+  const prefs=authorPrefs();
+  let model=prefs.model;
+  if(!model||!fs.existsSync(model)){
+    const r=await dialog.showOpenDialog(win,{title:'받아쓰기용 Whisper 모델 선택',properties:['openFile'],filters:[{name:'Whisper 모델',extensions:['bin']}]});
+    if(r.canceled)return false;
+    model=r.filePaths[0];saveAuthorPrefs({...authorPrefs(),model});
+  }
+  if(process.platform==='darwin'&&!await require('electron').systemPreferences.askForMediaAccess('microphone'))throw Error('시스템 설정에서 5E 마이크 권한을 허용해 주세요.');
+  voiceEngine={cli,model};micUntil=Date.now()+12000;
+  return true;
+});
+function dictateLocal({cli,model},wav){
+  return new Promise((resolve,reject)=>{
+    const child=execFile(cli,['-m',model,'-l','ko','-nt','-np','-otxt','-of','-','-f','-'],{timeout:90000,maxBuffer:256000},(err,out)=>{
+      if(err)return reject(Error('받아쓰기에 실패했습니다. 모델 파일을 확인해 주세요.'));
+      resolve(out.trim().replace(/\s+/g,' '));
+    });
+    child.stdin.on('error',()=>{});child.stdin.end(wav);
+  });
+}
+handleTrustedIpc('author:dictate',async(_e,wav)=>{
+  if(!voiceEngine||transcribing||!(wav instanceof Uint8Array)||wav.length<44||wav.length>4200000)throw Error('녹음 길이를 확인해 주세요.');
+  transcribing=true;
+  try{return await dictateLocal(voiceEngine,wav)}finally{transcribing=false}
+});
+function allowMic(contents,details,check){
+  if(Date.now()>micUntil||!win||contents!==win.webContents||details?.isMainFrame===false)return false;
+  const audio=check?details?.mediaType==='audio':details?.mediaTypes?.length===1&&details.mediaTypes[0]==='audio';
+  const expected=pathToFileURL(path.join(__dirname,'..','index.html')).href;
+  if(!audio||!isTrustedIpcSender({sender:contents,senderFrame:contents.mainFrame},win,expected))return false;
+  return true;
+}
 // 1.7.3 보안 점검: 권한 처리기가 없어 기본값(모두 허용)이었다 — 화면에 끼어든 내용이 카메라·마이크·위치·바깥 프로그램 열기
 // (openExternal) 등을 묻지 않고 받을 수 있었다. 5E가 쓰지 않는 위험 권한만 막는다(클립보드·전체 화면·글꼴·파일 저장·알림은 그대로).
 const DENIED_PERMISSIONS = new Set(["media", "geolocation", "openExternal", "midi", "midiSysex", "hid", "serial", "usb", "display-capture",
   "idle-detection", "mediaKeySystem", "pointerLock", "keyboardLock", "speaker-selection", "window-management", "top-level-storage-access", "storage-access"]);
 function lockDownSessionPermissions(target) {
   if (!target?.setPermissionRequestHandler) return;
-  target.setPermissionRequestHandler((_contents, permission, callback) => callback(!DENIED_PERMISSIONS.has(permission)));
-  target.setPermissionCheckHandler?.((_contents, permission) => !DENIED_PERMISSIONS.has(permission));
+  target.setPermissionRequestHandler((contents, permission, callback, details) => callback(!DENIED_PERMISSIONS.has(permission)||(permission==="media"&&allowMic(contents,details,false))));
+  target.setPermissionCheckHandler?.((contents, permission, origin, details) => !DENIED_PERMISSIONS.has(permission)||(permission==="media"&&allowMic(contents,details,true)));
   target.setDevicePermissionHandler?.(() => false);
 }
 app.on("web-contents-created", (_event, contents) => {

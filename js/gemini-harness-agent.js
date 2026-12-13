@@ -162,10 +162,10 @@ export function createGeminiHarnessAgent({ fetchImpl = globalThis.fetch, toolRep
     }
   };
 
-  async function runLoop({ conversation, turnId, thread, functionDeclarations, jsonPathsByTool = new Map(), controller }) {
+  async function runLoop({ chosenModel, conversation, turnId, thread, functionDeclarations, jsonPathsByTool = new Map(), controller }) {
     const t0 = Date.now();
     const apiKey = getGeminiApiKey();
-    const model = getGeminiTextModel();
+    const model = chosenModel || getGeminiTextModel();
     if (!apiKey) {
       emit({ conversation, turnId, kind: 'done', status: 'failed', error: 'Gemini API 키가 없습니다. 설정 › 연결에서 키를 입력해 주세요.', code: 'GEMINI_AUTH', ms: 0 });
       return;
@@ -290,6 +290,10 @@ export function createGeminiHarnessAgent({ fetchImpl = globalThis.fetch, toolRep
       if (payload.instructions) thread.systemInstruction = String(payload.instructions);
       const userParts = [];
       if (payload.context) userParts.push({ text: `[현재 시험지 상태]\n${typeof payload.context === 'string' ? payload.context : JSON.stringify(payload.context)}` });
+      for (const image of payload.images || []) {
+        const [header, data] = image.split(',');
+        userParts.push({ inlineData: { mimeType: header.slice(5, -7), data } });
+      }
       userParts.push({ text: String(payload.text || '') });
       thread.contents.push({ role: 'user', parts: userParts });
 
@@ -297,7 +301,7 @@ export function createGeminiHarnessAgent({ fetchImpl = globalThis.fetch, toolRep
       activeRuns.set(conversation, { controller, pendingTools: new Map(), turnId });
       const jsonPathsByTool = new Map();
       const functionDeclarations = toFunctionDeclarations(payload.tools, jsonPathsByTool);
-      void runLoop({ conversation, turnId, thread, functionDeclarations, jsonPathsByTool, controller });
+      void runLoop({ chosenModel: payload.geminiModel, conversation, turnId, thread, functionDeclarations, jsonPathsByTool, controller });
       return { turnId, threadId, toolsKey, fresh };
     }
 

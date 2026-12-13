@@ -20,7 +20,7 @@ export function cloneClipboardObjects(objects) {
   const stamp = `${Date.now().toString(36)}_${++cloneSequence}`;
   const ids = new Map(objects.map((obj, i) => [obj.id, `obj_${stamp}_${i}`]));
   const groups = new Map();
-  return objects.map((source) => {
+  const copies = objects.map((source) => {
     const obj = JSON.parse(JSON.stringify(source));
     // 붙여 넣은 글자·가져온 「내 오브젝트」로 들어온 바깥 그림 주소는 비운다(객체는 남는다).
     blankOutsideImageSources([obj]);
@@ -35,8 +35,23 @@ export function cloneClipboardObjects(objects) {
       if (ids.has(source.planeId)) obj.planeId = ids.get(source.planeId);
       else delete obj.planeId;
     }
+    if (source.aiParentImageId != null) {
+      if (ids.has(source.aiParentImageId)) obj.aiParentImageId = ids.get(source.aiParentImageId);
+      else delete obj.aiParentImageId;
+    }
     return obj;
   });
+  // 예전 클립보드에 남은 직접 편집용 배경 잠금만 복제본에서 해제한다.
+  const backgrounds = new Map(copies.filter(o => o.type === 'image' && o.aiLabelEditingBackground
+    && o.imageSelectionLocked && o.aiEditableLabelPlan?.labels?.length).map(o => [o.id, o]));
+  for (const label of copies) {
+    const image = backgrounds.get(label.aiParentImageId);
+    if (!image || !label.aiAutoLabel) continue;
+    image.imageSelectionLocked = false;
+    image.groupId ||= image.id + '_image_labels';
+    label.groupId = image.groupId;
+  }
+  return copies;
 }
 
 function blocked(event) {

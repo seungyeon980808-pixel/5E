@@ -82,5 +82,5 @@ export function createProjectFolder(work, projects, note) {
     }
     return {root, current, read, pics, readImages};
   }
-  return {register, folderHits};
+  return {register, folderHits, clear(){revision++;index=null;}};
 }

@@ -12,7 +12,7 @@ import {
   GEMINI_IMAGE_MODEL_CHOICES,
   getAiProvider,
   setAiProvider,
-  getGeminiApiKey,
+  verifiedProvider, markProvider, getGeminiApiKey,
   setGeminiApiKey,
   getGeminiImageModel,
   setGeminiImageModel,
@@ -105,6 +105,26 @@ function saveDefaults(d) {
   }
 }
 
+/* ----- D2: 출제 기본값 load/save ----- */
+const HARNESS_DEFAULTS_SCHEMA = { count: 20, points: 2, format: "수능", choices: 5 };
+export function loadHarnessDefaults() {
+  try { return { ...HARNESS_DEFAULTS_SCHEMA, ...JSON.parse(localStorage.getItem(HARNESS_DEFAULTS_KEY)) }; }
+  catch { return { ...HARNESS_DEFAULTS_SCHEMA }; }
+}
+function saveHarnessDefaults(d) {
+  try { localStorage.setItem(HARNESS_DEFAULTS_KEY, JSON.stringify(d)); return true; } catch { return false; }
+}
+
+/* ----- D4: 대화 자동 압축 load/save ----- */
+const HARNESS_CHAT_SCHEMA = { auto: true, threshold: 80, scrub: true };
+export function loadHarnessChat() {
+  try { return { ...HARNESS_CHAT_SCHEMA, ...JSON.parse(localStorage.getItem(HARNESS_CHAT_KEY)) }; }
+  catch { return { ...HARNESS_CHAT_SCHEMA }; }
+}
+function saveHarnessChat(d) {
+  try { localStorage.setItem(HARNESS_CHAT_KEY, JSON.stringify(d)); return true; } catch { return false; }
+}
+
 /* ----- settings file I/O (백업/복원) ----- */
 //
 // 비설치형 웹앱이라 브라우저 캐시(localStorage)를 지우면 개인 설정이 사라진다.
@@ -125,7 +145,11 @@ const OBJECT_FAVORITES_KEY = "5e.objectFavorites.v1";   // 도구 별표(subject
 const ASSET_FAVORITES_KEY = "5e.assetFavorites.v1";     // 그림 별표(object-window.js)
 const PERSONAL_CATEGORIES_KEY = "5e.personalCategories.v1"; // 내 오브젝트 분류 목록(object-window.js)
 const OBJECT_LIST_KEYS = new Set([OBJECT_FAVORITES_KEY, ASSET_FAVORITES_KEY, PERSONAL_CATEGORIES_KEY]);
-const PERSONAL_KEYS = [MULTI_PLACE_KEY, DEFAULTS_KEY, THEME_KEY, PERSONAL_OBJECTS_KEY, SUBJECT_KEY, PREVIEW_BG_KEY, SCREEN_KEY, REF_MEMO_KEY, SHORTCUT_PLATFORM_KEY, OBJECT_FAVORITES_KEY, ASSET_FAVORITES_KEY, PERSONAL_CATEGORIES_KEY];
+// D2: 출제 기본값 — 새 시험지를 만들 때 처음 쓰는 값(하네스가 읽는다)
+const HARNESS_DEFAULTS_KEY = "5e.harness.defaults.v1";
+// D4: 대화 자동 압축·훑어보기 — 대화가 길어질 때 설정(하네스가 읽는다)
+const HARNESS_CHAT_KEY = "5e.harness.chat.v1";
+const PERSONAL_KEYS = [MULTI_PLACE_KEY, DEFAULTS_KEY, THEME_KEY, PERSONAL_OBJECTS_KEY, SUBJECT_KEY, PREVIEW_BG_KEY, SCREEN_KEY, REF_MEMO_KEY, SHORTCUT_PLATFORM_KEY, OBJECT_FAVORITES_KEY, ASSET_FAVORITES_KEY, PERSONAL_CATEGORIES_KEY, HARNESS_DEFAULTS_KEY, HARNESS_CHAT_KEY];
 
 /* ----- 환경 설정: 화면 크기 프리셋(글씨·패널 스케일) -----
  * :root[data-screen] 를 바꾸면 style.css의 --ui-zoom(=body zoom)이 전환된다. */
@@ -255,6 +279,8 @@ const EXPORT_CHOICES = [
   { key: OBJECT_FAVORITES_KEY,  label: "오브젝트 별표 (도구)" },
   { key: ASSET_FAVORITES_KEY,   label: "오브젝트 별표 (그림)" },
   { key: PERSONAL_CATEGORIES_KEY, label: "내 오브젝트 분류" },
+  { key: HARNESS_DEFAULTS_KEY,    label: "출제 기본값" },
+  { key: HARNESS_CHAT_KEY,        label: "대화 설정 (압축·훑어보기)" },
 ];
 
 /* ===== 환경 설정 (12-10 안티그래비티식 한 장) =====
@@ -263,13 +289,15 @@ const EXPORT_CHOICES = [
 // 12-10 시안 2판 PART 2: 설정은 안티그래비티식 한 장 — 왼쪽 찾기·묶음 목록, 오른쪽 그 쪽의 묶음 카드.
 // 칸 이름(id)과 연결은 예전 탭 창 그대로 두고 겉모습만 바꿨다(배선은 아래에서 한 번만).
 const PREF_PAGES = [
-  { id: "general", group: "설정", label: "일반", icon: "half", desc: "화면, 입력칸, AI가 고치는 방식의 기본값을 정해요." },
+  { id: "general", group: "설정", label: "일반", icon: "half", desc: "화면, 시작 화면, 화면 구성을 정해요." },
+  // D4: 대화 — 입력칸·AI가 고치는 방식·대화 길이(자동 압축·훑어보기)를 한 곳에.
+  { id: "chat", group: "설정", label: "대화", icon: "chat", desc: "입력칸, AI가 고치는 방식, 폴더, 참고 자료, 대화가 길어질 때를 정해요." },
   // 12-11 원칙 ②(A11): 단축키 목록 보기와 바꾸기를 한 곳에 — ⌘/·이름 칸 메뉴 「도움말 · 단축키」가 이 쪽을 바로 연다(옛 목록 창은 뺐다).
   { id: "shortcuts", group: "설정", label: "단축키", icon: "kbd", desc: "모든 단축키를 묶음별로 보고, 키 표기 기준과 단추에 키 보이기를 바꿔요." },
-  { id: "connect", group: "설정", label: "연결", icon: "link", desc: "대화·그림에 쓸 AI를 정하고 연결을 확인해요." },
+  { id: "connect", group: "설정", label: "연결", icon: "link", desc: "공급자별로 AI를 연결하고 모델과 키를 관리해요." },
   { id: "image", group: "도구", label: "image", brand: true, icon: "img", desc: "그림 편집기의 캔버스와 새로 그리는 도형·글자의 기본값이에요." },
-  { id: "exam", group: "도구", label: "exam", brand: true, icon: "cards", desc: "문항 카드와 시험지 조판이에요." },
-  { id: "hwp", group: "도구", label: "hwp", brand: true, icon: "hwp", desc: "한글 시험지 조판과 인쇄 비교예요." },
+  { id: "exam", group: "도구", label: "exam", brand: true, icon: "paper", desc: "새 시험지를 만들 때 처음 쓰는 값이에요. 지금 시험지는 그 화면에서 바꿔요." },
+  { id: "hwp", group: "도구", label: "hwp", brand: true, icon: "hwp", desc: "한글 문서 조판과 글꼴, 인쇄 비교를 관리합니다." },
   { id: "library", group: "자료", label: "라이브러리", icon: "book", desc: "기출 참고 창에 적어 둔 문항별 메모예요." },
   { id: "storage", group: "자료", label: "백업 · 복원", icon: "disk", desc: "개인 설정·퍼스널 라이브러리·현재 작업을 한 파일로 묶어 다른 PC로 옮겨요." },
   { id: "about", group: "5E", label: "정보", icon: "info", desc: "판 정보와 라이선스예요." },
@@ -284,6 +312,8 @@ const PREF_ICONS = {
   disk: '<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
   kbd: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 9.5h.01M9.5 9.5h.01M13 9.5h.01M16.5 9.5h.01M9 12.5h6M8 15.5h8"/>',
+  chat: '<path d="M5 5h14v10H9l-4 4z"/>',
+  paper: '<path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 12h6M9.5 15.5h6"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
 };
@@ -379,6 +409,12 @@ function prefStyles() {
     .ag-sheet .pref-zoom-val { font: 500 12px/1 var(--ds-font, inherit); color: var(--ds-ink-2, var(--text-secondary)); }
     .ag-empty { display: none; padding: 40px 0; text-align: center; color: var(--ds-ink-3, var(--text-secondary)); font-size: 13px; }
     .ag-sheet.is-searching .ag-page { display: block; }
+    .ag-provider>summary.ag-h2{cursor:pointer;display:flex;align-items:center;gap:10px;padding:13px 8px;margin:0;border-bottom:1px solid var(--ds-line,#8883)}
+    .ag-provider>summary::-webkit-details-marker{display:none}
+    .ag-provider>summary:after{content:"›";font-size:18px;transition:transform .18s}
+    .ag-provider[open]>summary:after{transform:rotate(90deg)}
+    .ag-provider .provider-status{margin-left:auto;font-size:12px;font-weight:500}
+    .ag-provider .provider-status.ok{color:var(--ds-soft-ink,#43816e)}
     .ag-sheet.is-searching .ag-page.is-miss, .ag-sheet.is-searching .ag-r.is-miss, .ag-sheet.is-searching .ag-sec.is-miss,
     .ag-sheet.is-searching .ag-d1, .ag-sheet.is-searching .ag-page > .ag-h1, .ag-sheet.is-searching .ag-cards.is-miss { display: none; }
     .ag-sheet.is-searching .ag-h2 .crumbs { display: inline; }
@@ -421,14 +457,31 @@ function prefPagesHtml(currentScreen) {
       </section>
       ${sec("시작", prefRow("대화 화면", "켜면 왼쪽 옆줄과 대화 화면으로 시작하고 image·exam·hwp가 그 오른쪽에 열려요. 끄면 1.7처럼 도구 화면으로 시작해요(다시 열 때 적용)", `<span class="ag-seg" role="group" aria-label="대화 화면"><button type="button" class="pref-scale-btn" data-harness-toggle="1" aria-pressed="false">켜기</button><button type="button" class="pref-scale-btn" data-harness-toggle="0" aria-pressed="false">끄기</button></span>`, { keys: "하네스 첫 화면 시작 화면 옆줄" })
         + prefRow("화면 구성", "Lite는 image의 자주 쓰는 도구만 크게 보여 줘요. 바꾸기 전에 지금 작업을 어떻게 할지 물어요", `<span class="ag-seg" role="group" aria-label="화면 구성"><button type="button" class="pref-scale-btn" data-view-mode-choice="pro" aria-pressed="false">Pro</button><button type="button" class="pref-scale-btn" data-view-mode-choice="lite" aria-pressed="false">Lite</button></span>`, { keys: "Pro Lite 프로 라이트 모드 간단" }))}
-      ${harnessOn() ? sec("입력칸", `
-        ${prefRow("일하는 중에 쓴 말", "AI가 일하는 동안 보낸 말을 언제 전할지 정해요", `<span class="ag-seg" role="group" aria-label="일하는 중에 쓴 말"><button type="button" class="pref-scale-btn" data-hx-busy="queue" aria-pressed="false">줄 세우기</button><button type="button" class="pref-scale-btn" data-hx-busy="steer" aria-pressed="false">바로 보내기</button></span>`, { keys: "대화 입력 보내기 대기" })}
-        ${prefRow("보내기 키", "다른 쪽 키는 줄바꿈이에요", `<span class="ag-seg" role="group" aria-label="보내기 키"><button type="button" class="pref-scale-btn" data-hx-send="enter" aria-pressed="false">Enter</button><button type="button" class="pref-scale-btn" data-hx-send="mod" aria-pressed="false">⌘Enter</button></span>`, { keys: "엔터 전송 줄바꿈" })}`) : ""}
-      ${harnessOn() ? sec("AI가 고치는 방식", `
-        ${prefRow("시험지 고치기", "처음 기본값이에요. 입력칸의 단추나 ⇧Tab으로 그때그때 바꿀 수 있어요", `<select class="modal-select" id="pref-hx-perm" aria-label="시험지 고치기"><option value="ask">제안 후 받기</option><option value="direct">바로 고침</option></select>`, { keys: "권한 제안 바로" })}
-        ${prefRow("기출 참고", "설계·초안 때 평가원·학평 기출을 근거로 찾아 봐요", prefSwitch('data-hx-ref="5e.harness.past"'), { keys: "근거 평가원 학평" })}
-        ${prefRow("교육과정 참고", "2022 개정 성취기준 원문을 근거로 붙여요", prefSwitch('data-hx-ref="5e.harness.std"'), { keys: "근거 성취기준" })}`) : ""}
       `,
+    // D4: 대화 — 입력칸(일반에서 옮김)·대화 길이(자동 압축·훑어보기)·AI가 고치는 방식(일반에서 옮김)
+    chat: (() => {
+      const hc = loadHarnessChat();
+      return `
+      ${harnessOn() ? sec("입력칸", `
+        ${prefRow("시험지 양식", "학교 한글 양식을 등록하고 수능 기출을 넣어 봅니다", '<button type="button" class="ag-btn" data-school-form>양식 등록</button>')}
+        ${prefRow("일하는 중에 쓴 말", "AI가 일하는 동안 보낸 말을 언제 전할지 정해요", `<span class="ag-seg" role="group" aria-label="일하는 중에 쓴 말"><button type="button" class="pref-scale-btn" data-hx-busy="queue" aria-pressed="false">줄 세우기</button><button type="button" class="pref-scale-btn" data-hx-busy="steer" aria-pressed="false">바로 보내기</button></span>`, { keys: "대화 입력 보내기 대기" })}
+        ${prefRow("보내기 키", "다른 쪽 키는 줄바꿈이에요", `<span class="ag-seg" role="group" aria-label="보내기 키"><button type="button" class="pref-scale-btn" data-hx-send="enter" aria-pressed="false">Enter</button><button type="button" class="pref-scale-btn" data-hx-send="mod" aria-pressed="false">${/Mac/.test(navigator.platform)?'⌘Enter':'Ctrl+Enter'}</button></span>`, { keys: "엔터 전송 줄바꿈" })}`) : ""}
+      ${sec("대화 길이", `
+        ${prefRow("자동 압축", "앞 대화의 일부를 발췌해 새 대화 맥락으로 보내요. 원문은 그대로 남아요", prefSwitch(`id="pref-chat-auto" aria-checked="${hc.auto}"`), { keys: "자동 압축 요약 맥락" })}
+        ${prefRow("압축 시점", "대화 32,000자를 기준으로 앞부분을 발췌해요", `<span class="ag-seg" role="group" aria-label="압축 시점"><button type="button" class="pref-scale-btn" data-chat-threshold="70" aria-pressed="${hc.threshold === 70}">70%</button><button type="button" class="pref-scale-btn" data-chat-threshold="80" aria-pressed="${hc.threshold === 80}">80%</button><button type="button" class="pref-scale-btn" data-chat-threshold="90" aria-pressed="${hc.threshold === 90}">90%</button></span>`, { keys: "압축 시점 맥락 퍼센트" })}
+        ${prefRow("훑어보기 막대", "대화 칸 오른쪽에 세로 눈금이 나와요. 눈금에 커서를 올리면 그 말의 미리보기가 보여요", prefSwitch(`id="pref-chat-scrub" aria-checked="${hc.scrub}"`), { keys: "훑어보기 스크럽 눈금" })}
+        ${prefRow("지금 대화", "", open("지금 압축", 'id="pref-chat-compress-now"'), { keys: "지금 압축 수동" })}`)}
+      ${harnessOn() ? sec("AI가 고치는 방식", `
+        ${prefRow("새 대화 진행 방식", "진행 중인 대화는 입력창에서 따로 바꿀 수 있어요.", `<select class="modal-select" id="pref-hx-perm" aria-label="새 대화 진행 방식"><option value="direct">자동 · 승인 없이 수정</option><option value="ask">반자동 · 문항별 승인</option><option value="manual">수동 · 단계별 확인</option></select>`, { keys: "자동 반자동 수동 권한" })}
+        ${prefRow("음성 입력", "입력창에 마이크를 표시합니다. 녹음은 이 기기에서 처리합니다.", prefSwitch('data-hx-ref="5e.harness.voice"'))}
+        ${prefRow("받아쓰기 자동 교정", "과목 이름과 단위 표기를 이 기기에서 다듬습니다.", prefSwitch('data-hx-ref="5e.harness.correct"'))}`) : ""}
+      ${harnessOn() ? sec("폴더", `
+        ${prefRow("작업 폴더", "파일은 여기에 저장돼요", open("폴더 관리", 'id="hx-folders"'), { keys: "작업 폴더 저장 경로" })}
+        ${prefRow("레퍼런스 폴더", "읽기 전용이에요. 기출·교과서 등 참고 자료를 넣어 두세요", open("폴더 관리", 'id="hx-folders-ref"'), { keys: "레퍼런스 폴더 읽기 전용 참고" })}`) : ""}
+      ${harnessOn() ? sec("참고 자료", `
+        ${prefRow("기출 참고", "설계·초안 때 평가원·학평 기출을 근거로 찾아 봐요", prefSwitch('data-hx-ref="5e.harness.past"'), { keys: "근거 평가원 학평" })}
+        ${prefRow("교육과정 참고", "2022 개정 성취기준 원문을 근거로 붙여요", prefSwitch('data-hx-ref="5e.harness.std"'), { keys: "근거 성취기준" })}`) : ""}`;
+    })(),
     shortcuts: `
       ${sec("보기", `
         ${prefRow('<label for="pref-shortcut-platform">단축키 기준</label>', "단축키 판정과 화면의 키 안내가 함께 바뀌어요", `<select id="pref-shortcut-platform" class="modal-select" data-shortcut-label-fixed><option value="auto">자동 감지</option><option value="mac">Mac (⌘)</option><option value="windows">Windows (Ctrl)</option></select>`, { keys: "맥 윈도우 운영체제" })}
@@ -437,18 +490,29 @@ function prefPagesHtml(currentScreen) {
       <div data-shortcut-label-fixed>${SHORTCUT_GROUPS.map(([title, rows]) => sec(escapeHtml(title), rows.map(([label, keys]) => prefRow(escapeHtml(label), "", `<kbd class="ag-kbd" data-sc-spec="${escapeHtml(JSON.stringify(keys))}">${escapeHtml(formatKeys(keys))}</kbd>`, { cls: "is-key", attrs: "data-sc-row", keys: `${escapeHtml(title)} 단축키 키 ${escapeHtml(formatKeys(keys))}` })).join(""))).join("")}
       <p class="ag-keyless" data-shortcut-keyless>키 없이 <span data-sc-find>${escapeHtml(formatKey("Mod+K"))}</span>로 찾기: ${KEYLESS_NAMES.map(escapeHtml).join(" · ")}</p></div>`,
     connect: `
-      <section class="ag-sec"><h3 class="ag-h2"><span class="crumbs"></span>AI 공급자 <span id="pref-gemini-status" class="pref-zoom-val" style="margin-left:8px;font-weight:400"></span></h3><div class="ag-c">
-        ${prefRow("쓸 AI", "자동은 Gemini 키가 있으면 Gemini, 없으면 ChatGPT / Codex를 써요", `<span class="ag-seg" role="group" aria-label="AI 공급자"><button type="button" class="pref-scale-btn" data-ai-provider="auto" aria-pressed="false">자동</button><button type="button" class="pref-scale-btn" data-ai-provider="codex" aria-pressed="false">ChatGPT / Codex</button><button type="button" class="pref-scale-btn" data-ai-provider="gemini" aria-pressed="false">Gemini API</button><button type="button" class="pref-scale-btn" data-ai-provider="antigravity" aria-pressed="false">Antigravity</button><button type="button" class="pref-scale-btn" data-ai-provider="deepseek" aria-pressed="false">DeepSeek</button><button type="button" class="pref-scale-btn" data-ai-provider="claude" aria-pressed="false">Claude</button></span>`, { keys: "공급자 codex gemini gpt 제미나이 antigravity 안티그래비티 deepseek 딥시크 claude 클로드", wide: true })}
-        ${prefRow("Gemini API 키", "이 브라우저에만 저장되고 Google 공식 API 말고는 보내지 않아요. 한도 초과(429)면 알아서 다시 해요", `<input id="pref-gemini-key" class="modal-input" type="password" autocomplete="off" spellcheck="false" placeholder="AIzaSy…" style="flex:1;min-width:0;"><button type="button" class="modal-btn" id="pref-gemini-test">연결 확인</button><button type="button" class="modal-btn" id="pref-gemini-clear">지우기</button>`, { wide: true, keys: "키 api 제미나이" })}
+      ${sec("공급자 선택", `
+        ${prefRow("대화에 사용할 AI", "API 키를 입력한 뒤 연결을 확인하면 모드별 설정에서 모델을 고를 수 있어요.", `<span class="ag-seg" role="group" aria-label="AI 공급자"><button type="button" class="pref-scale-btn" data-ai-provider="auto" aria-pressed="false">자동</button><button type="button" class="pref-scale-btn" data-ai-provider="codex" aria-pressed="false">ChatGPT / Codex</button><button type="button" class="pref-scale-btn" data-ai-provider="gemini" aria-pressed="false">Gemini API</button><button type="button" class="pref-scale-btn" data-ai-provider="antigravity" aria-pressed="false">Antigravity</button><button type="button" class="pref-scale-btn" data-ai-provider="deepseek" aria-pressed="false">DeepSeek</button><button type="button" class="pref-scale-btn" data-ai-provider="claude" aria-pressed="false">Claude</button></span>`, { keys: "공급자 codex gemini gpt 제미나이 antigravity 안티그래비티 deepseek 딥시크 claude 클로드", wide: true })}
+        <div class="ag-r" style="border-top:0;min-height:28px;padding:0 16px 4px"><span class="n"><span class="t" style="font-size:12px;color:var(--ds-ink-3,var(--text-secondary))"><span id="pref-gemini-status"></span></span></span></div>`)}
+      <details class="ag-sec ag-provider" data-provider="gemini"><summary class="ag-h2"><span class="crumbs"></span>Gemini <small style="font-weight:400;color:var(--ds-ink-3,var(--text-secondary))">대화 · 이미지</small><span class="provider-status"></span></summary><div class="ag-c">
+        ${prefRow("API 키", "이 브라우저에만 저장돼요", `<input id="pref-gemini-key" class="modal-input" type="password" autocomplete="off" spellcheck="false" placeholder="AIzaSy…" style="flex:1;min-width:0;"><button type="button" class="modal-btn" id="pref-gemini-test">연결 확인</button><button type="button" class="modal-btn" id="pref-gemini-clear">지우기</button>`, { wide: true, keys: "gemini 제미나이 키 api" })}
         ${prefRow('<label for="pref-gemini-model">이미지 모델</label>', "", `<select id="pref-gemini-model" class="modal-select">${GEMINI_IMAGE_MODEL_CHOICES.map((m) => `<option value="${m}">${m === "gemini-nano-banana-3" ? `${m} (나노바나나 3 · 기본)` : m}</option>`).join("")}</select>`, { keys: "그림 모델 나노바나나" })}
-        ${prefRow("Antigravity", "대화만 맡겨요(그림은 위 Gemini·Codex). 이 컴퓨터의 Antigravity(agy)에 Google로 로그인해 두면 돼요", `<span id="pref-agy-status" class="pref-zoom-val">확인 중</span><a class="modal-btn" id="pref-agy-guide" href="https://antigravity.google/" target="_blank" rel="noopener" hidden>설치 안내</a>`, { keys: "antigravity 안티그래비티 agy 구글" })}
-        ${prefRow("DeepSeek API 키", "대화만 맡겨요(그림은 못 봐요). 입력한 내용이 중국에 있는 DeepSeek 서버로 갑니다. 키는 이 기기에만 저장돼요", `<input id="pref-deepseek-key" class="modal-input" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" style="flex:1;min-width:0;"><button type="button" class="modal-btn" id="pref-deepseek-test">연결 확인</button><button type="button" class="modal-btn" id="pref-deepseek-clear">지우기</button>`, { wide: true, keys: "deepseek 딥시크 키 api" })}
-        ${prefRow('<label for="pref-deepseek-model">DeepSeek 모델</label>', "", `<select id="pref-deepseek-model" class="modal-select">${DEEPSEEK_MODEL_CHOICES.map((m) => `<option value="${m}">${m === "deepseek-flash" ? `${m} (기본)` : m}</option>`).join("")}</select>`, { keys: "deepseek 딥시크 모델" })}
-        ${prefRow("Claude 연결 방식", "대화만 맡겨요(그림은 위 Gemini·Codex). 5E는 Claude 로그인 정보나 토큰을 읽지 않아요", `<span class="ag-seg" role="group" aria-label="Claude 연결 방식"><button type="button" class="pref-scale-btn" data-claude-mode="code" aria-pressed="false">내 맥의 Claude Code로(본인 구독)</button><button type="button" class="pref-scale-btn" data-claude-mode="api" aria-pressed="false">Anthropic API 키</button></span>`, { wide: true, keys: "claude 클로드 claude code 구독 api 방식" })}
-        ${prefRow("내 맥의 Claude Code", "이 맥에 Claude Code가 깔려 있고 본인 계정으로 로그인돼 있어야 해요. 로그인은 터미널에서 claude를 실행해 직접 해요", `<span id="pref-claude-code-status" class="pref-zoom-val">확인 중</span><a class="modal-btn" id="pref-claude-code-guide" href="https://code.claude.com/docs/en/setup" target="_blank" rel="noopener" hidden>설치 안내</a>`, { keys: "claude code 클로드 코드 구독 로그인" })}
-        ${prefRow("Anthropic API 키", "본인 키로 쓴 만큼 Anthropic에 요금이 나가요. 키는 이 기기에만 저장되고 Anthropic 공식 API 말고는 보내지 않아요", `<input id="pref-claude-key" class="modal-input" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" style="flex:1;min-width:0;"><button type="button" class="modal-btn" id="pref-claude-test">연결 확인</button><button type="button" class="modal-btn" id="pref-claude-clear">지우기</button>`, { wide: true, keys: "anthropic claude 클로드 키 api" })}
-        ${prefRow('<label for="pref-claude-model">Claude 모델</label>', "", `<select id="pref-claude-model" class="modal-select">${CLAUDE_MODEL_CHOICES.map((m) => `<option value="${m}">${m === "opus" ? "Opus (기본)" : m === "sonnet" ? "Sonnet" : "Haiku"}</option>`).join("")}</select>`, { keys: "claude 클로드 모델 opus sonnet haiku" })}
-      </div></section>`,
+      </div></details>
+      <details class="ag-sec ag-provider" data-provider="codex"><summary class="ag-h2"><span class="crumbs"></span>ChatGPT / Codex <small style="font-weight:400;color:var(--ds-ink-3,var(--text-secondary))">대화 · 이미지</small><span class="provider-status"></span></summary><div class="ag-c">
+        ${prefRow("연결", "Codex 계정으로 자동 연결돼요. 추가 설정이 필요 없어요", `<span class="pref-zoom-val"><span id="pref-codex-state">확인 중</span></span>`, { keys: "codex chatgpt 연결" })}
+      </div></details>
+      <details class="ag-sec ag-provider" data-provider="claude"><summary class="ag-h2"><span class="crumbs"></span>Claude <small style="font-weight:400;color:var(--ds-ink-3,var(--text-secondary))">대화</small><span class="provider-status"></span></summary><div class="ag-c">
+        ${prefRow("연결 방식", "", `<span class="ag-seg" role="group" aria-label="Claude 연결 방식"><button type="button" class="pref-scale-btn" data-claude-mode="code" aria-pressed="false">내 맥의 Claude Code</button><button type="button" class="pref-scale-btn" data-claude-mode="api" aria-pressed="false">Anthropic API 키</button></span>`, { keys: "claude 클로드 claude code 구독 api 방식" })}
+        ${prefRow("Claude Code", "이 맥에 깔려 있고 본인 계정으로 로그인돼 있어야 해요", `<span id="pref-claude-code-status" class="pref-zoom-val">확인 중</span><a class="modal-btn" id="pref-claude-code-guide" href="https://code.claude.com/docs/en/setup" target="_blank" rel="noopener" hidden>설치 안내</a>`, { keys: "claude code 클로드 코드 구독 로그인" })}
+        ${prefRow("API 키", "본인 키로 쓴 만큼 요금이 나가요", `<input id="pref-claude-key" class="modal-input" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" style="flex:1;min-width:0;"><button type="button" class="modal-btn" id="pref-claude-test">연결 확인</button><button type="button" class="modal-btn" id="pref-claude-clear">지우기</button>`, { wide: true, keys: "anthropic claude 클로드 키 api" })}
+        ${prefRow('<label for="pref-claude-model">모델</label>', "", `<select id="pref-claude-model" class="modal-select">${CLAUDE_MODEL_CHOICES.map((m) => `<option value="${m}">${m === "opus" ? "Opus (기본)" : m === "sonnet" ? "Sonnet" : "Haiku"}</option>`).join("")}</select>`, { keys: "claude 클로드 모델 opus sonnet haiku" })}
+      </div></details>
+      <details class="ag-sec ag-provider" data-provider="deepseek"><summary class="ag-h2"><span class="crumbs"></span>DeepSeek <small style="font-weight:400;color:var(--ds-ink-3,var(--text-secondary))">대화</small><span class="provider-status"></span></summary><div class="ag-c">
+        ${prefRow("API 키", "입력한 내용이 중국에 있는 DeepSeek 서버로 가요", `<input id="pref-deepseek-key" class="modal-input" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" style="flex:1;min-width:0;"><button type="button" class="modal-btn" id="pref-deepseek-test">연결 확인</button><button type="button" class="modal-btn" id="pref-deepseek-clear">지우기</button>`, { wide: true, keys: "deepseek 딥시크 키 api" })}
+        ${prefRow('<label for="pref-deepseek-model">모델</label>', "", `<select id="pref-deepseek-model" class="modal-select">${DEEPSEEK_MODEL_CHOICES.map((m) => `<option value="${m}">${m === "deepseek-flash" ? `${m} (기본)` : m}</option>`).join("")}</select>`, { keys: "deepseek 딥시크 모델" })}
+      </div></details>
+      <details class="ag-sec ag-provider" data-provider="antigravity"><summary class="ag-h2"><span class="crumbs"></span>Antigravity <small style="font-weight:400;color:var(--ds-ink-3,var(--text-secondary))">대화</small><span class="provider-status"></span></summary><div class="ag-c">
+        ${prefRow("연결", "Antigravity에서 Google 계정으로 로그인합니다.", `<span id="pref-agy-status" class="pref-zoom-val">확인 중</span><button type="button" class="modal-btn" id="pref-agy-login" hidden>로그인</button><a class="modal-btn" id="pref-agy-guide" href="https://antigravity.google/" target="_blank" rel="noopener" hidden>설치 안내</a>`, { keys: "antigravity 안티그래비티 agy 구글" })}
+      </div></details>`,
     image: `
       ${sec("캔버스", IMAGE_VIEW_TOGGLES.map((item) => prefRow(item.label, item.desc, `${item.key ? `<kbd class="ag-kbd" data-sc-spec="${escapeHtml(JSON.stringify(item.key))}">${escapeHtml(formatKey(item.key))}</kbd>` : ""}${prefSwitch(`data-img-view="${item.id}" aria-label="${item.label}"`)}`, { keys: item.keys })).join(""))}
       <section class="ag-sec settings-grid" aria-labelledby="pref-grid-title"><h3 class="ag-h2" id="pref-grid-title"><span class="crumbs"></span>격자 모양</h3><div class="ag-c">
@@ -461,23 +525,53 @@ function prefPagesHtml(currentScreen) {
         ${prefRow("도구 기본값", "새 도형과 글자의 선·채움·글꼴이에요. 이미 그린 것은 그대로예요", open("열기", 'id="pref-open-defaults"'), { keys: "선 채움 글꼴 도형" })}
         ${prefRow("기본 글꼴", "", open("열기", 'id="pref-open-fonts"'), { keys: "폰트 글꼴" })}`)}
       ${sec("AI 이미지", `
-        ${prefRow("여러 장 넣을 때 배치", "원본 칸 한 곳에 여러 장을 넣을 때 한 줄에 몇 장씩 놓을지예요. 넣을 때 「다시 묻지 않기」로 고른 값도 여기 보여요", `<span class="ag-seg" role="group" aria-label="여러 장 넣을 때 배치">${MULTI_PLACE_CHOICES.map((v) => `<button type="button" class="pref-scale-btn" data-multi-place="${v}" aria-pressed="false">${v === "ask" ? "매번 묻기" : `${v}장`}</button>`).join("")}</span>`, { wide: true, keys: "여러 장 배치 원본" })}`)}`,
-    exam: `${sec("조판", prefRow("수능 틀 · 용지 · 단", "문항 조판 설정은 exam 화면의 조판 칸에서 정해요", open("exam 열기", 'data-pref-open-tool="exam"'), { keys: "조판 용지 수능 틀 단" }))}`,
+        ${prefRow("여러 장 넣을 때 배치", "원본 칸 한 곳에 여러 장을 넣을 때 한 줄에 몇 장씩 놓을지예요. 넣을 때 「다시 묻지 않기」로 고른 값도 여기 보여요", `<span class="ag-seg" role="group" aria-label="여러 장 넣을 때 배치">${MULTI_PLACE_CHOICES.map((v) => `<button type="button" class="pref-scale-btn" data-multi-place="${v}" aria-pressed="false">${v === "ask" ? "매번 묻기" : `${v}장`}</button>`).join("")}</span>`, { wide: true, keys: "여러 장 배치 원본" })}
+        ${prefRow("image 화면 열기", "캔버스에서 그림을 직접 편집해요", open("image 열기", 'data-pref-open-tool="image"'), { keys: "image 이미지 편집 열기" })}`)}`,
+    // exam과 hwp의 설정은 각각 해당 도구에서 찾을 수 있게 둔다.
     hwp: `${sec("인쇄", prefRow("인쇄 비교 이미지", "인쇄 결과와 견줄 배경 이미지를 넣고 빼요", open("관리", 'id="pref-print-comparison"'), { keys: "인쇄 비교 배경" }))}
-      ${sec("조판", prefRow("한글 시험지 조판", "글꼴·여백·팔레트는 hwp 화면에서 정해요", open("hwp 열기", 'data-pref-open-tool="hwp"'), { keys: "한글 조판 팔레트" }))}`,
+      ${sec("한글 문서", `
+        ${prefRow("한글 시험지 조판", "글꼴·여백·팔레트는 hwp 화면에서 정해요", open("hwp 열기", 'data-pref-open-tool="hwp"'), { keys: "한글 조판 팔레트" })}
+        ${prefRow("글꼴", "기본 글꼴 관리", open("글꼴 관리", 'id="pref-hwp-fonts"'), { keys: "글꼴 폰트" })}`)}`,
+    exam: (() => {
+      const hd = loadHarnessDefaults();
+      return `
+      ${sec("조판", `
+        ${prefRow("조판 틀", "수능은 세로 2단·수능 머리, 학교는 조판 화면에서 정해요", `<span class="ag-seg" role="group" aria-label="조판 틀"><button type="button" class="pref-scale-btn" data-exam-default="format" data-val="수능" aria-pressed="${hd.format === "수능"}">수능</button><button type="button" class="pref-scale-btn" data-exam-default="format" data-val="학교" aria-pressed="${hd.format !== "수능"}">학교</button></span>`, { keys: "조판 틀 수능 학교" })}
+        ${prefRow("수능 틀 · 용지 · 단", "문항 조판 설정은 exam 화면의 조판 칸에서 정해요", open("exam 열기", 'data-pref-open-tool="exam"'), { keys: "조판 용지 수능 틀 단" })}
+`)}
+      ${sec("문항", `
+        ${prefRow('<label for="pref-exam-count">문항 수</label>', "", `<span class="settings-number-unit"><input class="modal-input" type="number" id="pref-exam-count" min="1" max="100" step="1" value="${hd.count}" style="width:72px"><span>문항</span></span>`, { keys: "문항 수 개수" })}
+        ${prefRow("배점", "", `<span class="ag-seg" role="group" aria-label="배점"><button type="button" class="pref-scale-btn" data-exam-default="points" data-val="2" aria-pressed="${hd.points === 2}">2점</button><button type="button" class="pref-scale-btn" data-exam-default="points" data-val="3" aria-pressed="${hd.points === 3}">3점</button></span>`, { keys: "배점 점수" })}
+        ${prefRow("선지", "", `<span class="ag-seg" role="group" aria-label="선지"><button type="button" class="pref-scale-btn" data-exam-default="choices" data-val="5" aria-pressed="${hd.choices === 5}">5지선다</button><button type="button" class="pref-scale-btn" data-exam-default="choices" data-val="4" aria-pressed="${hd.choices === 4}">4지선다</button></span>`, { keys: "선지 보기 선다" })}`)}
+`;
+    })(),
     library: `${sec("기출 참고 창", `
         ${prefRow("문항별 메모", "같은 문항을 다시 열면 메모가 그대로 나와요. 백업 파일에도 함께 저장돼요", '<span id="pref-memo-count" class="pref-zoom-val">0개</span><button type="button" class="modal-btn" id="pref-memo-clear">모두 지우기</button>', { keys: "메모 기출 참고" })}`)}`,
     storage: `${sec("한 파일로", `
         ${prefRow("전체 저장 (백업)", "설정·퍼스널 라이브러리·현재 작업을 고르고 한 파일로 내려받아요", open("저장", 'id="pref-export"'), { keys: "백업 내보내기" })}
         ${prefRow("불러오기 (복원)", "백업 파일을 골라 되살려요", open("불러오기", 'id="pref-import"'), { keys: "복원 가져오기" })}`)}`,
-    about: `${sec("판", `
-        ${prefRow("지금 판", '<a href="https://github.com/seungyeon980808-pixel/5E/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0</a> · <a href="https://github.com/seungyeon980808-pixel/5E" target="_blank" rel="noopener">소스 코드</a>', `<span class="pref-zoom-val">${escapeHtml(releaseVersion)}${harnessOn() ? " · Preview 1.8.0" : ""}</span>`, { keys: "버전 라이선스 소스" })}`)}`,
+    // D3: 정보 — 버전 단일화 · 업데이트 확인 · 문제가 생겼을 때 · 만든 사람 · 라이선스
+    about: (() => {
+      const unifiedVersion = harnessOn() ? "1.8.0 Preview" : (releaseVersion || "1.8.0");
+      return `
+      <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px"><span style="font:italic 700 40px/1 var(--ds-font-brand, Georgia, serif)">5E</span><span><b style="display:block;font-size:16px;font-weight:600">과학 평가문항 제작 플랫폼</b><span style="font-size:13px;color:var(--ds-ink-3, var(--text-secondary))">${escapeHtml(unifiedVersion)}</span></span></div>
+      ${sec("판", `
+        ${prefRow('<span id="pref-update-status">업데이트를 확인하지 않았어요</span>', "", open("업데이트 확인", 'id="pref-update-check"'), { keys: "업데이트 확인 최신" })}`)}
+      ${sec("문제가 생겼을 때", `
+        ${prefRow("버그 신고", "", `<button type="button" class="modal-btn" id="pref-bug">열기</button>`, { keys: "버그 신고 오류" })}
+        ${prefRow("진단 정보 복사", "판·운영체제·화면·연결 상태(키는 빼고)", open("복사", 'id="pref-diag-copy"'), { keys: "진단 정보 복사 디버그" })}
+        ${prefRow("AI 오류 기록", "", open("열기", 'id="pref-error-log"'), { keys: "오류 기록 로그" })}`)}
+      ${sec("만든 사람", `
+        ${prefRow("© 2026 서울특별시교육청 박승연", "", `<a class="modal-btn" href="https://github.com/seungyeon980808-pixel/5E" target="_blank" rel="noopener">GitHub ↗</a>`, { keys: "만든 사람 개발자" })}`)}
+      ${sec("라이선스", `
+        ${prefRow('<a href="https://github.com/seungyeon980808-pixel/5E/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0</a> · <a href="https://github.com/seungyeon980808-pixel/5E" target="_blank" rel="noopener">소스 코드</a>', "", "", { keys: "라이선스 소스 오픈소스" })}`)}`;
+    })(),
   };
   return PREF_PAGES.map((p) => `<section class="ag-page" data-panel="${p.id}" role="tabpanel" aria-label="${p.label}">
       <h2 class="ag-h1">${p.label}</h2><p class="ag-d1">${p.desc}</p>${pages[p.id]}</section>`).join("");
 }
 
-function openPreferencesDialog({ focusShortcut = false, page = "general" } = {}) {
+function openPreferencesDialog({ focusShortcut = false, page = "general", service } = {}) {
   ensureSettingsStyles();
   document.querySelector(".settings-preferences-overlay")?.remove();
   const overlay = document.createElement("div");
@@ -522,17 +616,39 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   const geminiKeyInput = overlay.querySelector("#pref-gemini-key");
   const geminiModelSelect = overlay.querySelector("#pref-gemini-model");
   const geminiStatus = overlay.querySelector("#pref-gemini-status");
+  const codexState=overlay.querySelector('#pref-codex-state');
+  if(codexState)Promise.resolve().then(()=>(window.fiveEDesktop||window.fiveEWebAI)?.status?.())
+    .then(st=>codexState.textContent=st?.login?.loggedIn?'로그인됨':'로그인 필요')
+    .catch(()=>codexState.textContent='연결 확인 필요');
+  const providerPanels=overlay.querySelectorAll('.ag-provider');
+  for(const panel of providerPanels){
+    const kind=panel.dataset.provider;
+    const status=panel.querySelector('.provider-status');
+    const state=panel.querySelector('.pref-zoom-val');
+    panel.open=kind===(service||getAiProvider());
+    if(service===kind)requestAnimationFrame(()=>panel.scrollIntoView({block:'nearest'}));
+    const refresh=async()=>{
+      const key=({gemini:getGeminiApiKey,deepseek:getDeepSeekApiKey,claude:getClaudeApiKey})[kind]?.();
+      const cli=kind==='claude'&&getClaudeMode()==='code';
+      const verified=!cli&&key&&await verifiedProvider(kind,key);
+      status.textContent=cli||key===undefined?state?.textContent||'확인 중':verified?'연결됨':key?'연결 확인 필요':'키 없음';
+      status.classList.toggle('ok',!!verified||status.textContent.includes('로그인됨'));
+    };
+    if(state)new MutationObserver(refresh).observe(state,{childList:true,subtree:true});
+    panel.updateStatus=refresh;
+  }
   const syncGeminiUi = (customStatus) => {
+    providerPanels.forEach(panel=>void panel.updateStatus());
     const prov = getAiProvider();
     const hasKey = getGeminiApiKey().length > 10;
     aiProvButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.aiProvider === prov)));
     if (geminiKeyInput && document.activeElement !== geminiKeyInput) geminiKeyInput.value = getGeminiApiKey();
     if (geminiModelSelect) geminiModelSelect.value = getGeminiImageModel();
     if (geminiStatus) {
-      geminiStatus.textContent = customStatus ?? (prov === "claude" ? `대화 Claude · ${getClaudeMode() === "code" ? "내 맥의 Claude Code" : getClaudeApiKey().length > 10 ? "API 키" : "API 키 없음"} · ${getClaudeModel()}` : prov === "antigravity" ? "대화 Antigravity" : prov === "deepseek" ? (getDeepSeekApiKey().length > 10 ? `대화 DeepSeek · ${getDeepSeekModel()}` : "DeepSeek 키 없음") : prov === "codex" ? "ChatGPT / Codex 사용" : hasKey ? "Gemini 연결 준비됨" : "키 없음 (Codex 사용)");
+      geminiStatus.textContent = customStatus ?? (prov === "claude" ? `대화 Claude · ${getClaudeMode() === "code" ? "내 맥의 Claude Code" : getClaudeApiKey().length > 10 ? "API 키" : "API 키 없음"} · ${getClaudeModel()}` : prov === "antigravity" ? "대화 Antigravity" : prov === "deepseek" ? (getDeepSeekApiKey().length > 10 ? `대화 DeepSeek · ${getDeepSeekModel()}` : "DeepSeek 키 없음") : prov === "codex" ? "ChatGPT / Codex 사용" : hasKey ? "Gemini 우선" : "자동 선택 · ChatGPT / Codex");
     }
   };
-  aiProvButtons.forEach((b) => b.addEventListener("click", () => { if (b.disabled) return; setAiProvider(b.dataset.aiProvider); syncGeminiUi(); }));
+  aiProvButtons.forEach((b) => b.addEventListener("click", () => { if (b.disabled) return; setAiProvider(b.dataset.aiProvider); providerPanels.forEach(panel=>panel.open=panel.dataset.provider===getAiProvider()); syncGeminiUi(); }));
   // 12-11: 대화 공급자 Antigravity·DeepSeek. Antigravity는 설치판에서만(agy acp) — 웹판에서는 흐리게, 설치 안 됐으면 설치 안내.
   const agyAgent = window.fiveEDesktop?.antigravityAgent;
   const agyBtn = overlay.querySelector('[data-ai-provider="antigravity"]');
@@ -541,10 +657,25 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
     if (agyBtn) { agyBtn.disabled = true; agyBtn.title = "설치판에서만"; agyBtn.style.opacity = "0.45"; }
     if (agyStatus) agyStatus.textContent = "설치판에서만";
   } else {
-    void agyAgent.call({ action: "status" }).then((st) => {
-      if (agyStatus) agyStatus.textContent = st?.installed ? "이 컴퓨터에 있음" : "설치 안 됨";
-      if (agyGuide) agyGuide.hidden = !!st?.installed;
-    }, () => { if (agyStatus) agyStatus.textContent = "확인 못 함"; if (agyGuide) agyGuide.hidden = false; });
+    const login = overlay.querySelector('#pref-agy-login');
+    async function refreshAgy(action) {
+      login.disabled = true;
+      agyStatus.textContent = action === 'login' ? '로그인 대기 중' : '확인 중';
+      try {
+        const st = await agyAgent.call({ action });
+        agyStatus.textContent = !st?.installed ? '설치 안 됨' : st.loggedIn === true ? '로그인됨' : st.loggedIn === false ? '로그인 필요' : '확인 못 함';
+        agyGuide.hidden = !!st?.installed;
+        login.hidden = !st?.installed;
+        login.dataset.action = st?.loggedIn === false ? 'login' : 'status';
+        login.textContent = login.dataset.action === 'login' ? '로그인' : '다시 확인';
+        window.dispatchEvent(new Event('5e:ai-provider-changed'));
+      } catch {
+        agyStatus.textContent = '확인 못 함';
+        login.hidden = false; login.dataset.action = 'status'; login.textContent = '다시 확인';
+      } finally { login.disabled = false; }
+    }
+    login.onclick = () => void refreshAgy(login.dataset.action);
+    void refreshAgy('status');
   }
   // 12-11: Claude 두 방식 — 내 맥의 Claude Code(설치판에서만, 공식 CLI가 알아서 인증) · 본인 Anthropic API 키(이 기기에만).
   const claudeCode = window.fiveEDesktop?.claudeAgent;
@@ -577,8 +708,13 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
     syncGeminiUi("Claude 연결 확인 중…");
     try {
       await callClaude({ apiKey: key, model, messages: [{ role: "user", content: "OK" }], delays: [], maxTokens: 64 });
+      if (key !== getClaudeApiKey()) return;
+      await markProvider("claude", key, true);
       syncGeminiUi(`Claude 연결 성공 · ${model}`);
-    } catch (err) { syncGeminiUi(`Claude 연결 실패: ${String(err?.message || err).slice(0, 48)}`); }
+    } catch (err) {
+      if (key !== getClaudeApiKey()) return;
+      await markProvider("claude", key, false);
+      syncGeminiUi(`Claude 연결 실패: ${String(err?.message || err).slice(0, 48)}`); }
   });
   const dsKeyInput = overlay.querySelector("#pref-deepseek-key"), dsModelSelect = overlay.querySelector("#pref-deepseek-model");
   if (dsKeyInput) dsKeyInput.value = getDeepSeekApiKey();
@@ -593,8 +729,13 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
     syncGeminiUi("DeepSeek 연결 확인 중…");
     try {
       await callDeepSeek({ apiKey: key, model: getDeepSeekModel(), messages: [{ role: "user", content: "OK" }], delays: [] });
+      if (key !== getDeepSeekApiKey()) return;
+      await markProvider("deepseek", key, true);
       syncGeminiUi(`DeepSeek 연결 성공 · ${getDeepSeekModel()}`);
-    } catch (err) { syncGeminiUi(`DeepSeek 연결 실패: ${String(err?.message || err).slice(0, 48)}`); }
+    } catch (err) {
+      if (key !== getDeepSeekApiKey()) return;
+      await markProvider("deepseek", key, false);
+      syncGeminiUi(`DeepSeek 연결 실패: ${String(err?.message || err).slice(0, 48)}`); }
   });
   geminiKeyInput?.addEventListener("change", () => { setGeminiApiKey(geminiKeyInput.value); syncGeminiUi(); });
   geminiModelSelect?.addEventListener("change", () => { setGeminiImageModel(geminiModelSelect.value); syncGeminiUi(); });
@@ -611,12 +752,21 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
     try {
       const ai = createGeminiEngineAi({ apiKey: key, imageModel: geminiModelSelect?.value || getGeminiImageModel() });
       const reply = await ai.readText({ text: "OK" });
+      if (key !== getGeminiApiKey()) return;
+      await markProvider("gemini", key, true);
       syncGeminiUi(reply ? `연결 성공 · ${getGeminiImageModel()}` : "연결 성공");
     } catch (err) {
+      if (key !== getGeminiApiKey()) return;
+      await markProvider("gemini", key, false);
       syncGeminiUi(`연결 실패: ${String(err?.message || err).slice(0, 48)}`);
     }
   });
   syncGeminiUi();
+
+  overlay.querySelector('[data-school-form]')?.addEventListener('click',async()=>{
+    const {openSchoolForm}=await import('../assets/harness/school-dialog.js');
+    openSchoolForm();
+  });
 
   // 1.8.0(G02): 설정 › 일반 「대화 화면」 켜기/끄기 — 다음에 열 때 적용(지금 화면은 그대로).
   const harnessBtns = [...overlay.querySelectorAll("[data-harness-toggle]")];
@@ -708,7 +858,7 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   };
   tabs.forEach((tab) => tab.addEventListener("click", () => { if (search.value) { search.value = ""; runSearch(); } showPage(tab.dataset.tab); }));
   // 명령 찾기(⌘K)가 이름으로 칸을 찾을 때, 그 칸이 있는 쪽을 먼저 연다.
-  sheet.showFor = (node) => { const page = node?.closest?.(".ag-page"); if (page) showPage(page.dataset.panel); };
+  sheet.showFor = (node) => { const page = node?.closest?.(".ag-page"); if (page) showPage(page.dataset.panel); const panel=node?.closest?.(".ag-provider"); if(panel)panel.open=true; };
 
   // --- 찾기: 이름·설명·찾는 말이 맞는 줄만, 쪽마다 묶어 보여 준다 ---
   const search = overlay.querySelector("#pref-search");
@@ -734,6 +884,11 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
       } else if (label.querySelector("mark")) label.textContent = plain;
       if (hit && q) { const id = row.closest(".ag-page").dataset.panel; counts[id] = (counts[id] || 0) + 1; }
     }
+    providerPanels.forEach(panel=>{
+      if(q && !("beforeFilter" in panel.dataset))panel.dataset.beforeFilter=String(panel.open);
+      if(q)panel.open=!!panel.querySelector(".ag-r:not(.is-miss)");
+      else if("beforeFilter" in panel.dataset){panel.open=panel.dataset.beforeFilter==="true";delete panel.dataset.beforeFilter}
+    });
     overlay.querySelectorAll(".ag-sec").forEach((s) => s.classList.toggle("is-miss", !!q && !s.querySelector(".ag-r:not(.is-miss)") && !(s.querySelector(".ag-cards") && "화면 색 테마 다크 화이트 네이비 그라파이트".includes(q))));
     overlay.querySelectorAll(".ag-cards").forEach((c) => c.classList.toggle("is-miss", !!q && !"화면 색 테마 다크 화이트 네이비 그라파이트".includes(q)));
     if (q && "화면 색 테마 다크 화이트 네이비 그라파이트".includes(q)) counts.general = (counts.general || 0) + 1;
@@ -800,12 +955,96 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   };
   pair("data-hx-busy", "5e.harness.busyInput", "steer");
   pair("data-hx-send", "5e.harness.sendKey", "mod");
+  overlay.querySelector("#hx-folders")?.addEventListener("click",()=>{
+    close();
+    window.dispatchEvent(new CustomEvent("5e:harness-pref",{detail:{key:"folders"}}));
+  });
+  overlay.querySelector("#hx-folders-ref")?.addEventListener("click",()=>{
+    close();
+    window.dispatchEvent(new CustomEvent("5e:harness-pref",{detail:{key:"folders-ref"}}));
+  });
   const perm = overlay.querySelector("#pref-hx-perm");
-  if (perm) { perm.value = ls.get("5e.harness.permission") === "direct" ? "direct" : "ask"; perm.addEventListener("change", () => { ls.set("5e.harness.permission", perm.value); window.dispatchEvent(new CustomEvent("5e:harness-pref", { detail: { key: "5e.harness.permission" } })); }); }
+  if (perm) { perm.value = ["direct","manual"].includes(ls.get("5e.harness.permission")) ? ls.get("5e.harness.permission") : "ask"; perm.addEventListener("change", () => { ls.set("5e.harness.permission", perm.value); window.dispatchEvent(new CustomEvent("5e:harness-pref", { detail: { key: "5e.harness.permission" } })); }); }
   overlay.querySelectorAll("[data-hx-ref]").forEach((sw) => {
     const key = sw.dataset.hxRef, sync = () => sw.setAttribute("aria-checked", String(ls.get(key) !== "0"));
     sw.addEventListener("click", () => { ls.set(key, ls.get(key) !== "0" ? "0" : "1"); sync(); window.dispatchEvent(new CustomEvent("5e:harness-pref", { detail: { key } })); });
     sync();
+  });
+
+  // --- D2: 출제 기본값(5e.harness.defaults.v1) — 세그먼트·수 입력을 바로 localStorage에 쓴다 ---
+  overlay.querySelectorAll("[data-exam-default]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const d = loadHarnessDefaults();
+      const field = btn.dataset.examDefault;
+      const raw = btn.dataset.val;
+      d[field] = field === "points" || field === "choices" ? Number(raw) : raw;
+      saveHarnessDefaults(d);
+      overlay.querySelectorAll(`[data-exam-default="${field}"]`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.val === raw)));
+      window.dispatchEvent(new CustomEvent("5e:harness-pref", { detail: { key: HARNESS_DEFAULTS_KEY } }));
+    });
+  });
+  const examCountInput = overlay.querySelector("#pref-exam-count");
+  if (examCountInput) examCountInput.addEventListener("change", () => {
+    const d = loadHarnessDefaults();
+    d.count = Math.max(1, Math.min(100, Math.round(Number(examCountInput.value)) || 20));
+    examCountInput.value = d.count;
+    saveHarnessDefaults(d);
+    window.dispatchEvent(new CustomEvent("5e:harness-pref", { detail: { key: HARNESS_DEFAULTS_KEY } }));
+  });
+
+  // --- D4: 대화 자동 압축·훑어보기(5e.harness.chat.v1) ---
+  const chatAutoSwitch = overlay.querySelector("#pref-chat-auto");
+  const chatScrubSwitch = overlay.querySelector("#pref-chat-scrub");
+  const chatThresholdBtns = [...overlay.querySelectorAll("[data-chat-threshold]")];
+  const syncChatUi = () => {
+    const c = loadHarnessChat();
+    chatAutoSwitch?.setAttribute("aria-checked", String(!!c.auto));
+    chatScrubSwitch?.setAttribute("aria-checked", String(!!c.scrub));
+    chatThresholdBtns.forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.chatThreshold) === c.threshold)));
+  };
+  const saveChatField = (field, value) => {
+    const c = loadHarnessChat();
+    c[field] = value;
+    saveHarnessChat(c);
+    syncChatUi();
+    window.dispatchEvent(new CustomEvent("5e:harness-pref", { detail: { key: HARNESS_CHAT_KEY } }));
+  };
+  chatAutoSwitch?.addEventListener("click", () => saveChatField("auto", loadHarnessChat().auto !== true));
+  chatScrubSwitch?.addEventListener("click", () => saveChatField("scrub", loadHarnessChat().scrub !== true));
+  chatThresholdBtns.forEach((b) => b.addEventListener("click", () => saveChatField("threshold", Number(b.dataset.chatThreshold))));
+  syncChatUi();
+  // 「지금 압축」은 하네스에 이벤트를 보낸다 — 실제 압축은 app.js가 한다.
+  overlay.querySelector("#pref-chat-compress-now")?.addEventListener("click", () => {
+    window.dispatchEvent(new CustomEvent("5e:harness-compress-now"));
+  });
+
+  // --- D3: 정보 — 업데이트 확인·진단 정보·받을 판 ---
+  overlay.querySelector("#pref-bug")?.addEventListener("click",async()=>{
+    const {runCommon}=await import("./app-common-menu.js?v=1.8.0-harness");
+    close();runCommon("bug");
+  });
+  overlay.querySelector("#pref-update-check")?.addEventListener("click", async e => {
+    const btn=e.currentTarget, status=overlay.querySelector("#pref-update-status");
+    btn.disabled=true; status.textContent="확인 중…";
+    try {
+      const result=await window.fiveEDesktop?.appUpdate?.check();
+      status.textContent=!result||result.skipped?"배포용 설치판에서 확인할 수 있어요":result.code||!result.latest?"업데이트를 확인하지 못했어요":result.available?"새 판이 있어요 · "+result.latest:"최신 버전입니다";
+    }catch{status.textContent="업데이트를 확인하지 못했어요"}finally{btn.disabled=false}
+  });
+  overlay.querySelector("#pref-diag-copy")?.addEventListener("click", async () => {
+    const info = [
+      `5E ${harnessOn() ? "1.8.0 Preview" : (document.querySelector("[data-release-version]")?.textContent.trim() || "unknown")}`,
+      `${navigator.platform || "unknown"} · ${navigator.userAgent.match(/(?:Mac OS X|Windows NT|Linux)[^;)]*/)?.[0] || ""}`,
+      `화면 ${screen.width}×${screen.height} · 배율 ${devicePixelRatio}`,
+      `AI: ${getAiProvider()}`,
+    ].join("\n");
+    try { await navigator.clipboard.writeText(info); showAlert("진단 정보를 복사했어요.", { title: "진단 정보" }); }
+    catch { showAlert("복사하지 못했어요. 다시 시도해 주세요.", { title: "진단 정보" }); }
+  });
+  overlay.querySelector("#pref-error-log")?.addEventListener("click", () => {
+    const r=window.fiveEDesktop?.diagnostics?.openLog();
+    if(!r)showAlert("설치판에서 오류 기록을 열 수 있어요.");
+    else r.catch(()=>showAlert("오류 기록을 열지 못했습니다."));
   });
 
   // --- 단축키 늘 보이기(머리줄 단추와 같은 값) ---
@@ -813,7 +1052,7 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   const syncHints = () => hintSwitch?.setAttribute("aria-checked", String(shortcutsAlwaysShown()));
   hintSwitch?.addEventListener("click", () => { setShortcutsAlwaysShown(!shortcutsAlwaysShown()); syncHints(); });
   syncHints();
-  overlay.querySelector("#pref-open-fonts")?.addEventListener("click", () => { close(); void openFontDefaultsDialog(); });
+  overlay.querySelectorAll("#pref-open-fonts,#pref-hwp-fonts").forEach(b=>b.addEventListener("click", () => { close(); void openFontDefaultsDialog(); }));
   overlay.querySelectorAll("[data-pref-open-tool]").forEach((b) => b.addEventListener("click", () => {
     close();
     const name = b.dataset.prefOpenTool;
@@ -832,7 +1071,7 @@ function openPreferencesDialog({ focusShortcut = false, page = "general" } = {})
   relay("#pref-open-defaults", "defaults");
   relay("#pref-export", "backup");
   relay("#pref-import", "restore");
-  overlay.querySelector("#pref-print-comparison").addEventListener("click", () => { close(); openPrintComparisonSettings(); });
+  overlay.querySelector("#pref-print-comparison")?.addEventListener("click", () => { close(); openPrintComparisonSettings(); });
 
   // --- 라이브러리: 문항별 메모 개수 + 전체 삭제 ---
   const countEl = overlay.querySelector("#pref-memo-count");
@@ -1192,7 +1431,7 @@ export function initSettings(state) {
   try { localStorage.removeItem("5e.uiZoom"); } catch (_) { /* ignore */ }
   applyScreenSize(loadScreenSize());
   // 12-10: 하네스 이름 칸 메뉴 「AI 연결」처럼 쪽을 골라 연다.
-  window.addEventListener("5e:open-settings", (e) => openPreferencesDialog({ page: e.detail?.page || "general" }));
+  window.addEventListener("5e:open-settings", (e) => openPreferencesDialog({ page: e.detail?.page || "general", service:e.detail?.service }));
   const overlay = buildModal();
   const form = overlay.querySelector("form");
   const fields = {

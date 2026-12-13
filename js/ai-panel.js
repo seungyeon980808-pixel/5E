@@ -1,3 +1,4 @@
+import { editableClipObjects } from './editable-label-clip.js';
 import { grayscaleGeneratedPng } from './ai-grayscale-png.js?v=1.7.0-four-session-integration';
 import { AI_WORKFLOW_KINDS, normalizeAIWorkflowKind, isGraphWorkflow, isCreationWorkflow } from './ai-workflow-kinds.js?v=1.7.0-four-session-integration';
 import { graphDescriptionSource, prepareGraphDescriptionPlan } from './graph/description-contract.js?v=1.7.0-four-session-integration';
@@ -13,7 +14,7 @@ import { createEditTools } from './ai-edit-tools.js?v=1.7.0-four-session-integra
 import { FS_DIR_SUPPORTED, loadSavedDir, currentDirName, writeToDir } from './export-dir.js?v=1.7.0-four-session-integration';
 import { createCropPieces } from './ai-image-crop-pieces.js?v=1.7.0-four-session-integration';
 import { installCutMarksSaveGuard } from './ai-cut-marks-save-guard.js?v=1.7.0-four-session-integration';
-import { installTextCopy } from './ai-text-copy.js?v=1.7.0-four-session-integration';
+import { portablePng, plainPng, inspectPng } from './ai-portable-png.js';
 import { installAiEditEscape } from './ai-edit-escape.js?v=1.7.0-four-session-integration';
 // 클립보드 「넣기」가 넣을 작업대 창: 창(작업 공간)마다 등록하고, 지금 보이는 창(#ai-image-panel, 보이는 것) → 마지막 것 순으로 고른다.
 const aiClipSourceHosts = new Map();
@@ -2333,7 +2334,7 @@ function initAiTaskPanel(state, { panel, desktop: rawDesktop, clientScope, newWo
   // 12-08: 새 결과(paperGrowAuto)는 라벨이 그림 밖으로 나가면 처음부터 늘어난 판으로 보인다(라벨을 눌러야 늘어나던 것).
   const autoPaperCache = new WeakMap();
   const autoPaperGrown = async (plan, source) => {
-    if (plan?.paperGrowAuto !== true || !plan.labels?.length || !source) return false;
+    if (plan?.paperGrowAuto === false || !plan?.labels?.length || !source) return false;
     const artboard = state.get().artboard, key = `${source.length}:${source.slice(-64)}:${artboard?.w}:${artboard?.h}`;
     const cached = autoPaperCache.get(plan);
     if (cached?.key === key) return cached.value;
@@ -2665,7 +2666,7 @@ function initAiTaskPanel(state, { panel, desktop: rawDesktop, clientScope, newWo
       savePng.dataset.aiSaveCandidate = '';
       savePng.textContent = "PNG 저장";
       savePng.title = "현재 생성 결과를 PNG 파일로 저장";
-      savePng.onclick = async () => {
+      savePng.onclick = async event => {
         if (busy || savePng.disabled) return;
         const taskId = activeTaskTabId, visibilityEpoch = localVisibilityEpoch;
         const originalData = item.data, selectedAtStart = selectedOutputItem() === item;
@@ -2690,8 +2691,11 @@ function initAiTaskPanel(state, { panel, desktop: rawDesktop, clientScope, newWo
           if (busy || !isSaveCurrent()) return;
           const bitmap = item.graphResult ? source : requiresRawImageOutput(item) ? item.data : source;
           const plan = labelOutput?.included && hasPreviewLabels(item) ? manualLabelPlan(item) : null;
-          const result = item.graphResult || plan
+          const visible = item.graphResult || plan
             ? await visibleImagePng({data:bitmap,plan,artboard:labelOutput?.artboard,isCurrent:() => !busy && isSaveCurrent()}) : bitmap;
+          if (busy || !isSaveCurrent()) return;
+          const result = event?.altKey ? await plainPng(visible)
+            : (plan || item.graphResult) ? await portablePng(visible,{bitmap,plan,artboard:labelOutput?.artboard,graphResult:item.graphResult}) : visible;
           if (busy || !isSaveCurrent()) return;
           // 11-26 시안 v6 「PNG 저장 위치」: 폴더를 연결해 두면 그 폴더에 바로 쓴다(안 되면 지금처럼 내려받기).
           const written = FS_DIR_SUPPORTED && currentDirName() && await writeToDir(`${safeName}.png`, await (await fetch(result)).blob());
@@ -2701,7 +2705,7 @@ function initAiTaskPanel(state, { panel, desktop: rawDesktop, clientScope, newWo
             link.href = result;
             link.download = `${safeName}.png`;
             link.click();
-            setStatus('현재 보이는 이미지와 라벨을 PNG로 저장했습니다.', 'ok');
+            setStatus(!event?.altKey && (plan || item.graphResult) ? '편집 가능한 PNG로 저장했습니다.' : '일반 PNG로 저장했습니다.', 'ok');
           }
         } catch (error) {
           if (busy || !isSaveCurrent()) return;
@@ -2931,7 +2935,7 @@ function initAiTaskPanel(state, { panel, desktop: rawDesktop, clientScope, newWo
     if (comparison && comparisonCount < 2) closeComparison();
     const save = panel.querySelector('[data-ai-save-selected]');
     const copy = panel.querySelector('[data-ai-copy-selected]');
-    if (copy) copy.disabled = outputBusy || !item || Boolean(item.sceneResult && !item.graphResult) || copy.dataset.copyPending === 'true';
+    if (copy) copy.disabled = outputBusy || (!item && !singleOriginalForCopy()) || Boolean(item?.sceneResult && !item.graphResult) || copy.dataset.copyPending === 'true';
     const insert = panel.querySelector('[data-ai-insert-selected]');
     const examSend = panel.querySelector('[data-ai-exam-send]');
     if (examSend) {
@@ -4065,7 +4069,7 @@ ${chatText}` : ''}`;
   const imgReady = async (image) => {
     await image.decode();
   };
-  const addPreview = async (src, { isCurrent = () => true, alreadyEditable = false, name, rendererPrompt = "", reviewState = "generating", reviewReport = emptyReviewReport(), reviewMeta = null, labelPlan = null, selectCandidate = true } = {}) => {
+  const addPreview = async (src, { graphResult = null, isCurrent = () => true, alreadyEditable = false, name, rendererPrompt = "", reviewState = "generating", reviewReport = emptyReviewReport(), reviewMeta = null, labelPlan = null, selectCandidate = true } = {}) => {
     if (!src) return false;
     let editableSrc = src;
     let postprocessOk = alreadyEditable;
@@ -4085,6 +4089,7 @@ ${chatText}` : ''}`;
       id: `generated-${++imageSerial}`,
       name: name || `생성 결과 ${generatedImages.length + 1}`,
       data: editableSrc,
+      ...(graphResult ? {graphResult,engine:'native-graph',sceneResult:{valid:true,supported:true,objects:graphResult.objects}} : {}),
       kind: "generated",
       ...(isExamBrief(currentRunInput) ? { examBriefProfile: EXAM_BRIEF_PROFILE } : {}),
       postprocessOk,
@@ -5705,6 +5710,10 @@ ${chatText}` : ''}`;
     const openingCandidateId = acknowledge ? selectedOutputItem()?.id : null;
     syncSelectedOutputActions();
     if (reveal) showWorkbench();
+    if (reveal && taskId && hwpInPlaceTargets.get(taskId)?.direct) {
+      hwpDirectEdit?.sync();
+      void hwpDirectEdit?.enterManual();
+    }
     const selectedForAutomaticSeparation = selectedOutputItem();
     if (panel.dataset.aiSharingMode !== 'view' && candidateUsesAutomaticSeparation(selectedForAutomaticSeparation)
       && selectedForAutomaticSeparation.automaticSeparationState !== 'ready') {
@@ -5750,8 +5759,9 @@ ${chatText}` : ''}`;
         const directTaskId = activeTaskTabId, directTab = taskTabs.get(directTaskId);
         hwpInPlaceTargets.set(directTaskId, { ...structuredClone(hwpTarget), kind: 'image', direct: true });
         if (directTab) directTab.title = hwpTarget.label ? `${hwpTarget.label} 고치기` : directTab.title;
-        const candidate = await addPreview(readyReferences[0].data, { alreadyEditable: true, name: '한글에서 꺼낸 그림', reviewState: 'scoped-applied', reviewReport: scopedAppliedReviewReport(), selectCandidate: true });
+        const candidate = await addPreview(readyReferences[0].data, { alreadyEditable: true, labelPlan: reference?.labelPlan || null, name: '한글에서 꺼낸 그림', reviewState: 'scoped-applied', reviewReport: scopedAppliedReviewReport(), selectCandidate: true });
         if (candidate && activeTaskTabId === directTaskId) {
+          hwpInPlaceTargets.get(directTaskId).directOriginal = { data: candidate.data, labels: JSON.stringify(candidate.labelPlan?.labels || []) };
           setTaskState('completed'); renderTaskTabs(); syncSelectedOutputActions();
           captureActiveTaskTab(); persistTasks(); void taskPersistence.checkpoint().catch(() => {});
           if (reveal) void hwpDirectEdit?.enterManual();
@@ -8823,6 +8833,33 @@ ${chatText}` : ''}`;
         try { await probe.decode(); } catch { setStatus(`${files[index].name}: 손상되었거나 읽을 수 없는 이미지입니다.`, 'warn'); return; }
       }
       if (!sourceReadCurrent(owner)) return;
+      if (!isCreationWorkflow(conversionKind)) {
+        const edits=await Promise.all(files.map(inspectPng));
+        if (!sourceReadCurrent(owner)) return;
+        if (edits.some(edit=>edit && !edit.damaged)) {
+          const kind=conversionKind;
+          for(const [index,selected] of files.entries()){
+            const edit=edits[index], name=selected.name;
+            const ids=addReferencesAsTasks([{name,data:dataUrls[index],sourceKind}],{kind:edit?.graphResult?'graph':edit?.labelPlan?'image':kind});
+            if(!ids.length || !edit || edit.damaged)continue;
+            const task=activeTaskTabId;
+            const candidate=await addPreview(edit.data||dataUrls[index],{alreadyEditable:true,name,
+              graphResult:edit.graphResult,labelPlan:edit.labelPlan,reviewState:'scoped-applied',
+              reviewReport:scopedAppliedReviewReport(),isCurrent:()=>!disposed && task===activeTaskTabId});
+            if(!candidate || task!==activeTaskTabId)return;
+            setTaskState('completed');renderTaskTabs();syncSelectedOutputActions();
+            panel.aiWorkbench?.restoreViewState?.({layout:'result'});
+            captureActiveTaskTab();persistTasks();
+          }
+          setStatus('PNG에 저장된 편집 정보를 불러왔습니다.','ok');
+          return;
+        }
+        if(edits.some(edit=>edit?.damaged)){
+          addReferencesAsTasks(files.map((f,i)=>({name:f.name,data:dataUrls[i],sourceKind})));
+          setStatus('편집 정보를 읽지 못해 일반 이미지로 열었습니다.','warn');
+          return;
+        }
+      }
       const ids = addReferencesAsTasks(files.map((selected, index) => ({ name: selected.name, data: dataUrls[index], sourceKind })));
       if (!referenceLimitStatus() && ids.length) setStatus(`이미지 ${files.length}개 · 작업 ${ids.length}개 준비됨`, 'ok');
     } catch (error) {
@@ -9859,7 +9896,6 @@ ${chatText}` : ''}`;
   // 공용 클립보드 모듈은 단추에 손이 갈 때 미리 불러 둔다 — Safari는 누르는 순간 안에 복사를 시작해야 한다.
   copySelected.addEventListener('pointerenter', () => void loadAiClipCopy(), { signal:lifecycle.signal });
   copySelected.addEventListener('focus', () => void loadAiClipCopy(), { signal:lifecycle.signal });
-  installTextCopy({ panel, button:copySelected, labels:() => inlineLabelEditor?.selectedLabels?.() || [], restoreLabel:() => setCopyLabel(copySelected), status:setStatus, signal:lifecycle.signal });// 글자만 고르면 「글자 복사」
   const moreOutputs = document.createElement('details'); moreOutputs.className = 'ai-output-more';
   moreOutputs.innerHTML = '<summary>결과 다듬기</summary>';// 11-14(시안 review-1114 2-5): 출력이 아니라 결과를 다듬는 도구들
   moreOutputs.append(editableGroups,separatedRecovery,outputDetails,selectedOutputNote);
@@ -9898,7 +9934,7 @@ ${chatText}` : ''}`;
     if (pending()) { setStatus('고친 그림을 저장하지 못했습니다. 「수정 저장」을 누른 뒤 다시 시도하세요.', 'warn'); return false; }
     return true;
   };
-  hwpDirectEdit = installHwpDirectEdit({ panel, getTarget: () => hwpInPlaceTargets.get(activeTaskTabId), selectedItem: () => selectedOutputItem(),
+  hwpDirectEdit = installHwpDirectEdit({ panel, getTarget: () => hwpInPlaceTargets.get(activeTaskTabId), selectedItem: () => selectedOutputItem(), getDraft: item => localEraseController?.getDraft(item), closeComparison,
     close: () => close(), saveDraft: () => saveDirectDraft(), signal: lifecycle.signal });
   hwpDirectEdit.sync();
   syncSelectedOutputActions();
@@ -9913,21 +9949,67 @@ ${chatText}` : ''}`;
       && included === (labelPreviewState(item).included !== false) && !localEraseController.getDraft(item)
       && outputKey === imageOutputOptionsKey(selectedImageOutputOptions)
       && state.get().artboard.w === artboard.w && state.get().artboard.h === artboard.h;
-    return { isCurrent:current, png:(async () => {
+    const labels = included && hasPreviewLabels(item) && !item.graphResult;
+    let objects = item.graphResult?.objects?.length ? structuredClone(item.graphResult.objects) : null;
+    return { isCurrent:current, getObjects: () => objects, hasObjects: !!objects || labels, png:(async () => {
       const bitmap = item.graphResult ? await workbenchGraphDataUrl(item.graphResult) : await resolveOutputVariant(item);
       if (!current()) throw new Error('출력 중 작업이나 수정본이 바뀌었습니다. 다시 출력하세요.');
-      return visibleImagePng({data:bitmap,plan:included && hasPreviewLabels(item) ? manualLabelPlan(item) : null,artboard,isCurrent:current});
+      return visibleImagePng({data:bitmap,plan:included && hasPreviewLabels(item) ? manualLabelPlan(item) : null,artboard,isCurrent:current,
+        onLabels:labels ? (labelPlan,width,height) => { objects=editableClipObjects({data:bitmap,labelPlan},width,height,artboard); } : undefined});
     })() };
   }
-  panel.querySelector('[data-ai-save-selected]')?.addEventListener('click', () => {
+  const pngSaveButton=panel.querySelector('[data-ai-save-selected]');
+  if(pngSaveButton) pngSaveButton.title='편집 정보 포함 PNG 저장 · ⌥/Alt 클릭으로 일반 PNG 저장';
+  pngSaveButton?.addEventListener('click', event => {
     const item = selectedOutputItem(); if (busy || !item) return;
     // Reuse the candidate's operation lock and ownership checks. A late decode
     // must never write into another task's status or download an obsolete PNG.
-    item.card?.querySelector('[data-ai-save-candidate]')?.click();
+    const action=item.card?.querySelector('[data-ai-save-candidate]');
+    if(event?.altKey) action?.dispatchEvent(new MouseEvent('click',{altKey:true}));
+    else action?.click();
   });
+  async function storeEditableCopy(item,output) {
+    const data = await output.png;
+    const [{clipAdd},view] = await Promise.all([import('./drawer.js?v=1.7.0-four-session-integration'),import('./clipboard-view.js?v=1.7.0-four-session-integration')]);
+    if (!output.isCurrent()) throw new Error('작업이 바뀌었습니다.');
+    const objects = output.getObjects();
+    const isGraph = item.graphResult?.objects?.length || String(conversionKind).startsWith('graph');
+    await clipAdd({src:data,name:item.name || 'AI 결과',source:'5E_image',kind:isGraph?'graph':'img',objects});
+    const info = await window.fiveEDesktop?.readClipboardImageInfo?.().catch(() => null);
+    view.markOSClipboardOwn(info?.sig);
+  }
+  function singleOriginalForCopy(){
+    if(isCreationWorkflow(conversionKind))return null;
+    const refs=attachments.filter(isInputReference);
+    return refs.length===1 ? refs[0] : null;
+  }
+  // 결과를 만들기 전에도 원본 한 장은 그대로 복사할 수 있다.
+  copySelected.addEventListener('click',async event=>{
+    if(selectedOutputItem() || busy || copySelected.disabled)return;
+    const original=singleOriginalForCopy();
+    if(!original?.data)return;
+    event.stopImmediatePropagation();
+    const task=activeTaskTabId;
+    const sourceRect=panel.querySelector('.ai-original-pane img')?.getBoundingClientRect();
+    copySelected.disabled=true;
+    copySelected.dataset.copyPending='true';
+    try{
+      const module=aiClipCopyModule||await loadAiClipCopy();
+      if(!module)throw Error('클립보드를 열 수 없습니다.');
+      const blob=plainPng(original.data).then(url=>fetch(url)).then(r=>r.blob());
+      const result=await module.copyToClipboard({blob,sourceRect,name:original.name,from:'AI 이미지'});
+      if(!result?.ok)throw Error(result?.message||'복사하지 못했습니다.');
+      if(task===activeTaskTabId)setStatus('원본 그림을 클립보드에 넣었습니다.','ok');
+    }catch(error){
+      if(task===activeTaskTabId)setStatus(error.message,'warn');
+    }finally{
+      delete copySelected.dataset.copyPending;
+      if(!disposed)syncSelectedOutputActions();
+    }
+  },{signal:lifecycle.signal});
   copySelected.addEventListener('click', () => {
     const item = selectedOutputItem(); if (busy || !item || copySelected.dataset.copyPending === 'true') return;
-    if (!navigator.clipboard?.write || typeof ClipboardItem !== 'function') {
+    if (!(typeof aiClipCopyModule !== 'undefined' && aiClipCopyModule?.copyToClipboard) && (!navigator.clipboard?.write || typeof ClipboardItem !== 'function')) {
       setStatus('이 브라우저에서는 이미지 복사를 지원하지 않습니다. PNG 저장을 사용하세요.','warn'); return;
     }
     copySelected.disabled = true;
@@ -9945,12 +10027,12 @@ ${chatText}` : ''}`;
     // (typeof로 먼저 묻는 것은 이 처리만 떼어 검사하는 단위 검사에서도 이름이 없다고 멈추지 않게 하려는 것이다.)
     const shared = typeof aiClipCopyModule !== 'undefined' && typeof aiClipCopyModule?.copyToClipboard === 'function' ? aiClipCopyModule.copyToClipboard : null;
     if (shared) {
-      const objects = item.graphResult?.objects?.length ? structuredClone(item.graphResult.objects) : undefined;
-      const sourceRect = item.card?.querySelector('.ai-preview-stage > img')?.getBoundingClientRect?.();
+      const sourceRect = [item.card?.querySelector('.ai-preview-stage > img'), panel.querySelector('[data-ai-composite-preview] img'), item.card, copySelected]
+        .map(el => el?.getBoundingClientRect?.()).find(rect => rect?.width && rect.height);
       void (async () => {
         try {
-          const result = await shared({ blob, ...(objects ? { objects } : {}), ...(sourceRect?.width ? { sourceRect } : {}),
-            name: item.name || 'AI 결과', kind: objects ? 'graph' : 'img', from: isGraphWorkflow(conversionKind) ? '그래프' : 'AI 이미지' });
+          const result = await shared({ blob, ...(output.hasObjects ? { getObjects:output.getObjects } : {}), ...(sourceRect?.width ? { sourceRect } : {}),
+            name: item.name || 'AI 결과', kind: item.graphResult?.objects?.length ? 'graph' : 'img', from: isGraphWorkflow(conversionKind) ? '그래프' : 'AI 이미지' });
           if (result && (result.ok === false || result.error)) throw new Error(result.error?.message || result.error || result.message || '복사하지 못했습니다.');
           if (output.isCurrent()) setStatus('현재 보이는 이미지와 라벨을 복사했습니다 · 5E 클립보드에도 넣었습니다.','ok');
         } catch (error) {
@@ -9965,13 +10047,13 @@ ${chatText}` : ''}`;
     void (async () => {
       try {
         await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
+        try {
+          await storeEditableCopy(item,output);
+        } catch {
+          if (output.isCurrent()) setStatus('시스템 클립보드에만 복사됐습니다. 편집용 5E 클립보드 저장에 실패했습니다.','warn');
+          return;
+        }
         if (output.isCurrent()) setStatus('현재 보이는 이미지와 라벨을 복사했습니다 · 5E 클립보드에도 넣었습니다.','ok');
-        // 11-14 5E 클립보드: AI 결과 복사 = 클립보드에 넣기. 맥 클립보드에 쓴 같은 그림을 「밖에서」로 다시 넣지 않게 서명을 기억한다.
-        void (async () => { const data = await output.png; const [{ clipAdd }, view] = await Promise.all([import('./drawer.js?v=1.7.0-four-session-integration'), import('./clipboard-view.js?v=1.7.0-four-session-integration')]);
-          // 11-14 지적 22: 그래프 결과는 그래프 객체도 같이 넣는다 — 캔버스에 꺼내면 그림이 아니라 고칠 수 있는 그래프로 나온다(그림은 미리보기용).
-          const objects = item.graphResult?.objects?.length ? structuredClone(item.graphResult.objects) : null;
-          await clipAdd({ src: data, name: item.name || 'AI 결과', source: '5E_image', kind: objects || String(conversionKind).startsWith('graph') ? 'graph' : 'img', ...(objects ? { objects } : {}) });
-          const info = await window.fiveEDesktop?.readClipboardImageInfo?.().catch(() => null); view.markOSClipboardOwn(info?.sig); })().catch(() => {});
       } catch (error) {
         if (output.isCurrent()) setStatus(`이미지 복사 실패: ${error.message} PNG 저장을 사용할 수 있습니다.`,'error');
       } finally {

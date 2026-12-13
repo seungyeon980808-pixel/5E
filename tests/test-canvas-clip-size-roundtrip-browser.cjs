@@ -70,7 +70,7 @@ for (const engine of ['chromium', 'webkit']) {
         const cardOf = async i => card(i.id);
         // 1) 카드 위 「캔버스에 넣기」
         let before = await images();
-        { const c = await cardOf(c1); await c.hover(); await c.locator('[data-cbs-put]').click(); }
+        { const c = await cardOf(c1); await c.click(); await page.locator('[data-cbs="put"]').click(); }
         expectMm((await newImages(before, 1))[0], c1.mm, '카드 넣기');
         // 2) 더블클릭
         before = await images();
@@ -78,10 +78,14 @@ for (const engine of ['chromium', 'webkit']) {
         expectMm((await newImages(before, 1))[0], c2.mm, '더블클릭');
         // 3) 둘 고르고 아래 줄 「캔버스에 넣기」
         before = await images();
-        await page.locator('.cbs-card').nth(0).click(); await page.locator('.cbs-card').nth(1).click({ modifiers: [MOD] });
+        // 사용한 카드가 맨 앞으로 이동한다. 선택한 카드를 다시 누르면 해제되므로 ID로 고른다.
+        if (await card(c1.id).getAttribute('aria-selected') !== 'true') await card(c1.id).click();
+        if (await card(c2.id).getAttribute('aria-selected') !== 'true') await card(c2.id).click({ modifiers: [MOD] });
+        assert.equal(await page.locator('.cbs-card[aria-selected="true"]').count(), 2);
         await page.locator('[data-cbs="put"]').click();
         { const got = (await newImages(before, 2)).sort((a, b) => a.w - b.w); expectMm(got[0], c1.mm, '아래 줄 넣기 1'); expectMm(got[1], c2.mm, '아래 줄 넣기 2'); }
         // 4) 캔버스로 끌어 놓기
+        await card(c1.id).click();
         before = await images();
         await page.evaluate(id => { const card = document.querySelector(`.cbs-card[data-clp-id="${id}"]`); const dt = new DataTransfer();
           card.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
@@ -106,7 +110,7 @@ for (const engine of ['chromium', 'webkit']) {
         await until(async ([m, n]) => (await (await import(m)).clipList()).length > n, [mod('drawer.js'), n]);
         await openClipboard(page);
         before = (await st()).filter(o => o.type === 'image');
-        { const c = page.locator('.cbs-card').nth(0); await c.hover(); await c.locator('[data-cbs-put]').click(); }
+        { const c = page.locator('.cbs-card').nth(0); await c.click(); await page.locator('[data-cbs="put"]').click(); }
         { let got = []; for (let i = 0; i < 200 && !got.length; i++) { got = (await st()).filter(o => o.type === 'image' && !before.some(b => b.id === o.id)); if (!got.length) await page.waitForTimeout(50); }
           assert.equal(got.length, 1); near(got[0].w, piece.w, '조각 ⌘C 넣기 W'); near(got[0].h, piece.h, '조각 ⌘C 넣기 H'); }
         await page.evaluate(() => window.fiveEClipboard.close());
@@ -116,14 +120,14 @@ for (const engine of ['chromium', 'webkit']) {
         const ab = await run(page, async m => (await import(m)).state.get().artboard, mod('state.js'));
         await openClipboard(page);
         before = await images();
-        { const c = card(outside); await c.hover(); await c.locator('[data-cbs-put]').click(); }
+        { const c = card(outside); await c.click(); await page.locator('[data-cbs="put"]').click(); }
         { const got = (await newImages(before, 1))[0], s = Math.min(1, ab.w * 0.9 / 120, ab.h * 0.9 / 80); near(got.w, 120 * s, '밖 그림 W(예전대로)'); near(got.h, 80 * s, '밖 그림 H(예전대로)'); }
         // 7-2) 고치기 전에 넣어 둔 캔버스 그림(canvasMm 표시 없음, 출처 5E_image)도 적힌 mm로.
         const oldItem = await run(page, async m => { const c = document.createElement('canvas'); c.width = 472; c.height = 236; c.getContext('2d').fillRect(0, 0, 472, 236);
           return (await (await import(m)).clipAdd({ src: c.toDataURL('image/png'), name: '옛 상자 복사', w: 472, h: 236, source: '5E_image', mm: { w: 20, h: 10 } })).id; }, mod('drawer.js'));
         await page.evaluate(() => window.fiveEClipboard.close()); await openClipboard(page);
         before = await images();
-        { const c = card(oldItem); await c.hover(); await c.locator('[data-cbs-put]').click(); }
+        { const c = card(oldItem); await c.click(); await page.locator('[data-cbs="put"]').click(); }
         expectMm((await newImages(before, 1))[0], { w: 20, h: 10 }, '옛 캔버스 항목');
         // 8) 5E가 저장한 PNG 파일(600 dpi, pHYs)을 「그림 불러오기」로 다시 넣으면 적힌 mm로. 144 dpi(맥 스크린샷)·정보 없음은 예전대로.
         await page.evaluate(() => window.fiveEClipboard?.close?.());

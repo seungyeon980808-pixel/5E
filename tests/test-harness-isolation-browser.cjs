@@ -53,6 +53,7 @@ async function check(name) {
         eventFor(i, {kind:'done', status:'completed', ms:10});
       };
       addEventListener('message', ({data}) => {
+        if (data?.action === 'ready') emit({action:'theme',theme:'light',providerLabel:'Codex',connected:{codex:true,image:true,defaults:['codex','codex']}});
         if (data?.action !== 'agent') return;
         const {requestId, payload} = data;
         if (payload.action === 'start') starts.push(payload);
@@ -254,6 +255,7 @@ async function check(name) {
     assert.equal((await get('work:p7')).meta.title,'복구할 이름');
     assert.ok(!(await get('trash')).some(item=>item.row.id==='p7'));
     await f.goto(origin+'/assets/harness/index.html',{waitUntil:'domcontentloaded'});
+    await f.waitForFunction(()=>window.__harness?.work);
     await f.locator('[data-open="p7"]').click();
     await f.waitForFunction(()=>window.__harness?.work?.projectId==='p7');
     assert.equal(await f.evaluate(()=>__harness.work.meta.title),'복구할 이름');

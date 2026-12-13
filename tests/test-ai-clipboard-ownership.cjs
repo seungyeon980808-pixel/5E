@@ -18,7 +18,7 @@ function fixture() {
   const png = deferred(),write = deferred(),statuses=[];
   let handler,writes=0,syncs=0,current=true,copiedBlob;
   const button={dataset:{},disabled:false,addEventListener(type,callback){assert.equal(type,'click');handler=callback;}};
-  const context={busy:false,disposed:false,copySelected:button,selectedOutputItem:()=>({id:'owner'}),
+  const context={storeEditableCopy:async()=>{},busy:false,disposed:false,copySelected:button,selectedOutputItem:()=>({id:'owner'}),
     prepareVisibleOutput:()=>({png:png.promise,isCurrent:()=>current&&!context.disposed}),
     fetch:async()=>({blob:async()=>({type:'image/png'})}),
     ClipboardItem:class { constructor(data){copiedBlob=data['image/png'];} },
@@ -63,4 +63,14 @@ test('synchronous clipboard errors unlock the action without an unhandled reject
   f.click();f.png.resolve('data:image/png;base64,fixture');await flush();
   assert.equal(f.statuses.length,1);assert.equal(f.statuses[0][1],'error');
   assert.equal(f.button.dataset.copyPending,undefined);assert.equal(f.button.disabled,false);
+});
+
+test('시스템 복사 뒤 5E 저장이 실패하면 편집용 복사 실패를 알린다',async()=>{
+  const f=fixture();
+  f.context.storeEditableCopy=async()=>{throw Error('storage full');};
+  f.click();f.png.resolve('data:image/png;base64,fixture');await f.blob;
+  f.write.resolve();await flush();
+  assert.equal(f.statuses.length,1);
+  assert.equal(f.statuses[0][1],'warn');
+  assert.match(f.statuses[0][0],/5E 클립보드 저장에 실패/);
 });

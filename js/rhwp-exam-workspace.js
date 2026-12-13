@@ -1,3 +1,4 @@
+import { clipImageEdit } from './editable-label-clip.js';
 import {documentVersion,assertDocumentVersion,requireStructureEdit} from './rhwp-document.js?v=1.7.0-four-session-integration';
 import { logo5eSvg } from './loading/logo5e.js';
 import { withoutCanvasRecords } from './canvas-mutations.js?v=1.7.0-four-session-integration';
@@ -1523,7 +1524,7 @@ export function initRhwpExamWorkspace(state, services) {
     if(!figure && target?.type==='image'){try{const recovered=readEditablePng(bridge.pictureBytes(target),prepareLoadedProject);
       if(recovered){figure=normalizeExamFigure(recovered);figures.set(figure.id,figure);if(id!==figure.id){const image=await imageFor(figure.source,figure);bridge.writeFigure(target,image,figure.id);}id=figure.id;changed();}}catch{}}
     // 12-03 시안 38(사용자 「수정으로 들어간 다음 그래프나 그림으로 보내 고치고, 편집 가능한 객체가 되면 수정으로만 열려야」):
-    // 두 번 누르기는 그림 종류와 상관없이 언제나 「수정」(직접 편집) 화면 하나로 연다. 그래프 편집·그림 편집(5E_image)은 그 화면 아래 단추로 고른다.
+    // 두 번 누르기는 그림 종류와 상관없이 언제나 「수정」(직접 편집) 화면 하나로 연다. 그래프에만 별도 편집 단추를 둔다.
     // 예전에는 그래프는 곧장 한글 위 그래프 편집, 5E 객체 그림은 곧장 5E_image 창이 떠서 「프로그램이 하나 더 열린」 것처럼 보였다.
     return pictureDirectEdit(id,target);
   }
@@ -1537,20 +1538,18 @@ export function initRhwpExamWorkspace(state, services) {
     await flushInline(true);await closeInline();pictureSettings.close();
     // 이 그림을 고치던 직접 편집 작업이 남아 있으면 새로 만들지 않고 그 작업을 연다(같은 그림을 두 번 눌러 작업이 겹치지 않게).
     const existing=connectedAi?.hwpTaskForFigure?.(id,'direct');
-    if(existing){nativeRegion.hide();await connectedAi.openHwpTask(existing);return;}
+    if(existing){nativeRegion.hide();await connectedAi.openHwpTask(existing,{figureId:id});return;}
     const figure=figures.get(id),prepared=normalizeExamFigure(figure);
     // AI로 만든 그림은 그 그림을 만든 AI 작업(원래 요청·대화·버전)을 연 채로 직접 편집에 들어간다 — 기록이 끊기지 않게.
     if(figure.context?.ai){await beginEdit(id,target,{float:true});window.dispatchEvent(new CustomEvent('5e:ai-enter-manual'));return;}
     const session={id,figure:prepared,ref:target,generation:bridge.generation,render:{...figure.render,bounds:figureBounds(figure,target),options:figure.render?.options || {includeReferenceImages:true,excludeAllImages:false}}};
-    const reference=await figureRaster(session,clone(prepared.source));
+    const reference=clipImageEdit(getAnnotationPage(prepared.source)) || await figureRaster(session,clone(prepared.source));
     nativeRegion.hide();
-    window.dispatchEvent(new CustomEvent('5e:ai-open-reference',{detail:{reference:{dataUrl:reference.data,name:reference.name,sourceKind:'exam-figure'},conversionKind:'image',directEdit:true,hwpTarget:{figureId:id,figureKind:figureKindOf(figure),generation:bridge.generation,label:tabs.pageForLink(figure.link)?.name || figure.name || '그림'}}}));
+    window.dispatchEvent(new CustomEvent('5e:ai-open-reference',{detail:{reference:{dataUrl:reference.data,labelPlan:reference.labelPlan,name:reference.name || figure.name,sourceKind:'exam-figure'},conversionKind:'image',directEdit:true,hwpTarget:{figureId:id,figureKind:figureKindOf(figure),generation:bridge.generation,label:tabs.pageForLink(figure.link)?.name || figure.name || '그림'}}}));
     message('그림을 직접 편집으로 열었습니다 · 고친 뒤 「한글에 넣기」(↩)를 누르면 같은 자리·같은 크기로 바뀝니다.');
   }
-  // 직접 편집의 「5E_image에서 자세히 ↗」: 한글 위에 뜨는 5E_image 창(「문서에 반영」으로 이 자리에 돌아옴).
   // 수정 화면의 「그래프 편집」: 한글 위에서 그 자리 그래프 편집(예전 두 번 누르기와 같은 화면).
   window.addEventListener('5e:hwp-open-graph',event=>{const id=event.detail?.figureId;if(!id||busy)return;void run(async()=>{const target=bridge.findFigure(id);if(!target||!figures.get(id))throw new Error('이 그림을 문서에서 찾지 못했습니다. 그림을 다시 선택해주세요.');await beginInline(id,target);});});
-  window.addEventListener('5e:hwp-open-original',event=>{const id=event.detail?.figureId;if(!id||busy)return;void run(async()=>{const target=bridge.findFigure(id);if(!target||!figures.get(id))throw new Error('이 그림을 문서에서 찾지 못했습니다. 그림을 다시 선택해주세요.');await beginEdit(id,target,{float:true});});});
   async function beginEdit(id, ref = null, {float = false} = {}) {
     if (editing) return;
     await flushInline(true);await closeInline();
@@ -1766,9 +1765,23 @@ export function initRhwpExamWorkspace(state, services) {
     // 11-14 5E 클립보드: 클립보드 항목을 한글 문서로 끌어 놓으면 커서 자리에 그림으로 넣는다(편집기 iframe 안).
     // 12-08: 파일(.5e/.hwp/.hwpx) 드래그 시에도 dragover를 막아야 Electron이 iframe을 파일 URL로 이동시키지 않는다.
     { const doc=bridge.editor.element.contentDocument,isClip=event=>[...(event.dataTransfer?.types||[])].includes('application/x-5e-drawer'),isFile=event=>[...(event.dataTransfer?.types||[])].includes('Files');
+      const clearDropHighlight=()=>{doc.getElementById('scroll-container')?.classList.remove('drag-over');};
       doc.addEventListener('dragover',event=>{if(isClip(event)||isFile(event)){event.preventDefault();event.dataTransfer.dropEffect='copy';}},true);
-      doc.addEventListener('drop',event=>{if(!isClip(event)||event.dataTransfer.files?.length)return;event.preventDefault();event.stopImmediatePropagation();const id=event.dataTransfer.getData('application/x-5e-drawer');
-        void import('./drawer.js?v=1.7.0-four-session-integration').then(async m=>{const item=await m.clipGet(id);await window.fiveEClipHostHwp.insert(item);if(item?.moving)await m.clipConsume(item.id);}).catch(error=>message(error?.message||'클립보드 그림을 넣지 못했습니다.',true));},true); }
+      doc.addEventListener('drop',event=>{clearDropHighlight();if(!isClip(event)||event.dataTransfer.files?.length)return;event.preventDefault();event.stopImmediatePropagation();const id=event.dataTransfer.getData('application/x-5e-drawer');
+        void import('./drawer.js?v=1.7.0-four-session-integration').then(async m=>{const item=await m.clipGet(id);await window.fiveEClipHostHwp.insert(item);if(item?.moving)await m.clipConsume(item.id);}).catch(error=>message(error?.message||'클립보드 그림을 넣지 못했습니다.',true));},true);
+      for(const target of [window,doc.defaultView]){
+        target.addEventListener('drop',clearDropHighlight,true);
+        target.addEventListener('dragend',clearDropHighlight,true);
+        target.addEventListener('blur',clearDropHighlight);
+        target.addEventListener('keydown',event=>{if(event.key==='Escape')clearDropHighlight();},true);
+      }
+      doc.addEventListener('dragleave',event=>{
+        const area=doc.getElementById('scroll-container');
+        if(event.relatedTarget && area?.contains(event.relatedTarget)){
+          if(area.classList.contains('drag-over'))event.stopImmediatePropagation();
+        }else clearDropHighlight();
+      },true);
+    }
     bridge.editor.element.contentDocument.addEventListener('drop',event=>{
       const file=event.dataTransfer?.files?.[0];if(!file || !/\.(5e|5exam|json|hwp|hwpx)$/i.test(file.name)) return;
       event.preventDefault();event.stopImmediatePropagation();

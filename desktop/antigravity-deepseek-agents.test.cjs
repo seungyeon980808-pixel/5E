@@ -15,7 +15,7 @@ const memStore = () => { const m = new Map(); return { getItem: k => (m.has(k) ?
 // 가짜 agy: ACP stdio 서버 흉내. 차례마다 ① 말 한 조각 ② 5E MCP 도구 권한 묻기 ③ 셸 권한 묻기 ④ MCP로 도구 부르기 ⑤ 결과를 말하고 끝.
 const FAKE_AGY = String.raw`
 const rl = require("readline").createInterface({ input: process.stdin });
-let id = 1000; const waits = new Map(); let mcp = null;
+let selected = "default"; let id = 1000; const waits = new Map(); let mcp = null;
 const send = m => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n");
 const ask = (method, params) => new Promise(r => { const i = ++id; waits.set(i, r); send({ id: i, method, params }); });
 const say = (sessionId, text) => send({ method: "session/update", params: { sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } } } });
@@ -29,10 +29,12 @@ rl.on("line", async line => {
   const m = JSON.parse(line);
   if (m.id != null && !m.method) { waits.get(m.id)?.(m); waits.delete(m.id); return; }
   if (m.method === "initialize") return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { mcpCapabilities: { http: true } } } });
-  if (m.method === "session/new") { mcp = m.params.mcpServers[0]; process.stderr.write("cwd=" + m.params.cwd + "\n"); return send({ id: m.id, result: { sessionId: "S1" } }); }
+  if (m.method === "session/new") { mcp = m.params.mcpServers[0]; process.stderr.write("cwd=" + m.params.cwd + "\n"); return send({ id: m.id, result: { sessionId: "S1", models:{currentModelId:"default",availableModels:[{modelId:"default"},{modelId:"gemini-4-neon-high"}]} } }); }
+  if (m.method === "session/set_model") { selected = m.params.modelId; return send({id:m.id,result:{}}); }
   if (m.method === "session/cancel") return;
   if (m.method === "session/prompt") {
     const sid = m.params.sessionId, prompt = m.params.prompt[0].text;
+    if(prompt.includes("성취기준 하나") && selected!=="gemini-4-neon-high") throw Error("지정된 모델이 아님");
     say(sid, "찾아볼게요.");
     const p1 = await ask("session/request_permission", { sessionId: sid, toolCall: { toolCallId: "t1", title: "MCP Tool find_standard", kind: "execute" }, options: [{ optionId: "a1", name: "Allow", kind: "allow_once" }, { optionId: "r1", name: "Reject", kind: "reject_once" }] });
     const p2 = await ask("session/request_permission", { sessionId: sid, toolCall: { toolCallId: "t2", title: "Run command: ls", kind: "execute" }, options: [{ optionId: "a2", name: "Allow", kind: "allow_once" }, { optionId: "r2", name: "Reject", kind: "reject_once" }] });
@@ -79,7 +81,7 @@ test("Antigravity 다리: ACP 한 차례 · 5E 도구만 허락 · MCP 왕복 ·
     });
   });
   try {
-    const started = await agent.call({ action: "start", conversation: "exam:1", text: "성취기준 하나", instructions: "규칙", tools: [{ name: "find_standard", description: "성취기준 찾기", inputSchema: { type: "object", properties: { query: { type: "string" } } } }] });
+    const started = await agent.call({ action: "start", conversation: "exam:1", text: "성취기준 하나", antigravityModel:"gemini-4-neon-high", instructions: "규칙", tools: [{ name: "find_standard", description: "성취기준 찾기", inputSchema: { type: "object", properties: { query: { type: "string" } } } }] });
     assert.equal(started.fresh, true);
     assert.equal(started.threadId, "S1");
     const done = await finished;
@@ -171,4 +173,24 @@ test("공급자: Antigravity·DeepSeek는 대화만 — 그림은 자동과 같�
   g.setAiProvider("nope", s);
   assert.equal(g.getAiProvider(s), "auto");
   assert.equal(g.useGeminiText(s), true);
+});
+
+test("Antigravity 설치와 로그인을 구분하고 로그인 직후 다시 확인한다", async () => {
+  const calls = [], codes = [1, 0, 0, 2];
+  const agent = createAntigravityAgent({
+    emit() {}, agyPath: () => "agy",
+    spawnProcess(file, args, options) {
+      calls.push([file, ...args, options.stdio]);
+      const proc = new (require("node:events").EventEmitter)();
+      queueMicrotask(() => proc.emit("close", codes.shift()));
+      return proc;
+    },
+  });
+  try {
+    assert.equal((await agent.call({ action: "status" })).loggedIn, false);
+    assert.equal((await agent.call({ action: "login" })).loggedIn, true);
+    assert.equal((await agent.call({ action: "status" })).loggedIn, null);
+    const check = ["agy", "login", "--status", "ignore"];
+    assert.deepEqual(calls, [check, ["agy", "login", "ignore"], check, check]);
+  } finally { agent.stop(); }
 });

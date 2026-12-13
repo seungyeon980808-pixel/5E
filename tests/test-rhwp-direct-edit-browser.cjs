@@ -1,8 +1,8 @@
 // 1.7.3(시안 3의 10장): 한글(5E_hwp) 그림 고치기.
 // ① 그림 단추 줄 아이콘 아래 짧은 이름(고치기·AI 변환·그래프·맞춤·설정).
-// ② 「고치기」·두 번 누르기 = 생성·변환과 같은 「직접 편집」 화면(도구 8칸). 아래 줄에 「✦ AI 이미지로」「⌇ AI 그래프로」「5E_image에서 자세히 ↗」, 「취소」「한글에 넣기」.
+// ② 「고치기」·두 번 누르기 = 생성·변환과 같은 「직접 편집」 화면(도구 8칸). 아래 줄에 「✦ AI 이미지로」「⌇ AI 그래프로」「취소」「한글에 넣기」.
 //    고친 것은 저장하지 않았어도 「한글에 넣기」가 먼저 저장하고 같은 자리에 넣는다(그림 수 그대로). 「취소」는 바꾸지 않는다.
-// ③ 「5E_image에서 자세히 ↗」는 한글 위에 뜨는 5E_image 편집(body.exam-editing).
+// ③ 메인 캔버스 진입 경로 없이 직접 편집을 유지한다.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -16,6 +16,66 @@ const directOpen = async page => {
   await page.waitForFunction(() => { const p = document.querySelector('#ai-image-panel'); return p?.dataset.aiHwpDirect === 'true' && p.dataset.aiResultMode === 'manual'; }, null, { timeout: 15000 });
 };
 const pictureData = async page => (await h.pictures(page)).map(picture => picture.figure?.source?.pages?.[0]?.objects?.find(object => object.type === 'image')?.src || '');
+
+async function checkLabelRoundTrip(browser, origin) {
+  const plan = structuredClone(require('./fixtures/ai-image-label-workflow.cjs').verifiedPlan);
+  plan.labels[0].anchor = {...plan.labels[0].leaderRoutes[0].target};
+  plan.frozen = true;
+  plan.status = 'review';
+  async function freshPage() {
+    const page = await browser.newPage({viewport:{width:1440,height:950}});
+    page.setDefaultTimeout(10000);
+    await h.navigate(page,origin+'/?mode=pro&mobile=0&exam=1',{waitUntil:'domcontentloaded'});
+    await h.ready(page);
+    return page;
+  }
+  async function selectLabel(page) {
+    await h.doubleClick(page);
+    await directOpen(page);
+    await panel(page).locator('.ai-label-edit-overlay .ai-label-edit-hit').first().click();
+    await panel(page).locator('.ai-label-edit-handle').first().waitFor();
+  }
+  let page = await freshPage();
+  try {
+    await page.evaluate(async ({src,plan})=>{
+      const {editableClipObjects}=await import('/js/editable-label-clip.js');
+      const {clipAdd,clipGet}=await import('/js/drawer.js?v=1.7.0-four-session-integration');
+      const objects=editableClipObjects({data:src,labelPlan:plan},500,400);
+      const c=await clipAdd({src,objects,name:'검사 그림',w:500,h:400});
+      await window.fiveEClipHostHwp.insert(await clipGet(c.id));
+    },{src:fixture,plan});
+    await h.idle(page);
+    await selectLabel(page);
+    await panel(page).locator('[data-label-open-big]:visible').first().click();
+    const text=page.locator('.ai-label-big [data-label-text]');
+    await text.fill('수정라벨');
+    await text.blur();
+    await page.locator('[data-big-apply]').click();
+    await panel(page).locator('[data-ai-exam-send]:visible').click();
+    await panel(page).waitFor({state:'hidden'});
+    await h.idle(page);
+    // 각 형식은 같은 원본에서 내보내고, 캐시와 작업 기록이 없는 별도 환경에서 확인한다.
+    for(const format of ['5e','hwp','hwpx']){
+      const download=page.waitForEvent('download');
+      await h.action(page,format==='5e'?'save':'export-'+format);
+      const buffer=fs.readFileSync(await (await download).path());
+      const reopened=await freshPage();
+      try {
+        const open=format==='5e'?h.openExamProject:h.nativeOpen;
+        await open(reopened,{name:'label.'+format,mimeType:'application/octet-stream',buffer});
+        const pictures=await h.pictures(reopened);
+        assert.equal(pictures.length,1);
+        const objects=pictures[0].figure.source.pages[0].objects;
+        assert.equal(objects[0].aiEditableLabelPlan.labels[0].text,'수정라벨');
+        assert.ok(objects.some(o=>o.type==='labeler'));
+        await selectLabel(reopened);
+        await panel(reopened).locator('[data-label-open-big]:visible').first().click();
+        assert.equal(await reopened.locator('.ai-label-big [data-label-text]').inputValue(),'수정라벨');
+        console.log(format,'수정한 지시선 라벨 재편집 통과');
+      } finally { await reopened.close(); }
+    }
+  } finally { await page.close(); }
+}
 
 h.withServer(async origin => {
   for (const [name, engine] of Object.entries({ chromium, webkit }).filter(([key]) => !process.env.BROWSER_ENGINE || key === process.env.BROWSER_ENGINE)) {
@@ -58,7 +118,7 @@ h.withServer(async origin => {
         };
       });
       assert.deepEqual(screen.tools, ['select', 'erase', 'crop', 'dimension', 'text', 'leader', 'align-y', 'align-x']);
-      assert.deepEqual(screen.row, ['그림 편집', '그래프로 다시 그리기', '⋯']);// 12-03 시안 38: 보통 그림 — AI 이미지로 바꾸기는 「⋯」 안
+      assert.deepEqual(screen.row, ['그래프로 다시 그리기', '⋯']);// 12-03 시안 38: 보통 그림 — AI 이미지로 바꾸기는 「⋯」 안
       assert.ok(screen.cancel, '취소 단추');
       assert.match(screen.send, /^한글에 넣기/);
       assert.ok(screen.hiddenOutputs, '저장·캔버스 삽입·복사는 이 화면에서 숨긴다');
@@ -94,14 +154,23 @@ h.withServer(async origin => {
       await panel(page).waitFor({ state: 'hidden', timeout: 20000 }); await h.idle(page);
       assert.equal((await pictureData(page)).length, after.length, 'Enter로 같은 자리에 넣는다');
 
-      // ③ 5E_image에서 자세히
       await h.doubleClick(page, 0); await directOpen(page);
-      await page.locator('#ai-image-panel [data-ai-hwp-original]').click();
-      await page.waitForFunction(() => document.body.classList.contains('exam-editing'), null, { timeout: 30000 });
-
+      assert.equal(await panel(page).locator('[data-ai-hwp-original],[data-ai-hwp-menu-original]').count(), 0);
+      assert.equal(await page.evaluate(()=>document.body.classList.contains('exam-editing')),false);
+      await panel(page).locator('[data-ai-hwp-cancel]').click();
+      await panel(page).waitFor({ state:'hidden' });
+      await h.idle(page);
+      await page.evaluate(()=>{
+        const figureId=window.__testDirectFigureId;
+        if(!figureId)throw Error('직접 편집 대상이 없습니다');
+        window.dispatchEvent(new CustomEvent('5e:hwp-open-original',{detail:{figureId}}));
+      });
+      await h.idle(page);
+      assert.equal(await page.evaluate(()=>document.body.classList.contains('exam-editing')),false,'폐기한 이벤트로 캔버스를 열 수 없다');
       assert.deepEqual(errors, []);
       await context.close();
-      console.log(`${name}: 이름 줄 · 고치기=직접 편집 · 저장 안 한 고침도 한글에 넣기 · 취소 · 5E_image에서 자세히 통과`);
+      await checkLabelRoundTrip(browser,origin);
+      console.log(`${name}: 이름 줄 · 고치기=직접 편집 · 저장 안 한 고침도 한글에 넣기 · 취소 · 직접 편집 유지 통과`);
     } finally { await browser.close(); }
   }
 }).catch(error => { console.error(error); process.exitCode = 1; });

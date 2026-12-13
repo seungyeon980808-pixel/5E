@@ -94,6 +94,10 @@ kbd{font:500 11.5px var(--ds-font);color:var(--tx3);letter-spacing:.02em}
 .side-off .nav{justify-content:center;padding:0;width:36px}.side-off .nav .lab,.side-off .nav kbd,.side-off .grp,.side-off .exam,.side-off .me .who,.side-off .me .ring{display:none}
 .side-off .me{justify-content:center;padding:12px 0}
 .side-off .grp.tools{display:block;height:1px;background:var(--bd);margin:12px 4px;font-size:0}
+/* 접힌 사이드바 두 글자 약어(im ex hw li cl) */
+.nav[data-rail]:after{display:none}
+.side-off .nav[data-rail]:after{display:block;content:attr(data-rail);font:italic bold 16px/1.3 Georgia,serif;color:var(--ds-ink-2);letter-spacing:.01em}
+.side-off .nav[data-rail]:hover:after{color:var(--ds-ink)}
 
 /* ── 머리줄 ── */
 .head{height:52px;display:flex;align-items:center;gap:6px;padding:0 12px 0 16px;flex-shrink:0;border-bottom:1px solid transparent}
@@ -167,7 +171,15 @@ kbd{font:500 11.5px var(--ds-font);color:var(--tx3);letter-spacing:.02em}
 .chat>.head{position:relative;z-index:3}
 .chat>.head:after{content:"";position:absolute;left:0;right:0;top:calc(100% + 1px);height:var(--hx-fade-top,28px);background:linear-gradient(to bottom,var(--ds-app),transparent);pointer-events:none}
 .col{max-width:700px;margin:0 auto;padding:0 28px}
-.msg{margin:22px 0}
+.msg{margin:22px 0;position:relative}
+/* 대화 왼쪽 눈금: 문항 번호 마커 */
+.hx-ruler{position:absolute;left:-6px;top:0;display:flex;flex-direction:column;gap:3px;transform:translateX(-100%)}
+.hx-ruler-mark{display:block;font:600 10px/1 var(--ds-font);color:var(--ds-ink-3);background:var(--ds-hover);border-radius:var(--ds-radius-sm);padding:2px 5px;cursor:pointer;white-space:nowrap;opacity:0;transition:opacity .15s}
+.msg:hover .hx-ruler-mark{opacity:1}
+.hx-ruler-mark:hover{background:var(--ds-selected);color:var(--ds-selected-ink)}
+/* 눈금 클릭 → 문항 검토 칸 반짝 */
+.qrow.hx-flash{outline:2px solid var(--ds-accent);outline-offset:-2px;border-radius:var(--ds-radius);transition:outline-color .6s ease-out}
+.qrow.hx-flash:not(.hx-flash){outline-color:transparent}
 .u{display:flex;justify-content:flex-end}
 .u p{margin:0;background:var(--ubub);padding:10px 15px;border-radius:var(--ds-radius-xl) var(--ds-radius-xl) var(--ds-radius-sm) var(--ds-radius-xl);max-width:82%}
 .a p{margin:0 0 10px}
@@ -885,3 +897,4 @@ body.resizing,body.resizing *{cursor:col-resize!important;user-select:none}
 /* 1.8.0(B02 12-11): 하네스 머리줄도 도구 머리줄과 같은 44, 머리줄 단추 32 — 오른쪽 칸 머리줄(.phead)도 같은 44로 대화 머리줄과 선을 맞춤 */
 .srow,.head,.phead{height:var(--ds-h-head,44px)}
 .srow .ib,.head .ib,.phead .ib{width:32px;height:32px}
+.side-off .nav[data-rail] > svg{display:none}

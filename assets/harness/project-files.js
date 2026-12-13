@@ -55,7 +55,7 @@ function importEvidence(q) {
 }
 
 // 기존 시험지의 문항 순서를 따라 새 시험지에 복사하고 설계표를 채운다.
-async function importSheet(name, bytes) {
+export async function importSheet(name, bytes) {
   const read = await readSheetFile(name, bytes, {});
   if (read.kind !== 'sheet') throw Error('그림·한글 시험지 파일은 image·hwp에서 여세요.');
   const p = read.pending, exam = p.exams?.[0];

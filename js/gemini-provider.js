@@ -37,6 +37,20 @@ function writeStore(key, value, storage) {
   } catch { /* 저장소 접근 불가 환경 무시 */ }
 }
 
+// 연결 검사에 성공한 키만 모드별 선택 목록에 허용한다. 키 복사본은 저장하지 않는다.
+async function keyFingerprint(key) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+}
+export async function verifiedProvider(provider, key, storage) {
+  const saved = readStore('5e.verified.' + provider, storage);
+  return !!(key && saved) && saved === await keyFingerprint(key);
+}
+export async function markProvider(provider, key, valid, storage) {
+  writeStore('5e.verified.' + provider, valid ? await keyFingerprint(key) : '', storage);
+  notifyProviderChanged();
+}
+
 function notifyProviderChanged() {
   try { globalThis.window?.dispatchEvent?.(new CustomEvent('5e:ai-provider-changed')); } catch {}
 }
@@ -486,14 +500,18 @@ export function wrapDesktopWithGemini(rawDesktop, { fetchImpl = globalThis.fetch
   };
 
   const bound = new Map(); // prop → { fn, bound } — 같은 함수면 같은 참조를 돌려준다
-  return new Proxy(base, {
-    get(target, prop, receiver) {
+  // Electron contextBridge가 원본 메서드를 동결한다. 원본을 Proxy 대상으로 쓰면
+  // send 등을 다른 함수로 돌려주는 순간 예외가 난다. 열거용 객체만 따로 두고
+  // 실제 속성은 최신 값과 this를 유지하도록 원본에서 읽는다.
+  const facade = { ...base, ...custom };
+  return new Proxy(facade, {
+    get(_target, prop) {
       if (Object.hasOwn(custom, prop)) return custom[prop];
-      const val = Reflect.get(target, prop, receiver);
+      const val = Reflect.get(base, prop, base);
       if (typeof val !== 'function') return val;
       const known = bound.get(prop);
       if (known && known.fn === val) return known.bound;
-      const fn = val.bind(target);
+      const fn = val.bind(base);
       bound.set(prop, { fn: val, bound: fn });
       return fn;
     },

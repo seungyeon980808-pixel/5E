@@ -1,3 +1,4 @@
+import { clipImageEdit } from './editable-label-clip.js';
 // 11-14(시안 review-1114 1-4·1-5): 문항 카드 자료 칸 그림 편집.
 // · 그래프 객체가 든 그림 → 그래프 편집 창이 바로 열린다.
 // · 그 밖의 그림 → 5E_hwp와 같은 「그림 편집 중」 창(ExamInlineEditor)이 카드 위에 떠오른다.
@@ -165,8 +166,9 @@ export async function editCardFigure(m, { send, state, services, frame, onDetail
   // · 5E 객체(라벨·길이 표시·글·도형)가 든 그림 → 5E 편집기(「5E_exam에 반영」으로 이 칸에 돌아옴) — 객체 그대로 고친다.
   // · 보통 그림 → AI 직접 편집(생성·변환과 같은 화면) — 「문항 카드에 넣기」로 이 칸에 돌아온다.
   if (!m.inline) {
-    if (figure.editable?.source && page.objects.some(o => (o.type !== 'image' || o.aiEditableLabelPlan?.labels?.length || o.aiLabelEditingBackground))) { onDetail?.({ ...m, figure }); return; }
-    dispatchEvent(new CustomEvent('5e:ai-open-reference', { detail: { reference: { dataUrl: figure.data, name, sourceKind: 'exam-figure' }, conversionKind: 'image', directEdit: true,
+    const edit = clipImageEdit(page);
+    if (!edit && figure.editable?.source && page.objects.some(o => (o.type !== 'image' || o.aiEditableLabelPlan?.labels?.length || o.aiLabelEditingBackground))) { onDetail?.({ ...m, figure }); return; }
+    dispatchEvent(new CustomEvent('5e:ai-open-reference', { detail: { reference: { dataUrl: edit?.data || figure.data, labelPlan: edit?.labelPlan, name, sourceKind: 'exam-figure' }, conversionKind: 'image', directEdit: true,
       hwpTarget: { examCard: { qid: m.qid, key: m.key }, label: name } } }));
     return;
   }

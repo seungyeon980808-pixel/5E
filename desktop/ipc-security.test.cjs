@@ -9,8 +9,8 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const appUrl = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
-const channels = ['clipboard:read-image', 'clipboard:write-image', 'codex:status', 'codex:start', 'codex:stop', 'codex:models', 'codex:account',
-  'codex:send', 'codex:interrupt', 'codex:read-image-text', 'codex:login', 'codex:login-cancel', 'codex:logout', 'codex:locate', 'codex:install', 'codex:install-cancel', 'app-update:check', 'app-update:start', 'app-update:install-now', 'app-update:cancel', 'diagnostics:log-error', 'diagnostics:open-log', 'capture:sources', 'local-images:pick-folder', 'window:traffic-lights', 'window:start-expand', 'window:start-shrink',
+const channels = ['harness:reference', 'author:mic','author:dictate','author:folder','author:save','clipboard:read-image', 'clipboard:write-image', 'codex:status', 'codex:start', 'codex:stop', 'codex:models', 'codex:account',
+  'codex:send', 'codex:interrupt', 'codex:read-image-text', 'codex:login', 'codex:login-cancel', 'codex:logout', 'codex:locate', 'codex:install', 'codex:install-cancel', 'app-update:check', 'app-update:start', 'app-update:install-now', 'app-update:cancel', 'diagnostics:log-error', 'diagnostics:open-log', 'capture:sources', 'local-images:pick-folder', 'window:get-fullscreen', 'window:toggle-fullscreen', 'window:traffic-lights', 'window:start-expand', 'window:start-shrink',
   'local-images:list', 'local-images:thumbnail', 'local-images:read', 'exam:open','exam:publish-names','exam:finish','exam:workspace-reply','exam:workspace-changed','exam:save-workspace','exam:project-snapshot','exam:open-project','exam:annotations-reply','exampool:evidence','exam-files:autosave','exam-files:read-latest','exam-files:save','exam-files:open','exam-files:reveal','exam-files:folder','exam-files:open-folder','project:renderer-ready','harness-agent:call','antigravity-agent:call','claude-agent:call'];
 const pdfLibraryChannels=['pdf-library:pick-folder','pdf-library:ensure-default-folder','pdf-library:connections','pdf-library:folder-tree','pdf-library:set-folder-selection','pdf-library:disconnect','pdf-library:sync','pdf-library:cancel','pdf-library:list','pdf-library:read','pdf-library:read-image','pdf-library:open-folder','pdf-library:reveal-item','pdf-library:save-index','pdf-library:load-index','pdf-library:index-state','pdf-library:save-index-state','pdf-library:retry-index','pdf-library:list-corrections','pdf-library:save-correction','pdf-library:delete-correction','pdf-library:capabilities','pdf-library:bundled-pack','pdf-library:read-bundled-pack'];
 const auxChannels=['exam:request-edit','exam:get-names','exam:return-source','exam:ack','exam:workspace-snapshot','exam:workspace-restore','exam:project-snapshot-reply','exam:annotations'];
@@ -124,6 +124,10 @@ for (const channel of [...channels, ...pdfLibraryChannels]) {
   test(`${channel} accepts the trusted application main frame`, async t => {
     // Given a trusted main frame and a folder explicitly selected through the dialog.
     const h = harness(t);
+    if(channel==='author:folder'){assert.deepEqual(await h.handlers.get(channel)(h.event,'test','status'),{ref:'',work:''});return;}
+    if(channel==='author:mic')return; // 실제 시스템 권한 창을 띄우지 않는다.
+    if(channel==='author:dictate'){await assert.rejects(async()=>h.call(channel),/녹음 길이/);return;}
+    if(channel==='author:save'){await assert.rejects(async()=>h.call(channel),/시험지 번호/);return;}
     if (channel.startsWith('pdf-library:')) return;
     if (channel === 'clipboard:read-image' || channel === 'clipboard:write-image') return; // 11-14 클립보드 채널: 창 확인(위 거절 검사)만 여기서 본다 — 모의 electron에 clipboard가 없다
     if (channel.startsWith('exam-files:')) return; // 출제 파일 저장 채널도 창 확인만 여기서 본다(동작은 exam-files.test.cjs 몫) // 폴더 연결 채널은 믿을 수 있는 창 확인만 이 검사에서 본다(동작은 pdf-library 검사 몫)
@@ -132,6 +136,13 @@ for (const channel of [...channels, ...pdfLibraryChannels]) {
     if(channel==='exam:open-project'){await assert.rejects(async()=>h.call(channel),/프로젝트 파일/);return;}
     if(channel==='exampool:evidence'){await assert.rejects(async()=>h.call(channel),/근거 검색 종류/);return;}// 종류·검색어 없는 요청은 실행하지 않는다
     if(channel==='exam:finish'){await assert.rejects(async()=>h.call(channel),/편집 연결/);return;}
+    if(channel==='harness:reference'){
+      const send=payload=>h.handlers.get(channel)(h.event,payload);
+      for(const url of ['file:///tmp/no','javascript:void(0)','http://example.org','https://a:b@example.org'])
+        await assert.rejects(()=>send({op:'open',url}),/HTTPS/);
+      assert.equal(await send({op:'status'}),null);
+      return;
+    }
     if(channel==='harness-agent:call'){await assert.rejects(async()=>h.call(channel),/모르는 요청/);return;}
     if(channel==='claude-agent:call'){await assert.rejects(async()=>h.call(channel),/모르는 요청/);return;}// 12-11 Claude Code 통로: 내용 없는 요청은 claude를 띄우지 않고 거절
     if(channel==='antigravity-agent:call'){await assert.rejects(async()=>h.call(channel),/모르는 요청/);return;}// 12-11 Antigravity 통로: 내용 없는 요청은 agy를 띄우지 않고 거절// 1.8.0 하네스 엔진 통로: 내용 없는 요청은 서버를 띄우지 않고 거절한다(동작은 harness-agent.test.cjs 몫)
@@ -156,7 +167,8 @@ for (const channel of [...channels, ...pdfLibraryChannels]) {
       case 'codex:models': assert.deepEqual(result.data, []); break;
       case 'codex:account': assert.deepEqual(Object.keys(result).sort(), ['account', 'limits', 'usage']); break;
       case 'capture:sources': assert.deepEqual(result, []); break;
-      case 'window:traffic-lights': case 'window:start-expand': case 'window:start-shrink': assert.equal(result, true); break;
+      case 'window:get-fullscreen': assert.equal(typeof result,'boolean'); break;
+      case 'window:toggle-fullscreen': case 'window:traffic-lights': case 'window:start-expand': case 'window:start-shrink': assert.equal(result, true); break;
       case 'local-images:pick-folder': assert.equal(result.folder, fs.realpathSync(h.folder)); break;
       case 'local-images:list': assert.deepEqual(result.items.map(item => item.path), [fs.realpathSync(h.image)]); break;
       case 'local-images:thumbnail': case 'local-images:read':
@@ -261,4 +273,18 @@ test('Codex events are withheld after the main frame leaves the app URL', async 
   h.event.senderFrame.url = 'https://example.com';
   h.children[0].stderr.write('private runtime detail');
   assert.deepEqual(h.events, []);
+});
+
+test('작업 폴더 저장은 새 이름을 사용하고 레퍼런스와 겹치지 않는다', async t=>{
+  const h=harness(t);
+  const pick=(...a)=>h.handlers.get('author:folder')(h.event,'exam1',...a);
+  const save=name=>h.handlers.get('author:save')(h.event,'exam1',name,new Uint8Array([1,2]));
+  await pick('work');
+  await assert.rejects(pick('reference',h.image,path.basename(h.folder)+'/fixture.svg'),/별도 폴더/);
+  await assert.rejects(save('../시험지.5e'),/파일/);
+  assert.equal((await save('시험지.5e')).name,'시험지.5e');
+  assert.equal((await save('시험지.5e')).name,'시험지 (1).5e');
+  await pick('unlink');
+  await pick('reference',h.image,path.basename(h.folder)+'/fixture.svg');
+  await assert.rejects(pick('work'),/별도 폴더/);
 });

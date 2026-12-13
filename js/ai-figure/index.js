@@ -14,7 +14,7 @@ import { grayscaleGeneratedPng, flattenPngOnWhite } from '../ai-grayscale-png.js
 import { AI_ENGINE_FLAG_KEYS, figureEngineFlag, figureImageModelFlag, FIGURE_IMAGE_MODEL_CHOICES } from '../ai-engine-flags.js?v=1.7.0-four-session-integration';
 import { runEdit } from './edit.js';
 import { labelHintsFromRequest } from './labels.js';
-import { BARE_FIGURE_LABEL_NOTE } from './generated-labels.js?v=1.7.0-four-session-integration';
+import { bareFigureNote } from './generated-labels.js?v=1.7.0-four-session-integration';
 import { SKETCH_SPEC_PROMPT, sketchSpecText, styleWanted, STYLE_DIRECTIVES, combinedPanelsRequest, SKETCH_MERGED_NOTE, SKETCH_SPEC_SHORT_PROMPT, sketchSpecShortText, EDIT_BOX_NOTE, EDIT_DRIFT_RETRY_NOTE } from './prompt.js';
 import { tryParseJson } from './retrieve.js';
 import { panelSheetRequest, wantsBlackFill } from '../ai-figure-panels.js?v=1.7.0-four-session-integration'; // 1.7.3(E): 여러 장 칸 그림 지시·검은 칠 바람 판정
@@ -194,7 +194,7 @@ export function createEngine({ ai, fetch: fetchImpl = globalThis.fetch, indexBas
     const searchFromExpand = (classifyMode === 'expand' && expanded?.search ? expanded.search : null) || sketchSearch;
     const retrievals = sceneRequests.map((_, i) => (i === 0 ? early : null));
     const drawRequest = (scene, i) => scene + specText
-      + (fix.noLabels || expanded?.sceneLabels?.[i]?.length ? BARE_FIGURE_LABEL_NOTE : '');
+      + (fix.noLabels || expanded?.sceneLabels?.[i]?.length ? bareFigureNote(request,expanded?.sceneLabels?.[i]||[]) : '');
     sceneRequests = sceneRequests.map(drawRequest);
     // 실험(fix.multiCombined): 여러 장면을 한 장에 나란히 그린 뒤 칸별로 잘라 쓴다(그림 한 번·같은 배율). 칸 수가 안 맞으면 보통 길로.
     if (fix.multiCombined && sceneRequests.length >= 2 && sceneRequests.length <= 5 && typeof splitPanels === 'function') {

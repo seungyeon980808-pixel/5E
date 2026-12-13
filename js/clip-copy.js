@@ -10,7 +10,7 @@
 //     실제 크기는 widthMm·heightMm > dpi(래스터를 그린 dpi, 예: 600으로 그렸으면 dpi: 600) > PNG의 pHYs > 300 dpi로 봄 순서로 정한다.
 //   · objects(5E 객체 배열)가 있으면 5E 전용 형식도 함께 쓴다 → 5E에 다시 붙이면 고칠 수 있는 객체로 들어온다.
 //   · 5E 클립보드(머리줄 클립보드 단추의 띠)에도 넣고, sourceRect(화면 좌표 {left,top,width,height})에서
-//     머리줄 단추까지 0.6초 날아가는 그림을 보인 뒤(움직임 줄이기면 알림만) 개수 배지를 올리고
+//     얇은 스캔선(0.7초)과 머리줄 단추까지 1초 날아가는 그림을 보인 뒤(움직임 줄이기면 알림만) 개수 배지를 올리고
 //     단추 아래에 「✓ 복사됨 · 한글·PPT에서 ⌘V · 클립보드 ⌥V」를 2초 보인다. 실패하면 흐린 빨강 알림 5초.
 //   · Safari는 사용자 동작 안에서만 클립보드 쓰기를 받는다 — 눌린 그 자리(클릭·⌘C)에서 기다리지 말고 바로 부른다.
 //   · label: 알림 앞에 붙일 짧은 말(없으면 「복사됨」). from: 출처 이름(「5E 그림」「라이브러리」「AI 그래프」「5E_hwp」…).
@@ -191,14 +191,19 @@ function toTopRect(r) {
 }
 export function copyToClipboard(opts = {}) {
   watchOwnCopy();
-  const { objects = null, sourceRect = null, label = '', from = '5E', name, kind, moving = false, ref = null, addToClip = true, canvasSize = false } = opts;
-  const pngPromise = renderClipPng(opts);
+  let objects = opts.objects ?? null;
+  const { sourceRect = null, label = '', from = '5E', name, kind, moving = false, ref = null, addToClip = true, canvasSize = false } = opts;
+  // PNG를 준비하면서 얻은 원본 크기로 라벨을 구성한다. Safari에서 쓰기 시작은 클릭 안에 유지한다.
+  const pngPromise = renderClipPng(opts).then(r => {
+    if (opts.getObjects) objects = opts.getObjects();
+    return r;
+  });
   pngPromise.catch(() => {});
   const dataPromise = pngPromise.then(r => encodeClipData({ objects, widthMm: r.widthMm, heightMm: r.heightMm, name, from }), () => null);
   // 웹은 동작 안에서 바로 쓰기를 시작한다 — 5E 형식은 객체가 있을 때만, 글은 그림과 함께 나중에 채운다.
-  const os = writeOS(pngPromise, dataPromise, !!objects?.length, opts.nav);
+  const os = writeOS(pngPromise, dataPromise, !!objects?.length || !!opts.getObjects, opts.nav);
   const ui = clipUi();
-  ui.fly(toTopRect(sourceRect), pngPromise);
+  const rect = toTopRect(sourceRect);
   return (async () => {
     let item = null, error = null;
     const osResult = await os.done.catch(e => { error = e; return null; });
@@ -213,9 +218,16 @@ export function copyToClipboard(opts = {}) {
       }
     } catch (e) { error ||= e; }
     // 부른 쪽이 그림을 넘기기 전에 취소(AbortError)했으면 조용히 끝낸다 — 창을 닫았는데 빨간 알림이 뜨지 않게.
-    if (!osResult && error?.name !== 'AbortError') ui.toast({ ok: false, message: error?.message || '복사하지 못했습니다' });
-    else ui.toast({ ok: true, label });
-    return { ok: !!osResult, item, os: os.via, error: osResult ? null : error };
+    if (item || (!addToClip && osResult)) await ui.fly(rect, pngPromise);
+    const ok = !!osResult && (!addToClip || !!item);
+    if (ok) ui.toast({ ok, label });
+    else if (error?.name !== 'AbortError') {
+      const message = item ? '5E에만 저장했습니다. 시스템 클립보드에 쓰지 못했습니다.'
+        : osResult ? '시스템에만 복사했습니다. 5E에 저장하지 못했습니다.'
+        : error?.message || '복사하지 못했습니다';
+      ui.toast({ ok, message }); error = new Error(message);
+    }
+    return { ok, item, os: os.via, osCopied: !!osResult, error: ok ? null : error };
   })();
 }
 
@@ -230,5 +242,5 @@ export function openClipboardStrip({ big = false, context } = {}) {
 // 날아가기·알림·배지 — 클립보드 띠(clipboard-view.js)가 단 함수를 쓴다. 띠가 없으면 조용히 넘어간다.
 function clipUi() {
   const ui = topWin().fiveEClipUi || globalThis.fiveEClipUi;
-  return { fly: (rect, png) => { try { ui?.fly?.(rect, png); } catch { } }, toast: o => { try { ui?.toast?.(o); } catch { } } };
+  return { fly: async (rect, png) => { try { await ui?.fly?.(rect, png); } catch { } }, toast: o => { try { ui?.toast?.(o); } catch { } } };
 }

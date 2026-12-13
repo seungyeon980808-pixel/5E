@@ -93,16 +93,21 @@ test('clicking a visible label opens only its settings; one leader endpoint stay
   assert.equal(await handles.count(),1,'the legacy anchor and routed target have a single handle');
   const start=await handles.first().boundingBox();
   const before=await editor.locator('[data-label-anchor-x]').inputValue();
-  await page.keyboard.down('Control');
+  await panel.evaluate(el=>el.style.setProperty('z-index','30010','important'));
   await page.mouse.move(start.x+start.width/2,start.y+start.height/2);await page.mouse.down();
+  await page.mouse.move(start.x+start.width/2+8,start.y+start.height/2+4);
+  await page.locator('#ai-label-endpoint-magnifier').waitFor({state:'visible'});
+  await page.keyboard.down('Control');
   await page.mouse.move(start.x+start.width/2+24,start.y+start.height/2+12,{steps:4});
   await page.locator('#ai-label-endpoint-magnifier').waitFor({state:'visible'});
+  assert.ok(await page.locator('#ai-label-endpoint-magnifier').evaluate(el=>
+    Number(getComputedStyle(el).zIndex)>Number(getComputedStyle(document.querySelector('#ai-image-panel')).zIndex)), '끝점 확대경이 통합 편집 창 앞에 표시된다');
   const sampleId=await page.locator('#ai-label-endpoint-magnifier svg > use').getAttribute('href');
   assert.equal(await panel.locator(`${sampleId} > image`).count(),1);
   assert.ok(await panel.locator(`${sampleId} text`).count()>0,'magnifier shows the edited label with its image');
   assert.equal(await panel.locator(`${sampleId} .ai-label-edit-handle`).count(),0,'handles are excluded from the sample');
   await page.screenshot({path:path.join(dir,'endpoint-magnifier.png')});
-  await page.mouse.up();await page.keyboard.up('Control');await ready();assert.equal(await page.locator('#ai-label-endpoint-magnifier').isVisible(),false);
+  await page.mouse.up();await page.keyboard.up('Control');await panel.evaluate(el=>el.style.removeProperty('z-index'));await ready();assert.equal(await page.locator('#ai-label-endpoint-magnifier').isVisible(),false);
   const moved=await editor.locator('[data-label-anchor-x]').inputValue();
   assert.ok(Number(moved)>Number(before));assert.equal(await handles.count(),1);
   await panel.locator('[data-ai-edit-undo]').click();await ready();assert.equal(await editor.locator('[data-label-anchor-x]').inputValue(),before);
@@ -330,6 +335,12 @@ test('inline labels and erasing share draft history; visible PNG and native outp
   // 1.7.3(786814d3): 「클립보드에 복사」는 공용 복사(js/clip-copy.js renderClipPng)로 한글·PPT에 붙일 PNG를 다시 만든다 —
   // 흰 바탕에 그려 다시 인코딩하고 실제 크기(pHYs)를 적는다. 그래서 바이트가 아니라 「저장 PNG를 흰 바탕에 놓은 그림」과
   // 크기·화소가 같은지 본다(같은 합성 결과라는 뜻은 그대로, 투명 영역은 아래 저장 PNG 검사가 따로 본다).
+  await page.waitForFunction(async()=>{
+    const {clipList}=await import('/js/drawer.js?v=1.7.0-four-session-integration');
+    const [latest]=await clipList();
+    return latest?.objects?.some(o=>o.aiEditableLabelPlan?.labels?.[0]?.text==='속도 v_A')
+      && latest.objects.some(o=>o.aiParentImageId===latest.objects[0].id);
+  },null,{timeout:8000});
   const copiedPng=Buffer.from(await page.evaluate(()=>window.__clipboardPng[0]));
   assert.equal(copiedPng.subarray(1,4).toString(),'PNG');
   const sameComposition=await page.evaluate(async({copied,saved})=>{

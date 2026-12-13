@@ -3,15 +3,16 @@
 // - AI: 문항 단위 출제·대화는 기존 출제 대화 엔진(exampool-authoring-harness)을 그대로 쓰고(JSON 계약·근거 검색·재시도),
 //   시험지 대화·풀이 검사는 같은 연결로 한 차례(runTurn)씩 부른다. 결과를 문항에 쓰지 않는다 — 반영은 하네스 화면이 정한다.
 // - 도구: image·exam·hwp는 기존 전환(fiveEAppSwitch)으로 열고, 하네스 사이드바는 왼쪽에 남긴다(시안 v8).
+import {stopFigureRetry} from '../assets/harness/model/quality.js';
 import {createTaskBridge} from './ai-task-workspaces.js?v=1.7.0-four-session-integration';
 import {defaultAIModelSelection} from './ai-model-capabilities.js?v=1.7.0-four-session-integration';
 import {runTurn,authoringError,fetchEvidence} from './exampool-authoring-harness.js?v=1.7.0-four-session-integration';
 import {aiErrorText,aiErrorCode} from './ai-error-copy.js?v=1.7.0-four-session-integration';
 import {getColorMode,setColorMode,nextColorMode} from './color-mode.js?v=1.7.0-four-session-integration';
-import {getAiProvider,geminiWrappedDesktop,geminiCompatModelCatalog,useGeminiEngine,useGeminiText,useGeminiImage,getGeminiImageModel,getGeminiTextModel} from './gemini-provider.js?v=1.7.0-four-session-integration';
+import {verifiedProvider,getGeminiApiKey,AI_TEXT_PROVIDER_STORAGE,GEMINI_TEXT_MODEL_STORAGE,wrapDesktopWithGemini,AI_PROVIDER_STORAGE,AI_IMAGE_PROVIDER_STORAGE,GEMINI_IMAGE_MODEL_STORAGE,GEMINI_IMAGE_MODEL_CHOICES,hasGeminiKey,getAiProvider,geminiWrappedDesktop,geminiCompatModelCatalog,useGeminiEngine,useGeminiText,useGeminiImage,getGeminiImageModel,getGeminiTextModel} from './gemini-provider.js?v=1.7.0-four-session-integration';
 import {createGeminiHarnessAgent} from './gemini-harness-agent.js?v=1.7.0-four-session-integration';
-import {createDeepSeekHarnessAgent,hasDeepSeekKey,getDeepSeekModel} from './deepseek-harness-agent.js?v=1.8.0-harness';
-import {createClaudeHarnessAgent,hasClaudeApiKey,getClaudeModel,getClaudeMode} from './claude-harness-agent.js?v=1.8.0-harness';
+import {createDeepSeekHarnessAgent,getDeepSeekApiKey,hasDeepSeekKey,getDeepSeekModel} from './deepseek-harness-agent.js?v=1.8.0-harness';
+import {createClaudeHarnessAgent,getClaudeApiKey,hasClaudeApiKey,getClaudeModel,getClaudeMode} from './claude-harness-agent.js?v=1.8.0-harness';
 import {IS_MAC,localizeShortcutLabels} from './platform.js?v=1.7.0-four-session-integration';
 
 import {harnessEnabled} from './harness-flag.js?v=1.8.0-harness';
@@ -73,6 +74,10 @@ html.harness-tool.hx-hwp #rhwp-exam-workspace .exam-footer{display:none!importan
 #hx-railtip kbd{font:11.5px var(--ds-font,system-ui);color:var(--ds-ink-3,#999)}
 #hx-railtip .rt-d{margin-top:2px}
 .modal-overlay{z-index:30010!important}
+/* 라이브러리는 작업 화면이다. 클립보드 띠(30006)와 확인 창 사이의 순서를 유지한다. */
+html.harness-on #ai-image-panel.modal-overlay{z-index:30003!important}
+html.harness-on .modal-overlay.unified-library-overlay{z-index:30004!important}
+html.harness-tool:has(.unified-library-overlay:not([hidden])) #hx-crumb{z-index:30003}
 html.harness-tool.hx-wide #harness-workspace{width:100%!important;background:transparent!important}
 #harness-workspace iframe{color-scheme:dark}
 html[data-theme=light] #harness-workspace iframe{color-scheme:light}`;
@@ -122,6 +127,7 @@ html[data-theme=light] #harness-workspace iframe{color-scheme:light}`;
   win.fiveEColorNext=()=>pickColor(colorPref()==='auto'?'navy':nextColorMode(getColorMode(root)));
   // 설정 › 일반 「시스템 색 따라가기」도 같은 길로 고른다.
   win.addEventListener('5e:color-pref',e=>{const mode=e.detail?.mode;if(['auto','navy','graphite','white'].includes(mode))pickColor(mode);});
+  win.addEventListener('5e:harness-compress-now',()=>send({action:'compress-now'}));
   win.addEventListener('5e:harness-pref',e=>send({action:'prefs',key:e.detail?.key||''}));
 
   // ── AI ──
@@ -132,12 +138,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   // 11-28: 1.7.2 새 그림 엔진(기출 참고 → 구체화 → 그리기 → 검수)·그림 그래프 엔진으로 그린다. 5E_image와 같은 길·같은 깃발(figureRoute·graphRoute)을 따른다.
   // 설치판이 아니거나 깃발이 꺼져 있거나 새 엔진이 그림을 못 내면 null → 아래 옛 길(exampool-figure-engines)로 그린다.
   // 여러 장면(엔진이 칸마다 따로 그림)을 한 장으로: 왼쪽부터 같은 배율로 나란히 놓고 칸 아래에 이름을 붙인다(엔진 규칙 — 칸 이름은 5E가 그림 밖에). AI를 쓰지 않는다.
-  async function joinScenes(images,names){const ims=await Promise.all(images.map(async d=>{const i=new Image();i.src=d;await i.decode();return i;}));
-    const h=Math.max(...ims.map(i=>i.naturalHeight)),gap=Math.round(h*0.08),W=ims.reduce((n,i)=>n+i.naturalWidth,0)+gap*(ims.length-1);
-    const fs=Math.max(26,Math.round(h/11)),pad=Math.round(fs*2),c=document.createElement('canvas');c.width=W;c.height=h+pad;const x=c.getContext('2d');
-    x.fillStyle='#fff';x.fillRect(0,0,W,h+pad);x.fillStyle='#111';x.textAlign='center';x.textBaseline='middle';x.font=`${fs}px "함초롬바탕","HCR Batang","AppleMyungjo","Batang",serif`;
-    let left=0;ims.forEach((im,k)=>{x.drawImage(im,left,(h-im.naturalHeight)/2);x.fillText(names[k],left+im.naturalWidth/2,h+pad*0.5);left+=im.naturalWidth+gap;});return c.toDataURL('image/png');}
-  async function figure172(m){const b=base();if(!b)return null;
+  async function figure172(m,b=base(),onPhase=()=>{}){if(!b)return null;
     try{const E=await import('./ai-engines.js?v=1.7.0-four-session-integration');const graph=m.kind==='graph';
       // 11-28 그래프 두 경로: graphMode 'object'(고칠 수 있는 그래프)는 옛 객체 그래프로, 그 밖('picture')은 새 그림 그래프 엔진으로(1.7.2 깃발과 무관, 하네스 안에서만).
       if(graph&&m.graphMode==='object')return null;
@@ -153,21 +154,75 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
           const r=await E.runGraphPicture({ai,request,models:{text}});if(!r?.png||r.fallback){console.warn('[harness] 새 그림 엔진 실패 — 그래프 설계를 못 받음',r?.fallback||'',(r?.warnings||[]).join(' / '));return null;}
           // 설계값(meta.graphPlan)을 함께 돌려준다 — AI 없이 다시 그릴 수 있게(redrawGraphPicture).
           // 11-29: 설계값을 5E 객체 그래프로 옮겨 「정확하면서 고칠 수 있는 그래프」로 넣는다(AI 없음). 못 옮기면(역방향·로그 가로축 등) 그림 그대로.
-          const meta=r.meta?.graphPlan?r.meta:null,obj=meta?await E.graphPictureToNative(meta.graphPlan,{request}).catch(e=>{console.warn('[harness] 객체 그래프로 못 옮김 — 그림으로 넣음',e?.message||e);return null;}):null;
+          const meta=r.meta?.graphPlan?r.meta:null,obj=meta?await E.graphPictureToNative(meta.graphPlan,{request,paired:!!m.paired}).catch(e=>{console.warn('[harness] 객체 그래프로 못 옮김 — 그림으로 넣음',e?.message||e);return null;}):null;
           if(obj)return {data:obj.data,width:obj.width,height:obj.height,engine:'ai-graph-native',ms:Date.now()-t0,graph:obj.graph,graphPlan:meta};
           return {data:r.png,...await size(r.png),engine:'ai-graph',ms:Date.now()-t0,graphPlan:meta};}
         let catalog=null;try{catalog=await desk.models();}catch{}
         const models=E.engineModels({selected:null,catalog}),ai=E.createDesktopEngineAi(desk,raster,{imageModels:E.imageModelOrder(models.image)});
-        const o=await E.runFigureEngine({ai,request,models});const fresh=(o?.fresh||[]).filter(x=>x?.image);if(!fresh.length)return null;
-        const names=[...new Set(String(m.description||'').match(/\((?:가|나|다|라|마)\)/g)||[])],DEF=['(가)','(나)','(다)','(라)','(마)'];let img=fresh[0].image,warning=null;
-        if(fresh.length>1)img=await joinScenes(fresh.map(x=>x.image),fresh.map((_,k)=>names.length===fresh.length?names[k]:DEF[k]));
+        const o=await E.runFigureEngine({ai,request,models,onPhase,labelMode:'editable',userImages:m.prior?[m.prior]:[]});const fresh=(o?.fresh||[]).filter(x=>x?.image);if(!fresh.length)return null;
+        // 위치를 확인하지 못한 라벨을 빠뜨린 채 합성하지 않는다.
+        if(fresh.some(x=>['partial','unavailable'].includes(x.meta?.figureLabelStatus)))return null;
+        let img=fresh[0].image,imageEdit=null,warning=null;
+        if(fresh.length>1){
+          const {joinEditableScenes}=await import('./harness-figure-scenes.js?v=1213-physics');
+          const names=[...new Set(String(m.description||'').match(/\((?:가|나|다|라|마)\)/g)||[])];
+          ({data:img,imageEdit}=await joinEditableScenes(fresh,names.length===fresh.length?names:['(가)','(나)','(다)','(라)','(마)']));
+        }else if(fresh[0].labelPlan){
+          const {visibleImagePng}=await import('./ai-visible-image-output.js?v=1.7.0-four-session-integration');
+          imageEdit={data:img,labelPlan:fresh[0].labelPlan};
+          img=await visibleImagePng({data:img,plan:imageEdit.labelPlan,artboard:{w:100,h:100},
+            onLabels:(_,width,height)=>{imageEdit.backgroundSize={width,height}}});
+        }
         // 한 장면 안의 (가)(나)(다)는 붙이지 않는다 — 칸 이름은 한글 조판에서 쓴다(그림 엔진 규칙과 같음, 결함 아님).
-        return {data:img,...await size(img),engine:E.FIGURE_ENGINE_ID,ms:Date.now()-t0,warning,scenes:fresh.length};
+        return {data:img,imageEdit,...await size(img),engine:E.FIGURE_ENGINE_ID,ms:Date.now()-t0,warning,scenes:fresh.length};
       }finally{off?.();}
-    }catch(error){console.warn('[harness] 새 그림 엔진 실패 — 옛 길로 그립니다',error);return null;}}
+    }catch(error){if(m.kind!=='graph'&&stopFigureRetry(error))throw error;console.warn('[harness] 새 그림 엔진 실패 — 옛 길로 그립니다',error);return null;}}
   const engines=()=>enginesPromise||=(window.fiveEFigureEngines?Promise.resolve(window.fiveEFigureEngines):import('./exampool-figure-engines.js?v=1.7.0-four-session-integration').then(x=>x.createFigureEngines()));
   // 12-09: 같은 연결에는 같은 래퍼(geminiWrappedDesktop). Codex 연결이 없어도 Gemini가 켜져 있으면 Gemini 래퍼를 준다.
   const base=()=>geminiWrappedDesktop(window.fiveEDesktop||window.fiveEWebAI)||null;
+  const profileLabels=()=>{
+    const provider=getAiProvider();
+    const chat=provider==='claude'?'Claude '+getClaudeModel():provider==='deepseek'?'DeepSeek':
+      provider==='antigravity'?'Antigravity':useGeminiText()?getGeminiTextModel():'Codex';
+    return [chat,useGeminiImage()?getGeminiImageModel():'GPT Image'];
+  };
+  // 1.8.0: 공급자별 연결 여부 — profiles.js가 연결된 모델만 추천·순위·실행에 허용
+  let pendingImage=null;
+  win.addEventListener('5e:image-ready',event=>{
+    if(typeof event.detail?.onOpen!=='function'||!frame.isConnected)return;
+    event.preventDefault();
+    pendingImage=event.detail.onOpen;
+    send({action:'image-ready',title:event.detail.title});
+  });
+  let providerEpoch=0,agyCatalog=[],agyUpdated=0;
+  async function updateConnections(){
+    const epoch=++providerEpoch,raw=window.fiveEDesktop||window.fiveEWebAI,p=getAiProvider();
+    const probe=async fn=>{try{return await fn()}catch{return null}};
+    const [status,claude,agy,gemini,deepseek,anthropic]=await Promise.all([
+      probe(()=>raw?.status?.()),
+      getClaudeMode()==='code'&&probe(()=>raw?.claudeAgent?.call({action:'status'})),
+      probe(()=>raw?.antigravityAgent?.call({action:'status'})),
+      probe(()=>verifiedProvider('gemini',getGeminiApiKey())),
+      probe(()=>verifiedProvider('deepseek',getDeepSeekApiKey())),
+      probe(()=>verifiedProvider('claude',getClaudeApiKey()))
+    ]);
+    const codex=status?.login?.loggedIn===true;
+    const models=codex?await probe(()=>raw.models?.()):null,rows=models?.data||models;
+    const connected={codex,image:codex&&!!raw?.send,gemini,deepseek,
+      claude:getClaudeMode()==='code'?!!claude?.loggedIn:anthropic,
+      antigravity:!!agy?.installed&&agy.loggedIn===true,
+      catalog:Array.isArray(rows)?rows.filter(x=>!x.hidden&&(!x.inputModalities?.length||x.inputModalities.includes('text'))).map(x=>x.model||x.id):null,
+      textOnly:Array.isArray(rows)?rows.filter(x=>x.inputModalities?.length&&!x.inputModalities.includes('image')).map(x=>x.model||x.id):[],
+      defaults:[['deepseek','claude','antigravity'].includes(p)?p:useGeminiText()?'gemini':'codex',useGeminiImage()?'gemini':'codex']};
+    const publish=()=>{if(epoch===providerEpoch)send({action:'theme',...theme(),providerLabel:providerSummary(),profileLabels:profileLabels(),connected})};
+    if(connected.antigravity)connected.agyCatalog=agyCatalog;
+    publish();
+    if(connected.antigravity&&(!agyCatalog.length||Date.now()-agyUpdated>300000)){
+      const result=await probe(()=>raw.antigravityAgent.call({action:'models'}));
+      if(epoch!==providerEpoch||!Array.isArray(result))return;
+      agyCatalog=connected.agyCatalog=result;agyUpdated=Date.now();publish();
+    }else if(!connected.antigravity&&epoch===providerEpoch)agyCatalog=[];
+  }
   const providerSummary=()=>{
     const tGem=useGeminiText(),iGem=useGeminiImage(),chat=getAiProvider();
     // 12-11: 대화만 Antigravity·DeepSeek에 맡길 때. 그림은 「자동」과 같은 길.
@@ -179,7 +234,7 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     return 'Codex';
   };
   const bridges=new Map(),controllers=new Map();
-  const bridgeFor=scope=>{const b=base();if(!b?.send)throw Object.assign(Error('AI 연결을 확인해 주세요. 상단 AI 연결에서 로그인한 뒤 다시 요청하세요.'),{code:'CODEX_NOT_LOGGED_IN'});
+  const bridgeFor=(scope,b=base())=>{if(!b?.send)throw Object.assign(Error('AI 연결을 확인해 주세요. 상단 AI 연결에서 로그인한 뒤 다시 요청하세요.'),{code:'CODEX_NOT_LOGGED_IN'});
     const key='harness:'+String(scope).slice(0,80);if(!bridges.has(key)||bridges.get(key).base!==b)bridges.set(key,{base:b,bridge:createTaskBridge(b,key)});return bridges.get(key).bridge;};
   const need=error=>{const code=aiErrorCode(error)||error?.code;return code==='CODEX_NOT_FOUND'?'install':code==='CODEX_NOT_LOGGED_IN'?'login':'';};
   // 예외 시나리오: 「5E 상단의 AI 연결에서 로그인」이라 안내했지만 하네스가 그 막대를 가린다(막다른 안내) → exam처럼 연결 화면을 바로 열고,
@@ -189,13 +244,34 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     win.dispatchEvent(new CustomEvent('5e:web-login-request',{detail:{resumeAi:()=>{if(seq!==resumeSeq)return;closeTool();send({action:'resume'});}}}));return true;}
   // 한 차례: 프롬프트 글 → 답 글. model을 주면 그 모델로(풀이 검사의 두 모델).
   async function turn({scope,text,model,effort,requestId,attachments=[]}){
-    const bridge=bridgeFor(scope),controller=new AbortController();if(requestId)controllers.set(requestId,controller);const t0=Date.now();
+    const checking=String(scope).startsWith('solve:');
+    const flash=checking&&model==='gemini-3.8-flash';
+    let selected;
+    if(checking){
+      // 독립 풀이 두 번이 같은 기본 모델로 합쳐지지 않도록 실제 공급자를 고정한다.
+      if(flash){
+        if(!hasGeminiKey())throw Error('Gemini 연결을 확인해 주세요.');
+        const overrides=new Map([[AI_PROVIDER_STORAGE,'gemini'],[AI_TEXT_PROVIDER_STORAGE,'gemini'],[GEMINI_TEXT_MODEL_STORAGE,model]]);
+        selected=wrapDesktopWithGemini(null,{storage:{getItem:k=>overrides.get(k)??localStorage.getItem(k)}});
+      }else{
+        selected=window.fiveEDesktop||window.fiveEWebAI;
+        if(!selected?.send)throw Error('Codex 연결을 확인해 주세요.');
+      }
+    }
+    const bridge=bridgeFor(scope,selected),controller=new AbortController();if(requestId)controllers.set(requestId,controller);const t0=Date.now();
     try{
       // 12-09: 대화를 Gemini가 맡으면 Codex 로그인 확인을 건너뛰고, 모델 목록을 못 받으면 Gemini 호환 목록으로 진행한다.
-      const gem=useGeminiText();
+      const gem=checking?flash:useGeminiText();
       if(!gem&&typeof bridge.status==='function'){const st=await bridge.status().catch(()=>null);if(st?.login?.loggedIn===false)throw Object.assign(Error(aiErrorText({code:'CODEX_NOT_LOGGED_IN'})),{code:'CODEX_NOT_LOGGED_IN'});}
       const list=gem?await bridge.models().then(r=>(Array.isArray(r)?r:r?.data)?.length?r:geminiCompatModelCatalog(),()=>geminiCompatModelCatalog()):await bridge.models();let selection=defaultAIModelSelection(list);
-      if(model){const m=(list?.data||list||[]).find?.(x=>x.model===model||x.id===model);if(m)selection={...selection,model:m.model||m.id,effort:effort||m.defaultReasoningEffort||selection.effort};}
+      if(flash)selection={...selection,model};
+      else if(model){const m=(list?.data||list||[]).find?.(x=>x.model===model||x.id===model);
+        if(checking&&!m)throw Error('모델 목록에 없는 풀이 모델입니다.');
+        if(m){
+          const levels=(m.supportedReasoningEfforts||[]).map(x=>x.reasoningEffort||x.effort||x);
+          const supported=levels.includes(effort)?effort:m.defaultReasoningEffort||levels[0]||selection.effort;
+          selection={...selection,model:m.model||m.id,effort:supported,serviceTier:m.defaultServiceTier??null};
+        }}
       const files=(attachments||[]).filter(f=>/^data:image\/(png|jpeg|webp);base64,/.test(f?.data||'')).slice(0,6).map((f,i)=>({id:'att-'+i,name:String(f.name||`그림 ${i+1}.png`).slice(0,80),data:f.data}));
       const raw=await runTurn(bridge,{purpose:'chat',text,attachments:files,...selection,conversationId:null},{signal:controller.signal});
       return {text:raw,model:selection.model,ms:Date.now()-t0};
@@ -245,15 +321,74 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   // 쓸 수 없으면(웹판·agy 없음·키 없음) 막다른 경고 대신 설정 › 연결을 열어 거기서 이어 하게 한다.
   const deepseekAgent=createDeepSeekHarnessAgent();
   const needSetup=(message,code)=>({call:async payload=>{if(payload?.action==='start'){openConnectSettings();throw Object.assign(Error(message),{code});}return {ok:true};},onEvent:()=>()=>{}});
-  const openConnectSettings=()=>{try{win.dispatchEvent(new CustomEvent('5e:open-settings',{detail:{page:'connect'}}));}catch{}};
+  const openConnectSettings=service=>{try{win.dispatchEvent(new CustomEvent('5e:open-settings',{detail:{page:'connect',service}}));}catch{}};
   const antigravityAgentBase=()=>{const d=window.fiveEDesktop?.antigravityAgent;return d?.call?d:needSetup('Antigravity는 설치판 5E에서만 쓸 수 있어요. 설정 › 연결을 열었어요 — 다른 대화 AI를 고르거나 설치판에서 다시 보내 주세요.','ANTIGRAVITY_DESKTOP_ONLY');};
   // 12-11: Claude — 내 맥의 Claude Code(설치판, 본인 구독으로 로그인한 공식 CLI) 또는 본인 Anthropic API 키. 5E는 토큰을 읽지 않는다.
   const claudeApiAgent=createClaudeHarnessAgent();
   const claudeCodeAgentBase=()=>{const d=window.fiveEDesktop?.claudeAgent;
     if(!d?.call)return needSetup('내 맥의 Claude Code로 쓰는 방식은 설치판 5E에서만 돼요. 설정 › 연결을 열었어요 — 「Anthropic API 키」 방식을 고르거나 설치판에서 다시 보내 주세요.','CLAUDE_DESKTOP_ONLY');
-    return {call:payload=>d.call(payload?.action==='start'?{...payload,claudeModel:getClaudeModel()}:payload),onEvent:d.onEvent};};
+    return {call:payload=>d.call(payload?.action==='start'?{...payload,claudeModel:payload.claudeModel||getClaudeModel()}:payload),onEvent:d.onEvent};};
   const claudeAgentBase=()=>getClaudeMode()==='code'?claudeCodeAgentBase():hasClaudeApiKey()?claudeApiAgent:needSetup('Anthropic API 키가 없어요. 설정 › 연결을 열었어요 — 키를 넣은 뒤 같은 말을 다시 보내 주세요.','CLAUDE_API_AUTH');
-  const agentBase=()=>{const p=getAiProvider();
+  // 설정을 덮어쓰지 않고 요청마다 사용 가능한 첫 연결을 고른다.
+  async function resolveProfile(order,image=false,withImages=false){
+    if(!Array.isArray(order)||!order.length)return {};
+    const raw=window.fiveEDesktop||window.fiveEWebAI;
+    let status;
+    for(const model of order){
+      const auto=model==='default';
+      let provider;
+      if(auto){
+        const p=getAiProvider();
+        provider=image?(useGeminiImage()?'gemini':'codex'):
+          ['deepseek','claude','antigravity'].includes(p)?p:useGeminiText()?'gemini':'codex';
+      }else if(image){
+        provider=GEMINI_IMAGE_MODEL_CHOICES.includes(model)?'gemini':model==='codex'?'codex':null;
+      }else{
+        provider=model.startsWith('agy:')?'antigravity':['sonnet','opus','haiku'].includes(model)?'claude':
+          ['gemini','gemini-3.8-flash'].includes(model)?'gemini':
+          ['gpt-6-luna','gpt-6-astra','gpt-6.1-sol'].includes(model)?'codex':
+          model==='deepseek'?'deepseek':typeof raw?.models==='function'?'codex':null;
+      }
+      if(!provider)continue;
+      if(provider==='gemini'&&!await verifiedProvider('gemini',getGeminiApiKey()))continue;
+      if(provider==='deepseek'&&!await verifiedProvider('deepseek',getDeepSeekApiKey()))continue;
+      if(provider==='claude'&&getClaudeMode()!=='code'&&!await verifiedProvider('claude',getClaudeApiKey()))continue;
+      if(provider==='claude'&&!(getClaudeMode()==='code'?window.fiveEDesktop?.claudeAgent?.call:hasClaudeApiKey()))continue;
+      if(provider==='antigravity'){
+        if(withImages)continue;
+        const agent=window.fiveEDesktop?.antigravityAgent;
+        if(!agent?.call || !(await agent.call({action:'status'}).catch(()=>null))?.loggedIn)continue;
+      }
+      if(provider==='codex'){
+        if(!raw)continue;
+        status??=await Promise.resolve(raw?.status?.()).catch(()=>null);
+        if(status?.login?.loggedIn!==true)continue;
+        if(!image&&!auto&&typeof raw.models==='function'){
+          const catalog=await Promise.resolve(raw.models()).catch(()=>null);
+          const items=catalog?.data||catalog;
+          const match=Array.isArray(items)&&items.find(x=>!x.hidden&&(x.model||x.id)===model);
+          if(!match||match.inputModalities?.length&&!match.inputModalities.includes('text'))continue;
+          if(match.inputModalities?.length&&!match.inputModalities.includes('image')&&withImages)continue;
+        }
+      }
+      if(auto)return {};
+      if(image){
+        if(provider==='codex'&&!raw?.send)continue;
+        const overrides=new Map([[AI_IMAGE_PROVIDER_STORAGE,provider],[GEMINI_IMAGE_MODEL_STORAGE,model]]);
+        if(!raw)overrides.set(AI_PROVIDER_STORAGE,'gemini');
+        const storage={getItem:key=>overrides.get(key)??localStorage.getItem(key)};
+        return {bridge:wrapDesktopWithGemini(raw,{storage})};
+      }
+      return {provider,model:provider==='codex'?model:null,
+        antigravityModel:provider==='antigravity'?model.slice(4):undefined,
+        claudeModel:provider==='claude'?model:undefined,
+        geminiModel:provider==='gemini'&&model!=='gemini'?model:undefined};
+    }
+    throw Object.assign(Error('사용할 모델이 없습니다. 설정 › 연결에서 AI를 확인해 주세요.'),{code:'PROFILE_UNAVAILABLE'});
+  }
+  const agentBase=(requested)=>{const p=requested||getAiProvider();
+    if(requested==='codex')return codexAgentBase();
+    if(requested==='gemini')return geminiAgent;
     if(p==='claude')return claudeAgentBase();
     if(p==='antigravity')return antigravityAgentBase();
     if(p==='deepseek')return hasDeepSeekKey()?deepseekAgent:needSetup('DeepSeek API 키가 없어요. 설정 › 연결을 열었어요 — 키를 넣은 뒤 같은 말을 다시 보내 주세요.','DEEPSEEK_AUTH');
@@ -261,45 +396,104 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   // 12-09: 대화(conversation)마다 시작할 때의 에이전트를 기억해 tool-reply·interrupt를 같은 쪽으로 보낸다(도중에 공급자를 바꿔도 끊기지 않게).
   const agentByConversation=new Map();
   const agentFor=payload=>{const conv=String(payload?.conversation||'default');
-    if(payload?.action==='start'){const a=agentBase();agentByConversation.delete(conv);agentByConversation.set(conv,a);while(agentByConversation.size>64)agentByConversation.delete(agentByConversation.keys().next().value);return a;}
+    if(payload?.action==='start'){const a=agentBase(payload.provider);agentByConversation.delete(conv);agentByConversation.set(conv,a);while(agentByConversation.size>64)agentByConversation.delete(agentByConversation.keys().next().value);return a;}
     return agentByConversation.get(conv)||agentBase();};
   let geminiUnsub=null,codexUnsub=null,deepseekUnsub=null,antigravityUnsub=null,claudeApiUnsub=null,claudeCodeUnsub=null;
   // Claude Code가 차례 중에 로그인 필요·없음으로 끝나면 설정 › 연결을 열어 이어 하게 한다.
   const claudeCodeEvent=event=>{if(event?.kind==='done'&&/^CLAUDE_(LOGIN|MISSING)$/.test(event.code||''))openConnectSettings();send({action:'agent-event',event});};
-  const agentSubscribe=()=>{
+  const agentSubscribe=(requested)=>{
     if(!geminiUnsub){try{geminiUnsub=geminiAgent.onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{geminiUnsub=null;}}
     if(!deepseekUnsub){try{deepseekUnsub=deepseekAgent.onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{deepseekUnsub=null;}}
     if(!claudeApiUnsub){try{claudeApiUnsub=claudeApiAgent.onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{claudeApiUnsub=null;}}
     if(!claudeCodeUnsub&&window.fiveEDesktop?.claudeAgent?.onEvent){try{claudeCodeUnsub=window.fiveEDesktop.claudeAgent.onEvent(claudeCodeEvent)||(()=>{});}catch{claudeCodeUnsub=null;}}
     if(!antigravityUnsub&&window.fiveEDesktop?.antigravityAgent?.onEvent){try{antigravityUnsub=window.fiveEDesktop.antigravityAgent.onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{antigravityUnsub=null;}}
-    if(!useGeminiText()&&!['antigravity','deepseek','claude'].includes(getAiProvider())&&!codexUnsub){try{codexUnsub=codexAgentBase().onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{codexUnsub=null;}}
+    if((requested==='codex'||(!requested&&!useGeminiText()&&!['antigravity','deepseek','claude'].includes(getAiProvider())))&&!codexUnsub){try{codexUnsub=codexAgentBase().onEvent(event=>send({action:'agent-event',event}))||(()=>{});}catch{codexUnsub=null;}}
   };
-  win.addEventListener('5e:ai-provider-changed',()=>send({action:'theme',...theme(),providerLabel:providerSummary()}));
+  win.addEventListener('5e:ai-provider-changed',updateConnections);
+  win.addEventListener('focus',()=>{if(frame.isConnected&&win.fiveEDesktop)void updateConnections()});
   win.addEventListener('message',async e=>{
     if(!fromFrame(e))return;const m=e.data;
-    if(m.action==='ready'){send({action:'theme',...theme(),desktop:!!window.fiveEDesktop,providerLabel:providerSummary()});return;}
-    if(m.action==='turn'){try{send({action:'turn-ready',requestId:m.requestId,result:await turn(m)});}catch(error){const n=need(error);send({action:'turn-ready',requestId:m.requestId,error:error.message,cancelled:!!error.cancelled,need:n,opened:n?openConnection():false});}return;}
-    if(m.action==='agent'){agentSubscribe();try{send({action:'agent-ready',requestId:m.requestId,result:await agentFor(m.payload).call(m.payload)});}
-      catch(error){if(/^(ANTIGRAVITY|CLAUDE)_(MISSING|LOGIN)$/.test(error?.code||''))openConnectSettings();send({action:'agent-ready',requestId:m.requestId,error:{message:String(error?.message||error),code:error?.code||null}});}return;}
+    if(m.action==='ready'){send({action:'theme',...theme(),desktop:!!window.fiveEDesktop,providerLabel:providerSummary(),profileLabels:profileLabels(),connected:{}});void updateConnections();return;}
+    if(m.action==='reference-browser'){
+      try{
+        const bridge=win.fiveEDesktop?.referenceBrowser;
+        const payload={op:m.op,url:m.url};
+        if(m.op==='bounds'){
+          const box=frame.getBoundingClientRect(),r=m.rect;
+          const x=box.left+r.x,y=box.top+r.y;
+          if(tool||doc.elementFromPoint(x+r.width/2,y+r.height/2)!==frame)payload.op='hide';
+          else payload.rect={x,y,width:Math.min(r.width,box.right-x),height:Math.min(r.height,box.bottom-y)};
+        }
+        const result=bridge?await bridge(payload):{unsupported:true};
+        send({action:'reference-result',requestId:m.requestId,result});
+      }catch(error){send({action:'reference-result',requestId:m.requestId,error:error.message});}
+      return;
+    }
+    if(m.action==='model-connections'){openConnectSettings(m.service);return;}
+    if(m.action==='profile-limits'){
+      let limits;
+      try{limits=(await window.fiveEDesktop?.account?.())?.limits}catch{}
+      const values=limits?.rateLimits||limits;
+      const result=[values?.primary,values?.secondary].map(v=>Number.isFinite(v?.usedPercent)?Math.max(0,Math.min(100,Math.round(100-v.usedPercent))):null);
+      send({action:'profile-limits-ready',requestId:m.requestId,result});return;
+    }
+    if(m.action==='turn'){try{send({action:'turn-ready',requestId:m.requestId,result:await turn(m)});}catch(error){const n=need(error);send({action:'turn-ready',requestId:m.requestId,error:error.message,code:error.code||aiErrorCode(error),cancelled:!!error.cancelled,need:n,opened:n&&!/^(solve|figure-check):/.test(m.scope)?openConnection():false});}return;}
+    if(m.action==='agent'){try{
+      if(m.payload.action==='start'){
+        const choice=await resolveProfile(m.payload.models,false,!!m.payload.images?.length);
+        delete m.payload.antigravityModel;delete m.payload.provider;delete m.payload.claudeModel;delete m.payload.geminiModel;
+        Object.assign(m.payload,choice);
+        const images=m.payload.images??[];
+        if(!Array.isArray(images)||images.length>6||images.some(data=>typeof data!=='string'||data.length>6000000||!/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/]+=*$/.test(data))){
+          throw Error('첨부 그림은 PNG, JPEG, WebP 형식으로 최대 6장까지 보낼 수 있어요.');
+        }
+        if(images.length&&['deepseek','antigravity'].includes(choice.provider||getAiProvider())){
+          throw Object.assign(Error('이 모델에는 그림을 보낼 수 없어요. 이미지 입력을 지원하는 모델을 선택해 주세요.'),{code:'PROFILE_UNAVAILABLE'});
+        }
+      }
+      agentSubscribe(m.payload.provider);send({action:'agent-ready',requestId:m.requestId,result:await agentFor(m.payload).call(m.payload)});}
+      catch(error){if(!m.payload.models?.length&&/^(ANTIGRAVITY|CLAUDE)_(MISSING|LOGIN)$/.test(error?.code||''))openConnectSettings();send({action:'agent-ready',requestId:m.requestId,error:{message:String(error?.message||error),code:error?.code||null}});}return;}
     if(m.action==='author'){try{const h=await authoring();const result=await h.request(m.packet,{requestId:m.requestId,onProgress:p=>send({action:'author-progress',requestId:m.requestId,progress:p})});send({action:'author-ready',requestId:m.requestId,result});}
-      catch(error){const n=need(error);send({action:'author-ready',requestId:m.requestId,error:error.message||String(error),cancelled:!!error.cancelled,need:n,opened:n?openConnection():false});}return;}
+      catch(error){const n=need(error);send({action:'author-ready',requestId:m.requestId,error:error.message||String(error),cancelled:!!error.cancelled,need:n,opened:n&&!String(m.scope).startsWith('solve:')?openConnection():false});}return;}
     if(m.action==='evidence'){try{send({action:'evidence-ready',requestId:m.requestId,result:await fetchEvidence(m.request)});}catch(error){send({action:'evidence-ready',requestId:m.requestId,result:{available:false,results:[],warning:error.message}});}return;}
     if(m.action==='cancel'){controllers.get(m.requestId)?.abort();try{(await authoring()).cancel(m.requestId);}catch{}return;}
-    if(m.action==='figure'){try{const en=await engines();let r=await figure172(m),fellBack=false;
-        if(!r){if(m.kind==='graph'){r=await en.graph({qid:m.qid,description:m.description,mustNot:m.mustNot||[]});fellBack=m.graphMode!=='object';}else r=await en.image({qid:m.qid,description:m.description,mustNot:m.mustNot||[]});}
+    if(m.action==='figure-restore-labels'){
+      const controller=new AbortController();controllers.set(m.requestId,controller);
+      try{
+        const bridge=base();
+        const {restoreHarnessLabels}=await import('./harness-label-restore.js');
+        const result=await restoreHarnessLabels({data:m.data,readImageText:bridge?.readImageText?.bind(bridge),signal:controller.signal});
+        send({action:'figure-ready',requestId:m.requestId,result});
+      }catch(error){send({action:'figure-ready',requestId:m.requestId,error:error.message,cancelled:controller.signal.aborted});}
+      finally{controllers.delete(m.requestId);}
+      return;
+    }
+    if(m.action==='figure'){try{
+        const start=Date.now(),phases=[];
+        const mark=({phase})=>{if(phases.length<64)phases.push({phase,ms:Date.now()-start});};
+        const {bridge}=m.kind==='graph'?{}:await resolveProfile(m.images,true);
+        mark({phase:'provider'});
+        let r=await figure172(m,bridge,mark),fellBack=false;
+        if(!r){
+          mark({phase:'fallback'});
+          const en=bridge?(await import('./exampool-figure-engines.js?v=1.7.0-four-session-integration')).createFigureEngines({base:()=>bridge}):await engines();
+          if(m.kind==='graph'){r=await en.graph({qid:m.qid,description:m.description,mustNot:m.mustNot||[]});fellBack=m.graphMode!=='object';}
+          else r=await en.image({qid:m.qid,prior:m.prior||null,description:m.description,mustNot:m.mustNot||[]});
+        }
+        mark({phase:'done'});
         // graph: 옛 객체 그래프의 원본(exam 「그래프 편집」이 쓰는 것) · graphPlan: 새 그림 그래프의 설계값 · fellBack: 그림 그래프를 원했지만 새 엔진이 못 그려 객체 그래프로 그림.
-        send({action:'figure-ready',requestId:m.requestId,result:{data:r.data,width:r.width,height:r.height,engine:r.engine||null,ms:r.ms||null,warning:r.warning||null,scenes:r.scenes||null,graph:r.graph||null,graphPlan:r.graphPlan||null,fellBack}});}
-      catch(error){send({action:'figure-ready',requestId:m.requestId,error:aiErrorText(error)});}return;}
+        send({action:'figure-ready',requestId:m.requestId,result:{data:r.data,width:r.width,height:r.height,engine:r.engine||null,ms:Date.now()-start,phases,warning:r.warning||null,scenes:r.scenes||null,graph:r.graph||null,graphPlan:r.graphPlan||null,imageEdit:r.imageEdit||null,fellBack}});}
+      catch(error){send({action:'figure-ready',requestId:m.requestId,error:aiErrorText(error),code:error?.code||aiErrorCode(error),cancelled:!!error?.cancelled});}return;}
     // 11-28: 하네스의 객체 그래프를 5E 그래프 편집기로 고친다(exam과 같은 editGraph). 편집기 창은 하네스 위에 뜬다(.modal-overlay). 닫으면 cancelled.
     if(m.action==='figure-edit-graph'){try{const en=await engines();const r=await en.editGraph(m.graph);
         send({action:'figure-ready',requestId:m.requestId,...(r?{result:{data:r.data,width:r.width,height:r.height,engine:r.engine||'native-graph',graph:r.graph||null,edited:true}}:{cancelled:true})});}
-      catch(error){send({action:'figure-ready',requestId:m.requestId,error:aiErrorText(error)});}return;}
+      catch(error){send({action:'figure-ready',requestId:m.requestId,error:aiErrorText(error),code:error?.code||aiErrorCode(error),cancelled:!!error?.cancelled});}return;}
     if(m.action==='color-mode'){if(m.mode==='next')win.fiveEColorNext();else pickColor(m.mode);return;}
     // 하네스 문서에서 누른 앱 공통 키(12-11 A21) — 본체 표대로 돌린다.
     if(m.action==='global-key'){win.fiveEGlobalShortcut?.(String(m.id||''));return;}
     if(m.action==='find-items'){findWait.get(m.requestId)?.(Array.isArray(m.items)?m.items:[]);findWait.delete(m.requestId);return;}
     // 1.8.0(A01): 이름 칸 메뉴 · 하네스 키(⌘, ⌘/ ⌃⌘F)는 앱 공통 메뉴 한 벌(app-common-menu.js)로 — 「⋯」와 같은 동작.
-    // AI 연결 카드는 이름 칸 바로 위에 띄운다(하네스 덧창은 화면 왼쪽 위에 붙어 있어 덧창 안 좌표가 곧 본창 좌표).
+    // 웹 로그인 창은 이름 칸을 기준으로 연다.
     const meRect=()=>{try{return frame.contentDocument.getElementById('bMe').getBoundingClientRect();}catch{return null;}};
     if(m.action==='common'){runCommon(String(m.id||''),{anchor:meRect});return;}
     if(m.action==='settings'){if(m.which==='shortcuts')runCommon('help');else runCommon('settings',m.page?{page:String(m.page)}:{});return;}
@@ -318,7 +512,15 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(m.action==='side-width'){const w=Math.max(40,Math.min(400,Number(m.width)||SIDE_W));root.style.setProperty('--hx-sw',w+'px');setTimeout(()=>{refreshLook();refit();},120);return;}
     // 12-10 밤(N-01·N-12): 하네스 메뉴·찾기가 열린 동안만 하네스 칸을 창 전체로(바탕 투명). 닫히면 옆줄 폭으로.
     if(m.action==='wide'){root.classList.toggle('hx-wide',!!m.on&&!!tool);return;}
-    if(m.action==='tool'){openTool(m.tool);return;}
+    if(m.action==='tool'){
+      openTool(m.tool);
+      if(m.tool==='image' && pendingImage){
+        const reveal=pendingImage; pendingImage=null;
+        send({action:'image-seen'});
+        reveal();
+      }
+      return;
+    }
     if(m.action==='home'){closeTool();return;}
     if(m.action==='open-project'){win.dispatchEvent(new CustomEvent('5e:project-open',{detail:{name:String(m.name||'시험지.5e'),bytes:new Uint8Array(m.bytes)}}));openTool('exam',{already:true});return;}
     if(m.action==='library'){await openLibrary();return;}
@@ -338,6 +540,13 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   const watchPick=()=>{for(const el of doc.querySelectorAll('.unified-library-overlay,section.cbs'))if(!pickWatched.has(el)){pickWatched.add(el);new MutationObserver(queuePick).observe(el,{attributes:true,attributeFilter:['hidden','class','data-modal-motion-state']});}queuePick();};
   new MutationObserver(watchPick).observe(doc.body,{childList:true});frame.addEventListener('load',()=>{picked={lib:null,clip:null};watchPick();});
   // 본체 5E 클립보드에서 카드를 끄는 동안 하네스에도 놓을 칸(대화 입력칸·그림 칸) 점선을 보인다(12-11 A04).
+  doc.addEventListener('5e:quote-questions',e=>{
+    if(!Array.isArray(e.detail?.items)||!e.detail.items.length)return;
+    if(tool)closeTool();
+    e.detail.accepted=true;
+    send({action:'quote-questions',items:e.detail.items});
+  });
+  doc.addEventListener('5e:clip-to-chat',e=>send({action:'clip-to-chat',ids:e.detail.ids}));
   doc.addEventListener('5e:clip-drag',e=>send({action:'clip-drag',count:Number(e.detail?.count)||0}));
   // ⌘K 찾기(본체 하나, 12-11 A09)에 하네스의 대화(시험지)·문항·하네스 기능을 넣는다. 하네스가 0.8초 안에 답하지 않으면 빈 목록.
   const findWait=new Map();
@@ -435,5 +644,6 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(f.closest('#exampool-sheet-workspace')&&d.body)new MutationObserver(queueDim).observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open','class']});
     const st=f.closest('#exampool-sheet-workspace')&&d.getElementById('status');if(st){const copy=()=>{tStat.textContent=st.textContent;if(st.dataset.error)tStat.dataset.error=st.dataset.error;else delete tStat.dataset.error;};copy();new MutationObserver(copy).observe(st,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['data-error']});}}}catch{}}};
   win.fiveEHarness={open:()=>{closeTool();host.hidden=false;},frame};
+  void import('./tool-area-fullscreen.js').then(m=>m.installToolAreaFullscreen(doc));
   return {host,frame};
 }

@@ -176,10 +176,18 @@ function createAntigravityAgent({ emit, log = () => {}, cwd = null, agyPath = ()
       const route = bridge.open(conversation, tools);
       const made = await rpc("session/new", { cwd: workDir(), mcpServers: [route.server] });
       if (!made?.sessionId) { bridge.close(route.key); throw fail("HARNESS_RPC_FAILED", "Antigravity 대화를 시작하지 못했습니다."); }
+      state.modelIds = new Set((made.models?.availableModels || []).map(m=>m.modelId));
+      state.defaultModel = state.currentModel = made.models?.currentModelId;
       if (state.sessionId) sessions.delete(state.sessionId);
       Object.assign(state, { sessionId: made.sessionId, toolsKey, routeKey: route.key, toolNames: new Set(tools.map(t => t.name)), primed: false });
       sessions.set(made.sessionId, conversation);
       fresh = true;
+    }
+    const requested = payload.antigravityModel || state.defaultModel;
+    if (requested !== state.currentModel) {
+      if (!state.modelIds.has(requested)) throw fail("PROFILE_UNAVAILABLE", "Antigravity에서 선택한 모델을 사용할 수 없습니다.");
+      await rpc("session/set_model", {sessionId:state.sessionId, modelId:requested});
+      state.currentModel = requested;
     }
     const turnId = "agturn-" + crypto.randomBytes(5).toString("hex");
     const turn = { turnId, startedAt: now(), toolCount: 0, calls: new Map(), text: "", afterTool: false, timer: null };
@@ -221,7 +229,47 @@ function createAntigravityAgent({ emit, log = () => {}, cwd = null, agyPath = ()
     conversations.delete(conversation);
     return { ok: true };
   }
-  function stop() { stopped = true; const proc = child; child = null; failAll(fail("HARNESS_SERVER_STOPPED", "Antigravity 연결을 껐습니다.")); bridge.stop(); try { proc?.kill(); } catch {} }
+  // 인증은 공식 CLI에서만 수행한다. 계정 정보와 출력은 읽지 않는다.
+  // 공식 명령의 모델 ID만 가져온다. 대화 세션을 만들거나 인증 정보를 읽지 않는다.
+  let modelRequest;
+  async function listModels() {
+    if (modelRequest) return modelRequest;
+    const file = await agyPath();
+    if (!file) return [];
+    modelRequest = new Promise(resolve => {
+      const proc = spawnProcess(file, ['models'], { cwd:workDir(), windowsHide:true, stdio:['ignore','pipe','ignore'] });
+      let output = '';
+      const timer = setTimeout(() => { resolve([]); proc.kill(); }, 15000);
+      proc.stdout.on('data', chunk => { if (output.length < 65536) output += chunk; });
+      proc.once('error', () => { clearTimeout(timer); resolve([]); });
+      proc.once('close', code => {
+        clearTimeout(timer);
+        const ids = output.split(/\r?\n/).map(row=>row.split(/\s/)[0]).filter(id=>/^(gemini|claude)-[a-z0-9.-]+$/.test(id));
+        resolve(code===0 ? [...new Set(ids)] : []);
+      });
+    }).finally(()=>{modelRequest=null;});
+    return modelRequest;
+  }
+  let loginProcess = null;
+  function loginCode(file, interactive) {
+    return new Promise(resolve => {
+      let proc;
+      try {
+        proc = spawnProcess(file, interactive ? ['login'] : ['login','--status'],
+          { windowsHide:true, cwd:workDir(), stdio:'ignore' });
+      } catch { resolve(null); return; }
+      if (interactive) loginProcess = proc;
+      const finish = code => {
+        clearTimeout(timer);
+        if (loginProcess === proc) loginProcess = null;
+        resolve(code);
+      };
+      const timer = setTimeout(() => { finish(null); try { proc.kill(); } catch {} }, interactive ? 180000 : 5000);
+      proc.once('error', () => finish(null));
+      proc.once('close', finish);
+    });
+  }
+  function stop() { try { loginProcess?.kill(); } catch {} stopped = true; const proc = child; child = null; failAll(fail("HARNESS_SERVER_STOPPED", "Antigravity 연결을 껐습니다.")); bridge.stop(); try { proc?.kill(); } catch {} }
   async function call(payload = {}) {
     switch (payload?.action) {
       case "start": return startTurn(payload);
@@ -229,7 +277,15 @@ function createAntigravityAgent({ emit, log = () => {}, cwd = null, agyPath = ()
       case "interrupt": return interrupt(payload);
       case "steer": return { ok: false, idle: !conversations.get(String(payload?.conversation || ""))?.turn };
       case "forget": return forget(payload);
-      case "status": { const file = await agyPath(); return { ok: true, installed: !!file, running: !!child }; }
+      case "models": return listModels();
+      case "login":
+      case "status": {
+        const file = await agyPath();
+        if (!file) return { ok:true, installed:false, running:false };
+        if (payload.action === 'login' && !loginProcess && !stopped) await loginCode(file, true);
+        const code = await loginCode(file, false);
+        return {ok:true, installed:true, running:!!child, loggedIn:code===0 ? true : code===1 ? false : null};
+      }
       default: throw fail("HARNESS_BAD_REQUEST", "모르는 요청입니다.");
     }
   }

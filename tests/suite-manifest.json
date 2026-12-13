@@ -1,6 +1,10 @@
 {
   "schemaVersion": 1,
   "unit": [
+    {"path": "tests/test-library-grid-density-preview-zoom.mjs", "findingIds": ["LIBRARY-GRID-DENSITY-PREVIEW-ZOOM-1213"]},
+    {"path": "tests/test-harness-exam-image-edit.mjs", "findingIds": ["HARNESS-EXAM-IMAGE-EDIT-1213"]},
+    {"path": "tests/test-harness-1213-features.mjs", "findingIds": ["HARNESS-1213-FEATURES-1213"]},
+    {"path": "tests/test-clipboard-badges-filter.mjs", "findingIds": ["CLIPBOARD-BADGES-FILTER-1213"]},
     {
       "path": "tests/test-gemini-provider.mjs",
       "findingIds": [
@@ -224,6 +228,10 @@
         "EXAMPOOL-SHEET-TO-HWP-LIVE",
         "EXAMPOOL-NON-HWP-CELLS-GRAY"
       ]
+    },
+    {
+      "path": "tests/test-exampool-points-tail.mjs",
+      "findingIds": ["EXAMPOOL-POINTS-TAIL-1213"]
     },
     {
       "path": "tests/test-exampool-shape-typeset.mjs",
@@ -773,6 +781,9 @@
       "path": "tests/test-ai-clipboard-ownership.cjs"
     },
     {
+      "path": "tests/test-ai-label-clip-objects.mjs"
+    },
+    {
       "path": "tests/test-clip-copy.mjs"
     },
     {
@@ -1264,6 +1275,14 @@
       ]
     },
     {
+      "path": "tests/test-harness-physics.mjs",
+      "findingIds": ["HARNESS-PHYSICS-1213"]
+    },
+    {
+      "path": "tests/test-harness-quality.mjs",
+      "findingIds": ["HARNESS-QUALITY-1212"]
+    },
+    {
       "path": "tests/test-harness-model.mjs",
       "findingIds": [
         "HARNESS-180-MODEL"
@@ -1289,6 +1308,20 @@
     }
   ],
   "browser": [
+    {"path": "tests/test-rhwp-edit-footer-browser.cjs", "findingIds": ["RHWP-EDIT-FOOTER-1213"]},
+    {"path": "tests/test-library-real-image-scroll-browser.cjs", "findingIds": ["LIBRARY-REAL-IMAGE-SCROLL-1213"]},
+    {"path": "tests/test-clipboard-copy-motion-browser.cjs", "findingIds": ["CLIPBOARD-COPY-MOTION-1213"]},
+    {"path": "tests/test-ai-portable-png-browser.cjs", "findingIds": ["AI-PORTABLE-PNG-1213"]},
+    {"path": "tests/test-tool-area-fullscreen-browser.cjs", "findingIds": ["TOOL-AREA-FULLSCREEN-BROWSER-1213"]},
+    {"path": "tests/test-rhwp-fresh-context-restore-browser.cjs", "findingIds": ["RHWP-FRESH-CONTEXT-RESTORE-BROWSER-1213"]},
+    {"path": "tests/test-rhwp-clip-drop-highlight-browser.cjs", "findingIds": ["RHWP-CLIP-DROP-HIGHLIGHT-BROWSER-1213"]},
+    {"path": "tests/test-library-mode-loading-browser.cjs", "findingIds": ["LIBRARY-MODE-LOADING-BROWSER-1213"]},
+    {"path": "tests/test-image-dock-center-browser.cjs", "findingIds": ["IMAGE-DOCK-CENTER-BROWSER-1213"]},
+    {"path": "tests/test-hwp-original-until-edited-browser.cjs", "findingIds": ["HWP-ORIGINAL-UNTIL-EDITED-BROWSER-1213"]},
+    {"path": "tests/test-harness-label-restore-browser.cjs", "findingIds": ["HARNESS-LABEL-RESTORE-BROWSER-1213"]},
+    {"path": "tests/test-harness-figure-scenes-browser.cjs", "findingIds": ["HARNESS-FIGURE-SCENES-BROWSER-1213"]},
+    {"path": "tests/test-harness-exam-image-edit-browser.cjs", "findingIds": ["HARNESS-EXAM-IMAGE-EDIT-BROWSER-1213"]},
+    {"path": "tests/test-clipboard-copy-target-browser.cjs", "findingIds": ["CLIPBOARD-COPY-TARGET-BROWSER-1213"]},
     {
       "path": "tests/test-figure-studio-browser.cjs",
       "findingIds": [
@@ -3264,6 +3297,21 @@
       "reason": "12-10: in Lite, a harness request to open exam/hwp goes through the Pro notice instead of showing a tool that never opened; image opens directly; choosing Pro continues to the tool, in Chromium/WebKit."
     },
     {
+      "path": "tests/test-harness-draft-browser.cjs",
+      "findingIds": ["HARNESS-DRAFT-1212"],
+      "reason": "설계표 기반 초안 생성과 교정, 근거, 부분 실패와 저장 검증"
+    },
+    {
+      "path": "tests/test-harness-workspace-tabs-browser.cjs",
+      "findingIds": ["HARNESS-WORKSPACE-TABS-1212"],
+      "reason": "오른쪽 문항 카드와 그림·그래프 편집, 인용, 반영·취소 및 원복 검사"
+    },
+    {
+      "path": "tests/test-harness-figure-pair-browser.cjs",
+      "findingIds": ["HARNESS-FIGURE-PAIR-1212"],
+      "reason": "문항의 두 그림과 캡션 정렬, 빈칸과 본문 순서 보존, 그래프 원본 편집과 변환"
+    },
+    {
       "path": "tests/test-harness-panel-width-browser.cjs",
       "findingIds": [
         "HARNESS-PANEL-WIDTH-1212"
@@ -3276,6 +3324,16 @@
         "HARNESS-PROJECT-ISOLATION"
       ],
       "reason": "가상 대화로 저장·지연된 답변과 도구·근거 색인·복제·되돌리기의 시험지 경계를 확인한다."
+    },
+    {
+      "path": "tests/test-harness-copy-notify-browser.cjs",
+      "findingIds": ["HARNESS-COPY-NOTIFY"],
+      "reason": "5E 클립보드 저장과 이동 효과, 이미지 완료 표시와 결과 열기, Antigravity 로그인 상태"
+    },
+    {
+      "path": "tests/test-harness-profiles-browser.cjs",
+      "findingIds": ["HARNESS-PROFILES-1212"],
+      "reason": "프로필 네 칸 정렬, 모드별 순위 저장, 성취기준·기출 확인과 취소, 다음 연결 선택"
     },
     {
       "path": "tests/test-harness-side-menu-browser.cjs",

@@ -1,0 +1,30 @@
+<!doctype html><html lang="ko" data-theme="dark" data-palette="classic"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>그림 직접 편집</title>
+<link rel="stylesheet" href="../../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../css/label-formula-input.css">
+<link rel="stylesheet" href="../../css/crop-region.css">
+<link rel="stylesheet" href="figure-editor.css">
+<script src="../../vendor/katex/katex.min.js"></script></head><body>
+<svg width="0" height="0" style="position:absolute"> <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol> <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol> <symbol id="i-pane" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M14 4v16"/></symbol> <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol> <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol> <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol> <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol> <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol> <symbol id="i-cards" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></symbol> <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol> <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol> <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol> <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></symbol> <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol> <symbol id="i-hist" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol> <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol> <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol> <symbol id="i-page" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol></svg>
+<div id="ai-image-panel" data-ai-result-mode="manual" data-ai-label-layer="on">
+<div class="rail"><strong>그림</strong><div class="group" id="modes"><button id="original">원본</button><button id="revision" hidden>수정본</button><button id="compare" hidden>비교</button></div><div class="sp"></div>
+<button data-ai-edit-undo class="icon" title="실행 취소 ⌘Z" data-i="undo"></button><button data-ai-edit-redo class="icon" title="다시 실행 ⇧⌘Z" style="transform:scaleX(-1)" data-i="undo"></button><i class="sep"></i><button id="minus" class="icon" title="축소">−</button><small id="percent">100%</small><button id="plus" class="icon" title="확대" data-i="plus"></button><button id="fit">맞춤</button><button id="restoreLabels" title="그림 속 글자를 편집 가능한 라벨로 복원">라벨 복원</button></div>
+<div class="ai-manual-tools"></div>
+<div id="compTools" hidden><div class="group"><button data-c="pair">나란히</button><button data-c="wipe">슬라이더</button><button data-c="mix">겹쳐</button></div><div class="sp"></div><small id="direction"></small><input hidden type="range" id="opacity" aria-label="수정본 불투명도" min="0" max="100" value="50"></div>
+<div id="workArea"><div id="stage" class="ai-image-card"><div id="surface" class="ai-preview-stage"><img id="live" draggable="false" alt="편집할 그림"></div></div>
+<div id="review" hidden><div id="twins"><div class="photo"><img id="imgA" alt="원본"><b>원본</b></div><div class="photo"><img id="imgB" alt="수정본"><b>수정본</b></div><button id="handle" role="slider" aria-label="비교 경계" aria-valuemin="0" aria-valuemax="100">‹ ›</button></div></div>
+<div id="progress" hidden role="status"><i></i><b>그림 수정 중</b><span></span><button id="stop">중지</button></div></div>
+<div id="actions"><div id="mini" hidden><input id="captionText" aria-label="라벨 내용"><button id="sizeDown">−</button><small id="sizeValue"></small><button id="sizeUp">＋</button><button id="format">서식</button><button id="remove">삭제</button></div>
+<div class="sp"></div><button id="sealer" title="이 그림을 마감해 이후 수정을 막기">마감</button><button id="discard">취소</button><button id="apply" class="primary" data-i="check">편집 완료</button></div>
+<div hidden data-ai-result-tools><button data-ai-local-erase></button><button data-ai-edit-discard></button></div>
+<div id="detail" hidden><div class="ai-side-tabs"></div></div>
+<div class="ai-local-erase-options" data-ai-local-erase-options hidden><div class="row"><button data-ai-erase-mode="brush">문지르기</button><button data-ai-erase-mode="rect">사각 영역</button><button data-ai-erase-mode="loop">자유 영역</button></div>
+<label>굵기 <input type="range" min="1" max="80" value="24" data-ai-erase-size><output data-ai-erase-size-value></output></label><label>끝 모양 <select data-ai-erase-tip><option value="round">원</option><option value="square">사각</option></select></label><label>배경 <select data-ai-erase-background><option value="white">흰색</option><option value="transparent">투명</option></select></label></div>
+<div id="allMenu" hidden><button id="allLabels">라벨 모두 선택　⌘A</button><button id="none">선택 해제　Esc</button></div>
+</div>
+
+<form id="local"><div id="messages" hidden aria-live="polite"></div><div class="flow">
+<label title="그림 교체">＋<input id="load" type="file" hidden accept="image/png,image/webp,image/jpeg"></label>
+<input id="request" placeholder="이 그림만 AI로 수정 요청" aria-label="그림 수정 요청" maxlength="4000"><button class="primary">수정 요청</button></div></form>
+<div id="notice" hidden role="status"></div><dialog id="dialog"><div id="modalContent"></div></dialog>
+<span id="status" hidden></span><script type="module" src="figure-editor.js"></script></body></html>

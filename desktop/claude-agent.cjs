@@ -246,6 +246,10 @@ function createClaudeAgent({ emit, log = () => {}, cwd = null, claudePath = () =
   async function startTurn(payload = {}) {
     if (stopped) throw fail("HARNESS_SERVER_STOPPED", "Claude Code 연결을 껐습니다.");
     const conversation = conversationOf(payload);
+    const images = payload.images ?? [];
+    if (!Array.isArray(images) || images.length > 6 || images.some(url => typeof url !== "string" || url.length > 6000000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(url))) {
+      throw fail("HARNESS_BAD_REQUEST", "첨부 그림을 확인해 주세요.");
+    }
     if (!str(payload.text, LIMITS.text) || !payload.text.trim()) throw fail("HARNESS_BAD_REQUEST", "보낼 말이 없습니다.");
     if (payload.instructions != null && !str(payload.instructions, LIMITS.instructions)) throw fail("HARNESS_BAD_REQUEST", "일꾼 규칙이 너무 깁니다.");
     if (payload.context != null && !str(payload.context, LIMITS.context)) throw fail("HARNESS_BAD_REQUEST", "상태 요약이 너무 깁니다.");
@@ -267,7 +271,10 @@ function createClaudeAgent({ emit, log = () => {}, cwd = null, claudePath = () =
     const parts = [];
     if (payload.context) parts.push(`[5E가 넣은 지금 상태 — 선생님 말이 아님]\n${payload.context}`);
     parts.push(`[선생님]\n${payload.text}`);
-    const line = JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "text", text: parts.join("\n\n") }] }, parent_tool_use_id: null, session_id: "" }) + "\n";
+    const line = JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "text", text: parts.join("\n\n") }, ...images.map(url => {
+      const [header, data] = url.split(",");
+      return { type: "image", source: { type: "base64", media_type: header.slice(5, -7), data } };
+    })] }, parent_tool_use_id: null, session_id: "" }) + "\n";
     try { state.proc.stdin.write(line); } catch (error) { state.turn = null; throw fail("HARNESS_SERVER_STOPPED", "Claude Code에 말을 보내지 못했어요. 다시 보내 주세요."); }
     turn.timer = setTimeout(() => { if (state.turn !== turn) return; killProc(state, "timeout"); endTurn(conversation, state, "timeout", { code: "HARNESS_TURN_TIMEOUT" }); }, LIMITS.turnMs);
     log({ event: "claude-turn-start", conversation, fresh, tools: tools.length, model });

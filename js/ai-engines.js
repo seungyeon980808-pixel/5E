@@ -642,7 +642,7 @@ export function graphPictureMeta(mod, result, request = '') {
  * 11-29 하네스: 그래프 설계값(meta.graphPlan) → 5E 객체 그래프 + PNG(AI 없음). 5E 그래프 편집기로 고칠 수 있다.
  * 객체 그래프가 못 담는 설계(역방향·로그 가로축 등)면 null — 부르는 쪽이 그림(PNG)을 그대로 쓴다. 브라우저 전용(그리기).
  */
-export async function graphPictureToNative(graphPlan, { request = '' } = {}) {
+export async function graphPictureToNative(graphPlan, { request = '', paired = false } = {}) {
   const [N, { graphDescriptionSource, prepareGraphDescriptionPlan }, { buildWorkbenchGraph, workbenchGraphRaster }] = await Promise.all([
     import('./ai-graph/to-native.js?v=1.7.0-four-session-integration'),
     import('./graph/description-contract.js?v=1.7.0-four-session-integration'),
@@ -651,7 +651,32 @@ export async function graphPictureToNative(graphPlan, { request = '' } = {}) {
   const source = await graphDescriptionSource(String(request || graphPlan?.request || '그래프'));
   const c = N.graphPlanToNativePlan(graphPlan, source);
   if (!c.ok) { console.info('[graph] 객체 그래프로 안 옮김:', c.reason); return null; }
+  // 좌우 두 칸에서는 가로 폭이 좁다. 축의 수치·점은 유지하고 세로 공간을 먼저 확보한다.
+  if (paired) {
+    const box = c.plan.source.plotBox;
+    box.h = box.w;
+    source.height = c.plan.source.height = box.y + box.h + 190;
+  }
   const result = N.tuneNativeAxisTitles(buildWorkbenchGraph(prepareGraphDescriptionPlan(c.plan), source, { descriptionLayout: true }), c.plan);
+  if (paired) {
+    const { examMetrics } = await import('./graph/exam-style.js?v=1.7.0-four-session-integration');
+    const plane = result.objects.find(o => o.type === 'coordplane');
+    const ticks = plane.explicitTicksY || [];
+    // 가까운 두 숫자만 서로 조금 벌린다. 눈금선과 점은 실제 좌표에 둔다.
+    const { label, scale } = examMetrics(plane);
+    const pos = plane.yScale === 'log' ? Math.log : Number;
+    const ordered = ticks.map(({value}, i) => ({i, y: pos(value)})).sort((a,b) => a.y-b.y);
+    const unit = plane.h / (pos(plane.yMax) - pos(plane.yMin));
+    const gaps = ordered.slice(1).map((t,i) => (t.y - ordered[i].y) * unit);
+    const offsets = ticks.map(() => ({dx:0,dy:0}));
+    gaps.forEach((gap,i) => {
+      if (gap >= 1.4 * label || gaps[i-1] < 1.4 * label || gaps[i+1] < 1.4 * label) return;
+      const shift = Math.min(gap * 0.3, (1.4 * label - gap) / 2) / scale;
+      offsets[ordered[i].i].dy = shift;
+      offsets[ordered[i+1].i].dy = -shift;
+    });
+    if (offsets.some(o => o.dy)) plane.tickOffY = offsets;
+  }
   result.description = { request: String(request || ''), qualitative: false };
   const raster = await workbenchGraphRaster(result), img = new Image();
   img.src = raster.data; await img.decode();

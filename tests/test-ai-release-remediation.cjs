@@ -940,11 +940,11 @@ function oneSlice(text, start, end, label) {
 }
 // The *complete original assignment*, including its actual finally, is executed.
 // Nothing replaces its body or substitutes a copied implementation.
-const onclickSource = oneSlice(source, '      savePng.onclick = async () => {',
+const onclickSource = oneSlice(source, '      savePng.onclick = async event => {',
   '\n      actions.appendChild(savePng);', 'PNG onclick');
 assert.ok(onclickSource.trimEnd().endsWith('};'), 'Full onclick assignment includes its closing brace');
-const footerSource = oneSlice(source, "  panel.querySelector('[data-ai-save-selected]')?.addEventListener('click', () => {",
-  "\n  copySelected.addEventListener('click'", 'actual footer delegate');
+const footerSource = oneSlice(source, "  const pngSaveButton=panel.querySelector('[data-ai-save-selected]');",
+  "\n  async function storeEditableCopy", 'actual footer delegate');
 const statusSource = oneSlice(source, '  const setStatus = (text, kind = "", cause) => {',
   '\n  const reportStatusError =', 'actual status side effects');
 const rawSource = oneSlice(outputSource, 'const BOUND_FIELDS =',

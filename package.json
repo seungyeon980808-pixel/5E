@@ -88,6 +88,7 @@
       ]
     },
     "mac": {
+      "extendInfo": {"NSMicrophoneUsageDescription": "문항 요청을 이 기기에서 받아쓰기 위해 마이크를 사용합니다."},
       "icon": "assets/icon.icns",
       "category": "public.app-category.education",
       "identity": "-",

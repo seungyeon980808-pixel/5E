@@ -1,3 +1,4 @@
+import { separateMagnetPoles } from './generated-labels.js?v=1.7.0-four-session-integration';
 // 그림 엔진(1.8.0) 지시문 모음. image_generator `pipeline/prompts/v1 → v2 → v2s → v2t` 사슬을 기본 판(v2t) 하나로 펼친 것과,
 // 구체화·검색·고르기·설명 지우기에 쓰는 글 지시문을 한곳에 둔다. 글자를 고치면 그림 품질이 바뀐다(회차 실험에서 고른 문장).
 // 원본: image_generator chore/171-config(a69c51b) pipeline/prompts/v2t.cjs, expand.cjs, lib.cjs, steps.cjs.
@@ -141,9 +142,10 @@ export function expandPrompt({ request, subject = '', context = '', conversation
     out += `
 [편집 라벨]
 - 장면마다 draw에 구조·개수·위치·방향·값을 지킨다. labels의 글자와 설명 지시선은 draw에 넣지 않는다. 교사가 말한 라벨은 빠짐없이 적는다. 교사가 라벨을 말하지 않았거나 알아서 하라고 했고 그림이 구조·부분 이름을 보여 주는 도식(세포·기관·지층·판 경계·장치 구조 등)이면 주요 부분에 교과서 이름을 labels로 적는다(A·B·㉠ 같은 기호는 새로 만들지 않는다). 교사가 라벨을 빼라거나 「없음」이라고 했으면 labels는 []다. m_B, P′, H₂O, Na⁺ 같은 표기 그대로.
-- 숫자 없는 단독 전하 +/−, 자석 N·S, 단자 +/−, 기구와 축의 눈금·단위·계기 화면은 draw에 위치와 값까지 적는다. 이온식·화학식·숫자가 붙은 전하는 labels로. 이온식을 올릴 원은 비운다.
+- 숫자 없는 단독 전하 +/−, ${separateMagnetPoles(request)?'':'자석 N·S, '}단자 +/−, 기구와 축의 눈금·단위·계기 화면은 draw에 위치와 값까지 적는다. 이온식·화학식·숫자가 붙은 전하는 labels로. 이온식을 올릴 원은 비운다.
 - 질량과 이름이 함께 있으면 질량 in(안), 이름 beside(밖). 저항·빈 원형 계기의 글자와 영역 이름은 in. 설명 지시선은 leader. 각도 호는 남기고 글자는 angle.
 - 치수선의 양 끝과 기준 점선을 구체적으로 그린다. 화살촉 사이는 끊김 없이 연결하고 글자만 dim. 닫힌 회로·단락 없음·둥근 용수철·끊기지 않는 파형과 정확한 화살표 방향을 지킨다.`;
+    if(separateMagnetPoles(request))out+='\n- 자석의 N과 S는 반드시 별도의 labels 두 개(kind in)로 넣는다. target에 각각 좌우 위치를 명시하고 draw에는 자석의 구조만 적는다.';
   }
   if (fix.noLabels) out += `
 [라벨 없음] 교사가 라벨 없이 그림만 원한다. 이름·기호·값 라벨과 설명 지시선을 draw에 넣지 않고 labels는 항상 []다.`;

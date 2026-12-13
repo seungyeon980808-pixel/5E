@@ -1287,7 +1287,12 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
     },
     openHwpTask: async (taskId, options = {}) => {
       await ready;
-      const owner = entries.find(entry => !entry.disposed && entry.controller.ownsTask?.(taskId));
+      // 복원한 작업대에 같은 탭 ID가 있을 수 있다. 문서 그림에 실제로 연결된 탭을 우선한다.
+      const candidates = entries.filter(entry => !entry.disposed && entry.controller.ownsTask?.(taskId));
+      const owner = [...candidates].reverse().find(entry => {
+        const target = entry.controller.hwpTargetOf?.(taskId);
+        return options.figureId ? target?.direct && target.figureId === options.figureId : !!target;
+      }) || candidates[0];
       if (!owner) return null;
       activate(owner);
       return owner.controller.openHwpTask(taskId, options);

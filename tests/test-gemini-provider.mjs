@@ -4,7 +4,7 @@ import {
   createGeminiEngineAi,
   DEFAULT_GEMINI_IMAGE_MODEL,
   DEFAULT_GEMINI_TEXT_MODEL,
-  setGeminiApiKey,
+  setGeminiApiKey, markProvider, verifiedProvider,
   setAiProvider,
   setAiTextProvider,
   setAiImageProvider,
@@ -147,6 +147,33 @@ test('래퍼: Gemini가 꺼져 있으면 status·models·send는 Codex 그대로
   assert.deepEqual(await desk.send({ text: 'x' }), { ok: 'codex' });
 });
 
+test('설치판의 동결된 연결에서 그림·그래프 요청과 이벤트를 전달한다', async () => {
+  const calls = [];
+  const raw = Object.freeze({
+    send(payload) { assert.equal(this, raw); calls.push(payload.purpose); return { turnId: 't' }; },
+    readImageText() { return { text: '그래프' }; },
+    onEvent(cb) { cb('시작'); return () => calls.push('종료'); },
+    interrupt() { return { ok: true }; },
+    status() { return { installed: true }; },
+    models() { return []; },
+    account() { assert.equal(this, raw); return '연결'; },
+  });
+  const desk = wrapDesktopWithGemini(raw, { storage: memStorage() });
+  // createTaskBridge가 먼저 열거 가능한 속성 전체를 복사한다.
+  const bridge = { ...desk };
+  assert.equal(bridge.send, desk.send);
+  assert.equal(bridge.account(), '연결');
+  assert.equal(bridge.account, desk.account);
+  const off = bridge.onEvent(event => calls.push(event));
+  assert.equal((await bridge.send({ purpose: 'image' })).turnId, 't');
+  assert.equal((await bridge.send({ purpose: 'chat' })).turnId, 't');
+  assert.equal((await bridge.readImageText()).text, '그래프');
+  off();
+  assert.deepEqual(calls, ['시작', 'image', 'chat', '종료']);
+  assert.ok(Object.isFrozen(raw));
+  assert.notEqual(desk.send, raw.send);
+});
+
 test('래퍼: turnId 없는 interrupt()는 진행 중 Gemini 요청을 모두 끊는다', async () => {
   const fetchImpl = (url, init) => new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(Object.assign(new Error('a'), { name: 'AbortError' }))));
   const desk = wrapDesktopWithGemini({}, { storage: geminiOn(), fetchImpl });
@@ -203,4 +230,19 @@ test('연결 자체가 연달아 실패하면 health.offline', async () => {
   await assert.rejects(ai.readText({ text: 'b' }));
   assert.equal(ai.health.offline, true);
   assert.equal(ai.health.failures.network, 2);
+});
+
+test('모드별 모델은 연결을 확인한 키만 사용한다', async () => {
+  const cache = new Map();
+  const storage = {getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v),removeItem:k=>cache.delete(k)};
+  for (const provider of ['gemini','deepseek','claude']) {
+    const checked = key => verifiedProvider(provider,key,storage);
+    assert.equal(await checked('test-key'),false);
+    await markProvider(provider,'test-key',true,storage);
+    assert.equal(await checked('test-key'),true);
+    assert.equal(await checked('other-key'),false);
+    assert.ok(![...cache.values()].includes('test-key'));
+    await markProvider(provider,'test-key',false,storage);
+    assert.equal(await checked('test-key'),false);
+  }
 });

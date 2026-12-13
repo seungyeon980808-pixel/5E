@@ -23,8 +23,11 @@ const isDesktop = () => typeof window !== 'undefined' && !!window.fiveEDesktop;
 export const visibleCommonItems = () => COMMON_ITEMS.filter(it => !(it.webOnly && isDesktop()));
 
 const ACTIONS = {
-  // AI 연결: 설치판은 연결 관리 카드(계정·한도·로그인·로그아웃), 웹은 ChatGPT 연결 창. 둘 다 없으면 설정 › 연결.
-  connect: ({ anchor } = {}) => { if (window.fiveEAccount?.open) window.fiveEAccount.open({ anchor }); else ACTIONS.settings({ page: 'connect' }); },
+  // 설치판은 공급자별 연결 설정으로 통일한다. 웹 로그인은 기존 인증 창을 사용한다.
+  connect: ({ anchor } = {}) => {
+    if ((!isDesktop() || window.fiveEDesktop.web) && window.fiveEAccount?.open) return window.fiveEAccount.open({anchor});
+    return ACTIONS.settings({page:'connect'});
+  },
   settings: ({ page = 'general' } = {}) => window.dispatchEvent(new CustomEvent('5e:open-settings', { detail: { page } })),
   // 12-11 원칙 ②: 도움말 · 단축키(⌘/)는 설정 › 단축키 쪽을 바로 연다 — 목록 보기와 바꾸기가 한 곳(옛 목록 창은 뺐다).
   help: () => ACTIONS.settings({ page: 'shortcuts' }),

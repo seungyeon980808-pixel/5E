@@ -111,7 +111,7 @@ async function scenario(browser, origin, name) {
       await page.waitForFunction(() => { const p = document.querySelector('#ai-image-panel'); return p && !p.hidden && p.dataset.aiHwpDirect === 'true' && p.dataset.aiResultMode === 'manual'; }, null, { timeout: 30000 });
       assert.equal(await root(page).isVisible(), false, `${how}: the old picture editor no longer opens for an image`);
       if (how === 'pencil') await page.screenshot({ path: path.join(evidence, name + '-0-direct.png') });
-      await page.locator('#ai-image-panel [data-ai-hwp-original]').click();
+      await h.legacyCanvas(page);
       await page.waitForFunction(() => document.body.classList.contains('exam-float-edit') && !!document.querySelector('#exam-edit-bar:not([hidden])')?.getClientRects().length, null, { timeout: 30000 }); await h.idle(page);
       const shown = await page.evaluate(() => ({ hwp: getComputedStyle(document.querySelector('#rhwp-exam-workspace')).display, inert: document.querySelector('#rhwp-exam-workspace').inert, tools: !!document.querySelector('#image-dock button[data-dock-group="select"]')?.getClientRects().length, bg: [...document.querySelectorAll('#exam-edit-bar [data-edit-bg]')].map(b => b.textContent) }));
       assert.notEqual(shown.hwp, 'none', `${how}: the exam stays visible behind`); assert.equal(shown.inert, true); assert.equal(shown.tools, true, `${how}: the same 5E_image tools`);

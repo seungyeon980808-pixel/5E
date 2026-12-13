@@ -1,3 +1,4 @@
+import {solveVerdict,currentEvidence,contentKey} from './quality.js';
 // 1.8.0 출제 하네스 — 시험지 한 벌(examset)의 작업 상태(work). 화면 없는 순수 모듈(브라우저·node 둘 다).
 // 명세: ~/Work/2026-11-24_1.8.0-하네스/명세-시험지파일.md 3·4절. 문항 카드는 5e-question-sheet-v2 그대로 쓴다.
 import {FORMAT,newQuestion,validate,copyTree,uid,block,makeTable} from '../../exampool/sheet/model.js';
@@ -54,6 +55,9 @@ export const missingBlocking=work=>BLOCKING.filter(k=>isEmpty(work.meta[k]?.valu
 /* ---------- 설계표 ---------- */
 export function planRow(row={},by='ai'){
   const r={no:Number(row.no),qid:row.qid??null,unit:String(row.unit??''),standards:[...(row.standards||[])],difficulty:row.difficulty??null,
+    ...(Array.isArray(row.standardRefs)&&row.standardRefs.length?{standardRefs:[...row.standardRefs]}:{}),
+    ...(typeof row.physicsBrief==='string'&&row.physicsBrief?{physicsBrief:row.physicsBrief.slice(0,3602)}:{}),
+    ...(['position','direction','sensor'].includes(row.physicsPattern)?{physicsPattern:row.physicsPattern}:{}),
     points:row.points??null,form:row.form??null,structure:row.structure??null,twist:String(row.twist??''),
     figure:PLAN_FIGURE.includes(row.figure)?row.figure:'none',basis:copyTree(row.basis||[]),
     status:PLAN_STATUS.includes(row.status)?row.status:(String(row.unit??'').trim()?'set':'empty')/* AI가 상태를 빼먹어도 내용이 있으면 빈자리가 아님 */,by:row.by??by,seen:row.seen??by==='teacher'};
@@ -185,7 +189,7 @@ export function cellKeys(q){
 const OK_J=['direct','conditional','derived'],BAD_J=['refuted','conflict'];
 // 저장하지 않고 계산한다. 반박·충돌이 하나라도 있으면 지지 근거가 있어도 'problem'(눈에 띄게).
 export function cellEvidence(q,key){
-  const list=(q.authoring?.evidence||[]).filter(e=>e.target===key);
+  const list=currentEvidence(q).filter(e=>e.target===key);
   if(list.some(e=>BAD_J.includes(e.judgement)))return 'problem';
   if(list.some(e=>OK_J.includes(e.judgement)))return 'ok';
   if(list.some(e=>e.waiver))return 'waived';
@@ -195,9 +199,9 @@ export function cellEvidence(q,key){
 export function addWaiver(q,key,{reason,by='teacher'}={}){
   if(!String(reason||'').trim())throw Error('예외로 진행하는 이유를 적어 주세요.');
   const a=ensureAuthoring(q),waiver={reason:String(reason),by,at:now()};
-  let e=a.evidence.find(x=>x.target===key&&['missing','unreadable'].includes(x.judgement)&&!x.waiver);
+  let e=currentEvidence(q).find(x=>x.target===key&&['missing','unreadable'].includes(x.judgement)&&!x.waiver);
   if(!e){e={id:'e-'+uid(),target:key,claim:'',judgement:'missing',by:by==='ai'?'ai':'teacher',source:null};a.evidence.push(e);}
-  e.waiver=waiver;return e.id;
+  e.questionKey=contentKey(q);e.waiver=waiver;return e.id;
 }
 
 /* ---------- 코멘트 대장 ---------- */
@@ -240,10 +244,29 @@ export function changeKeys(q,c){
     default:return ['question'];
   }
 }
+export function closed(q,key){
+  return !!q?.locks?.some(l=>l.key==='question'||l.key===key||key.startsWith(l.key+'|'));
+}
 export function touchedLocks(q,c){
   const locks=q.locks||[];if(!locks.length)return [];
   const keys=new Set(changeKeys(q,c));
-  return locks.map(l=>l.key).filter(k=>keys.has('question')||k==='question'||keys.has(k)||k.startsWith('expl:')&&keys.has('explanation'));
+  return locks.map(l=>l.key).filter(k=>{
+    if(keys.has('question')||k==='question'||keys.has(k)||k.startsWith('expl:')&&keys.has('explanation'))return true;
+    const [base,r,col]=k.split('|');
+    if(!keys.has(base))return false;
+    const b=q.blocks.find(x=>'block:'+x.id===base);
+    if(r==='s'&&b?.kind==='text'&&['block','passage'].includes(c.path)){
+      const segmenter=new Intl.Segmenter('ko',{granularity:'sentence'});
+      const pick=text=>[...segmenter.segment(text||'')][+col]?.segment;
+      return !pick(b.text)||pick(b.text)!==pick(c.value);
+    }
+    if(b?.kind==='table'&&c.path==='table'&&!b.table.merges?.length){
+      const old=b.table.cells;
+      return !Array.isArray(c.cells)||old.length!==c.cells.length||old.some((row,i)=>row.length!==c.cells[i]?.length)
+        ||String(c.cells[r]?.[col]??'')!==String(old[r]?.[col]?.value??'');
+    }
+    return true;
+  });
 }
 // 「지금 → 바꿀 안」에 쓸 지금 값.
 export function currentValue(q,c){
@@ -270,6 +293,22 @@ export function setProposalState(work,id,state){
   if(!PROPOSAL_STATE.includes(state))throw Error('제안 상태를 확인하세요.');
   const p=work.proposals.find(x=>x.id===id);if(!p)throw Error('제안을 찾지 못했습니다.');p.state=state;work.dirty=true;return p;
 }
+// 두 코멘트가 같은 표의 서로 다른 셀을 수정할 때 먼저 반영한 값을 보존한다.
+function mergeTableChange(q,ch,prior){
+  if(ch.path!=='table'||!Array.isArray(prior))return ch;
+  const current=currentValue(q,ch);
+  if(JSON.stringify(current)===JSON.stringify(prior))return ch;
+  const sameShape=rows=>Array.isArray(rows)&&rows.length===prior.length&&rows.every((r,i)=>Array.isArray(r)&&r.length===prior[i]?.length);
+  if(!sameShape(current)||!sameShape(ch.cells))return null;
+  let conflict=false;
+  const cells=ch.cells.map((row,i)=>row.map((v,j)=>{
+    const old=prior[i][j],now=current[i][j],next=String(v??'');
+    if(old===next)return now;
+    if(old!==now&&now!==next)conflict=true;
+    return next;
+  }));
+  return conflict?null:{...ch,cells};
+}
 // 「반영」: decided인 코멘트에 딸린 제안(agreed·current)만 문항에 적용한다. 잠긴 칸을 건드리는 변경은 건너뛰고 적는다.
 // 건너뛰거나 실패한 변경이 있는 코멘트는 decided로 남긴다(선생님이 다시 정하도록). 나머지는 applied.
 export function applyDecided(work){
@@ -282,9 +321,17 @@ export function applyDecided(work){
       const at=work.questions.findIndex(q=>q.id===p.qid);
       if(at<0){errors.push({proposal:p.id,qid:p.qid,message:'문항을 찾지 못했습니다.'});clean=false;continue;}
       const q=work.questions[at],ok=[];
-      for(const ch of p.changes){const locked=touchedLocks(q,ch);if(locked.length){skipped.push({proposal:p.id,qid:p.qid,change:ch,locks:locked});clean=false;}else ok.push(ch);}
+      const changes=p.changes.map((ch,i)=>mergeTableChange(q,ch,p.before?.[i]));
+      if(changes.includes(null)){
+        errors.push({proposal:p.id,qid:p.qid,change:p.changes[changes.indexOf(null)],message:'표가 바뀌었습니다. 수정할 셀을 다시 확인해 주세요.'});
+        clean=false;continue;
+      }
+      for(const ch of changes){const locked=touchedLocks(q,ch);if(locked.length){skipped.push({proposal:p.id,qid:p.qid,change:ch,locks:locked});clean=false;}else ok.push(ch);}
+      // 선지와 정답 등 연결된 변경은 한 제안 단위로 함께 처리한다.
+      if(ok.length!==changes.length)continue;
       const r=applyChanges(q,ok);
       for(const e of r.errors){errors.push({proposal:p.id,qid:p.qid,change:e.change,message:e.message});clean=false;}
+      if(r.errors.length)continue;
       if(r.applied.some(ch=>ch.path==='explanation'))resplitExplanation(r.question,q.explanationParts);
       if(r.applied.length){work.questions[at]=r.question;changed.add(p.qid);}
       if(r.applied.length||!p.changes.length){p.state='applied';appliedProposals.push(p.id);}
@@ -365,17 +412,11 @@ export function applyRulesSnapshot(work,globalRules=[]){
 
 /* ---------- 풀이 검사(결정 8) ---------- */
 // answer: 1~5. runs: [{answer:1~5,...}]. 모두 같으면 pass, 모두 다르면 fail, 갈리면 doubt, 하나뿐이면 single.
-export function verdictOf(answer,runs=[]){
-  const got=runs.map(r=>r?.answer).filter(a=>a!==undefined&&a!==null).map(Number);
-  if(!got.length)return 'skipped';
-  if(got.length===1)return 'single';
-  const right=got.filter(a=>a===Number(answer)).length;
-  return right===got.length?'pass':right===0?'fail':'doubt';
-}
-export function recordCheck(work,{qid,version=work.head,contentHash=null,runs=[],verdict,skipped=null}={}){
+export const verdictOf=solveVerdict;
+export function recordCheck(work,{qid,version=work.head,contentHash=null,scope=null,runs=[],verdict,skipped=null}={}){
   const q=questionById(work,qid);if(!q)throw Error('검사할 문항을 찾지 못했습니다.');
   const answer=Number.isInteger(q.answer)?q.answer+1:null;
-  const c={id:'chk-'+uid(),version,qid,contentHash,runs:copyTree(runs),verdict:verdict||verdictOf(answer,runs),skipped,at:now()};
+  const c={id:'chk-'+uid(),version,qid,contentHash,scope,runs:copyTree(runs),verdict:verdict||verdictOf(answer,runs),skipped,at:now()};
   if(runs.length<2&&!skipped)c.skipped=runs.length?'두 번째 모델 없음':'풀이 없음';
   work.checks.push(c);work.dirty=true;return c.id;
 }

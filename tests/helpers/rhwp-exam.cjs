@@ -123,7 +123,20 @@ async function withServer(run, { isolated = false } = {}) {
     }
   }
 }
+// 구형 캔버스 호환성은 별도 그래프 편집기에서 검사한다.
+async function legacyCanvas(page) {
+  await module.exports.waitDirect(page);
+  const id=await page.evaluate(()=>window.__testDirectFigureId);
+  if(!id)throw Error('직접 편집 대상이 없습니다');
+  await page.locator('#ai-image-panel [data-ai-hwp-cancel]').click();
+  await page.evaluate(figureId=>window.dispatchEvent(new CustomEvent('5e:hwp-open-graph',{detail:{figureId}})),id);
+  await page.locator('[data-inline-action="original"]').click();
+}
+
 async function ready(page) {
+  await page.evaluate(()=>window.addEventListener('5e:ai-open-reference',e=>{
+    if(e.detail?.directEdit)window.__testDirectFigureId=e.detail.hwpTarget?.figureId;
+  }));
   // 10-21: 그림 화면 아래 막대 「한글에 넣기」(#exam-send)를 없앴다. 조판 창이 만들어지면 준비된 것.
   await page.waitForSelector('#rhwp-exam-workspace[data-exam-ready="true"]',{state:'attached',timeout:60000});
   const skip=page.getByRole('button',{name:'건너뛰기',exact:true});if(await skip.isVisible())await skip.click();
@@ -171,9 +184,7 @@ async function action(page,name) {
     if (await graph.isVisible()) { await page.locator('#gm-cancel').click(); await graph.waitFor({state:'hidden'}); }
     if (await page.locator('#exam-inline-editor').isVisible()) await page.locator('#exam-inline-editor [data-inline-action="original"]').click();
     else if (await page.evaluate(() => document.querySelector('#ai-image-panel:not([hidden])')?.dataset.aiHwpDirect === 'true')) {
-      // 12-03 시안 38: 그래프 그림이면 「그림 편집」은 「⋯」 안에 있다.
-      const shown = page.locator('#ai-image-panel [data-ai-hwp-original]:not([hidden])');
-      if (await shown.count()) await shown.click(); else { await page.locator('#ai-image-panel [data-ai-hwp-more]').click(); await page.locator('#ai-image-panel [data-ai-hwp-menu-original]').click(); }
+      await legacyCanvas(page);
     }
     return;
   }
@@ -254,9 +265,7 @@ async function openFloatEditor(page,timeout=30000) {
   const floatOpen=()=>document.body.classList.contains('exam-float-edit')&&!!document.querySelector('#exam-edit-bar:not([hidden])')?.getClientRects().length;
   await page.waitForFunction(()=>(document.body.classList.contains('exam-float-edit')&&!!document.querySelector('#exam-edit-bar:not([hidden])')?.getClientRects().length)
     ||document.querySelector('#ai-image-panel:not([hidden])')?.dataset.aiHwpDirect==='true',null,{timeout});
-  // 12-03 시안 38: 「그림 편집」은 수정 화면 아래 줄에, 그래프 그림이면 「⋯」 안에 있다.
-  if (!await page.evaluate(floatOpen)) { const shown=page.locator('#ai-image-panel [data-ai-hwp-original]:not([hidden])');
-    if (await shown.count()) await shown.click({timeout}); else { await page.locator('#ai-image-panel [data-ai-hwp-more]').click({timeout}); await page.locator('#ai-image-panel [data-ai-hwp-menu-original]').click({timeout}); } }
+  if (!await page.evaluate(floatOpen)) await legacyCanvas(page);
   await page.waitForFunction(floatOpen,null,{timeout});await idle(page);
 }
 let originalEditDiagnosticSequence=0;
@@ -353,7 +362,7 @@ async function originalEdit(page,index=0) {
   }
 }
 async function drawing(page,stateUrl) {return page.evaluate(async url=>{const {state}=await import(url);const s=state.get();return{activePageId:s.activePageId,objects:JSON.parse(JSON.stringify(s.objects)),pages:JSON.parse(JSON.stringify(s.pages)),undo:s.undoStack.length,viewBox:s.viewBox};},stateUrl);}
-module.exports={navigate,ready,settleRecovery,idle,openExamProject,action,crop,sendCanvas,point,place,pictures,doubleClick,openFloatEditor,originalEdit,drawing,withServer,waitForState,runtime:page=>runtimes.get(page)};
+module.exports={legacyCanvas,navigate,ready,settleRecovery,idle,openExamProject,action,crop,sendCanvas,point,place,pictures,doubleClick,openFloatEditor,originalEdit,drawing,withServer,waitForState,runtime:page=>runtimes.get(page)};
 
 module.exports.recrop=async function(page){await module.exports.idle(page);assert.equal(await page.locator('.capture-overlay').count(),0,'Apply uses the continuously editable export region');assert.equal(await page.locator('#exam-status').getAttribute('data-error'),'false',await page.locator('#exam-status').textContent());};
 module.exports.openFile=async function(page,action,file){

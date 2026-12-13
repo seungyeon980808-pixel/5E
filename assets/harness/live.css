@@ -12,6 +12,10 @@
 .kq [data-cell]:hover{background:rgba(0,0,0,.04)}
 .kq [data-cell].pick{background:rgba(47,129,247,.1);box-shadow:inset 2px 0 0 #2f81f7}
 .kq .fig{display:block;margin:6px auto;max-width:100%}
+.kq .fig-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;align-items:center;text-align:center;margin:14px 0;break-inside:avoid}
+.kq .fig-pair>.fig{width:100%;height:auto;margin:0}
+.kq .fig-pair :is(.drawing,.figslot){min-width:0;margin:0;padding:12px 4px;overflow-wrap:anywhere}
+.kq .fig-caption{align-self:start;overflow-wrap:anywhere}
 .kq .figslot{display:block;border:1px dashed #999;color:#777;font:12px var(--ds-font,sans-serif);padding:18px;text-align:center;margin:6px 0}
 .kq table.dt{border-collapse:collapse;margin:6px auto}.kq table.dt td{border:1px solid #222;padding:3px 8px;text-align:center}
 .cbox2 textarea{width:100%;min-height:44px;resize:vertical;background:transparent;border:0;color:var(--ds-ink);font:inherit;font-size:13px;outline:none}
@@ -204,3 +208,13 @@ html.hx-wide body.tool-on .foot{display:none}
    글은 바탕과 대비 3:1 이상(ink-3 80% — 네이비 3.7 · 그래파이트 4.6 · 화이트 3.3). 도구 화면(tool-on)은 지금처럼 또렷이. */
 body:not(.tool-on) .foot{background:var(--ds-app);border-top-color:transparent;color:color-mix(in srgb,var(--ds-ink-3) 80%,var(--ds-app))}
 body:not(.tool-on) .foot .pv{background:transparent;color:inherit}
+
+.side .nav[data-image-ready] .lab::after {
+  content: '✦'; margin-left: 7px; color: #438ce5; display: inline-block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .side .nav[data-image-ready] .lab::after { animation: image-ready-glow 1.4s ease-in-out 3; }
+  @keyframes image-ready-glow {
+    50% { transform: scale(1.42); text-shadow: 0 0 7px #62a4ff; }
+  }
+}

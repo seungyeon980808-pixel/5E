@@ -19,8 +19,8 @@
 .clip-hbtn[aria-pressed="true"] { background: var(--cbs-on-bg) !important; color: var(--cbs-on-ink) !important; }
 /* 12-10 밤샘(D-07): 배지는 자기 단추 안(오른쪽 위 모서리), 글자 11.5px. */
 .clip-hbtn-n { position: absolute; right: 1px; top: 1px; min-width: 16px; height: 16px; padding: 0 3px; box-sizing: border-box; border-radius: var(--ds-radius);
-  background: var(--cbs-badge); color: #fff; font: 600 11.5px/13px -apple-system, "Apple SD Gothic Neo", "IBM Plex Sans KR", sans-serif;
-  display: grid; place-items: center; border: 1.5px solid var(--cbs-bg-2); pointer-events: none; }
+  background: var(--cbs-badge); color: #fff; font: 600 11.5px/1 -apple-system, "Apple SD Gothic Neo", "IBM Plex Sans KR", sans-serif;
+  display: grid; place-items: center; text-align: center; text-indent: 0; letter-spacing: normal; border: 1px solid var(--cbs-bg-2); pointer-events: none; }
 .clip-hbtn-n:empty { display: none; }
 /* 배지 바탕: 화이트·그라파이트는 ai-create.css가 --ds-selected-strong을 불투명 바탕(--cbs-bg-2) 위에 겹쳐 칠한다. */
 .clip-hbtn-n { z-index: 1; }
@@ -49,6 +49,7 @@
 .cbs-head { display: flex; align-items: center; gap: 10px; height: 44px; box-sizing: border-box; padding: 0 10px 0 16px; flex: none; }
 .cbs-head .clip-ico { width: 15px; height: 15px; flex: none; color: var(--cbs-ink-2); }
 .cbs-t { font-size: 13px; font-weight: 600; }
+.cbs-brand { font: italic 600 15.5px/1 var(--ds-font-brand, Georgia, "Times New Roman", serif); }
 .cbs-n { color: var(--cbs-ink-4); font-size: 12px; white-space: nowrap; }
 .cbs-search { flex: 0 1 260px; margin-left: 12px; height: 28px; box-sizing: border-box; border: 1px solid var(--cbs-line); border-radius: var(--ds-radius); background: var(--cbs-bg-2);
   color: var(--cbs-ink-4); font-size: 12px; display: flex; align-items: center; gap: 6px; padding: 0 9px; }
@@ -60,11 +61,6 @@
 .cbs-ib { height: 28px; min-width: 28px; padding: 0 8px; border: 0; border-radius: var(--ds-radius); background: none; color: var(--cbs-ink-3) !important; font-size: 12px !important;
   display: inline-grid; place-items: center; grid-auto-flow: column; gap: 5px; cursor: pointer; white-space: nowrap; }
 .cbs-ib:hover, .cbs-ib[aria-expanded="true"] { background: var(--cbs-hover); color: var(--cbs-ink) !important; }
-.cbs-seg { display: inline-flex; padding: 2px; border-radius: var(--ds-radius); background: var(--cbs-bg-2); border: 1px solid var(--cbs-line); }
-.cbs-seg button { border: 0; background: none; padding: 3px 11px; border-radius: var(--ds-radius-sm); color: var(--cbs-ink-3) !important; font-size: 12px !important; cursor: pointer; }
-.cbs-seg button[aria-pressed="true"] { background: var(--cbs-hover); color: var(--cbs-ink) !important; }
-.cbs-seg button:hover:not([aria-pressed="true"]) { color: var(--cbs-ink) !important; }
-
 .cbs-body { flex: 1; min-height: 0; display: flex; gap: 14px; padding: 6px 16px 14px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .cbs-body::-webkit-scrollbar { display: none; }
 .cbs-g { display: flex; flex: none; gap: 10px; }
@@ -84,13 +80,7 @@
 .cbs-kind { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cbs-k { color: #7f97b8; flex: none; }
 .cbs-meta small { margin-left: auto; color: var(--cbs-ink-4); font-size: 11px; }
-.cbs-v { position: absolute; right: 6px; top: 6px; z-index: 1; font-size: 10px; line-height: 14px; padding: 1px 5px; border-radius: var(--ds-radius-sm); background: rgb(22 27 34 / .85); color: #c9d6e8; }
 .cbs-mv { color: #c9a35a; font-size: 11px; }
-.cbs-hover { position: absolute; left: 6px; right: 6px; bottom: 6px; display: none; z-index: 1; }
-.cbs-card:hover .cbs-hover, .cbs-card.focus .cbs-hover { display: flex; }
-.cbs.big .cbs-card:not(:hover) .cbs-hover { display: none; }
-.cbs-hover button { flex: 1; height: 28px; border: 0; border-radius: var(--ds-radius-sm); background: rgb(22 27 34 / .92); color: #e6edf3 !important; font-size: 12px !important; display: grid; place-items: center; cursor: pointer; white-space: nowrap; padding: 0 6px; }
-.cbs-hover button:hover { background: rgb(36 52 77 / .96); }
 .cbs-empty { color: var(--cbs-ink-4); font-size: 12.5px; line-height: 1.7; padding: 22px 6px 10px; }
 .cbs-grip { height: 14px; display: grid; place-items: center; flex: none; cursor: ns-resize; touch-action: none; }
 .cbs-grip i { width: 40px; height: 4px; border-radius: 2px; background: var(--cbs-line); }
@@ -140,18 +130,6 @@ html.five-clip-dragging .cbs-veil { visibility: hidden !important; pointer-event
 .cbs-lseg button[aria-pressed="true"] { background: #1f2a3a; color: #dbe4f0 !important; }
 .cbs-lane-go { height: 32px; border-radius: var(--ds-radius); border: 1px solid #3d5a80; background: #2f4a6e; color: #e8eef6 !important; font-size: 12.5px !important; font-weight: 600; cursor: pointer; }
 .cbs-lane-go:hover { background: #36557e; }
-.cbs-bar { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 2; height: 44px; box-sizing: border-box; border: 1px solid var(--cbs-line); border-radius: var(--ds-radius-lg); background: var(--cbs-bg-2);
-  display: none; align-items: center; gap: 8px; padding: 0 10px; font-size: 12px; }
-.cbs.big .cbs-bar { display: flex; }
-/* 12-03(사용자 「띠로 되어 있는 경우에도 여러 개 넣기가 가능해야 한다」): 띠에서 2장 이상 고르면 같은 아래 줄을 띠 안(카드 아래·손잡이 위)에 둔다.
-   카드를 덮지 않게 흐름 안에 두고, 늘어나는 높이를 줄이려 카드 아래 여백만 줄인다. */
-.cbs.multi:not(.big) .cbs-bar { display: flex; position: relative; left: auto; right: auto; bottom: auto; order: 1; flex: none; margin: 0 16px 2px; }
-.cbs.multi:not(.big) .cbs-body { padding-bottom: 8px; }
-.cbs.multi:not(.big) .cbs-grip { order: 2; }
-.cbs.big.has-lanes .cbs-bar { right: 314px; }
-.cbs-cnt { color: var(--cbs-ink-3); margin-right: 4px; white-space: nowrap; }
-.cbs-cnt b { color: var(--cbs-ink); font-weight: 600; }
-.cbs-cnt small { color: #6e7681; margin-left: 6px; font-size: 11px; }
 .cbs-btn { position: relative; height: 30px; padding: 0 12px; border-radius: var(--ds-radius); border: 1px solid var(--cbs-line); background: var(--cbs-hover); color: var(--cbs-ink) !important;
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; font-size: 12px !important; }
 .cbs-btn:hover:not([aria-disabled="true"]):not(:disabled) { border-color: var(--cbs-ink-4); }
@@ -200,7 +178,7 @@ html.five-clip-dragging .cbs-veil { visibility: hidden !important; pointer-event
 .cbs-toast.err b { color: var(--ui-danger-text, #e0a29b); }
 .cbs-toast.bubble { white-space: normal; max-width: 300px; }
 .cbs-ghost { position: fixed; z-index: 10210; background: #fff; border-radius: var(--ds-radius-sm); border: 1.5px solid var(--cbs-ring); box-shadow: 0 10px 26px rgb(0 0 0 / .5); overflow: hidden;
-  display: grid; place-items: center; pointer-events: none; transform-origin: 0 0; }
+  display: grid; place-items: center; pointer-events: none; transform-origin: center; box-sizing: border-box; }
 .cbs-ghost img { max-width: 92%; max-height: 90%; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -219,8 +197,10 @@ html.five-clip-dragging .cbs-veil { visibility: hidden !important; pointer-event
 .cbs.big.is-dragging-out .cbs-lanes { pointer-events: auto; background: var(--cbs-bg-2); box-shadow: -8px 0 24px rgb(0 0 0 / .35); }
 
 /* 1.7.3(시안 9): 복사 찰칵 (넣기 날아가기는 11-30 뺌) */
-.cbs-flash { position: fixed; z-index: 10215; border-radius: 3px; pointer-events: none; opacity: 0; background: rgb(255 255 255 / .45);
-  box-shadow: 0 0 0 2px #fff, 0 0 0 6px rgb(143 176 220 / .85), 0 0 28px 8px rgb(143 176 220 / .55); }
+.cbs-flash { position: fixed; z-index: 10215; border-radius: 3px; pointer-events: none; opacity: 0; overflow: hidden;
+  box-shadow: 0 0 0 1px var(--cbs-ring); }
+.cbs-scan { position: absolute; inset: 0 0 auto; height: 2px; background: var(--cbs-ring);
+  box-shadow: 0 0 6px var(--cbs-ring); }
 
 /* 1.7.3(11-30 사용자): 크게 보기 오른쪽 AI 칸은 위·아래 반반 — 끌어 놓기 쉽게 크게 */
 .cbs-lanes .cbs-lane { flex: 1 1 0; min-height: 0; overflow: auto; }
@@ -242,7 +222,7 @@ html.five-clip-dragging .cbs-veil { visibility: hidden !important; pointer-event
 
 /* 12-07 시안(남은시안 4번): 띠에서 카드를 끄는 동안 머리 한 줄만 남긴다 — 아래 작업 목록·원본 칸(놓을 곳)이 가려지지 않게. */
 .cbs:not(.big).is-drag-collapsed { max-height: 46px; overflow: hidden; pointer-events: none; }
-.cbs:not(.big).is-drag-collapsed :is(.cbs-body, .cbs-bar, .cbs-search, .cbs-seg, [data-cbs="gear"]) { visibility: hidden; }
+.cbs:not(.big).is-drag-collapsed :is(.cbs-body, .cbs-bar, .cbs-search, .cbs-ib:not([data-cbs="close"])) { visibility: hidden; }
 /* 12-11 A04: 놓는 곳 안내는 연 화면에 따라(clipboard-view.js dragHint — 하네스 대화 입력칸·image 캔버스·AI 창) */
 .cbs:not(.big).is-drag-collapsed .cbs-head::after { content: attr(data-drag-hint); margin-left: 12px; color: var(--cbs-ink-2, #9aa3b2); font-size: 12px; white-space: nowrap; }
 
@@ -270,3 +250,143 @@ html.harness-on .cbs-veil { left: var(--hx-sw, 224px); }
 /* 12-10 밤샘(N-07): 카드 이름 한 줄(종류·시각 줄 위). */
 .cbs-name { font-size: 12px; line-height: 16px; color: var(--cbs-ink); margin-top: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cbs-name + .cbs-meta { margin-top: 2px; }
+
+/* 개편 22 나안. 띠와 도구 모음의 높이를 분리해 선택 중에도 스크롤 위치를 유지한다. */
+.cbs {
+  --tile:#242c37; --pop:#222c3a; --accent:#6f8cb5; --active:#adc9ee;
+  --cbs-bg:#191f29; --cbs-line:#353f4d; --cbs-hover:#303e51; --cbs-ink:#e4e9f0; --cbs-ink-3:#abb6c6;
+  border:1px solid var(--cbs-line); border-radius:14px; box-shadow:0 8px 24px #09111c26;
+}
+:root[data-theme=dark]:not([data-palette=classic]) .cbs {
+  --tile:#2b2b2b; --pop:#303030; --accent:#fff; --active:#fff;
+  --cbs-bg:#202020; --cbs-line:#393939; --cbs-hover:#393939; --cbs-ink:#eee; --cbs-ink-3:#aaa;
+}
+:root:is([data-theme=light],[data-mode=lite]) .cbs {
+  --tile:#f3f5f8; --pop:#f2f5fa; --accent:#4d6c96; --active:#374f72;
+  --cbs-bg:#fff; --cbs-line:#dae0ea; --cbs-hover:#e5ebf3; --cbs-ink:#222832; --cbs-ink-3:#5b6675;
+}
+.cbs-head .cbs-brand { margin-right:10px }
+.cbs-head { height:56px; gap:5px; padding:0 16px 0 18px }
+.cbs-search { flex-basis:clamp(165px,23vw,360px); min-width:40px; height:30px; background:var(--tile) }
+.cbs:not(.big) [data-cbs=strip], .cbs.big [data-cbs=big], .cbs-bar [hidden],
+.cbs:not(.big) :is(.cbs-name,.cbs-meta), .cbs.big .cbs-info { display:none }
+.cbs [aria-pressed=true] svg { fill:currentColor }
+.cbs:not(.big) .cbs-body {
+  flex:none; padding:0 18px 6px; overscroll-behavior:contain;
+  mask-image:linear-gradient(#000 20px,transparent 20px),
+    linear-gradient(to right,transparent,#000 var(--left,0px),#000 calc(100% - var(--right,0px)),transparent);
+}
+.cbs-body.fade-start { --left:min(86px,12vw) }
+.cbs-body.fade-end { --right:min(86px,12vw) }
+.cbs:not(.big) .cbs-g { flex-direction:column; gap:12px }
+.cbs:not(.big) .cbs-day { display:flex; align-items:center; gap:10px; writing-mode:horizontal-tb; letter-spacing:0; padding:0; border:0; color:var(--cbs-ink-3) }
+.cbs-date { position:sticky; left:18px; display:flex; align-items:center; gap:10px; background:var(--cbs-bg); padding-right:10px; white-space:nowrap }
+.cbs-day-count:empty { display:none }
+.cbs:not(.big) .cbs-day::after { content:""; flex:1; height:1px; background:var(--cbs-line) }
+.cbs:not(.big) .cbs-cards { gap:14px }
+:root .cbs:not(.big) .cbs-body .cbs-card {
+  width:212px; padding:0; border:0; background:transparent !important; box-shadow:none;
+}
+.cbs:not(.big) .cbs-im { height:144px; background:var(--tile); border:1px solid var(--cbs-line); border-radius:5px }
+.cbs:not(.big) .cbs-im img { max-width:192px; max-height:124px; border-radius:2px; box-shadow:0 2px 7px #0002 }
+.cbs:not(.big) .cbs-card:hover .cbs-im { border-color:var(--accent) }
+.cbs:not(.big) .cbs-card[aria-selected=true] .cbs-im { outline:2px solid var(--accent); outline-offset:1px; background:var(--cbs-hover) }
+.cbs:not(.big) .cbs-im::after { display:none }
+.cbs-info { position:relative; margin:8px 4px 0; color:var(--cbs-ink-3); font-size:12px; line-height:19px }
+.cbs-info b { color:var(--cbs-ink); font-weight:500 }
+.cbs-info small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; padding-right:26px }
+.cbs-info [data-pin] { position:absolute; right:18px; top:0; padding:2px 5px; border:0; background:none; cursor:pointer; opacity:0 }
+.cbs-card:hover [data-pin], .cbs-info [data-pin]:is(:focus-visible,[aria-pressed=true]) { opacity:1 }
+[aria-selected=true] .cbs-info::after { content:"✓"; position:absolute; top:0; right:0; color:var(--active); font-weight:600 }
+.cbs .cbs-grip { height:12px; display:flex; align-items:center }
+.cbs-grip i { height:2px; opacity:0; transition:opacity .15s; background:var(--cbs-ink-3) }
+.cbs-grip:hover i,.cbs-grip i.scrolling { opacity:.55 }
+.cbs-reveal {
+  height:0; flex:none; overflow:hidden; display:flex; justify-content:center;
+  transition:height 220ms cubic-bezier(.22,.75,.25,1);
+}
+.cbs.has-selection .cbs-reveal { height:48px }
+.cbs.big.has-lanes .cbs-reveal { margin-right:300px }
+.cbs.big .cbs-body { padding-bottom:12px }
+.cbs-bar {
+  display:flex; align-items:center; align-self:flex-start; gap:3px; margin-top:1px; padding:4px 6px;
+  border-radius:8px; border:1px solid var(--cbs-line); background:var(--pop); font-size:12px;
+  box-shadow:0 3px 10px #0001; white-space:nowrap; opacity:0; transform:translateY(5px);
+  transition:opacity 160ms ease,transform 220ms cubic-bezier(.22,.75,.25,1);
+}
+.cbs.has-selection .cbs-bar { opacity:1; transform:none }
+.cbs-cnt { margin:0 7px; font-weight:500; color:var(--cbs-ink-3) }
+.cbs-bar button { display:flex; gap:6px; align-items:center; height:30px; border:0; background:none; border-radius:5px; padding:0 9px; cursor:pointer }
+.cbs-bar button:hover { background:var(--cbs-hover) }
+.cbs-bar button:disabled { opacity:.45; cursor:default }
+.cbs-bar [data-cbs=put] { background:var(--cbs-hover); color:var(--active); font-weight:600; margin-left:6px }
+.cbs-bar kbd { font:inherit; opacity:.75 }
+@media(max-width:620px) {
+  .cbs-head { gap:1px; padding:0 6px }
+  .cbs-bar button,.cbs-head .cbs-ib { padding:0 5px }
+  .cbs-bar button span,.cbs-head [data-cbs=sort] span { display:none }
+  .cbs-search { margin-left:4px }
+}
+@media(prefers-reduced-motion:reduce) { .cbs .cbs-reveal,.cbs .cbs-bar,.cbs .cbs-grip i { transition:none } }
+
+/* ══ 12-13 검수 시안 ══ */
+
+/* ── 1. 3종 배지 색상: img=남색, obj=녹색, graph=호박 ── */
+.cbs-card[data-kind="img"] .cbs-kind { color: #7ba3d9; }
+.cbs-card[data-kind="obj"] .cbs-kind { color: #7bc08a; }
+.cbs-card[data-kind="graph"] .cbs-kind { color: #c9a86c; }
+.cbs-card[data-kind="img"] .cbs-kind .cbs-k { color: #5b8cc8; }
+.cbs-card[data-kind="obj"] .cbs-kind .cbs-k { color: #4da862; }
+.cbs-card[data-kind="graph"] .cbs-kind .cbs-k { color: #b8924a; }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-card[data-kind="img"] .cbs-kind { color: #3a6da8; }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-card[data-kind="obj"] .cbs-kind { color: #2a7d44; }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-card[data-kind="graph"] .cbs-kind { color: #8b6a2f; }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-card[data-kind="img"] .cbs-kind .cbs-k { color: #2b5a8e; }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-card[data-kind="obj"] .cbs-kind .cbs-k { color: #1e6633; }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-card[data-kind="graph"] .cbs-kind .cbs-k { color: #6e5223; }
+
+/* ── 2. 종류 필터 단추 ── */
+.cbs-filters { display:flex; gap:2px; margin-left:6px; flex:none }
+.cbs-fb { height:26px; padding:0 8px; border:1px solid var(--cbs-line); border-radius:var(--ds-radius-sm); background:none;
+  color:var(--cbs-ink-3); font-size:11.5px; display:inline-flex; align-items:center; gap:4px; cursor:pointer; white-space:nowrap }
+.cbs-fb:hover { background:var(--cbs-hover); color:var(--cbs-ink) }
+.cbs-fb[aria-pressed="true"] { background:var(--cbs-on-bg); color:var(--cbs-on-ink); border-color:var(--cbs-ring); font-weight:600 }
+.cbs-fb[data-kind="img"][aria-pressed="true"]  { --cbs-on-ink:#7ba3d9; border-color:#5b8cc8 }
+.cbs-fb[data-kind="obj"][aria-pressed="true"]  { --cbs-on-ink:#7bc08a; border-color:#4da862 }
+.cbs-fb[data-kind="graph"][aria-pressed="true"] { --cbs-on-ink:#c9a86c; border-color:#b8924a }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-fb[data-kind="img"][aria-pressed="true"]  { --cbs-on-ink:#2b5a8e; border-color:#3a6da8 }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-fb[data-kind="obj"][aria-pressed="true"]  { --cbs-on-ink:#1e6633; border-color:#2a7d44 }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-fb[data-kind="graph"][aria-pressed="true"] { --cbs-on-ink:#6e5223; border-color:#8b6a2f }
+.cbs-fb .cbs-k { width:12px; height:12px }
+
+/* ── 3. 열 수 조절 (크게 보기에서만) ── */
+.cbs-cols { display:none; gap:1px; margin-left:2px; flex:none; border:1px solid var(--cbs-line); border-radius:var(--ds-radius-sm); overflow:hidden }
+.cbs.big .cbs-cols { display:flex }
+.cbs-cb { width:26px; height:26px; border:0; background:none; color:var(--cbs-ink-3); font:600 11px/26px inherit; cursor:pointer; display:grid; place-items:center }
+.cbs-cb:hover { background:var(--cbs-hover) }
+.cbs-cb[aria-pressed="true"] { background:var(--cbs-on-bg); color:var(--cbs-on-ink) }
+.cbs.big.cols-2 .cbs-cards { grid-template-columns:repeat(2,1fr) !important }
+.cbs.big.cols-3 .cbs-cards { grid-template-columns:repeat(3,1fr) !important }
+.cbs.big.cols-4 .cbs-cards { grid-template-columns:repeat(4,1fr) !important }
+
+/* ── 4. 카드 미리보기 (마우스 올리면 커진 그림) ── */
+.cbs-hover-tip { position:fixed; z-index:10195; pointer-events:none; background:#fff; border-radius:var(--ds-radius);
+  border:1px solid var(--cbs-line); box-shadow:0 12px 36px rgb(0 0 0/.5); padding:6px; overflow:hidden;
+  opacity:0; transition:opacity .15s ease }
+.cbs-hover-tip.show { opacity:1 }
+.cbs-hover-tip img { display:block; max-width:280px; max-height:210px; object-fit:contain }
+
+/* ── 5. 복사 모션: 곡선 궤적 (cbs-ghost) ── */
+.cbs-ghost.curve-fly { offset-rotate:0deg }
+@supports (offset-path:path('M 0 0')) { .cbs-ghost.curve-fly { will-change:offset-distance,scale,opacity } }
+
+/* ── 6. 알림 개선 ── */
+.cbs-toast .cbs-t-icon { width:16px; height:16px; flex:none }
+.cbs-toast.ok { border-color:rgb(47 107 69/.5) }
+@keyframes cbs-toast-in { from { opacity:0; transform:translateX(-50%) translateY(-6px) } to { opacity:1; transform:translateX(-50%) } }
+.cbs-toast.show { animation:cbs-toast-in .2s ease-out }
+@media(prefers-reduced-motion:reduce) { .cbs-toast.show { animation:none } }
+
+/* 작은 썸네일에서도 종류를 색·아이콘·글자로 함께 읽는다. */
+.cbs-im .cbs-thumb-kind { position:absolute;left:4px;bottom:4px;z-index:1;gap:3px;padding:2px 5px;border-radius:4px;background:#202833;box-shadow:0 1px 3px #0003;font:600 11px/16px sans-serif;white-space:nowrap;pointer-events:none; }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-im .cbs-thumb-kind { background:#fff; }

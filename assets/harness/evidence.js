@@ -77,7 +77,7 @@ const loadCards=code=>once('cards-'+code,()=>Promise.all([loader(`kice/cards-${c
 const loadTpl=()=>once('tplc',()=>loader('kice/frames.json'));
 export async function cardById(id){const m=/^([pcbe][12])_/.exec(String(id||''));if(!m)return null;try{return (await loadCards(m[1])).find(c=>c.id===id)||null;}catch{return null;}}
 // query: 개념·소재 낱말 · code: 2015 성취기준 코드 · technique: 〈보기〉 거짓을 만든 수법 · year: 이 해 이후
-export async function findKice({query,subject,code,technique,since,limit=5}={}){
+export async function findKice({query,subject,code,technique,since,limit=5,offset=0}={}){
   try{const codes=subjectCodes(subject);if(!codes.length)return {results:[],note:'과목을 알아보지 못했어요(물리학Ⅰ·화학Ⅱ처럼).'};
     const lim=Math.max(1,Math.min(10,Number(limit)||5)),cc=normCode(code||''),ws=words(query),tq=squash(technique);
     const all=(await Promise.all(codes.map(loadCards))).flat().filter(c=>!evalSkip(c.id));
@@ -104,7 +104,7 @@ export async function findKice({query,subject,code,technique,since,limit=5}={}){
     if(summary&&!cc&&ws.length){const t=Object.keys(summary.byStandard||{})[0];if(t)summary.countTopStandard={code:t,count:pool.filter(c=>squash(c.std)===squash(t)).length};}
     // 과목 하나를 통째로 볼 때(낱말·코드 없음): 한 번도 안 나온 2015 성취기준도 알려 준다
     let unused;if(!cc&&!ws.length&&!tq&&codes.length===1){try{const d=await load2015();const used=new Set(L.map(c=>squash(c.std)));unused=d.items.filter(x=>x.course===SUBJECTS[codes[0]]&&!used.has(squash(x.c))).map(x=>({code:x.c,text:x.t}));}catch{}}
-    return {total:scored.length,years:'2018~2027학년도 평가원(모평·수능)',summary,...(unused?{neverAsked:unused}:{}),results:ranked.slice(0,lim).map(({c,st})=>cardBrief(c,st))};
+    return {total:scored.length,years:'2018~2027학년도 평가원(모평·수능)',summary,...(unused?{neverAsked:unused}:{}),hasMore:ranked.length>offset+lim,results:ranked.slice(offset,offset+lim).map(({c,st})=>cardBrief(c,st))};
   }catch(e){return {results:[],error:String(e?.message||e)};}
 }
 export const PRF={K:2,W:0.3,depth:20};// 평가 스크립트가 바꿔 볼 수 있게 내보냄

@@ -14,13 +14,14 @@ function imageFrom(src) {
 
 // Use the same native objects and image frame as the editor and canvas output.
 // Preserve alpha and the unflattened candidate; this raster is an export only.
-export async function visibleImagePng({ data, plan, artboard, isCurrent = () => true }) {
+export async function visibleImagePng({ data, plan, artboard, onLabels, isCurrent = () => true }) {
   const raster = await imageFrom(data), width = raster.naturalWidth, height = raster.naturalHeight;
   if (!width || !height || width*height > 16_777_216) throw new Error('이미지 출력 크기를 확인하세요.');
   if (!isCurrent()) throw new Error('출력 중 선택한 결과가 바뀌었습니다.');
   if (!plan?.labels?.length && /^data:image\/png;/.test(data)) return data;
   // 1.7.3: 라벨을 그림 밖으로 옮겨 판이 늘어났으면 늘어난 판 전체를 그린다(그림 배율은 그대로, 그림은 판 안 원래 자리).
   if (plan?.labels?.length) await prepareEditableLabelFonts(plan.labels);
+  if (plan?.labels?.length) onLabels?.(plan,width,height);
   const frame = plan?.labels?.length ? labelEditFrame(width,height,artboard) : null;
   const objects = frame ? labelEditObjects(plan,frame) : [];
   const paper = frame ? labelPaperBounds(plan,frame,objects) : { x:0, y:0, w:1, h:1, grown:false };

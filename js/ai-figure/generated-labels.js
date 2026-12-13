@@ -5,6 +5,25 @@ const kinds = new Set(['in', 'beside', 'leader', 'dim', 'angle']);
 
 export const BARE_FIGURE_LABEL_NOTE = '\n[글자 분리] 이름·기호·값 라벨과 설명 지시선을 그리지 않는다. 각도 호와 치수 화살표는 남긴다. 치수선은 화살촉 사이를 끊기지 않게 그린다. 숫자 없는 단독 전하, 자석 N·S, 단자 +/−, 장치·축 눈금과 단위, 계기 화면은 요청한 위치에 남긴다. 이온식이 들어갈 원은 비워 둔다.';
 
+// 자석의 극은 원래 도판에 인쇄한다. 분리 편집을 명시한 경우에만 개별 라벨로 둔다.
+export function separateMagnetPoles(request) {
+  const text=String(request||'');
+  return /자석|자극|[NS]극/.test(text) &&
+    /(?:[NS](?:극)?(?:\s*[·,와과/]\s*[NS]극?)?|극\s*표시|자극).{0,22}(?:편집\s*(?:가능|할 수)|분리(?:해|하|된|하여|해서| 편집)|따로\s*(?:편집|수정))/.test(text) &&
+    !/분리하지|분리\s*금지|따로\s*편집하지|그림에\s*고정/.test(text);
+}
+export function bareFigureNote(request, labels=[]) {
+  if(!Array.isArray(labels))labels=[];
+  const separate=separateMagnetPoles(request)||labels.some(l=>/^[NS]$/.test(l.text));
+  const note=separate
+    ? BARE_FIGURE_LABEL_NOTE.replace('자석 N·S, ','')+' 극을 나타내는 문자 N과 S는 그리지 않고 해당 공간을 비워 둔다.'
+    : BARE_FIGURE_LABEL_NOTE;
+  // 구체화 모델이 같은 표기를 draw와 labels 양쪽에 쓴 경우에도 배경에는 그리지 않는다.
+  if(!labels.length)return note;
+  const names=labels.map(l=>l.text).join('、');
+  return note+'\\n[후처리] '+names+' 표기는 별도 편집 레이어가 맡는다. 위 본문에 표기 지시가 있어도 이 글자들은 바탕에 절대 그리지 말고 자리를 비운다.';
+}
+
 export function normalizeGeneratedLabels(value) {
   if (!Array.isArray(value)) return null;
   const labels = [];

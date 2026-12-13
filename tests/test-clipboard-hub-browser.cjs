@@ -48,19 +48,20 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     assert.equal(await page.locator('.cbs.show .cbs-card[aria-selected="true"]').count(),0,'opens with nothing selected');
     await page.click('[data-cbs="big"]');await page.waitForSelector('.cbs.show.big');
     await page.locator('.cbs-card').nth(0).click();await page.locator('.cbs-card').nth(1).click({modifiers:[MOD]});
-    assert.equal(await page.locator('.cbs-card[aria-selected="true"]').count(),2);assert.match(await page.locator('.cbs-cnt').textContent(),/^2개 고름/);
+    assert.equal(await page.locator('.cbs-card[aria-selected="true"]').count(),2);assert.match(await page.locator('.cbs-cnt').textContent(),/^2개 선택/);
     await page.locator('.cbs-card').nth(0).click();assert.equal(await page.locator('.cbs-card[aria-selected="true"]').count(),1);
     await page.keyboard.press(MOD+'+KeyA');assert.equal(await page.locator('.cbs-card[aria-selected="true"]').count(),2);
-    // 1.7.3 A안: 아래 줄은 넣기·지우기만(맥 클립보드에 복사·exam/hwp로 보내기·✦ AI로는 없앰), 오른쪽 줄은 AI 이미지·AI 그래프 칸.
-    assert.equal(await page.locator('[data-cbs="send"],[data-cbs="copy"],[data-cbs="ai"]').count(),0);
+    // 선택 도구의 복사와 오른쪽 AI 칸은 서로 독립적이다.
+    assert.equal(await page.locator('[data-cbs="send"],[data-cbs="ai"]').count(),0);
+    assert.ok(await page.locator('.cbs-bar [data-cbs="copy"]').isEnabled());
     await page.locator('[data-lane="image"] [data-lane-add]').click();assert.equal(await page.locator('[data-lane="image"] .th span').count(),2);
     assert.match(await page.locator('[data-lane="image"] [data-lane-go]').textContent(),/AI 이미지로 시작 · 2장/);
     await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.cbs').classList.contains('show'));
-    // 넣기(캔버스): 카드 위 「캔버스에 넣기」
+    // 넣기(캔버스): 선택 후 「캔버스에 넣기」
     await page.keyboard.press('Alt+KeyV');await page.waitForSelector('.cbs.show');const card=page.locator('.cbs-card[aria-label="옛 서랍 그림"]');
-    await card.hover();assert.equal((await card.locator('[data-cbs-put]').textContent()).replace('↩','').trim(),'캔버스에 넣기');
+    await card.click();assert.equal((await page.locator('[data-cbs="put"]').textContent()).replace('↩','').trim(),'캔버스에 넣기');
     const images=()=>page.evaluate(()=>document.querySelectorAll('#canvas image').length);const n0=await images();
-    await card.locator('[data-cbs-put]').click();await page.waitForFunction(n=>document.querySelectorAll('#canvas image').length>n,n0);
+    await page.locator('[data-cbs="put"]').click();await page.waitForFunction(n=>document.querySelectorAll('#canvas image').length>n,n0);
     // 더블클릭으로도 넣는다. 1.7.3(11-30 사용자): 넣어도 띠는 열려 있다 — 이어서 두 번 누르고, ↩로도 넣는다.
     await page.waitForTimeout(300);assert.ok(await page.evaluate(()=>document.querySelector('.cbs').classList.contains('show')),'넣은 뒤에도 띠가 열려 있다');
     const n1=await images();await card.locator('.cbs-im').dblclick();await page.waitForFunction(n=>document.querySelectorAll('#canvas image').length>n,n1);
@@ -78,8 +79,8 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     const figs=()=>sheet.evaluate(()=>document.querySelectorAll('#card-view .cv-tile img').length);const f0=await figs();
     // 5E_exam의 「클립보드」는 위 문서의 띠를 연다(띠는 하나). 넣는 말은 「이 문항에 넣기」.
     await sheet.evaluate(()=>window.fiveEClipboard.toggle());await page.waitForSelector('.cbs.show');
-    const ecard=page.locator('.cbs-card[aria-label="옛 서랍 그림"]');await ecard.hover();assert.equal((await ecard.locator('[data-cbs-put]').textContent()).replace('↩','').trim(),'이 문항에 넣기');
-    await ecard.locator('[data-cbs-put]').click();await sheet.waitForFunction(n=>document.querySelectorAll('#card-view .cv-tile img').length>n,f0);
+    const ecard=page.locator('.cbs-card[aria-label="옛 서랍 그림"]');await ecard.click();assert.equal((await page.locator('[data-cbs="put"]').textContent()).replace('↩','').trim(),'이 문항에 넣기');
+    await page.locator('[data-cbs="put"]').click();await sheet.waitForFunction(n=>document.querySelectorAll('#card-view .cv-tile img').length>n,f0);
     // 1.7.2(81563d21): 상태 줄은 동작 안내를 2.5초 붙들어, 앞서 연 가져오기 창 안내(「불러올 내용을 확인하세요…」)가 잠깐 남을 수 있다.
     // 넣기가 「확인하세요」 안내를 새로 띄우지 않는지는 붙들기가 끝난 뒤(최대 4초) 본다.
     await sheet.waitForFunction(()=>!/확인하세요/.test(document.querySelector('#status').textContent),null,{timeout:4000});
@@ -93,8 +94,8 @@ test('5E clipboard: copy/cut/paste, open, big view, insert into image·exam card
     await page.waitForFunction(()=>window.fiveEClipHostHwp?.ready?.(),null,{timeout:120000});
     const svgLen=()=>page.evaluate(()=>window.fiveEHwpPalette.native.bridge().wasm.borrowDocumentHandle().renderPageSvg(0).length);const s0=await svgLen();
     await page.evaluate(()=>window.fiveEClipboard.toggle());/* 12-11 개편: hwp 안 클립보드 단추는 뺌 — 옆줄·⌥V가 같은 일 */await page.waitForSelector('.cbs.show');
-    const hcard=page.locator('.cbs-card[aria-label="옛 서랍 그림"]');await hcard.hover();assert.equal((await hcard.locator('[data-cbs-put]').textContent()).replace('↩','').trim(),'한글에 넣기');
-    await hcard.locator('[data-cbs-put]').click();await page.waitForFunction(n=>window.fiveEHwpPalette.native.bridge().wasm.borrowDocumentHandle().renderPageSvg(0).length>n+500,s0);
+    const hcard=page.locator('.cbs-card[aria-label="옛 서랍 그림"]');await hcard.click();assert.equal((await page.locator('[data-cbs="put"]').textContent()).replace('↩','').trim(),'한글에 넣기');
+    await page.locator('[data-cbs="put"]').click();await page.waitForFunction(n=>window.fiveEHwpPalette.native.bridge().wasm.borrowDocumentHandle().renderPageSvg(0).length>n+500,s0);
     assert.deepEqual(errors,[]);
   });
 });

@@ -122,9 +122,9 @@ export function createClaudeHarnessAgent({ fetchImpl = globalThis.fetch, toolRep
   const activeRuns = new Map(); // conversation → { controller, pendingTools, turnId }
   const emit = (event) => { for (const cb of [...subs]) { try { cb(event); } catch { /* 구독자 오류 격리 */ } } };
 
-  async function runLoop({ conversation, turnId, thread, tools, controller }) {
+  async function runLoop({ chosenModel, conversation, turnId, thread, tools, controller }) {
     const t0 = Date.now();
-    const apiKey = getClaudeApiKey(storage), model = claudeApiModelId(getClaudeModel(storage));
+    const apiKey = getClaudeApiKey(storage), model = claudeApiModelId(chosenModel || getClaudeModel(storage));
     const usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
     const end = (status, extra = {}) => emit({ conversation, turnId, kind: 'done', status, ms: Date.now() - t0, usage, ...extra });
     if (!apiKey) { end('failed', { error: 'Anthropic API 키가 없어요. 설정 › 연결에서 키를 넣어 주세요.', code: 'CLAUDE_API_AUTH' }); return; }
@@ -204,10 +204,14 @@ export function createClaudeHarnessAgent({ fetchImpl = globalThis.fetch, toolRep
       const dangling = last?.role === 'assistant' && Array.isArray(last.content) ? last.content.filter((b) => b?.type === 'tool_use') : [];
       const ctx = payload.context ? `[5E가 넣은 지금 상태 — 선생님 말이 아님]\n${typeof payload.context === 'string' ? payload.context : JSON.stringify(payload.context)}\n\n[선생님]\n` : '';
       const userContent = [...dangling.map((b) => toolResultBlock(b.id, { ok: false, result: { error: '멈춤으로 취소됨' } })), { type: 'text', text: ctx + String(payload.text || '') }];
+      for (const image of payload.images || []) {
+        const [header, data] = image.split(',');
+        userContent.push({ type: 'image', source: { type: 'base64', media_type: header.slice(5, -7), data } });
+      }
       thread.messages.push({ role: 'user', content: userContent });
       const controller = new AbortController();
       activeRuns.set(conversation, { controller, pendingTools: new Map(), turnId });
-      void runLoop({ conversation, turnId, thread, tools: toClaudeTools(payload.tools), controller });
+      void runLoop({ chosenModel: payload.claudeModel, conversation, turnId, thread, tools: toClaudeTools(payload.tools), controller });
       return { turnId, threadId, toolsKey, fresh };
     }
     if (action === 'tool-reply') {

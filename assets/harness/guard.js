@@ -19,6 +19,13 @@ const SCOPE_ONLY=/(다른|나머지|그\s*외(의)?|그\s*밖의?)\s*[^.!?。]{0
 // 묻는 말: 물음표로 끝나거나, 묻는 끝말로 끝난다. 「…바꿔 줄래?」「…고쳐 줄 수 있어?」 같은 부탁은 묻는 말로 치지 않는다.
 const ASKS=/(\?|？)\s*$|(까요|을까|ㄹ까|일까|나요|는지|은지|인가요?|어때요?|어떨까요?|어떻게\s*생각[^\s]*|괜찮(아|을까|나)요?|맞(아|나)요?|않(아|니|나)요?)\s*[.!]?\s*$/;
 const REQUEST=/(해|줘|줘요|주세요|줄래|주겠어|줄\s*수\s*있(어|나|을까)|바꿔|고쳐|교체|넣어|빼|지워|써|만들어|올려|반영)\s*(줄래|주겠어|줄\s*수\s*있(어|나요?|을까요?))?\s*(\?|？)?\s*$/;
+// 아이디어를 골라 구체화하는 단계에서는 아직 출제하지 않는다.
+export function ideaOnly(text){
+  const t=norm(text);
+  if(/(?:출제|작성|제작)(?:는|은|하지)?\s*(?:말고|마|나중|보류)|(?:아이디어|방향|발상|구상)(?:만|부터)\s*(?:먼저|보고|보여|제안|추천|상[의담]|구체화|발전)/.test(t))return true;
+  if(/(?:출제|작성|제작)\s*해|문[항제].{0,10}(?:만들어|써\s*줘)|(?:안|아이디어|방향)(?:으로|대로)\s*(?:만들어|써)/.test(t))return false;
+  return /(?:아이디어|발상|출제\s*방향|구상|[0-9]+번\s*안).{0,32}(?:발전|추천|상의|비교|보여|제안|구체화|탐색|디벨롭|더\s*줘)|어떤\s*방향이\s*좋을까|어떻게\s*출제하면|(?:다른|다양한|여러)\s*방향.{0,12}(?:보여|제시|알려|찾아)|(?:안|번)(?:을|으로)?\s*(?:구체화|발전시)/.test(t);
+}
 // 선생님 말의 뜻(막는 쪽 판정에만 쓴다).
 export function teacherIntent(text){
   // 12-03 반복 연습 R4-5: 붙여 넣은 기출의 「x축상의」를 「상의(의논)」로 읽어 변형을 막았다 → 붙여 넣은 문항 본문은 빼고 선생님 말만 본다.
@@ -28,7 +35,7 @@ export function teacherIntent(text){
   const numbers=[];for(const m of t.matchAll(/@?\s*((?:\d{1,3}\s*[·,、~∼–-]\s*)*\d{1,3})\s*번/g)){const parts=m[1].split(/\s*([·,、~∼–-])\s*/);
     for(let i=0;i<parts.length;i+=2){const n=Number(parts[i]),sep=parts[i-1];if(i>0&&/[~∼–-]/.test(sep)){const from=Number(parts[i-2]);for(let k=Math.min(from,n);k<=Math.max(from,n)&&k-Math.min(from,n)<60;k++)if(!numbers.includes(k))numbers.push(k);}else if(!numbers.includes(n))numbers.push(n);}}
   // 11-29: 「8번 배점 바꿔. 다른 문항은 건드리지 마.」처럼 다른 문항·나머지를 막는 말은 범위를 좁히는 말이지 의논이 아니다(범위는 scope 검사가 따로 막는다).
-  const discuss=DISCUSS.test(t.replace(SCOPE_ONLY,' '));
+  const discuss=ideaOnly(t)||DISCUSS.test(t.replace(SCOPE_ONLY,' '));
   // 「3번 ㄴ 어색하지 않아?」는 묻는 말, 「3번 ㄴ 바꿔 줄래?」는 부탁.
   const question=ASKS.test(t)&&!REQUEST.test(t);
   return {numbers,discuss,question,empty:!t};

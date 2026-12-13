@@ -101,7 +101,7 @@ export function svgMagnifierSample(svg, pointer) {
   return { href: "#scene", x: world.x, y: world.y, spanX: span, spanY: span };
 }
 
-function createLens(id) {
+function createLens(id, surface) {
   const lens = document.createElement("div");
   lens.id = id;
   lens.setAttribute("aria-hidden", "true");
@@ -130,6 +130,10 @@ function createLens(id) {
   }
   lens.append(crosshair);
   // Root mounting keeps viewport coordinates independent of the editor's body zoom.
+  // 하네스에서 편집 창은 일반 모달보다 높다. 문서에 붙이는 렌즈도 그 창 바로 위에 둔다.
+  const modal = surface.closest('.modal-overlay');
+  const level = modal && Number(getComputedStyle(modal).zIndex);
+  if (level >= Number(lens.style.zIndex)) lens.style.zIndex = String(level + 1);
   document.documentElement.append(lens);
   return { lens, viewport };
 }
@@ -158,7 +162,7 @@ export function createPointerMagnifier({ surface, sample, available, id = "crop-
     if (!pointer || panning || !available() || !surface.isConnected) { hide(); return; }
     const source = sample(pointer);
     if (!source) { hide(); return; }
-    if (!lens) ({ lens, viewport } = createLens(id));
+    if (!lens) ({ lens, viewport } = createLens(id, surface));
     const tag = source.width ? "image" : "use";
     if (content?.localName !== tag) {
       if (content?.localName === "use") unregisterSceneMirror(content);

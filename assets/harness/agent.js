@@ -42,11 +42,11 @@ export function createAgentEngine({client,conversation,tools,toolsVersion,instru
     if(event.kind==='done'){active=null;turn.off();turn.resolve({status:event.status,text:turn.text.trim(),toolLog:turn.toolLog,usage:event.usage||null,ms:event.ms,leak:turn.leak||null,error:event.error||null,code:event.code||null});}}
   // 한 차례 보내기. context = 5E가 넣는 지금 상태 요약(새 스레드·바뀐 것).
   // state = 부르는 쪽의 차례 장부(도구에 그대로 넘긴다).
-  async function send(text,{context=null,model=null,effort=null,state=null}={}){
+  async function send(text,{context=null,models=null,model=null,effort=null,state=null,images=[]}={}){
     if(active)throw Object.assign(Error('아직 일하는 중이에요.'),{code:'HARNESS_TURN_ACTIVE'});
     const turn={text:'',toolLog:[],turnId:null,leak:null,state};active=turn;
     const done=new Promise(resolve=>{turn.resolve=resolve;});turn.off=client.listen(conversation,onEvent);
-    try{const r=await client.call({action:'start',conversation,text,tools:specs(),toolsVersion,instructions,context,model,effort,...(saved?{threadId:saved.threadId,toolsKey:saved.toolsKey}:{})});
+    try{const r=await client.call({action:'start',conversation,text,tools:specs(),toolsVersion,instructions,context,models,model,effort,images,...(saved?{threadId:saved.threadId,toolsKey:saved.toolsKey}:{})});
       turn.turnId=r.turnId||null;saved={threadId:r.threadId,toolsKey:r.toolsKey};turn.fresh=!!r.fresh;hooks.onThread?.(saved,r.fresh);}
     catch(error){active=null;turn.off();throw error;}
     return done;}

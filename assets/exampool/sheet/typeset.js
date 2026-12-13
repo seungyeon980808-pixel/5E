@@ -503,7 +503,12 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
       // 학교 양식(10-29): 양식 구조는 지금 코드로 다시 읽는다(예전에 등록한 양식도 문단 번호 문항·꼬리를 알아보게).
       // 이 양식 틀로 조판하지 않은 문항(수능 틀 문항, 기출 등)은 양식 틀로 새로 조판해 넣는다 — 문항에 저장한 조판은 그대로 둔다.
       try{structure=formStructure(template);}catch{structure=form.structure||{};}
-      const fstd=formStandardOf(form);
+      if(form.manual){
+       const {firstQuestion,tailStart,columns}=form.manual;
+       structure={...structure,firstQuestion,tailStart,columns,parts:(structure.parts||[]).filter(p=>p.para<firstQuestion)};
+       if(structure.nextMark<firstQuestion||tailStart>=0&&structure.nextMark>=tailStart)structure.nextMark=-1;
+     }
+     const fstd=formStandardOf(form);
       if(fstd){rewidth=new Map();
         for(const x of examPlan(data,examSet).items){if(std(x.q).id===fstd.id&&x.q.typeset?.verified&&x.q.typeset?.profile?.paper===fstd.paper.size){const saved=fromBase64(x.q.typeset.bytes),one=onePage(Document,saved,x.q.typeset.profile);if(one!==saved)rewidth.set(x.id,{bytes:one,height:Number.isFinite(x.q.typeset.metrics?.usedHeightMm)?x.q.typeset.metrics.usedHeightMm:60});continue;}
           // 1.7.3: 빈 칸 문항은 학교 양식에서도 막는다(기본 틀의 autoTypeset과 같은 말). 안 막으면 회색 틀 글이 시험지에 그대로 묶였다.
@@ -525,7 +530,9 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
           rewidth.set(x.id,{bytes:onePage(Document,widenForForm(Document,e.bytes,fstd),{paper:fstd.paper.size,columns:2,...frameProfile(fstd)}),height:Number.isFinite(e.height)?e.height:60});}}
     }
     // 학교 양식은 묶을 때마다 새로 연다(걸친 문항을 넘겨 다시 묶기). 처음 연 문서는 구조를 읽는 데만 쓴다.
-    template?.free();    const skey='form|'+(examSet?.id||'')+'|'+(form?.id||'');const {document:exam,ranges:examRanges}=await buildExamDocument(Document,data,examSet,{fill,seed:form&&!order?planSeed.get(skey):null,between:pause,openTemplate:form?()=>openForm(form.bytes,password):null,columns:structure?.columns||2,bodyStart:structure?.firstQuestion??form?.structure?.firstQuestion??-1,tailStart:structure?.tailStart??-1,rewidth,structure,keep:form?.keep||{},settleOpen:d=>anchorRaisedTablesOpen(exportLayoutHwpx(d,XLSX.CFB),XLSX.CFB,Document)});
+    template?.free();    const skey='form|'+(examSet?.id||'')+'|'+(form?.id||'');const {document:exam,ranges:examRanges}=await buildExamDocument(Document,data,examSet,{fill,seed:form&&!order?planSeed.get(skey):null,between:pause,openTemplate:form?async()=>{const t=await openForm(form.bytes,password);
+      if(form.manual?.columns&&form.manual.columns!==form.structure.columns)t.setColumnDef(0,form.manual.columns,0,true,Math.round(7200/25.4*form.standard.paper.columnGap));
+      return t}:null,columns:structure?.columns||2,bodyStart:structure?.firstQuestion??form?.structure?.firstQuestion??-1,tailStart:structure?.tailStart??-1,rewidth,structure,keep:form?.keep||{},settleOpen:d=>anchorRaisedTablesOpen(exportLayoutHwpx(d,XLSX.CFB),XLSX.CFB,Document)});
     try{if(order)renumberDocument(exam);let bytes=exportLayoutHwpx(exam,XLSX.CFB);
       // 학교 양식: 묶을 때 엔진이 줄 배치를 다시 계산해 문항에서 끌어올린 수식 줄이 되돌아간다 — 보낼 파일에서 한 번 더(이 뒤 최종 검사도 이 파일로).
       if(form)bytes=await applyLiftTallEquations(bytes,JSZip,Document);
@@ -695,8 +702,12 @@ bridge.input.examTableEdit=id=>{try{if(!ready||loading||!q)return false;{const h
   async function openForm(bytes,password){await ensure();const Document=document().constructor,data=new Uint8Array(bytes);
     try{return password?Document.openWithPassword(data,password):new Document(data);}
     catch(e){const text=String(e?.message||e);if(/비밀번호|암호|password/i.test(text)){const error=new Error(password?'암호가 맞지 않습니다. 다시 입력하세요.':'암호가 걸린 한글 파일입니다. 암호를 입력하세요.');error.needsPassword=true;throw error;}throw e;}}
-  async function readSchoolForm(bytes,fileName,password){const d=await openForm(bytes,password);let read,structure,sample=null;
-    try{read=readSchoolDocument(d,{fileName});structure=formStructure(d);try{sample=questionSample(d,structure);}catch{}}finally{d.free();}
+  async function readSchoolForm(bytes,fileName,password,withRows=false){const d=await openForm(bytes,password);let read,structure,sample=null;
+    try{read=readSchoolDocument(d,{fileName});structure=formStructure(d);
+      if(withRows)structure.rows=Array.from({length:Math.min(2500,structure.paragraphs)},(_,i)=>{
+       const n=d.getParagraphLength(0,i);let s='';try{s=d.getTextRange(0,i,0,Math.min(34,n))}catch{}
+       return s.trim()||((structure.parts||[]).some(p=>p.para===i)?'표 / 안내':'빈 줄 또는 개체')
+      });try{sample=questionSample(d,structure);}catch{}}finally{d.free();}
     let empty=null;try{empty=await emptyForm(bytes,password,structure);}catch{}
     return {...read,structure,sample,empty};}
   // 12-08: 수능 과탐 첫면 양식에서 머리 아래 유의 사항 상자(1칸 빈 글 표)를 지운 HWPX를 만든다.

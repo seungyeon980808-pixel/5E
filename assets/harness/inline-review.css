@@ -1,0 +1,369 @@
+/* BlurReveal — 효과 전용 스타일. 프레임 요소에 크기(또는 aspect-ratio)만 주면 된다. */
+.br-frame {
+  --br-base: #10141b;      /* 첫 레벨이 그려지기 전 바탕 */
+  --br-accent: #5b8cff;    /* 진행선 */
+  position: relative;
+  overflow: hidden;        /* 블러·확대가 프레임 밖으로 번지지 않게 */
+  isolation: isolate;
+  contain: paint;
+  background: var(--br-base);
+}
+.br-stage,
+.br-stack { position: absolute; inset: 0; }
+.br-layer,
+.br-final {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.br-sweep {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 125%;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent);
+  mask-image: linear-gradient(to bottom, #000 80%, transparent);
+}
+.br-sweep-inner { position: absolute; left: 0; top: 0; width: 100%; height: 80%; }
+
+/* The window and its content travel in opposite directions. The paper stays
+   still while a broad, feathered patch of focus passes across it. */
+.br-focus-window {
+  position: absolute; inset: 0 auto 0 0; width: 50%; overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 42%, #000 58%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 42%, #000 58%, transparent);
+  animation: br-focus-pass 8.2s ease-in-out infinite;
+}
+.br-focus-content { position: absolute; inset: 0 auto 0 0; width: 200%; animation: br-focus-counter 8.2s ease-in-out infinite; }
+.br-focus-glow { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(193, 217, 255, .15), transparent); }
+@keyframes br-focus-pass { 0% { transform: translateX(-110%); } 80%, 100% { transform: translateX(210%); } }
+@keyframes br-focus-counter { 0% { transform: translateX(55%); } 80%, 100% { transform: translateX(-105%); } }
+[data-loading-motion="paused"] .br-focus-window,
+[data-loading-motion="paused"] .br-focus-content,
+[data-loading-sheen="off"] .br-focus-window,
+[data-loading-sheen="off"] .br-focus-content { animation-play-state: paused; }
+[data-loading-sheen="off"] .br-focus-window { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .br-focus-window { display: none; } }
+
+/* 로딩 중 입력 막기 (시각 시안 단계) */
+.br-frame.is-loading { cursor: progress; }
+.br-frame.is-loading::after { content: ""; position: absolute; inset: 0; z-index: 3; }
+
+.br-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  z-index: 2;
+  opacity: 0;
+  background: color-mix(in srgb, var(--br-accent) 14%, transparent);
+  pointer-events: none;
+}
+.br-bar-fill {
+  height: 100%;
+  background: var(--br-accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+/* RevealStatus — 5E 상태 표시. .br-frame 안에 붙는다. */
+.rs {
+  --rs-accent: #6f9bff;
+  --rs-sheen: 1;            /* 빛줄기 세기 배율 (0이면 끔) */
+  --rs-cycle: 2.8s;         /* 빛줄기 주기. 5E 글자 속 빛과 같은 주기로 움직인다 */
+  /* 5E는 프로그램 아이콘(assets/logo.svg)과 같은 글꼴: Georgia 굵은 이탤릭. 시스템 글꼴이라 따로 불러오지 않는다 */
+  --rs-mark-font: Georgia, "Times New Roman", serif;
+  --rs-text-font: var(--ds-font, "Apple SD Gothic Neo", system-ui, sans-serif);
+  --rs-scale: 1;            /* 글자 크기 배율. 기본 크기는 프레임 폭에 맞춰 자동으로 커진다 */
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  container-type: size;     /* 아래 cqw 단위 = 프레임 폭의 1% */
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .32s ease;
+}
+.rs.is-on { opacity: 1; }
+
+/* ---- 빛줄기: 비스듬한 옅은 파란 빛이 천천히 지나가고 잠시 쉰다 ---- */
+.rs-sheen {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 38%;
+  opacity: var(--rs-sheen);
+  background: linear-gradient(100deg,
+    transparent 0%,
+    rgba(130, 170, 255, .10) 30%,
+    rgba(225, 236, 255, .30) 50%,
+    rgba(130, 170, 255, .10) 70%,
+    transparent 100%);
+  transform: translateX(-120%) skewX(-12deg);
+  will-change: transform;
+}
+.rs.is-on .rs-sheen { animation: rs-sweep var(--rs-cycle) cubic-bezier(.45, 0, .25, 1) infinite; }
+.rs.is-done .rs-sheen {
+  animation: rs-glint .75s cubic-bezier(.3, 0, .2, 1) 1 forwards;
+  background: linear-gradient(100deg, transparent, rgba(160, 195, 255, .22) 35%, rgba(255, 255, 255, .55) 50%, rgba(160, 195, 255, .22) 65%, transparent);
+}
+@keyframes rs-sweep {
+  0%   { transform: translateX(-120%) skewX(-12deg); }
+  62%  { transform: translateX(300%) skewX(-12deg); }
+  100% { transform: translateX(300%) skewX(-12deg); }
+}
+@keyframes rs-glint {
+  from { transform: translateX(-120%) skewX(-12deg); }
+  to   { transform: translateX(300%) skewX(-12deg); }
+}
+
+/* ---- 라벨 공통 ---- */
+.rs-scrim { position: absolute; inset: 0; }
+.rs-label {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #e3e9f4;
+  font-family: var(--rs-text-font);
+  white-space: nowrap;
+}
+.rs-mark {
+  position: relative;
+  display: inline-block;
+  font-family: var(--rs-mark-font);
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1;
+}
+.rs-mark-base { color: #dfe7fb; text-shadow: 0 0 .35em rgba(90, 135, 255, .45); }
+.rs-mark-win {
+  position: absolute;
+  inset: -.2em -.3em;
+  overflow: hidden;
+  transform: translateX(-110%);
+  will-change: transform;
+}
+.rs-mark-glow {
+  /* 창과 같은 크기여야 창 이동과 반대 이동이 정확히 상쇄된다 */
+  position: absolute;
+  inset: 0;
+  padding: .2em .3em;
+  box-sizing: border-box;
+  white-space: nowrap;
+  color: #fff;
+  text-shadow: 0 0 .5em rgba(130, 170, 255, .95), 0 0 1.2em rgba(110, 155, 255, .5);
+  transform: translateX(110%);
+  will-change: transform;
+}
+.rs.is-on .rs-mark-win  { animation: rs-win var(--rs-cycle) cubic-bezier(.45, 0, .25, 1) infinite; }
+.rs.is-on .rs-mark-glow { animation: rs-win-inner var(--rs-cycle) cubic-bezier(.45, 0, .25, 1) infinite; }
+.rs.is-done .rs-mark-win, .rs.is-done .rs-mark-glow { animation: none; transform: none; }
+.rs.is-done .rs-mark-base { color: transparent; }
+@keyframes rs-win {
+  0%   { transform: translateX(-110%); }
+  62%  { transform: translateX(110%); }
+  100% { transform: translateX(110%); }
+}
+@keyframes rs-win-inner {
+  0%   { transform: translateX(110%); }
+  62%  { transform: translateX(-110%); }
+  100% { transform: translateX(-110%); }
+}
+.rs-sep { width: 1px; height: .95em; background: rgba(255, 255, 255, .16); }
+.rs-text {
+  position: relative;
+  display: inline-block;
+  height: 1.4em;
+  transition: width .32s cubic-bezier(.22, .61, .36, 1);
+}
+.rs-msg { position: absolute; left: 0; top: 0; line-height: 1.4em; white-space: nowrap; }
+.rs-step {
+  font-family: var(--rs-text-font);
+  font-size: .86em;
+  color: #7f8da5;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .04em;
+}
+.rs-step:empty { display: none; }
+.rs.is-done .rs-msg { color: #fff; }
+
+/* 동작 줄이기: 빛과 글자 속 빛을 끄고 문구만 바꾼다 */
+.rs.is-reduced .rs-sheen,
+.rs.is-reduced .rs-mark-win { display: none; }
+
+/* 크기: 프레임 폭(cqw)에 비례하고 최소/최대를 둔다. --rs-scale로 한 번에 조절 */
+
+/* ============ A. 칩 (좌하단) ============ */
+.rs--chip .rs-label {
+  left: clamp(12px, 3cqw, 24px);
+  bottom: clamp(12px, 3cqw, 24px);
+  gap: .6em;
+  padding: .6em 1.05em .6em .85em;
+  border-radius: 999px;
+  background: rgba(11, 15, 22, .84);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 .5em 1.6em rgba(0, 0, 0, .32);
+  font-size: calc(clamp(15px, 3.4cqw, 24px) * var(--rs-scale));
+  font-weight: 500;
+}
+.rs--chip .rs-mark { font-size: 1.12em; }
+
+/* ============ B. 하단 띠 ============ */
+.rs--band .rs-scrim {
+  top: auto;
+  height: clamp(80px, 24cqw, 150px);
+  background: linear-gradient(to top, rgba(8, 11, 17, .9), rgba(8, 11, 17, .6) 55%, transparent);
+}
+.rs--band .rs-label {
+  left: clamp(16px, 4cqw, 32px);
+  right: clamp(16px, 4cqw, 32px);
+  bottom: clamp(14px, 3.6cqw, 28px);
+  gap: .75em;
+  font-size: calc(clamp(15px, 3.4cqw, 24px) * var(--rs-scale));
+  font-weight: 500;
+}
+.rs--band .rs-mark { font-size: 1.4em; }
+
+/* ============ C. 중앙 워드마크 ============ */
+.rs--center .rs-scrim {
+  background: radial-gradient(ellipse 55% 48% at 50% 50%, rgba(8, 11, 17, .62), rgba(8, 11, 17, .24) 55%, rgba(8, 11, 17, .06) 85%);
+  transition: opacity .6s ease;
+}
+.rs--center .rs-label {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  flex-direction: column;
+  gap: .5em;
+  font-size: calc(clamp(15px, 3.5cqw, 24px) * var(--rs-scale));
+  font-weight: 500;
+  letter-spacing: .01em;
+}
+.rs--center .rs-mark { font-size: 4.2em; }
+.rs--center .rs-sep { display: none; }
+.rs--center .rs-text { text-align: center; }
+.rs--center .rs-step { font-size: .78em; }
+
+/* ============ D. 미니멀 (좌상단 텍스트) ============ */
+.rs--minimal .rs-scrim {
+  bottom: auto;
+  height: clamp(70px, 20cqw, 130px);
+  background: linear-gradient(to bottom, rgba(8, 11, 17, .82), rgba(8, 11, 17, .42) 55%, transparent);
+}
+.rs--minimal .rs-label {
+  left: clamp(14px, 3.6cqw, 28px);
+  top: clamp(12px, 3.2cqw, 24px);
+  gap: .6em;
+  font-size: calc(clamp(14px, 3.1cqw, 22px) * var(--rs-scale));
+  font-weight: 500;
+}
+.rs--minimal .rs-mark { font-size: 1.1em; }
+.rs--minimal .rs-sep { width: 1.1em; height: 1px; background: var(--rs-accent); opacity: .7; }
+.rs--minimal .rs-step { display: none; }
+
+@font-face {
+  font-family: 'Pretendard'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url('../../fonts/pretendard/PretendardVariable.woff2') format('woff2');
+}
+.rs.is-failed .rs-sheen, .rs.is-failed .rs-mark-win { display: none; }
+.rs-label { min-width: 0; }
+.rs-mark, .rs-sep { flex-shrink: 0; }
+.rs-text { flex: 1; min-width: 0; height: auto; transition: none; }
+.rs-msg { position: relative; display: block; white-space: normal; overflow-wrap: anywhere; }
+.rs-msg.is-leaving { position: absolute; }
+[data-loading-motion="paused"] *, [data-loading-sheen="off"] .rs-sheen,
+[data-loading-sheen="off"] .rs-mark-win, [data-loading-sheen="off"] .rs-mark-glow { animation-play-state: paused !important; }
+[data-loading-sheen="off"] .rs-sheen { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .rs-sheen, .rs-mark-win { display: none; }
+  .br-stack { transform: none !important; }
+}
+
+/* 11-23: 「5E」가 윤곽선(svg)이라 text-shadow 대신 같은 빛을 filter로 */
+.rs-mark-base svg { filter: drop-shadow(0 0 .35em rgba(90, 135, 255, .45)); }
+.rs-mark-glow svg { filter: drop-shadow(0 0 .5em rgba(130, 170, 255, .95)) drop-shadow(0 0 1.2em rgba(110, 155, 255, .5)); }
+.ir-loading .ai-loading-frame { position: absolute; z-index: 9; width: calc(100% - 16px); min-width: 0; min-height: 0; pointer-events: none; }
+.ir-loading .ai-loading-frame[hidden] { display: none; }
+.ir-loading .ai-loading-frame[data-loading-state="completed"],
+.ir-loading .ai-loading-frame[data-loading-state="failed"] { pointer-events: none; }
+.ir-loading[data-blur-loading="true"] .ai-generating { opacity: 0; pointer-events: none; }
+.ir-loading[data-loading-pending="true"] .ai-generating { opacity: 0; pointer-events: none; } /* 11-21: 새 로딩 시작 전 옛 상자 비침 막기 */
+.ir-loading .ai-loading-frame .br-bar { display: none; }
+.ir-loading .ai-loading-picture { position: relative; width: 100%; margin-inline: auto; border-radius: 0; }
+.ir-loading .ai-loading-caption { position: absolute; inset: 0; pointer-events: none; }
+.ir-loading .ai-loading-caption .rs-label {
+  gap: .65em; line-height: 1.4;
+}
+.ir-loading .ai-loading-caption .rs-text { width: auto !important; overflow: hidden; }
+.ir-loading .ai-loading-caption .rs-msg.is-leaving { right: 0; }
+.ir-loading .ai-loading-caption .rs-elapsed { flex: none; color: #c9d3e4; font-size: .75em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ir-loading .ai-loading-caption .rs-activity { display: inline-flex; flex: none; gap: 3px; align-items: center; }
+.ir-loading .ai-loading-caption .rs-activity i { width: 3px; height: 3px; background: var(--accent); border-radius: 50%; animation: ai-loading-dot 1.6s ease-in-out infinite; }
+.ir-loading .ai-loading-caption .rs-activity i:nth-child(2) { animation-delay: .16s; }
+.ir-loading .ai-loading-caption .rs-activity i:nth-child(3) { animation-delay: .32s; }
+.ir-loading .ai-loading-caption .is-done .rs-activity,
+.ir-loading .ai-loading-caption .is-failed .rs-activity { display: none; }
+.ir-loading .ai-loading-frame[data-loading-state="completed"] .br-focus-window,
+.ir-loading .ai-loading-frame[data-loading-state="failed"] .br-focus-window { display: none; }
+@keyframes ai-loading-dot { 0%, 70%, 100% { opacity: .3; transform: translateY(0); } 35% { opacity: 1; transform: translateY(-2px); } }
+/* 단계 막대: 실제 단계 신호에 맞춰 찬다. 글줄은 막대 위로 올라간다.
+   띠는 화면 색과 상관없이 늘 어두우므로 막대 색은 어두운 바탕용 값을 쓴다.
+   다크네이비는 시안의 파란 값, 그라파이트·화이트는 파란색이 없는 중립 값. */
+.ir-loading .ai-loading-caption { --load-fill: #58a6ff; }
+:root[data-theme="dark"]:not([data-palette="classic"]) .ir-loading .ai-loading-caption,
+:root[data-theme="light"] .ir-loading .ai-loading-caption { --load-fill: #f0f0f0; }
+.ir-loading .ai-loading-caption .ai-loading-stages { display: none; }
+.ir-loading .ai-loading-caption.has-stages .ai-loading-stages {
+  position: absolute; display: grid; gap: 4px;
+  left: clamp(16px, 4cqw, 32px); right: clamp(16px, 4cqw, 32px); bottom: clamp(12px, 3cqw, 22px);
+}
+.ir-loading .ai-loading-caption.has-stages .rs--band .rs-scrim { height: clamp(112px, 30cqw, 190px); }
+.ir-loading .ai-loading-caption.has-stages .rs--band .rs-label { bottom: calc(clamp(12px, 3cqw, 22px) + 30px); }
+.ir-loading .ai-loading-caption.has-stages .rs-activity,
+.ir-loading .ai-loading-caption.has-stages .rs-sep { display: none; }
+.ir-loading .ai-loading-stage { min-width: 0; }
+.ir-loading .ai-loading-stage i { position: relative; display: block; height: 4px; overflow: hidden; border-radius: 2px; background: rgba(230, 237, 243, .14); }
+.ir-loading .ai-loading-stage b { position: absolute; inset: 0; border-radius: 2px; background: var(--load-fill); transform: scaleX(0); transform-origin: left center; transition: transform .25s linear; }
+.ir-loading .ai-loading-stage[data-state="current"] b::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 18px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75)); animation: ai-loading-tip 1.6s ease-in-out infinite; }
+.ir-loading .ai-loading-stage span { display: block; margin-top: 6px; overflow: hidden; color: #7d8590; font-size: 11px; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; }
+.ir-loading .ai-loading-stage[data-state="done"] span { color: #b1bac4; }
+.ir-loading .ai-loading-stage[data-state="current"] span { color: #e6edf3; }
+.ir-loading .ai-loading-caption .ai-loading-meta { flex: none; color: #b1bac4; font-size: .62em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ir-loading .ai-loading-caption .ai-loading-meta:empty { display: none; }
+@keyframes ai-loading-tip { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) {
+  .ir-loading .ai-loading-caption .rs-activity i { animation: none; opacity: .6; }
+  .ir-loading .ai-loading-stage b::after { animation: none !important; }
+  .ir-loading .ai-loading-stage b { transition: none; }
+}
+
+
+.ir-box{position:fixed;z-index:4000;width:min(330px,96vw);max-height:55vh;overflow:auto;background:#192534;border:1px solid #598abe;border-radius:9px;color:#e4edf6;padding:9px;font:13px/1.45 system-ui;box-shadow:0 6px 24px #0003}
+.ir-box>div{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.ir-box>div+div{margin-top:6px}
+.ir-box strong{flex:1;color:#b2d6ff}
+.ir-box p{margin:4px 0;overflow-wrap:anywhere}
+.ir-box textarea{flex:1;min-width:100px;width:100%;padding:6px;resize:vertical;color:inherit;font:inherit;background:#10161f;border:1px solid #526a87;border-radius:6px}
+.ir-box button{color:inherit;border-radius:6px;background:#24374e;border:1px solid #425875;padding:5px 7px;font:12px system-ui;cursor:pointer}
+.ir-box button:hover{background:#335278}
+.ir-box>div:last-child button:last-child{margin-left:auto;color:#a4dbc7}
+.ir-selected{background:#e4f2ff!important;outline:2px solid #4288d1;outline-offset:1px}
+.ir-link{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4001}
+.kq [data-sentence],.kq [data-tcell]{cursor:pointer}
+.kq [data-tcell]{user-select:none}
+.kq [data-sentence]:hover,.kq [data-tcell]:hover{background:#e5f2ff}
+.kq .ir-mark{box-shadow:inset 0 -2px #ce9018}
+.kq .ir-locked{outline:1px dashed #368473}
+.kq .ir-prior{color:#83615f;text-decoration:line-through;margin-right:.4em}
+.kq .ir-new{color:#1960a8;text-decoration:none}
+#t-review .qrow+.qrow,#t-sheet .qblock+.qblock{margin-top:24px}
+.ir-loading{height:155px;position:relative;isolation:isolate;--accent:#77a8e6}
+.ir-loading .ai-loading-frame{position:absolute;inset:0}
+.ir-loading .ai-loading-stages{display:grid;grid-template-columns:repeat(4,1fr)}
+.ir-loading .rs-label{font-size:13px!important}
+.ir-loading .ai-loading-stage span{font-size:10px!important}

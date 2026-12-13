@@ -67,3 +67,18 @@ test('chat resume only reuses conversations this app started (also after restart
   assert.equal(b.threadId,a.threadId);
  } finally { for (const c of h2.children) c.kill(); }
 });
+
+test('하네스 그림 검사와 독립 풀이만 임시 대화로 요청한다', async () => {
+ const h=harness({userData:require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'5e-check-'))});
+ try {
+  for(const clientScope of ['harness:figure-check:1','harness:solve:model:1','harness:exam:project']){
+   const ephemeral=!clientScope.includes(':exam:');
+   const result=await h.call('send',{clientScope,text:'검사',purpose:'chat'});
+   const start=h.requests.filter(r=>r.method==='thread/start').at(-1);
+   assert.equal(start.params.ephemeral,ephemeral);
+   assert.deepEqual(start.params.environments,[]);
+   assert.equal(result.conversationId===null,ephemeral);
+   assert.equal(result.purpose,'chat');
+  }
+ } finally { for(const c of h.children)c.kill(); }
+});

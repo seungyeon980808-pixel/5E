@@ -279,11 +279,26 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       y:paper.y < ly ? paper.y - ly : paper.y + paper.h > ry ? paper.y + paper.h - ry : 0 };
   }
   // 늘어난 자리만 흰 종이로 칠한다(그림 자리는 비워 그림이 그대로 보이게). 끄는 동안에는 원래 판을 점선으로, 새 판 크기를 작은 표로 보인다.
+  let lastFittedPaper;
   function paintPaper(plan, host, { dragging = false } = {}) {
     if (!host || !frame) return null;
     host.querySelectorAll(':scope > .ai-label-paper, :scope > .ai-label-paper-origin, :scope > .ai-label-paper-limit').forEach(node => node.remove());
     let paper; try { paper = labelPaperBounds(plan,frame,objects); } catch { paper = { x:0, y:0, w:frame.w, h:frame.h, grown:false }; }
     host.classList.toggle('is-paper-grown',paper.grown);
+    // 끌기 외에도 글자 변경·서체 변경·저장 후 다시 열기에서 확장된 판을 맞춘다.
+    const signature = JSON.stringify([paper,frame.w,frame.h,active]);
+    if (!dragging && paper.grown && (lastFittedPaper?.owner !== owner || lastFittedPaper?.key !== signature)) {
+      const current = {owner,key:signature};
+      lastFittedPaper = current;
+      const over = {left:-paper.x/frame.w,top:-paper.y/frame.h,
+        right:Math.max(0,(paper.x+paper.w)/frame.w-1), bottom:Math.max(0,(paper.y+paper.h)/frame.h-1)};
+      requestAnimationFrame(() => {
+        if (!destroyed && current===lastFittedPaper && current.owner===owner) panel.aiWorkbench?.fitResultPaper?.(over);
+      });
+    } else if (!paper.grown && !dragging && lastFittedPaper) {
+      lastFittedPaper=null;
+      panel.aiWorkbench?.resetPaperFit?.();
+    }
     if (paper.grown) {
       const sheet = doc.createElementNS(NS,'path'); sheet.classList.add('ai-label-paper'); sheet.setAttribute('fill-rule','evenodd');
       sheet.setAttribute('d',`M${paper.x} ${paper.y}h${paper.w}v${paper.h}h${-paper.w}Z M0 0v${frame.h}h${frame.w}v${-frame.h}Z`);

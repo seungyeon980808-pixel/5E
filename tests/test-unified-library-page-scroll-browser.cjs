@@ -39,7 +39,7 @@ const { chromium, webkit } = require("playwright");
         window.pageDelay = { number, promise, release };
       };
       const question = {
-        id: "question-1", kind: "crop", title: "Test question", sourceId: "source",
+        id: "question-1", kind: "crop", cropType:"question", variants:{ figures:[{source:{pageNumber:1,rect:[.22,.3,.3,.2]}}] }, title: "Test question", sourceId: "source",
         provenance: { provider: "pdf", documentId: "book", pageNumber: 1, rect: [0.1, 0.1, 0.6, 0.6] },
       };
       const provider = {
@@ -55,6 +55,15 @@ const { chromium, webkit } = require("playwright");
     const ui = page.locator('.unified-library-overlay').last();
     await ui.locator('[data-unilib-type="pdf"]').click();
     await ui.locator('[data-result-id="book:page:1"]').waitFor();
+    const find=ui.locator('[data-unilib-find-toggle]');
+    await find.click();
+    assert.equal(await find.getAttribute('aria-expanded'),'false');
+    await find.click();
+    assert.equal(await find.getAttribute('aria-expanded'),'true');
+    const edge=await ui.locator('[data-unilib-find-resize]').boundingBox();
+    await page.mouse.move(edge.x+2,edge.y+96);await page.mouse.down();
+    await page.mouse.move(edge.x+42,edge.y+96);await page.mouse.up();
+    assert.equal((await ui.locator('.unilib-folders').boundingBox()).width,280);
     const stage = ui.locator('[data-unilib-stage]');
     await ui.locator('[data-unilib-stage][data-visible-pdf-page="1"]').waitFor();
     assert.equal(await stage.getAttribute("data-visible-pdf-page"), "1");
@@ -122,6 +131,11 @@ const { chromium, webkit } = require("playwright");
     await ui.locator('[data-unilib-crop][data-pdf-page="1"]').waitFor({ state: "visible" });
     assert.equal(await ui.locator('[data-unilib-crop-page-controls]').isVisible(), true, 'question crop should expose document pages');
     const cropStage = ui.locator('[data-unilib-crop-stage]');
+    await ui.locator('[data-unilib-crop] .crop-region.has-region').waitFor({timeout:4000});
+    const zoomed=await ui.locator('[data-unilib-crop-canvas]').boundingBox();
+    const viewport=await cropStage.boundingBox();
+    assert.ok(zoomed.height > viewport.height, "문항은 쪽 전체보다 크게 연다");
+    assert.ok(Math.abs(zoomed.y+.4*zoomed.height-viewport.y-viewport.height/2)<60, "선택 영역을 가운데에 둔다");
     await cropStage.hover();
     await page.mouse.wheel(0, 1200);
     await page.waitForTimeout(300);

@@ -28,13 +28,11 @@ test('editable clipboard items stay editable in 5E_hwp and 5E_exam; 고치기 ro
     assert.ok(kinds.includes('text'),`한글에 원본째: ${kinds}`);console.log('hwp kinds',kinds.join(','));
     const pics=await h.pictures(page);const pt=await h.point(page,'image',pics.length-1);await page.mouse.click(pt.x,pt.y);await h.idle(page);
     await page.locator('#exam-picture-controls [data-picture-modify]').click();
-    // 12-03 시안 38: 5E 원본이 든 그림도 고치기는 수정 화면으로 — 거기서 「그림 편집」(AI 이미지로 바꾸기는 「⋯」 안)을 누르면 5E 편집기.
     await h.waitDirect(page);
-    assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#ai-image-panel .ai-hwp-direct-row > button')].filter(b=>b.getClientRects().length).map(b=>b.textContent.trim())),['그림 편집'],'5E 그림은 「그림 편집」 하나');
-    await page.locator('#ai-image-panel [data-ai-hwp-original]').click();
-    await page.waitForFunction(()=>document.body.classList.contains('exam-editing'),null,{timeout:30000});
-    await page.waitForFunction(()=>document.querySelector('#ai-image-panel')?.hidden!==false,null,{timeout:10000});// 그림 편집으로 넘어가면 수정 화면은 닫힌다console.log('hwp 고치기 → 수정 → 그림 편집 → 5E 편집기');
-
+    assert.equal(await page.locator('#ai-image-panel [data-ai-hwp-original], #ai-image-panel [data-ai-hwp-menu-original]').count(),0);
+    assert.equal(await page.evaluate(()=>document.body.classList.contains('exam-editing')),false);
+    await page.locator('#ai-image-panel [data-ai-hwp-cancel]').click();
+    assert.ok((await h.pictures(page)).some(p=>p.figure?.source?.pages?.[0]?.objects?.some(o=>o.type==='text')),'직접 편집 취소 후 원본 객체 보존');
     // ②③ 5E_exam 문항 카드
     await h.navigate(page,origin+'/?mode=pro&mobile=0');await h.ready(page);await h.declineRecovery(page);
     await page.locator('.app-switch-image [data-app-switch="exam"]').evaluate(b=>b.click());const sheet=await (await page.waitForSelector('#exampool-sheet-workspace iframe')).contentFrame();
@@ -42,7 +40,7 @@ test('editable clipboard items stay editable in 5E_hwp and 5E_exam; 고치기 ro
     await sheet.setInputFiles('#excel-file',{name:'clip.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'5e-question-sheet-v2',questions:[q],documents:[],exams:[]}))});
     await sheet.waitForSelector('#import-dialog[open]');await sheet.click('#apply-import');await sheet.waitForTimeout(1200);
     await sheet.evaluate(()=>document.querySelector('.pool-nav [data-pool="drafting"]').click());await sheet.locator('[data-open-card]').first().click();await sheet.waitForSelector('#card-view [data-pane="card"]');
-    const put=async name=>{if(!await page.evaluate(()=>document.querySelector('.cbs')?.classList.contains('show')))await sheet.evaluate(()=>window.fiveEClipboard.toggle());await page.waitForSelector('.cbs.show');const card=page.locator(`.cbs-card[aria-label="${name}"]`);await card.hover();await card.locator('[data-cbs-put]').click();await page.waitForTimeout(2500);await page.click('[data-cbs="close"]');};// 1.7.3(11-30): 넣어도 띠가 열려 있으므로 다 넣었으면 닫는다
+    const put=async name=>{if(!await page.evaluate(()=>document.querySelector('.cbs')?.classList.contains('show')))await sheet.evaluate(()=>window.fiveEClipboard.toggle());await page.waitForSelector('.cbs.show');const card=page.locator(`.cbs-card[aria-label="${name}"]`);await card.click();await page.locator('[data-cbs="put"]').click();await page.waitForTimeout(2500);await page.click('[data-cbs="close"]');};// 1.7.3(11-30): 넣어도 띠가 열려 있으므로 다 넣었으면 닫는다
     await put('편집 그림');
     const tiles=()=>sheet.locator('#card-view .cv-tile[data-cvtile] .pic img');
     assert.ok(await tiles().count()>=1,'카드에 들어감');

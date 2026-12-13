@@ -311,6 +311,10 @@ let pendingNotice = null;
 // AI 작업 창을 보고 있으면 띄우지 않는다(작업 탭에 완료 표시가 있다).
 export function showDoneNotice(options = {}) {
   clearInterval(pendingNotice); pendingNotice = null;
+  if (document.documentElement.classList.contains('harness-on')) {
+    const event = new CustomEvent('5e:image-ready', { detail:options, cancelable:true });
+    if (!window.dispatchEvent(event)) return null;
+  }
   if (onMainScreen()) return renderDoneNotice(options);
   pendingNotice = setInterval(() => {
     if ([...document.querySelectorAll(AI_WORKBENCHES)].some(shown)) { clearInterval(pendingNotice); pendingNotice = null; return; }

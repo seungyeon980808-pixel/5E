@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="harness.css?v=1.8.0-harness">
 <link rel="stylesheet" href="live.css?v=1.8.0-harness">
 <link rel="stylesheet" href="look.css?v=1.8.0-harness">
+<link rel="stylesheet" href="inline-review.css">
+<link rel="stylesheet" href="workspace-tabs.css?v=1.8.0-harness">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute">
@@ -126,11 +128,11 @@
    <button class="nav" data-go="new" data-key="home"><svg class="i"><use href="#i-plus"/></svg><span class="lab">새 대화</span><kbd>⌘N</kbd></button><div class="nctip" id="ncTip" role="tooltip"></div>
    <!-- 12-11 개편 1절(32): 도구 다섯은 한 묶음·같은 급 — library·clipboard도 image·exam·hwp와 같은 줄 모양 -->
    <div class="grp tools rel">도구</div>
-   <button class="nav tl" data-tool="image"><svg class="i"><use href="#i-img"/></svg><span class="lab"><span class="brandname">image</span></span><kbd>⌥⌘1</kbd></button>
-   <button class="nav tl" data-tool="exam"><svg class="i"><use href="#i-cards"/></svg><span class="lab"><span class="brandname">exam</span></span><kbd>⌥⌘2</kbd></button>
-   <button class="nav tl" data-tool="hwp"><svg class="i"><use href="#i-hwp"/></svg><span class="lab"><span class="brandname">hwp</span></span><kbd>⌥⌘3</kbd></button>
-   <button class="nav tl" data-tool="lib"><svg class="i"><use href="#i-book"/></svg><span class="lab"><span class="brandname">library</span></span><kbd>⌥⌘L</kbd></button>
-   <button class="nav tl" id="bClip"><svg class="i"><use href="#i-clip"/></svg><span class="lab"><span class="brandname">clipboard</span></span><kbd>⌥V</kbd></button>
+   <button class="nav tl" data-tool="image" data-rail="im"><svg class="i"><use href="#i-img"/></svg><span class="lab"><span class="brandname">image</span></span><kbd>⌥⌘1</kbd></button>
+   <button class="nav tl" data-tool="exam" data-rail="ex"><svg class="i"><use href="#i-cards"/></svg><span class="lab"><span class="brandname">exam</span></span><kbd>⌥⌘2</kbd></button>
+   <button class="nav tl" data-tool="hwp" data-rail="hw"><svg class="i"><use href="#i-hwp"/></svg><span class="lab"><span class="brandname">hwp</span></span><kbd>⌥⌘3</kbd></button>
+   <button class="nav tl" data-tool="lib" data-rail="li"><svg class="i"><use href="#i-book"/></svg><span class="lab"><span class="brandname">library</span></span><kbd>⌥⌘L</kbd></button>
+   <button class="nav tl" id="bClip" data-rail="cl"><svg class="i"><use href="#i-clip"/></svg><span class="lab"><span class="brandname">clipboard</span></span><kbd>⌥V</kbd></button>
   </div>
   <!-- 12-11 개편 1절(33): 도구 아래 선 하나 — 「대화」 칸(최근 대화 목록), 이 칸만 스크롤 -->
   <div class="cvs" aria-label="대화"><div class="ch">대화</div><div id="examList"></div></div>
@@ -138,16 +140,16 @@
  </aside>
  <div class="main">
   <section id="vHome" class="main" style="flex:1" hidden>
+   <div class="home-titlebar"><button type="button" class="ib" data-window-full title="전체 화면" aria-label="전체 화면"><svg class="i"><use href="#i-full"/></svg></button><button type="button" id="homePane" class="ib" title="결과물 칸 열기" aria-label="결과물 칸 열기"><svg class="i"><use href="#i-pane"/></svg></button></div>
    <div class="home2">
     <div class="hero">
      <h1><span class="mk">5E</span>에서 무엇을 만들까요?</h1>
      <div class="hcomp">
-      <div class="hta"><textarea id="homeIn" rows="2" aria-label="무엇을 만들지 말하기"></textarea><div class="hph" id="homePh" aria-hidden="true"></div></div>
+      <div class="atts" id="homeAtts" hidden></div><div class="hta"><textarea id="homeIn" rows="2" aria-label="무엇을 만들지 말하기"></textarea><div class="hph" id="homePh" aria-hidden="true"></div></div>
       <div class="hrow">
-       <button class="hplus" id="homePlus" title="라이브러리에서 그림·자료 붙이기"><svg class="i"><use href="#i-plus"/></svg></button>
-       <div class="refs" id="homeRefs"></div>
+       <button class="hplus" id="homePlus" aria-label="자료와 도구" title="자료와 도구"><svg class="i"><use href="#i-plus"/></svg></button><button type="button" class="hx-model" id="homeAsk" aria-expanded="false">반자동 모드</button>
        <span class="sp"></span>
-       <span class="hmodel" id="homeModel">GPT</span>
+       <button type="button" class="hx-model" id="homeModel" aria-expanded="false">프로필</button>
        <button class="hsend" id="homeSend" title="시작  ↵"><svg class="i"><use href="#i-up"/></svg></button>
       </div>
      </div>
@@ -171,13 +173,14 @@
   </section>
   <div class="v8" id="work">
    <div class="chat">
-    <div class="head"><div class="crumb2" id="crumb"><b id="exTitle" class="extitle" title="시험지 이름 메뉴"><span id="exTitleT">새 시험지</span><svg class="i s"><use href="#i-chev"/></svg></b><span class="sub"><span style="color:var(--ds-ink-3)">›</span><b id="subName"></b><span class="subtag">하위 세션</span><button class="btn sm gh" id="subBack">← 시험지 대화로</button></span></div><span class="sp" style="flex:1"></span><span class="ver" id="verChat">v0.0</span><button class="ib" id="bShare" title="시험지 공유 — 받는 사람이 브라우저로 열어 보는 파일(.html)"><svg class="i"><use href="#i-share"/></svg></button><button class="ib on" id="bPane" title="결과물 칸 열고 닫기  ⌘\"><svg class="i"><use href="#i-pane"/></svg></button></div>
+    <div class="head"><div class="crumb2" id="crumb"><b id="exTitle" class="extitle" title="시험지 이름 메뉴"><span id="exTitleT">새 시험지</span><svg class="i s"><use href="#i-chev"/></svg></b><span class="sub"><span style="color:var(--ds-ink-3)">›</span><b id="subName"></b><span class="subtag">하위 세션</span><button class="btn sm gh" id="subBack">← 시험지 대화로</button></span></div><span class="sp" style="flex:1"></span><span class="ver" id="verChat">v0.0</span><button class="ib" id="bShare" title="시험지 공유 — 받는 사람이 브라우저로 열어 보는 파일(.html)"><svg class="i"><use href="#i-share"/></svg></button><button class="ib" id="conversationInfo" title="대화 정보" aria-label="대화 정보" aria-expanded="false"><svg class="i"><use href="#i-list"/></svg></button><button type="button" class="ib" data-window-full title="전체 화면" aria-label="전체 화면"><svg class="i"><use href="#i-full"/></svg></button><button class="ib on" id="bPane" title="결과물 칸 열고 닫기  ⌘\"><svg class="i"><use href="#i-pane"/></svg></button></div>
     <div class="scroll" id="scroll"><div class="col" id="thread"></div></div>
-    <div class="composer"><div class="col"><div class="box"><div class="atts" id="atts" hidden></div><textarea id="input" rows="2" placeholder="말로 시키기 · @3번처럼 문항 지목 · 고칠 때는 「반영해」라고 말해야 고쳐요"></textarea><div class="tools"><button class="ib" id="bPlus" title="파일 붙이기"><svg class="i"><use href="#i-plus"/></svg></button><button class="pill" id="bAt"><svg class="i s"><use href="#i-at"/></svg>문항</button><button class="pill" id="bPic" title="라이브러리·클립보드에서 그림 붙이기"><svg class="i s"><use href="#i-img"/></svg>그림</button><button class="pill" id="bFolder"><svg class="i s"><use href="#i-folder"/></svg>자료 폴더</button><span class="sp"></span><span class="meta" id="aiMeta">GPT · 두 모델 검토 켬</span><div class="hx-perm" id="permBox" hidden><button class="hx-permb" id="bPerm" type="button" title="AI가 시험지를 어디까지 고칠지  ⇧Tab"><svg class="i s" id="permIc"><use href="#i-hand"/></svg><span id="permT">제안 후 받기</span><svg class="i xs"><use href="#i-chev"/></svg></button><div class="hx-permm"><div class="lb">AI가 시험지를 어디까지 고칠까요</div><button class="hx-pm" type="button" data-perm="ask"><span class="pic"><svg class="i s"><use href="#i-hand"/></svg></span><span><b>제안 후 받기</b><small>AI는 제안만 해요. 시험지에 제안 카드가 뜨고, 「받기」를 눌러야 들어가요.</small></span><svg class="i s ck"><use href="#i-check"/></svg></button><button class="hx-pm" type="button" data-perm="direct"><span class="pic"><svg class="i s"><use href="#i-bolt"/></svg></span><span><b>바로 고침</b><small>분명한 지시는 바로 고쳐요. 고친 칸은 표시되고, 한 번에 되돌릴 수 있어요.</small></span><svg class="i s ck"><use href="#i-check"/></svg></button><div class="ft">어느 쪽이든 선생님이 직접 고친 칸(잠김)은 제안만 해요. ⇧Tab으로 바꿔요.</div></div></div><button class="send" id="bSend" title="보내기  ⌘↵"><svg class="i"><use href="#i-up"/></svg></button></div></div><div class="hint">AI가 만든 문항은 풀이 검사를 거쳐도 틀릴 수 있어요. 내보내기 전에 꼭 확인하세요.</div></div></div>
+    <div class="composer"><div class="col"><div id="promptBox" class="hx-prompt" hidden></div><div class="box"><div id="referenceChips" hidden></div><div class="atts" id="atts" hidden></div><textarea id="input" rows="2" placeholder="말로 시키기 · @3번처럼 문항 지목 · 고칠 때는 「반영해」라고 말해야 고쳐요"></textarea><div class="tools"><button class="ib" id="bPlus" aria-label="자료와 도구" title="자료와 도구"><svg class="i"><use href="#i-plus"/></svg></button><button type="button" class="hx-model" id="workAsk" aria-expanded="false">반자동 모드</button><span class="sp"></span><button type="button" class="hx-model" id="workModel" aria-expanded="false">프로필</button><button class="send" id="bSend" title="보내기  ⌘↵"><svg class="i"><use href="#i-up"/></svg></button></div></div></div></div>
    </div>
    <div class="rp" id="rp"><div class="splitter" id="splitter" title="끌어서 넓이 조절 · 두 번 누르면 처음대로"><span class="w" id="splitW"></span></div>
-    <div class="phead"><span class="t" id="pTitle">새 시험지</span>&nbsp;<button class="ver" id="verBtn">v0.0 <svg class="i s"><use href="#i-chev"/></svg></button><span class="sp" style="flex:1"></span><button class="ib" id="bHist" title="판 기록"><svg class="i"><use href="#i-hist"/></svg></button><button class="btn sm pri" id="bExport" title="시험지 보기 — 한글로 넘기기는 시험지 탭의 「exam으로 보내 조판」"><svg class="i s"><use href="#i-page"/></svg>시험지 보기</button><button class="ib" id="bFull" title="크게 보기  ⌘⇧."><svg class="i"><use href="#i-full"/></svg></button><button class="ib" id="bClose" title="닫기  ⌘\"><svg class="i"><use href="#i-x"/></svg></button></div>
-    <div class="psub"><div class="seg" id="seg"><button data-tab="plan" class="on">설계표</button><button data-tab="review">문항 검토</button><button data-tab="sheet">시험지</button><button data-tab="check">점검</button></div><div class="steps" id="steps"></div><span class="sp" style="flex:1"></span><span style="font-size:11.5px;color:var(--ds-ink-3)" id="counts"></span></div>
+    <div class="phead"><span class="t" id="pTitle">새 시험지</span>&nbsp;<button class="ver" id="verBtn">v0.0 <svg class="i s"><use href="#i-chev"/></svg></button><span class="sp" style="flex:1"></span><button class="ib" id="referenceOpen" aria-label="참고 파일 열기" title="참고 파일 열기  ⌘O"><svg class="i"><use href="#i-folder"/></svg><span>열기</span></button><input hidden id="referenceFiles" type="file" multiple accept=".5e,.hwpx,.hwp,.pdf,.png,.jpg,.jpeg,.webp,.txt,.md"><button class="ib" id="bHist" title="판 기록"><svg class="i"><use href="#i-hist"/></svg></button><button class="btn sm pri" id="bExport" title="시험지 보기 — 한글로 넘기기는 시험지 탭의 「exam으로 보내 조판」"><svg class="i s"><use href="#i-page"/></svg>시험지 보기</button><button class="ib" id="bFull" title="크게 보기  ⌘⇧."><svg class="i"><use href="#i-full"/></svg></button><button class="ib" id="bClose" title="닫기  ⌘\"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div id="referenceTabs" hidden></div><section id="conversationPanel" hidden></section>
+    <div class="psub"><div class="seg" id="seg"><button data-tab="plan" class="on">설계표</button><button data-tab="review">문항 검토</button><button data-tab="sheet">시험지</button><button data-tab="check">점검</button></div><button class="btn sm" id="schoolPreview">학교 양식</button><div class="steps" id="steps"></div><span class="sp" style="flex:1"></span><span style="font-size:11.5px;color:var(--ds-ink-3)" id="counts"></span></div>
     <div class="rbody" id="t-plan"></div>
     <div class="rbody" id="t-review" hidden></div>
     <div class="rbody" id="t-sheet" hidden></div>
@@ -188,22 +191,28 @@
   </div>
  </div>
 </div>
-<footer class="foot foot3"><span class="fl"><span id="footSave">저장 전</span><span id="footMid"></span></span><span class="cr">© 2026 서울특별시교육청 박승연</span><span class="fr"><span class="pv">Preview 1.8.0</span></span></footer>
+<footer class="foot foot3"><span class="fl"><span id="footSave">저장 전</span><span id="footMid"></span></span><span class="cr">© 2026 서울특별시교육청 박승연</span><span class="fr"><span class="footer-change-badge" data-change-summary tabindex="0" data-change-short="12.13 22:50 물리·모델 통합" aria-label="12.13 22:50 물리·모델 통합 · 물리 출제·편집 PNG·서비스별 모델 선택 · KST · integration/1212-unified · 46e06be4be2b7e8209ab6a837d585ba4b32d7b62 · 미커밋" title="12.13 22:50 물리·모델 통합 · 물리 출제·편집 PNG·서비스별 모델 선택 · KST · integration/1212-unified · 46e06be4be2b7e8209ab6a837d585ba4b32d7b62 · 미커밋">12.13 22:50 물리·모델 통합 · 46e06be4 미커밋</span><span class="pv">Preview 1.8.0</span></span></footer>
 <!-- 선생님 메뉴(시안 v7) -->
 <div id="meMenu" class="menu umenu" role="menu" hidden>
  <div class="uh"><b>선생님</b></div>
  <div class="sepl"></div>
- <button class="mi" id="miConnect" role="menuitem" data-common="connect"><svg class="i"><use href="#i-link"/></svg>AI 연결<small id="miConnectT"><span class="dot" id="meDot"></span><span id="meAI">확인 중</span></small></button>
  <button class="mi" id="miSettings" role="menuitem" data-common="settings"><svg class="i"><use href="#i-gear"/></svg>설정<small>⌘,</small></button>
+ <button class="mi" id="miConnect" role="menuitem" data-common="connect"><svg class="i"><use href="#i-link"/></svg>AI 연결<small id="miConnectT"><span class="dot" id="meDot"></span><span id="meAI">확인 중</span></small></button>
  <button class="mi" id="miHelp" role="menuitem" data-common="help"><svg class="i"><use href="#i-kbd"/></svg>도움말 · 단축키<small>⌘/</small></button>
  <button class="mi" id="miBug" role="menuitem" data-common="bug"><svg class="i"><use href="#i-bug"/></svg>버그 신고</button>
  <div class="sepl"></div>
- <button class="mi" id="miMode" role="menuitem" data-common="mode"><svg class="i"><use href="#i-side"/></svg><span id="miModeT">Lite로 바꾸기</span><small>⌥M</small></button>
  <button class="mi" id="miFull" role="menuitem" data-common="fullscreen"><svg class="i"><use href="#i-full"/></svg>전체 화면<small>⌃⌘F</small></button>
 </div>
 <!-- 시험지 이름 메뉴(시안 v7) -->
 <div id="exMenu" class="menu" hidden>
- <button class="mi" id="exRename">이름 바꾸기</button><button class="mi" id="exDup">복제해 새 시험지로</button><button class="mi" id="exShare">시험지 공유 파일 저장(.html)</button><button class="mi" id="exSave">프로젝트 저장(.5e)<small>⌘S</small></button><div class="sepl"></div><button class="mi" id="exHwp"><svg class="i"><use href="#i-hwp"/></svg>hwp에서 열기</button><button class="mi" id="exPool"><svg class="i"><use href="#i-cards"/></svg>문항을 exam 보관함에 넣기</button>
+<button class="mi" id="exRename"><svg class="i"><use href="#i-pen"/></svg>이름 바꾸기</button>
+<button class="mi" id="exDup"><svg class="i"><use href="#i-copy"/></svg>복제하기</button>
+<button class="mi" id="exSub"><svg class="i"><use href="#i-msg"/></svg>문항 대화 열기</button>
+<div class="sepl"></div><button class="mi" id="exSave"><svg class="i"><use href="#i-save"/></svg>프로젝트 저장</button>
+<button class="mi" id="exShare"><svg class="i"><use href="#i-share"/></svg>공유 파일 저장</button>
+<div class="sepl"></div><button class="mi" id="exHwp"><svg class="i"><use href="#i-hwp"/></svg>hwp에서 열기</button>
+<button class="mi" id="exPool"><svg class="i"><use href="#i-cards"/></svg>exam에 보관</button>
+
 </div>
 <!-- 12-12 옆줄 대화 메뉴(Claude 앱 세션 메뉴처럼): 줄 오른쪽 ⋯ 또는 우클릭 · 열린 동안 오른쪽 글자 키로 바로 -->
 <div id="sideMenu" class="menu xmenu" role="menu" tabindex="-1" hidden>
@@ -226,7 +235,10 @@
 <div class="scrim" id="scrim" hidden></div>
 <div class="evpop" id="evpop" hidden></div>
 <div class="toast" id="toast"></div>
-<input type="file" id="fOpen" accept=".5e,.exampool,.xlsx,.json" hidden><input type="file" id="fForm" accept=".hwpx,.hwp" hidden><input type="file" id="fHwpx" accept=".hwpx" hidden><input type="file" id="fFolder" webkitdirectory multiple hidden>
+<input type="file" id="chatPictures" accept="image/*" multiple hidden><input type="file" id="fOpen" accept=".5e,.exampool,.xlsx,.json" hidden><input type="file" id="fForm" accept=".hwpx,.hwp" hidden><input type="file" id="fHwpx" accept=".hwpx" hidden><input type="file" id="fFolder" webkitdirectory multiple hidden>
 <script src="../../vendor/katex/katex.min.js"></script>
 <script type="module" src="app.js?v=1.8.0-harness"></script>
+<div class="hx-more" id="homeMore" popover><button data-wt-start>오른쪽에 열기</button><button id="homePic">그림 넣기</button><div class="refs" id="homeRefs"></div>
+       <button data-hmode="2">그림만 만들기</button><button data-library-picker><svg class="i s"><use href="#i-book"/></svg>라이브러리에서 인용</button><button data-openfile>파일 열기</button></div>
+<div class="hx-more" id="workMore" popover><button class="pill" data-wt-start>오른쪽에 열기</button><button class="pill" id="bAt"><svg class="i s"><use href="#i-at"/></svg>문항</button><button class="pill" id="bPic" title="기기에서 그림 선택"><svg class="i s"><use href="#i-img"/></svg>그림</button><button class="pill" id="bFolder"><svg class="i s"><use href="#i-folder"/></svg>레퍼런스 폴더 · 읽기 전용</button><span class="meta" id="aiMeta">GPT · 두 모델 검토 켬</span><div class="hx-perm" id="permBox" hidden><button class="hx-permb" id="bPerm" type="button" title="AI가 시험지를 어디까지 고칠지  ⇧Tab"><svg class="i s" id="permIc"><use href="#i-hand"/></svg><span id="permT">제안 후 받기</span><svg class="i xs"><use href="#i-chev"/></svg></button><div class="hx-permm"><div class="lb">AI가 시험지를 어디까지 고칠까요</div><button class="hx-pm" type="button" data-perm="ask"><span class="pic"><svg class="i s"><use href="#i-hand"/></svg></span><span><b>제안 후 받기</b><small>AI는 제안만 해요. 시험지에 제안 카드가 뜨고, 「받기」를 눌러야 들어가요.</small></span><svg class="i s ck"><use href="#i-check"/></svg></button><button class="hx-pm" type="button" data-perm="direct"><span class="pic"><svg class="i s"><use href="#i-bolt"/></svg></span><span><b>바로 고침</b><small>분명한 지시는 바로 고쳐요. 고친 칸은 표시되고, 한 번에 되돌릴 수 있어요.</small></span><svg class="i s ck"><use href="#i-check"/></svg></button><div class="ft">어느 쪽이든 선생님이 직접 고친 칸(잠김)은 제안만 해요. ⇧Tab으로 바꿔요.</div></div></div><button data-library-picker><svg class="i s"><use href="#i-book"/></svg>라이브러리에서 인용</button><button data-openfile>파일 열기</button></div>
 </body></html>

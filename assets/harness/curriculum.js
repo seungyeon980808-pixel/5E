@@ -85,7 +85,8 @@ export function findStandards(data,opts){
     let lim=Number(limit);if(!Number.isFinite(lim)||lim<1)lim=5;lim=Math.min(Math.floor(lim),200);
     let sch=normSchool(school);if(sch==='?')return [];
     const subjQ=squash(subject);
-    const pass=r=>(!sch||r.school===sch)&&(!subjQ||r.subj.includes(subjQ));
+    // 2022 개정에서 물리학은 정식 과목명이다. 물리학 실험과 고급 물리학은 다른 과목이다.
+    const pass=r=>(!sch||r.school===sch)&&(!subjQ||(subjQ==='물리학'?r.subj===subjQ:r.subj.includes(subjQ)));
 
     // 1) 코드로 찾기(코드 칸, 또는 질의가 코드 하나일 때). ref도 받는다.
     const codeIn=typeof code==='string'||typeof code==='number'?String(code):'';

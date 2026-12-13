@@ -62,7 +62,8 @@ export function createNewQuestionDialog(dialog,{onCreate,frames=()=>[]}){
     part('steps').innerHTML=s1+s2;
     renderPreview();
     // 단계 칸을 다시 그리면 눌렀던 단추가 사라져 초점이 창 밖으로 빠졌다(숫자·Backspace·Enter가 더 안 먹음). 다음에 고를 곳으로 옮긴다.
-    if(dialog.open&&!dialog.contains(document.activeElement)){const next=pick.form&&pick.struct?part('go'):dialog.querySelector(`.nq-opt[data-step="${pick.form?'struct':'form'}"]`);next?.focus({preventScroll:true});}
+    // WebKit은 비활성화한 확인 단추에서 한 박자 늦게 초점을 뺀다.
+    if(dialog.open&&(!dialog.contains(document.activeElement)||document.activeElement.matches(':disabled'))){const next=pick.form&&pick.struct?part('go'):dialog.querySelector(`.nq-opt[data-step="${pick.form?'struct':'form'}"]`);next?.focus({preventScroll:true});}
   }
   function current(){const s={type:pick.form,struct:pick.struct};if(hover)s[hover.step==='form'?'type':'struct']=hover.k;s.layout=autoLayout(subject,s.type,s.struct);return s;}
   function renderPreview(){

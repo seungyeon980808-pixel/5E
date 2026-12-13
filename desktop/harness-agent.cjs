@@ -183,6 +183,10 @@ function createHarnessAgent({ invocation, emit, log = () => {}, cwd = null, spaw
   async function startTurn(payload = {}) {
     const conversation = conversationOf(payload);
     if (!str(payload.text, LIMITS.text) || !payload.text.trim()) throw fail("HARNESS_BAD_REQUEST", "보낼 말이 없습니다.");
+    const images = payload.images ?? [];
+    if (!Array.isArray(images) || images.length > 6 || images.some(url => typeof url !== "string" || url.length > 6000000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(url))) {
+      throw fail("HARNESS_BAD_REQUEST", "첨부 그림을 확인해 주세요.");
+    }
     if (!str(payload.instructions, LIMITS.instructions) || !payload.instructions.trim()) throw fail("HARNESS_BAD_REQUEST", "일꾼 규칙이 없습니다.");
     if (payload.context != null && !str(payload.context, LIMITS.context)) throw fail("HARNESS_BAD_REQUEST", "상태 요약이 너무 깁니다.");
     const tools = cleanTools(payload.tools), toolsKey = String(payload.toolsVersion || "") + ":" + tools.map(t => t.name).join(",");
@@ -207,7 +211,7 @@ function createHarnessAgent({ invocation, emit, log = () => {}, cwd = null, spaw
     // 새 스레드면 상태 요약을 말 앞에 붙인다(이어 하는 스레드는 매 차례 「바뀐 것」만).
     const text = payload.context ? `[5E가 넣은 지금 상태 — 선생님 말이 아님]\n${payload.context}\n\n[선생님]\n${payload.text}` : payload.text;
     try {
-      const result = await rpc("turn/start", { threadId: state.threadId, input: [{ type: "text", text }], model: payload.model || null, effort: payload.effort || null });
+      const result = await rpc("turn/start", { threadId: state.threadId, input: [{ type: "text", text }, ...images.map(url => ({ type: "image", url }))], model: payload.model || null, effort: payload.effort || null });
       turn.turnId = result?.turn?.id || turn.turnId;
     } catch (error) { if (state.turn === turn) { state.turn = null; } throw error; }
     turn.timer = setTimeout(() => { if (state.turn !== turn) return; log({ event: "harness-turn-timeout", conversation }); void rpc("turn/interrupt", { threadId: state.threadId, turnId: turn.turnId }).catch(() => {}); endTurn(conversation, state, "timeout", { code: "HARNESS_TURN_TIMEOUT" }); }, LIMITS.turnMs);

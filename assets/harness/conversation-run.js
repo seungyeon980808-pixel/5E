@@ -32,11 +32,11 @@ export function createConversationAgent({work, client, toolsFor, rulesFor, tools
   const engines = new Map();
   let active = null;
 
-  function engineFor(kind) {
-    const key = kind + '|' + !!work.sources?.folder;
+  function engineFor(kind,suffix='') {
+    const key = kind + suffix + '|' + !!work.sources?.folder;
     if (engines.has(key)) return engines.get(key);
-    const slot = kind === 'exam' ? 'agentThread' : 'agentThread:' + kind;
-    const conversation = 'exam:' + work.projectId + (kind === 'exam' ? '' : ':' + kind);
+    const slot = (kind === 'exam' ? 'agentThread' : 'agentThread:' + kind)+suffix;
+    const conversation = 'exam:' + work.projectId + (kind === 'exam' ? '' : ':' + kind)+suffix;
     const engine = createAgentEngine({
       client, conversation, tools: toolsFor(kind), toolsVersion: toolsVersion + '-' + kind,
       instructions: rulesFor(kind), thread: work.ui?.[slot] || null,
@@ -46,6 +46,7 @@ export function createConversationAgent({work, client, toolsFor, rulesFor, tools
           save();
         },
         onTool({tool, args}) {
+          if (active?.engine === engine) active.startedTool=true;
           if (active?.engine === engine) active.begin(args, toolLabel(tool, args));
         },
         onToolDone({tool, args, result, ok, ms, late}) {
@@ -84,5 +85,5 @@ export function createConversationAgent({work, client, toolsFor, rulesFor, tools
       return false;
     }
   }
-  return {start, finish, steer, get active() { return active; }};
+  return {attach:run=>{active=run;},engineFor,start, finish, steer, get active() { return active; }};
 }

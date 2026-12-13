@@ -19,7 +19,14 @@ test("desktop shell is configured with isolation and Codex app-server", () => {
   assert.match(main, /buildEphemeralThreadStartParams/);
   assert.match(threadProfile, /ephemeral: true/);
   assert.match(main, /method: "5e\/performance"/);
-  assert.match(main, /threadId: plan\.ephemeralRender \? null : requestThreadId/);
+  // 그림 요청과 독립 풀이·도판 검수는 각각 임시 대화로 분리한다.
+  assert.ok(main.includes("/^harness:(solve|figure-check):/.test(owner.scope)"));
+  assert.match(main, /if \(oneShot\)\s*\{[^}]*buildChatThreadStartParams\(\{[^}]*ephemeral:\s*true/);
+  assert.match(main, /threadId: oneShot \|\| plan\.ephemeralRender \? null : requestThreadId/);
+  assert.match(main, /conversationId: oneShot \? null : preservedConversationId/);
+  const {buildChatThreadStartParams}=require('./ai-thread-profile.cjs');
+  assert.equal(buildChatThreadStartParams({ephemeral:true}).ephemeral,true);
+  assert.equal(buildChatThreadStartParams().ephemeral,false);
   assert.match(main, /Promise\.allSettled\(safeAttachments\.map/);
   assert.match(main, /fs\.promises\.unlink\(result\.value\.file\)/);
   assert.equal((main.match(/rpc\("turn\/start"/g) || []).length, 1, "backend must not retry a turn implicitly");

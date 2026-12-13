@@ -1,14 +1,14 @@
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
 window.addEventListener("DOMContentLoaded", () => {
   document.documentElement.classList.add("desktop-shell", `platform-${process.platform}`);
   // 시작 창이 뜨지 않는 경우(검사·화면 오류)에도 창이 작은 채로 남지 않게: 6초 안에 시작 창이 없으면 바로 키운다.
   setTimeout(() => { if (!document.getElementById("start-screen")) ipcRenderer.invoke("window:start-expand").catch(() => {}); }, 6000);
   if (process.platform !== "darwin") return;
   // 12-12(사용자): 신호등은 평소 숨기고, 커서가 창 맨 위 가장자리에 닿으면 위에서 얇은 띠(32px)가 스르륵 내려오고 그 안에 신호등이 켜진다.
-  // 띠는 화면을 밀어내리지 않고 위에 겹쳐 뜨며, 창 끌기 자리다. 커서가 띠 밖으로 나가면 0.4초 뒤 다시 올라가며 신호등을 끈다.
+  // 띠는 화면을 밀어내리지 않고 위에 겹쳐 뜨며, 창 끌기 자리다. 커서가 띠 밖으로 나가면 0.16초 뒤 다시 올라가며 신호등을 끈다.
   // (11-14 로고 칸 모서리 감지·로고 밀기 방식은 하네스 옆줄 로고 위에 신호등이 겹쳐 그려져서 걷어 냈다.) 전체 화면은 맥 기본 동작 그대로.
   const root = document.documentElement;
-  const BAR_H = 32, EDGE = 8, CLOSE_MS = 400;
+  const BAR_H = 32, EDGE = 8, CLOSE_MS = 160;
   const bar = document.createElement("div"); bar.id = "fivee-lights-bar"; bar.setAttribute("aria-hidden", "true");
   const sensor = document.createElement("div"); sensor.id = "fivee-lights-edge"; sensor.setAttribute("aria-hidden", "true");
   const barCss = document.createElement("style"); barCss.id = "fivee-lights-bar-style";
@@ -38,7 +38,9 @@ window.addEventListener("DOMContentLoaded", () => {
   sensor.addEventListener("mousemove", () => { if (!blocked()) lightsOn(true); }, { passive: true });
   (document.head || root).append(barCss); document.body?.append(sensor, bar);
   document.addEventListener("mousemove", (event) => track(event.clientX, event.clientY), { passive: true });
-  document.addEventListener("mouseleave", (event) => { if (event.clientY > EDGE) closeSoon(); });
+  document.addEventListener("mouseleave", closeSoon);
+  // macOS 창 끌기 영역에서는 브라우저의 움직임 알림이 빠질 수 있다.
+  ipcRenderer.on("window:lights-outside", () => { if (lights) lightsOn(false); });
   window.addEventListener("blur", closeSoon);
   new MutationObserver(() => { if (lights && blocked()) lightsOn(false); }).observe(root, { attributes: true, attributeFilter: ["class"] });
   // 출제 칸·하네스 같은 안쪽 문서(iframe)는 마우스 움직임이 바깥으로 오지 않는다 — 같은 출처 문서면 안에서도 듣는다(12-12: 로고는 움직이지 않는다).
@@ -56,15 +58,15 @@ window.addEventListener("DOMContentLoaded", () => {
   const strips = document.createElement("div"); strips.id = "fivee-drag-strips";
   strips.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;z-index:2147483000";
   let stripRaf = 0;
-  const INTERACTIVE = "button,a,input,select,textarea,label,summary,[role=button],[role=tab],[tabindex],#brand-home,.crumb-step,.workflow-pick";
+  const INTERACTIVE = "button,a,input,select,textarea,label,summary,#crumb,#verChat,[role=button],[role=tab],[tabindex],#brand-home,.crumb-step,.workflow-pick";
   const layoutStrips = () => { stripRaf = 0; try {
     if (!strips.isConnected) document.body?.append(strips);
     strips.style.display = "none"; const boxes = [];
     for (const frame of document.querySelectorAll("iframe")) {
-      const doc = frame.contentDocument, top = doc?.querySelector("header.top"); if (!top) continue;
-      const fr = frame.getBoundingClientRect(), r = top.getBoundingClientRect(); if (!fr.width || !r.width || !r.height) continue;
+      const doc = frame.contentDocument, top = doc?.querySelector("header.top, #vHome:not([hidden]) .home-titlebar, #work:not([hidden]) .chat > .head"); if (!top) continue;
+      const fr = frame.getBoundingClientRect(), r = top.getBoundingClientRect(); if (!fr.width || !r.width || !r.height || root.classList.contains("is-native-fullscreen")) continue;
       const busy = [...top.querySelectorAll(INTERACTIVE)].map((n) => n.getBoundingClientRect()).filter((b) => b.width && b.height).map((b) => [b.left - 4, b.right + 4]).sort((a, b) => a[0] - b[0]);
-      let x = Math.max(r.left, 230); const gaps = []; // 로고·신호등 칸(왼쪽 230px)은 끌기 띠를 두지 않는다
+      let x = top.matches("header.top") ? Math.max(r.left, 230) : r.left; const gaps = []; // 로고·신호등 칸(왼쪽 230px)은 끌기 띠를 두지 않는다
       for (const [a, b] of busy) { if (a - x >= 12) gaps.push([x, a]); x = Math.max(x, b); }
       if (r.right - x >= 12) gaps.push([x, r.right]);
       for (const [a, b] of gaps) {
@@ -74,6 +76,8 @@ window.addEventListener("DOMContentLoaded", () => {
         boxes.push({ x: fr.left + a, y: fr.top + r.top, w: b - a, h: r.height });
       }
     }
+    sensor.style.right = boxes.length ? "auto" : "0";
+    sensor.style.width = boxes.length ? "220px" : "auto";
     strips.replaceChildren(...boxes.map((b) => { const d = document.createElement("div"); d.style.cssText = `position:fixed;left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;-webkit-app-region:drag`; return d; }));
     strips.style.display = "";
   } catch {} };
@@ -84,10 +88,12 @@ window.addEventListener("DOMContentLoaded", () => {
   const watchFrame = (frame) => { try { const doc = frame.contentDocument; if (!doc || watched.has(doc)) return; watched.add(doc);
     new MutationObserver(queueStrips).observe(doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class", "open"] });
     doc.defaultView?.addEventListener("resize", queueStrips); queueStrips(); } catch {} };
-  const scan = () => document.querySelectorAll("iframe").forEach((f) => { hook(f); watchFrame(f); f.addEventListener("load", () => { hook(f); watchFrame(f); }); });
+  const boundFrames = new WeakSet();
+  const scan = () => document.querySelectorAll("iframe").forEach((f) => { hook(f); watchFrame(f); if(boundFrames.has(f))return; boundFrames.add(f); f.addEventListener("load", () => { hook(f); watchFrame(f); }); });
   new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true }); scan();
 });
 contextBridge.exposeInMainWorld("fiveEDesktop", {
+  referenceBrowser: payload => ipcRenderer.invoke('harness:reference',payload),
   // 5E 클립보드(11-14): 맥·윈도우 클립보드 그림 읽기 — {dataUrl,width,height,sig} 또는 null. readClipboardImage는 AI 붙여넣기용(data:URL).
   // knownSig: 이미 본 그림의 서명 — 같으면 그림을 다시 보내지 않고 {sig, same: true}만 돌려받는다(12-04).
   readClipboardImageInfo: ({ knownSig } = {}) => ipcRenderer.invoke("clipboard:read-image", typeof knownSig === "string" ? { knownSig } : undefined),
@@ -118,6 +124,13 @@ contextBridge.exposeInMainWorld("fiveEDesktop", {
       void ipcRenderer.invoke("project:renderer-ready").catch(() => {});
       return () => ipcRenderer.removeListener("project:open", listener);
     },
+  },
+  authoring: {
+    folder: (id,action) => ipcRenderer.invoke('author:folder',id,action),
+    reference: (id,file) => ipcRenderer.invoke('author:folder',id,'reference',webUtils.getPathForFile(file),file.webkitRelativePath),
+    save: (id,name,bytes) => ipcRenderer.invoke('author:save',id,name,bytes),
+    microphone: () => ipcRenderer.invoke('author:mic'),
+    dictate: wav => ipcRenderer.invoke('author:dictate',wav)
   },
   examFiles: {
     autosave: text => ipcRenderer.invoke("exam-files:autosave", text),
@@ -200,6 +213,15 @@ contextBridge.exposeInMainWorld("fiveEDesktop", {
     },
   },
   // 시작 창에서 고르면 창을 작업 화면 크기로 키운다(11-04)
+  fullscreen: {
+    toggle: () => ipcRenderer.invoke("window:toggle-fullscreen"),
+    get: () => ipcRenderer.invoke("window:get-fullscreen"),
+    onChange: (callback) => {
+      const listener = (_event, active) => callback(active);
+      ipcRenderer.on("window:fullscreen-changed", listener);
+      return () => ipcRenderer.removeListener("window:fullscreen-changed", listener);
+    },
+  },
   startWindow: { expand: () => ipcRenderer.invoke("window:start-expand"), shrink: () => ipcRenderer.invoke("window:start-shrink") },
   pickLocalImageFolder: () => ipcRenderer.invoke("local-images:pick-folder"),
   listLocalImages: (folder) => ipcRenderer.invoke("local-images:list", folder),

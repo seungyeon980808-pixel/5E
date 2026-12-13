@@ -23,12 +23,12 @@ export function labelEditFrame(width, height, artboard) {
   return { id:'label-editor-image', x:0, y:0, w:width * scale, h:height * scale, rotation:0 };
 }
 
-export function labelEditObjects(plan, image) {
+export function labelEditObjects(plan, image, idFactory) {
   let serial = 0;
   // 11-09: 라벨 편집 창과 PNG 저장도 캔버스 넣기와 같은 글자 크기(원본에서 잰 비율 × 그림 높이, 1.8~8).
   const measured = Number.isFinite(plan?.measuredLabelSize) && plan.measuredLabelSize > 0 ? { labelSizeMm: Math.min(8, Math.max(1.8, plan.measuredLabelSize * image.h)) } : {};
   const objects = createEditableImageLabelObjects({ labels:plan.labels, relationGroups:plan.relationGroups || [], image, ...measured,
-    idFactory:() => `label-editor-${++serial}` });
+    idFactory:idFactory || (() => `label-editor-${++serial}`) });
   // 12-07 할로 정도(얇게 0.07·보통 0.13): 라벨 객체 만들기가 아직 0·0.34만 넘기므로 편집 화면·PNG 출력에서는 여기서 채운다.
   const halo = new Map(plan.labels.filter(label => LABEL_HALO_LEVELS.includes(label.haloRatio)).map(label => [label.id,label.haloRatio]));
   if (halo.size) for (const object of objects) if (!object.aiDimensionLine && object.haloRatio === undefined && halo.has(object.aiSourceLabelId)) object.haloRatio = halo.get(object.aiSourceLabelId);
@@ -198,12 +198,9 @@ export function moveLeaderHandle(label, part, dx, dy) {
 
 // 1.7.3(11-29 시안 3장) 라벨을 끌어 그림 밖으로 내면 판이 「그림 ∪ 모든 라벨 + 여백 2mm」로 늘어난다.
 // 판은 라벨 위치에서 매번 계산한다(따로 저장하지 않음) — 라벨 위치를 ⌘Z로 되돌리면 판 크기도 함께 돌아온다.
-// 원래 그림보다 작아지지 않고, 그림 배율은 그대로다. plan.paperGrow는 직접 편집에서 라벨을 밖으로 옮겼을 때만 켠다
-// (AI가 그림 가장자리에 걸쳐 놓은 옛 라벨 때문에 저장 크기가 저절로 바뀌지 않게).
-// 12-08 사용자 「라벨이 그림 밖으로 삐져나가면 자동으로 늘어나야 하는데 라벨을 눌러야 늘어난다」: 새로 만든 결과(paperGrowAuto)는
-// 처음부터 늘리기를 허락한다 — 밖으로 나간 라벨이 있을 때만 실제로 늘어난다. 옛 저장 결과에는 이 표시가 없어 그대로다.
+// 기존 파일까지 실제 글자와 지시선의 범위를 잰다. 영역 복사만 원래 픽셀 좌표를 유지한다.
 export const PAPER_MARGIN_MM = 2;
-export const paperGrowAllowed = plan => plan?.paperGrow === true || plan?.paperGrowAuto === true;
+export const paperGrowAllowed = plan => plan?.paperGrowAuto !== false || plan?.paperGrow === true;
 function paperObjectBounds(object) {
   if (object.type === 'line' && object.p1 && object.p2) {
     const pad = (object.strokeWidth || .2) * 4;
@@ -244,7 +241,7 @@ export function syncPaperGrow(plan, objects, frame, allowSet = true) {
 // 지금 판이 늘어나 보여야 하나: 직접 늘린 것이거나, 새 결과에서 라벨이 그림 밖으로 나간 것.
 export function planPaperGrown(plan, frame, objects = null) {
   if (plan?.paperGrow === true) return true;
-  if (plan?.paperGrowAuto !== true || !plan.labels?.length || !frame) return false;
+  if (!paperGrowAllowed(plan) || !plan?.labels?.length || !frame) return false;
   try { return labelsOutsideFrame(objects || labelEditObjects(plan, frame), frame); } catch { return false; }
 }
 

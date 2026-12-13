@@ -96,8 +96,8 @@ async function transferCurrentLibraryReference(page, panel, mode, errors) {
       transferPath = 'clipboard-put';
       await openClipboard(page);
       await card.waitFor({ state: 'visible' });
-      await card.hover();
-      const put = card.locator('[data-cbs-put]');
+      await card.click();
+      const put = page.locator('[data-cbs="put"]');
       assert.equal((await put.textContent()).replace('↩', '').trim(), 'AI 작업에 넣기', 'the clipboard opened over the AI window puts into the AI task');
       await put.click();
     } else {

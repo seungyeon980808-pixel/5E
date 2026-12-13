@@ -30,7 +30,11 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
       ] },
     };
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="white"/><text x="30" y="90" font-size="26">4. Library figure selection</text><g fill="none" stroke="black" stroke-width="4"><path d="M110 240h380v110H110zM210 240v110m180-110v110"/><circle cx="300" cy="295" r="35"/><path d="M130 570h340m-340 45h340"/></g><text x="30" y="450" font-size="26">The diagram must stay visible.</text></svg>';
-    const provider = { revision: 'figure-appearance', getSources: () => [], getExamFilterOptions: () => ({ academicYears: [] }), search: () => [question], listPdfFiles: () => [], materialize: async result => ({ dataUrl: 'data:image/svg+xml,' + encodeURIComponent(svg), provenance: result.provenance }) };
+    const provider = { revision: 'figure-appearance', getSources: () => [], getExamFilterOptions: () => ({ academicYears: [] }), search: () => [question,{...question,id:'second-question'}], listPdfFiles: () => [], materialize: async (result,opts) => {
+      const [x,y,w,h]=result.provenance.rect;
+      const part=opts?.preview && w<1 ? svg.replace('width="600" height="800"',`width="${1200*w}" height="${1600*h}" viewBox="${600*x} ${800*y} ${600*w} ${800*h}"`) : svg;
+      return {dataUrl:'data:image/svg+xml,'+encodeURIComponent(part),provenance:result.provenance};
+    } };
     window.appearanceFixture = createUnifiedLibraryUi({ getProvider: async () => provider, insertMaterialized: async () => {} });
     await window.appearanceFixture.open();
   });
@@ -51,5 +55,16 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   fs.writeFileSync(path.join(evidence, 'figure-appearance-receipt.json'), JSON.stringify({ engine: engine.name(), actual, original, errors, providerCalls: 0, realLibraryUi: true }, null, 2));
   assert.deepEqual(actual, original, 'Core-button effects must not repaint library figure selection controls');
   assert.ok(actual.every(x => x.alpha <= 62), JSON.stringify(actual));
+  await ui.locator('[data-representation="image"]').click();
+  const crops=ui.locator('canvas[data-figure-thumb]');
+  await page.waitForFunction(()=>document.querySelectorAll('canvas[data-quality=preview]').length===2,null,{timeout:4000});
+  assert.deepEqual(await crops.evaluateAll(nodes=>nodes.map(n=>[n.width,n.height])),[[840,480],[840,480]]);
+  await ui.locator('[data-figure-picker]').selectOption('figure:1');
+  await page.waitForFunction(()=>document.querySelector('canvas[data-figure-thumb]')?.height===240,null,{timeout:4000});
+  assert.equal(await crops.first().evaluate(n=>n.height),240);
+  await ui.locator('[data-result-id="second-question"]').click();
+  assert.equal(await ui.locator('[data-representation="image"]').getAttribute('aria-pressed'),'true');
+  await ui.locator('[data-representation="full"]').click();
+  assert.equal(await crops.count(),0);
   assert.deepEqual(errors, []);
 });

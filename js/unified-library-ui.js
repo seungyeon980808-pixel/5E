@@ -61,6 +61,19 @@ const TREE_STORAGE_KEY = "5e.unified-library.tree-expanded.v1";
 const PREVIEW_COLLAPSED_STORAGE_KEY = "5e.library.previewCollapsed";
 // 12-11 L2: 「사진만 보기」 — 카드 이름·별표 줄을 숨기고 그림만 촘촘한 바둑판(켠 상태 기억).
 const IMAGE_ONLY_STORAGE_KEY = "5e.library.imageOnly";
+// 1.8.0 B5: 찾기 칸 독립 접기 · 너비 200~320 끌어 조절(기억).
+const FIND_COLLAPSED_STORAGE_KEY = "5e.library.findCollapsed";
+const FIND_WIDTH_STORAGE_KEY = "5e.library.findWidth";
+const FIND_WIDTH_MIN = 200;
+const FIND_WIDTH_MAX = 320;
+// 12-13 시안: 격자 열 수 2/3/4 조절(기억).
+const GRID_DENSITY_STORAGE_KEY = "5e.library.gridDensity";
+const GRID_DENSITY_OPTIONS = [2, 3, 4];
+const GRID_DENSITY_DEFAULT = 3;
+// 12-13 시안: 미리보기 확대 단계.
+const PREVIEW_ZOOM_STORAGE_KEY = "5e.library.previewZoom";
+const PREVIEW_ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+const PREVIEW_ZOOM_DEFAULT = 1;
 // 1.8.0 개편(태그 41): 찾기 칸은 줄마다 46 — 별표가 없을 때의 안내는 「별표」 줄에 마우스를 올리면 보인다.
 const BOOKMARK_EMPTY_HINT = "카드나 미리보기의 ☆(S)를 누르면 여기 모입니다. 별표할 때 폴더를 고를 수 있습니다.";
 const LIBRARY_TYPES = Object.freeze(["question", "image", "pdf"]);
@@ -929,6 +942,7 @@ function buildShell() {
               <label class="unilib-search library-search">${ICONS.search}<span class="unilib-chips" data-unilib-chips role="list" aria-label="검색 낱말"></span><input data-unilib-query-draft type="search" autocomplete="off" spellcheck="false" aria-label="라이브러리 통합 검색 — 낱말을 치고 Enter" placeholder="낱말을 치고 Enter" title="문항 코드, PDF 본문, 이미지 파일명 · Enter로 검색, 배지가 여러 개면 모두 들어간 것만"><input data-unilib-query type="hidden"><kbd class="unilib-enter-hint" data-unilib-enter-hint hidden aria-hidden="true">Enter ↵</kbd></label>
               <strong class="unilib-result-count library-result-count" data-unilib-count>0개</strong>
               <details class="unilib-help library-help" data-unilib-help><summary aria-label="검색 도움말">?</summary><p>여러 단어는 같은 페이지에 모두 있는 자료를 찾습니다. 결과 종류는 하나씩 선택하며, 전체는 문항·이미지·PDF를 모두 포함합니다.</p></details>
+              <button type="button" class="unilib-icon-button" data-pop-library title="별도 창으로 열기" aria-label="별도 창으로 열기">↗</button>
               <button type="button" class="unilib-image-only-toggle" data-unilib-image-only aria-pressed="false" aria-label="사진만 보기">${ICONS.kindImage}</button>
         </div>
         <button type="button" class="unilib-preview-toggle unilib-preview-reopen" data-unilib-preview-toggle aria-pressed="false" aria-label="미리보기 칸 펴기" title="미리보기 칸 펴기 (⌘\\)">${ICONS.panelRight}</button>
@@ -939,12 +953,15 @@ function buildShell() {
       </header>
       <div class="unilib-shell">
         <aside class="unilib-pane unilib-folders" aria-label="검색 위치">
+          <div class="unilib-find-head" data-unilib-find-head><strong>찾기</strong><button type="button" class="unilib-icon-button unilib-find-toggle" data-unilib-find-toggle aria-expanded="true" aria-label="찾기 칸 접기" title="찾기 칸 접기">${ICONS.panelLeft}</button></div>
           <div class="unilib-conditions-head unilib-mobile-only"><button type="button" class="unilib-icon-button" data-unilib-folders-close aria-label="검색 위치 닫기">${ICONS.close}</button></div>
           <div class="unilib-rail" data-unilib-rail><button type="button" class="unilib-rail-button" data-unilib-fly="conditions" title="문항 검색 조건">${ICONS.conditions}<b data-unilib-rail-badge="conditions" hidden></b></button><button type="button" class="unilib-rail-button" data-unilib-fly="location" title="파일 위치">${ICONS.folder}<b data-unilib-rail-badge="location" hidden></b></button></div>
           <div class="unilib-folder-scroll"><div class="unilib-kinds" data-unilib-kinds></div><section class="unilib-box unilib-bm-box" data-unilib-bm-box aria-label="별표"></section>
           <section class="unilib-box unilib-cond-box" data-unilib-box="conditions"><div class="unilib-box-head"><button type="button" class="unilib-cond-toggle" data-unilib-cond-toggle aria-expanded="false"><span class="unilib-box-icon">${ICONS.conditions}</span><strong>문항 검색 조건</strong><span class="unilib-cond-value" data-unilib-cond-value>전체</span><span class="unilib-chevron" aria-hidden="true">›</span></button><button type="button" class="unilib-icon-button unilib-cond-reset" data-unilib-conditions-clear hidden title="조건을 모두 처음대로" aria-label="조건을 모두 처음대로">${ICONS.reset}</button></div><section class="unilib-conditions" data-unilib-conditions aria-label="문항 검색 조건" hidden></section></section>
           <section class="unilib-box unilib-loc-box" data-unilib-box="location"><div class="unilib-location-head"><span class="unilib-box-icon">${ICONS.folder}</span><h3>파일 위치</h3><details class="unilib-location-add"><summary aria-label="자료 위치 추가" title="내 구글 드라이브 공유 폴더나 이 컴퓨터의 폴더를 검색 위치에 더합니다">＋ 폴더 연결</summary><div class="unilib-location-add-menu"><button type="button" class="unilib-button unilib-drive-settings-open" data-unilib-drive-settings-open>Google Drive 연결</button><button type="button" class="unilib-button" data-unilib-local-folder-add hidden>내 컴퓨터 폴더 연결</button></div></details></div>
           <div class="unilib-folder-loading" data-unilib-folder-loading role="status" aria-live="polite" hidden><div class="unilib-folder-loading-copy"><span class="unilib-folder-loading-spinner" aria-hidden="true"></span><div><strong data-unilib-folder-loading-title>라이브러리 폴더를 불러오는 중</strong><span data-unilib-folder-loading-detail>자료 수에 따라 잠시 걸릴 수 있습니다.</span></div></div><div class="unilib-folder-skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div><div class="unilib-provided-state" data-unilib-provided-status role="status" hidden><span data-unilib-provided-status-message></span><button type="button" class="unilib-button" data-unilib-provided-retry hidden>다시 시도</button></div><ul class="unilib-tree" data-unilib-tree></ul></section></div>
+          <div class="unilib-find-resize" data-unilib-find-resize aria-hidden="true"></div>
+          <div class="unilib-local-error-pop" data-unilib-local-error-pop hidden><strong>내 자료 폴더를 열 수 없어요</strong><p data-unilib-local-error-desc>폴더가 옮겨졌거나 이름이 바뀌었을 수 있어요.</p><div class="unilib-local-error-actions"><button type="button" class="unilib-button" data-unilib-local-error-retry>다시 시도</button><button type="button" class="unilib-button unilib-local-error-repick" data-unilib-local-error-repick>폴더 다시 고르기</button></div><details class="unilib-local-error-details" data-unilib-local-error-details><summary>자세히</summary><pre data-unilib-local-error-raw></pre></details></div>
         </aside>
         <section class="unilib-pane unilib-results" aria-label="라이브러리 검색 결과">
           <div class="unilib-search-tools library-toolbar">
@@ -973,7 +990,7 @@ function buildShell() {
         <aside class="unilib-pane unilib-preview library-reader" data-unilib-preview aria-label="선택 자료 미리보기">
           <div class="unilib-pane-head unilib-preview-heading"><div class="unilib-preview-heading-main"><h3 data-unilib-preview-title>미리보기</h3><p data-unilib-preview-kind>자료를 선택하세요</p><span class="unilib-example-note" data-unilib-preview-example hidden>목업 · 예시 자료</span></div><button type="button" class="unilib-preview-star" data-unilib-preview-star hidden aria-pressed="false" title="별표 (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><span>별표</span></button><button type="button" class="unilib-answer-toggle" data-unilib-answers hidden aria-pressed="true" title="정답 선지 형광펜 보이기/숨기기 — 화면 표시만">정답</button><button type="button" class="unilib-preview-toggle" data-unilib-preview-toggle aria-pressed="true" aria-label="미리보기 칸 접기" title="미리보기 칸 접기 (⌘\\)">${ICONS.panelRight}</button></div>
           <div class="unilib-preview-scroll library-reader-main"><div class="unilib-representations" data-unilib-representations hidden role="group" aria-label="문항 표시 범위"></div><nav class="unilib-match-nav" data-unilib-match-nav hidden aria-label="PDF 일치 페이지"><button type="button" data-unilib-match-prev aria-label="이전 일치" title="이전 일치">‹</button><output data-unilib-match-position></output><button type="button" data-unilib-match-next aria-label="다음 일치" title="다음 일치">›</button></nav><details class="unilib-highlight-legend" data-unilib-highlight-legend hidden><summary>검색어 강조</summary><ul></ul></details><div class="unilib-stage library-reader-preview" data-unilib-stage><span>검색 결과를 선택하세요.</span></div><div class="unilib-match-context" data-unilib-match-context hidden></div><div class="unilib-part-options" data-unilib-part-options hidden></div></div>
-          <div class="unilib-preview-foot library-reader-actions"><div class="unilib-source" hidden>${ICONS.file}<div class="unilib-source-inline"><strong data-unilib-source-name>—</strong><span data-unilib-source-meta>—</span></div><div class="unilib-source-actions" hidden><button type="button" data-unilib-source-open hidden>원문 페이지</button><button type="button" data-unilib-source-download hidden>컴퓨터에 저장</button></div></div><p data-unilib-ai-help hidden></p><div class="unilib-actions"><button type="button" class="unilib-button" data-unilib-adjust hidden>PDF에서 자르기<kbd class="unilib-kbd ui-kbd-hint" data-unilib-enter-hint>↩</kbd></button><button type="button" data-unilib-insert hidden disabled>캔버스에 삽입</button><button type="button" class="unilib-button" data-unilib-clip disabled title="고른 그림을 맥 클립보드와 5E 클립보드에 함께 넣습니다 (⌘C)">클립보드에 복사<kbd class="unilib-kbd ui-kbd-hint">⌘C</kbd></button><button type="button" class="unilib-button" data-unilib-ai disabled>AI 이미지/그래프</button><button type="button" class="unilib-button" data-unilib-here hidden disabled title="고른 그림을 이 문항의 그림 칸에 넣습니다 (↩)"><span data-unilib-here-label>이 문항에 넣기</span><kbd class="unilib-kbd">↩</kbd></button><button type="button" class="unilib-button unilib-whole" data-unilib-whole hidden title="이 시험지의 모든 문항을 원래 번호 순서대로 5E_exam 새 시험지로 바꿉니다">시험지 통째로 변환</button><div class="unilib-whole-confirm" data-unilib-whole-confirm role="group" aria-label="시험지 통째로 변환 확인" hidden></div></div></div>
+          <div class="unilib-preview-foot library-reader-actions"><div class="unilib-source" hidden>${ICONS.file}<div class="unilib-source-inline"><strong data-unilib-source-name>—</strong><span data-unilib-source-meta>—</span></div><div class="unilib-source-actions" hidden><button type="button" data-unilib-source-open hidden>원문 페이지</button><button type="button" data-unilib-source-download hidden>컴퓨터에 저장</button></div></div><p data-unilib-ai-help hidden></p><div class="unilib-actions"><button type="button" class="unilib-button" data-unilib-adjust hidden>PDF에서 자르기<kbd class="unilib-kbd ui-kbd-hint" data-unilib-enter-hint>↩</kbd></button><button type="button" data-unilib-insert hidden disabled>캔버스에 삽입</button><button type="button" class="unilib-button" data-unilib-quote hidden title="지금 보는 문항을 대화에 인용합니다">인용하기</button><button type="button" class="unilib-button" data-unilib-clip disabled title="고른 그림을 맥 클립보드와 5E 클립보드에 함께 넣습니다 (⌘C)">클립보드에 복사<kbd class="unilib-kbd ui-kbd-hint">⌘C</kbd></button><button type="button" class="unilib-button" data-unilib-ai disabled>AI 이미지/그래프</button><button type="button" class="unilib-button" data-unilib-here hidden disabled title="고른 그림을 이 문항의 그림 칸에 넣습니다 (↩)"><span data-unilib-here-label>이 문항에 넣기</span><kbd class="unilib-kbd">↩</kbd></button><button type="button" class="unilib-button unilib-whole" data-unilib-whole hidden title="이 시험지의 모든 문항을 원래 번호 순서대로 5E_exam 새 시험지로 바꿉니다">시험지 통째로 변환</button><div class="unilib-whole-confirm" data-unilib-whole-confirm role="group" aria-label="시험지 통째로 변환 확인" hidden></div></div></div>
         </aside>
         <button class="unilib-scrim" data-unilib-scrim type="button" aria-label="열린 패널 닫기"></button>
       </div>
@@ -1154,6 +1171,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   const getPartOptions = createPartOptions(partOptionsHost, () => void renderPreview());
   const previewCache = new Map();
   const thumbnailCache = createBoundedPageCache(64);
+  const figurePreviewCache = createBoundedPageCache(32);
   const continuousPageCache = createBoundedPageCache();
   // 12-01: 연속 PDF 보기에서 아직 만드는 중인 쪽 — 그 쪽을 기다리는 칸이 모두 화면 창에서 빠지면 렌더를 취소한다.
   const continuousLoads = new Map();// cacheKey → { controller, pending, waiters }
@@ -1404,24 +1422,63 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   const excludedSourceGroups = storedSources.excludedGroups;
   const expandedSources = loadExpandedSources(storage);
   let treeExpansionInitialized = (() => { try { return storage.getItem(TREE_STORAGE_KEY) !== null; } catch { return false; } })();
-  // 1.8.0 개편(태그 41): 찾기 칸 접기 단추는 뺐다 — 넓은 화면에서는 하네스 옆줄과 함께 접히고 펴진다(⌘B, --hx-sw). 손으로 접은 옛 기록은 읽지 않는다.
-  let searchPaneOpen = true;
+  // 1.8.0 B5(태그 18~20): 찾기 칸 독립 접기 · 너비 200~320 끌어 조절(기억).
+  let searchPaneOpen = (() => { try { return storage.getItem(FIND_COLLAPSED_STORAGE_KEY) !== "1"; } catch { return true; } })();
+  let findWidth = (() => { try { const v = Number(storage.getItem(FIND_WIDTH_STORAGE_KEY)); return v >= FIND_WIDTH_MIN && v <= FIND_WIDTH_MAX ? v : 0; } catch { return 0; } })();
   // 12-11 A4: 미리보기 칸도 다른 도구 오른쪽 칸처럼 접는다(머리 단추 · ⌘\\) — 11-05에 뺀 옛 기록(preview-pane-open.v1)은 읽지 않는다.
   let previewPaneOpen = (() => { try { return storage.getItem(PREVIEW_COLLAPSED_STORAGE_KEY) !== "1"; } catch { return true; } })();
   const isLiteMode = () => document.documentElement.dataset.mode === "lite";
   const foldersToggle = overlay.querySelector("[data-unilib-folders-open]");
-  const setSearchPaneOpen = (open) => {
+  const findToggle = overlay.querySelector("[data-unilib-find-toggle]");
+  const findResize = overlay.querySelector("[data-unilib-find-resize]");
+  const applyFindWidth = () => {
+    if (findWidth) overlay.style.setProperty("--unilib-folders-width", `${findWidth}px`);
+    else overlay.style.removeProperty("--unilib-folders-width");
+  };
+  const setSearchPaneOpen = (open, { remember = false } = {}) => {
     if (isLiteMode()) open = true;
     else searchPaneOpen = open;
     root.classList.toggle("folders-collapsed", !open);
     foldersToggle.setAttribute("aria-expanded", String(open));
     foldersToggle.setAttribute("aria-label", `검색 위치 ${open ? "접기" : "펼치기"}`);
+    findToggle.setAttribute("aria-expanded", String(open));
+    findToggle.setAttribute("aria-label", `찾기 칸 ${open ? "접기" : "펼치기"}`);
+    findToggle.title = `찾기 칸 ${open ? "접기" : "펼치기"}`;
+    if (remember) { try { storage.setItem(FIND_COLLAPSED_STORAGE_KEY, open ? "0" : "1"); } catch {} }
   };
-  // 하네스 옆줄이 접히면(⌘B · 옆줄 단추 → 본체 --hx-sw 52px) 찾기 칸도 아이콘 줄로 접고, 펴지면 같이 편다.
-  const harnessSideFolded = () => document.documentElement.classList.contains("harness-tool")
-    && (parseFloat(document.documentElement.style.getPropertyValue("--hx-sw")) || 224) < 120;
-  const followHarnessSide = () => { if (!isLiteMode() && harnessSideFolded() !== !searchPaneOpen) setSearchPaneOpen(!harnessSideFolded()); };
-  new MutationObserver(followHarnessSide).observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
+  findToggle.addEventListener("click", () => setSearchPaneOpen(!searchPaneOpen, { remember: true }));
+  // B5(태그 19): 경계선 끌어 너비 조절 200~320.
+  {
+    let startX = 0, startW = 0, dragging = false;
+    const onMove = (event) => {
+      if (!dragging) return;
+      const delta = event.clientX - startX;
+      const zoom = overlay.getBoundingClientRect().width / (overlay.offsetWidth || 1) || 1;
+      findWidth = Math.round(Math.min(FIND_WIDTH_MAX, Math.max(FIND_WIDTH_MIN, startW + delta / zoom)));
+      applyFindWidth();
+    };
+    const onUp = () => {
+      if (!dragging) return;
+      dragging = false;
+      root.classList.remove("is-find-resizing");
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerup", onUp);
+      document.removeEventListener("pointercancel", onUp);
+      try { storage.setItem(FIND_WIDTH_STORAGE_KEY, String(findWidth)); } catch {}
+    };
+    findResize.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || !searchPaneOpen) return;
+      event.preventDefault();
+      dragging = true;
+      startX = event.clientX;
+      const folders = overlay.querySelector(".unilib-folders");
+      startW = folders.getBoundingClientRect().width;
+      root.classList.add("is-find-resizing");
+      document.addEventListener("pointercancel", onUp);
+      document.addEventListener("pointermove", onMove);
+      document.addEventListener("pointerup", onUp);
+    });
+  }
   // ── 11-05 시안 v8(5e-design-mockups/library-1105-v8.html) ──
   // 종류 탭을 왼쪽 「찾기」 칸 맨 위 한 줄로(아이콘 + 이름 + 개수). 접힌 칸에서는 아이콘 줄로 남는다.
   const kindsHost = overlay.querySelector("[data-unilib-kinds]"), kindTabs = overlay.querySelector(".unilib-tabs");
@@ -1496,12 +1553,14 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     card: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7 9.5h6M7 13h10"/></svg>',
     hwp: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5v13a.5.5 0 0 1-.5.5H6a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5z"/><path d="M8.5 11h7M8.5 14h7M8.5 17h4"/></svg>',
     crop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v13a2 2 0 0 0 2 2h13M3 6h13a2 2 0 0 1 2 2v13"/></svg>',
+    quote: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8H6a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2l-2 3h2l2-3V10a2 2 0 0 0-2-2zM20 8h-4a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2l-2 3h2l2-3V10a2 2 0 0 0-2-2z"/></svg>',
+    copyText: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>',
   };
   const qPanel = document.createElement("div");
   qPanel.className = "unilib-qpanel"; qPanel.hidden = true;
   qPanel.innerHTML = `<div class="unilib-qsel"><span>지금 고른 것</span><span class="unilib-ctxseg" data-unilib-ctxseg hidden><button type="button" data-unilib-ctx="question"></button><button type="button" data-unilib-ctx="image"></button></span><b data-unilib-qcount></b><button type="button" class="unilib-qlink" data-unilib-unpick>고르기 풀기</button></div>
-    <div class="unilib-qactions">${[["sheet", "시험지에 넣기", "5E_exam 지금 시험지에 한글 문항으로 담습니다(없으면 새 시험지)"], ["card", "문항 카드로", "5E_exam에서 편집할 수 있는 한글 문항 카드로 만듭니다"], ["hwp", "한글 페이지로", "5E_hwp 지금 쪽에 넣습니다"], ["crop", "그림만 자르기", "보고 있는 문항의 시험지를 크게 열어 그림 부분을 자릅니다"]]
-      .map(([key, label, tip]) => `<button type="button" class="unilib-button" data-unilib-qact="${key}" title="${tip}">${Q_ICONS[key]}${label}</button>`).join("")}</div>`;
+    <div class="unilib-qactions">${[["quote", "인용하기", "고른 문항을 대화에 인용합니다"], ["copyText", "복사", "고른 문항 정보를 클립보드에 복사합니다"], ["sheet", "시험지에 넣기", "5E_exam 지금 시험지에 한글 문항으로 담습니다(없으면 새 시험지)"], ["card", "문항 카드로", "5E_exam에서 편집할 수 있는 한글 문항 카드로 만듭니다"], ["hwp", "한글 페이지로", "5E_hwp 지금 쪽에 넣습니다"], ["crop", "그림만 자르기", "보고 있는 문항의 시험지를 크게 열어 그림 부분을 자릅니다"]]
+      .map(([key, label, tip]) => `<button type="button" class="unilib-button${key === "quote" ? " unilib-primary" : ""}" data-unilib-qact="${key}" title="${tip}">${Q_ICONS[key]}${label}</button>`).join("")}</div>`;
   overlay.querySelector(".unilib-preview-foot .unilib-actions")?.before(qPanel);
   const syncQuestionPanel = () => {
     const nq = pickedQuestions.size, ni = acceptedAssets?.size || 0;
@@ -1665,6 +1724,13 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     if (ctxButton) { actionContext = ctxButton.dataset.unilibCtx; syncQuestionPanel(); return; }
     const action = event.target.closest("[data-unilib-qact]")?.dataset.unilibQact;
     if (!action || event.target.closest("[data-unilib-qact]").disabled) return;
+    if (action === "quote") return quoteQuestions([...pickedQuestions.values()]);
+    if (action === "copyText") {
+      const picked = [...pickedQuestions.values()];
+      if (!picked.length) return;
+      await copySelectedToClipboardForQuote(picked);
+      return;
+    }
     if (action === "crop") { overlay.querySelector("[data-unilib-adjust]")?.click(); return; }
     if (action === "hwp") {
       const [only] = pickedQuestions.keys();
@@ -1764,6 +1830,46 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     heading?.prepend(overlay.querySelector("[data-unilib-representations]"));
     heading?.append(overlay.querySelector("[data-unilib-match-nav]"));
   }
+  // 12-13 시안 ①: 격자 2/3/4열 밀도 조절 단추.
+  const gridDensityHost = overlay.querySelector("[data-unilib-grid-density]");
+  let gridDensity = (() => { try { const v = Number(storage.getItem(GRID_DENSITY_STORAGE_KEY)); return GRID_DENSITY_OPTIONS.includes(v) ? v : GRID_DENSITY_DEFAULT; } catch { return GRID_DENSITY_DEFAULT; } })();
+  {
+    gridDensityHost.hidden = false;
+    gridDensityHost.innerHTML = `<span>열</span>${GRID_DENSITY_OPTIONS.map((n) => `<button type="button" data-density="${n}" aria-pressed="${n === gridDensity}">${n}</button>`).join("")}`;
+    const applyGridDensity = () => { overlay.style.setProperty("--unilib-grid-columns", String(gridDensity)); };
+    applyGridDensity();
+    gridDensityHost.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-density]");
+      if (!button) return;
+      gridDensity = Number(button.dataset.density);
+      gridDensityHost.querySelectorAll("[data-density]").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.density) === gridDensity)));
+      applyGridDensity();
+      try { storage.setItem(GRID_DENSITY_STORAGE_KEY, String(gridDensity)); } catch {}
+    });
+  }
+  // 12-13 시안 ②: 미리보기 확대 맞춤 + 4버튼(축소·확대·맞춤·원본).
+  let previewZoom = (() => { try { const v = Number(storage.getItem(PREVIEW_ZOOM_STORAGE_KEY)); return PREVIEW_ZOOM_STEPS.includes(v) ? v : PREVIEW_ZOOM_DEFAULT; } catch { return PREVIEW_ZOOM_DEFAULT; } })();
+  const previewZoomBar = document.createElement("div");
+  previewZoomBar.className = "unilib-preview-zoom";
+  previewZoomBar.innerHTML = `<button type="button" data-pz="out" aria-label="축소" title="축소">−</button><output data-pz-value>${Math.round(previewZoom * 100)}%</output><button type="button" data-pz="in" aria-label="확대" title="확대">+</button><button type="button" data-pz="fit" aria-label="맞춤" title="너비 맞춤">맞춤</button>`;
+  overlay.querySelector(".unilib-preview-scroll")?.prepend(previewZoomBar);
+  const applyPreviewZoom = () => {
+    stage.style.setProperty("--preview-zoom", String(previewZoom));
+    previewZoomBar.querySelector("[data-pz-value]").textContent = `${Math.round(previewZoom * 100)}%`;
+    previewZoomBar.querySelector('[data-pz="out"]').disabled = previewZoom <= PREVIEW_ZOOM_STEPS[0];
+    previewZoomBar.querySelector('[data-pz="in"]').disabled = previewZoom >= PREVIEW_ZOOM_STEPS.at(-1);
+    try { storage.setItem(PREVIEW_ZOOM_STORAGE_KEY, String(previewZoom)); } catch {}
+  };
+  applyPreviewZoom();
+  previewZoomBar.addEventListener("click", (event) => {
+    const action = event.target.closest("[data-pz]")?.dataset.pz;
+    if (!action) return;
+    if (action === "fit") { previewZoom = 1; }
+    else if (action === "in") { const idx = PREVIEW_ZOOM_STEPS.indexOf(previewZoom); previewZoom = idx < PREVIEW_ZOOM_STEPS.length - 1 ? PREVIEW_ZOOM_STEPS[idx + 1] : previewZoom; }
+    else if (action === "out") { const idx = PREVIEW_ZOOM_STEPS.indexOf(previewZoom); previewZoom = idx > 0 ? PREVIEW_ZOOM_STEPS[idx - 1] : previewZoom; }
+    applyPreviewZoom();
+  });
+
   // 12-11 L2: 「사진만 보기」 — 머리줄 단추 · ⇧⌘E(윈도우 Ctrl+Shift+E). 켜면 카드의 이름·별표 줄을 숨기고 그림만 같은 크기 바둑판.
   // 커서를 올리면 이름(·별표·복사 단추)이 위에 작게 뜬다. 켠 상태는 5e.library.imageOnly에 기억한다.
   const imageOnlyToggle = overlay.querySelector("[data-unilib-image-only]");
@@ -1848,6 +1954,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   let continuousView = null;
   // 12-08 사용자: 흐린 미리보기를 내려 보다가 다 불러와지면 그 쪽 맨 위로 튀었다 — 같은 자료를 다시 그릴 때는 보던 자리를 지킨다.
   let shownPreviewKey = "";
+  let shownPreviewRepresentation = "";
   const stageScroll = () => ({ top: stage.scrollTop, left: stage.scrollLeft, height: stage.scrollHeight, width: stage.scrollWidth });
   const restoreStageScroll = (saved) => {
     if (!saved) return;
@@ -1891,6 +1998,134 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   document.addEventListener("keydown", () => { lastInteractionWasKeyboard = true; }, true);
 
   const selectedResult = () => results.find((result) => result.id === selectedId) || null;
+  // 미리보기와 목록이 같은 모드를 쓴다. 목록은 이미 받은 문항 썸네일에서 잘라 PDF를 다시 읽지 않는다.
+  let figureThumbnails = false;
+  // 목록 전체를 한 번에 렌더하지 않고 화면에 들어온 카드만 원본에서 그린다.
+  const figureJobs = new WeakMap();
+  const figureResolutions = new WeakMap();
+  const figureObserver = new IntersectionObserver(entries=>{
+    for(const {target,isIntersecting} of entries) {
+      if (!isIntersecting) continue;
+      figureObserver.unobserve(target);
+      const job=figureJobs.get(target);
+      if(job)void thumbnailQueue.enqueue(job).catch(()=>{}); // 원본을 못 읽으면 먼저 그린 축소본 유지
+    }
+  });
+  const paintFigureThumbnail = (media, image, result) => {
+    const previous=media.querySelector('canvas[data-figure-thumb]');
+    if (!figureThumbnails && previous) { figureObserver.unobserve(previous); previous.remove(); }
+    if (!figureThumbnails || result?.cropType !== 'question' || !image.naturalWidth) return;
+    // 학평 색인에는 그림 좌표가 없다. 선택한 문항뿐 아니라 보이는 목록 카드도
+    // 같은 PDF 분석을 거친다. 화면 밖 카드는 스크롤로 들어올 때만 분석한다.
+    if (!result.variants?.manual && !result.variants?.figures?.length && pdfUi?.resolveResult) {
+      const epoch = thumbnailEpoch;
+      const previousResolution = figureResolutions.get(media);
+      if (previousResolution?.epoch === epoch && previousResolution.result === result) return;
+      const resolution = { epoch, result };
+      figureResolutions.set(media, resolution);
+      const valid = () => figureThumbnails && epoch === thumbnailEpoch && media.isConnected;
+      figureJobs.set(media, async () => {
+        if (!valid()) { figureResolutions.delete(media); return; }
+        try {
+          const resolved = await pdfUi.resolveResult(result);
+          if (!valid()) { figureResolutions.delete(media); return; }
+          // onload와 다음 묶음 추가도 보충된 좌표를 쓰도록 검색 결과에 반영한다.
+          results = results.map(value => value === result ? resolved : value);
+          if (resolved.variants?.manual || resolved.variants?.figures?.length) {
+            paintFigureThumbnail(media, media.querySelector('img') || image, resolved);
+          } else {
+            resolution.result = resolved;
+          }
+        } catch {
+          figureResolutions.delete(media);
+        }
+      });
+      figureObserver.observe(media);
+      return;
+    }
+    const options = result.variants;
+    const choice = result.id === selectedId ? activeFigureRepresentation : 'image';
+    const variant = choice.startsWith('figure:') ? options?.figures?.[Number(choice.slice(7))] : options?.manual;
+    const source = (variant || options?.manual || options?.figures?.[0])?.source;
+    if (!source?.rect || source.pageNumber != null && source.pageNumber !== result.provenance?.pageNumber) return;
+    const rel = rectInCrop(source.rect, options?.full?.source?.rect ?? result.provenance?.rect);
+    if (!rel) return;
+    const [x,y,w,h] = rel;
+    const width=Math.min(960,Math.max(400,Math.ceil(media.clientWidth*(window.devicePixelRatio||1))));
+    const key=JSON.stringify([libraryResultIdentity(result),result.revision,source.rect,choice,width]);
+    if(previous?.dataset.figureThumb===key) {
+      if (previous.dataset.quality !== 'preview') {
+        figureObserver.unobserve(previous);
+        previous.remove();
+      } else return;
+    }
+    if(previous){figureObserver.unobserve(previous);previous.remove();}
+    const iw=image.naturalWidth, ih=image.naturalHeight, scale=Math.min(1,640/Math.max(w*iw,h*ih));
+    const canvas = document.createElement('canvas');
+    canvas.dataset.figureThumb = key;
+    canvas.width=Math.max(1,Math.round(w*iw*scale));
+    canvas.height=Math.max(1,Math.round(h*ih*scale));
+    canvas.getContext('2d').drawImage(image,x*iw,y*ih,w*iw,h*ih,0,0,canvas.width,canvas.height);
+    media.append(canvas);
+    const epoch=thumbnailEpoch;
+    const valid=()=>figureThumbnails && epoch===thumbnailEpoch && canvas.isConnected;
+    figureJobs.set(canvas,async()=>{
+      if(!valid())return;
+      const activeProvider=await provider();
+      if(!valid())return;
+      const cacheKey=JSON.stringify([key,activeProvider.revision]);
+      let pending=figurePreviewCache.get(cacheKey);
+      if(!pending){
+        // 각 카드는 독립된 요청이다. 오른쪽 미리보기의 취소 신호를 공유하지 않는다.
+        pending=(async()=>{
+          const opts={preview:true,continuous:true,previewPixelWidth:width};
+          const part=resultForRepresentation(result,choice);
+          try {
+            const value=await activeProvider.materialize(part,{...opts,representation:materializationRepresentation(result,choice)});
+            return {src:resultImage({},value)};
+          } catch(error) {
+            if(error.name==='AbortError'||result.provenance?.provider!=='pdf')throw error;
+            // 공급자가 별도 그림 좌표를 확인할 수 없으면 검증된 문항 안에서만 자른다.
+            const value=await activeProvider.materialize(result,{...opts,representation:'full',previewPixelWidth:Math.min(1600,Math.ceil(width/w))});
+            return {src:resultImage({},value),crop:rel};
+          }
+        })();
+        figurePreviewCache.set(cacheKey,pending);
+        pending.catch(()=>{if(figurePreviewCache.get(cacheKey)===pending)figurePreviewCache.delete(cacheKey);});
+      }
+      const {src,crop=[0,0,1,1]}=await pending;
+      if(!valid()||!src)return;
+      const hi=new Image();
+      hi.src=src;
+      await hi.decode();
+      if(!valid())return;
+      const [left,top,cw,ch]=crop.map((n,i)=>n*(i%2?hi.naturalHeight:hi.naturalWidth));
+      const factor=Math.min(1,1200/Math.max(cw,ch));
+      canvas.width=Math.max(1,Math.round(cw*factor));
+      canvas.height=Math.max(1,Math.round(ch*factor));
+      canvas.getContext('2d').drawImage(hi,left,top,cw,ch,0,0,canvas.width,canvas.height);
+      canvas.dataset.quality='preview';
+    });
+    figureObserver.observe(canvas);
+  };
+  function syncThumbnailCrops() {
+    const scroller = overlay.querySelector(".unilib-result-scroll");
+    const scrollBefore = scroller.scrollTop;
+    figureThumbnails = activeRepresentation !== "full";
+    for (const result of results) {
+      const media = renderedCards.get(result.id)?.item.querySelector('.unilib-thumb');
+      if (!media) continue;
+      const image = media.querySelector('img');
+      // 모드 전환 시 이전 figure canvas가 남지 않게 — full로 돌아가면 canvas 제거, 아니면 갱신.
+      if (!figureThumbnails) {
+        const old = media.querySelector('canvas[data-figure-thumb]');
+        if (old) { figureObserver.unobserve(old); old.remove(); }
+      } else if (image) {
+        paintFigureThumbnail(media, image, result);
+      }
+    }
+    scroller.scrollTop = scrollBefore;
+  }
   const selectedActiveResult = () => {
     const result = selectedResult();
     if (cropSession && result && cropSession.resultId === result.id) {
@@ -1946,6 +2181,14 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     here.title = opener === "hwp" ? "고른 그림을 5E_hwp 커서 자리에 넣습니다 (↩)" : "고른 그림을 이 문항의 그림 칸에 넣습니다 (↩)";
     here.disabled = actionBusy || !allowed || (opener === "hwp" ? typeof sendTo !== "function" : !referenceConsumer);
     root.dataset.libraryOpener = opener;
+    // 12-12: 하단 인용 버튼 — 문항 하나가 보이고 있을 때(단일 선택)
+    const quoteBtn = overlay.querySelector("[data-unilib-quote]");
+    if (quoteBtn) {
+      const result = selectedActiveResult?.();
+      const isQuestion = result?.kind === "crop" && result.cropType === "question";
+      quoteBtn.hidden = !isQuestion || isPdfTabView();
+      quoteBtn.disabled = actionBusy || !isQuestion;
+    }
   }
   function syncSpaceAction() {
     loadSpaceActionStyle();
@@ -1959,7 +2202,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       return !adjust.hidden ? adjust : overlay.querySelector("[data-unilib-clip]");
     };
     // 아래 단추 배치: 그림에서 열고 「PDF에서 자르기」가 있으면 AI 단추가 둘째 줄을 다 쓴다(시안 c4-buttons).
-    const aiWide = String(!intoHere && !overlay.querySelector("[data-unilib-adjust]").hidden);
+    const aiWide = String(!intoHere && overlay.querySelector("[data-unilib-quote]").hidden && !overlay.querySelector("[data-unilib-adjust]").hidden);
     if (root.dataset.aiWide !== aiWide) root.dataset.aiWide = aiWide;
     // 자르기 창이 열려 있으면 가선택은 영역 옆 막대의 주 단추다(공통 자르기 부품) — 아래 단추에는 표시하지 않는다.
     const button = !cropDialog.hidden ? null : mainButton();
@@ -2032,6 +2275,48 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     tree.hidden = state !== "ready";
     tree.setAttribute("aria-busy", String(loading));
   };
+  // 1.8.0 B6(태그 21~23): 내 자료 폴더 오류를 작은 ⚠로 표시, 누르면 팝오버.
+  let localFolderErrorMessage = "";
+  const localErrorPop = overlay.querySelector("[data-unilib-local-error-pop]");
+  const setLocalFolderError = (message = "") => {
+    localFolderErrorMessage = message;
+    // ⚠ 배지는 localGroupRows가 다시 그릴 때 반영한다.
+    if (!message) closeLocalErrorPop();
+  };
+  const openLocalErrorPop = (anchor) => {
+    if (!localFolderErrorMessage) return;
+    const desc = localErrorPop.querySelector("[data-unilib-local-error-desc]");
+    desc.textContent = "폴더가 옮겨졌거나 이름이 바뀌었을 수 있어요.";
+    localErrorPop.querySelector("[data-unilib-local-error-raw]").textContent = localFolderErrorMessage;
+    localErrorPop.hidden = false;
+    // 위치: ⚠ 단추 아래
+    if (anchor) {
+      const foldersRect = overlay.querySelector(".unilib-folders").getBoundingClientRect();
+      const rect = anchor.getBoundingClientRect();
+      localErrorPop.style.top = `${rect.bottom - foldersRect.top + 4}px`;
+      localErrorPop.style.left = `${Math.max(8, rect.left - foldersRect.left - 120)}px`;
+    }
+  };
+  const closeLocalErrorPop = () => { localErrorPop.hidden = true; };
+  localErrorPop.querySelector("[data-unilib-local-error-retry]").addEventListener("click", () => {
+    closeLocalErrorPop();
+    void open(returnFocus);
+  });
+  localErrorPop.querySelector("[data-unilib-local-error-repick]").addEventListener("click", async () => {
+    closeLocalErrorPop();
+    if (!desktopLibrary?.pickFolder) return;
+    try {
+      const connection = await desktopLibrary.pickFolder();
+      if (!connection?.connectionId) return;
+      if (localGroupOff()) { localGroup = { on: true, remembered: {} }; saveLocalGroup(); }
+      openSourceGroups.add("local");
+      await refreshDesktopSources(true);
+      await runSearch();
+    } catch (error) {
+      setStatus(`내 자료 폴더 연결 실패: ${error instanceof Error ? error.message : error}`, true);
+    }
+  });
+  overlay.addEventListener("pointerdown", (event) => { if (!localErrorPop.hidden && !localErrorPop.contains(event.target) && !event.target.closest("[data-unilib-local-error-warn]")) closeLocalErrorPop(); }, true);
   const followBackgroundIndexing = (snapshot, isCurrent = () => !overlay.hidden) => {
     if (!snapshot?.backgroundIndexing || typeof snapshot.backgroundIndexing.then !== "function") return;
     void snapshot.backgroundIndexing.then(async () => {
@@ -2075,7 +2360,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     head.classList.toggle("is-off", !on && roots.length > 0);
     head.classList.toggle("is-open", open);
     const summary = roots.length ? `연결한 폴더 ${roots.length}개` : desktopLibrary?.pickFolder ? "연결한 폴더 없음" : "설치형 5E에서 연결";
-    head.innerHTML = `<button type="button" class="unilib-group-open" data-source-group-open="local" aria-expanded="${open}" title="내 자료 — 연결한 폴더 켜고 끄기"><span class="unilib-group-icon">${ICONS.folder}</span><span class="unilib-group-text"><strong>내 자료</strong><small>${escapeHtml(summary)}</small></span><span class="unilib-chevron" aria-hidden="true">›</span></button>`
+    const warnBadge = localFolderErrorMessage ? `<button type="button" class="unilib-local-error-warn" data-unilib-local-error-warn aria-label="내 자료 오류" title="내 자료 폴더를 열 수 없어요">⚠</button>` : "";
+    head.innerHTML = `<button type="button" class="unilib-group-open" data-source-group-open="local" aria-expanded="${open}" title="내 자료 — 연결한 폴더 켜고 끄기"><span class="unilib-group-icon">${ICONS.folder}</span><span class="unilib-group-text"><strong>내 자료</strong><small>${escapeHtml(localFolderErrorMessage ? "못 불러옴" : summary)}</small></span><span class="unilib-chevron" aria-hidden="true">›</span></button>${warnBadge}`
       + (roots.length ? `<button type="button" class="unilib-switch" role="switch" data-source-group-switch="local" aria-checked="${on}" aria-label="내 자료 ${on ? "끄기" : "켜기"}" title="내 자료 ${on ? "끄기 — 끄면 연결한 폴더의 자료를 검색하지 않습니다" : "켜기"}"><i></i></button>` : "");
     const rows = [head];
     roots.forEach((root, index) => {
@@ -2355,13 +2641,16 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     const signal = searchController.signal;
     if (!background) {
       thumbnailEpoch += 1;
+      figureObserver.disconnect();
       thumbnailQueue.clear();
       thumbnailObserver?.disconnect();
     }
     const requestId = `unilib-${++requestSequence}`;
     if (!background) {
+      list.dataset.stale="true";
       setResultState("loading", "검색 결과를 불러오는 중…");
-      if (!preservePreview) setPreviewLoading();
+      previewEpoch += 1; // 이전 선택의 늦은 응답이 검색 로딩을 덮지 못하게 한다.
+      setPreviewLoading();
       overlay.querySelector("[data-unilib-count]").textContent = "불러오는 중";
       setStatus("라이브러리를 검색하는 중…");
     }
@@ -2462,6 +2751,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       const restoreCount = samePreview ? Math.max(previousRenderedCount, results.findIndex(item => item.id === selectedId) + 1) : 0;
       const restoreList = samePreview && restoreCount <= MAX_RESTORED_CARDS;
       renderResults({ initialCount: restoreList ? restoreCount : 60 });
+      delete list.dataset.stale;
       if (conditionsOpen || root.dataset.fly === "conditions") setTimeout(() => { if (ownEpoch === searchEpoch) flushConditions(); }, 0);
       // 11-05: 첫 검색어만 0.5초쯤 걸렸다(본문 글 정리·캐시를 그때 만듦). 라이브러리를 연 뒤 한가할 때 한 번 미리 데워 둔다.
       if (warmedProvider !== activeProvider && enabledSources?.size) {
@@ -2546,6 +2836,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
 
   function renderResults({ initialCount = 60 } = {}) {
     const ownThumbnailEpoch = ++thumbnailEpoch;
+    figureObserver.disconnect();
     thumbnailQueue.clear();
     thumbnailObserver?.disconnect();
     thumbnailObserver = null;
@@ -2587,7 +2878,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     const showThumbnail = (media, src, result) => {
       libraryLoading.request(media);
       const image = new Image();
-      image.loading = "lazy";
+      // IntersectionObserver가 보이는 카드만 요청하므로 브라우저의 이중 지연을 피한다.
+      image.loading = "eager";
       image.decoding = "async";
       image.alt = "";
       image.onload = () => {
@@ -2600,6 +2892,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
           ? [0, 0, 1, 1]
           : result.provenance?.rect ?? [0, 0, 1, 1];
         paintHighlightLayer(media, image, result, thumbnailCrop);
+        paintFigureThumbnail(media, image, results.find(value => value.id === result.id) || result);
       };
       image.onerror = () => {
         if (ownThumbnailEpoch === thumbnailEpoch && media.isConnected) thumbnailStatus(media, true);
@@ -2612,16 +2905,22 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       // 11-29: 이미 「불러오는 중」이면 다시 갈지 않는다(점·빛줄기가 처음부터 다시 돌며 깜박였다).
       if (media.dataset.thumbnailState !== "loading" || !media.querySelector(":scope > .unilib-thumbnail-status")) thumbnailStatus(media);
       if (preview) { showThumbnail(media, preview, result); return; }
-      void thumbnailQueue.enqueue(async () => {
+      void (async () => {
         if (ownThumbnailEpoch !== thumbnailEpoch || !media.isConnected) return;
         const activeProvider = await provider();
         if (ownThumbnailEpoch !== thumbnailEpoch || !media.isConnected) return;
         const cacheKey = JSON.stringify([libraryResultIdentity(result), result.revision ?? activeProvider.revision, thumbnailModeFor(result)]);
         let pending = thumbnailCache.get(cacheKey);
         if (!pending) {
-          pending = materializeLibraryThumbnail(result, activeProvider, thumbnailModeFor(result));
-          thumbnailCache.set(cacheKey, pending);
-          pending.catch(() => { if (thumbnailCache.get(cacheKey) === pending) thumbnailCache.delete(cacheKey); });
+          pending = thumbnailQueue.enqueue(() => {
+            if (ownThumbnailEpoch !== thumbnailEpoch || !media.isConnected) return;
+            const cached = thumbnailCache.get(cacheKey);
+            if (cached) return cached;
+            const request = materializeLibraryThumbnail(result, activeProvider, thumbnailModeFor(result));
+            thumbnailCache.set(cacheKey, request);
+            request.catch(() => { if (thumbnailCache.get(cacheKey) === request) thumbnailCache.delete(cacheKey); });
+            return request;
+          });
         }
         const materialized = await pending;
         if (ownThumbnailEpoch !== thumbnailEpoch || !media.isConnected) return;
@@ -2636,7 +2935,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
             if (cropped !== src && image && ownThumbnailEpoch === thumbnailEpoch && media.isConnected) image.src = cropped;
           });
         }
-      }).catch(() => {
+      })().catch(() => {
         if (ownThumbnailEpoch === thumbnailEpoch && media.isConnected) thumbnailStatus(media, true);
       });
     };
@@ -2833,6 +3132,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       if (reconcilePending) reconcileList(nodes);
       else list.append(...nodes);
       renderedResultCount = end;
+      syncThumbnailCrops();
       for (const { result, media, src } of pendingThumbnails.splice(0)) {
         if (thumbnailObserver) { thumbnailLookup.set(media, {result, src}); thumbnailObserver.observe(media); }
         else loadThumbnail(result, media, src);
@@ -3036,7 +3336,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       stage.scrollLeft = keepScroll.left;
     } else stage.scrollTop = (initialPage - 1) * session.pageExtent;
   }
-  // 보이는 쪽: 창 위쪽에서 한 쪽 높이의 절반(창이 한 쪽보다 크면 창 높이 대신)을 내려간 곳의 쪽.
+  // 보이는 쪽: 창 가운데가 가리키는 쪽. 한 화면에 두 쪽 이상 보일 때는 첫 쪽 안에 기준점을 둔다.
   // 창이 한 쪽보다 클 때 창 가운데로 세면 p쪽 맨 위로 옮겨도 p+1쪽으로 잡혀 고른 쪽이 다음 쪽으로 바뀌었다.
   function continuousPageAt(scrollTop, session) {
     const extent = session.pageExtent || 1;
@@ -3095,7 +3395,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     syncWholeButton();
     syncBookmarkMarks();
     clearPreviewLoading();
-    const keepPrevious = !stage.classList.contains("is-continuous-pdf") && !!stage.querySelector(":scope > .unilib-preview-image");
+    const keepPrevious = shownPreviewKey === libraryResultIdentity(result) && shownPreviewRepresentation === activeRepresentation && !stage.classList.contains("is-continuous-pdf") && !!stage.querySelector(":scope > .unilib-preview-image");
     continuousView?.loading.forEach(pending => pending.dispose());
     continuousView = null;
     stage.classList.remove("is-continuous-pdf");
@@ -3316,6 +3616,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         if (activeRepresentation === "full") paintFigureChoiceLayer(frame, image, figureChoicesForResult(result, activeFigureRepresentation), (representation) => {
           invalidateAction();
           activeFigureRepresentation = representation;
+          syncThumbnailCrops();
           void renderPreview();
         });
         clearTimeout(previewLoadingTimer); previewLoadingTimer = 0;
@@ -3325,6 +3626,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         stage.replaceChildren(frame);
         restoreStageScroll(keepScroll);
         shownPreviewKey = previewKey;
+        shownPreviewRepresentation = activeRepresentation;
         previewLoading?.complete(frame, image); previewLoading = null;
         stage.removeAttribute("aria-busy");
       } else { showPreviewError(new Error("미리보기 이미지가 없습니다.")); }
@@ -3386,7 +3688,41 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     continuousPageCache.clear();
     void Promise.resolve().then(() => pdfUi?.clearPreviewCache?.()).catch(() => {});
   };
+  const popButton=overlay.querySelector('[data-pop-library]');
+  let detached=null;
+  function rejoin(){
+    if(!detached)return;
+    const child=detached;detached=null;
+    document.body.append(overlay);
+    popButton.textContent='↗';popButton.title='별도 창으로 열기';
+    popButton.setAttribute('aria-label',popButton.title);
+    if(!child.closed)child.close();
+  }
+  popButton.onclick=()=>{
+    if(detached)return rejoin();
+    const child=window.open('about:blank','five-e-pane-library','popup,width=1260,height=850');
+    if(!child)return setStatus('새 창을 열 수 없습니다.',true);
+    detached=child;
+    const doc=child.document;
+    doc.title='5E · 라이브러리';
+    Object.assign(doc.documentElement.dataset,document.documentElement.dataset);
+    for(const node of document.querySelectorAll('head style,head link[rel=stylesheet]')){
+      const sheet=node.cloneNode(true);if(node.href)sheet.href=node.href;doc.head.append(sheet);
+    }
+    const style=doc.createElement('style');
+    style.textContent='.unified-library-overlay{position:fixed!important;inset:0!important;width:100%!important;height:100%!important}';
+    doc.head.append(style);
+    child.addEventListener('pagehide',()=>{
+      if(detached!==child)return;
+      detached=null;document.body.append(overlay);
+      popButton.textContent='↗';popButton.title='별도 창으로 열기';popButton.setAttribute('aria-label',popButton.title);
+      close({restoreFocus:false});
+    },{once:true});
+    popButton.textContent='↙';popButton.title='원래 창에 붙이기';popButton.setAttribute('aria-label',popButton.title);
+    doc.body.append(overlay);
+  };
   function close({ restoreFocus = true, keyboard = lastInteractionWasKeyboard, aiHandoff = false } = {}) {
+    rejoin();
     libraryLoading.reset();
     clearPreviewLoading();
     continuousView?.loading.forEach(pending => pending.dispose());
@@ -3405,6 +3741,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     searchScheduler.cancel();
     previewEpoch += 1;
     thumbnailEpoch += 1;
+    figureObserver.disconnect();
     thumbnailQueue.clear();
     thumbnailObserver?.disconnect();
     thumbnailObserver = null;
@@ -3432,6 +3769,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     window.dispatchEvent(new CustomEvent("5e:library-closed", { detail: { library: "unified" } }));
   }
   async function open(trigger) {
+    if(detached&&!detached.closed){detached.focus();return;}
     clearTimeout(idleReleaseTimer); idleReleaseTimer = 0;
     cancelAiHandoff?.(); cancelAiHandoff = null;
     opener = libraryOpener(referenceConsumer);
@@ -3445,6 +3783,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     motion.show({ origin: trigger });
     if(!results.length){setResultState("loading", "라이브러리를 불러오는 중…");setPreviewLoading();overlay.querySelector('[data-unilib-count]').textContent='불러오는 중';}
     setSearchPaneOpen(searchPaneOpen);
+    applyFindWidth();
     setPreviewPaneOpen(previewPaneOpen);
     // 1.8.0 개편: ✕ 없이 Esc로 닫으니, 옆줄(하네스 틀)에서 열어도 초점을 바로 겹 창 검색칸으로 가져온다(결과를 다 그릴 때까지 기다리지 않음).
     draft.focus({ preventScroll: true });
@@ -3475,12 +3814,14 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       }
       if (!await renderSources(isCurrentOpen)) return;
       if (!isCurrentOpen()) return;
+      setLocalFolderError("");
       setFolderLoading("ready");
       await runSearch({ preservePreview: true, retainedViewport });
       if (isCurrentOpen()) { restoringResultViewport = null; draft.focus({ preventScroll: true }); }
     } catch (error) {
       if (!isCurrentOpen()) return;
       const message = error instanceof Error ? error.message : String(error);
+      setLocalFolderError(message);
       setFolderLoading("error", message);
       setResultState('error', '라이브러리를 불러오지 못했습니다. 다시 시도해 주세요.');
       stage.removeAttribute("aria-busy");
@@ -3517,6 +3858,9 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     await runSearch();
   });
   tree.addEventListener("click", async (event) => {
+    // B6(태그 21): ⚠ 단추 → 오류 팝오버
+    const warnBtn = event.target.closest("[data-unilib-local-error-warn]");
+    if (warnBtn) { event.preventDefault(); event.stopPropagation(); openLocalErrorPop(warnBtn); return; }
     const groupOpen = event.target.closest("[data-source-group-open]");
     if (groupOpen) {
       event.preventDefault();
@@ -3637,8 +3981,10 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     invalidateAction();
     selectedId = card.dataset.resultId;
     pdfMatchIndex = 0;
-    activeRepresentation = "full";
-    activeFigureRepresentation = "figure:0";
+    const variants = selectedResult()?.variants;
+    activeFigureRepresentation = variants?.manual ? "manual" : "figure:0";
+    activeRepresentation = figureThumbnails ? (variants?.manual || variants?.figures?.length ? activeFigureRepresentation : "image") : "full";
+    if (figureThumbnails && activeRepresentation !== "full") syncThumbnailCrops();
     updateResultSelection();
     focusResultCard(selectedId);
     const id = selectedId;
@@ -3685,6 +4031,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     if (!button) return;
     invalidateAction();
     activeRepresentation = button.dataset.representation === "image" ? activeFigureRepresentation : button.dataset.representation;
+    syncThumbnailCrops();
     void renderPreview();
   });
   overlay.querySelector("[data-unilib-representations]").addEventListener("change", (event) => {
@@ -3693,6 +4040,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     invalidateAction();
     activeRepresentation = picker.value;
     activeFigureRepresentation = picker.value;
+    syncThumbnailCrops();
     void renderPreview();
   });
   // A deferred search must not invalidate an accepted-crop handoff when its
@@ -3870,7 +4218,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       setMobileFoldersOpen(!root.classList.contains("folders-open"));
       return;
     }
-    setSearchPaneOpen(!searchPaneOpen);
+    setSearchPaneOpen(!searchPaneOpen, { remember: true });
   });
   overlay.querySelector("[data-unilib-folders-close]").addEventListener("click", closeDrawers);
   const setDriveSettingsOpen = (open) => {
@@ -3939,6 +4287,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     }
   });
   setSearchPaneOpen(searchPaneOpen);
+  applyFindWidth();
   setPreviewPaneOpen(previewPaneOpen);
   for (const toggle of previewToggles) toggle.addEventListener("click", () => setPreviewPaneOpen(!previewPaneOpen, { remember: true }));
   overlay.querySelector("[data-unilib-result-retry]").addEventListener("click", () => void (searchReadiness === "error" && providedRetry ? providedRetry() : overlay.querySelector('[data-unilib-folder-loading]').dataset.state === 'error' ? open(returnFocus) : runSearch()));
@@ -4046,6 +4395,41 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     return inserted;
   }
   overlay.querySelector("[data-unilib-clip]")?.addEventListener("click", () => void copyShownToClipboard());
+  async function questionSources(picked) {
+    const data = await wholeImagesOf(await provider(), picked.map(result => ({result})));
+    if (data.some(src => !/^data:image\//.test(src))) throw Error("문항 원본을 읽지 못했습니다.");
+    return picked.map((result, i) => ({
+      id: result.id, title: result.title || result.label || "문항",
+      text: result.text || result.metadata?.text || "", data: data[i],
+      source: pastQuestionId(result) || resultSourceText(result)
+    }));
+  }
+  async function quoteQuestions(picked) {
+    if (!picked.length || actionBusy) return;
+    if (picked.length > 6) return setStatus("한 번에 6문항까지 인용할 수 있어요.", true);
+    try {
+      const items = await questionSources(picked);
+      if (overlay.hidden) return;
+      const detail = {items, accepted:false};
+      document.dispatchEvent(new CustomEvent("5e:quote-questions", {detail}));
+      if (!detail.accepted) return setStatus("대화 화면을 먼저 열어 주세요.", true);
+      pickedQuestions.clear(); paintPicks(); syncQuestionPanel();
+      // 12-13 시안 ④: 인용 뒤에도 라이브러리를 닫지 않는다 — 별도 창(대화)에 인용하면서 계속 탐색.
+      setStatus(`문항 ${items.length}개를 대화에 인용했습니다.`);
+    } catch (err) { setStatus(err.message, true); }
+  }
+  async function copySelectedToClipboardForQuote(picked) {
+    try {
+      const items = await questionSources(picked);
+      for (const it of items) await drawerAdd({src:it.data,name:it.title,source:"라이브러리"});
+      // 12-13 시안 ③: 문항 그림 복사 안내 문구 개선 — 어디에 넣었는지 + 어떻게 쓰는지.
+      setStatus(`문항 그림 ${items.length}개를 클립보드에 복사했습니다 · 문항 카드에서 ⌘V로 붙여 넣으세요`);
+    } catch (err) { setStatus(err.message,true); }
+  }
+  overlay.querySelector("[data-unilib-quote]")?.addEventListener("click", () => {
+    const result = selectedActiveResult();
+    if (result) void quoteQuestions([result]);
+  });
   // 12-11 L2: 카드 위 복사 단추 — 그 카드를 고르고(미리보기가 따라옴) 고른 그림을 「클립보드에 복사」와 같은 길로 넣는다.
   async function copyCardToClipboard(id) {
     if (selectedId !== id) list.querySelector(`.unilib-result-card[data-result-id="${CSS.escape(id)}"]`)?.click();
@@ -4323,6 +4707,23 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     sizeCropCanvas();
     centerCropContent();
   };
+  // 12-13 회귀복구: 자르기 진입 시 문항/그림 영역에 맞춰 확대·이동(쪽 전체가 아니라 선택 영역을 한 화면에).
+  const fitCropToRegion = (bounds) => {
+    if (!cropImage.naturalWidth || !cropImage.naturalHeight || !cropStage.clientWidth || !cropStage.clientHeight) return;
+    const [, , bw, bh] = bounds;
+    if (bw <= 0 || bh <= 0 || (bw >= 0.95 && bh >= 0.95)) { fitCropContent(); return; }
+    const stageStyle = getComputedStyle(cropStage);
+    const horizontalInset = Number.parseFloat(stageStyle.paddingLeft) + Number.parseFloat(stageStyle.paddingRight);
+    const availableWidth = Math.max(1, cropStage.clientWidth - horizontalInset);
+    const verticalInset = Number.parseFloat(stageStyle.paddingTop) + Number.parseFloat(stageStyle.paddingBottom);
+    const availableHeight = Math.max(1, cropStage.clientHeight - verticalInset);
+    const widthScale = availableWidth / (cropImage.naturalWidth * bw);
+    const heightScale = availableHeight / (cropImage.naturalHeight * bh);
+    cropBaseScale = Math.max(0.01, Math.min(widthScale, heightScale) * 0.92);
+    cropZoom = 1;
+    sizeCropCanvas();
+    centerCropContent();
+  };
   const setCropZoom = (requestedZoom, pointerX, pointerY) => {
     const bounds = cropStage.getBoundingClientRect();
     const next = cropZoomView({
@@ -4479,7 +4880,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     // 11-12 사용자: 보이는 범위는 문항 그대로, 미리 잡아 두는 임시 영역은 문항 전체가 아니라 그림 영역(자르러 들어오는 건 그림이므로).
     // 손으로 잡은 영역 → 같은 쪽의 첫 그림 후보 → (그림이 없으면) 문항 영역 순.
     const samePage = (candidate) => candidate?.source?.rect?.length === 4 && (candidate.source.pageNumber == null || candidate.source.pageNumber === session.pageNumber);
-    const suggestedFigure = [result.variants?.manual, ...(result.variants?.figures ?? [])].find(samePage)?.source?.rect;
+    const chosenFigure = activeRepresentation.startsWith("figure:") ? result.variants?.figures?.[Number(activeRepresentation.slice(7))] : null;
+    const suggestedFigure = [chosenFigure, result.variants?.manual, ...(result.variants?.figures ?? [])].find(samePage)?.source?.rect;
     const suggested = suggestedFigure || existingCrop;
     const suggestedRect = draftQuestion && suggested?.length === 4 ? clampRect(suggested) : null;
     cropDialog.hidden = false;
@@ -4557,7 +4959,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       if (quality === "preview") setCropQuality("loading");
       if (pageCount > 1 && !continuousCrop.mounted) continuousCrop.mount(pageCount, session.pageNumber, cropDocumentFile?.getPageGeometry);
       if (continuousCrop.mounted) continuousCrop.activate(session.pageNumber);
-      if (!preserveScroll) fitCropContent();
+      if (!preserveScroll) { if (draftQuestion) fitCropToRegion(cropFitBounds); else fitCropContent(); }
       else {
         const inset = getComputedStyle(cropStage);
         // 12-09: 이어 보기의 한 폭(위 sizePendingCrop)을 그대로 쓴다 — 쪽 맞춤(12-08) 뒤 화면 폭으로 다시 넓히면 쪽 높이가 뛰었다.
@@ -4575,7 +4977,11 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       return false;
     }
   };
-  overlay.querySelector("[data-unilib-adjust]").addEventListener("click", () => void openCropEditor());
+  // 12-13 회귀복구: 「PDF에서 자르기」 단추 — 문항이면 기존 그림 영역을 미리 잡아 주고 그 영역에 맞춰 확대한다.
+  overlay.querySelector("[data-unilib-adjust]").addEventListener("click", () => {
+    const r = selectedActiveResult();
+    void openCropEditor({ draftQuestion: r?.kind === "crop" && r?.cropType === "question" });
+  });
   const openExpandedPreview = async (expectedIdentity = null) => {
     const result = selectedActiveResult();
     const identity = libraryResultIdentity(result);
