@@ -5,7 +5,7 @@
 const E = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // 하네스 app.js STAGE와 같은 이름(대화 단계).
 export const SESSION_STAGE = { design: '설계 중', draft: '쓰는 중', review: '검토 중', typeset: '조판 중', final: '확정' };
-const SIDE_KEY = '5e.harness.side';
+import { readHarnessList, sideMeta } from '../../harness/model/session-index.js';
 
 const dayStart = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 // 「오늘 수정」 · 「어제 수정」 · 「12월 3일 수정」(해가 다르면 「2025. 12. 3. 수정」).
@@ -33,30 +33,8 @@ export function matchSession(row, query) {
   return !q || [row.title, row.stage, row.head].join(' ').toLowerCase().includes(q);
 }
 
-function sideMeta() {
-  try { return JSON.parse(localStorage.getItem(SIDE_KEY) || '{}') || {}; } catch { return {}; }
-}
-
-// 읽기 전용. 하네스와 같은 판(1)·같은 칸(files)으로 열어, 아직 DB가 없을 때 빈 DB를 만들어 하네스 첫 실행을 막지 않게 한다.
-export function readHarnessList(idb = globalThis.indexedDB) {
-  return new Promise(resolve => {
-    if (!idb) { resolve([]); return; }
-    let request;
-    try { request = idb.open('5e-harness', 1); } catch { resolve([]); return; }
-    request.onupgradeneeded = () => { try { request.result.createObjectStore('files'); } catch {} };
-    request.onerror = () => resolve([]);
-    request.onblocked = () => resolve([]);
-    request.onsuccess = () => {
-      const db = request.result;
-      const done = v => { try { db.close(); } catch {} resolve(v); };
-      try {
-        const get = db.transaction('files').objectStore('files').get('list');
-        get.onsuccess = () => done(Array.isArray(get.result) ? get.result : []);
-        get.onerror = () => done([]);
-      } catch { done([]); }
-    };
-  });
-}
+// 읽기 전용(공통 모듈): 하네스와 같은 판·같은 칸으로 열고, 실패하면 빈 목록.
+export { readHarnessList };
 
 export async function loadSessions() {
   return sessionRows(await readHarnessList(), sideMeta());
