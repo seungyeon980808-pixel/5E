@@ -253,6 +253,42 @@ function autosaveState(value) {
   return { project: value, get() { return this; }, subscribe(callback) { this.changed = callback; } };
 }
 
+async function testAutosaveOrdering() {
+  for (const next of ['latest', 'original', 'empty']) {
+    const db = new MemoryIndexedDB();
+    const app = autosaveContext(db);
+    const state = autosaveState(project('original'));
+    await app.ctx.initAutosave(state);
+    const flush = app.ctx.window.fiveEFlushAutosave;
+    state.changed();
+    await flush();
+    let release;
+    app.ctx.packAssets = data => new Promise(resolve => { release = () => resolve({ data, refs: [] }); });
+    state.project = project('slow');
+    state.changed();
+    await app.flush();
+    state.project = next === 'empty' ? { pages: [{}] } : project(next);
+    state.changed();
+    const closing = flush();
+    release();
+    await closing;
+    const rows = db.records.get('5e-preview-autosave').stores.get('snapshots').rows;
+    assert.equal(rows.at(-1)?.data.activePageId, next === 'empty' ? undefined : next);
+  }
+}
+
+async function testAutosaveRetry() {
+  const app = autosaveContext(new MemoryIndexedDB());
+  const state = autosaveState(project('retry'));
+  await app.ctx.initAutosave(state);
+  const pack = app.ctx.packAssetsSync;
+  app.ctx.packAssetsSync = () => { throw new Error('storage unavailable'); };
+  state.changed();
+  assert.equal(await app.ctx.window.fiveEFlushAutosave(), false);
+  app.ctx.packAssetsSync = pack;
+  assert.equal(await app.ctx.window.fiveEFlushAutosave(), true);
+}
+
 async function testAutosaveServices() {
   const indexedDB = new MemoryIndexedDB();
   const first = autosaveContext(indexedDB);
@@ -353,6 +389,8 @@ async function testAutosaveServices() {
     ['active/inactive page-history undo/redo', testPageHistory],
     ['atomic all-page object validation', testAtomicImport],
     ['A -> B -> A page context guard', testPageContextGuard],
+    ['slow pack vs urgent save, undo and clear', testAutosaveOrdering],
+    ['failed close flush and retry', testAutosaveRetry],
     ['checkpoint A -> B nine saves -> reopen/list/restore A and failure rejection', testAutosaveServices],
   ];
   const results = [];

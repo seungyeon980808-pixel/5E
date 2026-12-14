@@ -55,3 +55,16 @@ test("화면은 닫기 확인을 벽돌색·「계속 편집」 가선택으로 
   assert.match(guard, /preselect: 'stay'/);
   assert.match(fs.readFileSync(path.join(root, "js", "main.js"), "utf8"), /import "\.\/close-guard\.js/);
 });
+
+test("종료 저장 실패·응답 지연·예외는 미저장 작업이 없다는 판정을 막는다", async () => {
+  const vm = require("node:vm");
+  const probe = main.match(/const probe = contents\.executeJavaScript\(`([\s\S]*?)`, true\)/)[1];
+  const run = flush => vm.runInNewContext(probe, {
+    window: {fiveEFlushAutosave: flush, fiveEHasUnsaved: () => false},
+    setTimeout: callback => setImmediate(callback),
+  });
+  assert.equal(await run(async () => true), false);
+  assert.equal(await run(async () => false), null);
+  assert.equal(await run(() => new Promise(() => {})), null);
+  await assert.rejects(run(async () => { throw Error('storage'); }), /storage/);
+});
