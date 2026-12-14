@@ -5,6 +5,10 @@
     {"path": "tests/test-image-label-group-recovery.mjs", "findingIds": ["IMAGE-LABEL-GROUP-RECOVERY-1214"]},
     {"path": "tests/test-harness-markdown.mjs", "findingIds": ["HARNESS-MARKDOWN-1214"]},
     {"path": "tests/test-harness-manual-steps.mjs", "findingIds": ["HARNESS-MANUAL-STEPS-1214"]},
+    {"path": "tests/test-harness-edit-run.mjs", "findingIds": ["HARNESS-EDIT-RUN-1214"]},
+    {"path": "tests/test-harness-turn-policy.mjs", "findingIds": ["HARNESS-TURN-POLICY-1214"]},
+    {"path": "tests/test-harness-chat-view.mjs", "findingIds": ["HARNESS-CHAT-VIEW-1214"]},
+    {"path": "tests/test-harness-draft-request.mjs", "findingIds": ["HARNESS-DRAFT-REQUEST-1214"]},
     {"path": "tests/test-harness-figure-prefetch.mjs", "findingIds": ["HARNESS-FIGURE-PREFETCH-1214"]},
     {"path": "tests/test-harness-continuity.mjs", "findingIds": ["HARNESS-CONTINUITY-1214"]},
     {"path": "tests/test-exam-sessions.mjs", "findingIds": ["EXAM-SESSIONS-1214"]},
@@ -1326,7 +1330,6 @@
   ],
   "browser": [
     {"path": "tests/test-css-regression-fixes-browser.cjs", "findingIds": ["CSS-REGRESSION-FIXES-BROWSER-1214"]},
-    {"path": "tests/test-rhwp-exam-chrome-browser.cjs", "findingIds": ["RHWP-EXAM-CHROME-BROWSER-1214"]},
     {"path": "tests/test-harness-chat-flow-browser.cjs", "findingIds": ["HARNESS-CHAT-FLOW-BROWSER-1214"]},
     {"path": "tests/test-evidence-viewer-browser.cjs", "findingIds": ["EVIDENCE-VIEWER-BROWSER-1214"]},
     {"path": "tests/test-neon-ui-fixes-browser.cjs", "findingIds": ["NEON-UI-FIXES-BROWSER-1214"]},
@@ -3015,7 +3018,7 @@
     {
       "path": "tests/test-rhwp-exam-chrome-browser.cjs",
       "findingIds": [
-        "HWP-CHROME-1214"
+        "HWP-CHROME-1214", "RHWP-EXAM-CHROME-BROWSER-1214"
       ]
     },
     {

@@ -13,7 +13,7 @@ import {buildFiveEProject} from '../js/fivee-project.js';
 
 import {createProjectStore, copyWork, trimList} from '../assets/harness/project-store.js';
 import {readProject, noteOriginChanges} from '../assets/harness/project-files.js';
-import {createTurnQueue} from '../assets/harness/conversation-run.js';
+import {bindConversation,createTurnQueue} from '../assets/harness/conversation-run.js';
 import {createProjectFolder} from '../assets/harness/project-folder.js';
 
 import {buildSheetProject} from '../assets/exampool/sheet/sheet-file.js';
@@ -675,4 +675,29 @@ test('기존 시험지의 근거를 옮기고 원본을 다시 열면 발문을 
   const saved = data.get('work:' + copy.projectId);
   assert.equal(saved.questions[0].ask,'시험 발문');
   assert.deepEqual(saved.originNotices.map(n => n.nos),[[question.number]]);
+});
+
+test('대화 전환 뒤 저장·취소는 원래 세션에, 화면 갱신은 현재 세션에만 적용한다',()=>{
+  const a={projectId:'a',ui:{}},b={projectId:'b',ui:{}},events=[];
+  let current=a;
+  const ui={visible:w=>w===current,save:w=>events.push(w),render:()=>events.push('render'),
+    renderThread:()=>events.push('thread'),renderComposer:()=>events.push('composer'),
+    toast:s=>events.push(s),autoTab:t=>events.push(t),call:(_,__,o)=>events.push(o.group),
+    cancelGroup:g=>events.push('cancel '+g)};
+  const first=bindConversation(a,ui),second=bindConversation(b,ui);
+  first.call('solve',{}, {group:'check'});
+  current=b;
+  second.call('solve',{}, {group:'check'});
+  first.cancelGroup('check');
+  first.save();
+  first.autoTab('proof');
+  assert.equal(a.ui.tab,'proof');
+  a.ui.manual=true;
+  first.autoTab('draft');
+  assert.equal(a.ui.tab,'proof');
+  for(const session of [first,second]){
+    session.render();session.renderThread();session.renderComposer();session.toast('done');
+  }
+  second.autoTab('draft');
+  assert.deepEqual(events,['a:check','b:check','cancel a:check',a,'render','thread','composer','done','draft']);
 });
