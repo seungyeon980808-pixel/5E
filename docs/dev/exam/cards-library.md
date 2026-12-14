@@ -45,3 +45,9 @@ IndexedDB `5e-typeset-cache`: `q`(문항 조판, slot=id|용지|기준), `a`(묶
 ## 남은 것 (확인 필요)
 - 보관함 카드 썸네일은 아직 HTML 흉내(`previewHtml`) — 저장한 조판 SVG로 바꿀지 결정 필요.
 - 자료 3칸 중 상자 폭, 미리보기 표 수식 칸 글 고침 한계.
+
+## 통합 라이브러리 검색과 미리보기
+
+- `js/unified-library-search.js`에서 검색어·필터·자료 위치별 선택, 최신순과 검색 순위, 전체 보기의 묶음과 개수를 계산한다. 폴더를 그릴 때 한 번 만든 색인을 모든 행에서 공유한다. 별표를 열 때는 저장된 쪽만 만든다.
+- `js/unified-library-preview.js`에서 요청 순번, 지연 표시, 중단 여부와 캐시를 관리한다. `js/unified-library-ui.js`는 같은 자료를 다시 열면 이미 완성한 미리보기를 유지한다. 닫을 때 중단한 미리보기는 다시 요청한다.
+- `tests/library-open-epoch-browser.cjs`로 지연된 요청을, `tests/test-library-reopen-scroll-browser.cjs`로 선택한 카드·스크롤·미리보기 보존을 확인한다.
