@@ -3,7 +3,6 @@
 // - AI: 문항 단위 출제·대화는 기존 출제 대화 엔진(exampool-authoring-harness)을 그대로 쓰고(JSON 계약·근거 검색·재시도),
 //   시험지 대화·풀이 검사는 같은 연결로 한 차례(runTurn)씩 부른다. 결과를 문항에 쓰지 않는다 — 반영은 하네스 화면이 정한다.
 // - 도구: image·exam·hwp는 기존 전환(fiveEAppSwitch)으로 열고, 하네스 사이드바는 왼쪽에 남긴다(시안 v8).
-import {createAgentStartGate} from './harness-agent-start.js?v=1.8.0-harness';
 import {stopFigureRetry} from '../assets/harness/model/quality.js';
 import {createTaskBridge} from './ai-task-workspaces.js?v=1.7.0-four-session-integration';
 import {defaultAIModelSelection} from './ai-model-capabilities.js?v=1.7.0-four-session-integration';
@@ -395,7 +394,6 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(p==='deepseek')return hasDeepSeekKey()?deepseekAgent:needSetup('DeepSeek API 키가 없어요. 설정 › 연결을 열었어요 — 키를 넣은 뒤 같은 말을 다시 보내 주세요.','DEEPSEEK_AUTH');
     return useGeminiText()?geminiAgent:codexAgentBase();};
   // 12-09: 대화(conversation)마다 시작할 때의 에이전트를 기억해 tool-reply·interrupt를 같은 쪽으로 보낸다(도중에 공급자를 바꿔도 끊기지 않게).
-  const startGate=createAgentStartGate(resolveProfile);
   const agentByConversation=new Map();
   const agentFor=payload=>{const conv=String(payload?.conversation||'default');
     if(payload?.action==='start'){const a=agentBase(payload.provider);agentByConversation.delete(conv);agentByConversation.set(conv,a);while(agentByConversation.size>64)agentByConversation.delete(agentByConversation.keys().next().value);return a;}
@@ -441,11 +439,8 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     }
     if(m.action==='turn'){try{send({action:'turn-ready',requestId:m.requestId,result:await turn(m)});}catch(error){const n=need(error);send({action:'turn-ready',requestId:m.requestId,error:error.message,code:error.code||aiErrorCode(error),cancelled:!!error.cancelled,need:n,opened:n&&!/^(solve|figure-check):/.test(m.scope)?openConnection():false});}return;}
     if(m.action==='agent'){try{
-      if(m.payload.action==='interrupt'&&startGate.interrupt(m.payload)){
-        send({action:'agent-ready',requestId:m.requestId,result:{ok:true}});return;
-      }
       if(m.payload.action==='start'){
-        const choice=await startGate.choose(m.payload);
+        const choice=await resolveProfile(m.payload.models,false,!!m.payload.images?.length);
         delete m.payload.antigravityModel;delete m.payload.provider;delete m.payload.claudeModel;delete m.payload.geminiModel;
         Object.assign(m.payload,choice);
         const images=m.payload.images??[];

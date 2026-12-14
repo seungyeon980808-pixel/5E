@@ -311,14 +311,10 @@ function mergeTableChange(q,ch,prior){
 }
 // 「반영」: decided인 코멘트에 딸린 제안(agreed·current)만 문항에 적용한다. 잠긴 칸을 건드리는 변경은 건너뛰고 적는다.
 // 건너뛰거나 실패한 변경이 있는 코멘트는 decided로 남긴다(선생님이 다시 정하도록). 나머지는 applied.
-// scope(선택): proposals=이 제안만, comments=이 코멘트만. 둘 다 없으면 결정된 것 모두(예전 그대로).
-export function applyDecided(work,{proposals:onlyP=null,comments:onlyC=null}={}){
+export function applyDecided(work){
   const changed=new Set(),skipped=[],errors=[],appliedProposals=[],appliedComments=[],noProposal=[];
-  const pick=onlyP?new Set(onlyP):null,cpick=onlyC?new Set(onlyC):null;
-  for(const c of work.comments.filter(c=>c.status==='decided'&&(!cpick||cpick.has(c.id)))){
-    let ids=new Set([...c.proposals,...work.proposals.filter(p=>p.comments.includes(c.id)).map(p=>p.id)]);
-    const otherOpen=pick&&work.proposals.some(p=>ids.has(p.id)&&!pick.has(p.id)&&['current','agreed'].includes(p.state));
-    if(pick){ids=new Set([...ids].filter(id=>pick.has(id)));if(!ids.size)continue;}
+  for(const c of work.comments.filter(c=>c.status==='decided')){
+    const ids=new Set([...c.proposals,...work.proposals.filter(p=>p.comments.includes(c.id)).map(p=>p.id)]);
     let clean=true;
     for(const pid of ids){
       const p=work.proposals.find(x=>x.id===pid);if(!p||!['agreed','current'].includes(p.state))continue;
@@ -342,8 +338,7 @@ export function applyDecided(work,{proposals:onlyP=null,comments:onlyC=null}={})
     }
     // 11-25 완주 1: 딸린 제안이 하나도 없는 「결정됨」이 「반영됨」으로 넘어가 문항은 그대로인데 반영된 것처럼 보였다 → decided로 남기고 알린다.
     const appliedAny=[...ids].some(pid=>work.proposals.find(x=>x.id===pid)?.state==='applied'&&appliedProposals.includes(pid));
-    if(clean&&appliedAny&&otherOpen){c.status='talk';}
-    else if(clean&&appliedAny){c.status='applied';appliedComments.push(c.id);}else if(clean&&!ids.size)noProposal.push(c.id);
+    if(clean&&appliedAny){c.status='applied';appliedComments.push(c.id);}else if(clean&&!ids.size)noProposal.push(c.id);
   }
   if(changed.size||appliedComments.length)work.dirty=true;
   return {changedQids:[...changed],skipped,errors,noProposal,applied:{proposals:appliedProposals,comments:appliedComments}};
@@ -386,11 +381,9 @@ export function commitVersion(work,{summary='',applied={},changed=null,label=nul
   work.versions.push(v);work.head=label;work.dirty=false;return v;
 }
 // v1.0은 선생님이 선언할 때만. 그 뒤에 고치면 v1.1(nextLabel), 다시 선언하면 v2.0.
-export function declareFinal(work,{summary='최종본 선언',applied={}}={}){
-  const previous=work.meta.stage;
+export function declareFinal(work,{summary='최종본 선언'}={}){
   work.meta.stage='final';
-  try{return commitVersion(work,{summary,applied,label:nextMajor(work.head)});}
-  catch(error){work.meta.stage=previous;throw error;}
+  return commitVersion(work,{summary,label:nextMajor(work.head)});
 }
 export function restoreVersion(work,label){
   const v=work.versions.find(x=>x.label===label);

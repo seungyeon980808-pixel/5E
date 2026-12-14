@@ -13,11 +13,10 @@ import {busyHtml,pastBusyHtml,store as cardStore} from './card-shared.js';
 import {saveOut,savedText,desktopFiles} from './save-out.js';
 import {readSheetFile,buildSheetProject,examBundle,projectFileName,SHEET_FILE_ACCEPT} from './sheet-file.js';
 import {newExam,examById,examOf,libraryQuestions,addToExam,removeFromExam,moveInExam,dropBeforeIndex,renumberExam,POOLS,poolOf,poolQuestions,EXAM_STATUS,TRASH_DAYS} from './exams.js';
-import {sheetQuestions,trashGroup,restoreExam,workbenchCopy,trashQuestions,dropQuestion,restoreQuestion,QUESTION_LIMIT} from './question-ops.js';
 import {applyTextEdit} from './text-sync.js';
 import {loadImage} from './image-load.js';
 import {exportExcel,importExcel,keepAppOnly} from './excel.js';
-import {handoffSnapshot,skeletonKey} from './handoff.js';
+import {handoffQuestion,skeletonKey} from './handoff.js';
 import {forHancom} from './hancom-file.js';
 import {createSheetGrid} from './grid.js';
 import {applyGridValues,columnName} from './grid-model.js';
@@ -193,7 +192,7 @@ async function boot(){try{
   try{standards=await loadStandards();}catch{status('성취기준 자료를 불러오지 못했습니다. 자료 열람에서 다시 시도하세요.',true);}
 }
 // 전체 표(엑셀형): 시험지 안에서 열면 그 시험지 문항만 시험지 순서대로, 아니면 보관함 문항.
-const sheetScope=()=>sheetQuestions(data,view.examId);
+const sheetScope=()=>{const exam=view.examId&&examById(data,view.examId);return exam?exam.items.map(id=>data.questions.find(q=>q.id===id)).filter(Boolean):libraryQuestions(data);};
 function renderRows(){const query=$('#filter').value.toLowerCase(),visible=sheetScope().filter(q=>(q.number+' '+q.ask+' '+q.standardCode+' '+q.source+' '+(q.managementId||'')+' '+(q.concepts||[]).join(' ')).toLowerCase().includes(query));
   const table=$('#registry');table.querySelector('colgroup').innerHTML='<col class="row-col"><col class="field-col">'+visible.map(()=>'<col class="question-col">').join('');
   sizeColumns(visible.length);
@@ -374,7 +373,7 @@ function paintLockBar(){let bar=document.getElementById('lock-bar');const ev=vie
     bar.addEventListener('click',ev=>{const b=ev.target.closest('[data-lock]');if(!b)return;const ex=view.name==='exam'&&view.examId?examById(data,view.examId):lockedExam(current);if(!ex||ex.status!=='ended')return;if(b.dataset.lock==='dup'&&!current)return;
       if(b.dataset.lock==='copyexam'){withLocked(()=>duplicateExam(ex.id));return;}
       if(b.dataset.lock==='reopen'){if(withLocked(()=>mutate(()=>{ex.status='drafting';ex.updatedAt=new Date().toISOString();})))status(`「${ex.title}」을(를) 출제 중으로 되돌렸습니다 · 이제 고칠 수 있습니다`);}
-      else{const c=workbenchCopy(current,{workflow:'draft'});if(mutate(()=>{data.questions.push(c);})){status(`복제본을 작업대(출제 중)에 만들었습니다 · 원래 문항은 「${ex.title}」에 그대로 있습니다`);view.examId=null;openCard(c.id);}}});}
+      else{const c=duplicateQuestion(current);c.workflow='draft';c.createdAt=c.updatedAt=new Date().toISOString();delete c.origin;if(mutate(()=>{data.questions.push(c);})){status(`복제본을 작업대(출제 중)에 만들었습니다 · 원래 문항은 「${ex.title}」에 그대로 있습니다`);view.examId=null;openCard(c.id);}}});}
   bar.innerHTML=view.name==='exam'?`<span>🔒 「${E(e.title)}」은(는) 시험이 끝난 시험지라 읽기 전용입니다(내보내기·인쇄는 됩니다).</span><button type="button" data-lock="copyexam">시험지 복제해서 고치기</button><button type="button" data-lock="reopen">출제 중으로 되돌리기</button>`
     :`<span>🔒 「${E(e.title)}」은(는) 시험이 끝난 시험지라 문항은 읽기 전용입니다.</span><button type="button" data-lock="dup">복제해서 작업대로 꺼내기</button><button type="button" data-lock="reopen">출제 중으로 되돌리기</button>`;document.body.classList.add('card-locked');}
 function show(name,extra={}){if(name!=='desk'&&grid?.finish()===false)return;view={...view,...extra,name};if(name==='desk'&&deskStale)renderDesk();renderView();if(name==='desk'){grid?.refresh({questionId:current?.id});}}
@@ -736,7 +735,7 @@ $('#new').onclick=()=>createDefaultQuestion();
 function openReshape(){const q=current;if(!q)return;newDialog.open({change:true,form:formOf(q),struct:STRUCTS[q.structure]?q.structure:null,frame:q.standardId&&schoolFrames().some(f=>f.id===q.standardId)?q.standardId:KICE_ID});}
 $('#edit-detail').onclick=()=>openDetail();
 $('#detail-dialog').addEventListener('close',()=>{grid?.finish();renderRows();renderSheetView();grid?.refresh({questionId:current?.id});});
-$('#add').onclick=()=>{addParent=null;$('#add-dialog').showModal();};$('#duplicate').onclick=()=>{if(!current||grid?.finish()===false)return;mutate(()=>{if(data.questions.length>=QUESTION_LIMIT)throw Error(`문항은 ${QUESTION_LIMIT}개까지 만들 수 있습니다.`);const c=workbenchCopy(current);c.number=nextNumber();data.questions.push(c);current=c;});};
+$('#add').onclick=()=>{addParent=null;$('#add-dialog').showModal();};$('#duplicate').onclick=()=>mutate(()=>{if(data.questions.length>=500)throw Error('문항은 500개까지 만들 수 있습니다.');current=duplicateQuestion(current);current.number=nextNumber();data.questions.push(current);});
 function replay(which){grid?.finish(true);const source=which==='redo'?future:history,destination=which==='redo'?history:future,old=source.pop();if(!old)return;destination.push(copyTree(data));const id=current?.id,ideas=data.ideas;data=old;if(ideas)data.ideas=ideas;current=data.questions.find(q=>q.id===id)||data.questions[0]||null;editKey='';renderAll();remember();}
 $('#undo').onclick=()=>replay('undo');$('#redo').onclick=()=>replay('redo');
 // 열 머리 우클릭: 조판 보기 · 복제 · 삭제. (휴지통을 열 머리에 두면 '조판 보기'를 누르다 삭제가 눌린다.)
@@ -758,17 +757,15 @@ function askDelete(arg){const ids=[].concat(arg).filter(id=>data.questions.some(
   if(ids.length===1&&!held)msg.textContent=`${TRASH_DAYS}일 동안 휴지통에서 되살릴 수 있고, ⌘Z로 바로 되돌릴 수 있습니다.`;
   else msg.innerHTML=`${ids.length>1?`${qs.slice(0,6).map(q=>E(name(q))).join(' · ')}${ids.length>6?` 외 ${ids.length-6}개`:''}<br>`:''}${held?`시험지에 담긴 문항 ${held}개는 시험지에서도 빠집니다.<br>`:''}${TRASH_DAYS}일 동안 휴지통에서 되살릴 수 있고, 그 뒤 자동으로 지워집니다.`;
   pendingDelete=()=>{const gone=new Set(ids),at=data.questions.findIndex(q=>gone.has(q.id));
-    if(!mutate(()=>{trashQuestions(data,ids);if(current&&gone.has(current.id))current=data.questions[Math.min(at,data.questions.length-1)]||null;}))return;
+    if(!mutate(()=>{const at2=new Date().toISOString();for(const q of qs)data.trash.questions.unshift({q,at:at2,examId:examOf(data,q.id)?.id||null});data.questions=data.questions.filter(q=>!gone.has(q.id));for(const id of ids)removeFromExam(data,id);for(const e of data.exams)renumberExam(data,e.id);if(current&&gone.has(current.id))current=data.questions[Math.min(at,data.questions.length-1)]||null;}))return;
     if(current&&gone.has(current.id))cardEditor.closeCardQuiet?.();status(`${ids.length>1?`문항 ${ids.length}개를`:'문항을'} 휴지통으로 옮겼습니다 · 왼쪽 「휴지통」에서 ${TRASH_DAYS}일 동안 되살릴 수 있습니다.`);};
   openDeleteDialog();}
 // 11-15(시안 문항목록-시험지 9): 묶음 통째로 휴지통 — 시험지와 거기 든 문항(또는 한 파일에서 불러온 문항)을 함께. ⌘Z·휴지통에서 되살림.
 function askDeleteGroup(examId,ids){const exam=examId?examById(data,examId):null;ids=ids.filter(id=>data.questions.some(q=>q.id===id));if(!exam&&!ids.length)return;
   $('#delete-title').textContent=`${exam?`시험지 「${exam.title}」와 문항 ${ids.length}개`:`문항 ${ids.length}개`}를 휴지통으로 옮길까요?`;
   $('#delete-message').textContent=`${TRASH_DAYS}일 동안 휴지통에서 되살릴 수 있고, ⌘Z로 바로 되돌릴 수 있습니다.`;
-  pendingDelete=()=>{if(!mutate(()=>{
-      const gone=trashGroup(data,exam,ids);
-      if(current&&gone.has(current.id))current=data.questions[0]||null;
-    }))return;
+  pendingDelete=()=>{const gone=new Set(ids);if(!mutate(()=>{const at=new Date().toISOString();for(const q of data.questions.filter(q=>gone.has(q.id)))data.trash.questions.unshift({q,at,examId:exam?.id||examOf(data,q.id)?.id||null});data.questions=data.questions.filter(q=>!gone.has(q.id));for(const id of ids)removeFromExam(data,id);
+      if(exam){data.trash.exams.unshift({e:exam,at});data.exams=data.exams.filter(e=>e.id!==exam.id);}if(current&&gone.has(current.id))current=data.questions[0]||null;}))return;
     if(exam&&view.examId===exam.id)view.examId=null;status(`${exam?`시험지 「${exam.title}」와 `:''}문항 ${ids.length}개를 휴지통으로 옮겼습니다 · ⌘Z로 되돌립니다`);};
   openDeleteDialog();}
 // 시험지 삭제(11-02 시안 ⑥): 담긴 문항은 지우지 않고 보관함(출제 중·출제 완료)으로 돌려보낸다. ⌘Z로 되살림.
@@ -873,28 +870,7 @@ async function saveExamFile(exam){try{
 function fileData(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('파일을 읽지 못했습니다.'));r.readAsDataURL(file);});}
 $('#figure-file').onchange=async()=>{const file=$('#figure-file').files[0],owner=imageTarget;if(!file||!owner)return;try{if(file.size>5*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error('5 MB 이하의 PNG·JPEG·WebP 그림을 선택하세요.');const value=await fileData(file),image=await loadImage(value);if(image.naturalWidth*image.naturalHeight>40000000)throw Error('그림 크기를 줄여주세요.');const figure={name:file.name,data:value,width:image.naturalWidth,height:image.naturalHeight};if(file.type==='image/png'&&embedded){window.parent.postMessage({channel:'5e-question-sheet',action:'read-figure',qid:owner.qid,key:owner.key,figure},OWN);return;}mutate(()=>{const q=data.questions.find(q=>q.id===owner.qid),holder=imageHolder(q,owner.key);if(!holder)throw Error('그림을 넣을 구성을 찾지 못했습니다.');holder.figure=figure;});}catch(e){status(e.message,true);}finally{$('#figure-file').value='';imageTarget=null;}};
 window.addEventListener('message',e=>{if(!fromOwn(e)||e.source!==window.parent||e.data?.channel!=='5e-question-sheet')return;const m=e.data;if(m.error&&!/^author-/.test(m.action||'')){if(m.requestId===handoffRequest){handoffRequest=null;$('#handoff').disabled=false;}status(m.error,true);return;}if(m.action==='handoff-ready'&&m.requestId===handoffRequest){handoffRequest=null;$('#handoff').disabled=false;status('한글로 보내기 완료'+(m.warnings?.length?' · '+m.warnings.join(' '):''));return;}if(m.action==='pick-cancelled'){status('그림 가져오기를 취소했습니다.');return;}if(m.action==='figure-ready'){/* 11-14 3차 37: 열린 조판 문서에 같은 그림 자리가 있으면 그 그림만 바꿔 끼워 문서 전체 다시 조판(버벅임)을 피한다 */const swap=String(m.key||'').startsWith('block:')&&typesetter?.questionId===m.qid?typesetter.swapFigure?.(m.key.slice(6),m.figure):null;Promise.resolve(swap).catch(()=>false).then(()=>mutate(()=>{const q=data.questions.find(q=>q.id===m.qid),holder=q&&imageHolder(q,m.key);if(!holder)throw Error('그림을 넣을 구성을 찾지 못했습니다.');holder.figure=m.figure;}));}});
-if(embedded){
-  $('#handoff').hidden=false;
-  $('#handoff').onclick=async()=>{
-    if(!current||handoffRequest)return;
-    const requestId=uid();
-    handoffRequest=requestId;
-    $('#handoff').disabled=true;
-    try{
-      const packet=handoffSnapshot(current);
-      const {typesetMatches,LAYOUT_VERSION}=await import('./typeset-model.js?v=1014-compact-panel');
-      if(!packet.typeset||packet.typeset.layoutVersion!==LAYOUT_VERSION||!await typesetMatches(packet.typeset,packet.question))
-        throw Error('문항 조판을 열어 확인하고 조판 저장을 누른 뒤 보내세요.');
-      await saveQueue;
-      status('선택 문항을 한글로 보내는 중…');
-      window.parent.postMessage({channel:'5e-question-sheet',action:'handoff',requestId,packet},OWN);
-    }catch(e){
-      handoffRequest=null;
-      $('#handoff').disabled=false;
-      status(e.message,true);
-    }
-  };
-  $('#return').onclick=async()=>{await saveQueue.catch(()=>{});window.parent.postMessage({channel:'5e-question-sheet',action:'close'},OWN);};}
+if(embedded){$('#handoff').hidden=false;$('#handoff').onclick=async()=>{if(!current||handoffRequest)return;try{const question=handoffQuestion(current);const {typesetMatches,LAYOUT_VERSION}=await import('./typeset-model.js?v=1014-compact-panel');if(!current.typeset||current.typeset.layoutVersion!==LAYOUT_VERSION||!await typesetMatches(current.typeset,current))throw Error('문항 조판을 열어 확인하고 조판 저장을 누른 뒤 보내세요.');await saveQueue;const requestId=uid();handoffRequest=requestId;$('#handoff').disabled=true;status('선택 문항을 한글로 보내는 중…');window.parent.postMessage({channel:'5e-question-sheet',action:'handoff',requestId,packet:{format:FORMAT,version:2,question,typeset:current.typeset}},OWN);}catch(e){status(e.message,true);}};$('#return').onclick=async()=>{await saveQueue.catch(()=>{});window.parent.postMessage({channel:'5e-question-sheet',action:'close'},OWN);};}
 $('#example').onclick=async()=>{try{const v=validate(await(await fetch(new URL('./examples.json',import.meta.url))).json());mutate(()=>{const qs=v.questions.map(duplicateQuestion);data.questions.push(...qs);current=qs[0];activeTab='composition';});}catch(e){status(e.message,true);}};
 // Reference pane is deliberately closed until requested.
 const loadRuntime=createPdfRuntimeLoader();let runtimeQueue=Promise.resolve();const runtimeTask=fn=>{const p=runtimeQueue.catch(()=>{}).then(async()=>fn(await loadRuntime()));runtimeQueue=p;return p;};
@@ -1166,7 +1142,7 @@ $('#question-next').onclick=()=>{const list=sheetScope(),at=list.indexOf(current
 $('#workflow').onchange=e=>{if(!current)return;const v=e.target.value;if(mutate(()=>{if(v==='draft')delete current.workflow;else current.workflow=v;}))status(`${questionTitle(current)} → ${TITLES[v]}`);};
 // ── 문항 보관함 · 시험지 · 문항 카드 ──────────────────────────────────────────
 function dropIfBlank(id){const q=data.questions.find(x=>x.id===id);if(!q||!isBlankQuestion(q))return false;
-  mutate(()=>{dropQuestion(data,id);},{render:false});
+  mutate(()=>{data.questions=data.questions.filter(x=>x.id!==id);removeFromExam(data,id);for(const e of data.exams)renumberExam(data,e.id);},{render:false});
   if(current?.id===id)current=null;status('빈 문항 카드는 저장하지 않았습니다.');return true;}
 function openCard(id){const q=data.questions.find(x=>x.id===id);if(!q)return;if(grid?.finish()===false)return;
   // 11-12: 문항 카드를 작업 칸에 올린다(아이디어 판이 열려 있으면 판 옆에). 쓰던 다른 카드에 고친 것이 있으면 먼저 묻는다.
@@ -1207,7 +1183,7 @@ $('.pool-nav').addEventListener('click',e=>{const b=e.target.closest('button');i
 const libApi={data:()=>data,view:()=>view,engine:(node,q)=>engineCard(node,q),rerender:()=>{if(view.name==='library')renderLibraryView($('#library-view'),data,view,libApi);},status:(m,err)=>status(m,err),
   // 11-15(시안 문항목록-시험지 B): 시험지 열기 · 고른 문항 작업대로 복제 · 묶음(시험지 + 거기 든 문항, 또는 한 파일에서 불러온 문항) 통째로 휴지통.
   openExam:id=>{if(!examById(data,id))return;view.examId=id;show('exam');},
-  duplicateMany:ids=>{const src=ids.map(id=>data.questions.find(q=>q.id===id)).filter(Boolean);if(!src.length)return;let made=0;if(mutate(()=>{if(data.questions.length+src.length>QUESTION_LIMIT)throw Error(`문항은 ${QUESTION_LIMIT}개까지 만들 수 있습니다.`);for(const q of src){data.questions.push(workbenchCopy(q));made++;}}))status(`문항 ${made}개를 복제해 작업대에 두었습니다 · ⌘Z로 되돌립니다`);},
+  duplicateMany:ids=>{const src=ids.map(id=>data.questions.find(q=>q.id===id)).filter(Boolean);if(!src.length)return;let made=0;if(mutate(()=>{for(const q of src){const c=duplicateQuestion(q);c.workflow=q.workflow==='complete'?'complete':'draft';c.createdAt=c.updatedAt=new Date().toISOString();delete c.origin;data.questions.push(c);made++;}}))status(`문항 ${made}개를 복제해 작업대에 두었습니다 · ⌘Z로 되돌립니다`);},
   trashGroup:(examId,ids)=>askDeleteGroup(examId,ids),
   newCard:()=>$('#new').click(),importExcel:()=>$('#excel-file').click(),excelTemplate:()=>void excelTemplate(),openCard:id=>openCard(id),askDelete:ids=>askDelete(ids),convertPast:item=>pastQueued(item.id)?unqueuePast(item.id):queuePast(item),pastBusy:()=>pastBusy,navChanged:()=>renderNav($('.pool-nav'),data,view),
   // 위쪽 경로: 문항 보기 창이 열려 있으면 「문항 보관함 › 제목」, 앞 단계를 누르면 창을 닫는다.
@@ -1727,9 +1703,9 @@ function renderTrash(){const root=$('#trash-view'),k=view.kind==='e'?'e':'q',lis
       return `<div class="tv-r"><span class="tv-n"><b>${E(nm)}</b><small>${E(sub)}</small></span><span>${when(t.at)}</span><span>${daysLeft(t.at)}일</span><span class="tv-acts"><button type="button" data-tv="restore" data-i="${i}">되살리기</button><button type="button" class="danger" data-tv="purge" data-i="${i}">영구 삭제</button></span></div>`;}).join('')}</div>`
       :`<p class="lv-emptyline">휴지통이 비어 있습니다.</p>`}</div>`;}
 $('#trash-view').addEventListener('click',async e=>{const b=e.target.closest('[data-tv]');if(!b)return;const k=view.kind==='e'?'exams':'questions',i=Number(b.dataset.i),t=data.trash[k][i];
-  if(b.dataset.tv==='restore'&&t){if(k==='questions'){if(data.questions.length>=QUESTION_LIMIT){status(`문항은 ${QUESTION_LIMIT}개까지 둘 수 있습니다.`,true);return;}
-      let back=null;if(mutate(()=>{back=restoreQuestion(data,i);}))status(`「${questionTitle(back.q)}」을(를) 되살렸습니다.`);}
-    else if(mutate(()=>restoreExam(data,i)))status(`「${t.e.title}」 시험지를 되살렸습니다.`);return;}
+  if(b.dataset.tv==='restore'&&t){if(k==='questions'){if(data.questions.length>=500){status('문항은 500개까지 둘 수 있습니다.',true);return;}
+      if(mutate(()=>{data.trash.questions.splice(i,1);data.questions.push(t.q);const ex=t.examId&&examById(data,t.examId);if(ex&&!examOf(data,t.q.id)){addToExam(data,ex.id,t.q.id);renumberExam(data,ex.id);}}))status(`「${questionTitle(t.q)}」을(를) 되살렸습니다.`);}
+    else if(mutate(()=>{data.trash.exams.splice(i,1);const ids=new Set(data.questions.map(q=>q.id));t.e.items=t.e.items.filter(id=>ids.has(id)&&!examOf(data,id));data.exams.push(t.e);}))status(`「${t.e.title}」 시험지를 되살렸습니다.`);return;}
   if(b.dataset.tv==='purge'&&t){if(!await ask('영구 삭제라 되살릴 수 없습니다.',{title:`「${k==='questions'?questionTitle(t.q):t.e.title}」을(를) 영구 삭제할까요?`,ok:'영구 삭제',tone:'danger',icon:'trash'}))return;mutate(()=>{data.trash[k].splice(i,1);});status('영구 삭제했습니다.');return;}
   if(b.dataset.tv==='empty'){if(!await ask('영구 삭제라 되살릴 수 없습니다.',{title:`휴지통의 ${data.trash[k].length}개를 모두 지울까요?`,ok:'모두 지우기',tone:'danger',icon:'trash'}))return;mutate(()=>{data.trash[k]=[];});status('휴지통을 비웠습니다.');}});
 // 판 열기(11-12): 작업 칸에 판을 올린다. 문항 카드가 열려 있으면 그 옆에(판 2 : 카드 1), 아니면 판만.

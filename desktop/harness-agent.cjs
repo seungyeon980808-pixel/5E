@@ -65,13 +65,10 @@ async function mcpOffArgs(invocation, opts) {
   for (const name of await listMcpServerNames(invocation, opts)) offs.push("-c", `mcp_servers.${name}={command="false",enabled=false}`);
   return offs;
 }
-function createHarnessAgent({ invocation, emit, log = () => {}, cwd = null, spawnProcess = spawn, now = () => Date.now(), mcpNames = null, limits = {} } = {}) {
+function createHarnessAgent({ invocation, emit, log = () => {}, cwd = null, spawnProcess = spawn, now = () => Date.now(), mcpNames = null } = {}) {
   if (typeof invocation !== "function" || typeof emit !== "function") throw new Error("createHarnessAgent: invocation·emit이 필요합니다.");
   if (!mcpNames) mcpNames = spawnProcess === spawn ? (() => listMcpServerNames(invocation)) : (async () => []);
-  // 시간 한도만 시험에서 줄일 수 있게 한다.
-  const L = { ...LIMITS, ...limits, unconfirmedMs: limits.unconfirmedMs ?? 60_000 };
   let child = null, starting = null, serial = 0, stopped = false;
-  const late = new Map();             // 시간 초과로 포기한 요청 id → 늦게라도 답이 오면 부를 함수
   const pending = new Map();          // 우리가 보낸 요청 id → {resolve, reject, timer}
   const conversations = new Map();    // conversation → {threadId, toolsKey, turn}
   const threads = new Map();          // threadId → conversation
@@ -79,43 +76,24 @@ function createHarnessAgent({ invocation, emit, log = () => {}, cwd = null, spaw
   const tell = (conversation, event) => { try { emit({ conversation, at: now(), ...event }); } catch {} };
   const write = message => { if (child?.stdin?.writable) child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n"); };
 
-  function rpc(method, params, timeoutMs = method === "turn/start" ? L.turnStartMs : L.rpcMs, onLate = null) {
+  function rpc(method, params, timeoutMs = method === "turn/start" ? LIMITS.turnStartMs : LIMITS.rpcMs) {
     return new Promise((resolve, reject) => {
       if (!child) return reject(fail("HARNESS_SERVER_STOPPED", "하네스 AI 서버가 꺼져 있습니다."));
       const id = "h" + (++serial);
-      const timer = setTimeout(() => { pending.delete(id); if (onLate) late.set(id, onLate); reject(fail("HARNESS_RPC_TIMEOUT", `AI 서버가 답하지 않습니다(${method}).`)); }, timeoutMs);
+      const timer = setTimeout(() => { pending.delete(id); reject(fail("HARNESS_RPC_TIMEOUT", `AI 서버가 답하지 않습니다(${method}).`)); }, timeoutMs);
       pending.set(id, { resolve, reject, timer });
       write({ id, method, params });
     });
   }
   function failAll(error) {
     for (const p of pending.values()) { clearTimeout(p.timer); p.reject(error); }
-    pending.clear(); late.clear();
-    for (const state of conversations.values()) { state.unconfirmed = null; clearTimeout(state.unconfirmedTimer); }
+    pending.clear();
     for (const [conversation, state] of conversations) if (state.turn) endTurn(conversation, state, "failed", { error: error.message, code: error.code || "HARNESS_SERVER_STOPPED" });
-  }
-  function rememberEnded(state, id) {
-    if (!id) return;
-    state.ended.add(id);
-    if (state.ended.size > 50) state.ended.delete(state.ended.values().next().value);
-  }
-  function restartWhenIdle(state, proc, conversation) {
-    if (!state.unconfirmed || child !== proc || !proc) return;
-    // 대화 하나의 시작 응답이 사라져도 함께 쓰는 서버의 다른 작업은 끝까지 기다린다.
-    if ([...conversations.values()].some(other => other.turn || other.starting)) {
-      state.unconfirmedTimer = setTimeout(() => restartWhenIdle(state, proc, conversation), 1000);
-      state.unconfirmedTimer.unref?.();
-      return;
-    }
-    log({ event: "harness-unconfirmed-restart", conversation });
-    try { proc.kill(); } catch {}
   }
   function endTurn(conversation, state, status, extra = {}) {
     const turn = state.turn; if (!turn) return;
     state.turn = null; clearTimeout(turn.timer);
-    rememberEnded(state, turn.turnId);
-    // 열려 있던 도구 부름에는 서버에 거절로 답해 서버가 답을 기다리며 매달리지 않게 한다.
-    for (const call of turn.calls.values()) { clearTimeout(call.timer); write({ id: call.requestId, result: { contentItems: [{ type: "inputText", text: JSON.stringify({ error: "이 차례는 이미 끝났습니다." }) }], success: false } }); }
+    for (const call of turn.calls.values()) clearTimeout(call.timer);
     tell(conversation, { kind: "done", turnId: turn.turnId, status, usage: turn.usage || null, toolCalls: turn.toolCount, ms: now() - turn.startedAt, ...extra });
     log({ event: "harness-turn-done", conversation, status, toolCalls: turn.toolCount, ms: now() - turn.startedAt, ...(extra.code ? { code: extra.code } : {}) });
   }
@@ -129,11 +107,11 @@ function createHarnessAgent({ invocation, emit, log = () => {}, cwd = null, spaw
       return;
     }
     const refuse = text => write({ id: message.id, result: { contentItems: [{ type: "inputText", text: JSON.stringify({ error: text }) }], success: false } });
-    if (!turn || (params.turnId && (state.ended?.has(params.turnId) || (turn.turnId && params.turnId !== turn.turnId)))) return refuse("이 차례는 이미 끝났습니다.");
+    if (!turn || (params.turnId && turn.turnId && params.turnId !== turn.turnId)) return refuse("이 차례는 이미 끝났습니다.");
     if (!turn.toolNames.has(params.tool)) return refuse("등록되지 않은 도구입니다.");
     if (++turn.toolCount > LIMITS.toolCallsPerTurn) { refuse("한 번에 부를 수 있는 도구 수를 넘었습니다. 지금까지 한 일을 선생님께 알리고 멈추세요."); return; }
     const callId = String(params.callId || message.id);
-    const timer = setTimeout(() => { if (turn.calls.delete(callId)) refuse("도구가 제때 끝나지 않았습니다."); }, L.toolCallMs);
+    const timer = setTimeout(() => { if (turn.calls.delete(callId)) refuse("도구가 제때 끝나지 않았습니다."); }, LIMITS.toolCallMs);
     turn.calls.set(callId, { requestId: message.id, timer, tool: params.tool });
     tell(conversation, { kind: "tool", turnId: turn.turnId, callId, tool: params.tool, arguments: params.arguments ?? {} });
   }
@@ -141,7 +119,7 @@ function createHarnessAgent({ invocation, emit, log = () => {}, cwd = null, spaw
     const params = message.params || {}, conversation = threads.get(params.threadId); if (!conversation) return;
     const state = conversations.get(conversation), turn = state?.turn; if (!turn) return;
     const turnId = params.turnId || params.turn?.id || null;
-    if (turnId && (state.ended?.has(turnId) || (turn.turnId && turnId !== turn.turnId))) return;
+    if (turnId && turn.turnId && turnId !== turn.turnId) return;
     switch (message.method) {
       case "turn/started": turn.turnId = params.turn?.id || turn.turnId; break;
       case "item/agentMessage/delta": if (typeof params.delta === "string" && params.delta) tell(conversation, { kind: "delta", turnId: turn.turnId, itemId: params.itemId || null, text: params.delta }); break;
@@ -165,7 +143,6 @@ function createHarnessAgent({ invocation, emit, log = () => {}, cwd = null, spaw
   }
   async function ensureServer() {
     if (stopped) throw fail("HARNESS_SERVER_STOPPED", "하네스 AI 서버가 꺼져 있습니다.");
-    if (starting) return starting;
     if (child) return;
     if (!starting) starting = (async () => {
       // 사용자 Codex 설정의 MCP 서버(컴퓨터 조작 등)를 하네스 대화에서는 모두 끈다.
@@ -175,7 +152,6 @@ function createHarnessAgent({ invocation, emit, log = () => {}, cwd = null, spaw
       const offs = [];
       for (const name of await mcpNames()) offs.push("-c", `mcp_servers.${name}={command="false",enabled=false}`);
       const launch = await invocation([...offs, "app-server", "--stdio"]);
-      if (stopped) throw fail("HARNESS_SERVER_STOPPED", "하네스 AI 서버가 꺼져 있습니다.");
       const proc = spawnProcess(launch.file, launch.args, { windowsHide: true, ...(launch.options || {}), stdio: ["pipe", "pipe", "pipe"] });
       child = proc;
       const gone = (reason) => { if (child !== proc) return; child = null; log({ event: "harness-server-exit", reason }); threads.clear(); for (const state of conversations.values()) state.threadLive = false; failAll(fail("HARNESS_SERVER_STOPPED", "하네스 AI 서버가 멈췄습니다. 다시 보내면 새로 시작합니다.")); };
@@ -189,7 +165,6 @@ function createHarnessAgent({ invocation, emit, log = () => {}, cwd = null, spaw
         if (!message || typeof message !== "object" || Array.isArray(message)) return;
         // 서버가 보낸 요청(method 있음)과 우리 요청의 답(method 없음)을 먼저 가른다 — 번호가 같아도 섞이지 않게.
         if (typeof message.method === "string") { if (message.id != null) onServerRequest(message); else onNotification(message); return; }
-        if (message.id != null && late.has(message.id)) { const onLate = late.get(message.id); late.delete(message.id); try { onLate(message.error ? null : message.result); } catch {} return; }
         if (message.id != null && pending.has(message.id)) { const p = pending.get(message.id); pending.delete(message.id); clearTimeout(p.timer); if (message.error) p.reject(fail("HARNESS_RPC_FAILED", String(message.error.message || "AI 요청 실패").slice(0, 500))); else p.resolve(message.result); }
       });
       await rpc("initialize", { clientInfo: { name: "5e-harness", title: "5E", version: "1.8.0" }, capabilities: { experimentalApi: true } });
@@ -216,71 +191,30 @@ function createHarnessAgent({ invocation, emit, log = () => {}, cwd = null, spaw
     if (payload.context != null && !str(payload.context, LIMITS.context)) throw fail("HARNESS_BAD_REQUEST", "상태 요약이 너무 깁니다.");
     const tools = cleanTools(payload.tools), toolsKey = String(payload.toolsVersion || "") + ":" + tools.map(t => t.name).join(",");
     let state = conversations.get(conversation);
-    if (state?.turn || state?.starting) throw fail("HARNESS_TURN_ACTIVE", "이 대화는 아직 일하는 중입니다.");
-    if (state?.unconfirmed) throw fail("HARNESS_TURN_PENDING", "이전 요청의 서버 답을 확인하는 중입니다. 잠시 뒤 다시 보내 주세요.");
-    if (!state) { state = { threadId: null, toolsKey: null, threadLive: false, turn: null, starting: null, unconfirmed: null, ended: new Set() }; conversations.set(conversation, state); }
-    // 서버를 띄우는 동안에도 같은 대화의 두 번째 시작·재시도가 끼어들어 유료 요청이 겹치지 않게 자리부터 잡는다.
-    const claim = { cancelled: false };
-    state.starting = claim;
-    try { return await runTurn(conversation, state, payload, images, tools, toolsKey, claim); }
-    finally { if (state.starting === claim) state.starting = null; }
-  }
-  async function runTurn(conversation, state, payload, images, tools, toolsKey, claim) {
-    const stillWanted = () => { if (claim.cancelled) throw fail("HARNESS_INTERRUPTED", "시작 전에 중단되었습니다."); };
-    await ensureServer(); stillWanted();
+    if (state?.turn) throw fail("HARNESS_TURN_ACTIVE", "이 대화는 아직 일하는 중입니다.");
+    if (!state) { state = { threadId: null, toolsKey: null, threadLive: false, turn: null }; conversations.set(conversation, state); }
+    await ensureServer();
     let fresh = false;
     const knownThread = state.toolsKey === toolsKey ? state.threadId : (str(payload.threadId, 200) && payload.toolsKey === toolsKey ? payload.threadId : null);
     if (knownThread && !(state.threadLive && state.threadId === knownThread)) {
       try { const resumed = await rpc("thread/resume", { threadId: knownThread, approvalPolicy: "never", sandbox: "read-only" }); state.threadId = resumed?.thread?.id || knownThread; state.toolsKey = toolsKey; state.threadLive = true; }
-      catch (error) {
-        // 서버가 죽은 것이면 새 스레드로 갈아타지 않고 알린다(다시 보내면 같은 스레드를 이어 받는다).
-        if (error.code !== "HARNESS_RPC_FAILED") throw error;
-        log({ event: "harness-resume-failed", conversation, message: String(error.message).slice(0, 200) }); state.threadId = null; state.threadLive = false;
-      }
-      stillWanted();
+      catch (error) { log({ event: "harness-resume-failed", conversation, message: String(error.message).slice(0, 200) }); state.threadId = null; state.threadLive = false; }
     }
     if (!state.threadId || state.toolsKey !== toolsKey || !state.threadLive) {
       const started = await rpc("thread/start", buildThreadStartParams({ model: payload.model, cwd: workDir(), tools, instructions: payload.instructions }));
       state.threadId = started?.thread?.id || null; state.toolsKey = toolsKey; state.threadLive = true; fresh = true;
       if (!state.threadId) throw fail("HARNESS_RPC_FAILED", "AI 대화를 시작하지 못했습니다.");
-      stillWanted();
     }
-    for (const [id, owner] of threads) if (owner === conversation && id !== state.threadId) threads.delete(id);
     threads.set(state.threadId, conversation);
     const turn = { turnId: null, startedAt: now(), toolNames: new Set(tools.map(t => t.name)), toolCount: 0, calls: new Map(), usage: null, timer: null };
     state.turn = turn;
     // 새 스레드면 상태 요약을 말 앞에 붙인다(이어 하는 스레드는 매 차례 「바뀐 것」만).
     const text = payload.context ? `[5E가 넣은 지금 상태 — 선생님 말이 아님]\n${payload.context}\n\n[선생님]\n${payload.text}` : payload.text;
-    const threadId = state.threadId;
     try {
-      const result = await rpc("turn/start", { threadId, input: [{ type: "text", text }, ...images.map(url => ({ type: "image", url }))], model: payload.model || null, effort: payload.effort || null }, undefined, lateResult => {
-        // 시간 초과로 포기한 뒤 서버가 늦게 차례를 시작했다: 화면은 이미 실패로 알았으니 그 차례를 멈추고 재시도를 풀어 준다.
-        const lateTurnId = lateResult?.turn?.id;
-        rememberEnded(state, lateTurnId);
-        if (lateTurnId) void rpc("turn/interrupt", { threadId, turnId: lateTurnId }, 10_000).catch(() => {});
-        clearTimeout(state.unconfirmedTimer); state.unconfirmed = null;
-        log({ event: "harness-late-turn-start", conversation, interrupted: !!lateTurnId });
-      });
+      const result = await rpc("turn/start", { threadId: state.threadId, input: [{ type: "text", text }, ...images.map(url => ({ type: "image", url }))], model: payload.model || null, effort: payload.effort || null });
       turn.turnId = result?.turn?.id || turn.turnId;
-    } catch (error) {
-      if (state.turn === turn) { state.turn = null; clearTimeout(turn.timer); }
-      if (error.code === "HARNESS_RPC_TIMEOUT") {
-        // 서버가 차례를 이미 시작했을 수 있다. 늦은 답이 올 때까지(또는 서버를 다시 띄울 때까지) 같은 대화의 재시도를 막아 유료 요청이 겹치지 않게 한다.
-        state.unconfirmed = { threadId };
-        clearTimeout(state.unconfirmedTimer);
-        state.unconfirmedTimer = setTimeout(restartWhenIdle, L.unconfirmedMs, state, child, conversation);
-        state.unconfirmedTimer.unref?.();
-      }
-      throw error;
-    }
-    if (claim.cancelled || state.turn !== turn) {
-      // 답을 기다리는 사이 중단되었다: 서버가 시작한 차례를 서버에서도 멈춘다.
-      rememberEnded(state, turn.turnId);
-      if (turn.turnId) void rpc("turn/interrupt", { threadId, turnId: turn.turnId }, 10_000).catch(() => {});
-      if (state.turn === turn) endTurn(conversation, state, "interrupted");
-      throw fail("HARNESS_INTERRUPTED", "시작 중에 중단되었습니다.");
-    }
-    turn.timer = setTimeout(() => { if (state.turn !== turn) return; log({ event: "harness-turn-timeout", conversation }); void rpc("turn/interrupt", { threadId: state.threadId, turnId: turn.turnId }).catch(() => {}); endTurn(conversation, state, "timeout", { code: "HARNESS_TURN_TIMEOUT" }); }, L.turnMs);
+    } catch (error) { if (state.turn === turn) { state.turn = null; } throw error; }
+    turn.timer = setTimeout(() => { if (state.turn !== turn) return; log({ event: "harness-turn-timeout", conversation }); void rpc("turn/interrupt", { threadId: state.threadId, turnId: turn.turnId }).catch(() => {}); endTurn(conversation, state, "timeout", { code: "HARNESS_TURN_TIMEOUT" }); }, LIMITS.turnMs);
     log({ event: "harness-turn-start", conversation, fresh, tools: tools.length });
     return { ok: true, threadId: state.threadId, turnId: turn.turnId, toolsKey, fresh };
   }
@@ -303,8 +237,6 @@ function createHarnessAgent({ invocation, emit, log = () => {}, cwd = null, spaw
   }
   async function interrupt(payload = {}) {
     const conversation = conversationOf(payload), state = conversations.get(conversation), turn = state?.turn;
-    // 서버를 띄우거나 스레드를 만드는 중(turn이 아직 없음)이면 시작 쪽이 멈추도록 표시만 한다.
-    if (state?.starting && !turn?.turnId) { state.starting.cancelled = true; if (turn) endTurn(conversation, state, "interrupted"); return { ok: true }; }
     if (!turn) return { ok: true, idle: true };
     if (!turn.turnId) { endTurn(conversation, state, "interrupted"); return { ok: true }; }
     await rpc("turn/interrupt", { threadId: state.threadId, turnId: turn.turnId }, 10_000).catch(() => {});
@@ -320,7 +252,7 @@ function createHarnessAgent({ invocation, emit, log = () => {}, cwd = null, spaw
     await rpc("turn/steer", { threadId: state.threadId, expectedTurnId: turn.turnId, input: [{ type: "text", text: payload.text }] });
     return { ok: true };
   }
-  function forget(payload = {}) { const conversation = conversationOf(payload), state = conversations.get(conversation); if (state?.turn || state?.starting) throw fail("HARNESS_TURN_ACTIVE", "이 대화는 아직 일하는 중입니다."); if (state?.unconfirmed) throw fail("HARNESS_TURN_PENDING", "이전 요청의 서버 답을 확인하는 중입니다."); if (state?.threadId) threads.delete(state.threadId); conversations.delete(conversation); return { ok: true }; }
+  function forget(payload = {}) { const conversation = conversationOf(payload), state = conversations.get(conversation); if (state?.turn) throw fail("HARNESS_TURN_ACTIVE", "이 대화는 아직 일하는 중입니다."); if (state?.threadId) threads.delete(state.threadId); conversations.delete(conversation); return { ok: true }; }
   function stop() { stopped = true; const proc = child; child = null; failAll(fail("HARNESS_SERVER_STOPPED", "하네스 AI 서버를 껐습니다.")); try { proc?.kill(); } catch {} }
   // 화면에서 오는 요청 하나의 입구(IPC·HTTP 공용).
   async function call(payload = {}) {

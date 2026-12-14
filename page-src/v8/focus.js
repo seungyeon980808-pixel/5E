@@ -155,3 +155,5 @@
       cb.textContent=CAP[i][0];cs.textContent=CAP[i][1];mo.classList.remove('capin');void mo.offsetWidth;mo.classList.add('capin');await w(i?2600:2200)}
     mo.classList.remove('on');await w(700)};
 })();
+
+})();

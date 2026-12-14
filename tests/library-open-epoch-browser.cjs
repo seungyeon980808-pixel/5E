@@ -102,8 +102,7 @@ async function assertActualFooterFirstPaint(browser) {
     await tutorialSkip.click();
     await page.locator(".tut-welcome-overlay").waitFor({ state: "hidden" });
   }
-  // Pro에서 라이브러리는 도구 줄 대신 단축키로 연다.
-  await page.keyboard.press(process.platform === "darwin" ? "Meta+Alt+l" : "Control+Alt+l");
+  await page.locator("#exam-library-open").click();
   await page.waitForFunction(() => window.libraryOpenEpochNetwork.length >= 1);
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const observed = await page.evaluate(() => {
@@ -182,8 +181,6 @@ async function assertActualFooterFirstPaint(browser) {
       await page.evaluate(() => window.libraryOpenEpochFixture.ui.close({ restoreFocus: false }));
       await page.evaluate(() => window.libraryOpenEpochFixture.resolve(0));
       await page.evaluate(() => window.openA);
-      // 닫기 애니메이션은 provider 응답과 별개로 끝난다.
-      await page.locator(".unified-library-overlay").waitFor({ state: "hidden", timeout: 3000 });
       const observed = await snapshot(page);
       report.push({ scenario: "closed-library-ignores-old-provider-completion", observed });
       assert.equal(observed.overlayHidden, true);

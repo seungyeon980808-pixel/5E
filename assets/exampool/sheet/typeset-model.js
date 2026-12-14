@@ -45,8 +45,10 @@ const legacyFingerprint=q=>{const {typeset,references,workflow,...rest}=q;return
 export async function typesetMatches(typeset,q){return !!typeset&&(typeset.fingerprint===await questionFingerprint(q)||typeset.fingerprint===await legacyFingerprint(q));}
 export const toBase64=bytes=>{let raw='';for(let i=0;i<bytes.length;i+=32768)raw+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(raw);};
 export const fromBase64=value=>Uint8Array.from(atob(value),c=>c.charCodeAt(0));
-// 수식 조각 나누기는 잎 모듈 math-parts.js(handoff.js와 함께 씀) — 예전 가져오기 경로를 위해 다시 내보낸다.
-export {mathParts} from './math-parts.js';
+export const mathParts=value=>String(value).split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\([\s\S]+?\\\)|\{\{수식:[\s\S]+?\}\})/g).filter(Boolean).map(text=>{
+  const math=text.startsWith('$')||text.startsWith('\\(')||text.startsWith('{{수식:');
+  return {math,text:math?text.startsWith('$$')?text.slice(2,-2):text.startsWith('$')?text.slice(1,-1):text.startsWith('\\(')?text.slice(2,-2):text.slice(5,-2):text};
+});
 
 // 표 바깥 여백(왼·오)을 0으로 바꾸고, 엔진이 표를 넣을 때 그 여백만큼 줄여 둔 폭을 표 폭과 각 줄 마지막 칸 폭에 되돌린다.
 // 되돌리지 않으면 표가 계획보다 약 8px 좁고 4px 안쪽에 놓여 〈보기〉·상자가 단 끝에 닿지 않고 마지막 선지가 넘쳤다(10-25 실측 30600 → 30000).

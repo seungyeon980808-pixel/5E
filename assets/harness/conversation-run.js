@@ -1,46 +1,15 @@
 // 대화마다 별도 실행 대기열을 둔다. 기다리는 말은 입력칸을 다시 읽지 않고 원래 문항으로 보낸다.
 import {createAgentEngine} from './agent.js';
 
-// 화면을 바꿔도 저장과 취소는 요청을 시작한 대화에 남기고, 현재 대화만 화면을 갱신한다.
-export function bindConversation(work,ui){
-  const visible=()=>ui.visible(work);
-  const save=()=>ui.save(work);
-  const render=()=>{if(visible())ui.render();};
-  const renderThread=()=>{if(visible())ui.renderThread();};
-  const renderComposer=()=>{if(visible())ui.renderComposer();};
-  const toast=(...args)=>{if(visible())ui.toast(...args);};
-  const autoTab=t=>{if(visible())ui.autoTab(t);else if(!work.ui?.manual)work.ui={...work.ui,tab:t};};
-  const groupKey=g=>g&&work.projectId+':'+g;
-  const call=(action,payload,options={})=>ui.call(action,payload,{...options,group:groupKey(options.group)});
-  const cancelGroup=g=>ui.cancelGroup(groupKey(g));
-  return {visible,save,render,renderThread,renderComposer,toast,autoTab,call,cancelGroup};
-}
-
-// valid(target): 대기 중 문항이 지워졌으면 false → 그 말은 버리고 onDrop으로 알린다(엉뚱한 문항으로 안 보냄).
-// 보낸 send가 begin 없이 일찍 끝나거나 던져도 다음 말이 멈추지 않는다.
-export function createTurnQueue({send, render = () => {}, valid = () => true, onDrop = () => {}, onError = () => {}}) {
-  let pending = [];
+export function createTurnQueue({send, render}) {
+  const pending = [];
   let busy = 0;
-  let sending = false;
   const begin = () => { busy++; };
-  function drain() {
-    while (!busy && !sending && pending.length) {
-      const item = pending.shift();
-      let ok = true;
-      try { ok = valid(item.target); } catch { ok = false; }
-      if (!ok) { try { onDrop(item); } catch { /* 알림 실패는 무시 */ } continue; }
-      sending = true;
-      let p;
-      try { p = Promise.resolve(send(item.target, item.text)); }
-      catch (e) { p = Promise.reject(e); }
-      p.catch(e => { try { onError(e, item); } catch { /* 무시 */ } })
-        .finally(() => { sending = false; drain(); });
-      return;
-    }
-  }
   function end() {
-    busy = Math.max(0, busy - 1);
-    drain();
+    busy--;
+    if (busy || !pending.length) return;
+    const {target, text} = pending.shift();
+    void send(target, text);
   }
   async function withBusy(fn) {
     begin();
@@ -51,16 +20,8 @@ export function createTurnQueue({send, render = () => {}, valid = () => true, on
     }
   }
   return {
-    begin, end, withBusy, drain,
+    begin, end, withBusy,
     enqueue: (target, text) => pending.push({target, text}),
-    // 문항이 지워졌을 때: 그 문항으로 갈 대기 말만 버린다. 버린 개수를 돌려준다.
-    dropTarget(target) {
-      const before = pending.length;
-      pending = pending.filter(p => p.target !== target);
-      return before - pending.length;
-    },
-    // 중지·오류 뒤 기다리던 말을 모두 버린다.
-    clear() { const n = pending.length; pending = []; return n; },
     get busy() { return busy; },
     get waiting() { return pending.length; },
   };

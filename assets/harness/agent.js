@@ -20,7 +20,7 @@ export function createAgentClient({post}){
 // 한 대화의 엔진. tools = {이름:{description, inputSchema, run(args, ctx) → 결과(객체) | throw}}.
 // hooks: onDelta(text, all) · onTool({tool,args,callId}) · onToolDone({tool,args,result,ok,ms}) · onLeak(type) · onWarning(msg)
 export function createAgentEngine({client,conversation,tools,toolsVersion,instructions,thread=null,hooks={}}){
-  let active=null,saved=thread,sequence=0;// saved = {threadId, toolsKey} — 파일에 넣어 두었다가 다시 열 때 이어 쓴다
+  let active=null,saved=thread;// saved = {threadId, toolsKey} — 파일에 넣어 두었다가 다시 열 때 이어 쓴다
   const specs=()=>Object.entries(tools).map(([name,t])=>({name,description:t.description,inputSchema:t.inputSchema||{type:'object',properties:{}}}));
   const reply=(callId,result,ok)=>client.call({action:'tool-reply',conversation,callId,result,ok}).catch(()=>{});
   async function runTool(turn,event){const t=tools[event.tool],t0=Date.now(),args=event.arguments&&typeof event.arguments==='object'?event.arguments:{};
@@ -50,18 +50,11 @@ export function createAgentEngine({client,conversation,tools,toolsVersion,instru
   // state = 부르는 쪽의 차례 장부(도구에 그대로 넘긴다).
   async function send(text,{context=null,models=null,model=null,effort=null,state=null,images=[]}={}){
     if(active)throw Object.assign(Error('아직 일하는 중이에요.'),{code:'HARNESS_TURN_ACTIVE'});
-    const current=++sequence;
     const turn={text:'',toolLog:[],turnId:null,leak:null,state};active=turn;
-    const done=new Promise(resolve=>{turn.resolve=resolve;});turn.off=client.listen(conversation,event=>{if(active===turn)onEvent(event);});
+    const done=new Promise(resolve=>{turn.resolve=resolve;});turn.off=client.listen(conversation,onEvent);
     try{const r=await client.call({action:'start',conversation,text,tools:specs(),toolsVersion,instructions,context,models,model,effort,images,...(saved?{threadId:saved.threadId,toolsKey:saved.toolsKey}:{})});
-      if(current!==sequence)return done;
       turn.turnId=r.turnId||null;saved={threadId:r.threadId,toolsKey:r.toolsKey};turn.fresh=!!r.fresh;hooks.onThread?.(saved,r.fresh);}
-    catch(error){
-      if(active!==turn)return done;
-      active=null;turn.off();
-      if(error.code==='HARNESS_INTERRUPTED')return {status:'interrupted',text:turn.text.trim(),toolLog:turn.toolLog};
-      throw error;
-    }
+    catch(error){active=null;turn.off();throw error;}
     return done;}
   return {send,
     get busy(){return !!active;},get thread(){return saved;},

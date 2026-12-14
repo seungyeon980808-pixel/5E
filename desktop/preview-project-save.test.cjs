@@ -179,22 +179,3 @@ test('project folder dialog cancellation has no file side effect', async () => {
   assert.equal((await save()).kind, 'cancelled');
   assert.equal(calls.downloads.length + calls.marks.length + calls.writes.length, 0);
 });
-
-test('파일 쓰기·닫기 실패는 임시 쓰기를 중단하고 다음 저장을 허용한다', async () => {
-  for (const stage of ['write','close']) {
-    let failed = false, aborted = 0;
-    const failOnce = step => {
-      if (step === stage && !failed) { failed = true; throw Error(stage); }
-    };
-    const { save, calls } = harness({picker:async () => ({createWritable:async () => ({
-      write: () => failOnce('write'), close: () => failOnce('close'),
-      abort() { aborted++; throw Error('already closed'); },
-    })})});
-    assert.equal((await save()).kind, 'failed');
-    assert.equal(aborted, 1);
-    assert.equal(calls.marks.length, 0);
-    assert.ok(calls.alerts[0].endsWith(stage));
-    assert.equal((await save()).kind, 'saved');
-    assert.equal(calls.marks.length, 1);
-  }
-});
