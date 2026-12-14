@@ -1,6 +1,8 @@
 import {KICE_STANDARD,layoutValues,mmToPx,gapRole} from './typeset-standard.js';
 import {FORMAT,clone,validate,tableCovered,openingSideText,isWrapped} from './model.js';
-import {mathParts} from './typeset-model.js?v=1014-compact-panel';
+// 12-14: typeset-model.js를 가져오지 않는다(handoff → typeset-model → live-patch → handoff 정적 순환을 끊음). 함께 쓰는 것은 잎 모듈로.
+import {mathParts} from './math-parts.js';
+import {transferQuestion} from './handoff-packet.js';
 import {splitWidths,sizedWidth,choiceColumns} from './placement.js';
 import {explanationParts,OX_WORD} from './explanation.js';
 import {tidyEquationScript,joinTildeEquations,tailOf,kiceTailOf} from './equation-script.js';
@@ -61,7 +63,8 @@ export function choiceGrid(choices,width,fontSize=11,layout,measure=choiceWidth,
 // squeeze a long header into one line and paint its Latin units into the next
 // cell. Explicit lines keep the actual text editable and its font unchanged.
 // 구성 이름이 한글 문서에 글로 찍히는지: 상자 묶음의 제목, 과정 제목, (가)·(나) 같은 그림 이름. 아래 조판과 같은 조건.
-export const labelInDocument=b=>!!b.label&&(b.kind==='steps'||b.heading===true||b.kind==='group'&&(b.boxed===true||b.boxed===undefined&&b.label==='실험')||b.kind==='figure'&&!!b.figure&&!isWrapped(b)&&/^\(.+\)$/.test(b.label));
+// 판정은 document-label.js(live-patch.js와 함께 씀) — 예전 가져오기 경로를 위해 다시 내보낸다.
+export {labelInDocument} from './document-label.js';
 // 어절 나누기: 띄어쓰기로 나누되 $…$ 수식 안의 띄어쓰기는 나누지 않는다(수식이 여러 줄로 세어져 칸이 커지던 문제).
 const words=line=>String(line).match(/(?:\$[^$\n]*\$|\S)+/g)||[''];
 // 줄 첫머리 수식은 한글 엔진이 그리지 않는다(10-24 물리Ⅰ 11번 「S₂를」). 수식으로 시작하는 낱말은 앞 낱말과 한 덩어리로 줄을 나눈다 —
@@ -106,10 +109,15 @@ export function wrapMeasured(value,first,rest,measure){
 const SPACER_MM=0.58;
 // (값은 조판 기준 gaps.bogiPadBottom — 수능 틀 14px)
 export function handoffQuestion(value,{skeleton=false}={}){
-  const q=clone(value);q.references=[];
+  // 전달용 데이터만 — 조판 문서·근거 연결·단계 표시 같은 편집 상태는 뺀다(handoff-packet.js).
+  const q=transferQuestion(value);
   validate({format:FORMAT,questions:[q],documents:[]});
   if(!skeleton&&!q.ask.trim()&&!q.figureOnly)throw Error('발문을 입력한 뒤 한글로 보내세요.');
   return q;
+}
+// 조판 검사나 저장을 기다리는 동안 선택 문항이 바뀌어도 한 시점의 자료만 보낸다.
+export function handoffSnapshot(current){
+  return {format:FORMAT, version:2, question:handoffQuestion(current), typeset:current.typeset && clone(current.typeset)};
 }
 // 틀 보기(한글 창 전용): 아직 비어 있는 발문·글·그림 자리에 회색 이름(발문·지문·자료)만 넣어 문항 모양을 먼저 보여 준다.
 // 「카드에서 입력」 같은 안내는 넣지 않는다 — 조판 칸에서 바로 입력이 안 된다고 오해하게 해서(10-22 사용자 지적).
