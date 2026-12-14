@@ -107,19 +107,27 @@ export async function packAssets(data) {
     try { hash = await hashOf(value); } catch {}
     if (hash) found.set(value, hash);
   }
-  const fresh = [...found].filter(([, hash]) => !knownStored.has(hash));
+
   try {
     // 새 그림은 담고, 이미 있는 그림도 쓴 시각을 새로 적는다(다른 탭이 막 지우려던 그림을 살림).
     await new Promise((resolve, reject) => {
       const tx = assetDb.transaction([ASSET_STORE, TOUCH_STORE], "readwrite");
       const store = tx.objectStore(ASSET_STORE), touched = tx.objectStore(TOUCH_STORE), ts = Date.now();
-      for (const [value, hash] of fresh) store.put({ data: value }, hash);
+      // 다른 탭에서 지웠을 수도 있다. 같은 트랜잭션에서 키만 확인하고 없으면 원본을 다시 담는다.
+      for (const [value, hash] of found) {
+        if (!knownStored.has(hash)) store.put({ data: value }, hash);
+        else {
+          const check = store.getKey(hash);
+          check.onsuccess = () => { if (check.result === undefined) store.put({ data: value }, hash); };
+        }
+      }
       for (const hash of found.values()) touched.put(ts, hash);
       tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
     });
-    for (const [, hash] of fresh) knownStored.add(hash);
+    for (const hash of found.values()) knownStored.add(hash);
   } catch {
-    for (const [value] of fresh) found.delete(value);
+    for (const hash of found.values()) knownStored.delete(hash);
+    return { data, refs: [] };
   }
   const refs = new Set();
   walkStrings(data, value => { const hash = found.get(value); if (!hash) return value; refs.add(hash); return REF_PREFIX + hash; });
@@ -155,12 +163,15 @@ export async function unpackAssets(row) {
     tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
   });
   const wanted = new Set(refs);
-  // 줄 값은 IndexedDB에서 새로 읽은 사본이라 제자리에서 바꿔도 된다. 저장소에 없는 그림은 빈 그림으로 둔다.
+  // 없는 그림으로 현재 작업을 덮지 않는다. 다음 저장에서는 원본을 다시 담는다.
+  const missing = [...wanted].filter(hash => !values.has(hash));
+  for (const hash of missing) knownStored.delete(hash);
+  if (missing.length) throw new Error("복구 기록에 필요한 그림을 찾을 수 없습니다.");
   walkStrings(data, value => {
     if (!value.startsWith(REF_PREFIX)) return value;
     const hash = value.slice(REF_PREFIX.length);
     if (!wanted.has(hash)) return value;
-    return values.get(hash) ?? "";
+    return values.get(hash);
   });
   return data;
 }

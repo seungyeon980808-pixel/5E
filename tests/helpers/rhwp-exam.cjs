@@ -124,9 +124,12 @@ async function withServer(run, { isolated = false } = {}) {
   }
 }
 // 구형 캔버스 호환성은 별도 그래프 편집기에서 검사한다.
-async function legacyCanvas(page) {
+async function legacyCanvas(page,selectedId) {
   await module.exports.waitDirect(page);
-  const id=await page.evaluate(()=>window.__testDirectFigureId);
+  // 복원한 작업을 다시 열면 신규 작업 이벤트가 없다. 누른 문서 객체에서 읽은 ID로 대조한다.
+  const observed=await page.evaluate(()=>window.__testDirectFigureId);
+  if(observed && selectedId)assert.equal(observed,selectedId);
+  const id=observed || selectedId;
   if(!id)throw Error('직접 편집 대상이 없습니다');
   await page.locator('#ai-image-panel [data-ai-hwp-cancel]').click();
   await page.evaluate(figureId=>window.dispatchEvent(new CustomEvent('5e:hwp-open-graph',{detail:{figureId}})),id);
@@ -169,12 +172,13 @@ async function openExamProject(page, file) {
 async function idle(page) {
   await waitForState(page,()=>document.querySelector('#rhwp-exam-workspace')?.getAttribute('aria-busy')==='false');
 }
-async function action(page,name) {
+async function action(page,name,selectedId) {
   // 11-06: 그림 「수정」 메뉴(현재 페이지에서 수정·편집기에서 수정)를 없앴다. 「수정」 = 떠오르는 편집 창, 5E_image 원본 편집은 창 안 「5E_image에서 자세히」.
   if (name === 'edit') {
     // 11-06 사용자: 「수정」(연필·두 번 누르기)은 5E_image와 똑같은 편집 화면을 한글 위에 뜨는 창으로 연다(body.exam-editing.exam-float-edit).
     // 그래프로 복원된 그림만 그 자리 편집기 + 그래프 창이 열린다 — 그래프 창을 닫고 「5E_image에서 자세히」로 같은 편집 화면을 연다.
     if (await page.evaluate(() => document.body.classList.contains('exam-editing'))) return;
+    await page.evaluate(()=>{delete window.__testDirectFigureId;});
     await page.locator('[data-picture-modify]').click();
     // 1.7.3(시안 3의 10장): 「고치기」 = AI 창 「직접 편집」(그래프 그림만 예전 그 자리 편집기). 5E_image 편집은 그 화면의 「5E_image에서 자세히 ↗」.
     await page.waitForFunction(() => document.body.classList.contains('exam-editing') || !document.querySelector('#exam-inline-editor')?.hidden || !!document.querySelector('#graph-modal-overlay')?.getClientRects().length
@@ -184,7 +188,7 @@ async function action(page,name) {
     if (await graph.isVisible()) { await page.locator('#gm-cancel').click(); await graph.waitFor({state:'hidden'}); }
     if (await page.locator('#exam-inline-editor').isVisible()) await page.locator('#exam-inline-editor [data-inline-action="original"]').click();
     else if (await page.evaluate(() => document.querySelector('#ai-image-panel:not([hidden])')?.dataset.aiHwpDirect === 'true')) {
-      await legacyCanvas(page);
+      await legacyCanvas(page,selectedId);
     }
     return;
   }
@@ -338,7 +342,7 @@ async function originalEdit(page,index=0) {
       return true;
     },expected);
     await capture('actual-picture-owner-and-controls-settled');
-    await action(page,'edit');
+    await action(page,'edit',observations.at(-1)?.state?.pictureId);
     // AI로 만든 그림은 AI 작업대가 열리고, 그동안 편집 막대(문서에 반영·돌아가기)는 숨는다(2026-10-16 c07dc737).
     // AI 창을 닫으면 막대가 보인다. 그 밖의 그림은 막대가 바로 보여야 한다.
     try{await page.locator('#exam-edit-bar').waitFor({state:'visible',timeout:15000});}

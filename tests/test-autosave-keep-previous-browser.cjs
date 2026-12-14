@@ -189,3 +189,34 @@ for (const engineName of engines) test(`${engineName}: 탭 두 개에서 번갈�
   await objectsInclude(page, 'A6');
   assert.deepEqual(await objectIds(page), ['A1', 'A2', 'A3', 'A4', 'A5', 'A6']);
 });
+
+for (const engine of engines) test(engine + ' 그림 포함 복구와 누락된 그림의 원본 보호', async t => {
+ const p = await (await open(t, engine)).newPage();
+ await p.route('**/storage-test', r => r.fulfill({ contentType:'text/html', body:'<body></body>' }));
+ await p.goto(origin + '/storage-test');
+ const result = await p.evaluate(async () => {
+ const {initAutosave,createRecoveryCheckpoint,restoreRecoveryCheckpoint}=await import('/js/autosave.js');
+ const {createStore}=await import('/js/store.js');
+ const img='data:image/png;base64,'+'a'.repeat(21000);
+ const layers=[1,2,3].map(id=>({id,name:'레이어 '+id,visible:true}));
+ const page={name:'first',id:'a',objects:[{id:'i',type:'image',layerId:1,x:2,y:3,w:20,h:10,src:img,opacity:1}],guides:[],layers,artboard:{w:160,h:80}};
+ const st=createStore({...page,pages:[page],activePageId:'a',groups:[],undoStack:[],redoStack:[],selectedIds:[],selectedGuideId:null,activeLayerId:1});
+ await initAutosave(st);
+ const cp=await createRecoveryCheckpoint(st);
+ const req=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+ const db=await req(indexedDB.open('5e-preview-autosave'));
+ const latest=async()=> (await req(db.transaction('snapshots').objectStore('snapshots').getAll())).at(-1);
+ st.update(s=>{s.objects[0].x=77});
+ if(!await window.fiveEFlushAutosave()||(await latest()).data.pages[0].objects[0].x!==77)throw Error('flush');
+ await restoreRecoveryCheckpoint(st,cp);
+ if(st.get().objects[0].src!==img||st.get().objects[0].x!==2)throw Error('restore');
+ const assets=await req(indexedDB.open('5e-preview-autosave-assets'));
+ await req(assets.transaction('assets','readwrite').objectStore('assets').clear());
+ st.update(s=>{s.objects[0].x=55});
+ let failed=false;
+ try{await restoreRecoveryCheckpoint(st,cp)}catch{failed=true}
+ return {flush:true,restored:true,missingProtected:failed&&st.get().objects[0].x===55};
+
+ });
+ assert.equal(result.missingProtected, true);
+});

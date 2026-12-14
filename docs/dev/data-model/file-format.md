@@ -119,3 +119,10 @@
 | 문서 아이콘 모양 | 앱 아이콘 + 종이 하나 추천(시안) |
 | 5E_exam을 파일 단위 구조로 바꾸기, 문항 하나를 파일 하나로 | 1.8.0 이후 |
 | `.5e` 안 AI용 글자 원고, 웹 `file_handlers`, 미리보기 썸네일, 최근 연 파일 | 뒤로 |
+
+## 그림 프로젝트 저장과 복구
+
+- `js/project-io.js`에서 파일 열기와 저장은 같은 잠금을 쓴다. `js/project-io-transaction.js`는 읽기, 검증, 확인, 교체 순서로 실행한다. 교체가 성공해야 파일 저장 상태를 갱신한다.
+- `js/autosave.js`는 편집 사본마다 순번을 부여한다. 창을 닫을 때는 그림 처리를 기다리는 이전 사본을 무효화하고 최신 사본을 바로 기록한다. 설치판은 저장 실패나 시간 초과 때 기존 종료 확인을 거친다.
+- `js/autosave-assets.js`는 복구에 필요한 그림이 빠진 경우 교체 전에 중단한다. 다음 일반 저장에서는 그림 저장소의 키를 다시 확인해 누락된 원본을 담는다.
+- 검사에는 `desktop/project-io-failures.test.cjs`, `desktop/close-guard.test.cjs`, `tests/task4-data-contracts.cjs`, `tests/test-autosave-keep-previous-browser.cjs`를 사용한다.

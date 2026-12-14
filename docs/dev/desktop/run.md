@@ -85,3 +85,7 @@ Codex CLI가 PATH에 없거나 로그인하지 않은 경우 AI 패널이 각각
 `npm.cmd test`는 연결 계층의 격리 설정, App Server 프로토콜, 대화 영속화, 평가원 스타일 무문자 규칙을 검사한다. `npm.cmd run test:desktop`은 실제 UI와 Codex 프로세스 생명주기를 검사한다. 설치 전에는 `codex.cmd login status`, `codex.cmd doctor --json`으로 진단할 수 있다.
 
 `npm.cmd run test:image`는 로그인된 실제 ChatGPT/Codex 계정으로 이미지 생성 요청을 보내고, 생성 결과의 미리보기와 5E 캔버스 삽입까지 검사한다. 실제 계정 사용량이 발생하므로 릴리스 후보 검증처럼 필요한 때에만 실행한다.
+
+## 요청 취소와 업데이트 재시도
+
+`desktop/workspace-request.cjs`는 취소된 요청만 최대 8초 기다린 뒤 정리한다. 기다리는 사이 새 요청이 시작되면 기존 요청이 새 요청을 지울 수 없다. Windows 업데이트 준비는 해당 다운로드의 성공으로 판정한다. Mac에서 백업 이름이 겹치면 교체를 시작하지 않는다. `desktop/app-updater.test.cjs`는 임시 폴더에서 교체 도중 실패와 이전 앱 복구를 확인한다.

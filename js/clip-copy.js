@@ -18,7 +18,7 @@
 //   ('image'·'library'·'ai'·'exam'·'hwp'; 생략하면 지금 화면에서 정한다).
 // ──────────────────────────────────────────────────────────────────────────────
 import { clipAdd, clipKindFor } from './drawer.js?v=1.7.0-four-session-integration';
-import { markOSClipboardOwn } from './clipboard-view.js?v=1.7.0-four-session-integration';
+import { markOSClipboardOwn } from './clipboard-store.js';
 
 export const CLIP_DPI = 600;
 export const CLIP_MAX_PIXELS = 24e6;

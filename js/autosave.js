@@ -352,6 +352,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
   try {
     db = await openDB();
   } catch {
+    window.fiveEFlushAutosave = () => snapshotHasWork(serialize(state.get())) === false;
     void showAlert("이 환경에서는 자동 저장을 사용할 수 없습니다. 작업이 끝나면 파일로 저장해 주세요.", {
       title: "자동 저장을 사용할 수 없음",
     });
@@ -452,6 +453,7 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
     }
     await pruneRecoveryCheckpoints(db);
   } catch {
+    latestKey = null; // 복구하지 못한 작업의 기록을 새 작업의 정리 대상으로 삼지 않는다.
     void showAlert("이전 자동 저장 작업을 복구하지 못했습니다. 새 작업은 계속할 수 있습니다.", {
       title: "자동 저장 복구 실패",
     });
@@ -480,7 +482,9 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
   let lastSavedPrint = null;
   let lastQueuedPrint = null;
   let failureNotified = false;
-  let writeQueue = Promise.resolve();
+  let writeQueue = Promise.resolve(true);
+  let revision = 0;
+  let pending = false;
   let savesSinceSweep = 0;
   void sweepUnusedAssets(db);
 
@@ -501,33 +505,39 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
   let hadWork = recoveryChoice === "restore";
   const captureAndQueue = ({ urgent = false } = {}) => {
     const snap = serialize(state.get());
-    if (!snapshotHasWork(snap)) {
-      if (!hadWork) return;
-      hadWork = false; lastSavedPrint = null; lastQueuedPrint = null;
-      const clear = () => clearSessionSnapshots(db, ownSessions).catch(() => {});
-      if (urgent) { const done = clear(); writeQueue = writeQueue.then(() => done, () => done); }
-      else writeQueue = writeQueue.then(clear, clear);
-      return;
-    }
-    hadWork = true;
-    const print = snapshotFingerprint(snap);
-    if (sameFingerprint(print, lastSavedPrint) || sameFingerprint(print, lastQueuedPrint)) return;
+    const empty = !snapshotHasWork(snap);
+    if (empty && !hadWork) return;
+    const print = empty ? null : snapshotFingerprint(snap);
+    // 저장 도중 실행 취소로 직전 저장본과 같아져도 중간 편집이 마지막 기록이 되면 안 된다.
+    if (!empty && (pending ? !urgent && sameFingerprint(print, lastQueuedPrint)
+                           : sameFingerprint(print, lastSavedPrint))) return;
     const statusToken = captureProjectStatus(state);
-    // 저장할 사본. JSON 왕복(JSON.parse(JSON.stringify))과 같은 값이고, 그림 글자열은 복사하지 않는다.
-    const data = jsonClone(snap);
+    const data = empty ? null : jsonClone(snap);
+    const current = ++revision;
+    if (!empty) hadWork = true;
+    pending = true;
     lastQueuedPrint = print;
     const write = async () => {
+      if (current !== revision) return false;
       try {
-        // F027: 큰 그림은 따로 한 번만 둔다. 떠나기 직전은 기다리지 않는 쪽(이미 담긴 그림만 이름으로)으로 바로 쓴다(F165).
-        const packed = urgent ? packAssetsSync(data) : await packAssets(data);
-        await saveSnapshot(db, packed.data, { urgent, sid: writeSession, ownSessions, refs: packed.refs });
-        if (!urgent && ++savesSinceSweep >= SWEEP_EVERY) { savesSinceSweep = 0; void sweepUnusedAssets(db); }
+        if (empty) {
+          await clearSessionSnapshots(db, ownSessions);
+        } else {
+          const packed = urgent ? packAssetsSync(data) : await packAssets(data);
+          // 긴 그림 처리 중 종료 저장이 먼저 끝났다면 이전 사본의 트랜잭션을 열지 않는다.
+          if (current !== revision) return false;
+          await saveSnapshot(db, packed.data, { urgent, sid: writeSession, ownSessions, refs: packed.refs });
+          if (!urgent && ++savesSinceSweep >= SWEEP_EVERY) { savesSinceSweep = 0; void sweepUnusedAssets(db); }
+        }
+        if (current !== revision) return false;
+        hadWork = !empty;
         lastSavedPrint = print;
-        markProjectStatus(state, statusToken, "recovery");
-        if (lastQueuedPrint === print) lastQueuedPrint = null;
+        if (!empty) markProjectStatus(state, statusToken, "recovery");
         failureNotified = false;
+        return true;
       } catch {
-        if (lastQueuedPrint === print) lastQueuedPrint = null;
+        if (current !== revision) return false;
+        lastSavedPrint = null;
         if (!failureNotified) {
           failureNotified = true;
           void showAlert("자동 저장에 실패했습니다. 자동으로 다시 시도하며, 작업이 끝나면 파일로도 저장해 주세요.", {
@@ -535,16 +545,17 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
           });
         }
         schedule();
+        return false;
+      } finally {
+        if (current === revision) { pending = false; lastQueuedPrint = null; }
       }
     };
-    // 떠나기 직전에는 앞 쓰기를 기다리지 않고 지금 트랜잭션을 연다 — then 뒤로 미루면 문서가 내려가며 쓰기가 사라졌다(F165).
-    // 같은 저장소의 쓰기 트랜잭션은 연 순서대로 처리되므로 순서는 그대로다.
-    if (urgent) { const done = write(); writeQueue = writeQueue.then(() => done, () => done); }
-    else writeQueue = writeQueue.then(write, write);
+    // 종료 직전에는 대기 중인 그림 처리를 무효화하고 즉시 쓰기 시작한다.
+    writeQueue = urgent ? write() : writeQueue.then(write, write);
   };
 
   const flush = () => {
-    if (!timer) return;
+    if (!timer && !pending) return;
     clearTimeout(timer);
     timer = null;
     dirtySince = null;
@@ -563,7 +574,11 @@ export async function initAutosave(state, { selectRecoveryCheckpoint, chooseStar
   window.addEventListener("pagehide", flush);
   // 12-02 F167: 설치판은 그림 미저장을 닫을 때 묻지 않는다(자동 저장·「이어서 하기」를 믿음). 창을 닫기 직전에 주 프로그램
   // (desktop/main.cjs guardWindowClose)이 이것을 불러, 기다리던 자동 저장을 바로 쓰고 끝날 때까지 기다린다.
-  window.fiveEFlushAutosave = () => { flush(); return writeQueue.catch(() => {}); };
+  window.fiveEFlushAutosave = async () => {
+    flush();
+    const closing = writeQueue;
+    return (await closing) && closing === writeQueue && !timer;
+  };
   return recoveryChoice;
 }
 

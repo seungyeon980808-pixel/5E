@@ -10,13 +10,15 @@ import { createPointerMagnifier, rasterMagnifierSample } from "./tools/pointer-m
 import { createCropRegion, cropMagnifierOn } from "./crop-region.js?v=1.7.0-four-session-integration";
 import { targetPageGeometry, fittedPageSize, createPreviewPaper, createLoadingDots } from "./library/page-loading.js?v=1.7.0-four-session-integration";
 import { BOOKMARK_EVENT, BOOKMARK_LEVELS, bookmarkLevel, bookmarkPath, isBookmarked, loadBookmarks, removeBookmark, toggleBookmark, loadFolders, createFolder, renameFolder, setBookmarkFolder, lastFolder, folderCounts } from "./library/bookmarks.js?v=1.7.0-four-session-integration";
+import { createPreviewLifecycle, createPreviewCache, isRetryablePreviewError, previewErrorText, aspectNumber } from "./unified-library-preview.js?v=1.7.0-four-session-integration";
 import { createContinuousCropPages } from "./library/continuous-crop-pages.js?v=1.7.0-four-session-integration";
 import { registerEscapeLayer } from "./escape-layers.js?v=1.7.0-four-session-integration";
 import { DESKTOP_RELEASE_URL } from "./ai-install-guide.js?v=1.7.0-four-session-integration";
 import { safeExternalSourceUrl } from "./library-import-policy.js?v=1.7.0-four-session-integration";
 import { queryHighlightTerms, highlightColorAt } from "./pdf-library/search.js?v=1.7.0-four-session-integration";
 import { markSpaceAction, loadSpaceActionStyle } from "./library/space-action.js?v=1.7.0-four-session-integration";
-import { compareExamResults } from "./library/provider.js?v=1.7.0-four-session-integration";
+import { LIBRARY_TYPES, kindsForResultTab, normalizeLibraryTypes, toggleLibraryType, normalizeYearRange, createSearchScheduler, indexLibrarySources, displayedSourceCount, sourceCountBreakdown, descendantLeafIds, sourceSelection, bookmarkResults, pdfResultsForDisplay, searchResults } from "./unified-library-search.js?v=1.8.0-library";
+export { kindsForResultTab, normalizeLibraryTypes, toggleLibraryType, normalizeYearRange, createSearchScheduler, indexLibrarySources, displayedSourceCount, sourceCountBreakdown, descendantLeafIds, sourceSelection, pdfResultsForDisplay };
 import { keyLabel, modKey } from "./platform.js?v=1.7.0-four-session-integration";
 import { croppedPastImage } from "../assets/exampool/sheet/past-crop.js?v=1.7.0-four-session-integration";
 
@@ -76,8 +78,6 @@ const PREVIEW_ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const PREVIEW_ZOOM_DEFAULT = 1;
 // 1.8.0 개편(태그 41): 찾기 칸은 줄마다 46 — 별표가 없을 때의 안내는 「별표」 줄에 마우스를 올리면 보인다.
 const BOOKMARK_EMPTY_HINT = "카드나 미리보기의 ☆(S)를 누르면 여기 모입니다. 별표할 때 폴더를 고를 수 있습니다.";
-const LIBRARY_TYPES = Object.freeze(["question", "image", "pdf"]);
-const DEFAULT_KINDS = Object.freeze(["crop", "image", "page"]);
 const DEFAULT_CONTINUOUS_PDF_PAGE_EXTENT = 760;
 const CONTINUOUS_PDF_LIVE_LIMIT = 7;
 
@@ -177,28 +177,6 @@ export function activePdfPageResult(result, matchIndex = 0) {
   };
 }
 
-export function pdfResultsForDisplay(files, mode = "file", matchesOnly = false) {
-  if (mode !== "page") return files;
-  return files.flatMap((file) => {
-    const pageNumbers = matchesOnly && file.matches?.length
-      ? file.matches.map((match) => match.pageNumber)
-      : Array.from({ length: Math.max(1, Number(file.pageCount) || 1) }, (_, index) => index + 1);
-    return pageNumbers.map((pageNumber) => {
-      const match = file.matches?.find?.((item) => item.pageNumber === pageNumber);
-      return {
-        ...file,
-        id: `${file.id}:page:${pageNumber}`,
-        firstMatchingPage: pageNumber,
-        matches: match ? [match] : [],
-        metadata: { ...file.metadata, pageNumber },
-        preview: match?.source ? { source: match.source } : file.preview,
-        provenance: { ...file.provenance, ...(match?.source ?? {}), pageNumber },
-        subtitle: `${file.title} · ${pageNumber}쪽`,
-      };
-    });
-  });
-}
-
 export async function materializeLibraryThumbnail(result, activeProvider, pdfMode = "file") {
   if (result?.kind === "pdf" && typeof result.loadPreview === "function") {
     const pageNumber = pdfMode === "page"
@@ -249,104 +227,6 @@ export async function materializeLibraryAction(result, activeProvider, options =
   const page = activeProvider.search({ kinds: ["page"], limit: Number.MAX_SAFE_INTEGER }).find(candidate => candidate.provenance?.documentId === result.provenance?.documentId && candidate.provenance?.pageNumber === result.provenance?.pageNumber);
   if (!page) throw new Error("원문 페이지 정보를 확인할 수 없습니다.");
   return activeProvider.materialize(withManualCropVariant(page, result.variants.manual.source), options);
-}
-
-export function kindsForResultTab(tab) {
-  if (tab === "question") return ["crop"];
-  if (tab === "image") return ["image"];
-  if (tab === "pdf") return ["page"];
-  return [...DEFAULT_KINDS];
-}
-
-export function normalizeLibraryTypes(types) {
-  const requested = new Set(Array.isArray(types) ? types : []);
-  if (!requested.size || requested.has("all")) return [...LIBRARY_TYPES];
-  const normalized = LIBRARY_TYPES.filter((type) => requested.has(type));
-  return normalized.length ? normalized : [...LIBRARY_TYPES];
-}
-
-export function toggleLibraryType(types, toggled) {
-  if (toggled === "all") return [...LIBRARY_TYPES];
-  return LIBRARY_TYPES.includes(toggled) ? [toggled] : normalizeLibraryTypes(types);
-}
-
-export function normalizeYearRange(start, end, availableYears) {
-  const years = [...new Set((availableYears || []).map(Number).filter((year) => Number.isInteger(year) && year >= 2000 && year <= 2099))].sort((a, b) => a - b);
-  if (!years.length || (start === "" && end === "")) return { start: null, end: null };
-  const minimum = years[0];
-  const maximum = years.at(-1);
-  const first = Math.min(maximum, Math.max(minimum, Number(start) || minimum));
-  const last = Math.min(maximum, Math.max(minimum, Number(end) || maximum));
-  return { start: Math.min(first, last), end: Math.max(first, last) };
-}
-
-export function createSearchScheduler(run, { delay = 60, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
-  let composing = false;
-  let timer = null;
-  const cancel = () => { if (timer != null) clearTimer(timer); timer = null; };
-  const schedule = () => {
-    if (composing) return;
-    cancel();
-    timer = setTimer(() => { timer = null; run("input"); }, delay);
-  };
-  return Object.freeze({ input: schedule, compositionStart() { composing = true; cancel(); }, compositionEnd() { composing = false; schedule(); }, enter() { composing = false; cancel(); return run("enter"); }, cancel });
-}
-
-export function indexLibrarySources(sources) {
-  const nodes = new Map(sources.map((source) => [source.id, { ...source, children: [] }]));
-  const roots = [];
-  for (const node of nodes.values()) {
-    const parent = nodes.get(node.parentId);
-    if (parent && parent !== node) parent.children.push(node);
-    else roots.push(node);
-  }
-  return { nodes, roots };
-}
-
-export function displayedSourceCount(node) {
-  if (node?.children?.length) return node.children.reduce((sum, child) => sum + displayedSourceCount(child), 0);
-  const pdfCount = Number(node?.counts?.pdf);
-  if (Number.isFinite(pdfCount)) return pdfCount;
-  const count = Number(node?.count);
-  return Number.isFinite(count) ? count : 0;
-}
-
-export function sourceCountBreakdown(node) {
-  if (node?.children?.length) {
-    return node.children.reduce((total, child) => {
-      const counts = sourceCountBreakdown(child);
-      total.pdf += counts.pdf;
-      total.image += counts.image;
-      total.page += counts.page;
-      total.question += counts.question;
-      return total;
-    }, { pdf: 0, image: 0, page: 0, question: 0 });
-  }
-  return {
-    pdf: Number(node?.counts?.pdf) || 0,
-    image: Number(node?.counts?.image) || 0,
-    page: Number(node?.counts?.page) || 0,
-    question: Number(node?.counts?.question) || 0,
-  };
-}
-
-export function descendantLeafIds(sourceId, sources) {
-  const { nodes } = indexLibrarySources(sources);
-  const ids = [];
-  const visit = (node) => {
-    if (!node) return;
-    if (!node.children.length && node.kind !== "group" && node.kind !== "category" && node.kind !== "folder") ids.push(node.id);
-    else node.children.forEach(visit);
-  };
-  visit(nodes.get(sourceId));
-  return ids;
-}
-
-export function sourceSelection(sourceId, sources, enabled) {
-  const leafIds = descendantLeafIds(sourceId, sources);
-  if (!leafIds.length) return { checked: enabled.has(sourceId), indeterminate: false };
-  const selected = leafIds.filter((id) => enabled.has(id)).length;
-  return { checked: selected === leafIds.length, indeterminate: selected > 0 && selected < leafIds.length };
 }
 
 export function representationsForResult(result) {
@@ -1040,11 +920,6 @@ const SEND_ICONS = {
 };
 const MAX_RESTORED_CARDS = 600;
 const LIBRARY_IDLE_RELEASE_MS = 60_000;
-const RESULT_SECTIONS = Object.freeze([
-  ["question", "문항", (result) => result.kind === "crop", 6],
-  ["pdf", "PDF 쪽", (result) => result.kind === "pdf" || result.kind === "page", 3],
-  ["image", "이미지", (result) => result.kind === "image", 6],
-]);
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/gu, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const escapeAttr = escapeHtml;
 const LIBRARY_SUBJECTS = Object.freeze([["p1", "물리Ⅰ", "물리학Ⅰ"], ["p2", "물리Ⅱ", "물리학Ⅱ"], ["c1", "화학Ⅰ", "화학Ⅰ"], ["c2", "화학Ⅱ", "화학Ⅱ"],
@@ -1053,12 +928,6 @@ const LIBRARY_ROOT_GROUPS = Object.freeze([["provided", "5E 제공", "공용"], 
   ["local", "내 자료", "연결한 폴더"]]);
 const GROUP_ICONS = Object.freeze({ provided: ICONS.provided, drive: ICONS.cloud, local: ICONS.laptop });
 const KIND_ICONS = Object.freeze({ all: ICONS.kindAll, question: ICONS.kindQuestion, pdf: ICONS.kindPdf, image: ICONS.kindImage });
-// 최신순(검색어가 없을 때 저절로, 12-11 A5): 기출은 학년도·시험 순(provider와 같은 비교), 그 밖의 자료는 원래 순서 그대로 뒤에.
-function compareRecent(left, right) {
-  const a = left.metadata?.academicYear, b = right.metadata?.academicYear;
-  if (!Number.isInteger(a) || !Number.isInteger(b)) return Number(Number.isInteger(b)) - Number(Number.isInteger(a));
-  return compareExamResults(left, right);
-}
 const PROVIDED_ROOT_LABELS = /^(5E 공유 자료|학력평가|과학 부품)/u;
 function libraryRootGroup(source) {
   if (source.origin === "local") return "local";
@@ -1177,7 +1046,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   const driveHost = pdfUi?.getDriveHost?.();
   if (driveHost) driveSettingsBody.append(driveHost);
   const getPartOptions = createPartOptions(partOptionsHost, () => void renderPreview());
-  const previewCache = new Map();
+  const previewCache = createPreviewCache();
   const thumbnailCache = createBoundedPageCache(64);
   const figurePreviewCache = createBoundedPageCache(32);
   const continuousPageCache = createBoundedPageCache();
@@ -1952,13 +1821,11 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   let searchController = null;
   let requestSequence = 0;
   let pdfMatchIndex = 0;
-  let previewEpoch = 0;
-  let previewLoading = null;
+  // 7차: 미리보기 요청 번호·로딩·끊김 기록은 unified-library-preview.js가 맡는다.
+  const previewLife = createPreviewLifecycle();
   // 11-06 깜빡임: 카드를 바꿀 때 이전 미리보기를 바로 지우지 않는다. 새 그림이 0.4초 안에 오면 로딩 막대 없이 한 번에 바꾸고,
   // 늦을 때만 빈 종이·로딩 막대를 띄운다(흰 종이 → 회색 종이 → 그림으로 세 번 바뀌던 것).
-  let previewLoadingTimer = 0;
-  const PREVIEW_LOADING_DELAY = 400;
-  const clearPreviewLoading = () => { clearTimeout(previewLoadingTimer); previewLoadingTimer = 0; previewLoading?.dispose(); previewLoading = null; };
+  const clearPreviewLoading = () => previewLife.clearLoading();
   let continuousView = null;
   // 12-08 사용자: 흐린 미리보기를 내려 보다가 다 불러와지면 그 쪽 맨 위로 튀었다 — 같은 자료를 다시 그릴 때는 보던 자리를 지킨다.
   let shownPreviewKey = "";
@@ -2260,7 +2127,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     continuousView = null;
     const paper = createPreviewPaper();
     stage.replaceChildren(paper);
-    previewLoading = createLibraryPreviewLoading(stage, paper);
+    previewLife.setLoading(createLibraryPreviewLoading(stage, paper));
   };
   const setProvidedStatus = (message, error = false) => {
     const host = overlay.querySelector("[data-unilib-provided-status]");
@@ -2510,9 +2377,9 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         appendTreeNode(projected, groupFragments.local);
       }
     }
-    const { roots } = indexLibrarySources(sources);
+    const { roots, nodes } = indexLibrarySources(sources);
     const projectProvider = (node) => {
-      const selection = sourceSelection(node.id, sources, enabledSources);
+      const selection = sourceSelection(node.id, sources, enabledSources, nodes);
       const children = node.children.map(projectProvider);
       return {
         id: node.id,
@@ -2641,6 +2508,10 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     // 받지 못한 썸네일이 있으면 조용히 넘기지 않는다 — 다시 받는 동안 「불러오는 중」을 보여 주는 것이 맞다.
     const background = quiet && preservePreview && results.length > 0 && Boolean(list.querySelector(".unilib-result-row"))
       && !list.querySelector('.unilib-thumb[data-thumbnail-state="error"]');
+    // 같은 선택으로 돌아오면 이미 그린 그림을 로딩 종이로 덮지 않는다.
+    const retainedPreview = preservePreview && previousIdentity && (continuousView ||
+      (shownPreviewKey === previousIdentity && shownPreviewRepresentation === activeRepresentation &&
+       stage.querySelector(":scope > .unilib-preview-image img")));
     if (!background) libraryLoading.begin();
     const totalBefore = background ? resultTotal : null;
     const ownEpoch = ++searchEpoch;
@@ -2658,8 +2529,8 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       list.dataset.stale="true";
       overlay.querySelector(".unilib-result-scroll").scrollTop = 0;
       setResultState("loading", "검색 결과를 불러오는 중…");
-      previewEpoch += 1; // 이전 선택의 늦은 응답이 검색 로딩을 덮지 못하게 한다.
-      setPreviewLoading();
+      previewLife.invalidate(); // 이전 선택의 늦은 응답이 검색 로딩을 덮지 못하게 한다.
+      if (!retainedPreview) setPreviewLoading();
       overlay.querySelector("[data-unilib-count]").textContent = "불러오는 중";
       setStatus("라이브러리를 검색하는 중…");
     }
@@ -2700,49 +2571,20 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         ? (queryText && searchReadiness === "ready" && typeof activeProvider.searchPdfFiles === "function" ? activeProvider.searchPdfFiles(options) : activeProvider.listPdfFiles?.(pageDisplayActive ? pageInventoryOptions : options) ?? [])
         : [];
       const [regular, pdfFiles] = await Promise.all([regularPromise, pdfPromise]);
-      const displayedPdf = pageDisplayActive ? pdfResultsForDisplay(pdfFiles, "page", Boolean(queryText)) : pdfFiles;
-      const normalizedPdf = Array.isArray(displayedPdf) ? displayedPdf.map((file) => ({
-        ...file,
-        id: file.id || `pdf:${file.documentId}`,
-        kind: "pdf",
-        sourceLabel: file.subtitle || "PDF",
-        provenance: { ...(file.provenance || {}), provider: "pdf", documentId: file.documentId, pageNumber: file.firstMatchingPage || file.provenance?.pageNumber || 1 },
-      })) : [];
-      const found = [...(Array.isArray(regular) ? regular : []), ...normalizedPdf];
       if (!searchIsCurrent(ownEpoch, signal)) return;
-      if (preserveResultOrder) {
-        // Late catalog entries must not move the selected PDF behind thousands
-        // of new questions and force its entire prefix into the DOM at once.
-        // Explicit searches and filters still use the provider's fresh order.
-        const positions = new Map(results.map((item, index) => [item.id, index]));
-        found.sort((a, b) => (positions.get(a.id) ?? positions.size) - (positions.get(b.id) ?? positions.size));
-      } else if (!queryText) found.sort(compareRecent);
-      // 11-05: 「전체」 탭은 종류별 묶음으로(시안) — 문항 6 · PDF 쪽 4 · 이미지 8, 묶음마다 「모두 보기 →」. 개수는 탭에도 붙는다.
-      resultSections = null;
-      resultTotal = null;
-      // PDF는 「쪽」으로 센다(전체 탭의 PDF는 파일마다 첫 쪽만 보여 주지만 수는 맞은 쪽 수 — PDF 쪽 탭과 같은 수).
-      const sectionCount = (type, items) => type === "pdf" ? items.reduce((sum, item) => sum + (item.kind === "pdf" && !pageDisplayActive ? Math.max(1, queryText ? (item.matches?.length ?? 1) : (item.pageCount ?? 1)) : 1), 0) : items.length;
-      const totals = Object.fromEntries(RESULT_SECTIONS.map(([type, , test]) => [type, sectionCount(type, found.filter(test))]));
+      const listing = searchResults({
+        regular: Array.isArray(regular) ? regular : [], files: Array.isArray(pdfFiles) ? pdfFiles : [],
+        queryText, pageDisplayActive, previous: preserveResultOrder ? results : null,
+        group: activeTypes.length === LIBRARY_TYPES.length,
+      });
+      const { totals } = listing;
+      results = listing.results;
+      resultSections = listing.resultSections;
       const totalsKey = JSON.stringify([queryText, filters, [...(enabledSources || [])].sort()]);
       if (activeTypes.length === LIBRARY_TYPES.length) { kindTotals = { key: totalsKey, totals }; }
       else if (activeTypes.length === 1) kindTotals = { key: totalsKey, totals: { ...(kindTotals?.key === totalsKey ? kindTotals.totals : {}), [activeTypes[0]]: totals[activeTypes[0]] } };
       updateTabCounts(totalsKey);
       resultTotal = activeTypes.length === 1 ? totals[activeTypes[0]] : Object.values(totals).reduce((sum, value) => sum + value, 0);
-      // 종류가 하나뿐이면 묶음으로 자르지 않는다(모두 보여 줌).
-      const nonEmptySections = RESULT_SECTIONS.filter(([, , test]) => found.some(test)).length;
-      if (activeTypes.length === LIBRARY_TYPES.length && !preserveResultOrder && nonEmptySections > 1) {
-        const limited = [];
-        resultSections = new Map();
-        for (const [type, label, test, limit] of RESULT_SECTIONS) {
-          const items = found.filter(test);
-          if (!items.length) continue;
-          resultSections.set(limited.length, { type, label, total: totals[type], more: items.length > limit });
-          limited.push(...items.slice(0, limit));
-        }
-        found.length = 0;
-        found.push(...limited);
-      }
-      results = Array.isArray(found) ? found : [];
       // 같은 검색을 뒤에서 다시 돌릴 때(preservePreview)는 보던 쪽을 지키고, 「맞은 쪽으로 옮기기」도 하지 않는다.
       // 낱말이 바뀐 새 검색(입력 예약도 preservePreview로 돈다)이면 맞은 쪽으로 옮긴다.
       const sameQuery = lastKeptQuery === queryText;
@@ -2769,13 +2611,13 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         const warm = async () => {
           try { if (typeof activeProvider.warmSearch === "function") await activeProvider.warmSearch({ sourceIds: [...(enabledSources || [])] }); } catch {}
           if (warmedProvider !== activeProvider) return;
-          try { void (activeProvider.searchAsync ?? activeProvider.search).call(activeProvider, { query: "자기장", kinds: ["crop"], sourceIds: [...(enabledSources || [])], filters: {}, limit: 1 }); } catch {}
+          try { await (activeProvider.searchAsync ?? activeProvider.search).call(activeProvider, { query: "자기장", kinds: ["crop"], sourceIds: [...(enabledSources || [])], filters: {}, limit: 1 }); } catch {}
           // 11-08: PDF 본문 색인(8천여 쪽)도 첫 검색어 전에 일꾼에 올려 둔다 — 안 그러면 첫 검색이 색인 올리기(1~3초)를 기다린다.
           try { if (searchReadiness === "ready" && typeof activeProvider.searchPdfFiles === "function") void Promise.resolve(activeProvider.searchPdfFiles({ query: "자기장", sourceIds: [...(enabledSources || [])], filters: {}, limit: 1, requestId: "unilib-warm" })).catch(() => {}); } catch {} };
         typeof requestIdleCallback === "function" ? requestIdleCallback(() => void warm(), { timeout: 1500 }) : setTimeout(() => void warm(), 300);
       }
       if (restoreList) { scroller.scrollTop = previousScroll; restoreSelectionOffset(); }
-      else if (!samePreview) { if (preservePreview) invalidateAction(); void renderPreview(); }
+      if (!samePreview || (!retainedPreview && !background)) { if (preservePreview) invalidateAction(); void renderPreview(); }
       if (searchReadiness !== "ready") setStatus(readinessMessage(), searchReadiness === "error");
       if (results.length && !await waitForFirstResultPaint(ownEpoch, signal)) return;
       libraryLoading.empty();
@@ -2799,6 +2641,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         const message = `검색 실패: ${error instanceof Error ? error.message : error}`;
         libraryLoading.fail();
         setResultState("error", message);
+        clearPreviewLoading();
         stage.removeAttribute("aria-busy");
         stage.textContent = "미리보기를 불러오지 못했습니다. 검색을 다시 시도해 주세요.";
         setStatus(message, true);
@@ -2817,14 +2660,9 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       needPdf ? (activeProvider.listPdfFiles?.(base) ?? []) : [],
     ]);
     if (!searchIsCurrent(ownEpoch, signal)) return;
-    const fileResults = (Array.isArray(files) ? files : []).map((file) => ({
-      ...file, id: file.id || `pdf:${file.documentId}`, kind: "pdf", sourceLabel: file.subtitle || "PDF",
-      provenance: { ...(file.provenance || {}), provider: "pdf", documentId: file.documentId, pageNumber: file.provenance?.pageNumber || 1 },
-    }));
-    const pool = new Map();
-    for (const item of [...(Array.isArray(regular) ? regular : []), ...fileResults, ...pdfResultsForDisplay(fileResults, "page").map((page) => ({ ...page, title: page.subtitle || page.title }))]) pool.set(item.id, item);
-    const seen = new Set();
-    results = marks.map((mark) => pool.get(mark.resultId)).filter((item) => item && !seen.has(item.id) && seen.add(item.id));
+    const { pool, results: bookmarked } = bookmarkResults(marks,
+      Array.isArray(regular) ? regular : [], Array.isArray(files) ? files : []);
+    results = bookmarked;
     resultSections = null; resultTotal = results.length;
     selectedId = bookmarkView?.focus && results.some((item) => item.id === bookmarkView.focus) ? bookmarkView.focus : reconcileUnifiedSelection(selectedId, results);
     if (bookmarkView) bookmarkView.focus = null;
@@ -3353,12 +3191,6 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   }
 
   // 오류는 한국어로만 보이고(원문은 title에), 제목은 지금 고른 자료로 맞춘다 — 앞 자료 이름이 남지 않게.
-  function previewErrorText(error) {
-    const raw = String(error instanceof Error ? error.message : error || "");
-    if (navigator.onLine === false || /failed to fetch|networkerror|load failed|network|err_internet|err_name|timed? ?out/i.test(raw)) return "원본을 받아 오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요.";
-    if (/[가-힣]/.test(raw)) return raw;
-    return "미리보기를 열지 못했습니다. 다시 시도하세요.";
-  }
   function showPreviewError(error, result = selectedResult()) {
     clearPreviewLoading();
     stage.removeAttribute("aria-busy");
@@ -3380,7 +3212,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       void renderPreview();
     });
     message.append(text, retryButton);
-    clearTimeout(previewLoadingTimer); previewLoadingTimer = 0;
+    previewLife.clearLoadingTimer();
     stage.replaceChildren(message);
   }
 
@@ -3393,12 +3225,12 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       return resultForRepresentation(result, id) || result;
     } catch { return result; }
   }
-  function aspectNumber(value) {
-    const match = /^\s*([\d.]+)\s*\/\s*([\d.]+)\s*$/u.exec(String(value || ""));
-    return match && Number(match[2]) > 0 ? Number(match[1]) / Number(match[2]) : null;
-  }
+  // 같은 시각에 여러 번 불려도 마지막 요청만 화면을 바꾼다(낡은 요청은 ticket.isCurrent()가 false).
   async function renderPreview(retry = 0) {
-    const ownEpoch = ++previewEpoch;
+    const ticket = previewLife.begin();
+    try { await renderPreviewFor(ticket, retry); } finally { ticket.done(); }
+  }
+  async function renderPreviewFor(ticket, retry) {
     let result = selectedResult();
     const earlierScroll = { key: shownPreviewKey, ...stageScroll() };
     syncWholeButton();
@@ -3422,12 +3254,11 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       pendingThumbRatio = thumbnail?.naturalWidth && thumbnail?.naturalHeight ? thumbnail.naturalWidth / thumbnail.naturalHeight : null;
       const thumbnailSrc = thumbnail?.currentSrc || resultImage(result);
       const mountLoading = () => {
-        previewLoadingTimer = 0;
-        if (ownEpoch !== previewEpoch) return;
+        if (!ticket.isCurrent()) return;
         stage.replaceChildren(pendingPaper);
-        previewLoading = createLibraryPreviewLoading(stage, pendingPaper, thumbnailSrc);
+        previewLife.setLoading(createLibraryPreviewLoading(stage, pendingPaper, thumbnailSrc));
       };
-      if (keepPrevious) previewLoadingTimer = setTimeout(mountLoading, PREVIEW_LOADING_DELAY);
+      if (keepPrevious) previewLife.scheduleLoading(ticket, mountLoading);
       else mountLoading();
     }
     const pdfMatches = result?.kind === "pdf" && Array.isArray(result.matches) ? result.matches : [];
@@ -3473,11 +3304,11 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       const resolution = await resolveLibraryPreviewResult(
         result,
         (value) => pdfUi.resolveResult(value),
-        () => ownEpoch === previewEpoch && requestIdentity === libraryResultIdentity(activePdfPageResult(selectedResult(), pdfMatchIndex)),
+        () => ticket.isCurrent() && requestIdentity === libraryResultIdentity(activePdfPageResult(selectedResult(), pdfMatchIndex)),
       );
       if (resolution.status === "stale") return;
       if (resolution.status === "failed") {
-        if (retry < 2 && /superseded|catalog changed while opening/iu.test(String(resolution.error?.message || resolution.error))) {
+        if (retry < 2 && isRetryablePreviewError(resolution.error)) {
           await renderPreview(retry + 1);
           return;
         }
@@ -3502,7 +3333,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       pendingPaper.style.aspectRatio = createPreviewPaper(materializeResult).style.aspectRatio || "";
       // 비율이 정해졌다 — 다르게 자른 카드 썸네일이면 깔지 않는다(최종 그림이 같은 칸에 한 번만 나타나게).
       const ratio = aspectNumber(pendingPaper.style.aspectRatio);
-      if (ratio && pendingThumbRatio && Math.abs(pendingThumbRatio / ratio - 1) > 0.04) previewLoading?.setPaper?.(pendingPaper, "");
+      if (ratio && pendingThumbRatio && Math.abs(pendingThumbRatio / ratio - 1) > 0.04) previewLife.loading?.setPaper?.(pendingPaper, "");
       // 쪽 크기 정보가 없어 비율을 모르면(기본 3:4 종이가 됨) 끝까지 숨겨 둔다 — 최종 그림이 그 자리에 바로 나타난다.
       if (ratio) pendingPaper.classList.remove("is-sizing");
     }
@@ -3591,20 +3422,15 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     }
     try {
       const activeProvider = await provider();
+      if (!ticket.isCurrent()) return; // 늦게 온 provider 뒤에 낡은 재료 만들기를 시작하지 않는다.
       const previewPixelWidth = result.kind === "crop" && result.cropType === "question" && result.provenance?.provider === "pdf"
         ? Math.ceil(stage.clientWidth * (window.devicePixelRatio || 1)) : undefined;
       const cacheKey = JSON.stringify([previewPixelWidth, libraryResultIdentity(materializeResult), materializeResult.provenance?.rect, result.revision ?? activeProvider.revision, activeRepresentation, getPartOptions()]);
-      let pending = previewCache.get(cacheKey);
-      if (!pending) {
-        pending = result.kind === "pdf" && typeof result.loadPreview === "function"
-          ? result.loadPreview(activePdfMatch?.pageNumber || result.firstMatchingPage || 1)
-          : activeProvider.materialize(materializeResult, { ...getPartOptions(), preview: true, previewPixelWidth, representation: materializationRepresentation(result, activeRepresentation) });
-        previewCache.set(cacheKey, pending);
-        pending.catch(() => { if (previewCache.get(cacheKey) === pending) previewCache.delete(cacheKey); });
-        if (previewCache.size > 24) previewCache.delete(previewCache.keys().next().value);
-      }
+      const pending = previewCache.get(cacheKey, () => result.kind === "pdf" && typeof result.loadPreview === "function"
+        ? result.loadPreview(activePdfMatch?.pageNumber || result.firstMatchingPage || 1)
+        : activeProvider.materialize(materializeResult, { ...getPartOptions(), preview: true, previewPixelWidth, representation: materializationRepresentation(result, activeRepresentation) }));
       const materialized = await pending;
-      if (ownEpoch !== previewEpoch || result.id !== selectedId) return;
+      if (!ticket.isCurrent() || result.id !== selectedId) return;
       currentMaterialized = materialized;
       currentMaterializedIdentity = libraryResultIdentity(result);
       const src = resultImage(result, materialized);
@@ -3615,11 +3441,11 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         image.alt = result.title;
         image.src = src;
         await image.decode();
-        if (ownEpoch !== previewEpoch || result.id !== selectedId) return;
+        if (!ticket.isCurrent() || result.id !== selectedId) return;
         frame.append(image);
         const previewCrop = materializeResult.provenance?.rect ?? [0, 0, 1, 1];
         const keys = result?.cropType === "question" ? await loadAnswerKeys() : null;
-        if (ownEpoch !== previewEpoch || result.id !== selectedId) return;
+        if (!ticket.isCurrent() || result.id !== selectedId) return;
         const answerMarks = answerHighlights(result, keys);
         paintHighlightLayer(frame, image, { ...result, answerHighlights: answerMarks }, previewCrop);
         // 정답 표시 단추: 정답 형광펜이 있는 문항에서만 보인다. 끄면 형광펜만 숨긴다(다시 그리지 않음).
@@ -3631,7 +3457,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
           syncThumbnailCrops();
           void renderPreview();
         });
-        clearTimeout(previewLoadingTimer); previewLoadingTimer = 0;
+        previewLife.clearLoadingTimer();
         // 흐린 종이(같은 비율)를 보던 자리, 또는 같은 자료를 다시 그릴 때 보던 자리를 지킨다.
         const previewKey = libraryResultIdentity(result);
         const keepScroll = stage.contains(pendingPaper) ? stageScroll() : earlierScroll.key === previewKey ? earlierScroll : null;
@@ -3639,13 +3465,13 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
         restoreStageScroll(keepScroll);
         shownPreviewKey = previewKey;
         shownPreviewRepresentation = activeRepresentation;
-        previewLoading?.complete(frame, image); previewLoading = null;
+        previewLife.takeLoading()?.complete(frame, image);
         stage.removeAttribute("aria-busy");
       } else { showPreviewError(new Error("미리보기 이미지가 없습니다.")); }
     } catch (error) {
-      if (ownEpoch !== previewEpoch) return;
+      if (!ticket.isCurrent()) return;
       // 11-09: 여는 사이에 학평 자료가 합쳐지면(catalog changed) 오류 대신 바로 다시 연다.
-      if (retry < 2 && /superseded|catalog changed while opening/iu.test(String(error?.message || error))) {
+      if (retry < 2 && isRetryablePreviewError(error)) {
         await renderPreview(retry + 1);
         return;
       }
@@ -3751,7 +3577,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     searchEpoch += 1;
     searchController?.abort();
     searchScheduler.cancel();
-    previewEpoch += 1;
+    previewLife.invalidate({ markInterrupted: true });
     thumbnailEpoch += 1;
     figureObserver.disconnect();
     thumbnailQueue.clear();
@@ -3829,7 +3655,11 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
       setLocalFolderError("");
       setFolderLoading("ready");
       await runSearch({ preservePreview: true, retainedViewport });
-      if (isCurrentOpen()) { restoringResultViewport = null; draft.focus({ preventScroll: true }); }
+      if (isCurrentOpen()) {
+        restoringResultViewport = null; draft.focus({ preventScroll: true });
+        // 닫을 때 그리던 미리보기가 버려졌고 검색이 다시 그리지 않았다면(같은 자료) 빈 종이로 남지 않게 한 번 더 그린다.
+        if (previewLife.consumeInterrupted()) void renderPreview();
+      }
     } catch (error) {
       if (!isCurrentOpen()) return;
       const message = error instanceof Error ? error.message : String(error);

@@ -1,11 +1,8 @@
 // 시험지 원본과 대화 목록은 같은 트랜잭션에서 바꾼다. 화면 갱신은 저장이 끝난 뒤에만 알린다.
 const nowIso = () => new Date().toISOString();
-const SIDE_KEY = '5e.harness.side';
+import { SIDE_KEY, STORE, LIST_KEY, openHarnessDb, sideMeta } from './model/session-index.js';
 
-export function sideMeta() {
-  try { return JSON.parse(localStorage.getItem(SIDE_KEY) || '{}') || {}; }
-  catch { return {}; }
-}
+export { sideMeta };
 
 export function setSideMeta(id, patch) {
   const all = sideMeta();
@@ -52,22 +49,16 @@ export function copyWork(source) {
 function createDatabase() {
   let ready;
   function open() {
-    return ready ??= new Promise((resolve, reject) => {
-      const request = indexedDB.open('5e-harness', 1);
-      request.onupgradeneeded = () => request.result.createObjectStore('files');
-      request.onsuccess = () => {
-        const db = request.result;
-        db.onversionchange = () => { db.close(); ready = null; };
-        db.onclose = () => { ready = null; };
-        resolve(db);
-      };
-      request.onerror = () => reject(request.error);
+    return ready ??= openHarnessDb().then(db => {
+      db.onversionchange = () => { db.close(); ready = null; };
+      db.onclose = () => { ready = null; };
+      return db;
     }).catch(error => { ready = null; throw error; });
   }
   async function get(key) {
     const db = await open();
     return new Promise((resolve, reject) => {
-      const request = db.transaction('files').objectStore('files').get(key);
+      const request = db.transaction(STORE).objectStore(STORE).get(key);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -76,8 +67,8 @@ function createDatabase() {
   async function update(keys, change) {
     const db = await open();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction('files', 'readwrite');
-      const store = tx.objectStore('files');
+      const tx = db.transaction(STORE, 'readwrite');
+      const store = tx.objectStore(STORE);
       const values = {};
       let pending = keys.length, result;
       tx.oncomplete = () => resolve(result);
@@ -144,8 +135,8 @@ export function createProjectStore({ createSession, onSaved, onFailure, note, db
       try {
         if (!owns(w)) return;
         const key = 'work:' + w.projectId;
-        const keys = titles.has(w) ? ['list', 'trash', key] : ['list', 'trash'];
-        const list = await db.update(keys, ({ list = [], trash = [], [key]: stored }, put) => {
+        const keys = titles.has(w) ? [LIST_KEY, 'trash', key] : [LIST_KEY, 'trash'];
+        const list = await db.update(keys, ({ [LIST_KEY]: list = [], trash = [], [key]: stored }, put) => {
           if (!owns(w)) return;
           if (trash.some(item => item.row?.id === w.projectId)) throw Error('삭제된 대화');
           const body = currentBody(w, stored), row = rowFor(body);
@@ -155,7 +146,7 @@ export function createProjectStore({ createSession, onSaved, onFailure, note, db
           if (i >= 0) list.splice(i, 1);
           list.splice(active.work === w || i < 0 ? 0 : i, 0, row);
           const kept = trimList(list);
-          put('list', kept);
+          put(LIST_KEY, kept);
           return kept;
         });
         if (!list || !owns(w)) return;
@@ -208,13 +199,13 @@ export function createProjectStore({ createSession, onSaved, onFailure, note, db
   }
   async function rename(id, title) {
     const key = 'work:' + id;
-    const result = await db.update(['list', key], ({ list = [], [key]: w }, put) => {
+    const result = await db.update([LIST_KEY, key], ({ [LIST_KEY]: list = [], [key]: w }, put) => {
       const row = list.find(item => item.id === id);
       if (!row || !w) return;
       w.meta.title = row.title = title;
       w.meta.titleAuto = false;
       put(key, w);
-      put('list', list);
+      put(LIST_KEY, list);
       return list;
     });
     const cached = sessions.get(id)?.work;
@@ -226,8 +217,8 @@ export function createProjectStore({ createSession, onSaved, onFailure, note, db
     return result;
   }
   function duplicate(id) {
-    return db.update(['list', 'work:' + id], (data, put) => {
-      const list = data.list || [], stored = data['work:' + id];
+    return db.update([LIST_KEY, 'work:' + id], (data, put) => {
+      const list = data[LIST_KEY] || [], stored = data['work:' + id];
       const i = list.findIndex(item => item.id === id);
       if (i < 0 || !stored) return;
       const cached = sessions.get(id)?.work;
@@ -241,7 +232,7 @@ export function createProjectStore({ createSession, onSaved, onFailure, note, db
         kept = trimList([...pair, ...list]);
       }
       put('work:' + w.projectId, w);
-      put('list', kept);
+      put(LIST_KEY, kept);
       return { list: kept, title: w.meta.title };
     });
   }
@@ -254,10 +245,10 @@ export function createProjectStore({ createSession, onSaved, onFailure, note, db
     return trimList(list, meta);
   }
   async function reveal(id) {
-    const result = await db.update(['list'], ({list = []}, put) => {
+    const result = await db.update([LIST_KEY], ({[LIST_KEY]: list = []}, put) => {
       if (!list.some(item => item.id === id)) return;
       const kept = retain(list, id, {...sideMeta(), [id]:{}});
-      put('list', kept);
+      put(LIST_KEY, kept);
       return kept;
     });
     if (result) setSideMeta(id, {pinned:0, archived:0});
@@ -265,9 +256,9 @@ export function createProjectStore({ createSession, onSaved, onFailure, note, db
   }
   async function remove(id) {
     const key = 'work:' + id;
-    const keys = ['list', 'trash', 'last'];
+    const keys = [LIST_KEY, 'trash', 'last'];
     if (titles.has(sessions.get(id)?.work)) keys.push(key);
-    const result = await db.update(keys, ({ list = [], trash = [], last, [key]: stored }, put) => {
+    const result = await db.update(keys, ({ [LIST_KEY]: list = [], trash = [], last, [key]: stored }, put) => {
       const index = list.findIndex(item => item.id === id);
       if (index < 0) return;
       let [row] = list.splice(index, 1);
@@ -281,7 +272,7 @@ export function createProjectStore({ createSession, onSaved, onFailure, note, db
       if (last === id) put('last', null);
       const meta = sideMeta()[id] || {};
       trash.unshift({ row, meta, at: nowIso() });
-      put('list', list);
+      put(LIST_KEY, list);
       put('trash', trash.slice(0, 30));
       return { list, row, index, meta };
     });
@@ -295,10 +286,10 @@ export function createProjectStore({ createSession, onSaved, onFailure, note, db
     return result;
   }
   async function restore({ row, index, meta }) {
-    const list = await db.update(['list', 'trash'], ({ list = [], trash = [] }, put) => {
+    const list = await db.update([LIST_KEY, 'trash'], ({ [LIST_KEY]: list = [], trash = [] }, put) => {
       if (!list.some(item => item.id === row.id)) list.splice(Math.min(index, list.length), 0, row);
       const kept = retain(list, row.id, { ...sideMeta(), [row.id]: meta });
-      put('list', kept);
+      put(LIST_KEY, kept);
       put('trash', trash.filter(item => item.row?.id !== row.id));
       return kept;
     });

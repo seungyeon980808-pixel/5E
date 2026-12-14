@@ -1,3 +1,4 @@
+import {createDocumentTransfer} from './rhwp-document-transfer.js';
 import { clipImageEdit } from './editable-label-clip.js';
 import {documentVersion,assertDocumentVersion,requireStructureEdit} from './rhwp-document.js?v=1.7.0-four-session-integration';
 import { logo5eSvg } from './loading/logo5e.js';
@@ -2358,10 +2359,12 @@ export function initRhwpExamWorkspace(state, services) {
     } finally {setBusy(false);}
   }
   // ExamPool 시험지 구성에서 만든 시험지 한 부(HWPX)를 5E 시험지 편집기에서 연다(최종 검수).
+  const transferDocument = createDocumentTransfer({
+    open, blocked: () => busy || placement || editing, setBusy,
+    save: () => bridge?.input ? stableSave() : undefined, load: loadDocument,
+  });
   async function receiveExamDocument(bytes,name,options={}){
-    if(busy||placement||editing)throw Error('현재 한글 그림 작업을 마친 뒤 시험지를 보내세요.');
-    // 바꾸기 전에 지금 문서를 자동 저장한다(H4와 같은 이유). 예전에는 마지막 0.9초 안의 수정을 잃었다(점검 하).
-    await open();if(bridge?.input)await stableSave();await loadDocument(new Uint8Array(bytes),`${String(name||'5E_exam 시험지').replace(/[\\/:*?"<>|]/g,' ').slice(0,180)}.hwpx`);
+    await transferDocument(bytes, name);
     // 12-08 4단계: 최근 기출 사전 변환 메타데이터(그림/그래프 종류 · 사전 편집 가능 표시) 반영
     const preFigs=options?.preconverted?.figures;
     if(Array.isArray(preFigs)&&preFigs.length){

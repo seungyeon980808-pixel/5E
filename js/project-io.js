@@ -39,6 +39,8 @@ import {
 import { projectFileSizeError } from "./project-file-policy.js?v=1.7.0-four-session-integration";
 import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 import { blankOutsideImageSources } from "./image-src-policy.js?v=1.7.0-four-session-integration";
+import { readFileBytes, transactOpen } from "./project-io-transaction.js?v=1.8.0-1214-project-io";
+// 열기·저장이 한 잠금을 나눠 쓴다(false | "open" | "save") — 저장 중 열기·열기 중 저장이 원본·저장 상태를 엇갈려 바꾸지 않게.
 let savingProject = false;
 
 // Schema version of the saved file. Distinct from the app UI version.
@@ -416,7 +418,7 @@ let portableProjectIO = {};
 export function configurePortableProjectIO(value) { portableProjectIO = value; }
 export async function saveProject(state) {
   if (savingProject) return { kind: "cancelled" };
-  savingProject = true;
+  savingProject = "save";
   try {
     let filename = timestampProjectFilename();
     // Open the native picker while the click still carries user activation.
@@ -440,8 +442,13 @@ export async function saveProject(state) {
     if (window.showSaveFilePicker) {
       const handle = await handlePromise;
       const writable = await handle.createWritable();
-      await writable.write(blob);
-      await writable.close();
+      try {
+        await writable.write(blob);
+        await writable.close();
+      } catch (error) {
+        try { await writable.abort?.(); } catch { /* 이미 닫힌 경우에도 첫 오류를 알린다. */ }
+        throw error;
+      }
       markProjectStatus(state, statusToken, "file");
       return { kind: "saved" };
     }
@@ -738,31 +745,40 @@ function openProject(state, file, { askReplace = true } = {}) {
       return;
     }
   }
-  const reader = new FileReader();
-  let settle;
-  const settled = new Promise(resolve => { settle = resolve; });
-  reader.onload = async () => {
-    try {
-      const json = executable ? await extractWindowsProjectSource(reader.result) : null;
-      const figure = png ? readEditablePng(reader.result, prepareLoadedProject) : null;
+  let portable = null;
+  // 읽기 → 검증 → (확인) → 교체 → 저장 상태. 교체 전에 끝나면 원본·저장 상태는 그대로다.
+  if (savingProject) {
+    void showAlert("다른 프로젝트 파일을 열거나 저장하는 중입니다. 끝난 뒤 다시 열어 주세요. 지금 작업은 그대로입니다.", { title: "잠시 뒤 다시 열기" });
+    return Promise.resolve({ kind: "busy", busy: savingProject });
+  }
+  savingProject = "open";
+  return transactOpen({
+    read: async () => {
+      try { return await readFileBytes(file); }
+      catch (error) { const e = new Error("파일을 읽는 중 오류가 발생했습니다."); e.readFailed = true; e.cause = error; throw e; }
+    },
+    // 검증: 시험지 넘기기처럼 다른 길로 끝나면 null.
+    verify: async (bytes) => {
+      const json = executable ? await extractWindowsProjectSource(bytes) : null;
+      const figure = png ? readEditablePng(bytes, prepareLoadedProject) : null;
       if (png && !figure) throw new Error("이 PNG에는 5E 원본이 없습니다. 이미지 불러오기로 넣어주세요.");
-      const portable = !png && !executable ? parseFiveEProject(reader.result,prepareLoadedProject) : null;
+      portable = !png && !executable ? parseFiveEProject(bytes,prepareLoadedProject) : null;
       // 1.7.1: 문항·시험지(.5e kind 'sheet')는 5E_exam으로 넘긴다 — 5E_exam의 「불러올 내용 확인」 창이 확인을 맡는다.
       if (portable?.kind === 'sheet') {
         if (document.documentElement.dataset.mode === 'lite') {
           const toPro = await showConfirm("Lite에서는 그림 파일만 열 수 있습니다. 이 시험지는 Pro에서 열립니다.\nPro로 바꾼 뒤 다시 열어 주세요. 지금 작업은 그대로 남습니다.", { title: "Pro로 바꿀까요?", okText: "Pro로 바꾸기", cancelText: "닫기", icon: "swap" });
           if (toPro) void window.fiveEModeSwitch?.();
-          return;
+          return null;
         }
-        await openSheetInExam(file.name, new Uint8Array(reader.result));
-        return;
+        await openSheetInExam(file.name, new Uint8Array(bytes));
+        return null;
       }
       if (!png && !executable && (!portable || portable.kind === 'exam')) {
         // Lite는 그림(image)만 연다 — 시험지는 막다른 경고 대신 Pro로 바꾸는 길로 이어 준다(11-14).
         if (document.documentElement.dataset.mode === 'lite') {
           const toPro = await showConfirm("Lite에서는 그림 파일만 열 수 있습니다. 이 시험지는 Pro에서 열립니다.\nPro로 바꾼 뒤 다시 열어 주세요. 지금 작업은 그대로 남습니다.", { title: "Pro로 바꿀까요?", okText: "Pro로 바꾸기", cancelText: "닫기", icon: "swap" });
           if (toPro) void window.fiveEModeSwitch?.();
-          return;
+          return null;
         }
         if (!portableProjectIO.openExam) throw new Error('시험지 작업 공간을 준비해주세요.');
         // 시험지 종류 .5e도 그림 프로젝트 열기와 같이 먼저 묻는다 — 묻지 않고 그림 페이지·되돌리기 기록이 통째로 바뀌던 것(H4).
@@ -770,27 +786,28 @@ function openProject(state, file, { askReplace = true } = {}) {
           "지금 작업은 먼저 자동 저장한 뒤 바꿉니다.",
           { title: "이 시험지 프로젝트를 열까요?", okText: "열기", cancelText: "취소", icon: "folder" },
         );
-        if (!okExam) return;
+        if (!okExam) return null;
         // 12-02 F164: 문구대로 지금 그림을 복구 기록(「이어서 하기」)에 먼저 남긴다 — 남기지 못하면 열지 않는다(아래 catch가 알림).
         // autosave.js가 이 파일을 불러오므로 고리를 피해 누를 때 불러온다.
         const { createRecoveryCheckpoint } = await import("./autosave.js?v=1.7.0-four-session-integration");
         await createRecoveryCheckpoint(state, { reason: "open-exam" });
-        await portableProjectIO.openExam(new Uint8Array(reader.result));return;
+        await portableProjectIO.openExam(new Uint8Array(bytes));return null;
       }
       const data = png ? figure.source : executable ? JSON.parse(json) : portable.drawing;
       prepareLoadedProject(data);
-
+      return { data, figure };
+    },
       // 파일이 유효하다고 확인된 뒤에만 묻는다(깨진 파일은 확인창 없이 바로 에러).
       // applyLoaded는 undoStack까지 비워 되돌릴 수 없는 '대체'다 — 폴더에 섞여 있던
       // .json이 캔버스에 실수로 떨어지거나 '열기'를 잘못 눌러도 아무 확인 없이
       // 현재 작업 전체가 사라지던 것을 막는다.
       // 11-17 B3: .5e를 두 번 눌러 열 때(설치판 open-file·argv)는 잃을 작업이 없으면 묻지 않는다 — 웹 열기 줄(project-launch.js)과 같게.
-      const ok = !(typeof askReplace === "function" ? askReplace() : askReplace) || await showConfirm(
+    confirm: async () => !(typeof askReplace === "function" ? askReplace() : askReplace) || await showConfirm(
         "지금 작업이 이 파일 내용으로 바뀝니다. 저장하지 않은 지금 작업은 사라집니다.",
         { title: "이 프로젝트 파일을 열까요?", okText: "열기", cancelText: "취소", tone: "danger", icon: "folder" },
-      );
-      if (!ok) return;
-
+      ),
+    // 교체: 여기서만 원본이 바뀐다.
+    replace: async ({ data, figure }) => {
       if (png && portableProjectIO.restore) {
         const context = figure.context;
         await portableProjectIO.restore({ drawing:data,
@@ -800,15 +817,14 @@ function openProject(state, file, { askReplace = true } = {}) {
       }
       else if (portable?.workspace && portableProjectIO.restore) await portableProjectIO.restore(portable.workspace);
       else applyLoaded(state, data);
-      markProjectStatus(state, captureProjectStatus(state), "file");
-    } catch (err) {
-      // On any failure, do NOT corrupt current state — just warn.
-      alert("프로젝트 파일을 열 수 없습니다.\n" + (err && err.message ? err.message : err));
-    } finally { settle(); }
-  };
-  reader.onerror = () => { alert("파일을 읽는 중 오류가 발생했습니다."); settle(); };
-  reader.readAsArrayBuffer(file);
-  return settled;
+    },
+    // 교체가 끝난 뒤에만 「파일과 같음」으로 표시한다(교체 실패면 저장 상태 그대로).
+    commit: () => markProjectStatus(state, captureProjectStatus(state), "file"),
+  }).catch((err) => {
+    // On any failure, do NOT corrupt current state — just warn.
+    if (err?.readFailed) alert(err.message);
+    else alert("프로젝트 파일을 열 수 없습니다.\n" + (err && err.message ? err.message : err));
+  }).finally(() => { savingProject = false; });
 }
 
 /* ----- image import: file-picker + drag-and-drop helper ----- */

@@ -2,7 +2,7 @@
 // 문항을 새로 조판했을 때의 글 조각과 지금 글 조각의 주인·순서가 같고,
 // 바뀐 조각마다 한글 문서에서 같은 글을 가진 문단 하나를 찾을 때만 한다. 하나라도 못 하면 null(다시 그려야 함).
 import {diffRegion} from './text-sync.js';
-import {labelInDocument} from './handoff.js';
+import {labelInDocument} from './document-label.js';
 
 const norm=v=>String(v??'').replace(/⁠/g,'').replace(/\s+/g,' ').trim();
 const ownerKey=o=>JSON.stringify(o??null);

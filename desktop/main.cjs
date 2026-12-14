@@ -445,6 +445,7 @@ let smokeFixtureSendCount = 0;
 let realSendCount = 0;
 const pending = new Map();
 const workspaceRequests = new Map();
+const { acquireRequest } = require("./workspace-request.cjs");
 const workspaceConversations = new Map();
 const turnOwners = new Map();
 let earlyTurnEvents = [];
@@ -1281,24 +1282,9 @@ async function sendTurn(payload = {}) {
   const scope = workspaceScope(payload);
   const fault = injectedSendFault();
   if (fault) { appendAiTurnLog({ event: "injected-fault", scope }); throw fault; }
-  // 11-09 사용자 원칙: AI 요청은 실패로 끝내지 않는다. 화면이 앞 요청을 이미 끊은(취소한) 칸에 다시 보내면
-  // (응답이 없어 자동으로 다시 보내는 경우) 오류로 돌려보내지 않고 앞 요청이 정리되기를 최대 8초 기다린 뒤,
-  // 그래도 남아 있으면 정리하고 보낸다. 끊지 않은 같은 칸 겹침은 예전처럼 거절한다.
-  const previous = workspaceRequests.get(scope);
-  if (previous?.cancelled) {
-    appendAiTurnLog({ event: "takeover", scope, turnId: previous.turnId || null });
-    const deadline = Date.now() + 8000;
-    while (workspaceRequests.get(scope) === previous && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 100));
-    if (workspaceRequests.get(scope) === previous) {
-      previous.done = true;
-      if (previous.turnId) releaseActiveTurn(previous.turnId);
-      if (workspaceRequests.get(scope) === previous) workspaceRequests.delete(scope);
-    }
-  }
-  if (workspaceRequests.has(scope)) throw new Error("이전 AI 작업을 종료하고 있습니다. 잠시 후 다시 시도해 주세요.");
-  const owner = { scope, threadId: null, turnId: null, done: false, cancelled: false };
-  workspaceRequests.set(scope, owner);
+  const owner = await acquireRequest(workspaceRequests, scope, { release: releaseActiveTurn, log: appendAiTurnLog });
   try {
+    if (owner.done || owner.cancelled) throw new Error("AI 작업이 취소되었습니다.");
     const result = await sendWorkspaceTurn(payload, owner);
     appendAiTurnLog({ event: "send", scope, turnId: owner.turnId || null, purpose: payload.purpose || null, model: payload.model || null, effort: payload.effort || null,
       attachments: Array.isArray(payload.attachments) ? payload.attachments.length : 0 });
@@ -1390,6 +1376,7 @@ async function sendWorkspaceTurn(payload, owner) {
     // 1.7.3 보안 점검: 렌더러가 준 아무 대화 ID나 이어 썼다(같은 컴퓨터의 다른 Codex 작업 대화도). 5E가 도구 없이 만든 대화만 잇는다.
     // 이 목록 밖(이 수정 전에 만든 대화 포함)은 새 대화로 시작한다.
     if (plan.resumeConversationId && plan.resumeConversationId !== threadId && !ownedChatThreads().has(plan.resumeConversationId)) {
+      threadId = null; // 알 수 없는 대화 요청을 기존 대화에 이어 보내지 않는다.
       appendAiTurnLog({ event: "resume-skipped", reason: "not-owned" });
     } else if (plan.resumeConversationId && plan.resumeConversationId !== threadId) {
       try {
@@ -2489,7 +2476,8 @@ function guardWindowClose(target, nativeOptions) {
     const timeout = ms => new Promise(resolve => setTimeout(() => resolve('timeout'), ms));
     // 12-02 F167: 그림 미저장은 묻지 않는다(자동 저장·「이어서 하기」를 믿음) — 대신 묻기 전에 기다리던 자동 저장을 바로 쓴다(최대 1.2초).
     const probe = contents.executeJavaScript(`(async () => {
-      try { await Promise.race([window.fiveEFlushAutosave?.(), new Promise(resolve => setTimeout(resolve, 1200))]); } catch {}
+      const saved = await Promise.race([window.fiveEFlushAutosave?.(), new Promise(resolve => setTimeout(() => resolve(false), 1200))]);
+      if (saved === false) return null;
       return typeof window.fiveEHasUnsaved === "function" ? Boolean(window.fiveEHasUnsaved()) : null;
     })()`, true).catch(() => 'timeout');
     void Promise.race([probe, timeout(2000)]).then(async unsaved => {
@@ -2501,7 +2489,7 @@ function guardWindowClose(target, nativeOptions) {
       if (target.isDestroyed()) return;
       if (answer === 'close') return finish(quitting);
       if (answer === 'native') {
-        // 화면이 멈췄거나 확인 창을 띄울 수 없을 때만 맥 기본 창으로 묻는다.
+        // 저장 완료를 확인하지 못했거나 앱 확인 창을 띄울 수 없을 때 맥 기본 창으로 묻는다.
         if (confirmLeave(target, nativeOptions) !== 1) { quitCancelled(); return; }
         state.approved = true;
         if (!target.isDestroyed()) target.destroy();

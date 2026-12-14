@@ -57,6 +57,11 @@ export function scopeKey(work,q){
   const m=work.meta||{},row=work.plan?.find(r=>r.qid===q.id);
   return digest(JSON.stringify([m.subject?.value,m.grade?.value,m.range?.value,row?.unit,row?.twist]));
 }
+// 비동기 응답은 요청 당시의 문항·출제 범위에만 적용한다. 복원된 판은 같은 id라도 다른 객체다.
+export function questionGuard(work,q){
+  const hash=contentKey(q),scope=scopeKey(work,q);
+  return ()=>work.questions.includes(q)&&contentKey(q)===hash&&scopeKey(work,q)===scope;
+}
 export function currentCheck(work,q){
   const c=work.checks.findLast(k=>k.qid===q.id);
   return c&&c.contentHash===contentKey(q)&&c.scope===scopeKey(work,q)?c:null;
