@@ -145,7 +145,8 @@ function buildMacInstallScript({ pid, oldApp, newApp, trashDir, backupName, rela
     '  sleep 0.5',
     'done',
     'if [ ! -d "$NEW" ]; then echo "새 앱이 없음: $NEW"; exit 2; fi',
-    'mkdir -p "$TRASH"',
+    'mkdir -p "$TRASH" || exit 3',
+    'if [ -e "$BACKUP" ] || [ -L "$BACKUP" ]; then echo "이전 백업이 이미 있음"; exit 3; fi',
     'if [ -e "$OLD" ]; then',
     '  mv "$OLD" "$BACKUP" || { echo "옛 앱을 휴지통으로 옮기지 못함"; exit 3; }',
     'fi',
@@ -286,7 +287,6 @@ function createAppUpdater({
   let cancelToken = null;
   let abortController = null;
   let cancelled = false;
-  let readyFile = null; // 맥: 받아 둔 zip/dmg 경로
   let readyApp = null;  // 맥: 꺼내서 검사까지 끝낸 새 5E.app 경로
   let helperSpawned = false;
   let quitHookAttached = false;
@@ -386,13 +386,11 @@ function createAppUpdater({
       au.setFeedURL({ provider: "generic", url: feed });
     }
     au.on("download-progress", (progress) => {
-      if (windowsReady) return;
+      if (!cancelToken || cancelled || windowsReady) return;
       emit("downloading", { percent: Math.max(0, Math.min(100, Math.round((progress && progress.percent) || 0))), latest: lastCheck && lastCheck.latest, transferred: progress && progress.transferred, total: progress && progress.total });
     });
-    au.on("update-downloaded", (info) => {
-      windowsReady = true;
-      emit("ready", { percent: 100, latest: normalizeVersion(info && info.version) || (lastCheck && lastCheck.latest) });
-    });
+    // 전역 완료 이벤트에는 요청 식별자가 없다. 취소 후 늦게 온 이벤트가
+    // 다른 다운로드를 설치 가능으로 바꾸지 않도록 downloadUpdate의 성공만 사용한다.
     au.on("error", (error) => {
       // downloadUpdate()의 거절에서도 같은 오류를 처리하므로 여기서는 기록만 한다.
       say("electron-updater error", error && error.message);
@@ -410,6 +408,7 @@ function createAppUpdater({
     if (windowsReady) return emit("ready", { percent: 100, latest: lastCheck && lastCheck.latest });
     const au = getUpdater();
     const result = await au.checkForUpdates();
+    if (cancelled) throw new UpdateError(UPDATE_ERROR_CODES.CANCELLED);
     const latest = normalizeVersion(result && result.updateInfo && result.updateInfo.version);
     const available = result && typeof result.isUpdateAvailable === "boolean" ? result.isUpdateAvailable : Boolean(latest) && isNewer(latest, current);
     if (!available) return emit("none", { latest });
@@ -422,7 +421,6 @@ function createAppUpdater({
     cancelToken = null;
     if (cancelled) throw new UpdateError(UPDATE_ERROR_CODES.CANCELLED);
     windowsReady = true;
-    // update-downloaded 이벤트가 먼저 왔으면 같은 내용을 한 번 더 보내도 화면은 그대로다.
     return emit("ready", { percent: 100, latest });
   }
 
@@ -497,6 +495,7 @@ function createAppUpdater({
   async function startMac() {
     if (readyApp) return emit("ready", { percent: 100, latest: lastCheck && lastCheck.latest, file: readyApp });
     const info = lastCheck && lastCheck.available ? lastCheck : await check().then(() => lastCheck);
+    if (cancelled) throw new UpdateError(UPDATE_ERROR_CODES.CANCELLED);
     if (!info) throw new UpdateError(UPDATE_ERROR_CODES.OFFLINE);
     if (!info.available) return emit("none", { latest: info.latest });
     const latest = info.latest;
@@ -527,7 +526,6 @@ function createAppUpdater({
       abortController = null;
     }
     if (cancelled) throw new UpdateError(UPDATE_ERROR_CODES.CANCELLED);
-    readyFile = dest;
     emit("verifying", { percent: 100, latest });
     const newApp = await prepareMacApp(dest, info.macAsset.kind || (dest.endsWith(".dmg") ? "dmg" : "zip"), latest, versionFolder, info.macAsset);
     if (cancelled) throw new UpdateError(UPDATE_ERROR_CODES.CANCELLED);
@@ -608,6 +606,7 @@ function createAppUpdater({
         if (isWindows) {
           if (!feed) {
             const info = await check();
+            if (cancelled) throw new UpdateError(UPDATE_ERROR_CODES.CANCELLED);
             if (info.code) throw new UpdateError(info.code);
             if (!info.available) return emit("none", { latest: info.latest });
             if (info.mode === "download") {
@@ -621,6 +620,7 @@ function createAppUpdater({
         if (isMac) return await startMac();
         // 리눅스 등: 릴리스 페이지만 연다.
         const info = await check();
+        if (cancelled) throw new UpdateError(UPDATE_ERROR_CODES.CANCELLED);
         if (!info.available) return emit("none", { latest: info.latest });
         await shell.openExternal(RELEASES_PAGE);
         return emit("opened", { latest: info.latest, url: RELEASES_PAGE });
