@@ -1,10 +1,11 @@
 // 표시용 이름과 연결 경로를 분리한다. 저장 값은 profiles.js의 기존 순위 번호다.
-const services={codex:'ChatGPT / Codex',antigravity:'Antigravity',claude:'Claude',gemini:'Gemini API',deepseek:'DeepSeek'};
+// 12-14: 회사별로 묶는다(ChatGPT·Claude·Gemini·DeepSeek·Grok). Antigravity는 Google 계정 연결이라 Gemini 아래.
+const services={codex:'ChatGPT',claude:'Claude',gemini:'Gemini · API 키',antigravity:'Gemini · Google 계정',deepseek:'DeepSeek',grok:'Grok'};
 const effort=['xhigh','high','medium','low'];
 export function displayModel(id){
   return id.replace(/^agy:/,'').replace(/^gemini-pro-orchestrator-/,'Orchestrator ')
     .replace(/^gemini-pro-orchestrator$/,'Orchestrator Carbon')
-    .replace(/^gemini-4-/,'Gemini 4 ').replace(/^claude-(opus|sonnet)-(\d+)-(\d+)/,'Claude $1 $2.$3')
+    .replace(/^gemini-4-/,'Gemini 4 ').replace(/^claude-(opus|sonnet|haiku)-(\d+)-(\d+)/,'Claude $1 $2.$3')
     .replace(/-(xhigh|high|medium|low)$/,' $1').replace(/\b[a-z]/g,x=>x.toUpperCase()).replace(/Xhigh$/,'XHigh');
 }
 export const pickerStyle=`
@@ -81,7 +82,7 @@ export function bindModelPicker(root,{ids,providerOf,connected,position,connect,
       }
       for(const k of keys){
         const enabled=available(k);
-        const b=button(left,services[k],()=>enabled?open(k):connect(k),enabled&&key===k,enabled?'›':connected[k]?'미지원':'연결');
+        const b=button(left,services[k],()=>enabled?open(k):connect(k),enabled&&key===k,enabled?'›':k==='grok'?'준비 중':connected[k]?'미지원':'연결');
         b.dataset.service=k;
         if(!enabled){b.className='off';b.title='설정에서 연결 확인'}
       }
@@ -110,7 +111,7 @@ export function bindModelPicker(root,{ids,providerOf,connected,position,connect,
         }
         for(const o of list)if(!effort.includes(ids[0][o.value].split('-').at(-1)))pick(right,o,o.textContent);
       }else for(const o of list)pick(right,o,o.textContent);
-      node(card,'footer',key==='antigravity'?'Antigravity 연결 · 같은 모델의 생각 깊이를 선택하세요.':'연결된 서비스의 모델만 선택할 수 있습니다.');
+      node(card,'footer',key==='antigravity'?'Google 계정(Antigravity) 연결 · 같은 모델의 생각 깊이를 선택하세요.':'연결된 서비스의 모델만 선택할 수 있습니다. 연결은 설정 › AI 연결에서 관리해요.');
       position();
       card.style.setProperty('--catalog-room',Math.max(155,parseFloat(root.host.style.maxHeight)-110)+'px');
       position();root.host.scrollTop=0;left.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});

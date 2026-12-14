@@ -3,6 +3,7 @@ import {physicsCourseMismatch,physicsSubject,selectPhysics} from './model/physic
 import {cardById} from './evidence.js';
 import {rememberStandards,linkStandard} from './model/quality.js';
 import {draftStandards,planStandardRefs} from './model/draft.js';
+import {pickMatches,linkTeacherKice,narrowKiceSubject} from './model/manual-steps.js';
 import {normalizeCombo,comboParts,stripChoiceLabel} from '../exampool/sheet/choice-text.js';
 import {ensureAuthoring} from '../exampool/authoring/session.js';
 // 1.8.0 출제 하네스 새 엔진 — AI가 부르는 5E 도구(11-27 계획-엔진전환 3절).
@@ -119,7 +120,10 @@ export function createTools(api){
         return {edition:'2022 개정',source:'앱에 실린 고시 원문(과학과 해설·범위 제한 포함)',results:rows,...(r.length?{}:{note:'찾지 못했어요. 낱말을 바꿔 보거나, 물리학Ⅰ처럼 2015 개정 과목이면 edition 2015로 다시 찾으세요.'})};}},
     find_kice:{description:'평가원 기출(2018~2027학년도 모평·수능, 과학탐구 8과목 약 4,400문항)의 분석 카드를 찾는다. 결과의 summary는 찾은 전체의 분포(해마다·시험·번호 자리·배점·자료 종류·출제 틀 묶음(frames, 비슷한 틀을 과목마다 45개로 묶은 것)·거짓 수법·성취기준별 횟수)라 경향 질문은 한 번 부르고 답한다. summary.count는 질문 낱말을 대부분 덮는 문항만 센 수다(낱말 하나만 걸린 문항은 안 셈). 「몇 번·몇 문항」 질문이면 summary.countTopStandard(byStandard 1위 성취기준의 전체 문항 수, code로 다시 부른 것과 같음)로 「그 성취기준으로 ○문항」이라 말하고, count는 「낱말이 거의 다 맞는 문항 ○개」로 덧붙인다. 과목만 주고 낱말·코드를 비우면 그 과목 전체 분포와 한 번도 안 나온 성취기준(neverAsked)이 온다. 카드에는 성취기준·개념·출제 틀·핵심·함정·난이도·〈보기〉 명제마다 참거짓과 거짓을 만든 수법. 「평가원은 이걸 어떻게 냈나」, 출제 아이디어, 비슷한 기출, 〈보기〉 거짓 만드는 법을 말할 때 부른다. 답에서 기출을 말할 때는 결과의 ref로 [기출:ref]를 붙인다(선생님이 눌러 원문을 본다). 결과에 없는 기출을 지어내지 않는다.',
       inputSchema:obj({query:S.str('개념·소재 낱말(예: 충격량 충돌 시간)'),subject:S.str('과목 — 선생님이 말했거나 문항에 적혀 있을 때만 물리학Ⅰ·화학Ⅱ처럼 Ⅰ·Ⅱ까지, 모르면 「화학」처럼 Ⅰ·Ⅱ 없이(둘 다 찾음)'),code:S.str('2015 성취기준 코드로만(예: 12물리Ⅰ01-03)'),technique:S.str('〈보기〉 거짓을 만든 수법으로 거르기(예: 비교 방향 뒤집기, 대상 바꾸기, 수치 바꾸기)'),since:S.int('이 학년도부터(예: 2023)'),limit:S.int('몇 개까지(기본 5, 최대 10)')}),
-      run:async a=>{const r=await api.findKice(a||{});
+      run:async(a,{turn}={})=>{
+        // 12-14: 선생님이 정한 과목이 물리학Ⅱ처럼 분명하면, 과목을 비우거나 「물리」로만 찾아도 그 과목 안에서만 찾는다(다른 과목 기출 추천 막기).
+        const fixed=narrowKiceSubject(a||{},turn?.teacherPick?.subject||api.work?.()?.meta?.subject?.value);a=fixed.args;
+        const r=await api.findKice(a||{});if(fixed.narrowed)r.subjectFilter=`선생님이 정한 과목 ${a.subject}에서만 찾았어요`;
         if(physicsSubject(a?.subject)&&a.query&&r.results?.length){
           const cards=await Promise.all(r.results.map(c=>cardById(c.ref)));
           return {...r,physicsIdeas:selectPhysics(cards,{twist:a.query},{ideas:true,limit:4}),
@@ -208,7 +212,7 @@ export function createTools(api){
           __images:figs.map(b=>b.figure.data).filter(d=>typeof d==='string'&&d.startsWith('data:image')&&d.length<4e6).slice(0,3)};}},
     put_question:{description:'새 문항 카드를 시험지에 넣는다(있던 카드는 바꾸지 않는다). 쓰는 때: (1) 선생님이 붙여 넣은 문항·기출을 바탕으로 변형본을 만들 때 (2) 붙여 넣은 문항을 카드로 받아 달라고 할 때 (3) 문항 하나 작업에서 한 문항을 바로 써 줄 때. 변형·문항을 답 글에 쓰지 말고 반드시 이 도구로 카드에 쓴다. 넣기 전에 스스로 끝까지 풀어 정답이 하나로 닫히는지, 모든 조건이 쓰이는지, 물리·화학적으로 말이 되는지 확인한다. 표는 table, 〈보기〉는 bogi, 그림은 figure(request로 새로 그릴 것 — 넣으면 5E가 바로 뒤에서 그린다. 기출 변형이면 원본 그림을 그대로 쓰지 않고 배치·모양을 바꾼 새 그림). 글이 그 과목 수능 문항보다 길거나, 물리·지구과학인데 그림·표가 없으면 받지 않는다.',
       inputSchema:obj({standardRef:S.str('이번 차례 find_standard에서 실제로 선택한 기준의 ref. 해설과 평가 제한을 확인하고 그대로 넣는다. 검색하지 않았으면 생략한다.'),form:{type:'string',enum:['combo','single','essay'],description:'combo 〈보기〉 합답형 · single 일반 5지선다 · essay 서술형'},points:S.int('배점'),
-        blocks:{type:'array',minItems:1,maxItems:12,description:'문항 순서대로: 맨 앞 도입 지문(text: "표는 ~ 나타낸 것이다."), 그다음 자료(table·figure), 마지막에 〈보기〉(bogi)',items:obj({kind:{type:'string',enum:['text','table','bogi','figure']},label:S.str('칸 이름(선택)'),text:S.str('text일 때 글. 물리량은 $v$처럼, 첨자·지수는 $F_0$·$X^{2+}$'),
+        blocks:{type:'array',minItems:1,maxItems:12,description:'문항 순서대로: 상황과 조건을 모두 먼저 쓰고 그림 밑에는 발문·보기·선지만 둔다. 맨 앞 도입 지문(text: "표는 ~ 나타낸 것이다."), 그다음 자료(table·figure), 마지막에 〈보기〉(bogi)',items:obj({kind:{type:'string',enum:['text','table','bogi','figure']},label:S.str('칸 이름(선택)'),text:S.str('text일 때 글. 물리량은 $v$처럼, 첨자·지수는 $F_0$·$X^{2+}$'),
           rows:{type:'array',items:{type:'array',items:{type:'string'}},description:'table일 때 칸 글(첫 줄이 머리글)'},headerRows:S.int('table 머리 줄 수(기본 1)'),merges:{type:'array',items:obj({r:S.int('행'),c:S.int('열'),rs:S.int('행 수'),cs:S.int('열 수')}),description:'table 칸 합치기'},
           lines:{type:'array',items:obj({label:S.str('ㄱ·ㄴ·ㄷ'),text:S.str('보기 글')}),description:'bogi일 때'},
           figureFrom:S.str('figure일 때 그림을 가져올 곳: 시험지 문항 번호(예: 1). 기출 ref는 선생님이 그림을 그대로 두라고 했을 때만'),figureIndex:S.int('그 문항의 몇째 그림(기본 1)'),request:S.str('figure를 새로 그려야 할 때 그릴 것(자세히: 물체·장치 배치, 이름표와 그 자리, 화살표, 그래프면 축 이름·단위·눈금·점·선). 그림 안 글자는 이름표·축·눈금·(가)(나)만 — 제목·설명 문장 금지, 풀이에 필요한 다른 정보는 글이나 표에'),figureKind:{type:'string',enum:['graph','figure'],description:'request일 때: graph 정량 그래프 · figure 상황·장치 그림'}},['kind'])},
@@ -227,6 +231,9 @@ export function createTools(api){
           return {error:`카드를 넣지 않았어요: 「${VARIATION[a?.variation]||'변형'}」에서는 원본 기출 그림을 그대로 쓰지 않아요. 원본은 양식만 참고하고 ${a?.variation==='numbers'?'새 값이 들어간 그림을':'배치·모양·방향·개수·값을 바꾼 새 그림을'} figure 칸 request(+figureKind)에 자세히 적고, 글·표·〈보기〉도 새 그림에 맞춰 다시 부르세요.`};
         if(isVariant&&a?.variation&&a.variation!=='part'&&!(a.blocks||[]).some(b=>b?.kind==='figure'||b?.kind==='table'&&physicsSubject(work().meta?.subject?.value||a.subject)&&b.rows?.length>=2)&&(api.kiceFigureCount?.(turn.kiceRef)||0)>0)
           return {error:`카드를 넣지 않았어요: 원문에 그림이 있는데 변형 카드에 그림 칸이 없어요. 「${VARIATION[a.variation]}」에 맞는 새 그림을 figure 칸 request로 적으세요(자료 형식을 표로 바꾼 경우만 빼고 — 그때는 표를 넣으세요).`};
+        // 12-14 수동 출제: AI가 standardRef를 빠뜨려도 선생님이 고른 성취기준(이번 차례 장부에 실제 원문으로 들어 있음)을 잇는다. 과목이 어긋나면 잇지 않는다.
+        {const pick=turn.teacherPick,ref=pick?.standard?.ref;
+          if(!a.standardRef&&ref&&turn.standards?.has(ref)&&pickMatches(pick,work().meta?.subject?.value||a.subject))a={...a,standardRef:ref};}
         if(a.standardRef&&physicsCourseMismatch(work().meta?.subject?.value||a.subject,a.standardRef))
           return {error:'선택한 기준이 물리학 과목과 다릅니다. 2022 개정 물리학의 성취기준을 다시 확인하세요.'};
         const w=work(),subject=w.meta?.subject?.value||a.subject;
@@ -253,6 +260,8 @@ export function createTools(api){
           }
           if(!linkStandard(q,turn,a.standardRef))return {error:'이번 검색 결과에 있는 성취기준 ref를 확인하세요.'};
         }
+        // 선생님이 고른 참고 기출은 실제 분석 카드가 있을 때만 근거로 잇는다(과목이 다른 카드는 잇지 않음).
+        if(turn.teacherPick?.kice?.length){ensureAuthoring(q);await linkTeacherKice(q,turn.teacherPick,{cardById,subject:work().meta?.subject?.value||a.subject||null});}
         if(turn.kiceRef&&['idea','figure'].includes(a?.variation))for(const sp of q.figureSpecs||[])sp.origRef=turn.kiceRef;
         if(a?.variation&&VARIATION[a.variation])q.source=`${(q.source||'').replace(/\s*변형(\(.*\))?$/,'')||'붙여 넣은 문항'} 변형(${VARIATION[a.variation]})`;
         const code=subjectCode(a.subject||api.work().meta?.subject?.value)||(turn.kiceRef?turn.kiceRef.slice(0,2):null),lc=lengthCheck(q,code,turn.kiceLen||0);if(lc.error)return {error:'카드를 넣지 않았어요: '+lc.error};
@@ -336,18 +345,15 @@ export function createTools(api){
         if(turn.intent.empty||turn.intent.discuss||!(api.mode()==='q'||api.wantsDraft(turn.text)))return {refused:true,why:'선생님이 초안을 쓰라고 하지 않았어요',note:'설계표를 보여 드리고 「초안 써 줘」라고 하시면 쓴다고 말하세요.'};
         api.startDraft();turn.started.push('draft');
         return {started:true,rows:rows.length,nos:rows.map(r=>r.no),note:'뒤에서 쓰는 중이에요. 쓰는 대로 화면에 나오고, 끝나면 5E가 선생님께 알려요. 기다리지 말고 짧게 마무리하세요.'};}},
-    draw_figure:{description:'문항의 빈 그림 칸에 그림을 그려 넣는다(빈 칸 채우기만 — 이미 있는 그림은 바꾸지 않는다). kind: graph = 코드로 그리는 정량 그래프(축 이름·단위·눈금·값·점·선을 description에 정확히), figure = 상황·장치 그림(무엇이 어디에 있는지, 글자 라벨). 그래프와 그림이 둘 다 필요하면 두 번 부른다. 선생님이 그려 달라고 했을 때만 부른다. 1~3분 걸린다.',
-      inputSchema:obj({no:S.int('문항 번호'),kind:{type:'string',enum:['graph','figure'],description:'graph 정량 그래프 · figure 상황·장치 그림'},description:S.str('그릴 것(한국어, 자세히)')},['no','kind','description']),
-      run:async({no,kind,description},{turn})=>{const q=byNo(no);if(!q)return noSuch(no);
-        if(!['graph','figure'].includes(kind))return {error:'kind는 graph나 figure예요.'};if(!String(description||'').trim())return {error:'description(그릴 것)이 비었어요.'};
-        if(turn.intent.empty||turn.intent.discuss||!/그림|그래프|도식|그려|그리|삽화/.test(turn.text))return {refused:true,why:'선생님이 그림을 그리라고 하지 않았어요'};
+    draw_figure:{description:'문항 그림을 추가·교체·삭제한다. operation: add(기본), replace, remove. 그림이 여러 장이면 blockId로 지정한다. 생성은 뒤에서 진행되며 완료되면 알린다. 잠긴 그림은 바꾸지 않는다.',
+      inputSchema:obj({no:S.int('문항 번호'),kind:{type:'string',enum:['graph','figure']},operation:{type:'string',enum:['add','replace','remove']},blockId:S.str('대상 그림 칸 id'),description:S.str('그릴 것(삭제면 생략)')},['no','kind']),
+      run:async({no,kind,description,operation='add',blockId=null},{turn})=>{const q=byNo(no);if(!q)return noSuch(no);
+        if(!['graph','figure'].includes(kind)||!['add','replace','remove'].includes(operation))return {error:'그림 종류나 작업이 올바르지 않아요.'};
+        if(operation!=='remove'&&!String(description||'').trim())return {error:'description(그릴 것)이 비었어요.'};
+        if(turn.intent.empty||turn.intent.discuss||!/그림|그래프|도식|그려|그리|삽화/.test(turn.text)||deferred(turn.text,/그림|그래프|도식|삽화/))return {refused:true,why:'선생님이 그림을 바꾸라고 하지 않았어요'};
         if(api.drawingQ(q.id))return {refused:true,why:`${q.number}번 그림을 이미 그리는 중이에요`};
-        // 칸 고르기는 guard.pickFigureSlot(시킨 종류의 빈 칸 먼저, 다른 종류 칸에는 넣지 않음)
-        const pick=pickFigureSlot(q.blocks,kind);
-        if(!pick.slot){const none=!q.blocks.some(b=>b.kind==='figure');return {refused:true,why:pick.why,note:none?'그림 칸은 선생님이 문항에 빈 그림 칸을 만든 뒤 다시 시켜야 해요':'이미 있는 그림은 바꾸지 않아요. 그림 바꾸기는 선생님이 그림을 두 번 눌러 image에서 하거나, 빈 칸을 만든 뒤 다시 시켜야 해요. 그렇게 말하세요.'};}
-        const r=await api.drawInto(q.id,{kind,description:clip(description,2000)});
-        if(!r.ok)return r.refused?{refused:true,why:r.error}:{drawn:false,no:q.number,error:'그리지 못했어요'+(r.error?': '+r.error:''),note:'문항의 그림 칸은 그대로예요. 설명을 바꿔 다시 시키거나 image에서 직접 넣을 수 있다고 알리세요.'};
-        return {drawn:true,no:q.number,slot:r.slot,engine:r.engine||null,note:`${q.number}번 빈 「${r.slot}」 칸에 넣었어요${r.engine?`(그린 엔진: ${r.engine})`:''}. 판에는 아직 안 넣었어요. 어느 엔진으로 그렸는지 한마디 알리세요.`};}},
+        snapshot(turn);
+        return api.drawInto(q.id,{kind,description:clip(description,2000),operation,blockId});}},
     bump_version:{description:'판을 올린다(지금까지 고친 것을 한 묶음으로 새 판 v0.x에 넣음). 선생님이 「판 올려」라고 했을 때만 된다. 두 모델 풀이는 따로(run_solve_check).',inputSchema:obj({why:S.str('이 판에 무엇이 들어가는지 한 줄')}),
       run:({why},{turn})=>{if(!api.wantsBump(turn.text))return {refused:true,why:'선생님이 판을 올리라고 하지 않았어요'};
         if(api.drafting())return {refused:true,why:'초안을 쓰는 중이에요',note:'다 쓰면 5E가 v0.1로 올린다고 말하세요.'};

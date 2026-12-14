@@ -11,6 +11,7 @@
 import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 import { screenToWorld, getRenderScale, worldToScreen } from "./viewport.js?v=1.7.0-four-session-integration";
 import { getToolTextDefaults } from './tool-defaults.js?v=1.7.0-four-session-integration';
+import { newTextLayoutFields } from './text-layout.js?v=1.8.0-1214-text-layout';
 import {
   TEXT_FONTS, DEFAULT_TEXT_FONT, DEFAULT_TEXT_SIZE_MM,
   TEXT_SIZE_PRESETS, ptToMm, mmToPt, MIN_TEXT_PT,
@@ -1876,6 +1877,7 @@ function _commitText() {
           })()
         : {
             ...common,
+            ...newTextLayoutFields(), // 12-14: 도구 줄에서 고른 새 글자 쓰기 방향·정렬
             type: "text",
             text: val,
             textRuns: normalizeTextRuns(dt),

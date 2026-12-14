@@ -2,6 +2,16 @@ import * as X from './model/examset.js';
 import {peekKind,parseExamsetFile} from './model/file.js';
 import {block,newQuestion} from '../exampool/sheet/model.js';
 import {freshIds} from '../exampool/sheet/preconverted.js';
+import {escapeHtml,katexMathHtml,renderInlineMathHtml,renderMarkdownHtml} from './markdown.js';
+
+export function cardPaperHtml(q,{E=escapeHtml,paperHtml,math=katexMathHtml}={}){
+  if(!q)return '빈 문항을 만들거나 .5e 파일을 열어 주세요.';
+  const answerHtml=q.type==='서술형'
+    ?(q.modelAnswer?renderInlineMathHtml(q.modelAnswer,{math}):'–')
+    :E(q.answer==null?'–':String(q.answer+1));
+  const explanationHtml=renderMarkdownHtml(q.explanation||'',{math});
+  return `<div class="kq">${paperHtml(q)}</div><hr><b>정답　${answerHtml}</b>${explanationHtml?`<div class="wt-explanation">${explanationHtml}</div>`:''}`;
+}
 
 export function cardPanel(root,api){
   const {work,current,select,E,paperHtml,changed,edit,importSheet,toast,refresh}=api;
@@ -57,7 +67,7 @@ export function cardPanel(root,api){
     bind('해설',q,'explanation','explanation',4);
   }
   function paint(q){
-    paper.innerHTML=q?`<div class="kq">${paperHtml(q)}</div><hr><b>정답　${E(q.type==='서술형'?q.modelAnswer||'–':q.answer==null?'–':String(q.answer+1))}</b><p>${E(q.explanation||'')}</p>`:'빈 문항을 만들거나 .5e 파일을 열어 주세요.';
+    paper.innerHTML=cardPaperHtml(q,{E,paperHtml});
   }
   const lockButton=$('[data-fig-lock]');
   function updateLock(q,id){

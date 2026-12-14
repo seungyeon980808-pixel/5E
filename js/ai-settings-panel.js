@@ -141,20 +141,32 @@ export function initAISettingsPanel(panel, { signal, canChoose = () => true, has
 // 11-09 사용자 결정: 출처를 아는 그림은 자동으로 정한다. 기출(5E_hwp 시험지 그림·라이브러리 기출·학평)은 'exam',
 // 라이브러리 교과서는 'general'(화면 이름 「교과서」). 모르는 외부 그림(파일·붙여넣기·캡처·모바일)은 ''로 두고
 // 사람이 그 자리에서 고른다(「출처를 골라 주세요」).
-const EXAM_SOURCE_KINDS = new Set(['exam', 'exam-library', 'exam-figure', 'hakpyeong', 'kice', 'past-exams']);
-const TEXTBOOK_SOURCE_KINDS = new Set(['textbook', 'textbooks']);
+const EXAM_SOURCE_KINDS = new Set(['exam', 'exam-library', 'exam-figure', 'hakpyeong', 'kice', 'past-exams', '기출문제']);
+const TEXTBOOK_SOURCE_KINDS = new Set(['textbook', 'textbooks', '교과서']);
 const LIBRARY_SOURCE_KINDS = new Set(['unified-library', 'pdf-library', 'pdf-crop']);
-const EXAM_TITLE = /기출|수능|모의평가|평가원|학력평가|학평|전국연합|대학수학능력/;
+// 12-14: 라이브러리 기출 제목은 「물리1 25년 6평 3번」처럼 줄여 쓴다 — 6평·9평·교육청·모의고사도 기출 이름으로 본다.
+const EXAM_TITLE = /기출|수능|모의평가|평가원|학력평가|학평|[69]평|교육청|모의고사|전국연합|대학수학능력/;
 const TEXTBOOK_TITLE = /교과서/;
+// 12-14: 라이브러리 기출 문서는 시험 코드(documentCode·itemCode)나 학년도+시행 월을 메타데이터로 갖는다 — 이름을 보지 않아도 기출이다.
+function hasExamMetadata(metadata) {
+  return Boolean(metadata.documentCode || metadata.itemCode || metadata.examCode
+    || (Number.isInteger(Number(metadata.academicYear)) && Number(metadata.academicYear) > 0 && metadata.administration));
+}
+// 12-14: 라이브러리 문서에서 온 그림인지(문서 ID·제목·위치가 있는 출처). 캔버스·클립보드·작업대를 거치면 sourceKind가
+// 'canvas-selection'·'workbench'·'pack'처럼 바뀌어도 문서 출처(metadata)는 남는다.
+function hasLibraryDocument(metadata) {
+  return Boolean(metadata.documentId || metadata.documentTitle || metadata.documentHash || (metadata.provider && metadata.locator));
+}
 export function sourceImageKind(source = {}) {
-  const metadata = source.source || {};
+  const metadata = source?.source && typeof source.source === 'object' ? source.source : {};
   if (source.imageKind === 'exam' || metadata.imageKind === 'exam') return 'exam';
   if (source.imageKind === 'general' || metadata.imageKind === 'general') return 'general';
   const kinds = [source.sourceKind, metadata.sourceKind, metadata.libraryKind, metadata.packKind, metadata.category].filter(Boolean).map(String);
   if (kinds.some(kind => EXAM_SOURCE_KINDS.has(kind))) return 'exam';
   if (kinds.some(kind => TEXTBOOK_SOURCE_KINDS.has(kind))) return 'general';
+  if (hasExamMetadata(metadata)) return 'exam';
   // 라이브러리 PDF는 문서 이름·위치로 안다(예: 교과서_중2.pdf, 학력평가/…, 2024학년도 6월 모의평가).
-  if (LIBRARY_SOURCE_KINDS.has(String(source.sourceKind || ''))) {
+  if (LIBRARY_SOURCE_KINDS.has(String(source.sourceKind || '')) || hasLibraryDocument(metadata)) {
     const title = [metadata.documentTitle, metadata.displayName, metadata.locator, metadata.title, metadata.fileName, source.name].filter(Boolean).join(' ');
     if (EXAM_TITLE.test(title)) return 'exam';
     if (TEXTBOOK_TITLE.test(title)) return 'general';

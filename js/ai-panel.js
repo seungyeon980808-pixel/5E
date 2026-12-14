@@ -42,6 +42,8 @@ import { validateScopedEditChecks, evaluateScopedEditPrecision, scopedEditCorrec
 import { isHistoricalPngLocalResult, requiresRawImageOutput, canChooseLocalOutput, keepsRawImageOutput } from './ai-output-processing.js?v=1.7.0-four-session-integration';
 import { initAISettingsPanel, sourceImageKind } from "./ai-settings-panel.js?v=1.7.0-four-session-integration";
 import { detectImageSourceKind, SOURCE_DETECT_MAX_SIDE } from "./ai-source-detect.js?v=1.7.0-four-session-integration";
+import { clipItemSourceOrigin } from "./ai-source-origin.js?v=1.7.0-four-session-integration";
+import { fallbackTaskImageKind, knownTaskImageKind } from "./ai-source-kind.js?v=1.7.0-four-session-integration";
 import { createModalSurfaceMotion } from './modal-surface-motion.js?v=1.7.0-four-session-integration';
 import { initAiViewKeys } from './ai-view-keys.js?v=1.7.0-four-session-integration';
 import { showAlert, showConfirm, showPrompt } from './ui-dialogs.js?v=1.7.0-four-session-integration';
@@ -2686,7 +2688,7 @@ function initAiTaskPanel(state, { panel, desktop: rawDesktop, clientScope, newWo
         if (footerSave) footerSave.disabled = true;
         try {
           const link = document.createElement("a");
-          const safeName = String(item.name || "평가원식-선화").replace(/[\\/:*?"<>|]+/g, "-");
+          const safeName = String(item.name || "평가원식-선화").replace(/[\\/:*?"<>|]+/g, "-").replace(/(?:\.png)+$/i, "") || "평가원식-선화";
           const source = item.graphResult ? await workbenchGraphDataUrl(item.graphResult) : await resolveOutputVariant(item);
           if (busy || !isSaveCurrent()) return;
           const bitmap = item.graphResult ? source : requiresRawImageOutput(item) ? item.data : source;
@@ -3003,7 +3005,7 @@ function initAiTaskPanel(state, { panel, desktop: rawDesktop, clientScope, newWo
         : '분리된 물체를 확인한 뒤 결과를 사용할 수 있습니다.';
     }
     if (scoped) scoped.disabled = outputBusy || !item || Boolean(item.sceneResult);
-    if (save) save.disabled = outputBusy || !item || Boolean(item.sceneResult && !item.graphResult);
+    if (save) save.disabled = outputBusy || (!item && !singleOriginalForCopy()) || Boolean(item?.sceneResult && !item.graphResult);
     for (const graphEdit of panel.querySelectorAll('.ai-graph-edit-hint')) {
       const active = graphEdit.closest('[data-ai-candidate-id]')?.dataset.aiCandidateId === item?.id && hwpInPlaceTargets.has(activeTaskTabId);
       graphEdit.hidden = !active;
@@ -3939,6 +3941,13 @@ ${chatText}` : ''}`;
 
   // 11-11: 파일·붙여넣기·캡처 그림의 출처를 색으로 자동 판단한다(js/ai-source-detect.js). 애매하면 출처 줄을 보여 준다.
   let autoSourceDecision = null;
+  // 12-14: 자동으로 정한 출처를 알리는 change만 표시한다. 그 밖의 change(출처 줄·출처 단추·화풍 바꾸기 = 사용자 선택)는
+  // autoSourceDecision을 지워, 늦게 끝난 색 판단이 사용자가 고른 출처를 덮어쓰지 않게 한다.
+  let autoKindChange = false;
+  const dispatchAutoKindChange = () => {
+    autoKindChange = true;
+    try { imageKindSelect?.dispatchEvent(new Event('change', { bubbles: true })); } finally { autoKindChange = false; }
+  };
   async function detectReferenceSourceKind(item) {
     let kind = 'ambiguous';
     try {
@@ -3970,7 +3979,7 @@ ${chatText}` : ''}`;
     if (kind === 'ambiguous') { autoSourceDecision = null; if (row) row.hidden = false; syncSourceDecision(); return; }
     if (imageKindSelect && !imageKindSelect.value) {
       imageKindSelect.value = kind;
-      imageKindSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      dispatchAutoKindChange();
       autoSourceDecision = kind;
     }
     if (row) row.hidden = true;
@@ -4634,8 +4643,9 @@ ${chatText}` : ''}`;
     if (imageKindSelect) imageKindSelect.value = tab.imageLabelWorkflow?.imageKind || '';
     // 11-22: 출처가 비어 있는 작업을 열면, 그 원본 그림을 넣을 때 해 둔 자동 판단을 넣는다(애매하면 출처 줄을 보여 준다).
     if (imageKindSelect && !imageKindSelect.value && (tab.conversionKind || 'image') === 'image') {
-      const found = (tab.attachments || []).find(item => item?.detectedSourceKind)?.detectedSourceKind;
-      const detected = found === 'ambiguous' ? 'general' : found;// 12-05: 예전에 「애매」로 저장된 작업도 정해 둔다. 12-07 저녁: 애매하면 교과서
+      // 12-14: 가져온 곳으로 아는 출처(라이브러리 기출 등)를 색 판단보다 먼저 본다 — 전에는 판단 기록이 없다고 교과서로 정했다.
+      // 12-05: 예전에 「애매」로 저장된 작업도 정해 둔다. 12-07 저녁: 애매하면 교과서(js/ai-source-kind.js).
+      const detected = fallbackTaskImageKind(tab.attachments).kind;
       const row = panel.querySelector('[data-ai-source-kind-row]');
       if (['exam', 'general'].includes(detected)) { imageKindSelect.value = detected; autoSourceDecision = detected; if (row) row.hidden = true; }
       // 12-07 사용자(「이제 경로 안 정하는 거 아니었나?」): 밖에서 캡처한 그림처럼 넣을 때 판단을 못 한 작업은 열 때 판단한다(실패해도 교과서).
@@ -4645,7 +4655,7 @@ ${chatText}` : ''}`;
         const first = (tab.attachments || []).find(item => item?.data && !sourceImageKind(item));
         if (first) void detectReferenceSourceKind(first).then(() => {
           if (first.detectedSourceKind === 'exam' && autoSourceDecision === 'general' && attachments.includes(first) && imageKindSelect.value === 'general') {
-            imageKindSelect.value = 'exam'; autoSourceDecision = 'exam'; imageKindSelect.dispatchEvent(new Event('change', { bubbles: true }));
+            imageKindSelect.value = 'exam'; autoSourceDecision = 'exam'; dispatchAutoKindChange();
           }
           syncSourceDecision();
         });
@@ -4807,7 +4817,7 @@ ${chatText}` : ''}`;
           autoSourceDecision = imageKindSelect.value || null;
           // 11-10: 기출은 라벨 복원(켬), 교과서는 라벨 삭제가 기본이다. 새 원본을 불러올 때만 정한다.
           if (labelResultSelect && taskTabs.get(activeTaskTabId)?.labelResultTouched !== true) labelResultSelect.value = defaultLabelResultFor(imageKindSelect.value);
-          imageKindSelect.dispatchEvent(new Event('change', { bubbles: true }));
+          dispatchAutoKindChange();
         }
         if (attachments.length === 1 && generatedImages.length === 0) {
           panel.aiWorkbench?.restoreViewState?.({ layout: "side-by-side", ...(freshLibraryTask ? {tracking:true} : {}) });
@@ -8510,7 +8520,7 @@ ${chatText}` : ''}`;
     setStatus('출처를 골라 주세요 · 교과서·사진은 시험지 흑백 그림으로 정리하고, 기출은 글자·지시선만 지우고 그대로 다시 그립니다. 고르면 바로 변환합니다.', 'warn');
   }
   imageKindSelect?.addEventListener('change', () => {
-
+    if (!autoKindChange) autoSourceDecision = null; // 12-14: 사용자가 고른 출처는 늦은 색 판단이 덮지 않는다
     if (preciseRestoreCheckbox) { preciseRestoreCheckbox.checked = false; preciseRestoreCheckbox.disabled = imageKindSelect.value !== 'general'; }
     captureActiveTaskTab(); persistTasks();
     panel.querySelector('[data-ai-source-kind-row]')?.classList.remove('ai-needs-choice');
@@ -9405,6 +9415,26 @@ ${chatText}` : ''}`;
   panel.addEventListener("mousedown", (event) => { if (event.target === panel) close(); });
   // 11-14 5E 클립보드: 「클립보드에서」는 5E 클립보드를 고르기 모드로 연다(밖에서 캡처한 그림도 거기 맨 위에 있음). 고른 그림들이 원본이 된다.
   // 1.7.3 빈 칸 「클립보드」: 맥(OS) 클립보드에 그림이 있으면 바로 넣고, 없으면 5E 클립보드 띠를 연다.
+  // 12-14: 맥 클립보드의 그림이 5E가 방금 쓴 것(라이브러리·한글 그림 복사)이면 그 클립보드 항목의 출처를 이어받는다 —
+  // ⌘V로 붙이면 출처가 사라져 색 판단으로 교과서 길에 가던 것. 5E가 쓴 기록이 살아 있고(창을 떠나면 무효) 크기가 같을 때만.
+  const ownClipOriginForPaste = async data => {
+    try {
+      let rec = null;
+      try { rec = (globalThis.top?.document ? globalThis.top : globalThis).__fiveEClipOwn?.rec; } catch { rec = globalThis.__fiveEClipOwn?.rec; }
+      if (!rec?.valid || typeof data !== 'string') return null;
+      const clipStore = await import('./drawer.js?v=1.7.0-four-session-integration');
+      const id = clipStore.clipOsId?.();
+      const item = id ? await clipStore.clipGet(id) : null;
+      if (!item?.src) return null;
+      const origin = clipItemSourceOrigin(item);
+      if (origin.sourceKind === 'clipboard' && !origin.source) return null;
+      if (item.w > 0 && item.h > 0) {
+        const image = new Image(); image.src = data; await image.decode();
+        if (image.naturalWidth !== item.w || image.naturalHeight !== item.h) return null;
+      }
+      return { sourceKind: origin.sourceKind, ...(origin.source ? { source: structuredClone(origin.source) } : {}) };
+    } catch { return null; }
+  };
   const importFromClipboardButton = async () => {
     if (disposed || busy || preflightRun || panel.dataset.aiSharingMode === 'view') return;
     const owner = captureSourceRead();
@@ -9414,7 +9444,9 @@ ${chatText}` : ''}`;
     if (result?.blob || result?.dataUrl) {
       const data = result.dataUrl || await blobToDataUrl(result.blob);
       if (!sourceReadCurrent(owner)) return;
-      addReferencesAsTasks([{ data, name: result.blob?.name || '클립보드 이미지', sourceKind: 'clipboard' }]);
+      const own = await ownClipOriginForPaste(data);
+      if (!sourceReadCurrent(owner)) return;
+      addReferencesAsTasks([{ data, name: result.blob?.name || '클립보드 이미지', ...(own || { sourceKind: 'clipboard' }) }]);
       setStatus('클립보드의 그림으로 작업을 준비했습니다.', 'ok');
       return;
     }
@@ -9425,8 +9457,9 @@ ${chatText}` : ''}`;
   };
   // 1.7.3: 라이브러리에서 자른 그림은 클립보드 항목에 출처(origin: sourceKind·source)를 담아 둔다 — AI 창 안에서 클립보드로 넣을 때도
   // 그 출처를 넘겨 기출/교과서 판별·PDF 글자 후보가 예전 작업대처럼 이어지게(drawer.js clipAiReference와 같은 모양).
-  const clipReferenceFor = item => { const origin = item?.origin && typeof item.origin === 'object' ? item.origin : null;
-    return { data: item.src, name: item.name || '클립보드 그림', sourceKind: typeof origin?.sourceKind === 'string' && origin.sourceKind ? origin.sourceKind : 'clipboard', ...(origin?.source && typeof origin.source === 'object' ? { source: origin.source } : {}) }; };
+  // 12-14: 출처 규칙은 ai-source-origin.js(한글 그림=기출, 캔버스 객체의 문서 출처도 이어받음).
+  const clipReferenceFor = item => { const origin = clipItemSourceOrigin(item);
+    return { data: item.src, name: item.name || '클립보드 그림', sourceKind: origin.sourceKind, ...(origin.source ? { source: origin.source } : {}) }; };
   // 1.7.3(우선순위 20번): 레퍼런스·이미지 변환에 여러 장 = 작업대 하나에 모두.
   // 12-07 시안(남은시안 8번): 「어떻게 놓을까요?」 묻기 없이 늘 가로로 붙이고, 배치는 원본 칸 위에서 바로 고친다(js/ai-composition-inpane.js).
   // 돌려줌: 넣은 장 수.
@@ -9468,7 +9501,9 @@ ${chatText}` : ''}`;
       }
       const data = result.dataUrl || await blobToDataUrl(result.blob);
       if (!sourceReadCurrent(owner)) return;
-      addReferencesAsTasks([{ data, name: result.blob?.name || "클립보드 이미지", sourceKind: "clipboard" }]);
+      const own = await ownClipOriginForPaste(data);
+      if (!sourceReadCurrent(owner)) return;
+      addReferencesAsTasks([{ data, name: result.blob?.name || "클립보드 이미지", ...(own || { sourceKind: "clipboard" }) }]);
       setStatus("붙여넣은 이미지의 작업이 준비되었습니다.", "ok");
     } catch (error) {
       if (sourceReadCurrent(owner)) setStatus(`클립보드 이미지를 읽지 못했습니다: ${error.message}`, 'error', error);
@@ -9960,8 +9995,21 @@ ${chatText}` : ''}`;
   }
   const pngSaveButton=panel.querySelector('[data-ai-save-selected]');
   if(pngSaveButton) pngSaveButton.title='편집 정보 포함 PNG 저장 · ⌥/Alt 클릭으로 일반 PNG 저장';
-  pngSaveButton?.addEventListener('click', event => {
-    const item = selectedOutputItem(); if (busy || !item) return;
+  pngSaveButton?.addEventListener('click', async event => {
+    const item = selectedOutputItem();
+    if (busy) return;
+    if (!item) {
+      const original = singleOriginalForCopy();
+      if (!original?.data) return;
+      try {
+        const { saveClipboardImage } = await import('./clipboard-image-save.js?v=1.7.0-four-session-integration');
+        await saveClipboardImage({ src: original.data, name: original.name || '이미지' }, document);
+        setStatus('원본 이미지를 저장했습니다.', 'ok');
+      } catch (error) {
+        setStatus(`이미지 저장 실패: ${error?.message || error}`, 'warn');
+      }
+      return;
+    }
     // Reuse the candidate's operation lock and ownership checks. A late decode
     // must never write into another task's status or download an obsolete PNG.
     const action=item.card?.querySelector('[data-ai-save-candidate]');
@@ -9990,7 +10038,8 @@ ${chatText}` : ''}`;
     if(!original?.data)return;
     event.stopImmediatePropagation();
     const task=activeTaskTabId;
-    const sourceRect=panel.querySelector('.ai-original-pane img')?.getBoundingClientRect();
+    const sourceRect=[panel.querySelector('.ai-original-pane img'), panel.querySelector('.ai-preview-stage > img'), panel.querySelector('.is-ai-active-source img'), panel.querySelector('[data-ai-attachment-preview] img'), copySelected]
+      .map(el=>el?.getBoundingClientRect?.()).find(r=>r?.width && r.height) || null;
     copySelected.disabled=true;
     copySelected.dataset.copyPending='true';
     try{
@@ -10327,8 +10376,9 @@ ${chatText}` : ''}`;
     const tab=taskTabs.get(id);if(!tab)throw new Error('작업을 찾을 수 없습니다.');
     // 11-22: 한꺼번에 변환 — 한 번도 열지 않은 작업은 원본을 넣을 때 해 둔 출처 자동 판단으로 채운다(지금 보는 작업과 같은 규칙).
     if ((tab.conversionKind || 'image') === 'image' && !['exam', 'general'].includes(tab.imageLabelWorkflow?.imageKind)) {
-      const found = (tab.attachments || []).find(item => item?.detectedSourceKind)?.detectedSourceKind;
-      const detected = found === 'ambiguous' || !found ? 'general' : found;// 12-05: 애매하면 교과서. 12-07: 판단이 없어도(밖에서 캡처 등) 교과서
+      // 12-14: 가져온 곳으로 아는 출처(라이브러리 기출 등)가 먼저 — 전에는 색 판단 기록이 없으면 라이브러리 기출도 교과서로 갔다.
+      // 12-05: 애매하면 교과서. 12-07: 판단이 없어도(밖에서 캡처 등) 교과서
+      const detected = fallbackTaskImageKind(tab.attachments).kind || 'general';
       if (['exam', 'general'].includes(detected)) tab.imageLabelWorkflow = normalizeImageLabelWorkflow({ ...(tab.imageLabelWorkflow || {}), imageKind: detected,
         labelResult: tab.imageLabelWorkflow?.labelResult || labelResultSelect?.value || 'remove' });
     }
@@ -10550,7 +10600,9 @@ ${chatText}` : ''}`;
         data = composite.attachment.data;
       }
       if (!current()) throw new Error('보내는 동안 작업의 그림이나 표시 설정이 바뀌었습니다. 다시 보내 주세요.');
-      return { ...image, data };
+      // 12-14: 다른 작업창으로 보낼 때 이 작업의 출처(사용자가 고른 값 > 가져온 곳)를 함께 넘긴다(ai-task-workspaces.js send·duplicate).
+      const chosenKind = ['exam', 'general'].includes(owner.imageLabelWorkflow?.imageKind) ? owner.imageLabelWorkflow.imageKind : knownTaskImageKind(owner.attachments);
+      return { ...image, data, ...(chosenKind ? { sourceImageKind: chosenKind } : {}) };
     },
     taskImage: id => {
       if (id === activeTaskTabId) captureActiveTaskTab();

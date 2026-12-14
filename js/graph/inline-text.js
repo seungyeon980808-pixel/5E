@@ -6,6 +6,7 @@ export function mountGraphInlineText(host, resolve) {
     if (!editor) return;
     const current = editor; editor = null;
     const value = current.input.value; current.dispose(); current.input.remove();
+    if (current.source) current.source.style.visibility = current.visibility;
     if (commit && value !== current.spec.value) current.spec.save(value);
   };
   const open = (spec, rect) => {
@@ -22,9 +23,12 @@ export function mountGraphInlineText(host, resolve) {
     const width = Math.min(Math.max(rect.width / scaleX + 36, 180), host.clientWidth - 16);
     input.style.width = `${width}px`;
     input.style.left = `${Math.max(host.scrollLeft + 8, Math.min((rect.left - bounds.left) / scaleX + host.scrollLeft - host.clientLeft, host.scrollLeft + host.clientWidth - width - 8))}px`;
-    input.style.top = `${(rect.bottom - bounds.top) / scaleY + host.scrollTop - host.clientTop + 8}px`;
+    input.style.top = `${Math.max(host.scrollTop + 8, (rect.top - bounds.top) / scaleY + host.scrollTop - host.clientTop)}px`;
     input.dataset.escapeLayer = '';
-    host.append(input); editor = {input, spec, dispose: registerEscapeLayer(input, () => dismiss(false))};
+    const source = spec.getElement?.() || spec.element;
+    const visibility = source?.style.visibility || '';
+    if (source) source.style.visibility = 'hidden';
+    host.append(input); editor = {input, spec, source, visibility, dispose: registerEscapeLayer(input, () => dismiss(false))};
     // Caret placement and text selection belong to the input, never SVG dragging.
     for (const type of ['pointerdown','pointerup','mousedown','mouseup','click','dblclick']) {
       input.addEventListener(type, event => event.stopPropagation());
@@ -41,7 +45,7 @@ export function mountGraphInlineText(host, resolve) {
     // Inserting a positioned editor can reveal a scrollbar and resize the SVG.
     // Anchor against the final glyph geometry after focus and layout have settled.
     const labelBounds = spec.getRect?.() || rect;
-    input.style.top = `${parseFloat(input.style.top) + (labelBounds.bottom + 8 * scaleY - input.getBoundingClientRect().top) / scaleY}px`;
+    input.style.top = `${parseFloat(input.style.top) + (Math.max(bounds.top + 8 * scaleY, labelBounds.top) - input.getBoundingClientRect().top) / scaleY}px`;
     const overflow = input.getBoundingClientRect().bottom - (bounds.bottom - 8 * scaleY);
     if (overflow > 0) host.scrollTop += Math.ceil(overflow / scaleY);
   };

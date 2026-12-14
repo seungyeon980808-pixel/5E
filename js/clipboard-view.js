@@ -1,3 +1,5 @@
+import { saveClipboardImage } from './clipboard-image-save.js?v=1.7.0-four-session-integration';
+import { clipFlashOn, clipFlyOn, setClipFlashOn, setClipFlyOn, getClipMotionPrefs, mountClipMotionSettings, installClipMotionSettings } from './clip-motion-prefs.js';
 // 5E 클립보드 띠(1.7.3 사용성 2묶음, 시안 1.7.3-시안4 1~2장 — 실제 화면 c1-*.png·c2-*.png, proto-clip.js가 명세).
 // 옛 오른쪽 서랍(11-14)을 머리줄 단추 + 머리줄 바로 아래로 내려오는 띠로 바꿨다. 저장소는 그대로 drawer.js(IndexedDB 하나).
 // 열기: 머리줄 클립보드 단추 · ⌥V(윈도우 Alt+V). 옛 ⇧⌘V는 없앴다. 닫기: Esc · ⌥V · 띠 바깥 누르기.
@@ -99,7 +101,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   } catch { }
   ensureCss(doc);
   const el = doc.createElement('section'); el.className = 'cbs'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title); el.tabIndex = -1;
-  const paths={search:'M17 10A7 7 0 1 1 3 10a7 7 0 1 1 14 0M15 15l6 6',copy:'M9 9H21V21H9ZM15 6V3H3V15H6',zoom:'M17 10A7 7 0 1 1 3 10a7 7 0 1 1 14 0M15 15l6 6M6 10h8M10 6v8',del:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',star:'M12 2l3 6.5 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',add:'M4 13v4h13M13 13l4 4-4 4M20 4v8',sort:'M3 6h13M3 12h9M3 18h5M19 10v10m-3-3 3 3 3-3',grid:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z',clear:'M6 6l12 12M6 18L18 6'};
+  const paths={save:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',search:'M17 10A7 7 0 1 1 3 10a7 7 0 1 1 14 0M15 15l6 6',copy:'M9 9H21V21H9ZM15 6V3H3V15H6',zoom:'M17 10A7 7 0 1 1 3 10a7 7 0 1 1 14 0M15 15l6 6M6 10h8M10 6v8',del:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',star:'M12 2l3 6.5 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',add:'M4 13v4h13M13 13l4 4-4 4M20 4v8',sort:'M3 6h13M3 12h9M3 18h5M19 10v10m-3-3 3 3 3-3',grid:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z',clear:'M6 6l12 12M6 18L18 6'};
   const icon = key => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
   const action = (key, label) => `<button type="button" data-cbs="${key}" aria-label="${label}">${icon(key)}<span>${label}</span></button>`;
   el.innerHTML = `<div class="cbs-head"><span class="cbs-t">${title==='클립보드'?'<span class="cbs-brand">clipboard</span>':E(title)}</span>
@@ -116,7 +118,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     <div class="cbs-grip" data-cbs="grip" title="끌어 내리면 크게 보기" aria-hidden="true"><i></i></div>
     <aside class="cbs-lanes" aria-label="AI로 보내기" hidden></aside>
     <div class="cbs-reveal" inert><div class="cbs-bar" role="group" aria-label="선택 도구">
-      <b class="cbs-cnt"></b>${action('zoom','미리보기')}${action('copy','복사')}${action('del','삭제')}
+      <b class="cbs-cnt"></b>${action('zoom','미리보기')}${action('copy','복사')}${action('save','이미지 저장')}${action('del','삭제')}
       <button type="button" data-cbs="put"></button>
       <button type="button" data-cbs="clear" aria-label="선택 해제" title="선택 해제">${icon('clear')}</button>
     </div></div>
@@ -171,12 +173,10 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
       let badge = side.querySelector('.clip-hbtn-n');
       if (!badge) {
         badge = side.ownerDocument.createElement('span'); badge.className = 'clip-hbtn-n';
-        badge.style.cssText = 'position:absolute;right:2px;top:1px;min-width:16px;height:16px;padding:0 3px;box-sizing:border-box;border-radius:8px;background:var(--ds-selected-fill,#315d8c);color:var(--ds-ink,#fff);font:600 10px/1 sans-serif;text-align:center;letter-spacing:normal;text-indent:0;display:grid;place-items:center;pointer-events:none';
-        side.style.position = 'relative'; side.appendChild(badge);
+        side.appendChild(badge);
       }
       if (badge.textContent !== n) badge.textContent = n;
       badge.hidden = !items.length;
-      badge.style.display = items.length ? 'grid' : 'none';
       side.setAttribute('aria-label', `클립보드 · ${items.length}개`);
     }
     for (const b of buttons()) { const badge = b.querySelector('.clip-hbtn-n'); if (badge.textContent !== n) badge.textContent = n; if (b.hidden !== !on) b.hidden = !on; if (b.matches('[data-clip-hbtn]') && b.getAttribute('aria-pressed') !== pressed) b.setAttribute('aria-pressed', pressed); if (b.title !== title) b.title = title; }
@@ -405,45 +405,15 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   const reduced = () => !!win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const ui = {
     toast: ({ ok, label, message }) => ok ? toastAt({ html: copiedHtml(label), ms: 2000 }) : toastAt({ html: `<b>복사하지 못했습니다</b><span>${E(message || '')}</span>`, err: true, ms: 5000 }),
-    // 1.7.3(시안 9, 11-30 사용자 「무엇이 · 어디로 · 정말 들어갔나」): 복사 = 찰칵(그림 테두리 번쩍) → 그 그림이 머리줄 클립보드 단추로 휘어 날아감 → 단추가 톡·개수 +1.
+    // 12-14: 짧은 얇은선 찰칵(flash)과 날아가기(fly)는 각각 독립 토글로 켤 수 있다.
     async fly(rect, pngPromise) {
       await refresh();
       const frame = doc.documentElement.classList.contains('harness-on') && doc.querySelector('#harness-workspace iframe');
-      const side = frame && harnessClipButton();
+      const side = frame ? harnessClipButton() : null;
       const b = side?.getClientRects().length && frame.getClientRects().length ? side : shownButton();
-      if (!rect || !(rect.width > 0) || reduced()) { pop(b); return; }
-      flash(rect);
-      if (!b) return;
-      const w = Math.min(rect.width, 420), h = Math.min(rect.height, 320);
-      const g = doc.createElement('div'); g.className = 'cbs-ghost'; const img = doc.createElement('img'); g.appendChild(img);
-      Object.assign(g.style, { left: `${rect.left + (rect.width - w) / 2}px`, top: `${rect.top + (rect.height - h) / 2}px`, width: `${w}px`, height: `${h}px`, opacity: '0' });
-      doc.body.appendChild(g);
-      const ready = Promise.resolve(pngPromise).then(r => { if (r?.bytes) img.src = URL.createObjectURL(new Blob([r.bytes], { type: 'image/png' })); }).catch(() => {});
-      void Promise.race([ready, new Promise(res => setTimeout(res, 350))]).then(() => {
-        const br = b.getBoundingClientRect(), offset = b === side ? frame.getBoundingClientRect() : {left:0,top:0};
-        const sx = b === side ? offset.width / frame.offsetWidth : 1, sy = b === side ? offset.height / frame.offsetHeight : 1;
-        const cx = offset.left + (br.left + br.width / 2 + (b === side ? frame.clientLeft : 0)) * sx - (rect.left + rect.width / 2), cy = offset.top + (br.top + br.height / 2 + (b === side ? frame.clientTop : 0)) * sy - (rect.top + rect.height / 2), k = Math.max(.06, 28 / Math.max(w, h));
-        // 12-13: 시안 곡선 — 4키프레임으로 부드러운 포물선
-        g.classList.add('curve-fly');
-        const anim = g.animate([
-          { transform: 'translate(0,0) scale(1)', opacity: 1 },
-          { transform: `translate(${cx * .22}px,${cy * .15 - 72}px) scale(.78)`, opacity: 1, offset: .28 },
-          { transform: `translate(${cx * .58}px,${cy * .48 - 46}px) scale(.38)`, opacity: .75, offset: .58 },
-          { transform: `translate(${cx}px,${cy}px) scale(${k})`, opacity: .12 }
-        ], { duration: 1000, delay: 180, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'both' });
-        anim.onfinish = () => { g.remove(); if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src); pop(b); };
-      });
+      runClipCopyMotion({ doc, rect, target: b, side, frame, pngPromise, reduced: reduced(), pop });
     },
   };
-  // 원본 위를 얇은 선이 훑고, 그림은 조금 늦게 클립보드로 출발한다.
-  function flash(rect) {
-    const f = doc.createElement('div'); f.className = 'cbs-flash';
-    Object.assign(f.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
-    const line = doc.createElement('div'); line.className = 'cbs-scan'; f.appendChild(line);
-    doc.body.appendChild(f);
-    line.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${Math.max(0, rect.height - 2)}px)` }], { duration: 700, easing: 'ease-in-out', fill: 'forwards' });
-    f.animate([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .8 }, { opacity: 0 }], { duration: 700, easing: 'linear' }).onfinish = () => f.remove();
-  }
   // 단추가 톡 튀고 개수가 튄다.
   function pop(b) {
     if (!b || reduced()) return;
@@ -457,6 +427,12 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
   }
   // 1.7.3(11-30 사용자): 클립보드에서 넣을 때의 날아가기(그림이 자리로 날아가며 커짐·자리 빛남)는 뺐다 — 그림이 먼저 생긴 뒤 날아와 겹쳐 보였다. 복사(들어가는) 모션만 남긴다.
   win.fiveEClipUi = ui;
+  win.fiveEClipMotion = {
+    flashOn: clipFlashOn, setFlashOn: setClipFlashOn,
+    flyOn: clipFlyOn, setFlyOn: setClipFlyOn,
+    get: getClipMotionPrefs, mount: mountClipMotionSettings,
+  };
+  installClipMotionSettings(doc);
 
   // ── 5E 안 ⌘V: 맨 앞 카드 우선 ──
   // 맨 앞 카드가 맥 클립보드에 있는 것과 같으면 원래 붙이기 길(5E 객체·⌘X 빼기 포함)에 맡긴다.
@@ -735,6 +711,7 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     else if (k === 'clear') clearSelection();
     else if (k === 'zoom') showOne(visible().findIndex(it => sel.has(it.id)));
     else if (k === 'copy') void copySelection(chosen());
+    else if (k === 'save') void (async () => { try { for (const item of chosen()) await saveClipboardImage(item, doc); } catch (error) { say(error.message, 2400, {err:true}); } })();
     else if (k === 'sort') { oldest = !oldest; draw(); body.scrollLeft = 0; }
     else if (k === 'favorites') { favorites = !favorites; draw(); body.scrollLeft = 0; }
     else if (k === 'grip') setBig(!big);
@@ -835,6 +812,45 @@ export function mountClipboard(doc = document, { hosts = [], top, onToggle, foll
     takePaste: (event, opts) => takePaste(event, opts),
   };
   return api;
+}
+
+// 12-14: 짧은 얇은선 찰칵(flash)과 날아가기(fly)를 각각 독립적으로 실행한다.
+export function runClipCopyMotion({ doc, rect, target: b, side = null, frame = null, pngPromise = null, reduced = false, pop = () => {} }) {
+  if (!rect || !(rect.width > 0) || reduced) { pop(b); return { flashed: false, flew: false }; }
+  const doFlash = clipFlashOn();
+  const doFly = clipFlyOn();
+  if (doFlash) {
+    const f = doc.createElement('div'); f.className = 'cbs-flash';
+    Object.assign(f.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+    doc.body.appendChild(f);
+    f.animate([
+      { opacity: 0, transform: 'scale(1.015)' },
+      { opacity: 1, transform: 'scale(1)', offset: .25 },
+      { opacity: 0, transform: 'scale(.995)' }
+    ], { duration: 220, easing: 'ease-out', fill: 'forwards' }).onfinish = () => f.remove();
+  }
+  if (!doFly) { pop(b); return { flashed: doFlash, flew: false }; }
+  if (!b) return { flashed: doFlash, flew: false };
+  const w = Math.min(rect.width, 420), h = Math.min(rect.height, 320);
+  const g = doc.createElement('div'); g.className = 'cbs-ghost'; const img = doc.createElement('img'); g.appendChild(img);
+  Object.assign(g.style, { left: `${rect.left + (rect.width - w) / 2}px`, top: `${rect.top + (rect.height - h) / 2}px`, width: `${w}px`, height: `${h}px`, opacity: '0' });
+  doc.body.appendChild(g);
+  const ready = Promise.resolve(pngPromise).then(r => { if (r?.bytes) img.src = URL.createObjectURL(new Blob([r.bytes], { type: 'image/png' })); }).catch(() => {});
+  const done = Promise.race([ready, new Promise(res => setTimeout(res, 350))]).then(() => {
+    const br = b.getBoundingClientRect(), offset = b === side ? frame.getBoundingClientRect() : { left: 0, top: 0 };
+    const sx = b === side ? offset.width / frame.offsetWidth : 1, sy = b === side ? offset.height / frame.offsetHeight : 1;
+    const cx = offset.left + (br.left + br.width / 2 + (b === side ? frame.clientLeft : 0)) * sx - (rect.left + rect.width / 2), cy = offset.top + (br.top + br.height / 2 + (b === side ? frame.clientTop : 0)) * sy - (rect.top + rect.height / 2), k = Math.max(.06, 28 / Math.max(w, h));
+    // 12-13: 시안 곡선 — 4키프레임으로 부드러운 포물선
+    g.classList.add('curve-fly');
+    const anim = g.animate([
+      { transform: 'translate(0,0) scale(1)', opacity: 1 },
+      { transform: `translate(${cx * .22}px,${cy * .15 - 72}px) scale(.78)`, opacity: 1, offset: .28 },
+      { transform: `translate(${cx * .58}px,${cy * .48 - 46}px) scale(.38)`, opacity: .75, offset: .58 },
+      { transform: `translate(${cx}px,${cy}px) scale(${k})`, opacity: .12 }
+    ], { duration: 1400, delay: doFlash ? 140 : 0, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'both' });
+    anim.onfinish = () => { g.remove(); if (img.src?.startsWith('blob:')) URL.revokeObjectURL(img.src); pop(b); };
+  });
+  return { flashed: doFlash, flew: true, done };
 }
 
 // 5E_exam(iframe)에서 받은 띠: 위 문서의 띠를 「exam」 화면으로 연다.

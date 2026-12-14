@@ -87,6 +87,9 @@ h.withServer(async origin => {
         document.getElementById('scroll-container').dispatchEvent(new DragEvent('drop', {dataTransfer,bubbles:true,cancelable:true}));
       }, clipId);
       assert.equal(await hasDragOver(frame), false, '클립 drop 즉시 점선 제거');
+      // 비동기 클립 조회가 끝나기 전에도 편집기는 잠시 idle 상태다.
+      await frame.waitForFunction(count => window.rhwpStudio.plugins.deps.wasm
+        .getPageControlLayout(0).controls.filter(c=>c.type==='image').length > count, beforeCount, {timeout:10000});
       await h.idle(page);
       assert.equal((await h.pictures(page)).length, beforeCount + 1, '클립 그림 정확히 한 개 삽입');
       if (evidence) {

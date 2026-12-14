@@ -53,6 +53,10 @@ export function graphPlanToNativePlan(gp, source) {
   const Y = axis(gp.labelY, num(gp.yMin), num(gp.yMax), gp.yTicks, !!gp.yLog);
   // 원점 0이 두 번 찍히지 않게: 가로축에 0 눈금이 있고 세로축이 0에서 시작하면 세로축 0은 뺀다.
   if (X.ticks.some((t) => t.value === 0) && Y.min === 0) Y.ticks = Y.ticks.filter((t) => t.value !== 0);
+  // 12-14: 원점 이름(O 등)을 그림 엔진은 그리는데 객체 그래프로 옮기면 빠졌다 → 원점 이름으로 넘기고, 같은 자리 0 눈금은 뺀다.
+  const originLabel = text(gp.originLabel);
+  const originShown = originLabel && originLabel !== '0' && X.min <= 0 && X.max >= 0 && Y.min <= 0 && Y.max >= 0;
+  if (originShown) { X.ticks = X.ticks.filter((t) => t.value !== 0); Y.ticks = Y.ticks.filter((t) => t.value !== 0); }
   const place = (min, max) => (min <= 0 && max >= 0 ? { mode: 'zero' } : { mode: 'fraction', value: 0 });
   const at = { axis: 'y', coordinateSpace: 'data', orientation: 'horizontal', endStyle: 'none' };
   const series = [], annotations = [];
@@ -104,6 +108,7 @@ export function graphPlanToNativePlan(gp, source) {
     frame: { variant: 'quadrant', arrowX: true, arrowY: true },
     style: { fontSizePx: 26, labelWeight: 400, strokeWidth: 0.35 },
     series, annotations, review: [],
+    ...(originShown ? { originLabel } : {}),
   };
   return { ok: true, plan, notes, reason: null };
 }
@@ -119,6 +124,7 @@ export function tuneNativeAxisTitles(result, plan) {
   Object.assign(plane, {
     labelY: t(Y), labelYPos: { fx: fx0 + 0.03, fy: -0.11 }, labelYAnchor: 'start',
     labelX: t(X), labelXPos: { fx: 1.14, fy: fy0 }, labelXAnchor: 'start',
+    ...(plan.originLabel ? { showOrigin: true, labelOrigin: plan.originLabel } : {}),
   });
   return result;
 }

@@ -26,7 +26,13 @@ export function createAgentEngine({client,conversation,tools,toolsVersion,instru
   async function runTool(turn,event){const t=tools[event.tool],t0=Date.now(),args=event.arguments&&typeof event.arguments==='object'?event.arguments:{};
     hooks.onTool?.({tool:event.tool,args,callId:event.callId});
     let result,ok=true;
-    try{if(!t)throw Error('모르는 도구');result=await t.run(args,{turn:turn.state});if(result&&result.error)ok=false;}
+    try{if(!t)throw Error('모르는 도구');if(['find_standard','find_kice'].includes(event.tool)){
+      const key=event.tool+JSON.stringify(Object.entries(args).sort(([a],[b])=>a.localeCompare(b)));
+      turn.searches??=new Map();
+      if(!turn.searches.has(key))turn.searches.set(key,Promise.resolve().then(()=>t.run(args,{turn:turn.state})));
+      try{result=await turn.searches.get(key)}catch(e){turn.searches.delete(key);throw e}
+      if(result?.error)turn.searches.delete(key);
+    }else result=await t.run(args,{turn:turn.state});if(result&&result.error)ok=false;}
     catch(error){ok=false;result={error:String(error?.message||error).slice(0,500)};}
     // 차례가 이미 끝났으면(멈춤·시간 초과) 늦게 끝난 도구 결과는 돌려보내지 않는다.
     if(active===turn)await reply(event.callId,result??{ok:true},ok);

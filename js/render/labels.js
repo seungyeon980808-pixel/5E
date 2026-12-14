@@ -26,6 +26,8 @@ import {
   normalizeTextRuns,
   hasStyledTextRuns,
 } from "../state.js?v=1.7.0-four-session-integration";
+// 12-14: 글자 객체의 쓰기 방향·가로/세로 정렬(기준점 위치) — 규칙은 text-layout.js 하나.
+import { textRenderAnchor } from "../text-layout.js?v=1.8.0-1214-text-layout";
 
 // 세로 중심 보정 상수는 core.js에 있다(치수 라벨·회로 기호와 같은 값을 쓰기 위해).
 
@@ -425,8 +427,10 @@ function estimateLabelBlock(text, size, pad) {
 // Multi-line: split on \n, each line is a <tspan> with dy=fontSize*1.4.
 function renderText(obj) {
   const el = document.createElementNS(SVG_NS, "text");
-  el.setAttribute("x", obj.x);
-  el.setAttribute("y", obj.y);
+  // 12-14: 정렬(textAlign·textVAlign)에 따라 글자 x·첫 줄 y·text-anchor가 정해진다. 정렬이 없으면 옛 그림과 같다.
+  const lay = textRenderAnchor(obj);
+  el.setAttribute("x", lay.x);
+  el.setAttribute("y", lay.y);
   el.setAttribute("font-size", obj.fontSize);
   el.setAttribute("fill", LABEL_INK);
   // Style fields — safe defaults so old text objects (without them) still render.
@@ -445,8 +449,8 @@ function renderText(obj) {
    * 회전은 이미 rotation 으로 되지만, 평가원 도판의 "수심(m)" 같은 축 이름은
    * 눕히지 않고 세워 쌓는다(docs/SURVEY_earth_20260731.md — 그래프 패널에 거의 매장).
    * 글자마다 x 를 앵커에 맞춰야 기둥이 흔들리지 않으므로 가운데 정렬로 바꾼다. */
-  const vertical = obj.textOrient === "vertical";
-  el.setAttribute("text-anchor", vertical ? "middle" : "start");
+  const vertical = lay.vertical;
+  el.setAttribute("text-anchor", lay.anchor);
   el.setAttribute("dominant-baseline", "hanging");
   // 흰 테두리(halo) — 기본 켜짐. 시험지 그림에서 글자가 선·채움 위에 얹히는 게 일상이라
   // 평가원 원본처럼 항상 가독성을 확보한다. 인스펙터에서 obj.halo=false로 끌 수 있다.
@@ -470,14 +474,27 @@ function renderText(obj) {
 
   // 다중 런(실제 사용자 서식)일 때만 런 단위로 그린다. 단일/빈 런은 일반 텍스트로
   // 취급해 "구간 I/II/III" 세리프(section-marker) 처리를 적용한다. (hasStyledTextRuns)
-  if (vertical && !hasStyledTextRuns(obj)) {
+  if (vertical && hasStyledTextRuns(obj)) {
+    // 12-14: 서식 있는 글자도 세로쓰기가 먹게 — 글자마다 제 서식을 지닌 채 한 기둥으로 쌓는다.
+    let i = 0;
+    for (const run of normalizeTextRuns(obj)) {
+      for (const ch of Array.from(String(run.text ?? "").replace(/\n/g, ""))) {
+        const ts = document.createElementNS(SVG_NS, "tspan");
+        ts.setAttribute("x", lay.x);
+        ts.setAttribute("dy", i++ === 0 ? "0" : (obj.fontSize || DEFAULT_TEXT_SIZE_MM) * 1.05);
+        applySvgTextRunStyle(ts, run.style || {});
+        ts.textContent = ch === " " ? " " : ch;
+        el.appendChild(ts);
+      }
+    }
+  } else if (vertical) {
     // 줄바꿈은 무시하고 글자 단위로 쌓는다 — 세로 축 이름은 한 기둥이 원칙이다.
     // 줄 간격 1.4배(가로 여러 줄)보다 촘촘한 1.05배를 쓴다: 가로쓰기의 줄 간격을
     // 그대로 쓰면 글자 사이가 벌어져 축 이름이 아니라 낱글자 여러 개로 보인다.
     const chars = Array.from((obj.text || "").replace(/\n/g, ""));
     chars.forEach((ch, i) => {
       const ts = document.createElementNS(SVG_NS, "tspan");
-      ts.setAttribute("x", obj.x);
+      ts.setAttribute("x", lay.x);
       ts.setAttribute("dy", i === 0 ? "0" : (obj.fontSize || DEFAULT_TEXT_SIZE_MM) * 1.05);
       inheritLineFont(ts, el);
       fillTextWithRomanRuns(ts, ch === " " ? " " : ch);
@@ -492,7 +509,7 @@ function renderText(obj) {
     } else {
       lines.forEach((line, i) => {
         const ts = document.createElementNS(SVG_NS, "tspan");
-        ts.setAttribute("x", obj.x);
+        ts.setAttribute("x", lay.x);
         ts.setAttribute("dy", i === 0 ? "0" : obj.fontSize * 1.4);
         inheritLineFont(ts, el);
         fillTextWithRomanRuns(ts, line || "\u00a0");

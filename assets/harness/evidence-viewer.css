@@ -1,0 +1,63 @@
+/* 12-14 근거 뷰어: 교육과정 원문 PDF(쪽 이동·배율·형광펜·파일 관리 접기)와 기출 원문 이미지(바로 표시·확대).
+   시안: 5E-개편비교.html 「근거와 조판」. 색·크기는 --ds 토큰만 쓴다. */
+
+/* ── 교육과정 원문 PDF ── */
+.cite-curriculum{width:min(960px,calc(100vw - 32px))}
+.cite-curriculum[open]{display:flex;flex-direction:column;gap:8px}
+.cite-cur-head{margin-bottom:0}
+.cite-cur-code,.cp-codes code,.stepCodes code{font:500 12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;padding:1px 6px;border:1px solid var(--ds-line);border-radius:var(--ds-radius-sm,6px);background:var(--ds-field);color:var(--ds-ink)}
+.cite-cur-tools{position:relative;display:flex;align-items:center;gap:8px}
+.cite-cur-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1;min-width:0}
+.cite-cur-bar[hidden]{display:none}
+.cite-cur-group{display:inline-flex;align-items:center;gap:4px}
+.cite-cur-icon{min-width:32px;height:32px;padding:0 8px;display:inline-grid;place-items:center;font-size:17px;line-height:1;border-radius:8px}
+.cite-cur-page-no{width:56px;height:32px;box-sizing:border-box;padding:0 6px;text-align:center;border:1px solid var(--ds-line);border-radius:8px;background:var(--ds-field);color:var(--ds-ink);font:inherit;font-size:13px;-moz-appearance:textfield}
+.cite-cur-page-no::-webkit-inner-spin-button,.cite-cur-page-no::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.cite-cur-total,.cite-cur-match-no{font-size:12.5px;color:var(--ds-ink-2);white-space:nowrap}
+.cite-cur-zoom{height:32px;padding:0 8px;border:1px solid var(--ds-line);border-radius:8px;background:var(--ds-field);color:var(--ds-ink);font:inherit;font-size:13px}
+.cite-cur-marker{height:32px;border-radius:8px}
+.cite-cur-marker[aria-pressed=true]{border-color:var(--ds-line-strong);color:var(--ds-ink);box-shadow:inset 0 -3px 0 rgba(255,214,0,.85)}
+.cite-cur-match{margin-left:auto}
+.cite-cur-files{position:relative;flex:none}
+.cite-cur-files>summary{list-style:none;cursor:pointer}
+.cite-cur-files>summary::-webkit-details-marker{display:none}
+.cite-cur-files[open]>summary{border-color:var(--ds-line-strong)}
+.cite-cur-files-body{position:absolute;right:0;top:38px;z-index:2;width:min(440px,80vw);display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:10px 12px;border:1px solid var(--ds-line-strong);border-radius:var(--ds-radius,8px);background:var(--ds-raise);box-shadow:var(--hx-sh-pop);font-size:12.5px;color:var(--ds-ink-2)}
+.cite-cur-bar[hidden]+.cite-cur-files{margin-left:auto}
+.cite-cur-files-body .cite-cur-meta{margin:0}
+.cite-cur-status{margin:0;font-size:12.5px;color:var(--ds-ink-2)}
+.cite-cur-stage{position:relative;overflow:auto;max-height:calc(100vh - 210px);min-height:240px;border:1px solid var(--ds-line);border-radius:var(--ds-radius,8px);background:var(--ds-field)}
+.cite-cur-stage[hidden]{display:none}
+.cite-cur-sheet{position:relative;margin:0 auto;background:#fff}
+.cite-cur-sheet canvas{display:block;background:#fff}
+.cite-cur-marks{position:absolute;inset:0;pointer-events:none}
+.cite-cur-marks[hidden]{display:none}
+.cite-cur-mark{position:absolute;background:rgba(255,226,0,.42);mix-blend-mode:multiply;border-radius:2px}
+
+/* ── 기출 원문 이미지(팝업·고르기 카드) ── */
+.cp-codes{display:flex;flex-wrap:wrap;gap:4px 6px;margin:4px 0 8px!important}
+.cite-orig{display:block;width:100%;min-height:120px;padding:0;border:1px solid var(--ds-line);border-radius:var(--ds-radius,8px);background:#fff;color:var(--ds-ink-3);font:inherit;font-size:12px;cursor:zoom-in;overflow:hidden}
+.cite-orig.failed{min-height:0;padding:10px;background:var(--ds-field);color:var(--ds-ink-2);cursor:default}
+.cite-orig:focus-visible{outline:2px solid var(--ds-selected-icon);outline-offset:2px}
+.cite-orig-img{display:block;width:100%;height:auto;background:#fff}
+.cite-pop .cite-orig{min-height:200px;margin:6px 0}
+.cite-pop .cite-orig.ready{min-height:0}
+.has-orig .cq-dup{display:none}
+.cp-fold{border-top:1px solid var(--ds-line);margin-top:8px;padding-top:6px}
+.cp-fold>summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--ds-soft-ink);padding:2px 0}
+.cite-pop .cp-text .cq{border-top:0;margin-top:2px;padding-top:2px}
+
+/* 수동 출제 기출 카드: 문항 전체 원문을 보이고, 길면 칸 안에서 내려 본다 */
+.hx-compare .stepPicture{height:320px;display:block;overflow:auto;place-items:initial;border-radius:6px}
+.hx-compare .stepPicture .cite-orig{min-height:100%;background:#fff;color:var(--ds-ink-3);font-weight:400;border:1px solid var(--ds-line)}
+.hx-compare .stepPicture .cite-orig.ready{min-height:0}
+.hx-compare .stepPicture .cite-orig-img{width:100%;height:auto;max-height:none;object-fit:initial}
+.stepCodes{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+
+/* 원문 크게 보기: 폭 맞춤 ↔ 확대 */
+.cite-zoom{width:min(1000px,calc(100vw - 32px))}
+.cite-zoom .cite-zoom-bar{position:sticky;top:-16px;z-index:1;display:flex;align-items:center;gap:6px;margin:-16px -16px 12px;padding:10px 16px;background:var(--ds-raise);border-bottom:1px solid var(--ds-line)}
+.cite-zoom .cite-zoom-no{min-width:44px;text-align:center;font-size:12.5px;color:var(--ds-ink-2)}
+.cite-zoom .cite-zoom-gap{flex:1}
+.cite-zoom img.cite-zoom-img{width:100%;min-width:0;max-width:100%;cursor:zoom-in}
+.cite-zoom img.cite-zoom-img.zoomed{cursor:zoom-out;margin:0}

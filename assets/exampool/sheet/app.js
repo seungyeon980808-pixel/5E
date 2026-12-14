@@ -6,6 +6,7 @@ import {placeState,checkMarkup} from './exam-place.js';
 import {examPlan} from './exam-layout.js';
 import {pickState,renderStep2,fillStep2,refreshCart,poolEntries,editMeta,normTag,tagPopMarkup,menuMarkup} from './exam-pick.js';
 import {renderLibraryView,installLibraryView,closeViewer,libState,past as pastData,loadPast} from './library-view.js';
+import {installSessionView} from './session-view.js?v=1214-sessions';
 import {loadPastQuestions} from './past-data.js';
 import {createCardEditor,clearPastBusy} from './card-editor.js';
 import {busyHtml,pastBusyHtml,store as cardStore} from './card-shared.js';
@@ -323,7 +324,7 @@ function backToExamQuestion(id){const exam=view.examId&&examById(data,view.examI
 initAiJobsTop({host:$('#ai-jobs-top'),numberOf:qid=>data.questions.find(q=>q.id===qid)?.number||'',
   open:j=>{if(data.questions.some(q=>q.id===j.qid))openCard(j.qid);window.parent!==window&&window.parent.postMessage({channel:'5e-question-sheet',action:'ai-job-open',qid:j.qid,key:j.key,taskId:j.taskId},location.protocol==='file:'?'*':location.origin);}});
 function renderView(){queueMicrotask(paintLockBar);queueMicrotask(paintExamStep);queueMicrotask(paintRetype);
-  const panes={library:'#library-view',exams:'#exams-view',exam:'#examd-view',card:'#card-view',ideas:'#ideas-view',trash:'#trash-view'};
+  const panes={sessions:'#sessions-view',library:'#library-view',exams:'#exams-view',exam:'#examd-view',card:'#card-view',ideas:'#ideas-view',trash:'#trash-view'};
   view.libOn=!!cardEditor.libOn?.();view.benchBusy=!!cardEditor.benchBusy?.();
   for(const [name,sel] of Object.entries(panes))$(sel).hidden=view.name!==name;
   // 한글 조판 창은 한 번 미리보기에 붙으면 그 자리에 둔다(옮기면 편집기 프레임을 처음부터 다시 읽고 간결 화면이 풀린다). 카드를 떠나면 닫기만 한다.
@@ -331,7 +332,7 @@ function renderView(){queueMicrotask(paintLockBar);queueMicrotask(paintExamStep)
   $('#cards-view').hidden=true;$('#exam-view').hidden=true;$('.workspace').hidden=view.name!=='desk';
   view.cardPool=view.name==='card'&&current?poolOf(data,current):'';
   document.dispatchEvent(new Event('ex-rerender'));
-  renderNav($('.pool-nav'),data,view);
+  renderNav($('.pool-nav'),data,view);sessionView?.render(view);
   if(view.name==='library')renderLibraryView($('#library-view'),data,view,libApi);else closeViewer(libApi);
   if(view.name==='exams'){view.formNames=Object.fromEntries(typesetForms.map(f=>[f.id,f.name]));renderExams($('#exams-view'),data,view);void ensureBuiltinForms();}
   if(view.name==='ideas')renderIdeasView();
@@ -352,7 +353,7 @@ function renderView(){queueMicrotask(paintLockBar);queueMicrotask(paintExamStep)
   {const ex=view.name==='card'&&current?examOf(data,current.id):null;$('#send-hwp').hidden=!embedded||!ex;$('#send-hwp').dataset.exam=ex?.id||'';}
   const exam=view.examId&&examById(data,view.examId),list=sheetScope(),at=current?list.indexOf(current):-1;
   // 경로는 지금 고른 칸을 그대로 말한다(10-28 출제 지적 1): 「문항 · 출제 중」.
-  $('#crumb-view').textContent=view.name==='trash'?(view.kind==='e'?'시험지 · 휴지통':'문항 · 휴지통'):view.name==='ideas'?'아이디어 판':view.name==='library'?`문항 · ${POOLS[libState(view).pool]}`:view.name==='card'&&!exam?`문항 · ${POOLS[view.cardPool||'drafting']}`:view.name==='exams'?'시험지':exam?`${exam.status==='done'?'출제 완료':'출제 중'} · ${exam.title}`:'문항 시트';
+  $('#crumb-view').textContent=view.name==='sessions'?'출제 세션':view.name==='trash'?(view.kind==='e'?'시험지 · 휴지통':'문항 · 휴지통'):view.name==='ideas'?'아이디어 판':view.name==='library'?`문항 · ${POOLS[libState(view).pool]}`:view.name==='card'&&!exam?`문항 · ${POOLS[view.cardPool||'drafting']}`:view.name==='exams'?'시험지':exam?`${exam.status==='done'?'출제 완료':'출제 중'} · ${exam.title}`:'문항 시트';
   {const cardOn=view.name!=='card'||cardEditor.cardOn?.(),q=['desk','card'].includes(view.name)&&cardOn&&current,ib=null,ic=view.name==='card'&&cardEditor.ideaState?.(),icb=ic&&data.ideas.find(b=>b.id===ic.id);$('#crumb-question').textContent=[icb?`아이디어 「${icb.title}」`:'',q?questionTitle(current):''].filter(Boolean).join(' + ');$('#crumb-question').title=q?`${questionTitle(current)} · ${questionSubtitle(current)}`:'';document.querySelector('.crumb-sep').hidden=!(q||icb);}
   // 이동 줄 앞 단계는 그 화면으로 가는 단추: 시험지 문항이면 그 시험지, 아니면 문항 보관함(보관함·시험지 목록 화면에서는 지금 화면이라 누를 일 없음).
   $('#crumb-view').disabled=!['card','desk'].includes(view.name)&&!(view.name==='ideas'&&view.board);$('#crumb-view').title=$('#crumb-view').disabled?'':exam?'이 시험지 열기':'문항 보관함 열기';
@@ -1192,6 +1193,11 @@ const libApi={data:()=>data,view:()=>view,engine:(node,q)=>engineCard(node,q),re
     sel.onchange=()=>{if(!sel.value)return;const ids=[].concat(qid),exam=sel.value==='__new'?createExam():examById(data,sel.value);// 11-15(사용자 승인 3): 다른 시험지에 이미 든 문항은 옮기지 않고 복제본을 담는다(다시 쓸 때 기본 복제 — 원래 시험지는 그대로).
       let copied=0;if(exam&&mutate(()=>{for(const id of ids){const home=examOf(data,id);if(home&&home.id!==exam.id){const src=data.questions.find(q=>q.id===id);if(!src)continue;const c=duplicateQuestion(src);c.createdAt=c.updatedAt=new Date().toISOString();delete c.origin;delete c.typeset;data.questions.push(c);addToExam(data,exam.id,c.id);copied++;}else if(!home)addToExam(data,exam.id,id);}renumberExam(data,exam.id);}))status(`「${exam.title}」에 ${ids.length>1?`문항 ${ids.length}개를 `:''}담았습니다${copied?` · 다른 시험지에 든 ${copied}개는 복제본을 담고 원래 시험지는 그대로 두었습니다`:''} · 시험지 순서대로 번호를 다시 매겼습니다.`);};}};
 const libView=installLibraryView($('#library-view'),libApi);
+// 12-14 개편안 「exam」: 출제 세션 목록 + 위 줄 [출제 세션 · 모든 문항 · 시험지 · 가져오기 ▾]. 동작은 session-view.js.
+var sessionView=(()=>{const pane=document.createElement('section');pane.id='sessions-view';pane.className='view-pane pv';pane.hidden=true;pane.setAttribute('aria-label','출제 세션');$('#library-view').before(pane);
+  return installSessionView({nav:$('.pool-nav'),pane,api:{show:name=>{if(name==='exams')show('exams',{status:'drafting'});else{if(name!=='sessions')view.examId=null;show(name);}},
+    libraryAll:()=>{view.examId=null;Object.assign(libState(view),{scope:'all',mode:'list',open:-1});show('library');},
+    importFile:()=>$('#excel-file').click(),excelTemplate:()=>void excelTemplate(),status:(m,err)=>status(m,err)}});})();
 $('#exams-view').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.nav==='exam'){view.examId=b.dataset.exam;show('exam');}else if(b.dataset.nav==='new-exam')newExamDialog();else if(b.dataset.nav==='open-exam-file')$('#excel-file').click();
   // 목록 줄 ⋯ 메뉴(11-02 시안 ⑤): 이름 바꾸기 · 복제 · 시험지 삭제…
   else if(b.dataset.examRowmore){const menu=b.nextElementSibling,open=menu.hidden;document.querySelectorAll('#exams-view .top-menu').forEach(m=>{m.hidden=true;m.previousElementSibling?.setAttribute('aria-expanded','false');});menu.hidden=!open;b.setAttribute('aria-expanded',String(open));if(open)menu.querySelector('button')?.focus();}
@@ -1927,7 +1933,10 @@ function takeZoomSource(){const z=zoomSource;zoomSource=null;return z&&performan
 for(const ev of ['pointerdown','keydown'])document.addEventListener(ev,e=>{const n=e.target?.closest?.('[data-iv-open],.lv-card,.lv-list li,.lv-viewer [data-lv-act="card"]');if(!n)return;
   const src=n.matches('[data-lv-act]')?(n.closest('.lv-viewer')?.querySelector('.lv-vbody,.lv-pic,img,canvas')||n.closest('.lv-viewer')):n;const r=src?.getBoundingClientRect();if(r&&r.width>4)zoomSource={rect:r,t:performance.now()};},true);
 
+let svMoved=false;for(const ev of ['pointerdown','keydown'])document.addEventListener(ev,()=>{svMoved=true;},{capture:true,once:true});
 await boot();
+// 12-14: 이어할 출제 대화가 있으면 exam은 세션 목록부터(없으면 예전처럼 문항 보관함). 그 사이 사용자가 움직였으면 그대로 둔다.
+void sessionView.refresh().then(rows=>{if(rows.length&&!svMoved&&view.name==='library'&&!document.querySelector('dialog[open]'))show('sessions');});
 // 대화 창이 열리고 닫힐 때 바깥 5E에 알린다(상태 줄·튜토리얼 말풍선을 같이 흐리게).
 if(embedded){let modal=false;const tell=()=>{const open=[...document.querySelectorAll('dialog')].some(d=>d.open&&d.matches(':modal'));if(open!==modal){modal=open;window.parent.postMessage({channel:'5e-question-sheet',action:'modal',open},OWN);}};new MutationObserver(tell).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});}
 // 칸 높이·열 폭은 입력하는 동안과 창 크기가 바뀔 때(한글 창 열고 닫기 포함) 다시 맞춘다.

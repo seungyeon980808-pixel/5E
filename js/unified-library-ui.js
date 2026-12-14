@@ -847,6 +847,7 @@ function resultImage(result, materialized) {
 export function unifiedLibrarySourceMetadata(result, asset = {}) {
   const provenance = result?.provenance ?? {};
   const source = asset?.source ?? {};
+  const examMetadata = result?.metadata && typeof result.metadata === "object" && result.metadata.documentCode ? result.metadata : {};
   const metadata = {
     provider: provenance.provider,
     documentId: source.documentId ?? provenance.documentId,
@@ -864,6 +865,13 @@ export function unifiedLibrarySourceMetadata(result, asset = {}) {
     fileName: source.fileName ?? provenance.fileName,
     sourceUrl: source.sourceUrl ?? provenance.sourceUrl,
     license: source.license ?? provenance.license,
+    // 12-14: 기출 문서의 시험 코드·학년도·시행 월을 함께 담는다 — 제목이 「물리1 25년 6평 3번」처럼 줄여져도
+    // AI 변환이 기출 길로 가게(ai-settings-panel.js sourceImageKind). 교과서·기타 문서에는 이 값이 없다.
+    documentCode: examMetadata.documentCode,
+    itemCode: examMetadata.itemCode,
+    academicYear: examMetadata.academicYear,
+    administration: examMetadata.administration,
+    category: source.category ?? provenance.category ?? result?.metadata?.category,
   };
   if (Array.isArray(metadata.rect)) metadata.rect = [...metadata.rect];
   return Object.fromEntries(Object.entries(metadata).filter(([, value]) => value != null));
@@ -2111,7 +2119,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
   function syncThumbnailCrops() {
     const scroller = overlay.querySelector(".unilib-result-scroll");
     const scrollBefore = scroller.scrollTop;
-    figureThumbnails = activeRepresentation !== "full";
+    // 목록 보기 방식은 사용자 선택을 유지한다. 그림 없는 문항의 미리보기 폴백과 분리한다.
     for (const result of results) {
       const media = renderedCards.get(result.id)?.item.querySelector('.unilib-thumb');
       if (!media) continue;
@@ -2648,6 +2656,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     const requestId = `unilib-${++requestSequence}`;
     if (!background) {
       list.dataset.stale="true";
+      overlay.querySelector(".unilib-result-scroll").scrollTop = 0;
       setResultState("loading", "검색 결과를 불러오는 중…");
       previewEpoch += 1; // 이전 선택의 늦은 응답이 검색 로딩을 덮지 못하게 한다.
       setPreviewLoading();
@@ -3484,6 +3493,9 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     if (!isValidQuestionRepresentation(result, activeFigureRepresentation) || activeFigureRepresentation === "full" || activeFigureRepresentation === "image") activeFigureRepresentation = result?.variants?.manual ? "manual" : "figure:0";
     if (representations.length && !isValidQuestionRepresentation(result, activeRepresentation)) activeRepresentation = representations[0].id;
     if (!representations.length) activeRepresentation = result?.variants?.manual ? "manual" : "full";
+    if (figureThumbnails && result?.cropType === "question") {
+      activeRepresentation = result.variants?.manual || result.variants?.figures?.length ? activeFigureRepresentation : "full";
+    }
     const materializeResult = resultForRepresentation(result, activeRepresentation);
     // 종이를 갈아끼우지 않고 비율만 맞춘다(두 번째 교체가 깜빡임이었다).
     if (pendingPaper) {
@@ -4030,6 +4042,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     const button = event.target.closest("[data-representation]");
     if (!button) return;
     invalidateAction();
+    figureThumbnails = button.dataset.representation !== "full";
     activeRepresentation = button.dataset.representation === "image" ? activeFigureRepresentation : button.dataset.representation;
     syncThumbnailCrops();
     void renderPreview();
@@ -4038,6 +4051,7 @@ export function createUnifiedLibraryUi({ getProvider, prepareSearch, insertMater
     const picker = event.target.closest("[data-figure-picker]");
     if (!picker) return;
     invalidateAction();
+    figureThumbnails = true;
     activeRepresentation = picker.value;
     activeFigureRepresentation = picker.value;
     syncThumbnailCrops();

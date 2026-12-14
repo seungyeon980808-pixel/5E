@@ -72,3 +72,24 @@ test('축 이름은 한 줄로, 세로축 화살표 오른쪽 위·가로축 화
   assert.ok(plane.labelYPos.fy < 0 && plane.labelXPos.fx > 1);
   assert.ok(plane.labelXPos.fy > 0 && plane.labelXPos.fy < 1);   // 가로축이 가운데(0 mV)에 있다
 });
+
+// 12-14: 원점 이름(O)을 그림 엔진은 그리는데 객체 그래프로 옮기면 빠졌다. 같은 자리 0 눈금은 빼고 원점 이름으로 넘긴다.
+test('원점 이름 O를 객체 그래프에 넘기고 0 눈금은 겹치지 않게 뺀다', () => {
+  const gp = { xMin: 0, xMax: 3, yMin: 0, yMax: 3, labelX: 'x', labelY: 'y', originLabel: 'O',
+    xTicks: [{ value: 0, label: '0' }, { value: 1, label: 'L' }, { value: 2, label: '2L' }], yTicks: [{ value: 0, label: '0' }, { value: 1, label: 'H' }],
+    series: [{ expr: '3-x', domain: [0, 3] }], marks: [{ x: 1, y: 2, name: 'P' }], guides: [{ x: 1, y: 2 }, { points: [[2, 0], [2, 1]] }] };
+  const src = { id: 's', hash: 'h', width: 1100, height: 900 };
+  const c = graphPlanToNativePlan(gp, src);
+  assert.equal(c.ok, true);
+  assert.equal(c.plan.originLabel, 'O');
+  assert.deepEqual(c.plan.axes.x.ticks.map((t) => t.label), ['L', '2L']);
+  assert.deepEqual(c.plan.axes.y.ticks.map((t) => t.label), ['H']);
+  assert.equal(c.plan.annotations.filter((a) => a.kind === 'guide').length, 3, '점 보조선 2 + 선분 보조선 1');
+  const plane = { type: 'coordplane' };
+  tuneNativeAxisTitles({ objects: [plane] }, c.plan);
+  assert.equal(plane.showOrigin, true); assert.equal(plane.labelOrigin, 'O');
+  // 원점 이름이 없거나 0이면 예전 그대로
+  const c0 = graphPlanToNativePlan({ ...gp, originLabel: '0' }, src);
+  assert.equal(c0.plan.originLabel, undefined); assert.ok(c0.plan.axes.x.ticks.some((t) => t.value === 0));
+  const p0 = { type: 'coordplane' }; tuneNativeAxisTitles({ objects: [p0] }, c0.plan); assert.equal(p0.showOrigin, undefined);
+});

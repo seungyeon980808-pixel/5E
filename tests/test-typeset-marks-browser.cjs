@@ -83,7 +83,7 @@ h.withServer(async origin => {
       // 5E_hwp: 도구 줄의 같은 단추, 같은 설정
       await sheet.locator('.top [data-app-switch="hwp"]').evaluate(b=>b.click());
       await page.locator('#rhwp-exam-workspace').waitFor({ state: 'visible' }); await h.idle(page);
-      if (await page.locator('#rhwp-exam-workspace').getAttribute('data-tool-mode') !== 'focus') await page.locator('[data-exam-mode="focus"]').click();
+      if (await page.locator('#rhwp-exam-workspace').getAttribute('data-tool-mode') !== 'focus') { await page.locator('[data-exam-menu="tools"]').click(); await page.locator('[data-exam-mode="focus"]').click(); }
       const hwpButton = page.locator('.exam-ribbon [data-exam-marks]'); await page.locator('.exam-ribbon [data-ei-pane="check"]').click(); // 12-11 개편: 띠 「점검」 탭
       await hwpButton.waitFor();
       assert.equal(await hwpButton.getAttribute('aria-pressed'), 'true', `${name}: 5E_hwp shares the on setting`);

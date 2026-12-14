@@ -1,4 +1,5 @@
 import { buildFiveEProject, parseFiveEProject } from './fivee-project.js?v=1.7.0-four-session-integration';
+import { normalizeTextLayout } from './text-layout.js?v=1.8.0-1214-text-layout';
 import { isDrawerDrag, drawerGet, clipIdsFromDrop, clipCanvasMm } from "./drawer.js?v=1.7.0-four-session-integration";
 import { validateAnnotationPatch } from "./rhwp-exam-annotations.js?v=1.7.0-four-session-integration";
 import { readEditablePng, validateFigureRender, EDITABLE_PNG_MAX_BYTES } from "./editable-png.js?v=1.7.0-four-session-integration";
@@ -110,6 +111,7 @@ function migrateObjectList(objects) {
       blankOutsideImageSources([next]);
       if (next.type === "text") {
         next.italic = next.italic ?? false;
+        normalizeTextLayout(next); // 12-14: 쓰기 방향·정렬 — 모르는 값·기본값은 지운다(부재 = 옛 그림 그대로)
         if (Array.isArray(next.textRuns) && next.textRuns.length) {
           next.textRuns = normalizeTextRuns(next);
           next.text = next.text ?? textRunsToText(next.textRuns);

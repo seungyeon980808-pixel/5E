@@ -15,6 +15,15 @@ import { createTaskContextMenu, copyTaskImage } from './ai-task-context-menu.js?
 
 const CANCELLABLE_TASK_STATES = new Set(['busy', 'running']);
 
+// 12-14: 작업을 다른 작업창으로 보내기·복제할 때 출처를 잃지 않게 — sourceKind는 'workbench'로 바뀌어도
+// 원래 문서 출처(source)와 그 작업의 출처(사용자가 고른 값 > 가져온 곳, taskVisibleImage().sourceImageKind)를 실어 보낸다.
+export function workbenchReferenceSource(image) {
+  const base = image?.source && typeof image.source === 'object' && !Array.isArray(image.source) ? { ...image.source } : null;
+  const kind = image?.sourceImageKind === 'exam' || image?.sourceImageKind === 'general' ? image.sourceImageKind : '';
+  if (!kind) return base ?? image?.source;
+  return { ...(base || {}), imageKind: kind };
+}
+
 export async function clearTaskWorkspaces({ tasks, confirm, cancel, remove }) {
   const targets = Array.isArray(tasks) ? [...tasks] : [];
   if (!targets.length || !await confirm(targets.length)) {
@@ -659,7 +668,7 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
       const hwpTarget = entry.controller.hwpTargetOf?.(taskId) || null;
       const target = add(crypto.randomUUID(),false);
       await target.controller.ready;
-      await target.controller.open({references:[{dataUrl:image.data,name:image.name,sourceKind:'workbench',source:image.source}],conversionKind:kind,reveal:false,...(hwpTarget?{hwpTarget}:{})});
+      await target.controller.open({references:[{dataUrl:image.data,name:image.name,sourceKind:'workbench',source:workbenchReferenceSource(image)}],conversionKind:kind,reveal:false,...(hwpTarget?{hwpTarget}:{})});
       await target.controller.checkpointForClose();saveRegistry();revealCreatedTask(target,kind);
     },
     duplicate: async ({entry,taskId}) => {
@@ -670,7 +679,7 @@ export function createTaskWorkspaces(state, initialize, setupWorkbench, { freshS
       const target=add(crypto.randomUUID(),false);
       try {
         await target.controller.ready;
-        await target.controller.open({references:[{dataUrl:image.data,name:image.name,sourceKind:'workbench',source:image.source}],conversionKind:kind,reveal:false,...(hwpTarget?{hwpTarget}:{})});
+        await target.controller.open({references:[{dataUrl:image.data,name:image.name,sourceKind:'workbench',source:workbenchReferenceSource(image)}],conversionKind:kind,reveal:false,...(hwpTarget?{hwpTarget}:{})});
         await target.controller.checkpointForClose();saveRegistry();revealCreatedTask(target,kind);
       } catch(error) {target.tabs=[];disposeEntry(target);throw error;}
     },

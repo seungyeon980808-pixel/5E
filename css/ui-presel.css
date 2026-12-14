@@ -27,6 +27,14 @@
   --ui-danger-ink: #6b2a24;
   --ui-danger-text: #a2463d;
 }
+:root[data-theme="dark"]:not([data-palette="classic"]) {
+  --ui-presel-ring: var(--ds-soft-line, rgba(255, 255, 255, .5));
+  --ui-presel-bg: var(--ds-soft-bg, rgba(255, 255, 255, .08));
+  --ui-presel-ink: var(--ds-ink, #f0f0f0);
+  --ui-primary-bg: var(--ds-soft-bg, rgba(255, 255, 255, .08));
+  --ui-primary-border: var(--ds-soft-line, rgba(255, 255, 255, .5));
+  --ui-primary-ink: var(--ds-ink, #f0f0f0);
+}
 
 /* 가선택 공통 모양 — 그래픽 셸 규칙이 #아이디 묶음이라 우선순위를 두 단계 올린다(:is(html,#…)) */
 :is(html,#x5e-b1):is(html,#x5e-b2) :is(.unified-library-overlay, .workbench-assignment) button[data-space-next]:not(:disabled),

@@ -3,10 +3,11 @@
 //    ◢를 누르거나 길게 누르면(또는 ↑·↓) 묶음 메뉴가 위로 펼쳐진다(Figma 방식).
 //  · 묶음 안 칸은 왼쪽 칸(Lite 화면 · 좁은 화면 서랍)의 진짜 도구 단추를 대신 눌러 준다 — 도구 켜기·단축키·고른 표시는
 //    tools.js·templates.js가 하던 그대로(graphite-shell.js 접힌 줄과 같은 방법). 단축키(V·R·O·S·…)는 묶여도 바로 먹는다.
-//  · 그 뒤 핵심 셋(오브젝트 ⌘F · 그래프 ⌥G · AI 이미지 ⌥I)은 index.html의 진짜 단추. 「⋯」 = 사진 가져오기 · 정렬.
+//  · 그 뒤 핵심 셋(오브젝트 ⌘F · 그래프 ⌥G · AI 이미지 ⌥I)은 index.html의 진짜 단추. 그 뒤 사진 가져오기 · 정렬 ▾ | 가로쓰기 ▾ · 가로 정렬 ▾ · 세로 정렬 ▾(12-14).
 import { IMAGE_SHORTCUTS, formatShortcut } from './shortcut-table.js?v=1.7.0-four-session-integration';
 import { toolHintText } from './tool-hint.js?v=1.7.0-four-session-integration';
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
+import { initDockTextLayout } from './image-dock-text-layout.js?v=1.8.0-1214-text-layout';
 
 const T = sel => `#tool-list .tool-btn${sel}`;
 // [묶음 id, 이름, [진짜 단추 선택자, 도구 이름(안내 글 찾기)]...]
@@ -19,12 +20,11 @@ export const DOCK_GROUPS = [
   ['shape', '도형', [[T('[data-tool="RECT"]'), 'RECT'], [T('[data-tool="O"]'), 'O'], [T('[data-tool="Y"]'), 'Y'], [T('[data-tool="C"]'), 'C'], [T('[data-tool="F"]'), 'F'], [T('[data-symbol="node"]')]]],
   ['angle', '각도', [['#chooser-angle [data-symbol="anglearc"]'], ['#chooser-angle [data-symbol="rightangle"]']]],
 ];
-// 「⋯」: 덜 쓰는 것 — 사진 가져오기(끌어 놓기로도 됨) · 정렬(속성 칸 정렬과 같은 일, W·H·⇧W·⇧H·⌃⌥W·⌃⌥H)
-export const DOCK_MORE = [
-  ['.file-submenu-item[data-mode="single-page"]', '사진 가져오기', 'Mod+Shift+O'],
-  null,
-  ...['align-y', 'align-x', 'even-x', 'even-y', 'tight-x', 'tight-y'].map(cmd => [`#chooser-align [data-arrange-cmd="${cmd}"]`]),
-];
+// 12-14: 「⋯」을 나눴다 — 사진 가져오기(끌어 놓기로도 됨)는 단추 하나, 정렬(속성 칸 정렬과 같은 일, W·H·⇧W·⇧H·⌃⌥W·⌃⌥H)은 「정렬 ▾」 메뉴.
+export const DOCK_PHOTO = ['.file-submenu-item[data-mode="single-page"]', '사진 가져오기', 'Mod+Shift+O'];
+export const DOCK_ARRANGE = ['align-y', 'align-x', 'even-x', 'even-y', 'tight-x', 'tight-y'].map(cmd => [`#chooser-align [data-arrange-cmd="${cmd}"]`]);
+// 대조표(검사)용: 도구 줄 묶음 밖에서 닿는 진짜 단추 전부.
+export const DOCK_MORE = [DOCK_PHOTO, null, ...DOCK_ARRANGE];
 const FACE_KEY = '5e.image.dockFaces';
 const PHOTO_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="14" height="11" rx="1.5"/><circle cx="7.5" cy="8.5" r="1.3"/><path d="m3.5 14 4-4 3 3 2-2 4 4"/></svg>';
 
@@ -114,17 +114,19 @@ export function initImageDock(doc = document) {
     sync();
   };
 
-  // 「⋯」
-  const more = doc.getElementById('image-dock-more');
-  more?.addEventListener('click', () => openMenu(more, DOCK_MORE.map(def => {
+  // 12-14: 「⋯」을 나눴다 — 사진 가져오기(단추) · 정렬 ▾(메뉴) · 가로쓰기 ▾ · 가로 정렬 ▾ · 세로 정렬 ▾(image-dock-text-layout.js)
+  const menuRows = defs => defs.map(def => {
     if (!def) { const sep = doc.createElement('div'); sep.className = 'dock-msep'; sep.setAttribute('role', 'separator'); return sep; }
     const [sel, name, spec] = def;
     const real = () => doc.querySelector(sel);
     const el = real();
     return itemRow(null, { name: name || (el ? nameOf(el) : sel), key: el ? keyOf(el, spec) : (spec ? formatShortcut(spec) : ''), icon: el && !name ? iconOf(el) : null, onPick: () => real()?.click() });
-  })));
+  });
+  const photoBtn = doc.getElementById('image-dock-photo');
+  if (photoBtn) { const k = formatShortcut(DOCK_PHOTO[2]); photoBtn.title = `${DOCK_PHOTO[1]} (${k}) — 끌어 놓기로도 됨`; photoBtn.setAttribute('aria-label', `${DOCK_PHOTO[1]} (${k})`); }
+  initDockTextLayout(doc, { openMenu, itemRow, closeMenu }, { photoSel: DOCK_PHOTO[0], arrangeRows: () => menuRows(DOCK_ARRANGE) });
 
-  doc.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !openFor?.closest('.dock-group, .dock-more')?.contains(e.target)) closeMenu(); }, true);
+  doc.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !openFor?.closest('.dock-group, .dock-pick')?.contains(e.target)) closeMenu(); }, true);
   window.addEventListener('resize', closeMenu);
 
   // 단추 얼굴·고른 표시: 진짜 단추의 is-active를 따라간다(단축키로 골라도 얼굴이 바뀜).

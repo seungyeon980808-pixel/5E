@@ -6,7 +6,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
-const { createClaudeAgent, findClaude, claudeEnv, claudeArgs } = require("./claude-agent.cjs");
+const { createClaudeAgent, findClaude, claudeEnv, claudeArgs, resolveClaudeModel, resolveClaudeEffort, isExpectedClaudeModel } = require("./claude-agent.cjs");
 
 const root = path.resolve(__dirname, "..");
 const esm = rel => import(pathToFileURL(path.join(root, rel)).href);
@@ -20,7 +20,7 @@ if (args[0] === "auth") { process.stdout.write(JSON.stringify({ loggedIn: proces
 const val = name => args[args.indexOf(name) + 1];
 const cfg = JSON.parse(val("--mcp-config")).mcpServers.fivee;
 const send = m => process.stdout.write(JSON.stringify(m) + "\n");
-const flags = ["--setting-sources=" + JSON.stringify(val("--setting-sources")), "tools=" + JSON.stringify(val("--tools")), "strict=" + args.includes("--strict-mcp-config"), "perm=" + val("--permission-mode"), "allow=" + val("--allowedTools"), "model=" + val("--model"),
+const flags = ["--setting-sources=" + JSON.stringify(val("--setting-sources")), "tools=" + JSON.stringify(val("--tools")), "strict=" + args.includes("--strict-mcp-config"), "perm=" + val("--permission-mode"), "allow=" + val("--allowedTools"), "model=" + val("--model"), "effort=" + val("--effort"),
   "mds=" + process.env.CLAUDE_CODE_DISABLE_CLAUDE_MDS, "mem=" + process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY, "parent=" + (process.env.CLAUDECODE || "-"), "cwdEmpty=" + (require("fs").readdirSync(process.cwd()).length === 0)].join(" ");
 let n = 0;
 async function mcp(body) { const r = await fetch(cfg.url, { method: "POST", headers: { "content-type": "application/json", authorization: cfg.headers.Authorization }, body: JSON.stringify(body) }); return r.status === 202 ? null : r.json(); }
@@ -33,10 +33,19 @@ require("readline").createInterface({ input: process.stdin }).on("line", async l
   const text = m.message.content[0].text;
   if (process.env.FAKE_MODE === "login") { send({ type: "assistant", message: { content: [{ type: "text", text: "Not logged in · Please run /login" }] }, error: "authentication_failed" }); send({ type: "result", subtype: "success", is_error: true, result: "Not logged in · Please run /login" }); return; }
   if (process.env.FAKE_MODE === "hang") { delta("기다려요"); return; }
+  if (process.env.FAKE_MODE === "stall_once" && process.env.FAKE_STALL_FILE) {
+    const fs = require("fs");
+    if (!fs.existsSync(process.env.FAKE_STALL_FILE)) { fs.writeFileSync(process.env.FAKE_STALL_FILE, "1"); return; }
+  }
+  if (process.env.FAKE_MODE === "hang_once" && process.env.FAKE_STALL_FILE) {
+    const fs = require("fs");
+    if (!fs.existsSync(process.env.FAKE_STALL_FILE)) { fs.writeFileSync(process.env.FAKE_STALL_FILE, "1"); delta("기다려요"); return; }
+  }
   if (process.env.FAKE_MODE === "leak") { send({ type: "stream_event", event: { type: "content_block_start", index: 0, content_block: { type: "tool_use", name: "Bash" } } }); return; }
   await mcp({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "fake" } } });
   const list = await mcp({ jsonrpc: "2.0", id: 2, method: "tools/list" });
-  if (n === 1) send({ type: "system", subtype: "init", session_id: "S1", tools: list.result.tools.map(t => "mcp__fivee__" + t.name), mcp_servers: [{ name: "fivee", status: "connected" }], plugins: [], model: "fake" });
+  const initModel = process.env.FAKE_INIT_MODEL || val("--model");
+  if (n === 1) send({ type: "system", subtype: "init", session_id: "S1", tools: list.result.tools.map(t => "mcp__fivee__" + t.name), mcp_servers: [{ name: "fivee", status: "connected" }], plugins: [], model: initModel });
   send({ type: "stream_event", event: { type: "content_block_start", index: 0, content_block: { type: "thinking" } } });
   delta("찾아볼게요.");
   send({ type: "stream_event", event: { type: "content_block_start", index: 1, content_block: { type: "tool_use", name: "mcp__fivee__find_standard" } } });
@@ -50,15 +59,16 @@ require("readline").createInterface({ input: process.stdin }).on("line", async l
 `;
 const TOOLS = [{ name: "find_standard", description: "성취기준 찾기", inputSchema: { type: "object", properties: { query: { type: "string" } } } }];
 
-function fakeAgent({ mode = "", loggedIn = "1", dir, events, onTool, extraEnv = {} }) {
+function fakeAgent({ mode = "", loggedIn = "1", dir, events, logs = [], onTool, extraEnv = {}, timeouts = {} }) {
   const script = path.join(dir, "fake-claude.cjs");
   fs.writeFileSync(script, FAKE_CLAUDE);
   let agent;
   const env = { PATH: process.env.PATH, HOME: process.env.HOME, FAKE_MODE: mode, FAKE_LOGGED_IN: loggedIn, CLAUDECODE: "1", CLAUDE_CODE_ENTRYPOINT: "x", ...extraEnv };
   agent = createClaudeAgent({
-    cwd: path.join(dir, "work"), baseEnv: env,
+    cwd: path.join(dir, "work"), baseEnv: env, timeouts,
     claudePath: () => process.execPath,
     spawnProcess: (file, args, opts) => spawn(process.execPath, [script, ...args], opts),
+    log: entry => logs.push(entry),
     emit: e => { events.push(e); if (e.kind === "tool") onTool?.(agent, e); },
   });
   return agent;
@@ -85,13 +95,26 @@ test("claudeEnv·claudeArgs: 부모 CLAUDE* 변수는 빼고 잠금 변수·잠�
   assert.equal(args[args.indexOf("--permission-mode") + 1], "dontAsk");
   assert.match(args[args.indexOf("--disallowedTools") + 1], /Bash.*Edit.*Write.*Read/);
   assert.equal(args[args.indexOf("--model") + 1], "sonnet");
-  assert.equal(claudeArgs({ model: "gpt", systemPrompt: "", mcpConfig: {} })[args.indexOf("--model") + 1], "opus");
+  assert.equal(args[args.indexOf("--effort") + 1], "medium");
+  const opusArgs = claudeArgs({ model: "opus", systemPrompt: "", mcpConfig: {} });
+  assert.equal(opusArgs[opusArgs.indexOf("--model") + 1], "claude-opus-5-5", "opus 별칭 대신 명시적 Opus 5.5 모델 ID를 전달한다");
+  assert.equal(opusArgs[opusArgs.indexOf("--effort") + 1], "medium", "기본 effort는 medium");
+  const fallbackArgs = claudeArgs({ model: "gpt", effort: "high", systemPrompt: "", mcpConfig: {} });
+  assert.equal(fallbackArgs[fallbackArgs.indexOf("--model") + 1], "claude-opus-5-5");
+  assert.equal(fallbackArgs[fallbackArgs.indexOf("--effort") + 1], "high");
+  assert.equal(resolveClaudeModel("opus"), "claude-opus-5-5");
+  assert.equal(resolveClaudeModel("claude-opus-5-5"), "claude-opus-5-5");
+  assert.equal(resolveClaudeEffort("unknown"), "medium");
+  assert.equal(isExpectedClaudeModel("claude-opus-5-5", "claude-opus-5-5"), true);
+  assert.equal(isExpectedClaudeModel("claude-opus-5-5", "claude-opus-5-5-20260701"), true);
+  assert.equal(isExpectedClaudeModel("claude-opus-5-5", "claude-opus-4-6"), false);
+  assert.equal(isExpectedClaudeModel("sonnet", "claude-sonnet-5-5"), true);
 });
 
-test("Claude Code 다리: 한 차례 · MCP 왕복 · 잠금 · 두 번째 차례는 같은 프로세스", async () => {
+test("Claude Code 다리: 한 차례 · MCP 왕복 · 잠금 · 지연 로그 · 두 번째 차례는 같은 프로세스", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "5e-claude-test-"));
-  const events = [];
-  const agent = fakeAgent({ dir, events, onTool: (a, e) => setTimeout(() => a.call({ action: "tool-reply", conversation: e.conversation, callId: e.callId, ok: true, result: { code: "[9과03-01]" } }), 10) });
+  const events = [], logs = [];
+  const agent = fakeAgent({ dir, events, logs, onTool: (a, e) => setTimeout(() => a.call({ action: "tool-reply", conversation: e.conversation, callId: e.callId, ok: true, result: { code: "[9과03-01]" } }), 10) });
   try {
     const started = await agent.call({ action: "start", conversation: "exam:1", text: "성취기준 하나", instructions: "규칙", context: "시험지 1번", claudeModel: "haiku", tools: TOOLS });
     assert.equal(started.fresh, true);
@@ -103,16 +126,114 @@ test("Claude Code 다리: 한 차례 · MCP 왕복 · 잠금 · 두 번째 차�
     const text = events.filter(e => e.kind === "delta").map(e => e.text).join("");
     assert.match(text, /\[9과03-01\]/);
     assert.match(text, /맥락:있음/);
-    assert.match(text, /--setting-sources="" tools="" strict=true perm=dontAsk allow=mcp__fivee model=haiku mds=1 mem=1 parent=- cwdEmpty=true/);
+    assert.match(text, /--setting-sources="" tools="" strict=true perm=dontAsk allow=mcp__fivee model=haiku effort=medium mds=1 mem=1 parent=- cwdEmpty=true/);
     assert.ok(!text.includes("(이미 조각으로 보냄)"), "조각으로 받은 말은 다시 보내지 않는다");
     assert.ok(events.some(e => e.kind === "item" && e.itemType === "reasoning"));
     assert.ok(events.some(e => e.kind === "item" && e.itemType === "agentMessage"), "도구 뒤 새 말은 문단을 나눈다");
     assert.deepEqual(events.find(e => e.kind === "tool").arguments, { query: "운동" });
+    const startedLog = logs.find(l => l.event === "claude-started");
+    const initLog = logs.find(l => l.event === "claude-init");
+    const deltaLog = logs.find(l => l.event === "claude-first-delta");
+    const doneLog = logs.find(l => l.event === "claude-turn-done");
+    assert.equal(startedLog?.effort, "medium");
+    assert.equal(typeof startedLog?.spawnMs, "number");
+    assert.equal(initLog?.modelMismatch, false);
+    assert.equal(typeof initLog?.initMs, "number");
+    assert.equal(typeof deltaLog?.firstDeltaMs, "number");
+    assert.equal(typeof doneLog?.latency?.firstEventMs, "number");
+    assert.equal(typeof doneLog?.latency?.firstThinkingMs, "number");
+    assert.equal(typeof doneLog?.latency?.toolWaitMs, "number");
+    assert.ok(doneLog.latency.toolWaitMs >= 5, "도구 대기 시간을 기록한다");
     const second = await agent.call({ action: "start", conversation: "exam:1", text: "하나 더", instructions: "규칙", claudeModel: "haiku", tools: TOOLS });
     assert.equal(second.fresh, false);
     assert.equal(second.threadId, started.threadId);
     await waitDone(events, 2);
     assert.match(events.filter(e => e.kind === "delta").map(e => e.text).join(""), /차례:2/);
+  } finally { agent.stop(); }
+});
+
+test("Claude Code 다리: opus 별칭 → claude-opus-5-5 medium 전달 및 초기화 모델 불일치 검증", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "5e-claude-model-"));
+  const events = [], logs = [];
+  const agent = fakeAgent({
+    dir, events, logs,
+    extraEnv: { FAKE_INIT_MODEL: "claude-opus-4-6" },
+    onTool: (a, e) => setTimeout(() => a.call({ action: "tool-reply", conversation: e.conversation, callId: e.callId, ok: true, result: { ok: true } }), 5),
+  });
+  try {
+    await agent.call({ action: "start", conversation: "c-opus", text: "검증", claudeModel: "opus", tools: TOOLS });
+    const done = await waitDone(events);
+    assert.equal(done.status, "completed");
+    const text = events.filter(e => e.kind === "delta").map(e => e.text).join("");
+    assert.match(text, /model=claude-opus-5-5 effort=medium/);
+    const initLog = logs.find(l => l.event === "claude-init");
+    assert.equal(initLog?.requestedModel, "claude-opus-5-5");
+    assert.equal(initLog?.model, "claude-opus-4-6");
+    assert.equal(initLog?.modelMismatch, true);
+    assert.ok(logs.some(l => l.event === "claude-model-mismatch" && l.requestedModel === "claude-opus-5-5" && l.actualModel === "claude-opus-4-6"));
+    const warn = events.find(e => e.kind === "warning");
+    assert.match(warn?.message || "", /claude-opus-5-5.*claude-opus-4-6/);
+    assert.equal(logs.find(l => l.event === "claude-turn-done")?.modelMismatch, true);
+  } finally { agent.stop(); }
+});
+
+test("Claude Code 다리: 초기 무응답은 새 프로세스로 자동 복구하고, 스트림 중 무응답은 초기화 후 다음 차례 복구", async () => {
+  const dir1 = fs.mkdtempSync(path.join(os.tmpdir(), "5e-claude-stall1-"));
+  const stallFile1 = path.join(dir1, "stalled");
+  const events1 = [], logs1 = [];
+  const agent1 = fakeAgent({
+    dir: dir1, events: events1, logs: logs1, mode: "stall_once",
+    extraEnv: { FAKE_STALL_FILE: stallFile1 },
+    timeouts: { firstEventMs: 600, stallMs: 250, maxStallRetries: 1 },
+    onTool: (a, e) => setTimeout(() => a.call({ action: "tool-reply", conversation: e.conversation, callId: e.callId, ok: true, result: { ok: true } }), 5),
+  });
+  try {
+    const started = await agent1.call({ action: "start", conversation: "c-recover", text: "복구해줘", claudeModel: "opus", tools: TOOLS });
+    const done = await waitDone(events1);
+    assert.equal(done.status, "completed");
+    assert.equal(done.turnId, started.turnId);
+    assert.ok(logs1.some(l => l.event === "claude-stall-recover" && l.attempt === 1));
+    assert.ok(events1.some(e => e.kind === "warning" && /다시 시작/.test(e.message)));
+    assert.equal(logs1.find(l => l.event === "claude-turn-done")?.retries, 1);
+  } finally { agent1.stop(); }
+
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), "5e-claude-stall2-"));
+  const stallFile2 = path.join(dir2, "hung");
+  const events2 = [], logs2 = [];
+  const agent2 = fakeAgent({
+    dir: dir2, events: events2, logs: logs2, mode: "hang_once",
+    extraEnv: { FAKE_STALL_FILE: stallFile2 },
+    timeouts: { firstEventMs: 600, stallMs: 500, maxStallRetries: 1 },
+    onTool: (a, e) => setTimeout(() => a.call({ action: "tool-reply", conversation: e.conversation, callId: e.callId, ok: true, result: { ok: true } }), 5),
+  });
+  try {
+    await agent2.call({ action: "start", conversation: "c-hang", text: "첫 시도", claudeModel: "opus", tools: TOOLS });
+    const d1 = await waitDone(events2);
+    assert.equal(d1.status, "timeout");
+    assert.equal(d1.code, "CLAUDE_STALLED");
+    assert.ok(logs2.some(l => l.event === "claude-stall-timeout"));
+    const next = await agent2.call({ action: "start", conversation: "c-hang", text: "다시 시도", claudeModel: "opus", tools: TOOLS });
+    assert.equal(next.fresh, true, "무응답으로 닫힌 뒤 다음 차례는 새 프로세스로 복구된다");
+    const d2 = await waitDone(events2, 2);
+    assert.equal(d2.status, "completed");
+  } finally { agent2.stop(); }
+});
+
+test("Claude Code 다리: 도구 실행 대기 중에는 무응답으로 끊지 않는다", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "5e-claude-toolwait-"));
+  const events = [], logs = [];
+  const agent = fakeAgent({
+    dir, events, logs,
+    timeouts: { firstEventMs: 150, stallMs: 100, maxStallRetries: 0 },
+    onTool: (a, e) => setTimeout(() => a.call({ action: "tool-reply", conversation: e.conversation, callId: e.callId, ok: true, result: { slow: true } }), 220),
+  });
+  try {
+    await agent.call({ action: "start", conversation: "c-tool", text: "느린 도구", claudeModel: "opus", tools: TOOLS });
+    const done = await waitDone(events);
+    assert.equal(done.status, "completed");
+    assert.ok(!logs.some(l => l.event === "claude-stall-timeout"));
+    const doneLog = logs.find(l => l.event === "claude-turn-done");
+    assert.ok(doneLog.latency.toolWaitMs >= 180);
   } finally { agent.stop(); }
 });
 
@@ -221,4 +342,12 @@ test("Claude API 어댑터: 키 오류는 CLAUDE_API_AUTH, 거절은 CLAUDE_REFU
   await agent.call({ action: "start", conversation: "c", text: "다시", tools: TOOLS });
   const d2 = await waitDone(events, 2);
   assert.equal(d2.code, "CLAUDE_REFUSAL");
+});
+
+test("구형 Claude 링크는 호환되는 최신 설치본으로 대체하고 최신 링크는 유지한다", () => {
+  const opts = {platform:"darwin",home:"/tmp/mock",env:{PATH:"/bin"},
+    exists:p=>p==="/bin/claude" || p.endsWith("/claude.app/Contents/MacOS/claude"),
+    readDir:p=>p.endsWith("claude-code")?["2.1.90","2.1.280","2.1.335"]:["mock"]};
+  assert.match(findClaude({...opts,realpath:()=>"2.1.90"}),/2\.1\.335\/mock\//);
+  assert.equal(findClaude({...opts,realpath:()=>"2.1.300"}),"/bin/claude");
 });

@@ -1,0 +1,32 @@
+/* 12-14 개편안 「exam」: 위 줄 [출제 세션 · 모든 문항 · 시험지 · 가져오기 ▾] + 출제 세션 목록. 동작은 session-view.js.
+   DESIGN 0-25: 보통 단추는 투명 면, 주 단추(이어하기)는 면 없이 1px 선(그라파이트 테두리 단추), 켜짐은 --ds-selected 상태색. */
+.sv-tabs{flex:none;display:flex;align-items:center;gap:2px;height:40px;box-sizing:border-box;padding:0 calc(var(--ds-space-6) * 1.5 - 8px);border-bottom:1px solid var(--ds-line);background:var(--ds-bench)}
+.sv-tabs[hidden]{display:none}
+.sv-tab{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border:0;border-radius:var(--ds-radius);background:transparent;color:var(--ds-ink-2);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.sv-tab:hover{background:var(--ds-hover);color:var(--ds-ink)}
+.sv-tab[aria-pressed=true]{background:var(--ds-selected);color:var(--ds-ink);font-weight:600}
+.sv-tab .sv-chev{width:14px;height:14px}
+.sv-import{position:relative;display:inline-flex}
+.sv-import .sv-menu{left:0;right:auto;min-width:200px}
+.sv-import .sv-menu[hidden]{display:none}
+
+#sessions-view{padding:0}
+.sv-head{display:flex;align-items:center;gap:10px;padding:16px 20px 10px;flex-wrap:wrap}
+.sv-head h1{margin:0;font-size:18px;font-weight:600;color:var(--ds-ink)}
+.sv-head p{margin:0;color:var(--ds-ink-3);font-size:13px;font-variant-numeric:tabular-nums}
+.sv-search{margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:28px;box-sizing:border-box;padding:0 10px;border:1px solid var(--ds-line);border-radius:var(--ds-radius);background:var(--ds-field);color:var(--ds-ink-3)}
+.sv-search:focus-within{border-color:var(--ds-line-strong)}
+.sv-search .ico{width:14px;height:14px}
+.sv-search input{width:200px;height:100%;border:0;outline:0;background:transparent;color:var(--ds-ink);font:inherit;font-size:13px}
+.sv-list{list-style:none;margin:0;padding:0 20px 20px;display:flex;flex-direction:column}
+.sv-row{display:flex;align-items:center;gap:12px;padding:10px 4px;border-top:1px solid var(--ds-line)}
+.sv-row:last-child{border-bottom:1px solid var(--ds-line)}
+.sv-row:hover{background:var(--ds-hover)}
+.sv-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.sv-title{font-size:14px;font-weight:600;color:var(--ds-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-meta{display:flex;gap:14px;font-size:12.5px;color:var(--ds-ink-3);font-variant-numeric:tabular-nums}
+.sv-pin{color:var(--ds-ink-2)}
+.sv-resume{flex:none;height:30px;padding:0 14px;border:1px solid var(--ds-soft-line);border-radius:var(--ds-radius);background:transparent;color:var(--ds-ink);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer}
+.sv-resume:hover{background:var(--ds-hover)}
+.sv-empty{margin:24px 20px;color:var(--ds-ink-3);font-size:13px}
+@media (max-width:760px){.sv-search{margin-left:0;width:100%}.sv-search input{width:100%}}

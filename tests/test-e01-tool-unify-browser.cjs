@@ -39,7 +39,7 @@ test('캔버스 도구 칸 통일(E01)',{timeout:300000},async t=>{
     await page.keyboard.press('Escape');await page.keyboard.press('KeyV');
     // 정렬 묶음: 두 선을 고르고 「상하 정렬」 → 같은 가로 위치(첫째 기준)
     await page.evaluate(async v=>{const s=await import('/js/state.js'+v);s.state.update(st=>{st.selectedIds=st.objects.slice(-2).map(o=>o.id);});},V);
-    await page.locator('#image-dock-more').click();await page.locator('.dock-menu .dock-mi').filter({hasText:'상하 정렬'}).click();
+    await page.locator('#image-dock-arrange').click();await page.locator('.dock-menu .dock-mi').filter({hasText:'상하 정렬'}).click();
     assert.match(await page.locator('#tool-align-merged kbd').innerHTML(),/x1="3" y1="10"/,'정렬 칸 그림 = 마지막 상하 정렬');
     const xs=await page.evaluate(async v=>{const s=await import('/js/state.js'+v);return s.state.get().objects.slice(-2).map(o=>(o.p1.x+o.p2.x)/2);},V);
     assert.ok(Math.abs(xs[0]-xs[1])<1e-6,`상하 정렬 뒤 가운데 x 같음 ${xs}`);

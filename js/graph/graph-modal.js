@@ -2403,7 +2403,7 @@ function chipLabel(spec) {
 }
 function elemChip(text, onDel) {
   const chip = document.createElement("span");
-  chip.style.cssText = "display:inline-flex;align-items:center;gap:4px;font: 11px monospace;border:1px solid var(--border);border-radius:4px;padding:1px 6px;background:var(--bg-input);color:var(--text-primary);";
+  chip.style.cssText = "display:inline-flex;align-items:center;gap:4px;font: 11px var(--ds-font);border:1px solid var(--border);border-radius:4px;padding:1px 6px;background:var(--bg-input);color:var(--text-primary);";
   const t = document.createElement("span"); t.textContent = text; chip.appendChild(t);
   const x = document.createElement("span"); x.textContent = "×";
   x.style.cssText = "color:#e5534b;font-weight:700;cursor:pointer;";
@@ -2633,7 +2633,7 @@ function renderLabelPtEditor() {
     // 줄 아무 데나 누르면 그 점이 선택된다(입력칸을 누른 경우 포함) — 그다음 PageUp/Down이 이 점을 돌린다.
     row.addEventListener("mousedown", () => { if (_lpSel !== i) { _lpSel = i; paintSel(); refreshPreview(); } });
     const txt = document.createElement("input"); txt.type = "text"; txt.value = lp.text ?? "";
-    txt.style.cssText = "width:44px;font-family:monospace;font-size: 12px;text-align:center;";
+    txt.style.cssText = "width:44px;font-family:var(--ds-font);font-size: 12px;text-align:center;";
     txt.addEventListener("input", () => { lp.text = txt.value; refreshPreview(); });
 
     const numField = (label, val, step, min, onSet) => {
@@ -2724,7 +2724,7 @@ function renderLegendEditor() {
       markerSize.setAttribute('aria-label', `범례 ${li + 1} 줄 ${ri + 1} 점 반지름(mm)`);
       markerSize.onchange = () => { const value = Number(markerSize.value); if (!markerSize.value.trim() || !Number.isFinite(value) || value <= 0) { markerSize.setCustomValidity('0보다 큰 크기를 입력하세요.'); return; } markerSize.setCustomValidity(''); r.markerSize = value; refreshPreview(); };
       const inp = document.createElement("input"); inp.type = "text"; inp.value = r.text || "";
-      inp.placeholder = "예: y=f(x)"; inp.style.cssText = "flex:1;min-width:0;font-family:monospace;font-size: 12px;";
+      inp.placeholder = "예: y=f(x)"; inp.style.cssText = "flex:1;min-width:0;font-family:var(--ds-font);font-size: 12px;";
       inp.addEventListener("input", () => { r.text = inp.value; refreshPreview(); });
       const rm = document.createElement("button"); rm.type = "button"; rm.textContent = "×"; rm.style.cssText = miniBtn;
       rm.addEventListener("click", () => {
@@ -3266,6 +3266,7 @@ function graphTextTarget(target) {
   const selector = `${seriesIndex === undefined ? '' : `[data-preview-series="${seriesIndex}"] `}[${identity}="${CSS.escape(el.getAttribute(identity))}"]:not([data-annotation-hit])`;
   const make = (label, value, tab, write, activate = () => {}) => ({
     element: el, label, value: String(value ?? ''),
+    getElement: () => _els.preview.querySelector(selector),
     getRect: () => _els.preview.querySelector(selector)?.getBoundingClientRect(),
     // 11-21: 글자 칸을 연다 = 끌기가 아니다. 끌기 묶음을 먼저 풀어야 놓을 때 endPreviewDrag가 다시 그려 방금 연 칸을 지우지 않는다.
     activate: () => { _dragView = null; _dragRendered = false; activate(); setTab(tab); },
@@ -3467,7 +3468,7 @@ function build() {
               </div>
               <div class="gm-row">
                 <span class="gm-row-lbl">직접 눈금</span>
-                <div class="gm-row-body"><input type="text" id="gm-y2-ticktext" class="gm-num" style="font-family:monospace;flex:1;min-width:0;" placeholder="예: N_0, 2N_0 (비우면 숫자)"></div>
+                <div class="gm-row-body"><input type="text" id="gm-y2-ticktext" class="gm-num" style="font-family:var(--ds-font);flex:1;min-width:0;" placeholder="예: N_0, 2N_0 (비우면 숫자)"></div>
               </div>
               <div class="gm-ax-note" style="padding-left:102px;">오른쪽 눈금은 왼쪽 격자와 같은 높이에 놓입니다 · 쉼표로 구분 · <b>아래부터 위 순서</b></div>
             </div>
@@ -3499,11 +3500,11 @@ function build() {
             <div id="gm-ticktext-rows" style="display:none;">
               <div class="gm-row">
                 <span class="gm-row-lbl">x축 눈금</span>
-                <div class="gm-row-body"><input type="text" id="gm-ticktext-x" class="gm-num" style="font-family:monospace;flex:1;min-width:0;" placeholder="예: t_0, 2t_0, 3t_0"></div>
+                <div class="gm-row-body"><input type="text" id="gm-ticktext-x" class="gm-num" style="font-family:var(--ds-font);flex:1;min-width:0;" placeholder="예: t_0, 2t_0, 3t_0"></div>
               </div>
               <div class="gm-row">
                 <span class="gm-row-lbl">y축 눈금</span>
-                <div class="gm-row-body"><input type="text" id="gm-ticktext-y" class="gm-num" style="font-family:monospace;flex:1;min-width:0;" placeholder="예: v_0, 2v_0"></div>
+                <div class="gm-row-body"><input type="text" id="gm-ticktext-y" class="gm-num" style="font-family:var(--ds-font);flex:1;min-width:0;" placeholder="예: v_0, 2v_0"></div>
               </div>
               <div class="gm-ax-note" style="grid-column:auto;padding-left:102px;">쉼표로 구분 · <b>맨 아래(왼쪽)부터 위(오른쪽) 순서</b> — 음의 축도 포함 · 수식 가능</div>
             </div>
@@ -3511,11 +3512,11 @@ function build() {
             <div id="gm-tickbase-rows" style="display:none;">
               <div class="gm-row">
                 <span class="gm-row-lbl">x축 기준</span>
-                <div class="gm-row-body"><input type="text" id="gm-tickbase-x" class="gm-num" style="font-family:monospace;flex:1;min-width:0;" placeholder="예: t_0  → t₀, 2t₀, 3t₀…"></div>
+                <div class="gm-row-body"><input type="text" id="gm-tickbase-x" class="gm-num" style="font-family:var(--ds-font);flex:1;min-width:0;" placeholder="예: t_0  → t₀, 2t₀, 3t₀…"></div>
               </div>
               <div class="gm-row">
                 <span class="gm-row-lbl">y축 기준</span>
-                <div class="gm-row-body"><input type="text" id="gm-tickbase-y" class="gm-num" style="font-family:monospace;flex:1;min-width:0;" placeholder="예: v_0  → v₀, 2v₀, 3v₀…"></div>
+                <div class="gm-row-body"><input type="text" id="gm-tickbase-y" class="gm-num" style="font-family:var(--ds-font);flex:1;min-width:0;" placeholder="예: v_0  → v₀, 2v₀, 3v₀…"></div>
               </div>
               <div class="gm-ax-note" style="grid-column:auto;padding-left:102px;">기준 문자 하나만 넣으면 2·3·4배가 자동 생성됩니다 · 화면 성능을 위해 축마다 최대 160개</div>
             </div>
@@ -3599,7 +3600,7 @@ function build() {
               <div class="gm-row">
                 <span class="gm-row-lbl">y =</span>
                 <div class="gm-row-body">
-                  <input type="text" id="gm-expr" class="gm-num" aria-describedby="gm-expr-error" style="font-family:monospace;flex:1;min-width:0;" spellcheck="false" placeholder="예: sin(x), x^2-3x+1">
+                  <input type="text" id="gm-expr" class="gm-num" aria-describedby="gm-expr-error" style="font-family:var(--ds-font);flex:1;min-width:0;" spellcheck="false" placeholder="예: sin(x), x^2-3x+1">
                 </div>
               </div>
               <div class="gm-row">
@@ -3668,7 +3669,7 @@ function build() {
               <div class="gm-row">
                 <span class="gm-row-lbl">좌표 입력</span>
                 <div class="gm-row-body">
-                  <input type="text" id="gm-pts" class="gm-num" style="font-family:monospace;flex:1;min-width:0;" spellcheck="false" placeholder="예: 0,0 1,2 3,2">
+                  <input type="text" id="gm-pts" class="gm-num" style="font-family:var(--ds-font);flex:1;min-width:0;" spellcheck="false" placeholder="예: 0,0 1,2 3,2">
                 </div>
               </div>
               <details class="gm-detail" id="gm-point-detail"><summary>끊김 · 닫힘 · 구간 · 개별 점</summary>
@@ -3696,13 +3697,13 @@ function build() {
               <div class="gm-row">
                 <span class="gm-row-lbl">값</span>
                 <div class="gm-row-body">
-                  <input type="text" id="gm-bar-values" class="gm-num" style="font-family:monospace;flex:1;min-width:0;" spellcheck="false" placeholder="예: 60, 100, 45">
+                  <input type="text" id="gm-bar-values" class="gm-num" style="font-family:var(--ds-font);flex:1;min-width:0;" spellcheck="false" placeholder="예: 60, 100, 45">
                 </div>
               </div>
               <div class="gm-row">
                 <span class="gm-row-lbl">이름표</span>
                 <div class="gm-row-body">
-                  <input type="text" id="gm-bar-labels" class="gm-num" style="font-family:monospace;flex:1;min-width:0;" spellcheck="false" placeholder="예: Ⅰ, Ⅱ, Ⅲ">
+                  <input type="text" id="gm-bar-labels" class="gm-num" style="font-family:var(--ds-font);flex:1;min-width:0;" spellcheck="false" placeholder="예: Ⅰ, Ⅱ, Ⅲ">
                 </div>
               </div>
               <div class="gm-row">
@@ -4207,7 +4208,7 @@ function build() {
   HELPERS.forEach(([label, text]) => {
     const b = document.createElement("button");
     b.type = "button"; b.textContent = label;
-    b.style.cssText = "font-size: 12px;font-family:monospace;border:1px solid var(--border);border-radius:3px;padding:2px 7px;background:var(--bg-input);color:var(--text-primary);cursor:pointer;";
+    b.style.cssText = "font-size: 12px;font-family:var(--ds-font);border:1px solid var(--border);border-radius:3px;padding:2px 7px;background:var(--bg-input);color:var(--text-primary);cursor:pointer;";
     b.addEventListener("click", () => {
       insertAtCursor(_els.expr, text);
       const s = _series[_sel]; if (s) { s.expr = _els.expr.value; renderChips(); refreshPreview(); }

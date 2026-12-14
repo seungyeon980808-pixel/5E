@@ -19,3 +19,23 @@ test('과목을 주면 그 과목 문장에서 비슷한 예를 찾는다',async
 test('2015↔2022 대응: 양쪽으로',async()=>{const a=await E.mapEditions('[12물리Ⅰ01-01]');assert.ok(a.to2022.length>0);const b=await E.mapEditions(a.to2022[0].code);assert.ok(b.from2015.some(x=>x.code==='[12물리Ⅰ01-01]'));});
 test('2028 예시문항: 통합과학 성취기준으로 찾고 칩으로',async()=>{const r=await E.samples2028('[10통과1-01-02]');assert.ok(r.items.length>0||r.examNos.length>0);const x=await E.sampleById(r.items[0].ref);assert.ok(x.stem.length>20);assert.match(E.citeHtml('[예시:'+x.id+']'),/data-sample=/);});
 test('판단 어미는 끝맺음 횟수로 드문 것을 알린다',async()=>{const r=await E.checkPhrases(['온도가 높을수록 반응 속도가 빠르다는 것을 알 수 있다.'],'보기');assert.equal(r.results[0].ending.ending,'알 수 있다');assert.ok(r.results[0].ending.rate<0.5);});
+
+test('기출 칩은 짧은 코드로 표시하고 원래 식별자와 전체 제목을 보존한다',()=>{
+  const html=E.citeHtml('[기출:p1_2027_06_01]');
+  assert.match(html,/>p1_270601<\/button>/);
+  assert.match(html,/data-kice="p1_2027_06_01"/);
+  assert.match(html,/aria-label="2027학년도 6월 모평 물리학Ⅰ 1번 원문 문항 보기"/);
+  assert.equal(E.citeHtml(html),html);
+});
+
+test('수동 설계에서 15개정 물리학2 고난이도 요청의 조건을 그대로 읽는다',async()=>{
+  const {readConditions}=await import('../assets/harness/model/manual-steps.js');
+  for(const name of ['물리학2','물리2','물리학Ⅱ','물리학 2']){
+    for(const level of ['고난이도','고난도']){
+      const c=readConditions('15개정 '+name+' 수준의 '+level+' 문항을 출제하려고 해\n나한테 다양한거를 물어서 한번 설계해보자고');
+      assert.equal(c.subject,'물리학Ⅱ');
+      assert.equal(c.edition,'2015');
+      assert.equal(c.difficulty,'심화');
+    }
+  }
+});

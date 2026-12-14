@@ -73,7 +73,10 @@ require("./helpers/rhwp-exam.cjs")
             window.fiveECommon.run('connect');
           });
           await p
-            .locator("[data-provider=antigravity] summary")
+            .locator(".ai-brand-tab[data-brand=gemini]")
+            .click({ timeout: 4000 });
+          await p
+            .locator(".ai-brand[data-brand=gemini] [data-method=account]")
             .click({ timeout: 4000 });
           await p
             .locator("#pref-agy-status")

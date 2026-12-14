@@ -532,6 +532,8 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
         await openPdfReferencePicker({onAdd:r=>{send({action:'library-picked',items:[{data:r.dataUrl||r.src,name:String(r.name||'라이브러리 자료').slice(0,200)}]});closeTool();return ['harness'];},onAddMany:list=>{send({action:'library-picked',items:list.map(r=>({data:r.dataUrl||r.src,name:String(r.name||'').slice(0,200)}))});closeTool();return list.map(()=>'harness');},onStatus:()=>{},onClose:()=>{if(!prev)closeTool();else{if(tool!==prev)openTool(prev,{already:true});send({action:'tool-opened',tool:prev});}},bindClose:()=>{}});}
       catch(error){send({action:'library-picked',items:[],error:error.message});closeTool();}}
   win.fiveEHarnessLibrary=()=>{void openLibrary();};
+  // 12-14 개편안 「exam」: exam 세션 목록의 「이어하기」 — 하네스가 그 대화를 열고(openById → home) 도구 칸을 닫는다.
+  win.fiveEHarnessOpenSession=id=>{if(typeof id!=='string'||!id||!frame.contentWindow)return false;send({action:'open-session',id});return true;};
   // 12-11 개편 1절: library·clipboard는 겹 창으로 열리지만 옆줄 고른 표시는 다른 도구와 같게 — 열림을 지켜보고 하네스 옆줄에 알린다.
   let picked={lib:null,clip:null};
   const pickNow=()=>{const lo=doc.querySelector('.unified-library-overlay');const lib=!!lo&&!lo.hidden&&lo.dataset.modalMotionState!=='closing';const clip=!!doc.querySelector('section.cbs.show');

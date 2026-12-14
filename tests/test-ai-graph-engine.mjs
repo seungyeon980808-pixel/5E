@@ -338,3 +338,22 @@ test('makeGraph: AI 설계가 축 기호를 빼도 요청에 적힌 기호가 �
   const again = await makeGraph({ plan: clone(r.plan) }, { ai: fakeAi([]), drawGraph: fakeDraw });
   assert.equal(again.prepared.labelY, '속도 v(m/s)');
 });
+
+// 12-14: 그림 그래프 글자 규칙을 객체 그래프(render/coordplane.js)와 같게 — 물리량 기호 하나만 기울이고 대문자 단독(O·L·H·2L)은 정자.
+// 보조선: 선분 꼴도 남기고 점선은 5E 기출 규격(.8·.6을 판 폭 56/70로).
+test('그림 그래프 눈금 글자 규칙·선분 보조선·보조 점선 규격', async () => {
+  const { QUANTITY_LABEL } = await import('../js/ai-graph/draw.js');
+  for (const s of ['x', 'y', 't', '2t', 'v_0', '-v_0', '−v_0', '2E_0', 't_1', '\\lambda', 'θ']) assert.ok(QUANTITY_LABEL.test(s), s + ' 기울임');
+  for (const s of ['O', 'L', 'H', '2L', '2H', 'P', 'mg', 'OH', '10']) assert.ok(!QUANTITY_LABEL.test(s), s + ' 정자');
+  // 객체 그래프(render/coordplane.js)의 판정도 같은 결과 — 부호 붙은 −v₀도 기울임(예전에는 정자)
+  const src = fs.readFileSync(new URL('../js/render/coordplane.js', import.meta.url), 'utf8');
+  const re = new RegExp(/export const isQuantityLabel = text => \/(.+)\/\.test/.exec(src)[1]);
+  for (const s of ['x', 'v_0', '-v_0', '−v_0', '+2E_0', 't_1', 'O', 'L', '2L', 'mg']) assert.equal(re.test(s), QUANTITY_LABEL.test(s), s + ' 두 엔진 판정 같음');
+  const p = prepare({ xMin: 0, xMax: 3, yMin: 0, yMax: 3, xTicks: [], yTicks: [], series: [{ expr: '3-x', domain: [0, 3] }], marks: [], guides: [{ points: [[2, 0], [2, 1]] }, { points: [[1, 'a'], [2, 2]] }, { x: 1, y: 2 }] }, '');
+  assert.equal(p.guides.length, 2, '선분 꼴 보조선은 남고 숫자가 아닌 것만 빠짐');
+  assert.ok(planFacts(p).some((f) => f.startsWith('보조선 선분 (2, 0)–(2, 1)')));
+  const lay = layoutGraph(p, { measure: () => ({ w: 1, h: 1, dx: 0, dy: 0 }), labelHtml: (s) => s });
+  const guides = lay.shapes.filter((s) => s.role === 'guide');
+  assert.equal(guides.length, 3);
+  for (const g of guides) { assert.deepEqual(g.dash, [0.64, 0.48]); assert.ok([g.x1, g.y1, g.x2, g.y2].every(Number.isFinite)); }
+});

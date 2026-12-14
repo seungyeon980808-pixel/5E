@@ -2,7 +2,7 @@ import { snapKey, modKey, keyLabel, shortcutKey, isComposingKey, isTextEntryTarg
 import { TEXT_FONTS } from './state.js?v=1.7.0-four-session-integration';
 import { getFormulaScriptSpans } from './formula.js?v=1.7.0-four-session-integration';
 import { renderObject } from './render/scene.js?v=1.7.0-four-session-integration';
-import { prepareEditableLabelFonts } from './ai-label-typography.js?v=1.7.0-four-session-integration';
+import { prepareEditableLabelFonts, measureLabelTypography, renderLabelTypography } from './ai-label-typography.js?v=1.7.0-four-session-integration';
 import { getImageStageGeometry } from './ai-image-comments.js?v=1.7.0-four-session-integration';
 import { createPointerMagnifier, svgMagnifierSample, rasterMagnifierSample, cropMagnifierEnabled } from './tools/pointer-magnifier.js?v=1.7.0-four-session-integration';
 import { changeLabelText, labelEditFrame, labelEditObjects, labelEditBounds, moveLabel, moveLeaderHandle, moveLeaderWhole, leaderPoints as leaderGrabPoints, leaderSegments, snappedLeaderDelta, preserveLabelPresentation, labelPaperBounds, syncPaperGrow, planPaperGrown } from './ai-label-edit-model.js?v=1.7.0-four-session-integration';
@@ -29,6 +29,28 @@ const haloRatioOf = label => Number.isFinite(label?.haloRatio) && label.haloRati
 const haloLevelOf = label => { const r = haloRatioOf(label); return HALO_LEVELS.reduce((best,[v]) => Math.abs(v-r) < Math.abs(best-r) ? v : best, HALO_LEVELS[0][0]); };
 const stepButtons = (key,[downName,upName],prefix) => [[-1,downName,'['],[1,upName,']']].map(([delta,name,bracket]) =>
   `<button type="button" data-label-step="${key}" data-delta="${delta}" aria-label="${name}" aria-keyshortcuts="${prefix}${bracket}" data-tip="${name} (${prefix}${bracket})">${delta < 0 ? '−' : '+'}</button>`).join('');
+
+// 12-14 확대 수식 편집기 미리보기: 「적용」(change → changeSelected → 문구 change)과 같은 단계로 고친 초안의 라벨 객체.
+// 그 객체를 캔버스·PNG와 같은 renderLabelTypography로 그려, 「2m」의 숫자 정자·문자 기울임(Latin Modern)이 결과와 같게 한다.
+export function bigEditorPreviewObject({ plan, id, objects, frame, edit }) {
+  const next = structuredClone(plan), label = next.labels.find(item => item.id === id);
+  if (!label) return null;
+  const isMain = object => object.aiSourceLabelId === id && !object.aiDimensionLine;
+  preserveLabelPresentation(next,objects,frame);
+  const object = objects.find(isMain);
+  label.manualStyle ||= { size:(object?.fontSize || object?.labelSize || 3.5)/frame.h };
+  label.typography ||= { role:'text' };
+  edit(label);
+  return labelEditObjects(next,frame).find(isMain) || null;
+}
+export function labelTypographyPreviewSvg(object, doc = document) {
+  const m = measureLabelTypography(object);
+  const svg = doc.createElementNS(NS,'svg');
+  svg.setAttribute('class','formula-preview-svg');
+  svg.setAttribute('viewBox',`0 0 ${Math.max(m.rotatedW,.1)} ${Math.max(m.rotatedH,.1)}`);
+  svg.appendChild(renderLabelTypography({ ...object, haloRatio:0 },{ x:m.rotatedW/2, y:m.rotatedH/2 },'#111'));
+  return svg;
+}
 
 export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, artboard, apply, displayChanged, enableLabels, labelsVisible, cancelTools, status }) {
   const doc = panel.ownerDocument, win = doc.defaultView, lifetime = new AbortController();
@@ -379,7 +401,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     const typography = label.typography || {};
     const values = { text:label.text, content:label.contentMode, role:typography.role || object?.aiLabelRole || 'text',
       font:object?.aiScriptRuns ? '' : label.manualStyle ? typography.font || '' : TEXT_FONTS.find(font => font.css === object?.fontFamily)?.label || '', // 조각 글꼴로 그린 라벨은 「종류에 맞게」(11-25 밤샘 검수)
-      size:ptOf(label.manualStyle?.size || (object?.fontSize || object?.labelSize || 3.5)/frame.h),
+      size:ptOf((!label.manualStyle?.autoSize && label.manualStyle?.size) || (object?.fontSize || object?.labelSize || 3.5)/frame.h),
       rotation:typography.rotation || 0, x:+(label.position.x*100).toFixed(1), y:+(label.position.y*100).toFixed(1),
       spacing:object?.letterSpacing || 0, 'line-height':object?.labelLineHeight || 1.2, mode:label.mode,
       arrow:label.leaderRoutes?.[0]?.end || (label.leaderArrowHead === 'target' ? 'filled-arrow' : 'none'), dash:label.leaderDash || 'solid',
@@ -598,7 +620,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     target.contentMode = state.kindSet ? (state.kind === 'formula' ? 'formula' : 'plain') : inPlaceMode(value,state.originalMode,caret);
     if (state.kindSet && state.kind !== 'formula') { target.typography.role = state.kind === 'latin' ? 'name' : 'text'; delete target.typography.runs; }
     formulaTypography(target,state.originalMode);
-    if (state.size != null) { target.manualStyle = target.manualStyle || {}; target.manualStyle.size = ratioOf(state.size); }
+    if (state.size != null) { target.manualStyle = target.manualStyle || {}; target.manualStyle.size = ratioOf(state.size); delete target.manualStyle.autoSize; }
   }
   // 캔버스 글자 도구와 같은 규칙: \theta·v_0·x^2·frac{…} 같은 문법이 있으면 수식으로 그린다.
   // 다만 \the… 처럼 명령을 치는 중이면(커서 바로 앞이 \글자) 친 그대로 보이다가, 다음 글자에서 θ로 바뀐다.
@@ -672,7 +694,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     if (!selection.length || !editable()) return;
     if (key === 'spacing' && selectedLabels(getPlan(getTarget())).every(label => label.contentMode === 'formula')) return;
     return changeSelected(label => {
-      if (key === 'size') label.manualStyle.size = ratioOf(Math.min(72,Math.max(3,Math.round((ptOf(label.manualStyle.size)+delta)*10)/10)));
+      if (key === 'size') { label.manualStyle.size = ratioOf(Math.min(72,Math.max(3,Math.round((ptOf(label.manualStyle.size)+delta)*10)/10))); delete label.manualStyle.autoSize; }
       else if (label.contentMode !== 'formula') {
         const now = Number.isFinite(label.typography.letterSpacing) ? label.typography.letterSpacing : objectOf(label.id)?.letterSpacing || 0;
         label.typography.letterSpacing = Math.min(.5,Math.max(-.1,Math.round((now+delta*.01)*100)/100));
@@ -811,7 +833,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
         delete label.typography.fontProfile; delete label.manualStyle.defaultFontPinned;
         if (value) label.typography.font = value; else delete label.typography.font;
       }
-      else if (key === 'size') label.manualStyle.size = ratioOf(Number(value));
+      else if (key === 'size') { label.manualStyle.size = ratioOf(Number(value)); delete label.manualStyle.autoSize; }
       else if (key === 'rotation') label.typography.rotation = Number(value);
       else if (key === 'spacing') { if (label.contentMode !== 'formula') label.typography.letterSpacing = Number(value); }
       else if (key === 'line-height') label.typography.lineHeight = Number(value);
@@ -900,6 +922,15 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
   // 1.7.3(시안 7) 확대 편집기(⤢·⌘↩): 미리보기 → 입력 · 가/A/f(x) · 글자 크기 → 글꼴 한 줄 → 틀·기호 → ▸ 서식.
   // 오른쪽 칸에 있던 칸들을 열려 있는 동안만 빌려 온다(값·동작은 그대로). 취소하면 연 때의 라벨로 되돌린다.
   let big = null;
+  function bigPreviewSvg(id,text) {
+    try {
+      const object = bigEditorPreviewObject({ plan:getPlan(getTarget()), id, objects, frame, edit:label => {
+        changeLabelText(label,text);
+        if (label.contentMode !== 'formula' && isFormulaInput(text)) { const was = label.contentMode || 'plain'; label.contentMode = 'formula'; formulaTypography(label,was); }
+      } });
+      return object ? labelTypographyPreviewSvg(object,doc) : null;
+    } catch { return null; }
+  }
   function openBigEditor(id) {
     if (big || !editable()) return;
     const plan = getPlan(getTarget()), label = plan.labels.find(item => item.id === id);
@@ -934,8 +965,11 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       overlay.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.kind === kindOf(now))));
       pv.replaceChildren();
       const text = q('text').value;
-      const svg = kindOf(now) === 'formula' ? buildFormulaPreviewSvg(text,{ fontSize:3.7 }) : null;
-      if (svg) pv.append(svg); else { const span = doc.createElement('span'); span.textContent = text; span.style.fontFamily = kindOf(now) === 'latin' ? `'${latin}', serif` : `'${d.labelKo}', sans-serif`; pv.append(span); }
+      // 12-14: 미리보기는 「적용」과 같은 길로 그린다 — 예전에는 수식이면 글꼴 없이(돋움·정체) buildFormulaPreviewSvg,
+      // 아니면 Times/한글 글꼴 span 하나로 그려 「2m」이 미리보기(통째 정체·다른 글꼴)와 결과(2 정자 + m 기울임 Latin Modern)가 달랐다.
+      const svg = text.trim() ? bigPreviewSvg(id,text) : null;
+      if (svg) pv.append(svg);
+      else if (text.trim()) { const fallback = kindOf(now) === 'formula' ? buildFormulaPreviewSvg(text,{ fontSize:3.7 }) : null; if (fallback) pv.append(fallback); else { const span = doc.createElement('span'); span.textContent = text; span.style.fontFamily = kindOf(now) === 'latin' ? `'${latin}', serif` : `'${d.labelKo}', sans-serif`; pv.append(span); } }
     };
     overlay.querySelectorAll('[data-kind]').forEach(button => button.addEventListener('click',() => {
       const kind = button.dataset.kind;

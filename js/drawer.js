@@ -4,6 +4,7 @@
 // 항목: {id, src(그림 data:URL), thumb?(작은 그림, 11-29), name, w, h, at, kind(img·graph·eq·text·obj), source(5E_image·5E_exam·5E_hwp·라이브러리·밖에서), pinned, moving, objects?(5E 객체 원본), text?, origin?(문서 출처, 12-01)}
 // moving = ⌘X로 넣은 것: 한 번 넣으면 클립보드에서 빠진다(옮기기). 고정하지 않은 것은 50개를 넘으면 오래된 것부터 빠진다.
 import { jsonClone } from './json-clone.js?v=1.7.0-four-session-integration';
+import { clipItemSourceOrigin } from './ai-source-origin.js?v=1.7.0-four-session-integration';
 
 export const DRAWER_MIME = 'application/x-5e-drawer';
 export const CLIP_MIME = DRAWER_MIME;
@@ -64,7 +65,8 @@ const norm = it => it && ({ ...it, kind: it.objects?.length ? clipKindFor(it.obj
 // 자르기(srcRect)·지우개(cutouts)·돌리기·뒤집기·투명도가 있으면 원본과 다른 그림이라 원본으로 견주지 않는다.
 const fullRect = r => !r || (Math.abs((r.x || 0)) < 1e-6 && Math.abs((r.y || 0)) < 1e-6 && Math.abs((r.w ?? 1) - 1) < 1e-6 && Math.abs((r.h ?? 1) - 1) < 1e-6);
 const untouchedImage = o => o?.type === 'image' && !editableImage(o) && typeof o.src === 'string' && o.src && fullRect(o.srcRect) && !(Array.isArray(o.cutouts) && o.cutouts.length)
-  && !o.rotation && !o.flipX && !o.flipY && (o.opacity == null || o.opacity === 1);
+  && !o.rotation && !o.flipX && !o.flipY && (o.opacity == null || o.opacity === 1)
+  && !o.filter && !o.grayscale && !o.invert && !o.bgRemoved && (o.contrast == null || o.contrast === 1) && (o.brightness == null || o.brightness === 1);
 export const clipPictureKey = it => { const o = Array.isArray(it?.objects) && it.objects.length === 1 ? it.objects[0] : null; return untouchedImage(o) ? o.src : it?.src || ''; };
 const pictureKey = clipPictureKey;
 
@@ -228,11 +230,23 @@ export function clipOrigin(value) {
 }
 // 클립보드 항목 → AI 창 참고 그림(aiPanel.open의 references 한 칸). 출처가 있으면 예전 작업대가 넘기던 모양({sourceKind, source}) 그대로.
 export function clipAiReference(it) {
-  const origin = clipOrigin(it?.origin);
-  return { dataUrl: it?.src, name: it?.name || '클립보드 그림', sourceKind: origin?.sourceKind || 'clipboard', ...(origin?.source ? { source: origin.source } : {}) };
+  // 12-14: 출처 규칙은 ai-source-origin.js 한 곳(한글 그림=기출, 캔버스 객체의 문서 출처도 이어받음).
+  const origin = clipItemSourceOrigin({ ...it, origin: clipOrigin(it?.origin) });
+  return { dataUrl: it?.src, name: it?.name || '클립보드 그림', sourceKind: origin.sourceKind, ...(origin.source ? { source: origin.source } : {}) };
 }
 export async function clipAdd({ src, name = '그림', w = 0, h = 0, kind = 'img', source = '5E', objects = null, text = null, moving = false, ref = null, mm = null, canvasMm = false, onOS = false, origin = null } = {}) {
-  src = await srcToDataUrl(src);
+  const original = clipPictureKey({src, objects});
+  const preserveOriginal = original !== src;
+  src = await srcToDataUrl(original);
+  if (preserveOriginal) {
+    // 복사용 합성 PNG 대신 손대지 않은 원본 화소와 실제 크기를 보관한다.
+    objects = [{...objects[0], src}];
+    if (typeof Image === 'function') {
+      const image = new Image();
+      await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = () => reject(new Error('원본 이미지를 읽지 못했습니다.')); image.src = src; });
+      w = image.naturalWidth; h = image.naturalHeight;
+    }
+  }
   // 크기를 알고 이미 작으면 그림을 다시 읽지 않는다(⌘C 직후 바로 들어가게).
   const thumb = w > 0 && h > 0 && !thumbSize(w, h) ? '' : await makeThumb(src);
   const item = { id: `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, src, name: String(name || '그림').slice(0, 80), w: Math.round(w) || 0, h: Math.round(h) || 0,

@@ -41,9 +41,9 @@ export function cloneClipboardObjects(objects) {
     }
     return obj;
   });
-  // 예전 클립보드에 남은 직접 편집용 배경 잠금만 복제본에서 해제한다.
+  // 구형 직접 편집 그림은 잠금 해제 여부와 무관하게 배경·라벨 그룹을 복구한다.
   const backgrounds = new Map(copies.filter(o => o.type === 'image' && o.aiLabelEditingBackground
-    && o.imageSelectionLocked && o.aiEditableLabelPlan?.labels?.length).map(o => [o.id, o]));
+    && o.aiEditableLabelPlan?.labels?.length).map(o => [o.id, o]));
   for (const label of copies) {
     const image = backgrounds.get(label.aiParentImageId);
     if (!image || !label.aiAutoLabel) continue;

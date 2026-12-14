@@ -51,11 +51,14 @@ const loadNotes22=()=>once('n2022',()=>loader('curriculum-notes-2022.json'));
 export async function notes2022(code){try{const d=await loadNotes22();return d.notes[normCode(code)]||null;}catch{return null;}}
 const normCode=c=>{const k=squash(c).replace(/^\[+|\]+$/g,'');return k?'['+k+']':'';};
 // 2015 개정 성취기준 찾기: code가 있으면 그것, 없으면 낱말 겹침 순.
-export async function find2015({query,code,subject,limit=5}={}){
+// 12-14 수동 출제: 과목의 단원 목록(자료 순서 그대로). 과목 이름은 정확히 같아야 한다(물리학Ⅱ ≠ 물리학Ⅰ).
+export async function units2015(course){try{const d=await load2015();return [...new Set((d.items||[]).filter(x=>x.course===course).map(x=>x.unit).filter(Boolean))];}catch{return [];}}
+export async function find2015({query,code,subject,unit,limit=5}={}){
   try{const d=await load2015();const items=d.items||[];const lim=Math.max(1,Math.min(10,Number(limit)||5));
     const cc=normCode(code||'');if(cc){const hit=items.filter(x=>squash(x.c)===squash(cc));return hit.map(out15);}// 없는 코드면 빈 결과(엉뚱한 성취기준을 돌려주지 않음)
     const sq=squash(subject).replace(/1$/,'Ⅰ').replace(/2$/,'Ⅱ');const ws=words(query);
-    const pool=items.filter(x=>!sq||squash(x.course).includes(sq)||squash(x.course).replace('생명과학','생과')===sq);
+    // 12-14: unit을 주면 그 단원만(수동 출제에서 고른 단원 밖 성취기준을 추천하지 않게)
+    const pool=items.filter(x=>(!sq||squash(x.course).includes(sq)||squash(x.course).replace('생명과학','생과')===sq)&&(!unit||squash(x.unit)===squash(unit)));
     if(!ws.length)return pool.slice(0,lim).map(out15);
     // 11-30 밤: IDF · 붙여 쓴 말(공백 뗀 글) · 성취기준 글에 있으면 2배
     const H=x=>x.__h||(x.__h=(()=>{const t=plain(x.t).toLowerCase(),o=plain(`${x.unit} ${(x.commentary||[]).join(' ')} ${(x.limits||[]).join(' ')}`).toLowerCase();return {t,o,tS:t.replace(/\s+/g,''),oS:o.replace(/\s+/g,'')};})());
@@ -190,16 +193,17 @@ export async function sampleById(id){try{return ((await loadSamples()).items||[]
 //  태그 밖 글에서만, 이미 칩(<button class="cite">…</button>) 안이면 두 번 바꾸지 않는다. 칩 모양은 그대로.
 const CODE_SRC='\\d{1,2}[가-힣]{1,4}[ⅠⅡ]?\\d{1,2}(?:-\\d{2}){1,2}';
 const STD=new RegExp(`^\\[?${CODE_SRC}\\]?$`);
-const stdChip=x=>`<button class="cite" data-std="${x}" title="원문 보기">근거 ${x}</button>`;
+const stdChip=x=>`<button class="cite" data-std="${x}" title="성취기준 원문 보기">${x}</button>`;
 const BARE=new RegExp(`\\[\\s*(${CODE_SRC}(?:\\s*[,，]\\s*${CODE_SRC})*)\\s*\\]|(^|[^0-9A-Za-z가-힣ⅠⅡ\\-])(${CODE_SRC})(?![0-9\\-])`,'g');
 function chipBareCodes(html){let inCite=0;
   return String(html).split(/(<[^>]*>)/).map(part=>{
     if(part.startsWith('<')){if(/^<button\b[^>]*\bclass="cite\b/.test(part))inCite++;else if(inCite&&/^<\/button>/.test(part))inCite--;return part;}
     if(inCite||!part)return part;
     return part.replace(BARE,(m,list,pre,one)=>list!=null?list.split(/\s*[,，]\s*/).map(stdChip).join(' '):pre+stdChip(one));}).join('');}
+export function kiceShortCode(id){return String(id).replace(/^([pcbe][12])_20(\d{2})_(\d{2})_(\d{2})$/, '$1_$2$3$4');}
 export function citeHtml(html){
   // 11-30: 성취기준 코드 꼴만 칩으로(「교과서 32쪽」 같은 것은 글 그대로), 쉼표로 여러 개면 칩 여러 개
   return chipBareCodes(String(html).replace(/\[근거:\s*((?:[^\[\]]|\[[^\[\]]*\])+?)\]/g,(m,c)=>{const cs=c.replace(/[\[\]]/g,'').split(/\s*[,，]\s*/).map(x=>x.trim()).filter(Boolean);return cs.length&&cs.every(x=>STD.test(x))?cs.map(stdChip).join(' '):m;})
-    .replace(/\[기출:\s*((?:[pcbe][12]_\d{4}_\d{2}_\d{2}\s*,?\s*)+)\]/g,(_,ids)=>ids.split(/[\s,]+/).filter(Boolean).map(id=>`<button class="cite kice" data-kice="${id}" title="원문 문항 보기">${kiceTitle(id)}</button>`).join(' '))
-    .replace(/\[(?:기출|예시):\s*(s2028_(?:2409|2504)_\d+)\]/g,(_,id)=>`<button class="cite kice" data-sample="${id}" title="예시문항 보기">${sampleTitle(id)}</button>`));
+    .replace(/\[기출:\s*((?:[pcbe][12]_\d{4}_\d{2}_\d{2}\s*,?\s*)+)\]/g,(_,ids)=>ids.split(/[\s,]+/).filter(Boolean).map(id=>`<button class="cite kice" data-kice="${id}" title="${kiceTitle(id)} · 원문 문항 보기" aria-label="${kiceTitle(id)} 원문 문항 보기">${kiceShortCode(id)}</button>`).join(' '))
+    .replace(/\[(?:기출|예시):\s*(s2028_(?:2409|2504)_\d+)\]/g,(_,id)=>`<button class="cite kice" data-sample="${id}" title="${sampleTitle(id)}">${id}</button>`));
 }

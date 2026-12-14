@@ -161,7 +161,7 @@ test('AI 해설의 한글·개행·이중 수식만 복원하고 정상 수식�
   const raw=String.raw;
   const latex=raw`$\nu + \neq \nabla \times \theta \frac{a}{b} \underline{x}$`;
   assert.equal(normalizeGeneratedText(latex),latex);
-  assert.equal(normalizeGeneratedText('C:\\Users\\name\\test'),'C:\\Users\\name\\test');
+  assert.equal(normalizeGeneratedText('C:\\Workspace\\name\\test'),'C:\\Workspace\\name\\test');
   const text='1. \\uc774\\uc6c3\\ud55c $\\\\Delta x$\\n2. \\u3131 \\u2463';
   const n=normalizeGeneratedText(text);
   assert.equal(n,'1. 이웃한 $\\Delta x$\n2. ㄱ ④');

@@ -8,7 +8,7 @@ export function planFacts(p) {
   return [
     ...(p.marks || []).map((m) => `점 ${m.name || '(이름 없음)'} (${m.x}, ${m.y}): 그 x에서 곡선 값 ${JSON.stringify(at(+m.x))}`),
     ...(p.xTicks || []).map((t) => `가로 눈금 ${t.label}(x=${t.value}): 곡선 값 ${JSON.stringify(at(+t.value))}`),
-    ...(p.guides || []).map((g) => `보조선 점 (${g.x}, ${g.y}): 곡선 값 ${JSON.stringify(at(+g.x))}`),
+    ...(p.guides || []).map((g) => (Array.isArray(g?.points) ? `보조선 선분 ${g.points.map((q) => `(${q?.[0]}, ${q?.[1]})`).join('–')}` : `보조선 점 (${g.x}, ${g.y}): 곡선 값 ${JSON.stringify(at(+g.x))}`)),
   ];
 }
 
@@ -53,7 +53,9 @@ export function prepare(p0, keyValues) {
   };
   room('xTicks', 'xMin', 'xMax'); room('yTicks', 'yMin', 'yMax');
   const span = (p.yMax - p.yMin) || 1;
-  p.guides = (p.guides || []).filter((g) => Number.isFinite(+g.x) && Number.isFinite(+g.y))
-    .filter((g) => { const ys = curveYs(p, +g.x); return !ys.length || ys.some((y) => Math.abs(y - g.y) < span * 0.03); });
+  // 12-14: 선분 꼴 보조선({points:[[x,y],[x,y]]})은 두 끝이 적힌 그대로 그린다(객체 그래프와 같게) — 예전에는 여기서 빠졌다.
+  const segment = (g) => Array.isArray(g?.points) && g.points.length >= 2 && [g.points[0], g.points.at(-1)].every((q) => Array.isArray(q) && Number.isFinite(+q[0]) && Number.isFinite(+q[1]));
+  p.guides = (p.guides || []).filter((g) => segment(g) || (Number.isFinite(+g?.x) && Number.isFinite(+g?.y)))
+    .filter((g) => { if (segment(g)) return true; const ys = curveYs(p, +g.x); return !ys.length || ys.some((y) => Math.abs(y - g.y) < span * 0.03); });
   return p;
 }

@@ -228,14 +228,46 @@ export function normalizeLabelTypography(value, label) {
   return { typography, review };
 }
 
+// 12-14: 출제 하네스 창(assets/harness/index.html·figure-editor.html)은 css/style.css를 읽지 않아
+// 「Latin Modern Roman」 @font-face가 없었다. 그 창에서 그리는 라벨(그림 편집기·라벨 고치기·서랍)은 이름 글꼴
+// OBJECT_LABEL_TEXT_FONT_FAMILY의 다음 후보(돋움 → Apple SD Gothic Neo)로 떨어져 P·Q·R이 고딕(산세리프)이 됐다.
+// 물리량(EQUATION_FONT_FAMILY)은 뒤쪽 Times로 떨어져 세리프라 이름만 눈에 띄게 달랐다.
+// css/style.css와 같은 글꼴 파일을 FontFace로 등록한다. 이미 있는 창(5E 본창)에서는 아무것도 하지 않는다.
+const LABEL_FONT_FACES = [
+  { family: 'Latin Modern Roman', style: 'normal', src: [['../fonts/lmroman10-regular.woff2', 'woff2'], ['../fonts/lmroman10-regular.otf', 'opentype']] },
+  { family: 'Latin Modern Roman', style: 'italic', src: [['../fonts/lmroman10-italic.woff2', 'woff2'], ['../fonts/lmroman10-italic.otf', 'opentype']] },
+  { family: 'Latin Modern Math', style: 'normal', src: [['../vendor/rhwp-studio/fonts/LatinModernMath-Regular.woff2', 'woff2']] },
+];
+export function labelFontFaceSource(face, base = import.meta.url) {
+  return face.src.map(([path, format]) => `url("${new URL(path, base).href}") format("${format}")`).join(', ');
+}
+export function ensureLabelFontFaces(doc = globalThis.document) {
+  const set = doc?.fonts, Face = doc?.defaultView?.FontFace || globalThis.FontFace;
+  if (!set?.add || typeof Face !== 'function') return 0;
+  const has = (family, style) => { for (const f of set) if (String(f.family).replace(/["']/g, '').trim() === family && (f.style || 'normal') === style) return true; return false; };
+  let added = 0;
+  for (const face of LABEL_FONT_FACES) {
+    if (has(face.family, face.style)) continue;
+    try { set.add(new Face(face.family, labelFontFaceSource(face), { style: face.style, weight: 'normal', display: 'swap' })); added++; }
+    catch { /* 등록하지 못하면 예전처럼 시스템 글꼴로 그린다 */ }
+  }
+  return added;
+}
+// 라벨을 그리는 모든 창(본창·하네스 창)이 이 모듈을 읽으므로 읽을 때 한 번 등록한다(받기는 처음 쓸 때).
+try { ensureLabelFontFaces(); } catch { /* 문서가 없는 환경(node 검사) */ }
+
 export async function prepareEditableLabelFonts(labels) {
   if (typeof document === 'undefined' || !document.fonts?.load || !labels?.length) return;
+  ensureLabelFontFaces(document);
   const fonts = labels.flatMap(label => {
     const { typography } = normalizeLabelTypography(label.typography,label);
     // Loading must use the same defaults as createEditableImageLabelObjects.
     // Source font observations become user styles only after a manual edit.
-    const base = nativePresentationForLabelTypography(label.manualStyle ? typography
-      : { role:presentationRoleFor(typography.role, label.text) });
+    // 12-14: 그려진 모습만 고정한 라벨(defaultFontPinned)은 자동 글꼴로 그린다(createEditableImageLabelObjects) — 굵기·기울임만 얹는다.
+    const pinned = label.manualStyle?.defaultFontPinned;
+    const base = nativePresentationForLabelTypography(label.manualStyle && !pinned ? typography
+      : { role:presentationRoleFor(typography.role, label.text),
+        ...(pinned ? { fontWeight:typography.fontWeight, ...(typeof typography.italic === 'boolean' ? { italic:typography.italic } : {}) } : {}) });
     return [base, ...(typography.runs || []).map(run => ({ ...fontForLabelRole(run.role),
       ...(base.labelFontOverride || !isEquationFontFamily(base.fontFamily)
         ? ['text','name','symbol'].includes(run.role) && !(run.role === 'name' && isObjectNameText(run.text)) ? base : {} : {}), fontWeight:base.fontWeight })),

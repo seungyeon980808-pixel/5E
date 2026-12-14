@@ -33,7 +33,8 @@ import { axisTitleOrientation, axisTitleBox } from '../graph/axis-title-orientat
 // 11-11: 복원 그래프도 물리량(v₀·E₀·t₁·a)은 기울인 수식 글꼴. 숫자·단위·점 이름(A·B·C)은 렌더러·호출부가 정체로 둔다.
 // 11-11(2차): 복원 그래프는 원본처럼 대부분 정체. 기울이는 것은 물리량 기호 한 개뿐 — 소문자 한 글자(a, k, t, x)나
 // 아래 첨자가 붙은 글자(E_0, v_0, t_1, 2E_0, 11k). 대문자 단독(A·B·C)·화학식(OH)·단위·한글·(가)는 정체.
-const isQuantityLabel = text => /^\s*[0-9.]*\s*(?:[a-z]|[A-Za-z](?=_)|\\lambda|\\theta|λ|θ)(?:_\{?[0-9a-z]+\}?)?\s*$/.test(String(text ?? ''));
+// 12-14: 앞 부호(−v₀·-2E_0)도 같은 물리량이다 — 예전에는 v₀만 기울고 −v₀는 정자였다.
+export const isQuantityLabel = text => /^\s*[-−+]?\s*[0-9.]*\s*(?:[a-z]|[A-Za-z](?=_)|\\lambda|\\theta|λ|θ)(?:_\{?[0-9a-z]+\}?)?\s*$/.test(String(text ?? ''));
 const graphLabelUpright = (obj, requested, text) => requested ?? (obj.reconstruction ? !isQuantityLabel(text) : false); // 11-11: 설명으로 만든 그래프도 같은 규칙
 // 11-11: A·B·C처럼 대문자 한 글자(아래 첨자 숫자 허용)는 점·물체 이름이라 정체로 둔다.
 const isNameLabel = text => /^\s*[A-Z](?:_\{?\d+\}?|[0-9₀-₉′'])?\s*$/.test(String(text ?? ''));

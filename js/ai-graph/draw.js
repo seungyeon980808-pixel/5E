@@ -69,6 +69,9 @@ function texHtml(x) {
   return `<span class="ag-plain">${esc(x.replace(/\\mathrm\{([^}]*)\}/g, '$1').replace(/\\displaystyle\s*/g, '').replace(/[{}]/g, ''))}</span>`;
 }
 
+// 물리량 기호 하나: (부호)(계수) + 소문자 한 글자 | 아래 첨자가 붙은 글자 | λ·θ, + 아래 첨자. render/coordplane.js의 isQuantityLabel과 같은 꼴
+// (부호만 더 받는다 — 「v₀는 기울임인데 −v₀만 정자」를 피하려고).
+export const QUANTITY_LABEL = /^\s*[-−+]?\s*[0-9.]*\s*(?:[a-z]|[A-Za-z](?=_)|\\lambda|\\theta|λ|θ)(?:_\{?[0-9a-z]+\}?)?\s*$/;
 // 글자 하나를 한글 런과 수식 런으로 나눠 그린다. role: 'axis'(괄호=단위 바로 선 글자) | 'name'(이름 바로 선 글자) | 'value'
 export function labelHtml(src, role) {
   const lines = String(src ?? '').split(/\n|\\\\/);
@@ -87,7 +90,11 @@ function labelHtml1(src, role) {
   const tex = (t) => {
     let x = t.trim(); if (!x) return '';
     if (role === 'name') x = x.replace(/([A-Za-z]+)/g, '\\mathrm{$1}');
-    if (role !== 'name') x = x.replace(/(\\[A-Za-z]+)|([A-Za-z]{2,})/g, (m, cmd, word) => (cmd ? cmd : `\\mathrm{${word}}`));
+    // 12-14: 눈금·원점·선 이름(value)은 5E 객체 그래프(render/coordplane.js)와 같은 규칙 — 물리량 기호 하나(소문자 한 글자,
+    // 아래 첨자가 붙은 글자, λ·θ, 앞의 계수·부호 허용)만 기울이고, 대문자 단독(O·L·H·2L)·여러 글자는 정자.
+    // 예전에는 L·H·O가 기울고 객체 그래프에서는 정자여서 같은 그래프가 엔진에 따라 글꼴이 달랐다.
+    else if (role === 'value' && !QUANTITY_LABEL.test(x)) x = x.replace(/(\\[A-Za-z]+)|([A-Za-z]+)/g, (m, cmd, word) => (cmd ? cmd : `\\mathrm{${word}}`));
+    else x = x.replace(/(\\[A-Za-z]+)|([A-Za-z]{2,})/g, (m, cmd, word) => (cmd ? cmd : `\\mathrm{${word}}`));
     if (/\\frac/.test(x)) x = '\\displaystyle ' + x;
     return texHtml(x.replace(/-/g, '−').replace(/−/g, '-'));
   };

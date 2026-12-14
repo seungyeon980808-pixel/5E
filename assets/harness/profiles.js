@@ -1,4 +1,5 @@
 import {bindModelPicker,displayModel,pickerStyle} from './model-picker.js';
+import {TEXT_MODELS,IMAGE_MODELS,DEPTH_LABELS,EFFORT_PAIRS_DEFAULT,PROFILE_STORAGE_KEY,extraModelLabel} from './model-catalog.js';
 import {hoverMenu,installBounce,setupFlow,refreshFlow} from './review-ui.js';
 // 프로필별로 연결한 모델 순위와 추론 노력 두 단계를 저장한다.
 // 히트맵과 화살표 끝의 색을 같은 반지름과 색상 정지점으로 계산한다.
@@ -40,7 +41,7 @@ const style=`
 .stats{background:var(--weak);border-radius:8px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a) 14%,transparent);padding:6px 12px;margin-top:1px}.metric{display:flex;align-items:center;justify-content:space-between;height:26px;color:var(--ds-ink-3);font-size:12px}.metric b{color:var(--ds-ink);font:550 14px/1.2 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;letter-spacing:-.23px}.metric:last-child b{font-size:13px}.metric i{display:inline-block;width:10px;height:4px;border-radius:1px;vertical-align:3px;margin-right:3px}
 .modes{display:flex;gap:6px;margin:10px 0}.modes button{padding:4px 10px;border-radius:6px;color:var(--ds-ink-2)}.modes button.current{background:var(--wash);color:var(--on);font-weight:600}
 .effort{margin-top:auto;gap:6px}.effort button{padding:3px 10px;border-radius:6px;font-size:12px;color:var(--ds-ink-3)}.effort button.current{background:var(--wash);color:var(--on);font-weight:600}
-.rank{display:grid;grid-template-columns:84px 1fr 1fr;gap:15px;align-items:center;height:38px;border-bottom:1px solid var(--ds-line);font-size:13px}.rank.first{height:26px;font-size:12px;color:var(--ds-ink-3)}.rank select,.end select{width:100%;appearance:auto;background:transparent;color:var(--ds-ink);padding:3px 0}.end{margin-top:10px;font-size:12px;color:var(--ds-ink-3)}.end select{width:auto;font-size:13px}
+.rank{display:grid;grid-template-columns:84px 1fr 1fr 92px;gap:15px;align-items:center;height:38px;border-bottom:1px solid var(--ds-line);font-size:13px}.rank.first{height:26px;font-size:12px;color:var(--ds-ink-3)}.rank select,.end select{width:100%;appearance:auto;background:transparent;color:var(--ds-ink);padding:3px 0}.end{margin-top:10px;font-size:12px;color:var(--ds-ink-3)}.end select{width:auto;font-size:13px}
 
 .heat .both{--a:var(--h);--on:var(--ds-profile-ink)}
 .heat .plane{background:var(--ds-raise);isolation:isolate}
@@ -74,22 +75,23 @@ const style=`
 .power small{display:block;font-size:11px}.power select{background:none}
 summary{cursor:pointer;padding:8px 0;color:var(--ds-soft-ink)}
 .paper{padding-bottom:10px}
-.rank select{min-width:0}.once{grid-template-columns:84px 1fr}
+.rank select{min-width:0}.rank select.depth{appearance:auto;border:1px solid var(--ds-line);border-radius:8px;padding:5px 6px;font-size:12.5px}.once{grid-template-columns:84px 1fr}
 @container (max-width:590px){.heat .both{display:block}.heat .plot{width:min(307px,100%)}.heat .about{margin:10px auto;max-width:360px}.power{grid-template-columns:1fr 1fr;gap:4px}.power>span{grid-column:1/-1}.power button{padding:3px}.power small{font-size:10px}}
 .paper{container-type:inline-size;position:relative;top:auto;left:auto;width:100%;height:auto;min-height:306px}
 .options{display:flex;align-items:center;gap:12px;color:var(--ds-ink-2);height:42px;font-size:12px}
 .options label{display:flex;align-items:center;gap:5px}
 select{background:var(--ds-raise);color:var(--ds-ink)}
-@container (max-width:590px){.both{display:block}.plot{margin:auto;max-width:100%}.about{margin:0 0 12px;height:auto;gap:8px}.modes{flex-wrap:wrap}.tabs{gap:10px}.paper{padding:0 10px}.rank{grid-template-columns:52px 1fr 1fr;gap:6px}summary{cursor:pointer;padding:8px 0;color:var(--ds-soft-ink)}
+@container (max-width:590px){.both{display:block}.plot{margin:auto;max-width:100%}.about{margin:0 0 12px;height:auto;gap:8px}.modes{flex-wrap:wrap}.tabs{gap:10px}.paper{padding:0 10px}.rank{grid-template-columns:52px 1fr 1fr 72px;gap:6px}summary{cursor:pointer;padding:8px 0;color:var(--ds-soft-ink)}
 .paper{padding-bottom:10px}
 .rank select{min-width:0}.end,.options{flex-wrap:wrap;height:auto;padding:8px 0}.plane,.x{width:calc(100% - 47px)}.modeLabel{font-size:10px}.effortRow{flex-wrap:wrap}}
 `;
 const $=id=>document.getElementById(id),names=['일상 대화','수업 구상','문항 출제','문항 설계·검토'],keys=['빠른 응답','근거 대조','반복 수정','정밀 검토'],colors=['은은하게','보통','선명하게'],
-models=[['연결 기본값','Gemini Flash','Claude Sonnet','Claude Opus','Claude Haiku','GPT-6 Luna','GPT-6 Astra','GPT-6.1 Sol','DeepSeek','Gemini 설정 모델'],['연결 기본값','Nano Banana 3','Gemini Flash Image','Gemini Pro Image','GPT Image','Gemini 2.5 Flash Image']],depth=['낮음','보통','높음','최대'],effortPairsDefault=[[0,1],[1,2],[1,2],[2,3]],effortLabels=['보통','심층'];
-const ids=[['default','gemini-3.8-flash','sonnet','opus','haiku','gpt-6-luna','gpt-6-astra','gpt-6.1-sol','deepseek','gemini'],['default','gemini-nano-banana-3','gemini-3.1-flash-image','gemini-3-pro-image','codex','gemini-2.5-flash-image']];
+models=[TEXT_MODELS.map(m=>m[1]),IMAGE_MODELS.map(m=>m[1])],depth=[...DEPTH_LABELS],effortPairsDefault=EFFORT_PAIRS_DEFAULT,effortLabels=['보통','심층'];
+// 모델 표는 설정 › 기능별 설정과 함께 쓰는 model-catalog.js 하나에서 온다(이름은 실제 버전).
+const ids=[TEXT_MODELS.map(m=>m[0]),IMAGE_MODELS.map(m=>m[0])];
 // 1.8.0: 연결 확인된 공급자의 모델만 추천·순위·실행에 허용. 모델 → 공급자 대응표.
 let connected={};
-const providerOf=[[null,'gemini','claude','claude','claude','codex','codex','codex','deepseek','gemini'],[null,'gemini','gemini','gemini','codex','gemini']];
+const providerOf=[TEXT_MODELS.map(m=>m[2]),IMAGE_MODELS.map(m=>m[2])];
 function isAvailable(j,n){
   if(!valid(j,n))return false;
   const p=n===0?connected.defaults?.[j]:providerOf[j][n];
@@ -108,7 +110,7 @@ const desc=[
  ['문항 초안을 만들고 피드백을 반영합니다.','조건과 선지를 하나씩 검토하고 오답이 나오는 이유까지 확인합니다.'],
  ['성취기준에 맞춰 문항을 설계하고 정답을 확인합니다.','별도 풀이로 정답을 검증하고 조건 누락과 복수 정답까지 점검합니다.']
 ];
-const storageKey='5e.harness.profiles.v1';
+const storageKey=PROFILE_STORAGE_KEY;
 const valid=(j,n)=>Number.isInteger(n)&&!!ids[j][n];
 const defaults=[0,2,1,3].map(d=>[[0],[0],d]);
 let effortPairs=effortPairsDefault.map(p=>[...p]);
@@ -126,7 +128,7 @@ function addCatalog(list){
   if(!Array.isArray(list))return;
   for(const id of list){
     if(typeof id!=='string'||!/^[-a-zA-Z0-9_./:]+$/.test(id)||ids[0].includes(id))continue;
-    const label=id.replace(/^gpt-([.0-9]+)-?/,(_,v)=>'GPT-'+v+' ').replace(/ (astra|sol|luna|terra)$/i,(_,v)=>' '+v[0].toUpperCase()+v.slice(1)).trim();
+    const label=extraModelLabel(id);
     if(id.startsWith('agy:')){
       ids[0].push(id);models[0].push(displayModel(id));providerOf[0].push('antigravity');continue;
     }
@@ -177,7 +179,8 @@ export async function ranked(order,column,attempt,notify){
 }
 let customized=new Set();
 let prefs=structuredClone(defaults), intensity=1;
-try{
+// 설정 › 기능별 설정이 같은 열쇠를 고치므로 다시 읽을 수 있게 함수로 둔다.
+function loadSaved(){try{
   const saved=JSON.parse(localStorage.getItem(storageKey));
   addCatalog(saved?.extraModels);
   if(saved?.prefs?.length===4&&saved.prefs.every(a=>depth[a[2]]&&[0,1].every(j=>Array.isArray(a[j])&&valid(j,a[j][0])&&a[j].length<=3&&a[j].every(n=>n==null||valid(j,n))))){
@@ -190,7 +193,8 @@ try{
     intensity=colors[saved.intensity]?saved.intensity:1;
     if(Array.isArray(saved.effortPairs)&&saved.effortPairs.length===4&&saved.effortPairs.every(p=>Array.isArray(p)&&p.length===2&&p[1]>p[0]&&p.every(n=>Number.isInteger(n)&&n>=0&&n<=3)))effortPairs=saved.effortPairs;
   }
-}catch{}
+}catch{}}
+loadSaved();
 function validOverride(a){
   return Array.isArray(a)&&a.length===3&&a.every(Number.isInteger)&&a[0]>=0&&a[1]<=3&&a[0]<a[1]&&(a[2]===0||a[2]===1);
 }
@@ -283,15 +287,17 @@ export function installProfiles({read,write,notify,loadLimits}){
   }
   let ranksOpen=false;
   function settings(){
+    // 12-14 시안: 1순위 줄 오른쪽에 생각 깊이 하나만 두고, 대체 모델과 보통·심층 짝은 접어 둔다.
+    const depthSelect='<select class="depth" data-effort aria-label="생각 깊이">'+depth.map((name,n)=>'<option value="'+n+'"'+(n===prefs[i][2]?' selected':'')+'>'+name+'</option>').join('')+'</select>';
     const rows=[0,1,2].map(r=>`<div class="rank">
       <span>${r+1}순위</span>
-      ${[0,1].map(j=>select(j,r,availableOrder(prefs[i],j)[r])).join('')}
+      ${[0,1].map(j=>select(j,r,availableOrder(prefs[i],j)[r])).join('')}${r?'':depthSelect}
     </div>`);
     return `<div class="modes">${names.map((s,n)=>btn(s,'mode'+n,i===n)).join('')}</div>
-      <div class="rank first"><span>우선순위</span><span>대화 모델</span><span>이미지 모델</span></div>
+      <div class="rank first"><span>우선순위</span><span>대화 모델</span><span>이미지 모델</span><span>생각 깊이</span></div>
       ${rows[0]}
-      ${power(i)}<div class="explain">보통과 심층은 같은 모델을 사용합니다. 연결한 AI만 표시됩니다.</div>
-      <details ${ranksOpen?'open':''}><summary>연결할 수 없을 때 쓸 2·3순위</summary>${rows.slice(1).join('')}</details>`;
+      <details ${ranksOpen?'open':''}><summary>대체 모델 2·3순위</summary>${rows.slice(1).join('')}
+      ${power(i)}<div class="explain">1순위를 쓸 수 없을 때 차례로 씁니다. 보통과 심층은 같은 모델을 사용합니다. 연결한 AI만 표시됩니다.</div></details>`;
 
   }
   let limits=null;
@@ -416,6 +422,13 @@ export function installProfiles({read,write,notify,loadLimits}){
   });
   root.addEventListener('change',e=>{
     const el=e.target,j=+el.dataset.col,r=+el.dataset.row,v=+el.value;
+    if(el.dataset.effort!==undefined){
+      // 시작 수준 하나를 고르면 보통·심층 짝이 그 값을 품도록 맞춘다(model-catalog.js setModeDepth와 같은 규칙).
+      const pair=effortPairs[i];
+      if(v>=pair[1]){pair[1]=v;if(pair[0]>=v)pair[0]=v-1}else if(v!==pair[1])pair[0]=v;
+      if(pair[0]<0){pair[0]=0;pair[1]=Math.max(pair[1],1)}
+      prefs[i][2]=v;persist();draw();root.querySelector('[data-effort]')?.focus({preventScroll:true});return;
+    }
     if(el.dataset.solver!==undefined){
       const k=+el.dataset.solver,prev=solverIds.indexOf(v);
       if(prev>=0)solverIds[prev]=solverIds[k];
@@ -469,6 +482,12 @@ export function installProfiles({read,write,notify,loadLimits}){
     },close);
     setupFlow($(isHome?'homeAsk':'workAsk'),flow=>{close();write(isHome,{flow});refresh()});
   }
+  // 설정 › 기능별 설정은 바깥 문서에서 같은 열쇠를 고친다. 바뀌면 다시 읽어 단추와 열린 창을 맞춘다.
+  window.addEventListener('storage',e=>{
+    if(e.key!==storageKey)return;
+    customized=new Set();effortPairs=effortPairsDefault.map(p=>[...p]);prefs=structuredClone(defaults);loadSaved();
+    if(!host.hidden)draw();else refresh();
+  });
   document.addEventListener('pointerdown',e=>{if(!host.hidden&&e.target!==host&&!anchor?.contains(e.target))close()},true);
   document.addEventListener('keydown',e=>{if(!host.hidden&&e.key==='Escape'){e.stopPropagation();const back=root.querySelector('.catalog .back');if(back)back.click();else{close();anchor.focus()}}},true);
   window.addEventListener('resize',position);

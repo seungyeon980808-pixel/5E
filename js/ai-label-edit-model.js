@@ -47,10 +47,16 @@ export function labelEditBounds(object) {
 // treating those observations as a newly selected user font or weight.
 export function preserveLabelPresentation(plan, objects, frame) {
   for (const label of plan.labels) {
+    // 12-14: 크기를 고정만 한 라벨(autoSize)은 크기 칸 값(지금 판 기준 비율)만 새로 맞춘다 — 실제 크기는 넣는 곳 규칙을 따른다.
+    if (label.manualStyle?.autoSize) {
+      const object = objects.find(object => object.aiSourceLabelId === label.id && !object.aiDimensionLine);
+      const size = object && (object.fontSize || object.labelSize) / frame.h;
+      if (Number.isFinite(size) && size > 0) label.manualStyle.size = size;
+    }
     if (label.manualStyle) continue;
-    const object = objects.find(object => object.aiSourceLabelId === label.id);
+    const object = objects.find(object => object.aiSourceLabelId === label.id && !object.aiDimensionLine);
     if (!object) continue;
-    label.manualStyle = { size:(object.fontSize || object.labelSize)/frame.h, defaultFontPinned:true };
+    label.manualStyle = { size:(object.fontSize || object.labelSize)/frame.h, defaultFontPinned:true, autoSize:true };
     const typography = label.typography ||= { role:object.aiLabelRole || 'text' };
     const font = TEXT_FONTS.find(font => font.css === object.fontFamily);
     delete typography.font; delete typography.fontProfile;
@@ -203,11 +209,22 @@ export const PAPER_MARGIN_MM = 2;
 export const paperGrowAllowed = plan => plan?.paperGrowAuto !== false || plan?.paperGrow === true;
 function paperObjectBounds(object) {
   if (object.type === 'line' && object.p1 && object.p2) {
-    const pad = (object.strokeWidth || .2) * 4;
+    const pad = Math.max((object.strokeWidth || .2) * 4, (object.capHalf || 0) + (object.strokeWidth || .2) / 2);
     const x = Math.min(object.p1.x, object.p2.x) - pad, y = Math.min(object.p1.y, object.p2.y) - pad;
     return { x, y, w:Math.abs(object.p2.x - object.p1.x) + pad * 2, h:Math.abs(object.p2.y - object.p1.y) + pad * 2 };
   }
-  return labelEditBounds(object);
+  const b = labelEditBounds(object);
+  const halo = (object.fontSize || 0) * (object.haloRatio ?? .13) / 2;
+  let x = b.x - halo, y = b.y - halo, right = b.x + b.w + halo, bottom = b.y + b.h + halo;
+  for (const route of object.leaderRoutes || []) {
+    const pad = Math.max(route.endRadius || 0, (object.strokeWidth || .2) * 4);
+    for (const p of [route.start, ...(route.controls || []), route.target]) {
+      if (!Number.isFinite(p?.x) || !Number.isFinite(p?.y)) continue;
+      x = Math.min(x, p.x - pad); y = Math.min(y, p.y - pad);
+      right = Math.max(right, p.x + pad); bottom = Math.max(bottom, p.y + pad);
+    }
+  }
+  return { x, y, w:right-x, h:bottom-y };
 }
 export function labelsOutsideFrame(objects, frame) {
   const eps = 1e-6;
@@ -230,6 +247,17 @@ export function labelPaperBounds(plan, frame, objects = null) {
   const left = x1 < -eps ? x1 - m : 0, top = y1 < -eps ? y1 - m : 0;
   const right = x2 > frame.w + eps ? x2 + m : frame.w, bottom = y2 > frame.h + eps ? y2 + m : frame.h;
   return { x:left, y:top, w:right - left, h:bottom - top, grown: left < 0 || top < 0 || right > frame.w || bottom > frame.h };
+}
+// 12-14 PNG 저장 판을 정수 픽셀로: 판 크기·그림 자리를 따로 반올림하면 그림 오른쪽·아래 1px이 잘리거나
+// 라벨 층(viewBox)과 그림이 반 픽셀 어긋났다. 그림 자리(offset)를 먼저 정수로 정하고, 판은 그 픽셀 격자 위에서
+// 판 전체를 담는 가장 작은 정수 크기로, viewBox는 그 정수 판과 정확히 같은 배율로 잡는다(그림은 1:1 그대로).
+export function exportPaperRaster(paper, frame, width, height) {
+  if (!paper?.grown) return { width, height, offsetX:0, offsetY:0, viewBox:{ x:0, y:0, w:frame.w, h:frame.h } };
+  const sx = width / frame.w, sy = height / frame.h, eps = 1e-6;
+  const offsetX = Math.max(0, Math.ceil(-paper.x * sx - eps)), offsetY = Math.max(0, Math.ceil(-paper.y * sy - eps));
+  const outW = Math.max(offsetX + width, Math.ceil((paper.x + paper.w) * sx + offsetX - eps));
+  const outH = Math.max(offsetY + height, Math.ceil((paper.y + paper.h) * sy + offsetY - eps));
+  return { width:outW, height:outH, offsetX, offsetY, viewBox:{ x:-offsetX / sx, y:-offsetY / sy, w:outW / sx, h:outH / sy } };
 }
 // 라벨이 그림 밖에 있으면 판을 늘리는 표시를 켜고, 모두 안으로 돌아오면 끈다. allowSet이 거짓이면 켜지는 않는다.
 export function syncPaperGrow(plan, objects, frame, allowSet = true) {

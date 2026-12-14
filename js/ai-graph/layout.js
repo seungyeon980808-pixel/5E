@@ -6,7 +6,9 @@ import { compileExpr } from './expr.js?v=1.7.0-four-session-integration';
 
 export const STY = Object.freeze({
   W: 56, H: 38, axis: 0.2, curve: 0.38, guide: 0.12, tick: 0.9, arrowL: 2.2, arrowW: 1.15,
-  mathMm: 2.9, koMm: 2.45, tickMathMm: 2.7, dash: [1.25, 0.85], gdash: [0.45, 0.35], pad: 0.45,
+  // 12-14 gdash: 5E 기출 규격(graph/exam-style.js EXAM_STYLE: 폭 70mm에서 보조선 .15, 점선 .8·틈 .6)을 이 판 폭(56mm)으로 줄인 값.
+  // 예전 [0.45, 0.35]는 객체 그래프의 보조선보다 촘촘해 같은 그래프가 엔진마다 점선 모양이 달랐다.
+  mathMm: 2.9, koMm: 2.45, tickMathMm: 2.7, dash: [1.25, 0.85], gdash: [0.64, 0.48], pad: 0.45,
 });
 export const HANGUL = /[가-힣ㄱ-ㅎㅏ-ㅣ㉠-㉯ⓐ-ⓩ①-⑳]/;
 
@@ -90,7 +92,14 @@ export function layoutGraph(p, { measure, labelHtml }) {
   }
   // 보조 점선
   for (const g of p.guides || []) {
-    const gx = X(g.x), gy = Y(g.y);
+    // 선분 꼴 {points:[[x,y],[x,y]]}: 객체 그래프(to-native.js)는 그리는데 여기서는 X(undefined)로 빠져 보조선이 사라졌다.
+    if (Array.isArray(g?.points) && g.points.length >= 2) {
+      const a = g.points[0], z = g.points[g.points.length - 1];
+      if ([a?.[0], a?.[1], z?.[0], z?.[1]].every((v) => Number.isFinite(+v))) { line(X(+a[0]), Y(+a[1]), X(+z[0]), Y(+z[1]), STY.guide, STY.gdash, 'guide'); parts.guides++; }
+      continue;
+    }
+    if (!Number.isFinite(+g?.x) || !Number.isFinite(+g?.y)) continue;
+    const gx = X(+g.x), gy = Y(+g.y);
     if (Math.abs(gy - oy) > 0.3) line(gx, gy, gx, oy, STY.guide, STY.gdash, 'guide');
     if (Math.abs(gx - ox) > 0.3) line(gx, gy, ox, gy, STY.guide, STY.gdash, 'guide');
     parts.guides++;

@@ -15,6 +15,7 @@
 .kq .fig-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;align-items:center;text-align:center;margin:14px 0;break-inside:avoid}
 .kq .fig-pair>.fig{width:100%;height:auto;margin:0}
 .kq .fig-pair :is(.drawing,.figslot){min-width:0;margin:0;padding:12px 4px;overflow-wrap:anywhere}
+.kq .fig-pair .drawing.ir-loading{padding:0;min-width:0;width:100%}
 .kq .fig-caption{align-self:start;overflow-wrap:anywhere}
 .kq .figslot{display:block;border:1px dashed #999;color:#777;font:12px var(--ds-font,sans-serif);padding:18px;text-align:center;margin:6px 0}
 .kq table.dt{border-collapse:collapse;margin:6px auto}.kq table.dt td{border:1px solid #222;padding:3px 8px;text-align:center}

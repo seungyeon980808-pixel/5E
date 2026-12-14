@@ -17,6 +17,7 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/figure-appearance-fixture', route => route.fulfill({ contentType: 'text/html', body: '<html data-theme="dark"><head><link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/css/unified-library.css"><link id="effect-css" rel="stylesheet" href="/css/button-design.css"></head><body></body></html>' }));
+  if (process.env.LIBRARY_BASELINE_JS) await page.route('**/js/unified-library-ui.js*', route => route.fulfill({path:process.env.LIBRARY_BASELINE_JS,contentType:'text/javascript'}));
   await page.goto(origin + '/figure-appearance-fixture');
   await page.evaluate(async () => {
     const { initButtonDesign } = await import('/js/button-design.js');
@@ -31,12 +32,13 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
       ] },
     };
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="white"/><text x="30" y="90" font-size="26">4. Library figure selection</text><g fill="none" stroke="black" stroke-width="4"><path d="M110 240h380v110H110zM210 240v110m180-110v110"/><circle cx="300" cy="295" r="35"/><path d="M130 570h340m-340 45h340"/></g><text x="30" y="450" font-size="26">The diagram must stay visible.</text></svg>';
-    window.searchCalls = 0; window.materializeCalls = 0;
-    const provider = { revision: 'figure-appearance', getSources: () => [], getExamFilterOptions: () => ({ academicYears: [] }), search: () => { window.searchCalls++; return [question, ...Array.from({length:70},(_,i)=>({...question,id:i===0?'second-question':`question-${i}`}))]; }, searchAsync: async function(options) { await new Promise(resolve=>setTimeout(resolve,500)); return this.search(options); }, listPdfFiles: () => [], materialize: async (result,opts) => {
-      window.materializeCalls++;
+    window.searchCalls = 0; window.materializeCalls = 0; window.activeMaterializations = 0;
+    const provider = { revision: 'figure-appearance', getSources: () => [], getExamFilterOptions: () => ({ academicYears: [] }), search: () => { window.searchCalls++; return [question, ...Array.from({length:70},(_,i)=>({...question,id:i===0?'second-question':`question-${i}`, ...(i===0?{variants:{full:{source},figures:[]}}:{})}))]; }, searchAsync: async function(options) { await new Promise(resolve=>setTimeout(resolve,500)); return this.search(options); }, listPdfFiles: () => [], materialize: async (result,opts) => {
+      window.materializeCalls++; window.activeMaterializations++;
       await new Promise(resolve=>setTimeout(resolve,80));
       const [x,y,w,h]=result.provenance.rect;
       const part=opts?.preview && w<1 ? svg.replace('width="600" height="800"',`width="${1200*w}" height="${1600*h}" viewBox="${600*x} ${800*y} ${600*w} ${800*h}"`) : svg;
+      window.activeMaterializations--;
       return {dataUrl:'data:image/svg+xml,'+encodeURIComponent(part),provenance:result.provenance};
     } };
     window.appearanceFixture = createUnifiedLibraryUi({ getProvider: async () => provider, insertMaterialized: async () => {} });
@@ -78,13 +80,19 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   await page.waitForFunction(()=>document.querySelector('canvas[data-figure-thumb]')?.height===240,null,{timeout:4000});
   assert.equal(await crops.first().evaluate(n=>n.height),240);
   await ui.locator('[data-result-id="second-question"]').click();
-  assert.equal(await ui.locator('[data-representation="image"]').getAttribute('aria-pressed'),'true');
+  await page.waitForFunction(()=>document.querySelector('[data-representation="full"]')?.getAttribute('aria-pressed')==='true');
+  assert.equal(await ui.locator('[data-representation="full"]').getAttribute('aria-pressed'),'true', 'figureless question uses full preview without resetting list preference');
   await ui.locator('.unilib-result-scroll').evaluate(el=>{el.scrollTop=el.scrollHeight;el.dispatchEvent(new Event('scroll'));});
   await page.waitForFunction(()=>document.querySelector('[data-result-id="question-69"]'));
   await ui.locator('[data-result-id="question-69"]').scrollIntoViewIfNeeded();
   await page.waitForFunction(()=>{ const scroller=document.querySelector('.unilib-result-scroll'); scroller.scrollTop=scroller.scrollHeight; return document.querySelector('[data-result-id="question-69"] canvas[data-figure-thumb]'); }).catch(async error=>{
     fs.writeFileSync(path.join(evidence,'late-debug.json'),JSON.stringify(await page.evaluate(()=>({card:document.querySelector('[data-result-id="question-69"]').outerHTML, calls:window.materializeCalls,rect:document.querySelector('[data-result-id="question-69"]').getBoundingClientRect().toJSON(),scroll:document.querySelector('.unilib-result-scroll').getBoundingClientRect().toJSON()})),null,2)); throw error;
   });
+  await ui.locator('[data-result-id="question-69"]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-representation="image"]')?.getAttribute('aria-pressed')==='true');
+  await page.screenshot({path:path.join(evidence,'image-mode-after-figureless-question.png')});
+  await page.waitForFunction(()=>window.activeMaterializations===0);
+  await page.evaluate(async()=>{await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);});
   await ui.locator('.unilib-result-scroll').evaluate(el=>{el.scrollTop=500;});
   const beforeToggle = await ui.locator('.unilib-result-scroll').evaluate(el=>el.scrollTop);
   await ui.locator('[data-representation="full"]').click();
@@ -96,6 +104,7 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   await ui.locator('[data-unilib-query-draft]').fill('loading-check');
   await ui.locator('[data-unilib-query-draft]').press('Enter');
   await page.waitForFunction(()=>document.querySelector('.unilib-result-list')?.getAttribute('aria-busy')==='true');
+  assert.equal(await ui.locator('[data-unilib-result-state]').isVisible(),true,'search loading remains visible while old cards are hidden');
   assert.equal(await ui.locator('.unilib-result-row').first().evaluate(el=>getComputedStyle(el).visibility),'hidden');
   assert.equal(await ui.locator('.unilib-stage > .unilib-preview-image').count(),0);
   await page.screenshot({path:path.join(evidence,'library-search-loading.png')});

@@ -1,6 +1,17 @@
 {
   "schemaVersion": 1,
   "unit": [
+    {"path": "tests/test-settings-ai-catalog.mjs", "findingIds": ["SETTINGS-AI-CATALOG-1214"]},
+    {"path": "tests/test-image-label-group-recovery.mjs", "findingIds": ["IMAGE-LABEL-GROUP-RECOVERY-1214"]},
+    {"path": "tests/test-harness-markdown.mjs", "findingIds": ["HARNESS-MARKDOWN-1214"]},
+    {"path": "tests/test-harness-manual-steps.mjs", "findingIds": ["HARNESS-MANUAL-STEPS-1214"]},
+    {"path": "tests/test-harness-figure-prefetch.mjs", "findingIds": ["HARNESS-FIGURE-PREFETCH-1214"]},
+    {"path": "tests/test-harness-continuity.mjs", "findingIds": ["HARNESS-CONTINUITY-1214"]},
+    {"path": "tests/test-exam-sessions.mjs", "findingIds": ["EXAM-SESSIONS-1214"]},
+    {"path": "tests/test-evidence-viewer.mjs", "findingIds": ["EVIDENCE-VIEWER-1214"]},
+    {"path": "tests/test-clip-motion.mjs", "findingIds": ["CLIP-MOTION-1214"]},
+    {"path": "tests/test-ai-source-kind-routing.mjs", "findingIds": ["AI-SOURCE-KIND-ROUTING-1214"]},
+    {"path": "tests/test-ai-direct-edit-fidelity.mjs", "findingIds": ["AI-DIRECT-EDIT-FIDELITY-1214"]},
     {"path": "tests/test-library-grid-density-preview-zoom.mjs", "findingIds": ["LIBRARY-GRID-DENSITY-PREVIEW-ZOOM-1213"]},
     {"path": "tests/test-harness-exam-image-edit.mjs", "findingIds": ["HARNESS-EXAM-IMAGE-EDIT-1213"]},
     {"path": "tests/test-harness-1213-features.mjs", "findingIds": ["HARNESS-1213-FEATURES-1213"]},
@@ -1070,6 +1081,12 @@
       ]
     },
     {
+      "path": "tests/test-text-layout.mjs",
+      "findingIds": [
+        "CANVAS-TEXT-LAYOUT-ALIGN-WRITING"
+      ]
+    },
+    {
       "path": "tests/test-publication-receipt.cjs",
       "findingIds": [
         "PREVIEW-RECEIPT-PATH"
@@ -1308,6 +1325,17 @@
     }
   ],
   "browser": [
+    {"path": "tests/test-css-regression-fixes-browser.cjs", "findingIds": ["CSS-REGRESSION-FIXES-BROWSER-1214"]},
+    {"path": "tests/test-rhwp-exam-chrome-browser.cjs", "findingIds": ["RHWP-EXAM-CHROME-BROWSER-1214"]},
+    {"path": "tests/test-harness-chat-flow-browser.cjs", "findingIds": ["HARNESS-CHAT-FLOW-BROWSER-1214"]},
+    {"path": "tests/test-evidence-viewer-browser.cjs", "findingIds": ["EVIDENCE-VIEWER-BROWSER-1214"]},
+    {"path": "tests/test-neon-ui-fixes-browser.cjs", "findingIds": ["NEON-UI-FIXES-BROWSER-1214"]},
+    {"path": "tests/test-image-label-group-move-browser.cjs", "findingIds": ["IMAGE-LABEL-GROUP-MOVE-BROWSER-1214"]},
+    {"path": "tests/test-harness-curriculum-source-browser.cjs", "findingIds": ["HARNESS-CURRICULUM-SOURCE-BROWSER-1214"]},
+    {"path": "tests/test-harness-citation-browser.cjs", "findingIds": ["HARNESS-CITATION-BROWSER-1214"]},
+    {"path": "tests/test-exam-sessions-browser.cjs", "findingIds": ["EXAM-SESSIONS-BROWSER-1214"]},
+    {"path": "tests/test-curriculum-bundled-browser.cjs", "findingIds": ["CURRICULUM-BUNDLED-BROWSER-1214"]},
+    {"path": "tests/test-clipboard-original-save-browser.cjs", "findingIds": ["CLIPBOARD-ORIGINAL-SAVE-BROWSER-1214"]},
     {"path": "tests/test-rhwp-edit-footer-browser.cjs", "findingIds": ["RHWP-EDIT-FOOTER-1213"]},
     {"path": "tests/test-library-real-image-scroll-browser.cjs", "findingIds": ["LIBRARY-REAL-IMAGE-SCROLL-1213"]},
     {"path": "tests/test-clipboard-copy-motion-browser.cjs", "findingIds": ["CLIPBOARD-COPY-MOTION-1213"]},
@@ -2380,6 +2408,13 @@
       "reason": "1.8.0 reorg: floating tool dock covers every left-panel tool (6 groups + more menu), group face follows picks and shortcuts, header page menu adds/switches pages, objectify switch, 280 inspector and 1024 fit in Chromium/WebKit."
     },
     {
+      "path": "tests/test-canvas-text-layout-browser.cjs",
+      "findingIds": [
+        "CANVAS-TEXT-LAYOUT-ALIGN-WRITING"
+      ],
+      "reason": "12-14: dock splits photo import and arrange menu (shortcuts kept); canvas text horizontal/vertical alignment and rotation-independent vertical writing keep the block in place, survive save/restore and SVG export in Chromium/WebKit."
+    },
+    {
       "path": "tests/test-page-context-anchor-browser.cjs",
       "findingIds": [
         "PAGE-CONTEXT-LIVE-TAB-ANCHOR"
@@ -2978,6 +3013,12 @@
       ]
     },
     {
+      "path": "tests/test-rhwp-exam-chrome-browser.cjs",
+      "findingIds": [
+        "HWP-CHROME-1214"
+      ]
+    },
+    {
       "path": "tests/test-exam-sheet-skip-browser.cjs",
       "findingIds": [
         "EXAM-SHEET-SKIP-NONPRINTED"
@@ -3329,6 +3370,11 @@
       "path": "tests/test-harness-copy-notify-browser.cjs",
       "findingIds": ["HARNESS-COPY-NOTIFY"],
       "reason": "5E 클립보드 저장과 이동 효과, 이미지 완료 표시와 결과 열기, Antigravity 로그인 상태"
+    },
+    {
+      "path": "tests/test-settings-ai-browser.cjs",
+      "findingIds": ["SETTINGS-AI-1214"],
+      "reason": "설정 묶음 개편, 회사별 계정/API 연결과 진입점, 기능별 모델·생각 깊이, 대체 모델 접기, 이름 바꾸기, 캡처 모션 자리"
     },
     {
       "path": "tests/test-harness-profiles-browser.cjs",

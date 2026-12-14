@@ -21,7 +21,7 @@ test('임베딩 순위 다듬기가 결과를 잃지 않는다',async()=>{const 
 test('근거 칩: 맨 코드(대괄호 있든 없든)도 칩, 이미 칩인 것은 그대로',()=>{
   const n=h=>(h.match(/class="cite"/g)||[]).length;
   assert.equal(n(E.citeHtml('성취기준 [9과19-01]과 9과19-02')),2);
-  assert.match(E.citeHtml('[12물리Ⅰ01-03]'),/^<button class="cite" data-std="12물리Ⅰ01-03"[^>]*>근거 12물리Ⅰ01-03<\/button>$/);
+  assert.match(E.citeHtml('[12물리Ⅰ01-03]'),/^<button class="cite" data-std="12물리Ⅰ01-03"[^>]*>12물리Ⅰ01-03<\/button>$/);
   assert.equal(n(E.citeHtml('[9과19-01, 9과19-02] 와 10통과1-01-02')),3);
   assert.equal(n(E.citeHtml('[근거:9과19-01] 그리고 [근거:12물리Ⅰ01-03]')),2);// 두 번 바꾸지 않음
   const twice=E.citeHtml(E.citeHtml('9과19-01'));assert.equal(n(twice),1);

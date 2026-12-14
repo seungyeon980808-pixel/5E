@@ -51,7 +51,7 @@ h.withServer(async origin => {
       step = 'hwp';
       await page.locator('.app-switch-image [data-app-switch="hwp"]').evaluate(b => b.click()); // 11-04: 이 단추는 로고 목록으로 옮겨져 숨겨짐
       await page.locator('#rhwp-exam-workspace').waitFor({ state: 'visible' }); await h.idle(page);
-      if (await page.locator('#rhwp-exam-workspace').getAttribute('data-tool-mode') !== 'focus') await page.locator('[data-exam-mode="focus"]').click();
+      if (await page.locator('#rhwp-exam-workspace').getAttribute('data-tool-mode') !== 'focus') { await page.locator('[data-exam-menu="tools"]').click(); await page.locator('[data-exam-mode="focus"]').click(); }
       // 12-11 개편(시안 4절): hwp는 왼쪽 칸이 없다 — 맨 위 줄 아래 도구 띠가 가로지르고, 종이 | 오른쪽 「문서의 그림」 280. 폭 손잡이 없음.
       await page.locator('.exam-ribbon').waitFor({ state: 'visible' });
       const g = await page.evaluate(() => {

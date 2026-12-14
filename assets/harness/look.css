@@ -512,11 +512,11 @@ button.hx-model:hover,button.hx-model[aria-expanded=true],button.hx-model[aria-p
 #referenceTabs>span{display:flex;align-items:center}
 #referenceTabs>span button:first-child,#referenceChips button{overflow:hidden;text-overflow:ellipsis;max-width:185px}
 #work .chat{position:relative}
-#chatMap{position:absolute;right:6px;transform:translateY(-50%);z-index:3;display:flex;flex-direction:column;gap:2px}
-#chatMap button{display:grid;justify-items:end;align-items:center;height:12px;width:20px;padding:0}
+#chatMap{position:absolute;left:6px;transform:translateY(-50%);z-index:3;display:flex;flex-direction:column;gap:2px}
+#chatMap button{display:grid;justify-items:start;align-items:center;height:12px;width:20px;padding:0}
 #chatMap button:after{content:"";width:9px;height:2px;background:var(--ds-ink-3);opacity:.5;transition:width .15s}
 #chatMap button:is(.on,:hover,:focus-visible):after{width:17px;background:var(--ds-selected-icon);opacity:1}
-#chatMap button:is(:hover,:focus-visible):before{content:attr(aria-label);width:max-content;max-width:250px;position:absolute;right:23px;padding:6px 10px;font-size:12px;border-radius:6px;background:var(--ds-raise);color:var(--ds-ink);border:1px solid var(--ds-line)}
+#chatMap button:is(:hover,:focus-visible):before{content:attr(aria-label);width:max-content;max-width:250px;position:absolute;left:23px;padding:6px 10px;font-size:12px;border-radius:6px;background:var(--ds-raise);color:var(--ds-ink);border:1px solid var(--ds-line)}
 #work #scroll{overscroll-behavior-y:contain}
 .hx-plan-list{border:1px solid var(--ds-line);border-radius:14px;padding:12px 16px;margin:8px 0 12px;color:var(--ds-ink-2);font-size:13px}
 .hx-plan-list b{color:var(--ds-ink)}.hx-plan-list div{margin-top:4px}.hx-plan-list [aria-current]{color:var(--ds-selected-icon);font-weight:600}
@@ -637,3 +637,42 @@ button.cite:is(:hover,[aria-expanded=true]){border-color:var(--ds-soft-line);bac
 .foot3 .fr:has([data-preview-commit]){display:flex;align-items:center;min-width:0;max-width:100%}
 .foot3 .footer-change-badge[data-preview-commit]{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;line-height:18px;padding:0 6px;border-radius:var(--ds-radius-sm);color:var(--ds-ink-2);background:color-mix(in srgb,#18b49b 17%,var(--ds-app))}
 .foot3 .fr:has([data-preview-commit]) .pv{flex:none}
+
+/* 문항 해설·코멘트: 긴 풀이와 교사 의견을 문단 단위로 읽는다. */
+.qright .qpane[data-p="sol"]{font-size:14px;line-height:1.85;max-height:340px;padding:14px 16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.qright .qpane[data-p="sol"] p{margin:0 0 14px}
+.qright .qpane[data-p="sol"] p:last-child{margin-bottom:0}
+.qright .qpane[data-p="sol"] b{color:var(--ds-ink);margin-right:6px}
+.qright .clist .ci + .ci{border-top:1px solid var(--ds-line);margin-top:12px;padding-top:12px}
+.qright .ctext,.qright .cans{font-size:14px;line-height:1.75;overflow-wrap:anywhere;white-space:pre-wrap}
+.qright .cbox2 textarea{font-size:14px;line-height:1.65;min-height:76px}
+.cq-image-open{display:block;width:100%;padding:8px;border:1px solid var(--ds-line);border-radius:var(--ds-radius);background:var(--ds-field);color:var(--ds-ink-2);cursor:zoom-in}
+.cq-image-open span{font-size:12px}
+.cq-image-open:focus-visible{outline:2px solid var(--ds-selected-icon);outline-offset:2px}
+.cite-image{max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);padding:16px;border:1px solid var(--ds-line-strong);border-radius:var(--ds-radius-lg);background:var(--ds-raise);color:var(--ds-ink);box-shadow:var(--hx-sh-pop);font-family:var(--ds-font);overflow:auto}
+.cite-image::backdrop{background:rgba(0,0,0,.55)}
+.cite-image form{position:sticky;top:0;display:flex;justify-content:flex-end;margin-bottom:12px}
+.cite-image img{display:block;max-width:100%;height:auto;margin:auto;background:white;min-width:min(480px,70vw)}
+.cite-curriculum{width:min(920px,calc(100vw - 32px))}
+.cite-cur-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.cite-cur-head h3{margin:0;font-size:15px;font-weight:600;color:var(--ds-ink)}
+.cite-cur-meta{margin:0 0 10px;font-size:12.5px;color:var(--ds-ink-2)}
+.cite-cur-meta a{color:var(--ds-soft-ink);text-decoration:underline;text-underline-offset:2px}
+.cite-cur-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;margin-bottom:10px;border:1px solid var(--ds-line);border-radius:var(--ds-radius);background:var(--ds-field);font-size:12.5px;color:var(--ds-ink-2)}
+.cite-cur-file{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}
+.cite-cur-nav{display:flex;gap:8px;margin:8px 0 10px}
+/* 사이드바 클립보드 개수 배지: 펼침 상태는 행 안 중앙 정렬, 접힘 상태는 레일 단추 안에 안전 배치 */
+#bClip{position:relative}
+#bClip .clip-hbtn-n{position:static;flex:none;align-self:center;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:var(--ds-radius);background:var(--ds-selected-strong);color:var(--ds-ink);border:1px solid var(--ds-line-strong);font:600 11px/1 var(--ds-font);display:grid;place-items:center;text-align:center;letter-spacing:normal;text-indent:0;pointer-events:none}
+#bClip .clip-hbtn-n[hidden],#bClip .clip-hbtn-n:empty{display:none}
+.side-off #bClip .clip-hbtn-n{position:absolute;right:1px;top:1px;min-width:15px;height:15px;padding:0 3px;font-size:9.5px;border-radius:var(--ds-radius-sm)}
+/* 코멘트·근거 팝오버 공통 테마 보강 */
+.pop,.evpop{font-family:var(--ds-font);border:1px solid var(--ds-line-strong);color:var(--ds-ink)}
+.qright{font-family:var(--ds-font)}
+.qright .cbox2 textarea{font-family:var(--ds-font);color:var(--ds-ink)}
+.qright .clist .ci{color:var(--ds-ink)}
+.answer-refs{display:flex;flex-wrap:wrap;gap:3px 9px;margin:5px 0 12px;text-indent:0}
+.answer-refs button.cite{font-size:.8em;font-weight:400;line-height:1.55;margin:0;padding:0 2px;background:transparent;color:var(--ds-ink-3);border:0}
+.answer-refs button.cite:hover,.answer-refs button.cite:focus-visible{background:var(--ds-selected);color:var(--ds-ink)}
+.qpane[data-p="sol"]{color:var(--ds-ink)}
+.solution-equation{display:block;text-align:center;overflow-x:auto;margin:8px 0;padding:4px 0}

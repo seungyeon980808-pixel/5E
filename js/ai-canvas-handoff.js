@@ -90,6 +90,12 @@ async function handCompositionToAi(state, {renderComposition, openPanel, reportE
   } finally { unsubscribe?.(); }
 }
 
+export function canvasImageSourceMetadata(image) {
+  const meta = image?.sourceMetadata;
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return {};
+  try { return clone(meta); } catch { return {}; }
+}
+
 export async function handSelectedCanvasImageToAi(state, { renderImage, renderComposition, openPanel, reportError = () => {} }) {
   const snapshot = selectedCanvasImageSnapshot(state?.get?.());
   if (!snapshot) {
@@ -124,7 +130,8 @@ export async function handSelectedCanvasImageToAi(state, { renderImage, renderCo
         dataUrl,
         name: snapshot.image.name || '캔버스 이미지',
         sourceKind: 'canvas-selection',
-        source: { objectId: snapshot.selectedId, pageId: snapshot.activePageId },
+        // 12-14: 라이브러리에서 넣은 그림은 문서 출처(sourceMetadata)를 그대로 넘긴다 — 캔버스를 거쳐도 기출/교과서 길이 바뀌지 않게.
+        source: { ...canvasImageSourceMetadata(snapshot.imageCopy), objectId: snapshot.selectedId, pageId: snapshot.activePageId },
       }],
       startGeneration: false,
     });

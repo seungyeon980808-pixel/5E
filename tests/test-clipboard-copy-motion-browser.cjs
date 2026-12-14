@@ -1,4 +1,4 @@
-// 복사 호출 계약·느린 이동·얇은 스캔·숫자 중앙 정렬 회귀 검사.
+// 복사 호출 계약·짧은 얇은선 찰칵·독립 이동 4조합·#clip-motion-settings 토글·숫자 중앙 정렬 회귀 검사.
 const { chromium, webkit } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -55,35 +55,94 @@ async function measureBadges(page) {
         assert.deepEqual(await copy(page, { index: Number(collapsed) }), { ok: true, osCopied: true, item: true });
         await page.waitForFunction(() => document.querySelector('.cbs-ghost')?.getAnimations().length > 0);
         const motion = await page.evaluate(() => {
-          const ghost = document.querySelector('.cbs-ghost'), flash = document.querySelector('.cbs-flash'), scan = flash.querySelector('.cbs-scan');
-          const flight = ghost.getAnimations()[0], sweep = scan.getAnimations()[0], glow = flash.getAnimations()[0];
-          for (const a of [flight, sweep, glow]) { a.pause(); a.currentTime = 350; }
-          const sr = scan.getBoundingClientRect(), fr = flash.getBoundingClientRect();
-          return { duration: flight.effect.getTiming().duration, scanDuration: sweep.effect.getTiming().duration,
-            scanHeight: sr.height, scanProgress: (sr.top - fr.top) / fr.height,
-            contained: sr.left >= fr.left && sr.right <= fr.right && sr.bottom <= fr.bottom,
-            pointerEvents: getComputedStyle(flash).pointerEvents };
+          const ghost = document.querySelector('.cbs-ghost'), flash = document.querySelector('.cbs-flash');
+          const scan = document.querySelector('.cbs-scan');
+          const flight = ghost?.getAnimations()[0], shutter = flash?.getAnimations()[0];
+          if (flight) { flight.pause(); flight.currentTime = 600; }
+          if (shutter) { shutter.pause(); shutter.currentTime = 60; }
+          const fs = flash ? getComputedStyle(flash) : null;
+          return {
+            duration: flight?.effect?.getTiming().duration ?? null,
+            flashDuration: shutter?.effect?.getTiming().duration ?? null,
+            hasScan: !!scan,
+            borderWidth: fs ? parseFloat(fs.borderTopWidth) : null,
+            pointerEvents: fs?.pointerEvents ?? null,
+          };
         });
-        assert.ok(motion.duration >= 900 && motion.duration <= 1400, JSON.stringify(motion));
-        assert.ok(motion.scanDuration >= 600 && motion.scanDuration <= 1000);
-        assert.ok(motion.scanHeight > 0 && motion.scanHeight <= 2);
-        assert.ok(motion.scanProgress > .35 && motion.scanProgress < .65);
-        assert.equal(motion.contained, true); assert.equal(motion.pointerEvents, 'none');
+        assert.equal(motion.duration, 1400, JSON.stringify(motion));
+        assert.equal(motion.hasScan, false, '옛 스캔선(.cbs-scan)은 없어야 함');
+        if (motion.flashDuration !== null) {
+          assert.ok(motion.flashDuration > 0 && motion.flashDuration <= 300, JSON.stringify(motion));
+          assert.ok(motion.borderWidth > 0 && motion.borderWidth <= 1.5, JSON.stringify(motion));
+          assert.equal(motion.pointerEvents, 'none');
+        }
         const badges = await measureBadges(page);
         assert.ok(badges.length > 0);
         for (const badge of badges) {
           assert.ok(Math.abs(badge.dx) <= 1 && Math.abs(badge.dy) <= 1.5, JSON.stringify(badge));
           assert.equal(badge.contained, true);
         }
-        const screenshot = path.join(evidence, `${engine}-${collapsed ? 'collapsed' : 'expanded'}-scan.png`);
+        const screenshot = path.join(evidence, `${engine}-${collapsed ? 'collapsed' : 'expanded'}-shutter.png`);
         await page.screenshot({ path: screenshot });
         await page.evaluate(() => {
-          for (const el of document.querySelectorAll('.cbs-ghost,.cbs-flash,.cbs-scan')) for (const a of el.getAnimations()) a.finish();
+          for (const el of document.querySelectorAll('.cbs-ghost,.cbs-flash')) for (const a of el.getAnimations()) a.finish();
         });
-        await page.waitForFunction(() => !document.querySelector('.cbs-ghost,.cbs-flash,.cbs-scan'));
+        await page.waitForFunction(() => !document.querySelector('.cbs-ghost,.cbs-flash'));
         results.push({ engine, scenario: collapsed ? '접힌 사이드바 복사' : '펼친 사이드바 복사', pass: true, motion, badges, screenshot });
         await page.waitForTimeout(600);
       }
+      // 12-14: #clip-motion-settings 두 토글 자동 삽입 및 4조합 검증
+      const comboResults = [];
+      await page.evaluate(() => {
+        const slot = document.createElement('div');
+        slot.id = 'clip-motion-settings';
+        document.body.appendChild(slot);
+      });
+      await page.waitForFunction(() => document.querySelectorAll('#clip-motion-settings [data-clip-motion]').length === 2);
+      for (const [wantFlash, wantFly] of [[true, true], [true, false], [false, true], [false, false]]) {
+        await page.evaluate(([f, m]) => {
+          const btnF = document.querySelector('#clip-motion-settings [data-clip-motion="flash"]');
+          const btnM = document.querySelector('#clip-motion-settings [data-clip-motion="fly"]');
+          if ((btnF.getAttribute('aria-checked') === 'true') !== f) btnF.click();
+          if ((btnM.getAttribute('aria-checked') === 'true') !== m) btnM.click();
+        }, [wantFlash, wantFly]);
+        const obs = await page.evaluate(async () => {
+          const seen = { flash: false, scan: false, ghost: false, flashDuration: null, flashBorderWidth: null };
+          const mo = new MutationObserver(() => {
+            const f = document.querySelector('.cbs-flash');
+            if (f && !seen.flash) {
+              seen.flash = true;
+              const anim = f.getAnimations()[0];
+              seen.flashDuration = anim?.effect?.getTiming().duration ?? null;
+              seen.flashBorderWidth = parseFloat(getComputedStyle(f).borderTopWidth);
+            }
+            if (document.querySelector('.cbs-scan')) seen.scan = true;
+            if (document.querySelector('.cbs-ghost')) seen.ghost = true;
+          });
+          mo.observe(document.body, { childList: true, subtree: true });
+          try {
+            await window.fiveEClipUi.fly({ left: 500, top: 300, width: 240, height: 160 }, Promise.resolve(null));
+            await new Promise(r => setTimeout(r, 80));
+            for (const el of document.querySelectorAll('.cbs-ghost,.cbs-flash')) for (const a of el.getAnimations()) a.finish();
+            await new Promise(r => setTimeout(r, 40));
+          } finally { mo.disconnect(); }
+          return seen;
+        });
+        assert.equal(obs.scan, false, '어떤 조합에서도 .cbs-scan은 없어야 함');
+        assert.equal(obs.flash, wantFlash, `flash=${wantFlash}, fly=${wantFly}: ${JSON.stringify(obs)}`);
+        assert.equal(obs.ghost, wantFly, `flash=${wantFlash}, fly=${wantFly}: ${JSON.stringify(obs)}`);
+        if (wantFlash) {
+          assert.ok(obs.flashDuration > 0 && obs.flashDuration <= 300, JSON.stringify(obs));
+          assert.ok(obs.flashBorderWidth > 0 && obs.flashBorderWidth <= 1.5, JSON.stringify(obs));
+        }
+        comboResults.push({ flash: wantFlash, fly: wantFly, ...obs });
+      }
+      await page.evaluate(() => {
+        window.fiveEClipMotion.setFlashOn(true);
+        window.fiveEClipMotion.setFlyOn(true);
+        document.getElementById('clip-motion-settings')?.remove();
+      });
+      results.push({ engine, scenario: '찰칵·이동 4조합 및 #clip-motion-settings 토글', pass: true, combos: comboResults });
       // 실제 저장 항목을 늘려 9+ 배지까지 검증한다.
       await page.evaluate(async () => {
         const { clipAdd, clipList } = await import('/js/drawer.js?v=1.7.0-four-session-integration');

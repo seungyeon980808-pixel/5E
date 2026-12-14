@@ -35,6 +35,7 @@ import { installGapCaret } from './rhwp-exam-gap-caret.js?v=1.7.0-four-session-i
 import { clipPhysicalSize } from './clip-physical-size.js?v=1.7.0-four-session-integration';
 import { openQuickConvert } from './rhwp-exam-quick-convert.js?v=1.7.0-four-session-integration';
 import { jsonClone } from './json-clone.js?v=1.7.0-four-session-integration';
+import { installExamChrome } from './rhwp-exam-chrome.js?v=1214-hwp-chrome';
 
 const clone = value => JSON.parse(JSON.stringify(value));
 // 자동 저장 단계 사이에 주 스레드를 한 번 돌려준다(입력·그리기가 저장 한 덩어리 뒤에 줄 서지 않게).
@@ -141,6 +142,9 @@ export function initRhwpExamWorkspace(state, services) {
   // 도구 모드 3개(기본·집중·없음)와 집중 도구 줄. 동작(actions)·그림 설정은 아래에서 정의되므로 누를 때 찾는다.
   const toolModes = installExamModes(panel, { getBridge:() => bridge, palette, message:(...args) => message(...args), run:task => run(task),
     actions:{ edit:() => actions.edit(), insertFromImage:() => actions['insert-from-image']() }, offerDocument:() => offerDocument(), download:(blob,name) => download(blob,name), documentName:() => docName.value.trim(), loadExam:async(bytes,title) => { if (bridge?.input) await stableSave(); await loadDocument(new Uint8Array(bytes),`${String(title||'시험지').replace(/[\\/:*?"<>|]/g,' ').slice(0,180)}.hwpx`); }, openPictureSettings:anchor => openPictureSettings(anchor) });
+  // 12-14 시안(5E-개편비교 「한글과 캔버스」): 머리줄 도구 모음·쪽·배율·파일 메뉴 묶음, 오른쪽 칸 폭 조절, 아래 [이미지|객체화|그래프].
+  const examChrome = installExamChrome(panel, { getBridge:() => bridge, message:(...args) => message(...args), run:task => run(task), closeMenus:() => closeMenus(), palette,
+    figureScope:() => ({picked:pickFigures('picked').length, open:pickFigures('all').length, blocked:busy || !!editing}), convertAs:mode => convertFiguresAs(mode) });
   const nativeRegion = new ExamRegionSurface(document.body, {
     onSettings:anchor => openPictureSettings(anchor),onFit:() => void run(cyclePictureFit),onUndo:redo=>run(()=>{if(redo)bridge.input.performRedo();else bridge.input.performUndo();renderFigures();}), onError:error=>message(error.message,true),
   });
@@ -543,6 +547,10 @@ export function initRhwpExamWorkspace(state, services) {
   const docKey = () => `${bridge?.generation}:${bridge?.revision}`;
   const markBlank = () => { blankKey = docKey(); };
   const blankDocument = () => blankKey !== null && blankKey === docKey() && figures.size === 0 && !inlineRecoveries.size;
+  // 12-14 「파일 닫기」 저장 보호: 열거나 저장(.5e·.hwpx·.hwp)한 뒤 문서 판이 바뀌었으면 닫기 전에 묻는다(자동 저장과 별개).
+  let cleanKey = null;
+  const markClean = () => { cleanKey = docKey(); };
+  const documentDirty = () => !!bridge?.input && !blankDocument() && cleanKey !== docKey();
   function changed() { stamp++; hwpUsed = true; renderFigures(); scheduleSave(); }
   async function saveNow({auto=false}={}) {
     // 대기열에 넣은 프로젝트가 바뀌면 새 문서로 이전 저장 요청을 수행하지 않는다.
@@ -1386,16 +1394,26 @@ export function initRhwpExamWorkspace(state, services) {
   // ── 1.7.3 시안 21: 빠른 변환 — 창을 띄우지 않고 기존 「그림 → AI 작업」 길로 차례로(AI 창은 한 번에 한 작업을 돌린다). ──
   // 끝나면 문서는 그대로 두고 카드가 「✦ 확인」으로 반짝 → 「고르기」·두 번 누르기 = AI 창 작은 창에서 원본과 비교 → 「한글에 넣기」면 ✓ 편집 가능.
   // 12-08 시안 3절: 카드에서 이미 지정한 종류(그림/그래프)로 모달 없이 즉시 변환 시작
-  async function quickConvertDirect(ids){
+  async function quickConvertDirect(ids,{labelOnly=false,request=''}={}){
     if(!bridge)throw new Error('한글 편집기를 준비하는 중입니다.');
     const rows=ids.map(id=>figureRows.find(r=>r.id===id)).filter(Boolean);if(!rows.length)return;
     for(const row of rows){
       if(quickQueue.some(q=>q.id===row.id))continue;
       const kind=figureKinds.get(row.id)==='graph'?'graph':'image';
-      quickQueue.push({id:row.id,conversionKind:kind,request:'',labelOnly:false,ref:row.ref,label:row.name});
+      quickQueue.push({id:row.id,conversionKind:kind,request,labelOnly,ref:row.ref,label:row.name});
     }
     renderFigures();message(`빠른 변환 ${quickQueue.length}개를 바로 시작합니다 · 끝나면 카드가 「✦ 확인」으로 바뀝니다`);
     if(!quickRunning)void drainQuick();
+  }
+  // 12-14 시안: 아래 [이미지 | 객체화 | 그래프] — 고른 카드(없으면 아직 바꾸지 않은 모두)를 그 길로. 예전 「고른 것만 · 모두 변환」을 하나로 합쳤다.
+  // 객체화 = 모양은 그대로 두고 라벨·글자만 편집 가능한 객체로(이미지 변환의 라벨 복원 길, 빠른 변환 창의 「라벨만」과 같음).
+  function convertFiguresAs(mode){
+    if(busy||editing)throw new Error('지금 하던 작업을 마친 뒤 다시 누르세요.');
+    const picked=pickFigures('picked'),ids=picked.length?picked:pickFigures('all');
+    if(!ids.length){message('변환할 그림이 없습니다.');return;}
+    for(const id of ids)figureKinds.set(id,mode==='graph'?'graph':'image');
+    renderedFigures='';
+    return quickConvertDirect(ids,mode==='objectify'?{labelOnly:true,request:'그림 모양은 그대로 두고 글자·라벨만 편집 가능한 객체로 살려 주세요.'}:{});
   }
   async function quickConvert(ids){
     if(!bridge)throw new Error('한글 편집기를 준비하는 중입니다.');
@@ -1685,7 +1703,7 @@ export function initRhwpExamWorkspace(state, services) {
       if (previous.workspace) try {await restoreWorkspace(previous.workspace);} catch {}
       throw error;
     } finally {documentGeneration=bridge.generation;initializing=false;}
-    changed();message('시험지와 편집 원본을 열었습니다. 미반영 수정은 작업 탭에 남아 있습니다.');
+    changed();markClean();message('시험지와 편집 원본을 열었습니다. 미반영 수정은 작업 탭에 남아 있습니다.');
   }
 
   async function loadDocument(bytes, filename) {
@@ -1706,7 +1724,7 @@ export function initRhwpExamWorkspace(state, services) {
       inlineRecoveries.clear();for(const [id,draft]of previous.recoveries)inlineRecoveries.set(id,draft);
       throw new Error(`한글 파일을 열지 못했습니다. 파일이 손상되지 않았는지 확인하거나 HWPX로 저장해 다시 열어주세요. ${error.message || ''}`);
     } finally {documentGeneration=bridge.generation;initializing=false;renderedFigures='';renderFigures();updatePlacement();}
-    changed();message(`${filename}을 열었습니다. (베타) 밖에서 만든 한글 파일은 조판 엔진의 한계로 글·그림이 겹쳐 보일 수 있습니다 — 한글에서 한 번 더 확인하세요.`); // 12-08 1.7.3 베타 안내(시안: 시안-베타안내.html)
+    changed();markClean();message(`${filename}을 열었습니다. (베타) 밖에서 만든 한글 파일은 조판 엔진의 한계로 글·그림이 겹쳐 보일 수 있습니다 — 한글에서 한 번 더 확인하세요.`); // 12-08 1.7.3 베타 안내(시안: 시안-베타안내.html)
   }
 
   async function importFile(file) {
@@ -1851,7 +1869,7 @@ export function initRhwpExamWorkspace(state, services) {
   nativeRegion.root.addEventListener('click',e=>{const b=e.target.closest('[data-exam-action]');if(b&&!b.disabled){nativeRegion.closeMenu();void run(()=>actions[b.dataset.examAction]?.());}});
   const actions = {
     close:async () => {await flushInline(true);await closeInline();if (window.fiveEExam) return window.fiveEExam.returnToSource(); await fadeOut(panel); panel.hidden = true; syncBackground(); await resumeLinkedPage();document.querySelector('.app-switch-image [data-app-switch="hwp"]')?.focus(); },
-    new:async () => { cancelPlacement();await stableSave();await closeInline(); initializing=true;await bridge.newDocument();initializing=false;documentGeneration=bridge.generation;markBlank();projectId=crypto.randomUUID();figures = new Map(); docName.value = UNTITLED; changed(); },
+    new:async () => { cancelPlacement();await stableSave();await closeInline(); initializing=true;await bridge.newDocument();initializing=false;documentGeneration=bridge.generation;markBlank();markClean();projectId=crypto.randomUUID();figures = new Map(); docName.value = UNTITLED; changed(); },
     insert:() => startSend(),
     // 집중 도구 줄 「그림 화면에서 넣기」: 그림 화면이 비었으면 막지 않고 그림 화면으로 데려가, 다 그린 뒤 그 자리에서 넣게 한다(10-27).
     'insert-from-image':() => { if (!state.get().objects.length) return drawThenSend(); return startSend(); },
@@ -1862,7 +1880,22 @@ export function initRhwpExamWorkspace(state, services) {
     'picture-ai-image':() => pictureAi('image'),
     'picture-ai-graph':() => pictureAi('graph'),
     labels:() => { const ref=bridge.input.cursor.getSelectedPictureRef();if(ref?.type!=='image') throw new Error('시험지에서 그림을 선택해주세요.');return editPicture(bridge.selectedFigureId(),ref); },
-    save:async () => { await askName(); const blob = await stableSave(); download(blob, `${safeName(docName.value)}.5e`); message('작업 파일 다운로드를 시작했습니다. 그림 원본도 함께 들어 있습니다.'); },
+    // 12-14: 파일 닫기 — 저장하지 않은 변경이 있으면 「저장하고 닫기 / 저장하지 않고 닫기 / 취소」. 닫으면 빈 시험지(자동 저장본은 목록에 남음).
+    'close-document':async () => {
+      if (!bridge?.input || blankDocument()) { message('닫을 시험지가 없습니다 · 지금은 빈 시험지입니다.'); return; }
+      if (documentDirty()) {
+        const choice = await showConfirm('저장하지 않은 변경이 있습니다. 닫기 전에 프로젝트 파일(.5e)로 저장할까요? 저장하지 않아도 자동 저장본은 「자동 저장 이어서」에 남습니다.', {
+          title:`「${docName.value || UNTITLED}」을 닫을까요?`, icon:'page', className:'exam-close-document-dialog',
+          cancelText:'취소', cancelValue:null, okText:'저장하고 닫기', okValue:'save',
+          extra:[{label:'저장하지 않고 닫기', value:'discard', role:'discard'}],
+        });
+        if (!choice) { message('파일을 닫지 않았습니다.'); return; }
+        if (choice === 'save') await actions.save();
+      }
+      await actions.new();
+      message('파일을 닫았습니다 · 빈 시험지입니다.');
+    },
+    save:async () => { await askName(); const blob = await stableSave(); markClean(); download(blob, `${safeName(docName.value)}.5e`); message('작업 파일 다운로드를 시작했습니다. 그림 원본도 함께 들어 있습니다.'); },
     // 맨 위 줄 공통 되돌리기·다시 실행(세 프로그램 같은 자리): 한글 편집 기록을 되돌린다.
     undo:() => { bridge.input?.performUndo?.(); renderFigures(); },
     redo:() => { bridge.input?.performRedo?.(); renderFigures(); },
@@ -1935,7 +1968,7 @@ export function initRhwpExamWorkspace(state, services) {
     // .hwp는 아직 그대로(1.7.1 B4 보류): 상자(CFB)를 다시 쓰면 내용이 같아도 rhwp가 다시 열 때 줄이 밀린다(BL2 보고서).
     const version=documentVersion(bridge);
     const bytes = format === 'hwp' ? await bridge.exportHwp() : await forHancom(await bridge.exportHwpx());
-    assertDocumentVersion(bridge,version);
+    assertDocumentVersion(bridge,version);markClean();
     download(new Blob([bytes]), `${safeName(docName.value)}.${format}`);
     message('한글 파일 다운로드를 시작했습니다. 연결된 PNG에 그림 원본이 들어 있습니다.');
   }
@@ -1998,7 +2031,7 @@ export function initRhwpExamWorkspace(state, services) {
     if (button && !button.disabled) {
       const action=button.dataset.examAction;
       // 1.7.1 B6: 조각 편집 중이면 막지 않고 「수정 저장하고 계속 / 저장하지 않고 계속 / 취소」를 물은 뒤 이어서 한다.
-      if(palette.contentEditing&&['close','new','open-hwp','open-project','open-exampool','demo','restore'].includes(action)){
+      if(palette.contentEditing&&['close','close-document','new','open-hwp','open-project','open-exampool','demo','restore'].includes(action)){
         closeMenus();
         void finishContentEdit().then(async ok=>{
           if(!ok)return;

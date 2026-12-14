@@ -1936,7 +1936,7 @@ html[data-mode="lite"] .unified-library-overlay .unilib .unilib-find-toggle {dis
   .unified-library-overlay .unilib.image-only .unilib-result-row.is-picked:not(.is-file-row) .unilib-pick { opacity: 1; pointer-events: auto; }
 }
 
-.unified-library-overlay .unilib-thumb:has(> canvas[data-figure-thumb]) > :is(img,.unilib-highlight-layer) { visibility:hidden; }
+.unified-library-overlay .unilib-thumb:has(> canvas[data-figure-thumb]) > :is(img,.unilib-highlight-layer,.br-stage,.br-final) { visibility:hidden; }
 .unified-library-overlay .unilib-thumb > canvas[data-figure-thumb] {
   position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:white; pointer-events:none;
 }
@@ -1956,3 +1956,8 @@ html[data-mode="lite"] .unified-library-overlay .unilib .unilib-find-toggle {dis
 
 /* 새 검색이 끝날 때까지 이전 결과의 그림과 동작을 노출하지 않는다. */
 .unified-library-overlay .unilib-result-list[data-stale="true"] > .unilib-result-row { visibility: hidden; pointer-events: none; }
+
+/* 기존 카드가 숨겨진 검색 중에는 안내도 함께 숨기지 않는다. */
+.unified-library-overlay .unilib .unilib-result-scroll:has(> .unilib-result-list[data-stale="true"]) > .unilib-result-state[data-state="loading"]:not([hidden]) { display: flex; }
+/* 가선택 단추도 기본 외곽 두께를 맞추고, 강조색과 키보드 초점은 유지한다. */
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3):not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-actions > button { border-width: 1px !important; box-shadow: none !important; }

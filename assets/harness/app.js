@@ -1,3 +1,4 @@
+import {withHistory,orderDraft} from './continuity.js';
 import {fringeDiscussion} from './model/fringes.js';
 import {briefPrompt,briefIssues,normalizeDraftChange} from './model/physics-brief.js';
 import {collisionDraft} from './model/collision.js';
@@ -30,7 +31,9 @@ import {createProjectFolder,hitEvidence} from './project-folder.js';
 import {createAgentClient} from './agent.js';
 import {createConversationAgent,createTurnQueue} from './conversation-run.js';
 import {createTools,newTurnState,undoTurn,subjectCode,lengthCheck,SUNEUNG_LEN,EXPLANATION_MEMO,explanationAnswers,explanationAnswerIssue,missingMaterial,draftProblems} from './tools.js';
-import {find2015,notes2022,standardStats,findKice,checkPhrases,citeHtml,kiceTitle,originalUrl,cardById,mapEditions,samples2028,sampleById,sampleTitle} from './evidence.js';
+import {find2015,notes2022,standardStats,findKice,checkPhrases,citeHtml,kiceTitle,originalUrl,cardById,mapEditions,samples2028,sampleById,sampleTitle,units2015,subjectCodes} from './evidence.js';
+import {readConditions,newManualState,stepList,nextPage,setAnswer,reopen,valueOf,subjectOf,confirmRows,detailsText,pickRecord,FIXED_STEPS,STEP_NAME,units2022,matchUnit,subjectEdition,kiceStandardCodes,kiceCandidates,pickMatches,primeTurn,linkTeacherKice} from './model/manual-steps.js';
+import {carriedEvidence} from './model/evidence-keep.js';
 import {PERMISSION_LABEL,relTime,mdLines,eulReul,pickFigureSlot} from './guard.js';
 import {loadCurriculum,findStandards,standardLabel} from './curriculum.js';
 import {parseExamResponse,buildExamPrompt,wantsApply,wantsDiscussOnly,wantsDraft,wantsFinal,wantsSolve,parseSolve,buildSolvePrompt,verdict} from './ai.js';
@@ -96,6 +99,7 @@ addEventListener('message',e=>{if(e.source!==window.parent||e.data?.channel!=='5
     ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus();return;
   }
   if(m.action==='clip-to-chat'){void receiveClips(m.ids);return;}
+  if(m.action==='open-session'){if(typeof m.id==='string'&&m.id)void openById(m.id).catch(e=>toast('대화를 열지 못했어요: '+e.message));return;}// 12-14: exam 세션 목록 「이어하기」
   if(m.action==='clip-drag'){document.body.classList.toggle('hx-dragging',!!m.count);if(!m.count)$$('.hx-drop').forEach(x=>x.classList.remove('hx-drop'));return;}
   if(m.action==='find-items'){void findItems().then(items=>post({action:'find-items',requestId:m.requestId,items}));return;}
   if(m.action==='find-run'){const run=findRuns.get(String(m.id));if(run){run();note('find-run');}return;}
@@ -261,8 +265,8 @@ const doneLogs=[];
 const PAST=[[/맞추는 안 만드는 중/,'맞추는 안 만듦'],[/쓰는 중/,'씀'],[/그리는 중/,'그림'],[/읽는 중/,'읽음'],[/생각하는 중/,'생각함'],[/비교하는 중/,'비교함'],[/만드는 중/,'만듦'],[/옮기는 중/,'옮김'],[/받는 중/,'받음'],[/찾는 중/,'찾음'],[/푸는 중/,'풂']];
 const pastOf=t=>{let x=String(t).replace(/…/g,'').replace(/\s*\(그동안 대화해도 돼요\)/,'');for(const [r,v] of PAST)x=x.replace(r,v);return x.trim();};
 const stopActions=new Set();
-function act(text,{onStop,stepMode,plan}={}){
-  if(stepMode)return stepAct({onStop,plan});
+function act(text,{onStop,stepMode,plan,retry}={}){
+  if(stepMode)return stepAct({onStop,plan,retry});
   const t0=Date.now(),steps=[],el=document.createElement('div');
   let last=text;
   el.className='msg a';
@@ -293,26 +297,63 @@ const lateHtml=t=>`<div class="msg u hx-late"><p>${E(t)}</p><span class="late">�
 // 11-29: 답 글 속 [근거:코드]·[기출:id]는 눌러 원문을 보는 칩으로(evidence.js citeHtml).
 // 12-11 A6: 말풍선 수식($…$·$$…$$·\(…\))은 KaTeX로 — 떼어 내기·\ 살리기는 guard.js mdLines(화면 없이 시험), 그리기만 여기서.
 const mathHtml=(t,display)=>window.katex?katex.renderToString(t,{throwOnError:false,displayMode:!!display,output:'html'}):null;
-const mdHtml=text=>mdLines(text,{math:mathHtml}).map(l=>`<p class="tx${l.kind==='p'?'':' md-'+l.kind}">${citeHtml(l.html)}</p>`).join('');
+const answerCites=html=>{
+  const refs=new Set();
+  const body=citeHtml(html.replace(/\s*\(분석\s*카드\s*기준\)/g,''))
+    .replace(/<button class="cite(?: kice)?" [^>]+>[^<]+<\/button>/g,tag=>{refs.add(tag);return ''});
+  if(!refs.size)return body;
+  return body.replace(/\s+([.,])/g,'$1').replace(/\(참고\s*:\s*\)/g,'')+'<span class="answer-refs">'+[...refs].join(' ')+'</span>';
+};
+const mdHtml=text=>mdLines(text,{math:mathHtml}).map(l=>l.kind==='hr'?'<hr class="md-hr">':l.kind==='table'?`<div class="md-table-wrap">${answerCites(l.html)}</div>`:`<p class="tx${l.kind==='p'?'':' md-'+l.kind}">${answerCites(l.html)}</p>`).join('');
 // 보통 답(새 엔진이 아닌 답): 마크다운 없이 줄만 나누고 수식만 그린다.
 // 12-11 A7: 보통 답도 성취기준 코드는 근거 칩으로(citeHtml이 [근거:] 없이 나온 코드도 찾음).
-const plainHtml=text=>mdLines(text,{math:mathHtml,md:false}).map(l=>`<p class="tx">${citeHtml(l.html)}</p>`).join('');
-function stepAct({onStop,plan}={}){const t0=Date.now(),rows=[],late=[];let text='',stopping=false;
+const plainHtml=text=>mdLines(text,{math:mathHtml,md:false}).map(l=>`<p class="tx">${answerCites(l.html)}</p>`).join('');
+// 12-14 개편안(출제 대화): 단일 문항도 실제 도구 단계가 쌓이는 접히는 작업 상자(제목 · 걸린 시간),
+// 같은 종류의 검색은 「교육과정 확인」「기출 검색」 한 줄로 줄이고, 같은 단계가 잇따르면 「· n번」으로 합친다.
+// 오래 아무 소식이 없으면 상자 안에 「응답이 늦어지고 있어요」와 멈추기 · 다시 시도를 띄운다.
+const stallMs=()=>window.__hxStallMs||45000;
+const clockOf=ms=>{const s=Math.max(0,Math.floor(ms/1000));return s<60?s+'초':Math.floor(s/60)+'분 '+(s%60)+'초';};
+const workPlanTitle=(text,mode)=>/시험지|설계표|일괄|여러 문항|[2-9]\d*\s*문항|\d{2,}\s*문항/.test(text)?'시험지 작업':/검토해/.test(text)?'검토':
+  wantsDiscussOnly(text)||mode==='chat'?'답변 준비':mode==='lesson'?'수업 구상':'문항 설계';
+function stepAct({onStop,plan,retry:canRetry=false}={}){const t0=Date.now(),rows=[],late=[];let text='',stopping=false,retry=false,lastEvent=Date.now(),stall=null;
   const el=document.createElement('div');el.className='msg a hx-live';
-  el.innerHTML='<div class="hx-steps"><div class="hx-stlist"></div></div>';
-  const phase=n=>{
-    if(!plan)return;
-    const box=el.querySelector('.hx-plan-list');
-    box.innerHTML='<b>작업 계획</b>'+['요청과 조건 확인','자료 확인 및 작업','결과 정리'].map((t,i)=>`<div${i===n?' aria-current="step"':''}>${i<n?'✓':i+1+'․'} ${t}</div>`).join('');
-  };
-  if(plan){el.insertAdjacentHTML('afterbegin','<div class="hx-plan-list"></div>');phase(0)}
-  const list=el.querySelector('.hx-stlist');
+  const title=typeof plan==='string'?plan:plan?'작업':'';
+  el.innerHTML=`<div class="hx-steps${title?' hx-workbox':''}">${title?`<button type="button" class="hx-wb-head" aria-expanded="true"><svg class="i xs chev"><use href="#i-right"/></svg><b class="hx-wb-title">${E(title)} 중</b><span class="hx-wb-time">0초</span></button>`:''}<div class="hx-stlist"></div></div>`;
+  const list=el.querySelector('.hx-stlist'),head=el.querySelector('.hx-wb-head');
+  if(head)head.onclick=()=>{const open=head.getAttribute('aria-expanded')!=='true';head.setAttribute('aria-expanded',String(open));list.hidden=!open;if(stall)stall.hidden=!open;};
+  const phase=n=>{if(head)head.querySelector('.hx-wb-title').textContent=n===2?'답 정리 중':title+' 중';};
   const stick=()=>{if(!visible())return;const sc=$('#scroll');if(sc&&!sc.dataset.reading&&sc.scrollHeight-sc.scrollTop-sc.clientHeight<120)sc.scrollTop=1e7;};
+  const searching=label=>/^(교육과정|평가원 기출) (찾는 중|찾음|못 찾음|[0-9]+개 찾음)/.test(label)?(label.startsWith('교육과정')?'교육과정 확인':'기출 검색'):null;
+  const groups=new Map();
+  const syncSearch=()=>{
+    for(const kind of ['교육과정 확인','기출 검색']){
+      const rs=rows.filter(r=>r.search===kind);if(!rs.length)continue;
+      const busy=rs.some(r=>!r.done),found=rs.some(r=>r.done&&!/못 찾음|안 됨/.test(r.t));
+      const t=(busy?kind+' 중…':found?kind:kind+' · 결과 없음')+(rs.length>1?` · ${rs.length}번`:'');
+      const old=groups.get(kind);if(old?.t===t)continue;
+      const d=document.createElement('div');d.innerHTML=stlHtml({t},{now:busy});const nu=d.firstChild;nu.classList.add('hx-search-summary');nu.t=t;
+      if(old)old.replaceWith(nu);else list.append(nu);groups.set(kind,nu);
+    }
+  };
   const add=(st,now)=>{const d=document.createElement('div');d.innerHTML=stlHtml(st,{now});const row=d.firstChild;list.append(row);return row;};
   // 첫 도구 전·도구 사이: 「생각하는 중…」 한 줄(답 글이 흐르기 시작하면 뺀다)
   let think=null;const thinkOn=()=>{if(think||text||rows.some(r=>!r.done))return;think={t:'생각하는 중…',t0:Date.now()};think.el=add(think,true);};
   const thinkOff=()=>{if(think){think.el.remove();think=null;}};
-  const tick=setInterval(()=>{for(const r of [...rows.filter(r=>!r.done),...(think?[think]:[])]){const s=r.el.querySelector('.sec');if(s)s.textContent=secOf(Date.now()-r.t0);}},100);
+  const touch=()=>{lastEvent=Date.now();if(stall&&!stopping){stall.remove();stall=null;}};
+  const showStall=quiet=>{
+    if(!stall){
+      stall=document.createElement('div');stall.className='hx-stall';stall.setAttribute('role','status');
+      stall.innerHTML=`<span class="hx-stall-t"></span><span class="sp"></span><button type="button" class="btn sm gh" data-stall-stop>멈추기</button>${canRetry?'<button type="button" class="btn sm gh" data-stall-retry>다시 시도</button>':''}`;
+      stall.querySelector('[data-stall-stop]').onclick=()=>api.stop();
+      const again=stall.querySelector('[data-stall-retry]');if(again)again.onclick=()=>{retry=true;api.stop();};
+      stall.hidden=list.hidden;list.after(stall);stick();
+    }
+    stall.querySelector('.hx-stall-t').textContent=stopping?(retry?'멈추고 다시 시도하는 중…':'멈추는 중…'):`응답이 늦어지고 있어요 · ${clockOf(quiet)}째 소식 없음`;
+    for(const b of stall.querySelectorAll('button'))b.disabled=stopping;
+  };
+  const tick=setInterval(()=>{for(const r of [...rows.filter(r=>!r.done),...(think?[think]:[])]){const s=r.el.querySelector('.sec');if(s)s.textContent=secOf(Date.now()-r.t0);}
+    if(head)head.querySelector('.hx-wb-time').textContent=clockOf(Date.now()-t0);
+    const quiet=Date.now()-lastEvent;if(stall||quiet>=stallMs())showStall(quiet);},100);
   thinkOn();acts.add(el);if(visible()){$('#thread').append(el);if(!$('#scroll').dataset.reading)$('#scroll').scrollTop=1e7;}
   let paintFrame=0,shown='',lastPaint=0;
   const cursor=document.createElement('span');cursor.className='scar';
@@ -325,28 +366,34 @@ function stepAct({onStop,plan}={}){const t0=Date.now(),rows=[],late=[];let text=
     let end=shown.length+count;
     if(end<text.length&&text.charCodeAt(end)>=0xdc00&&text.charCodeAt(end)<=0xdfff)end++;
     shown=text.slice(0,end);
-    const lines=mdLines(shown,{math:mathHtml}),nodes=el.querySelectorAll(':scope>p.tx');
+    const lines=mdLines(shown,{math:mathHtml}),nodes=el.querySelectorAll(':scope>.tx');
     cursor.remove();
     lines.forEach(({kind,html},i)=>{
-      const p=nodes[i]||document.createElement('p');
-      if(!nodes[i])el.append(p);
+      const tag=kind==='table'?'div':kind==='hr'?'hr':'p';
+      const p=nodes[i]?.localName===tag?nodes[i]:document.createElement(tag);
+      if(!nodes[i])el.append(p);else if(nodes[i]!==p)nodes[i].replaceWith(p);
       if(p._source===html&&p._kind===kind)return;
       p._source=html;p._kind=kind;
-      p.className=kind==='p'?'tx':'tx md-'+kind;
-      p.innerHTML=citeHtml(html);
+      p.className=kind==='p'?'tx':kind==='table'?'tx md-table-wrap':'tx md-'+kind;
+      p.innerHTML=answerCites(html);
     });
     for(let i=lines.length;i<nodes.length;i++)nodes[i].remove();
-    el.querySelector(':scope>p.tx:last-of-type')?.append(cursor);
+    const last=el.querySelectorAll(':scope>.tx')[lines.length-1];
+    if(last?.localName==='hr')el.append(cursor);else last?.append(cursor);
     stick();
     if(shown!==text)paintFrame=requestAnimationFrame(paint);
   }
   const api={
-    set:()=>{},step:t=>{rows.push({t:String(t),done:true,sec:'',el:add({t:String(t)},false)});},
-    begin:(key,label)=>{phase(1);thinkOff();const r={key,t:label+'…',t0:Date.now(),done:false};r.el=add(r,true);rows.push(r);stick();},
-    end:(key,label,ms)=>{let r=rows.find(x=>x.key===key&&!x.done);if(!r){r={key,t0:Date.now()-(ms||0)};rows.push(r);r.el=add({t:label},true);}
-      r.done=true;r.t=label;r.sec=secOf(ms??(Date.now()-r.t0));const d=document.createElement('div');d.innerHTML=stlHtml(r);const nu=d.firstChild;r.el.replaceWith(nu);r.el=nu;thinkOn();stick();},
-    late:t=>{late.push(String(t));list.insertAdjacentHTML('beforeend',lateHtml(t));stick();},
-    delta:all=>{if(!text&&!rows.some(r=>!r.done))phase(2);text=String(all||'');thinkOff();
+    set:()=>{},step:t=>{touch();rows.push({t:String(t),done:true,sec:'',el:add({t:String(t)},false)});},
+    begin:(key,label)=>{touch();phase(1);thinkOff();const r={key,t:label+'…',t0:Date.now(),done:false};r.el=add(r,true);r.search=searching(label);if(r.search)r.el.remove();rows.push(r);syncSearch();stick();},
+    end:(key,label,ms)=>{touch();let r=rows.find(x=>x.key===key&&!x.done);if(!r){r={key,t0:Date.now()-(ms||0)};rows.push(r);r.el=add({t:label},true);r.search=searching(label);if(r.search)r.el.remove();}
+      r.done=true;r.t=r.search?label+' · '+String(key.query||key.code||key.subject||key.technique||'').slice(0,48):label;r.sec=secOf(ms??(Date.now()-r.t0));
+      // 같은 단계가 잇따르면 한 줄로 합친다(「· n번」). 검색은 위 종류별 줄이 맡는다.
+      const prev=!r.search&&rows.filter(x=>x!==r&&!x.search&&x.done).at(-1);
+      if(prev&&(prev.base||prev.t)===r.t&&prev.el?.nextElementSibling===r.el){prev.base??=prev.t;prev.n=(prev.n||1)+1;prev.t=`${prev.base} · ${prev.n}번`;r.el.remove();rows.splice(rows.indexOf(r),1);r=prev;}
+      const d=document.createElement('div');d.innerHTML=stlHtml(r);const nu=d.firstChild;if(r.search){r.el=nu;}else{r.el.replaceWith(nu);r.el=nu;}syncSearch();thinkOn();stick();},
+    late:t=>{touch();late.push(String(t));list.insertAdjacentHTML('beforeend',lateHtml(t));stick();},
+    delta:all=>{touch();if(!text&&!rows.some(r=>!r.done))phase(2);text=String(all||'');thinkOff();
       if(!text.startsWith(shown))shown='';
       if(!paintFrame)paintFrame=requestAnimationFrame(paint);},
     async finishText(finalText){
@@ -357,7 +404,7 @@ function stepAct({onStop,plan}={}){const t0=Date.now(),rows=[],late=[];let text=
       const until=performance.now()+Math.min(900,160+(text.length-shown.length)*2);
       while(paintFrame&&!stopping&&performance.now()<until&&!document.hidden)await new Promise(resolve=>setTimeout(resolve,16));
     },
-    stop(){if(!stopping){stopping=true;onStop?.()}},get stopping(){return stopping;},
+    stop(){if(!stopping){stopping=true;if(stall)showStall(0);onStop?.()}},get stopping(){return stopping;},get retry(){return retry;},
     done:({stopped=false,changed=false}={})=>{cancelAnimationFrame(paintFrame);clearInterval(tick);acts.delete(el);el.remove();const sec=Math.max(1,Math.round((Date.now()-t0)/1000));
       const steps=rows.filter(r=>r.done).map(r=>({t:r.t,sec:r.sec}));const n=steps.length;
       if(stopped)steps.push({t:changed?'멈춤':'멈춤 · 시험지는 그대로예요',sec:'',stop:true});
@@ -394,7 +441,7 @@ async function send(target,waitingText=null,reply=null){if(!waitingText&&(voiceB
   if(!answering&&!tasks.busy&&work.ui?.askSteps&&['exam','q'].includes(workMode())&&!target&&!wantsDiscussOnly(text)&&
     (wantsDraft(text)||(!work.chat.some(m=>m.role==='me')&&!wantsApply(text)))){
     choosing=true;
-    try{const answer=await confirmDetails(text);if(!answer)return;details=answer}
+    try{const answer=await confirmDetails(text);if(!answer)return;details=answer.text;(work.ui??={}).manualPick=answer.pick}
     catch(e){toast('선택지를 불러오지 못했어요. '+e.message);return}
     finally{choosing=false}
   }
@@ -473,6 +520,8 @@ function linkFigure(q,slot,spec,r){const a=ensureAuthoring(q),graph=spec.kind===
   spec.blockId=slot.id;spec.mode=graph?(/^ai-graph/.test(r.engine||'')?'picture':r.edited&&spec.mode?spec.mode:'object'):null;spec.editable=!!(r.graph||r.imageEdit);spec.engine=r.engine||null;
   if(graph&&r.fellBack)toast(`${q.number}번 그래프는 새 그래프 엔진이 못 그려 옛 그래프 엔진으로 그렸어요`,3200);}
 const AGENT_RULES=`너는 5E(과학 교사용 출제·수업 프로그램) 안에서 일하는 일꾼이다. 한국어로 짧고 정확하게 답한다.
+- 긴 답은 소제목과 짧은 문단으로 나누고 근거와 기출 표지는 해당 문단 끝에 중복 없이 모은다. 분석 카드 기준 등 내부 처리 표현은 생략한다.
+- 해설은 단계별 핵심을 먼저 쓰고 계산식은 줄을 나눈다. 상황과 조건을 그림 위에 모두 제시하고 그림 아래에는 발문, 보기와 선지만 둔다.
 - 쓸 수 있는 것은 주어진 5E 도구뿐이다. 파일·명령·인터넷은 없다. 없는 것은 없다고 말한다.
 - 긴 답은 짧은 소제목(### 제목)과 한 줄에 한 가지씩 짧은 글머리표(- 내용)로 나눈다. 인용은 「」로 쓴다.
 - 시험지·문항에 대해 말하거나 고치기 전에 read_exam·read_question으로 지금 상태를 읽는다. 기억이나 요약만으로 답하지 않는다.
@@ -525,7 +574,7 @@ const AGENT_RULES=`너는 5E(과학 교사용 출제·수업 프로그램) 안�
 4. 선생님이 「초안 써 줘」라고 하면 write_questions. 바로 돌아오니 「쓰기 시작했어요」만 짧게 말하고 끝낸다. 문항 글을 답에 쓰지 않는다.
 5. 코멘트: 선생님이 「코멘트 다 달았어」면 triage_comments, 문항 하나를 고치라면 change_question.
 6. 판은 선생님이 「판 올려」라고 할 때만 bump_version, 두 모델 풀이는 「풀이 검사」라고 할 때만 run_solve_check(판에 안 들어간 고침이 있어도 묻지 말고 바로 부른다 — 도구가 판을 먼저 올린다). 정답 분포는 시킬 때만 rebalance_answers.
-7. 그림은 선생님이 그려 달라고 할 때만 draw_figure(빈 그림 칸에만).
+7. 그림 추가·교체·삭제 요청은 draw_figure(operation: add/replace/remove). 여러 그림은 blockId로 지정한다. 생성은 뒤에서 진행된다.
 8. 선생님이 다음에도 지킬 출제 규칙(표기·금지 등)을 말하면 save_rule로 저장할지 묻는다. 저장했다고 말하지 않는다.
 - 도구가 refused·error를 돌려주면 하지 않은 것이다. 그 이유(why)를 그대로 말하고, 했다고 말하지 않는다.`;
 // 작업 종류마다 더하는 규칙(도구 묶음도 다르다 — agentToolsFor).
@@ -585,14 +634,20 @@ function namedFigureSlot(q,spec){
   return matches.length===1?matches[0]:null;
 }
 function needsDrawing(q,spec){
-  if(!spec||spec.done)return false;
+  if(!spec||spec.done||(spec.pending&&drawingQ.has(q.id)))return false;
   const slot=namedFigureSlot(q,spec);
   return slot?!slot.figure?.data:!spec.by||q.blocks.some(b=>b.kind==='figure'&&!b.figure?.data);
 }
 async function drawCardFigures(qid){const q=work.questions.find(x=>x.id===qid);const jobs=(q?.figureSpecs||[]).map((f,i)=>needsDrawing(q,f)?i:-1).filter(i=>i>=0);if(!jobs.length)return;
   let cancelled=false;
   const a=act(`${q.number}번 그림 ${jobs.length}장 그리는 중 (그동안 대화해도 돼요)`,{onStop:()=>{cancelled=true;cancelGroup('figure')}});let ok=0;
-  try{for(const i of jobs){if(cancelled||!work.questions.includes(q))break;if(await drawFigure(qid,i,{bg:true}))ok++;}}finally{a.done();}
+  // 12-14 속도: 장마다 「그리기 → 검사 → 다시 그리기」가 통째로 줄을 서서 그림 3장이면 첫 그리기 세 번을 차례로 기다렸다.
+  // 뒤 장들의 첫 그리기(가장 오래 걸림)는 지금 함께 시작해 두고, checkedFigure가 같은 요청일 때만 그 결과를 이어 받는다.
+  // 검사·다시 그리기는 그대로 차례로 한다(검사 대화가 문항마다 한 갈래라 섞이면 안 됨) — 정확도 검사는 줄지 않는다. 호출 수도 늘지 않는다.
+  for(const i of jobs.slice(1,4)){const s=q.figureSpecs[i];if(s.prefetch)continue;const mode=graphMode(),promise=call('figure',{qid:q.id,kind:s.kind,...figureRequest(q,s.kind,s.description,s.mustNot),graphMode:mode},{group:'figure'});promise.catch(()=>{});
+    // 저장(JSON)·복제에 실리지 않도록 셀 수 없는 속성으로 둔다.
+    Object.defineProperty(s,'prefetch',{value:{desc:s.description,kind:s.kind,mode,promise},configurable:true,writable:true});}
+  try{for(const i of jobs){if(cancelled||!work.questions.includes(q))break;if(await drawFigure(qid,i,{bg:true}))ok++;}}finally{a.done();for(const i of jobs){const s=q.figureSpecs?.[i];if(s?.prefetch)delete s.prefetch;}}
   if(!work.questions.includes(q))return;
   if(ok){work.pendingEdits=[...(work.pendingEdits||[]),{qid,key:'figure',label:`그림 ${ok}장 넣음`,at:nowIso()}];save();render();}
   say('ai',ok===jobs.length?`${q.number}번 그림 ${ok}장을 그려 넣었어요.`:`${q.number}번 그림 ${jobs.length}장 중 ${ok}장만 그렸어요. 「문항 검토」 → ${q.number}번 「그림」에서 다시 「그리기」를 누르거나 image에서 직접 넣을 수 있어요.`,ok===jobs.length?{}:{error:true});}
@@ -646,24 +701,34 @@ function cardFromSpec(s){const form=['combo','single','essay','pair','talk'].inc
   q.explanation=String(s.explanation||'').trim();if(!q.explanation)errs.push('해설(explanation)이 비었어요 — 정답 근거와 오답마다 틀린 까닭을 쓰세요');
   // 12-03 반복 연습 1바퀴: 해설에 「원문은 4단계, 변형은 5단계」·「기출 분석으로 확인」 같은 작업 메모가 섞였다 → 해설은 학생이 읽는 풀이만.
   else if(EXPLANATION_MEMO.test(q.explanation))errs.push('해설에 작업 메모(원문과 비교·변형 내용·단계 수 등)가 있어요 — 해설은 학생이 읽는 풀이와 〈보기〉·선지마다 참거짓 까닭만 쓰고, 바꾼 것·단계 수는 선생님께 하는 답에만 쓰세요');
-  X.pipeTablesToBlocks(q);
+  X.pipeTablesToBlocks(q);orderDraft(q);
   if(specs.length)q.figureSpecs=specs;return {q,errors:errs};}
 async function absorbSay(fn,mine){const list=sub?subThread(sub):work.chat,n0=list.length;await fn();
   const got=list.slice(n0).filter(m=>m.role==='ai'&&!m.agent&&mine(m));for(const m of got)list.splice(list.indexOf(m),1);
   if(got.length){save();renderThread();}return got.map(({text,ledger,art,counts})=>({text,ledger:!!ledger,art:art||null,counts:counts||null}));}
-// 빈 그림 칸 하나에 그린다(도구 draw_figure). 칸은 시킨 종류에 맞는 빈 칸(pickFigureSlot — 「그래프」 칸과 「그림」 칸이 같이 있어도 섞지 않음).
-// 지금 엔진의 drawFigure는 첫 빈 칸에 넣으므로 쓰지 않고, 같은 그림 엔진(call 'figure')으로 고른 칸에 직접 넣는다.
-async function agentDrawInto(qid,{kind,description}){const q=work.questions.find(x=>x.id===qid);if(!q)return {ok:false,error:'문항이 없어요'};
-  const pick=pickFigureSlot(q.blocks,kind),slot=pick.slot;if(!slot)return {ok:false,refused:true,error:pick.why};
-  if(X.closed(q,'block:'+slot.id))return {ok:false,error:'마감된 그림입니다.'};
-  q.figureSpecs ||= [];const spec={kind,description,mustNot:[],slot:slot.label||'그림',by:'agent'};q.figureSpecs.push(spec);drawingQ.add(qid);render();
-  try{const r=await call('figure',{qid,kind,...figureRequest(work.questions.find(x=>x.id===qid),kind,description,[]),graphMode:graphMode()},{group:'figure'});
-    if(X.closed(q,"block:"+slot.id)||slot.figure?.data||!q.blocks.includes(slot))return {ok:false,error:'그리는 동안 그 칸이 바뀌었어요(선생님이 넣었거나 지움)'};
-    slot.figure={name:`${kind==='graph'?'그래프':'그림'}.png`,data:r.data,...(r.width?{width:r.width,height:r.height}:{})};spec.done=true;linkFigure(q,slot,spec,r);work.dirty=true;
-    work.pendingEdits=[...(work.pendingEdits||[]),{qid,key:'figure',label:(kind==='graph'?'그래프':'그림')+' 넣음',at:nowIso()}];note('figure',{no:q.number,ms:r.ms,agent:true,engine:r.engine||null,fellBack:r.fellBack||false});
-    return {ok:true,slot:slot.label||'그림',engine:r.engine||(kind==='graph'?'코드 그래프':null),ms:r.ms||null};}
-  catch(e){if(e.cancelled)return false;note('figure-fail',{no:q.number,error:e.message,agent:true});return {ok:false,error:e.message};}
-  finally{drawingQ.delete(qid);save();render();}}
+// 그림 추가·교체·삭제. 생성 중 원본을 보존하고, 완료 시 대상 칸이 그대로인지 확인한다.
+async function agentDrawInto(qid,{kind,description,operation='add',blockId=null}){const q=work.questions.find(x=>x.id===qid);if(!q)return {ok:false,error:'문항이 없어요'};
+  if(drawingQ.has(qid))return {refused:true,error:'이미 그림을 그리는 중이에요'};
+  if(X.closed(q,'question'))return {refused:true,error:'잠긴 문항입니다.'};
+  const pick=pickFigureSlot(q.blocks,kind,{operation,blockId});let slot=pick.slot;
+  if(!slot&&(operation!=='add'||blockId))return {refused:true,error:pick.why};
+  if(slot&&(X.closed(q,'block:'+slot.id)||(q.locks||[]).some(l=>l.key==='block:'+slot.id)))return {refused:true,error:'잠긴 그림입니다. 먼저 잠금을 풀어 주세요.'};
+  if(operation==='add'&&slot?.figure?.data)return {refused:true,error:'이미 그림이 있어요. replace로 교체해 주세요.'};
+  if(!slot){slot={id:crypto.randomUUID(),parent:null,kind:'figure',label:kind==='graph'?'그래프':'그림',text:'',layout:'세로',figure:null};const at=q.blocks.findIndex(b=>b.kind==='bogi');q.blocks.splice(at<0?q.blocks.length:at,0,slot);}
+  const mark=label=>{work.pendingEdits=[...(work.pendingEdits||[]),{qid,key:'block:'+slot.id,label,at:nowIso()}];work.dirty=true;};
+  if(operation==='remove'){q.blocks=q.blocks.filter(b=>b!==slot);q.figureSpecs=(q.figureSpecs||[]).filter(f=>(f.blockId?f.blockId!==slot.id:f.slot!==slot.label));if(q.authoring?.figures)q.authoring.figures=q.authoring.figures.filter(f=>f.blockId!==slot.id);mark('그림 삭제');save();render();return {ok:true,removed:true,no:q.number};}
+  const before=slot.figure?.data;const spec={kind,description,mustNot:[],blockId:slot.id,slot:slot.label||'그림',by:'agent',pending:true};
+  (q.figureSpecs??=[]).push(spec);drawingQ.add(qid);save();render();
+  void (async()=>{try{const r=await call('figure',{qid,kind,...figureRequest(q,kind,description,[]),graphMode:graphMode()},{group:'figure'});
+    if(!work.questions.includes(q)||!q.blocks.includes(slot)||!q.figureSpecs.includes(spec)||X.closed(q,'block:'+slot.id)||(q.locks||[]).some(l=>l.key==='block:'+slot.id)||slot.figure?.data!==before)throw Error('그리는 동안 그림 칸이 바뀌어 결과를 넣지 않았어요');
+    if(!String(r?.data||'').startsWith('data:image/'))throw Error('생성된 그림 자료가 없어요');
+    q.figureSpecs=q.figureSpecs.filter(f=>f===spec||((f.blockId?f.blockId!==slot.id:f.slot!==slot.label)));if(q.authoring?.figures)q.authoring.figures=q.authoring.figures.filter(f=>f.blockId!==slot.id);
+    slot.figure={name:`${kind==='graph'?'그래프':'그림'}.png`,data:r.data,...(r.width?{width:r.width,height:r.height}:{})};spec.done=true;linkFigure(q,slot,spec,r);mark(operation==='replace'?'그림 교체':'그림 추가');
+    toast(`${q.number}번 그림을 ${operation==='replace'?'바꿨어요':'넣었어요'}`);note('figure',{no:q.number,ms:r.ms,agent:true,engine:r.engine||null});
+  }catch(e){spec.error=e.cancelled?'그림 생성을 멈췄어요':e.message;toast(`${q.number}번: ${spec.error}`);note('figure-fail',{no:q.number,error:spec.error,agent:true});}
+  finally{delete spec.pending;drawingQ.delete(qid);save();render();}})();
+  return {ok:true,started:true,no:q.number,slot:slot.label,note:'뒤에서 그림을 만들고 있어요. 완료되면 문항에 반영하고 알려요.'};}
+
 const TOOL_LABEL={read_exam:['시험지 읽는 중','시험지 읽음'],read_question:a=>[`${a.no}번 문항 읽는 중`,`${a.no}번 문항 읽음`],read_comments:['코멘트 대장 읽는 중','코멘트 대장 읽음'],find_standard:(a,r)=>[`교육과정 찾는 중 · ${String(a.code||a.query||'').slice(0,16)}`,`교육과정 ${r?.results?.length?'찾음 · '+r.results.slice(0,2).map(x=>x.code).join(' '):'못 찾음'}`],find_material:a=>[`자료 찾는 중 · ${String(a.query||'').slice(0,16)}`,`자료 찾음 · ${String(a.query||'').slice(0,16)}`],
   find_kice:(a,r)=>[`평가원 기출 찾는 중 · ${String(a.query||a.code||a.technique||a.subject||'').slice(0,16)}`,`평가원 기출 ${r?.results?.length?r.results.length+'개 찾음':'못 찾음'}`],check_phrase:(a,r)=>['평가원 문장 세는 중',`평가원 문장 셈 · ${(r?.results||[]).length}문장`],
   change_question:(a,r)=>[`${a.no}번 고치는 중`,r?.applied?`${a.no}번 고침`:r?.proposed?`${a.no}번 제안 띄움`:`${a.no}번 고치지 못함`],accept_proposals:['제안 받는 중','제안 받음'],update_comment:['코멘트 대장 고치는 중','코멘트 대장 고침'],ask_teacher:['물을 것 정리 중','선생님께 물음'],
@@ -671,7 +736,7 @@ const TOOL_LABEL={read_exam:['시험지 읽는 중','시험지 읽음'],read_que
   set_plan:(a,r)=>['설계표 잡는 중',r?.refused?'설계표 안 받음 · 막는 칸 비어 있음':r?.applied?`설계표 잡음 · ${r.rows}문항${r.storedAsProposal?.length?` · 안 ${r.storedAsProposal.length}칸`:''}`:'설계표 못 잡음'],
   apply_plan_proposals:(a,r)=>['설계표 안 넣는 중',r?.applied!=null?`설계표 안 넣음 · ${r.applied}칸`:'설계표 안 안 넣음'],
   write_questions:(a,r)=>['초안 쓰기 시작하는 중',r?.started?`초안 쓰기 시작 · ${r.rows}문항`:'초안 안 씀'],
-  draw_figure:(a,r)=>[`${a.no}번 ${a.kind==='graph'?'그래프':'그림'} 그리는 중`,r?.drawn?`${a.no}번 ${a.kind==='graph'?'그래프':'그림'} 넣음`:`${a.no}번 그림 안 넣음`],
+  draw_figure:(a,r)=>[`${a.no}번 ${a.kind==='graph'?'그래프':'그림'} 그리는 중`,r?.started?`${a.no}번 그림 생성 시작`:r?.removed?`${a.no}번 그림 삭제`:r?.drawn?`${a.no}번 ${a.kind==='graph'?'그래프':'그림'} 넣음`:`${a.no}번 그림 안 넣음`],
   bump_version:(a,r)=>['판 올리는 중',r?.bumped?`판 올림 · ${r.version}`:`판 그대로 · ${r?.version||''}`.trim()],
   run_solve_check:(a,r)=>['풀이 검사 시작하는 중',r?.started?`풀이 검사 시작 · ${r.questions?.length||0}문항`:'풀이 검사 안 함'],
   rebalance_answers:(a,r)=>['정답 분포 안 만드는 중',r?.proposals?`정답 분포 안 · ${r.proposals.length}문항`:'정답 분포 안 안 만듦'],
@@ -692,7 +757,11 @@ const agent=createConversationAgent({
 const agentContext=()=>`시험지 「${work.meta.title||'새 시험지'}」 · 문항 ${work.questions.length}개(${X.orderedQuestions(work).map(q=>q.number).join('·')||'없음'}) · 판 ${work.head||'v0.0'} · 판에 안 들어간 고침 ${pendingCount()} · 열린 제안 ${openProposals().length} · 열린 코멘트 ${work.comments.filter(c=>['new','talk','decided'].includes(c.status)).length} · 권한 「${PERMISSION_LABEL[permission()]}」${sub?` · 지금 열린 문항 ${work.questions.find(q=>q.id===sub)?.number}번`:''} · 설계표 ${work.plan.length}행(문항 없는 행 ${work.plan.filter(r=>!r.qid).length})${X.missingBlocking(work).length?` · 비어 있는 막는 칸 ${X.missingBlocking(work).map(k=>META_LABEL_H[k]).join('·')}`:''}${drafting?` · 초안 쓰는 중 ${drafting.done.length}/${drafting.rows.length}`:''}`;
 async function agentSend(text,details='',images=[]){if(!images.length&&!sub&&workMode()==='img'&&!work.questions.length){await figureChat(text);return;}// 그림만: 지금 길 그대로
   const headBefore=work.head||null;// 되돌리기 카드의 「판 기록에서 돌아갈 판」(이 차례 전에 있던 판)
-  let eng;const turn=newTurnState(text),a=act('생각하는 중…',{onStop:()=>{void eng?.interrupt();},stepMode:true,plan:/시험지|설계표|일괄|여러 문항|검토해|[2-9]\d*\s*문항|\d{2,}\s*문항/.test(text)});a.sub=sub;agent.attach(a);renderComposer();let r=null,err=null;
+  let eng;const turn=newTurnState(text);
+  // 12-14 수동 출제: 선생님이 고른 성취기준(실제 원문)·참고 기출을 이 차례 장부에 미리 넣어 카드 근거로 잇는다.
+  if(work.ui?.askSteps&&work.ui.manualPick)primeTurn(turn,work.ui.manualPick);
+  // 12-14 개편안: 여러 문항 요청만이 아니라 단일 문항·대화도 실제 단계가 쌓이는 작업 상자로 보인다(제목만 일에 맞춘다).
+  const a=act('생각하는 중…',{onStop:()=>{void eng?.interrupt();},stepMode:true,retry:true,plan:workPlanTitle(text,workMode())});a.sub=sub;agent.attach(a);renderComposer();let r=null,err=null;
   const metaBefore=Object.fromEntries(Object.entries(work.meta).map(([k,v])=>[k,JSON.stringify(v?.value??null)]));
   // 11-30 평가: 붙여 넣은 문항을 도구로 살펴보고도 「시험지가 비었다」며 일반 안내로 끝낸 적이 있다(60문항 중 1~2회) → 감지해 상태 안내에 적는다.
   const pasted=/(<보기>|〈보기〉|[ㄱㄴㄷ]\.\s)/.test(text)&&/[①②③④⑤]|고른 것은\?|것은\?/.test(text);
@@ -704,8 +773,10 @@ async function agentSend(text,details='',images=[]){if(!images.length&&!sub&&wor
   const criteria=auto?'아직 정하지 않은 조건은 근거를 바탕으로 선택한다. 주요 결정이 있으면 답변 끝에 [선택 근거]를 한 줄에 따로 쓰고, 선택한 조건과 확인 가능한 근거만 짧게 덧붙인다.':'이미 고른 조건은 유지하고, 남은 선택은 하나씩 확인한다.';
   const lastAI=(sub?subThread(sub):work.chat).findLast(m=>m.role==='ai');
   const verifiedTable=lastAI?.fringeCheck?'\n바로 전 간섭무늬 예시는 검산 후 다음과 같이 정정됐다. 기존 수치 대신 이 정정을 우선하고 새 조건을 반영한다.\n'+lastAI.text:'';
-  const context=agentContext()+verifiedTable+(visible()?reviewUI.context(workMode()==='exam'):'')+details+'\n'+depthNote(chosenEffort)+'\n'+instruction+'\n'+criteria+
+  const baseContext=agentContext()+verifiedTable+(visible()?reviewUI.context(workMode()==='exam'):'')+details+'\n'+depthNote(chosenEffort)+'\n'+instruction+'\n'+criteria+
     (pasted?'\n붙여 넣은 문항을 대상으로 한다. 기출이면 find_kice로 확인하고 import_kice로 읽는다.':'');
+  // 문항 대화면 큰 대화(work.chat)의 출제 조건을 함께 넘긴다 — 다른 문항 대화는 넘기지 않는다.
+  const context=withHistory(baseContext,sub?subThread(sub):work.chat,text,{project:sub?work.chat:null});
   const revision=visible()?reviewUI.revision():null;
   try{
     r=await ranked(settings.chat,0,async(model,n)=>{
@@ -736,6 +807,8 @@ async function agentSend(text,details='',images=[]){if(!images.length&&!sub&&wor
   finally{agent.finish(a,{stopped:r?.status==='interrupted',changed:turn.changes.length>0});renderComposer();}
   // 도구가 거둔 5E의 말(정답 분포·코멘트 읽기): 답이 제대로 끝나면 그 답에 카드를 붙이고, 아니면 원래 말을 그대로 되살린다.
   const carry=turn.carry||[],restoreCarry=()=>{for(const c of carry)say('ai',c.text,{...(c.ledger?{ledger:true}:{}),...(c.art?{art:c.art}:{}),...(c.counts?{counts:c.counts}:{}),noStream:true});};
+  // 늦어져서 「다시 시도」를 눌렀으면 같은 요청을 같은 차례로 다시 보낸다(교사 말은 한 번만 남는다). 이미 고친 것이 있으면 되돌리기 카드를 지키려고 다시 보내지 않는다.
+  if(a.retry&&owner===work&&!turn.changes.length&&(err||r?.status!=='completed')){restoreCarry();note('agent-retry',{});return agentSend(text,details,images);}
   if(err){restoreCarry();throw err;}
   note('agent-turn',{status:r.status,tools:r.toolLog.map(t=>t.tool),ms:r.ms,leak:r.leak,applied:turn.applied,proposed:turn.proposed.length,permission:permission()});
   const extra={model:modelLabel(selected),ms:r.ms,agent:true,noStream:true};
@@ -894,6 +967,8 @@ function balancedAnswers(n,taken=[]){const count=[0,0,0,0,0,0];for(const a of ta
   return out;}
 async function draftRow(row,check,feedback=''){
   const standards=await draftStandards(row,agentApi);check();
+  // 12-14: 설계표 행에 성취기준이 없고 설계표가 한 행이면 수동 출제에서 선생님이 고른 성취기준(실제 원문)을 쓴다.
+  {const pick=work.ui?.manualPick;if(!standards.standards.size&&work.plan.length===1&&pick?.standard&&pickMatches(pick,work.meta.subject?.value))primeTurn(standards,pick);}
   const retry=feedback?'\n이전 초안의 오류를 해소해 처음부터 다시 작성한다. '+feedback:'';
   const q=newQuestion(String(row.no),FORM_TYPE[row.form]||'합답형');try{if(row.form)applyForm(q,row.form);}catch{}q.points=Number(row.points)||q.points;
   // 설계표에 그림이 있는 문항은 빈 그림 칸을 먼저 둔다 — AI가 그 칸의 제작 명세(figures)를 쓰게(11-25 밤샘 완주 1: 초안 16문항에 그림 명세 0).
@@ -933,7 +1008,7 @@ ${rules?`출제 규칙:\n${rules}\n`:''}${draftGuidance(row,standards)}${retry}$
   if(errors.length)rejectDraft(errors.map(e=>e.message));
   Object.assign(q,question);
   if(Number(row.points)>0)q.points=Number(row.points);
-  X.pipeTablesToBlocks(q);
+  X.pipeTablesToBlocks(q);orderDraft(q);
   // 생명과학 시나리오: 합답형 칸으로 만들었는데 AI가 객관식으로 써서 빈 〈보기〉 상자가 남았다 → 합답형이 아니면 빈 보기 상자는 뺀다(빈 칸 정리).
   if(q.type!=='합답형')q.blocks=q.blocks.filter(b=>!(b.kind==='bogi'&&!b.lines?.some(l=>String(l.text||'').trim())));
   // 아직 교정 전인 문항의 해설 조각·근거·검토를 최종 내용에 붙이지 않는다.
@@ -943,6 +1018,8 @@ ${rules?`출제 규칙:\n${rules}\n`:''}${draftGuidance(row,standards)}${retry}$
   const reviewed=contentKey(q);
   let draftSolve=resp.solve;
   let specs=resp.figures||[];
+  // 12-14 근거 보존: 교정으로 글이 바뀌면 교정 전 문항과 교정 응답을 남겨 두고, 그대로인 칸의 근거만 이어 받는다.
+  let beforeCorrection=null,correctionResp=null,correctionEvidence=[];
   // 밤샘 규칙 시험(rule3): 발문·글이 모두 빈 문항 3개가 「초안」으로 들어갔다 → 빈 문항은 넣지 않고 다시 쓴다.
   const blank=!String(q.ask||'').trim()&&!q.blocks.some(b=>String(b.text||'').trim()||(b.lines||[]).some(l=>String(l.text||'').trim()))&&!q.choices.some(c=>String(c.text||'').trim());
   if(blank){note('draft-blank',{no:row.no,changes:changes.length,errors:errors.map(e=>String(e).slice(0,120))});throw Error('AI가 빈 문항을 돌려줬어요');}
@@ -966,7 +1043,7 @@ ${rules?`출제 규칙:\n${rules}\n`:''}${draftGuidance(row,standards)}${retry}$
      const {question:next,errors:invalid}=applyChanges(q,physics?edits.map(normalizeDraftChange):edits);
      // 없는 칸을 가리킨 교정은 일부만 채택하지 않는다. 재작성 때 원인을 돌려준다.
      if(invalid.length)rejectDraft(invalid.map(e=>'교정 오류 '+e.message));
-     X.pipeTablesToBlocks(next);
+     X.pipeTablesToBlocks(next);orderDraft(next);
      if(Number(row.points)>0)next.points=Number(row.points);
      next.standardCode=selectedCode;
      const changed=contentKey(next)!==contentKey(q)||JSON.stringify(specs)!==JSON.stringify(nextSpecs);
@@ -974,6 +1051,7 @@ ${rules?`출제 규칙:\n${rules}\n`:''}${draftGuidance(row,standards)}${retry}$
        rejectDraft(['정답 검토에서 문제가 남음',correction?.review?.axes?.answer?.note||resp.review?.axes?.answer?.note||'']);
      if(changed||correction?.solve)draftSolve=correction?.solve;
      if(changed){
+       beforeCorrection=clone(q);correctionResp=correction;correctionEvidence=r2.evidence||[];
        Object.assign(q,next);
        specs=nextSpecs;
        note('draft-polish',{no:row.no,long,mis:!!mis,memo,miss:miss.length,from:lc.len,to:lengthCheck(next,code,0).len});
@@ -983,7 +1061,7 @@ ${rules?`출제 규칙:\n${rules}\n`:''}${draftGuidance(row,standards)}${retry}$
   check();
   // 정답 칸을 읽어 해설에 정답을 만들어 붙이면 불일치가 가려진다.
   q.figureSpecs=specs.slice(0,6);
-  X.pipeTablesToBlocks(q);
+  X.pipeTablesToBlocks(q);orderDraft(q);
   if(Number(row.points)>0)q.points=Number(row.points);
   const problems=draftProblems(q);
   if(!problems.length)problems.push(...draftSolveIssues(q,draftSolve));
@@ -998,9 +1076,16 @@ ${rules?`출제 규칙:\n${rules}\n`:''}${draftGuidance(row,standards)}${retry}$
   X.resplitExplanation(q);
   ensureAuthoring(q);
   const unchanged=reviewed===contentKey(q)&&JSON.stringify(resp.figures||[])===JSON.stringify(q.figureSpecs);
-  if(unchanged&&!numeric)recordReview(q,resp,{evidence:new Map([...(r.evidence||[]).map(e=>[e.ref,{kind:e.kind,title:e.title,quote:e.quote,page:e.page||null,ref:e.ref}]),...hitEvidence(fh)])});
+  const evMap=new Map([...[...(r.evidence||[]),...correctionEvidence].map(e=>[e.ref,{kind:e.kind,title:e.title,quote:e.quote,page:e.page||null,ref:e.ref}]),...hitEvidence(fh)]);
+  if(unchanged&&!numeric)recordReview(q,resp,{evidence:evMap});
+  // 교정으로 바뀐 문항: 실제 검색 결과에 있는 출처 가운데 칸이 그대로인 첫 검토 근거와 교정 응답의 근거만 남긴다(예전엔 모두 버림).
+  else if(!numeric&&beforeCorrection){const used=carriedEvidence(beforeCorrection,q,resp.evidenceUsed,correctionResp?.evidenceUsed,{evidence:evMap});if(used.length)recordReview(q,{evidenceUsed:used},{evidence:evMap});}
   q.standardCode=selectedCode;
   if(codeRef)linkStandard(q,standards,codeRef);
+  // 수동 출제에서 선생님이 고른 참고 기출: 이 행에 맞을 때만(설계표 한 행이거나 같은 성취기준), 실제 분석 카드가 있을 때만 근거로.
+  {const pick=work.ui?.manualPick,one=work.plan.length===1;
+   if(pick?.kice?.length&&pickMatches(pick,subject)&&(one||!pick.standard||(row.standards||[]).some(c=>String(c).replace(/[\s[\]]/g,'')===pick.standard.code.replace(/[\s[\]]/g,''))))
+     await linkTeacherKice(q,pick,{cardById,subject});}
   if(physics)q.authoring.physicsDesign={method:numeric?row.physicsPattern:'ai',goal:row.twist||brief,brief,level:row.difficulty,refs:references.map(({ref,focus})=>({ref,focus}))};
   X.addQuestion(work,q,{planNo:row.no});
   subThread(q.id).push({role:'ai',text:resp.reply,at:nowIso(),model:r.meta?.model,ms:r.meta?.ms});
@@ -1206,10 +1291,19 @@ ok=false인 경우(이것만 본다):
 }
 async function checkedFigure(q,spec){const draw=desc=>call('figure',{qid:q.id,kind:spec.kind,...figureRequest(q,spec.kind,desc,spec.mustNot),graphMode:graphMode()},{group:'figure'});
   // 그래프 엔진이 가끔 시간 초과로 실패한다(12-03 T1) → 한 번 더 그려 본다.
-  let r;try{r=await draw(spec.description);}catch(e){if(stopFigureRetry(e)||spec.kind!=='graph')throw e;note('figure-retry',{no:q.number,error:e.message});
+  // drawCardFigures가 미리 시작해 둔 첫 그리기가 같은 요청(설명·종류·그래프 방식)이면 그 결과를 쓴다(같은 그림을 두 번 요청하지 않음).
+  const pre=spec.prefetch;if(pre)delete spec.prefetch;
+  const first=pre&&pre.desc===spec.description&&pre.kind===spec.kind&&pre.mode===graphMode()?pre.promise:null;
+  const asImage=spec.kind==='graph'&&/모식도|장치|도선|고리|실린더|용기|단면|(그림|칸)\s*\(가\)/.test(spec.description||'');
+  const timedOut=e=>/time.?out|시간\s*초과|timed/i.test([e?.code,e?.name,e?.message].join(' '));
+  const viaImage=async e=>{note('figure-as-image',{no:q.number,error:e.message});return call('figure',{qid:q.id,kind:'image',...figureRequest(q,'image',spec.description,spec.mustNot),graphMode:graphMode()},{group:'figure'});};
+  let r;try{r=await (first||draw(spec.description));}catch(e){if(stopFigureRetry(e)||spec.kind!=='graph')throw e;
     // 그래프 엔진은 모식도·여러 칸 그림을 못 그린다(12-03 R1-4: 「모식도 (가) + 그래프 (나)」를 거절) → 그런 요청이면 그림 엔진으로 그린다.
-    try{r=await draw(spec.description);}catch(e2){if(stopFigureRetry(e2)||spec.kind!=='graph'||!/모식도|장치|도선|고리|실린더|용기|단면|(그림|칸)\s*\(가\)/.test(spec.description||''))throw e2; // 12-04 R14-4: 순수 정량 그래프를 그림 엔진으로 넘기니 값이 틀린 그림이 됨 → 모식도가 섞인 요청만 넘김note('figure-as-image',{no:q.number,error:e2.message});
-      r=await call('figure',{qid:q.id,kind:'image',...figureRequest(q,'image',spec.description,spec.mustNot),graphMode:graphMode()},{group:'figure'});}}
+    // 12-14 속도: 시간 초과가 아닌 거절을 같은 요청으로 한 번 더 보내면 같은 거절을 기다리기만 했다 → 모식도 요청은 바로 그림 엔진으로.
+    if(asImage&&!timedOut(e))r=await viaImage(e);
+    else{note('figure-retry',{no:q.number,error:e.message});
+      try{r=await draw(spec.description);}catch(e2){if(stopFigureRetry(e2)||!asImage)throw e2; // 12-04 R14-4: 순수 정량 그래프를 그림 엔진으로 넘기니 값이 틀린 그림이 됨 → 모식도가 섞인 요청만 넘김
+        r=await viaImage(e2);}}}
   if(!String(r?.data||'').startsWith('data:image'))return r;
   // 검사 → 고쳐 다시 그리기를 두 번까지(다시 그린 그림도 다시 검사, 검사는 많아야 세 번). 문제가 남으면 마지막 그림을 쓰고 남은 문제를 spec.checked에 적는다.
   let best=r,desc=spec.description;for(let round=1;round<=3;round++){
@@ -1234,7 +1328,7 @@ async function drawFigure(qid,i,{bg=false}={}){const q=work.questions.find(x=>x.
       // 12-04 13·14바퀴: 새 칸을 맨 끝에 붙여 「그래프 → 〈보기〉 → 그림」처럼 순서가 뒤섞였다 → 마지막 그림 칸 바로 뒤, 없으면 〈보기〉 앞에.
       const lastFig=q.blocks.map(b=>b.kind).lastIndexOf('figure'),bogi=q.blocks.findIndex(b=>b.kind==='bogi'),at=lastFig>=0?lastFig+1:bogi>=0?bogi:q.blocks.length;q.blocks.splice(at,0,slot);}
     slot.figure={name:`${spec.kind==='graph'?'그래프':'그림'}.png`,data:r.data,...(r.width?{width:r.width,height:r.height}:{})};spec.done=true;linkFigure(q,slot,spec,r);work.dirty=true;save();render();note('figure',{no:q.number,ms:r.ms,bg,engine:r.engine||null,warning:r.warning||null,fellBack:r.fellBack||false});if(!bg)toast(`${q.number}번 그림을 넣었어요`);return true;}
-  catch(e){if(e.cancelled)return false;note('figure-fail',{no:q?.number,error:e.message});const wasSub=sub;sub=null;if(!bg)say('ai',`${q?.number}번 ${spec.kind==='graph'?'그래프':'그림'}을 그리지 못했어요: ${e.message} · 문항의 그림 칸은 그대로예요. 「문항 검토」 → ${q?.number}번 「그림」에서 다시 「그리기」를 누르거나, image에서 직접 그려 넣을 수 있어요.`,{error:true});sub=wasSub;render();return false;}finally{drawingQ.delete(qid);a.done();if(!bg)tasks.end();}}
+  catch(e){if(e.cancelled)return false;note('figure-fail',{no:q?.number,error:e.message});const wasSub=sub;sub=null;if(!bg)say('ai',`${q?.number}번 ${spec.kind==='graph'?'그래프':'그림'}을 그리지 못했어요: ${e.message} · 문항의 그림 칸은 그대로예요. 「문항 검토」 → ${q?.number}번 「그림」에서 다시 「그리기」를 누르거나, image에서 직접 그려 넣을 수 있어요.`,{error:true});sub=wasSub;render();return false;}finally{drawingQ.delete(qid);a.done();if(!bg)tasks.end();render();}}
 // 그래프 하나를 다른 방식으로 다시 그리거나(mode), 객체 그래프를 5E 그래프 편집기로 고친다(edit). 그린 칸(spec.blockId)을 바꾸고 판에 안 들어간 고침으로 남긴다.
 async function regraph(qid,i,{mode=null,edit=false}={}){const q=work.questions.find(x=>x.id===qid),spec=q?.figureSpecs?.[i];if(!spec||spec.kind!=='graph')return false;
   const slot=q.blocks.find(b=>b.id===spec.blockId&&b.kind==='figure');if(!slot){toast('그 그래프 칸을 찾지 못했어요');return false;}
@@ -1291,7 +1385,7 @@ async function registerFolder(files){
   catch(e){if(!current())return;say('ai','사진 글자를 읽지 못했어요: '+e.message+' · 글 파일만 근거로 써요.',{error:true});note('ocr-fail',{error:e.message});}finally{b.done();render();}};
   return {
     work,input:'',resume,send,say,subThread,workMode,agentOn,permission,setPermission,graphMode,
-    runStream,streamAt,acts,mdHtml,plainHtml,stlHtml,lateHtml,globalRules,setGlobalRules,
+    runStream,streamAt,acts,mdHtml,plainHtml,stlHtml,lateHtml,stepAct,workPlanTitle,globalRules,setGlobalRules,
     splitIntroAndAsk,pendingCount,stripMeta,applyNow,triageComments,draftAll,declareFinal,
     sendToExam,importHwpx,bumpVersion,regraph,drawFigure,drawingQ,undoAgentTurn,agentTurns,
     resolved,pendingAttach,registerFolder,withBusy,agentApi,kiceOriginal,stopActions,needsDrawing,figurePair,linkFigure,folder,
@@ -1299,7 +1393,7 @@ async function registerFolder(files){
     get running(){return tasks.busy||drafting||acts.size||drawingQ.size||tasks.waiting;}
   };
 }
-function send(reply){return session.send(ui.selected(),null,typeof reply==='string'?reply:null);}
+function send(reply){if(typeof reply!=='string'&&answerFromComposer())return;return session.send(ui.selected(),null,typeof reply==='string'?reply:null);}
 function say(role,text,extra){return session.say(role,text,extra,sub);}
 
 
@@ -1310,9 +1404,10 @@ function dot(q,key){const s=X.cellEvidence(q,key);if(s==='ok')return '';return `
 const ptMark=q=>{const n=Number(q.points);return n>0&&n!==2?` <span class="pt">[${E(q.points)}점]</span>`:'';};
 function figureHtml(q,b,paired=false){
   const key=E(q.id)+'|'+E(b.id);
-  if(b.figure?.data)return `<img class="fig" src="${E(b.figure.data)}" alt="${E(b.label)}" data-cell="${E(q.id)}|block:${E(b.id)}">`;
+  const pending=session?.drawingQ.has(q.id)&&(q.figureSpecs||[]).some(f=>f.pending&&f.blockId===b.id);
+  if(b.figure?.data)return `${pending?`<div class="drawing ir-loading" role="status" aria-live="polite" data-figslot="${key}"><span class="sr-only">그림 교체 중…</span></div>`:''}<img class="fig" src="${E(b.figure.data)}" alt="${E(b.label)}" data-cell="${E(q.id)}|block:${E(b.id)}">`;
   const name=paired?'':E(b.label||'그림')+' · ';
-  return session?.drawingQ.has(q.id)?`<div class="drawing" data-figslot="${key}">${name}그리는 중…</div>`:`<span class="figslot" data-figslot="${key}">${name}아직 그림 없음</span>`;
+  return session?.drawingQ.has(q.id)?`<div class="drawing ir-loading" role="status" aria-live="polite" data-figslot="${key}"><span class="sr-only">${name}그리는 중…</span></div>`:`<span class="figslot" data-figslot="${key}">${name}아직 그림 없음</span>`;
 }
 function pairHtml(q,pair){
   const captions=pair.map((b,i)=>{
@@ -1322,6 +1417,13 @@ function pairHtml(q,pair){
   });
   return '<div class="fig-pair">'+pair.map(b=>figureHtml(q,b,true)).join('')+
     captions.map(c=>`<span class="fig-caption">${E(c)}</span>`).join('')+'</div>';
+}
+function solutionText(text){
+  return String(text||'').split(/(\$[^$]+\$)/g).map(piece=>{
+    if(piece.startsWith('$') && piece.includes('=') && piece.length>14)
+      return '<span class="solution-equation">'+tex(piece)+'</span>';
+    return tex(piece);
+  }).join('');
 }
 function paperHtml(q,opt={}){const LK=key=>opt.locks&&(q.locks||[]).some(l=>l.key===key)?'<span class="lockx" title="직접 고친 칸 — AI가 덮어쓰지 않아요"><svg class="i s"><use href="#i-lock"/></svg>직접 고침</span>':'';const T=(key,txt)=>{const x=opt.ins?.get(key);return (x?`<span class="del">${tex(txt)}</span> <span class="ins">${tex(x)}</span>`:tex(txt))+LK(key);};let h=`<p class="q" data-cell="${E(q.id)}|ask"><b>${E(q.number)}.</b> `;const blocks=q.blocks.filter(b=>!b.parent);const first=blocks.find(b=>b.kind==='text'&&b.text);
   const splitAsk=!first&&blocks.some(b=>b.kind==='table'||b.kind==='figure')?session.splitIntroAndAsk(q.ask):null;
@@ -1337,7 +1439,7 @@ function paperHtml(q,opt={}){const LK=key=>opt.locks&&(q.locks||[]).some(l=>l.ke
     else if(b.lines)h+=`<div class="box">${b.lines.map(l=>`<p data-cell="${E(q.id)}|line:${E(l.id)}">${E(l.label)} ${T('line:'+l.id,l.text)}${dot(q,'line:'+l.id)}</p>`).join('')}</div>`;}
   h+=`<p data-cell="${E(q.id)}|ask">${T('ask',askBody)}${ptMark(q)}${dot(q,'ask')}</p>`;
   const bogi=q.blocks.find(b=>b.kind==='bogi'&&b.lines?.some(l=>String(l.text||'').trim()));if(bogi)h+=`<div class="bogi">${bogi.lines.map(l=>`<p data-cell="${E(q.id)}|line:${E(l.id)}">${E(l.label)}. ${T('line:'+l.id,l.text)}${dot(q,'line:'+l.id)}</p>`).join('')}</div>`;
-  if(q.type!=='서술형')h+=`<div class="choices${q.choices.some(c=>String(c.text).length>14)?' v':''}">${q.choices.map((c,i)=>`<p data-cell="${E(q.id)}|choice:${E(c.id)}">${CIRCLED[i]} ${T('choice:'+c.id,c.text)}</p>`).join('')}</div>`;
+  if(q.type!=='서술형')h+=`<div class="choices fit-choices">${q.choices.map((c,i)=>`<p data-cell="${E(q.id)}|choice:${E(c.id)}">${CIRCLED[i]} ${T('choice:'+c.id,c.text)}</p>`).join('')}</div>`;
   return h;}
 function statsLine(s){if(!s)return '';const c=s.countByNumber||{};return `정답 ${s.answers.map(a=>a?CIRCLED[a-1]:'·').join(' ')} · ${[1,2,3,4,5].map(n=>`${CIRCLED[n-1]}${c[n]||0}`).join(' ')} · 최대 연속 ${s.longestRun} · 합계 ${s.pointsTotal}점`;}
 function curQid(){if(sub)return sub;const box=$('#t-review');if(tab!=='review'||!box)return work.questions.length?X.orderedQuestions(work)[0].id:null;const top=box.getBoundingClientRect().top;const rows=[...box.querySelectorAll('.qrow[data-q]')];const r=rows.find(x=>x.getBoundingClientRect().bottom>top+40);return r?.dataset.q||rows[0]?.dataset.q||null;}
@@ -1462,7 +1564,7 @@ function renderReview(){if(compare&&renderCompare())return;const qs=X.orderedQue
 <div class="qmeta"><span class="qmt">${E(q.number)}번 · ${E(work.plan.find(r=>r.qid===q.id)?.unit||'')} · ${E(work.plan.find(r=>r.qid===q.id)?.difficulty||'')} · ${E(q.points)}점 · <span data-ans="${E(q.id)}">정답 ${q.answer!=null?CIRCLED[q.answer]:'—'}</span></span><span class="qtags">${(q.locks||[]).length?`<span class="lockn" title="직접 고친 칸은 AI가 덮어쓰지 않아요">직접 고친 칸 ${q.locks.length}</span>`:''}${missN>EV_DOTS_MAX?`<span class="evn${evShow.has(q.id)?' on':''}" data-evn="${E(q.id)}" title="누르면 그 칸들에 점이 켜져요">근거 없는 칸 ${missN}</span>`:miss?'<span class="exdot" title="근거 없는 칸이 있어요"></span>':''}${q.origin?.source?`<span class="srcn" title="보관함(옛 파일)에서 복사해 온 문항 · 원본은 그대로">출처 ${E(String(q.origin.source.file).replace(/\.[^.]+$/,''))} ${E(q.origin.source.no)}번</span>`:''}</span><span class="sp"></span><button class="btn sm" data-sub="${E(q.id)}"><svg class="i s"><use href="#i-msg"/></svg>이 문항 대화</button></div>
 <div class="qtabs"><button data-pane="ev">근거</button><button data-pane="sol">해설</button><button data-pane="chk">검토</button>${(q.figureSpecs||[]).some(f=>session?.needsDrawing(q,f)||(f.kind==='graph'&&f.blockId))?'<button data-pane="fig">그림</button>':''}</div>
 <div class="qpane" data-p="ev" hidden>${X.cellKeys(q).map(k=>{const st=X.cellEvidence(q,k.key),list=currentEvidence(q).filter(e=>e.target===k.key);return `<div class="ev${st!=='ok'?' ev-x':''}"><b>${E(k.label)}</b><span>${list.length?list.map(e=>E((e.source?.title||'')+(e.source?.page?` ${e.source.page}쪽`:'')+' · '+e.claim)).join('<br>'):st==='waived'?'근거 없음 — 예외로 진행':'근거 없음'}</span></div>`;}).join('')}</div>
-<div class="qpane" data-p="sol" hidden>${ex.parts.map(p=>`<p><b>${E(p.key)}</b> ${tex(p.text)}${p.ox?` → ${p.ox==='o'?'옳다':'옳지 않다'}`:''}</p>`).join('')||'(해설 없음)'}</div>
+<div class="qpane" data-p="sol" hidden>${ex.parts.map(p=>`<p><b>${E(p.key)}</b> ${solutionText(p.text)}${p.ox?` → ${p.ox==='o'?'옳다':'옳지 않다'}`:''}</p>`).join('')||'(해설 없음)'}</div>
 <div class="qpane" data-p="chk" hidden>${ck?`${ck.runs.map(r=>`<div class="chk-row"><b>${E(r.model)}</b><span>${r.answer?CIRCLED[r.answer-1]:'—'} · ${E(r.note)}</span></div>`).join('')}<p><b>결론</b> ${E(physicsWarning(ck)||({essay:'확인 필요',pass:'두 모델 일치 · 정답과 같음',doubt:'두 모델 답이 갈림',fail:'두 모델 모두 정답과 다름',single:'한 모델만 풂',skipped:'풀지 못함'})[ck.verdict]||ck.verdict)} (${E(ck.version)} · 독립 풀이)</p>`:'아직 풀이 검사 전이에요.'}</div>
 ${(q.figureSpecs||[]).length?`<div class="qpane" data-p="fig" hidden>${q.figureSpecs.map((f,i)=>!f.done&&!session?.needsDrawing(q,f)?'':`<p>${f.done?'✓ ':''}${E(f.kind==='graph'?'그래프':'그림')}${f.done&&f.kind==='graph'&&f.blockId&&!(f.editable??f.mode==='object')?' (그림으로 넣음 · 편집기로 못 고침)':''} · ${E(f.description).slice(0,220)} ${!f.done?`<button class="btn sm" data-draw="${E(q.id)}|${i}">그리기</button>`:f.kind==='graph'&&f.blockId?`${(f.editable??f.mode==='object')?`<button class="btn sm" data-gedit="${E(q.id)}|${i}">그래프 편집</button> `:''}<button class="btn sm" data-regraph="${E(q.id)}|${i}|picture">다시 그리기</button>`:''}</p>`).join('')}</div>`:''}
 <div class="cbox2"><div class="ch">문항 전체${cs.length?` · 코멘트 ${cs.length}`:''}<span class="sp"></span></div>
@@ -1730,10 +1832,51 @@ document.addEventListener('pointerout',e=>{
 document.addEventListener('focusin',e=>{if(e.target.matches?.('.cite:focus-visible'))requestCitation(e.target)});
 document.addEventListener('keydown',e=>{if(citeAnchor&&e.key==='Escape'){e.stopImmediatePropagation();hideCitation()}},true);
 $('#scroll').addEventListener('scroll',()=>{if(citeAnchor&&!$('#citePop')?.matches(':hover'))hideCitation()},{passive:true});
-const kiceQuestionHtml=q=>{const blocks=(q.blocks||[]).map(b=>b.kind==='figure'&&b.figure?.data?`<img class="cq-fig" src="${E(b.figure.data)}" alt="">`:b.kind==='bogi'?`<div class="cq-bogi"><b>〈보기〉</b>${(b.lines||[]).map(l=>`<div>${E(l.label||'')}. ${tex(l.text||'')}</div>`).join('')}</div>`:b.kind==='table'?`<table class="cq-tb">${(b.table?.cells||b.cells||[]).map(r=>`<tr>${r.map(c=>`<td>${tex(typeof c==='object'?c?.value:c)}</td>`).join('')}</tr>`).join('')}</table>`:b.text?`<p>${tex(b.text)}</p>`:'').join('');
+// 12-14 근거 뷰어: 기출은 문항 전체 원문 이미지를 바로 보인다(누르면 크게). 원문 이미지가 있으면 글 속 그림은 중복이라 숨긴다(cq-dup).
+async function showOriginal(holder,kice){
+  try{const {citationImage}=await import('./citation-image.js');const src=await citationImage(kice);
+    if(!holder.isConnected){URL.revokeObjectURL(src);return false;}
+    const img=new Image();img.alt='원문 문항 이미지';img.className='cite-orig-img';
+    await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=src;});URL.revokeObjectURL(src);
+    if(!holder.isConnected)return false;holder.replaceChildren(img);holder.classList.add('ready');return true;
+  }catch{if(holder.isConnected){holder.textContent='원문 이미지를 불러오지 못했어요. 아래 글로 확인해 주세요.';holder.classList.add('failed');holder.removeAttribute('data-cite-original');holder.disabled=true;
+    const wrap=holder.closest('.has-orig');wrap?.classList.remove('has-orig');const text=wrap?.querySelector('details');if(text)text.open=true;}return false;}
+}
+const kiceQuestionHtml=(q,{dup=false}={})=>{const blocks=(q.blocks||[]).map(b=>b.kind==='figure'&&b.figure?.data?`<button type="button" class="cq-image-open${dup?' cq-dup':''}" aria-label="원문 그림 크게 보기"><img class="cq-fig" src="${E(b.figure.data)}" alt="원문 문항 그림"><span>원문 그림 크게 보기</span></button>`:b.kind==='bogi'?`<div class="cq-bogi"><b>〈보기〉</b>${(b.lines||[]).map(l=>`<div>${E(l.label||'')}. ${tex(l.text||'')}</div>`).join('')}</div>`:b.kind==='table'?`<table class="cq-tb">${(b.table?.cells||b.cells||[]).map(r=>`<tr>${r.map(c=>`<td>${tex(typeof c==='object'?c?.value:c)}</td>`).join('')}</tr>`).join('')}</table>`:b.text?`<p>${tex(b.text)}</p>`:'').join('');
   const ch=(q.choices||[]).map((c,i)=>`<span>${CIRCLED[i]} ${tex(c.text||'')}</span>`).join('');return `${blocks}<p class="cq-ask">${tex(q.ask||'')}</p><div class="cq-ch">${ch}</div>`;};
 document.addEventListener('click',async e=>{const t=e.target;if(!t.closest)return;
   if(t.closest('#toast .tact')){const ts=$('#toast'),fn=ts._act;ts._act=null;ts.classList.remove('on','act');if(fn)await fn();return;}
+  const curriculumButton=t.closest('[data-curriculum-pdf]');
+  if(curriculumButton){const {openCurriculumSource}=await import('./curriculum-source.js');openCurriculumSource({code:curriculumButton.dataset.curriculumPdf,edition:curriculumButton.dataset.edition});return;}
+  const imageButton=t.closest('.cq-image-open,[data-cite-original]');
+  if(imageButton){
+    let dialog=$('#citeImage');
+    if(!dialog){dialog=document.createElement('dialog');dialog.id='citeImage';dialog.className='cite-image cite-zoom';document.body.append(dialog);
+      // 12-14 확대: 폭 맞춤(100%)에서 −/+ · 그림 누르기(폭 맞춤 ↔ 200%) · +/− 키
+      const zoomTo=z=>{const img=dialog.querySelector('img.cite-zoom-img');dialog._zoom=z=Math.min(4,Math.max(1,z));const no=dialog.querySelector('.cite-zoom-no');if(no)no.textContent=Math.round(z*100)+'%';
+        if(!img)return;const fit=dialog.clientWidth-34;img.style.width=z===1?'':Math.round(fit*z)+'px';img.style.maxWidth=z===1?'':'none';img.classList.toggle('zoomed',z>1);};
+      dialog._zoomTo=zoomTo;
+      dialog.addEventListener('click',event=>{if(event.target===dialog||event.target.closest('[data-close-cite-image]')){dialog.close();return;}
+        const z=event.target.closest('[data-zoom]');if(z){const s=[1,1.5,2,3,4],i=s.findIndex(v=>v>=(dialog._zoom||1)-1e-6);zoomTo(z.dataset.zoom==='fit'?1:s[Math.min(s.length-1,Math.max(0,i+(z.dataset.zoom==='+'?1:-1)))]);return;}
+        if(event.target.closest('img.cite-zoom-img'))zoomTo((dialog._zoom||1)>1?1:2);});
+      dialog.addEventListener('keydown',event=>{if(event.metaKey||event.ctrlKey||event.altKey)return;if(event.key==='+'||event.key==='='){event.preventDefault();dialog.querySelector('[data-zoom="+"]')?.click();}else if(event.key==='-'){event.preventDefault();dialog.querySelector('[data-zoom="-"]')?.click();}else if(event.key==='0'){event.preventDefault();zoomTo(1);}});
+      dialog.addEventListener('close',()=>{dialog._load?.abort();if(dialog._url){URL.revokeObjectURL(dialog._url);dialog._url=null;}});}
+    dialog.innerHTML='<form method="dialog" class="cite-zoom-bar"><button type="button" class="btn cite-cur-icon" data-zoom="-" aria-label="축소">−</button><span class="cite-zoom-no">100%</span><button type="button" class="btn cite-cur-icon" data-zoom="+" aria-label="확대">+</button><button type="button" class="btn" data-zoom="fit">폭 맞춤</button><span class="cite-zoom-gap"></span><button class="btn" data-close-cite-image aria-label="원문 이미지 닫기">닫기</button></form><p role="status">원문 이미지 불러오는 중…</p>';
+    dialog._zoom=1;dialog.showModal();
+    const controller=new AbortController();dialog._load=controller;
+    try{
+      let src=imageButton.querySelector('img')?.src;
+      if(imageButton.dataset.citeOriginal){
+        const item=JSON.parse(imageButton.dataset.citeOriginal);
+        const {citationImage}=await import('./citation-image.js');
+        src=await citationImage(item,{signal:controller.signal});
+        if(controller.signal.aborted){URL.revokeObjectURL(src);return;}dialog._url=src;
+      }
+      controller.signal.throwIfAborted();
+      const img=document.createElement('img');img.src=src;img.alt='원문 문항 이미지';img.className='cite-zoom-img';img.title='눌러서 확대·폭 맞춤';dialog.querySelector('[role="status"]').replaceWith(img);
+    }catch(error){if(!controller.signal.aborted)dialog.querySelector('[role="status"]').textContent='원문 이미지를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.';}
+    return;
+  }
   const c=t.closest('.cite');
   if(c){e.preventDefault();requestCitation(c)}
   else if(t.closest('.cite-x')||!t.closest('#citePop'))hideCitation();
@@ -1745,12 +1888,16 @@ async function loadCitation(c){
     else{const n=await notes2022(code);if(n)Object.assign(rows[0],n);}
     // 11-30: 같은 코드가 2015·2022 두 판에 다 있으면(191개) 둘 다 보여 준다(판을 잘못 고르지 않게)
     if(rows[0]?.ed==='2022 개정'){const o=(await find2015({code,limit:1}))[0];if(o&&o.text!==rows[0].text)rows[0].also2015=o;}
-    const x=rows[0];citePop(x?`<p class="note2">${E(x.label)}</p><p class="cp-std">${E(x.text)}</p>${(x.commentary||[]).length?`<p class="note2">성취기준 해설</p>${x.commentary.map(t=>`<p>${E(t)}</p>`).join('')}`:''}${(x.limits||[]).length?`<p class="note2">범위·고려 사항</p>${x.limits.map(t=>`<p>${E(t)}</p>`).join('')}`:''}${x.also2015?`<p class="note2">같은 코드의 2015 개정 성취기준 · ${E(x.also2015.course)}</p><p class="cp-std">${E(x.also2015.text)}</p>`:''}`:`<p>${E(code)} — 앱에 실린 교육과정에서 찾지 못했어요.</p>`,c);return;}
+    const x=rows[0];citePop(x?`<p class="note2">${E(x.label)}</p><button type="button" class="btn" data-curriculum-pdf="${E(code)}" data-edition="${E(x.ed)}">${E(x.ed)} 원문 PDF 이미지 보기</button><p class="cp-std">${E(x.text)}</p>${(x.commentary||[]).length?`<p class="note2">성취기준 해설</p>${x.commentary.map(t=>`<p>${E(t)}</p>`).join('')}`:''}${(x.limits||[]).length?`<p class="note2">범위·고려 사항</p>${x.limits.map(t=>`<p>${E(t)}</p>`).join('')}`:''}${x.also2015?`<p class="note2">같은 코드의 2015 개정 성취기준 · ${E(x.also2015.course)}</p><button type="button" class="btn" data-curriculum-pdf="${E(code)}" data-edition="2015 개정">2015 개정 원문 PDF 이미지 보기</button><p class="cp-std">${E(x.also2015.text)}</p>`:''}`:`<p>${E(code)} — 앱에 실린 교육과정에서 찾지 못했어요.</p>`,c);return;}
   if(c.dataset.sample){const x=await sampleById(c.dataset.sample);citePop(x?`<p class="note2"><b>${E(sampleTitle(x.id))}</b>${x.points?` · ${E(x.points)}점`:''}${x.answer?` · 정답 ${E(x.answer)}`:''} · 평가원 공개</p><div class="cq"><p>${E(x.stem)}</p>${x.figure?`<p class="note2">${E(x.figure)}(그림은 책자에서)</p>`:''}${(x.bogi||[]).length?`<div class="cq-bogi"><b>〈보기〉</b>${x.bogi.map(b=>`<div>${E(b)}</div>`).join('')}</div>`:''}<div class="cq-ch">${(x.choices||[]).map(c=>`<span>${E(c)}</span>`).join('')}</div></div><div class="cp-card"><p>${(x.standards||[]).map(s=>E(s.code)).join(' ')} · ${E(x.behavior||'')}</p>${x.intent?`<p>출제 의도: ${E(x.intent)}</p>`:''}${x.teaching?`<p>교수·학습: ${E(x.teaching)}</p>`:''}</div>`:'<p>예시문항을 찾지 못했어요.</p>',c);return;}
   if(c.dataset.kice){const id=c.dataset.kice;citePop(`<p class="note2">${E(kiceTitle(id))} · 원문 받는 중…</p>`,c);
     const [orig,card]=await Promise.all([fetch(originalUrl(id),{credentials:'omit'}).then(r=>r.ok?r.json():null).catch(()=>null),cardById(id)]);
-    const q=orig?.question;const sum=card?`<div class="cp-card"><p class="note2">분석 요지(AI 분석 · 참고용)</p>${card.std?`<p>성취기준 ${E(card.std)}${card.diff?` · 난이도 ${E(card.diff)}`:''}${card.template?` · 출제 틀 「${E(card.template)}」`:''}</p>`:''}${card.trap?`<p>함정: ${E(card.trap)}</p>`:''}${(card.statements||[]).length?`<p>${card.statements.map(s=>`${E(s.label)} ${s.truth?'참':'거짓'}${s.truth===false&&s.technique?`(${E(s.technique)})`:''}`).join(' · ')}</p>`:''}</div>`:'';
-    citePop(`<p class="note2"><b>${E(kiceTitle(id))}</b>${card?.points?` · ${E(card.points)}점`:''}${card?.answer?` · 정답 ${(card.answer||[]).map(n=>CIRCLED[n-1]).join(',')}`:''}</p>${q?`<div class="cq">${kiceQuestionHtml(q)}</div>`:(card?'<p>원문을 받지 못했어요(인터넷 연결을 확인해 주세요).</p>':'<p>이 번호의 평가원 문항을 앱 자료에서 찾지 못했어요. 없는 번호일 수 있으니 그대로 믿지 마세요.</p>')}${sum}`,c);}
+    // 12-14 근거 뷰어: 코드 표시 · 문항 전체 원문 이미지 바로 · 글은 접고 중복 그림 숨김 · 분석 요지 접기
+    const q=orig?.question;const sum=card?`<details class="cp-card cp-fold"><summary>분석 요지(AI 분석 · 참고용)</summary>${card.std?`<p>성취기준 ${E(card.std)}${card.diff?` · 난이도 ${E(card.diff)}`:''}${card.template?` · 출제 틀 「${E(card.template)}」`:''}</p>`:''}${card.trap?`<p>함정: ${E(card.trap)}</p>`:''}${(card.statements||[]).length?`<p>${card.statements.map(s=>`${E(s.label)} ${s.truth?'참':'거짓'}${s.truth===false&&s.technique?`(${E(s.technique)})`:''}`).join(' · ')}</p>`:''}</details>`:'';
+    const box=q?.kice?.pdfFile&&q?.kice?.box;
+    const codes=`<p class="cp-codes"><code>${E(id)}</code>${card?.std?String(card.std).split(/[\s,]+/).filter(Boolean).map(s=>`<code>${E(s)}</code>`).join(''):''}</p>`;
+    citePop(`<p class="note2"><b>${E(kiceTitle(id))}</b>${card?.points?` · ${E(card.points)}점`:''}${card?.answer?` · 정답 ${(card.answer||[]).map(n=>CIRCLED[n-1]).join(',')}`:''}</p>${codes}${q?(box?`<div class="cite-orig-wrap has-orig"><button type="button" class="cite-orig" data-cite-original="${E(JSON.stringify(q.kice))}" aria-label="원문 문항 크게 보기"><span>원문 이미지 불러오는 중…</span></button><details class="cp-fold cp-text"><summary>문항 글자 보기</summary><div class="cq">${kiceQuestionHtml(q,{dup:true})}</div></details></div>`:`<div class="cq">${kiceQuestionHtml(q)}</div>`):(card?'<p>원문을 받지 못했어요(인터넷 연결을 확인해 주세요).</p>':'<p>이 번호의 평가원 문항을 앱 자료에서 찾지 못했어요. 없는 번호일 수 있으니 그대로 믿지 마세요.</p>')}${sum}`,c);
+    const holder=citeAnchor===c&&$('#citePop .cite-orig');if(holder&&box)void showOriginal(holder,q.kice);}
 }
 
 // 왼쪽 눈금 클릭 → 해당 문항으로 이동(결과물 칸 문항 검토 탭)
@@ -2162,7 +2309,7 @@ $('#chatPictures').onchange=e=>{
 // 선택 모드에서는 검색을 끝내고 실제 후보를 한 단계씩 확인한 후 요청한다.
 // 출제 선택은 전송 직전까지 임시 상태다. 취소 시 대화와 시험지는 그대로 둔다.
 let choosing=false;
-function chooseStep({title,rows,history,index,total,more,previous}){
+function chooseStep({title,rows,history,index,total,more,previous,allowSkip=true,manualLabel=''}){
   return new Promise(resolve=>{
     const d=document.createElement('dialog');
     const compare=rows.some(row=>row.ref);
@@ -2192,18 +2339,25 @@ function chooseStep({title,rows,history,index,total,more,previous}){
       if(!row.ref)continue;
       add(card,'strong','평가 요소');
       add(card,'p',row.focus);
-      add(card,'small',[row.standard,row.points?row.points+'점':'',row.difficulty].filter(Boolean).join(' · '));
-      const pic=add(card,'div','도판을 불러오는 중…','stepPicture');
+      // 12-14 근거 뷰어: 코드 표시 · 문항 전체 원문 이미지 바로(누르면 크게) · 글에서는 중복 그림 숨김
+      const meta=add(card,'small','','stepCodes');
+      add(meta,'code',row.ref);if(row.standard)add(meta,'code',row.standard);
+      meta.append([row.points?row.points+'점':'',row.difficulty].filter(Boolean).map(s=>' · '+s).join(''));
+      card.classList.add('has-orig');
+      const pic=add(card,'div','','stepPicture');
+      const view=add(pic,'button','원문을 불러오는 중…','cite-orig');view.type='button';view.setAttribute('aria-label','원문 문항 크게 보기');
       const original=add(card,'details','');
-      add(original,'summary','문항 원문 보기');
+      add(original,'summary','문항 글자 보기');
       const body=add(original,'div','원문을 불러오는 중…','cq');
-      void session?.kiceOriginal(row.ref).then(result=>{
+      const visualsInto=()=>{const visuals=[...body.querySelectorAll('img,table')];pic.replaceChildren(...visuals.map(el=>el.cloneNode(true)));if(!visuals.length)pic.textContent='별도 그림이나 표가 없는 문항입니다.';};
+      void session?.kiceOriginal(row.ref).then(async result=>{
         if(!d.isConnected)return;
         if(!result)throw Error('원문 없음');
-        body.innerHTML=kiceQuestionHtml(result.q);
-        const visuals=[...body.querySelectorAll('img,table')];
-        pic.textContent=visuals.length?'':'별도 그림이나 표가 없는 문항입니다.';
-        for(const el of visuals)pic.append(el.cloneNode(true));
+        const box=result.q.kice?.pdfFile&&result.q.kice?.box;
+        body.innerHTML=kiceQuestionHtml(result.q,{dup:!!box});
+        if(!box)return visualsInto();
+        view.dataset.citeOriginal=JSON.stringify(result.q.kice);
+        if(!await showOriginal(view,result.q.kice)&&d.isConnected){original.open=false;visualsInto();}
       }).catch(()=>{
         pic.textContent='도판을 불러오지 못했습니다.';
         body.textContent=row.ask||'원문을 확인할 수 없습니다.';
@@ -2213,63 +2367,115 @@ function chooseStep({title,rows,history,index,total,more,previous}){
     function action(label,fn){const b=add(foot,'button',label);b.onclick=fn;return b}
     if(index)action('이전 단계',()=>finish({back:true}));
     if(more)action('다른 세 문항',()=>finish({more:true}));
-    const manual=action('직접 입력',()=>{
+    const manual=action(manualLabel||'직접 입력',()=>{
       const field=document.createElement('input');field.placeholder='내용을 입력하고 Enter';field.maxLength=600;
-      field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&field.value.trim())finish({answer:field.value.trim()})};
+      field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&field.value.trim())finish({answer:field.value.trim(),typed:true})};
       manual.replaceWith(field);field.focus();
     });
-    action('이번 단계 건너뛰기',()=>finish({answer:'건너뛰기'}));
+    if(allowSkip)action('이번 단계 건너뛰기',()=>finish({answer:'건너뛰기'}));
     action('취소',()=>finish(null));
     document.body.append(d);d.showModal();
   });
 }
-async function confirmDetails(text){
-  const query=text.replace(/문항|출제|만들어|주세요|한 개|하나|문제|해 줘|[0-9]+점/g,' ').trim();
-  const subject=work.meta.subject?.value||text.match(/(?:물리학|화학|생명과학|지구과학)[ⅠⅡ]/)?.[0];
-  const steps=[];
-  if(stdOn())steps.push(['성취기준','어떤 성취기준에 맞출까요?']);
-  if(pastOn())steps.push(['기출 문항','어떤 기출 문항을 참고할까요?']);
-  steps.push(
-    ['소재','어떤 소재를 사용할까요?',['실생활 사례','실험과 관찰','자료 해석','선택한 기출의 소재 유지']],
-    ['형식','어떤 형식으로 출제할까요?',['5지선다형','〈보기〉 조합형','단답형','서술형']],
-    ['오개념','어떤 오개념을 점검할까요?',['조건을 바꾸어 적용하는 오류','원인과 결과의 혼동','그래프 축과 단위 해석 오류','오개념 유도 없이 출제']],
-    ['난이도','난이도는 어떻게 할까요?',['기본','보통','심화','기존 조건 유지']],
-    ['배점','배점은 어떻게 할까요?',['2점','3점','4점','기존 조건 유지']]);
-  const answers=[],history=[],owner=work;
-  let page=0,standardRows,offset=0;
-  while(page<steps.length){
-    const [kind,title,options]=steps[page];
-    let rows,more=false,hasNext=false;
-    if(kind==='성취기준'){
-      if(!standardRows){
-        const result=await createTools(session?.agentApi).find_standard.run({query,subject,limit:4}).catch(()=>null);
-        standardRows=(result?.results||[]).map((x,k)=>{
-          const value=[x.code,x.text||x.label].join(' ');
-          return {label:(k===0?'검색 순위 1위 · ':'')+value,value};
-        });
-      }
-      rows=standardRows;
-    }else if(kind==='기출 문항'){
-      {
-        const result=await findKice({query,subject,limit:3,offset});
-        hasNext=result.hasMore;more=hasNext;
-        rows=result.results.map(x=>{
-          const focus=x.keyIdea||x.template||x.concepts?.join(' · ')||x.ask;
-          return {...x,focus,value:[kiceTitle(x.ref),x.ref,focus].join(' · ')};
-        });
-      }
-      if(offset>0)more=true;
-    }else rows=options.map(value=>({label:value,value}));
-    if(work!==owner)return null;
-    const result=await chooseStep({title,rows,history:history.slice(0,page),index:page,total:steps.length,more,previous:answers[page]});
-    if(!result||owner!==work)return null;
-    if(result.back){page--;continue}
-    if(result.more){offset=hasNext?offset+3:0;continue}
-    answers[page]=result.answer;
-    history[page]=kind+' · '+result.answer;
-    page++;
+// 12-14 수동 출제: 고정 7단계 대신 선생님 말의 조건(15개정 물리학Ⅱ·난이도·배점·형식 …)을 먼저 쓰고 묻지 않는다.
+// 과목을 알면 그 과목의 단원 → 그 단원의 성취기준 → 고른 성취기준에 걸린 기출(같은 과목·연도 안에서만) → 남은 조건 → 설계 확인.
+// 판단은 model/manual-steps.js(화면 없이 시험), 여기서는 자료를 찾아 고르기 창에 넘긴다.
+const nsp=s=>String(s??'').replace(/\s+/g,'');
+const MANUAL_SUBJECTS=['물리학Ⅰ','물리학Ⅱ','화학Ⅰ','화학Ⅱ','생명과학Ⅰ','생명과학Ⅱ','지구과학Ⅰ','지구과학Ⅱ','통합과학1','통합과학2','물리학','화학','생명과학','지구과학'];
+const manualUnit=state=>{const u=valueOf(state,'unit');return u&&!/상관없음|건너뛰기/.test(u)?u:null;};
+async function manualUnits(subject){
+  if(!subject)return [];
+  if(subjectEdition(subject)==='2015')return units2015(subject);
+  try{return units2022(await loadCurriculum(),subject);}catch{return [];}
+}
+async function prepareUnits(state,text){
+  const subject=valueOf(state,'subject');state.units=await manualUnits(subject);
+  // 말에 단원 이름이 있으면 그 단원(「전자기장 단원」·「역학적 상호 작용」)
+  if(!state.cond.unit&&state.units.length){const hit=matchUnit(state.units,state.cond.unitHint)||state.units.find(u=>nsp(text).includes(nsp(u)));if(hit)state.cond.unit=hit;}
+}
+// 성취기준 후보: 정한 과목·단원 안에서만. 낱말로 찾고, 없으면 그 단원의 성취기준을 차례대로.
+async function manualStandards(state){
+  const subject=subjectOf(state),unit=manualUnit(state),query=state.cond.query,edition=subject?subjectEdition(subject):state.cond.edition;
+  if(edition==='2015'){
+    let r=query?await find2015({query,subject:subject||'',unit,limit:6}):[];
+    if(!r.length&&(unit||subject))r=await find2015({subject:subject||'',unit,limit:6});
+    return r.filter(x=>!subject||x.course===subject).map(x=>({...x,ref:'kr-2015:'+x.code,edition:'2015 개정',label:['2015 개정',x.course,x.code].join(' ')}));
   }
-  return '\n\n[선생님이 선택한 조건]\n'+history.join('\n');
+  let data;try{data=await loadCurriculum();}catch{return [];}
+  let r=query?findStandards(data,{query,subject:subject||undefined,limit:12}):[];
+  if(subject)r=r.filter(x=>nsp(x.subject)===nsp(subject));
+  if(unit)r=r.filter(x=>x.area===unit);
+  if(!r.length&&subject){
+    const s=data.subjects.findIndex(x=>nsp(x.n)===nsp(subject));
+    const codes=[...new Set(data.items.filter(x=>x.s===s&&(!unit||data.areas[x.a]===unit)).map(x=>x.c))].slice(0,6);
+    r=codes.flatMap(c=>findStandards(data,{code:c,subject}).slice(0,1));
+  }
+  return Promise.all(r.slice(0,6).map(async x=>{const n=await notes2022(x.code);return {...x,course:x.subject,unit:x.area||null,edition:'2022 개정',label:standardLabel(x),...(n?.commentary?{commentary:n.commentary}:{}),...(n?.limits?{limits:n.limits}:{})};}));
+}
+// 기출 후보: 고른 성취기준이 있으면 그 성취기준(2022면 대응하는 2015 코드)의 기출만, 없으면 같은 과목에서 낱말로. 연도 조건도 지킨다.
+async function manualKice(state){
+  const row=state.answers.standardRow,subject=subjectOf(state);
+  const codes=row?kiceStandardCodes(row,row.edition==='2022 개정'?await mapEditions(row.code):null):[];
+  if(row&&!codes.length)return [];// 고른 성취기준과 이어진 평가원 기출이 없으면 다른 기출을 추천하지 않는다
+  return kiceCandidates({findKice,subjectCodes,subject,standardCodes:codes,query:state.cond.query,since:state.cond.since,until:state.cond.until});
+}
+async function confirmDetails(text){
+  const owner=work,opts={std:stdOn(),past:pastOn()};
+  const state=newManualState(readConditions(text,{metaSubject:work.meta.subject?.value||null}));
+  state.cache=new Map();state.extra=[];
+  if(valueOf(state,'subject'))await prepareUnits(state,text);
+  const kiceRow=x=>{const focus=x.keyIdea||x.template||x.concepts?.join(' · ')||x.ask;return {...x,focus,value:[kiceTitle(x.ref),x.ref,focus].join(' · ')};};
+  let page=nextPage(state,opts),offset=0;
+  for(let guard=0;guard<200;guard++){
+    const list=stepList(state,opts),key=list[Math.min(page,list.length-1)];page=list.indexOf(key);
+    const said=Object.entries({subject:state.cond.subject,unit:state.cond.unit,...Object.fromEntries(FIXED_STEPS.map(([k])=>[k,state.cond[k]]))}).filter(([k,v])=>v!=null&&state.answers[k]==null&&!state.unlocked.has(k)).map(([k,v])=>`${STEP_NAME[k]} · ${v} (말씀하신 조건)`);
+    const history=[...said,...list.slice(0,page).map(k=>{const v=k==='subject'?subjectOf(state):valueOf(state,k);return v==null?null:`${STEP_NAME[k]} · ${state.labels[k]||v}`;}).filter(Boolean)];
+    let rows=[],more=false,title,previous=null,allowSkip=true,manualLabel='';
+    if(key==='subject'){
+      title='어느 과목으로 출제할까요?';
+      rows=(state.cond.subjectOptions||MANUAL_SUBJECTS).map(s=>({label:`${s} (${subjectEdition(s)} 개정)`,value:s}));previous=state.answers.subject;
+    }else if(key==='unit'){
+      title=`${subjectOf(state)}의 어느 단원에서 출제할까요?`;
+      // 말한 주제로 찾은 1위 성취기준의 단원을 맨 앞에(추천만 — 고르는 것은 선생님)
+      if(!state.cache.has('unitGuess')){let g=null;const subject=subjectOf(state),q=state.cond.query;
+        try{if(q)g=subjectEdition(subject)==='2015'?(await find2015({query:q,subject,limit:1}))[0]?.unit:findStandards(await loadCurriculum(),{query:q,subject,limit:4}).find(x=>nsp(x.subject)===nsp(subject))?.area;}catch{}
+        state.cache.set('unitGuess',state.units.includes(g)?g:null);}
+      const guess=state.cache.get('unitGuess');
+      rows=[...(guess?[guess]:[]),...state.units.filter(u=>u!==guess)].map(u=>({label:(u===guess?'검색 순위 1위 · ':'')+u,value:u}));
+      rows.push({label:'단원 상관없음',value:'상관없음'});previous=state.answers.unit;
+    }else if(key==='standard'){
+      title='어떤 성취기준에 맞출까요?';
+      if(!state.cache.has('standard'))state.cache.set('standard',(await manualStandards(state).catch(()=>[])).map((x,k)=>{const value=[x.code,x.text].join(' ');return {label:(k===0&&state.cond.query?'검색 순위 1위 · ':'')+value,value,row:x};}));
+      rows=state.cache.get('standard');previous=state.answers.standard;
+    }else if(key==='kice'){
+      title='어떤 기출 문항을 참고할까요?';
+      if(!state.cache.has('kice')){state.cache.set('kice',(await manualKice(state).catch(()=>[])).map(kiceRow));offset=0;}
+      const all=state.cache.get('kice');rows=all.slice(offset,offset+3);more=all.length>3;previous=state.answers.kice;
+    }else if(key==='confirm'){
+      title='이 조건으로 출제할까요?';rows=confirmRows(state,opts);allowSkip=false;manualLabel='조건 더하기';
+      if(state.extra.length)history.push(...state.extra.map(t=>'더한 조건 · '+t));
+    }else{
+      const [,,ask,options]=FIXED_STEPS.find(([k])=>k===key);title=ask;rows=options.map(value=>({label:value,value}));previous=valueOf(state,key);
+    }
+    if(work!==owner)return null;
+    const result=await chooseStep({title,rows,history,index:page,total:list.length,more,previous,allowSkip,manualLabel});
+    if(!result||owner!==work)return null;
+    if(result.back){page=Math.max(0,page-1);continue}
+    if(result.more){const n=state.cache.get('kice')?.length||0;offset=offset+3<n?offset+3:0;continue}
+    if(key==='confirm'){
+      if(result.answer==='__go')break;
+      if(result.typed){state.extra.push(result.answer);continue}
+      const edit=String(result.answer).match(/^__edit:(\w+)$/);
+      if(edit){reopen(state,edit[1]);if(edit[1]==='subject')state.units=[];page=stepList(state,opts).indexOf(edit[1]);continue}
+      continue;
+    }
+    const row=!result.typed&&rows.find(r=>r.value===result.answer)?.row||null;
+    setAnswer(state,key,result.answer,{row:key==='kice'?(result.typed?null:rows.find(r=>r.value===result.answer)||null):row});
+    if(key==='subject'){state.cond.unit=null;await prepareUnits(state,text);}
+    page=nextPage(state,opts);
+  }
+  if(work!==owner)return null;
+  return {text:detailsText(state,opts)+(state.extra.length?'\n'+state.extra.map(t=>'더한 조건 · '+t).join('\n'):''),pick:pickRecord(state)};
 }
 const MODE_IDX=k=>Math.max(0,HMODES.findIndex(m=>m.k===k));
 function drawHomeModes(retype=true){profiles.refresh();const M=HMODES[homeMode];
@@ -2328,13 +2534,31 @@ function promptItems(m){
   return [...askItems(m),...(m.choices||[])];
 }
 let revisiting=null;
+// 12-14 개편안(출제 대화): 질문은 입력창 위에 덮어 띄우지 않고 그 질문을 낸 답 바로 아래에 놓는다.
+// 답은 보기 단추나 원래 입력창(Enter)으로 — 질문 안에 따로 입력칸을 두지 않는다. 「질문 k / n」과 얇은 칸 진행 막대, 이전 질문 고치기.
+function askBoxHtml(p,i){
+  const {m,k,items,a}=p,n=items.length,answers=m.promptAnswers||{},prev=answers[k];
+  const bar=items.map((_,j)=>`<i class="${j===k?'now':j in answers&&answers[j]!=null?'on':j in answers?'skip':''}"></i>`).join('');
+  const opts=(a.options||[]).map((o,j)=>{const label=o.label||o;return `<button type="button" class="hx-ask-opt" data-ask-pick="${j}" aria-pressed="${prev===label}"${o.desc?` title="${E(o.desc)}"`:''}>${E(label)}${j===a.recommend?'<small>추천</small>':''}</button>`;}).join('');
+  const why=a.why||a.ref?`<details class="hx-ask-why"><summary>묻는 이유</summary>${a.why?`<div>${E(a.why)}</div>`:''}${a.ref?`<div>참고 자료 · ${citeHtml(E(a.ref))}</div>`:''}</details>`:'';
+  return `<div class="hx-ask" data-ask="${i}" data-ask-k="${k}" role="group" aria-label="질문 ${k+1} / ${n}">
+    <div class="hx-ask-head"><b>질문 ${k+1} / ${n}</b><span class="sp"></span>${k?'<button type="button" data-ask-prev>‹ 이전 질문</button>':''}<button type="button" data-ask-close aria-label="질문 닫기">×</button></div>
+    <div class="hx-ask-bar" aria-hidden="true">${bar}</div>
+    <div class="hx-ask-q">${E(a.ask)}</div>
+    ${opts?`<div class="hx-ask-opts">${opts}</div>`:''}${why}
+    <div class="hx-ask-foot"><span>아래 입력창에 쓰면 이 질문의 답으로 보내요</span><span class="sp"></span><button type="button" data-ask-skip>건너뛰기</button>${prev!=null?`<button type="button" data-ask-next>${k+1<n?'다음':'보내기'}</button>`:''}</div>
+  </div>`;
+}
 function askHtml(m,i){
   const items=promptItems(m);
   if(!items.length)return '';
+  const p=pendingPrompt();
   const summary=items.map((a,k)=>{
+    if(p?.m===m&&k>=p.k)return '';// 지금 묻는 질문부터는 아래 상자에 보인다
     const answer=m.promptAnswers?.[k]??a.typed??a.options?.[a.picked??m.askPicked?.[k]];
-    return answer?`<div class="done"><span class="k">${E(a.ask)}</span> ${E(answer.label||answer)}</div>`:'';
+    return answer?`<button type="button" class="done hx-ask-done" data-reopen="${i}" data-reopen-k="${k}" title="눌러서 답 고치기"><span class="k">${E(a.ask)}</span> ${E(answer.label||answer)}</button>`:'';
   }).join('');
+  if(p?.m===m)return summary+askBoxHtml(p,i);
   return summary+`<button class="btn sm gh reopen-question" data-reopen="${i}">${m.promptSent?'답변 수정':m.promptClosed?'질문 다시 열기':'질문 보기'}</button>`;
 }
 function pendingPrompt(){
@@ -2354,9 +2578,22 @@ function viewQuestion(m,k){
   save();renderThread();
 }
 $('#thread').addEventListener('click',e=>{
+  const hit=e.target.closest('.hx-ask [data-ask-pick],.hx-ask [data-ask-skip],.hx-ask [data-ask-next],.hx-ask [data-ask-prev],.hx-ask [data-ask-close]');
+  if(hit){
+    // 이미 다음 질문으로 넘어간 상자의 단추(두 번 누름)가 다음 질문에 답하지 않게 상자 번호를 맞춰 본다.
+    const box=hit.closest('.hx-ask'),p=pendingPrompt(),list=sub?session?.subThread(sub):work.chat;
+    if(!p||list[+box.dataset.ask]!==p.m||+box.dataset.askK!==p.k)return;
+    const {m,k,a}=p;
+    if(hit.dataset.askPick!=null){const o=a.options[+hit.dataset.askPick];answerPrompt(o.label||o);}
+    else if(hit.hasAttribute('data-ask-skip'))answerPrompt(null);
+    else if(hit.hasAttribute('data-ask-next'))answerPrompt(m.promptAnswers[k]);
+    else if(hit.hasAttribute('data-ask-prev'))viewQuestion(m,k-1);
+    else{m.promptClosed=true;m.promptIndex=k;revisiting=null;save();renderThread();}
+    return;
+  }
   const b=e.target.closest('[data-reopen]');if(!b)return;
   const m=(sub?session?.subThread(sub):work.chat)[+b.dataset.reopen];
-  if(m)viewQuestion(m,m.promptIndex??0);
+  if(m)viewQuestion(m,b.dataset.reopenK!=null?+b.dataset.reopenK:m.promptIndex??0);
 });
 function answerPrompt(value){
   const p=pendingPrompt();
@@ -2367,33 +2604,27 @@ function answerPrompt(value){
   if(k+1<items.length){viewQuestion(m,k+1);return}
   m.promptSent=true;delete m.promptIndex;revisiting=null;
   save();renderThread();
-  const answers=items.flatMap((a,i)=>m.promptAnswers[i]?[items.length===1?m.promptAnswers[i]:a.ask+' — '+m.promptAnswers[i]]:[]);
-  if(answers.length)void send(answers.join('\n'));
+  const answers=promptReply(items,m.promptAnswers);
+  if(answers)void send(answers);
+}
+// 맥락 유지: 질문이 하나여도 무엇에 대한 답인지 함께 보낸다(질문은 답 글이 아니라 따로 붙어 있어서, 답만 보내면 다음 차례 기록에 질문이 빠진다).
+const promptReply=(items,answers)=>items.flatMap((a,i)=>answers?.[i]?[a.ask+' — '+answers[i]]:[]).join('\n');
+// 질문이 열려 있으면 원래 입력창에 쓴 글을 그 질문의 답으로 보낸다(그림을 붙였으면 새 말로 보낸다).
+function answerFromComposer(){
+  const ta=$('#input'),text=ta.value.trim();
+  if(!text||voiceBusy||choosing||!$('#atts').hidden||!pendingPrompt())return false;
+  ta.value='';answerPrompt(text);return true;
 }
 function renderPromptBox(){
-  const box=$('#promptBox'),p=pendingPrompt();
-  if(!box)return;
-  if(!p){box.hidden=true;box.replaceChildren();box.ownerMessage=null;return}
-  const {a,m,k,items}=p;
-  if(box.ownerMessage===m&&box.index===k)return;
-  box.ownerMessage=m;box.index=k;box.hidden=false;box.scrollTop=0;
-  box.innerHTML=`<div class="pm-row">${k?`<button data-prev-question>‹ 이전 질문</button>`:''}<small>질문${items.length>1?' '+(k+1)+' / '+items.length:''}</small><span class="sp"></span><button data-pm-close aria-label="질문 닫기">×</button></div>
-    <div class="pm-q">${E(a.ask)}</div>
-    <div class="pm-opts">${(a.options||[]).map((o,j)=>`<button class="pm-opt" data-pm-pick="${j}" aria-pressed="${m.promptAnswers?.[k]===(o.label||o)}">${E(o.label||o)}${j===a.recommend?' · 추천':''}${o.desc?`<small> ${E(o.desc)}</small>`:''}</button>`).join('')}</div>
-    <div class="pm-input"><textarea rows="1" class="pm-typed" aria-label="직접 답변" placeholder="직접 답변을 작성하세요"></textarea><button class="pm-skip">건너뛰기</button><button class="pm-send" disabled>${k+1<items.length?'다음':'보내기'}</button></div>
-    ${a.why||a.ref?`<div class="pm-reason">${a.why?'묻는 이유 · '+E(a.why):''}${a.ref?`<div>참고 자료 · ${citeHtml(E(a.ref))}</div>`:''}</div>`:''}`;
-  const field=box.querySelector('.pm-typed'),btn=box.querySelector('.pm-send');
-  voice.prompt(field,box.querySelector('.pm-skip'));
-  field.value=m.promptDrafts?.[k]??m.promptAnswers?.[k]??'';
-  btn.disabled=!field.value.trim();
-  field.oninput=()=>{(m.promptDrafts??={})[k]=field.value;btn.disabled=!field.value.trim()};
-  if(k)box.querySelector('[data-prev-question]').onclick=()=>viewQuestion(m,k-1);
-  field.onkeydown=e=>composerKeydown(e,()=>btn.click());
-  btn.onclick=()=>answerPrompt(field.value.trim());
-  box.querySelector('.pm-skip').onclick=()=>answerPrompt(null);
-  box.querySelector('[data-pm-close]').onclick=()=>{voice.cancel();m.promptClosed=true;m.promptIndex=k;revisiting=null;save();renderThread()};
-  box.querySelectorAll('[data-pm-pick]').forEach((b,j)=>b.onclick=()=>answerPrompt(a.options[j].label||a.options[j]));
+  const box=$('#promptBox'),ta=$('#input');
+  if(box&&!box.hidden){box.hidden=true;box.replaceChildren();}
+  if(!ta)return;
+  ta.dataset.ph??=ta.placeholder;
+  const p=pendingPrompt();
+  ta.placeholder=p?`질문 ${p.k+1}${p.items.length>1?' / '+p.items.length:''}에 직접 답하기 · ${sendKey()==='mod'?'⌘Enter':'Enter'}로 보내기`:ta.dataset.ph;
 }
+// 검사용 손잡이(작업 상자·답 문구만 — 화면 상태는 바꾸지 않는다)
+window.__hxChatFlow={stepAct:o=>session.stepAct(o),planTitle:(t,m)=>session.workPlanTitle(t,m),reply:promptReply};
 // 시안 ④: 이번 답에서 바로 고친 묶음(되돌리기) · 고친 것 없이 제안만 했을 때의 안내 줄
 // 카드가 나타나는 움직임은 처음 한 번만(대화는 자주 다시 그려져서, 매번 움직이면 깜빡여 보인다)
 const shownCards=new WeakSet();

@@ -5,6 +5,7 @@
 
 .image-dock, .lite-entry-slot { display: none; }
 .insp-actions { display: none; }
+:root:not([data-mode="lite"]) #tool-hint { display: none !important; }
 
 @media (min-width: 768px) {
   /* --- 틀: 왼쪽 칸 자리 0, 오른쪽 280, 머리줄 44 --- */

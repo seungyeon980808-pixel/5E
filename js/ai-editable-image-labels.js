@@ -346,14 +346,27 @@ export function createEditableImageLabelObjects({ labels, placement, candidateSh
       || style.strokeLevel !== undefined && ![0,1,2,3,4].includes(style.strokeLevel))) {
       throw new TypeError('직접 편집한 라벨 서식을 확인할 수 없습니다.');
     }
-    if (style) Object.assign(object, nativePresentationForLabelTypography(typography));
+    // 12-14 직접 편집 충실도: 「그려진 모습만 고정」(defaultFontPinned)한 라벨은 위에서 정한 자동 글꼴(조각 글꼴·종류별 글꼴·정체 여부)을
+    // 그대로 둔다. 예전에는 고정한 글꼴 이름·종류(role)로 다시 정해 t₁(화학식으로 읽힌 물리량)이 정체가 되고, 물리량 라벨 속 한글 조각이
+    // 수식 글꼴 기울임이 되고, 한 글자 이름(명조)이 수식 글꼴로 바뀌었다 — 라벨 하나만 옮겨도 모든 라벨이 바뀌어 보였다.
+    // 사람이 바꾼 굵기·기울임·자간·줄 간격만 얹는다(글꼴·종류를 고르면 편집기가 defaultFontPinned를 지운다).
+    if (style?.defaultFontPinned) {
+      const chosen = nativePresentationForLabelTypography(typography);
+      const auto = nativePresentationForLabelTypography({ role: scriptRuns ? 'text' : presentationRoleFor(typography.role, label.text) });
+      object.fontWeight = chosen.fontWeight;
+      if (typeof typography.italic === 'boolean' && typography.italic !== (auto.italic === true)) { object.italic = typography.italic; object.labelItalicOverride = true; }
+      for (const key of ['letterSpacing', 'labelLineHeight']) if (key in chosen) object[key] = chosen[key];
+    } else if (style) Object.assign(object, nativePresentationForLabelTypography(typography));
     // 11-07: 한글 그림 자리에 넣을 때는 원본 라벨 높이로 정한 크기(labelSizeMm)를 쓴다. 그 밖엔 3.7mm.
     // 11-09 라벨 안정화: 결과 명세에 라벨마다 잰 원본 글자 크기(measuredSize, 그림 높이 대비)가 있으면 그것을 넣은 그림 높이에 곱해 쓴다
     // (넣는 곳의 1.8mm 하한·그림 하나 크기 대신 — 규칙 5 원본 글자 높이 ±15%).
     // 11-10: sizeFromBox(라벨 복원 읽기 결과)는 1.8~8mm, 그 밖의 측정 크기는 기존 범위(0.5~16mm)를 쓴다.
     const measuredMm = Number.isFinite(label.measuredSize) && label.measuredSize > 0
       ? (label.sizeFromBox === true ? Math.min(8, Math.max(2.6, label.measuredSize * image.h)) /* 11-11: 인쇄에서 읽히는 최소 2.6mm(≈7.4pt) */ : Math.min(16, Math.max(0.5, label.measuredSize * image.h))) : null;
-    object.labelSize = style ? image.h * style.size : measuredMm ?? (Number.isFinite(labelSizeMm) && labelSizeMm > 0 ? labelSizeMm : DEFAULT_TEXT_SIZE_MM);
+    // 12-14: 직접 편집이 그려진 크기를 고정만 한 라벨(autoSize)은 넣는 곳의 규칙(원본 비율·한글 쪽 labelSizeMm·3.7mm)을 그대로 따른다.
+    // 편집 창 그림 높이에 대한 비율로 굳히면 한글 자리(그림 높이가 다름)에 넣을 때 고치지 않은 라벨까지 작아지거나 커졌다.
+    // 사람이 크기를 정한 라벨만 그림 높이에 대한 비율(style.size)을 쓴다.
+    object.labelSize = style && !style.autoSize ? image.h * style.size : measuredMm ?? (Number.isFinite(labelSizeMm) && labelSizeMm > 0 ? labelSizeMm : DEFAULT_TEXT_SIZE_MM);
     if (style?.strokeLevel !== undefined) object.strokeLevel = style.strokeLevel;
     if (label.mode !== 'leader') {
       object.type = formula ? 'formula' : 'text';

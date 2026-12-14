@@ -7,6 +7,8 @@
 import { toFormulaSource, isFormulaInput, SLOT } from './eq/label-grammar.js?v=1.7.0-four-session-integration';
 import { measureFormula, renderFormula, MARK_COLORS } from './formula.js?v=1.7.0-four-session-integration';
 import { installShortcutHints } from './shortcut-hints.js?v=1.7.0-four-session-integration';
+import { resolveTextFontStyle } from './state.js?v=1.7.0-four-session-integration';
+import { fillHtmlTextWithRomanRuns } from './text-rendering.js?v=1.7.0-four-session-integration';
 
 export { toFormulaSource, isFormulaInput, SLOT, MARK_COLORS };
 
@@ -404,7 +406,11 @@ export function attachFormulaInput(field, opts = {}) {
     }
     const plain = document.createElement('span'); plain.className = 'lfi-inline-plain';
     plain.style.fontFamily = font.fontFamily || '';
-    fillMarkedPlain(plain, raw, issues);
+    // 12-14: 보통 글 미리보기도 결과(renderText → fillSvgTextWithRomanRuns)와 같은 규칙 — 수식 글꼴이면 문자는 기울임,
+    // 숫자는 정자(「2m」). 예전에는 글꼴 이름만 줘 「2m」 전체가 정체로 보였다.
+    plain.style.fontStyle = resolveTextFontStyle({ fontFamily: font.fontFamily, italic: font.italic });
+    if (font.fontWeight) plain.style.fontWeight = font.fontWeight;
+    if (issues.length) fillMarkedPlain(plain, raw, issues); else fillHtmlTextWithRomanRuns(plain, raw);
     miniPreview.append(plain);
   }
   function placeBox() {

@@ -46,9 +46,11 @@ for (const [name, engine] of Object.entries({chromium,webkit}).filter(([k])=>!pr
     // 1) 모드: 기본은 집중. 기본=리본·팔레트 없음, 없음=왼쪽 칸 없음·도구 보기, ⌘⌥5(Ctrl+Alt+5)로 집중(⌥⌘1~3은 프로그램 전환).
     assert.equal(await page.locator('#rhwp-exam-workspace').getAttribute('data-tool-mode'), 'focus');
     assert.equal(await header(), 'none'); assert.ok(await page.locator('.exam-ribbon').isVisible()); assert.ok(await page.locator('.exam-figs-pane').isVisible());
-    await page.locator('[data-exam-mode="basic"]').click();
+    // 12-14 시안: 모드 고르개는 머리줄 「도구 모음 ▾」 안으로 옮겼다.
+    await page.locator('[data-exam-menu="tools"]').click(); await page.locator('[data-exam-mode="basic"]').click();
+    assert.equal(await page.locator('#exam-tools-menu').isVisible(), false, '모드를 고르면 도구 모음이 닫힌다');
     assert.notEqual(await header(), 'none'); assert.equal(await page.locator('.exam-ribbon').isVisible(), false); assert.equal(await page.locator('#exam-palette').isVisible(), false);
-    await page.locator('[data-exam-mode="none"]').click();
+    await page.locator('[data-exam-menu="tools"]').click(); await page.locator('[data-exam-mode="none"]').click();
     assert.equal(await page.locator('.exam-figs-pane').isVisible(), false); assert.ok(await page.locator('.exam-peek').isVisible()); assert.equal(await header(), 'none');
     await page.keyboard.press('Control+Alt+Digit5');
     assert.equal(await page.locator('#rhwp-exam-workspace').getAttribute('data-tool-mode'), 'focus'); await h.openPalette(page); assert.ok(await page.locator('#exam-palette').isVisible()); await page.locator('[data-float-close]').click();

@@ -3201,7 +3201,7 @@ body:has(> #ai-image-panel:not([hidden])) .app-shell-header { visibility: hidden
 
 /* The empty source owns import; the result pane always describes output. */
 #ai-image-panel .ai-reference-empty.ai-stage-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 200px; padding: 16px; }
-#ai-image-panel .ai-loading-frame { position: absolute; z-index: 9; width: calc(100% - 16px); min-width: 0; min-height: 0; pointer-events: none; }
+#ai-image-panel .ai-loading-frame { position: absolute; z-index: 9; width: calc(100% - 16px); min-width: 0; min-height: 0; pointer-events: none; zoom: calc(1 / var(--ui-zoom, 1)); left: 50% !important; transform: translateX(-50%); }
 #ai-image-panel .ai-loading-frame[hidden] { display: none; }
 #ai-image-panel .ai-loading-frame[data-loading-state="completed"],
 #ai-image-panel .ai-loading-frame[data-loading-state="failed"] { pointer-events: none; }
@@ -3598,4 +3598,35 @@ body:has(> #ai-image-panel:not([hidden])) .app-shell-header { visibility: hidden
 
 /* 12-07 머리줄 정리(시안 AI머리줄-시안/real.html·real2.html): 진행 글 숨김, 닫기 앞 구분선 */
 #ai-image-panel .ai-head-status .ai-status[data-ai-status-quiet] { display: none; }
+
+/* 하네스 켬: AI 이미지 작업대도 조판·한글 그림 편집과 같이 하단 상태바 위까지 맞춰 좌측하단 상태바 일부만 잘려 보이지 않게 한다. */
+html.harness-tool #ai-image-panel {
+  bottom: var(--footer-h, 27px) !important;
+}
+html.harness-tool #ai-image-panel .modal-ai.ai-workbench {
+  height: 100% !important;
+  max-height: 100%;
+}
+
+/* 확대 수식 편집기(.ai-label-big)로 빌려 온 글자 크기 입력·증감 버튼 스타일 복원 */
+.ai-label-big .ai-label-edit-stepped { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; min-width: 0; color: var(--text-secondary, #8b949e); font-size: 12px; }
+.ai-label-big .ai-label-edit-step { display: inline-flex; align-items: stretch; height: 32px; min-width: 0; border: 1px solid var(--border, #30363d); border-radius: 7px; background: var(--bg-input, #0d1117); overflow: hidden; box-sizing: border-box; }
+.ai-label-big .ai-label-edit-step input { width: 52px; min-width: 0; height: 100%; padding: 0 6px; border: 0; background: transparent; color: var(--text-primary, #e6edf3); font: inherit; font-size: 12.5px; text-align: center; appearance: textfield; box-sizing: border-box; }
+.ai-label-big .ai-label-edit-step input:focus { outline: none; }
+.ai-label-big .ai-label-edit-step input::-webkit-inner-spin-button { appearance: none; }
+.ai-label-big .ai-label-edit-step button { flex: 0 0 26px; width: 26px; height: 100%; min-height: 0; padding: 0; border: 0; border-left: 1px solid var(--border, #30363d); border-radius: 0; background: transparent; color: var(--text-secondary, #8b949e); font: inherit; cursor: pointer; }
+.ai-label-big .ai-label-edit-step button:hover:not(:disabled) { background: var(--ds-hover, var(--btn-tool-hover, rgba(255,255,255,.08))); color: var(--text-primary, #e6edf3); }
+
+/* 그라파이트 테마: 수식 편집기 배경·글자 크기·선택·주 버튼을 파란색 없는 중립 토큰으로 복원 */
+:root[data-theme="dark"]:not([data-palette="classic"]) .ai-label-big-dlg { background: var(--ds-raise, var(--bg-panel)); border-color: var(--ds-line-strong, var(--border)); color: var(--ds-ink, var(--text-primary)); }
+:root[data-theme="dark"]:not([data-palette="classic"]) .ai-label-big-dlg [data-slot="text"] textarea { border-color: var(--ds-line-strong, var(--border)); background: var(--ds-field, var(--bg-input)); color: var(--ds-ink, var(--text-primary)); }
+:root[data-theme="dark"]:not([data-palette="classic"]) .ai-label-big-dlg [data-slot="text"] textarea:focus { outline: none; border-color: var(--ds-soft-line, #888); }
+:root[data-theme="dark"]:not([data-palette="classic"]) .ai-label-big-kind button[aria-pressed="true"] { background: var(--ds-selected, rgba(255,255,255,.12)); color: var(--ds-ink, #f0f0f0); box-shadow: inset 0 0 0 1px var(--ds-soft-line, rgba(255,255,255,.5)); }
+:root[data-theme="dark"]:not([data-palette="classic"]) .ai-label-big-font button { color: var(--ds-ink-2, #d4d4d4); }
+:root[data-theme="dark"]:not([data-palette="classic"]) .ai-label-big-font button:hover { color: var(--ds-ink, #f0f0f0); }
+:root[data-theme="dark"]:not([data-palette="classic"]) .ai-label-big .ai-label-edit-step { background: var(--ds-field, var(--bg-input)); border-color: var(--ds-line-strong, var(--border)); }
+:root[data-theme="dark"]:not([data-palette="classic"]) .ai-label-big .ai-label-edit-step button { border-left-color: var(--ds-line-strong, var(--border)); color: var(--ds-ink-2, #d4d4d4); }
+:root[data-theme="dark"]:not([data-palette="classic"]) .ai-label-big-dlg footer button { background: var(--ds-field, var(--bg-input)); border-color: var(--ds-line-strong, var(--border)); color: var(--ds-ink, #f0f0f0); }
+:root[data-theme="dark"]:not([data-palette="classic"]) .ai-label-big-dlg footer button.primary { background: var(--ds-soft-bg, rgba(255,255,255,.08)); border-color: var(--ds-soft-line, rgba(255,255,255,.5)); color: var(--ds-ink, #f0f0f0); font-weight: 600; }
+:root[data-theme="dark"]:not([data-palette="classic"]) .ai-label-big-dlg footer button.primary:hover { background: var(--ds-selected, rgba(255,255,255,.14)); }
 #ai-image-panel .ai-head-status .ai-head-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--border); flex: none; }

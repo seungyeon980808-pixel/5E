@@ -951,7 +951,7 @@ const rawSource = oneSlice(outputSource, 'const BOUND_FIELDS =',
   'export function canChooseLocalOutput(', 'actual RAW eligibility');
 const footerBusyStatement = 'const outputBusy = busy || isLocalSavePending(item);';
 assert.equal(source.split(footerBusyStatement).length - 1, 1, 'One actual footer busy-state rule');
-const footerDisabledStatement = 'if (save) save.disabled = outputBusy || !item || Boolean(item.sceneResult && !item.graphResult);';
+const footerDisabledStatement = 'if (save) save.disabled = outputBusy || (!item && !singleOriginalForCopy()) || Boolean(item?.sceneResult && !item.graphResult);';
 assert.equal(source.split(footerDisabledStatement).length - 1, 1, 'One actual footer disabled-state rule');
 const provenance = {
   sourcePath, sourceSHA256: sha(source), outputPath, outputSHA256: sha(outputSource),
@@ -1015,7 +1015,7 @@ function fixture() {
       assert.ok(outcomes.length, 'Each real resolver call consumes an explicitly supplied outcome');
       return outcomes.shift();
     },
-    errorLog: { record() {} }, safeAiErrorText: value => value,
+    singleOriginalForCopy: () => null, errorLog: { record() {} }, safeAiErrorText: value => value,
     setTaskState(value) { newJob.phase = value; newJob.failures.push(value); },
     syncSelectedOutputActions() { syncs.push('sync'); syncFooter(); },
   };

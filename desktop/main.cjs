@@ -2582,15 +2582,29 @@ handleTrustedIpc('author:save',async(_e,id,name,bytes)=>{
 let micUntil=0,voiceEngine=null,transcribing=false;
 handleTrustedIpc('author:mic',async()=>{
   const cli=['/opt/homebrew/bin/whisper-cli','/usr/local/bin/whisper-cli','/usr/bin/whisper-cli'].find(f=>fs.existsSync(f));
-  if(!cli)throw Error('이 기기에 whisper-cli가 필요합니다.');
+  if(!cli){
+    await dialog.showMessageBox(win,{type:'info',message:'음성 입력 준비',detail:'이 Mac에 whisper.cpp를 설치한 뒤 다시 눌러 주세요. Homebrew를 사용한다면 터미널에서 brew install whisper-cpp 를 실행하세요.'});
+    return false;
+  }
   const prefs=authorPrefs();
-  let model=prefs.model;
-  if(!model||!fs.existsSync(model)){
+  const home=app.getPath('home');
+  let model=require('./voice-model.cjs').findVoiceModel(prefs.model,[
+    path.join(app.getPath('userData'),'models'),path.join(home,'.cache','whisper'),
+    path.join(home,'.cache','whisper.cpp'),'/opt/homebrew/share/whisper-cpp','/usr/local/share/whisper-cpp',
+    app.getPath('downloads')
+  ]);
+  if(!model){
+    const {response}=await dialog.showMessageBox(win,{type:'info',message:'한국어 받아쓰기 모델이 필요합니다',
+      detail:'Whisper 다국어 모델 ggml-base.bin(약 148 MB)을 다운로드 폴더에 저장한 뒤 마이크를 다시 누르세요. 이미 받은 모델은 직접 선택할 수 있습니다.',
+      buttons:['모델 다운로드 페이지','파일 직접 선택','취소'],cancelId:2,defaultId:0});
+    if(response===0)await shell.openExternal('https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-base.bin');
+    if(response!==1)return false;
     const r=await dialog.showOpenDialog(win,{title:'받아쓰기용 Whisper 모델 선택',properties:['openFile'],filters:[{name:'Whisper 모델',extensions:['bin']}]});
     if(r.canceled)return false;
-    model=r.filePaths[0];saveAuthorPrefs({...authorPrefs(),model});
+    model=r.filePaths[0];
   }
   if(process.platform==='darwin'&&!await require('electron').systemPreferences.askForMediaAccess('microphone'))throw Error('시스템 설정에서 5E 마이크 권한을 허용해 주세요.');
+  if(model!==prefs.model)saveAuthorPrefs({...authorPrefs(),model});
   voiceEngine={cli,model};micUntil=Date.now()+12000;
   return true;
 });

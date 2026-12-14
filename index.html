@@ -52,6 +52,7 @@
   <link rel="stylesheet" href="/css/exampool-workspace.css?v=1013-exampool" />
   <link rel="stylesheet" href="/css/hwp-palette.css?v=1.7.0-hwppalette-rhwp" />
   <link rel="stylesheet" href="/css/rhwp-exam-modes.css" />
+  <link rel="stylesheet" href="/css/rhwp-exam-chrome.css?v=1214-hwp-chrome" />
   <link rel="stylesheet" href="/css/inspector.css?v=1.7.0-four-session-integration" />
   <link rel="stylesheet" href="/css/exam-library.css?v=1.7.0-four-session-integration" />
   <link rel="stylesheet" href="/css/unified-library.css?v=1.7.3-1207" />
@@ -82,6 +83,7 @@
   <link rel="stylesheet" href="/css/ai-layout-fit.css?v=1.7.3-lane3" />
   <link rel="stylesheet" href="/css/ui-presel.css?v=1.7.3-1130" />
   <link rel="stylesheet" href="/css/image-dock.css?v=1.8.0-1213-floating" />
+  <link rel="stylesheet" href="/css/image-dock-text-layout.css?v=1.8.0-1214-text-layout" />
 </head>
 <body>
   <div class="desktop-titlebar" aria-hidden="true"></div>
@@ -345,7 +347,16 @@
               <span class="search-trigger-label">AI 이미지</span>
             </button>
           </div>
-          <button type="button" class="dock-btn dock-more" id="image-dock-more" aria-haspopup="menu" aria-expanded="false" title="더 보기 — 사진 가져오기 · 정렬" aria-label="더 보기"><svg class="ds-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg></button>
+          <!-- 12-14(시안 5E-개편비교.html 「한글과 캔버스」): 「⋯」을 나눔 — 사진 가져오기 · 정렬 ▾ | 가로쓰기 ▾ · 가로 정렬 ▾ · 세로 정렬 ▾(js/image-dock-text-layout.js) -->
+          <span class="dock-sep" aria-hidden="true"></span>
+          <button type="button" class="dock-btn dock-photo" id="image-dock-photo" title="사진 가져오기" aria-label="사진 가져오기"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="14" height="11" rx="1.5"/><circle cx="7.5" cy="8.5" r="1.3"/><path d="m3.5 14 4-4 3 3 2-2 4 4"/></svg></button>
+          <button type="button" class="dock-btn dock-pick" id="image-dock-arrange" aria-haspopup="menu" aria-expanded="false" title="정렬 ▾ — 고른 물체 맞추기·등간격" aria-label="정렬"><span class="dock-pick-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3.5" y1="3" x2="3.5" y2="17"/><rect x="6" y="5" width="10" height="3.5" rx=".6"/><rect x="6" y="11.5" width="6.5" height="3.5" rx=".6"/></svg></span><span class="dock-pick-caret" aria-hidden="true"></span></button>
+          <span class="dock-sep" aria-hidden="true"></span>
+          <div class="dock-text-layout" role="group" aria-label="글자 배치">
+            <button type="button" class="dock-btn dock-pick" id="image-dock-writing" aria-haspopup="menu" aria-expanded="false" aria-label="가로쓰기" title="가로쓰기 ▾"><span class="dock-pick-ico"></span><span class="dock-pick-caret" aria-hidden="true"></span></button>
+            <button type="button" class="dock-btn dock-pick" id="image-dock-halign" aria-haspopup="menu" aria-expanded="false" aria-label="가로 정렬" title="가로 정렬 ▾"><span class="dock-pick-ico"></span><span class="dock-pick-caret" aria-hidden="true"></span></button>
+            <button type="button" class="dock-btn dock-pick" id="image-dock-valign" aria-haspopup="menu" aria-expanded="false" aria-label="세로 정렬" title="세로 정렬 ▾"><span class="dock-pick-ico"></span><span class="dock-pick-caret" aria-hidden="true"></span></button>
+          </div>
         </div>
       </div>
       <!-- 페이지 탭 줄은 Lite 화면 몫(Pro는 머리줄 「페이지 ▾」). 내용은 js/pages.js가 채운다. -->
