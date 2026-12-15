@@ -329,6 +329,7 @@ h.withServer(async origin => {
       assert.equal(s.send, '이 그림 고치기'); assert.ok(['side-by-side', 'result'].includes(s.layout));
       assert.ok(!s.log.some(m => /이미지가 완성되었습니다/.test(m.text)), `${name}: the old completion line is gone`);
       const card1 = page.locator(`${PANEL} .ai-msg.result .ai-chat-result`).last();
+      assert.match(await page.locator(`${PANEL} [data-ai-log]`).textContent(), /그림 실측 추정 · 폭 80 mm 기준/);
       assert.match(await card1.textContent(), /생성 결과 1/); assert.match(await card1.textContent(), /보는 중/);
       assert.doesNotMatch(await card1.textContent(), /기출/, `${name}: 11-20 result card does not mention reference figures`);
       assert.deepEqual(await card1.locator('.ai-chat-chip').allTextContents(), ['확정하고 라벨 살리기', '라벨 빼기', '선 진하게', '각도 바꾸기', '새로 그리기']);

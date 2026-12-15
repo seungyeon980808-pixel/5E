@@ -83,6 +83,42 @@ export function scoreTag(tag, classification) {
   return s + styleAdj;
 }
 
+// 일반 생성만 적용. 주제어가 겹쳐도 표현 방법이 다르면 구도 참고에서 제외한다.
+const motifs = [
+  [/경사면|빗면/u, /경사면|빗면|경사로/u],
+  [/공[·과 ]*막대|볼[ ·-]*스틱/u, /공[ ·과]*막대|구슬|구와 막대|구 모형|원자 모형|분자 모형|분자모형/u],
+  [/시냅스/u, /시냅스|신경 전달 물질|신경전달물질/u],
+  [/심장/u, /심장|심실|심방/u],
+  [/감수 분열/u, /감수 분열|감수분열/u],
+  [/수상 치환/u, /수상 치환|수상치환|기체.*모으/u],
+];
+
+export function printCandidates(tags, classification, request, exclude = []) {
+  const motif = motifs.find(([re]) => re.test(request))?.[1];
+  const blocked = new Set(exclude);
+  const scored = [];
+  for (const t of tags) {
+    if (blocked.has(itemOf(t.id)) || (/사진|영상/u.test(t.style) && !/사진|영상/u.test(request))) continue;
+    const desc = (t.tags || []).join(' ') + ' ' + (t.desc || '');
+    if (motif && !motif.test(desc)) continue;
+    if (/공[·과 ]*막대/u.test(request) && /구조식/u.test(desc)) continue;
+    if (/시냅스/u.test(request) && /거리|눈금|전도 속도/u.test(t.desc)) continue;
+    if (!motif && classification.types?.length && !classification.types.includes(t.type)) continue;
+    const overlap = (t.tags || []).filter(k => k.length > 1 && request.includes(k)).length;
+    const s = scoreTag(t, classification) + 2*overlap + (t.src === 'kice' ? 4 : 0);
+    if (s > 0) scored.push({ t, s });
+  }
+  scored.sort((a,b) => b.s - a.s);
+  const seen = new Set(), subjects = new Set();
+  return scored.filter(({t}) => {
+    const id = itemOf(t.id), signature = (t.tags || []).slice().sort().join('|');
+    if (seen.has(id) || (signature && subjects.has(signature))) return false;
+    seen.add(id);
+    subjects.add(signature);
+    return true;
+  }).slice(0, CANDIDATE_LIMIT);
+}
+
 /** 점수 상위 후보(같은 문항은 exclude로 뺌). 안정 정렬이라 같은 점수는 색인 순서(평가원 먼저). */
 export function scoreCandidates(tags, classification, { exclude = [], limit = CANDIDATE_LIMIT } = {}) {
   const ex = new Set(exclude);
@@ -125,9 +161,9 @@ export async function classify({ request, index, readText, subject = '', styleSc
  */
 // 실험(exp/1122-figure-tuning): classifyMode 'keyword'면 분류 AI 없이 요청 낱말로, aiPick false면 고르기 AI 없이 점수 순으로. 기본값은 지금과 같다.
 // classification: 구체화가 이미 낸 검색 조건(R6 classifyMode 'expand') — 있으면 분류 AI를 부르지 않는다.
-export async function retrieve({ request, index, readText, exclude = [], subject = '', classifyMode = 'ai', aiPick = true, styleScore = false, classification = null }) {
+export async function retrieve({ request, index, readText, exclude = [], subject = '', classifyMode = 'ai', aiPick = true, styleScore = false, classification = null, printRequest = null }) {
   const c = classification || (classifyMode === 'keyword' ? roughClassify(request, subject) : await classify({ request, index, readText, subject, styleScore }));
-  const scored = scoreCandidates(index.tags, c, { exclude });
+  const scored = printRequest ? printCandidates(index.tags, c, printRequest, exclude) : scoreCandidates(index.tags, c, { exclude });
   if (!scored.length) return { classify: c, picks: [], candidates: [] };
   let aiPicks = [];
   if (aiPick) {

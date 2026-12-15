@@ -83,7 +83,7 @@ export async function makeFigure(ctx, { request, subject = '', keyValues = '', b
     ret = { classify: { ...c, types, ...(/일러스트/u.test(request) ? { style: '일러스트' } : {}) }, picks: [], candidates: [] };
     log('참고 기출 0장 — 분류·고르기 AI 건너뜀(noRefFast)');
   } else
-  try { ret = (retrieval ? await retrieval.catch((error) => { if (isAbort(error)) throw error; return null; }) : null) || await retrieve({ request, index: ctx.index, readText: (p) => ctx.readText(p), subject, classifyMode, aiPick, styleScore, classification }); }
+  try { ret = (retrieval ? await retrieval.catch((error) => { if (isAbort(error)) throw error; return null; }) : null) || await retrieve({ request, index: ctx.index, readText: (p) => ctx.readText(p), subject, classifyMode, aiPick, styleScore, classification, printRequest: fix.printRequest }); }
   catch (error) { if (isAbort(error)) throw error; log('검색 실패 — 참고 그림 없이 그림: ' + (error?.message || error)); }
 
   const srcOf = (id) => ctx.index?.byId?.get(id)?.src;
@@ -110,7 +110,8 @@ export async function makeFigure(ctx, { request, subject = '', keyValues = '', b
   const styleName = styleWant === 'illust' ? '일러스트' : styleWant === 'schematic' ? '모식도' : '';
   const subj = subject || ret.classify?.subject || '';
   const styleNote = styleWant ? STYLE_DIRECTIVES[styleWant] + (styleWant === 'illust' && /생명/u.test(subj) ? STYLE_DIRECTIVES.illustBio : '') : '';
-  const text = buildFigurePrompt({ request: req, refs, retrieval: ret, subject: subj, fix, prevScene: !!prevScene, users: userFix ? users.length : 0, ...(styleName ? { style: styleName } : {}) }) + (single ? SINGLE_SCENE_NOTE : '') + userNote + styleNote;
+  const text = buildFigurePrompt({ request: req, refs, retrieval: ret, subject: subj,
+    fix: fix.printDesign ? { ...fix, sources: refs.map(id => ({ kice: '평가원', hak: '학평' })[srcOf(id)]) } : fix, prevScene: !!prevScene, users: userFix ? users.length : 0, ...(styleName ? { style: styleName } : {}) }) + (single ? SINGLE_SCENE_NOTE : '') + userNote + styleNote;
   const prevNote = (userFix ? PREV_SCENE_NOTE.replace('첫 첨부 그림은', `${users.length + 1}번째 첨부 그림(교사 그림 바로 뒤)은`) : PREV_SCENE_NOTE) + (fix.multiConsistency ? MULTI_PREV_NOTE.replace('첫 첨부 그림', userFix ? `${users.length + 1}번째 첨부 그림` : '첫 첨부 그림') : '');
   const gen = (extra = '') => prevScene
     ? ctx.generateImage(text + prevNote + extra, userFix ? [...users, prevScene, ...refImages] : [prevScene, ...users, ...refImages])

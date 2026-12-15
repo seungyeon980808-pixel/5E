@@ -132,10 +132,12 @@ test('U1 runFigureEngine: 교사 그림이 첫 첨부, 기출은 1장, 역할 �
   assert.deepEqual(out.fresh[0].meta.userRefs, { count: 1, roles: ['reference'] });
 });
 
-test('U1 runFigureEngine: 교사 그림이 없으면 지금과 같다(기출 3장·역할 문장 없음)', async () => {
+test('U1 runFigureEngine: 일반 생성은 빗면 기출만 남기고 용수철 단독 그림을 제외한다', async () => {
   const { ai, calls } = fakeAi();
   await runFigureEngine({ ai, engine: engineOf(ai), request: '빗면 위 물체' });
-  assert.equal(calls.image[0].attachments.length, 3);
+  assert.equal(calls.image[0].attachments.length, 2);
+  assert.match(calls.image[0].text, /1번 평가원, 2번 평가원/);
+  assert.match(calls.image[0].text, /한글 획 높이 3.20%/);
   assert.doesNotMatch(calls.image[0].text, /교사 그림/u);
   assert.doesNotMatch(calls.text.find((c) => c.text.includes('그림 담당')).text, /교사가 그림/u);
 });

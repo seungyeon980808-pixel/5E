@@ -430,6 +430,9 @@ export async function runFigureEngine({ ai, request, labelMode = 'embedded', con
   const flat = figureFlattenWhiteFlag() ? { flattenWhite: true } : {};
   const userOpts = users.length ? { userImages: users, userImageRole: roles, ...(sketchOpts || { fix: { userRoles: true, ...flat }, refCount: USER_REF_KICE_COUNT, raw: true }) } : figureCreateOptions();
   if (users.length) request = userRefRequest(request, conversation);
+  if (!users.length && labelMode === 'embedded' && userOpts.baselineFix) {
+    userOpts.fix.printDesign = true;
+  }
   // 11-27 라벨 3칸: 없음은 편집 라벨처럼 글자 없이 그리되 라벨을 올리지 않는다.
   if (labelMode === 'editable' || labelMode === 'none') {
     Object.assign(userOpts, { classifyMode:'expand', aiPick:false,

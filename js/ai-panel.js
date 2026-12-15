@@ -7552,6 +7552,17 @@ ${chatText}` : ''}`;
     try {
       for (const sceneResult of freshScenes) {
         const m = sceneResult.meta;
+        // 생성 완료 전 원본 한 장만 실측한다. 검사 실패가 모델 재호출로 이어지면 안 된다.
+        if (labelMode === 'embedded' && !userImages.length) {
+          try {
+            const { inspectFigure, qualitySummary } = await import('./ai-figure/quality.js?v=1.7.0-four-session-integration');
+            const report = await inspectFigure(sceneResult.image, request);
+            m.printQuality = { ...report, summary: qualitySummary(report) };
+          } catch {
+            m.printQuality = { summary: '그림 실측 불가' };
+          }
+          if (!isCurrent()) break;
+        }
         const item = await addPreview(sceneResult.image, { isCurrent, labelPlan: sceneResult.labelPlan, name: m.sceneCount > 1 ? `생성 결과 ${generatedImages.length + 1} · 장면 ${m.sceneIndex + 1}/${m.sceneCount}` : undefined });
         if (!item) break;
         item.meta = { ...m, ...(gatheredMeta ? { gathered: gatheredMeta } : {}), ...(blankRedrawn ? { blankRedrawn: true } : {}),
@@ -7573,7 +7584,10 @@ ${chatText}` : ''}`;
     const sceneErrors = outcome.errors.filter(e => e.scene !== null && e.scene !== undefined);
     // 11-19(시안 태그 13·19): 옛 「이미지가 완성되었습니다. 참고한 기출 그림: …」 글 대신 대화 안 결과 카드.
     finishStatusBlock();
-    for (const item of added) addResultEntry(item);
+    for (const item of added) {
+      addResultEntry(item);
+      if (item.meta?.printQuality) addChatNote(item.meta.printQuality.summary);
+    }
     const labelFailure = added.some(item => ['unavailable', 'partial'].includes(item.meta?.figureLabelStatus));
     if (labelFailure) addChatNote(GENERATED_LABEL_NOTICE);
     setTaskState('completed'); requestPhase('completed'); setGenerating(false); setBusy(false);

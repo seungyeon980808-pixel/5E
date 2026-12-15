@@ -26,7 +26,7 @@ const TYPE_STYLE = [
   [/모식도|회로|도선|광학|파동|궤적/u, '모식도는 가는 검정 선과 연회색 평면만 쓰고 입체감·그림자를 넣지 않는다. 화살표는 가는 선에 작은 삼각 화살촉.'],
   [/천체|별|위성|대기·해양|판 구조/u, '천체·지구 모식도는 가는 선과 회색 단계 두세 개로 단순하게, 사진 같은 질감은 쓰지 않는다.'],
 ];
-const TYPO = `글자 규칙(평가원 시험지와 같게):
+const TYPEFACE = `글자 규칙(평가원 시험지와 같게):
 - 한글·원문자(㉠㉡)는 굵기가 고른 가는 고딕 계열(중고딕·돋움류, 획 끝에 부리가 없는 글꼴). 명조(바탕)·붓글씨·굵고 두꺼운 고딕·손글씨 금지 — 일러스트·해부 그림을 그릴 때도 같다.
 - 물체·점·구간 이름(A, B, C, P, Q, ㉠)은 바로 선 글자. (가)(나)(다) 같은 패널·구분 이름은 그림 안에 절대 쓰지 않는다(5E가 그림 밖에 붙인다). 화학식(H₂O, CO₂)은 바로 선 글자와 작은 아래첨자.
 - 정자(바로 선 글자)와 기울임 — 반드시 지킬 것:
@@ -37,7 +37,8 @@ const TYPO = `글자 규칙(평가원 시험지와 같게):
   · 물질 상태 표시는 (l)의 l만 기울이고 (s)·(g)·(aq)는 바로 선 글자: H₂O(l), CO₂(g), NaCl(aq).
   · 이온·원소·물질·분자 기호와 약어는 물리량이 아니므로 위·아래첨자까지 모두 바로 선 글자다. 절대 기울이지 않는다: 전자 e⁻, 무기 인산 Pᵢ(P와 첨자 i 모두 바로 선 글자), H⁺, Na⁺, K⁺, Cl⁻, Ca²⁺, O₂, CO₂, H₂O, ATP, ADP, NADH, NADPH, FADH₂, P680, P700, 엽록소 a·엽록소 b의 a·b. P680·P700의 숫자는 아래첨자가 아니라 P와 같은 줄 같은 크기의 바로 선 글자(P700)다.
   · 반응식(2H₂O → 4H⁺ + O₂ + 4e⁻ 등)은 식 전체를 기울이지 않는다. 물질 기호는 바로 선 글자, 화살표·+는 그대로 둔다.
-  · 분자 수 계수는 바로 선 숫자로 물질 기호에 붙여 쓴다: 3CO₂, 6NADPH, 2ATP. 「3 CO₂」「6 NADPH」처럼 띄우면 틀린 것이다.
+  · 분자 수 계수는 바로 선 숫자로 물질 기호에 붙여 쓴다: 3CO₂, 6NADPH, 2ATP. 「3 CO₂」「6 NADPH」처럼 띄우면 틀린 것이다.`;
+const TYPO = `${TYPEFACE}
 - 글자는 그림 크기에 비해 작게(시험지 본문 글자와 비슷한 크기). 실선·점선·지시선·치수선·해칭이 글자를 지나거나 겹치지 않게 글자 둘레를 비운다(점선은 글자 앞에서 끊는다).
 선 규칙: 모든 선은 가늘게(외곽선도 굵지 않게). 굵은 만화 외곽선, 둥근 두꺼운 테두리 금지.`;
 
@@ -68,6 +69,57 @@ const TEXT_RULES = `[글자 규칙 — 반드시 지킬 것]
 
 export const FIGURE_PROMPT_VERSION = 'v2t';
 
+// 실제 조판을 바꾸지 않고 설계와 실측에서 같은 예상 배치 폭을 사용한다.
+function printLayout(request) {
+  if (/(?:두|세|[23])\s*칸\s*(?:비교|그림|구성|배치)|(?:좌우|가로로)\s*(?:나란히|비교)|복합형/u.test(request))
+    return { mm:80, guide:'복합형은 전체 판 폭을 기준으로 글자 크기를 고정하고 칸마다 축소하지 않는다. 칸 사이 흰 여백과 캡션 기준선을 맞춘다.' };
+  if (/정사각(?:형)?\s*(?:구도|판형|캔버스|그림)|정방형/u.test(request))
+    return { mm:60, guide:'정방형은 중심 도형 둘레의 빈 공간을 나눠 표기를 배치한다.' };
+  if (/세로형|세로로\s*긴\s*(?:그림|구도|도판)|세로\s*(?:구도|판형)/u.test(request) ||
+      (!/가로형|가로로\s*긴|가로\s*구도/u.test(request) && /분별\s*깔때기|크로마토그래피\s*(?:용지|전개지)/u.test(request)))
+    return { mm:45, guide:'세로형은 긴 축을 살리고 짧은 이름을 좌우로 나눠 지시선 길이를 줄인다.' };
+  return { mm:80, guide:'가로로 긴 그림은 표기를 위아래로 분산하고 불필요하게 좌우를 늘이지 않는다.' };
+}
+
+export function printWidthMm(request) {
+  const width = /(?:인쇄|출력|배치)\s*(?:가로)?\s*(?:너비|폭|길이)?\s*[:=]?\s*(\d+(?:\.\d+)?)\s*(mm|cm)/iu.exec(request);
+  return width && Number(width[1]) > 0 ? Number(width[1]) * (width[2].toLowerCase() === 'cm' ? 10 : 1) : printLayout(request).mm;
+}
+
+export function printRules(request) {
+  const mm = printWidthMm(request);
+  const sizes = [2.56, 2.29, 2.16].map(h => (100*h/mm).toFixed(2) + '%');
+  return `[제작 기준 — 그림에 쓰지 말 것]
+교사의 명시 조건을 최우선으로 한다. 예상 배치 폭 ${mm} mm. ${printLayout(request).guide}
+그림 전체 폭(흰 여백 포함)을 100%로 보고 한글 획 높이 ${sizes[0]}, 영문 대문자 ${sizes[1]}, 숫자 ${sizes[2]}를 목표로 한다. 아래첨자만 작게. 같은 종류의 글자 높이는 일정하게 유지한다.
+글자 자리를 먼저 확보하고 도형과 지시선을 배치한다. 공간이 부족하면 문자를 줄이지 말고 불필요하게 긴 선·여백을 줄이거나 위아래 공간을 활용한다. 지시선은 대상 안에서 끝내고 글자와 만나지 않게 한다.
+선화는 스캔 흔적 없이 순백 바탕에 끊김 없는 가는 검정선으로 그린다. 윤곽보다 지시선은 한 단계 가늘게, 글자와 선 끝은 반 글자 정도 띄운다. 빈 영역은 종이 흰색으로 남긴다. 구별에 필요한 면만 균일한 회색으로 채운다. 명시한 무늬·반점과 생물의 구조적 세부는 살리되 번짐·얼룩·광택·입체 그림자·장식 질감은 추가하지 않는다.
+값을 쓰는 것과 실제 형상을 모두 맞춘다. 각도는 중심선 사이, 거리와 길이비는 같은 축척으로 작도한다. 방향·개수·접속과 표기를 마지막에 대조한다.`;
+}
+
+// 대칭인 굽은 3원자 공 막대 모형에서 각도를 실제 중심 거리로도 표현한다.
+export function moleculeRules(request) {
+  if (!/공[·과 ]*막대|볼[ ·-]*스틱/u.test(request)) return '';
+  const flat = '공은 가는 검정 윤곽과 균일한 단색으로 채운 평면 원이다. 광택, 하이라이트, 그림자, 그라데이션 금지. 단일 결합은 단선, 이중 결합은 각각 식별되는 검은 평행선 두 개로 그린다.';
+  const angles = [...request.matchAll(/(\d+(?:\.\d+)?)\s*°/gu)];
+  if (angles.length !== 1 || !/(?:^|[\s,])물(?:의|\s*분자)|H₂O|H2O/u.test(request) || !/결합각|각도|두 결합 사이/u.test(request)) return flat;
+  const degrees = Number(angles[0][1]);
+  if (!(degrees > 0 && degrees < 180)) return flat;
+  const half = degrees * Math.PI / 360;
+  const spread = (200 * Math.sin(half)).toFixed(1);
+  const depth = (100 * Math.cos(half)).toFixed(1);
+  return flat + ` 물 분자의 H–O–H 작도용 비율(그림에 쓰지 않음) — O에서 각 H 중심까지 100일 때 H 중심 사이 거리는 ${spread}, O에서 두 H를 이은 선까지의 수직 거리는 ${depth}다. 이 비율로 중심을 먼저 놓고 결합선을 그린 뒤 실제 각이 ${degrees}°인지 확인한다.`;
+}
+
+function designRules(request) {
+  const notes = [printLayout(request).guide, '글자와 지시선의 자리를 먼저 정하고 참고 그림의 종이색이나 잡티는 묘사하지 않는다.', '각 장면에 원문의 개수·연결·방향·각도·길이비와 표기를 보존한다. 실제 도형의 기하 조건과 화면에 적을 문자를 구별한다. keyValues에는 모든 장면에 공통인 검증 조건만 쓰고 서로 다른 값은 각 장면 안에 쓴다. 검색어는 표현 방식과 구체적인 대상을 먼저 쓴다.'];
+  if (/경사면|빗면/u.test(request) && /분력|분해/u.test(request)) notes.push('중력을 분해할 때 빗면이 오른쪽으로 올라가면 접선 성분은 왼쪽 아래, 면 안쪽 법선 성분은 오른쪽 아래다. 반대 기울기면 좌우가 바뀐다. 두 벡터가 직교하고 합이 수직 아래가 되도록 검산한다.');
+  if (/결합각|공[·과 ]*막대/u.test(request)) notes.push('원자 중심을 잇는 결합선 자체가 지정 각도를 이루게 한다. 각의 이등분선을 기준으로 양쪽 반각을 계산한다. 이중 결합은 흰 틈을 둔 별개 막대 두 개다.');
+  if (/확대도|확대해|확대하여/u.test(request)) notes.push('전체도와 확대도를 함께 놓으면 가로세로 약 1.8:1부터 검토한다. 확대도와 라벨 위치를 먼저 확보하고 반복 구간을 압축한다. 명시된 배치·개수는 그대로 유지한다.');
+  if (/심장/u.test(request)) notes.push('심실과 동맥의 연결을 요구하면 각 유출로가 단면에서 드러나도록 혈관 겹침을 피한다.');
+  return notes.join('\n');
+}
+
 /**
  * 그리기 지시문(v2t). 원래 사슬과 글자 하나까지 같은 결과를 낸다.
  * @param {{ request: string, refs?: string[], retrieval?: { classify?: { types?: string[], subject?: string } }, subject?: string }} args
@@ -85,6 +137,15 @@ const ILLUST_STYLE = '일러스트 요청: 대상을 실제 모양에 가깝게 
 //    「참고 그림 N장은 모두 실제 평가원 그림이다. 첫 장은 구도…」가 교사 그림을 평가원 그림으로 읽게 하던 모순을 없앤다.
 export function buildFigurePrompt({ request, refs = [], retrieval = null, subject = '', fix = {}, prevScene = false, style = '', users = 0 } = {}) {
   if (fix.userRoles && users > 0) return buildFigurePromptWithUsers({ request, refs, retrieval, subject, fix, prevScene, style, users });
+  if (fix.printDesign) {
+    const kind = (retrieval?.classify?.types || [])[0] || '';
+    const styleRules = TYPE_STYLE.filter(([re]) => re.test(kind)).map(([, rule]) => rule)
+      .filter(rule => !rule.startsWith('그래프는') && !(style === '일러스트' && rule.startsWith('모식도는')));
+    const role = refs.length ? '첨부 순서 ' + refs.map((_, i) => (i + (prevScene ? 2 : 1)) + '번 ' + (fix.sources?.[i] || '참고 자료')).join(', ') +
+      '. 내용·수치·라벨은 가져오지 않는다. 첫 그림은 구조가 같은 경우에만 구도 참고, 나머지는 선과 음영, 글자 모양 참고용이다.' : '';
+    return [KICE_LOOK_NOREF, COMPLETE_RULE, TYPEFACE, ...styleRules, role, printRules(fix.printRequest || request),
+      '[내용]', request, moleculeRules(fix.printRequest || request)].filter(Boolean).join('\n\n');
+  }
   const types = (retrieval?.classify?.types || []).join(' ');
   const wantStyle = style || retrieval?.classify?.style || '';
   const illust = /일러스트/u.test(wantStyle);
@@ -132,6 +193,10 @@ export function sceneRequestText({ request, keyValues = '', fixNote = '' }) {
 /** 구체화: 교사의 짧은 요청 → 장면별 구체 요청(JSON). */
 export function expandPrompt({ request, subject = '', context = '', conversation = '', types = [], fix = {} }) {
   let out = expandPromptBase({ request, subject, context, conversation, types });
+  if (fix.printDesign) {
+    out = out.replace('그래프면 정확해야 할 값, 아니면 빈 글', '정확해야 할 수치·구조·방향 조건')
+      .replace('6. 각 요청은', designRules(request) + '\n6. 각 요청은');
+  }
   // 실험(fix.multiConsistency): 여러 장면의 공통 틀·배수 수치를 장면 요청마다 적게 한다. 기본 꺼짐.
   if (fix.multiConsistency) out = out.replace('\n5. 그래프면', MULTI_CONSISTENCY_RULE.replace('\n7.', '\n4-1.') + '\n5. 그래프면');
   // 실험(fix.noInventNames): 교사가 말하지 않은 이름(A·B·P…)·설명 글을 구체화가 새로 붙이지 않게. 기본 꺼짐.

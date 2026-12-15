@@ -55,7 +55,7 @@ test('runFigureEngine: 교사 그림 없으면 우승안 옵션, 손그림만이
     await runFigureEngine({ ai: {}, engine: f.engine, request: '실린더 세 장면' });
     const o = f.calls[0].o;
     assert.equal(o.classifyMode, 'expand'); assert.equal(o.aiPick, false); assert.equal(o.baselineFix, true);
-    assert.deepEqual(o.fix, { noInventNames: 2, styleDirective: true, multiCombined: true, multiUpscale: 2, flattenWhite: true });
+    assert.deepEqual(o.fix, { noInventNames: 2, styleDirective: true, multiCombined: true, multiUpscale: 2, flattenWhite: true, printDesign: true });
 
     f = fakeEngine();
     const out = await runFigureEngine({ ai: {}, engine: f.engine, request: '손그림대로', userImages: ['data:image/png;base64,SK'], userImageRoles: ['sketch'] });

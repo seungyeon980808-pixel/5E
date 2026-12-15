@@ -101,6 +101,7 @@ export function createEngine({ ai, fetch: fetchImpl = globalThis.fetch, indexBas
     //  prefetchRefs (B-10: 검색이 끝나는 즉시 참고 그림 받기 시작), firstScene (E2: 빈 장면만 다시 그릴 때 맞출 앞 장면 그림)
     baselineFix = false, fix: fixIn = {}, styleScore = false, prefetchRefs = false, firstScene = null, excludeRefs = [], refReject = null } = {}) {
     const fix = baselineFix ? { sceneRoles: true, keyValues: true, noRefLook: true, pickGothic: true, ...fixIn } : { ...fixIn };
+    if (fix.printDesign) fix.printRequest = request;
     if (classifyMode === 'expand') earlyRetrieve = false; // 구체화 결과로 검색하므로 미리 검색하지 않는다
     if (typeof request !== 'string' || !request.trim()) throw new TypeError('그림 요청 글이 비어 있습니다.');
     const grayscale = grayFor(!!fix.flattenWhite);
