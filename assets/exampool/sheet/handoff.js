@@ -541,6 +541,14 @@ async function buildHtml(value,prepareFigure,width,{native=false,measureText,ske
   }}
   const floatImages=async(at,width)=>{let html='';for(const b of floatsAt.get(at)||[]){
     const w=besideFit(figWidth(b,width),width);if(!b.figure)b.figure=ghostFigure(Math.round(w),Math.round(Math.min(150,w*.55)),b.label);
+    const edit=q.authoring?.figures?.find(l=>l.blockId===b.id)?.imageEdit;
+    if(b.figure?.autoFigureSize&&edit?.backgroundSize&&edit.labelPlan&&typeof Image!=='undefined'){
+      const mm=w*25.4/96;
+      if(Math.abs(mm-87*b.figure?.autoFigureSize/100)>1){
+        const {resizedFigure}=await import('../../harness/model/exam-image-edit.js');
+        b.figure=await resizedFigure(b.figure,edit,mm);
+      }
+    }
     html+=await picture(b.figure,w,undefined,{kind:'block',id:b.id});floats.push({data:images.at(-1),align:b.align==='왼쪽'?'Left':'Right'});
   }return html;};
   // 간격(mm): 구성 앞에 높이를 가진 빈 문단을 둔다. 값이 없으면 넣지 않는다.
@@ -688,7 +696,22 @@ async function buildHtml(value,prepareFigure,width,{native=false,measureText,ske
           // 11-06 사용자: 자료 칸 그림은 열자마자 「좌우 맞춤」(칸 폭에 꽉, 원본 크기에서 멈추지 않음). 단 세로로 긴 그림(높이 > 폭 × 1.2)은
           // 좌우로 채우면 지나치게 커지므로 「상하 맞춤」 — 같은 줄 다른 그림 높이에 맞추고(없으면 칸 폭 × 1.2), 칸 폭은 넘지 않는다. 비율은 그대로.
           const TALL=1.2,cellWs=widths.map(w=>Math.max(35,w-12));
-          const prepared=await Promise.all(children.map(c=>c.kind==='figure'&&c.figure?prepareFigure(clone(c.figure)):null));
+          const prepared=await Promise.all(children.map(async(c,i)=>{
+            if(c.kind!=='figure'||!c.figure)return null;
+            let f=c.figure;
+            const mm=sizedWidth(c,cellWs[i])*25.4/96;
+            if(f.pairWidthMm&&Math.abs(f.pairWidthMm-mm)>1&&typeof Image!=='undefined'){
+              const link=q.authoring?.figures?.find(l=>l.blockId===c.id);
+              if(link?.imageEdit){
+                const {resizedFigure}=await import('../../harness/model/exam-image-edit.js');
+                f=await resizedFigure(f,link.imageEdit,mm);
+              }else if(link?.graphPlan){
+                const {pairImage}=await import('./small-figure.js');
+                f=await pairImage(link,mm)||f;
+              }
+            }
+            return prepareFigure(clone(f));
+          }));
           const ratioOf=i=>{const im=prepared[i];const r=im?Number(im.height)/Number(im.width):NaN;return Number.isFinite(r)&&r>0?r:null;};
           const fills=children.map((c,i)=>ratioOf(i)&&ratioOf(i)<=TALL?cellWs[i]*ratioOf(i):0),refH=Math.max(0,...fills);
           nested++;try{for(const [i,c] of children.entries()){
@@ -697,7 +720,7 @@ async function buildHtml(value,prepareFigure,width,{native=false,measureText,ske
               if(!c.figure&&ghost.figures.has(c.id)&&ghostFigure){const w=sizedWidth(c,cellW);c.figure=ghostFigure(Math.round(w),Math.round(Math.min(150,w*.55)),c.label);}
               // 11-05: 자료 칸((가)·(나) 등) 안 그림은 크기를 따로 정하지 않았으면 칸 폭에 꽉 채운다(원본이 작아도).
               // 11-14 지적 13: 미리보기 「설정」에서 크기(%)를 정했으면 칸 폭 대비 그 크기로(전에는 늘 칸 폭이라 바꿔도 그대로였다).
-              if(c.figure){const tall=ratioOf(i)>TALL;inner=await picture(c.figure,sizedWidth(c,cellW),undefined,{kind:'block',id:c.id},{prepared:prepared[i]||null,maxHeight:tall?(refH||cellW*TALL):Infinity});heights.push(Number(inner.match(/height="(\d+)"/)?.[1])||0);}
+              if(c.figure){const tall=ratioOf(i)>TALL&&!c.figure.pairWidthMm;inner=await picture(c.figure,sizedWidth(c,cellW),undefined,{kind:'block',id:c.id},{prepared:prepared[i]||null,maxHeight:tall?(refH||cellW*TALL):Infinity});heights.push(Number(inner.match(/height="(\d+)"/)?.[1])||0);}
             }else if(c.kind==='text'){inner=boxHtml(c,cellW);
             }else{
               // 표 아래 설명(예 「0은 실제 값…」)은 칸 안이 아니라 나란한 자료 전체 아래 줄로(10-22 10번 「나」안 조판 쪽).

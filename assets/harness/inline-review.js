@@ -116,7 +116,19 @@ export function installReview({work,field,save,render,toast,label,evidence}){
     const n=pick(e.target);if(!n)return;
     e.stopPropagation();clearTimeout(delay);
     if(panel&&selected.length>1)return;
-    if(e.detail<2)delay=setTimeout(()=>{if(n.isConnected)open(n)},300);
+    if(e.detail<2){
+      const pane=n.closest('#t-review,#t-sheet');
+      const attr=n.dataset.tcell?'data-tcell':'data-cell',key=n.getAttribute(attr);
+      const text=n.textContent;
+      delay=setTimeout(()=>{
+        if(n.isConnected)return open(n);
+        // 단일 클릭 판정 대기 중 다른 카드의 작성·검사가 끝나면 행이 교체된다.
+        if(!pane||!key||pane.hidden)return;
+        const fresh=[...pane.querySelectorAll(`${n.localName}[${attr}="${CSS.escape(key)}"]`)]
+          .find(el=>el.dataset.sentence===n.dataset.sentence&&el.textContent===text);
+        if(fresh)open(fresh);
+      },300);
+    }
   },true);
   document.addEventListener('dblclick',e=>{
     clearTimeout(delay);

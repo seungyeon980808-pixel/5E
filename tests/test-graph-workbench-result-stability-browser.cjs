@@ -22,6 +22,19 @@ const evidence = process.env.EVIDENCE_DIR || require('node:fs').mkdtempSync(requ
         window.showSaveFilePicker = undefined; window.showDirectoryPicker = undefined;
       });
       await page.goto(process.env.PREVIEW_URL || 'http://127.0.0.1:62759/', { waitUntil: 'networkidle' });
+      const axes = await page.evaluate(async () => {
+        const v = '?v=1.7.0-four-session-integration';
+        const { graphPictureToNative } = await import('/js/ai-engines.js' + v);
+        const { workbenchGraphRaster } = await import('/js/graph/workbench-result.js' + v);
+        const { EQUATION_FONT_FAMILY } = await import('/js/state.js' + v);
+        const { graph } = await graphPictureToNative({ xMin:0,xMax:4,yMin:0,yMax:8,
+          labelX:'시간 t(s)',labelY:'F(N)',series:[{points:[[0,0],[4,8]]}] });
+        const svg = await (await fetch((await workbenchGraphRaster(graph)).data)).text();
+        const doc = new DOMParser().parseFromString(svg,'image/svg+xml');
+        return [...doc.querySelectorAll('[data-axisname] text')].filter(t => /^[A-Za-z]$/.test(t.textContent))
+          .map(t => [t.textContent,t.getAttribute('font-style'),t.getAttribute('font-family')===EQUATION_FONT_FAMILY]);
+      });
+      assert.deepEqual(axes, ['t','s','F','N'].map(t=>[t,/[tF]/.test(t)?'italic':'normal',true]));
       const guards = await page.evaluate(async plan => {
         const v = '?v=1.7.0-four-session-integration';
         const api = await import('/js/graph/workbench-result.js' + v);

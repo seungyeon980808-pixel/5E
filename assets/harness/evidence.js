@@ -25,7 +25,8 @@ export function tpl(s){
 const squash=s=>String(s??'').normalize('NFC').replace(/\s+/g,'');
 const JOSA=/(으로|에서|에게|까지|부터|이랑|하고|이나|은|는|이|가|을|를|의|에|와|과|로|도|만|랑)$/;
 const STOP=new Set(['기출','문제','문항','찾아줘','찾아','보여줘','보여','평가원','수능','모평','관련','관련된','나온','나왔어','나왔나','출제','몇','번','다','좀','있어','있는','거','것','어떤','알려줘','물1','물2','화1','화2','생1','생2','지1','지2','물리학','화학','생명과학','지구과학','물리','생명','지구','과학']);
-const words=s=>[...new Set(plain(s).toLowerCase().split(/[\s,·.()「」『』\[\]<>~/?!:;'"]+/).map(w=>w.length>=3?w.replace(JOSA,''):w).filter(w=>w.length>=2&&!STOP.has(w)&&!/^(물리학|화학|생명과학|지구과학)[ⅰⅱ12i]*$/.test(w)))];
+const tokens=s=>plain(s).toLowerCase().split(/[\s,·.()「」『』\[\]<>~/?!:;'"]+/).map(w=>w.length>=3?w.replace(JOSA,''):w).filter(w=>w.length>=2&&!STOP.has(w)&&!/^(물리학|화학|생명과학|지구과학)[ⅰⅱ12i]*$/.test(w));
+const words=s=>[...new Set(tokens(s))];
 const grams=t=>{t=` ${t} `;const g=new Set();for(let i=0;i<t.length-2;i++)g.add(t.slice(i,i+3));return g;};
 const cos=(a,b)=>{let n=0;for(const x of a)if(b.has(x))n++;return n?n/Math.sqrt(a.size*b.size):0;};
 
@@ -67,7 +68,15 @@ export async function find2015({query,code,subject,unit,limit=5}={}){
     // 11-30 밤: 그 성취기준으로 실제 출제된 평가원 문항의 개념 낱말도 본다(교사 말 「충돌」「광전 효과」가 성취기준 글엔 없을 때) — 0.7배
     let XT={};try{XT=(await loadStdTerms()).std||{};}catch{}
     const xhit=(x,w)=>(XT[x.c]||[]).some(([id,t])=>!evalSkip(id)&&(t.toLowerCase().includes(w)||t.replace(/\s+/g,'').toLowerCase().includes(w)))?0.7:0;
-    return pool.map(x=>{const h=H(x);return [ws.reduce((n,w)=>n+Math.max(hit(h,w),xhit(x,w))*idf.get(w),0),x];})
+    // 단원 안에서 일반 낱말 여러 개보다 본문에 그대로 나오는 연속어(역학적 에너지 등)를 우선한다.
+    const ordered=unit?tokens(query):[],pairs=[],seen=new Set();
+    for(let i=1;i<ordered.length;i++){
+      const a=ordered[i-1],b=ordered[i];
+      if(a===b||a.length+b.length<5||seen.has(a+' '+b))continue;
+      seen.add(a+' '+b);pairs.push([a,b]);
+    }
+    const phraseScore=h=>pairs.reduce((score,[a,b])=>score+(h.tS.includes(a+b)?2*(idf.get(a)+idf.get(b)):0),0);
+    return pool.map(x=>{const h=H(x);return [phraseScore(h)+ws.reduce((n,w)=>n+Math.max(hit(h,w),xhit(x,w))*idf.get(w),0),x];})
       .filter(([n])=>n>0).sort((a,b)=>b[0]-a[0]).slice(0,lim).map(([,x])=>out15(x));
   }catch{return [];}
 }

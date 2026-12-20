@@ -169,11 +169,16 @@ export function traceLeaderLine(luma, W, H, item, opts = {}) {
   samples.length = Math.min(samples.length, samples.indexOf(touch) + 1);
   // 다른 획과 겹친 곳이 너무 많으면(빗금 면을 지나는 선 등) 반쯤 지운 선이 남으므로 아예 건드리지 않는다.
   const erasable = samples.filter(s => s.erase).length;
-  if (erasable < samples.length * 0.7) return { ok: false, reason: 'crowded', line };
+  if (erasable < samples.length * (opts.localCrossings ? 0.5 : 0.7)) return { ok: false, reason: 'crowded', line };
   // 한 번에 길게(10점 넘게) 다른 획과 겹치는 자리(점 무늬 띠·겹선 사이를 지나는 선)는 그 토막이 남으므로 건드리지 않는다.
   let longest = 0;
   for (let i = 0, run = 0; i <= last; i++) { run = samples[i].erase ? 0 : run + 1; longest = Math.max(longest, run); }
-  if (longest > 10) return { ok: false, reason: 'crowded-crossing', line };
+  if (longest > 10 && !opts.localCrossings) return { ok: false, reason: 'crowded-crossing', line };
+  // 빗금과 겹치면 처음 만난 선보다 실제 획 끝이 판독한 끝점에 더 가까운지 확인한다.
+  const distance = point => Math.hypot(point.x - p2.x, point.y - p2.y);
+  if (opts.localCrossings && distance(rawEnd) < distance(end) && distance(rawEnd) <= textH) {
+    return { ok: true, start, end: rawEnd, ux, uy, nx, ny, t0, t1, samples, width };
+  }
   return { ok: true, start, end, ux, uy, nx, ny, t0, t1, samples, width };
 }
 

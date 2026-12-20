@@ -1,3 +1,4 @@
+import { dimensionLabel } from "../dimension-label.js?v=1.7.0-four-session-integration";
 /* ===== RENDER/LABELS: SVG text object + upright/box/line label helpers ===== */
 
 import {
@@ -358,6 +359,50 @@ function withBoxLabel(shapeEl, obj) {
  * midpoint (mirrors the length-display styling, custom text, lifted above). The
  * line is drawn in absolute p1→p2 coords (no rotation group), so the label is
  * naturally upright. Wraps the body in a <g> carrying the data-id. */
+export function lineMarkLabel(obj) {
+  const size = obj.labelSize || DEFAULT_TEXT_SIZE_MM;
+  // 일반 라벨은 위치·드래그 좌표만 벡터와 공유한다. 분수와 첨자 문법은 물리량에만 적용한다.
+  const plain = obj.labelType === 'label';
+  const box = plain && estimateLabelBlock(obj.label, size, 0);
+  const mark = plain ? {
+    el: makeUprightLabel(obj.label, 0, 0, grayHex(obj.strokeLevel), size, obj),
+    w: box.hw * 2, h: box.hh * 2,
+  } : dimensionLabel({...obj, dimensionLabelSize:size, color:grayHex(obj.strokeLevel)}, obj.vectorVersion === 2 && obj.vectorSymbol ? `\\vec{${obj.label ?? ""}}` : String(obj.label));
+  const dx = obj.p2.x-obj.p1.x, dy = obj.p2.y-obj.p1.y;
+  const length = Math.hypot(dx,dy) || 1;
+  const nx = -dy/length, ny = dx/length;
+  const half = (Math.abs(nx)*mark.w+Math.abs(ny)*mark.h)/2;
+  const off = Math.max(size,half+.65) * (ny>0 ? -1 : 1) * (obj.labelFlip ? -1 : 1);
+  let x = (obj.p1.x+obj.p2.x)/2+nx*off, y = (obj.p1.y+obj.p2.y)/2+ny*off;
+  if (obj.vectorVersion === 2) {
+    const mx = (obj.p1.x+obj.p2.x)/2, my = (obj.p1.y+obj.p2.y)/2;
+    const gap = .65 + (obj.strokeWidth ?? .2)/2;
+    const reverse = obj.arrowVariant === 'left' || (!obj.arrowVariant && obj.arrowHead === 'start');
+    const start = reverse ? obj.p2 : obj.p1, end = reverse ? obj.p1 : obj.p2;
+    const ux = (end.x-start.x)/length, uy = (end.y-start.y)/length;
+    switch (obj.vectorLabelPos) {
+      case 'above': break;
+      case 'below': x=mx-nx*off; y=my-ny*off; break;
+      case 'left': x=mx-mark.w/2-gap; y=my; break;
+      case 'right': x=mx+mark.w/2+gap; y=my; break;
+      case 'start': case 'end': {
+        const sign=obj.vectorLabelPos==='start' ? -1 : 1;
+        const point=sign<0 ? start : end;
+        const distance=(Math.abs(ux)*mark.w+Math.abs(uy)*mark.h)/2+gap;
+        x=point.x+sign*ux*distance; y=point.y+sign*uy*distance; break;
+      }
+      case 'free': x=mx; y=my; break;
+    }
+    x += Number.isFinite(obj.vectorLabelX) ? obj.vectorLabelX : 0;
+    y += Number.isFinite(obj.vectorLabelY) ? obj.vectorLabelY : 0;
+  }
+  const el = document.createElementNS(SVG_NS,'g');
+  if (obj.vectorVersion === 2) el.setAttribute('data-vector-label', '');
+  el.setAttribute('transform', 'translate('+x+' '+y+')');
+  el.appendChild(mark.el);
+  return {...mark,el,x,y};
+}
+
 function withLineLabel(bodyEl, obj) {
   if (!(obj.labelShow && String(obj.label ?? ""))) return bodyEl;
   // Length-display (dimension) mode already shows text along the line, so the
@@ -382,7 +427,8 @@ function withLineLabel(bodyEl, obj) {
   // 물리량이면서 첨자 문법이 있으면 수식 경로 — 상자 라벨(withBoxLabel)·회로 소자 라벨과
   // 같은 정책이다. 이게 없어서 실·용수철·선의 label 만 v_0 이 v₀ 로 바뀌지 않았다(2026-07-31).
   // 기본값(labelType 미지정)은 물리량이다 — 글꼴 정책(applyObjectLabelFont)과 같은 기준.
-  const lbl = (obj.labelType !== "label" && /[_^]/.test(String(obj.label)))
+  const lbl = obj.vectorVersion === 2 || (obj.markFont === 'hwp' && obj.labelType !== 'label') ? lineMarkLabel(obj).el
+    : (obj.labelType !== "label" && /[_^]/.test(String(obj.label)))
     ? makeQuantityBoxLabel(obj.label, lx, ly, size)
     : makeUprightLabel(obj.label, lx, ly, grayHex(obj.strokeLevel), size, { labelType: obj.labelType, labelBg: obj.labelBg, haloRatio: obj.haloRatio });
   if (!lbl) return bodyEl;

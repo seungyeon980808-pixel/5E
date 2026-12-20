@@ -18,6 +18,8 @@ export function modelFamily(model) {
 export function familyFallback(model, available) {
   const ids = new Set((available || []).filter(id => typeof id === 'string'));
   if (!model || ids.has(model)) return null;
+  const pinned=/^gpt-(\d+)\.(\d+)-(sol|astra)$/.exec(model);
+  if(pinned&&(+pinned[1]>6||+pinned[1]===6&&+pinned[2]>=2))return null;
   const family = modelFamily(model);
   if (!family) return null;
   const known = MODEL_FAMILIES[family].find(id => id !== model && ids.has(id));

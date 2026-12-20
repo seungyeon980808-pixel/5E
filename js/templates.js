@@ -1,3 +1,4 @@
+import { mechanicsDefinitions } from "./mechanics/models.js?v=1.7.0-four-session-integration";
 import { escapeHtml } from "./html-escape.js?v=1.7.0-four-session-integration";
 /* ===== TEMPLATES (the SINGLE object registry — DESIGN 1-1) ===== */
 //
@@ -138,6 +139,10 @@ export const TEMPLATES = {
     create: { tool: "LABELER" },
   },
 
+  ...Object.fromEntries(Object.entries(mechanicsDefinitions).map(([kind,{label}])=>[kind,{
+    kind:"shape",category:"역학",label,keywords:[label,"역학","운동","궤도","구속"],
+    create:{tool:"APPARATUS",kind,props:{strokeWidth:.25,lockAspect:true}}
+  }])),
   projectile_motion: { kind: "shape", category: "역학", label: "포물선 운동", keywords: ["포물선", "투사체", "속력", "발사각", "중력"], create: { tool: "APPARATUS", kind: "projectile_motion", props: { strokeWidth: 0.22 } } },
   circular_wave: { kind: "shape", category: "광학", label: "원형 물결파", keywords: ["물결파", "파원", "위상", "파장", "간섭"], create: { tool: "APPARATUS", kind: "circular_wave", props: { strokeWidth: 0.22 } } },
   refraction_scene: { kind: "shape", category: "광학", label: "다중 매질 굴절", keywords: ["굴절", "굴절률", "전반사", "스넬", "매질"], create: { tool: "APPARATUS", kind: "refraction_scene", props: { strokeWidth: 0.22 } } },
@@ -224,6 +229,11 @@ export const TEMPLATES = {
   // 팔레트에도, 과목별 아코디언에도 안 나온다 — 스위치 2종이 그렇게 숨어 있었다.
   sw_open:     { kind: "shape", category: "회로", label: "스위치",     keywords: ["스위치", "switch", "개폐기", "S1"], create: { tool: "CIRCUIT", element: "switch" } },
   sw_spdt:     { kind: "shape", category: "회로", label: "전환 스위치", keywords: ["전환", "스위치", "spdt", "a b"], create: { tool: "CIRCUIT", element: "switch_spdt" } },
+  rope_line: { kind:"shape",category:"역학",label:"실",keywords:["실","줄","rope","도르래"],create:{tool:"SPRING",props:{springStyle:"line"}} },
+  pulley_guideFixed: {kind:"shape",category:"역학",label:"고정 도르래",keywords:["실","도르래","pulley"],create:{tool:"APPARATUS",kind:"pulley",props:{variant:"guideFixed",lockAspect:true}}},
+  pulley_guideMoving: {kind:"shape",category:"역학",label:"이동 도르래",keywords:["실","도르래","pulley"],create:{tool:"APPARATUS",kind:"pulley",props:{variant:"guideMoving",lockAspect:true}}},
+  pulley_guideEdge: {kind:"shape",category:"역학",label:"모서리 도르래",keywords:["실","도르래","pulley"],create:{tool:"APPARATUS",kind:"pulley",props:{variant:"guideEdge",lockAspect:true}}},
+  pulley_rope: { kind: "shape", category: "역학", label: "실 내장 도르래", keywords: ["도르래", "실", "모서리", "pulley"], create: { tool: "APPARATUS", kind: "pulley", props: { variant: "ropeCeiling" } } },
   pulley_ceiling: { kind: "shape", category: "역학", label: "천장 도르래", keywords: ["도르래", "천장", "고정도르래", "pulley"], create: { tool: "APPARATUS", kind: "pulley", props: { variant: "ceiling" } } },
   // 장(場) 그림·정상파 — 두 점(전하·극·양끝)을 끌어 배치한다.
   /* 통합 버튼 — 누르면 팝오버가 떠 갈래를 한 번 더 고른다(기존 텍스트·라벨러 버튼과 같은 방식).
@@ -544,6 +554,7 @@ function iconSampleObject(id, def) {
       strokeLevel: 0, strokeWidth: 0.6, showLabel: false, fillNone: true,
     };
   }
+  if (c.tool === "SPRING") return {type:"spring",p1:{x:-12,y:0},p2:{x:12,y:0},strokeWidth:.6,strokeLevel:0,...c.props};
   if (c.tool === "APPARATUS") {
     const b = APPARATUS_ICON_BOX[c.kind] || { w: 20, h: 16 };
     const sample = {
@@ -551,6 +562,7 @@ function iconSampleObject(id, def) {
       x: -b.w / 2, y: -b.h / 2, w: b.w, h: b.h, rotation: 0,
       strokeLevel: 0, strokeWidth: 0.6, fillNone: true,
     };
+    if (c.kind === "mechanics_flight") sample.flightMarks = [];
     if (c.kind === "wire") Object.assign(sample, { length: 24, gap: 1.4, angle: -18 });
     if (c.kind === "compass") sample.needleAngle = -90;
     if (c.kind === "pulley") sample.variant = "basic";

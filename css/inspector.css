@@ -660,3 +660,371 @@ details[open] > .insp-summary::before {
 #panel-right[data-insp-mode="icons"] .insp-arrange-bar { display: flex; flex-wrap: wrap; gap: 2px; }
 #panel-right[data-insp-mode="icons"] .insp-arrange-btn { order: 0; width: 22px; height: 24px; padding: 0; justify-content: center; border-color: transparent; background: transparent; }
 #panel-right[data-insp-mode="icons"] .insp-arrange { padding-top: 6px; }
+
+/* Keep marker selection and insertion above generic geometry controls. */
+/* Single editable trajectory. Keep the shell, header and native action row. */
+#panel-right[data-flight-selected]
+  #inspector
+  > :not(#flight-inspector):not(.insp-mode-bar),
+#panel-right[data-flight-selected]
+  #image-props-actions
+  > :not([data-flight-action]),
+#panel-right[data-flight-selected]
+  #image-props-actions:not(:has([data-flight-action])) {
+  display: none !important;
+}
+#image-props-actions [data-flight-action] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: inherit;
+}
+#image-props-actions [data-flight-action] svg {
+  width: 15px;
+  height: 15px;
+}
+#image-props-actions [data-flight-action="delete"]:hover {
+  color: var(--danger, #eb7676);
+}
+#flight-inspector {
+  width: 100%;
+  flex: none;
+  font: inherit;
+}
+#flight-inspector[hidden] {
+  display: none !important;
+}
+#flight-inspector * {
+  box-sizing: border-box;
+}
+#flight-inspector {
+  --edge: var(--ds-line, var(--border-strong));
+  --ink: var(--text-primary);
+  --label: var(--text-label);
+  --sub: var(--text-secondary);
+  --hover: var(--ds-hover, var(--bg-panel-hover));
+  --blue: var(--accent-2);
+  --step: 30px;
+  --side: 8px;
+  --col: 66px;
+  --round: 6px;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: -0.18px;
+  font-variant-numeric: tabular-nums;
+}
+#flight-inspector input,
+#flight-inspector button {
+  border: 0;
+  color: inherit;
+  padding: 0;
+  font: inherit;
+  min-width: 0;
+  background: none;
+}
+#flight-inspector button,
+#flight-inspector summary,
+#flight-inspector input[type="color"] {
+  cursor: pointer;
+}
+#flight-inspector button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--round);
+  height: var(--step);
+  font-size: 12px;
+  gap: 5px;
+  white-space: nowrap;
+}
+#flight-inspector button:hover,
+#flight-inspector summary:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+#flight-inspector button:focus-visible,
+#flight-inspector summary:focus-visible,
+#flight-inspector .field:focus-within,
+#flight-inspector .pick:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+#flight-inspector svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+#flight-inspector header,
+#flight-inspector .field,
+#flight-inspector .pick,
+#flight-inspector .cols,
+#flight-inspector .group,
+#flight-inspector summary,
+#flight-inspector .seg {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#flight-inspector header {
+  height: 43px;
+  padding: 0 var(--side);
+  gap: 6px;
+  font-size: 13px;
+  color: var(--label);
+  font-weight: 500;
+}
+#flight-inspector header strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#flight-inspector header strong svg {
+  color: var(--blue);
+}
+#flight-inspector header span {
+  color: var(--sub);
+}
+#flight-inspector section {
+  padding: 3px var(--side) 17px;
+  display: grid;
+  gap: 11px;
+}
+#flight-inspector label,
+#flight-inspector .group {
+  display: grid;
+  align-items: center;
+  grid-template-columns: var(--col) minmax(0, 1fr);
+  gap: 8px;
+  color: var(--label);
+  font-size: 13px;
+  min-width: 0;
+  line-height: 1.5;
+}
+#flight-inspector .field,
+#flight-inspector .pick,
+#flight-inspector .cols button {
+  height: var(--step);
+  padding: 0 9px;
+  background: var(--bg-input);
+  border: 1px solid var(--edge);
+  border-radius: var(--round);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 0;
+  justify-content: space-between;
+}
+#flight-inspector .field:hover,
+#flight-inspector .pick:hover,
+#flight-inspector .cols button:hover {
+  border-color: var(--sub);
+}
+#flight-inspector input[type="number"] {
+  flex: 1;
+  outline: none;
+  appearance: textfield;
+  width: 50px;
+  height: calc(var(--step) - 3px);
+  font-variant-numeric: tabular-nums;
+}
+#flight-inspector input::-webkit-inner-spin-button {
+  appearance: none;
+}
+#flight-inspector .unit,
+#flight-inspector small {
+  color: var(--label);
+  font-size: 12px;
+  font-weight: 400;
+}
+#flight-inspector .pick {
+  justify-content: flex-start;
+  position: relative;
+  gap: 9px;
+  font-size: 12px;
+  letter-spacing: 0.2px;
+  cursor: pointer;
+}
+#flight-inspector .pick:after {
+  content: "";
+  border: solid var(--label);
+  border-width: 0 1.5px 1.5px 0;
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  margin-left: auto;
+  margin-bottom: 3px;
+}
+#flight-inspector input[type="color"] {
+  width: 20px;
+  height: 20px;
+  outline: none;
+  border-radius: 4px;
+}
+#flight-inspector input::-webkit-color-swatch-wrapper {
+  padding: 1px;
+}
+#flight-inspector input::-webkit-color-swatch {
+  border: 1px solid var(--sub);
+  border-radius: 4px;
+}
+#flight-inspector .seg {
+  border: 1px solid var(--edge);
+  border-radius: var(--round);
+  overflow: hidden;
+  gap: 0;
+  color: var(--label);
+  background: var(--bg-input);
+}
+#flight-inspector .seg button {
+  flex: 1;
+  border-radius: 0;
+  height: calc(var(--step) - 2px);
+}
+#flight-inspector .seg button + button {
+  border-left: 1px solid var(--edge);
+}
+#flight-inspector .seg button[aria-pressed="true"] {
+  background: var(--ds-selected-fill, var(--control-selected-bg));
+  color: var(--ink);
+}
+#flight-inspector .cols {
+  align-items: end;
+}
+#flight-inspector .cols > * {
+  flex: 1;
+}
+#flight-inspector .cols button {
+  justify-content: center;
+  padding: 0 4px;
+  font-size: 12px;
+}
+#flight-inspector .switch {
+  justify-self: end;
+  border-radius: 20px;
+  width: 30px;
+  height: 18px;
+  background: var(--border-strong);
+  justify-content: start;
+  padding: 3px;
+}
+#flight-inspector .switch:before {
+  content: "";
+  height: 12px;
+  width: 12px;
+  border-radius: 50%;
+  background: white;
+}
+#flight-inspector .switch[aria-checked="true"] {
+  justify-content: end;
+  background: var(--accent);
+}
+#flight-inspector .group {
+  grid-template-columns: 1fr auto;
+  min-height: var(--step);
+}
+#flight-inspector details {
+  border-top: 1px solid var(--edge);
+}
+#flight-inspector summary {
+  height: 41px;
+  font-size: 13px;
+  font-weight: 550;
+  padding: 0 var(--side);
+  list-style: none;
+  color: var(--ink);
+}
+#flight-inspector summary::-webkit-details-marker {
+  display: none;
+}
+#flight-inspector summary small {
+  margin-left: auto;
+}
+#flight-inspector summary:after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  transform: rotate(-45deg);
+  border: solid var(--label);
+  border-width: 0 1.5px 1.5px 0;
+  margin: 0 3px 0 4px;
+}
+#flight-inspector details[open] summary:after {
+  transform: rotate(45deg);
+}
+#flight-inspector details section {
+  padding-top: 3px;
+  padding-bottom: 14px;
+}
+#flight-inspector .seg {
+  margin-left: calc(var(--col) + 8px);
+  margin-top: -4px;
+}
+#flight-inspector .seg button {
+  font-size: 12px;
+}
+#panel-right[data-insp-mode="icons"] #flight-inspector label {
+  --col: 25px;
+}
+#panel-right[data-insp-mode="icons"] #flight-inspector .lbl {
+  font-size: 0;
+}
+#panel-right[data-insp-mode="icons"] #flight-inspector .lbl:before {
+  content: attr(data-symbol);
+  font-size: 14px;
+}
+#panel-right[data-insp-mode="icons"] #flight-inspector .seg {
+  margin-left: 33px;
+}
+@container inspector-panel (max-width:248px) {
+  #flight-inspector {
+    --side: 4px;
+    --col: 52px;
+  }
+  #flight-inspector .seg {
+    margin: 0;
+  }
+  #flight-inspector .cols {
+    gap: 5px;
+  }
+}
+
+#flight-inspector strong {
+  position: relative;
+}
+#flight-inspector strong select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+#flight-inspector strong:focus-within {
+  outline: 2px solid var(--accent);
+}
+#flight-inspector strong:has(select):hover {
+  color: var(--blue);
+}
+#flight-inspector .cols button[aria-pressed="true"] {
+  background: var(--control-selected-bg);
+  border-color: var(--accent);
+}
+[data-flight-frame] { opacity: .7; }
+rect[data-flight-frame] { stroke-dasharray: 4 4; opacity: .38; pointer-events: none; }
+[data-editing-flight] [data-flight-frame] { display: none; }
+
+/* Endpoint controls stay in the existing inspector scroll area. */
+#anchor-links {box-sizing:border-box;flex:none;width:100%;padding:10px 10px 13px;color:var(--text-primary);border-bottom:1px solid var(--border-strong)}
+#anchor-links[hidden]{display:none}
+#anchor-links h3{font:inherit;font-size:14px;font-weight:650;margin:0 0 10px}
+#anchor-links .anchor-row{display:grid;grid-template-columns:66px minmax(0,1fr) 44px;align-items:center;gap:6px;margin-top:7px}
+#anchor-links .anchor-fixed-status{font-size:12px;color:var(--text-primary);padding-left:6px}
+#anchor-links span{display:flex;align-items:center;gap:7px;font-size:12px;white-space:nowrap;color:var(--text-label)}
+#anchor-links span::before{content:"";width:8px;height:8px;flex:none;background:#12ae87;border-radius:50%}
+#anchor-links [data-mode=auto] span::before{transform:rotate(45deg);border-radius:1px}
+#anchor-links :is(select,button){box-sizing:border-box;width:100%;min-width:0;height:28px;font:inherit;font-size:12px;padding:0 5px;color:var(--text-primary);background:var(--bg-panel-hover);border:1px solid var(--border-strong);border-radius:6px;cursor:pointer}
+#anchor-links :is(select,button):hover{border-color:var(--accent-2)}
+#anchor-links p{margin:10px 0 0;font-size:12px;line-height:1.55;word-break:keep-all;color:var(--text-secondary)}

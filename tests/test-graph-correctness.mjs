@@ -1,3 +1,4 @@
+import * as stroke from "../js/mark-stroke.js";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -49,6 +50,7 @@ const coords = loadModule("function-graph/coords.js", ["worldXFromMathX", "world
 const geometry = loadModule("geometry.js", ["simplifyRDP"]);
 const sampler = loadModule("function-graph/sampler.js", ["sampleFunctionPoints"], { ...parser, ...coords, ...geometry });
 const core = loadModule("render/core.js", ["SVG_NS", "grayHex", "applyDash", "catmullRomPath", "catmullRomClosedPath", "roundedPolylinePath"], {
+  ...stroke,
   fillSvgTextWithRomanRuns: () => {},
 });
 // 1.7.1: 루트 coordplane.js는 graph/exam-style.js(examSeriesStyle 등)를 가져다 쓴다. 옛 사본에는 없던 의존이라 같이 싣는다.

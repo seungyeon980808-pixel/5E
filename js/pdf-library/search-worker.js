@@ -150,7 +150,8 @@ export function createSearchWorkerController() {
               }
               pageCounts.set(documentId, pageCount);
             }
-            entries.push(...cached.entries);
+            // 큰 색인을 함수 인수로 펼치면 브라우저 작업 스레드의 호출 한도를 넘는다.
+            for (const entry of cached.entries) entries.push(entry);
           }
           // 11-12 밤샘: 화면이 두 문서 묶음으로 번갈아 검색하면, 안 쓰는 색인을 바로 지워 매번 33MB를 다시 받았다.
           // 방금 쓴 것을 맨 뒤로 옮기고 최근 3개까지만 둔다(없으면 화면이 PREBUILT_MISSING을 받고 통째로 다시 보냄).

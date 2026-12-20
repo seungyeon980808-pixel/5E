@@ -51,8 +51,10 @@ test('inkBottom: 맨 아래 잉크 줄 + 여백까지만 남긴다', () => {
 test('뷰어 화면 요소: 쪽 번호·배율·형광펜·파일 관리 접기, 기출 팝업 코드·접기·확대', () => {
   const src = readFileSync(new URL('../assets/harness/curriculum-source.js', import.meta.url), 'utf8');
   for (const s of ["'쪽 번호'", "'폭 맞춤'", "'형광펜'", "'파일 관리'", 'ArrowLeft', 'devicePixelRatio']) assert.ok(src.includes(s), s);
-  const app = readFileSync(new URL('../assets/harness/app.js', import.meta.url), 'utf8');
-  for (const s of ['cp-codes', 'cite-orig-wrap has-orig', '분석 요지(AI 분석 · 참고용)</summary>', 'data-zoom="+"', 'showOriginal(view']) assert.ok(app.includes(s), s);
+  const host=readFileSync(new URL('../assets/harness/app.js', import.meta.url),'utf8');
+  assert.ok(host.includes('showOriginal(view'));
+  const app = readFileSync(new URL('../assets/harness/events/citations.js', import.meta.url), 'utf8');
+  for (const s of ['cp-codes', 'cite-orig-wrap has-orig', '분석 요지(AI 분석 · 참고용)</summary>', 'data-zoom="+"']) assert.ok(app.includes(s), s);
   const html = readFileSync(new URL('../assets/harness/index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('evidence-viewer.css'));
 });

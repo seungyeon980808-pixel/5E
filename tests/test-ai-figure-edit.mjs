@@ -175,3 +175,47 @@ test('위치별 코멘트의 좌표·머리 글은 라벨 후보가 아니다(11
   assert.deepEqual(hints, ['H', 'v_0', '2R', 'P', 'θ′']);
   assert.ok(!hints.some((v) => /%|^[xywh]$/.test(v)));
 });
+
+import { planLabelEdit, applyLabelEdit } from '../js/ai-figure/edit-labels.js';
+
+const current = {labels:['P','Q'].map((text,i)=>({id:String(i),text,position:{x:.2+i*.4,y:.3}}))};
+const signal = new AbortController().signal;
+const prepare = (delta,instruction='라벨을 수정')=>planLabelEdit({
+  current, instruction, models:{}, signal, image:PREV,
+  ai:{readText:async()=>JSON.stringify({background:'',remove:[],rename:[],add:[],required:[],...delta})}
+});
+const scene = {image:PREV,meta:{sceneIndex:0}};
+const height = {text:'H',target:'치수선 오른쪽',kind:'beside'};
+test('편집 라벨 추가 시 직접 편집한 위치와 중복 이름을 보존한다',async()=>{
+  const plan=await prepare({add:[height,{...height,target:'두 번째 치수선'}],required:['H','H']});
+  const result=await applyLabelEdit(scene,plan,async()=>[{meta:{figureLabelStatus:'ready'},
+    labelPlan:{labels:[.5,.8].map(x=>({text:'H',position:{x,y:.5}}))}}],{signal});
+  assert.deepEqual(result.labelPlan.labels.slice(0,2),current.labels);
+  assert.equal(new Set(result.labelPlan.labels.map(l=>l.id)).size,4);
+  assert.deepEqual(result.meta.figureLabelSpecs.map(l=>l.text),['P','Q','H','H']);
+});
+test('기존 글자 변경과 삭제는 위치 재탐색 없이 같은 바탕에 적용한다',async()=>{
+  const plan=await prepare({rename:[{i:0,text:'h'}],remove:[1],required:['h']});
+  const result=await applyLabelEdit(scene,plan,assert.fail,{signal});
+  assert.equal(result.image,PREV);
+  assert.deepEqual(result.labelPlan.labels.map(l=>l.text),['h']);
+  assert.deepEqual(result.labelPlan.labels[0].position,current.labels[0].position);
+  assert.equal(current.labels[0].text,'P');
+});
+test('필수 이름 누락, 범위 밖 번호 및 잘못된 명세는 거부한다',async()=>{
+  for(const delta of [{background:'치수선 추가',required:['H']},{remove:[3]},{add:[{text:'H'}]}])
+    await assert.rejects(prepare(delta),/라벨 변경/);
+  await assert.rejects(prepare({background:'치수선 추가'},'가장 높은 위치의 높이를 H로 표현해줘'),/라벨 변경/);
+});
+test('위치 누락은 배치만 두 번 시도하고 결과 등록을 막는다',async()=>{
+  let calls=0;
+  const plan=await prepare({add:[height],required:['H']});
+  await assert.rejects(applyLabelEdit(scene,plan,async()=>{calls++;return [scene]},{signal}),/라벨 위치/);
+  assert.equal(calls,2);
+});
+test('검사 응답에 done이 없으면 통과로 해석하지 않는다',async()=>{
+  const {ai}=fakeAi({verify:['{}']});
+  const r=await engineOf(ai).editFigure({previousPng:PREV,instruction:'선을 추가해 줘'});
+  assert.equal(r.edit.verify.checked,false);
+  assert.equal(r.edit.verify.passed,null);
+});

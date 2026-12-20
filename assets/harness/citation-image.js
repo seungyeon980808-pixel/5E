@@ -37,13 +37,25 @@ function pageItems(text,viewport){
     return {str:it.str,x:vx,top:vy-h,bottom:vy};
   });
 }
-async function pdfBytes(url,signal){
+async function pdfBytes(url,signal,path){
   if(!pdfCache.has(url)){
-    const p=fetch(url,{signal}).then(r=>{if(!r.ok)throw new Error('원문 PDF를 받지 못했습니다.');return r.arrayBuffer();});
+    const p=(async()=>{
+      try{
+        const response=await fetch(url,{signal:AbortSignal.any([AbortSignal.timeout(12000),...(signal?[signal]:[])])});
+        if(response.ok)return await response.arrayBuffer();
+      }catch{signal?.throwIfAborted();}
+      const {driveLink}=await import('../exampool/convert/es/drive-source.mjs');
+      const fallback=driveLink(path);
+      if(!fallback)throw new Error('원문 경로가 없습니다.');
+      const r=await fetch(fallback,{signal:AbortSignal.any([AbortSignal.timeout(18000),...(signal?[signal]:[])])});
+      if(!r.ok)throw new Error('원문 PDF를 받지 못했습니다.');
+      return r.arrayBuffer();
+    })();
     pdfCache.set(url,p);p.catch(()=>pdfCache.delete(url));
     while(pdfCache.size>3)pdfCache.delete(pdfCache.keys().next().value);
   }
-  return new Uint8Array(await pdfCache.get(url));
+  // PDF.js가 워커에 소유권을 넘겨도 원본 캐시는 보존한다.
+  return new Uint8Array(await pdfCache.get(url)).slice();
 }
 export async function citationImage(item,{signal}={}){
   if(!item?.pdfFile||!Array.isArray(item.box)||item.box.length!==4||!item.box.every(Number.isFinite))throw new Error('원문 위치가 없습니다.');
@@ -60,7 +72,7 @@ export async function citationImage(item,{signal}={}){
   const {staticLink}=await import('../exampool/convert/es/drive-source.mjs');
   const pdfjs=await import('../exampool/convert/es/vendor/pdfjs/pdf.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc=new URL('../exampool/convert/es/pdf-worker.mjs',import.meta.url).href;
-  const data=await pdfBytes(staticLink(path),signal);
+  const data=await pdfBytes(staticLink(path),signal,path);
   const task=pdfjs.getDocument({data,
     cMapUrl:new URL('../exampool/convert/es/vendor/pdfjs/cmaps/',import.meta.url).href,cMapPacked:true,
     standardFontDataUrl:new URL('../exampool/convert/es/vendor/pdfjs/standard_fonts/',import.meta.url).href,

@@ -1,10 +1,11 @@
+import { renderDimension, dimensionBoundsPoints } from "../dimension-render.js?v=1.7.0-four-session-integration";
 /* ===== RENDER/SHAPES: rect / ellipse / triangle / line / polyline / curve / image / svgAsset ===== */
 
 import {
   SVG_NS,
   grayHex,
   applyDash,
-  makeArrowHead,
+  makeArrowHead, markHeadOptions,
   polylineMidpoint,
   roundedPolylinePath,
   catmullRomPath,
@@ -17,7 +18,7 @@ import {
   DIM_HALO_RATIO,
   LABEL_INK,
 } from "./core.js?v=1.7.0-four-session-integration";
-import { estimateLabelBlock, withBoxLabel, withLineLabel } from "./labels.js?v=1.7.0-four-session-integration";
+import { estimateLabelBlock, withBoxLabel, withLineLabel, lineMarkLabel } from "./labels.js?v=1.7.0-four-session-integration";
 import { resolveFill } from "./fill.js?v=1.7.0-four-session-integration";
 import { getSvgAsset } from "../svg-assets.js?v=1.7.0-four-session-integration";
 import { normalizeSrcRect } from "../cut-geometry.js?v=1.7.0-four-session-integration";
@@ -130,9 +131,15 @@ function resolvedLineStyle(obj) {
   return { lineStyle, arrowHead };
 }
 
-function appendArrowPoints(points, tip, dirX, dirY, strokeWidth) {
-  const length = strokeWidth * LINE_ARROW_OPTS.lenMul;
-  const halfWidth = strokeWidth * LINE_ARROW_OPTS.widthMul;
+function lineHead(obj, length, sw) {
+  if (!obj.arrowShape || obj.lineMode === 'lengthArrow') return LINE_ARROW_OPTS;
+  const both = obj.arrowHead === 'both' || obj.arrowVariant === 'both';
+  return markHeadOptions(obj, sw > 0 ? length * (both ? .45 : .9) / sw : Infinity);
+}
+
+function appendArrowPoints(points, tip, dirX, dirY, strokeWidth, opts) {
+  const length = strokeWidth * opts.lenMul;
+  const halfWidth = strokeWidth * opts.widthMul;
   const baseX = tip.x - dirX * length;
   const baseY = tip.y - dirY * length;
   const perpX = -dirY, perpY = dirX;
@@ -148,7 +155,84 @@ function appendBlockPoints(points, cx, cy, text, size, pad = size * 0.2) {
   points.push({ x: cx - hw, y: cy - hh }, { x: cx + hw, y: cy + hh });
 }
 
+
+const isVectorV2 = obj => obj.vectorVersion === 2 && ['arrow','middleArrow','midInward','wavyArrow'].includes(obj.lineMode);
+
+// Versioned rendering leaves saved, unedited lines on their original path.
+function renderVectorLine(obj) {
+  const g=document.createElementNS(SVG_NS,'g');
+  if(obj.id) g.dataset.id=obj.id;
+  const reverse=obj.arrowVariant==='left' || (!obj.arrowVariant && obj.arrowHead==='start');
+  const a=reverse ? obj.p2 : obj.p1, b=reverse ? obj.p1 : obj.p2;
+  const L=Math.hypot(b.x-a.x,b.y-a.y), ux=L ? (b.x-a.x)/L : 1, uy=L ? (b.y-a.y)/L : 0;
+  const sw=obj.strokeWidth ?? .2, color=grayHex(obj.strokeLevel);
+  const both=obj.arrowVariant==='both' || (!obj.arrowVariant && obj.arrowHead==='both');
+  const limit=obj.lineMode==='midInward' ? L/3 : obj.lineMode==='middleArrow' || both ? L*.45 : L*.9;
+  const opts=markHeadOptions(obj,sw>0 ? limit/sw : 0);
+  const inset=sw*opts.lenMul*(1-opts.notchRatio);
+  const at=t=>({x:a.x+ux*t,y:a.y+uy*t});
+  const head=(t,sign)=>{const p=at(t);g.appendChild(makeArrowHead(p.x,p.y,ux*sign,uy*sign,sw,color,opts));};
+  const endpoint=['arrow','wavyArrow'].includes(obj.lineMode);
+  const lo=endpoint && both ? inset : 0, hi=endpoint ? L-inset : L;
+  const path=document.createElementNS(SVG_NS,'path');
+  let d=`M ${at(lo).x} ${at(lo).y}`;
+  if(obj.lineMode==='wavyArrow' && L>0) {
+    const wave=Math.max(.5,obj.waveLength ?? WAVY_DEFAULTS.waveLength);
+    const tail=Math.min(Math.max(0,hi-lo),wave*Math.max(0,obj.tailRatio ?? WAVY_DEFAULTS.tailRatio));
+    const body=Math.max(0,hi-lo-tail), waves=Math.max(1,Math.round(body/wave));
+    const amp=Math.min(Math.max(0,obj.waveAmp ?? WAVY_DEFAULTS.waveAmp),body/4);
+    const steps=Math.max(36,waves*36);
+    for(let i=1;i<=steps;i++) {const t=lo+body*i/steps,p=at(t),v=amp*Math.sin(2*Math.PI*waves*i/steps);d+=` L ${p.x-uy*v} ${p.y+ux*v}`;}
+  }
+  d+=` L ${at(hi).x} ${at(hi).y}`;
+  path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width',sw);applyDash(path,obj);
+  if (obj.partialDash === true && obj.lineMode !== 'wavyArrow' && L > 0 && (obj.dashLength ?? 0) > 0) {
+    const ratio=Math.max(0,Math.min(1,obj.dashRatio ?? .5));
+    const split=obj.dashFlip ? hi-(hi-lo)*ratio : lo+(hi-lo)*ratio;
+    const solid=path.cloneNode(false), start=at(lo), mid=at(split), end=at(hi);
+    solid.removeAttribute('stroke-dasharray');solid.removeAttribute('stroke-dashoffset');
+    solid.setAttribute('d',obj.dashFlip ? `M ${mid.x} ${mid.y} L ${end.x} ${end.y}` : `M ${start.x} ${start.y} L ${mid.x} ${mid.y}`);
+    path.setAttribute('d',obj.dashFlip ? `M ${start.x} ${start.y} L ${mid.x} ${mid.y}` : `M ${mid.x} ${mid.y} L ${end.x} ${end.y}`);
+    g.append(solid,path);
+  } else g.appendChild(path);
+  if(L>0) {
+    if(endpoint) {head(L,1);if(both)head(0,-1);}
+    else if(obj.lineMode==='middleArrow') head(L/2,1);
+    else {head(reverse ? 2*L/3 : L/3,1);head(reverse ? L/3 : 2*L/3,-1);}
+  }
+  if(obj.vectorDot) {
+    const dot=document.createElementNS(SVG_NS,'circle');dot.setAttribute('data-vector-dot','');
+    dot.setAttribute('cx',a.x);dot.setAttribute('cy',a.y);dot.setAttribute('r',Math.max(.45,sw*1.7));dot.setAttribute('fill',color);g.appendChild(dot);
+  }
+  return withLineLabel(g,obj);
+}
+
+const vectorBoundsCache = new Map();
+let vectorBoundsFonts;
+function vectorDecorationBounds(obj) {
+  if (document.fonts && vectorBoundsFonts !== document.fonts) {
+    vectorBoundsFonts=document.fonts;
+    vectorBoundsFonts.addEventListener('loadingdone',()=>vectorBoundsCache.clear());
+  }
+  const key=JSON.stringify(obj);
+  const cached=vectorBoundsCache.get(key);
+  if(cached) return {...cached};
+  // Measure the actual SVG paths, including formula outlines and translated labels.
+  const svg=document.createElementNS(SVG_NS,'svg');
+  svg.style.cssText='position:absolute;visibility:hidden;pointer-events:none;width:1px;height:1px;overflow:visible';
+  const node=renderVectorLine(obj);svg.appendChild(node);document.body.appendChild(svg);
+  try {
+    const b=node.getBBox(),pad=(obj.strokeWidth ?? .2)/2;
+    const bounds={x:b.x-pad,y:b.y-pad,w:b.width+2*pad,h:b.height+2*pad};
+    if(vectorBoundsCache.size>=128) vectorBoundsCache.delete(vectorBoundsCache.keys().next().value);
+    vectorBoundsCache.set(key,bounds);
+    return {...bounds};
+  }
+  finally {svg.remove();}
+}
+
 export function getLineDecorationBounds(obj) {
+  if (isVectorV2(obj)) return vectorDecorationBounds(obj);
   if (!obj?.p1 || !obj?.p2) return null;
   const points = [{ ...obj.p1 }, { ...obj.p2 }];
   const sw = obj.strokeWidth ?? 0.2;
@@ -156,7 +240,8 @@ export function getLineDecorationBounds(obj) {
   const length = Math.hypot(dx, dy);
   const ux = length ? dx / length : 0, uy = length ? dy / length : 0;
   const { lineStyle, arrowHead } = resolvedLineStyle(obj);
-  const addArrow = (tip, dirX, dirY) => appendArrowPoints(points, tip, dirX, dirY, sw);
+  const opts = lineHead(obj, length, sw);
+  const addArrow = (tip, dirX, dirY) => appendArrowPoints(points, tip, dirX, dirY, sw, opts);
   const addCap = (point, half) => {
     points.push(
       { x: point.x - uy * half, y: point.y + ux * half },
@@ -164,9 +249,11 @@ export function getLineDecorationBounds(obj) {
     );
   };
 
-  if (length > 0) {
+  if (obj.dimVersion === 2 && obj.lineMode === 'lengthArrow') {
+    points.push(...dimensionBoundsPoints(obj));
+  } else if (length > 0) {
     if (lineStyle === "wavyArrow") {
-      const headLen = sw * 4.5;
+      const headLen = sw * (opts === LINE_ARROW_OPTS ? 4.5 : opts.lenMul);
       const waveLen = Math.max(0.5, obj.waveLength ?? WAVY_DEFAULTS.waveLength);
       const tail = waveLen * Math.max(0, obj.tailRatio ?? WAVY_DEFAULTS.tailRatio);
       const body = Math.max(waveLen, length - headLen - tail);
@@ -226,7 +313,10 @@ export function getLineDecorationBounds(obj) {
     let nx = length ? -uy : 0, ny = length ? ux : -1;
     if (ny > 0) { nx = -nx; ny = -ny; }
     const side = obj.labelFlip ? -1 : 1;
-    appendBlockPoints(points,
+    if (obj.vectorVersion === 2 || (obj.markFont === 'hwp' && obj.labelType !== 'label')) {
+      const {x,y,w,h} = lineMarkLabel(obj);
+      points.push({x:x-w/2,y:y-h/2},{x:x+w/2,y:y+h/2});
+    } else appendBlockPoints(points,
       (obj.p1.x + obj.p2.x) / 2 + nx * size * side,
       (obj.p1.y + obj.p2.y) / 2 + ny * size * side,
       obj.label, size);
@@ -247,6 +337,8 @@ function lengthArrowGap(obj, sw, ux, uy) {
   return Math.abs(ux) * hw * 2 + Math.abs(uy) * hh * 2 * 0.8 + size * 0.5;
 }
 function renderLine(obj) {
+  if (isVectorV2(obj)) return renderVectorLine(obj);
+  if (obj.dimVersion === 2 && obj.lineMode === 'lengthArrow') return renderDimension(obj);
   const { lineStyle, arrowHead } = resolvedLineStyle(obj);
   const sw = obj.strokeWidth ?? 0.2;
   const color = grayHex(obj.strokeLevel);
@@ -255,13 +347,14 @@ function renderLine(obj) {
   const dy = obj.p2.y - obj.p1.y;
   const L = Math.sqrt(dx * dx + dy * dy);
 
+  const opts = lineHead(obj, L, sw);
   let lx1 = obj.p1.x, ly1 = obj.p1.y;
   let lx2 = obj.p2.x, ly2 = obj.p2.y;
   let nx = 0, ny = 0;
 
   if (L > 0) {
     nx = dx / L; ny = dy / L;
-    const arrowLen = sw * 4.5 * 0.7; // retract to notch: length - notchDepth (length * 0.3)
+    const arrowLen = sw * (opts === LINE_ARROW_OPTS ? 3.15 : opts.lenMul * (1 - opts.notchRatio)); // retract to notch: length - notchDepth (length * 0.3)
     if (arrowHead === "end") {
       lx2 -= nx * arrowLen; ly2 -= ny * arrowLen;
     } else if (arrowHead === "start") {
@@ -284,7 +377,7 @@ function renderLine(obj) {
    *   · 직선부·화살촉은 둘 다 선 굵기에 비례한다 — 굵기를 키워도 비율이 유지된다.
    *     (2026-07-26 교사 확인: strokeWidth 0.35에서 직선부 0.5mm ⇒ 화살촉 길이의 0.32배) */
   if (lineStyle === "wavyArrow" && L > 0) {
-    const headLen = sw * 4.5;
+    const headLen = sw * (opts === LINE_ARROW_OPTS ? 4.5 : opts.lenMul);
     const waveLen = Math.max(0.5, obj.waveLength ?? WAVY_DEFAULTS.waveLength);
     const tailRatio = Math.max(0, obj.tailRatio ?? WAVY_DEFAULTS.tailRatio);
     const tail = waveLen * tailRatio;
@@ -314,7 +407,7 @@ function renderLine(obj) {
     path.setAttribute("stroke-linejoin", "round");
     applyDash(path, obj);
     gw.appendChild(path);
-    gw.appendChild(makeArrowHead(obj.p2.x, obj.p2.y, nx, ny, sw, color, LINE_ARROW_OPTS));
+    gw.appendChild(makeArrowHead(obj.p2.x, obj.p2.y, nx, ny, sw, color, opts));
     return withLineLabel(gw, obj);
   }
 
@@ -378,25 +471,25 @@ function renderLine(obj) {
   bodyEls.forEach((b) => g.appendChild(b));
 
   if (arrowHead === "end") {
-    g.appendChild(makeArrowHead(obj.p2.x, obj.p2.y, nx, ny, sw, color, LINE_ARROW_OPTS));
+    g.appendChild(makeArrowHead(obj.p2.x, obj.p2.y, nx, ny, sw, color, opts));
   } else if (arrowHead === "start") {
-    g.appendChild(makeArrowHead(obj.p1.x, obj.p1.y, -nx, -ny, sw, color, LINE_ARROW_OPTS));
+    g.appendChild(makeArrowHead(obj.p1.x, obj.p1.y, -nx, -ny, sw, color, opts));
   } else if (arrowHead === "both") {
-    g.appendChild(makeArrowHead(obj.p2.x, obj.p2.y, nx, ny, sw, color, LINE_ARROW_OPTS));
-    g.appendChild(makeArrowHead(obj.p1.x, obj.p1.y, -nx, -ny, sw, color, LINE_ARROW_OPTS));
+    g.appendChild(makeArrowHead(obj.p2.x, obj.p2.y, nx, ny, sw, color, opts));
+    g.appendChild(makeArrowHead(obj.p1.x, obj.p1.y, -nx, -ny, sw, color, opts));
   } else if (lineStyle === "middleArrow") {
     const mx = (obj.p1.x + obj.p2.x) / 2;
     const my = (obj.p1.y + obj.p2.y) / 2;
     const direction = obj.arrowVariant === "left" ? -1 : 1;
-    g.appendChild(makeArrowHead(mx, my, nx * direction, ny * direction, sw, color, LINE_ARROW_OPTS));
+    g.appendChild(makeArrowHead(mx, my, nx * direction, ny * direction, sw, color, opts));
   } else if (lineStyle === "midInward") {
     // Two arrowheads at ~1/3 and ~2/3 of the span, BOTH pointing INWARD toward
     // the midpoint (→ on the left half, ← on the right half) — bidirectional
     // tension/compression. n = p1→p2 unit; left head aims +n, right head −n.
     const p13 = { x: obj.p1.x + (obj.p2.x - obj.p1.x) / 3, y: obj.p1.y + (obj.p2.y - obj.p1.y) / 3 };
     const p23 = { x: obj.p1.x + (obj.p2.x - obj.p1.x) * 2 / 3, y: obj.p1.y + (obj.p2.y - obj.p1.y) * 2 / 3 };
-    g.appendChild(makeArrowHead(p13.x, p13.y, nx, ny, sw, color, LINE_ARROW_OPTS));
-    g.appendChild(makeArrowHead(p23.x, p23.y, -nx, -ny, sw, color, LINE_ARROW_OPTS));
+    g.appendChild(makeArrowHead(p13.x, p13.y, nx, ny, sw, color, opts));
+    g.appendChild(makeArrowHead(p23.x, p23.y, -nx, -ny, sw, color, opts));
   } else if (lineStyle === "scaleBar") {
     /* ----- 축척 막대 (지도·현미경 사진) — 2026-07-31 -----
      * 치수선(lengthArrow)과 형제다: 같은 두 점 위에 얹히지만 화살촉이 없고,
@@ -661,8 +754,13 @@ function renderPolyline(obj) {
   }
 
   // Working copy of the points; retract the arrow-bearing endpoints to the notch.
+  const segment = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+  const limit = n < 2 ? 0 : Math.min(
+    arrowHead === 'end' ? Infinity : segment(pts[0],pts[1]),
+    arrowHead === 'start' ? Infinity : segment(pts[n-1],pts[n-2]));
+  const opts = lineHead(obj, limit, sw);
   const draw = pts.map((p) => ({ x: p.x, y: p.y }));
-  const arrowLen = sw * 4.5 * 0.7; // matches renderLine: length - notchDepth
+  const arrowLen = sw * (opts === LINE_ARROW_OPTS ? 3.15 : opts.lenMul * (1 - opts.notchRatio)); // matches renderLine: length - notchDepth
   if ((arrowHead === "end" || arrowHead === "both") && endDir) {
     draw[n - 1] = { x: pts[n - 1].x - endDir.x * arrowLen, y: pts[n - 1].y - endDir.y * arrowLen };
   }
@@ -696,10 +794,10 @@ function renderPolyline(obj) {
   g.appendChild(el);
 
   if ((arrowHead === "end" || arrowHead === "both") && endDir) {
-    g.appendChild(makeArrowHead(pts[n - 1].x, pts[n - 1].y, endDir.x, endDir.y, sw, color, LINE_ARROW_OPTS));
+    g.appendChild(makeArrowHead(pts[n - 1].x, pts[n - 1].y, endDir.x, endDir.y, sw, color, opts));
   }
   if ((arrowHead === "start" || arrowHead === "both") && startDir) {
-    g.appendChild(makeArrowHead(pts[0].x, pts[0].y, -startDir.x, -startDir.y, sw, color, LINE_ARROW_OPTS));
+    g.appendChild(makeArrowHead(pts[0].x, pts[0].y, -startDir.x, -startDir.y, sw, color, opts));
   }
   if (arrowHead === "center") {
     // 중간 화살표 방향 2종(그래프 도구 구간 화살표 §10-⑩): arrowVariant "left" = 진행
@@ -708,7 +806,7 @@ function renderPolyline(obj) {
     const m = polylineMidpoint(pts);
     if (m) {
       const flip = obj.arrowVariant === "left" ? -1 : 1;
-      g.appendChild(makeArrowHead(m.x, m.y, m.dx * flip, m.dy * flip, sw, color, LINE_ARROW_OPTS));
+      g.appendChild(makeArrowHead(m.x, m.y, m.dx * flip, m.dy * flip, sw, color, opts));
     }
   }
 
@@ -734,12 +832,22 @@ function renderCurve(obj) {
    *   inlineLabel 등치선 값 라벨 — 선을 끊고 그 자리에 값이 앉는다(지도 관례)
    * 둘 다 경로 위 좌표가 필요해 SVG 의 getPointAtLength 를 쓴다. 이 API 는 문서에
    * 붙지 않은 요소에서도 동작하므로 렌더 도중 호출해도 안전하다(export 경로 포함). */
-  const wantsPathWork = obj.frontKind || obj.inlineLabel;
+  const endArrow = !closed && obj.arrowHead === "end" && obj.points?.length >= 2;
+  const wantsPathWork = obj.frontKind || obj.inlineLabel || endArrow;
   if (!wantsPathWork || !(obj.points || []).length) return el;
 
   const g = document.createElementNS(SVG_NS, "g");
   if (obj.id) g.dataset.id = obj.id;
   g.appendChild(el);
+
+  if (endArrow) {
+    const tip = obj.points.at(-1), prev = obj.points.at(-2);
+    const dx = tip.x - prev.x, dy = tip.y - prev.y;
+    const length = Math.hypot(dx, dy);
+    if (length > 0) g.appendChild(makeArrowHead(tip.x, tip.y, dx / length, dy / length,
+      obj.strokeWidth, grayHex(obj.strokeLevel), {lenMul: 7, widthMul: 2.4}));
+    if (!obj.frontKind && !obj.inlineLabel) return g;
+  }
 
   let L = 0;
   try { L = el.getTotalLength(); } catch { L = 0; }

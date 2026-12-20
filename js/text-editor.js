@@ -32,7 +32,7 @@ import { isSpaceHeld } from "./tools.js?v=1.7.0-four-session-integration";
 import { hasBlockingModal } from "./platform.js?v=1.7.0-four-session-integration";
 // 11-29: 라벨 수식 입력기(한글 수식·LaTeX 섞어 쓰기, 틀·형광펜)와 글꼴 고르기·기본 글꼴
 import { attachFormulaInput, toggleFormulaHelp, isFormulaInput, toFormulaSource, fillMarkedPlain, SLOT } from "./label-formula-input.js?v=1.7.0-four-session-integration";
-import { attachFontPicker, getSavedLabelFont, hasSavedFontDefaults, getFontDefaults, fontStackFor, primaryFontName } from "./font-defaults.js?v=1.7.0-four-session-integration";
+import { attachFontPicker, getSavedLabelFont, hasSavedFontDefaults, getFontDefaults, fontStackFor, labelLatinStack, primaryFontName } from "./font-defaults.js?v=1.7.0-four-session-integration";
 
 // On-screen px of the text editor (matches .text-editor-overlay font-size). Used by
 // _syncEditorWidth's fallback font string; replicated here since the constant lives
@@ -482,6 +482,7 @@ export function startEditingTextObject(objId, clickPt = null, options = {}) {
     source: o.rawSource || o.source || "",
     contentMode: o.type === "formula" ? "formula" : "plain",
     fontSize: o.fontSize,
+    markFont: o.markFont,
     fontFamily: o.fontFamily || DEFAULT_TEXT_FONT,
     fontWeight: o.fontWeight || "normal",
     fontStyle: o.italic === true ? "italic" : "normal",
@@ -587,6 +588,10 @@ const EDITOR_FONT_OPTIONS = [
 ];
 
 // 11-29: 한글 수식·LaTeX을 섞어 쓴 원문을 formula.js 묶음 문법으로(js/eq/label-grammar.js).
+function selectedMathFont(dt) {
+  if (dt.fontFamily !== EQUATION_FONT_FAMILY) return undefined;
+  return dt.markFont ?? (dt.editingId ? undefined : 'hwp');
+}
 function normalizeFormulaSource(src) {
   return toFormulaSource(src).source;
 }
@@ -969,7 +974,7 @@ function _buildFormulaHelpButton() {
 // 1.7.3(시안 7): 종류 단추 — 가(한글)·A(영어)·f(x)(수식). 글꼴은 설정 「기본 글꼴」을 따른다.
 function _typeFonts() {
   const d = getFontDefaults();
-  const ko = fontStackFor(d.labelKo), latin = d.labelLatin && d.labelLatin !== "same" ? fontStackFor(d.labelLatin) : fontStackFor("Times New Roman");
+  const ko = fontStackFor(d.labelKo), latin = labelLatinStack(d);
   return { ko, latin, formula: EQUATION_FONT_FAMILY };
 }
 function _setSelectFont(css) {
@@ -991,7 +996,10 @@ function _buildUnifiedTypeRow(styleControls) {
     btn.type = "button"; btn.dataset.kind = kind; btn.className = "unified-type-btn";
     btn.innerHTML = `<b>${glyph}</b> ${name}`; btn.title = `${name} (${name === "수식" ? "기울임 변수·바로 선 숫자" : "설정의 기본 글꼴"})`;
     btn.addEventListener("pointerdown", e => { _cacheTextSelection(); e.preventDefault(); e.stopPropagation(); });
-    btn.addEventListener("click", () => { _setSelectFont(fonts[kind]); paint(); _textEditor?.focus(); });
+    btn.addEventListener("click", () => {
+      if (kind === 'formula') _state.update(s => { if (s.draftText) s.draftText.markFont = 'hwp'; });
+      _setSelectFont(fonts[kind]); paint(); _textEditor?.focus();
+    });
     seg.append(btn);
   }
   _textFontSelect.addEventListener("change", paint);
@@ -1008,7 +1016,7 @@ function _buildUnifiedFontLine(styleControls) {
   const line = document.createElement("div");
   line.className = "unified-font-line";
   const d = getFontDefaults();
-  const latin = d.labelLatin && d.labelLatin !== "same" ? d.labelLatin : "Times New Roman";
+  const latin = primaryFontName(labelLatinStack(d));
   line.innerHTML = `글꼴: ${d.labelKo} · ${latin} · 한글 수식 <button type="button" class="unified-font-link" data-open-font-defaults>설정에서 바꾸기</button><button type="button" class="unified-font-link" data-font-override aria-expanded="false">▸ 이 글자만 다르게</button>`;
   styleControls.hidden = true;
   line.querySelector("[data-open-font-defaults]").addEventListener("click", async () => { try { (await import("./font-defaults.js?v=1.7.0-four-session-integration")).openFontDefaults?.(); } catch {} });
@@ -1188,7 +1196,7 @@ function _refreshUnifiedPreview() {
     // 11-29: 못 읽은 낱말은 형광펜으로(\mark) — 미리보기에서도 빼지 않는다.
     const src = _fxInput ? _fxInput.previewSource(raw) : normalizeFormulaSource(raw);
     const font = {
-      family: dt.fontFamily || DEFAULT_TEXT_FONT,
+      markFont: selectedMathFont(dt), family: dt.fontFamily || DEFAULT_TEXT_FONT,
       weight: dt.fontWeight || "normal",
       style: resolveTextFontStyle(dt),
     };
@@ -1197,7 +1205,7 @@ function _refreshUnifiedPreview() {
     svg.setAttribute("class", "formula-preview-svg");
     svg.setAttribute("viewBox", `0 0 ${Math.max(m.w, 1)} ${Math.max(m.h, 1)}`);
     svg.appendChild(renderFormula({
-      x: 0, y: 0, source: src,
+      x: 0, y: 0, source: src, markFont: selectedMathFont(dt),
       fontSize: dt.fontSize || DEFAULT_TEXT_SIZE_MM,
       fontFamily: dt.fontFamily || DEFAULT_TEXT_FONT,
       fontWeight: dt.fontWeight || "normal",
@@ -1814,10 +1822,12 @@ function _commitText() {
         // formulaMode만 보고 갈아타므로 커밋도 같은 신호만 따르게 맞춘다.
         if (formulaMode) {
           o.type = "formula";
+          if (selectedMathFont(dt)) o.markFont = selectedMathFont(dt);
+          else delete o.markFont;
           o.source = normalizedSource;
           o.rawSource = rawSource;
           const m = measureFormula(normalizedSource, dt.fontSize, {
-            family: dt.fontFamily || DEFAULT_TEXT_FONT,
+            markFont: selectedMathFont(dt), family: dt.fontFamily || DEFAULT_TEXT_FONT,
             weight: dt.fontWeight || "normal",
             style: resolveTextFontStyle(dt),
           });
@@ -1862,13 +1872,14 @@ function _commitText() {
       const next = formulaMode
         ? (() => {
             const m = measureFormula(normalizedSource, dt.fontSize, {
-              family: dt.fontFamily || DEFAULT_TEXT_FONT,
+              markFont: selectedMathFont(dt), family: dt.fontFamily || DEFAULT_TEXT_FONT,
               weight: dt.fontWeight || "normal",
               style: resolveTextFontStyle(dt),
             });
             return applyNewObjectStyleDefaults({
               ...common,
               type: "formula",
+              ...(selectedMathFont(dt) ? {markFont: selectedMathFont(dt)} : {}),
               source: normalizedSource,
               rawSource,
               w: m.w,

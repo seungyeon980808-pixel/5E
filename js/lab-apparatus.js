@@ -1,3 +1,4 @@
+import { mechanicsDefinitions, modelFor, settingsFor, displayHandles, handlePatch } from "./mechanics/models.js?v=1.7.0-four-session-integration";
 import { PHYSICS_TOOLS, isPhysicsTool, physicsSettings, changePhysicsTool, physicsLayout, physicsBBox, physicsHandles, physicsHandleChange, physicsKeyboardChange, physicsAction, physicsToolHint } from "./physics-tools.js?v=1.7.0-four-session-integration";
 export { physicsKeyboardChange, physicsAction, physicsToolHint };
 import { PENDULUM_REFERENCE } from "./pendulum-reference.js?v=1.7.0-four-session-integration";
@@ -8,6 +9,7 @@ const num=(key,label,value,min,max,step=1)=>({key,label,value,min,max,step,type:
 const choice=(key,label,value,options)=>({key,label,value,options,type:"select"});
 const flag=(key,label,value=true)=>({key,label,value,type:"checkbox"});
 export const LAB_APPARATUS = Object.freeze({
+  ...mechanicsDefinitions,
   ...PHYSICS_TOOLS,
   cart_track:{number:2,label:"수레 실험대",box:[110,36],fields:[
     num("railLength","레일 길이(m)",2,0.2,100,.1),num("cartPosition","수레 위치(m)",.55,0,100,.01),
@@ -48,6 +50,7 @@ export const LAB_APPARATUS = Object.freeze({
 });
 export function isLabApparatus(o){return o?.type==="apparatus"&&Object.hasOwn(LAB_APPARATUS,o.kind);}
 export function labSettings(o={}){
+  if(modelFor(o))return settingsFor(o);
   if(isPhysicsTool(o))return physicsSettings(o);
   const def=LAB_APPARATUS[o.kind];if(!def)return {};
   const result={};
@@ -68,6 +71,8 @@ export function labSettings(o={}){
   return result;
 }
 export function changeLabApparatus(o,key,value){
+  if(o.kind==="mechanics_wheelset")return modelFor(o).adjust(o,key,value);
+  if(modelFor(o))return settingsFor({...o,[key]:value});
   if(isPhysicsTool(o))return changePhysicsTool(o,key,value);
   const settings=labSettings(o);if(!(key in settings))return settings;
   if(key==="radius"){
@@ -173,6 +178,10 @@ export function labLocalPoint(o,p){return labWorldPoint({...o,rotation:-(o.rotat
 // Actual illustration extent. Storage x/y/w/h retains the drawing's reference
 // frame and rotation pivot; its empty margins must not become grab targets.
 export function labBBox(o){
+  if(o.kind==="mechanics_flight" && Array.isArray(o.flightMarks) && o.w>0 && o.h>0)
+    return modelFor(o).bounds({...o,...settingsFor(o)});
+  if(o.kind==="mechanics_wheelset" && o.ropeFrame)return modelFor(o).bounds(o);
+  if(modelFor(o))return {x:o.x,y:o.y,w:o.w,h:o.h};
   if(isPhysicsTool(o))return physicsBBox(o);
   const {x,y,w,h}=o,s=labSettings(o),l=labLayout(o);
   if(o.kind==="pendulum_rig"){
@@ -222,6 +231,7 @@ export function labBBox(o){
 }
 
 export function labHandles(o){
+  if(modelFor(o))return displayHandles(o);
   if(isPhysicsTool(o))return physicsHandles(o);
   const s=labSettings(o),l=labLayout(o),{x,y,w,h}=o;
   const field=(key,p,label,extra={})=>({key,...p,label,...extra});
@@ -239,6 +249,7 @@ export function labHandles(o){
 }
 
 export function labHandleChange(o,key,start,p,shift=false){
+  if(modelFor(o))return handlePatch(o,key,start,p,shift);
   if(isPhysicsTool(o))return physicsHandleChange(o,key,start,p);
   const s=labSettings(o),l=labLayout(o),dy=p.y-start.y,dx=p.x-start.x;
   let value;
@@ -270,7 +281,26 @@ export function labHandleChange(o,key,start,p,shift=false){
   return changeLabApparatus(o,key,Math.round(value*100)/100);
 }
 
-export function labResize(o,label,start,p){
+export function labResize(o,label,start,p,shift=false){
+  if(o.kind==="mechanics_flight" && o.flightMarks?.length){
+    const model=modelFor(o);
+    const frame=o.flightArc ? o : {...o,...model.setRise(o,model.riseOf(o))};
+    const east=label.includes("e"), west=label.includes("w");
+    const south=label.includes("s"), north=label.includes("n");
+    let dw=(p.x-start.x)*(east?1:west?-1:0);
+    let dh=(p.y-start.y)*(south?1:north?-1:0);
+    if(shift){
+      const factor=Math.max(.3/frame.w,.3/frame.h,1+(Math.abs(dw/frame.w)>Math.abs(dh/frame.h)?dw/frame.w:dh/frame.h));
+      dw=frame.w*(factor-1);dh=frame.h*(factor-1);
+    }
+    dw=Math.max(.3-frame.w,dw);dh=Math.max(.3-frame.h,dh);
+    const dx=o.positionLocked?0:dw*(east?1:west?-1:0)/2;
+    const dy=o.positionLocked?0:dh*(south?1:north?-1:0)/2;
+    const a=(o.rotation||0)*Math.PI/180;
+    return {x:frame.x-dw/2+dx*Math.cos(a)-dy*Math.sin(a),
+      y:frame.y-dh/2+dx*Math.sin(a)+dy*Math.cos(a),w:frame.w+dw,h:frame.h+dh,
+      flightArc:frame.flightArc,lockAspect:false};
+  }
   const b=labBBox(o),horizontal=label.includes("e")||label.includes("w"),vertical=label.includes("n")||label.includes("s");
   const anchor={x:label.includes("e")?b.x:label.includes("w")?b.x+b.w:b.x+b.w/2,y:label.includes("s")?b.y:label.includes("n")?b.y+b.h:b.y+b.h/2};
   let fx=horizontal?1+(p.x-start.x)/(label.includes("e")?b.w:-b.w):1;

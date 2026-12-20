@@ -1,50 +1,99 @@
 import { previewStorage as localStorage } from './preview-storage.js?v=1.7.0-four-session-integration';
 import { TEMPLATES } from "./templates.js?v=1.7.0-four-session-integration";
 
+// An explicit placement wins over the template's legacy subject. Keep the
+// original ids so saved tools, keyboard shortcuts and documents stay valid.
 const SUBJECTS = {
   p: {
     label: "물리",
     parts: [
-      { name: "역학", cats: ["역학"] },
-      { name: "전기자기학", cats: ["회로", "전자기학"] },
-      { name: "파동 및 광학", cats: ["광학"] },
+      { name: "운동과 힘", cats: ["역학"] },
+      { name: "실·용수철과 도르래", ids: ["rope_line", "spring", "pulley_guideFixed", "pulley_guideMoving", "pulley_guideEdge"] },
+      { name: "전기 회로", cats: ["회로"] },
+      { name: "전기와 자기", cats: ["전자기학"] },
+      { name: "파동과 광학", ids: ["speaker"], cats: ["광학"] },
       { name: "열역학", cats: ["열역학"] },
-      { name: "현대물리학", cats: ["현대물리학"] },
-      { name: "표시·주석", cats: ["표시·주석"] },
+      { name: "현대물리학", ids: ["phototube"], cats: ["현대물리학"] },
     ],
   },
   c: {
     label: "화학",
     parts: [
       { name: "원자와 주기율", cats: ["원자·주기율"] },
-      { name: "화학 결합과 분자", cats: ["결합·분자"] },
-      { name: "물질의 상태", cats: ["물질의 상태"] },
-      { name: "반응과 그래프", cats: ["반응·그래프"] },
-      { name: "실험 기구", cats: ["실험 기구"] },
-      { name: "표시·주석", cats: ["표시·주석"] },
+      { name: "결합과 분자", cats: ["결합·분자"] },
+      { name: "물질의 상태와 반응", cats: ["물질의 상태", "반응·그래프"] },
     ],
   },
   b: {
-    label: "생명",
+    label: "생명과학",
     parts: [
-      { name: "세포학", cats: ["세포학"] },
-      { name: "동식물학", cats: ["동식물학"] },
-      { name: "유전학", cats: ["유전학"] },
-      { name: "생태학" },
-      { name: "표시·주석", cats: ["표시·주석"] },
+      { name: "세포와 신경", cats: ["세포학", "동식물학"] },
+      { name: "유전", cats: ["유전학"] },
     ],
   },
   e: {
-    label: "지구",
+    label: "지구과학",
     parts: [
-      { name: "지질학", cats: ["지질학"] },
-      { name: "해양학", cats: ["해양학"] },
-      { name: "기상학", cats: ["기상학"] },
-      { name: "천문학", cats: ["천문학"] },
-      { name: "표시·주석", cats: ["표시·주석"] },
+      { name: "지질", cats: ["지질학"] },
+      { name: "대기와 해양", cats: ["기상학", "해양학"] },
+      { name: "천문", cats: ["천문학"] },
     ],
   },
 };
+
+export const EQUIPMENT = {
+  label: "실험 장치",
+  parts: [
+    { name: "조립된 역학 장치", ids: ["cart_track", "pendulum_rig", "circular_motion", "mechanics_wheelset", "mechanics_cord", "pulley_rope"] },
+    { name: "광학 실험", ids: ["optical_bench", "lens_model", "refraction_scene", "fringe_pattern"] },
+    { name: "용기와 수조", ids: ["vessel_beaker", "vessel_flask", "vessel_round_flask", "vessel_tube", "vessel_cylinder", "vessel_tank", "vessel_round", "vessel_piston", "piston_gas"] },
+    { name: "연결관과 부속", cats: ["실험 기구"], ids: ["lab_pipe_valve"] },
+    { name: "측정과 고정", ids: ["scale", "spring_balance", "thermometer", "clamp"] },
+  ],
+};
+
+// Accessible from the separate common-tool shortcuts, search and favorites.
+export const SHARED_TOOLS = {
+  draw: { label: "작도·주석", parts: [
+    { name: "기본 작도", cats: ["공통"] },
+    { name: "표시·주석", cats: ["표시·주석"], ids: ["scalebar"] },
+    { name: "입체와 좌표축", ids: ["solid_group"] },
+  ] },
+  plot: { label: "그래프", parts: [
+    { name: "그래프와 기호", ids: ["funcgraph", "chart_bar", "chart_pie", "axisbreak", "scatter", "scatter_o"] },
+  ] },
+};
+
+// Older independent variants remain searchable without crowding the main shelf.
+const alternatives = ["projectile_motion", "pendulum", "pulley", "pulley_ceiling", "cart"];
+export function objectGroups() {
+  const sections = { ...SUBJECTS, lab: EQUIPMENT, ...SHARED_TOOLS };
+  const assigned = new Set([...alternatives, ...Object.values(sections)
+    .flatMap(section => section.parts.flatMap(part => part.ids || []))]);
+  const groups = [], seen = new Set();
+  function add(code, part, ids, auxiliary = false) {
+    const items = [];
+    for (const id of ids) {
+      const def = TEMPLATES[id];
+      if (!def) continue;
+      for (const item of def.kind === "group" ? def.variants : [id]) {
+        if (!TEMPLATES[item] || seen.has(item)) continue;
+        items.push(item);
+        seen.add(item);
+      }
+    }
+    if (items.length) groups.push({ code, part, ids: items, auxiliary });
+  }
+  for (const [code, section] of Object.entries(sections)) {
+    for (const part of section.parts) {
+      const ids = Object.keys(TEMPLATES).filter(id => !assigned.has(id)
+        && !TEMPLATES[id].hidden && part.cats?.includes(TEMPLATES[id].category));
+      add(code, part.name, [...(part.ids || []), ...ids], !!SHARED_TOOLS[code]);
+    }
+  }
+  add("other", "다른 형태", alternatives, true);
+  return groups;
+}
 
 const SUBJECT_KEY = "5e.subject";
 const BROWSER_KEY = "5e.objectBrowser.v1";

@@ -52,7 +52,7 @@ async function resetDatabases(page) {
         const request = indexedDB.deleteDatabase(name);
         request.onsuccess = resolve;
         request.onerror = () => reject(request.error);
-        request.onblocked = resolve;
+        request.onblocked = () => reject(new Error("DB 초기화 차단 · " + name));
       });
     }
   });
@@ -133,10 +133,12 @@ async function run() {
       } catch {}
     });
     const page = await context.newPage();
-    await page.goto(`${base}?mode=pro&mobile=0`);
-    await dismissTutorial(page);
+    // 앱이 연결을 열기 전 같은 출처의 빈 페이지에서 초기화한다.
+    const blank = new URL('/test-db-reset', base).href;
+    await page.route(blank, route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+    await page.goto(blank);
     await resetDatabases(page);
-    await page.reload();
+    await page.goto(`${base}?mode=pro&mobile=0`);
     await dismissTutorial(page);
     await setProject(page, projectA);
 

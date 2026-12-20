@@ -828,7 +828,7 @@ scenarios.QA1 = async ctx => {
       let library = await login.openCropLibrary(page);
       await library.locator('[data-unilib-crop-cancel]').click();
       // Search uses the real control and is asserted before and after the handoff.
-      const search = library.locator('input[type="search"]');
+      const search = library.locator('[data-unilib-query-draft]');
       assert.equal(await search.count(), 1, 'Real library search control missing');
       await search.fill('로그인'); await search.press('Enter');
       await library.locator('[data-unilib-adjust]').click(); await library.locator('[data-unilib-crop-load-state]').waitFor({ state: 'hidden' });

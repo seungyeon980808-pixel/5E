@@ -94,7 +94,7 @@ test("claudeEnv·claudeArgs: 부모 CLAUDE* 변수는 빼고 잠금 변수·잠�
   assert.equal(args[args.indexOf("--tools") + 1], "");
   assert.equal(args[args.indexOf("--permission-mode") + 1], "dontAsk");
   assert.match(args[args.indexOf("--disallowedTools") + 1], /Bash.*Edit.*Write.*Read/);
-  assert.equal(args[args.indexOf("--model") + 1], "sonnet");
+  assert.equal(args[args.indexOf("--model") + 1], "claude-sonnet-5-5");
   assert.equal(args[args.indexOf("--effort") + 1], "medium");
   const opusArgs = claudeArgs({ model: "opus", systemPrompt: "", mcpConfig: {} });
   assert.equal(opusArgs[opusArgs.indexOf("--model") + 1], "claude-opus-5-5", "opus 별칭 대신 명시적 Opus 5.5 모델 ID를 전달한다");

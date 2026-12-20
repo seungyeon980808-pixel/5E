@@ -361,6 +361,10 @@ h.withServer(async (origin) => {
       // ── 동시성
       await scenario('double-start', '두 번 빠르게 시작', async () => {
         await setFault(page, { image: 'slow' });
+        if (await page.locator(`${PANEL} [data-ai-send][data-ai-create-state="edit"]`).count()) {
+          await page.locator(`${PANEL} [data-ai-create-more]`).click();
+          await page.locator(`${PANEL} [data-ai-create-new]`).click();
+        }
         await page.locator(`${PANEL} [data-ai-chat-input]`).fill('빗면 위 물체 K');
         await page.locator(`${PANEL} [data-ai-send]`).evaluate((b) => { b.click(); b.click(); });
         await page.locator(`${PANEL} [data-ai-chat-input]`).press('Enter').catch(() => {});

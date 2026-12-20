@@ -251,7 +251,7 @@ export function openNewExam(api) {
   back.className = 'ef-back ef-newback';
   back.innerHTML = '<div class="ef-new" role="dialog" aria-modal="true" aria-label="새 시험지"></div>';
   document.body.append(back);
-  const dlg = back.firstElementChild, st = { name: api.name, key: 'basic', goal: null };
+  const dlg = back.firstElementChild, st = { name: api.name, key: 'kice', goal: null };
   const fill = () => { const f = frameList(api.forms()).find(([k]) => k === st.key)?.[1] || BASE_FRAMES.basic; st.goal = { nObj: f.def.nObj, nEssay: f.def.nEssay, total: f.def.total, time: f.def.time }; };
   fill();
   const close = () => { back.remove(); document.removeEventListener('keydown', onKey, true); };

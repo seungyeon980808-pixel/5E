@@ -1,3 +1,6 @@
+import {slideContact} from "./mechanics/surface-contact.js?v=1.7.0-four-session-integration";
+import {attachLineEnd, plainLine} from "./mechanics/endpoint-links.js?v=1.7.0-four-session-integration";
+import { scalableEndpoints, scaleAssetDetails } from "./asset-scale.js?v=1.7.0-four-session-integration";
 import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 import { mapLeaderRoutes, leaderRoutePoints } from './ai-label-leaders.js?v=1.7.0-four-session-integration';
 /* ===== TRANSFORM (DESIGN 吏? select-tool MOVE + snapshot-based Undo/Redo) ===== */
@@ -1103,7 +1106,7 @@ function remapMembers(objs, origObjs, box0, x, y, sx, sy) {
       const p = mapPt(orig.x, orig.y);
       obj.x = p.x; obj.y = p.y; obj.w = orig.w * sx; obj.h = orig.h * sy;
       obj.fontSize = orig.fontSize * sx;
-    } else if (orig.type === "line" || orig.type === "circuit" || orig.type === "labeler") {
+    } else if (scalableEndpoints.has(orig.type) || orig.type === "line" || orig.type === "circuit" || orig.type === "labeler") {
       obj.p1 = mapPt(orig.p1.x, orig.p1.y);
       obj.p2 = mapPt(orig.p2.x, orig.p2.y);
       if (orig.type === "labeler") {
@@ -1121,6 +1124,7 @@ function remapMembers(objs, origObjs, box0, x, y, sx, sy) {
       obj.points = orig.points.map((p) => mapPt(p.x, p.y));
       mapFgElements(obj, orig, (p) => mapPt(p.x, p.y)); // 그래프 요소도 함께 리사이즈(분리 방지)
     }
+    if (Math.abs(sx - sy) < 1e-9) scaleAssetDetails(obj, orig, sx);
     if (orig.positionLocked) {
       const before = objectCenter(orig);
       const after = objectCenter(obj);
@@ -1487,7 +1491,9 @@ export function initTransform(svg, state) {
           const obj = s2.objects.find((o) => o.id === id);
           if (!isPositionMovable(obj)) return;
           const orig = jsonClone(obj);
-          applyDelta(obj, orig, dx, dy);
+          if (ids.length === 1 && orig.anchorMount?.contact)
+            slideContact(obj, orig, objectById(s2, orig.anchorMount.host.id), dx, dy);
+          else applyDelta(obj, orig, dx, dy);
         });
       });
       return;
@@ -1924,7 +1930,8 @@ export function initTransform(svg, state) {
     // 판정이 무력화된다. 클릭 "이전" 선택 상태(_prevSelectedIds)와 비교해야
     // "원래부터 선택돼 있던 객체를 눌렀는가"를 정확히 가릴 수 있다.
     const aiLabel = pickedObj?.aiAutoLabel === true && !!pickedObj.aiParentImageId;
-    if (!clickedId || (!_prevSelectedIds.includes(clickedId) && !aiLabel)) return;
+    const flightPath = pickedObj?.kind === "mechanics_flight" && pickedObj.flightMarks?.length;
+    if (!clickedId || (!_prevSelectedIds.includes(clickedId) && !aiLabel && !flightPath && !pickedObj?.anchorMount?.contact)) return;
 
     const selectedIds = s.selectedIds || []; // move는 클릭 이후(현재) 선택 집합을 대상으로 함
     const obj = pickedObj || s.objects.find((o) => o.id === clickedId);
@@ -2183,6 +2190,10 @@ export function initTransform(svg, state) {
             if (chosen.attach) setHandleEndpointPoint(obj, _handleId, chosen.target);
           }
         }
+        if (plainLine(obj) && ["p0","p1"].includes(_handleId) &&
+            !_handleOrigObj.ropeLinks?.[_handleId === "p0" ? "p1" : "p2"]) {
+          attachLineEnd(s, obj, _handleId === "p0" ? "p1" : "p2", e.altKey?-1:10 / getRenderScale());
+        }
         setSnapPreview(preview);
       });
       if (!_didMove && Math.hypot(dx, dy) > MOVE_THRESHOLD) _didMove = true;
@@ -2208,7 +2219,8 @@ export function initTransform(svg, state) {
     );
     // Smart guides are the default for box/center alignment. Shift keeps the
     // existing endpoint/shape magnet behavior without competing corrections.
-    const aligned = e.shiftKey
+    const sliding = _moveObjIds.length === 1 && _moveOrigObjs[_moveObjIds[0]]?.anchorMount?.contact;
+    const aligned = sliding ? { dx: rawDx, dy: rawDy, guides: [] } : e.shiftKey
       ? { dx: snapped.dx, dy: snapped.dy, guides: [] }
       : resolveSmartAlignment(_moveObjIds, _moveOrigObjs, { dx: snapped.dx, dy: snapped.dy }, getRenderScale(), state, svg);
     const dx = aligned.dx, dy = aligned.dy;
@@ -2221,6 +2233,10 @@ export function initTransform(svg, state) {
         const obj = objectById(s, id);
         const orig = _moveOrigObjs[id];
         if (!obj || !orig) return;
+        if (sliding) {
+          slideContact(obj, orig, objectById(s, orig.anchorMount.host.id), dx, dy);
+          return;
+        }
         applyDelta(obj, orig, dx, dy);
         if (SHAPE_TYPES.has(obj.type)) {
           obj.rotation = snapped.rotation === null ? (orig.rotation || 0) : snapped.rotation;

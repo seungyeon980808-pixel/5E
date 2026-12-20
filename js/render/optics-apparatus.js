@@ -1,3 +1,4 @@
+import { isGuide, isRopePulley, drawRopePulley, wheelGeometry, ropeLayout } from "../rope-pulley.js?v=1.7.0-four-session-integration";
 /* ===== RENDER/OPTICS-APPARATUS: optics symbols + lab apparatus symbols ===== */
 
 import {
@@ -203,7 +204,7 @@ function renderApparatus(obj) {
   body.setAttribute("width", bb.w);
   body.setAttribute("height", bb.h);
   body.setAttribute("fill", "transparent");
-  g.appendChild(body);
+  if(!obj.flightMarks)g.appendChild(body);
 
   const color = grayHex(obj.strokeLevel);
   const sw = obj.strokeWidth || 0.2;
@@ -213,6 +214,7 @@ function renderApparatus(obj) {
   else if (drawExamLabPart(g, obj, sw, color)) { /* Native independent lab part. */ }
   else if (kind === "wire") drawWire(g, obj, sw, color);
   else if (kind === "compass") drawCompass(g, obj, sw, color);
+  else if (isRopePulley(obj)) drawRopePulley(g,obj,sw,color);
   else if (kind === "pulley") drawPulley(g, obj, sw, color);
   else if (kind === "clamp") drawClamp(g, obj, sw, color);
   else if (kind === "scale") drawScale(g, obj, sw, color);
@@ -843,6 +845,7 @@ export { renderOptics, renderApparatus };
  * 실제 그림과 어긋났다(그래서 스냅 앵커가 엉뚱한 곳에 붙었다).
  * 접선점(좌/우)은 snap.js가 실 끝점 자석으로 쓴다. */
 export function pulleyGeom(obj) {
+  if (isRopePulley(obj)) return wheelGeometry(obj);
   const v = obj.variant || "basic";
   if (v === "ceiling") {
     const r = Math.min(obj.w / 2, obj.h * 0.40);
@@ -856,6 +859,11 @@ export function pulleyGeom(obj) {
   return { cx: obj.x + obj.w * 0.38, cy: obj.y + obj.h * 0.38, r: Math.min(obj.w, obj.h) * 0.34 };
 }
 export function pulleyAnchors(obj) {
+  if(isRopePulley(obj)){
+    const {left,right,cx,cy,pin}=ropeLayout(obj);
+    if(isGuide(obj))return [{x:cx,y:cy,role:"axle"},{...pin,role:"pin"}];
+    return [{...left.touch,role:"rimLeft"},{...right.touch,role:"rimRight"},{x:cx,y:cy,role:"axle"},{...left.end,role:"ropeLeft"},{...right.end,role:"ropeRight"},{...pin,role:"pin"}];
+  }
   const { cx, cy, r } = pulleyGeom(obj);
   return [
     { x: cx - r, y: cy, role: "rimLeft" },

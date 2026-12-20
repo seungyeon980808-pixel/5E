@@ -24,10 +24,12 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       await page.addInitScript(() => localStorage.setItem('5e.preview:5e.tutorial.bannerSeen', 'true'));
+      await page.addInitScript(() => addEventListener('5e:start-screen-done', () => { window.__labelReady = true; }, {once:true}));
       await page.goto(preview + '?mode=pro', { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('#canvas');
       const skip = page.getByRole('button', { name: '건너뛰기', exact: true });
       if (await skip.isVisible()) await skip.click();
+      await page.waitForFunction(() => window.__labelReady);
       await page.evaluate(async () => {
         const v = '?v=1.7.0-four-session-integration';
         const { state, DEFAULT_TEXT_FONT, OBJECT_LABEL_TEXT_FONT_FAMILY } = await import('/js/state.js' + v);
@@ -97,13 +99,17 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       // Exercise the real single-click wiring once; bounds cases then use the
       // same exported module to isolate sizing from selection/hit-test changes.
       await load({ fontFamily: '"IBM Plex Sans KR", sans-serif' });
-      const glyph = await page.locator('#scene [data-id="bounds"] text').first().evaluate(el => {
-        const rect = el.getBoundingClientRect();
-        return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-      });
-      await page.mouse.click(glyph.x + glyph.width / 2, glyph.y + glyph.height / 2);
+      // 처음 맞춤과 글꼴 로드를 마친 뒤, 가운데 이동 손잡이를 피해 글자 왼쪽을 다시 누른다.
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      const glyph = page.locator('#scene [data-id="bounds"] text').first();
+      const clickLabel=async()=>{
+        const box=await glyph.evaluate(el=>el.getBoundingClientRect().toJSON());
+        assert.ok(box?.width&&box.height);
+        await page.mouse.click(box.x+box.width*.2,box.y+box.height/2);
+      };
+      await clickLabel();
       assert.equal(await input.count(), 0, 'first click selects without starting text input');
-      await page.mouse.click(glyph.x + glyph.width / 2, glyph.y + glyph.height / 2);
+      await clickLabel();
       await input.waitFor({ state: 'visible' });
       const clicked = await assertFits('single-click Korean label');
       await page.screenshot({ path: path.join(dir, 'single-click.png') });

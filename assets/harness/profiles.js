@@ -1,5 +1,7 @@
+import {examModels} from './model/exam-models.js';
+import {modelOrder} from './model/stage-routing.js';
 import {bindModelPicker,displayModel,pickerStyle} from './model-picker.js';
-import {TEXT_MODELS,IMAGE_MODELS,DEPTH_LABELS,EFFORT_PAIRS_DEFAULT,PROFILE_STORAGE_KEY,extraModelLabel} from './model-catalog.js';
+import {TEXT_MODELS,IMAGE_MODELS,DEPTH_LABELS,EFFORT_PAIRS_DEFAULT,DEFAULT_DEPTH,PROFILE_STORAGE_KEY,extraModelLabel} from './model-catalog.js';
 import {hoverMenu,installBounce,setupFlow,refreshFlow} from './review-ui.js';
 // 프로필별로 연결한 모델 순위와 추론 노력 두 단계를 저장한다.
 // 히트맵과 화살표 끝의 색을 같은 반지름과 색상 정지점으로 계산한다.
@@ -96,7 +98,7 @@ function isAvailable(j,n){
   if(!valid(j,n))return false;
   const p=n===0?connected.defaults?.[j]:providerOf[j][n];
   if(p==='antigravity'&&n)return !!connected.antigravity&&!!connected.agyCatalog?.includes(ids[j][n].slice(4));
-  if(j===0&&n&&p==='codex'&&!ids[j][n].startsWith('gpt-'))return false;
+  if(j===0&&n&&p==='codex'&&!ids[j][n].startsWith('gpt-')&&!examModels(connected.catalog||[]).includes(ids[j][n]))return false;
   if(!p||!connected[p]||(j===0&&n>=fixedCount&&!connected.catalog))return false;
   if(p==='codex'&&j===1)return !!connected.image;
   return !(n&&p==='codex'&&connected.catalog&&!connected.catalog.includes(ids[j][n]));
@@ -112,7 +114,7 @@ const desc=[
 ];
 const storageKey=PROFILE_STORAGE_KEY;
 const valid=(j,n)=>Number.isInteger(n)&&!!ids[j][n];
-const defaults=[0,2,1,3].map(d=>[[0],[0],d]);
+const defaults=DEFAULT_DEPTH.map(d=>[[0],[0],d]);
 let effortPairs=effortPairsDefault.map(p=>[...p]);
 // 추천을 적용할 때만 기기 연결 기본값을 다른 공급자로 바꾼다.
 const recommended=[
@@ -121,7 +123,8 @@ const recommended=[
   [[2,6,5],[1,4,3],1],
   [[7,3,6],[3,4,1],3]
 ];
-const solverPool=[7,6,5,1];
+const solverPool=[7,6,5,1,2,3];
+let roles={};
 const fixedCount=ids[0].length;
 // 기존 순위는 숫자로 저장된다. 새 모델도 재시작이나 서버 정렬 변경으로 순서가 바뀌지 않게 한다.
 function addCatalog(list){
@@ -130,14 +133,15 @@ function addCatalog(list){
     if(typeof id!=='string'||!/^[-a-zA-Z0-9_./:]+$/.test(id)||ids[0].includes(id))continue;
     const label=extraModelLabel(id);
     if(id.startsWith('agy:')){
-      ids[0].push(id);models[0].push(displayModel(id));providerOf[0].push('antigravity');continue;
+      solverPool.push(ids[0].length);ids[0].push(id);models[0].push(displayModel(id));providerOf[0].push('antigravity');continue;
     }
     solverPool.push(ids[0].length);
     ids[0].push(id);models[0].push(label);providerOf[0].push('codex');
   }
 }
-const canSolve=n=>isAvailable(0,n)&&!connected.textOnly?.includes(ids[0][n]);
-let solverIds=[7,6,5],confirmSwitch=false;
+const latest=()=>examModels(connected.catalog||[]).map(id=>ids[0].indexOf(id)).filter(n=>n>0&&isAvailable(0,n));
+const canSolve=n=>latest().includes(n)&&isAvailable(0,n)&&!connected.textOnly?.includes(ids[0][n]);
+let solverIds=[],confirmSwitch=false;
 const usageKey='5e.harness.profileUsage.v1';
 function counts(){
   try{return JSON.parse(localStorage.getItem(usageKey))||{}}catch{return {}}
@@ -147,7 +151,23 @@ export function recordUse(mode,kind,model){
   usage[key]=(Number(usage[key])||0)+1;
   try{localStorage.setItem(usageKey,JSON.stringify(usage))}catch{}
 }
-export function reviewModels(){return solverIds.filter(canSolve).map(n=>ids[0][n])}
+export function stageOrder(order,stage){
+  // 본창 저장 직후 iframe의 storage 이벤트보다 전송이 먼저 올 수 있다.
+  // 이 요청에만 최신 역할을 읽어 사용 중인 순위 편집 상태는 건드리지 않는다.
+  let current=roles;
+  try{current=JSON.parse(localStorage.getItem(storageKey))?.roles||{};}catch{}
+  const allowed=latest().map(n=>ids[0][n]);
+  if(!order.length||!allowed.includes(current[stage]))return order;
+  return modelOrder(order,current[stage],id=>isAvailable(0,ids[0].indexOf(id)));
+}
+export function reviewModels(){
+  const chosen=solverIds.filter(canSolve);
+  if(chosen.length<2)for(const n of latest()){
+    if(canSolve(n)&&!chosen.includes(n))chosen.push(n);
+    if(chosen.length>=2)break;
+  }
+  return chosen.map(n=>ids[0][n]);
+}
 export const modelLabel=(model,j=0)=>models[j][ids[j].indexOf(model)]||'연결 기본값';
 export function depthNote(effort){
   return ({
@@ -183,6 +203,7 @@ let prefs=structuredClone(defaults), intensity=1;
 function loadSaved(){try{
   const saved=JSON.parse(localStorage.getItem(storageKey));
   addCatalog(saved?.extraModels);
+  roles=saved?.roles||{};
   if(saved?.prefs?.length===4&&saved.prefs.every(a=>depth[a[2]]&&[0,1].every(j=>Array.isArray(a[j])&&valid(j,a[j][0])&&a[j].length<=3&&a[j].every(n=>n==null||valid(j,n))))){
     if(Array.isArray(saved.solvers)&&saved.solvers.length===3&&new Set(saved.solvers).size===3&&saved.solvers.every(n=>solverPool.includes(n)))solverIds=saved.solvers;
     confirmSwitch=saved.confirmSwitch===true;
@@ -205,7 +226,9 @@ export function route(mode,direct,effortOverride){
   const pick=j=>availableOrder(a,j).map(n=>ids[j][n]);
   const eo=validOverride(effortOverride)?effortOverride:null;
   const ei=eo?effortPairs[idx][eo[2]]:a[2];
-  return {chat:pick(0),images:pick(1),effort:['low','medium','high','xhigh'][ei]??'medium'};
+  const permitted=latest();
+  const exam=[...new Set([...a[0].filter(n=>permitted.includes(n)),...permitted])].map(n=>ids[0][n]);
+  return {chat:idx>=2?exam:pick(0),images:pick(1),effort:['low','medium','high','xhigh'][ei]??'medium'};
 }
 
 export function installProfiles({read,write,notify,loadLimits}){
@@ -214,10 +237,19 @@ export function installProfiles({read,write,notify,loadLimits}){
   const root=host.attachShadow({mode:'open'});
   let anchor,i=0,tab=0,home=false;
   let defaultsShown=['Codex','GPT Image'];
+  function syncExamModels(){
+    const available=latest();
+    if(!available.length)return;
+    for(const n of [2,3])recommended[n][0]=available.slice(0,3);
+    const prioritize=order=>[...new Set([...order.filter(n=>available.includes(n)),...available])].slice(0,3);
+    solverIds=prioritize(solverIds).filter(canSolve);
+    for(const n of available)if(solverIds.length<3&&canSolve(n)&&!solverIds.includes(n))solverIds.push(n);
+    for(const n of [2,3])prefs[n][0]=prioritize(prefs[n][0]);
+  }
   function labels(values,conn){
     // 1.8.0: 연결 상태를 받아 모델 필터링에 쓴다
-    if(conn&&typeof conn==='object'){connected=conn;addCatalog(conn.catalog?.filter(id=>typeof id==="string"&&id.startsWith("gpt-")));addCatalog(conn.agyCatalog?.map(id=>"agy:"+id))}
-    if(!Array.isArray(values)||values.length!==2)return;
+    if(conn&&typeof conn==='object'){connected=conn;addCatalog(conn.catalog?.filter(id=>typeof id==="string"&&(id.startsWith("gpt-")||examModels(conn.catalog).includes(id))));addCatalog(conn.agyCatalog?.map(id=>"agy:"+id))}
+    if(!Array.isArray(values)||values.length!==2){syncExamModels();return;}
     defaultsShown=values.map(s=>String(s).replace(/[^a-zA-Z0-9 ._-]/g,'').slice(0,36)
       .replace('gemini-nano-banana-3','Nano Banana 3').replace('gemini-3.8-flash','Gemini Flash'));
     // 처음에는 현재 연결한 공급자 안에서만 추천한다. 직접 지정한 열은 연결 변경에도 보존한다.
@@ -232,10 +264,11 @@ export function installProfiles({read,write,notify,loadLimits}){
       }
       if(!customized.has(n+'-1'))a[1]=gemImage?[[2,1],[1,3],[1,2],[3,1]][n]:[0];
     });
+    syncExamModels();
     if(!host.hidden)draw();else refresh();
   }
   function persist(){
-    try{localStorage.setItem(storageKey,JSON.stringify({extraModels:ids[0].slice(fixedCount),prefs,intensity,solvers:solverIds,confirmSwitch,customized:[...customized],effortPairs}))}
+    try{localStorage.setItem(storageKey,JSON.stringify({extraModels:ids[0].slice(fixedCount),prefs,roles,intensity,solvers:solverIds,confirmSwitch,customized:[...customized],effortPairs}))}
     catch{notify('모델 설정을 이 기기에 저장하지 못했어요.')}
   }
   function current(){return Math.max(0,modes.indexOf(read(home).mode))}
@@ -243,7 +276,7 @@ export function installProfiles({read,write,notify,loadLimits}){
   function select(j,r,v){
     const list=j===2?depth:models[j];
     const label=j===2?(r?'심층':'보통')+' 생각 깊이':(r+1)+'순위 '+['대화 모델','이미지 모델'][j];
-    const options=list.map((name,n)=>j!==2&&!isAvailable(j,n)?'':'<option value="'+n+'" '+(j===2&&(r?n===0:n===3)?'disabled ':'')+(n===v?'selected':'')+'>'+name+'</option>').join('');
+    const options=list.map((name,n)=>j!==2&&(!isAvailable(j,n)||j===0&&i>=2&&!latest().includes(n))?'':'<option value="'+n+'" '+(j===2&&(r?n===0:n===3)?'disabled ':'')+(n===v?'selected':'')+'>'+name+'</option>').join('');
     const empty=j===2?'':r?'<option value="-1">사용 안 함</option>':options&&v==null?'<option value="-1" disabled selected>연결된 모델 선택</option>':'';
     return '<select aria-label="'+label+'" data-col="'+j+'" data-row="'+r+'" '+(!options?'disabled':'')+'>'+empty+(options||(!empty?'<option>연결 필요</option>':''))+'</select>';
   }
@@ -444,7 +477,7 @@ export function installProfiles({read,write,notify,loadLimits}){
     }
     else{
       customized.add(i+'-'+j);
-      if(v!==-1&&!isAvailable(j,v))return draw();
+      if(v!==-1&&(!isAvailable(j,v)||j===0&&i>=2&&!latest().includes(v)))return draw();
       const row=prefs[i][j]=availableOrder(prefs[i],j),old=row.indexOf(v);
       if(old===0&&row[r]==null){notify('먼저 1순위를 다른 모델로 바꿔 주세요.')}
       else{if(old>=0)row[old]=row[r]??null;row[r]=v<0?null:v}
@@ -485,7 +518,7 @@ export function installProfiles({read,write,notify,loadLimits}){
   // 설정 › 기능별 설정은 바깥 문서에서 같은 열쇠를 고친다. 바뀌면 다시 읽어 단추와 열린 창을 맞춘다.
   window.addEventListener('storage',e=>{
     if(e.key!==storageKey)return;
-    customized=new Set();effortPairs=effortPairsDefault.map(p=>[...p]);prefs=structuredClone(defaults);loadSaved();
+    customized=new Set();effortPairs=effortPairsDefault.map(p=>[...p]);prefs=structuredClone(defaults);loadSaved();syncExamModels();
     if(!host.hidden)draw();else refresh();
   });
   document.addEventListener('pointerdown',e=>{if(!host.hidden&&e.target!==host&&!anchor?.contains(e.target))close()},true);

@@ -44,7 +44,7 @@ function ocrVendorBase() {
   return typeof location!=='undefined' && location.protocol==='file:' && typeof document!=='undefined'
     ? new URL('vendor/ocr/',document.baseURI) : new URL('../vendor/ocr/',import.meta.url);
 }
-async function bundledWorker() {
+export async function bundledWorker() {
   const base=ocrVendorBase();
   const moduleURL=new URL('tesseract.esm.min.js',base);
   const module=await import(moduleURL.href),tesseract=module.default??module;

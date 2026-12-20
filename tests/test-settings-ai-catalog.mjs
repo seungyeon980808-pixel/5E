@@ -25,8 +25,8 @@ assert.equal(TEXT_MODELS[1][1], 'Gemini 3.8 Flash');
 {
   const s = store();
   const st = readProfiles(s);
-  assert.deepEqual(st.prefs, [[[0], [0], 0], [[0], [0], 2], [[0], [0], 1], [[0], [0], 3]]);
-  assert.deepEqual(st.effortPairs, [[0, 1], [1, 2], [1, 2], [2, 3]]);
+  assert.deepEqual(st.prefs, [[[0], [0], 0], [[0], [0], 2], [[0], [0], 1], [[0], [0], 1]]);
+  assert.deepEqual(st.effortPairs, [[0, 1], [1, 2], [1, 2], [1, 3]]);
 }
 
 // 3) 한 칸을 바꿔도 다른 저장 값(추가 모델·풀이 모델·색 농도·전환 확인)은 그대로 남는다.

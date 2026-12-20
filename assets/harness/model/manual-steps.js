@@ -21,9 +21,17 @@ export const KICE_LATEST=2027,KICE_FIRST=2018;
 export function readSubject(text){
   const t=String(text||'').normalize('NFC');
   const ed=/(?:20)?15\s*개정/.test(t)?'2015':/(?:20)?22\s*개정/.test(t)?'2022':null;
-  if(/통합\s*과학\s*(1|2|Ⅰ|Ⅱ)/.test(t)){const n=/통합\s*과학\s*(1|Ⅰ)/.test(t)?'1':'2';return {edition:'2022',subject:'통합과학'+n,family:'통합과학',span:t.match(/통합\s*과학\s*(?:1|2|Ⅰ|Ⅱ)/)[0]};}
-  if(/통합\s*과학/.test(t)){const span=t.match(/통합\s*과학/)[0];
-    return ed==='2015'?{edition:'2015',subject:'통합과학',family:'통합과학',span}:{edition:ed,subject:null,family:'통합과학',span,options:ed==='2022'?['통합과학1','통합과학2']:['통합과학1','통합과학2','통합과학']};}
+  // 말에 나온 과목 말을 모두 모은다: {at 위치, leveled 수준·번호까지 분명한지, r 읽은 결과}
+  const hits=[];
+  const ig=/통합\s*과학/.exec(t);
+  if(ig){
+    const lv=/^\s*(1|2|Ⅰ|Ⅱ)(?![0-9])/.exec(t.slice(ig.index+ig[0].length));
+    // 「통합과학 2문항」은 문항 수, 「통합과학2」·「통합과학1 문항」은 과목(물리2와 같은 규칙)
+    const aft=lv?t.slice(ig.index+ig[0].length+lv[0].length):'';
+    const count=lv&&/[12]/.test(lv[1])&&(/^\s/.test(lv[0])?NOT_LEVEL.test(aft):/^(?:점|개|번|문항|문제|학년|학기|차시|쪽|장|시간|분)/.test(aft));
+    if(lv&&!count){const n=/^(1|Ⅰ)$/.test(lv[1])?'1':'2';hits.push({at:ig.index,leveled:true,r:{edition:'2022',subject:'통합과학'+n,family:'통합과학',span:ig[0]+lv[0]}});}
+    else hits.push({at:ig.index,leveled:false,r:ed==='2015'?{edition:'2015',subject:'통합과학',family:'통합과학',span:ig[0]}:{edition:ed,subject:null,family:'통합과학',span:ig[0],options:ed==='2022'?['통합과학1','통합과학2']:['통합과학1','통합과학2','통합과학']}});
+  }
   for(let i=0;i<t.length;i++){
     if(i>0&&/[가-힣]/.test(t[i-1]))continue;// 「동물」 「생물학적」처럼 낱말 가운데는 보지 않는다
     for(const [name,bare,short] of FAMILIES){
@@ -34,15 +42,22 @@ export function readSubject(text){
       const isLevel=lv&&(!digit||(attached?!/^(?:점|개|번|문항|문제|학년|학기|차시|쪽|장|시간|분)/.test(after)&&!/^\s*(?:점|개|번)/.test(after):!NOT_LEVEL.test(after)));
       if(isLevel){
         const level=LEVEL(lv[1]);
-        return {edition:'2015',subject:name+level,family:name,level,span:m[0]+lv[0],...(ed==='2022'?{conflict:'Ⅰ·Ⅱ 과목은 2015 개정 과목이라 2015 개정으로 봤어요'}:{})};
+        hits.push({at:i,leveled:true,r:{edition:'2015',subject:name+level,family:name,level,span:m[0]+lv[0],...(ed==='2022'?{conflict:'Ⅰ·Ⅱ 과목은 2015 개정 과목이라 2015 개정으로 봤어요'}:{})}});break;
       }
       bare.lastIndex=i;const b=bare.exec(t);if(!b)continue;
-      if(ed==='2022')return {edition:'2022',subject:name,family:name,span:b[0]};
-      if(ed==='2015')return {edition:'2015',subject:null,family:name,span:b[0],options:[name+'Ⅰ',name+'Ⅱ']};
-      return {edition:null,subject:null,family:name,span:b[0],options:[name+'Ⅰ',name+'Ⅱ',name]};
+      hits.push({at:i,leveled:false,r:ed==='2022'?{edition:'2022',subject:name,family:name,span:b[0]}
+        :ed==='2015'?{edition:'2015',subject:null,family:name,span:b[0],options:[name+'Ⅰ',name+'Ⅱ']}
+        :{edition:null,subject:null,family:name,span:b[0],options:[name+'Ⅰ',name+'Ⅱ',name]}});break;
     }
   }
-  return {edition:ed,subject:null,family:null,span:''};
+  if(!hits.length)return {edition:ed,subject:null,family:null,span:''};
+  hits.sort((x,y)=>x.at-y.at);
+  // 수준까지 분명히 말한 과목이 있으면 그것을 쓴다(「화학 반응 소재로 물리학Ⅱ」에서 앞의 소재 말 「화학」이 과목을 가로채지 않게).
+  const sure=hits.filter(h=>h.leveled),pool=sure.length?sure:hits;
+  const subjects=[...new Set(sure.map(h=>h.r.subject))];
+  // 서로 다른 과목을 분명히 둘 이상 말했으면 하나를 짐작해 섞지 않고 그 과목들 중에서 묻는다.
+  if(subjects.length>1)return {edition:ed,subject:null,family:'여러 과목',span:'',options:subjects};
+  return pool[0].r;
 }
 export const subjectEdition=s=>/[ⅠⅡ]$/.test(String(s||''))||String(s||'')==='통합과학'?'2015':s?'2022':null;
 
@@ -64,19 +79,23 @@ export function readConditions(text,{metaSubject=null}={}){
   let since=null,until=null;const y=t.match(/(?:20)?(\d{2})\s*학년도\s*(이후|부터|이전|까지)?/);
   if(y){const n=2000+Number(y[1]);if(/이후|부터/.test(y[2]||''))since=n;else if(/이전|까지/.test(y[2]||''))until=n;else since=until=n;}
   const recent=t.match(/최근\s*(\d{1,2})\s*(?:년|개년|학년도)/);if(recent)since=KICE_LATEST-Number(recent[1])+1;
-  const unitM=t.match(/([가-힣A-Za-z0-9 ·]{2,24}?)\s*단원/);
-  return {subject:subject.subject,edition:subject.edition,family:subject.family,subjectOptions:subject.options||null,subjectNote:subject.conflict||null,subjectFromMeta:!!subject.fromMeta,
+  // 「단원 상관없이」 「단원 없이」 「모든 단원」: 단원을 이미 정해 준 것이므로 다시 묻지 않는다(「단원」 앞 말을 단원 이름으로 읽지도 않는다).
+  const noUnit=/단원\s*(?:은|는|을|를|이|도)?\s*(?:구분|제한|관계|상관|구애)?\s*(?:없이|없음|없어|없는|무관)|단원\s*(?:에\s*)?(?:관계|상관)\s*없|(?:모든|전체|전)\s*단원|어느\s*단원(?:이든|이나|에서나)/.test(t);
+  const unitM=noUnit?null:t.match(/([가-힣A-Za-z0-9 ·]{2,24}?)\s*단원/);
+  return {subject:subject.subject,noUnit,edition:subject.edition,family:subject.family,subjectOptions:subject.options||null,subjectNote:subject.conflict||null,subjectFromMeta:!!subject.fromMeta,
     difficulty,points:pointsM?pointsM[1]+'점':null,form,material,misconception,since,until,unitHint:unitM?unitM[1].trim():null,
     query:topicQuery(t,subject.span)};
 }
 // 검색 낱말: 조건·요청 말을 뺀 주제
 export function topicQuery(text,span=''){
   let t=String(text||'');if(span)t=t.replace(span,' ');
-  return t.replace(/(?:20)?(?:15|22)\s*개정/g,' ').replace(/(?:20)?\d{2}\s*학년도\s*(?:이후|부터|이전|까지)?|최근\s*\d+\s*(?:년|개년|학년도)/g,' ')
+  return t.replace(/수준의?|(?:나한테|저한테|내게|저에게)|다양한\s*(?:걸|것을)|물어(?:봐|서|보면서)|한\s*번|설계해\s*보자고|하려고\s*해/g,' ')
+    .replace(/(?:20)?(?:15|22)\s*개정/g,' ').replace(/(?:20)?\d{2}\s*학년도\s*(?:이후|부터|이전|까지)?|최근\s*\d+\s*(?:년|개년|학년도)/g,' ')
     .replace(/난이?도\s*(?:는|은|를|:)?\s*(?:상|중|하|높게|낮게|보통|중간|쉽게|어렵게|심화|기본)?|고난이?도|킬러|변별력|어려운|어렵게|쉬운|쉽게|보통|심화/g,' ')
     .replace(/합답형|〈\s*보기\s*〉|<\s*보기\s*>|보기\s*(?:조합|고르기)|5\s*지\s*선다형?|오지\s*선다형?|객관식|선다형|단답형|서술형|논술형/g,' ')
     .replace(/[0-9]+\s*(?:문항|문제|개)|기출(?:을|를)?|참고(?:해서|하여|해|로)?|평가원|수능|모평/g,' ')
-    .replace(/문항|출제|만들어|주세요|줘|한\s*개|하나|문제|해\s*줘|[0-9]+\s*점|짜리|으로|로\s|에\s*대한|관련|단원/g,' ').replace(/\s+/g,' ').trim();
+    .replace(/(?<![가-힣])(?:반\s*자동|수동|자동)(?:\s*(?:출제|모드))?(?![가-힣])/g,' ')// 출제 방식 말(수동·반자동)은 주제가 아니다
+    .replace(/문항|출제|만들어|주세요|줘|한\s*개|하나|문제|해\s*줘|[0-9]+\s*점|짜리|으로|로\s|에\s*대한|관련|단원/g,' ').replace(/(?:^|\s)(?:을|를|이|가|에|고|의)(?=\s|$)|[.?!]/g,' ').replace(/\s+/g,' ').trim();
 }
 
 // ── 단원 목록(자료에서 바로) ──
@@ -102,7 +121,7 @@ export function valueOf(state,key){
   const a=state.answers[key];if(a!=null)return a;
   if(state.unlocked.has(key))return null;
   if(key==='subject')return state.cond.subject||null;
-  if(key==='unit')return state.cond.unit||null;
+  if(key==='unit')return state.cond.unit||(state.cond.noUnit?'상관없음':null);// 「상관없음」은 단원 고르기의 기존 선택지 값
   return state.cond[key]??null;
 }
 // 고른 성취기준에서 과목을 알게 된 경우(과목을 묻지 않고 성취기준부터 고름)
@@ -124,7 +143,14 @@ export function stepList(state,{std=true,past=true}={}){
 }
 // 앞 칸을 바꾸면 그 칸에 걸린 뒤 칸을 비운다(과목 → 단원 → 성취기준 → 기출).
 const DEPENDS={subject:['unit','standard','kice'],unit:['standard','kice'],standard:['kice']};
+// 정해진 과목(물리학Ⅱ)에 다른 계열·다른 수준(화학, 물리학Ⅰ)의 성취기준을 고르지 못하게 한다. 과목·수준 정보가 없는 쪽은 막지 않는다(2022 「물리학」 등).
+export function standardFitsSubject(row,subject){
+  const course=row?.course||row?.subject;if(!subject||!course)return true;
+  const f1=familyOf(subject),f2=familyOf(course);if(f1&&f2&&f1!==f2)return false;
+  const l1=levelOf(subject),l2=levelOf(course);return !l1||!l2||l1===l2;
+}
 export function setAnswer(state,key,value,extra={}){
+  if(key==='standard'&&extra.row&&!standardFitsSubject(extra.row,valueOf(state,'subject')))return false;// 과목 유지: 저장하지 않고 그 칸에 머문다
   const before=key in state.old?state.old[key]:key==='subject'?subjectOf(state):valueOf(state,key);delete state.old[key];
   const changed=JSON.stringify(before??null)!==JSON.stringify(value);
   state.answers[key]=value;state.unlocked.delete(key);
@@ -180,7 +206,7 @@ export async function kiceCandidates({findKice,subjectCodes,subject,standardCode
   await pull({subject,query});
   return strictKice(out,{codes,since,until}).slice(0,max);
 }
-const codeSubject=code=>{const m=/12(물리|화학|생과|지과)(Ⅰ|Ⅱ)/.exec(String(code||''));return m?{물리:'p',화학:'c',생과:'b',지과:'e'}[m[1]]+(m[2]==='Ⅰ'?'1':'2'):null;};
+export const codeSubject=code=>{const m=/12(물리|화학|생과|지과)(Ⅰ|Ⅱ)/.exec(String(code||''));return m?{물리:'p',화학:'c',생과:'b',지과:'e'}[m[1]]+(m[2]==='Ⅰ'?'1':'2'):null;};
 
 // ── 결과: 대화에 붙일 글 + 근거 연결에 쓸 선택 기록 ──
 export function detailsText(state,opts){
@@ -232,6 +258,7 @@ export async function linkTeacherKice(q,pick,{cardById,subject=null}={}){
     let card=null;try{card=await cardById?.(k.ref);}catch{}
     if(!card||card.id!==k.ref)continue;
     if(pick.subject&&familyOf(pick.subject)&&familyOf(pick.subject)!==refSubject(card.id)[0]&&familyOf(pick.subject)!=='i')continue;
+    if(levelOf(pick.subject)&&levelOf(pick.subject)!==refSubject(card.id)[1])continue;
     if(q.authoring.evidence.some(e=>e.source?.ref===card.id&&e.target==='meta'))continue;
     const quote=[card.ask&&'발문: '+card.ask,card.keyIdea&&'핵심: '+card.keyIdea,card.std&&'성취기준: '+card.std].filter(Boolean).join('\n').slice(0,1200);
     const e={id:crypto.randomUUID(),target:'meta',by:'teacher',judgement:'conditional',claim:'선생님이 고른 참고 기출 — 출제 아이디어와 수준의 참고',

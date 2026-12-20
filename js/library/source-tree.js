@@ -1,3 +1,4 @@
+import {extraExams} from "./exam-filters.js?v=1.7.0-four-session-integration";
 export function computeSourceSelection(nodes, enabledLeafIds) {
   const enabled = new Set(enabledLeafIds ?? []);
   const children = new Map();
@@ -56,9 +57,16 @@ export function normalizeSourceCategory(value) {
 
 // 11-12 사용자: 5E 제공 자료는 「평가원 · 학평 · 교과서」 세 칸으로. 드라이브 폴더는 그대로 두고 나무만 다시 묶는다
 // (「5E 공유 자료 › 기출문제」→ 평가원, 「5E 공유 자료 › 교과서」→ 교과서, 「학력평가 과학탐구 › 학력평가」→ 학평).
-const PROVIDED_SHELVES = Object.freeze({ kice: "평가원", hak: "학평", textbook: "교과서" });
+const PROVIDED_SHELVES = Object.freeze({ ...Object.fromEntries(extraExams.map(([,id,label])=>[id,label])), kice: "평가원", hak: "학평", imyong: "임용", medical:"PEET·MEET·DEET", patent:"변리사 1차", tech:"5급 기술고시", textbook: "교과서" });
 function providedShelf(leaf) {
   const segments = (leaf.pathSegments ?? []).map((segment) => String(segment ?? "").trim()).filter(Boolean);
+  const key = leaf.driveFolder?.id?.split("5e.reference.")[1];
+  if (key?.startsWith("ext_") && PROVIDED_SHELVES[key]) return {shelf:key,segments};
+  const reference = /^5e\.reference\.(imyong|kice|hak|peet|mdeet|patent|tech)$/.exec(leaf.driveFolder?.id);
+  if (reference && ["peet","mdeet"].includes(reference[1])) {
+    return { shelf:"medical", segments:[reference[1] === "peet" ? "PEET" : "MEET·DEET", ...segments] };
+  }
+  if (reference) return { shelf: reference[1], segments };
   if (leaf.driveFolder?.id === "5e.hakpyeong") return { shelf: "hak", segments: segments[0] === "학력평가" ? segments.slice(1) : segments };
   if (!leaf.driveFolder || !/^5E 공유 자료/u.test(String(leaf.driveFolder.title || ""))) return null;
   if (segments[0] === "기출문제") return { shelf: "kice", segments: segments.slice(1) };
@@ -78,11 +86,13 @@ function subjectRank(name) {
 export function createHierarchicalSourceNodes(leaves) {
   const nodes = new Map();
   const add = (node) => { if (!nodes.has(node.id)) nodes.set(node.id, Object.freeze(node)); };
-  // 세 칸은 늘 평가원 → 학평 → 교과서 순서로(자료가 들어온 순서와 상관없이).
-  const order = { kice: 0, hak: 1, textbook: 2 };
+  // 평가원 → 학평 → 임용 → 교과서 순서로(자료가 들어온 순서와 상관없이).
+  const order = { ...Object.fromEntries(extraExams.map(([,id],i)=>[id,7+i])), kice: 0, hak: 1, imyong: 2, medical:3, patent:4, tech:5, textbook: 6 };
   const sorted = [...(leaves ?? [])].map((leaf, index) => ({ leaf, index, shelf: providedShelf(leaf) }))
     .sort((a, b) => (a.shelf ? order[a.shelf.shelf] : 9) - (b.shelf ? order[b.shelf.shelf] : 9)
-      || subjectRank(a.shelf?.segments?.[0]) - subjectRank(b.shelf?.segments?.[0]) || a.index - b.index);
+      || subjectRank(a.shelf?.segments?.[0]) - subjectRank(b.shelf?.segments?.[0])
+      || (a.shelf && b.shelf ? (Number.parseInt(b.shelf.segments.at(-1)) || 0) - (Number.parseInt(a.shelf.segments.at(-1)) || 0) : 0)
+      || a.index - b.index);
   for (const { leaf, shelf } of sorted) {
     const origin = leaf.origin === "local" ? "local" : "provided";
     const category = normalizeSourceCategory(leaf.category);

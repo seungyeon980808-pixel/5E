@@ -58,7 +58,7 @@ export function bindModelPicker(root,{ids,providerOf,connected,position,connect,
     const text=select.selectedOptions[0]?.textContent||'연결 필요';
     node(opener,'span',text);opener.title=label+' · '+text;
     const service=n=>providerOf[j][n]||connected.defaults?.[j];
-    const keys=j?['codex','gemini']:solver?['codex','gemini']:Object.keys(services);
+    const keys=j?['codex','gemini']:solver?['codex','claude','gemini','antigravity']:Object.keys(services);
     const group=k=>options.filter(o=>Number(o.value)>0&&service(o.value)===k);
     const available=k=>group(k).length>0||(!solver&&service(0)===k&&options.some(o=>o.value==='0'));
     function open(current){

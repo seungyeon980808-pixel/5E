@@ -6,16 +6,16 @@ import {resolveTarget} from '../../exampool/authoring/contract.js';
 
 // recordReview(resolveTarget)가 다시 찾을 수 있는 이름: 칸 id 그대로(block:·line:·choice: 머리 뗌)
 const targetName=key=>/^(block|line|choice):/.test(key)?key.slice(key.indexOf(':')+1):key;
-// 칸 하나의 내용(그림 바이트는 빼고 비교)
+// 칸 하나의 내용(같은 길이의 다른 그림도 구별)
 export function cellValue(q,key){
   if(!q||!key)return undefined;
   if(key==='ask')return q.ask??'';
   if(key==='answer')return q.type==='서술형'?q.modelAnswer??'':q.answer??null;
   if(key==='explanation')return q.explanation??'';
   const [kind,id]=String(key).split(':');
-  if(kind==='block'){const b=(q.blocks||[]).find(x=>x.id===id);if(!b)return undefined;const {figure,...rest}=b;return JSON.stringify([rest,figure?.data?figure.data.length:null]);}
+  if(kind==='block'){const b=(q.blocks||[]).find(x=>x.id===id);if(!b)return undefined;return JSON.stringify(b);}
   if(kind==='line'){for(const b of q.blocks||[])for(const l of b.lines||[])if(l.id===id)return l.text??'';return undefined;}
-  if(kind==='choice'){const c=(q.choices||[]).find(x=>x.id===id);return c?c.text??'':undefined;}
+  if(kind==='choice'){const c=(q.choices||[]).find(x=>x.id===id);return c?JSON.stringify([c.text??'',c.figure??null]):undefined;}
   return undefined;
 }
 // 교정 전 문항(before)에 대해 쓴 근거 가운데 교정 뒤(after)에도 같은 칸·같은 내용인 것. 문항 전체(question)·성취기준(meta)은 내용이 바뀌면 버린다.

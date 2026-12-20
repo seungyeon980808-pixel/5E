@@ -1,7 +1,7 @@
 import {embedEditablePng,readEditablePng,EDITABLE_PNG_MAX_BYTES} from './editable-png.js?v=1.7.0-four-session-integration';
 import {prepareLoadedProject} from './project-io.js?v=1.7.0-four-session-integration';
 import {validateWorkbenchGraph} from './graph/workbench-validate.js?v=1.7.0-four-session-integration';
-import {editableClipObjects,clipImageEdit} from './editable-label-clip.js';
+import {editableClipObjects,clipImageEdit} from './editable-label-clip.js?v=1.7.0-four-session-integration';
 
 function url(bytes){
   let s='';

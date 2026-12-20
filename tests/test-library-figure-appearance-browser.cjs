@@ -15,7 +15,7 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   const page = await browser.newPage({ viewport: { width: 1512, height: 982 } });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.route('**/figure-appearance-fixture', route => route.fulfill({ contentType: 'text/html', body: '<html data-theme="dark"><head><link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/css/unified-library.css"><link id="effect-css" rel="stylesheet" href="/css/button-design.css"></head><body></body></html>' }));
+  await page.route('**/figure-appearance-fixture', route => route.fulfill({ contentType: 'text/html', body: '<html data-theme="dark"><head><link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/css/design-tokens.css"><link rel="stylesheet" href="/css/unified-library.css"><link rel="stylesheet" href="/css/graphite-shell.css"><link id="effect-css" rel="stylesheet" href="/css/button-design.css"></head><body></body></html>' }));
   await page.goto(origin + '/figure-appearance-fixture');
   await page.evaluate(async () => {
     const { initButtonDesign } = await import('/js/button-design.js');
@@ -30,9 +30,11 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
       ] },
     };
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="white"/><text x="30" y="90" font-size="26">4. Library figure selection</text><g fill="none" stroke="black" stroke-width="4"><path d="M110 240h380v110H110zM210 240v110m180-110v110"/><circle cx="300" cy="295" r="35"/><path d="M130 570h340m-340 45h340"/></g><text x="30" y="450" font-size="26">The diagram must stay visible.</text></svg>';
-    const provider = { revision: 'figure-appearance', getSources: () => [], getExamFilterOptions: () => ({ academicYears: [] }), search: () => [question,{...question,id:'second-question'}], listPdfFiles: () => [], materialize: async (result,opts) => {
+    const provider = { revision: 'figure-appearance', getSources: () => [], getExamFilterOptions: () => ({ academicYears: [] }), getExamCatalog: () => [{exam:"imyong",code:"t_physics",label:"물리",years:new Set([2002,2018,2026])}],
+      facetCounts: () => ({years:{2002:1,2018:2,2026:3}}),
+      search: () => [question,{...question,id:'second-question'},{...question,id:'no-diagram',variants:{full:{source},figures:[]}}], listPdfFiles: () => [], materialize: async (result,opts) => {
       const [x,y,w,h]=result.provenance.rect;
-      const part=opts?.preview && w<1 ? svg.replace('width="600" height="800"',`width="${1200*w}" height="${1600*h}" viewBox="${600*x} ${800*y} ${600*w} ${800*h}"`) : svg;
+      const part=(opts?.preview || opts?.thumbnail) && w<1 ? svg.replace('width="600" height="800"',`width="${1200*w}" height="${1600*h}" viewBox="${600*x} ${800*y} ${600*w} ${800*h}"`) : svg;
       return {dataUrl:'data:image/svg+xml,'+encodeURIComponent(part),provenance:result.provenance};
     } };
     window.appearanceFixture = createUnifiedLibraryUi({ getProvider: async () => provider, insertMaterialized: async () => {} });
@@ -56,15 +58,50 @@ for (const engine of [chromium,webkit].filter(e=>!process.env.BROWSER_ENGINE||e.
   assert.deepEqual(actual, original, 'Core-button effects must not repaint library figure selection controls');
   assert.ok(actual.every(x => x.alpha <= 62), JSON.stringify(actual));
   await ui.locator('[data-representation="image"]').click();
+  const toggle = ui.locator('[data-representation="image"]');
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+  const card = '[data-result-id="appearance-question"] .unilib-thumb img';
+  await page.waitForFunction(selector=>document.querySelector(selector)?.naturalWidth===840,card);
+  assert.equal(await ui.locator('[data-result-id="no-diagram"]').count(),0);
+  const colors = await toggle.evaluate(el => {
+    const style = getComputedStyle(el);
+    return [style.backgroundColor,style.color];
+  });
+  assert.deepEqual(colors,['rgba(255, 255, 255, 0.16)','rgb(255, 255, 255)']);
   const crops=ui.locator('canvas[data-figure-thumb]');
-  await page.waitForFunction(()=>document.querySelectorAll('canvas[data-quality=preview]').length===2,null,{timeout:4000});
-  assert.deepEqual(await crops.evaluateAll(nodes=>nodes.map(n=>[n.width,n.height])),[[840,480],[840,480]]);
+  assert.equal(await ui.locator('[data-unilib-image-only], .unilib-header [data-representation="image"]').count(), 0);
+  assert.equal(await ui.locator('.unilib-preview-zoom [data-representation="image"]').count(), 1);
+  assert.equal(await crops.count(), 0);
   await ui.locator('[data-figure-picker]').selectOption('figure:1');
-  await page.waitForFunction(()=>document.querySelector('canvas[data-figure-thumb]')?.height===240,null,{timeout:4000});
-  assert.equal(await crops.first().evaluate(n=>n.height),240);
+  assert.equal(await ui.locator('[data-figure-picker]').inputValue(), 'figure:1');
+  await page.waitForFunction(selector=>document.querySelector(selector)?.naturalWidth===720,card);
+  assert.equal(await crops.count(), 0);
   await ui.locator('[data-result-id="second-question"]').click();
   assert.equal(await ui.locator('[data-representation="image"]').getAttribute('aria-pressed'),'true');
-  await ui.locator('[data-representation="full"]').click();
+  await ui.locator('[data-representation="image"]').click();
   assert.equal(await crops.count(),0);
+  await ui.locator('[data-result-id="no-diagram"]').waitFor();
+  await page.waitForFunction(selector=>document.querySelector(selector)?.naturalWidth===600,card);
+  await ui.locator('[data-unilib-cond-toggle]').click();
+  await ui.locator('.unilib-year-hist i').first().waitFor();
+  assert.equal(await ui.locator('.unilib-year-hist i').count(),3);
+  assert.equal(await ui.locator('select[data-cond-year]').count(),0);
+  const start = ui.locator('input[type="range"][data-cond-year=start]');
+  await start.press('ArrowRight');
+  await page.waitForFunction(()=>document.querySelector('[data-cond-year-label]')?.textContent==='2018 – 2026');
+  await ui.locator('[data-unilib-cond-toggle]').click();
+  await ui.locator('[data-unilib-grid-density]').selectOption('2');
+  for (const width of [1050, 1512]) {
+    await page.setViewportSize({width, height: 982});
+    await ui.locator('.unilib-header .unilib-preview-heading').waitFor();
+    const [header, heading, search, density, preview] = await Promise.all(
+      ['.unilib-header','.unilib-preview-heading','.unilib-search','[data-unilib-grid-density]','.unilib-preview']
+        .map(selector => ui.locator(selector).boundingBox()));
+    assert.ok(Math.abs(header.y - heading.y) < 2);
+    assert.ok(search.x + search.width < density.x);
+    assert.ok(density.x + density.width <= heading.x);
+    assert.ok(Math.abs(heading.x - preview.x) < 2);
+    assert.equal(search.height, density.height);
+  }
   assert.deepEqual(errors, []);
 });

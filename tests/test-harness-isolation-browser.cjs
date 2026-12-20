@@ -290,6 +290,68 @@ async function check(name) {
     }
     await select('p7');
     assert.equal(await f.evaluate(() => __harness.work.questions[0].ask), '두 번째 창의 발문');
+    // 다른 창에서 잠근 발문은 먼저 보호하고, 잠금을 푼 뒤 같은 코멘트의 제안 하나만 승인한다.
+    await f.evaluate(() => {
+      const h=__harness,w=h.work,X=h.X,q=w.questions[0];
+      X.commitVersion(w,{summary:'수정 전'});
+      const cid=X.addComment(w,{qid:q.id,text:'발문과 배점'});
+      const add=(path,value)=>X.addProposal(w,{qid:q.id,comments:[cid],summary:path,changes:[{path,value}]});
+      window.testEdit={cid,old:q.ask,points:q.points,pid:add('ask','승인한 발문'),other:add('points',9),label:w.head};
+      document.querySelector('#seg [data-tab="sheet"]').click();h.render();
+      document.querySelector('[data-acc="'+testEdit.pid+'"]').click();
+    });
+    assert.deepEqual(await f.evaluate(()=>{
+      const w=__harness.work;
+      return [w.questions[0].ask===testEdit.old,w.proposals.find(p=>p.id===testEdit.pid).state];
+    }),[true,'current']);
+    await f.evaluate(()=>{
+      const h=__harness;
+      h.X.unlockCell(h.work.questions[0],'ask');h.render();
+      document.querySelector('[data-acc="'+testEdit.pid+'"]').click();
+    });
+    await f.waitForFunction(()=>!__harness.busy);
+    assert.deepEqual(await f.evaluate(()=>{
+      const w=__harness.work,t=testEdit;
+      return [w.questions[0].ask,w.questions[0].points===t.points,w.proposals.find(p=>p.id===t.other).state,
+        w.comments.find(c=>c.id===t.cid).status,w.pendingApplied.proposals.length];
+    }),['승인한 발문',true,'current','talk',1]);
+    await f.evaluate(()=>{
+      document.querySelector('#verBtn').click();
+      document.querySelector('[data-restore="'+testEdit.label+'"]').click();
+    });
+    assert.deepEqual(await f.evaluate(()=>{
+      const w=__harness.work;
+      return [w.questions[0].ask===testEdit.old,w.pendingEdits.length,w.pendingApplied,w.proposals.find(p=>p.id===testEdit.pid).state];
+    }),[true,0,null,'current']);
+    // 보내지 않은 입력은 문항을 옮겼다가 돌아와도 자기 칸에만 남는다.
+    assert.deepEqual(await f.evaluate(()=>{
+      const h=__harness,input=document.querySelector('#input'),qid=h.work.questions[0].id;
+      h.closeSub();input.value='시험지 초안';h.openSub(qid);
+      const first=input.value;input.value='문항 초안';h.closeSub();
+      const main=input.value;h.openSub(qid);const question=input.value;
+      input.value='';h.closeSub();input.value='';
+      return [first,main,question];
+    }),['','시험지 초안','문항 초안']);
+    // 대기열의 첫 대상이 삭제되어도 그 뒤의 시험지 질문은 한 번만 보낸다.
+    const count=await page.evaluate(()=>starts.length);
+    await f.evaluate(()=>{localStorage.setItem('5e.harness.busyInput','queue');__harness.closeSub();__harness.setPermission('ask');});
+    await start(count,'시험지 확인');
+    const mode=await f.evaluate(async()=>{
+      const h=__harness,w=h.work;
+      h.setPermission('manual');
+      const id=w.questions[0].id;
+      h.openSub(id);await h.send('삭제할 문항 질문');h.closeSub();
+      await h.send('다음 시험지 질문');
+      w.questions=[];w.items=[];
+      return w.ui.askSteps;
+    });
+    assert.equal(mode,false);
+    await page.evaluate(i=>finish(i),count);
+    await page.waitForFunction(i=>starts.length>=i+2,count);
+    assert.deepEqual(await page.evaluate(i=>starts.slice(i).map(x=>x.text),count),['시험지 확인','다음 시험지 질문']);
+    await page.evaluate(i=>finish(i+1),count);
+    await f.waitForFunction(()=>!__harness.busy);
+    assert.equal(await f.evaluate(()=>{__harness.setPermission('manual');return __harness.work.ui.askSteps;}),true);
     assert.deepEqual([...errors, ...issues], []);
     console.log('PASS', name, '하네스 대화별 저장·도구·근거·되돌리기·복제');
   } finally { await browser.close(); }

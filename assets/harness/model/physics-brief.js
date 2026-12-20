@@ -37,7 +37,7 @@ export function briefRules(brief){
     else if(table.test(text))rules.table=true;
     if(/그림(?:도|을|으로|과|에)|그래프(?:도|를|로)/.test(text))rules.noPicture=false;
     if(/그림(?:은|을)?\s*(?:그대로|유지|남겨|두고)/.test(text))rules.noPicture=false;
-    if(noVisuals.test(text)||noPicture.test(text))rules.noPicture=true;
+    if(noVisuals.test(text)||noPicture.test(text)||/글로만|지문으로만/.test(text))rules.noPicture=true;
     if(/코일/.test(text)&&/자기\s*선속/.test(text)&&/시간/.test(text)&&!/코일.{0,6}(?:빼|제외|말고|대신)/.test(text))rules.flux=true;
     if(/코일.{0,6}(?:빼|제외|말고|대신)|선속.{0,6}(?:빼|제외|말고|대신)/.test(text))rules.flux=false;
     if(/합답형|ㄱ\s*[·,.]\s*ㄴ\s*[·,.]\s*ㄷ/.test(text))rules.combo=true;
@@ -51,6 +51,8 @@ export function briefPrompt(brief){
 }
 export function briefIssues(q,brief){
   const rules=briefRules(brief),blocks=q.blocks||[],issues=[];
+  const issue=impactIssue(q)||tableIssue(q,brief);
+  if(issue)issues.push(issue);
   const tables=blocks.filter(b=>b.kind==='table');
   const filled=tables.filter(b=>b.table?.cells?.filter(r=>r.some(c=>String(c.value??'').trim())).length>=2);
   if(rules.table&&!filled.length)issues.push('교사가 요청한 표의 머리글과 실제 자료를 table 칸에 채우세요.');
@@ -108,4 +110,31 @@ export function normalizeCardSpec(a){
 export function normalizeDraftChange(c){
   if(!['explanation','passage','ask','bogi','choice','choices','block','modelAnswer'].includes(c?.path))return c;
   return {...c,value:normalizeGeneratedText(c.value)};
+}
+
+// 표는 자료를 비교할 때 쓴다. 고정 상수를 늘어놓는 표로 공간 관계를 대신하지 않는다.
+export const visualGuidance='교사가 자료 형식을 지정하면 그대로 따른다. 기본적으로 위치·경로·장치 배치가 중요한 문항은 상황 그림을, 변화 양상이 핵심이면 그래프를 우선한다. 출발점·기준 위치·방향을 분명히 한다. 바닥 충돌에서 접촉력의 충격량을 구할 때는 충돌 중 중력의 충격량을 무시할 수 있는지 명시한다. 상수와 초기 조건은 지문에 자연스럽게 넣는다. 표만 있는 구성을 기본으로 삼지 않는다. 여러 실험·시점·대상의 값 자체를 비교해야 하거나 교사가 표를 요청할 때 표를 쓴다. 그림 없이도 불필요한 표를 추가하지 않는다.';
+export function tableIssue(q,brief){
+  const rules=briefRules(brief),blocks=q.blocks||[];
+  const tables=blocks.filter(b=>b.kind==='table');
+  if(!tables.length||rules.table===true||blocks.some(b=>b.kind==='figure')||q.figureSpecs?.length)return '';
+  const text=blocks.filter(b=>b.kind==='text').map(b=>b.text).join(' ');
+  const spatial=/절벽|선반|포물선|렌즈|광선|도르래|경사면|회로|장치의 배치/.test(text);
+  const rows=tables[0].table?.cells||[];
+  const headers=(rows[0]||[]).map(c=>String(c.value??'')).join(' ');
+  const series=/시각|시간\s*[(（/]|실험\s*[(（]|구분|대상|측정\s*회|\(가\).*\(나\)/.test(headers);
+  if(!rules.noPicture&&spatial&&!series)return '공간 관계를 표만으로 대신하지 말고 기준점과 배치가 드러나는 상황 그림을 요청하세요. 단순 수치는 지문에 넣으세요.';
+  if(tables.length===1&&rows.length===2&&!series&&rows[1].length>=2&&rows[1].every(c=>/\d/.test(c.value)))
+    return '고정된 수치를 한 줄로 나열한 표 대신 지문에 조건과 단위를 적으세요. 표를 가리키는 말도 함께 고치세요.';
+  return '';
+}
+
+// 수직 충돌에서 접촉력의 충격량과 알짜 충격량을 동일시할 수 있는 조건.
+export function impactIssue(q){
+  const blocks=q.blocks||[];
+  const given=[q.ask,...blocks.filter(b=>b.kind==='text').map(b=>b.text)].join(' ');
+  const claims=[given,...blocks.flatMap(b=>(b.lines||[]).map(l=>l.text)),...(q.choices||[]).map(c=>c.text)].join(' ');
+  if(!/충돌|튕|튀어/.test(given)||!/(?:선반|바닥|지면)(?:이|으로부터|에\s*의해).{0,32}충격량/.test(claims))return '';
+  if(/충돌.{0,18}(?:순간적|시간.{0,10}(?:무시|짧|초|[0-9]))|(?:중력(?!\s*가속도)|무게|외력)(?:의?\s*(?:영향|충격량))?(?:을|를|은|는|이|도)?\s*(?:무시|고려하지|영향이 없)/.test(given))return '';
+  return '접촉력이 준 충격량과 알짜 충격량을 구분하세요. 충돌 중 중력의 충격량을 무시하는지 또는 충돌 시간을 조건에 명시하세요.';
 }

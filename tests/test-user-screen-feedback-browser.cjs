@@ -21,7 +21,7 @@ const out=path.resolve(process.env.EVIDENCE_DIR || '_work/feedback/parts/screen-
   await modal.locator('#gm-undo').click();assert.equal(await nameX().textContent(),'x');
   await modal.locator('#gm-redo').click();assert.equal(await nameX().textContent(),'t0');
   await nameX().click();await input.waitFor();assert.equal(await input.inputValue(),'t_0');
-  const labelBox=await nameX().boundingBox(),editorBox=await input.boundingBox();assert(editorBox.y>labelBox.y+labelBox.height,'the editor stays below its label '+JSON.stringify({name,labelBox,editorBox}));
+  const labelBox=await nameX().boundingBox(),editorBox=await input.boundingBox();assert(await nameX().evaluate(el=>getComputedStyle(el).visibility==='hidden') && editorBox.y<labelBox.y+labelBox.height && editorBox.y+editorBox.height>labelBox.y,'직접 편집 중 원래 라벨을 숨기고 그 자리에 입력 칸을 놓는다 '+JSON.stringify({name,labelBox,editorBox}));
   assert.equal(await input.evaluate(n=>n.selectionStart===n.selectionEnd),true,'opening does not force-select the whole source');
   await input.click({position:{x:14,y:16}});assert.equal(await input.count(),1,'placing a caret must keep the live editor');
   await input.evaluate(n=>n.setSelectionRange(n.value.length,n.value.length));await input.press('Backspace');await input.press('7');assert.equal(await input.inputValue(),'t_7');

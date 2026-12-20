@@ -313,7 +313,7 @@ export class RhwpExamBridge {
     this.revision++;
   }
 
-  async load(bytes, name) {
+  async load(bytes, name, {portableLayout=false}={}) {
     // Validate with the exact pinned native parser before Studio hides or
     // replaces the live document. Detached documents own no live undo entries.
     const Document = this.wasm.borrowDocumentHandle().constructor;
@@ -335,9 +335,21 @@ export class RhwpExamBridge {
         }
       }
     } finally {staged.free();}
+    // exam이 계산한 단·쪽 나눔을 유지한다. 화면용 보조 글자 폭은 다른 문서에서 다시 사용한다.
+    const wasm=this.wasm;
+    if(portableLayout&&!this.metricPolicy&&typeof wasm.prepareCanvasMetrics==='function'){
+      const prepare=wasm.prepareCanvasMetrics.bind(wasm);
+      const policy=this.metricPolicy={pending:false,document:null};
+      wasm.prepareCanvasMetrics=(backend,...args)=>{
+        const portable=policy.pending||(policy.document&&policy.document===wasm.borrowDocumentHandle());
+        return prepare(portable?'portable':backend,...args);
+      };
+    }
+    if(this.metricPolicy)this.metricPolicy.pending=portableLayout;
     this.loading=true;
-    try {await this.editor.loadFile(bytes,name,{skipUnsavedGuard:true,suppressDialogs:true});this.enableEditingBorders();this.revision++;}
-    finally {this.loading=false;}
+    try {await this.editor.loadFile(bytes,name,{skipUnsavedGuard:true,suppressDialogs:true});this.enableEditingBorders();this.revision++;
+      if(this.metricPolicy)this.metricPolicy.document=portableLayout?wasm.borrowDocumentHandle():null;
+    }finally {if(this.metricPolicy)this.metricPolicy.pending=false;this.loading=false;}
   }
 
   transaction(label, mutate) {

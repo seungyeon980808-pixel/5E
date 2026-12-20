@@ -19,7 +19,7 @@
 
 /* 기능별 설정: 이름 · 설명 | 모델 ▾ · 생각 깊이 ▾ (생각 깊이는 오른쪽 끝) */
 .ag-sheet .ai-feature-row .ctl { gap: 8px; }
-.ag-sheet .ai-model-select { width: 210px; max-width: 100%; }
+.ag-sheet :is(.ai-model-select, .ai-role-select, .ai-solver-select) { width: 210px; max-width: 100%; }
 .ag-sheet .ai-depth-select { width: 84px; }
 .ag-sheet .ai-fold { margin: 10px 0 0; }
 .ag-sheet .ai-fold > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 2px; font-size: 13px; color: var(--ds-ink-2, var(--text-secondary)); }
@@ -43,5 +43,5 @@
 .ag-sheet.is-searching .ai-method-panel:not(:has(.ag-r:not(.is-miss))) { display: none; }
 
 @media (max-width: 760px) {
-  .ag-sheet .ai-model-select { width: auto; flex: 1; min-width: 0; }
+  .ag-sheet :is(.ai-model-select, .ai-role-select, .ai-solver-select) { width: auto; flex: 1; min-width: 0; }
 }

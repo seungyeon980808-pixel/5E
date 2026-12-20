@@ -80,6 +80,13 @@ export function setPlanRows(work,rows,by='ai'){
   return {applied,proposals};
 }
 export function markPlanSeen(work,nos){const set=new Set([].concat(nos).map(Number));for(const r of work.plan)if(set.has(r.no))r.seen=true;}
+// 작성된 카드의 확정 배점만 연결된 설계 행에 반영한다.
+export function syncPlanPoints(work,q){
+  const row=work.plan?.find(r=>r.qid===q.id);
+  if(!row||!(Number(q.points)>0)||Number(row.points)===Number(q.points))return false;
+  row.points=Number(q.points);
+  return true;
+}
 export function linkItem(work,no,qid){
   let row=work.plan.find(r=>r.no===Number(no));
   if(!row){row=planRow({no,status:'set'},'ai');work.plan.push(row);work.plan.sort((a,b)=>a.no-b.no);}
@@ -337,7 +344,7 @@ export function applyDecided(work,{proposals:onlyP=null,comments:onlyC=null}={})
       for(const e of r.errors){errors.push({proposal:p.id,qid:p.qid,change:e.change,message:e.message});clean=false;}
       if(r.errors.length)continue;
       if(r.applied.some(ch=>ch.path==='explanation'))resplitExplanation(r.question,q.explanationParts);
-      if(r.applied.length){work.questions[at]=r.question;changed.add(p.qid);}
+      if(r.applied.length){work.questions[at]=r.question;if(q.points!==r.question.points)syncPlanPoints(work,r.question);changed.add(p.qid);}
       if(r.applied.length||!p.changes.length){p.state='applied';appliedProposals.push(p.id);}
     }
     // 11-25 완주 1: 딸린 제안이 하나도 없는 「결정됨」이 「반영됨」으로 넘어가 문항은 그대로인데 반영된 것처럼 보였다 → decided로 남기고 알린다.
@@ -398,6 +405,7 @@ export function restoreVersion(work,label){
   if(v.missing||!v.snapshot)throw Error(`${label} 판은 그림 자료가 빠져 열 수 없습니다.`);
   const s=v.snapshot;
   work.meta=copyTree(s.meta);work.plan=copyTree(s.plan);work.items=[...s.items];work.questions=copyTree(s.questions);
+  for(const q of work.questions)syncPlanPoints(work,q);
   work.rules.applied=copyTree(s.rulesApplied||[]);work.dirty=true;return work;
 }
 
@@ -430,10 +438,71 @@ export function recordCheck(work,{qid,version=work.head,contentHash=null,scope=n
 
 /* ---------- exam이 읽는 묶음 ---------- */
 export function stripHarness(q){const n=copyTree(q);for(const k of HARNESS_KEYS)delete n[k];return n;}
+export function figurePair(q){
+  const figs=q?.blocks?.filter(b=>b.kind==='figure'&&!b.parent);
+  if(figs?.length!==2||q.blocks.indexOf(figs[1])!==q.blocks.indexOf(figs[0])+1)return null;
+  return figs;
+}
+export function figureCaption(b,i){
+  const label = String(b.label || '').trim();
+  const match = label.match(/[（(]([가나다라마바사아자차카타파하])[）)]/);
+  return match
+    ? '(' + match[1] + ')'
+    : /^(?:그림|그래프|이미지)?[ ]*\d*$/.test(label)
+      ? ['(가)', '(나)'][i]
+      : label;
+}
+
+// 한 그림 내부의 장치·상태 기호를 그림과 그래프의 이름으로 중복 사용하지 않는다.
+export function pairCaptions(q,pair){
+  const labels=pair.map(figureCaption);
+  const passage=q.blocks.filter(b=>b.kind==='text').map(b=>b.text).join(' ');
+  const generic=pair.every(b=>/^(?:그림|그래프|이미지)? *[0-9]*$/.test((b.label||'').trim()));
+  const mixed=pair.some(b=>b.label==='그래프'||q.authoring?.figures?.some(f=>f.blockId===b.id&&f.kind==='graph')) &&
+    pair.some(b=>b.label==='그림'||q.authoring?.figures?.some(f=>f.blockId===b.id&&f.kind==='image'));
+  const internal=/[（(]다[）)]/.test(passage)||/(왼쪽|오른쪽|왼편|오른편|장치|순간|실린더|상태|모습).{0,24}[（(][가나][）)]/.test(passage);
+  if(generic&&mixed&&!/(?:그림|그래프) *[（(][가나][）)]/.test(passage+' '+q.ask) &&
+      (internal||!/[（(][가나][）)]/.test([passage,q.ask,...(q.choices||[]).map(c=>c.text)].join(' '))))return [];
+  return labels;
+}
+
+// 미리보기와 같은 두 칸을 조판 사본에만 만든다. 편집용 그림 ID는 그대로 둔다.
+function groupFigurePair(q){
+  const pair=figurePair(q);
+  if(!pair)return;
+  const row=block('group',null,'');
+  row.layout='나란히';
+  row.boxed=false;
+  const captions=pairCaptions(q,pair);
+  if(!captions.length)row.captions=false;
+  q.blocks.splice(q.blocks.indexOf(pair[0]),0,row);
+  pair.forEach((b,i)=>{
+    b.parent=row.id;
+    b.layout='세로';
+    b.label=captions[i]??b.label;
+  });
+}
+
 export function toSheetBundle(work){
-  const qs=orderedQuestions(work).map(stripHarness),layout=work.meta.layout||{};
-  for(const q of qs)pipeTablesToBlocks(q);
+  const qs=orderedQuestions(work).map(source=>{
+    const q=stripHarness(source);
+    pipeTablesToBlocks(q);
+    groupFigurePair(q);
+    // 발문만 있는 AI 카드의 기본 빈 자료 설명은 조판용 사본에서만 제외한다.
+    if(source.origin?.by==='ai'&&source.origin.planNo!=null&&q.ask?.trim()&&q.blocks.length===1){
+      const [b]=q.blocks;
+      if(b.kind==='text'&&!b.parent&&b.label==='자료 설명'&&!b.text?.trim())q.blocks=[];
+    }
+    return q;
+  }),layout=work.meta.layout||{};
   const exam={...newExam(work.meta.title||'새 시험지'),items:qs.map(q=>q.id)};
+  if(!layout.frame&&!layout.formId) {
+    exam.frame='kice';
+    const nEssay=qs.filter(q=>q.type==='서술형').length;
+    const total=qs.reduce((n,q)=>n+(Number(q.points)||0),0);
+    exam.goal={subject:String(work.meta.subject?.value||'').slice(0,40),range:[],nObj:qs.length-nEssay,nEssay,
+      total:Number.isInteger(total)&&total>0&&total<=1000?total:null,time:null,points:qs.every(q=>q.type==='서술형'||[2,3].includes(Number(q.points))),rule:true,diff:false,edited:false};
+  }
   for(const k of ['frame','goal','formId','after','breaks'])if(layout[k]!==undefined)exam[k]=copyTree(layout[k]);
   return validate({format:FORMAT,scope:'exam',questions:qs,documents:[],exams:[exam]});
 }

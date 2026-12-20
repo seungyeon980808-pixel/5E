@@ -27,7 +27,8 @@ async function transferCurrentLibraryReference(page, panel, mode, errors) {
   }
   await page.locator('[data-unilib-close]').waitFor({ state: 'visible' });
   await waitForAnimations(page, '[data-unilib-close]');
-  const result = page.locator('[data-result-id]').first();
+  await page.locator('[data-unilib-type="pdf"]').click();
+  const result = page.locator('[data-result-id][data-result-kind="pdf"]').first();
   await result.waitFor({ state: 'visible', timeout: 45_000 });
   traceLibrary('current-result-visible');
   await result.click();

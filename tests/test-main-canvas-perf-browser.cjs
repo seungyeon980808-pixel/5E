@@ -7,7 +7,9 @@ const V='?v=1.7.0-four-session-integration';
 h.withServer(async origin=>{for(const[name,engine]of Object.entries({chromium,webkit}).filter(([k])=>!process.env.BROWSER_ENGINE||k===process.env.BROWSER_ENGINE)){
  const browser=await engine.launch(),page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  try{
+  await page.addInitScript(()=>addEventListener("5e:start-screen-done",()=>{window.__canvasReady=true;},{once:true}));
   await h.navigate(page,origin+'/?mode=pro&mobile=0&exam=0');await h.ready(page);
+  await page.waitForFunction(()=>window.__canvasReady);await page.evaluate(()=>document.fonts.ready.then(()=>true));
   await page.evaluate(async V=>{const{state}=await import('/js/state.js'+V);state.update(s=>{for(let i=0;i<120;i++){const x=-40+(i%12)*7,y=-25+Math.floor(i/12)*5,id='perf_'+i,k=i%4;
    s.objects.push(k===0?{id,type:'rect',x,y,w:5,h:3.5,strokeWidth:0.2}:k===1?{id,type:'line',p1:{x,y},p2:{x:x+5,y:y+3},strokeWidth:0.2}:k===2?{id,type:'ellipse',x,y,w:4,h:3,strokeWidth:0.2}:{id,type:'text',x,y,text:'가'+i,fontSize:3});}s.selectedIds=[];});},V);
   // 레이아웃을 강제하는 호출 수를 센다.

@@ -27,9 +27,10 @@ for (const engine of [chromium, webkit].filter(e => !process.env.BROWSER_ENGINE 
     if (process.env.LIBRARY_BASELINE_JS) await page.route('**/js/unified-library-ui.js*', route => route.fulfill({ path: process.env.LIBRARY_BASELINE_JS, contentType: 'text/javascript' }));
     await page.goto(new URL('/real-scroll-fixture', origin).href);
     await page.evaluate(async () => {
-      const [{ createPdfRuntime }, { createPdfResultResolver }, { createUnifiedLibraryProvider }, { createUnifiedLibraryUi }] = await Promise.all([
-        import('/js/pdf-library/pdf-runtime.js'), import('/js/pdf-library/pdf-library-ui.js'), import('/js/library/provider.js'), import('/js/unified-library-ui.js'),
+      const [{ createPdfRuntime }, { createPdfResultResolver }, { createUnifiedLibraryProvider, setLibraryExamTags }, { createUnifiedLibraryUi }] = await Promise.all([
+        import('/js/pdf-library/pdf-runtime.js'), import('/js/pdf-library/pdf-library-ui.js'), import('/js/library/provider.js?v=1.7.0-four-session-integration'), import('/js/unified-library-ui.js'),
       ]);
+      setLibraryExamTags(await (await fetch('/assets/exampool/convert/data/library-tags.json')).json());
       const runtime = createPdfRuntime();
       const doc = await runtime.openDocument({ id: 'real-scroll', title: 'p1_2027_11.pdf', url: new URL('/real-scroll.pdf', location.href).href, source: { kind: 'pack', displayName: 'p1_2027_11.pdf', locator: 'p1_2027_11.pdf' } });
       const resolver = createPdfResultResolver({ getIdentity: () => 'real-scroll', openDocument: async () => doc,
@@ -44,7 +45,6 @@ for (const engine of [chromium, webkit].filter(e => !process.env.BROWSER_ENGINE 
         window.realScroll.calls.push(result.id);
         window.realScroll.active++;
         try {
-          if (window.realScroll.hold) await window.realScroll.hold;
           return await resolver.resolve(result);
         } catch (error) { window.realScroll.errors.push(error.message); throw error; }
         finally { window.realScroll.active--; }
@@ -58,12 +58,19 @@ for (const engine of [chromium, webkit].filter(e => !process.env.BROWSER_ENGINE 
     assert.ok(initial.length >= 15, 'real PDF supplies the question list');
     assert.ok(initial.some(r => r.figures === 0), 'unselected results begin without resolved figure coordinates');
     if (!process.env.LIBRARY_BASELINE_JS) {
-      await page.evaluate(() => { realScroll.hold = new Promise(resolve => { realScroll.release = resolve; }); });
+      // 과학 도판은 PDF 영역 분석 대신 문항 JSON에서 가져온다. 응답이 늦어도 전체 보기로 돌아갈 수 있어야 한다.
+      let release;
+      const hold = new Promise(resolve => { release = resolve; });
+      const question = /\/q\/p1_2027_11_\d+\.json$/;
+      await page.route(question, async route => { await hold; await route.continue(); });
+      const request = page.waitForRequest(question);
       await ui.locator('[data-representation="image"]').click();
-      await page.waitForFunction(() => realScroll.active > 0);
-      await ui.locator('[data-representation="full"]').click();
-      await page.evaluate(() => { realScroll.release(); realScroll.hold = null; });
-      await page.waitForFunction(() => realScroll.active === 0);
+      await request;
+      await ui.locator('[data-representation="image"]').click();
+      const response = page.waitForResponse(question);
+      release();
+      assert.ok((await response).ok());
+      await page.waitForFunction(() => document.querySelector('[data-representation="image"]')?.getAttribute('aria-pressed') === 'false');
       assert.equal(await ui.locator('canvas[data-figure-thumb]').count(), 0, 'late figure analysis cannot overwrite full mode');
       await page.screenshot({ path: path.join(out, 'late-resolution-full-mode.png') });
     }
@@ -72,14 +79,14 @@ for (const engine of [chromium, webkit].filter(e => !process.env.BROWSER_ENGINE 
     await scroller.evaluate(el => { el.scrollTop = el.scrollHeight; });
     const last = ui.locator('[data-result-id]').last();
     await last.scrollIntoViewIfNeeded();
-    await last.locator('canvas[data-figure-thumb][data-quality="preview"]').waitFor().catch(async error => {
+    await last.locator('.unilib-thumb img').first().waitFor().catch(async error => {
       await page.screenshot({ path: path.join(out, 'real-scroll-failure.png') });
       fs.writeFileSync(path.join(out, 'failure.json'), JSON.stringify({ initial, card: await last.innerHTML(), calls: await page.evaluate(() => realScroll.calls), error: error.message }, null, 2));
       throw error;
     });
-    const late = await last.evaluate(el => ({ id: el.dataset.resultId, selected: el.getAttribute('aria-selected'), imageHidden: getComputedStyle(el.querySelector('img')).visibility, size: [el.querySelector('canvas[data-figure-thumb]').width, el.querySelector('canvas[data-figure-thumb]').height] }));
+    const late = await last.evaluate(el => ({ id: el.dataset.resultId, selected: el.getAttribute('aria-selected'), imageHidden: getComputedStyle(el.querySelector('img')).visibility, size: [el.querySelector('img').naturalWidth, el.querySelector('img').naturalHeight] }));
     assert.equal(late.selected, 'false');
-    assert.equal(late.imageHidden, 'hidden');
+    assert.equal(late.imageHidden, 'visible');
     assert.ok(late.size.every(n => n > 0));
     await page.screenshot({ path: path.join(out, 'real-scroll-image.png') });
     const buttons = await ui.locator('.unilib-actions > button').evaluateAll(es => es.filter(e => !e.hidden).map(e => {
@@ -88,10 +95,11 @@ for (const engine of [chromium, webkit].filter(e => !process.env.BROWSER_ENGINE 
     }));
     fs.writeFileSync(path.join(out, 'buttons.json'), JSON.stringify(buttons, null, 2));
     assert.equal(buttons.length, 4);
-    assert.ok(buttons.every(b => b.borderWidth === '1px' && b.shadow === 'none'));
+    assert.ok(buttons.every(b => b.borderWidth === '0px' && b.shadow === 'none'));
     await last.click();
+    await page.waitForFunction(() => document.querySelector('[data-representation="image"]')?.getAttribute("aria-pressed") === "true", null, { timeout: 5000 });
     assert.equal(await ui.locator('[data-representation="image"]').getAttribute('aria-pressed'), 'true');
-    await ui.locator('[data-representation="full"]').click();
+    await ui.locator('[data-representation="image"]').click();
     assert.equal(await ui.locator('canvas[data-figure-thumb]').count(), 0);
     const receipt = { engine: engine.name(), pdfSha256: require('node:crypto').createHash('sha256').update(fs.readFileSync(pdfPath)).digest('hex'), initial, late, buttons, lateResolutionFullMode: true, calls: await page.evaluate(() => realScroll.calls), errors: [...errors, ...await page.evaluate(() => realScroll.errors)] };
     fs.writeFileSync(path.join(out, 'real-scroll-receipt.json'), JSON.stringify(receipt, null, 2));

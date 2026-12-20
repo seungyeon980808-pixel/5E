@@ -128,7 +128,7 @@ export function labelHintPrompt(hints = []) {
  * 칸을 가로지르는 선(테두리에 닿는 덩어리)은 남긴다. rgba: Uint8ClampedArray(width*height*4), 제자리에서 바꾼다.
  * @returns {{ erasedPixels: number, boxes: number }}
  */
-export function eraseGlyphsInBoxes(rgba, width, height, boxes = [], { threshold = 170, pad = 0.18, minPad = 3 } = {}) {
+export function eraseGlyphsInBoxes(rgba, width, height, boxes = [], { threshold = 170, pad = 0.18, minPad = 3, insideOnly = false } = {}) {
   let erasedPixels = 0, used = 0;
   const dark = i => { const a = rgba[i + 3]; if (a < 40) return false; return (rgba[i] * 0.299 + rgba[i + 1] * 0.587 + rgba[i + 2] * 0.114) < threshold; };
   for (const box of boxes) {
@@ -150,7 +150,9 @@ export function eraseGlyphsInBoxes(rgba, width, height, boxes = [], { threshold 
       while (stack.length) {
         const cy = stack.pop(), cx = stack.pop();
         component.push(cx, cy);
-        if (cx === x0 || cx === x1 || cy === y0 || cy === y1) touches = true;
+        // 이미지 끝까지 포함된 글자는 지운다. 검사 창 밖으로 이어지는 선은 계속 보호한다.
+        if ((cx === x0 && (!insideOnly || x0 > 0)) || (cx === x1 && (!insideOnly || x1 < width - 1)) ||
+            (cy === y0 && (!insideOnly || y0 > 0)) || (cy === y1 && (!insideOnly || y1 < height - 1))) touches = true;
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
           const nx = cx + dx, ny = cy + dy;
           if (nx < x0 || nx > x1 || ny < y0 || ny > y1) continue;
@@ -160,6 +162,19 @@ export function eraseGlyphsInBoxes(rgba, width, height, boxes = [], { threshold 
         }
       }
       if (touches) continue;
+      if (insideOnly) {
+        // 여백에 들어온 점선, 도형 등 글자 상자 밖에서 시작한 조각은 보존한다.
+        const left = Math.round(box.x * width), top = Math.round(box.y * height);
+        const right = left + Math.round(bw), bottom = top + Math.round(bh);
+        let inside = true;
+        for (let k = 0; k < component.length; k += 2) {
+          if (component[k] < left-1 || component[k] > right || component[k+1] < top-1 || component[k+1] > bottom) {
+            inside = false;
+            break;
+          }
+        }
+        if (!inside) continue;
+      }
       for (let k = 0; k < component.length; k += 2) erased[(component[k + 1] - y0) * w + (component[k] - x0)] = 1;
     }
     // 글자 가장자리의 옅은 번짐까지 지울 자리에 넣는다 — 진한 점(남길 선)과 그 바로 옆 점은 넣지 않는다.
@@ -209,6 +224,22 @@ export function eraseGlyphsInBoxes(rgba, width, height, boxes = [], { threshold 
       if (!grow.length) break;
       for (const local of grow) erased[local] = 2;
       for (const local of grow) erased[local] = 1;
+    }
+    if (insideOnly) {
+      // 바탕색을 재는 범위와 실제로 바꿀 범위를 분리해 이웃 치수선 여백을 보호한다.
+      const l = Math.round(box.x * width) - x0, t = Math.round(box.y * height) - y0;
+      const right = l + Math.round(bw), bottom = t + Math.round(bh);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (!erased[y*w+x]) continue;
+        if (x >= l-3 && y >= t-3 && x < right+3 && y < bottom+3) continue;
+        // 회색 바탕의 흰 테는 글자 밖까지 이어진다. 획에서 연결된 밝은 점만 추가로 허용한다.
+        const i = ((y + y0) * width + x + x0) * 4;
+        // 수면처럼 밝은 층이 이어지는 곳은 같은 행 양쪽의 밝기도 비교해 보호한다.
+        const row = ((y + y0) * width + x0) * 4;
+        const leftLum = lumAt(row), rightLum = lumAt(row + (w - 1) * 4);
+        const background = Math.abs(leftLum - rightLum) <= 4 ? (leftLum + rightLum) / 2 : paper;
+        if (lumAt(i) <= background + 2) erased[y*w+x] = 0;
+      }
     }
     // 지울 자리를 둘레 바탕색으로 안쪽까지 채운다(흰 바탕은 흰색, 회색 막대 안은 회색).
     let pending = 0;

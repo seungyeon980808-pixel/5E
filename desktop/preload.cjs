@@ -94,6 +94,8 @@ window.addEventListener("DOMContentLoaded", () => {
 });
 contextBridge.exposeInMainWorld("fiveEDesktop", {
   referenceBrowser: payload => ipcRenderer.invoke('harness:reference',payload),
+  // 경로를 받지 않는다. { name, mimeType, bytes: Uint8Array } 또는 null.
+  loadLocalMarkFont: () => ipcRenderer.invoke("mark-font:load-local"),
   // 5E 클립보드(11-14): 맥·윈도우 클립보드 그림 읽기 — {dataUrl,width,height,sig} 또는 null. readClipboardImage는 AI 붙여넣기용(data:URL).
   // knownSig: 이미 본 그림의 서명 — 같으면 그림을 다시 보내지 않고 {sig, same: true}만 돌려받는다(12-04).
   readClipboardImageInfo: ({ knownSig } = {}) => ipcRenderer.invoke("clipboard:read-image", typeof knownSig === "string" ? { knownSig } : undefined),

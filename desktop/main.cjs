@@ -493,6 +493,16 @@ const localImages = createLocalImageAccess();
 const { catalogIds, modelForCatalog } = require("./model-fallback.cjs");
 let codexModelIds = [];
 function modelForThisCodex(model, scope) {
+  // The drawing bridge and label reader can still send legacy engine defaults.
+  if ((/^harness/.test(scope)||scope==="read-image-text") && ["gpt-6-luna","gpt-6-astra","gpt-6.1-sol"].includes(model)) {
+    const family=model.endsWith("astra")?"astra":"sol";
+    const current=codexModelIds.filter(id=>{
+      const m=/^gpt-(\d+)\.(\d+)-(sol|astra)$/.exec(id);
+      return m&&m[3]===family&&(+m[1]>6||+m[1]===6&&+m[2]>=2);
+    }).sort((a,b)=>b.localeCompare(a,"en",{numeric:true}))[0];
+    if(!current)throw Error("최신 출제 모델 목록을 확인해 주세요.");
+    return current;
+  }
   const r = modelForCatalog(model, codexModelIds);
   if (r.from) appendAiTurnLog({ event: "model-fallback", scope: scope || null, from: r.from, to: r.model });
   return r.model;
@@ -1286,7 +1296,7 @@ async function sendTurn(payload = {}) {
   try {
     if (owner.done || owner.cancelled) throw new Error("AI 작업이 취소되었습니다.");
     const result = await sendWorkspaceTurn(payload, owner);
-    appendAiTurnLog({ event: "send", scope, turnId: owner.turnId || null, purpose: payload.purpose || null, model: payload.model || null, effort: payload.effort || null,
+    appendAiTurnLog({ event: "send", scope, turnId: owner.turnId || null, purpose: payload.purpose || null, model: owner.model || payload.model || null, effort: payload.effort || null,
       attachments: Array.isArray(payload.attachments) ? payload.attachments.length : 0 });
     return result;
   } catch (error) {
@@ -1344,6 +1354,7 @@ async function sendWorkspaceTurn(payload, owner) {
   } = payload;
   if (turnId) throw new Error("이전 AI 작업을 종료하고 있습니다. 잠시 후 다시 시도해 주세요.");
   const model = modelForThisCodex(requestedModel, owner.scope);
+  owner.model = model;
   if (model !== requestedModel) payload = { ...payload, model };
   const startedAt = Date.now();
   owner.startedAt = startedAt;
@@ -1532,7 +1543,11 @@ function createWindow() {
     backgroundColor: "#0e1512",
     icon: APP_ICON_PATH,
     ...platformWindowOptions,
-    webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true,
+      // 검사 창이 다른 앱 뒤에 있어도 모달 닫기와 조판에 필요한 애니메이션 프레임을 계속 받는다.
+      backgroundThrottling: process.env.FIVE_E_SMOKE_TEST !== "1",
+    },
   });
   const currentWindow = win;
   for (const event of ["enter-full-screen", "leave-full-screen"]) {
@@ -1619,6 +1634,11 @@ function createWindow() {
               Math.abs(elementRect.top + elementRect.height / 2 - (containerRect.top + containerRect.height / 2)) < tolerance;
             const publicRasterIsVisible = async (activePanel) => {
               const conversionOptions = activePanel?.querySelector('.ai-conversion-options');
+              if (conversionOptions?.hidden) {
+                // 현재 변환 화면은 엔진 고르개 없이 그림형으로 실행한다. 아래에서 출력 그림도 확인한다.
+                const runButton = activePanel.querySelector('[data-ai-send]');
+                return isActuallyVisible(runButton) && !runButton.disabled && activePanel.querySelector('[data-ai-output-engine="raster"]')?.getAttribute("aria-pressed") === "true";
+              }
               if (conversionOptions) conversionOptions.open = true;
               const rasterButton = activePanel?.querySelector('[data-ai-output-engine="raster"]');
               rasterButton?.scrollIntoView({ block: 'nearest' });
@@ -1669,6 +1689,9 @@ function createWindow() {
                 title.closest(".modal-overlay")?.querySelector(".modal-btn")?.click();
               }
             };
+            await waitFor(() => typeof window.fiveEHarnessOpenTool === "function", 8000);
+            window.fiveEHarnessOpenTool?.("image");
+            await settleLayout();
             dismissStartupDialogs();
             const button = document.getElementById("ai-image-install-open");
             const panel = document.getElementById("ai-image-panel");
@@ -1720,94 +1743,79 @@ function createWindow() {
                 !!document.querySelector("[data-unilib-query]");
             }, 4000);
             document.querySelector("[data-unilib-close]")?.click();
-            await waitFor(() => !document.querySelector(".unified-library-overlay:not([hidden])"), 2000);
+            const aiReturnsAfterLibraryClose = await waitFor(() =>
+              panel?.hidden === false && !document.querySelector(".unified-library-overlay:not([hidden])"));
             let aiClipboardSourceReady = false;
             const cancelButton = panel?.querySelector("[data-ai-interrupt]");
             const aiCancelIsContextual = cancelButton?.textContent?.trim() === "작업 취소" && cancelButton.hidden;
-            const aiReturnsAfterLibraryClose = panel?.hidden === false &&
-              !document.querySelector(".unified-library-overlay:not([hidden])");
             panel.hidden = true;
             dismissStartupDialogs();
             await waitFor(() => !Array.from(document.querySelectorAll(".modal-overlay .modal-title"))
                 .some((title) => startupDialogTitles.has(title.textContent?.trim())), 2000);
             const stateModule = await import(${JSON.stringify(smokeStateModuleUrl)});
-            const textChooser = document.getElementById("chooser-text");
-            const textChooserButton = document.getElementById("tool-text-merged");
-            const angleChooser = document.getElementById("chooser-angle");
-            const angleChooserButton = document.getElementById("tool-angle-merged");
-            const cutChooser = document.getElementById("chooser-cut");
-            const cutChooserButton = document.getElementById("tool-cut-merged");
-            const choosePersistentTool = async ({ button, chooser, selector, expectedTool }) => {
-              if (!isActuallyVisible(chooser)) button?.click();
-              const opened = await waitFor(() => isActuallyVisible(chooser));
-              const option = chooser?.querySelector(selector);
-              option?.click();
-              const activated = await waitFor(() => stateModule.state.get().activeTool === expectedTool);
-              const persisted = await waitFor(() => isActuallyVisible(chooser));
-              const optionActive = await waitFor(() => option?.classList.contains("is-active"));
-              const parentActive = button?.classList.contains("is-active") && button?.classList.contains("is-open");
-              return { opened, activated, persisted, optionActive, parentActive };
+            // Pro의 묶음은 하나의 메뉴를 공유한다. 선택하면 닫히고 선택한 도구가 대표 단추에 남는다.
+            const dock = id => document.querySelector('.dock-group[data-dock-group="' + id + '"]');
+            const face = id => dock(id)?.querySelector('.dock-face');
+            const menu = document.querySelector('.dock-menu');
+            const openGroup = async id => {
+              dock(id)?.querySelector('.dock-caret')?.click();
+              await settleLayout();
+              return face(id)?.getAttribute('aria-expanded') === 'true' && isActuallyVisible(menu);
             };
-            const textChoice = await choosePersistentTool({
-              button: textChooserButton, chooser: textChooser, selector: '[data-tool="T"]', expectedTool: "T",
-            });
-            document.body.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-            const textChooserSurvivesCanvasClick = isActuallyVisible(textChooser);
-            textChooserButton?.click();
-            const textChooserToggleCloses = await waitFor(() => !isActuallyVisible(textChooser));
-            const labelerChoice = await choosePersistentTool({
-              button: textChooserButton, chooser: textChooser, selector: '[data-symbol="labeler"]', expectedTool: "LABELER",
-            });
-            angleChooserButton?.click();
-            const chooserSwitchesFromTextToAngle = await waitFor(() =>
-              !isActuallyVisible(textChooser) && isActuallyVisible(angleChooser));
-            const angleChoice = await choosePersistentTool({
-              button: angleChooserButton, chooser: angleChooser, selector: '[data-symbol="anglearc"]', expectedTool: "ARC",
-            });
+            const choose = async (id, index, tool) => {
+              const opened = await openGroup(id);
+              const item = menu?.querySelectorAll('.dock-mi')[index];
+              const name = item?.querySelector('.dock-mi-t')?.textContent;
+              const visible = opened && isActuallyVisible(item);
+              if (visible) item.click();
+              await settleLayout();
+              const activated = stateModule.state.get().activeTool === tool;
+              const persisted = !!name && face(id)?.title.startsWith(name) && face(id)?.getAttribute('aria-pressed') === 'true';
+              return { opened, visible, activated, persisted, closed: menu?.hidden === true };
+            };
+            const passed = choice => Object.values(choice).every(value => value === true);
+            const textChoice = await choose("text", 0, "T");
+            const labelerChoice = await choose("text", 1, "LABELER");
+            const textChooserBehavior = passed(textChoice) && passed(labelerChoice);
+            const angleChoice = await choose("angle", 0, "ARC");
             window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", code: "Tab", bubbles: true, cancelable: true }));
-            const angleTabToggleWorks = await waitFor(() =>
-              stateModule.state.get().activeTool === "RIGHTANGLE" &&
-              angleChooser?.querySelector('[data-symbol="rightangle"]')?.classList.contains("is-active") &&
-              angleChooserButton?.classList.contains("is-active") && isActuallyVisible(angleChooser));
-            cutChooserButton?.click();
-            const chooserSwitchesFromAngleToCut = await waitFor(() =>
-              !isActuallyVisible(angleChooser) && isActuallyVisible(cutChooser));
-            const chooseCutTool = (tool) => choosePersistentTool({
-              button: cutChooserButton, chooser: cutChooser, selector: '[data-tool="' + tool + '"]', expectedTool: tool,
-            });
-            const eraseChoice = await chooseCutTool("ERASE");
-            // 1.7.3(12-01): 옛 「가르기」(CUT)는 자르기(CROP)의 직선·자유곡선 모양으로 합쳤다. 모양은 상자·직선·자유곡선.
-            const cutChoice = await chooseCutTool("CROP");
+            await settleLayout();
+            const angleTabToggleWorks = stateModule.state.get().activeTool === "RIGHTANGLE" &&
+              face("angle")?.getAttribute("aria-pressed") === "true" &&
+              document.querySelector('#chooser-angle [data-symbol="rightangle"]')?.classList.contains("is-active");
+            const angleChooserBehavior = passed(angleChoice) && angleTabToggleWorks;
+            const chooserPanelSwitchingWorks = await openGroup("text") && await openGroup("angle") &&
+              face("text").getAttribute("aria-expanded") === "false" && await openGroup("erase") &&
+              face("angle").getAttribute("aria-expanded") === "false";
+            if (!menu?.hidden) dock("erase")?.querySelector(".dock-caret")?.click();
+            const eraseChoice = await choose("erase", 0, "ERASE");
+            const cutChoice = await choose("erase", 1, "CROP");
             const cutModes = [];
             for (const mode of ["box", "line", "freehand"]) {
               document.querySelector('#cut-mode-tabs [data-cut-mode="' + mode + '"]')?.click();
               cutModes.push(await waitFor(() =>
                 document.querySelector('#cut-mode-tabs [data-cut-mode="' + mode + '"]')?.getAttribute("aria-selected") === "true"));
             }
-            const delayedChoice = await chooseCutTool("DELAYED_CUT");
+            window.dispatchEvent(new KeyboardEvent("keydown", {
+              key: "e", code: "KeyE", ...shortcutModifiersForPlatform(navigator.userAgentData?.platform || navigator.platform || ""), bubbles: true,
+            }));
+            await settleLayout();
+            const delayedActivated = stateModule.state.get().activeTool === "DELAYED_CUT";
             const delayedModes = [];
             for (const mode of ["box", "line", "freehand"]) {
               document.querySelector('#cut-mode-tabs [data-cut-mode="' + mode + '"]')?.click();
               delayedModes.push(await waitFor(() =>
                 document.querySelector('#cut-mode-tabs [data-cut-mode="' + mode + '"]')?.getAttribute("aria-selected") === "true"));
             }
-            const cutChooserVisible = eraseChoice.opened && cutChoice.opened && delayedChoice.opened;
-            const cutChooserInToolPanel = cutChooser?.closest("#tool-list") !== null &&
-              cutChooser?.closest("#ai-image-panel") === null;
-            const textChooserBehavior = [textChoice, labelerChoice].every((choice) =>
-              choice.opened && choice.activated && choice.persisted && choice.optionActive && choice.parentActive) &&
-              textChooserSurvivesCanvasClick && textChooserToggleCloses;
-            const angleChooserBehavior = angleChoice.opened && angleChoice.activated && angleChoice.persisted &&
-              angleChoice.optionActive && angleChoice.parentActive && angleTabToggleWorks;
-            const chooserPanelSwitchingWorks = chooserSwitchesFromTextToAngle && chooserSwitchesFromAngleToCut;
-            const cutChooserPersistsAfterChoice = [eraseChoice, cutChoice, delayedChoice].every((choice) =>
-              choice.opened && choice.activated && choice.persisted && choice.optionActive && choice.parentActive);
+            const cutChooserVisible = eraseChoice.visible && cutChoice.visible;
+            const cutChooserInToolPanel = !!dock("erase")?.closest("[data-dock-groups]") && isActuallyVisible(face("erase"));
+            const cutChooserPersistsAfterChoice = passed(eraseChoice) && passed(cutChoice);
             const eraseToolReachable = eraseChoice.activated;
             const cutToolReachable = cutChoice.activated && cutModes.every(Boolean);
-            const delayedCutUiReachable = delayedChoice.activated && delayedModes.every(Boolean) &&
-              document.getElementById("tool-cut-merged")?.classList.contains("is-active") &&
-              document.getElementById("cut-mode-tabs")?.hidden === false &&
-              document.getElementById("delayed-cut-action")?.hidden === false;
+            const delayedCutUiReachable = delayedActivated && delayedModes.every(Boolean) &&
+              face("erase")?.getAttribute("aria-pressed") === "true" &&
+              isActuallyVisible(document.getElementById("cut-mode-tabs")) &&
+              isActuallyVisible(document.getElementById("delayed-cut-action"));
             const visibleModalOverlaysBeforeCutShortcuts = Array.from(document.querySelectorAll(".modal-overlay:not([hidden])"))
               .map((node) => ({ id: node.id, className: node.className, title: node.querySelector(".modal-title")?.textContent?.trim() || "" }));
             window.dispatchEvent(new KeyboardEvent("keydown", { key: "e", code: "KeyE", shiftKey: true, bubbles: true }));
@@ -1818,10 +1826,11 @@ function createWindow() {
             }));
             // 1.7.3(12-01): ⌘E = 지연 자르기(DELAYED_CUT). E = 자르기(CROP).
             const delayedShortcutWorks = stateModule.state.get().activeTool === "DELAYED_CUT";
-            document.querySelector('[data-tool="V"]')?.click();
-            const chooserClosesOnOtherTool = await waitFor(() => !isActuallyVisible(cutChooser) &&
+            await openGroup("erase");
+            face("select")?.click();
+            const chooserClosesOnOtherTool = await waitFor(() => menu?.hidden && face("select")?.getAttribute("aria-pressed") === "true" &&
               stateModule.state.get().activeTool === "V" &&
-              document.querySelector('[data-tool="V"]')?.classList.contains("is-active"));
+              isActuallyVisible(face("select")));
             stateModule.state.update((s) => {
               s.objects.push({
                 id: "smoke-artboard-object", type: "rect",
@@ -1842,18 +1851,22 @@ function createWindow() {
             const areaOverlay = document.querySelector(".capture-overlay");
             const canvasBox = document.getElementById("canvas")?.getBoundingClientRect();
             const artboardAreaOverlayOpened = !!areaOverlay && !!canvasBox;
-            const artboardConfirmButtonPresent = areaOverlay?.parentElement === document.documentElement &&
-              Array.from(areaOverlay.querySelectorAll("button")).some((button) => button.textContent?.trim() === "지정");
+            const confirmArea = Array.from(areaOverlay?.querySelectorAll("button") || [])
+              .find(button => button.textContent.includes("이 영역으로 정하기"));
+            let artboardConfirmButtonPresent = false;
             if (areaOverlay && canvasBox) {
               const x1 = canvasBox.left + canvasBox.width * 0.25;
               const y1 = canvasBox.top + canvasBox.height * 0.25;
               const x2 = canvasBox.left + canvasBox.width * 0.65;
               const y2 = canvasBox.top + canvasBox.height * 0.60;
-              areaOverlay.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, clientX: x1, clientY: y1 }));
-              window.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, buttons: 1, clientX: x2, clientY: y2 }));
-              window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0, clientX: x2, clientY: y2 }));
-              window.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Enter" }));
-              await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+              for (const [type, clientX, clientY] of [["pointerdown", x1, y1], ["pointermove", x2, y2], ["pointerup", x2, y2]]) {
+                areaOverlay.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1,
+                  button: 0, buttons: type === "pointerup" ? 0 : 1, clientX, clientY }));
+              }
+              await settleLayout();
+              artboardConfirmButtonPresent = isActuallyVisible(confirmArea) && !confirmArea.disabled;
+              confirmArea?.click();
+              await settleLayout();
             }
             const artboardRectAfter = document.querySelector("#scene > rect");
             const afterWidth = Number(artboardRectAfter?.getAttribute("width"));
@@ -1919,14 +1932,19 @@ function createWindow() {
                 };
                 const fixture = await attachFixtureAndInspectRaster(panel, attachFixture);
                 currentSourceReferenceWorks = fixture.referenceReady;
-                aiPublicRasterVisible = fixture.rasterVisible;
                 aiReferencesOpenImmediately = !!panel.querySelector('.ai-reference-section[open]');
                 if (currentSourceReferenceWorks) {
                   const conversionOptions = panel.querySelector('.ai-conversion-options');
                   if (conversionOptions) conversionOptions.open = false;
                   const originalTaskId = taskList?.querySelector('.ai-task-tab.is-on')?.dataset.tabId || '';
                   panel.querySelector('[data-ai-send]')?.click();
-                  const generated = await waitFor(() => panel.querySelectorAll('.ai-generated-card').length === 1, 4000);
+                  // 첫 실행에서는 카드보다 그림 디코딩과 로딩 덮개 해제가 늦을 수 있다.
+                  const generated = await waitFor(() => {
+                    const images = panel.querySelectorAll('.ai-result-pane .ai-generated-card .ai-preview-stage img');
+                    return panel.querySelectorAll('.ai-generated-card').length === 1 &&
+                      images[0]?.complete && images[0].naturalWidth > 0 &&
+                      panel.dataset.aiBusy !== 'true' && panel.dataset.blurLoading !== 'true';
+                  }, 20000);
                   panel.querySelector('[data-ai-layout-mode="side-by-side"]')?.click();
                   const paneVisible = (selector) => {
                     const bounds = panel.querySelector(selector)?.getBoundingClientRect();
@@ -1937,6 +1955,8 @@ function createWindow() {
                   const image = panel.querySelector('.ai-result-pane .ai-generated-card .ai-preview-stage img');
                   await image?.decode?.();
                   await settleLayout();
+                  aiPublicRasterVisible = fixture.rasterVisible && await waitFor(() =>
+                    isActuallyVisible(image) && image.naturalWidth > 0 && image.naturalHeight > 0);
                   const areaComment = await createAreaComment(panel, image);
                   const stage = areaComment.stage;
                   aiAreaCommentReady = areaComment.ready;
@@ -1988,6 +2008,12 @@ function createWindow() {
                   }, 4000);
                   aiTaskIsolationWorks = isolatedTaskReady && originalTaskRestored;
                   aiTaskIsolationDetails = { isolatedTaskReady, originalTaskRestored, originalTaskId };
+                  // 기존 원본을 덮어쓰지 않도록 새 작업의 빈 원본 칸에서만 붙여넣는다.
+                  document.querySelector('#ai-image-panel [data-ai-task-add]')?.click();
+                  await waitFor(() => isActuallyVisible(document.querySelector('#ai-image-panel .ai-original-pane [data-ai-reference-empty]')));
+                  const emptyPane = document.querySelector('#ai-image-panel .ai-original-pane');
+                  const rect = emptyPane.getBoundingClientRect();
+                  emptyPane.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }));
                   const pasteTransfer = new DataTransfer();
                   pasteTransfer.items.add(new File([fixtureBlob], 'clipboard-smoke.png', { type: 'image/png' }));
                   document.getElementById('ai-image-panel')?.dispatchEvent(new ClipboardEvent('paste', {
@@ -2010,9 +2036,7 @@ function createWindow() {
               panel.hidden = true;
               panel.style.display = "none";
               await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-              if (!cutChooser?.hidden) cutChooserButton?.click();
-              cutChooserButton?.click();
-              await waitFor(() => isActuallyVisible(cutChooser), 2000);
+              await openGroup("erase");
             }
             resolve({
               codexStatusReadable,
@@ -2148,6 +2172,7 @@ function createWindow() {
   }
 }
 // 11-11: 설치판 출제 자료를 ~/Documents/5E/출제 에 파일로 쌓는다(자동 저장·백업·내보내기).
+require("./local-mark-font.cjs").registerLocalMarkFontIpc({ handle: handleTrustedIpc });
 require("./exam-files.cjs").registerExamFilesIpc({ handle: handleTrustedIpc, shell, documentsPath: () => app.getPath("documents") });
 // ExamPool 출제 대화의 근거 검색(읽기 전용). 입력은 종류·검색어·한도로 제한하고 경로·SQL·명령은 받지 않는다.
 // 5E 클립보드(11-14): 5E로 돌아올 때 맥·윈도우 클립보드의 그림을 「밖에서 · 캡처」로 넣는다. 서명(sig)으로 같은 그림은 한 번만.

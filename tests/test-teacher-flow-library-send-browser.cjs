@@ -38,14 +38,14 @@ flow.runEngines('library-send', {
     await ui.locator('[data-unilib-crop] .crop-region:not(.has-region)').waitFor({ state: 'attached' });
     await page.keyboard.press('Escape').catch(() => {});
     await ui.locator('[data-unilib-crop]').waitFor({ state: 'hidden' });
-    // 12-09: PDF 탭만 볼 때는 「PDF에서 자르기」만 남는다(9162eec1 PDF 탭 정리). 세 단추는 「전체」에서 본다.
+    // 12-09: PDF 탭만 볼 때는 「PDF에서 자르기」만 남는다(9162eec1 PDF 탭 정리). 인용 포함 네 단추는 「전체」에서 본다.
     assert.deepEqual(await visibleActions(ui), ['PDF에서 자르기'], 'PDF 탭에서는 「PDF에서 자르기」만');
     // 12-03: 자르기 창을 닫을 때(closeCrop) 가선택 표시를 다시 붙인다(전에는 비어 있었다).
     assert.equal(await ui.locator('[data-unilib-adjust]').getAttribute('data-space-next'), '', '그냥 열면 「PDF에서 자르기」가 가선택');
     await ui.locator('[data-unilib-type="all"]').click();
     await ui.locator('[data-result-id*="teacher-flow-textbook"]').first().click();
     await ui.locator('[data-unilib-ai]:not([hidden])').waitFor();
-    assert.deepEqual(await visibleActions(ui), ['PDF에서 자르기', '클립보드에 복사', 'AI 이미지/그래프'], '「보내기 ▾」 없이 세 단추');
+    assert.deepEqual(await visibleActions(ui), ['PDF에서 자르기', '인용하기', '클립보드에 복사', 'AI 이미지/그래프'], '「보내기 ▾」 없이 인용 포함 네 단추');
     assert.equal(await ui.locator('[data-unilib-send]').count(), 0);
     await shot('1-buttons');
     await page.keyboard.press('Escape');
@@ -54,7 +54,7 @@ flow.runEngines('library-send', {
     // 2. 5E_exam에서 연 라이브러리: 「이 문항에 넣기 ↩」가 가선택, ↩로 그림이 문항 칸에 간다.
     ui = await openFromExam(page);
     await ui.locator('[data-unilib-here]:not([disabled])').waitFor();
-    assert.deepEqual(await visibleActions(ui), ['PDF에서 자르기', '클립보드에 복사', 'AI 이미지/그래프', '이 문항에 넣기']);
+    assert.deepEqual(await visibleActions(ui), ['PDF에서 자르기', '인용하기', '클립보드에 복사', 'AI 이미지/그래프', '이 문항에 넣기']);
     assert.equal(await ui.locator('[data-unilib-here]').getAttribute('data-space-next'), '');
     await shot('2-from-exam');
     await ui.locator('[data-result-id*="teacher-flow-textbook"]').first().focus();

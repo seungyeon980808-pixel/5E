@@ -27,10 +27,10 @@ for(const [name,engine] of Object.entries({chromium,webkit}).filter(([k])=>!proc
   await open(qs[0]);await save();await open(qs[1]);await save();
   
   await sheet.click('.pool-nav [data-nav="more"]');await sheet.click('.pool-nav [data-nav="new-exam"]');/* 12-11 개편 안 B: 새 시험지는 목록 줄 ⋯ 안 *//* 새 시험지는 ① 틀 · 속성에서 열림 → ② 「담기」(10-24) */await h.pickIntoExam(sheet,qs.map(q=>q.id));
-  // 점검 칸(10-24 ③): 정답 분포 5칸 · 목표 대비 배점 합(100점이 아님)
+  // 점검 칸(10-24 ③): 정답 분포 5칸 · 목표 대비 배점 합(50점이 아님)
   assert.equal(await sheet.locator('.pv-answers span').count(),5);
-  // 배점 합은 「목표 대비 지금」 줄(기본 틀 목표 100점)에서 보이고, 100점이 아니면 ! 표시.
-  {const row=sheet.locator('.ex-gr',{hasText:'배점 합'});assert.match(await row.textContent(),/\d+점 \/ 100점/,'exam checks show the total against the goal');assert.equal(await row.locator('.si.wn').count(),1,'a total other than 100 is flagged');}
+  // 배점 합은 「목표 대비 지금」 줄(수능 틀 목표 50점)에서 보이고, 50점이 아니면 ! 표시.
+  {const row=sheet.locator('.ex-gr',{hasText:'배점 합'});assert.match(await row.textContent(),/\d+점 \/ 50점/,'exam checks show the total against the goal');assert.equal(await row.locator('.si.wn').count(),1,'a total other than 50 is flagged');}
   // 이원목적분류표·정답표 엑셀
   {const dl=page.waitForEvent('download');await sheet.click('[data-exam-more]');await sheet.click('.pv-more [data-exam-act="blueprint"]');const d=await dl;assert.match(d.suggestedFilename().normalize('NFC'),/이원목적분류표·정답표\.xlsx$/);assert.ok(fs.statSync(await d.path()).size>1000);}
   // 나형: HWPX 한 파일(번호 다시 매김). 가·나형 대응은 위 엑셀의 세 번째 시트.

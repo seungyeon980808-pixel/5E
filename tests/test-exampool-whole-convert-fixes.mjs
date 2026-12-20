@@ -111,3 +111,12 @@ test('csatHeadValues formats exam title and subject for CSAT, mock, and hakpyeon
   });
   assert.equal(csatHeadValues('invalid'), null);
 });
+
+test('수능형 시험지 머리글에서 교육과정과 과목 부제 중복을 줄인다',async()=>{
+  const {csatHeading}=await import('../assets/exampool/sheet/csat-form-head.js');
+  assert.deepEqual(csatHeading('심화 종합평가(45분) · 통합과학(2022 개정)','통합과학(2022 개정)'),{
+    head:'심화 종합평가(45분) 문제지',area:'과학탐구 영역',subject:'통합과학'
+  });
+  assert.equal(csatHeading('중학교 과학 문제지','중학교 과학').subject,'과학');
+  assert.equal(csatHeading('물리학Ⅰ 문제지','물리학Ⅰ').head,'물리학Ⅰ 문제지');
+});

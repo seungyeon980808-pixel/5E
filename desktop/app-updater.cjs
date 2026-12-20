@@ -1,7 +1,7 @@
 // 앱 안에서 새 판 받기(설치판 전용).
-// - 윈도우: electron-updater(NSIS)로 받아 두고, 「지금 설치」나 앱을 끌 때 설치한다.
+// - 윈도우: electron-updater(NSIS)로 받아 두고, 사용자가 「지금 설치」로 승인했을 때만 설치한다(그냥 끄면 설치 안 함).
 // - 맥: 서명·공증이 없어 Squirrel(MacUpdater)을 못 쓴다. 릴리스의 zip(없으면 dmg)을 임시 폴더에 받아
-//   5E.app을 꺼내 검사해 두고, 「지금 설치」나 앱을 끌 때 작은 sh 도우미가 옛 앱을 휴지통으로 옮기고 새 앱을 그 자리에 놓는다.
+//   5E.app을 꺼내 검사해 두고, 사용자가 「지금 설치」로 승인해 끌 때만 작은 sh 도우미가 옛 앱을 휴지통으로 옮기고 새 앱을 그 자리에 놓는다.
 //   사용자 자료(~/Library/Application Support/5e-desktop, ~/Documents/5E)는 건드리지 않는다.
 // 화면 쪽에는 send('app-update:state', {...})로 상태만 알린다. 이 모듈은 ipcMain을 직접 만지지 않는다.
 "use strict";
@@ -374,7 +374,8 @@ function createAppUpdater({
     const module = autoUpdaterImpl ? null : require("electron-updater");
     const au = autoUpdaterImpl || module.autoUpdater;
     au.autoDownload = false;
-    au.autoInstallOnAppQuit = true;
+    // 받기는 자동, 설치는 사용자가 「지금 설치」로 승인했을 때만(그냥 끄면 설치하지 않음).
+    au.autoInstallOnAppQuit = false;
     au.allowPrerelease = false;
     au.allowDowngrade = false;
     try { au.logger = { info: (m) => say(m), warn: (m) => say("경고", m), error: (m) => say("오류", m), debug: () => {} }; } catch {}
@@ -571,22 +572,23 @@ function createAppUpdater({
     return { ok: true, script };
   }
 
-  // 받아 둔 채로 앱을 그냥 끄면(윈도우 autoInstallOnAppQuit과 같게) 다시 열지 않고 바꿔 둔다.
+  // 「지금 설치」로 승인해 끌 때만 바꾼다. 받아 둔 채로 그냥 끄면 설치하지 않는다(다음 실행에도 승인 전까지 그대로).
   function attachMacQuitHook() {
     if (quitHookAttached || !app || typeof app.on !== "function") return;
     quitHookAttached = true;
     app.on("will-quit", () => {
-      if (!readyApp || helperSpawned) return;
-      try { spawnMacHelper({ relaunch: relaunchRequested }); } catch (error) { say("끌 때 교체 실패", error && error.message); }
+      if (!relaunchRequested || !readyApp || helperSpawned) return;
+      try { spawnMacHelper({ relaunch: true }); } catch (error) { say("끌 때 교체 실패", error && error.message); }
     });
   }
 
-  // 윈도우: 「다시 시작해 업데이트」로 끌 때만 조용히 설치하고 다시 연다(그냥 끄면 electron-updater의 autoInstallOnAppQuit).
+  // 윈도우: 「다시 시작해 업데이트」로 끌 때만 조용히 설치하고 다시 연다(autoInstallOnAppQuit은 꺼 두었으므로 그냥 끄면 설치하지 않음).
   function attachWindowsQuitHook() {
     if (windowsQuitHookAttached || !app || typeof app.on !== "function") return;
     windowsQuitHookAttached = true;
     app.on("will-quit", () => {
       if (!relaunchRequested || !windowsReady) return;
+      relaunchRequested = false; // 한 번만
       const au = getUpdater();
       try {
         if (typeof au.install === "function") au.install(true, true);

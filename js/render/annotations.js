@@ -1,3 +1,4 @@
+import { renderAngleMark } from './angle-mark.js?v=1.7.0-four-session-integration';
 import { renderLeaderRoutes } from '../ai-label-leaders.js?v=1.7.0-four-session-integration';
 import { deriveLabelLeaderGeometry } from '../label-leader-geometry.js?v=1.7.0-four-session-integration';
 /* ===== RENDER/ANNOTATIONS: axes, angle arc, right-angle mark, labeler ===== */
@@ -137,6 +138,7 @@ function renderAxes(obj) {
  * symbol behaves as one indivisible object. Rotation is encoded in startAngle
  * (no group transform), keeping the arc data-as-truth. ----- */
 function renderAngleArc(obj) {
+  if (obj.arcVersion === 2) return renderAngleMark(obj);
   const g = document.createElementNS(SVG_NS, "g");
   if (obj.id) g.dataset.id = obj.id;
 

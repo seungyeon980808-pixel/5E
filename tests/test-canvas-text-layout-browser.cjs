@@ -64,6 +64,18 @@ async function scenario(engine, origin) {
       await page.locator(`.dock-menu .dock-mi[data-text-layout="${value}"]`).click();
     };
 
+    // WebKit에서 도킹 메뉴를 닫은 직후 작업대가 아직 이동하는 동안의 좌표를 기준으로 잡지 않는다.
+    await page.evaluate(async()=>{
+      await document.fonts.ready;
+      const el=document.querySelector('#scene [data-id="tl_a"]');
+      let stable=0,prev=el.getBoundingClientRect();
+      for(let i=0;i<90&&stable<5;i++){
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        const next=el.getBoundingClientRect();
+        stable=Math.abs(next.y-prev.y)+Math.abs(next.x-prev.x)<0.01?stable+1:0;
+        prev=next;
+      }
+    });
     const b0 = await box();
     assert.equal(b0.anchor, 'start');
     assert.match(await page.locator('#image-dock-halign').getAttribute('aria-label'), /가로 정렬 왼쪽 — 고른 글자 1개/);

@@ -486,9 +486,11 @@ export async function assembleFormChecked(Document,{items,openTemplate,bodyStart
   if(settleOpen)settle=d=>{const r=settleOpen(d);return r.doc||new Document(r.bytes);};
   const again=d=>{if(!settle)return d;try{return settle(d);}finally{d.free();}};
   const tableAnchors=new Set();
+  // 양식 문서를 다시 열고 단을 채우는 동안에도 진행 표시를 그릴 시간을 준다.
+  const yieldLayout=()=>new Promise(resolve=>setTimeout(resolve,0));
   const build=async (breaks,firstStart)=>{
     const template=await openTemplate();let mark=null,doc=null,ranges,marks=null;
-    if(structure){applyFormKeep(template,structure,keep);pinFormHead(template,structure);if(keep.score!==false)try{fillFormScore(template,structure,items.map(x=>x.q));}catch{}
+    if(structure){applyFormKeep(template,structure,keep);if(keep.head!==false)pinFormHead(template,structure);if(keep.score!==false)try{fillFormScore(template,structure,items.map(x=>x.q));}catch{}
       if(keep.next!==false&&structure.nextMark>=0){const source=await openTemplate();try{mark=reserveNextMark(template,source,structure.nextMark,columns);}catch{mark=null;}finally{if(!mark)source.free();}}}
     try{
       const built=await assembleExamDocument(Document,{items,pages:[],sheet:null,template,bodyStart,tailStart,open,between,breaks,firstPage:firstStart>=columns,keepTogether:false});
@@ -501,6 +503,7 @@ export async function assembleFormChecked(Document,{items,openTemplate,bodyStart
         if(!parse(doc.getTableProperties(0,c.paraIdx,c.controlIdx)).treatAsChar)continue;
         doc.insertText(0,c.paraIdx,0,'\u2060');doc.applyCharFormat(0,c.paraIdx,0,1,JSON.stringify({fontSize:100}));
       }
+      if(between)await yieldLayout();
       doc=again(doc);
       if(alignFormTop(doc,{bodyStart,columns}))doc=again(doc);
       if(mark){ranges=placeNextMarks(doc,mark,bodyStart,ranges).ranges;doc=again(doc);const on=nextMarkPages(doc,mark.text),last=on.length-1;
@@ -538,14 +541,16 @@ export async function assembleFormChecked(Document,{items,openTemplate,bodyStart
     const key=m=>JSON.stringify(items.map(x=>[...(m.get(x.id)?.keys()||[])])),before=new Set(badOf(b,new Set()).map(x=>x.id));
     // 단마다 채워 볼 때 바탕 문서(b.doc)는 받아들인 채우기가 없는 한 그대로다 — 그 사본 바이트를 한 번만 만들어 다시 연다(11-03: 시험지 전체를 매번 HWPX로 썼다 열어 40초 걸린 시험지).
     let base=null;const copyOf=()=>{if(!settleOpen)return settle(b.doc);if(base?.doc!==b.doc){const r=settleOpen(b.doc);base={doc:b.doc,bytes:r.bytes};return r.doc||new Document(r.bytes);}return new Document(base.bytes);};
-    const tryFill=only=>{const copy=copyOf(),done=fillColumns(copy,items,b.ranges,b.boxes,{columns,only,slack:!fill});if(!done.length){copy.free();return null;}
+    const tryFill=async only=>{if(between)await yieldLayout();const copy=copyOf(),done=fillColumns(copy,items,b.ranges,b.boxes,{columns,only,slack:!fill});if(!done.length){copy.free();return null;}
+      if(between)await yieldLayout();
       const filled=again(copy),boxes=itemBoxes(filled,b.measure,columns,b.skip),next={...b,doc:filled,boxes};
       if(filled.pageCount()===b.doc.pageCount()&&key(boxes)===key(b.boxes)&&badOf(next,new Set()).every(x=>before.has(x.id)))return {next,done};
       filled.free();return {next:null,done};};
-    const all=tryFill(null);
+    const all=await tryFill(null);
     if(all?.next){b.doc.free();b=all.next;}
-    else if(all)for(const at of all.done){const one=tryFill(new Set([at]));if(one?.next){b.doc.free();b=one.next;}}
+    else if(all)for(const at of all.done){const one=await tryFill(new Set([at]));if(one?.next){b.doc.free();b=one.next;}}
   }
+  if(between)await yieldLayout();
   if(b.marks&&dedupeNextMarks(b.doc,b.marks.text,b.ranges)){b.doc=again(b.doc);const on=nextMarkPages(b.doc,b.marks.text),last=on.length-1;b.marks={...b.marks,missing:on.map((v,i)=>i<last&&!v?i:-1).filter(i=>i>=0),extra:on[last]&&last>0?[last]:[]};}
   for(let round=0;round<3&&dropRaisedPictures(b.doc);round++)b.doc=again(b.doc);
   if(spaceBelowTableEquations(b.doc))b.doc=again(b.doc);

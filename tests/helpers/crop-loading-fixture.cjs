@@ -24,8 +24,12 @@ async function installCropFixture(page, { held = [], root = path.resolve(__dirna
     '        .catch(error => ({ kind: "error", error }))\n        .finally(() => window.__cropRecord?.({ phase: "editor-original-settled", number: session.pageNumber, operation: fixtureOperation }));');
   body = replaceOnce(body, '      const fastPage = typeof cropDocumentFile?.loadPreview === "function"\n        ? Promise.resolve().then(() => cropDocumentFile.loadPreview(session.pageNumber, { continuous: true }))\n          .then(value => preparePage(value, "preview")).catch(() => null)\n        : Promise.resolve(null);',
     '      const fastPage = (typeof cropDocumentFile?.loadPreview === "function"\n        ? Promise.resolve().then(() => cropDocumentFile.loadPreview(session.pageNumber, { continuous: true }))\n          .then(value => preparePage(value, "preview")).catch(() => null)\n        : Promise.resolve(null))\n        .finally(() => window.__cropRecord?.({ phase: "editor-fast-settled", number: session.pageNumber, operation: fixtureOperation }));');
-  body = replaceOnce(body, '      return false;\n    }\n  };\n  overlay.querySelector("[data-unilib-adjust]").addEventListener("click", () => void openCropEditor());',
-    '      return false;\n    } finally {\n      window.__cropRecord?.({ phase: "editor-settled", number: session.pageNumber, operation: fixtureOperation });\n    }\n  };\n  overlay.querySelector("[data-unilib-adjust]").addEventListener("click", () => void openCropEditor());');
+  const start = body.indexOf('  const openCropEditor = async ');
+  const end = body.indexOf('  const openExpandedPreview = async ', start);
+  assert.ok(start >= 0 && end > start, 'Crop editor boundaries');
+  const editor = replaceOnce(body.slice(start, end), '      return false;\n    }\n  };',
+    '      return false;\n    } finally {\n      window.__cropRecord?.({ phase: "editor-settled", number: session.pageNumber, operation: fixtureOperation });\n    }\n  };');
+  body = body.slice(0, start) + editor + body.slice(end);
   const libraryTransferHooks = [];
   if (libraryTransfer) {
     body = replaceOnce(body, 'const acceptedAssets = new Map();', 'const acceptedAssets = new Map(); window.__acceptedAssets = acceptedAssets;');

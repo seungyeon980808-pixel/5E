@@ -137,5 +137,5 @@ export function buildArtboardSection(ctx) {
     abH.inp.value = s.artboard.h;
   }
 
-  return { abSection, refreshArtboard };
+  return { abSection, refreshArtboard, applyArtboard };
 }

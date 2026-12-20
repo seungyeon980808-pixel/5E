@@ -1,3 +1,4 @@
+import { detailScale } from "../asset-scale.js?v=1.7.0-four-session-integration";
 /* ===== RENDER/CIRCUIT: two-terminal circuit element symbols ===== */
 
 import {
@@ -206,7 +207,7 @@ const CIRCUIT_ELEMENTS = {
    * 회로도의 68%에 등장하는데 지금까지 목록에 없어 line+ellipse로 흉내 내야 했다. */
   switch(g, geo, sw, color, obj) {
     const H = geo.H;
-    const r = Math.max(sw * 2.2, 0.75);            // 단자 원 반지름
+    const r = Math.max(sw * 2.2, 0.75) * detailScale(obj);            // 단자 원 반지름
     const bodyHalf = geo.half * 0.62;              // 두 단자 사이 절반 폭
     const closed = obj && obj.closed === true;
     const a = circuitPt(geo, -bodyHalf, 0);        // 왼쪽 단자
@@ -230,7 +231,7 @@ const CIRCUIT_ELEMENTS = {
   /* switch_spdt: 공통 단자 1 + 접점 2(a·b). 전환 스위치(a/b 중 하나에 붙는다). */
   switch_spdt(g, geo, sw, color, obj) {
     const H = geo.H;
-    const r = Math.max(sw * 2.2, 0.75);
+    const r = Math.max(sw * 2.2, 0.75) * detailScale(obj);
     const bodyHalf = geo.half * 0.62;
     const dy = H * 1.5;
     const to = (obj && obj.throwTo === "b") ? 1 : -1;      // -1 = a(위), +1 = b(아래)
@@ -248,7 +249,7 @@ const CIRCUIT_ELEMENTS = {
       el.setAttribute("stroke-width", sw);
       g.appendChild(el);
     }
-    const size = DEFAULT_TEXT_SIZE_MM * 0.8;
+    const size = DEFAULT_TEXT_SIZE_MM * 0.8 * detailScale(obj);
     const la = circuitPt(geo, geo.half + size * 0.8, -dy);
     const lb = circuitPt(geo, geo.half + size * 0.8, dy);
     cText(g, la.x, la.y, "a", size, color);
@@ -275,7 +276,7 @@ const CIRCUIT_ELEMENTS = {
     g.appendChild(tri);
     g.appendChild(cLine(circuitPt(geo, triHalf, -H), circuitPt(geo, triHalf, H), sw, color)); // cathode bar
     const tl = (obj && obj.terminalLabels) || ["", ""];
-    const size = DEFAULT_TEXT_SIZE_MM * 0.8;
+    const size = DEFAULT_TEXT_SIZE_MM * 0.8 * detailScale(obj);
     const sign = geo.py <= 0 ? 1 : -1;                            // perpendicular toward screen-up
     const off = H + size * 0.7;
     if ((tl[0] ?? "") !== "") cText(g, geo.p1.x + geo.px * off * sign, geo.p1.y + geo.py * off * sign, tl[0], size, color, null, null, obj?.labelType);
@@ -325,7 +326,7 @@ const CIRCUIT_ELEMENTS = {
       const L = Math.hypot(dx, dy) || 1;
       const to = { x: from.x + (dx / L) * H * 1.7, y: from.y + (dy / L) * H * 1.7 };
       g.appendChild(cLine(from, to, sw, color));
-      g.appendChild(makeArrowHead(to.x, to.y, (dx / L), (dy / L), sw * 0.9, color));
+      g.appendChild(makeArrowHead(to.x, to.y, (dx / L), (dy / L), sw * 0.9 * detailScale(obj), color));
     }
   },
 };

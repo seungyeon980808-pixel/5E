@@ -25,6 +25,10 @@ function store(desktop) {
           state: result.state || (result.available ? (['none', 'checking'].includes(state.state) ? 'available' : state.state) : state.state) });
         // F196: 확인이 실패했으면(인터넷 끊김 등) 기억하지 않고 다음에 다시 묻는다.
         if (!result || result.code) checked = null;
+        else if (result.available && result.mode === 'auto' && state.state === 'available') {
+          // 릴리스 페이지로 이동하는 수동 설치 경로는 클릭할 때만 연다.
+          void shared.start();
+        }
         return { ...state };
       }).catch(() => { checked = null; return { ...state }; });
       return checked;

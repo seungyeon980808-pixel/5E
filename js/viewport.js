@@ -292,10 +292,13 @@ export function initViewport(svg, state, onChange) {
   window.addEventListener("5e:panel-layout-did-change", preserveProjection);
   window.addEventListener("5e:view-mode-change", () => {
     if (liteMode() && !retainModeProjection) centerView(state);
-    requestAnimationFrame(() => {
-      preserveProjection();
-      modeProjection = null;
-    });
+    requestAnimationFrame(preserveProjection);
+  });
+  // WebKit은 전환 중 첫 프레임 이후에도 도구 칸 너비가 바뀐다.
+  // 전환 완료를 알리기 전에 마지막 크기에 원래 배율과 위치를 적용한다.
+  window.addEventListener('5e:mode-layout-ready', () => {
+    if (modeProjection) preserveProjection();
+    modeProjection = null;
   });
 
   /* --- wheel: plain = vertical pan, Shift = horizontal pan, Ctrl/⌘ = zoom ---

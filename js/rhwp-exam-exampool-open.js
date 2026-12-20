@@ -51,6 +51,12 @@ async function ensureCFB() {
 export async function buildExamPoolHwpx(Document, data, examId) {
   const exam = (data.exams || []).find(e => e.id === examId);
   if (!exam) throw new Error('그 시험지를 찾지 못했습니다. ExamPool에서 지워졌을 수 있습니다.');
+  if ((exam.frame==='kice'&&!exam.whole)||exam.formId) {
+    await window.fiveEPrewarmExam?.();
+    const sheet=window.document.querySelector('#exampool-sheet-workspace iframe')?.contentWindow;
+    if(!sheet?.fiveEBuildExamForHwp)throw new Error('시험지 조판 화면을 준비하지 못했습니다. exam에서 시험지를 열어 주세요.');
+    return {bytes:new Uint8Array(await sheet.fiveEBuildExamForHwp(examId)),title:exam.title||'시험지'};
+  }
   const CFB = await ensureCFB();
   const { document } = await buildExamDocument(Document, data, exam);
   try { return { bytes: exportLayoutHwpx(document, CFB), title: exam.title || '시험지' }; }

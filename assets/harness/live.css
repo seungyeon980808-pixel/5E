@@ -219,3 +219,44 @@ body:not(.tool-on) .foot .pv{background:transparent;color:inherit}
     50% { transform: scale(1.42); text-shadow: 0 0 7px #62a4ff; }
   }
 }
+.paper-wrap{display:flow-root;container-type:inline-size}
+.paper-wrap>.paper-side{float:right;width:var(--side-width);margin:0 0 .4em .85em}
+.paper-wrap>.paper-side.left{float:left;margin:0 .85em .4em 0}
+.paper-wrap>.paper-side>img.fig{display:block;width:100%;height:auto;margin:0}
+@container (max-width: 18em){
+  .paper-wrap>.paper-side,.paper-wrap>.paper-side.left{float:none;width:50%;margin:0 auto .6em}
+}
+
+/* 수능형 B4 양쪽 단. 조판 기준 폭을 유지하고 미리보기만 축소한다. */
+.csat-pages{width:100%;max-width:900px;margin:auto}
+.paper2.csat-page{box-sizing:border-box;width:790px;min-height:1118px;padding:35px 42px 24px;margin:0 auto 22px;display:flex;flex-direction:column;break-after:page}
+.csat-page:last-child{break-after:auto}
+.csat-head{position:relative;text-align:center;border-bottom:3px solid;line-height:1.25;margin-bottom:19px;padding-bottom:8px;font-weight:bold}
+.csat-head strong{display:block;font-size:17px;margin-bottom:6px}
+.csat-head div{font-size:31px;letter-spacing:-1px}
+.csat-head span{font-size:24px}
+.csat-head em{position:absolute;bottom:8px;left:0;border:1.5px solid;border-radius:50%;padding:4px 12px;font:700 15px AppleMyungjo,serif}
+.csat-head b{position:absolute;right:0;bottom:3px;font:bold 34px Times,serif}
+.csat-head.continued{display:grid;grid-template-columns:1fr 3fr 1fr;align-items:center;height:54px}
+.csat-head.continued b{position:static;text-align:left}
+.csat-head.continued div{font-size:23px}
+.csat-head.continued span{font-size:19px;text-align:right}
+.csat-head.odd b{order:2;text-align:right}.csat-head.odd span{order:-1;text-align:left}
+.paper2.csat-page .cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-count:auto;gap:32px}
+.paper2.csat-page .cols2:before{display:block;border-color:#777}
+.csat-col{min-height:930px;display:flex;flex-direction:column;justify-content:space-between;gap:26px}
+.csat-col:has(>.qblock:only-child){justify-content:flex-start}
+#t-sheet .csat-page .csat-col>.qblock,.csat-page .csat-col>.qblock{font-size:15px;line-height:1.56;margin:0;flex:none;display:flow-root}
+.csat-col .fig-pair{margin:10px 0}
+.csat-col .fig-pair>.fig{max-height:190px;object-fit:contain}
+.csat-col .kq .choices.fit-choices{display:grid;gap:4px 8px;font-size:14.2px;grid-template-columns:1fr}
+.csat-col .kq .choices[data-across="5"]{display:flex;flex-wrap:nowrap;gap:4px;justify-content:space-between}
+.csat-col .kq .choices[data-across="5"]>p{flex:none;white-space:nowrap;max-width:none}
+.csat-col .kq .choices[data-across="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.csat-foot{align-self:center;display:flex;margin-top:auto;padding-top:12px;font:bold 16px Times,serif}
+.csat-foot span{border:1px solid;padding:1px 8px}.csat-foot span+span{border-left:none}
+@media print{.paper2.csat-page{zoom:1!important;box-shadow:none;margin:0}}
+#t-sheet .csat-page .cols2 .qblock .pins{right:calc(100% + 3px);top:0;flex-direction:column}
+#t-sheet .csat-page .csat-col:nth-child(2) .pins{right:auto;left:calc(100% + 3px)}
+.csat-page .csat-col:has(.qblock+.qblock){justify-content:space-around}
+.csat-col .pt{white-space:nowrap}

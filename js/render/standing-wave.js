@@ -1,3 +1,4 @@
+import { detailScale } from "../asset-scale.js?v=1.7.0-four-session-integration";
 /* ===== RENDER/STANDING-WAVE: 정상파 (standingwave) — p1→p2 파라미터 객체 =====
  *
  * 왜 파라미터 객체인가: 배진동 차수를 바꾸면 마디·배 위치가 전부 달라진다. 손으로 그리면
@@ -43,7 +44,7 @@ export function standingWaveGeometry(obj) {
   const n = normalizeHarmonic(medium, obj.n ?? STANDINGWAVE_DEFAULTS.n);
   const amp = Math.max(0.3, obj.amplitude ?? STANDINGWAVE_DEFAULTS.amplitude);
   const closedAtP1 = (obj.closedEnd || STANDINGWAVE_DEFAULTS.closedEnd) !== "p2";
-  const wall = amp + 1.8;          // 관 벽·고정단까지의 거리
+  const wall = amp + 1.8 * detailScale(obj);          // 관 벽·고정단까지의 거리
 
   const A = (u) => medium === "string" ? Math.sin(n * Math.PI * u)
     : medium === "open" ? Math.cos(n * Math.PI * u)
@@ -90,7 +91,7 @@ export function renderStandingWave(obj) {
     // 줄: 양끝 고정 — 해칭 금지 규약에 따라 회색 블록으로. 축을 따라 도는 다각형이라
     // 세로·비스듬으로 세워도 벽이 함께 돈다(2026-07-26 교사 지적으로 고침).
     [[0, 1], [L, -1]].forEach(([t, dir]) => {
-      const q = [at(t, -wall), at(t + dir * 2.2, -wall), at(t + dir * 2.2, wall), at(t, wall)];
+      const q = [at(t, -wall), at(t + dir * 2.2 * detailScale(obj), -wall), at(t + dir * 2.2 * detailScale(obj), wall), at(t, wall)];
       const el = document.createElementNS(SVG_NS, "polygon");
       el.setAttribute("points", q.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" "));
       el.setAttribute("fill", grayHex(obj.wallLevel ?? 217));
@@ -129,7 +130,7 @@ export function renderStandingWave(obj) {
       const p = at(L * u, 0);
       const c = document.createElementNS(SVG_NS, "circle");
       c.setAttribute("cx", p.x); c.setAttribute("cy", p.y);
-      c.setAttribute("r", Math.max(0.35, sw * 1.24));
+      c.setAttribute("r", Math.max(0.35, sw * 1.24) * detailScale(obj));
       c.setAttribute("fill", color); c.setAttribute("stroke", "none");
       g.appendChild(c);
     });

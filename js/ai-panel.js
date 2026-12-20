@@ -1,5 +1,4 @@
-import { editableClipObjects } from './editable-label-clip.js';
-import { grayscaleGeneratedPng } from './ai-grayscale-png.js?v=1.7.0-four-session-integration';
+import { editableClipObjects } from './editable-label-clip.js?v=1.7.0-four-session-integration';
 import { AI_WORKFLOW_KINDS, normalizeAIWorkflowKind, isGraphWorkflow, isCreationWorkflow } from './ai-workflow-kinds.js?v=1.7.0-four-session-integration';
 import { graphDescriptionSource, prepareGraphDescriptionPlan } from './graph/description-contract.js?v=1.7.0-four-session-integration';
 import { createWorkbenchLoading, estimateLoadingMs, showDoneNotice } from './loading/workbench-loading.js?v=1.7.0-four-session-integration';
@@ -13,8 +12,9 @@ import { createResultWorkspace } from './ai-create-result-workspace.js?v=1.7.0-f
 import { createEditTools } from './ai-edit-tools.js?v=1.7.0-four-session-integration';
 import { FS_DIR_SUPPORTED, loadSavedDir, currentDirName, writeToDir } from './export-dir.js?v=1.7.0-four-session-integration';
 import { createCropPieces } from './ai-image-crop-pieces.js?v=1.7.0-four-session-integration';
+import { installTextCopy } from './ai-text-copy.js?v=1.7.0-four-session-integration';
 import { installCutMarksSaveGuard } from './ai-cut-marks-save-guard.js?v=1.7.0-four-session-integration';
-import { portablePng, plainPng, inspectPng } from './ai-portable-png.js';
+import { portablePng, plainPng, inspectPng } from './ai-portable-png.js?v=1.7.0-four-session-integration';
 import { installAiEditEscape } from './ai-edit-escape.js?v=1.7.0-four-session-integration';
 // 클립보드 「넣기」가 넣을 작업대 창: 창(작업 공간)마다 등록하고, 지금 보이는 창(#ai-image-panel, 보이는 것) → 마지막 것 순으로 고른다.
 const aiClipSourceHosts = new Map();
@@ -98,12 +98,11 @@ import { createLocalImageEraseController, DEFAULT_ERASE_DIAMETER } from './ai-im
 import { normalizeImageLabelWorkflow, defaultLabelResultFor, labelResultAfterKindChange } from './ai-image-label-workflow.js?v=1.7.0-four-session-integration';
 import { createImageLabelRasterController, executeImageLabelRun, createExamLocalRestore, imageLabelDigest, AI_RETRY_FALLBACK_MODEL, AI_LABEL_READ_MODEL, labelPlanFromRead, measuredLabelSizes } from './ai-image-label-run.js?v=1.7.0-four-session-integration';
 import { toTransportImage, bridgeCan, figureRoute, graphRoute, createDesktopEngineAi, engineModels, imageModelOrder, runFigureEngine, runFigureRedraw, attachGeneratedFigureLabels, userReferenceRole, runFigureEdit, figureLabelHints, pickOtherFigureRefs, loadFigureRefImages, figureRefIds, figureRefTags, figureRefLabel, figureRefContextText, wantsFigureRefImages, runGraphPicture, figurePhaseCopy, graphPhaseCopy, runAgainHint } from './ai-engines.js?v=1.7.0-four-session-integration';
-import { advanceStatusRows, settleStatusRows, statusRowText, clockText, resultNumber, resultSubline, resultChips, labelHintsFallback, labelHintPrompt, eraseGlyphsInBoxes } from './ai-create-chat.js?v=1.7.0-four-session-integration';
+import { advanceStatusRows, settleStatusRows, statusRowText, clockText, resultNumber, resultSubline, resultChips, labelHintsFallback, labelHintPrompt } from './ai-create-chat.js?v=1.7.0-four-session-integration';
 import { enterAction, isImeEnter, isBlankInspection, gatherDrawRequest, drawPlanNote, drawPreviewLine, composerHint, looksLikeDrawSummary, drawScope, resetIsLast, resultActionText, RESULT_MARK, RESET_MARK } from './ai-create-flow.js?v=1.7.0-four-session-integration';
 import { installChatWidth } from './ai-chat-width.js?v=1.7.0-four-session-integration';
 import { LABEL_READ_PROMPT, parseLabelRead } from './ai-direct-label-plan.js?v=1.7.0-four-session-integration';
-import { eraseLabelsAndLeaders } from './ai-label-leader-erase.js?v=1.7.0-four-session-integration';
-import { snapReadItemsToGlyphInk, eraseBoxOf, finalLabelItems, redrawAlignment, withGlyphLabelSizes } from './ai-generated-label-snap.js?v=1.7.0-four-session-integration';
+import { restoreGeneratedLabels, withGlyphLabelSizes } from './ai-generated-label-snap.js?v=1.7.0-four-session-integration';
 import { canEditLabelReviewDraft, insertLabelReviewDraft } from './ai-label-review-draft.js?v=1.7.0-four-session-integration';
 import { validateLabelTargetPlacement } from './ai-label-target-placement.js?v=1.7.0-four-session-integration';
 import { prepareEditableLabelFonts } from "./ai-label-typography.js?v=1.7.0-four-session-integration";
@@ -2954,7 +2953,7 @@ function initAiTaskPanel(state, { panel, desktop: rawDesktop, clientScope, newWo
       panel.dataset.aiHwpInPlace = String(inPlace);
       // D1: 한글에서 연 AI 창은 전환 줄 없이 제목만 — 「AI 이미지 / AI 그래프 · 한글 n번 그림에서 엶」.
       syncSurfaceTitle();
-      if (copy) setCopyLabel(copy);
+      if (copy && copy.dataset.aiCopyLabel !== 'text') setCopyLabel(copy);
       const examCardTarget = Boolean(hwpInPlaceTargets.get(activeTaskTabId)?.examCard);
       // 1.7.3(시안 3의 10장): 한글 그림 「고치기」로 연 직접 편집은 「한글에 넣기 ↩」(Enter로도 넣는다).
       const directTarget = Boolean(hwpInPlaceTargets.get(activeTaskTabId)?.direct);
@@ -5898,7 +5897,7 @@ ${chatText}` : ''}`;
     return blankPaperSource;
   };
   const GENERATED_LABEL_NOTICE = '그림은 완성됐습니다. 라벨은 직접 넣어 주세요.';
-  let createLabelMode = 'embedded';
+  let createLabelMode = 'embedded', labelModeChosen = false;
   let createComposeMode = 'auto'; // 'auto' = 결과가 있으면 고치기, 'new' = 「새로 그리기」 칩을 눌러 새 그림
   let createDrawScope = 'after-result'; // V5: 'after-result' = 결과 뒤 대화만(기본), 'all' = 「처음부터 다시 그리기」(새 대화 뒤 전체)
   const NEW_CHAT_DIVIDER = '여기부터 새 대화 · 위 대화는 그림에 쓰지 않아요';
@@ -6199,7 +6198,7 @@ ${chatText}` : ''}`;
       <span class="ai-create-label-note" data-ai-create-label-note hidden></span>`;
     labelOptions.addEventListener('change', event => {
       // 11-25 밤샘 검수: 단추 이름이 모든 작업 공간에서 같아 새 작업 공간이 생기면 다른 공간의 선택 표시가 풀렸다 — 공간마다 이름을 나눈다.
-      if (event.target.matches('[data-ai-figure-label-mode]')) createLabelMode = event.target.value;
+      if (event.target.matches('[data-ai-figure-label-mode]')) { createLabelMode = event.target.value; labelModeChosen = true; }
     });
     composer?.append(clip, footerLeft, moreMenu, modelMenu);
     (panel.querySelector('[data-ai-run-row]') || composer)?.append(more);
@@ -6544,9 +6543,11 @@ ${chatText}` : ''}`;
     captureActiveTaskTab(); persistTasks();
   }
   function startEdit(item, instruction, { bubble = true } = {}) {
-    lastDrawRun = { kind: 'edit', baseId: item.id, instruction };
+    const figureLabelMode = labelModeChosen ? createLabelMode :
+      item.labelPlan?.labels?.length ? 'editable' : (item.meta?.figureLabelMode || createLabelMode);
+    lastDrawRun = { kind: 'edit', baseId: item.id, instruction, figureLabelMode };
     if (bubble) addLog(instruction, 'user');
-    void submit('image', { figureEdit: { baseId: item.id, instruction }, requestOverride: instruction, bypassCache: true, createBubbleShown: true, silentUserLog: !bubble });
+    void submit('image', { figureLabelMode, figureEdit: { baseId: item.id, instruction }, requestOverride: instruction, bypassCache: true, createBubbleShown: true, silentUserLog: !bubble });
     captureActiveTaskTab(); persistTasks();
   }
   function createGenerate({ fresh = false } = {}) {
@@ -6668,7 +6669,7 @@ ${chatText}` : ''}`;
     const source = base.meta?.ui?.kind === 'label' ? generatedImages.find(item => item.id === base.meta.ui.from) || base : base;
     const taskId = activeTaskTabId;
     addLog('확정하고 라벨 살리기', 'user');
-    addChatNote(`${source.name}${objectParticle(source.name)} 확정했어요. 글자를 5E 라벨로 바꿉니다(지시선이 그림과 겹쳐 깨끗이 안 지워지면 그림을 다시 그려 정리해요).`);
+    addChatNote(`${source.name}${objectParticle(source.name)} 확정했어요. 글자를 5E 라벨로 바꿉니다. 분리하기 어려운 지시선은 원본에 남겨요.`);
     const token = beginRequest('image', source.data);
     if (pendingLoading?.token === token) pendingLoading = { ...pendingLoading, source: source.data, kind: 'label-restore', plan: 'label-restore', phased: true, title: `${source.name}의 글자를 라벨로 바꾸고 있어요` };
     const requestEpoch = ++currentRequestEpoch;
@@ -6704,68 +6705,13 @@ ${chatText}` : ''}`;
       const canvas = document.createElement('canvas'); canvas.width = picture.naturalWidth; canvas.height = picture.naturalHeight;
       const g = canvas.getContext('2d', { willReadFrequently: true }); g.drawImage(picture, 0, 0);
       const pixels = g.getImageData(0, 0, canvas.width, canvas.height);
-      // LEADERFIX(11-20): 글자만이 아니라 읽은 지시선도 그림에서 찾아 지운다(라벨 켬·끔 같은 그림, 두 줄 지시선 없음).
-      // 확실하지 않은 지시선은 그림에 그대로 두고 그 라벨은 지시선 없이 만든다(eraseLabelsAndLeaders가 leader: null로 돌려줌).
-      const untouched = pixels.data.slice();
-      const readItems = items.map(item => ({ ...item }));
-      // LEADERFIX(11-22 사용자 뇌 단면 그림): AI가 준 글자 자리는 반 글자쯤 비켜 있곤 했다 — 지우기 전에 원본 그림의 실제 글자 잉크로 맞춘다
-      // (기출 변환 labelsAtMeasuredGlyphs와 같은 방법). 지울 창은 AI 상자와 잉크 상자를 합친 것, 라벨 자리·크기는 잉크 상자. 못 찾으면 AI 자리.
-      let snapped = readItems.map(item => ({ ...item, glyph: null }));
-      try { snapped = snapReadItemsToGlyphInk(untouched, canvas.width, canvas.height, readItems); } catch {}
-      items = snapped.map(({ glyph, ...item }) => ({ ...item, ...eraseBoxOf({ ...item, glyph }) }));
-      try { items = eraseLabelsAndLeaders(pixels.data, canvas.width, canvas.height, items).items; }
-      catch { pixels.data.set(untouched); items = items.map(item => ({ ...item, leader: null })); eraseGlyphsInBoxes(pixels.data, canvas.width, canvas.height, items); }
-      const erasedItems = items;
-      let redrawn = false;
+      const leaderCount = items.filter(item => item.leader).length;
+      items = restoreGeneratedLabels(pixels.data, canvas.width, canvas.height, items);
+      const kept = leaderCount - items.filter(item => item.leader).length;
+      if (kept) addChatNote(`지시선 ${kept}개는 원본에 남겼어요. 해당 글자는 따로 편집할 수 있어요.`);
       g.putImageData(pixels, 0, 0);
-      let erased = items.length ? canvas.toDataURL('image/png') : source.data;
-      // 11-21 사용자: 지시선이 그림 선(근육 결·줄무늬)과 닿으면 맥 안 지우기가 「확실하지 않음」으로 남겨 라벨을 끄면 지시선만 남았다.
-      // 프로그램이 알아서 고른다 — 지시선을 모두 지웠으면 지금처럼 끝(빠름·그림 그대로), 하나라도 남겼으면 그때만
-      // 변환 탭처럼 그림 AI가 글자·지시선 없는 그림을 다시 그리고 읽은 지시선 그대로 5E 라벨을 올린다. 다시 그리기가 안 되면 맥 안 결과로(실패로 끝내지 않음).
-      const keptLeaders = readItems.filter(item => item.leader).length - items.filter(item => item.leader).length;
-      if (keptLeaders > 0 && typeof desktop.send === 'function') {
-        const note = `지시선이 그림과 겹쳐 ${keptLeaders}개는 깨끗이 지우지 못했어요. 글자·지시선 없는 그림을 다시 그리는 중이라 30~40초쯤 더 걸려요 · 다른 일을 하셔도 끝나면 작업 목록에 「새 결과」로 알려 드려요.`;
-        phase('label-erase', note);
-        setGenerating(true, '지시선이 많아 깨끗한 그림을 다시 그리고 있어요', '30~40초쯤 더 걸려요 · 다른 일을 하셔도 끝나면 알려 드려요.');
-        try {
-          const models = engineModels({ catalog: availableModels });
-          const ai = createDesktopEngineAi(desktop, engineRaster, { imageModels: imageModelOrder(models.image) });
-          const texts = readItems.map(item => String(item.text || '').trim()).filter(Boolean).slice(0, 30);
-          const prompt = `첨부 그림에서 글자 라벨과, 라벨에서 물체로 이어진 지시선만 깨끗이 지운 그림을 다시 만든다. 그 밖의 선·도형·명암·해칭·배치·크기는 픽셀 단위로 그대로 둔다. 그림 크기·여백·위치는 바꾸지 않는다(잘라 내지 않는다). 지운 자리는 주변 바탕과 자연스럽게 잇는다. 흑백.\n지울 라벨: ${texts.join(', ') || '(그림 안 모든 글자)'}`;
-          const out = await ai.generateImage({ model: models.image, text: prompt, attachments: [source.data], signal: abort.signal });
-          if (!isCurrent()) throw new DOMException('작업이 취소되었습니다.', 'AbortError');
-          const drawn = typeof out === 'string' ? out : out?.imageDataUrl || out?.dataUrl || '';
-          if (drawn.startsWith('data:image')) {
-            const gray = await grayscaleGeneratedPng(drawn, { signal: abort.signal });
-            // 크기가 같을 때만 쓴다(라벨 자리는 원래 그림 좌표) — 다르면 맥 안 결과로.
-            const check = new Image(); check.src = gray.data; await check.decode();
-            // LEADERFIX(11-22): 다시 그린 그림이 원본에서 밀렸는지 글자·지시선 밖의 그림 선끼리 재어 본다 — 조금 밀렸으면 옮겨 맞추고,
-            // 많이 어긋났으면(모양이 바뀜) 다시 그린 그림을 버리고 맥 안에서 지운 그림을 쓴다(라벨 자리는 원본 좌표라 어긋나면 안 맞는다).
-            let fit = null;
-            if (check.naturalWidth === canvas.width && check.naturalHeight === canvas.height) {
-              const probe = document.createElement('canvas'); probe.width = canvas.width; probe.height = canvas.height;
-              const gp = probe.getContext('2d', { willReadFrequently: true }); gp.fillStyle = '#fff'; gp.fillRect(0, 0, probe.width, probe.height); gp.drawImage(check, 0, 0);
-              try { fit = redrawAlignment(untouched, gp.getImageData(0, 0, probe.width, probe.height).data, canvas.width, canvas.height, snapped.map((item, i) => ({ ...item, traced: erasedItems[i]?.traced }))); } catch { fit = null; }
-              probe.width = probe.height = 0;
-            }
-            if (fit?.ok) {
-              const g2 = canvas.getContext('2d', { willReadFrequently: true });
-              g2.fillStyle = '#fff'; g2.fillRect(0, 0, canvas.width, canvas.height); g2.drawImage(check, fit.dx, fit.dy);
-              const px2 = g2.getImageData(0, 0, canvas.width, canvas.height);
-              eraseGlyphsInBoxes(px2.data, canvas.width, canvas.height, erasedItems.map(item => ({ ...item, leader: null }))); // 남은 글자 흔적만 정리
-              g2.putImageData(px2, 0, 0);
-              erased = canvas.toDataURL('image/png');
-              redrawn = true;
-              // 다시 그린 그림에는 지시선이 없으니 모든 지시선을 5E 지시선으로 올린다 — 지운 선·픽셀에서 찾은 선이 먼저, 없으면 읽은 끝점(finalLabelItems).
-              statusPhase('label-erase', `글자·지시선 없는 그림을 다시 그렸어요 · 지시선 ${readItems.filter(item => item.leader).length}개를 5E 라벨로 올려요`);
-            } else if (fit) statusPhase('label-erase', '다시 그린 그림이 원래 그림과 어긋나 맥 안에서 지운 그림을 그대로 써요');
-          }
-        } catch (error) { if (error?.name === 'AbortError' || !isCurrent()) throw error; /* 다시 그리기 실패 → 맥 안 결과 그대로 */ }
-      }
-      if (!isCurrent()) throw new DOMException('작업이 취소되었습니다.', 'AbortError');
+      const erased = items.length ? canvas.toDataURL('image/png') : source.data;
       phase('label-place');
-      // 라벨 자리는 잉크에 맞춘 상자, 지시선은 지운 선 → (다시 그렸으면) 픽셀에서 찾은 선 → 읽은 끝점 순서.
-      items = erasedItems.length === snapped.length ? finalLabelItems(snapped, erasedItems, { redrawn }) : items;
       let readPlan = labelPlanFromRead(items, { figureRestore: true });
       let sized = null;
       if (readPlan.labels.length) { try { sized = await measuredLabelSizes(source.data, readPlan.labels, abort.signal); } catch (error) { if (error?.name === 'AbortError') throw error; } }
@@ -6826,17 +6772,15 @@ ${chatText}` : ''}`;
   async function runFigureEditTurn({ runInput, entered, requestEpoch, resultComments, options = {} }) {
     const taskId = activeTaskTabId;
     const picked = generatedImages.find(item => item.id === options.figureEdit?.baseId) || selectedOutputItem();
-    const relabel = picked?.meta?.ui?.kind === 'label';
-    const base = relabel ? (generatedImages.find(item => item.id === picked.meta.ui.from) || picked) : picked;
+    const base = picked;
+    const mode = options.figureLabelMode || runInput.figureLabelMode || 'embedded';
     const instruction = String(options.figureEdit?.instruction || entered || '').trim();
     if (!base?.data || !instruction) return runFigureEngineTurn({ runInput, entered, discussionContext: '', requestEpoch, options });
     // 원래 요청: 대화를 모아 그린 결과면 모은 요청 + 정리된 구성(CHATFIX), 아니면 앞 그림의 요청.
     const gathered = base.meta?.gathered || null;
-    const editableGeneration = ['editable','none'].includes(base.meta?.figureLabelMode);
     const annotatedInstruction = instruction + resultComments;
-    const editInstruction = editableGeneration
-      ? `${annotatedInstruction}\n[글자 분리] 새 이름·기호·값 라벨과 설명 지시선을 그림 픽셀로 추가하지 않는다. 기존 눈금, 단자 부호, 각도 호와 치수선은 유지한다.`
-      : annotatedInstruction;
+    let editInstruction = annotatedInstruction;
+    let labelEdit = null;
     const originalRequest = [base.meta?.request || conversationMessages.find(message => message.role === 'user')?.text || '',
       gathered?.summary?.length ? `정리된 구성: ${gathered.summary.join(' / ')}` : ''].filter(Boolean).join('\n');
     if (!busy) setBusy(true);
@@ -6871,16 +6815,41 @@ ${chatText}` : ''}`;
     try {
       await taskPersistence.checkpoint();
       if (!isCurrent()) throw new DOMException('작업이 취소되었습니다.', 'AbortError');
-      outcome = await runFigureEdit({ ai, previousPng: base.data, instruction: editInstruction, originalRequest, previous, models, signal: abort.signal, onPhase: editPhase });
-      // CHATFIX(시안 태그 12): 고친 그림이 비었으면 다른 그림 모델로 한 번 더 고친다.
-      if (outcome.fresh?.length && isCurrent() && await isBlankFigure(outcome.fresh[0].image)) {
-        const other = imageModelOrder(models.image)[1];
-        if (isCurrent()) addLog(`고친 그림이 비어 나와 다른 그림 모델(${other})로 한 번 더 고칩니다.`);
-        const ai2 = createDesktopEngineAi(desktop, engineRaster, { imageModels: imageModelOrder(other), textModels: [runInput.model, ...imageModelOrder(runInput.model)] });
-        const second = await runFigureEdit({ ai: ai2, previousPng: base.data, instruction: editInstruction, originalRequest, previous, models: { ...models, image: other }, signal: abort.signal, onPhase: editPhase });
-        if (second.aborted) outcome = second;
-        else if (second.fresh?.length && !(await isBlankFigure(second.fresh[0].image))) outcome = { ...second, blankRedrawn: true };
-        else outcome = { ...second, fresh: [], blankKept: true };
+      let previousPng = base.data;
+      let labelEditor;
+      if (mode === 'editable') {
+        labelEditor = await import('./ai-figure/edit-labels.js');
+        labelEdit = await labelEditor.planLabelEdit({ ai, models, signal:abort.signal, image:base.data,
+          instruction:annotatedInstruction, current:manualLabelPlan(base), specs:base.meta?.figureLabelSpecs,
+          embedded:!base.labelPlan && !['editable','none'].includes(base.meta?.figureLabelMode) });
+        editInstruction = labelEdit.background + '\n[글자 분리] 글자는 따로 배치한다. 새 라벨과 설명 지시선은 그리지 않고 치수선과 화살촉은 그린다.';
+      } else if (mode === 'none') {
+        editInstruction += '\n이름·기호·값 라벨과 설명 지시선은 제거하고 새로 그리지 않는다. 치수선은 유지한다.';
+      } else if (base.labelPlan?.labels?.length) {
+        previousPng = await visibleImagePng({data:base.data,plan:manualLabelPlan(base),artboard:state.get().artboard,isCurrent});
+      }
+      if (!isCurrent()) throw new DOMException('작업이 취소되었습니다.', 'AbortError');
+      currentRequestSnapshot.renderRequest = editInstruction;
+      const local = labelEdit && !labelEdit.background;
+      if (local) {
+        const edit = { local:true, summary:'편집 라벨 수정', verify:{done:true,passed:true} };
+        outcome = {result:{edit},fresh:[{image:base.data,meta:{...base.meta,sceneIndex:0,edit}}]};
+      } else {
+        outcome = await runFigureEdit({ ai, previousPng, instruction: editInstruction, originalRequest, previous, models, signal: abort.signal, onPhase: editPhase });
+        // CHATFIX(시안 태그 12): 고친 그림이 비었으면 다른 그림 모델로 한 번 더 고친다.
+        if (outcome.fresh?.length && isCurrent() && await isBlankFigure(outcome.fresh[0].image)) {
+          const other = imageModelOrder(models.image)[1];
+          if (isCurrent()) addLog(`고친 그림이 비어 나와 다른 그림 모델(${other})로 한 번 더 고칩니다.`);
+          const ai2 = createDesktopEngineAi(desktop, engineRaster, { imageModels: imageModelOrder(other), textModels: [runInput.model, ...imageModelOrder(runInput.model)] });
+          const second = await runFigureEdit({ ai: ai2, previousPng, instruction: editInstruction, originalRequest, previous, models: { ...models, image: other }, signal: abort.signal, onPhase: editPhase });
+          if (second.aborted) outcome = second;
+          else if (second.fresh?.length && !(await isBlankFigure(second.fresh[0].image))) outcome = { ...second, blankRedrawn: true };
+          else outcome = { ...second, fresh: [], blankKept: true };
+        }
+      }
+      if (labelEdit && outcome.fresh?.length && isCurrent()) {
+        outcome.fresh[0] = await labelEditor.applyLabelEdit(outcome.fresh[0], labelEdit, attachGeneratedFigureLabels,
+          {ai,models,signal:abort.signal,onPhase:editPhase});
       }
     } catch (error) {
       outcome = error?.name === 'AbortError' ? { available: true, aborted: true, fresh: [], errors: [] } : { available: true, aborted: false, fresh: [], errors: [{ message: error?.message || String(error) }] };
@@ -6924,11 +6893,11 @@ ${chatText}` : ''}`;
       if (outcome.available !== false) {
         const baseName = `생성 결과 ${baseNo}`;
         const reason = outcome.errors?.[0]?.message ? ` (${String(outcome.errors[0].message).slice(0, 120)})` : '';
-        requestPhase('kept-previous'); setTaskState('completed');
+        requestPhase('kept-previous'); setTaskState('failed');
         addLog(`${baseName}를 고치지 못했어요${reason}. ${baseName}는 그대로예요. 다시 고치거나, 원래 요청과 고칠 말을 합쳐 새로 그릴 수 있어요.`, 'error');
         addFlowChips([
           { id: 'retry-edit', label: '한 번 더 고치기', strong: true, payload: { baseId: picked?.id || base.id, instruction } },
-          { id: 'retry-draw', label: '새로 그리기', title: '앞 그림 없이 원래 요청과 고칠 말을 합쳐 새로 그립니다', payload: { request: `${originalRequest}\n\n고칠 점: ${annotatedInstruction}`.trim(), conversation: gathered?.conversation || '', figureLabelMode: base.meta?.figureLabelMode } },
+          { id: 'retry-draw', label: '새로 그리기', title: '앞 그림 없이 원래 요청과 고칠 말을 합쳐 새로 그립니다', payload: { request: `${originalRequest}\n\n고칠 점: ${annotatedInstruction}`.trim(), conversation: gathered?.conversation || '', figureLabelMode: mode } },
         ]);
         setStatus(`고치지 못했습니다 · ${baseName}는 그대로`, 'warn');
         captureActiveTaskTab(); persistTasks();
@@ -6936,22 +6905,17 @@ ${chatText}` : ''}`;
       }
       // 엔진에 고치기가 없다(옛 판) — 앞 그림의 요청과 고칠 말을 함께 넘겨 새로 그린다.
       addLog(outcome.available === false ? '이 판의 그림 엔진에는 「고치기」가 없어 요청과 고칠 말을 합쳐 새로 그립니다.' : `앞 그림을 고치지 못해 요청과 고칠 말을 합쳐 새로 그립니다.${outcome.errors?.[0]?.message ? ` (${String(outcome.errors[0].message).slice(0, 120)})` : ''}`);
-      return submit('image', { requestOverride: `${originalRequest}\n\n고칠 점: ${annotatedInstruction}`.trim(), discussionContextOverride: '', figureConversation: gathered?.conversation || '', figureLabelMode: base.meta?.figureLabelMode, bypassCache: true, silentUserLog: true, createBubbleShown: true });
+      return submit('image', { requestOverride: `${originalRequest}\n\n고칠 점: ${annotatedInstruction}`.trim(), discussionContextOverride: '', figureConversation: gathered?.conversation || '', figureLabelMode: mode, bypassCache: true, silentUserLog: true, createBubbleShown: true });
     }
     requestPhase('validating');
     advanceGenerationClock('image-received'); advanceGenerationClock('postprocess-started');
     let item = null;
     try {
-      let fresh = outcome.fresh[0];
-      if (editableGeneration) {
-        const meta = { ...fresh.meta, figureLabelMode:'editable' };
-        [fresh] = await attachGeneratedFigureLabels([{ ...fresh, meta }], { sceneLabels:[base.meta?.figureLabelSpecs || []] },
-          { ai, models, signal:abort.signal, onPhase:editPhase });
-      }
+      const fresh = outcome.fresh[0];
       item = await addPreview(fresh.image, { isCurrent, labelPlan:fresh.labelPlan, name: `생성 결과 ${generatedImages.length + 1}` });
       if (item) {
         const edit = outcome.result?.edit || fresh.meta.edit || {};
-        item.meta = { ...fresh.meta, request: base.meta?.request || originalRequest, ...(gathered ? { gathered } : {}), ...(outcome.blankRedrawn ? { blankRedrawn: true } : {}), refs: base.meta?.refs || fresh.meta.refs || [],
+        item.meta = { ...fresh.meta, figureLabelMode: mode, request: base.meta?.request || originalRequest, ...(gathered ? { gathered } : {}), ...(outcome.blankRedrawn ? { blankRedrawn: true } : {}), refs: base.meta?.refs || fresh.meta.refs || [],
           labelHints: Array.isArray(outcome.result?.labelHints) ? outcome.result.labelHints.slice(0, 60) : (base.meta?.labelHints || []),
           ui: { kind: 'edit', from: base.id, instruction, summary: edit.summary || '', elapsedMs: Date.now() - turnStartedAt } };
         item.engine = 'ai-figure';
@@ -6966,19 +6930,20 @@ ${chatText}` : ''}`;
       setStatus('고친 결과를 등록하지 못했습니다 · 앞 결과는 그대로입니다. 다시 누르면 다시 고칩니다.', 'warn');
       return;
     }
+    const verify = outcome.result?.edit?.verify;
+    const checked = verify?.done === true && verify.passed !== false && !verify.unwanted?.length;
     imageReceived = true; currentTurnCandidate = item;
-    serverTurnFinished = true; currentTurnDone = true; currentTerminalOutcome = 'completed';
-    advanceGenerationClock('postprocess-completed'); advanceGenerationClock('turn-terminal', 'completed');
-    window.dispatchEvent(new CustomEvent('5e:ai-output-success', { detail: { candidateId: item.id } }));
-    finishStatusBlock();
+    serverTurnFinished = true; currentTurnDone = true; currentTerminalOutcome = checked ? 'completed' : 'failed';
+    advanceGenerationClock('postprocess-completed'); advanceGenerationClock('turn-terminal', currentTerminalOutcome);
+    if (checked) window.dispatchEvent(new CustomEvent('5e:ai-output-success', { detail: { candidateId: item.id } }));
+    finishStatusBlock({remove:!checked || !!outcome.result?.edit?.local});
+    if (!checked) addChatNote('수정 결과를 확인하지 못했어요. 앞 그림과 비교해 주세요.');
     addResultEntry(item);
-    if (['unavailable', 'partial'].includes(item.meta?.figureLabelStatus)) addChatNote(GENERATED_LABEL_NOTICE);
-    setTaskState('completed'); requestPhase('completed'); setGenerating(false); setBusy(false);
-    setStatus(outcome.result?.edit?.verify && outcome.result.edit.verify.done === false ? '고친 결과 · 말한 곳이 다 바뀌지 않았을 수 있습니다. 비교로 확인하세요.' : '고치기 완료', outcome.result?.edit?.verify?.done === false ? 'warn' : 'ok');
+    setTaskState(checked ? 'completed' : 'idle'); requestPhase(currentTerminalOutcome);
+    setGenerating(false); setBusy(false);
+    setStatus(checked ? '고치기 완료' : '고친 결과 확인 필요 · 이전 그림과 비교해 주세요.', checked ? 'ok' : 'warn');
     captureActiveTaskTab(); persistTasks();
     try { await taskPersistence.checkpoint(); } catch {}
-    // 라벨 결과를 고쳤으면 라벨을 다시 살린다(시안 「정할 것」 권함).
-    if (relabel) setTimeout(() => { if (!busy && activeTaskTabId === taskId) void runLabelRestoreTurn(item); }, 0);
     return item;
   }
 
@@ -9945,6 +9910,7 @@ ${chatText}` : ''}`;
   // 공용 클립보드 모듈은 단추에 손이 갈 때 미리 불러 둔다 — Safari는 누르는 순간 안에 복사를 시작해야 한다.
   copySelected.addEventListener('pointerenter', () => void loadAiClipCopy(), { signal:lifecycle.signal });
   copySelected.addEventListener('focus', () => void loadAiClipCopy(), { signal:lifecycle.signal });
+  installTextCopy({ panel, button:copySelected, labels:() => inlineLabelEditor?.selectedLabels?.() || [], restoreLabel:() => setCopyLabel(copySelected), status:setStatus, signal:lifecycle.signal });
   const moreOutputs = document.createElement('details'); moreOutputs.className = 'ai-output-more';
   moreOutputs.innerHTML = '<summary>결과 다듬기</summary>';// 11-14(시안 review-1114 2-5): 출력이 아니라 결과를 다듬는 도구들
   moreOutputs.append(editableGroups,separatedRecovery,outputDetails,selectedOutputNote);

@@ -1,3 +1,4 @@
+import { createPreviewSources } from "./preview-sources.js?v=1.7.0-four-session-integration";
 import { createPdfSourceTextCandidates } from "../ai-source-label-candidates.js?v=1.7.0-four-session-integration";
 import { createCropOverrideStore } from "./crop-overrides.js?v=1.7.0-four-session-integration";
 import { createRenderScheduler } from "./render-scheduler.js?v=1.7.0-four-session-integration";
@@ -46,7 +47,8 @@ export function clampCropRect(rect) {
   const y = Math.max(0, Math.min(1, Number(rawY) || 0));
   const w = Math.max(0.01, Math.min(1 - x, Number(rawW) || 1));
   const h = Math.max(0.01, Math.min(1 - y, Number(rawH) || 1));
-  return [x, y, w, Math.round(h * 1000000) / 1000000];
+  // 페이지 하단까지 이어지는 문항은 높이를 반올림하면서 경계를 넘을 수 있다.
+  return [x, y, w, Math.min(1 - y, Math.round(h * 1000000) / 1000000)];
 }
 
 function isEditableTarget(target) {
@@ -251,11 +253,12 @@ function figureInsideQuestion(rect, questionRect) {
 
 export function createPdfResultResolver({ getIdentity, openDocument, ensurePageRecord, detectCandidates, schedule }) {
   const resolved = new Map();
-  const clear = () => resolved.clear();
+  const pending = new Map();
+  const clear = () => { resolved.clear(); pending.clear(); };
   return Object.freeze({
     clear,
     values: () => [...resolved.values()],
-    async resolve(result) {
+    async resolve(result, priority = 2, prepared) {
       if (result?.provenance?.provider !== "pdf" || result?.cropType !== "question" || result.variants?.manual) return result;
       const requestIdentity = getIdentity(result);
       if (!requestIdentity) return result;
@@ -263,50 +266,57 @@ export function createPdfResultResolver({ getIdentity, openDocument, ensurePageR
       const key = JSON.stringify([FIGURE_GEOMETRY_VERSION, requestIdentity, resultIdentity]);
       const cached = resolved.get(key);
       if (cached) return cached;
-      const detected = await schedule(async () => {
-        if (getIdentity(result) !== requestIdentity) return null;
-        const opened = await openDocument(result.provenance.documentId);
-        if (getIdentity(result) !== requestIdentity) return null;
-        const page = opened.pages.find((value) => value.pageNumber === result.provenance.pageNumber)
-          ?? await ensurePageRecord?.(result.provenance.documentId, result.provenance.pageNumber);
-        const itemNumber = result.metadata?.itemNumber;
-        const item = page?.items.find((value) => value.id === result.provenance.itemId || value.itemNumber === itemNumber);
-        if (!item) return null;
-        const candidates = await detectCandidates({
-          documentId: result.provenance.documentId,
-          pageNumber: result.provenance.pageNumber,
-          item,
-        });
-        return getIdentity(result) === requestIdentity ? candidates : null;
-      }, { priority: 2, key: `resolve-result:${key}` });
-      if (!detected || getIdentity(result) !== requestIdentity) return result;
-      const questionSource = createCropSource(result.provenance);
-      const figures = (detected.candidates ?? []).flatMap((candidate, index) => {
-        let source;
-        try {
-          source = createCropSource({
-            documentId: questionSource.documentId,
-            pageNumber: questionSource.pageNumber,
-            rect: candidate?.source?.rect ?? candidate?.rect,
-            fullPageFallback: false,
+      if (pending.has(key)) return pending.get(key);
+      const task = resolveUncached();
+      pending.set(key,task);
+      try { return await task; }
+      finally { if (pending.get(key) === task) pending.delete(key); }
+      async function resolveUncached() {
+        const detected = await schedule(async () => {
+          if (getIdentity(result) !== requestIdentity) return null;
+          const opened = await openDocument(result.provenance.documentId, prepared);
+          if (getIdentity(result) !== requestIdentity) return null;
+          const page = opened.pages.find((value) => value.pageNumber === result.provenance.pageNumber)
+            ?? await ensurePageRecord?.(result.provenance.documentId, result.provenance.pageNumber);
+          const itemNumber = result.metadata?.itemNumber;
+          const item = page?.items.find((value) => value.id === result.provenance.itemId || value.itemNumber === itemNumber);
+          if (!item) return null;
+          const candidates = await detectCandidates({
+            documentId: result.provenance.documentId,
+            pageNumber: result.provenance.pageNumber,
+            item,
           });
-        } catch {
-          return [];
-        }
-        if (!figureInsideQuestion(source.rect, questionSource.rect)) return [];
-        return [{
-          id: candidate.id ?? `${result.id}:figure:${index + 1}`,
-          label: result.variants.figures[index]?.label ?? `이미지 ${index + 1}`,
-          source,
-          evidence: candidate.evidence,
-        }];
-      });
-      const canonical = {
-        ...result,
-        variants: { ...result.variants, figures },
-      };
-      resolved.set(key, canonical);
-      return canonical;
+          return getIdentity(result) === requestIdentity ? candidates : null;
+        }, { priority, key: `resolve-result:${key}` });
+        if (!detected || getIdentity(result) !== requestIdentity) return result;
+        const questionSource = createCropSource(result.provenance);
+        const figures = (detected.candidates ?? []).flatMap((candidate, index) => {
+          let source;
+          try {
+            source = createCropSource({
+              documentId: questionSource.documentId,
+              pageNumber: questionSource.pageNumber,
+              rect: candidate?.source?.rect ?? candidate?.rect,
+              fullPageFallback: false,
+            });
+          } catch {
+            return [];
+          }
+          if (!figureInsideQuestion(source.rect, questionSource.rect)) return [];
+          return [{
+            id: candidate.id ?? `${result.id}:figure:${index + 1}`,
+            label: result.variants.figures[index]?.label ?? `이미지 ${index + 1}`,
+            source,
+            evidence: candidate.evidence,
+          }];
+        });
+        const canonical = {
+          ...result,
+          variants: { ...result.variants, figures },
+        };
+        resolved.set(key, canonical);
+        return canonical;
+      }
     },
   });
 }
@@ -352,6 +362,14 @@ export function createPdfLibraryUi({ state, host, loadRuntime, searchDocuments, 
   const browserPdfSizes = new Map();
   const documentOpeners = new Map();
   const documentDownloaders = new Map();
+  const previewSources = createPreviewSources();
+  const previewLoaders = new Map();
+  function preparePreviewSource(result, speculative = false) {
+    const id = result?.provenance?.documentId;
+    const load = previewLoaders.get(id);
+    if (!load || result.cropType !== "question" || runtime?.getDocument?.(id) || pendingDocumentOpens.has(id)) return null;
+    return previewSources.get(load,speculative)?.then(resource => ({load, resource}));
+  }
   const documentPersistors = new Map();
   const pendingDocumentOpens = new Map();
   const runtimeScheduler = createRenderScheduler();
@@ -383,6 +401,10 @@ export function createPdfLibraryUi({ state, host, loadRuntime, searchDocuments, 
   let referenceConsumer = null;
   let desktopAdapter = null;
   let desktopRecords = [];
+  let desktopSyncPending = null;
+  let queuedDesktopSync = null;
+  let desktopConnections = [];
+  const desktopInventories = new Map();
   const cropOverrides = createCropOverrideStore();
 
   host.innerHTML = `
@@ -607,7 +629,7 @@ export function createPdfLibraryUi({ state, host, loadRuntime, searchDocuments, 
     return changed;
   }
 
-  async function ensureDocumentOpen(documentId) {
+  async function ensureDocumentOpen(documentId, prepared) {
     const activeRuntime = await ensureRuntime();
     const opened = activeRuntime.getDocument?.(documentId);
     if (opened) return opened;
@@ -620,7 +642,7 @@ export function createPdfLibraryUi({ state, host, loadRuntime, searchDocuments, 
     }
     const ownEpoch = packSyncEpoch;
     const wasPack = packDocumentIds.has(documentId);
-    const opening = Promise.resolve(openDocument(activeRuntime, document)).then(async (record) => {
+    const opening = Promise.resolve(openDocument(activeRuntime, document, prepared)).then(async (record) => {
       if (!lazyOpenIsCurrent(
         { wasPack, epoch: ownEpoch, opener: openDocument },
         { epoch: packSyncEpoch, opener: documentOpeners.get(documentId), inPack: packDocumentIds.has(documentId) },
@@ -825,7 +847,7 @@ export function createPdfLibraryUi({ state, host, loadRuntime, searchDocuments, 
     }
   }
 
-  async function replacePackCatalog({ documents: nextDocuments, openDocument, downloadDocument = null, canDownloadDocument = () => true, searchIndex = null, notify = true }) {
+  async function replacePackCatalog({ documents: nextDocuments, openDocument, downloadDocument = null, previewFromDownload = false, canDownloadDocument = () => true, searchIndex = null, notify = true }) {
     const ownEpoch = ++packSyncEpoch;
     const nextIds = new Set(nextDocuments.map((document) => document.id));
     const removedIds = [...packDocumentIds].filter((id) => !nextIds.has(id));
@@ -834,15 +856,27 @@ export function createPdfLibraryUi({ state, host, loadRuntime, searchDocuments, 
     for (const id of packDocumentIds) {
       documentOpeners.delete(id);
       documentDownloaders.delete(id);
+      previewLoaders.delete(id);
       documentPersistors.delete(id);
     }
     docs = [...docs.filter((document) => !packDocumentIds.has(document.id)), ...nextDocuments];
+    previewSources.clear();
     packDocumentIds = nextIds;
     for (const id of updatedPackDocumentIds) if (!nextIds.has(id)) updatedPackDocumentIds.delete(id);
     for (const document of nextDocuments) {
       documentOpeners.set(document.id, (activeRuntime, current) => openDocument(activeRuntime, current));
       if (typeof downloadDocument === "function" && canDownloadDocument(document)) {
-        documentDownloaders.set(document.id, () => downloadDocument(document));
+        const load = () => downloadDocument(document);
+        documentDownloaders.set(document.id, load);
+        if (previewFromDownload) {
+          previewLoaders.set(document.id,load);
+          documentOpeners.set(document.id, async (activeRuntime, current, prepared) => {
+            const {bytes} = prepared?.load === load ? prepared.resource : await previewSources.get(load);
+            return activeRuntime.openDocumentResource({
+              id: current.id, title: current.title, source: current.source, metadata: current.metadata, data: bytes
+            },current);
+          });
+        }
       }
     }
     packSearchIndex = searchIndex;
@@ -927,7 +961,7 @@ export function createPdfLibraryUi({ state, host, loadRuntime, searchDocuments, 
           documentPersistors.set(document.id, (index) => library.saveDocumentIndex(record.documentId, record.version, index));
           return document;
         } catch (_) {
-          record.indexState = await library.readIndexState(record.documentId).catch(() => record.indexState);
+          record.indexState = await Promise.resolve().then(() => library.readIndexState?.(record.documentId)).catch(() => null) || record.indexState;
           return inventoryDocument(record);
         }
       });
@@ -950,25 +984,87 @@ export function createPdfLibraryUi({ state, host, loadRuntime, searchDocuments, 
     }
   }
 
-  async function syncDesktopConnections() {
+  function syncDesktopConnections({ sourcesChanged = false } = {}) {
+    // 조회는 진행 중인 목록을 공유하고, 연결 변경은 색인 종료 후 한 번 더 읽는다.
+    if (queuedDesktopSync) return queuedDesktopSync;
+    if (desktopSyncPending) {
+      if (!sourcesChanged) return desktopSyncPending;
+      const rescan = () => {
+        queuedDesktopSync = null;
+        return syncDesktopConnections();
+      };
+      queuedDesktopSync = desktopSyncPending.then(snapshot => snapshot.backgroundIndexing).then(rescan, rescan);
+      return queuedDesktopSync;
+    }
+    const pending = Promise.resolve().then(syncDesktopConnectionsOnce);
+    desktopSyncPending = pending;
+    const release = () => { if (desktopSyncPending === pending) desktopSyncPending = null; };
+    // 목록을 먼저 반환하되 색인이 끝날 때까지 같은 작업을 공유한다.
+    void pending.then((snapshot) => snapshot.backgroundIndexing).then(release, release);
+    return pending;
+  }
+
+  async function syncDesktopConnectionsOnce() {
     const library = desktopAdapter || (loadDesktopAdapter ? await loadDesktopAdapter(await ensureRuntime()) : null);
     if (!library) return { connections: [], documents: [], images: [] };
     desktopAdapter = library;
-    const snapshot = await library.connections();
-    const connections = snapshot?.connections || [];
+    const warnings = [];
+    const warn = (error, connectionId, stage) => {
+      // Electron IPC가 Error.code/name을 지우고 message만 전달할 수도 있다.
+      const cancelled = error?.name === "AbortError" || error?.code === "PDF_LIBRARY_CANCELLED"
+        || /PDF_LIBRARY_CANCELLED|PDF folder scan was cancelled|newer PDF folder scan replaced/i.test(error?.message || "");
+      warnings.push({ connectionId, stage, code: cancelled ? "PDF_LIBRARY_CANCELLED" : "PDF_LIBRARY_CONNECTION_FAILED",
+        message: cancelled ? "폴더 동기화가 취소되어 이전 자료 목록을 유지합니다." : "연결 폴더를 읽지 못해 이전 자료 목록을 유지합니다." });
+    };
+    let connections;
+    try {
+      const snapshot = await library.connections();
+      connections = snapshot?.connections || [];
+      desktopConnections = connections;
+    } catch (error) {
+      warn(error, null, "connections");
+      return { connections: desktopConnections, documents: desktopRecords,
+        images: [...desktopInventories.values()].flatMap((inventory) => inventory.images),
+        warningCount: warnings.length, warnings, backgroundIndexing: Promise.resolve([]) };
+    }
     const presentedConnections = [];
     const records = [];
     const images = [];
-    const warnings = [];
     for (const connection of connections) {
-      const syncResult = await library.sync(connection.connectionId);
-      warnings.push(...(syncResult?.warnings || []));
-      const listed = await library.list(connection.connectionId);
-      records.push(...(listed.documents || []));
-      images.push(...(listed.images || []));
-      const tree = await library.folderTree(connection.connectionId);
-      presentedConnections.push({ ...connection, excludedCount: tree?.tree?.excludedCount || 0 });
+      const id = connection.connectionId;
+      const previous = desktopInventories.get(id);
+      let listed = previous || { documents: desktopRecords.filter((record) => record.connectionId === id), images: [] };
+      let synced = false;
+      try {
+        const syncResult = await library.sync(id);
+        warnings.push(...(syncResult?.warnings || []));
+        synced = true;
+      } catch (error) {
+        warn(error, id, "sync");
+      }
+      // 첫 호출도 저장된 목록으로 복구한다. 실패한 연결의 기존 목록은 교체하지 않는다.
+      if (synced || !previous) {
+        try {
+          const inventory = await library.list(id);
+          listed = { documents: inventory.documents || [], images: inventory.images || [] };
+        } catch (error) {
+          warn(error, id, "list");
+        }
+      }
+      let excludedCount = previous?.excludedCount || 0;
+      try {
+        const tree = await library.folderTree(id);
+        excludedCount = tree?.tree?.excludedCount || 0;
+      } catch (error) {
+        warn(error, id, "folderTree");
+      }
+      desktopInventories.set(id, { ...listed, excludedCount });
+      records.push(...listed.documents);
+      images.push(...listed.images);
+      presentedConnections.push({ ...connection, excludedCount });
     }
+    const connectedIds = new Set(connections.map((connection) => connection.connectionId));
+    for (const id of desktopInventories.keys()) if (!connectedIds.has(id)) desktopInventories.delete(id);
     const retainedDocuments = retainNonDesktopDocuments(docs, records, packDocumentIds);
     const projected = projectDesktopInventory(records, docs);
     publishDocuments([...retainedDocuments, ...projected.documents]);
@@ -989,7 +1085,7 @@ export function createPdfLibraryUi({ state, host, loadRuntime, searchDocuments, 
           documentPersistors.set(document.id, (index) => library.saveDocumentIndex(record.documentId, record.version, index));
           opened.set(document.id, document);
         } catch (_) {
-          record.indexState = await library.readIndexState(record.documentId).catch(() => record.indexState);
+          record.indexState = await Promise.resolve().then(() => library.readIndexState?.(record.documentId)).catch(() => null) || record.indexState;
           opened.set(record.documentId, inventoryDocument(record));
         }
       }
@@ -1245,6 +1341,7 @@ export function createPdfLibraryUi({ state, host, loadRuntime, searchDocuments, 
   queryInput.addEventListener("input", queueSearch);
   for (const filter of [yearFilter, administrationFilter, subjectFilter]) filter.addEventListener("change", () => void runSearch());
   host.querySelector("[data-pdflib-cache-clear]").addEventListener("click", async () => {
+    previewSources.clear();
     clearGrid();
     await withRuntimeLock(() => runtime?.clearCache());
     await runSearch();
@@ -1399,8 +1496,20 @@ export function createPdfLibraryUi({ state, host, loadRuntime, searchDocuments, 
     getResolvedResults() {
       return [...new Map(resultResolver.values().map((value) => [value.id, value])).values()];
     },
-    async resolveResult(result) {
-      return resultResolver.resolve(result);
+    async prewarmQuestion(result, stillHovered) {
+      const id = result.provenance?.documentId;
+      const load = previewLoaders.get(id);
+      if (!load || result.cropType !== "question") return;
+      const task = preparePreviewSource(result,true);
+      if (!task && !runtime?.getDocument?.(id)) return;
+      const prepared = await task;
+      if (load !== previewLoaders.get(id) || !stillHovered() || result.reading) return;
+      await resultResolver.resolve(result,-1,prepared);
+    },
+    async resolveResult(result, isCurrent = () => true) {
+      const prepared = await preparePreviewSource(result);
+      if (!isCurrent()) return result;
+      return resultResolver.resolve(result,2,prepared);
     },
     async searchPdf({ query = "", documentIds = [], filters = {}, limit = 60 } = {}) {
       const allowedIds = new Set(documentIds);
@@ -1435,8 +1544,10 @@ export function createPdfLibraryUi({ state, host, loadRuntime, searchDocuments, 
           fullPageFallback: options.original || source.fullPageFallback,
         },
       });
+      const prepared = replaceablePreview ? await preparePreviewSource(result) : null;
+      previewController?.signal.throwIfAborted();
       const rendered = await withRuntimeLock(async (signal) => {
-        await ensureDocumentOpen(normalized.documentId);
+        await ensureDocumentOpen(normalized.documentId,prepared);
         return options.original
           ? runtime.renderPage({ documentId: normalized.documentId, pageNumber: normalized.pageNumber, dpi, signal })
           : runtime.renderCrop({ source: normalized, dpi, targetPixelWidth: options.previewPixelWidth, signal });
@@ -1455,6 +1566,7 @@ export function createPdfLibraryUi({ state, host, loadRuntime, searchDocuments, 
       return value;
     },
     async clearPreviewCache() {
+      previewSources.clear();
       materializedImages.clear();materializedBytes=0;
       clearGrid();
       await withRuntimeLock(() => runtime?.clearCache());

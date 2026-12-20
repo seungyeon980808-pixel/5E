@@ -40,10 +40,38 @@ const plan = require('./fixtures/ai-graph-native/force-time-17.json');
         q.authoring={...q.authoring, figures:[{blockId:'b1',graph:{id:'graph1'}}]};
         h.showView('work'); h.render();
       });
+      const loading = await work.evaluate(async () => {
+        const { createPaperView } = await import('./view/paper.js');
+        const { syncLoading } = await import('./inline-review.js');
+        const q = structuredClone(window.__harness.work.questions.at(-1));
+        q.figureSpecs = [{ blockId:'b0', pending:true }];
+        const state = { session:{splitIntroAndAsk:()=>null, figurePair:window.__harness.X.figurePair, drawingQ:new Set([q.id])} };
+        const box = document.createElement('div');
+        box.className = 'kq';
+        box.style.width = '320px';
+        box.innerHTML = createPaperView({state,E:String}).paperHtml(q);
+        document.body.append(box);
+        try {
+          syncLoading();
+          const pair = box.querySelector('.fig-pair');
+          const bar = pair.querySelector('.ai-loading-stages');
+          const compact = getComputedStyle(pair.querySelector('.ai-loading-meta')).display;
+          const inside = bar.scrollWidth <= bar.clientWidth;
+          const cells = pair.querySelectorAll(':scope > :is(img,.ir-loading)').length;
+          box.style.width = '820px';
+          return [cells, inside, compact, getComputedStyle(pair.querySelector('.ai-loading-meta')).display !== 'none'];
+        } finally { box.remove(); syncLoading(); }
+      });
+      assert.deepEqual(loading, [2, true, 'none', true]);
       for (const tab of ['review','sheet']) {
         await f.locator('#seg [data-tab="'+tab+'"]').click();
         const pair=f.locator('#t-'+tab+' .fig-pair');
         await pair.waitFor();
+        if(tab==='sheet'){
+          await f.locator('.csat-page .csat-col .fig-pair').waitFor();
+          assert.equal(await f.locator('.csat-page .csat-col').count(),2);
+          assert.equal(await f.locator('.csat-head em').innerText(),'제4교시');
+        }
         if(tab==='review'){
           assert.equal(await f.locator('#t-review [data-draw]').count(),0);
           await pair.locator('img').last().click();
@@ -63,7 +91,7 @@ const plan = require('./fixtures/ai-graph-native/force-time-17.json');
           const metrics=await pair.evaluate(async el=>{
             await Promise.all([...el.querySelectorAll('img')].map(i=>i.decode()));
             const [a,b,c,d]=[...el.children].map(x=>x.getBoundingClientRect());
-            return [a.width-b.width,a.y+a.height/2-b.y-b.height/2,c.top-d.top,b.left-a.right-10,el.scrollWidth-el.clientWidth];
+            return [a.width-b.width,a.y+a.height/2-b.y-b.height/2,c.top-d.top,b.left-a.right-10*(Number(el.closest(".csat-page")?.style.zoom)||1),el.scrollWidth-el.clientWidth];
           });
           assert(metrics.every(v=>Math.abs(v)<0.1),JSON.stringify(metrics));
         }

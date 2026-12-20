@@ -1,3 +1,6 @@
+import { initDesktopMarkFont } from "./mark-typography.js?v=1.7.0-four-session-integration";
+import { installDimensionHandles } from "./dimension-handles.js?v=1.7.0-four-session-integration";
+import { installDimensionAnchors } from "./dimension-anchors.js?v=1.7.0-four-session-integration";
 import { initFigureStudio } from './figure-studio.js?v=1.7.0-four-session-integration';
 import { harnessEnabled } from './harness-flag.js?v=1.8.0-harness';
 import { mountCommonMore } from './app-common-menu.js?v=1.8.0-harness';
@@ -47,6 +50,8 @@ import { initEraseTool } from "./erase-tool.js?v=1.7.0-four-session-integration"
 import { initCropTool } from "./crop-tool.js?v=1.7.0-four-session-integration";
 import { initTransform, undo, redo, rebuildGroups, objectsBBox, translateObject } from "./transform.js?v=1.7.0-four-session-integration";
 import { initArtboardResize } from "./artboard-resize.js?v=1.7.0-four-session-integration";
+import {initAnchorTool} from "./tools/anchor-tool.js?v=1.7.0-four-session-integration";
+import {initAnchorInspector} from "./inspector/anchors.js?v=1.7.0-four-session-integration";
 import { initInspector } from "./inspector.js?v=1.7.0-four-session-integration";
 import { initHeaderOverflow } from "./header-overflow.js?v=1.7.0-four-session-integration";
 import { initProjectIO, initProjectFileOpening, configurePortableProjectIO, saveProject, serialize, applyLoaded, prepareLoadedProject } from "./project-io.js?v=1.7.0-four-session-integration";
@@ -318,6 +323,9 @@ initZoomReadoutLifecycle({ target: svg, refresh: () => applyViewBox(state.get())
 
 /* ----- tools: V/R selection + rectangle drawing (mouse ??store.update) ----- */
 initTools(svg, state);
+installDimensionHandles(state, svg);
+installDimensionAnchors(state, svg);
+initDesktopMarkFont().then(loaded => { if (loaded) state.update(() => {}); });
 initOpticalBenchEditing(svg, state);
 initLabApparatusEditing(svg, state);
 
@@ -341,6 +349,8 @@ initArtboardResize(svg, state);
 
 /* ----- inspector: right-panel controls wired to selected object ----- */
 initInspector(state);
+initAnchorInspector(state,svg);
+initAnchorTool(state,svg);
 initHeaderOverflow();// 시안 29 · 위 막대가 좁으면 오른쪽 단추부터 「⋯」로 접기
 
 /* ----- 자·각도기(gauge) 전용 인스펙터 섹션(자체 구독형; initInspector 뒤에 마운트) ----- */

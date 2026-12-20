@@ -101,7 +101,7 @@ test("윈도우 start → 받는 중 → 준비됨 → 지금 설치", async () 
   const final = await up.start();
   assert.equal(final.state, "ready");
   assert.equal(au.autoDownload, false);
-  assert.equal(au.autoInstallOnAppQuit, true);
+  assert.equal(au.autoInstallOnAppQuit, false, "그냥 끌 때 자동 설치하지 않음");
   assert.equal(await au.verifyUpdateCodeSignature(["x"], "y"), null, "서명 없는 NSIS 검사 끔");
   const names = rec.names();
   assert.equal(names[0], "checking");
@@ -136,6 +136,20 @@ test("윈도우 F190: 「다시 시작해 업데이트」 뒤 닫기 확인에�
   await new Promise((r) => setImmediate(r));
   app.emit("will-quit");
   assert.deepEqual(au.calls.filter((c) => c[0] === "install"), [["install", true, true]]);
+});
+
+test("윈도우: 받아 둔 채로 승인 없이 그냥 끄거나 취소 뒤 끄면 설치하지 않는다", async () => {
+  const au = fakeAutoUpdater();
+  const app = fakeApp();
+  const up = createAppUpdater({ app, shell: fakeShell(), platform: "win32", env: {}, autoUpdaterImpl: au, fetchImpl: () => json(release("v1.8.0", ["latest.yml"])) });
+  await up.start();
+  app.emit("will-quit");
+  assert.equal(au.calls.some((c) => c[0] === "install" || c[0] === "quitAndInstall"), false);
+  await up.installNow();
+  await new Promise((r) => setImmediate(r));
+  up.quitCancelled();
+  app.emit("will-quit");
+  assert.equal(au.calls.some((c) => c[0] === "install" || c[0] === "quitAndInstall"), false);
 });
 
 test("윈도우: latest.yml 없는 릴리스는 릴리스 페이지를 연다", async () => {
@@ -401,7 +415,7 @@ test("맥 F191: 「다시 시작해 업데이트」 뒤 종료가 취소되면 �
   assert.match(fs.readFileSync(fakes.spawned[0].args[0], "utf8"), /\/usr\/bin\/open/);
 });
 
-test("맥 F191: 종료가 취소된 뒤 그냥 끄면 다시 열지 않는 도우미로 설치된다", async (t) => {
+test("맥: 종료가 취소된 뒤 그냥 끄면 설치하지 않는다(승인 취소 후에도 안전)", async (t) => {
   const root = sandbox(t);
   const apps = path.join(root, "Applications");
   fs.mkdirSync(path.join(apps, "5E.app", "Contents", "MacOS"), { recursive: true });
@@ -414,8 +428,7 @@ test("맥 F191: 종료가 취소된 뒤 그냥 끄면 다시 열지 않는 도�
   await new Promise((r) => setImmediate(r));
   up.quitCancelled();
   app.emit("will-quit");
-  assert.equal(fakes.spawned.length, 1);
-  assert.doesNotMatch(fs.readFileSync(fakes.spawned[0].args[0], "utf8"), /\/usr\/bin\/open/);
+  assert.equal(fakes.spawned.length, 0);
 });
 
 test("맥 installNow: 쓸 수 없는 자리면 새 앱 폴더를 열고 UPDATE_NEEDS_MANUAL", async (t) => {
@@ -442,7 +455,7 @@ test("맥 installNow: 쓸 수 없는 자리면 새 앱 폴더를 열고 UPDATE_N
   assert.equal((await dev.installNow()).reason, "not-packaged", "개발 실행에서는 Electron.app을 바꾸지 않는다");
 });
 
-test("맥: 준비된 채로 그냥 끄면 다시 열지 않는 도우미를 돌린다", async (t) => {
+test("맥: 준비된 채로 승인 없이 그냥 끄면 도우미를 돌리지 않는다", async (t) => {
   const root = sandbox(t);
   const apps = path.join(root, "Applications");
   fs.mkdirSync(path.join(apps, "5E.app"), { recursive: true });
@@ -452,8 +465,7 @@ test("맥: 준비된 채로 그냥 끄면 다시 열지 않는 도우미를 돌�
     execPath: macPath(apps, "5E.app", "Contents", "MacOS", "5E"), fetchImpl: () => json(release("v1.8.0", ["5E-1.8.0-macos-arm64.zip", "5E-1.8.0-macos-arm64.zip.sig"])), ...fakes });
   await up.start();
   app.emit("will-quit");
-  assert.equal(fakes.spawned.length, 1);
-  assert.doesNotMatch(fs.readFileSync(fakes.spawned[0].args[0], "utf8"), /\/usr\/bin\/open/);
+  assert.equal(fakes.spawned.length, 0);
 });
 
 test("macBundlePath", () => {

@@ -11,7 +11,10 @@ const FORM_OF = {합답형:'combo', 서술형:'essay'};
 export function tidyWork(w) {
   if (!w?.questions) return w;
   let changes = X.sortItems(w) ? 1 : 0;
-  for (const q of w.questions) changes += X.pipeTablesToBlocks(q);
+  for (const q of w.questions) {
+    changes += X.pipeTablesToBlocks(q);
+    if (X.syncPlanPoints(w, q)) changes++;
+  }
   if (changes) w.dirty = true;
   return w;
 }

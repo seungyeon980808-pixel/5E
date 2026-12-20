@@ -1,3 +1,4 @@
+import {arcFrame, flightPartAt} from "./mechanics/flight.js?v=1.7.0-four-session-integration";
 import { previewStorage as localStorage } from './preview-storage.js?v=1.7.0-four-session-integration';
 /* ===== TOOLS (DESIGN 짠3 tool selection + the rectangle draw pipeline) ===== */
 //
@@ -32,7 +33,7 @@ import { getSvgAsset } from "./svg-assets.js?v=1.7.0-four-session-integration";
 import { openPlaneModal } from "./function-graph/plane-modal.js?v=1.7.0-four-session-integration";
 import { openGraphModal } from "./graph/graph-modal.js?v=1.7.0-four-session-integration";
 import { nextObjectId } from "./tools/id.js?v=1.7.0-four-session-integration";
-import { LAB_APPARATUS, labSettings } from "./lab-apparatus.js?v=1.7.0-four-session-integration";
+import { LAB_APPARATUS, labSettings, labLocalPoint } from "./lab-apparatus.js?v=1.7.0-four-session-integration";
 import { OPTICAL_BENCH_DEFAULTS } from "./optical-bench.js?v=1.7.0-four-session-integration";
 import { setupFreeDraw } from "./tools/free-draw.js?v=1.7.0-four-session-integration";
 import { setupNodePlacement } from "./tools/node-placement.js?v=1.7.0-four-session-integration";
@@ -567,6 +568,8 @@ let _marqueeStart = null; // world {x,y} of marquee drag start, or null
 let _marqueeEl = null;    // temporary SVG <rect> shown during marquee drag
 
 function constrainShapeEnd(type, start, end, shiftHeld) {
+  if(type==="apparatus" && _apparatusKind==="mechanics_flight" && shiftHeld)
+    return {x:end.x,y:start.y};
   if (type === "svgAsset") {
     const asset = getSvgAsset(_svgAssetId);
     const ratio = asset ? asset.defaultWidth / asset.defaultHeight : 1;
@@ -702,6 +705,12 @@ function setupDrawing() {
         else s.selectedIds = s.selectedIds.filter(id => id !== hitId);
       } else {
         const _hitObj = s.objects.find((o) => o.id === hitId);
+        if (_hitObj?.kind === "mechanics_flight" && _hitObj.flightMarks?.length) {
+          const part = flightPartAt(_hitObj, labLocalPoint(_hitObj, p), 5 / getRenderScale());
+          s.flightEdit = { id: hitId, index: 0, part: "path", ...part };
+        } else if (s.flightEdit) {
+          s.flightEdit = null;
+        }
         if (_hitObj && _hitObj.groupId) {
           if (e.detail >= 2) {
             // Double-click targets the individual member (DESIGN 6-2). We detect
@@ -945,7 +954,7 @@ function makeShape(type, a, b) {
 function makeShapeGeometry(type, a, b) {
   if (type === "line") return makeLine(a, b);
   if (type === "pendulum") return makePendulum(a, b);
-  if (type === "spring") return makeSpring(a, b);
+  if (type === "spring") return Object.assign(makeSpring(a, b), _symbolProps || {});
   if (type === "parabola" || type === "groundarc") {
     const obj = type === "parabola" ? makeParabola(a, b) : makeGroundArc(a, b);
     if (_symbolProps) Object.assign(obj, _symbolProps);
@@ -1032,6 +1041,7 @@ function makeShapeGeometry(type, a, b) {
       Object.assign(shape, OPTICAL_BENCH_DEFAULTS);
       shape.lockAspect = true;
     } else if (Object.hasOwn(LAB_APPARATUS, shape.kind)) {
+      if(shape.kind==="mechanics_flight")shape.flightMarks=[];
       Object.assign(shape, labSettings(shape));
       shape.lockAspect = true;
     } else if (shape.kind === "wire") {
@@ -1088,6 +1098,8 @@ function makeShapeGeometry(type, a, b) {
     // 팔레트가 지정한 필드(예: 천장 도르래 variant)는 kind별 기본값보다 뒤에 병합한다 —
     // 앞에서 병합하면 pulley 분기의 variant="basic"이 덮어써서 옛 모양이 나온다.
     if (_symbolProps) Object.assign(shape, _symbolProps);
+    if(shape.kind==="mechanics_flight")
+      Object.assign(shape,arcFrame(a,b,Math.abs(b.x-a.x)/4));
   }
   if (type === "svgAsset") {
     const asset = getSvgAsset(_svgAssetId);
@@ -1602,7 +1614,7 @@ function makeStandingWave(a, b) {
   });
 }
 
-function makeSpring(a, b) {
+export function makeSpring(a, b) {
   return applyNewObjectStyleDefaults({
     id: null,
     type: "spring",

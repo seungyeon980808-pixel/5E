@@ -23,10 +23,12 @@ function read(file) { const p=path.join(root,'js',file);return fs.readFileSync(f
 const LABEL_OFF={deriveLabelLeaderGeometry:()=>null,pointInLabelerBlock:()=>false,leaderRoutePoints:()=>[],sampleLeaderRoute:()=>[],renderLeaderRoutes:()=>{},hasLabelTypography:()=>false,measureLabelTypography:()=>null,nativeLabelBounds:()=>null,nativeLabelPolygon:()=>null,renderLabelTypography:()=>null,renderNativeLabelTypography:()=>null};
 // 앱 코드가 쓰는 공용 도구(되돌리기 기록용 jsonClone)는 import를 지운 대신 여기서 넣어 준다.
 let jsonClone;
-function load(file,names,deps={}) {const context=vm.createContext({document,console,Blob,URL,window:{},jsonClone,...(['templates.js','pick.js','render/scene.js','svg-export.js','render/annotations.js'].includes(file)?{...LABEL_OFF,...lab}:{}),...deps});vm.runInContext(strip(read(file)).replace(/\bimport\.meta\.url\b/g,JSON.stringify(require('node:url').pathToFileURL(path.join(root,'js',file)).href))+`\nglobalThis.result={${names.join(',')}};`,context,{filename:file,timeout:2000});return context.result;}
+function load(file,names,deps={}) {const context=vm.createContext({document,console,Blob,URL,window:{},jsonClone,...(file==='tools/lab-apparatus.js'?{...models,...require('../js/rope-pulley.js')}:{}),...(['templates.js','pick.js','render/scene.js','svg-export.js','render/annotations.js'].includes(file)?{...LABEL_OFF,...models,...lab}:{}),...deps});vm.runInContext(strip(read(file)).replace(/\bimport\.meta\.url\b/g,JSON.stringify(require('node:url').pathToFileURL(path.join(root,'js',file)).href))+`\nglobalThis.result={${names.join(',')}};`,context,{filename:file,timeout:2000});return context.result;}
 jsonClone=load('json-clone.js',['jsonClone']).jsonClone;
 const geometry=load('science-geometry.js',['endpointSettings','setEndpointSettings','vesselFill','VOLUME_KINDS','volumeFractionAtHeight','heightAtVolumeFraction','vesselWidthAtHeight','scaleMarks','scaleNumber','thermometerScale']);
-const core=load('render/core.js',['SVG_NS','grayHex','applyDash','oLine','oQuad','oDot','quadPt','cText','hatchVLine','oDashV','makeArrowHead'],{fillSvgTextWithRomanRuns:(n,t)=>{n.textContent=t;}});
+const models=require('../js/mechanics/models.js');
+const stroke=require('../js/mark-stroke.js');
+const core=load('render/core.js',['SVG_NS','grayHex','applyDash','oLine','oQuad','oDot','quadPt','cText','hatchVLine','oDashV','makeArrowHead'],{...stroke,fillSvgTextWithRomanRuns:(n,t)=>{n.textContent=t;}});
 const styles=load('style-mode.js',['resolveObjectStyle']);
 const fills=load('render/fill.js',['resolveFill','makeFillPattern'],{...core,...styles});
 const deps={...core,...geometry,...fills,DEFAULT_TEXT_SIZE_MM:3,renderGraphLabel:()=>null,makeUprightLabel:()=>null,makeLabelEl:()=>null,withLineLabel:g=>g};
@@ -36,16 +38,16 @@ const bench=load('optical-bench.js',['OPTICAL_BENCH_DEFAULTS','isOpticalBench','
 const benchRender=load('render/optical-bench.js',['drawOpticalBench','renderOpticalBenchHandles'],{...core,...bench,SELECTION_COLOR:'#3478f6'});
 const pendulumReference=load('pendulum-reference.js',['PENDULUM_REFERENCE']);
 const physics=load('physics-tools.js',["PHYSICS_TOOLS", "isPhysicsTool", "physicsSettings", "changePhysicsTool", "projectileState", "thinLens", "HC_EV_NM", "energyData", "spectrumLines", "traceRefraction", "waveRadii", "physicsLayout", "physicsBBox", "physicsHandles", "physicsHandleChange", "physicsKeyboardChange", "physicsAction", "physicsToolHint"]);
-const lab=load('lab-apparatus.js',['LAB_APPARATUS','isLabApparatus','labSettings','changeLabApparatus','labWorldPoint','labRingCenter','labLayout','labLocalPoint','labBBox','labHandles','labHandleChange','labResize','physicsKeyboardChange','physicsAction','physicsToolHint'],{...pendulumReference,...physics});
+const lab=load('lab-apparatus.js',['LAB_APPARATUS','isLabApparatus','labSettings','changeLabApparatus','labWorldPoint','labRingCenter','labLayout','labLocalPoint','labBBox','labHandles','labHandleChange','labResize','physicsKeyboardChange','physicsAction','physicsToolHint'],{...models,...pendulumReference,...physics});
 const sourcePendulum=load('render/pendulum-source.js',['drawSourcePendulum'],{...core,...lab,...pendulumReference});
 const physicsRender=load('render/physics-tools.js',['drawPhysicsTool','wavelengthColor'],{...core,...physics});
-const labRender=load('render/lab-apparatus.js',['drawLabApparatus','renderLabApparatusHandles'],{...core,...lab,...sourcePendulum,...physicsRender,SELECTION_COLOR:'#3478f6'});
+const labRender=load('render/lab-apparatus.js',['drawLabApparatus','renderLabApparatusHandles'],{...models,...core,...lab,...sourcePendulum,...physicsRender,SELECTION_COLOR:'#3478f6'});
 Object.assign(deps,illustration,labParts,benchRender,labRender,lab);
 const vessel=load('render/vessel.js',['renderVessel','vesselBBox','vesselLayout','VESSEL_KINDS'],deps);
 const chromosome=load('render/chromosome.js',['renderChromosome','chromosomeBBox','chromosomeGeometry'],deps);
 const spring=load('render/spring.js',['renderSpring','springBBox','springGeometry','SPRING_DEFAULTS'],deps);
 const pendulum=load('render/pendulum.js',['renderPendulum','pendulumBBox','pendulumGeometry'],deps);
-const apparatus=load('render/optics-apparatus.js',['renderApparatus'],deps);
+const apparatus=load('render/optics-apparatus.js',['renderApparatus'],{...deps,...require('../js/rope-pulley.js')});
 const bilayer=load('render/bilayer.js',['renderBilayer','bilayerBBox','BILAYER_DEFAULTS'],deps);
 const neuron=load('render/neuron.js',['renderNeuron','neuronBBox','neuronGeometry'],deps);
 const widgets=load('inspector/widgets.js',['makeSection']);
@@ -57,10 +59,13 @@ function inspector(kind,state) {
  if(kind==='vessel')load('inspector/section-vessel.js',['initVesselSection'],{...widgets,...geometry,...vessel,...illustration}).initVesselSection(state);
  if(kind==='chromosome')load('inspector/section-chromosome.js',['initChromosomeSection'],{...widgets}).initChromosomeSection(state);
  if(kind==='neuron')load('inspector/section-neuron.js',['initNeuronSection'],{...widgets}).initNeuronSection(state);
- if(kind==='spring')return load('inspector/section-spring.js',['buildSpringSection'],{...widgets,...controls,...spring}).buildSpringSection({state}).secSpring;
+ if(kind==='spring'){
+   const {routeEditor}=load('inspector/rope-route.js',['routeEditor'],require('../js/rope-pulley.js'));
+   return load('inspector/section-spring.js',['buildSpringSection'],{...widgets,...controls,...spring,routeEditor}).buildSpringSection({state}).secSpring;
+ }
  if(kind==='pendulum')return load('inspector/section-pendulum.js',['buildPendulumSection'],{...widgets,...controls}).buildPendulumSection({state}).secPend;
  if(kind==='apparatus'){const r=load('inspector/section-apparatus.js',['buildApparatusSection'],{...widgets,...geometry}).buildApparatusSection({state});state.subscribe(()=>r.syncApparatus(state.get().objects[0]));r.syncApparatus(state.get().objects[0]);return r.secApparatus;}
- if(kind==='lab'){const r=load('inspector/section-lab-apparatus.js',['buildLabApparatusSection'],{...widgets,...lab}).buildLabApparatusSection({state});state.subscribe(()=>r.syncLabApparatus(state.get().objects[0]));r.syncLabApparatus(state.get().objects[0]);return r.secLabApparatus;}
+ if(kind==='lab'){const r=load('inspector/section-lab-apparatus.js',['buildLabApparatusSection'],{...widgets,...models,...lab}).buildLabApparatusSection({state});state.subscribe(()=>r.syncLabApparatus(state.get().objects[0]));r.syncLabApparatus(state.get().objects[0]);return r.secLabApparatus;}
  if(kind==='optical-bench'){const r=load('inspector/section-optical-bench.js',['buildOpticalBenchSection'],{...widgets,...bench}).buildOpticalBenchSection({state});state.subscribe(()=>r.syncOpticalBench(state.get().objects[0]));r.syncOpticalBench(state.get().objects[0]);return r.secOpticalBench;}
  return content;
 }

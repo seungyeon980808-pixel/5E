@@ -1,0 +1,53 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const vm = require('node:vm');
+const { discoverLocalMarkFont, registerLocalMarkFontIpc } = require('./local-mark-font.cjs');
+const { isTrustedIpcSender } = require('./local-image-policy.cjs');
+const base = process.env.MARK_FONT_TEST_DIR || require('node:os').tmpdir();
+test('discovery: nested case-insensitive TTF, missing, invalid, oversize and symlink', async () => {
+  const root = await fs.mkdtemp(path.join(base, 'font-fixture-'));
+  assert.equal(await discoverLocalMarkFont({ roots: [root] }), null);
+  await fs.mkdir(path.join(root, 'nested'));
+  const file = path.join(root, 'nested/hyhwpeq.ttf');
+  const bytes = Buffer.alloc(32); bytes.writeUInt32BE(0x10000);
+  await fs.writeFile(file, bytes);
+  const result = await discoverLocalMarkFont({ roots: [root] });
+  assert.equal(result.name, 'HYHWPEQ.TTF'); assert.deepEqual(Buffer.from(result.bytes), bytes);
+  assert.deepEqual(Object.keys(result).sort(), ['bytes','mimeType','name']);
+  assert.equal(await discoverLocalMarkFont({ roots: [root], maxEntries: 0 }), null);
+  await fs.writeFile(file, 'invalid font header');
+  assert.equal(await discoverLocalMarkFont({ roots: [root] }), null);
+  await fs.truncate(file, 8*1024*1024+1);
+  assert.equal(await discoverLocalMarkFont({ roots: [root] }), null);
+  const links = await fs.mkdtemp(path.join(base, 'font-links-'));
+  await fs.symlink(file, path.join(links, 'HYHWPEQ.TTF'));
+  assert.equal(await discoverLocalMarkFont({ roots: [links] }), null);
+});
+test('IPC rejects paths, iframe, foreign sender and navigated main frame before discovery', async () => {
+  const frame = { url: 'file:///app/index.html' };
+  const win = { isDestroyed: () => false, webContents: { mainFrame: frame } };
+  const event = { sender: win.webContents, senderFrame: frame };
+  let handler, calls = 0;
+  registerLocalMarkFontIpc({ handle(channel, fn) {
+    assert.equal(channel, 'mark-font:load-local');
+    handler = (e, ...args) => { if (!isTrustedIpcSender(e, win, frame.url)) throw Error('Untrusted'); return fn(e, ...args); };
+  }, discover: async () => { calls++; return null; } });
+  assert.throws(() => handler(event, '/private/file'), /arguments/);
+  assert.throws(() => handler({ ...event, senderFrame: { url: frame.url } }), /Untrusted/);
+  assert.throws(() => handler({ ...event, sender: {} }), /Untrusted/);
+  assert.equal(calls, 0);
+  await Promise.all([handler(event), handler(event)]); assert.equal(calls, 1);
+  await handler(event); assert.equal(calls, 2);
+  assert.equal(isTrustedIpcSender(event, win, 'file:///other/index.html'), false);
+});
+test('production main uses trusted registration; preload invokes without caller arguments', async () => {
+  const main = await fs.readFile(path.join(__dirname, 'main.cjs'), 'utf8');
+  assert.match(main, /require\("\.\/local-mark-font.cjs"\)\.registerLocalMarkFontIpc\(\{ handle: handleTrustedIpc \}\)/);
+  const preload = await fs.readFile(path.join(__dirname, 'preload.cjs'), 'utf8');
+  const expression = preload.match(/loadLocalMarkFont: (\(\) => ipcRenderer\.invoke\("mark-font:load-local"\))/)[1];
+  let args;
+  const fn = vm.runInNewContext(expression, { ipcRenderer: { invoke: (...values) => { args = values; } } });
+  fn('/private/file'); assert.deepEqual(args, ['mark-font:load-local']);
+});

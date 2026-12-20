@@ -9,7 +9,7 @@ import { changeLabelText, labelEditFrame, labelEditObjects, labelEditBounds, mov
 import { dimensionDefaultStroke } from './ai-editable-image-labels.js?v=1.7.0-four-session-integration';
 // 11-29: 라벨 수식 입력기(한글 수식·LaTeX, 틀·형광펜) — 캔버스 글자 입력 창과 같은 것
 import { attachFormulaInput, isFormulaInput, buildFormulaPreviewSvg } from './label-formula-input.js?v=1.7.0-four-session-integration';
-import { getFontDefaults } from './font-defaults.js?v=1.7.0-four-session-integration';
+import { getFontDefaults, fontStackFor, labelLatinStack, primaryFontName } from './font-defaults.js?v=1.7.0-four-session-integration';
 
 const NS = 'http://www.w3.org/2000/svg';
 const roles = [['text','일반 글자'],['name','물체·점 이름'],['quantity','물리량'],['chemical','화학식'],['unit','단위'],['number','숫자'],['symbol','기호']];
@@ -47,6 +47,7 @@ export function labelTypographyPreviewSvg(object, doc = document) {
   const m = measureLabelTypography(object);
   const svg = doc.createElementNS(NS,'svg');
   svg.setAttribute('class','formula-preview-svg');
+  svg.setAttribute('overflow','visible'); // 기울임 글자 끝·내림 글자가 측정 상자 밖으로 나가도 잘리지 않게(배율은 그대로)
   svg.setAttribute('viewBox',`0 0 ${Math.max(m.rotatedW,.1)} ${Math.max(m.rotatedH,.1)}`);
   svg.appendChild(renderLabelTypography({ ...object, haloRatio:0 },{ x:m.rotatedW/2, y:m.rotatedH/2 },'#111'));
   return svg;
@@ -618,7 +619,14 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
   }
   function applyInPlaceKind(target,state,value,caret) {
     target.contentMode = state.kindSet ? (state.kind === 'formula' ? 'formula' : 'plain') : inPlaceMode(value,state.originalMode,caret);
-    if (state.kindSet && state.kind !== 'formula') { target.typography.role = state.kind === 'latin' ? 'name' : 'text'; delete target.typography.runs; }
+    if (state.kindSet && state.kind !== 'formula') {
+      // 종류 칸(role) 변경과 같게: 그려진 모습만 고정한 라벨의 굳은 글꼴·기울임은 새 종류에 맞게 놓아 준다(물리량 m → 한글이 기울어지던 것).
+      if (target.manualStyle?.defaultFontPinned) {
+        delete target.typography.font; delete target.typography.fontProfile; delete target.typography.italic;
+        delete target.manualStyle.defaultFontPinned;
+      }
+      target.typography.role = state.kind === 'latin' ? 'name' : 'text'; delete target.typography.runs;
+    }
     formulaTypography(target,state.originalMode);
     if (state.size != null) { target.manualStyle = target.manualStyle || {}; target.manualStyle.size = ratioOf(state.size); delete target.manualStyle.autoSize; }
   }
@@ -938,7 +946,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
     selection = [id]; refresh();
     const snapshot = structuredClone(plan.labels);
     const overlay = doc.createElement('div'); overlay.className = 'ai-label-big'; overlay.setAttribute('role','dialog'); overlay.setAttribute('aria-modal','true'); overlay.setAttribute('aria-label','수식 편집기');
-    const d = getFontDefaults(), latin = d.labelLatin && d.labelLatin !== 'same' ? d.labelLatin : 'Times New Roman';
+    const d = getFontDefaults(), latin = primaryFontName(labelLatinStack(d));
     overlay.innerHTML = `<div class="ai-label-big-dlg"><header><b>수식 편집기</b><small></small><button type="button" data-big-close aria-label="닫기">✕</button></header>
       <div class="ai-label-big-pv"></div><div data-slot="text"></div>
       <div class="ai-label-big-row"><div class="ai-label-big-kind" role="group" aria-label="글자 종류"><button type="button" data-kind="ko"><b>가</b> 한글</button><button type="button" data-kind="latin"><b>A</b> 영어</button><button type="button" data-kind="formula"><b><i>f</i>(<i>x</i>)</b> 수식</button></div><div data-slot="size"></div></div>
@@ -969,7 +977,7 @@ export function createInlineLabelEditor({ panel, getTarget, getPlan, isBusy, art
       // 아니면 Times/한글 글꼴 span 하나로 그려 「2m」이 미리보기(통째 정체·다른 글꼴)와 결과(2 정자 + m 기울임 Latin Modern)가 달랐다.
       const svg = text.trim() ? bigPreviewSvg(id,text) : null;
       if (svg) pv.append(svg);
-      else if (text.trim()) { const fallback = kindOf(now) === 'formula' ? buildFormulaPreviewSvg(text,{ fontSize:3.7 }) : null; if (fallback) pv.append(fallback); else { const span = doc.createElement('span'); span.textContent = text; span.style.fontFamily = kindOf(now) === 'latin' ? `'${latin}', serif` : `'${d.labelKo}', sans-serif`; pv.append(span); } }
+      else if (text.trim()) { const fallback = kindOf(now) === 'formula' ? buildFormulaPreviewSvg(text,{ fontSize:3.7 }) : null; if (fallback) pv.append(fallback); else { const span = doc.createElement('span'); span.textContent = text; span.style.fontFamily = kindOf(now) === 'latin' ? labelLatinStack(d) : fontStackFor(d.labelKo); pv.append(span); } }
     };
     overlay.querySelectorAll('[data-kind]').forEach(button => button.addEventListener('click',() => {
       const kind = button.dataset.kind;

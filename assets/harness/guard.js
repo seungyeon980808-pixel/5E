@@ -14,8 +14,8 @@ export const DIRECT_CELL_CAP=8;// 한 차례에 바로 고칠 수 있는 칸 수
 
 const norm=s=>String(s??'').normalize('NFC').replace(/\s+/g,' ').trim();
 // 상의만 하자는 말(지금 엔진 ai.js wantsDiscussOnly와 같은 뜻, 조금 넓힘).
-const DISCUSS=/고치지\s*(말|마)|바꾸지\s*(말|마)|건드리지\s*(말|마)|반영(은|하지)?\s*(말|마|하지\s*마)|아직\s*(고치|바꾸|반영)|의논|(^|[\s,.])상의(하|해|할|드|좀|를|만)|얘기(만|해\s*보)|이야기(만|해\s*보)|안만\s|제안만|생각(만|해\s*보)|검토만|의견(만|을\s*말)|(그냥|그대로|가만)\s*(둬|두세요|놔\s*둬)/;
-const SCOPE_ONLY=/(다른|나머지|그\s*외(의)?|그\s*밖의?)\s*[^.!?。]{0,16}?(고치지|바꾸지|건드리지)\s*(말|마)(고|라|아|요)?/g;
+const DISCUSS=/수정하지\s*(말|마)|설명만|확인만|고치지\s*(말|마)|바꾸지\s*(말|마)|건드리지\s*(말|마)|반영(은|하지)?\s*(말|마|하지\s*마)|아직\s*(고치|바꾸|반영)|의논|(^|[\s,.])상의(하|해|할|드|좀|를|만)|얘기(만|해\s*보)|이야기(만|해\s*보)|안만\s|제안만|생각(만|해\s*보)|검토만|의견(만|을\s*말)|(그냥|그대로|가만)\s*(둬|두세요|놔\s*둬)/;
+const SCOPE_ONLY=/(다른|나머지|그\s*외(의)?|그\s*밖의?)\s*[^.!?。]{0,16}?(고치지|바꾸지|건드리지|수정하지)\s*(말|마)(고|라|아|요)?/g;
 // 묻는 말: 물음표로 끝나거나, 묻는 끝말로 끝난다. 「…바꿔 줄래?」「…고쳐 줄 수 있어?」 같은 부탁은 묻는 말로 치지 않는다.
 const ASKS=/(\?|？)\s*$|(까요|을까|ㄹ까|일까|나요|는지|은지|인가요?|어때요?|어떨까요?|어떻게\s*생각[^\s]*|괜찮(아|을까|나)요?|맞(아|나)요?|않(아|니|나)요?)\s*[.!]?\s*$/;
 const REQUEST=/(해|줘|줘요|주세요|줄래|주겠어|줄\s*수\s*있(어|나|을까)|바꿔|고쳐|교체|넣어|빼|지워|써|만들어|올려|반영)\s*(줄래|주겠어|줄\s*수\s*있(어|나요?|을까요?))?\s*(\?|？)?\s*$/;
@@ -32,13 +32,22 @@ export function teacherIntent(text){
   const raw=String(text||''),cut=raw.search(/\n\s*\n/),pasted=cut>0&&/[①②③④⑤]|<보기>|〈보기〉/.test(raw.slice(cut));
   const t=norm(pasted?raw.slice(0,cut):raw);
   // 「1·3번」「2, 5번」「1~3번」처럼 묶어 말한 번호도 모두 뽑는다(범위는 펼침).
-  const numbers=[];for(const m of t.matchAll(/@?\s*((?:\d{1,3}\s*[·,、~∼–-]\s*)*\d{1,3})\s*번/g)){const parts=m[1].split(/\s*([·,、~∼–-])\s*/);
-    for(let i=0;i<parts.length;i+=2){const n=Number(parts[i]),sep=parts[i-1];if(i>0&&/[~∼–-]/.test(sep)){const from=Number(parts[i-2]);for(let k=Math.min(from,n);k<=Math.max(from,n)&&k-Math.min(from,n)<60;k++)if(!numbers.includes(k))numbers.push(k);}else if(!numbers.includes(n))numbers.push(n);}}
+  const numbers=[],protectedNumbers=[];for(const m of t.matchAll(/@?\s*((?:\d{1,3}\s*[·,、~∼–-]\s*)*\d{1,3})\s*번/g)){const group=[];const parts=m[1].split(/\s*([·,、~∼–-])\s*/);
+    for(let i=0;i<parts.length;i+=2){const n=Number(parts[i]),sep=parts[i-1];if(i>0&&/[~∼–-]/.test(sep)){const from=Number(parts[i-2]);for(let k=Math.min(from,n);k<=Math.max(from,n)&&k-Math.min(from,n)<60;k++)group.push(k);}else group.push(n);}
+    const keep=/^\s*[은는을를]?\s*(?:그대로\s*(?:두고|유지|[,，]|$)|빼고|제외하고)/.test(t.slice(m.index+m[0].length));
+    for(const n of group){
+      if(!numbers.includes(n))numbers.push(n);
+      if(keep&&!protectedNumbers.includes(n))protectedNumbers.push(n);
+    }
+  }
   // 11-29: 「8번 배점 바꿔. 다른 문항은 건드리지 마.」처럼 다른 문항·나머지를 막는 말은 범위를 좁히는 말이지 의논이 아니다(범위는 scope 검사가 따로 막는다).
-  const discuss=ideaOnly(t)||DISCUSS.test(t.replace(SCOPE_ONLY,' '));
+  // 발문만 고치라는 명령에 붙은 유지 조건은 다른 칸을 보호한다.
+  const edit=t.replace(/(?:선지|선택지|정답|해설)(?:\s*[,·와과]\s*(?:선지|선택지|정답|해설))*[은는을를]?\s*그대로\s*(?:둬|두세요)[.!]?$/, '').trim();
+  const askOnly=edit!==t&&/발문만\s*.+(?:바꿔|고쳐|교체해)\s*(?:줘|주세요)[.!]?$/.test(edit);
+  const discuss=ideaOnly(t)||DISCUSS.test((askOnly?edit:t).replace(SCOPE_ONLY,' '));
   // 「3번 ㄴ 어색하지 않아?」는 묻는 말, 「3번 ㄴ 바꿔 줄래?」는 부탁.
   const question=ASKS.test(t)&&!REQUEST.test(t);
-  return {numbers,discuss,question,empty:!t};
+  return {numbers,...(protectedNumbers.length?{protectedNumbers}:{}),discuss,question,empty:!t,...(askOnly?{onlyPath:'ask'}:{})};
 }
 // 문항 변경 하나를 계약 꼴로 다듬는다(도구 입력 → exampool 계약 change). 잘못이면 throw.
 const TEXT_PATHS=new Set(['ask','passage','explanation','choice','bogi','block']);
@@ -72,14 +81,15 @@ export function staleReason(change,currentValue){
 //  lockedCells     : 그중 잠긴 칸 수
 //  stale           : 「고치기 전 글」이 안 맞는 변경의 이유들([])
 //  appliedThisTurn : 이번 차례에 이미 바로 고친 칸 수
-export function checkDirect({permission='ask',intent,number,openNumber=null,questionCount=0,cells=1,lockedCells=0,stale=[],appliedThisTurn=0,cap=DIRECT_CELL_CAP}={}){
+export function checkDirect({permission='ask',intent,number,openNumber=null,questionCount=0,paths=[],cells=1,lockedCells=0,stale=[],appliedThisTurn=0,cap=DIRECT_CELL_CAP}={}){
   const reasons=[];
   if(permission!=='direct')reasons.push({code:'permission',text:'권한이 「제안 후 받기」예요'});
   if(!intent||intent.empty)reasons.push({code:'no-teacher',text:'선생님 말이 없는 차례예요'});
   else{
     if(intent.discuss)reasons.push({code:'discuss',text:'고치지 말고 의논하자는 말이에요'});
     else if(intent.question)reasons.push({code:'question',text:'고치라는 말이 아니라 묻는 말이에요'});
-    const named=intent.numbers.includes(Number(number)),open=openNumber!=null&&Number(openNumber)===Number(number),only=questionCount===1;
+    if(intent.onlyPath&&(paths.length!==cells||paths.some(path=>path!==intent.onlyPath)))reasons.push({code:'scope',text:'발문만 고치라고 한 요청이에요'});
+    const named=intent.numbers.includes(Number(number))&&!intent.protectedNumbers?.includes(Number(number)),open=openNumber!=null&&Number(openNumber)===Number(number),only=questionCount===1;
     if(!named&&!(intent.numbers.length===0&&(open||only)))reasons.push({code:'scope',text:intent.numbers.length?`선생님 말에 나온 문항(${intent.numbers.join('·')}번)이 아니에요`:'어느 문항인지 선생님 말에 없어요'});
   }
   if(lockedCells>0)reasons.push({code:'locked',text:'선생님이 직접 고친 칸(잠김)이에요'});
@@ -88,10 +98,13 @@ export function checkDirect({permission='ask',intent,number,openNumber=null,ques
   return {direct:reasons.length===0,reasons};
 }
 // 이미 시험지에 떠 있던 제안을 말로 받는 것: 권한이 direct거나, 선생님 말에 「반영해」 뜻이 있을 때만. 이번 차례에 새로 만든 제안은 받지 못한다(ask 권한).
-export function checkAccept({permission='ask',intent,wantsApply=false,createdThisTurn=false}={}){
+export function checkAccept({permission='ask',intent,number,paths=[],wantsApply=false,createdThisTurn=false}={}){
   if(intent?.discuss)return {ok:false,reason:'고치지 말고 의논하자는 말이에요'};
-  if(permission==='direct')return {ok:true};
+  if(!intent||intent.empty||intent.question)return {ok:false,reason:'변경 지시가 없어요'};
+  if(number!=null&&(intent.protectedNumbers?.includes(Number(number))||intent.numbers.length&&!intent.numbers.includes(Number(number))))return {ok:false,reason:'반영 범위 밖의 문항이에요'};
+  if(intent.onlyPath&&(!paths.length||paths.some(path=>path!==intent.onlyPath)))return {ok:false,reason:'반영 범위 밖의 칸이에요'};
   if(createdThisTurn)return {ok:false,reason:'방금 만든 제안은 선생님이 시험지에서 보고 받기를 눌러야 해요'};
+  if(permission==='direct')return {ok:true};
   if(!wantsApply)return {ok:false,reason:'선생님이 「반영해」라고 하지 않았어요'};
   return {ok:true};
 }
@@ -144,3 +157,19 @@ export function pickFigureSlot(blocks,kind,{operation="add",blockId=null}={}){
 // 이런 말에도 참이 되므로, 크레딧을 쓰는 일(풀이 검사)은 이 판정으로 한 번 더 막는다.
 export function deferred(text,word=/풀이\s*검사|검사|풀어|풀이/){const t=norm(text);const m=t.match(word);if(!m)return false;
   const after=t.slice(m.index+m[0].length,m.index+m[0].length+16);return /^\s*(은|는|도|을|를)?\s*(나중|다음에|이따|아직|말고|하지\s*(마|말)|안\s*해|미뤄|미루|빼|됐어|괜찮아)/.test(after);}
+
+// 다른 칸을 유지하라는 조건이 있는 교체 요청은 지정한 문항·방향·자료에만 허용한다.
+export function scopedFigureReplacement(text,q,kind,operation,blockId){
+  if(operation!=='replace')return null;
+  const t=norm(text);
+  const request=t.match(/^(\d+)번(?:의)?\s*(왼쪽|오른쪽)\s*[^.!?]{0,30}?(그림|그래프)만\s*(?:지금\s*)?(?:다시\s*그려서\s*)?(?:교체해|바꿔|다시\s*그려)\s*(?:줘|주세요)[.!]/);
+  if(!request||request[1]!==String(q.number))return null;
+  const keep=request[2]==='왼쪽'?'오른쪽':'왼쪽';
+  const rest=t.slice(request[0].length).replace(new RegExp(keep+'\\s*(그림|그래프)(?:와 글)?(?:,\\s*다른 문항)?[은는]\\s*그대로\\s*둬[.!]?'),'');
+  if(rest===t.slice(request[0].length)||teacherIntent(rest).discuss||teacherIntent(t).protectedNumbers?.includes(+q.number))return null;
+  const slots=q.blocks.filter(b=>b.kind==='figure'&&!b.parent);
+  const slot=slots[request[2]==='왼쪽'?0:1];
+  if(slots.length!==2||q.blocks.indexOf(slots[1])!==q.blocks.indexOf(slots[0])+1||
+     !slot?.figure?.data||!slot.id||(blockId&&slot.id!==blockId)||KIND_OF_LABEL(request[3])!==kind)return null;
+  return slot.id;
+}

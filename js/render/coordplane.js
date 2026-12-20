@@ -594,6 +594,13 @@ function renderCoordplane(obj) {
   const posY = obj.labelYPos && Number.isFinite(obj.labelYPos.fx) ? obj.labelYPos : null;
   const addAxisName = (which, text, lx, ly, anchor, baseline) => {
     if (!text) return;
+    // 물리량과 단위를 분리해서 판정한다. t(s) 전체를 이름으로 보면 t까지 정자가 된다.
+    const unit = obj.graphStyle?.descriptionLayout ? obj.reconstruction?.axes?.[which]?.unit : undefined;
+    const symbol = String(text).replace(/[（(][^()（）]*[)）]\s*$/u, '').replace(/^[가-힣\s]+/u, '');
+    // F(N)·E(J) 등 단위가 붙은 축 기호는 점 이름 A·B와 구별한다.
+    const quantity = isQuantityLabel(symbol) || (/^[A-Z]$/.test(symbol) && /[（(][^()（）]+[)）]\s*$/u.test(text));
+    const upright = graphLabelUpright(obj, quantity ? false : undefined, text);
+    const roles = { parenthesesAreUnits: !obj.graphStyle?.descriptionLayout, unit };
     const off = which === "x" ? offX : offY;
     const pos = which === "x" ? posX : posY;
     let auto = null;
@@ -604,8 +611,7 @@ function renderCoordplane(obj) {
       const b = source.plotBox, scale = obj.w / b.w;
       // Same canonical measurement as graphLabelRenderer above. This keeps
       // long Korean/unit labels inside the export, at every insertion size.
-      const metric = measureGraphLabel(text, EXAM_STYLE.label, graphLabelUpright(obj), obj.labelWeight ?? 400, true,
-        {parenthesesAreUnits:false,unit:obj.reconstruction?.axes?.[which]?.unit});
+      const metric = measureGraphLabel(text, EXAM_STYLE.label, upright, obj.labelWeight ?? 400, true, roles);
       auto = descriptionTitleLayout({ which, left, right:tipRight, top:tipTop, axisX:worldX0, axisY:worldY0,
         viewport:{left:obj.x-b.x*scale,right:obj.x+(source.width-b.x)*scale,top:obj.y-b.y*scale,bottom:obj.y+(source.height-b.y)*scale},
         ...(({w,h})=>({width:w,height:h}))(axisTitleBox({w:metric.w*nameSize*koTitle/EXAM_STYLE.label,h:metric.h*nameSize*koTitle/EXAM_STYLE.label}, axisTitleOrientation(obj, which), nameSize*koTitle, verticalAxisLines(text).length)),gap:nameSize*.55,
@@ -619,7 +625,7 @@ function renderCoordplane(obj) {
     // 11-20 GRAPHFIX: 사용자가 손으로 옮긴 축 이름(pos.manual)은 비키지 않는다 — 끄는 동안 「금지 구역」에 막혀 튀던 원인.
     if (pos && !pos.manual && obj.reconstruction && text) {
       const orient = axisTitleOrientation(obj, which), vertical = orient === 'vertical', s0 = nameSize * koTitle;
-      const m = measureGraphLabel(text, EXAM_STYLE.label, true, obj.labelWeight ?? 400, true, {parenthesesAreUnits:false});
+      const m = measureGraphLabel(text, EXAM_STYLE.label, upright, obj.labelWeight ?? 400, true, roles);
       const mw = m.w * s0 / EXAM_STYLE.label, mh = m.h * s0 / EXAM_STYLE.label;
       // 돌림이면 가로·세로 크기가 바뀐다
       const w = vertical ? s0 * 1.05 : orient === 'rotate' ? mh : mw, h = vertical ? s0 * 1.05 * verticalAxisLines(text).length : orient === 'rotate' ? mw : mh, gap = s0 * 0.35;
@@ -633,7 +639,7 @@ function renderCoordplane(obj) {
     // 11-11: 한글 축 이름은 같은 크기여도 수식 글자보다 작아 보여 1.3배로(설명·복원 그래프, 사용자 「축 라벨 더 키워야」).
     const titleSize = nameSize * koTitle * (auto?.sizeScale ?? 1);
     let el = null;
-    if (rich) el = renderGraphLabel(text, { x: px, y: py, size: titleSize, color, anchor: anc, vAlign: baselineToVAlign(bl), unit:obj.graphStyle?.descriptionLayout ? obj.reconstruction?.axes?.[which]?.unit : undefined, orientation: axisTitleOrientation(obj, which), halo: true, haloRatio: obj.haloRatio, weight: obj.labelWeight });
+    if (rich) el = renderGraphLabel(text, { x: px, y: py, size: titleSize, color, anchor: anc, vAlign: baselineToVAlign(bl), unit, upright, orientation: axisTitleOrientation(obj, which), halo: true, haloRatio: obj.haloRatio, weight: obj.labelWeight });
     else {
       el = document.createElementNS(SVG_NS, "text");
       el.setAttribute("x", px); el.setAttribute("y", py); el.setAttribute("font-size", titleSize);

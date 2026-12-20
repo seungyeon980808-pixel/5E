@@ -16,3 +16,9 @@ test('일반 물리량 기호·계수 붙은 기호는 기호만 기울임', () 
   assert.deepEqual(roles('θ', 'quantity'), ['quantity:θ']);
 });
 test('물체 이름은 정자', () => { assert.deepEqual(roles('A'), ['name:A']); });
+test('그림 속 물리량과 괄호 안 단위는 따로 조판한다', () => {
+  assert.deepEqual(roles('F(N)'), ['quantity:F','unit:(N)']);
+  assert.deepEqual(roles('시간 t(s)'), ['text:시간 ', 'quantity:t', 'unit:(s)']);
+  assert.deepEqual(roles('v₀(m/s)', 'quantity'), ['quantity:v','number:₀','unit:(m/s)']);
+  assert.deepEqual(roles('NaCl(s)', 'chemical'), ['chemical:NaCl(s)']);
+});

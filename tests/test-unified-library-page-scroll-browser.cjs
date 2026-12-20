@@ -55,7 +55,7 @@ const { chromium, webkit } = require("playwright");
     const ui = page.locator('.unified-library-overlay').last();
     await ui.locator('[data-unilib-type="pdf"]').click();
     await ui.locator('[data-result-id="book:page:1"]').waitFor();
-    const find=ui.locator('[data-unilib-find-toggle]');
+    const find=ui.locator('[data-unilib-folders-open]');
     await find.click();
     assert.equal(await find.getAttribute('aria-expanded'),'false');
     await find.click();

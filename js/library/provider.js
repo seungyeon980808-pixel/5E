@@ -1,3 +1,8 @@
+import {matchesUnit} from "./unit-search.js?v=1.7.0-four-session-integration";
+import { scienceImages, scienceKey } from "./figure-gallery.js?v=1.7.0-four-session-integration";
+import {examKey, filterCatalog} from "./exam-filters.js?v=1.7.0-four-session-integration";
+import { readingParts } from "./reading.js?v=1.7.0-four-session-integration";
+import { packHost, pageWords } from "../pdf-library/reading-pack.js?v=1.7.0-four-session-integration";
 import { cropPrebuiltPreview } from "./prebuilt-preview-crop.js?v=1.7.0-four-session-integration";
 import { providedPagePreviews } from "../../assets/pdf-library/previews/manifest.js?v=1.6.1-preview-labeler-0917-1111";
 import { deriveExamMetadata, examMetadataMatches, isRecognizedExamSourceName, parseCompactExamCode } from "./exam-code.js?v=1.7.0-four-session-integration";
@@ -39,6 +44,21 @@ function questionThumbnailRect(source, result) {
 }
 
 async function providedPagePreview(document, source, result, options = {}) {
+  const reference = document?.metadata?.referenceExam;
+  if (document?.metadata?.advanced) {
+    const cover = document.metadata.pageOnly && result.kind === "page" && source.pageNumber === 1;
+    if (!options.thumbnail || options.original || (!cover && result.cropType !== "question") || (options.representation && options.representation !== "full")) return null;
+    const key = cover ? document.source.sha256 : result.provenance.itemId.split("::").at(-1);
+    return Object.freeze({url:packHost(document.metadata.advanced)+"q/"+encodeURIComponent(key)+".jpg",source,provenance:result.provenance,result,previewOnly:true});
+  }
+  if (reference && !document.metadata.resourceKind && (!options.representation || options.representation === "full") && options.thumbnail && !options.original &&
+      (result.cropType === "question" || (result.kind === "page" && source.pageNumber === 1))) {
+    const questionId = result.provenance.itemId?.split("::").at(-1);
+    const url = reference === "imyong"
+      ? "https://5e-library-reference.5e-desktop.workers.dev/previews/imyong/" + encodeURIComponent(questionId || document.metadata.documentCode + "-cover") + ".webp"
+      : "https://5e-library-thumbs.5e-desktop.workers.dev/q/" + encodeURIComponent(questionId || document.source.sha256) + ".webp";
+    return Object.freeze({ url, source, provenance: result.provenance, result, previewOnly: true });
+  }
   // OmO 작성 · 학평 목록 그림도 외부 탐색기 카드를 재사용한다. 원문 작업은 PDF로 연다.
   if (document?.packId === "5e.hakpyeong" && options.thumbnail === true && !options.original && result.cropType === "question") {
     const id = result.provenance.itemId.split("::").at(-1);
@@ -86,6 +106,7 @@ const ADMINISTRATION_LABELS = Object.freeze({ "03": "3월 학평", "04": "4월 �
 
 export function humanExamName(metadata = {}, itemNumber = null) {
   if (!metadata) return "";
+  if (metadata.referenceExam) return [metadata.title, itemNumber ? itemNumber + "번" : ""].filter(Boolean).join(" ");
   const subject = SUBJECT_LABELS[metadata.subject];
   const validYear = Number.isInteger(metadata.academicYear) && metadata.academicYear >= 2000 && metadata.academicYear <= 2099;
   const administration = ADMINISTRATION_LABELS[metadata.administration];
@@ -100,6 +121,7 @@ export function compareExamResults(left, right) {
   return (b.academicYear ?? 0) - (a.academicYear ?? 0)
     || Number(b.administration ?? 0) - Number(a.administration ?? 0)
     || String(a.subject ?? "").localeCompare(String(b.subject ?? ""))
+    || (a.referenceExam && b.referenceExam ? a.title.localeCompare(b.title, "ko") : 0)
     || String(left.provenance?.documentId ?? a.documentCode ?? "").localeCompare(String(right.provenance?.documentId ?? b.documentCode ?? ""))
     || (a.itemNumber ?? a.pageNumber ?? left.provenance?.pageNumber ?? 0) - (b.itemNumber ?? b.pageNumber ?? right.provenance?.pageNumber ?? 0)
     || left.title.localeCompare(right.title, "ko");
@@ -120,6 +142,7 @@ export function examIdOf(result) {
   return `${m.subject}_${m.academicYear}_${String(m.administration).padStart(2, "0")}_${String(m.itemNumber).padStart(2, "0")}`;
 }
 export function examTagsOf(result) {
+  if (result?.readingTags) return result.readingTags;
   if (!examTags || result?.kind !== "crop") return null;
   if (examTagCache.has(result)) return examTagCache.get(result);
   const item = examTags.items[examIdOf(result)];
@@ -135,18 +158,31 @@ export function examTagsOf(result) {
 }
 // 시험 묶음: 수능·모평(6·9·11월) / 학평(3·4·5·7·10월).
 const KICE_ADMINISTRATIONS = new Set(["06", "09", "11"]);
+function examGroup(metadata) {
+  return metadata.referenceExam || (metadata.administration ? KICE_ADMINISTRATIONS.has(metadata.administration) ? "kice" : "hak" : "");
+}
 function matchesExamFacets(result, filters) {
   const metadata = result.metadata ?? {};
   if (Array.isArray(filters.subjects) && filters.subjects.length && !filters.subjects.includes(metadata.subject)) return false;
-  if (filters.exam === "kice" && !KICE_ADMINISTRATIONS.has(metadata.administration)) return false;
-  if (filters.exam === "hak" && (!metadata.administration || KICE_ADMINISTRATIONS.has(metadata.administration))) return false;
+  if (filters.exams?.length && !filters.exams.includes(examKey(examGroup(metadata),metadata.administration))) return false;
+  if (filters.exam && examGroup(metadata) !== filters.exam) return false;
+  if (filters.unit && !matchesUnit(result, filters.unit, examTagsOf(result))) return false;
   // 단원은 「과목|단원」. 단원을 하나라도 고른 과목만 단원으로 거르고, 단원을 안 고른 과목은 그대로 둔다.
-  const partKeys = Array.isArray(filters.parts) ? filters.parts.filter((key) => key.startsWith(`${metadata.subject}|`)) : [];
-  const needsTags = partKeys.length || (Array.isArray(filters.shapes) && filters.shapes.length);
+  let hasParts = false, matchesPart = false;
+  const selectedParts = filters.parts;
+  const tags = (selectedParts?.length || filters.shapes?.length) ? examTagsOf(result) : null;
+  if (Array.isArray(selectedParts) && selectedParts.length) {
+    const prefix = `${metadata.subject}|`;
+    for (const key of selectedParts) {
+      if (!key.startsWith(prefix)) continue;
+      hasParts = true;
+      if (tags?.parts.includes(key.slice(prefix.length))) matchesPart = true;
+    }
+  }
+  const needsTags = hasParts || (Array.isArray(filters.shapes) && filters.shapes.length);
   if (!needsTags) return true;
-  const tags = examTagsOf(result);
   if (!tags) return false;
-  if (partKeys.length && !partKeys.some((key) => tags.parts.includes(key.slice(key.indexOf("|") + 1)))) return false;
+  if (hasParts && !matchesPart) return false;
   if (Array.isArray(filters.shapes) && filters.shapes.length && !filters.shapes.every((shape) => tags[shape])) return false;
   return true;
 }
@@ -178,6 +214,12 @@ export function examSearchScore(result, queryTokens) {
   const { title, titleNoSpace } = scoreTexts(result);
   const tags = examTagsOf(result);
   let score = adjacentTermsBonus(result, queryTokens);
+  // 띄어쓰기 보완 일치는 유지하고, 같은 조건이면 원문에 그대로 있는 표현을 먼저 표시한다.
+  if (result.metadata?.referenceExam && result.matchText) {
+    const forms = scoreTexts(result);
+    const literal = forms.literal ??= normalizedText(result.matchText);
+    if (queryTokens.every(term => literal.includes(term))) score += 2;
+  }
   for (const token of queryTokens) {
     if (title.includes(token) || titleNoSpace.includes(token)) score += 8;
     if (tags && (tags.text.includes(token) || tags.textNoSpace.includes(token))) score += 5;
@@ -201,7 +243,7 @@ function matchesFilters(result, filters = {}) {
 }
 
 function matchesPdfInventoryFilters(result, filters) {
-  return !result.metadata?.documentCode || matchesFilters(result, filters);
+  return (!filters?.exams?.length && !result.metadata?.documentCode) || matchesFilters(result, filters);
 }
 
 function normalizedText(value) {
@@ -442,6 +484,14 @@ export function coverItemWords(source, words) {
   return { ...source, rect: Object.freeze([x, y1, w, y2 - y1]) };
 }
 
+function readingTags(entry) {
+  const figure = entry.figureCandidates.some(candidate => candidate.kind === "figure");
+  const table = entry.figureCandidates.some(candidate => candidate.kind === "table");
+  const bogi = /[<〈＜]\s*보\s*기\s*[>〉＞]/u.test(entry.text);
+  const text = [figure && "그림 사진",table && "표",bogi && "보기"].filter(Boolean).join(" ");
+  return {figure,table,bogi,text,textNoSpace:text.replaceAll(" ",""),tags:[],parts:entry.trackLabel ? [entry.trackLabel] : []};
+}
+
 function pdfQuestionResult(document, entry, metadata) {
   const pageNumber = entry.pageNumber;
   const itemNumber = entry.itemNumber ?? null;
@@ -450,7 +500,7 @@ function pdfQuestionResult(document, entry, metadata) {
   const itemCode = code && itemNumber ? `${code}${String(itemNumber).padStart(2, "0")}` : null;
   const figures = (entry.figureCandidates ?? []).map((candidate, index) => ({
     id: candidate.id ?? `${entry.itemId}:figure:${index + 1}`,
-    label: `이미지 ${index + 1}`,
+    label: `${entry.reading ? candidate.kind === "table" ? "표" : "그림" : "이미지"} ${index + 1}`,
     source: candidate.source,
   }));
   const contentSource = entry.contentSource ? coverItemWords(entry.contentSource, entry.words) : source;
@@ -459,11 +509,15 @@ function pdfQuestionResult(document, entry, metadata) {
   return freezeResult({
     id: stableId("crop", pdfSourceId(document), pageNumber, "question", entry.itemId ?? itemNumber),
     kind: "crop", cropType: "question",
-    title: humanExamName(metadata, itemNumber) || `${itemCode || document.title} 문항`,
+    ...(entry.reading ? {
+      reading: entry.reading,
+      readingTags: readingTags(entry),
+    } : {}),
+    title: entry.referenceTitle || humanExamName(metadata, itemNumber) || `${itemCode || document.title} 문항`,
     subtitle: [document.source?.displayName, `${pageNumber}쪽`, itemNumber ? `${itemNumber}번` : null].filter(Boolean).join(" · "),
     sourceId: pdfSourceId(document), sourceLabel: document.source?.displayName ?? document.title,
     parentId: stableId("page", pdfSourceId(document), pageNumber),
-    searchText: [document.title, document.source?.displayName, code, itemCode, entry.text].join(" "),
+    searchText: [entry.referenceTitle || document.title, entry.referenceTitle ? "" : document.source?.displayName, code, itemCode, entry.text].join(" "),
     metadata: { ...metadata, itemNumber, itemCode, pageNumber },
     preview: { source, pageGeometry: pageGeometry(document, pageNumber) }, provenance: { ...pdfProvenance(document, source), itemId: entry.itemId ?? null },
     variants: {
@@ -507,7 +561,16 @@ function securedPdfEntry(document, entry) {
     ? extendQuestionRectToWords(trimQuestionRectAtFooter(originalContent.rect, entry.words ?? []), entry.words ?? [])
     : repairedRect;
   const contentSource = originalContent ? createCropSource({ ...originalContent, rect: contentRect }) : source;
-  const figureCandidates = (entry.figureCandidates ?? []).flatMap((candidate) => {
+  const figureCandidates = [...(entry.figureCandidates ?? []),...(entry.continuationFigures ?? [])].flatMap((candidate) => {
+    if (entry.reading && document.metadata?.referenceExam && candidate.continuation) {
+      const part = ownedCropSource(document,candidate.source?.pageNumber,candidate.source);
+      if (!part) return [];
+      const [a,b,w,h] = part.rect;
+      const regions = [...(entry.reading.passage || []),...(entry.reading.parts || [])];
+      return regions.some(([page,x,y,width,height]) => page === part.pageNumber
+        && a >= x-.001 && b >= y-.001 && a+w <= x+width+.001 && b+h <= y+height+.001)
+        ? [{...candidate,source:part}] : [];
+    }
     if ((candidate.documentId !== undefined && candidate.documentId !== document.id)
       || (candidate.pageNumber !== undefined && candidate.pageNumber !== entry.pageNumber)) return [];
     const candidateSource = ownedCropSource(document, entry.pageNumber, candidate.source);
@@ -588,7 +651,7 @@ function pdfResults(documents, index, entriesByDocument = groupIndexEntries(inde
       results.push(freezeResult({ ...pageResult, metadata: { ...pageResult.metadata, boundaryUncertain: itemNumbers.size === 0 } }));
     }
     const questions = new Map();
-    if (isRecognizedExamSourceName(document.source?.displayName)) {
+    if (metadata?.referenceExam || isRecognizedExamSourceName(document.source?.displayName)) {
       for (const entry of entries) {
         if (!entry.itemId && !Number.isInteger(entry.itemNumber)) continue;
         if (entry.source.fullPageFallback === true) continue;
@@ -634,8 +697,14 @@ function pdfResults(documents, index, entriesByDocument = groupIndexEntries(inde
     if (relativeFolders[0] === categoryLabel) relativeFolders.shift();
     const examPath = metadata ? [`${metadata.academicYear}학년도`, administration].filter(Boolean)
       : [document.source?.kind === "file" ? connectionName(document.source.connectionId) || "연결 폴더" : null, ...relativeFolders].filter(Boolean);
+    const folders = document.driveFolder ? pathSegments(document.source.relativePath).slice(0, -1) : examPath;
+    if (!metadata?.referenceExam && metadata?.academicYear &&
+        (document.packId === "5e.hakpyeong" || document.source?.locator?.startsWith("5e.shared.drive/기출문제/"))) {
+      if (folders.at(-1) === "문제") folders.pop();
+      folders.push(metadata.academicYear + "학년도");
+    }
     sources.push(sourceNode(sourceId, document.source?.displayName ?? document.title, ["crop", "page"], 1, {
-      origin, category, pathSegments: document.driveFolder ? pathSegments(document.source.relativePath).slice(0, -1) : examPath,
+      origin, category, pathSegments: folders,
       ...(document.driveFolder ? { driveFolder: document.driveFolder } : {}),
       counts: { pdf: 1, image: 0, page: pages.size, question: questions.size },
     }));
@@ -647,12 +716,16 @@ function resultMatches(result, queryTokens, compact) {
   if (!compact) {
     if (!queryTokens.length) return true;
     let searchable = searchableResultText.get(result);
-    if (!searchable) {
-      const text = normalizedText([result.title, result.searchText, examTagsOf(result)?.text ?? ""].join(" "));
-      searchable = [text, text.replace(/\s+/gu, "")];
+    if (searchable === undefined) {
+      // 검색 토큰에는 공백이 없다. 공백을 뺀 본문 하나로 원문 일치와 띄어쓰기 차이를 모두 찾는다.
+      const text = [result.title, result.searchText, result.metadata?.family, SUBJECT_LABELS[result.metadata?.subject], ({ kice:"평가원", hak:"학평 학력평가", imyong:"교원임용 중등임용", peet:"피트 약학대학입문자격시험", mdeet:"의치의학교육입문검사", patent:"자연과학개론", tech:"5급 공채 과학기술 기술직 기술고시" })[examGroup(result.metadata ?? {})], examTagsOf(result)?.text ?? ""].join(" ");
+      searchable = text.normalize("NFKC").toLocaleLowerCase().replace(/\s+/gu, "");
       searchableResultText.set(result, searchable);
     }
-    return queryTokens.every((token) => searchable.some((text) => text.includes(token)));
+    for (const token of queryTokens) {
+      if (!searchable.includes(token)) return false;
+    }
+    return true;
   }
   const actual = result.metadata;
   if (!examMetadataMatches(actual, compact)) return false;
@@ -673,6 +746,7 @@ function normalizedKinds(kinds) {
 }
 
 function contextualized(result, query) {
+  if (!query && result.kind === "crop" && result.matchContext && !result.matchContext.terms?.length) return result;
   if (result.provenance?.provider !== "pdf" || (result.kind !== "page" && (result.kind !== "crop" || result.cropType !== "question"))) return result;
   const terms = tokens(query);
   const text = String(result.matchText ?? result.matchContext?.snippet ?? "");
@@ -710,6 +784,16 @@ export function createUnifiedLibraryProvider(input = {}) {
 // PDF 문항 목록을 처음부터 다시 정리해(글자 정리·쪽 아래 경계) 검색 한 번에 주 스레드가 0.3~0.4초 멈췄다.
 // 같은 PDF 목록(색인 객체가 그대로이고 판 표시 revision이 같음 — 문서 배열은 매번 복사되어 옴)이면 앞서 만든 목록을 다시 쓴다.
 const preparedPdfCache = new WeakMap();
+// 백그라운드 탭에서 연속 0ms 타이머가 매번 1초로 늘어나는 것을 피한다.
+function yieldToLibrary() {
+  if (globalThis.scheduler?.yield) return globalThis.scheduler.yield();
+  if (!globalThis.MessageChannel) return new Promise(resolve => setTimeout(resolve,0));
+  return new Promise(resolve => {
+    const {port1,port2} = new MessageChannel();
+    port1.onmessage = () => { port1.close(); port2.close(); resolve(); };
+    port2.postMessage(null);
+  });
+}
 export async function createUnifiedLibraryProviderAsync(input = {}) {
   const cacheIndex = input.pdfSearchIndex && typeof input.pdfSearchIndex === 'object' ? input.pdfSearchIndex : null;
   const cached = cacheIndex ? preparedPdfCache.get(cacheIndex) : null;
@@ -722,8 +806,7 @@ export async function createUnifiedLibraryProviderAsync(input = {}) {
     const part = pdfResults([documents[i]],index,grouped);
     for (const key of ['results','sources','files']) pdf[key].push(...part[key]);
     if (performance.now()-sliceStart >= 6 && i < documents.length-1) {
-      if (globalThis.scheduler?.yield) await scheduler.yield();
-      else await new Promise(resolve=>setTimeout(resolve,0));
+      await yieldToLibrary();
       sliceStart = performance.now();
     }
   }
@@ -801,8 +884,34 @@ function createProvider(input, preparedPdf) {
     return Object.freeze({ ...materialized, result });
   }
 
+  // 색인이 바뀔 때만 전체 목록을 합친다. 카드마다 수만 건을 다시 대조하지 않는다.
+  let catalog, byId, byExam, workerCrops;
+  // 문서 목록이 바뀌면 아래 분류도 함께 폐기한다. 선택하지 않은 시험의 본문은 읽지 않는다.
+  function candidates(filters) {
+    const all = allResults();
+    if (!filters?.exams?.length) return all;
+    if (!byExam) {
+      byExam = new Map();
+      for (const row of all) {
+        const m = row.metadata ?? {};
+        const key = examKey(examGroup(m),m.administration);
+        if (!byExam.has(key)) byExam.set(key,[]);
+        byExam.get(key).push(row);
+      }
+    }
+    if (filters.exams.length === 1) return byExam.get(filters.exams[0]) ?? [];
+    const out = [];
+    for (const id of new Set(filters.exams)) {
+      for (const row of byExam.get(id) ?? []) out.push(row);
+    }
+    return out;
+  }
   function allResults() {
-    return dedupeResults([...images.results, ...pdf.results, ...resolvedPdfResults]);
+    if (!catalog) {
+      byId = new Map([...images.results, ...pdf.results, ...resolvedPdfResults].map(item => [item.id,item]));
+      catalog = [...byId.values()];
+    }
+    return catalog;
   }
 
   function withManualCrop(result) {
@@ -819,7 +928,7 @@ function createProvider(input, preparedPdf) {
     const queryTokens = compact ? [] : tokens(options.query ?? "");
     const allowedSources = Array.isArray(options.sourceIds) ? new Set(options.sourceIds) : null;
     const allowedKinds = normalizedKinds(options.kinds);
-    let found = allResults().filter((result) =>
+    let found = candidates(options.filters).filter((result) =>
       (!allowedSources || allowedSources.has(result.sourceId))
       && (!allowedKinds || allowedKinds.has(result.kind))
       && matchesFilters(result, options.filters)
@@ -848,10 +957,19 @@ function createProvider(input, preparedPdf) {
       if (!document) return [];
       const metadata = deriveExamMetadata({ metadata: entry.metadata ?? document.metadata, source: document.source });
       if ((entry.itemId || Number.isInteger(entry.itemNumber)) && entry.source?.fullPageFallback !== true) {
-        const canonical = pdf.results.find((result) => result.kind === "crop"
-          && result.provenance.documentId === document.id
-          && result.provenance.pageNumber === entry.pageNumber
-          && (entry.itemId ? result.provenance.itemId === entry.itemId : result.metadata.itemNumber === entry.itemNumber));
+        if (!workerCrops) {
+          workerCrops = new Map();
+          for (const hit of pdf.results) {
+            if (hit.kind !== "crop") continue;
+            const p = hit.provenance;
+            const prefix = JSON.stringify([p.documentId,p.pageNumber]);
+            if (p.itemId) workerCrops.set(prefix+"i"+p.itemId,hit);
+            const numbered = prefix+"n"+hit.metadata.itemNumber;
+            if (!workerCrops.has(numbered)) workerCrops.set(numbered,hit);
+          }
+        }
+        const canonical = workerCrops.get(JSON.stringify([document.id,entry.pageNumber])+
+          (entry.itemId ? "i"+entry.itemId : "n"+entry.itemNumber));
         if (canonical) return [freezeResult({
           ...canonical,
           matchText: String(entry.text ?? canonical.matchText ?? ""),
@@ -864,7 +982,13 @@ function createProvider(input, preparedPdf) {
           },
         })];
         const secured = securedPdfEntry(document, entry);
-        return secured ? [pdfQuestionResult(document, secured, metadata)] : [];
+        if (!secured) return [];
+        const question = pdfQuestionResult(document, secured, metadata);
+        // 작업 스레드에서만 찾은 문항도 검증된 좌표로 미리보기와 삽입을 할 수 있게 한다.
+        // 전체 목록은 바꾸지 않고, 색인 교체 시 byId와 함께 비운다.
+        if (!byId) allResults();
+        if (!byId.has(question.id)) byId.set(question.id, question);
+        return [question];
       }
       const secured = securedPdfEntry(document, entry);
       if (!secured) return [];
@@ -1007,22 +1131,32 @@ function createProvider(input, preparedPdf) {
       const queryTokens = compact ? [] : tokens(options.query ?? "");
       const allowedSources = Array.isArray(options.sourceIds) ? new Set(options.sourceIds) : null;
       const filters = options.filters ?? {};
-      const base = allResults().filter((result) => result.kind === "crop"
-        && (!allowedSources || allowedSources.has(result.sourceId)) && resultMatches(result, queryTokens, compact));
-      const pass = (result, omit) => matchesFilters(result, { ...filters, ...omit });
-      const subjects = {}, parts = {}, years = {}, exams = { kice: 0, hak: 0 }, shapes = { figure: 0, table: 0, bogi: 0 };
+      const base = candidates(options.scoped ? filters : null);
+      // Each omission is shared by the entire scan, not allocated per result.
+      const subjectFilters = { ...filters, subjects: [], parts: [], unit: null };
+      const partFilters = { ...filters, parts: [] };
+      const yearFilters = { ...filters, startYear: null, endYear: null };
+      const examFilters = { ...filters, exam: "", exams: [] };
+      const shapeFilters = { ...filters, shapes: [] };
+      const subjects = {}, parts = {}, years = {}, exams = { kice: 0, hak: 0, imyong: 0 }, shapes = { figure: 0, table: 0, bogi: 0 };
       let total = 0;
       for (const result of base) {
+        if (result.kind !== "crop" || (allowedSources && !allowedSources.has(result.sourceId))
+          || !resultMatches(result, queryTokens, compact)) continue;
         const metadata = result.metadata ?? {}, tags = examTagsOf(result);
-        if (pass(result, { subjects: [], parts: [] })) subjects[metadata.subject] = (subjects[metadata.subject] ?? 0) + 1;
-        if (tags && pass(result, { parts: [] })) for (const part of tags.parts) { const key = `${metadata.subject}|${part}`; parts[key] = (parts[key] ?? 0) + 1; }
-        if (Number.isInteger(metadata.academicYear) && pass(result, { startYear: null, endYear: null })) years[metadata.academicYear] = (years[metadata.academicYear] ?? 0) + 1;
-        if (metadata.administration && pass(result, { exam: "" })) exams[KICE_ADMINISTRATIONS.has(metadata.administration) ? "kice" : "hak"] += 1;
-        if (tags && pass(result, { shapes: [] })) { if (tags.figure) shapes.figure += 1; if (tags.table) shapes.table += 1; if (tags.bogi) shapes.bogi += 1; }
-        if (pass(result, {})) total += 1;
+        if (matchesFilters(result, subjectFilters)) subjects[metadata.subject] = (subjects[metadata.subject] ?? 0) + 1;
+        if (tags && matchesFilters(result, partFilters)) for (const part of tags.parts) { const key = `${metadata.subject}|${part}`; parts[key] = (parts[key] ?? 0) + 1; }
+        if (Number.isInteger(metadata.academicYear) && matchesFilters(result, yearFilters)) years[metadata.academicYear] = (years[metadata.academicYear] ?? 0) + 1;
+        if (metadata.administration && matchesFilters(result, examFilters)) {
+          const group = examGroup(metadata);
+          exams[group] = (exams[group] ?? 0) + 1;
+        }
+        if (tags && matchesFilters(result, shapeFilters)) { if (tags.figure) shapes.figure += 1; if (tags.table) shapes.table += 1; if (tags.bogi) shapes.bogi += 1; }
+        if (matchesFilters(result, filters)) total += 1;
       }
       return Object.freeze({ total, subjects, parts, years, exams, shapes });
     },
+    getExamCatalog() { return filterCatalog(pdf.files, examGroup, SUBJECT_LABELS); },
     getExamFilterOptions() {
       const metadata = allResults().filter((result) => result.kind === "crop").map((result) => result.metadata ?? {});
       return Object.freeze({
@@ -1034,7 +1168,7 @@ function createProvider(input, preparedPdf) {
     // 11-29: 첫 검색어 전에 결과마다 검색용 글(NFKC 정리)을 만들어 둔다 — 한 번에 하면 화면 스레드가 0.25초 멈춰서, 잘게 나눠 양보한다.
     async warmSearch(options = {}) {
       const allowedSources = Array.isArray(options.sourceIds) ? new Set(options.sourceIds) : null;
-      const all = allResults();
+      const all = candidates(options.filters);
       const probe = ["\u0000"];
       let sliceStart = performance.now();
       for (let i = 0; i < all.length; i++) {
@@ -1042,8 +1176,7 @@ function createProvider(input, preparedPdf) {
         const result = all[i];
         if (!allowedSources || allowedSources.has(result.sourceId)) { resultMatches(result, probe, null); scoreTexts(result); }
         if (performance.now() - sliceStart >= 6 && i < all.length - 1) {
-          if (globalThis.scheduler?.yield) await scheduler.yield();
-          else await new Promise((resolve) => setTimeout(resolve, 0));
+          await yieldToLibrary();
           sliceStart = performance.now();
         }
       }
@@ -1055,12 +1188,15 @@ function createProvider(input, preparedPdf) {
       const allowedKinds = normalizedKinds(options.kinds);
       if (!String(options.query ?? "").trim() || typeof input.searchPdf !== "function" || parseCompactExamCode(options.query)
         || (allowedKinds && !allowedKinds.has("crop") && !allowedKinds.has("page"))) return local;
+      const fileFilters = {...options.filters, unit:null};
+      const documentIds = documents.filter((document) => (!allowedSources || allowedSources.has(pdfSourceId(document)))
+        && matchesFilters({ metadata: deriveExamMetadata({ metadata: document.metadata, source: document.source }) }, fileFilters)).map((document) => document.id);
+      if (!documentIds.length) return local;
       const workerEntries = await input.searchPdf({
-        query: options.query ?? "",
-        documentIds: documents.filter((document) => (!allowedSources || allowedSources.has(pdfSourceId(document)))
-          && matchesFilters({ metadata: deriveExamMetadata({ metadata: document.metadata, source: document.source }) }, options.filters)).map((document) => document.id),
+        query: options.query ?? "", documentIds,
         filters: {}, limit: boundedLimit(options.limit),
       });
+      if (!workerEntries?.length) return local;
       const merged = dedupeResults([...normalizeWorkerEntries(workerEntries ?? []), ...local]).filter((result) =>
         (!allowedSources || allowedSources.has(result.sourceId))
         && (!allowedKinds || allowedKinds.has(result.kind))
@@ -1079,6 +1215,7 @@ function createProvider(input, preparedPdf) {
       searchIndex = next.searchIndex ?? { schemaVersion: "pdf-search-index-v1", entries: [] };
       revision = String(next.revision ?? next.catalogRevision ?? revision);
       pdf = pdfResults(documents, searchIndex);
+      catalog = byId = byExam = workerCrops = null;
       pdfResultsBySource = groupPdfResultsBySource();
     },
     getSources() {
@@ -1088,9 +1225,36 @@ function createProvider(input, preparedPdf) {
       if (!result || !RESULT_KINDS.has(result.kind)) throw new TypeError("Unknown library result");
       if (result.provenance.provider === "pdf") {
         if (typeof materializers.pdf !== "function") throw new TypeError("PDF materializer is unavailable");
-        const canonical = allResults().find((candidate) => candidate.id === result.id && candidate.provenance.provider === "pdf");
-        if (!canonical) throw new TypeError("PDF result provenance is unavailable");
+        if (!byId) allResults();
+        const canonical = byId.get(result.id);
+        if (canonical?.provenance.provider !== "pdf") throw new TypeError("PDF result provenance is unavailable");
         const representation = options.representation ?? "full";
+        const doc = documents.find(document => document.id === canonical.provenance.documentId);
+        if (result.scienceGallery && representation.startsWith("figure:") && !options.original) {
+          const key = scienceKey(canonical);
+          if (!key || key !== result.scienceGallery) throw new TypeError("도판의 원본 문항이 다릅니다.");
+          const dataUrl = (await scienceImages(key))[Number(representation.slice(7))];
+          if (!dataUrl) throw new Error("분리된 도판이 없습니다.");
+          return {result, dataUrl, source:canonical.provenance};
+        }
+        const reference = doc?.metadata?.referenceExam;
+        if (reference && (!options.thumbnail || !doc.metadata.advanced) && !options.original && (!options.thumbnail || options.query || canonical.reading?.repaired)
+          && (canonical.reading || options.query) && !representation.startsWith("figure:") && !["image","manual"].includes(representation)) {
+          let parts = canonical.reading ? readingParts(canonical,representation) : [canonical.provenance];
+          const {renderReading,matchedThumbnailPart} = await import("./reading-render.js?v=1.7.0-four-session-integration");
+          const words = () => pageWords(doc.source.sha256,doc.metadata.advanced);
+          if (options.thumbnail && canonical.reading) {
+            const match = options.query && matchedThumbnailPart(parts,await words(),options.query,doc.pages);
+            if (!match && !canonical.reading.repaired) return providedPagePreview(doc,canonical.provenance,result,options);
+            parts = [match || canonical.variants.full.source];
+          }
+          return renderReading({result,parts,options,query:options.query || "",words,
+            render(part) {
+              const source = ownedCropSource(doc,part.pageNumber,part);
+              if (!source) throw new TypeError("원문 영역이 문서 범위를 벗어났습니다.");
+              return materializers.pdf({result:{...result,provenance:{...canonical.provenance,...source}},source,options});
+            }});
+        }
         let source = result.variants?.[representation]?.source ?? result.provenance;
         let canonicalSource = canonical.variants?.[representation]?.source ?? canonical.provenance;
         const manual = representation === "manual" && result.variants?.manual?.source;
@@ -1101,7 +1265,7 @@ function createProvider(input, preparedPdf) {
         }
         const securedSource = ownedCropSource(
           documents.find((document) => document.id === canonical.provenance.documentId),
-          canonical.provenance.pageNumber,
+          canonical.reading && representation.startsWith("figure:") ? canonicalSource.pageNumber : canonical.provenance.pageNumber,
           source,
         );
         const canonicalRect = canonicalSource?.rect ?? [];
@@ -1116,6 +1280,9 @@ function createProvider(input, preparedPdf) {
           ...result,
           provenance: Object.freeze({ ...result.provenance, ...securedSource }),
         });
+        if (options.thumbnail && (representation.startsWith("figure:") || manual)) {
+          return materializers.pdf({result:materializerResult,source:securedSource,options});
+        }
         if (options.preview === true && Number.isFinite(options.previewPixelWidth) && options.previewPixelWidth > 0) {
           try {
             return await materializers.pdf({ result: materializerResult, source: securedSource, options });

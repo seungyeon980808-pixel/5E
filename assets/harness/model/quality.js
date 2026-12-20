@@ -140,3 +140,24 @@ export function physicsWarning(c){
   if(runs.some(inconsistentSolution))return '검수 모델의 답 번호와 풀이 결론 불일치';
   return runs.some(r=>r.physics==='미확인')?'물리 검토 필요':'';
 }
+
+// 정답 합의는 유지하되 출제 범위가 확인되지 않은 항목을 통과로 요약하지 않는다.
+export function solveWarning(check){
+  const warning=physicsWarning(check);
+  if(warning||!['pass','doubt'].includes(check?.verdict))return warning;
+  const runs=(check.runs||[]).filter(r=>!r.failed);
+  if(check.verdict==='doubt'){
+    if(runs.some(r=>r.multiple?.length))return '복수 정답 가능성';
+    if(new Set(runs.map(r=>r.answer)).size>1)return '풀이 답이 갈림';
+    if(runs.some(r=>r.proofIssue))return '보기별 근거 확인 필요';
+    if(runs.some(r=>r.curriculum==='어긋남'))return '교육과정 불일치';
+    if(runs.some(r=>r.judge==='고치면'))return '문항 수정 필요';
+    return '정답과 해설 확인 필요';
+  }
+  if(runs.some(r=>r.curriculum==='어긋남'))return '교육과정 불일치';
+  if(runs.some(r=>r.level==='넘음'))return '수준 초과';
+  if(runs.some(r=>r.judge==='고치면'))return '문항 수정 필요';
+  if(!check.curriculumRefs?.length||runs.some(r=>r.curriculum!=='맞음'))return '교육과정 확인 필요';
+  if(runs.some(r=>r.level!=='안'))return '수준 확인 필요';
+  return '';
+}

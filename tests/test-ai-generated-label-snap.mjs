@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { eraseLabelsAndLeaders } from '../js/ai-label-leader-erase.js';
-import { snapReadItemsToGlyphInk, eraseBoxOf, finalLabelItems, redrawAlignment, withGlyphLabelSizes } from '../js/ai-generated-label-snap.js';
+import { restoreGeneratedLabels, snapReadItemsToGlyphInk, eraseBoxOf, finalLabelItems, redrawAlignment, withGlyphLabelSizes } from '../js/ai-generated-label-snap.js';
 
 function canvas(W, H, paper = 255) {
   const rgba = new Uint8ClampedArray(W * H * 4);
@@ -127,4 +127,20 @@ test('잉크에 맞춘 라벨만 잰 글자 크기를 쓴다', () => {
   assert.deepEqual(next.labels.map(l => l.measuredSize), [0.05, 0.03]);
   assert.ok(Object.isFrozen(next) && Object.isFrozen(next.labels[0]));
   assert.equal(withGlyphLabelSizes(plan, [], null), plan);
+});
+
+for (const vertical of [true, false]) test('생성 라벨 복원은 글자 상자에 걸친 ' + (vertical ? '세로' : '가로') + ' 점선을 보존한다', () => {
+  const W = 200, H = 200, rgba = canvas(W, H);
+  hangul(rgba, W, H, 88, 88, 24);
+  for (let v = 12; v < 180; v += 20) {
+    if (vertical) line(rgba, W, H, 80, v, 80, v + 10, 2);
+    else line(rgba, W, H, v, 80, v + 10, 80, 2);
+  }
+  const original = rgba.slice();
+  restoreGeneratedLabels(rgba, W, H, [{ text:'ㅁ', kind:'ko', x:.39, y:.39, w:.18, h:.18 }]);
+  assert.equal(rgba[(88*W+88)*4], 255);
+  for (let v = 0; v < 200; v++) for (let u = 79; u <= 81; u++) {
+    const p = (vertical ? v*W+u : u*W+v)*4;
+    assert.equal(rgba[p], original[p]);
+  }
 });

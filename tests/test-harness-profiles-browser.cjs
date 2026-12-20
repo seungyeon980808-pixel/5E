@@ -38,7 +38,7 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       assert.equal(await f.locator('#homeAsk').innerText(),'반자동 모드');
       await page.reload({waitUntil:'networkidle'});
       await page.evaluate(()=>{
-        window.fiveEDesktop={status:async()=>({login:{loggedIn:true}}),send:async()=>{}};
+        window.fiveEDesktop={models:async()=>({data:['gpt-6.2-sol','gpt-6.3-astra','anthropic/claude-opus-5-5'].map(model=>({model}))}),status:async()=>({login:{loggedIn:true}}),send:async()=>{}};
         window.dispatchEvent(new Event('5e:ai-provider-changed'));
       });
 
@@ -121,29 +121,32 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       await menu.locator('.model-field button').first().click();
       assert.ok(await menu.locator('.catalog [data-service="gemini"].off').count());
       await menu.locator('.catalog [data-service="codex"]').click();
-      assert.equal(await menu.locator('.catalog article [data-pick="7"]').count(),1);
+      assert.equal(await menu.locator('.catalog article [data-pick="10"]').count(),1);
       await page.keyboard.press('Escape');
       await click('recommend');
-      await choose(menu.locator('[data-solver="0"]'),6,'codex');
-      assert.equal(await menu.locator('[data-solver="1"]').inputValue(),'7');
-      assert.equal(await menu.locator('[data-col="0"][data-row="0"]').inputValue(),'7');
+      await menu.locator('[data-solver="0"]').locator('..').locator('button').click();
+      assert.equal(await menu.locator('.catalog [data-service="claude"]').count(),1);
+      await page.keyboard.press('Escape');
+      await choose(menu.locator('[data-solver="0"]'),11,'codex');
+      assert.equal(await menu.locator('[data-solver="1"]').inputValue(),'10');
+      assert.equal(await menu.locator('[data-col="0"][data-row="0"]').inputValue(),'10');
       await click('tab2');await click('mode2');
       await menu.locator('summary').click();
       assert.equal(await menu.locator('[data-col="0"] option[value="1"]').count(),0);
-      await pick(0,0,5);await pick(0,1,6);await pick(0,2,7);await pick(1,0,4);await pick(1,1,0);await pick(2,1,2);await click('start1');
+      await pick(0,0,12);await pick(0,1,11);await pick(0,2,10);await pick(1,0,4);await pick(1,1,0);await pick(2,1,2);await click('start1');
       assert.equal(await menu.locator('#motion').count(),0);
       await menu.locator('#tone').selectOption({index:2});
       assert.equal(await menu.evaluate(el=>Math.max(...[...el.shadowRoot.querySelectorAll('.rank:not(.first)')].map(r=>Math.abs(r.children[1].getBoundingClientRect().top-r.children[2].getBoundingClientRect().top)))),0);
       await page.reload({waitUntil:'networkidle'});
       await page.evaluate(()=>{
-        window.fiveEDesktop={status:async()=>({login:{loggedIn:true}}),send:async()=>{}};
+        window.fiveEDesktop={models:async()=>({data:['gpt-6.2-sol','gpt-6.3-astra','anthropic/claude-opus-5-5'].map(model=>({model}))}),status:async()=>({login:{loggedIn:true}}),send:async()=>{}};
         window.dispatchEvent(new Event('5e:ai-provider-changed'));
       });
       await f.locator('#homeModel').click();await click('mode2');
-      assert.deepEqual(await menu.locator('.metric b').allTextContents(),['GPT-6 Luna','GPT Image']);
+      assert.deepEqual(await menu.locator('.metric b').allTextContents(),['anthropic/claude-opus-5-5','GPT Image']);
       await click('effort0');
       assert.equal(await menu.locator('.effort .current').innerText(),'보통 · 보통');
-      assert.deepEqual(await menu.locator('.metric b').allTextContents(),['GPT-6 Luna','GPT Image']);
+      assert.deepEqual(await menu.locator('.metric b').allTextContents(),['anthropic/claude-opus-5-5','GPT Image']);
       await click('effort1');
       await click('tab2');assert.equal(await menu.locator('#motion').count(),0);
       await click('tab0');await click('mode1');
@@ -154,7 +157,7 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         window.seenModels=[];
         window.fiveEDesktop={};
 
-        window.fiveEDesktop={send:async()=>{},account:async()=>({limits:{primary:{usedPercent:96}}}),status:async()=>({login:{loggedIn:true}}),harnessAgent:{
+        window.fiveEDesktop={models:async()=>({data:['gpt-6.2-sol','gpt-6.3-astra','anthropic/claude-opus-5-5'].map(model=>({model}))}),send:async()=>{},account:async()=>({limits:{primary:{usedPercent:96}}}),status:async()=>({login:{loggedIn:true}}),harnessAgent:{
           onEvent(cb){listener=cb;return ()=>{}},
           async call(p){
             if(p.action!=='start')return {ok:true};
@@ -171,7 +174,7 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
                 emit({kind:'done',status:'failed',error:'429 quota'});
                 return;
               }
-              if(p.model==='gpt-6-luna')return emit({kind:'done',status:'failed',error:'429 quota'});
+              if(p.model==='anthropic/claude-opus-5-5')return emit({kind:'done',status:'failed',error:'429 quota'});
               emit({kind:'delta',text:'완료\n[선택 근거]\n성취기준에 맞춰 소재를 골랐습니다.'});
               emit({kind:'done',status:'completed'});
             },20);
@@ -191,7 +194,7 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       assert.match(await d.locator('.stepCard button').first().innerText(),/검색 순위 1위 · 역학과 에너지/);
       await d.getByText('취소',{exact:true}).click();
       assert.equal(await f.locator('#input').inputValue(),text);
-      assert.match(await f.locator('#workModel .hx-pair').innerText(),/GPT-6 Luna · GPT Image/);
+      assert.match(await f.locator('#workModel .hx-pair').innerText(),/claude-opus-5-5 · GPT Image/);
       await f.locator('#bPlus').click();
       await f.locator('#bAt').waitFor();
       await page.keyboard.press('Escape');
@@ -231,10 +234,10 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       await d.locator('h3',{hasText:'이 조건으로 출제할까요?'}).waitFor();
       assert.ok(await d.getByRole('button',{name:/^배점 다시 고르기 · 지금: 4점/}).count());
       await d.getByRole('button',{name:'이대로 출제',exact:true}).click();
-      await page.waitForFunction(()=>window.lastProfileRequest?.model==='gpt-6-astra');
-      assert.deepEqual(await page.evaluate(()=>window.seenModels),['gpt-6-luna','gpt-6-astra']);
+      await page.waitForFunction(()=>window.lastProfileRequest?.model==='gpt-6.3-astra');
+      assert.deepEqual(await page.evaluate(()=>window.seenModels),['anthropic/claude-opus-5-5','gpt-6.3-astra']);
       const request=await page.evaluate(()=>window.lastProfileRequest);
-      assert.equal(request.model,'gpt-6-astra');assert.equal(request.effort,'high');
+      assert.equal(request.model,'gpt-6.3-astra');assert.equal(request.effort,'high');
       assert.equal(request.text,text);assert.match(request.context,/성취기준.*\[/);
       assert.match(request.context,/기출 문항.*p1_/);assert.match(request.context,/오개념 · 원인과 결과의 혼동/);assert.match(request.instructions,/선택 모드/);
       assert.match(request.context,/과목 · 물리학Ⅰ \(선생님이 말한 조건\)/);assert.match(request.context,/배점 · 4점/);assert.match(request.context,/standardRef는 kr-2015:\[12물리Ⅰ01-/);
@@ -243,12 +246,12 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       assert.match(await menu.locator('.quota').innerText(),/4% 남음/);
       assert.equal(await menu.locator('.usageLine').nth(3).locator('b').first().innerText(),'1');
       assert.equal(await menu.locator('[data-action="tab1"]').count(),0);
-      await click('tab2');await pick(0,0,7);
+      await click('tab2');await pick(0,0,10);
       await f.locator('#workAsk').click();await f.locator('#workAskMenu [data-flow=direct]').click();
       assert.equal(await f.locator('#workAsk').innerText(),'자동 모드');
       await f.locator('#input').fill('수정 방향을 알려 줘');
       await f.locator('#bSend').click();
-      await page.waitForFunction(()=>window.lastProfileRequest?.model==='gpt-6.1-sol');
+      await page.waitForFunction(()=>window.lastProfileRequest?.model==='gpt-6.2-sol');
       await f.locator('.hx-rationale summary').click();
       assert.match(await f.locator('.hx-rationale').innerText(),/소재를 골랐습니다/);
       assert.equal(await d.count(),0);
@@ -317,7 +320,7 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       // 이미지 열만 전환한다. 그림과 대화 요청은 모두 로컬 대역으로 처리한다.
       await page.evaluate(()=>{
         window.mockPictureCalls=0;
-        window.fiveEDesktop.models=async()=>({data:['gpt-6-astra','gpt-6.1-sol','gpt-6-luna'].map(model=>({model,id:model,serviceTiers:[],defaultServiceTier:null,defaultReasoningEffort:'medium',supportedReasoningEfforts:['low','medium','high','xhigh'].map(reasoningEffort=>({reasoningEffort}))}))});
+        window.fiveEDesktop.models=async()=>({data:['gpt-6.3-astra','gpt-6.2-sol','anthropic/claude-opus-5-5'].map(model=>({model,id:model,serviceTiers:[],defaultServiceTier:null,defaultReasoningEffort:'medium',supportedReasoningEfforts:['low','medium','high','xhigh'].map(reasoningEffort=>({reasoningEffort}))}))});
         window.fiveEDesktop.onEvent=()=>()=>{};
         window.fiveEDesktop.send=async()=>{throw Error('429 quota')};
         window.fiveEFigureEngines={image:async()=>{
@@ -342,15 +345,17 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         const listeners=new Set();
         window.solveCalls=[];
         Object.assign(window.fiveEDesktop,{
-          models:async()=>({data:['gpt-6-astra','gpt-6.1-sol','gpt-6-luna'].map(model=>({model,id:model,serviceTiers:[],defaultServiceTier:null,defaultReasoningEffort:'medium',supportedReasoningEfforts:['low','medium','high','xhigh'].map(reasoningEffort=>({reasoningEffort}))}))}),
+          models:async()=>({data:['gpt-6.3-astra','gpt-6.2-sol','anthropic/claude-opus-5-5'].map(model=>({model,id:model,serviceTiers:[],defaultServiceTier:null,defaultReasoningEffort:'medium',supportedReasoningEfforts:['low','medium','high','xhigh'].map(reasoningEffort=>({reasoningEffort}))}))}),
           onEvent:cb=>{listeners.add(cb);return ()=>listeners.delete(cb)},
           send:async({model,effort,clientScope,conversationId})=>{
             window.solveCalls.push({model,effort,conversationId});
-            if(model==='gpt-6-astra')throw Error('429 quota');
+            if(model==='gpt-6.3-astra'&&!window.disagree)throw Error('429 quota');
             const turnId='solve-'+model;
             const emit=(method,params)=>listeners.forEach(cb=>cb({clientScope,method,params:{turnId,...params}}));
             setTimeout(()=>{
-              emit('item/completed',{item:{type:'agentMessage',text:JSON.stringify({answer:1,note:'풀이 결과'})}});
+              const answer=window.disagree?(model==='gpt-6.3-astra'?4:3):1;
+              const proof=[1,2,3,4,5].map(n=>({truth:n===answer,why:n+'번 조건 대조'}));
+              emit('item/completed',{item:{type:'agentMessage',text:JSON.stringify({answer,proof,note:'풀이 결과'})}});
               emit('turn/completed',{turn:{id:turnId,status:'completed'}});
             },10);
             return {turnId};
@@ -361,16 +366,33 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         const h=window.__harness;
         h.X.addQuestion(h.work);
         const q=h.work.questions.at(-1);
-        q.ask='검사용 문항';q.answer=0;q.blocks=[];
+        q.ask='검사용 문항';q.answer=0;q.blocks=[];q.choices.forEach((c,i)=>c.text='조건 '+(i+1));
         h.bumpVersion('검사');
       });
       await page.waitForFunction(()=>document.querySelector('#harness-workspace iframe').contentWindow.__harness.work.checks.length>0);
       const calls=await page.evaluate(()=>window.solveCalls);
-      assert.deepEqual(calls.map(c=>c.model),['gpt-6-astra','gpt-6.1-sol','gpt-6-luna']);
+      assert.deepEqual(calls.map(c=>c.model),['gpt-6.3-astra','gpt-6.2-sol','anthropic/claude-opus-5-5']);
       assert.ok(calls.every(c=>c.effort==='xhigh'&&c.conversationId===null));
       assert.equal(await f.locator('#work').evaluate(()=>window.__harness.work.checks.at(-1).verdict),'pass');
+      assert.deepEqual(await f.locator('#work').evaluate(()=>{
+        const w=window.__harness.work,check=w.checks.at(-1);
+        return [check.failedModels,w.questions.at(-1).authoring.evidence.filter(e=>e.solveCheck===check.id).length];
+      }),[['gpt-6.3-astra'],6]);
+      // ④와 ③이 갈리면 세 번째 모델을 부르되, 두 모델의 ③ 표만으로 확정하지 않는다.
+      await page.evaluate(()=>{window.disagree=true;window.solveCalls=[];});
+      await f.locator('#work').evaluate(()=>{
+        const h=window.__harness;h.X.addQuestion(h.work);
+        const q=h.work.questions.at(-1);
+        q.ask='절벽과 선반에서 옳은 보기를 고르시오.';q.answer=2;q.blocks=[];q.choices.forEach((c,i)=>c.text='조건 '+(i+1));
+        h.bumpVersion('불일치 재검증');
+      });
+      await page.waitForFunction(()=>document.querySelector('#harness-workspace iframe').contentWindow.__harness.work.checks.length>1);
+      assert.deepEqual(await page.evaluate(()=>window.solveCalls.map(c=>c.model)),['gpt-6.3-astra','gpt-6.2-sol','anthropic/claude-opus-5-5']);
+      assert.equal(await f.locator('#work').evaluate(()=>window.__harness.work.checks.at(-1).verdict),'doubt');
+      assert.deepEqual(await f.locator('#work').evaluate(()=>window.__harness.work.checks.at(-1).arbitration),{requested:true,resolved:false});
+      await page.evaluate(()=>{window.disagree=false;});
       await f.locator('#workModel').click();await click('tab0');await click('mode2');
-      await click('tab2');await menu.locator('summary').click();await pick(0,0,6);await pick(0,1,7);
+      await click('tab2');await menu.locator('summary').click();await pick(0,0,11);await pick(0,1,10);
       await page.keyboard.press('Escape');
       for(const text of ['도구 호출 검사','중단 검사']){
         const before=await page.evaluate(()=>window.seenModels.length);
@@ -401,8 +423,31 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       assert.match(await prompt.innerText(),/질문 1 \/ 2/);
       await prompt.locator('.hx-ask-why summary').click();
       assert.match(await prompt.innerText(),/범위 확인/);
-      await prompt.locator('.cite').hover();
+      const source=prompt.locator('.cite');
+      // 마지막 질문을 끝까지 내린 뒤 링크를 가리킨다. 펼친 직후엔 39px 아래로 더 스크롤된다.
+      await source.evaluate(el=>{
+        const sc=el.closest('#scroll');
+        sc.scrollTo({top:sc.scrollHeight,behavior:'instant'});
+      });
+      // 스트리밍 도중 링크가 이동하면 새 위치로 포인터를 따라 옮긴다.
+      // 팝업 성공 여부로 재시도하지 않고 실제 hover가 유지된 경우만 검증한다.
+      for(let i=0;i<4;i++){
+        await source.hover();
+        await source.evaluate(()=>document.querySelector('#scroll').dispatchEvent(new Event('scroll')));
+        const held=await source.evaluate(async el=>{
+          const start=performance.now();
+          while(performance.now()-start<250){
+            await new Promise(resolve=>requestAnimationFrame(resolve));
+            if(!el.isConnected||!el.matches(':hover'))return false;
+          }
+          return true;
+        });
+        if(held)break;
+        assert.ok(i<3,'근거 링크 위에 포인터가 머물지 않음');
+      }
       await f.locator('#citePop').waitFor();
+      await source.evaluate(()=>document.querySelector('#scroll').dispatchEvent(new Event('scroll')));
+      assert.equal(await f.locator('#citePop').isVisible(),true);
       await page.mouse.move(5,5);
       await f.locator('#citePop').waitFor({state:'hidden'});
       await prompt.getByText('충돌',{exact:true}).click();
@@ -415,6 +460,19 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       assert.equal(await f.locator('#atts img').count(),1);
       await f.locator('#atts button').last().click();
       await f.locator('#input').fill('');
+      // 저장한 역할별 모델을 실제 전송 요청에서 대조한다.
+      const restore=await page.evaluate(()=>{
+        const key='5e.harness.profiles.v1',old=localStorage.getItem(key);
+        localStorage.setItem(key,JSON.stringify({...JSON.parse(old),roles:{
+          analysis:'gpt-6.2-sol',design:'gpt-6.3-astra',draft:'gpt-6.2-sol',correction:'gpt-6.3-astra'}}));
+        return old;
+      });
+      await f.locator('#work').evaluate(()=>window.__harness.setPermission('ask'));
+      for(const [text,model] of [['기출 분석해 줘','gpt-6.2-sol'],['아이디어를 구상해 줘','gpt-6.3-astra'],['문항을 만들어 줘','gpt-6.2-sol'],['발문을 교정해 줘','gpt-6.3-astra']]){
+        await f.locator('#work').evaluate((_,text)=>window.__harness.send(text),text);
+        assert.deepEqual(await page.evaluate(()=>[window.lastProfileRequest.text,window.lastProfileRequest.model]),[text,model]);
+      }
+      await page.evaluate(old=>localStorage.setItem('5e.harness.profiles.v1',old),restore);
       await f.locator('#referenceFiles').setInputFiles(['자료','기출'].map(n=>({name:n+'.txt',mimeType:'text/plain',buffer:Buffer.from(n+' 본문')})));
       const detail=f.locator('#conversationPanel');
       await detail.getByText('근거로 쓰기').click();

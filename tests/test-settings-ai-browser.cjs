@@ -95,6 +95,44 @@ const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       assert.deepEqual(saved.prefs[0], [[5], [0], 0]);
       await page.locator('#pref-feature-backup summary').click();
       assert.equal(await page.locator('select[data-feature-mode="2"][data-feature-rank="1"]').inputValue(), '5');
+      // 고급 모델 설정: 이미지 모델 아래 접힘, 단계별 모델(roles)·독립 풀이(solvers)
+      const adv = page.locator('#pref-feature-advanced');
+      assert.equal(await adv.evaluate(d => d.open), false);
+      assert.equal(await page.locator('#pref-feature-images').evaluate(d => d.nextElementSibling.id), 'pref-feature-advanced');
+      await adv.locator('summary').click();
+      const role = (k) => page.locator(`select[data-role-key="${k}"]`);
+      const solver = (n) => page.locator(`select[data-solver-slot="${n}"]`);
+      for (const k of ['analysis', 'design', 'draft', 'correction']) assert.equal(await role(k).inputValue(), '', k);
+      assert.equal(await role('draft').locator('option').first().innerText(), '기본 모델 따름');
+      assert.deepEqual(await Promise.all([0, 1, 2].map(n => solver(n).inputValue())), ['7', '6', '5']);
+      await page.waitForFunction(() => document.querySelector('select[data-role-key="draft"] option[value="opus"]')?.disabled === true);
+      // 미연결 차단을 확인한 뒤 두 서비스의 연결 상태를 모의로 공급한다.
+      await page.evaluate(async()=>{const {paintFeatureAvailability}=await import('/js/settings-ai.js');paintFeatureAvailability(document,{claude:true,codex:true});});
+      await page.evaluate(() => { window.__hp = 0; window.addEventListener('5e:harness-pref', () => { window.__hp++; }); return 0; });
+      await role('draft').selectOption('sonnet');
+      await role('analysis').selectOption('gpt-6.1-sol');
+      let adv1 = await page.evaluate(() => JSON.parse(localStorage.getItem('5e.harness.profiles.v1')));
+      assert.deepEqual(adv1.roles, { draft: 'sonnet', analysis: 'gpt-6.1-sol' });
+      assert.ok(await page.evaluate(() => window.__hp) >= 2, '저장 때 같은 이벤트');
+      await role('draft').selectOption('');
+      adv1 = await page.evaluate(() => JSON.parse(localStorage.getItem('5e.harness.profiles.v1')));
+      assert.deepEqual(adv1.roles, { analysis: 'gpt-6.1-sol' });
+      // 중복 고르면 자리 교환: 풀이 ①을 ②의 모델(6)로 → ①=6, ②=7
+      await solver(0).selectOption('6');
+      adv1 = await page.evaluate(() => JSON.parse(localStorage.getItem('5e.harness.profiles.v1')));
+      assert.deepEqual(adv1.solvers, [6, 7, 5]);
+      assert.deepEqual(await Promise.all([0, 1, 2].map(n => solver(n).inputValue())), ['6', '7', '5']);
+      // 후보 밖(연결 기본값·Haiku·일반 gemini·deepseek)은 목록에 없음
+      assert.equal(await solver(0).locator('option[value="0"], option[value="4"], option[value="8"], option[value="9"]').count(), 0);
+      // 추천 설정 복원: roles 비우고 solvers [7,6,5], 나머지 키는 그대로
+      await page.locator('[data-advanced-reset]').click();
+      adv1 = await page.evaluate(() => JSON.parse(localStorage.getItem('5e.harness.profiles.v1')));
+      assert.deepEqual(adv1.roles, {});
+      assert.deepEqual(adv1.solvers, [7, 6, 5]);
+      assert.equal(adv1.intensity, 2);
+      assert.equal(adv1.confirmSwitch, true);
+      assert.deepEqual(adv1.extraModels, ['gpt-6.2-terra']);
+      assert.deepEqual(adv1.prefs[2][0], [0, 5]);
       // 동료 갈래의 캡처 모션 자리
       assert.equal(await page.locator('#clip-motion-settings').count(), 1);
       // 「연결 관리」는 AI 연결로

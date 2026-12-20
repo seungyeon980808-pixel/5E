@@ -15,6 +15,8 @@ import {
 import { nodeDiameterFromBox } from "./tools/node-placement.js?v=1.7.0-four-session-integration";
 import { setLeftWidthCap } from "./shell-left-width.js?v=1.7.0-four-session-integration";
 import { createInspectorContext } from "./inspector/context.js?v=1.7.0-four-session-integration";
+import { buildDimensionInspector, isDimensionV2 } from "./dimension-inspector.js?v=1.7.0-four-session-integration";
+import { buildPhysicsMarksInspector, isPhysicsVector } from "./inspector/physics-marks.js?v=1.7.0-four-session-integration";
 import { buildLineSection } from "./inspector/section-line.js?v=1.7.0-four-session-integration";
 import { buildGroupSection } from "./inspector/section-group.js?v=1.7.0-four-session-integration";
 import { buildTextSection } from "./inspector/section-text.js?v=1.7.0-four-session-integration";
@@ -25,6 +27,7 @@ import { buildImageSection } from "./inspector/section-image.js?v=1.7.0-four-ses
 import { buildPendulumSection } from "./inspector/section-pendulum.js?v=1.7.0-four-session-integration";
 import { buildSpringSection } from "./inspector/section-spring.js?v=1.7.0-four-session-integration";
 import { buildApparatusSection } from "./inspector/section-apparatus.js?v=1.7.0-four-session-integration";
+import { buildFlightInspector } from "./inspector/flight-marks.js?v=1.7.0-four-session-integration";
 import { buildLabApparatusSection } from "./inspector/section-lab-apparatus.js?v=1.7.0-four-session-integration";
 import { isLabApparatus } from "./lab-apparatus.js?v=1.7.0-four-session-integration";
 import { buildOpticalBenchSection } from "./inspector/section-optical-bench.js?v=1.7.0-four-session-integration";
@@ -107,6 +110,7 @@ export function initInspector(state) {
     scatterRow, scatterCb,
     angleRow, angleInp, syncDashControls,
   } = buildLineSection(ctx);
+  const dimensionInspector = buildDimensionInspector(state);
   const { groupDiv, groupBtnDiv } = buildGroupSection(ctx);
   const { secText, fontFamSel, fontSizeNum, textEditRow, textEditBtn, boldCb, italicCb, haloCb, vertCb, lsRange, lsNum, wsRange, wsNum } = buildTextSection(ctx);
   const { sec2, fnCb, fillCP, syncFillStyle, _fillStyleBtnEls } = buildFillSection(ctx);
@@ -126,6 +130,7 @@ export function initInspector(state) {
     appLengthF, appAngleF, appThicknessF, appNeedleF,
     pulleyVariantRow, pulleyVariantSel, clampFlipRow, clampFlipCb, scaleTextRow, scaleTextInp,
   } = buildGeometrySection(ctx);
+  const physicsMarks = buildPhysicsMarksInspector(state, {startAngle:saF.inp, sweepAngle:swF.inp});
   const { sec4, sec4Body, lockCb, lockRow, positionLockCb, lockAllRow } = buildProtectSection(ctx);
   const {
     imageSection, imgOpacityRow, imgOpacityRange, imgOpacityOut,
@@ -143,7 +148,8 @@ export function initInspector(state) {
   const { secStandingWave, syncStandingWave } = buildStandingWaveSection(ctx);
   const { secCoord, syncCoordplane } = buildCoordplaneSection(ctx);
   const { secFunc, syncFuncgraph } = buildFuncgraphSection(ctx);
-  const { abSection, refreshArtboard } = buildArtboardSection(ctx);
+  const { abSection, refreshArtboard, applyArtboard } = buildArtboardSection(ctx);
+  const syncFlightInspector = buildFlightInspector({state, root, panelRight, applyArtboard});
   const { layerDetails, renderLayerPanel } = buildLayersSection(ctx);
   const { bgSection, renderBgSection } = buildGlobalImageSection(ctx);
   const { secArrange, syncArrange } = buildArrangeSection(ctx);
@@ -156,6 +162,8 @@ export function initInspector(state) {
   contentEl.appendChild(groupDiv);
   contentEl.appendChild(groupBtnDiv);
   contentEl.appendChild(sec1);
+  contentEl.appendChild(dimensionInspector.el);
+  contentEl.appendChild(physicsMarks.el);
   contentEl.appendChild(secText);
   contentEl.appendChild(sec2);
   contentEl.appendChild(secMultiFont); // 여러 개 골랐을 때 글꼴(글꼴·크기)
@@ -163,7 +171,7 @@ export function initInspector(state) {
   contentEl.appendChild(sec4);
   contentEl.insertBefore(imageSection, sec3);
   contentEl.appendChild(secPend);
-  contentEl.appendChild(secSpring);
+  contentEl.insertBefore(secSpring,sec1);
   contentEl.appendChild(secApparatus);
   contentEl.appendChild(secOpticalBench);
   contentEl.appendChild(secLabApparatus);
@@ -247,6 +255,8 @@ export function initInspector(state) {
     renderBgSection(s);
     renderLayerPanel(s);
     const ids = s.selectedIds || [];
+    physicsMarks.sync(ids.length === 1 ? s.objects.find(o => o.id === ids[0]) : null);
+    dimensionInspector.sync(ids.length === 1 ? s.objects.find(o => o.id === ids[0]) : null);
     syncLabelerTargetControls(ids.length === 1 ? s.objects.find(o => o.id === ids[0]) : null);
     const selectedObjects = ids.map((id) => s.objects.find((o) => o.id === id)).filter(Boolean);
     sec3.classList.toggle("insp-is-group", selectedObjects.length > 1 && !!selectedObjects[0].groupId
@@ -259,6 +269,7 @@ export function initInspector(state) {
         : liteObject.type === "text" ? "text"
         : liteObject.type === "apparatus" && liteObject.kind === "optical_bench" ? "optical-bench" : isLabApparatus(liteObject) ? "lab-apparatus" : "none")
       : "empty";
+    syncFlightInspector(s.imageEditSession || s.targetedId ? null : liteObject);
     syncArrange(s.imageEditSession || s.targetedId ? [] : selectedObjects);
     syncMultiFont([]); // 묶지 않은 여러 개 선택에서만 아래에서 다시 보인다
     inspectorMode.setTitle(s.imageEditSession ? "이미지 편집" : headTitle(selectedObjects, {
@@ -528,7 +539,7 @@ export function initInspector(state) {
     // section (opacity/비율 고정/잠금/제거) instead.
     const isImage = obj.type === "image";
     // Text/image have no stroke/fill controls; text gets 글꼴.
-    sec1.style.display = (isText || isImage) ? "none" : "";
+    sec1.style.display = (isText || isImage || isDimensionV2(obj)) ? "none" : "";
     secText.style.display = isText ? "" : "none";
     // 이미지 조작은 상단 '이미지 관리'(global) 패널로 일원화(요구) — 일반 선택에서는 이 별도
     // '이미지' 섹션을 숨긴다. 오려내기 등 편집 세션 UI는 위쪽 imageEditSession 분기에서만
@@ -988,6 +999,13 @@ export function initInspector(state) {
     clampFlipCb.disabled = !!obj.locked;
     scaleTextInp.disabled = !!obj.locked;
     Object.values(axisVarBtns).forEach((btn) => { btn.disabled = !!obj.locked; });
+    if (isPhysicsVector(obj)) {
+      for (const row of [arrowRow, angleRow, lineLabelRow, lineLabelTypeRow.row, lineLabelShowRow, lineLabelFlipRow, lineLabelSizeRow.row]) row.style.display = "none";
+    }
+    if (isArc) {
+      for (const row of [labelRow, objectLabelTypeRow.row, arcLabelEditRow]) row.style.display = "none";
+      saF.inp.disabled = swF.inp.disabled = !!(obj.locked || obj.positionLocked);
+    }
     setStyleControlsDisabled(styleDisabled, fn, !!obj.locked);
   }
 

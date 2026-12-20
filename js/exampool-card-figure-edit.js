@@ -1,4 +1,4 @@
-import { clipImageEdit } from './editable-label-clip.js';
+import { clipImageEdit } from './editable-label-clip.js?v=1.7.0-four-session-integration';
 // 11-14(시안 review-1114 1-4·1-5): 문항 카드 자료 칸 그림 편집.
 // · 그래프 객체가 든 그림 → 그래프 편집 창이 바로 열린다.
 // · 그 밖의 그림 → 5E_hwp와 같은 「그림 편집 중」 창(ExamInlineEditor)이 카드 위에 떠오른다.

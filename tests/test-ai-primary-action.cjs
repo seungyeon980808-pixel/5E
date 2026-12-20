@@ -54,6 +54,7 @@ console.log('Library empty selection: no null PDF-view access');
 
 const pdfResult = { id: 'pdf-result', kind: 'pdf' };
 const cropContext = { selectedResult: () => pdfResult,
+  activeRepresentation: 'full', readingCropTarget: require('../js/library/reading.js').readingCropTarget,
   cropSession: { resultId: pdfResult.id, pageNumber: 2 }, continuousView: null, pdfMatchIndex: 0,
   activePdfPageResult: () => { throw new Error('Crop session must select its bound PDF page'); },
   pdfFilePageResult: (result, pageNumber) => ({ result, pageNumber }) };

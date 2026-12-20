@@ -1,3 +1,7 @@
+import {attachLineEnd, plainLine} from "../mechanics/endpoint-links.js?v=1.7.0-four-session-integration";
+import { nearestMarkTarget } from "../dimension-anchors.js?v=1.7.0-four-session-integration";
+import { MARK_HEADS } from "../mark-stroke.js?v=1.7.0-four-session-integration";
+import { dimensionDefaults } from "../dimension-defaults.js?v=1.7.0-four-session-integration";
 /* ===== CLICK-TO-CLICK DRAWING (line L + polyline P — one shared mechanism) =====
 //
 // Both place vertices by CLICKING (no button hold). A running point list
@@ -48,9 +52,11 @@ const CLICK_TOOLS = { L: "line", P: "polyline", C: "curve", CIRCUIT: "circuit", 
 let _svg = null;
 let _state = null;
 let clickTool = null;     // armed click-to-click tool ("L"/"P"/"C"/"CIRCUIT") while drafting, else null
+const bypassAnchor=[];
 let draftPoints = [];     // world-space vertices placed so far
 let mouseWorld = null;    // last mouse world pos, for the rubber-band segment
 let clickDefaults = null;
+let linkStart = false;
 
 function styleClickShape(shape) {
   if (!clickDefaults || !['L', 'P', 'C', 'CIRCUIT'].includes(clickTool)) return shape;
@@ -58,6 +64,10 @@ function styleClickShape(shape) {
   if (['L', 'P', 'C'].includes(clickTool)) {
     const props = getSymbolProps();
     if (props) Object.assign(styled, props);
+    if (props?.lineMode === 'arrow') Object.assign(styled, {
+      ...MARK_HEADS.exam, markFont: 'hwp', vectorVersion: 2,
+    });
+    if (styled.type === 'line' && props?.lineMode === 'lengthArrow') Object.assign(styled, dimensionDefaults());
   }
   return styled;
 }
@@ -88,7 +98,11 @@ export function setupClickDrawing(svg, state) {
     } else if (snapKey(e) && (tool === "L" || tool === "P" || tool === "CIRCUIT") && draftPoints.length > 0) {
       cur = snapAngle(draftPoints[draftPoints.length - 1], cur);
     }
-    if (draftPoints.length === 0) clickDefaults = loadDefaults();
+    if (draftPoints.length === 0) {
+      clickDefaults = loadDefaults();
+      linkStart = tool === "L" && e.altKey;
+    }
+    if(tool==="L")bypassAnchor[draftPoints.length]=e.altKey;
     draftPoints.push(cur);
     clickTool = tool;
 
@@ -169,6 +183,10 @@ function updateDraftPreview() {
     _state.update((s) => { s.draft = styleClickShape(makeCircuit(draftPoints[0], end)); });
     return;
   }
+  if (clickTool === 'L' && ['lengthArrow','arrow'].includes(getSymbolProps()?.lineMode)) {
+    _state.update(s => { s.draft = styleClickShape(makeLine(draftPoints[0], mouseWorld || draftPoints[0])); });
+    return;
+  }
   const pts = mouseWorld ? [...draftPoints, mouseWorld] : draftPoints.slice();
   _state.update((s) => { s.draft = styleClickShape(clickTool === "C" ? makeCurve(pts) : makePolyline(pts)); });
 }
@@ -231,6 +249,9 @@ function makeAngleArcDraft(vertex, point, sweepPoint = null, ctrlKey = false) {
   return applyNewObjectStyleDefaults({
     id: null,                 // assigned on commit
     type: "anglearc",
+    arcVersion: 2, markFont: 'hwp', labelSize: 3.4,
+    arcMode: Math.abs(sweepAngle) < 12 ? 'small' : 'normal',
+    arcLabelPos: Math.abs(sweepAngle) < 12 ? 'leader' : 'outside',
     x: vertex.x,              // arc vertex
     y: vertex.y,
     radius,
@@ -460,6 +481,20 @@ function commitClickShape(shape) {
     // Snapshot the pre-creation objects so a single Ctrl+Z removes this shape.
     const snap = jsonClone(s.objects);
     shape.id = nextObjectId();
+    if (plainLine(shape)) {
+      const tolerance = 10 / getRenderScale();
+      attachLineEnd(s, shape, "p1", bypassAnchor[0]?-1:tolerance);
+      attachLineEnd(s, shape, "p2", bypassAnchor[1]?-1:tolerance);
+      if (!isCommittable(shape)) { delete shape.ropeLinks; [shape.p1, shape.p2] = draftPoints; }
+    }
+    if (linkStart && shape.vectorVersion === 2) {
+      const n = shape.arrowVariant === "left" ? 2 : 1;
+      const hit = nearestMarkTarget(s, shape, shape["p"+n], _svg);
+      if (hit) {
+        shape["p"+n] = hit.p;
+        shape["dimAnchor"+n] = hit.anchor;
+      }
+    }
     shape.order = s.objects.length;
     shape.layerId = s.activeLayerId;
     s.objects.push(shape);

@@ -31,6 +31,21 @@ export function cloneClipboardObjects(objects) {
     }
     // A graph copied with its plane stays attached; a standalone graph keeps
     // baked geometry without retaining a reference into the source document.
+    if (obj.anchorMount) {
+      const {own,host} = obj.anchorMount;
+      if (ids.has(host.id)) {
+        host.id = ids.get(host.id);
+        own.id = obj.id;
+      } else delete obj.anchorMount;
+    }
+    if (obj.ropeRoute) obj.ropeRoute = obj.ropeRoute.filter(w => ids.has(w.id)).map(w => ({...w,id:ids.get(w.id)}));
+    if (obj.ropeLinks) {
+      for (const [end, link] of Object.entries(obj.ropeLinks)) {
+        if (ids.has(link?.id)) link.id = ids.get(link.id);
+        else delete obj.ropeLinks[end];
+      }
+      if (!Object.keys(obj.ropeLinks).length) delete obj.ropeLinks;
+    }
     if (source.planeId != null) {
       if (ids.has(source.planeId)) obj.planeId = ids.get(source.planeId);
       else delete obj.planeId;
@@ -38,6 +53,13 @@ export function cloneClipboardObjects(objects) {
     if (source.aiParentImageId != null) {
       if (ids.has(source.aiParentImageId)) obj.aiParentImageId = ids.get(source.aiParentImageId);
       else delete obj.aiParentImageId;
+    }
+    if (obj.type === "line" && (obj.dimVersion === 2 || obj.vectorVersion === 2)) {
+      for (const key of ["dimAnchor1", "dimAnchor2"]) {
+        if (!obj[key]) continue;
+        if (ids.has(obj[key].id)) obj[key].id = ids.get(obj[key].id);
+        else delete obj[key];
+      }
     }
     return obj;
   });

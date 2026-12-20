@@ -88,12 +88,12 @@ const core = loadPreviewModule("render/core.js", [
   "SVG_NS",
   "grayHex",
   "applyDash",
-  "makeArrowHead",
+  "makeArrowHead", "markHeadOptions",
   "catmullRomPath",
   "catmullRomClosedPath",
   "roundedPolylinePath",
   "polylineMidpoint",
-], { fillSvgTextWithRomanRuns: noop });
+], { ...loadPreviewModule("mark-stroke.js", ["strokeDash"]), fillSvgTextWithRomanRuns: noop });
 const renderSeams = {
   ...core,
   applyGlyphHalo: noop,

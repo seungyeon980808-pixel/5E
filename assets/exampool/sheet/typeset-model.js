@@ -43,8 +43,8 @@ export const questionFingerprint=q=>rememberedPrint('q'+contentKey(q),()=>sha256
 // 이전 판은 조판과 상관없는 칸까지 지문에 넣었다. 그때 저장한 조판도 내용이 같으면 그대로 인정한다.
 const legacyFingerprint=q=>{const {typeset,references,workflow,...rest}=q;return rememberedPrint('l'+shortJson(rest),()=>sha256(JSON.stringify(rest)));};
 export async function typesetMatches(typeset,q){return !!typeset&&(typeset.fingerprint===await questionFingerprint(q)||typeset.fingerprint===await legacyFingerprint(q));}
-export const toBase64=bytes=>{let raw='';for(let i=0;i<bytes.length;i+=32768)raw+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(raw);};
-export const fromBase64=value=>Uint8Array.from(atob(value),c=>c.charCodeAt(0));
+export const toBase64=bytes=>{if(bytes.toBase64)return bytes.toBase64();let raw='';for(let i=0;i<bytes.length;i+=32768)raw+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(raw);};
+export const fromBase64=value=>Uint8Array.fromBase64?Uint8Array.fromBase64(value):Uint8Array.from(atob(value),c=>c.charCodeAt(0));
 // 수식 조각 나누기는 잎 모듈 math-parts.js(handoff.js와 함께 씀) — 예전 가져오기 경로를 위해 다시 내보낸다.
 export {mathParts} from './math-parts.js';
 

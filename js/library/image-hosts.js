@@ -15,11 +15,11 @@ export const IMAGE_WORKER_BASE = "https://5e-images.5e-desktop.workers.dev/";
 // 웹 사이트에 올라간 같은 파일을 받는다.
 export const SITE_BASE = "https://www.5e.ai.kr/";
 
-// 기출 카드 그림(별도 저장소 exam-search). 평가원 색인(assets/exampool/convert/data/index.json)과
-// 학평 색인(…/hakpyeong/index.json)의 `cards` 칸과 같은 값이다. 둘이 다른 곳을 가리키는 것은 1.7.0 그대로다.
+// 기출 탐색기 원본에서 제공하는 카드. 평가원 색인(assets/exampool/convert/data/index.json)과
+// 학평 색인(…/hakpyeong/index.json)의 `cards` 칸과 같은 값이다.
 export const EXAM_CARD_TEMPLATES = Object.freeze({
-  kice: "https://seungyeon980808-pixel.github.io/exam-search/cards/{id}.webp",
-  hakpyeong: "https://raw.githubusercontent.com/seungyeon980808-pixel/exam-search/main/cards/{id}.webp",
+  kice: "https://5e-library-cards.5e-desktop.workers.dev/cards/{id}.webp",
+  hakpyeong: "https://5e-library-cards.5e-desktop.workers.dev/cards/{id}.webp",
 });
 
 const APP_ROOT = new URL("../../", import.meta.url);
@@ -63,7 +63,10 @@ export function examCardUrl(id, template = EXAM_CARD_TEMPLATES.kice) {
 
 /** 기출 카드 그림 주소인지(github.io·raw 두 모양 모두). 카드 그림만 문항 부분으로 잘라 보일 때 쓴다. */
 export function isExamCardUrl(url) {
-  return /\/exam-search\/(?:main\/)?cards\/[^/]+\.webp(?:[?#]|$)/u.test(String(url || ""));
+  const value = String(url || "");
+  const prefix = EXAM_CARD_TEMPLATES.kice.split("{id}")[0];
+  return (value.startsWith(prefix) && /^[^/?#]+\.webp(?:[?#]|$)/u.test(value.slice(prefix.length)))
+    || /\/exam-search\/(?:main\/)?cards\/[^/]+\.webp(?:[?#]|$)/u.test(value);
 }
 
 /** 다른 출처 그림을 canvas에 그릴 때 필요한지(같은 출처·data:·blob:·file:은 필요 없음). */

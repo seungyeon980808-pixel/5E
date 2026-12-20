@@ -93,7 +93,7 @@ const baseUrl = process.env.PREVIEW_URL || 'http://127.0.0.1:62759/';
     report.checks.curriculumAutoLinkAndReuse = { pass: true };
 
     // ── Check 2: Harness figure drawing unified loading UI ──
-    const appSrc = fs.readFileSync(path.join(process.cwd(), 'assets/harness/app.js'), 'utf8');
+    const appSrc = fs.readFileSync(path.join(process.cwd(), 'assets/harness/view/paper.js'), 'utf8');
     const figFnMatch = appSrc.match(/function figureHtml[\s\S]*?\n\}/);
     assert.ok(figFnMatch && figFnMatch[0].includes('class="drawing ir-loading"'), 'figureHtml must emit drawing ir-loading');
     await page.evaluate(async () => {
@@ -142,9 +142,43 @@ const baseUrl = process.env.PREVIEW_URL || 'http://127.0.0.1:62759/';
     assert.equal(loadingInfo.stageCount, 4);
     assert.equal(loadingInfo.bgImage, 'none');
     assert.ok(loadingInfo.frameBox.w > 100 && loadingInfo.frameBox.h >= 120, JSON.stringify(loadingInfo));
+    const host = page.locator('.drawing.ir-loading').first();
+    for (const width of [246, 388, 550]) {
+      await host.evaluate((el, w) => { el.style.width = w+'px'; }, width);
+      await page.waitForFunction(() => document.querySelector('.drawing.ir-loading .ai-loading-frame')?.style.top);
+      const edges = await host.evaluate(async el => {
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        const box = el.getBoundingClientRect(), frame = el.querySelector('.ai-loading-frame').getBoundingClientRect();
+        const stages = el.querySelector('.ai-loading-stages').getBoundingClientRect();
+        return [frame.left-box.left,frame.top-box.top,box.right-frame.right,box.bottom-frame.bottom,box.bottom-stages.bottom];
+      });
+      assert.ok(edges.slice(0,4).every(x=>x>=0 && x<=2) && edges[4]>=10, JSON.stringify({width,edges}));
+    }
+    await host.evaluate(el=>el.style.removeProperty('width'));
     await page.screenshot({ path: path.join(out, 'harness-unified-loading.png') });
     report.checks.harnessUnifiedLoading = { pass: true, loadingInfo };
 
+    // 연속 편집 중 새 문항이 추가되어도 입력과 저장 데이터가 같은지 검사한다.
+    const promptCell = page.locator('#t-review p:not(.q)[data-cell$="|ask"]').first();
+    const blockCell = page.locator('#t-review [data-cell*="|block:"]').first();
+    for (const [cell, text] of [[blockCell, '물체가 등가속도 운동을 한다.'], [promptCell, '가속도의 방향은?']]) {
+      await cell.dblclick({position:{x:10,y:8},timeout:3000});
+      const input = cell.locator('.eq-ce');
+      await input.fill(text, {timeout: 3000});
+      await input.press('Control+Enter');
+      await input.waitFor({state:'detached',timeout:2000});
+      assert.ok((await cell.innerText()).includes(text));
+    }
+    await promptCell.click();
+    await page.evaluate(()=>window.__harness.render());
+    const panel = page.locator('.ir-box');
+    await panel.getByText('직접 수정',{exact:true}).click({timeout:2500});
+    await panel.locator('textarea').fill('물체의 가속도는?');
+    await page.evaluate(()=>window.__harness.render());
+    await panel.getByText('수정 반영',{exact:true}).click({timeout:2500});
+    assert.ok((await promptCell.innerText()).includes('물체의 가속도는?'));
+    assert.equal(await page.evaluate(()=>window.__harness.work.questions.at(-1).ask),'물체의 가속도는?');
+    report.checks.continuousEdit = {pass:true};
     // ── Check 5: Comment & theme tokens across all 3 themes ──
     const themeResults = {};
     for (const [label, theme, palette] of [['light', 'light', 'classic'], ['dark-classic', 'dark', 'classic'], ['dark-graphite', 'dark', 'graphite']]) {

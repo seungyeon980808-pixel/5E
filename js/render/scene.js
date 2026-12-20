@@ -1,3 +1,7 @@
+import {renderAnchors} from "./anchors.js?v=1.7.0-four-session-integration";
+import { ropePath, routed } from "../mechanics/rope-route.js?v=1.7.0-four-session-integration";
+import { isGuide, isRopePulley, ropeHandles, ropeLayout } from "../rope-pulley.js?v=1.7.0-four-session-integration";
+import { renderScaledGeometry } from "../asset-scale.js?v=1.7.0-four-session-integration";
 import { leaderRoutePoints } from '../ai-label-leaders.js?v=1.7.0-four-session-integration';
 import { isBlockedImage, blockedImageMark } from "./blocked-image-marks.js?v=1.7.0-four-session-integration";
 import "../outside-image-notice.js?v=1.7.0-four-session-integration";
@@ -583,7 +587,11 @@ function drawEditingAids(scene, state, zoom) {
         || sel.type === "brace" || sel.type === "chromosome" || sel.type === "bilayer" || sel.type === "neuron") {
       // Line/circuit/pendulum have no bbox; the selection guide is a dashed copy
       // of the p1–p2 segment (pendulum: pivot → real bob, i.e. the string axis).
-      const ln = document.createElementNS(SVG_NS, "line");
+      const ln = document.createElementNS(SVG_NS, routed(sel) ? "path" : "line");
+      if(routed(sel)){
+        ln.setAttribute("d",ropePath(sel).d);
+        ln.setAttribute("fill","none");
+      }
       ln.setAttribute("x1", sel.p1.x);
       ln.setAttribute("y1", sel.p1.y);
       ln.setAttribute("x2", sel.p2.x);
@@ -751,6 +759,7 @@ function drawEditingAids(scene, state, zoom) {
     } else {
       const box = document.createElementNS(SVG_NS, "rect");
       const frame = isLabApparatus(sel) ? labBBox(sel) : sel;
+      if(sel.flightMarks)box.setAttribute("data-flight-frame","");
       box.setAttribute("x", frame.x);
       box.setAttribute("y", frame.y);
       box.setAttribute("width", frame.w);
@@ -775,8 +784,15 @@ function drawEditingAids(scene, state, zoom) {
     const _hVisible = !(_hLayer && _hLayer.visible === false);
     if (handleSel && handleSel.id !== _editingId && _hVisible && !state.targetedId) {
       if (isLabApparatus(handleSel)) {
-        if (["V","rotate"].includes(state.activeTool)) renderLabApparatusHandles(handleSel, scene, zoom, state.activeTool);
-      } else renderHandles(handleSel, scene, zoom, state.activeTool);
+        if (["V","rotate"].includes(state.activeTool)) renderLabApparatusHandles(handleSel, scene, zoom, state.activeTool, state.flightEdit);
+      } else {
+        const linked=["ellipse","rect"].includes(handleSel.type)&&state.objects.some(o=>o.ropeLinks&&Object.values(o.ropeLinks).some(l=>l?.id===handleSel.id));
+        renderHandles(handleSel,scene,zoom,state.activeTool,linked);
+      }
+      if (isRopePulley(handleSel) && !handleSel.locked && state.activeTool === "V") {
+        ropeHandles(handleSel,scene,zoom,labWorldPoint);
+      }
+      if (["V","rotate"].includes(state.activeTool)) renderAnchors(scene,state,handleSel,zoom);
       if (isOpticalBench(handleSel) && !handleSel.locked && state.activeTool === "V") {
         renderOpticalBenchHandles(handleSel, scene, zoom);
       }
@@ -1010,8 +1026,12 @@ function isLockedTracingImage(obj) {
 }
 
 function makeHitTwin(obj, zoom, hits) {
+  if(obj.kind==="mechanics_flight" && obj.flightMarks || obj.kind==="mechanics_wheelset" && obj.ropeFrame)return;
   let twin = null;
-  if (obj.type === "line") {
+  if (routed(obj)) {
+    twin = document.createElementNS(SVG_NS,"path");
+    twin.setAttribute("d",ropePath(obj).d);
+  } else if (obj.type === "line") {
     twin = document.createElementNS(SVG_NS, "line");
     twin.setAttribute("x1", obj.p1.x);
     twin.setAttribute("y1", obj.p1.y);
@@ -1155,7 +1175,8 @@ export function renderObject(obj, objects = []) {
     case "gauge":
       return renderGauge(obj);
     case "solid3d":
-      return renderSolid3d(obj);
+      return obj.kind === "axes3d" && obj.variant === "ground"
+        ? renderScaledGeometry(obj, renderSolid3d) : renderSolid3d(obj);
     case "parabola":
       return renderParabola(obj);
     case "groundarc":
@@ -1202,6 +1223,17 @@ export function renderObject(obj, objects = []) {
 
 /* ----- bbox of one object in world space (text uses its rendered <text> box) ----- */
 export function singleObjBBox(o, scene) {
+  if (isRopePulley(o)) {
+    const {left,right,pin,cx,cy,r}=ropeLayout(o);
+    const narrow=["ropeEdge","guideEdge","guideMoving"].includes(o.variant);
+    const extent=narrow?r*.21:r;
+    const points=[...(isGuide(o)?[]:[left.end,right.end]),{x:cx-r,y:cy-r},{x:cx+r,y:cy+r},
+      {x:cx+r,y:cy-r},{x:cx-r,y:cy+r},{x:pin.x-extent,y:pin.y},{x:pin.x+extent,y:pin.y}];
+    if(narrow)points.push({x:pin.x,y:pin.y-extent},{x:pin.x,y:pin.y+extent});
+    const world=points.map(p=>labWorldPoint(o,p));
+    const xs=world.map(p=>p.x),ys=world.map(p=>p.y),x=Math.min(...xs),y=Math.min(...ys);
+    return {x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y};
+  }
   if (isLabApparatus(o)) {
     const b = labBBox(o), points = [[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]].map(([x,y])=>labWorldPoint(o,{x,y}));
     const xs=points.map(p=>p.x), ys=points.map(p=>p.y);
@@ -1311,7 +1343,7 @@ function combinedGroupBBox(members, scene) {
   return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
 }
 
-function renderHandles(sel, scene, zoom, activeTool) {
+function renderHandles(sel, scene, zoom, activeTool, linked=false) {
   const metrics = selectionVisualMetrics(zoom);
   const half = metrics.handleWorld / 2;
 
@@ -1376,6 +1408,7 @@ function renderHandles(sel, scene, zoom, activeTool) {
       deg = sel.rotation || 0;
     }
     const cx = x + w / 2, cy = y + h / 2;
+    if(linked){const pad=14/zoom;x-=pad;y-=pad;w+=2*pad;h+=2*pad;}
     const rx = x + w, by = y + h;
 
     // Compute rotated world positions for all 8 handle anchor points

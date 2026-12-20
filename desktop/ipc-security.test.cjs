@@ -9,7 +9,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const appUrl = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
-const channels = ['harness:reference', 'author:mic','author:dictate','author:folder','author:save','clipboard:read-image', 'clipboard:write-image', 'codex:status', 'codex:start', 'codex:stop', 'codex:models', 'codex:account',
+const channels = ['mark-font:load-local', 'harness:reference', 'author:mic','author:dictate','author:folder','author:save','clipboard:read-image', 'clipboard:write-image', 'codex:status', 'codex:start', 'codex:stop', 'codex:models', 'codex:account',
   'codex:send', 'codex:interrupt', 'codex:read-image-text', 'codex:login', 'codex:login-cancel', 'codex:logout', 'codex:locate', 'codex:install', 'codex:install-cancel', 'app-update:check', 'app-update:start', 'app-update:install-now', 'app-update:cancel', 'diagnostics:log-error', 'diagnostics:open-log', 'capture:sources', 'local-images:pick-folder', 'window:get-fullscreen', 'window:toggle-fullscreen', 'window:traffic-lights', 'window:start-expand', 'window:start-shrink',
   'local-images:list', 'local-images:thumbnail', 'local-images:read', 'exam:open','exam:publish-names','exam:finish','exam:workspace-reply','exam:workspace-changed','exam:save-workspace','exam:project-snapshot','exam:open-project','exam:annotations-reply','exampool:evidence','exam-files:autosave','exam-files:read-latest','exam-files:save','exam-files:open','exam-files:reveal','exam-files:folder','exam-files:open-folder','project:renderer-ready','harness-agent:call','antigravity-agent:call','claude-agent:call'];
 const pdfLibraryChannels=['pdf-library:pick-folder','pdf-library:ensure-default-folder','pdf-library:connections','pdf-library:folder-tree','pdf-library:set-folder-selection','pdf-library:disconnect','pdf-library:sync','pdf-library:cancel','pdf-library:list','pdf-library:read','pdf-library:read-image','pdf-library:open-folder','pdf-library:reveal-item','pdf-library:save-index','pdf-library:load-index','pdf-library:index-state','pdf-library:save-index-state','pdf-library:retry-index','pdf-library:list-corrections','pdf-library:save-correction','pdf-library:delete-correction','pdf-library:capabilities','pdf-library:bundled-pack','pdf-library:read-bundled-pack'];
@@ -27,7 +27,8 @@ function harness(t) {
   const previousCodexPath = process.env.FIVE_E_CODEX_PATH;
   process.env.FIVE_E_CODEX_PATH = fakeCodex;
   t.after(() => { if (previousCodexPath == null) delete process.env.FIVE_E_CODEX_PATH; else process.env.FIVE_E_CODEX_PATH = previousCodexPath; });
-  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  // 채팅 기록과 로그의 비동기 쓰기가 끝날 시간을 허용한다.
+  t.after(() => fs.promises.rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   let ready;
   class Window {
     constructor(options) {
@@ -125,6 +126,10 @@ for (const channel of [...channels, ...pdfLibraryChannels]) {
     // Given a trusted main frame and a folder explicitly selected through the dialog.
     const h = harness(t);
     if(channel==='author:folder'){assert.deepEqual(await h.handlers.get(channel)(h.event,'test','status'),{ref:'',work:''});return;}
+    if (channel === 'mark-font:load-local') {
+      await assert.rejects(async () => h.handlers.get(channel)(h.event, 'path'), /does not accept arguments/);
+      return;
+    }
     if(channel==='author:mic')return; // 실제 시스템 권한 창을 띄우지 않는다.
     if(channel==='author:dictate'){await assert.rejects(async()=>h.call(channel),/녹음 길이/);return;}
     if(channel==='author:save'){await assert.rejects(async()=>h.call(channel),/시험지 번호/);return;}

@@ -1,12 +1,12 @@
 'use strict';
 // LEADERFIX(11-22) 생성 그림 「확정하고 라벨 살리기」 자리 맞춤을 실제 화면 흐름(가짜 설치판 연결, 실제 AI 안 부름)으로 돈다.
 // 사용자 지적(뇌 단면 그림): 살린 라벨 글자가 지시선 시작점 아래에 붙고, 지시선 끝과 글자가 떨어졌다.
-// 그림: 뇌 단면 비슷한 선 그림 + 한글 라벨 4개와 곧은 지시선(소뇌·시상 지시선은 빗금·윤곽을 많이 지나 맥 안에서 못 지움 → 다시 그리기).
+// 그림: 뇌 단면 비슷한 선 그림 + 한글 라벨 4개와 곧은 지시선(소뇌·시상 지시선은 빗금·윤곽과 겹침).
 // 가짜 글자 읽기는 실제 읽기처럼 상자를 반 글자쯤 비켜, 지시선 끝도 몇 점 비켜 준다. 가짜 다시 그리기는 글자·지시선 없는 그림을 (2,1)점 밀어 준다.
 //  1) 라벨 글자 가운데는 실제 글자 잉크 가운데에서 3점 안
 //  2) 지시선 가리키는 끝은 실제 끝에서 4점 안(읽은 끝점이 아니라 픽셀에서 찾은 선)
 //  3) 5E 지시선의 글자 쪽 끝이 실제 글자 상자 가장자리(그리는 쪽의 글자 틀·틈 포함 글자 높이의 0.6배 안)에서 멈추고 글자를 관통하지 않는다 — 선과 글자가 만난다
-//  4) 다시 그린 그림의 밀림을 재어 맞춘다(그림 선이 원본 자리)
+//  4) 재생성 호출 없이 원본 윤곽을 유지한다
 // LABEL_SNAP_RECORD=1이면 검사하지 않고 잰 값·그림만 남긴다(고치기 전 HEAD 비교용).
 const { waitForCondition } = require('./helpers/wait-for-condition.cjs');
 const assert = require('node:assert/strict');
@@ -180,7 +180,6 @@ h.withServer(async origin => {
       await page.waitForFunction(p => document.querySelector(p).dataset.aiBusy === 'true', PANEL, { timeout: 20000 }).catch(() => {});
       await idle(page); await page.waitForTimeout(800);
       const fake = await page.evaluate(() => ({ sends: window.__labelSnapFake.sends, redraw: Boolean(window.__labelSnapFake.redraw) }));
-      const statusText = await page.locator(`${PANEL} [data-ai-log]`).textContent();
       if (out) await page.locator(`${PANEL} .ai-preview-stage >> visible=true`).first().screenshot({ path: path.join(out, `${name}-preview.png`) }).catch(error => console.log('preview shot', String(error).slice(0, 120)));
       const before = (await page.evaluate(async () => (await import('/js/state.js?v=1.7.0-four-session-integration')).state.get().objects.length));
       await page.locator(`${PANEL} [data-ai-insert-selected]`).click();
@@ -191,16 +190,15 @@ h.withServer(async origin => {
       if (out) fs.writeFileSync(path.join(out, `${name}-measure.json`), JSON.stringify({ rows, redraw: fake.redraw, sends: fake.sends }, null, 2));
       console.log(`${name}:`, rows.map(r => r.missing ? `${r.text} 없음` : `${r.text} 가운데 ${r.centerError.toFixed(1)} 끝 ${r.anchorError?.toFixed(1) ?? '-'} 시작점 ${r.startMiss?.toFixed(1) ?? '-'}`).join(' | '));
       if (!RECORD) {
-        assert.ok(fake.redraw, `${name}: 지시선 일부를 못 지워 다시 그리기를 불렀다 ${JSON.stringify(fake.sends)}`);
-        assert.doesNotMatch(statusText, /어긋나 맥 안에서/, `${name}: (2,1)점 밀린 다시 그리기는 맞춰 쓴다`);
+        assert.equal(fake.redraw, false, `${name}: 지시선이 겹쳐도 원본을 다시 그리지 않는다`);
         for (const r of rows) {
           assert.ok(!r.missing, `${name}: ${r.text} 라벨`);
           assert.ok(r.centerError <= 3, `${name}: ${r.text} 글자 가운데가 실제 글자에서 ${r.centerError.toFixed(1)}px`);
-          assert.ok(r.leader, `${name}: ${r.text} 지시선 라벨(다시 그린 그림에는 지시선이 없다)`);
+          assert.ok(r.leader, `${name}: ${r.text} 지시선 라벨`);
           assert.ok(r.anchorError <= 4, `${name}: ${r.text} 가리키는 끝 ${r.anchorError.toFixed(1)}px`);
           assert.ok(r.endGap <= r.glyphH * 0.6 && !r.crosses, `${name}: ${r.text} 5E 지시선 글자 쪽 끝이 실제 글자 상자와 ${r.endGap.toFixed(1)}px(관통 ${r.crosses})`);
         }
-        // 다시 그린 그림을 원본 자리로 옮겨 맞췄는지: 결과 그림의 소뇌 윤곽 왼쪽 끝(605,470)이 원본 자리에 있다.
+        // 결과 그림의 소뇌 윤곽 왼쪽 끝(605,470)이 원본 자리에 있다.
         const aligned = await page.evaluate(async () => {
           const { state } = await import('/js/state.js?v=1.7.0-four-session-integration');
           const image = state.get().objects.filter(o => o.type === 'image').at(-1);
@@ -215,7 +213,7 @@ h.withServer(async origin => {
         const original = await page.evaluate(async () => { const img = new Image(); img.src = window.__labelSnapFake.original; await img.decode();
           const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
           for (let y = 505; y <= 535; y++) { const d = g.getImageData(470, y, 1, 1).data; if (d[0] * .299 + d[1] * .587 + d[2] * .114 < 128) return y; } return -1; });
-        assert.ok(aligned.first > 0 && Math.abs(aligned.first - original) <= 0, `${name}: 다시 그린 그림이 원본 자리로 옮겨짐(윤곽 ${aligned.first} / 원본 ${original}) ${aligned.error || ''}`);
+        assert.ok(aligned.first > 0 && Math.abs(aligned.first - original) <= 0, `${name}: 원본 윤곽 유지(윤곽 ${aligned.first} / 원본 ${original}) ${aligned.error || ''}`);
         assert.deepEqual(errors, [], `${name}: no page errors`);
       }
       await closeAiPanel(page);

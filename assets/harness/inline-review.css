@@ -366,8 +366,26 @@
 .kq .ir-new{color:#2c5282;text-decoration:none}
 #t-review .qrow+.qrow,#t-sheet .qblock+.qblock{margin-top:24px}
 .ir-loading{height:155px;position:relative;isolation:isolate;--accent:var(--ds-accent,#77a8e6);background:#10141b;border:1px solid var(--ds-line);border-radius:var(--ds-radius);overflow:hidden}
-.ir-loading .ai-loading-frame{position:absolute;inset:0;width:100%!important;height:100%!important}
+/* 공통 로더가 원본 비율로 계산한 좌표도 크기와 함께 덮어써야 문항 칸에 맞는다. */
+.ir-loading .ai-loading-frame{position:absolute;inset:0!important;width:100%!important;height:100%!important}
 .ir-loading .ai-loading-picture{width:100%!important;height:100%!important}
 .ir-loading .ai-loading-stages{display:grid;grid-template-columns:repeat(4,1fr)}
 .ir-loading .rs-label{font-size:13px!important;font-family:var(--ds-font)}
 .ir-loading .ai-loading-stage span{font-size:10px!important;font-family:var(--ds-font)}
+
+/* 좁은 문항 칸은 단계명이 잘리지 않도록 로고와 실제 단계 진행률만 남긴다. */
+@container (max-width: 319px) {
+  .ir-loading .ai-loading-caption.has-stages .rs--band .rs-label {
+    justify-content:center; bottom:calc(50% - 4px);
+  }
+  .ir-loading .ai-loading-caption.has-stages .rs--band .rs-scrim {
+    height:100%; background:rgba(12,18,28,.62);
+  }
+  .ir-loading .ai-loading-caption.has-stages .rs-text,
+  .ir-loading .ai-loading-caption.has-stages .ai-loading-meta,
+  .ir-loading .ai-loading-caption.has-stages .ai-loading-stage span { display:none; }
+  .ir-loading .ai-loading-caption.has-stages .ai-loading-stages {
+    inset:calc(50% + 16px) 15% auto; gap:3px;
+    grid-template-columns:none!important; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
+  }
+}

@@ -1,0 +1,105 @@
+#panel-right[data-anchor-tool]
+  #inspector
+  > :not(#anchor-editor):not(.insp-mode-bar),
+#panel-right[data-anchor-tool] #image-props-actions,
+#anchor-editor[hidden] {
+  display: none !important;
+}
+#canvas[data-anchoring],
+#canvas[data-anchoring] * {
+  cursor: crosshair !important;
+}
+#image-dock #anchor-tool.is-active {
+  color: var(--ds-ink);
+  background: var(--ds-selected, #294467);
+}
+#anchor-editor {
+  padding: 12px 14px;
+  color: var(--ds-ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+#anchor-editor header,
+#anchor-editor .anchor-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#anchor-editor header strong {
+  font-size: 15px;
+}
+#anchor-editor h3 {
+  font: inherit;
+  font-weight: 650;
+  margin: 17px 0 8px;
+}
+#anchor-editor :is(button, select, input) {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid var(--ds-line, #495661);
+  background: var(--ds-hover, #80808014);
+  padding: 0 6px;
+  box-sizing: border-box;
+}
+#anchor-editor button {
+  cursor: pointer;
+  flex: 1;
+  white-space: nowrap;
+  padding: 0 3px;
+  font-size: 12px;
+}
+#anchor-editor header button {
+  flex: none;
+  padding: 0 12px;
+}
+#anchor-editor button:hover {
+  background: var(--ds-selected, #467bc346);
+}
+#anchor-editor .anchor-actions {
+  display: flex;
+  gap: 4px;
+}
+#anchor-editor label {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  align-items: center;
+  margin: 10px 0;
+  gap: 6px;
+}
+#anchor-editor label span,
+#anchor-editor p,
+#anchor-editor .anchor-legend {
+  color: var(--ds-ink-2);
+  font-size: 12px;
+}
+#anchor-editor p {
+  line-height: 1.65;
+  word-break: keep-all;
+  margin: 14px 0;
+}
+#anchor-editor .anchor-legend {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--ds-line);
+}
+#anchor-editor .anchor-legend span:before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  margin-right: 5px;
+  border: 2px solid #3988f7;
+}
+#anchor-editor .anchor-legend span:nth-child(2):before {
+  background: #0aa57a;
+  border: none;
+}
+#anchor-editor .anchor-legend span:last-child:before {
+  background: #f98731;
+  border: none;
+}

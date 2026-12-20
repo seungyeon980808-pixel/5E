@@ -4,8 +4,8 @@
 export const PROFILE_STORAGE_KEY = '5e.harness.profiles.v1';
 export const MODE_NAMES = ['일상 대화', '수업 구상', '문항 출제', '문항 설계·검토'];
 export const DEPTH_LABELS = ['낮음', '보통', '높음', '최대'];
-export const EFFORT_PAIRS_DEFAULT = [[0, 1], [1, 2], [1, 2], [2, 3]];
-export const DEFAULT_DEPTH = [0, 2, 1, 3];
+export const EFFORT_PAIRS_DEFAULT = [[0, 1], [1, 2], [1, 2], [1, 3]];
+export const DEFAULT_DEPTH = [0, 2, 1, 1];
 
 // [id, 이름, 연결 경로]. 0번은 「연결 기본값」(설정 › AI 연결에서 고른 기본 AI).
 export const TEXT_MODELS = Object.freeze([

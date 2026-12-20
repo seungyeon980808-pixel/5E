@@ -7,7 +7,8 @@ import {createAgentStartGate} from './harness-agent-start.js?v=1.8.0-harness';
 import {stopFigureRetry} from '../assets/harness/model/quality.js';
 import {createTaskBridge} from './ai-task-workspaces.js?v=1.7.0-four-session-integration';
 import {defaultAIModelSelection} from './ai-model-capabilities.js?v=1.7.0-four-session-integration';
-import {runTurn,authoringError,fetchEvidence} from './exampool-authoring-harness.js?v=1.7.0-four-session-integration';
+import {runTurn,authoringError,explicitError,fetchEvidence} from './exampool-authoring-harness.js?v=1.7.0-four-session-integration';
+import {createModelTurn,explicitModel} from './harness-model-turn.js?v=1.7.0-four-session-integration';
 import {aiErrorText,aiErrorCode} from './ai-error-copy.js?v=1.7.0-four-session-integration';
 import {getColorMode,setColorMode,nextColorMode} from './color-mode.js?v=1.7.0-four-session-integration';
 import {verifiedProvider,getGeminiApiKey,AI_TEXT_PROVIDER_STORAGE,GEMINI_TEXT_MODEL_STORAGE,wrapDesktopWithGemini,AI_PROVIDER_STORAGE,AI_IMAGE_PROVIDER_STORAGE,GEMINI_IMAGE_MODEL_STORAGE,GEMINI_IMAGE_MODEL_CHOICES,hasGeminiKey,getAiProvider,geminiWrappedDesktop,geminiCompatModelCatalog,useGeminiEngine,useGeminiText,useGeminiImage,getGeminiImageModel,getGeminiTextModel} from './gemini-provider.js?v=1.7.0-four-session-integration';
@@ -25,6 +26,10 @@ const SIDE_W=224;
 export function initHarness({doc=document}={}){
   if(!harnessEnabled()||doc.getElementById('harness-workspace'))return null;
   const win=doc.defaultView,root=doc.documentElement;
+  // 로컬 검수 서버에서만 하네스의 미리보기 버전을 표시한다.
+  if (doc.querySelector('[data-change-summary][data-preview-commit]')) {
+    doc.title = '5E 1.8.0 미리보기 · 출제 하네스';
+  }
   let tool=null;
   const host=doc.createElement('section');host.id='harness-workspace';host.setAttribute('aria-label','5E 출제 하네스');
   host.style.cssText='position:fixed;inset:0;z-index:30001;display:flex;background:var(--ds-app,#0f141c)';
@@ -160,7 +165,9 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
           return {data:r.png,...await size(r.png),engine:'ai-graph',ms:Date.now()-t0,graphPlan:meta};}
         let catalog=null;try{catalog=await desk.models();}catch{}
         const models=E.engineModels({selected:null,catalog}),ai=E.createDesktopEngineAi(desk,raster,{imageModels:E.imageModelOrder(models.image)});
-        const o=await E.runFigureEngine({ai,request,models,onPhase,labelMode:'editable',userImages:m.prior?[m.prior]:[]});const fresh=(o?.fresh||[]).filter(x=>x?.image);if(!fresh.length)return null;
+        // 출제용 새 삽화는 인쇄용 설계로 글자까지 그린다. 기존 편집 원본은 라벨을 유지한다.
+        const labelMode=m.prior?'editable':'embedded';
+        const o=await E.runFigureEngine({ai,request,models,onPhase,labelMode,userImages:m.prior?[m.prior]:[]});const fresh=(o?.fresh||[]).filter(x=>x?.image);if(!fresh.length)return null;
         // 위치를 확인하지 못한 라벨을 빠뜨린 채 합성하지 않는다.
         if(fresh.some(x=>['partial','unavailable'].includes(x.meta?.figureLabelStatus)))return null;
         let img=fresh[0].image,imageEdit=null,warning=null;
@@ -243,40 +250,26 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
   let resumeSeq=0;
   function openConnection(){if(!(window.fiveEDesktop&&!window.fiveEDesktop.web))return false;const seq=++resumeSeq;root.classList.add('harness-tool');
     win.dispatchEvent(new CustomEvent('5e:web-login-request',{detail:{resumeAi:()=>{if(seq!==resumeSeq)return;closeTool();send({action:'resume'});}}}));return true;}
-  // 한 차례: 프롬프트 글 → 답 글. model을 주면 그 모델로(풀이 검사의 두 모델).
+  // 한 차례: 프롬프트 글 → 답 글. model을 주면 그 모델로만(풀이 검사의 두 모델 등).
+  // 12-14: 명시 모델은 harness-model-turn.js가 맡는다 — Codex(목록에 정확히 있는 모델)·Gemini·Claude(opus·sonnet·haiku)·Antigravity(agy:…).
+  // 쓸 수 없으면 기본 모델로 바꾸지 않고 실패한다(code PROFILE_UNAVAILABLE·MODEL_MISMATCH). 다음 순위로 넘길지는 하네스 화면이 정한다.
+  const modelTurn=createModelTurn({runTurn,bridgeFor:(scope,b)=>bridgeFor(scope,b)});
   async function turn({scope,text,model,effort,requestId,attachments=[]}){
-    const checking=String(scope).startsWith('solve:');
-    const flash=checking&&model==='gemini-3.8-flash';
-    let selected;
-    if(checking){
-      // 독립 풀이 두 번이 같은 기본 모델로 합쳐지지 않도록 실제 공급자를 고정한다.
-      if(flash){
-        if(!hasGeminiKey())throw Error('Gemini 연결을 확인해 주세요.');
-        const overrides=new Map([[AI_PROVIDER_STORAGE,'gemini'],[AI_TEXT_PROVIDER_STORAGE,'gemini'],[GEMINI_TEXT_MODEL_STORAGE,model]]);
-        selected=wrapDesktopWithGemini(null,{storage:{getItem:k=>overrides.get(k)??localStorage.getItem(k)}});
-      }else{
-        selected=window.fiveEDesktop||window.fiveEWebAI;
-        if(!selected?.send)throw Error('Codex 연결을 확인해 주세요.');
-      }
-    }
-    const bridge=bridgeFor(scope,selected),controller=new AbortController();if(requestId)controllers.set(requestId,controller);const t0=Date.now();
+    const controller=new AbortController();if(requestId)controllers.set(requestId,controller);const t0=Date.now();
+    const files=(attachments||[]).filter(f=>/^data:image\/(png|jpeg|webp);base64,/.test(f?.data||'')).slice(0,6).map((f,i)=>({id:'att-'+i,name:String(f.name||`그림 ${i+1}.png`).slice(0,80),data:f.data}));
     try{
+      if(explicitModel(model)){
+        const out=await modelTurn.run({model,effort,text,attachments:files,scope,signal:controller.signal});
+        return {text:out.text,model:out.model,effort:out.effort??null,provider:out.provider,...(out.actualModel?{actualModel:out.actualModel}:{}),ms:Date.now()-t0};
+      }
+      const bridge=bridgeFor(scope);
       // 12-09: 대화를 Gemini가 맡으면 Codex 로그인 확인을 건너뛰고, 모델 목록을 못 받으면 Gemini 호환 목록으로 진행한다.
-      const gem=checking?flash:useGeminiText();
+      const gem=useGeminiText();
       if(!gem&&typeof bridge.status==='function'){const st=await bridge.status().catch(()=>null);if(st?.login?.loggedIn===false)throw Object.assign(Error(aiErrorText({code:'CODEX_NOT_LOGGED_IN'})),{code:'CODEX_NOT_LOGGED_IN'});}
-      const list=gem?await bridge.models().then(r=>(Array.isArray(r)?r:r?.data)?.length?r:geminiCompatModelCatalog(),()=>geminiCompatModelCatalog()):await bridge.models();let selection=defaultAIModelSelection(list);
-      if(flash)selection={...selection,model};
-      else if(model){const m=(list?.data||list||[]).find?.(x=>x.model===model||x.id===model);
-        if(checking&&!m)throw Error('모델 목록에 없는 풀이 모델입니다.');
-        if(m){
-          const levels=(m.supportedReasoningEfforts||[]).map(x=>x.reasoningEffort||x.effort||x);
-          const supported=levels.includes(effort)?effort:m.defaultReasoningEffort||levels[0]||selection.effort;
-          selection={...selection,model:m.model||m.id,effort:supported,serviceTier:m.defaultServiceTier??null};
-        }}
-      const files=(attachments||[]).filter(f=>/^data:image\/(png|jpeg|webp);base64,/.test(f?.data||'')).slice(0,6).map((f,i)=>({id:'att-'+i,name:String(f.name||`그림 ${i+1}.png`).slice(0,80),data:f.data}));
+      const list=gem?await bridge.models().then(r=>(Array.isArray(r)?r:r?.data)?.length?r:geminiCompatModelCatalog(),()=>geminiCompatModelCatalog()):await bridge.models();const selection=defaultAIModelSelection(list);
       const raw=await runTurn(bridge,{purpose:'chat',text,attachments:files,...selection,conversationId:null},{signal:controller.signal});
       return {text:raw,model:selection.model,ms:Date.now()-t0};
-    }catch(error){throw authoringError(error);}finally{if(requestId)controllers.delete(requestId);}
+    }catch(error){throw explicitError(error);}finally{if(requestId)controllers.delete(requestId);}
   }
   // ── 하네스 엔진(AI가 5E 도구를 직접 부름) ── 설치판은 fiveEDesktop.harnessAgent, 검사용 웹은 로컬 서버(/api/harness-agent).
   // 두 곳 모두 같은 모양 {call(payload), onEvent(cb)→끊기}으로 맞춘다. 대화 이름(conversation)은 하네스 화면이 정한 그대로 넘긴다.
@@ -458,15 +451,16 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
       }
       agentSubscribe(m.payload.provider);send({action:'agent-ready',requestId:m.requestId,result:await agentFor(m.payload).call(m.payload)});}
       catch(error){if(!m.payload.models?.length&&/^(ANTIGRAVITY|CLAUDE)_(MISSING|LOGIN)$/.test(error?.code||''))openConnectSettings();send({action:'agent-ready',requestId:m.requestId,error:{message:String(error?.message||error),code:error?.code||null}});}return;}
-    if(m.action==='author'){try{const h=await authoring();const result=await h.request(m.packet,{requestId:m.requestId,onProgress:p=>send({action:'author-progress',requestId:m.requestId,progress:p})});send({action:'author-ready',requestId:m.requestId,result});}
-      catch(error){const n=need(error);send({action:'author-ready',requestId:m.requestId,error:error.message||String(error),cancelled:!!error.cancelled,need:n,opened:n&&!String(m.scope).startsWith('solve:')?openConnection():false});}return;}
+    // 12-14: 화면이 최상위 model·effort를 주면 출제 하네스가 그 모델·노력으로만 돌린다(대체 없음). 실패 code를 같이 돌려 화면이 다음 순위를 고르게 한다.
+    if(m.action==='author'){try{const h=await authoring();const result=await h.request(m.packet,{requestId:m.requestId,model:m.model,effort:m.effort,onProgress:p=>send({action:'author-progress',requestId:m.requestId,progress:p})});send({action:'author-ready',requestId:m.requestId,result});}
+      catch(error){const n=need(error);send({action:'author-ready',requestId:m.requestId,error:error.message||String(error),code:error.code||aiErrorCode(error)||'',cancelled:!!error.cancelled,need:n,opened:n&&!String(m.scope).startsWith('solve:')?openConnection():false});}return;}
     if(m.action==='evidence'){try{send({action:'evidence-ready',requestId:m.requestId,result:await fetchEvidence(m.request)});}catch(error){send({action:'evidence-ready',requestId:m.requestId,result:{available:false,results:[],warning:error.message}});}return;}
     if(m.action==='cancel'){controllers.get(m.requestId)?.abort();try{(await authoring()).cancel(m.requestId);}catch{}return;}
     if(m.action==='figure-restore-labels'){
       const controller=new AbortController();controllers.set(m.requestId,controller);
       try{
         const bridge=base();
-        const {restoreHarnessLabels}=await import('./harness-label-restore.js');
+        const {restoreHarnessLabels}=await import('./harness-label-restore.js?v=1.7.0-four-session-integration');
         const result=await restoreHarnessLabels({data:m.data,readImageText:bridge?.readImageText?.bind(bridge),signal:controller.signal});
         send({action:'figure-ready',requestId:m.requestId,result});
       }catch(error){send({action:'figure-ready',requestId:m.requestId,error:error.message,cancelled:controller.signal.aborted});}
@@ -651,6 +645,6 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
     if(f.closest('#exampool-sheet-workspace')&&d.body)new MutationObserver(queueDim).observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open','class']});
     const st=f.closest('#exampool-sheet-workspace')&&d.getElementById('status');if(st){const copy=()=>{tStat.textContent=st.textContent;if(st.dataset.error)tStat.dataset.error=st.dataset.error;else delete tStat.dataset.error;};copy();new MutationObserver(copy).observe(st,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['data-error']});}}}catch{}}};
   win.fiveEHarness={open:()=>{closeTool();host.hidden=false;},frame};
-  void import('./tool-area-fullscreen.js').then(m=>m.installToolAreaFullscreen(doc));
+  void import('./tool-area-fullscreen.js?v=1.7.0-four-session-integration').then(m=>m.installToolAreaFullscreen(doc));
   return {host,frame};
 }

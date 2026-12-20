@@ -47,10 +47,11 @@ test('문항 번호 감지 정규식이 @N번, N번 패턴을 잡는다', () => 
   }
 });
 
-test('눈금 클릭 핸들러·CSS 규칙이 app.js에 있다', () => {
+test('대화 눈금 표시와 클릭 핸들러·CSS 규칙을 연결한다', () => {
   const js = readFileSync(resolve(ROOT, 'assets/harness/app.js'), 'utf8');
-  assert.ok(js.includes('data-ruler-q'), 'data-ruler-q 속성이 렌더링 코드에 있어야 합니다');
-  assert.ok(js.includes('hx-ruler'), 'hx-ruler 클래스가 있어야 합니다');
+  const view=readFileSync(resolve(ROOT,'assets/harness/view/chat.js'),'utf8');
+  assert.ok(js.includes('data-ruler-q') && view.includes('data-ruler-q'), 'data-ruler-q 속성이 렌더링 코드에 있어야 합니다');
+  assert.ok(view.includes('hx-ruler'), 'hx-ruler 클래스가 있어야 합니다');
   assert.ok(js.includes("hx-flash"), 'hx-flash 반짝 클래스가 있어야 합니다');
 
   const css = readFileSync(resolve(ROOT, 'assets/harness/harness.css'), 'utf8');

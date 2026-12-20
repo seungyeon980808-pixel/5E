@@ -173,6 +173,7 @@ export function initViewMode(state, { prepareNewAiWork } = {}) {
         resetWork();
         applyMode(target, true, { preserveWork, editorVisible, aiWasOpen });
       });
+      window.dispatchEvent(new CustomEvent('5e:mode-layout-ready'));
       const url = new URL(window.location.href);
       url.searchParams.set('mode', target);
       window.history.replaceState(window.history.state, '', url);

@@ -1,3 +1,5 @@
+import { buildMarkControls } from "./mark-controls.js?v=1.7.0-four-session-integration";
+import { dimensionDefaults } from "../dimension-defaults.js?v=1.7.0-four-session-integration";
 /* ===== INSPECTOR SECTION — 선 (stroke / arrows / dash / angle) =====
  * Extracted verbatim from initInspector() in js/inspector.js (v0.44.0
  * split). Builds the section DOM and wires its events; mounting into the
@@ -186,10 +188,12 @@ export function buildLineSection(ctx) {
           o.arrowVariant = oldMode === value && current === "right" ? "left" : "right";
           o.arrowHead = "none";
         } else if (value === "lengthArrow") {
-          const cycle = ["basic", "rightBar", "leftBar", "bothBars"];
-          const current = cycle.includes(o.dimensionVariant) ? o.dimensionVariant : "basic";
-          o.dimensionVariant = oldMode === value ? cycle[(cycle.indexOf(current) + 1) % cycle.length] : "basic";
-          o.dimensionLabel ??= "d";
+          if (o.dimVersion !== 2) {
+            const label = o.dimensionLabel;
+            Object.assign(o, dimensionDefaults());
+            if (label != null) o.dimensionLabel = label;
+          }
+          o.dimVersion = 2;
           o.arrowHead = "none";
         } else if (value === "scaleBar") {
           const cycle = ["bars", "alt", "simple"];
@@ -213,6 +217,8 @@ export function buildLineSection(ctx) {
   lineModeRow.appendChild(lineModeLbl);
   lineModeRow.appendChild(lineModeBtns);
   sec1Body.appendChild(lineModeRow);
+  const markControls = buildMarkControls(ctx);
+  sec1Body.appendChild(markControls.el);
 
   const dimensionLabelRow = document.createElement("div");
   dimensionLabelRow.className = "insp-row";
@@ -556,6 +562,10 @@ export function buildLineSection(ctx) {
   syncLabelerTargetControls(null);
 
   // Length/gap sliders — visible only when a dashed preset is active (dashLength > 0).
+  function isChain(pattern) {
+    return Array.isArray(pattern) && [4,6].includes(pattern.length)
+      && pattern.every((v,i) => i === 0 || (i % 2 ? v === pattern[1] : v === .3));
+  }
   function makeDashSliderRow(labelText, prop) {
     const row = document.createElement("div");
     row.className = "insp-row";
@@ -565,13 +575,14 @@ export function buildLineSection(ctx) {
     const range = document.createElement("input");
     range.type = "range";
     range.min = "0.2";
-    range.max = "1.5";
+    range.max = "10";
     range.step = "0.1";
     range.className = "insp-range";
     const num = document.createElement("input");
     num.type = "number";
+    num.dataset.dashControl = prop;
     num.min = "0.2";
-    num.max = "1.5";
+    num.max = "10";
     num.step = "0.1";
     num.style.cssText = "width:40px;font-size: 11px;border:1px solid var(--border);border-radius:6px;padding:2px 4px;text-align:center;background:var(--bg-input);color:var(--text-primary);";
     const unit = document.createElement("span");
@@ -588,7 +599,11 @@ export function buildLineSection(ctx) {
       if (ids.length !== 1) return;
       state.update((s2) => {
         const o = s2.objects.find((o) => o.id === ids[0]);
-        if (supportsLineStyle(o)) o[prop] = val;
+        if (!supportsLineStyle(o) || o.locked) return;
+        if (isChain(o.dashPattern)) {
+          o.dashPattern = o.dashPattern.map((part,i) =>
+            (prop === 'dashLength' ? i === 0 : i % 2 === 1) ? val : part);
+        } else o[prop] = val;
       });
     }
 
@@ -606,7 +621,7 @@ export function buildLineSection(ctx) {
     num.addEventListener("input", () => {
       const raw = parseFloat(num.value);
       if (!isFinite(raw)) return;
-      const val = Math.min(1.5, Math.max(0.2, Math.round(raw * 10) / 10));
+      const val = Math.min(10, Math.max(0.2, Math.round(raw * 10) / 10));
       range.value = val;
       apply(val);
     });
@@ -966,12 +981,15 @@ export function buildLineSection(ctx) {
     partialDashBtn.style.color      = isPartial ? "var(--control-selected-text)" : "var(--text-primary)";
     partialDashBtn.style.border     = isPartial ? "1px solid var(--accent)" : "1px solid var(--border)";
 
-    // 길이/간격 슬라이더는 2값 점선 전용 — 패턴이 켜져 있으면 감춘다.
-    const dashed = !pat && dl > 0;
+    // A chain pattern keeps its short marks while long dashes and gaps change.
+    const chain = isChain(pat);
+    const dashed = chain || (!pat && dl > 0);
     dashSliders.style.display = dashed ? "" : "none";
     if (dashed) {
-      dashLenSlider.range.value = dl; dashLenSlider.num.value = dl.toFixed(1);
-      dashGapSlider.range.value = dg; dashGapSlider.num.value = dg.toFixed(1);
+      for (const [slider, value] of [[dashLenSlider,chain ? pat[0] : dl],[dashGapSlider,chain ? pat[1] : dg]]) {
+        slider.range.value = value;
+        if (document.activeElement !== slider.num) slider.num.value = value.toFixed(1);
+      }
     }
 
     // 실선 비율 / 방향 반전: only for a single straight line in partial mode.

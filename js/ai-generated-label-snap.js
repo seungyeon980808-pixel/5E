@@ -9,6 +9,8 @@
 import { localTextSearchFromGlyphInk } from './ai-exam-label-removal.js?v=1.7.0-four-session-integration';
 import { freezeLabelPlan } from './ai-editable-image-labels.js?v=1.7.0-four-session-integration';
 
+import { eraseLabelsAndLeaders } from './ai-label-leader-erase.js?v=1.7.0-four-session-integration';
+import { eraseGlyphsInBoxes } from './ai-create-chat.js?v=1.7.0-four-session-integration';
 const DARK = 170;
 
 /** 반투명 점을 흰 바탕에 합친 사본(글자 찾기는 불투명 그림만 다룬다). */
@@ -163,4 +165,78 @@ export function redrawAlignment(sourceRgba, redrawRgba, W, H, items = [], { maxS
   if (!moved || best.score < zeroScore - 0.02) best = { dx: 0, dy: 0, score: zeroScore };
   const ok = best.score >= minScore;
   return { ok, dx: best.dx, dy: best.dy, score: Math.round(best.score * 1000) / 1000, zeroScore: Math.round(zeroScore * 1000) / 1000, ...(ok ? {} : { reason: 'misaligned' }) };
+}
+
+// 글자 근처의 점선은 끊어진 획 하나만 보면 글자와 구별하기 어렵다.
+// 같은 축에 길이와 간격이 비슷한 가는 획이 세 번 이상 이어지는 경우만 보호한다.
+function dashPixels(data, W, H, items) {
+  const mask = new Set();
+  for (const box of items) for (const vertical of [true, false]) {
+    const U = vertical ? W : H, V = vertical ? H : W;
+    const index = (u, v) => vertical ? v * W + u : u * W + v;
+    const dark = (u, v) => u >= 0 && u < U && v >= 0 && v < V && data[index(u,v)*4] < DARK;
+    const h = box.h * H, pad = h * 0.4;
+    const u0 = (vertical ? box.x : box.y) * U, u1 = u0 + (vertical ? box.w : box.h) * U;
+    const v0 = (vertical ? box.y : box.x) * V, v1 = v0 + (vertical ? box.h : box.w) * V;
+    for (let u = Math.max(0, Math.floor(u0-pad)); u < Math.min(U,u1+pad); u++) {
+      const runs = [];
+      for (let v = Math.max(0,Math.floor(v0-4*h)); v < Math.min(V,v1+4*h); v++) {
+        if (!dark(u,v)) continue;
+        const start = v;
+        while (dark(u,v)) v++;
+        const len = v-start, side = Math.ceil(len*0.32);
+        if (len < 5 || len > h) continue;
+        let thin = true;
+        for (let k=start; k<v; k++) if (dark(u-side,k) || dark(u+side,k)) { thin=false; break; }
+        if (thin) runs.push({start,len});
+      }
+      for (let i=2; i<runs.length; i++) {
+        const [a,b,c] = runs.slice(i-2,i+1);
+        const pitch = b.start-a.start;
+        if (pitch > 4*a.len || Math.abs(c.start-b.start-pitch)>pitch*0.15 ||
+            Math.max(Math.abs(a.len-b.len),Math.abs(a.len-c.len))>a.len*0.25) continue;
+        for (const {start,len} of [a,b,c]) {
+          if (start+len<v0-pad || start>v1+pad) continue;
+          for (let v=Math.max(0,start-1);v<Math.min(V,start+len+1);v++)
+            for (let x=Math.max(0,u-1);x<=Math.min(U-1,u+1);x++) mask.add(index(x,v));
+        }
+      }
+    }
+  }
+  return mask;
+}
+
+
+// 생성 탭과 하네스가 같은 원본 픽셀에서 라벨을 분리한다. 추적이 불확실한 선은 원본에 남긴다.
+export function restoreGeneratedLabels(data, W, H, items) {
+  if (!items.length) return [];
+  const original = data.slice();
+  const mask = dashPixels(original,W,H,items);
+  for (const p of mask) data.fill(255,p*4,p*4+4);
+  const snapped = snapReadItemsToGlyphInk(data,W,H,items);
+  const boxes = snapped.map(item => ({...item,...eraseBoxOf(item)}));
+  let erased;
+  try {
+    erased = eraseLabelsAndLeaders(data,W,H,boxes,{allowTargetBlob:true, localCrossings:true}).items;
+  } catch {
+    data.set(original);
+    for (const p of mask) data.fill(255,p*4,p*4+4);
+    erased = boxes.map(item => ({...item,leader:null}));
+    eraseGlyphsInBoxes(data,W,H,erased);
+  }
+  for (const p of mask) data.set(original.subarray(p*4,p*4+4),p*4);
+  return finalLabelItems(snapped,erased).map(item => {
+    // 글자 바로 옆에 여러 줄의 무늬가 있는 경우에만 글자 둘레에 좁은 여백을 준다.
+    const pad = Math.ceil(item.h*H*0.35);
+    let rows = 0, prev = false;
+    for (let y=Math.max(0,Math.floor(item.y*H)); y<Math.min(H,(item.y+item.h)*H); y++) {
+      let ink=0;
+      for (let x=Math.max(0,Math.floor(item.x*W)-pad); x<Math.min(W,(item.x+item.w)*W+pad); x++)
+        if (data[(y*W+x)*4]<DARK) ink++;
+      const hit = ink >= Math.max(3, pad / 2);
+      if (hit && !prev) rows++;
+      prev = hit;
+    }
+    return {...item, patterned:rows>=2};
+  });
 }

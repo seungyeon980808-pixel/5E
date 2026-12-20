@@ -1,3 +1,4 @@
+import {ropePath,routed} from "../mechanics/rope-route.js?v=1.7.0-four-session-integration";
 /* ===== RENDER/SPRING: 용수철(코일) — p1→p2 파라미터 객체 =====
  *
  * 왜 파라미터 객체인가: 시험 그림의 용수철은 길이가 매번 다르다(압축·이완이 문제의
@@ -136,6 +137,7 @@ export function renderSpring(obj) {
 
   // 종류 "line"(실·줄): 몸통을 직선 하나로. 끝점 스냅은 그대로 쓴다.
   if ((obj.springStyle || SPRING_DEFAULTS.springStyle) === "line") {
+    if(routed(obj)){g.appendChild(mkPath(ropePath(obj).d,true));return withLineLabel(g,obj);}
     const ln = mkLine(geo.s, geo.e);
     applyDash(ln, obj);
     g.appendChild(ln);
@@ -156,6 +158,11 @@ export function renderSpring(obj) {
 /* 코일이 진폭만큼 축 밖으로 나가므로 bbox는 그만큼 넓힌다(선택 테두리·내보내기 범위용). */
 export function springBBox(o) {
   const { p1, p2, radius } = springGeometry(o);
+  if(routed(o)){
+    const pts=ropePath(o).edges.flat(), pad=o.strokeWidth??.3;
+    const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),x=Math.min(...xs)-pad,y=Math.min(...ys)-pad;
+    return {x,y,w:Math.max(...xs)+pad-x,h:Math.max(...ys)+pad-y};
+  }
   const pad = radius + (o.strokeWidth ?? 0.3);
   const minX = Math.min(p1.x, p2.x) - pad, maxX = Math.max(p1.x, p2.x) + pad;
   const minY = Math.min(p1.y, p2.y) - pad, maxY = Math.max(p1.y, p2.y) + pad;

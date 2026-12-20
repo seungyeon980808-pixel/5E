@@ -1,3 +1,6 @@
+import {ropePath,routed} from "./mechanics/rope-route.js?v=1.7.0-four-session-integration";
+import {hit as hitWheel} from "./mechanics/wheelset.js?v=1.7.0-four-session-integration";
+import {hit as hitFlight} from "./mechanics/flight.js?v=1.7.0-four-session-integration";
 import { sampleLeaderRoute, leaderRoutePoints } from './ai-label-leaders.js?v=1.7.0-four-session-integration';
 import { deriveLabelLeaderGeometry, pointInLabelerBlock } from './label-leader-geometry.js?v=1.7.0-four-session-integration';
 /* ===== PICK (selection / hit-testing) ===== */
@@ -216,6 +219,61 @@ export function pickSelectableObjectFromEvent(svg, state, event) {
 // strokeWidth/2 (to reach the stroke's outer edge) + tol (a few screen px of
 // click slack). Rect's bbox == its shape, so it keeps the bbox test; the ellipse
 // and triangle use shape-specific tests so the empty bbox corners do NOT select.
+// Use the visible dimension parts. A bent or offset dimension can be
+// far away from the straight segment between its measurement points.
+function markHit(o,p,margin) {
+  if (!_svg) return false;
+  const m = _svg.getScreenCTM();
+  if (!m) return false;
+  const pos = new DOMPoint(p.x,p.y).matrixTransform(m);
+  for (const el of _svg.querySelectorAll(`[data-id="${CSS.escape(o.id)}"] :is([data-vector-label],[data-angle-label],[data-angle-part])`)) {
+    const t = el.getScreenCTM();
+    if (!t) continue;
+    const q = pos.matrixTransform(t.inverse());
+    if (el.localName === 'path') {
+      if (el.dataset.anglePart === 'body') {
+        if (el.isPointInFill(q)) return true;
+        continue;
+      }
+      const length = el.getTotalLength(), steps = Math.min(180,Math.ceil(length/Math.max(.4,margin)));
+      let a = el.getPointAtLength(0);
+      for(let i=1;i<=steps;i++) {
+        const b=el.getPointAtLength(length*i/steps);
+        if(segDist(q.x,q.y,a.x,a.y,b.x,b.y)<=margin)return true;
+        a=b;
+      }
+    } else {
+      const b=el.getBBox();
+      if(q.x>=b.x-margin && q.x<=b.x+b.width+margin && q.y>=b.y-margin && q.y<=b.y+b.height+margin)return true;
+    }
+  }
+  return false;
+}
+function dimensionHit(o, p, margin) {
+  const group = _svg?.querySelector(`[data-dimension-version="2"][data-id="${CSS.escape(o.id)}"]`);
+  if (!group) return false;
+  for (const el of group.querySelectorAll('[data-dimension-part]')) {
+    if (el.localName === 'path' || el.localName === 'line') {
+      const length = el.getTotalLength();
+      const count = el.localName === 'line' ? 1 : Math.min(128, Math.max(1, Math.ceil(length / Math.max(.25, margin))));
+      let a = el.getPointAtLength(0);
+      for (let i = 1; i <= count; i++) {
+        const b = el.getPointAtLength(length*i/count);
+        if (segDist(p.x,p.y,a.x,a.y,b.x,b.y) <= margin) return true;
+        a = b;
+      }
+    } else {
+      const m = el.getScreenCTM(), root = _svg.getScreenCTM();
+      if (!m || !root) continue;
+      const q = new DOMPoint(p.x,p.y).matrixTransform(root).matrixTransform(m.inverse());
+      const box = el.getBBox();
+      if (q.x >= box.x-margin && q.x <= box.x+box.width+margin &&
+          q.y >= box.y-margin && q.y <= box.y+box.height+margin) return true;
+    }
+  }
+  return false;
+}
+
 function hitTest(objects, p, tol = 0, lineTol = tol) {
   // text/formula 최상단 정책: 렌더(scene.js)와 같은 zOrderObjects view로 스캔해야
   // "보이는 순서 = 클릭 순서"가 유지된다.
@@ -265,6 +323,11 @@ function hitTest(objects, p, tol = 0, lineTol = tol) {
       (LINE_TOL_TYPES.has(o.type) ? lineTol : tol);
 
     if (o.type === "line") {
+      if (o.vectorVersion === 2 && markHit(o,p,tol)) return o.id;
+      if (o.dimVersion === 2 && o.lineMode === 'lengthArrow') {
+        if (dimensionHit(o, p, margin)) return o.id;
+        continue;
+      }
       if (segDist(p.x, p.y, o.p1.x, o.p1.y, o.p2.x, o.p2.y) <= margin) return o.id;
       continue;
     }
@@ -280,6 +343,10 @@ function hitTest(objects, p, tol = 0, lineTol = tol) {
 
     if (o.type === "spring") {
       // 코일이 축 좌우로 진폭만큼 벌어져 있으므로, 축 선분에 진폭만큼 여유를 준다.
+      if(routed(o)){
+        if(ropePath(o).edges.some(([a,b])=>segDist(p.x,p.y,a.x,a.y,b.x,b.y)<=margin))return o.id;
+        continue;
+      }
       const geo = springGeometry(o);
       if (segDist(p.x, p.y, geo.p1.x, geo.p1.y, geo.p2.x, geo.p2.y) <= margin + geo.amp) return o.id;
       continue;
@@ -436,6 +503,14 @@ function hitTest(objects, p, tol = 0, lineTol = tol) {
       // box == actual shape: outward-grown bbox containment (axes/coordplane/optics
       // select as one indivisible object via the bounding box; same as rect)
       const q = localPointForSizeObject(o, p);
+      if(o.kind==="mechanics_wheelset" && o.ropeFrame){
+        if(hitWheel(o,q,Math.max(margin,lineTol)))return o.id;
+        continue;
+      }
+      if(o.kind==="mechanics_flight" && Array.isArray(o.flightMarks)){
+        if(hitFlight(o,q,Math.max(margin,lineTol)))return o.id;
+        continue;
+      }
       const b = o.type === "apparatus" && isLabApparatus(o) ? labBBox(o) : o;
       if (q.x >= b.x - margin && q.x <= b.x + b.w + margin &&
           q.y >= b.y - margin && q.y <= b.y + b.h + margin) {
@@ -447,6 +522,10 @@ function hitTest(objects, p, tol = 0, lineTol = tol) {
     }
 
     if (o.type === "anglearc") {
+      if (o.arcVersion === 2 && _svg) {
+        if (markHit(o,p,tol)) return o.id;
+        continue;
+      }
       // Selects as ONE indivisible object via its vertex-centered square bbox
       // (the transparent pie-sector body also makes the wedge a drag target).
       const r = o.radius || 0;
@@ -514,6 +593,13 @@ function hitTest(objects, p, tol = 0, lineTol = tol) {
 
 /* ----- axis-aligned bounding box of any object (for marquee intersection) ----- */
 function getObjectBBox(o) {
+  if (o.type === 'line' && o.dimVersion === 2 && o.lineMode === 'lengthArrow') {
+    const el = _svg?.querySelector(`[data-dimension-version="2"][data-id="${CSS.escape(o.id)}"]`);
+    if (el?.getBBox) {
+      const {x,y,width,height} = el.getBBox();
+      return {x,y,w:width,h:height};
+    }
+  }
   if (hasLabelTypography(o) && TEXT_MEASURED_TYPES.has(o.type)) return nativeLabelBounds(o);
   if (o.type === "apparatus" && isLabApparatus(o)) return labBBox(o);
   // 말풍선 꼬리는 몸통 상자 밖으로 나간다. '내용에 맞춤' 내보내기가 꼬리를 자르지 않도록 먼저 뺀다.

@@ -194,6 +194,18 @@ test('규칙 3층과 풀이 검사 판정', ()=>{
   const c=w.checks.find(x=>x.id===id);assert.equal(c.verdict,'single');assert.equal(c.skipped,'두 번째 모델 없음');
 });
 
+test('수능 기본 조판은 교사가 정한 문항 수와 5점 배점을 유지한다', ()=>{
+  const w=M.newExamset({title:'물리학'});
+  for(const n of [1,2]){ const q=single(n); q.points=5; M.addQuestion(w,q); }
+  const exam=M.toSheetBundle(w).exams[0];
+  assert.equal(exam.frame,'kice');
+  assert.equal(exam.goal.nObj,2);
+  assert.equal(exam.goal.total,10);
+  assert.equal(exam.goal.points,false);
+  M.setMeta(w,'layout',{frame:'basic'});
+  assert.equal(M.toSheetBundle(w).exams[0].frame,'basic');
+});
+
 test('toSheetBundle: exam이 읽는 묶음(validate 통과, 하네스 칸 없음)', ()=>{
   const w=M.newExamset({title:'2학기 기말'}),q1=combo(1),q2=single(2);withFigure(q2,png(1));
   M.addQuestion(w,q2);M.addQuestion(w,q1);M.lockCell(q1,'ask');M.addWaiver(q1,'ask',{reason:'r'});
@@ -700,4 +712,31 @@ test('대화 전환 뒤 저장·취소는 원래 세션에, 화면 갱신은 현
   }
   second.autoTab('draft');
   assert.deepEqual(events,['a:check','b:check','cancel a:check',a,'render','thread','composer','done','draft']);
+});
+
+test('exam 전송은 연속된 두 그림만 미리보기 순서로 나란히 묶는다',()=>{
+  const w=M.newExamset(),q=single(1);
+  const a=block('figure'),b=block('figure');
+  q.blocks.push(a,b);
+  M.addQuestion(w,q);
+  const original=structuredClone(w.questions);
+  const output=()=>M.toSheetBundle(w).questions[0].blocks;
+  const [row,left,right]=output().slice(-3);
+  assert.equal(row.layout,'나란히');
+  assert.equal(row.boxed,false);
+  assert.deepEqual([left,right].map(x=>[x.parent,x.id,x.label]),[[row.id,a.id,'(가)'],[row.id,b.id,'(나)']]);
+  assert.deepEqual(w.questions,original);
+  w.questions[0].blocks.splice(-1,0,block('text'));
+  assert.ok(!output().some(x=>x.kind==='group'));
+});
+
+test('그림 내부 기호는 그래프 아래 다시 붙이지 않고 명시한 자료 이름은 보존한다',()=>{
+  const w=M.newExamset(),q=single(1,{passage:'그림의 왼쪽 장치를 (가), 오른쪽 장치를 (나)라 한다.'});
+  q.blocks.push(block('figure'),block('figure',null,'그래프'));
+  M.addQuestion(w,q);
+  const src=w.questions[0],pair=M.figurePair(src);
+  assert.deepEqual(M.pairCaptions(src,pair),[]);
+  assert.equal(M.toSheetBundle(w).questions[0].blocks.at(-3).captions,false);
+  pair[0].label='(가)';pair[1].label='(나)';
+  assert.deepEqual(M.pairCaptions(src,pair),['(가)','(나)']);
 });

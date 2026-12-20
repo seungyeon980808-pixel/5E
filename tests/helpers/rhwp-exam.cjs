@@ -356,10 +356,22 @@ async function originalEdit(page,index=0) {
       fs.mkdirSync(target,{recursive:true});fs.writeFileSync(path.join(target,stem+'.json'),JSON.stringify({index,expected,position,observations},null,2));
     }
   }catch(error){
-    await capture('original-failure');
+    // WebKit이 응답하지 않아도 진단 수집이 원래 실패의 보고를 막지 않도록 한다.
+    let diagnosticTimer;
+    try {
+      await Promise.race([
+        capture('original-failure'),
+        new Promise(resolve => { diagnosticTimer=setTimeout(()=>{
+          observations.push({phase:'original-failure',observationError:'diagnostic timeout'});
+          resolve();
+        },5000); })
+      ]);
+    } catch (diagnosticError) {
+      observations.push({phase:'original-failure',observationError:diagnosticError.message});
+    } finally { clearTimeout(diagnosticTimer); }
     if(process.env.EVIDENCE_DIR){
       const target=path.resolve(process.env.EVIDENCE_DIR),stem='original-edit-failure-'+Date.now()+'-'+(++originalEditDiagnosticSequence);
-      try{fs.mkdirSync(target,{recursive:true});fs.writeFileSync(path.join(target,stem+'.json'),JSON.stringify({index,originalError:{name:error.name,message:error.message,stack:error.stack},observations},null,2));await page.screenshot({path:path.join(target,stem+'.png')});}
+      try{fs.mkdirSync(target,{recursive:true});fs.writeFileSync(path.join(target,stem+'.json'),JSON.stringify({index,originalError:{name:error.name,message:error.message,stack:error.stack},observations},null,2));await page.screenshot({path:path.join(target,stem+'.png'),timeout:5000});}
       catch(evidenceError){console.error('Original-edit diagnostic capture failed: '+evidenceError.message);}
     }
     throw error;

@@ -1,4 +1,4 @@
-import {FORMAT,WORKFLOWS,TYPES,PRESETS,STYLES,KINDS,targetDisplay,uid,clone,copyTree,block,newQuestion,applyPreset,parentOptions,tableCovered,cellValue,mergeCells,migrate,fromLegacy,validate,STORE_LIMIT_MB,duplicateQuestion,isBlankQuestion,formOf,formLosses} from './model.js';
+import {FORMAT,WORKFLOWS,TYPES,PRESETS,STYLES,KINDS,targetDisplay,uid,clone,copyTree,block,newQuestion,applyPreset,parentOptions,tableCovered,cellValue,mergeCells,migrate,fromLegacy,validate,jsonSize,STORE_LIMIT_MB,duplicateQuestion,isBlankQuestion,formOf,formLosses} from './model.js';
 import {workflowOf,questionTitle,questionSubtitle,TITLES,previewHtml,columnPreview} from './views.js';
 import {renderNav,renderExams,renderExam,setFrameNames,isBlank} from './pool-views.js';
 import {applyFrame,goalOf,frameOf,frameKey,openRegister,openNewExam,openFramePicker} from './exam-flow.js';
@@ -35,7 +35,7 @@ import {qIcon,questionState,progressOf} from './status-icons.js';
 import {renderParts,applyPartChange,movePart} from './parts-view.js';
 import {loadStandards} from './standards-data.js';
 import {findById,migrateForms,migrateStandards} from './builtin-ids.js';
-import {fillCsatFormHead} from './csat-form-head.js';
+import {fillCsatFormHead,csatHeading} from './csat-form-head.js';
 let grid=null,future=[];
 let handoffRequest=null;
 import {createPdfRuntimeLoader} from '../../../js/pdf-library/runtime-loader.js?v=1.7.0-four-session-integration';
@@ -1081,10 +1081,36 @@ function makeTypesetter(){return createTypesetter({standardOf:typesetStandardOf,
         }});}
 // 시험지 HWPX: 문항 조판 문서를 모은다. 한글 엔진은 조판 창과 같은 것을 쓴다.
 // fill 거짓: 5E_hwp·한글에서 고칠 파일 — 단 아래 채우기 간격을 넣지 않는다(고치면 뒤 단이 무너지던 문제, 11-15). 인쇄는 채움.
-async function buildExamBytes(exam,{order=null,fill=false}={}){typesetter ||= makeTypesetter();
-  const form=exam.formId?findById(typesetForms,exam.formId):null;if(exam.formId&&!form)throw Error('이 시험지에 고른 양식을 찾지 못했습니다. 시험지 화면에서 양식을 다시 고르세요.');
-  if(!form)return typesetter.buildExam(data,exam,{order,fill});
-  let password='';for(;;){try{return await typesetter.buildExam(data,exam,{form,password,order,fill});}catch(error){if(!error.needsPassword)throw error;password=await askPassword(error.message);if(password===null)throw Error('양식 암호를 넣지 않아 시험지를 만들지 않았습니다.');}finally{password='';}}}
+// 수능 틀의 B4 사본만 공유한다. 등록한 학교 양식과 기출 원본은 그대로 둔다.
+let currentCsat;
+function csatForm(exam){
+  if(exam.frame!=='kice'||exam.formId||exam.whole)return null;
+  const {subject,area,head}=csatHeading(exam.title,exam.goal?.subject);
+  const key=JSON.stringify([head,subject]);
+  if(currentCsat?.key===key)return currentCsat.promise;
+  const promise=(async()=>{
+    const res=await fetch(new URL('../../hwp-palette/fragments/csat_science_first_page.hwp',import.meta.url));
+    if(!res.ok)throw Error('수능 과학탐구 양식 파일을 열 수 없습니다.');
+    const template=await typesetter.dropFormNotice(await res.arrayBuffer(),{b4:true});
+    const bytes=await fillCsatFormHead(template,'',window.JSZip,{b4:true,subject,area,head,title:area+(subject?' ('+subject+')':'')});
+    const {standard,structure}=await typesetter.readSchoolForm(bytes,'수능형.hwpx','');
+    return {id:'csat-b4-'+key,bytes,standard,structure,name:'수능형 B4'};
+  })();
+  currentCsat={key,promise};
+  promise.catch(()=>{if(currentCsat?.promise===promise)currentCsat=null;});
+  return promise;
+}
+// 한글 파일 메뉴에서도 시험지에서 보내기와 같은 양식·조판 검사를 쓴다.
+window.fiveEBuildExamForHwp=async id=>{
+  const exam=data.exams.find(e=>e.id===id);
+  if(!exam)throw Error('시험지 목록이 바뀌었습니다. 시험지를 다시 선택하세요.');
+  return buildExamBytes(exam);
+};
+async function buildExamBytes(exam,{order=null,fill=false,transient}={}){typesetter ||= makeTypesetter();
+  const source=transient?.size?{...data,questions:data.questions.map(q=>transient.has(q)?{...q,typeset:transient.get(q)}:q)}:data;
+  const form=exam.formId?findById(typesetForms,exam.formId):await csatForm(exam);if(exam.formId&&!form)throw Error('이 시험지에 고른 양식을 찾지 못했습니다. 시험지 화면에서 양식을 다시 고르세요.');
+  if(!form)return typesetter.buildExam(source,exam,{order,fill});
+  let password='';for(;;){try{return await typesetter.buildExam(source,exam,{form,password,order,fill});}catch(error){if(!error.needsPassword)throw error;password=await askPassword(error.message);if(password===null)throw Error('양식 암호를 넣지 않아 시험지를 만들지 않았습니다.');}finally{password='';}}}
 // Serialize loads and saves. Fast column clicks keep the last request without
 // allowing an older load or a save to bind to the newly selected question.
 // 같은 문항·같은 내용으로 조판이 한 번 실패하면 다시 시도하지 않는다(10-27 D1): 실패 → 카드 다시 그리기 → 한글 칸이 다시 조판 요청 → 또 실패가
@@ -1463,7 +1489,7 @@ const NOT_PRINTED=new Set(['workflow','name','answer','modelAnswer','explanation
 // 11-14: 「문항 + 해설」로 인쇄하는 틀이 있으면 해설·한 줄 요약·정답도 찍히는 내용이다.
 const EXP_KEYS=new Set(['explanation','explanationSummary','explanationParts','answer','modelAnswer']);
 const printKey=q=>{if(!q)return '';const exp=typesetStandards.some(s=>['with','only'].includes(s?.print?.explanation));return JSON.stringify(q,(k,v)=>NOT_PRINTED.has(k)&&!(exp&&EXP_KEYS.has(k))||(k==='explanationSummary'||k==='explanationParts')&&!exp?undefined:v);};
-const examKey=exam=>JSON.stringify({e:JSON.stringify(exam,(k,v)=>['title','status','updatedAt','createdAt'].includes(k)?undefined:v),f:typesetForms.map(f=>f.id).join(','),s:typesetStandards.map(s=>JSON.stringify(s)).join('|').length});
+const examKey=exam=>JSON.stringify({e:JSON.stringify(exam,(k,v)=>['status','updatedAt','createdAt'].includes(k)?undefined:v),f:typesetForms.map(f=>f.id).join(','),s:typesetStandards.map(s=>JSON.stringify(s)).join('|').length});
 async function fillExamSheet(exam){const n=document.querySelector('#exam-sheet');if(!n||!exam?.items.length)return;if(whenSheetShown(()=>{const now=examById(data,exam.id);if(now)void fillExamSheet(now);}))return;
   if(examPending?.examId===exam.id){examPending=null;if(!retypeBusy)paintRetype();}
   const ek=examKey(exam),qk=Object.fromEntries(exam.items.map(id=>[id,printKey(data.questions.find(q=>q.id===id))]));
@@ -1476,7 +1502,7 @@ async function fillExamSheet(exam){const n=document.querySelector('#exam-sheet')
   // 학교 양식을 고른 시험지(10-29): 쪽을 그 양식 위에 묶은 모양 그대로 그린다(암호 걸린 양식은 보낼 때만 열 수 있어 5E 기본 쪽으로).
   const form=exam.formId?findById(typesetForms.filter(f=>!f.encrypted),exam.formId):null;
   const busy=sheetBusy(n,{fromPage,kind:form?'form':'plain',examId:exam.id});
-  try{view=await typesetter.pageSheets(data,exam,examPick||exam.items[0],{form,alive:()=>seq===examSheetSeq&&n.isConnected,progress:p=>{if(seq===examSheetSeq)busy.update(p);}});}catch(e){busy.done(false);if(e.cancelled)return;if(seq===examSheetSeq&&n.isConnected)n.innerHTML=`<p class="pv-empty">쪽을 그리지 못했습니다: ${E(e?.message||String(e))}</p>`;return;}
+  try{const selected=form||await csatForm(exam);if(seq!==examSheetSeq){busy.done(false);return;}view=await typesetter.pageSheets(data,exam,examPick||exam.items[0],{form:selected,alive:()=>seq===examSheetSeq&&n.isConnected,progress:p=>{if(seq===examSheetSeq)busy.update(p);}});}catch(e){busy.done(false);if(e.cancelled)return;if(seq===examSheetSeq&&n.isConnected)n.innerHTML=`<p class="pv-empty">쪽을 그리지 못했습니다: ${E(e?.message||String(e))}</p>`;return;}
   busy.done();if(seq!==examSheetSeq||!n.isConnected)return;rememberSheet(exam.id,view.pages);
   // 배치 점검은 실제로 그린 쪽(한글 조판 높이) 기준으로 다시 쓴다(시험지 화면 처음 그릴 때는 어림 높이).
   {const c=document.querySelector('#exam-check');if(c)c.innerHTML=checkMarkup(exam,data,typesetForms,examPlan(data,exam).items,placeState(appView()),view);const info=document.querySelector('#exam-sheet-info');if(info)info.textContent=`${view.pages.length}쪽 · 한글 조판 그대로 · ${view.paper} ${view.columns}단${exam.formId?(view.form?' · 학교 양식 그대로':' · 학교 양식 위 모양은 보낼 때 확인'):''}`;}
@@ -1580,14 +1606,24 @@ async function sendExam(exam,options={}){
 async function sendExamNow(exam,{download:asFile=false,variant=false,print=false}={}){
   if(!exam.items.length){status('시험지에 문항을 넣은 뒤 보내세요.',true);return;}
   // 조판 자동 저장(10-23 A2): 조판이 없거나 낡은 문항은 여기서 새로 조판해 저장한다(교사가 「조판 저장」을 누를 일 없음).
+  // 편집 가능한 삽화가 많으면 자동 조판 캐시만으로 보관함이 넘친다.
+  // 저장 한도에 걸리는 캐시는 이 내보내기에서만 사용한다.
+  const transient=new Map();
+  const cacheTypeset=(q,t)=>{
+    if(jsonSize(data)-jsonSize(q.typeset)+jsonSize(t)+1024>STORE_LIMIT_MB*1024*1024){
+      transient.set(q,t);
+      return;
+    }
+    if(!mutate(()=>{q.typeset=t;},{render:false,record:false}))throw Error('조판 결과를 저장하지 못했습니다.');
+  };
   const swapped=[];// 통째 변환 시험지에서 원본 그림으로 바꿔 넣은 문항(12-07)
-  {const {typesetMatches}=await import('./typeset-model.js?v=1014-compact-panel'),need=[],form=exam.formId?findById(typesetForms,exam.formId):null;typesetter||=makeTypesetter();
+  {const {typesetMatches}=await import('./typeset-model.js?v=1014-compact-panel'),need=[];typesetter||=makeTypesetter();const form=exam.formId?findById(typesetForms,exam.formId):await csatForm(exam);
     // 1.7.3: 빈 칸 문항은 학교 양식이어도 여기서 막는다(autoTypeset이 기본 틀과 같은 말로 알리고 카드를 연다).
     for(const id of exam.items){const q=data.questions.find(x=>x.id===id);if(q&&(skeletonKey(q)||!(form&&typesetter.retypesForForm(q,form))&&!(q.typeset?.verified&&await typesetMatches(q.typeset,q))))need.push(q);}
     if(need.length){typesetter||=makeTypesetter();
       for(const [i,q] of need.entries()){status(`조판 만드는 중 ${i+1}/${need.length} · ${q.number}번`);sendProgress.step('typeset',`${q.number}번 조판 만드는 중 · ${i+1}/${need.length}`,i/need.length);
         await new Promise(r=>setTimeout(r,0));// 문항 사이 숨 쉴 틈 — 시간 숫자·안내가 문항마다 바뀐다
-        try{const t=await typesetter.autoTypeset(q);mutate(()=>{q.typeset=t;},{render:false});}catch(e){const swap=await wholeFallback(exam,q,e.message);if(swap){swapped.push(swap.text);try{const t2=await typesetter.autoTypeset(swap.q);mutate(()=>{swap.q.typeset=t2;},{render:false});}catch{}continue;}const why=`${q.number}번 문항을 조판하지 못해 시험지를 만들지 않았습니다: ${e.message} — 카드에서 고친 뒤 다시 보내세요.`;typesetFailed={id:q.id,key:typesetFailKey(q),message:why};status(why,true);current=q;openCard(q.id);cardEditor.showHwp?.();return;}}
+        try{const t=await typesetter.autoTypeset(q);cacheTypeset(q,t);}catch(e){const swap=await wholeFallback(exam,q,e.message);if(swap){swapped.push(swap.text);try{const t2=await typesetter.autoTypeset(swap.q);cacheTypeset(swap.q,t2);}catch{}continue;}const why=`${q.number}번 문항을 조판하지 못해 시험지를 만들지 않았습니다: ${e.message} — 카드에서 고친 뒤 다시 보내세요.`;typesetFailed={id:q.id,key:typesetFailKey(q),message:why};status(why,true);current=q;openCard(q.id);cardEditor.showHwp?.();return;}}
       await saveQueue;}}
   // 순서를 바꾸면 문항 번호가 바뀌어 저장한 조판과 맞지 않게 된다. 예전에는 만드는 도중 번호 없는 오류로 실패했다(M9). 먼저 모두 확인해 알린다.
 
@@ -1598,9 +1634,9 @@ async function sendExamNow(exam,{download:asFile=false,variant=false,print=false
     if(variant){const {shuffledOrder,answerRows}=await import('./exam-review.js');const qs=exam.items.map(id=>data.questions.find(q=>q.id===id));
       const order=shuffledOrder(exam.items,variantSeed(exam));
       // 한 번에 파일 하나만(사파리는 연달아 내려받기를 막거나 허락을 묻는다) — 가·나형 대응은 이원목적분류표·정답표 엑셀의 세 번째 시트.
-      const bytes=await forHancom(await buildExamBytes(exam,{order}));const saved=await download(bytes,`${exam.title} (나형).hwpx`,'application/vnd.hancom.hwpx',{open:true});
+      const bytes=await forHancom(await buildExamBytes(exam,{order,transient}));const saved=await download(bytes,`${exam.title} (나형).hwpx`,'application/vnd.hancom.hwpx',{open:true});
       status(savedText(saved,'나형 시험지(HWPX)')+' · 가·나형 정답 대응은 「이원목적분류표·정답표(엑셀)」의 세 번째 시트에 있습니다.');return;}
-    let bytes;for(let round=0;;round++){try{bytes=await buildExamBytes(exam,{fill:!!print});break;}catch(e){
+    let bytes;for(let round=0;;round++){try{bytes=await buildExamBytes(exam,{fill:!!print,transient});break;}catch(e){
       const qid=e.questionId||e.examQuestionId,bad=round<exam.items.length&&qid&&data.questions.find(x=>x.id===qid),swap=bad&&await wholeFallback(exam,bad,e.message);if(!swap)throw e;swapped.push(swap.text);
       status(`${swap.text} — 원본 그림으로 바꿔 다시 묶는 중…`);}}
     if(exam.wholeCode&&exam.formId==='form_builtin_csat_science')bytes=await fillCsatFormHead(bytes,exam.wholeCode,window.JSZip);

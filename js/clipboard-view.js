@@ -1,5 +1,5 @@
 import { saveClipboardImage } from './clipboard-image-save.js?v=1.7.0-four-session-integration';
-import { clipFlashOn, clipFlyOn, setClipFlashOn, setClipFlyOn, getClipMotionPrefs, mountClipMotionSettings, installClipMotionSettings } from './clip-motion-prefs.js';
+import { clipFlashOn, clipFlyOn, setClipFlashOn, setClipFlyOn, getClipMotionPrefs, mountClipMotionSettings, installClipMotionSettings } from './clip-motion-prefs.js?v=1.7.0-four-session-integration';
 // 5E 클립보드 띠(1.7.3 사용성 2묶음, 시안 1.7.3-시안4 1~2장 — 실제 화면 c1-*.png·c2-*.png, proto-clip.js가 명세).
 // 옛 오른쪽 서랍(11-14)을 머리줄 단추 + 머리줄 바로 아래로 내려오는 띠로 바꿨다. 저장소는 그대로 drawer.js(IndexedDB 하나).
 // 열기: 머리줄 클립보드 단추 · ⌥V(윈도우 Alt+V). 옛 ⇧⌘V는 없앴다. 닫기: Esc · ⌥V · 띠 바깥 누르기.
@@ -18,8 +18,8 @@ export const CLIP_ICON = '<svg class="clip-ico" viewBox="0 0 24 24" fill="none" 
 export const clipKey = mac => IS_MAC ? mac : mac.replace('⇧⌘', 'Ctrl+Shift+').replace('⌥', 'Alt+').replace('⌘', 'Ctrl+');
 const OS_NAME = IS_MAC ? '맥' : '윈도우';
 const FOLLOW_KEY = 'fivee-clip-follow', BUTTON_KEY = 'fivee-clip-hbtn', OPEN_KEY = 'fivee-clip-key';
-import {store, SIG_KEY} from './clipboard-store.js';
-export {markOSClipboardOwn} from './clipboard-store.js';
+import {store, SIG_KEY} from './clipboard-store.js?v=1.7.0-four-session-integration';
+export {markOSClipboardOwn} from './clipboard-store.js?v=1.7.0-four-session-integration';
 export const clipFollowOn = () => store.get(FOLLOW_KEY, '1') !== '0';
 // 설정 「머리줄 단추 보이기」(기본 켬). 끄면 단추만 감추고 ⌥V는 그대로 된다.
 export const clipHeaderButtonOn = () => store.get(BUTTON_KEY, '1') !== '0';

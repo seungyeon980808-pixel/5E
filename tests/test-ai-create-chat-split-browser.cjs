@@ -61,7 +61,7 @@ async function fakeDesktop(context) {
         if (/교사가 이 그림에서 일부만/.test(text)) {
           return { text: JSON.stringify(fake.noTargets ? { targets: [], keep: [], summary: '확인 불가', mode: 'draw', ops: [], ask: '어느 부분이 어떻게 안 보이는지 알려 주세요.' } : { targets: ['당 라벨'], keep: ['비커'], summary: '당 지움', mode: 'draw', ops: [] }) };
         }
-        return { text: JSON.stringify({ type: '생명 모식도', scenes: ['두 비커로 명반응·암반응 생성 물질 비교'], keyValues: '', subject: '생명과학Ⅰ', types: ['생명 모식도'], keywords: ['비커', '광합성'], has: false, texts: [] }) };
+        return { text: JSON.stringify({ type: '실험 기구(비커·플라스크·실린더)', scenes: ['두 비커로 명반응·암반응 생성 물질 비교'], keyValues: '', subject: '생명과학Ⅰ', types: ['실험 기구(비커·플라스크·실린더)'], keywords: ['비커', '광합성'], has: false, texts: [] }) };
       },
       send: async (payload) => {
         const turnId = `fake-${fake.sends.length + 1}`;
@@ -484,7 +484,7 @@ h.withServer(async (origin) => {
       // 11-25 밤샘 검수(포물선 결과 5): 결과를 고른 채 대화 정리 답 아래 「이대로 그리기」를 누르면 새로 그리지 않고 고른 결과를 고친다
       // — 원본 그림·코멘트 좌표·결과 뒤 대화가 고치기 요청에 함께 실린다.
       // 고치기 로딩 화면이 걷힌 뒤에 그린다(끝난 뒤 잠깐 남아 그림을 덮는다).
-      await page.waitForTimeout(2500);
+      await page.locator(`${PANEL}[data-blur-loading="true"]`).waitFor({state: 'detached', timeout: 15000});
       const areaTool = page.locator(`${PANEL} [data-ai-comment-tool="area"]`);
       if (await areaTool.getAttribute('aria-pressed') !== 'true') await areaTool.click();
       const picked = await page.locator(`${PANEL} .is-ai-active-candidate .ai-preview-stage > img`).boundingBox();

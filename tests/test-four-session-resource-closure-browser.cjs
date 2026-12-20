@@ -246,6 +246,9 @@ const ownTagFiles = new Set([
   '/js/harness-workspace.js', '/js/harness-kice-evidence.js', '/js/harness-flag.js', '/js/app-common-menu.js',
   '/js/claude-harness-agent.js', '/js/deepseek-harness-agent.js',
   '/js/image-dock.js', '/js/image-view-toggles.js',
+  '/js/unified-library-search.js', '/js/harness-agent-start.js', '/js/harness-figure-scenes.js',
+  '/js/rhwp-exam-chrome.js', '/js/image-dock-text-layout.js', '/js/text-layout.js',
+  '/js/project-io-transaction.js', '/js/settings-ai.js',
 ]);
 const ownTagOk = search => /^\?v=[^&#]+$/.test(search);
 function assertModuleIdentities(runtime, records) {

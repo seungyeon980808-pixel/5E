@@ -26,6 +26,32 @@ test('general native typography preserves roles, bounds, rotation, pointer editi
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(entryUrl(), { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#canvas');
+    const latin = await page.evaluate(async () => {
+      const v = '?v=1.7.0-four-session-integration';
+      const {labelLatinStack, primaryFontName, FACTORY_FONT_DEFAULTS} = await import('/js/font-defaults.js' + v);
+      const {prepareEditableLabelFonts} = await import('/js/ai-label-typography.js' + v);
+      const calls=[], load=document.fonts.load;
+      document.fonts.load = function(request,...args){calls.push(request);return load.call(this,request,...args)};
+      try {
+        await prepareEditableLabelFonts(['물체 P','2h'].map(text=>({text,contentMode:'plain',typography:{role:'text'}})));
+      } finally { document.fonts.load=load; }
+      return { choices:['Latin Modern Roman','same','Arial'].map(labelLatin=>primaryFontName(labelLatinStack({...FACTORY_FONT_DEFAULTS,labelLatin}))),
+        initial:primaryFontName(labelLatinStack(FACTORY_FONT_DEFAULTS)),
+        loaded:['normal','italic'].map(style=>calls.some(s=>s.startsWith(style+' ')&&s.includes('Latin Modern Roman'))) };
+    });
+    assert.deepEqual(latin,{choices:['Latin Modern Roman','돋움','Arial'],initial:'Latin Modern Roman',loaded:[true,true]});
+    const unit = await page.evaluate(async () => {
+      const v = '?v=1.7.0-four-session-integration';
+      const { labelEditObjects } = await import('/js/ai-label-edit-model.js' + v);
+      const { measureLabelTypography } = await import('/js/ai-label-typography.js' + v);
+      const { EQUATION_FONT_FAMILY } = await import('/js/state.js' + v);
+      const position = {x:.5,y:.5};
+      const [obj] = labelEditObjects({labels:[{id:'speed',mode:'text',text:'10 m/s',position,anchor:position,
+        contentMode:'plain',typography:{role:'text'}}]}, {id:'a',x:0,y:0,w:90,h:60});
+      const [run] = measureLabelTypography(obj).lines[0].runs;
+      return [obj.text, run.role, run.font.fontFamily === EQUATION_FONT_FAMILY, run.font.italic];
+    });
+    assert.deepEqual(unit, ['10m/s','unit',true,false]);
     const result = await page.evaluate(async () => {
       const v = '?v=1.7.0-four-session-integration';
       const { state, DEFAULT_TEXT_FONT, DEFAULT_TEXT_SIZE_MM, EQUATION_FONT_FAMILY, TEXT_FONT_FAMILY, OBJECT_LABEL_TEXT_FONT_FAMILY } = await import('/js/state.js' + v);
@@ -189,7 +215,11 @@ test('general native typography preserves roles, bounds, rotation, pointer editi
         await inline.waitFor({ state:'visible' });
         assert.ok(inlineCommitText.startsWith(target.text));
         await inline.focus();
-        await inline.evaluate(input => input.setSelectionRange(input.value.length,input.value.length));
+        // 두 번째 클릭의 커서 배치가 끝난 뒤 맨 끝에 덧붙인다.
+        await inline.evaluate(input => new Promise(resolve => requestAnimationFrame(() => {
+          input.setSelectionRange(input.value.length,input.value.length);
+          resolve();
+        })));
         await page.keyboard.insertText(inlineCommitText.slice(target.text.length));
         assert.equal(await inline.inputValue(),inlineCommitText);
         await page.keyboard.press('Enter');

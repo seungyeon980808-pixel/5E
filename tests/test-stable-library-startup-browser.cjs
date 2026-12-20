@@ -149,26 +149,34 @@ const stateOfCrop = ui => ui.evaluate(el => ({ page: el.querySelector('[data-uni
       assert.deepEqual(f.state.errors, []); results.push({ engine: name, case: 'closed-view-not-reopened-late-and-reopen-deduplicated', errors: f.state.errors });
 
       // OmO 작성 · 학평은 첫 열기에 받지 않고, 고른 과목만 자동으로 연결한다.
-      f = await setup(browser); contexts.push(f.context); await f.open();
+      f = await setup(browser); contexts.push(f.context);
       // 770718f8(11-09 「처음 로딩에서 미리 다 불러 두고」): 시작 화면에서 기본 범위(물리Ⅰ·Ⅱ) 학평만 미리 읽는다 — 다른 과목은 고를 때만.
       const hakShards = () => f.state.requests.filter(url => /\/data\/hakpyeong\/.*\.json\.gz/.test(url));
       assert.ok(hakShards().every(url => /\/(p1|p2)\.json\.gz$/.test(url)), `only the default subjects are preloaded: ${JSON.stringify(hakShards())}`);
+      // 1.8.0에서 라이브러리를 직접 열면 기본 검색 범위는 전체 과목이다.
+      await f.open();
       await f.ui.locator('[data-unilib-type="question"]').click();
-      // 11-05: 과목·시험은 왼쪽 「문항 검색 조건」 상자(과목 바둑판·시험 단추)에서 고른다. 상자는 접힌 채로 시작한다(시안 v8).
+      // 시험은 문항 검색 조건에서도 고를 수 있고 폴더의 기본 범위와 동기화된다.
       await f.ui.locator('[data-unilib-cond-toggle]').click();
-      // 770718f8(11-09): 기본 범위가 물리Ⅰ·Ⅱ라 p1은 이미 눌려 있다(누르면 풀림) — 물리Ⅰ만 남게 맞춘다.
-      for (const [code, on] of [['p1', true], ['p2', false]]) {
-        const button = f.ui.locator(`[data-cond-subject="${code}"]`);
-        if ((await button.getAttribute('aria-pressed') === 'true') !== on) await button.click();
-      }
-      await f.ui.locator('[data-cond-exam="hak"]').click();
+      await f.ui.locator('[data-exam-picker]').click();
+      await f.ui.locator('.unilib-exam-picker [data-reset]').click();
+      await f.ui.locator('[data-cond-exam="hak"]').check();
+      await f.ui.locator('.unilib-exam-picker [data-apply]').click();
+      await f.ui.locator('[data-find-folders]').click();
+      const folders = f.ui.locator('[data-exam-folders]');
+      assert.equal(await folders.getByRole('checkbox',{name:'전국연합학력평가 검색 포함'}).isChecked(),true);
+      assert.equal(await folders.locator('input:checked').count(),1);
+      await f.ui.locator('[data-unilib-cond-toggle]').click();
+      await f.ui.locator('[data-section-name="과학"]').click();
+      const beforePhysics = hakShards().length;
+      await f.ui.locator('[data-unit-subject="물리학"]').click();
       await setLibraryQuery(f.ui, '물리1 27년 3월 학평');
       await f.ui.getByText('물리1 27년 3월 학평 1번', { exact: true }).first().waitFor({ timeout: 60000 });
       await f.ui.locator('[data-unilib-count]').filter({ hasText: /^20개$/ }).waitFor({ state: 'attached' }); // 11-05 시안 v8: 개수 글은 숨기고 종류 칸 숫자로 보인다
       assert.equal(await f.ui.locator('[data-result-kind="crop"]').count(), 20);
       const shards = hakShards();
       assert.ok(shards.some(url => url.endsWith('/p1.json.gz')), 'the chosen subject is read');
-      assert.ok(shards.every(url => /\/(p1|p2)\.json\.gz$/.test(url)), `no other subject is read: ${JSON.stringify(shards)}`);
+      assert.ok(shards.slice(beforePhysics).every(url => /\/(p1|p2)\.json\.gz$/.test(url)), `no other subject is read: ${JSON.stringify(shards)}`);
       // 기존 색인이 늦게 도착해도 방금 찾은 학평 문항을 덮어쓰지 않는다.
       f.state.metadata.release(); f.state.indexGate.release();
       await f.page.locator('.unified-library-overlay[data-search-readiness="ready"]').waitFor();

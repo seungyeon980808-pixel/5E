@@ -22,6 +22,8 @@
  * source degrades to literal text rather than blanking the canvas.
  */
 
+import { markGlyph, uprightUnits } from "./mark-typography.js?v=1.7.0-four-session-integration";
+
 import {
   DEFAULT_TEXT_FONT,
   DEFAULT_TEXT_SIZE_MM,
@@ -369,6 +371,28 @@ const DESC = 0.24;  // text descender as a fraction of font-size
 function el(tag) { return document.createElementNS(SVG_NS, tag); }
 
 function layoutText(value, F, font) {
+  if (font.markFont === "hwp" && value) {
+    const glyphs = Array.from(value, char => ({ char, mapped: markGlyph(char, font) }));
+    if (!glyphs.some(g => g.mapped)) return layoutText(value, F, { ...font, markFont: undefined });
+    const parts = glyphs.map(({ char, mapped }) => {
+      if (!mapped) return layoutText(char, F, { ...font, markFont: undefined });
+      const c = _ctx();
+      c.font = `${mapped.style} ${font.weight || "normal"} ${F}px "${mapped.family}"`;
+      return { w: c.measureText(mapped.text).width, ascent: F * ASC, descent: F * DESC,
+        draw(g, x, y) {
+          const t = el("text");
+          for (const [k, v] of Object.entries({ x, y, "font-size": F,
+            "font-family": mapped.family, "font-style": mapped.style,
+            "font-weight": font.weight || "normal", fill: INK, "text-anchor": "start" })) t.setAttribute(k, v);
+          t.setAttribute("aria-label", char);
+          t.setAttribute("data-mark-style", mapped.logicalStyle);
+          t.textContent = mapped.text;
+          g.appendChild(t);
+        } };
+    });
+    return { w: parts.reduce((sum, p) => sum + p.w, 0), ascent: F * ASC, descent: F * DESC,
+      draw(g, x, y) { for (const p of parts) { p.draw(g, x, y); x += p.w; } } };
+  }
   return {
     w: advance(value, F, font),
     ascent: F * ASC,
@@ -408,6 +432,7 @@ function layoutText(value, F, font) {
 
 // 함수명(sin·cos…)은 정자(로만)로 렌더 — 수식 글꼴이 이탤릭이어도 정체 유지(LaTeX \operatorname).
 function layoutFunc(value, F, font) {
+  if (font.markFont === "hwp") return layoutText(value, F, { ...font, style: "normal", forceUpright: true });
   const c = _ctx();
   c.font = `normal ${font.weight || "normal"} ${F}px ${font.family}`;
   const w = c.measureText(value).width;
@@ -669,6 +694,7 @@ function layout(node, F, font) {
 
 function fontOf(obj) {
   return {
+    markFont: obj.markFont,
     family: obj.fontFamily || DEFAULT_TEXT_FONT,
     weight: obj.fontWeight || "normal",
     style: obj.forceUpright ? "normal" : resolveTextFontStyle(obj),
@@ -681,7 +707,7 @@ export function measureFormula(source, fontSize, fontHint) {
   const F = fontSize || DEFAULT_TEXT_SIZE_MM;
   const font = fontHint || { family: DEFAULT_TEXT_FONT, weight: "normal", style: "normal" };
   let L;
-  try { L = layout(styledFormulaTree(prepSource(source), fontHint?.scriptStyles), F, font); }
+  try { L = layout(styledFormulaTree(font.markFont === 'hwp' ? uprightUnits(prepSource(source)) : prepSource(source), fontHint?.scriptStyles), F, font); }
   catch (_) { L = layoutText(String(source || ""), F, font); }
   return { w: L.w, ascent: L.ascent, descent: L.descent, h: L.ascent + L.descent };
 }
@@ -694,7 +720,7 @@ export function renderFormula(obj) {
   if (obj.id) g.dataset.id = obj.id;
 
   let L;
-  try { L = layout(styledFormulaTree(prepSource(obj.source || ""), obj.scriptStyles), F, font); }
+  try { L = layout(styledFormulaTree(font.markFont === "hwp" ? uprightUnits(prepSource(obj.source)) : prepSource(obj.source), obj.scriptStyles), F, font); }
   catch (_) { L = layoutText(String(obj.source || ""), F, font); }
 
   const left = obj.x;

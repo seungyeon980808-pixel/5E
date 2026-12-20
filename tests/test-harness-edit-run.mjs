@@ -141,3 +141,36 @@ test('검토 중 범위 변경과 판 복원은 늦은 응답을 무효화한다
   assert.equal(currentCheck(w,w.questions[0]).id,check);
   assert.equal(currentEvidence(w.questions[0]).length,1);
 });
+
+test('배점 제안을 받으면 연결한 설계 행에만 반영하고 이전 판 복원 시 함께 돌아간다',()=>{
+  const {w,qs:[a,b]}=setup();
+  M.linkItem(w,1,a).points=2;
+  M.linkItem(w,2,b).points=2;
+  const old=M.commitVersion(w);
+  const pid=M.addProposal(w,{qid:a,changes:[{path:'points',value:4}],summary:'배점'});
+  assert.ok(runApply(w,{accept:[pid]}).ok);
+  assert.deepEqual(w.plan.map(r=>r.points),[4,2]);
+  assert.equal(Q(w,a).points,4);
+  M.restoreVersion(w,old.label);
+  assert.deepEqual(w.plan.map(r=>r.points),[2,2]);
+  assert.equal(Q(w,a).points,2);
+});
+
+test('발문만 쓴 AI 문항의 기본 빈 자료는 조판 사본에서만 뺀다',()=>{
+  const {w,qs:[a]}=setup(1),q=Q(w,a);
+  q.origin.planNo=1;q.blocks=[{id:'blank',kind:'text',label:'자료 설명',text:'',layout:'세로',parent:null}];
+  assert.equal(M.toSheetBundle(w).questions[0].blocks.length,0);
+  assert.equal(q.blocks.length,1);
+  q.blocks[0].text='측정 자료';
+  assert.equal(M.toSheetBundle(w).questions[0].blocks[0].text,'측정 자료');
+});
+
+test('그림을 넣는 사이 다른 문항을 직접 수정하면 둘 다 한 번씩 재풀이한다',()=>{
+  const {w,qs:[a,b]}=setup();
+  commitRun(w,{summary:'초안'});
+  writeField(Q(w,b),'ask','옳지 않은 것은?');
+  w.pendingEdits=[{qid:b,key:'ask'},{qid:b,key:'ask'},{qid:'deleted'}];
+  const v=commitRun(w,{summary:'그림',changed:[a]});
+  assert.deepEqual(v.changed,[a,b]);
+  assert.deepEqual(w.pendingEdits,[]);
+});

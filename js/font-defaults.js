@@ -1,12 +1,12 @@
 // 11-29: 글꼴 — 글자 입력 창의 글꼴 고르기(attachFontPicker)와 설정 「기본 글꼴」 창(openFontDefaults).
 // 기본 글꼴은 이 컴퓨터에만 저장한다(localStorage '5e.fontDefaults'). 바꾼 글꼴은 새로 만드는 글자·라벨부터 쓰고, 이미 만든 것은 그대로.
 // 이 컴퓨터에 없는 글꼴도 고를 수 있다 — 화면은 비슷한 글꼴로 그리고, 저장·한글 파일에는 원래 이름이 맨 앞에 남는다(fontStackFor).
-import { EQUATION_FONT_FAMILY, HWP_KOREAN_FONTS } from './state.js?v=1.7.0-four-session-integration';
+import { EQUATION_FONT_FAMILY, OBJECT_LABEL_TEXT_FONT_FAMILY, HWP_KOREAN_FONTS } from './state.js?v=1.7.0-four-session-integration';
 import { loadSpaceActionStyle, markSpaceAction } from './library/space-action.js?v=1.7.0-four-session-integration';
 
 export const FONT_DEFAULTS_KEY = '5e.fontDefaults';
 // 5E 한글 기본 글꼴은 돋움(TEXT_FONT_FAMILY·사용 설명서). 1.7.3 시안 4 인수인계 때 굴림으로 잘못 들어갔던 것을 바로잡음(사용자 11-29).
-export const FACTORY_FONT_DEFAULTS = { labelKo: '돋움', labelLatin: 'same', formula: 'hwp-eq', graph: '돋움', examBody: 'form' };
+export const FACTORY_FONT_DEFAULTS = { labelKo: '돋움', labelLatin: 'Latin Modern Roman', formula: 'hwp-eq', graph: '돋움', examBody: 'form' };
 const SANS_SUB = '"Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
 const SERIF_SUB = '"AppleMyungjo", "Noto Serif KR", "Batang", serif';
 
@@ -63,6 +63,12 @@ export function getFontDefaults() {
     const saved = JSON.parse(localStorage.getItem(FONT_DEFAULTS_KEY) || 'null');
     return { ...FACTORY_FONT_DEFAULTS, ...(saved && typeof saved === 'object' ? saved : {}) };
   } catch { return { ...FACTORY_FONT_DEFAULTS }; }
+}
+// 일반 영문 이름과 물리량은 같은 모양이라도 기울임·숫자 처리 방식이 다르다.
+export function labelLatinStack(defaults = getFontDefaults()) {
+  const name = defaults.labelLatin;
+  if (!name || name === 'Latin Modern Roman') return OBJECT_LABEL_TEXT_FONT_FAMILY;
+  return fontStackFor(name === 'same' ? defaults.labelKo : name);
 }
 export function hasSavedFontDefaults() { try { return !!localStorage.getItem(FONT_DEFAULTS_KEY); } catch { return false; } }
 function saveFontDefaults(value) { try { localStorage.setItem(FONT_DEFAULTS_KEY, JSON.stringify(value)); } catch {} }
@@ -189,12 +195,13 @@ const ROWS = [
 ];
 function rowOptions(key) {
   const fonts = HWP_KOREAN_FONTS.map(f => [f.name, f.name + (isFontAvailable(f.name) ? '' : ' (이 컴퓨터에 없음)')]);
-  if (key === 'labelLatin') return [['same', '한글 글꼴과 같게'], ['Times New Roman', 'Times New Roman'], ['Arial', 'Arial'], ...fonts];
+  if (key === 'labelLatin') return [['Latin Modern Roman', 'Latin Modern Roman'], ['same', '한글 글꼴과 같게'], ['Times New Roman', 'Times New Roman'], ['Arial', 'Arial'], ...fonts];
   if (key === 'formula') return [['hwp-eq', '한글 수식'], ['same', '라벨 글꼴과 같게']];
   if (key === 'examBody') return [['form', '양식 글꼴 그대로'], ...fonts];
   return fonts;
 }
 function previewCss(key, value, all) {
+  if (key === 'labelLatin') return labelLatinStack(all);
   if (key === 'formula') return value === 'hwp-eq' ? EQUATION_FONT_FAMILY : fontStackFor(all.labelKo);
   if (value === 'same') return fontStackFor(all.labelKo);
   if (value === 'form') return fontStackFor('함초롬바탕');

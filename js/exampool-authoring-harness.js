@@ -13,6 +13,7 @@ import {GUIDELINES_VERSION} from '../assets/exampool/authoring/guidelines.js';
 import {aiErrorText,aiErrorCode} from './ai-error-copy.js?v=1.7.0-four-session-integration';
 // 11-22(시험 결함 10~12): 실패 까닭(설치·로그인·인터넷)을 고르는 공통 판별을 그대로 쓴다.
 import {failureReason} from './ai-generation-copy.js?v=1.7.0-four-session-integration';
+import {createModelTurn,explicitModel,modelProvider} from './harness-model-turn.js?v=1.7.0-four-session-integration';
 export const HARNESS_VERSION='exampool-authoring-harness-1';
 const MAX_EVIDENCE_ROUNDS=2,TURN_TIMEOUT=300000,RETRY_STALL=90000;
 // 11-22(결함 11·12): Codex가 스트림을 다시 잇는 동안 보내는 「Reconnecting... 2/5」(method:error, willRetry:true)는 실패가 아니라 진행이다.
@@ -31,6 +32,12 @@ export function authoringError(error,{online=globalThis.navigator?.onLine}={}){
   const code=reason==='install'?'CODEX_NOT_FOUND':reason==='login'?'CODEX_NOT_LOGGED_IN':aiErrorCode(error);
   const text=reason==='offline'?OFFLINE_TEXT:code?aiErrorText({code}):aiErrorText(error);
   return Object.assign(Error(text),{code:code||error?.code||'',reason,cause:error});
+}
+/** Codex가 아닌 명시 모델(Claude·Antigravity·Gemini)의 실패는 원래 코드·문구를 지킨다 — 「로그인」 글이 Codex 로그인 안내로 바뀌지 않게. */
+export function explicitError(error){
+  if(error?.cancelled)return error;
+  if(error?.provider&&error.provider!=='codex'||error?.code==='PROFILE_UNAVAILABLE'||error?.code==='MODEL_MISMATCH')return error;
+  return authoringError(error);
 }
 export async function fetchEvidence(request){
   // 데스크톱 앱은 IPC로, 로컬 서버는 같은 원점 API로 검색한다.
@@ -97,26 +104,40 @@ export function evidenceTerms(query,max=4){
   return out;
 }
 // 12-09: 기본 연결을 Gemini 래퍼로 감싼다 — Gemini를 켜면 출제 하네스도 Gemini로 간다(꺼져 있으면 그대로 Codex).
-export function createAuthoringHarness({base=()=>geminiWrappedDesktop(window.fiveEDesktop||window.fiveEWebAI),evidence=fetchEvidence,turn=runTurn,log=()=>{}}={}){
+// 12-14: 하네스 화면이 모델·노력을 명시하면(request의 model·effort) 그 모델로만 돌린다(harness-model-turn.js) — 기본 모델로 바꾸지 않는다.
+// 명시하지 않으면(없음·'default') 예전처럼 기본 연결의 기본 모델을 쓴다.
+export function createAuthoringHarness({base=()=>geminiWrappedDesktop(window.fiveEDesktop||window.fiveEWebAI),evidence=fetchEvidence,turn=runTurn,log=()=>{},modelTurn=null}={}){
   const bridges=new Map(),controllers=new Map();
   const bridgeFor=qid=>{const b=base();if(!b?.send)throw Error('AI 연결을 확인해 주세요. 5E 상단의 AI 연결에서 로그인한 뒤 다시 요청하세요.');const scope='exampool:'+String(qid).slice(0,80);if(!bridges.has(scope)||bridges.get(scope).base!==b)bridges.set(scope,{base:b,bridge:createTaskBridge(b,scope)});return bridges.get(scope).bridge;};
-  async function request(packet,{requestId,onProgress}={}){
-    const bridge=bridgeFor(packet.question?.id||'none'),controller=new AbortController();if(requestId)controllers.set(requestId,controller);
-    const started=Date.now(),attempts=[];let found=[],errors=[],response=null,selection=null;
+  // 명시 모델 실행기: 같은 문항 범위의 Codex 다리를 다시 쓰도록 bridgeFor를 넘긴다.
+  const explicitBridges=new Map();
+  const explicitBridgeFor=(scope,b)=>{if(!explicitBridges.has(scope)||explicitBridges.get(scope).base!==b)explicitBridges.set(scope,{base:b,bridge:createTaskBridge(b,scope)});return explicitBridges.get(scope).bridge;};
+  let explicitRunner=null;const explicit=()=>modelTurn||(explicitRunner||=createModelTurn({runTurn:turn,bridgeFor:explicitBridgeFor}));
+  async function request(packet,{requestId,onProgress,model,effort}={}){
+    const chosen=explicitModel(model),controller=new AbortController();if(requestId)controllers.set(requestId,controller);
+    const started=Date.now(),attempts=[];let found=[],errors=[],response=null,selection=null,bridge=null,provider=null;
     try{
+      if(chosen){selection={model:chosen,effort:effort??null};provider=modelProvider(chosen);}
+      else{
+      bridge=bridgeFor(packet.question?.id||'none');
       // 11-22(결함 10·11): 차례를 보내기 전에 설치·로그인을 먼저 본다(AI 호출 없음). 로그인이 없으면 Codex가 「Reconnecting...」만 되풀이하며 몇 분을 끌었다.
       // 12-09: 대화를 Gemini가 맡으면 Codex 설치·로그인 확인을 건너뛴다.
       if(!useGeminiText()&&typeof bridge.status==='function'){const st=await bridge.status().catch(()=>null),login=st?.login??null;
         if(st&&(st.installed===false||login?.installed===false))throw Object.assign(Error(aiErrorText({code:'CODEX_NOT_FOUND'})),{code:'CODEX_NOT_FOUND'});
         if(login&&login.loggedIn===false)throw Object.assign(Error(aiErrorText({code:'CODEX_NOT_LOGGED_IN'})),{code:'CODEX_NOT_LOGGED_IN'});}
       selection=defaultAIModelSelection(await bridge.models().catch(error=>{throw Object.assign(Error(aiErrorText(error)),{code:aiErrorCode(error)||error?.code,cause:error});}));
+      }
       // 문항의 실제 그림을 함께 보낸다. 모두 보냈을 때만 '그림을 읽었다'고 표시한다(그림 축 통과의 조건).
       const figures=(packet.figures||[]).filter(f=>/^data:image\/(png|jpeg|webp);base64,/.test(f.data||'')).slice(0,6);
       var attachments=figures.map((f,i)=>({id:'figure-'+i,name:`${f.label||'그림'}.png`,data:f.data}));
       var figuresSeen=Boolean(packet.figureCount)&&figures.length===packet.figureCount;
       for(let round=1,retried=false,emptyRetried=false;round<=MAX_EVIDENCE_ROUNDS+1;){
         const text=buildAuthoringPrompt(packet,{evidence:found,round,errors});
-        onProgress?.({stage:'turn',round});const t0=Date.now(),raw=await turn(bridge,{purpose:'chat',text,attachments,...selection,conversationId:null},{signal:controller.signal,onSent:r=>{if(r?.droppedAttachments)figuresSeen=false;},onRetry:info=>onProgress?.({stage:'reconnect',round,attempt:info.attempt,total:info.total})});
+        onProgress?.({stage:'turn',round});const t0=Date.now(),hooks={signal:controller.signal,onSent:r=>{if(r?.droppedAttachments)figuresSeen=false;},onRetry:info=>onProgress?.({stage:'reconnect',round,attempt:info.attempt,total:info.total})};
+        let raw;
+        if(chosen){const out=await explicit().run({model:chosen,effort,text,attachments,scope:'exampool:'+String(packet.question?.id||'none').slice(0,80),...hooks});
+          raw=out.text;selection={model:out.model,effort:out.effort??null,...(out.actualModel?{actualModel:out.actualModel}:{})};provider=out.provider||provider;}
+        else raw=await turn(bridge,{purpose:'chat',text,attachments,...selection,conversationId:null},hooks);
         const parsed=parseAuthoringResponse(raw);attempts.push({round,ms:Date.now()-t0,ok:parsed.ok,errors:parsed.errors||[]});log({round,ok:parsed.ok});
         if(!parsed.ok){if(retried)throw Object.assign(Error('AI 응답 형식이 계약과 맞지 않습니다: '+parsed.errors.join(' / ')),{raw:parsed.raw});retried=true;errors=parsed.errors;continue;}
         errors=[];response=parsed.value;
@@ -132,8 +153,8 @@ export function createAuthoringHarness({base=()=>geminiWrappedDesktop(window.fiv
       }
       const evidenceResults=found.filter(f=>f.ref);
       return {response,evidence:evidenceResults,searches:found.filter(f=>f.marker).map(({kind,query,available,warning})=>({kind,query,available,warning})),
-        meta:{harness:HARNESS_VERSION,guidelines:GUIDELINES_VERSION,model:selection?.model,effort:selection?.effort,ms:Date.now()-started,attempts,live:true,figuresSeen,contentHash:packet.contentHash||null}};
-    }catch(error){throw authoringError(error);}
+        meta:{harness:HARNESS_VERSION,guidelines:GUIDELINES_VERSION,model:selection?.model,effort:selection?.effort,...(chosen?{explicit:true,provider,...(selection?.actualModel?{actualModel:selection.actualModel}:{})}:{}),ms:Date.now()-started,attempts,live:true,figuresSeen,contentHash:packet.contentHash||null}};
+    }catch(error){throw explicitError(error);}
     finally{if(requestId)controllers.delete(requestId);}
   }
   function cancel(requestId){const c=controllers.get(requestId);if(!c)return false;c.abort();return true;}

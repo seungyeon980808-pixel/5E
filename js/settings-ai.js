@@ -173,8 +173,45 @@ const modelSelect = (state, mode, col, rank, label) => {
 const depthSelect = (state, mode) => `<select class="modal-select ai-depth-select" data-feature-depth="${mode}" aria-label="${escapeHtml(MODE_NAMES[mode])} 생각 깊이">${DEPTH_LABELS.map((t, n) => `<option value="${n}"${n === state.prefs[mode][2] ? " selected" : ""}>${t}</option>`).join("")}</select>`;
 const FEATURE_DESC = ["질문에 빠르게 답해요", "수업 흐름과 활동을 짜요", "문항 초안을 만들고 고쳐요", "성취기준에 맞춰 설계하고 정답을 검토해요"];
 
+/* ----- 고급 모델 설정: 단계별 모델(roles) · 독립 풀이 모델(solvers) ----- */
+const PROFILE_KEY = "5e.harness.profiles.v1";
+const ROLE_KEYS = [["analysis", "자료 분석"], ["design", "문항 설계"], ["draft", "문항 생성"], ["correction", "문항 교정"]];
+const SOLVER_DEFAULT = [7, 6, 5];
+const SOLVER_LABELS = ["풀이 ①", "풀이 ②", "불일치 시 재검증"];
+const isSolverCandidate = (m) => !!m.route && (/^gpt-/.test(m.id) || m.id === "opus" || m.id === "sonnet" || m.id === "gemini-3.8-flash" || m.id.startsWith("agy:"));
+const roleChoices = (list) => list.filter((m) => m.route && m.id !== "default");
+function readSolvers(state) {
+  const list = state.lists[0], s = state.saved?.solvers;
+  const ok = Array.isArray(s) && s.length === 3 && s.every((n) => Number.isInteger(n) && list[n] && isSolverCandidate(list[n])) && new Set(s).size === 3;
+  return ok ? s.slice() : SOLVER_DEFAULT.slice();
+}
+function readRoles(state) {
+  const ids = new Set(roleChoices(state.lists[0]).map((m) => m.id));
+  const r = state.saved?.roles, out = {};
+  if (r && typeof r === "object") for (const [k] of ROLE_KEYS) if (typeof r[k] === "string" && ids.has(r[k])) out[k] = r[k];
+  return out;
+}
+function roleSelect(state, key, label) {
+  const cur = readRoles(state)[key] || "";
+  const opts = roleChoices(state.lists[0]).map((m) => `<option value="${escapeHtml(m.id)}" data-route="${m.route}"${m.id === cur ? " selected" : ""}>${escapeHtml(m.label)}</option>`).join("");
+  return `<select class="modal-select ai-role-select" data-role-key="${key}" aria-label="${escapeHtml(label)} 모델"><option value=""${cur ? "" : " selected"}>기본 모델 따름</option>${opts}</select>`;
+}
+function solverSelect(state, slot) {
+  const cur = readSolvers(state)[slot];
+  const opts = state.lists[0].map((m, n) => isSolverCandidate(m) ? `<option value="${n}" data-route="${m.route}"${n === cur ? " selected" : ""}>${escapeHtml(m.label)}</option>` : "").join("");
+  return `<select class="modal-select ai-solver-select" data-solver-slot="${slot}" aria-label="독립 풀이 ${escapeHtml(SOLVER_LABELS[slot])} 모델">${opts}</select>`;
+}
+function writeAdvanced(storage, patch) {
+  const state = readProfiles(storage);
+  storage.setItem(PROFILE_KEY, JSON.stringify({ ...state.saved, prefs: state.prefs, ...patch(state) }));
+}
+
 export function featuresHtml({ prefRow, sec, storage = globalThis.localStorage }) {
   const state = readProfiles(storage);
+  const advanced = ROLE_KEYS.map(([key, name]) => prefRow(name, "", roleSelect(state, key, name),
+    { keys: `${name} 단계 모델 고급`, cls: "ai-feature-row" })).join("")
+    + SOLVER_LABELS.map((name, n) => prefRow(name, "", solverSelect(state, n),
+      { keys: `독립 풀이 ${name} 모델 불일치 재검증 고급`, cls: "ai-feature-row" })).join("");
   const main = MODE_NAMES.map((name, n) => prefRow(name, FEATURE_DESC[n],
     modelSelect(state, n, 0, 0, `${name} 모델`) + depthSelect(state, n),
     { keys: `${name} 모델 생각 깊이 노력 effort 기본값`, cls: "ai-feature-row" })).join("");
@@ -188,13 +225,14 @@ export function featuresHtml({ prefRow, sec, storage = globalThis.localStorage }
       <div class="ag-c">${main}</div>
       <details class="ai-fold" id="pref-feature-backup"><summary>대체 모델 2·3순위</summary><p class="pref-note">1순위를 쓸 수 없을 때 차례로 써요. 연결하지 않은 회사의 모델은 고를 수 없어요.</p><div class="ag-c">${backup}</div></details>
       <details class="ai-fold" id="pref-feature-images"><summary>이미지 모델</summary><div class="ag-c">${images}</div></details>
+      <details class="ai-fold" id="pref-feature-advanced"><summary>고급 모델 설정</summary><p class="pref-note">따로 지정하지 않은 단계는 해당 모드의 모델을 사용해요. 두 풀이가 다르면 세 번째 모델로 다시 검증해요.</p><div class="ag-c">${advanced}</div><button type="button" class="ai-link" data-advanced-reset>추천 설정 복원</button></details>
     </section>
     ${sec("화면 효과", `<div class="ai-slot" id="clip-motion-settings" data-settings-slot="clip-motion"></div>`)}`;
 }
 
 // 연결 상태를 받아 연결 안 된 회사의 모델을 막는다(고른 값은 그대로 보이게 둔다).
 export function paintFeatureAvailability(overlay, okByRoute) {
-  overlay.querySelectorAll(".ai-model-select option[data-route]").forEach((o) => {
+  overlay.querySelectorAll(".ai-model-select option[data-route], .ai-role-select option[data-route], .ai-solver-select option[data-route]").forEach((o) => {
     const route = o.dataset.route;
     if (!route) return;
     const ok = !!okByRoute[route];
@@ -212,7 +250,33 @@ export function wireFeatures(overlay, { storage = globalThis.localStorage, notif
       s.value = String(v ?? -1);
     });
     overlay.querySelectorAll(".ai-depth-select").forEach((s) => { s.value = String(state.prefs[+s.dataset.featureDepth][2]); });
+    const roles = readRoles(state), solvers = readSolvers(state);
+    overlay.querySelectorAll(".ai-role-select").forEach((s) => { s.value = roles[s.dataset.roleKey] || ""; });
+    overlay.querySelectorAll(".ai-solver-select").forEach((s) => { s.value = String(solvers[+s.dataset.solverSlot]); });
   };
+  const emit = () => window.dispatchEvent(new CustomEvent("5e:harness-pref", { detail: { key: PROFILE_KEY } }));
+  overlay.querySelectorAll(".ai-role-select").forEach((s) => s.addEventListener("change", () => {
+    writeAdvanced(storage, (state) => {
+      const roles = readRoles(state);
+      if (s.value) roles[s.dataset.roleKey] = s.value; else delete roles[s.dataset.roleKey];
+      return { roles };
+    });
+    sync(); emit();
+  }));
+  overlay.querySelectorAll(".ai-solver-select").forEach((s) => s.addEventListener("change", () => {
+    const slot = +s.dataset.solverSlot, value = Number(s.value);
+    writeAdvanced(storage, (state) => {
+      const solvers = readSolvers(state), old = solvers[slot], dup = solvers.indexOf(value);
+      if (dup >= 0 && dup !== slot) solvers[dup] = old;
+      solvers[slot] = value;
+      return { solvers };
+    });
+    sync(); emit();
+  }));
+  overlay.querySelector("[data-advanced-reset]")?.addEventListener("click", () => {
+    writeAdvanced(storage, () => ({ roles: {}, solvers: SOLVER_DEFAULT.slice() }));
+    sync(); emit();
+  });
   overlay.querySelectorAll(".ai-model-select").forEach((s) => s.addEventListener("change", () => {
     const ok = setModeModel(+s.dataset.featureMode, +s.dataset.featureCol, +s.dataset.featureRank, Number(s.value), storage);
     if (!ok) notify?.("1순위는 비울 수 없어요. 먼저 다른 모델을 1순위로 골라 주세요.");

@@ -178,3 +178,33 @@ test('\\가 빠진 흔한 명령 살리기', () => {
   assert.equal(fixTex('\\cdots ab'),'\\cdots ab');
   assert.equal(splitMath('a $sqrt{2}$ b').find(p=>p.tex).tex,'\\sqrt{2}');
 });
+
+test('발문만 수정하고 선지와 정답을 유지하는 요청은 발문에만 적용',()=>{
+  const text='3번 문항의 발문만 “태양 전지가 빛을 받을 때 일어나는 에너지 전환은?”으로 바꿔 줘. 선지, 정답은 그대로 둬.';
+  assert.equal(direct(text,{paths:['ask']}).direct,true);
+  for(const paths of [[],['answer'],['choice'],['ask','answer']])
+    assert.equal(direct(text,{paths,cells:paths.length||1}).direct,false);
+  assert.equal(direct(text,{permission:'ask',paths:['ask']}).direct,false);
+  assert.equal(direct('3번 발문은 그대로 둬.',{paths:['ask']}).direct,false);
+});
+
+test('유지할 번호와 의논만 요청한 문항은 직접 수정과 제안 수락 모두 보호한다',()=>{
+  for(const [text,number,ok] of [['5번은 그대로 두고 6번만 바꿔 줘',5,false],['5번은 그대로 두고 6번만 바꿔 줘',6,true],['2~5번 빼고 6번만 바꿔 줘',4,false],['5번 수정하지 마',5,false],['5번 설명만 해 줘',5,false],['5번이 맞아?',5,false],['6번만 반영해',5,false]]){
+    const opts={permission:'direct',intent:teacherIntent(text),number};
+    assert.equal(checkDirect(opts).direct,ok,text);
+    assert.equal(checkAccept(opts).ok,ok,text);
+    assert.equal(checkAccept({...opts,createdThisTurn:true}).ok,false);
+  }
+});
+
+test('왼쪽 그림만 교체 요청은 오른쪽 보존 조건과 함께 동작한다',async()=>{
+  const {scopedFigureReplacement:target}=await import('../assets/harness/guard.js');
+  const text='4번의 왼쪽 이중 슬릿 실험 그림만 지금 다시 그려서 교체해 줘. 간격은 1:4:2. 오른쪽 그래프와 글, 다른 문항은 그대로 둬. (가)는 조판에서 붙여.';
+  const q={number:'4',blocks:['a','b'].map(id=>({id,kind:'figure',figure:{data:'png'}}))};
+  assert.equal(target(text,q,'figure','replace'),'a');
+  assert.equal(target(text,q,'figure','replace','b'),null);
+  assert.equal(target(text,q,'figure','remove'),null);
+  assert.equal(target(text,q,'graph','replace'),null);
+  assert.equal(target(text,{...q,number:'3'},'figure','replace'),null);
+  assert.equal(target(text+' 수정하지 마.',q,'figure','replace'),null);
+});

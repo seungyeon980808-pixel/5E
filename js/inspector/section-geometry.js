@@ -1066,7 +1066,7 @@ export function buildGeometrySection(ctx) {
   pulleyVariantLbl.textContent = "형태";
   const pulleyVariantSel = document.createElement("select");
   pulleyVariantSel.className = "insp-input";
-  [["basic", "기본형"], ["simple", "단순형"]].forEach(([value, label]) => {
+  [["basic", "기본형"], ["simple", "단순형"], ["ceiling","천장형"], ["wall","벽형"], ["guideFixed","고정"], ["guideMoving","이동"], ["guideEdge","모서리"], ["ropeCeiling","실 내장 · 천장"], ["ropeEdge","실 내장 · 모서리"]].forEach(([value, label]) => {
     const opt = document.createElement("option");
     opt.value = value;
     opt.textContent = label;

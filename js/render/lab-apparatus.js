@@ -1,3 +1,4 @@
+import { modelFor, settingsFor } from "../mechanics/models.js?v=1.7.0-four-session-integration";
 import { drawPhysicsTool } from "./physics-tools.js?v=1.7.0-four-session-integration";
 import { drawSourcePendulum } from "./pendulum-source.js?v=1.7.0-four-session-integration";
 import { SVG_NS } from "./core.js?v=1.7.0-four-session-integration";
@@ -8,6 +9,11 @@ import { SELECTION_COLOR } from "../selection-visuals.js?v=1.7.0-four-session-in
 // References are the unmodified crops in physics-three-year-review-20261003.
 export function drawLabApparatus(g,o,sw,color){
   if(!isLabApparatus(o))return false;
+  if(modelFor(o)){
+    g.setAttribute("data-lab-kind",o.kind);
+    if(o.w>0 && o.h>0)modelFor(o).draw(g,{...o,...settingsFor(o),strokeWidth:sw});
+    return true;
+  }
   if(drawPhysicsTool(g,o,sw,color)){g.setAttribute("data-lab-kind",o.kind);return true;}
   // 끌어 놓기 첫 순간(크기 0)에는 비율 계산이 NaN이 되므로 그리지 않는다.
   if(!(o.w>0&&o.h>0)){g.setAttribute("data-lab-kind",o.kind);return true;}
@@ -215,16 +221,20 @@ export function drawLabApparatus(g,o,sw,color){
 }
 
 // Editing overlays have constant pixel sizes and never enter renderObject/export.
-export function renderLabApparatusHandles(o,scene,scale,tool="V"){
+export function renderLabApparatusHandles(o,scene,scale,tool="V",edit=null){
   if(o.locked)return;
   const group=document.createElementNS(SVG_NS,"g");group.setAttribute("data-ui","lab-apparatus-handles");scene.appendChild(group);
   const el=(tag,a)=>{const n=document.createElementNS(SVG_NS,tag);for(const[k,v]of Object.entries(a))n.setAttribute(k,v);group.appendChild(n);return n;};
   const k=1/Math.max(.001,scale),b=labBBox(o);
+  const sizing=o.flightMarks?el("g",{"data-flight-frame":""}):null;
   for(const [key,px,py]of [["nw",b.x,b.y],["n",b.x+b.w/2,b.y],["ne",b.x+b.w,b.y],["e",b.x+b.w,b.y+b.h/2],["se",b.x+b.w,b.y+b.h],["s",b.x+b.w/2,b.y+b.h],["sw",b.x,b.y+b.h],["w",b.x,b.y+b.h/2]]){
     const rotating=tool==="rotate"&&key.length===2;
-    const p=labWorldPoint(o,{x:px,y:py}),base={"data-id":o.id,"data-handle":"lab-size-"+key,"data-lab-handle":(rotating?"rotate-":"size-")+key};
-    el("rect",{...base,x:p.x-7*k,y:p.y-7*k,width:14*k,height:14*k,fill:"transparent"});
+    const pad=sizing||o.kind==="mechanics_wheelset"?14*k:0;
+    const p=labWorldPoint(o,{x:px+pad*(key.includes("e")?1:key.includes("w")?-1:0),
+      y:py+pad*(key.includes("s")?1:key.includes("n")?-1:0)}),base={"data-id":o.id,"data-handle":"lab-size-"+key,"data-lab-handle":(rotating?"rotate-":"size-")+key};
+    const hitBox=el("rect",{...base,x:p.x-7*k,y:p.y-7*k,width:14*k,height:14*k,fill:"transparent"});
     const n=el("rect",{...base,x:p.x-3.5*k,y:p.y-3.5*k,width:7*k,height:7*k,fill:"white",stroke:SELECTION_COLOR,"stroke-width":1,"vector-effect":"non-scaling-stroke",tabindex:0,role:"button","aria-label":(rotating?"전체 회전 ":"전체 크기 조절 ")+key});n.style.cursor=key.length===1?(key==="e"||key==="w"?"ew-resize":"ns-resize"):(key==="nw"||key==="se"?"nwse-resize":"nesw-resize");
+    if(sizing)sizing.append(hitBox,n);
   }
   if(o.kind==="metal_ring"){
     const c=labRingCenter(o);el("circle",{cx:c.x,cy:c.y,r:2.7*k,fill:SELECTION_COLOR,"pointer-events":"none"});
@@ -234,18 +244,34 @@ export function renderLabApparatusHandles(o,scene,scale,tool="V"){
   const placed=[];
   for(const handle of tool==="V"?labHandles(o):[]){
     let local={x:handle.x,y:handle.y};
-    if(handle.key==="bobSize")local.x=labLayout(o).bob.x+Math.max(labLayout(o).bobRadius,23*k);
+    if(!modelFor(o)&&handle.key==="bobSize")local.x=labLayout(o).bob.x+Math.max(labLayout(o).bobRadius,23*k);
     let p=labWorldPoint(o,local);
     if(o.kind==="metal_ring"){
       const center=labRingCenter(o),a=Math.atan2(p.y-center.y,p.x-center.x);
       for(let i=0;i<12&&placed.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<23*k);i++)p={x:p.x+Math.cos(a)*12*k,y:p.y+Math.sin(a)*12*k};
     }
-    const original=labWorldPoint(o,handle);
+    const original=labWorldPoint(o,handle.anchorY==null?handle:{x:handle.x,y:handle.anchorY});
     if(Math.hypot(p.x-original.x,p.y-original.y)>k)el("line",{x1:original.x,y1:original.y,x2:p.x,y2:p.y,stroke:SELECTION_COLOR,"stroke-width":.8,"vector-effect":"non-scaling-stroke","pointer-events":"none"});
     placed.push(p);
     const base={cx:p.x,cy:p.y,"data-id":o.id,"data-handle":"lab-part","data-lab-handle":handle.key};
+    if(handle.index!=null){
+      const active=edit?.id===o.id && edit.part!=="path" &&
+        handle.index===Math.min(edit.index,o.flightMarks.length-1) &&
+        (edit.part==="arrow" && o.flightMarks[handle.index]?.velocity)===!!handle.small;
+      if(handle.tail){
+        const a=labWorldPoint(o,handle.tail),b=labWorldPoint(o,handle.shaft);
+        el("line",{...base,x1:a.x,y1:a.y,x2:b.x,y2:b.y,stroke:"transparent","stroke-width":10*k,"pointer-events":"stroke"});
+      }
+      const r=handle.radius ? handle.radius+2*k : 3*k;
+      const hit=el("circle",{...base,r:Math.max(r,handle.small?6*k:9*k),fill:"transparent","pointer-events":"all",
+        tabindex:0,role:"slider","aria-label":handle.label,"aria-valuenow":handle.value,cursor:"grab"});
+      const title=document.createElementNS(SVG_NS,"title");title.textContent=handle.label+" · 드래그";hit.append(title);
+      if(active)el("circle",{cx:p.x,cy:p.y,r,fill:"none",stroke:SELECTION_COLOR,"stroke-width":1.3*k,"pointer-events":"none"});
+      continue;
+    }
     el("circle",{...base,r:(handle.small?7:10)*k,fill:"transparent"});
-    const n=el("circle",{...base,r:(handle.small?3.8:5.3)*k,fill:handle.small?"#e8f1ff":"white",stroke:SELECTION_COLOR,"stroke-width":1.6,"vector-effect":"non-scaling-stroke",tabindex:0,role:"slider","aria-label":handle.label,"aria-valuenow":handle.value??labSettings(o)[handle.key]??labSettings(o).angle});
+    const connected=o.kind==="mechanics_wheelset" && o.ropeLinks?.[handle.key==="body"?"left":handle.key];
+    const n=el("circle",{...base,r:(handle.small?3.8:5.3)*k,fill:connected?"#168450":handle.small?"#e8f1ff":"white",stroke:SELECTION_COLOR,"stroke-width":1.6,"vector-effect":"non-scaling-stroke",tabindex:0,role:"slider","aria-label":handle.label,"aria-valuenow":handle.value??labSettings(o)[handle.key]??labSettings(o).angle});
     n.style.cursor=handle.cursor||"move";const title=document.createElementNS(SVG_NS,"title");title.textContent=handle.label+" · 드래그 / 방향키";n.appendChild(title);
   }
 }

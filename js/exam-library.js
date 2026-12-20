@@ -1,3 +1,4 @@
+import {referenceSections} from "./library/exam-filters.js?v=1.7.0-four-session-integration";
 import { insertImageFromSrc } from "./image-paste.js?v=1.7.0-four-session-integration";
 import { openGraphModal } from './graph/graph-modal.js?v=1.7.0-four-session-integration';
 
@@ -169,6 +170,46 @@ export function initExamLibrary(state, { openAi, openIndependentReferences } = {
   let hakpyeongPack = null, hakpyeongRevision = 0, hakpyeongAll = false;
   let hakpyeongTask = Promise.resolve(), syncProvidedCatalog;
   const hakpyeongSubjects = new Set();
+  const references = new Map();
+  const referenceNames = { older:"기사 과년도", extra:"과학 자격", civil:"공무원·물리대회", cert:"기사", academic:"국영수 임용·5급", advanced:"전문 시험", kice:"국영수·사회", imyong:"임용", answers:"정답·대본", science:"과학 정답·해설" };
+  let referenceTask, referenceTaskKeys = new Set();
+  function additionalPack() {
+    const packs = [...references.values(), hakpyeongPack].filter(Boolean);
+    if (!packs.length) return null;
+    const owners = new Map(packs.flatMap(pack => pack.documents.map(doc => [doc.id, pack])));
+    return {
+      documents: packs.flatMap(pack => pack.documents),
+      searchIndex: { schemaVersion: "pdf-search-index-v1", entries: packs.flatMap(pack => pack.searchIndex.entries) },
+      openDocument: (runtime, doc) => owners.get(doc.id).openDocument(runtime, doc),
+      downloadDocument: doc => owners.get(doc.id).downloadDocument(doc),
+    };
+  }
+  async function prepareReferences(filters = {}) {
+    const requested = referenceSections(filters.exams);
+    const wanted = Object.keys(referenceNames).filter(key=> !requested || requested.has(key));
+    if (wanted.every(key=>references.has(key))) return false;
+    if (referenceTask) {
+      const changed = await referenceTask;
+      if (wanted.every(key=>references.has(key) || referenceTaskKeys.has(key))) return changed;
+      return (await prepareReferences(filters)) || changed;
+    }
+    referenceTaskKeys = new Set(wanted);
+    referenceTask = (async () => {
+      const [{loadReferencePack}] = await Promise.all([import("./pdf-library/reference-pack.js?v=1.7.0-four-session-integration"), mountPackManagement()]);
+      const missing = wanted.filter(key => !references.has(key));
+      const results = await Promise.allSettled(missing.map(loadReferencePack));
+      const failures = [];
+      results.forEach((result, i) => {
+        if (result.status === "fulfilled") references.set(missing[i], result.value);
+        else { failures.push(referenceNames[missing[i]]); console.warn(result.reason); }
+      });
+      if (failures.length) pdfUi.setSourceStatus(failures.join("·") + " 색인 연결 실패. 다시 검색하면 재시도합니다.", true);
+      if (failures.length === missing.length) return false;
+      await unifiedUi.applyCatalogUpdate(syncProvidedCatalog);
+      return true;
+    })().finally(() => { referenceTask = null; });
+    return referenceTask;
+  }
   let drivePackDocumentIds = new Set();
   const mountPackManagement = () => {
     if (packManagementLoading) return packManagementLoading;
@@ -210,7 +251,7 @@ export function initExamLibrary(state, { openAi, openIndependentReferences } = {
     });
     const isProvidedFolder = (url) => Boolean(url) && parseGoogleDriveFolderUrl(url).folderId === parseGoogleDriveFolderUrl(PROVIDED_DRIVE_FOLDER_URL).folderId;
     const syncPackCatalog = (notify = true) => {
-      const currentDefault = defaultPack, currentDrive = drivePack, currentHakpyeong = hakpyeongPack;
+      const currentDefault = defaultPack, currentDrive = drivePack, currentHakpyeong = additionalPack();
       const hakpyeongIds = new Set(currentHakpyeong?.documents.map(document => document.id) || []);
       const currentDriveIds = new Set(drivePackDocumentIds);
       const preferredRemote = mergePreferredCatalogs(defaultPack, drivePack);
@@ -220,6 +261,7 @@ export function initExamLibrary(state, { openAi, openIndependentReferences } = {
       );
       const merged = currentHakpyeong ? mergePreferredCatalogs(baseMerged, currentHakpyeong) : baseMerged;
       return pdfUi.syncPackCatalog({
+        previewFromDownload: true,
         notify,
         documents: merged.documents,
         searchIndex: merged.searchIndex,
@@ -301,10 +343,11 @@ export function initExamLibrary(state, { openAi, openIndependentReferences } = {
           packManagement.setProvidedStatus(`${defaultPack.documentCount}개 PDF · 본문 검색 준비 중…`);
           pdfUi.setSourceStatus(`제공 자료 ${defaultPack.documentCount}개 PDF 연결됨`);
           const installIndex = async pack => {
-            const index = await pack.loadSearchIndex();
+            const {loadReconciledIndex} = await import("./pdf-library/reference-pack.js?v=1.7.0-four-session-integration");
+            const index = await loadReconciledIndex(pack);
             if (epoch !== providedEpoch) return;
             defaultPack = Object.freeze({ ...defaultPack, searchIndex: index });
-            pdfUi.syncPackSearchIndex(mergePreferredCatalogs(mergePreferredCatalogs(defaultPack, drivePack), hakpyeongPack).searchIndex, { notify: false });
+            pdfUi.syncPackSearchIndex(mergePreferredCatalogs(mergePreferredCatalogs(defaultPack, drivePack), additionalPack()).searchIndex, { notify: false });
             unifiedUi?.setSearchReadiness("ready");
             packManagement.setProvidedStatus(`${defaultPack.documentCount}개 PDF · 본문 검색 가능`);
           };
@@ -382,20 +425,29 @@ export function initExamLibrary(state, { openAi, openIndependentReferences } = {
     return { dataUrl: await urlToDataUrl(result.preview.url), result };
   }
 
+  // 전체 과목 탐색과 시작 화면 예열을 구분한다. 예열 때문에 8과목을 모두 내려받지 않는다.
+  async function preloadHakpyeong(filters) {
+    const { DEFAULT_HAKPYEONG_SUBJECTS } = await import("./pdf-library/hakpyeong-pack.js?v=1.7.0-four-session-integration");
+    const subjects = filters.subjects?.length ? filters.subjects : DEFAULT_HAKPYEONG_SUBJECTS;
+    return prepareHakpyeong({query: "", filters: {...filters, subjects, exam: "hak"}, questionSearch: true});
+  }
+
   async function prepareHakpyeong({query, filters, questionSearch, providedEnabled = true}) {
     // 11-05: 「5E 제공」 묶음을 껐거나 시험을 「수능·모평」으로 거르면 학평 자료는 불러오지 않는다.
-    if (!providedEnabled || filters.exam === "kice") return false;
+    if (!providedEnabled || (filters.exams?.length && !filters.exams.includes("hak")) || filters.exam === "kice" || filters.exam === "imyong") return false;
     if (["06", "09", "11"].includes(filters.administration)) return false;
     if (!filters.subject && Array.isArray(filters.subjects) && filters.subjects.length === 1) filters = { ...filters, subject: filters.subjects[0] };
     const explicit = /학평|학력평가|(?:^|\D)(?:3|4|5|7|10)월|[pbce][12]_?\d{2,4}_?(?:03|04|05|07|10)/i.test(query)
-      || ["03", "04", "05", "07", "10"].includes(filters.administration) || filters.exam === "hak";
+      || ["03", "04", "05", "07", "10"].includes(filters.administration) || filters.exam === "hak" || filters.exams?.includes("hak");
     if (!explicit && (!questionSearch || /6평|9평|수능/.test(query))) return false;
-    if (!query && !filters.subject && !filters.startYear && !filters.endYear && !filters.administration && !filters.exam && !filters.subjects?.length) return false;
+
     const before = hakpyeongRevision;
     await mountPackManagement();
     const work = hakpyeongTask.then(async () => {
       // 11-09: 고른 과목이 여럿이어도(기본 물리Ⅰ·Ⅱ) 그 과목만 읽는다 — 전에는 둘 이상이면 8과목을 다 읽었다.
-      const wanted = filters.subject ? [filters.subject] : Array.isArray(filters.subjects) ? filters.subjects.filter(Boolean) : [];
+      const selected = filters.subject ? [filters.subject] : filters.subjects ?? [];
+      const wanted = selected.filter(code => /^[pbce][12]$/.test(code));
+      if (selected.length && !wanted.length) return;
       if (hakpyeongAll || (wanted.length && wanted.every(subject => hakpyeongSubjects.has(subject)))) return;
       const subjects = wanted.length ? [...new Set([...hakpyeongSubjects, ...wanted])].sort() : [];
       const {loadHakpyeongPack} = await import("./pdf-library/hakpyeong-pack.js?v=1.7.0-four-session-integration");
@@ -465,7 +517,10 @@ export function initExamLibrary(state, { openAi, openIndependentReferences } = {
 
   unifiedUi = createUnifiedLibraryUi({
     getProvider: getUnifiedProvider,
-    prepareSearch: prepareHakpyeong,
+    prepareSearch: async options => {
+      const updates = await Promise.all([prepareHakpyeong(options), options.providedEnabled !== false && prepareReferences(options.filters)]);
+      return updates.some(Boolean);
+    },
     initialSearchReadiness: isDesktopLibrary ? "ready" : "loading",
     insertMaterialized: insertUnifiedResult,
     // 「보내기」: 한글 시험지로 = 작업대에 넣은 뒤 기존 「한글로 보내기」(영역 확인 → 한글에서 놓을 자리 고르기),
@@ -519,7 +574,7 @@ export function initExamLibrary(state, { openAi, openIndependentReferences } = {
     // 11-08: 학평 자료는 첫 검색 때 불러오느라 검색이 4~7초 걸렸다 — 라이브러리를 연 뒤 한가할 때 미리 불러 둔다.
     // 다 불러오면 목록을 한 번 새로 고쳐(지금 보던 자리 유지) 검색 준비(문항 색인·PDF 본문 색인)를 미리 끝낸다.
     // 1.7.1: 과목 없이 부르면 학평 8과목을 모두 읽었다(11-09 「기본 범위 과목만」과 어긋남) — 시작 화면 미리 읽기(warmLibrary)와 같은 기본 범위로.
-    const preload = () => { void prepareHakpyeong({ query: "", filters: { ...(unifiedUi.defaultConditionFilters?.() ?? {}), exam: "hak" }, questionSearch: true }).then((changed) => { if (changed) return unifiedUi.refresh(); }).catch(() => {}); };
+    const preload = () => { void preloadHakpyeong(unifiedUi.defaultConditionFilters?.() ?? {}).then((changed) => { if (changed) return unifiedUi.refresh(); }).catch(() => {}); };
     // 설치판(file://)은 일꾼이 없어 미리 불러오기·색인 교체가 모두 화면 쪽에서 돌아 오히려 검색을 붙잡았다(연 뒤 3초 검색 3.8→9.1초) — 웹에서만.
     if (location.protocol !== "file:") typeof requestIdleCallback === "function" ? requestIdleCallback(preload, { timeout: 2500 }) : setTimeout(preload, 800);
   };
@@ -530,7 +585,7 @@ export function initExamLibrary(state, { openAi, openIndependentReferences } = {
   const warmLibrary = () => warming ||= (async () => {
     await mountPackManagement();
     const filters = { ...(unifiedUi.defaultConditionFilters?.() ?? {}) };
-    await prepareHakpyeong({ query: "", filters: { ...filters, exam: "hak" }, questionSearch: true });
+    await preloadHakpyeong(filters);
     const provider = await getUnifiedProvider();
     await provider.searchAsync?.({ query: "물체", kinds: ["crop"], filters, limit: 8 });
   })().catch((error) => { warming = null; console.warn("라이브러리 미리 준비 실패", error); });

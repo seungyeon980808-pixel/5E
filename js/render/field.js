@@ -1,3 +1,4 @@
+import { renderScaledGeometry } from "../asset-scale.js?v=1.7.0-four-session-integration";
 /* ===== RENDER/FIELD: 전기력선(chargefield) · 자기력선(fieldlines) =====
  *
  * 왜 파라미터 객체인가: 이 그림들은 "곡선을 손으로 흉내 내면 반드시 틀린다".
@@ -277,6 +278,10 @@ function paintLines(g, traced, frame, color, sw, arrowSpec, showArrows = true) {
 
 /* ---------- 전기력선 렌더 ---------- */
 export function renderChargeField(obj) {
+  return renderScaledGeometry(obj, renderChargeFieldBase);
+}
+
+function renderChargeFieldBase(obj) {
   const sw = obj.strokeWidth ?? 0.25;
   const color = grayHex(obj.strokeLevel);
   const geo = chargeFieldGeometry(obj);
@@ -336,6 +341,10 @@ export function renderChargeField(obj) {
 
 /* ---------- 자기력선 렌더 ---------- */
 export function renderFieldLines(obj) {
+  return renderScaledGeometry(obj, renderFieldLinesBase);
+}
+
+function renderFieldLinesBase(obj) {
   const sw = obj.strokeWidth ?? 0.25;
   const color = grayHex(obj.strokeLevel);
   const geo = fieldLinesGeometry(obj);

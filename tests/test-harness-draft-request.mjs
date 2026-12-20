@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {needsFigure,figureSlot,draftError,draftLevel,draftPrompt,lengthLine,isBlankDraft,polishAsks,needsCorrection,correctionPrompt,unresolvedAnswer,finalProblems} from '../assets/harness/model/draft-request.js';
+import {needsFigure,pairedFigures,figureSlot,draftError,draftLevel,draftPrompt,lengthLine,isBlankDraft,polishAsks,needsCorrection,correctionPrompt,unresolvedAnswer,finalProblems} from '../assets/harness/model/draft-request.js';
 import {draftGuidance,requiresTable,draftReview,draftSolveIssues,needsMeaningReview} from '../assets/harness/model/draft.js';
 import {physicsGuidance,physicsChecks,directionShortcut} from '../assets/harness/model/physics.js';
 import {briefPrompt,briefIssues} from '../assets/harness/model/physics-brief.js';
@@ -201,4 +201,35 @@ test('저장 직전 검사는 분리 전과 같다',()=>{
   // 형식 오류가 있으면 정오표 검사는 덧붙이지 않는다.
   const broken={...goodQ(),ask:''};
   assert.deepEqual(finalProblems(broken,{row:{no:1},solve:solves[1],physics:false,brief:''}),draftProblems(broken));
+});
+
+test('모식도와 그래프를 함께 요청하면 어느 한 명세라도 빠진 초안을 거절한다',()=>{
+  const row={no:1,figure:'new',twist:'장치 모식도(kind=image)+그래프(kind=graph)'};
+  const q=goodQ();
+  q.blocks.push({kind:'figure',label:'그림'},{kind:'figure',label:'그래프'});
+  for(const kind of ['image','graph']){
+    q.figureSpecs=[{kind,description:'장치 측정'}];
+    assert.ok(finalProblems(q,{row}).some(x=>x.includes('두 종류')));
+  }
+  q.figureSpecs.push({kind:'image',description:'용수철과 추'});
+  assert.deepEqual(finalProblems(q,{row}),[]);
+  q.figureSpecs.pop();
+  assert.deepEqual(finalProblems(q,{row:{figure:'code',twist:'그래프만'}}),[]);
+});
+
+test('그림과 그래프 요청과 한 종류 제외 지시를 구분한다',()=>{
+  for(const twist of ['그림 + 그래프','그래프와 모식도를 함께 읽기','삽화와 그래프를 각각 한 장'])assert.ok(pairedFigures({figure:'new',twist}));
+  for(const twist of ['그림과 그래프 중 그래프는 제외','그래프 없이 삽화','그림 + 그래프 금지','그림만'])assert.ok(!pairedFigures({figure:'new',twist}));
+});
+
+test('좌우 자료 제목과 내부 식별 기호를 구분한다',()=>{
+  const text=draftPrompt({no:1,figure:'new',twist:'그림 + 그래프'},{meta:{},standards:turns[0]});
+  assert.match(text,/왼쪽 그림 아래에 \(가\).*오른쪽 그래프 아래에 \(나\)/);
+  assert.match(text,/실험군·기구·계열은 A, B, C/);
+});
+
+test('한 장에 들어가는 실험군에도 별도 식별 기호를 요청한다',()=>{
+  const text=draftGuidance({figure:'new'},turns[0]);
+  assert.match(text,/한 장 안에서 비교하는 대상은 A, B, C/);
+  assert.doesNotMatch(draftGuidance({figure:'none'},turns[0]),/한 장 안에서 비교하는 대상/);
 });

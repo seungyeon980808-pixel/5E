@@ -9,24 +9,11 @@
  * · 캔버스에서 무언가를 고른 채 열면 「내 오브젝트」 탭 맨 위에 저장 카드(이름 · 분류 · 태그 · 별표 → 저장). */
 import { previewStorage as localStorage } from "./preview-storage.js?v=1.7.0-four-session-integration";
 import { TEMPLATES, buildSymbolPreview, fitSymbolPreviews, activateTemplate } from "./templates.js?v=1.7.0-four-session-integration";
-import { OBJECT_SUBJECTS, objectFavorites, toggleObjectFavorite } from "./subject-objects.js?v=1.7.0-four-session-integration";
+import { OBJECT_SUBJECTS, EQUIPMENT, SHARED_TOOLS, objectGroups, objectFavorites, toggleObjectFavorite } from "./subject-objects.js?v=1.7.0-four-session-integration";
 import { assetLibraryItems, assetThumbUrl, insertAssetItem } from "./asset-library.js?v=1.7.0-four-session-integration";
 import { personalItems, personalThumbnail, selectedPersonalObjects, savePersonalObject, setPersonalStar, insertPersonalItem, PERSONAL_DEFAULT_CATEGORY } from "./personal-objects.js?v=1.7.0-four-session-integration";
 import { showAlert, showPrompt } from "./ui-dialogs.js?v=1.7.0-four-session-integration";
-import { LAB_APPARATUS } from "./lab-apparatus.js?v=1.7.0-four-session-integration";
 import { modKey, shortcutKey, isComposingKey, hasBlockingModal } from "./platform.js?v=1.7.0-four-session-integration";
-
-// 11-11 사용자 결정(조작 도구 A안, 「조작할 수 있는 값이 있으면 다 지정」): 놓은 뒤 끝점을 끌거나 속성 칸의 값으로 모양을 바꾸는 도구.
-// 오브젝트 창 「전체」에서는 맨 위 「조작 도구」 묶음으로 모은다(과목을 고르면 그 과목 묶음 안에 그대로 보인다).
-// 기본 도형(선·원·사각형·글자)과 값 칸이 없는 기구(도선·나침반·클램프 등)는 빠진다.
-const MANIPULABLE_TOOLS = new Set(["SPRING", "PENDULUM", "PARABOLA", "STANDINGWAVE", "CHARGEFIELD", "FIELDLINES", "OPTICS", "CIRCUIT", "VESSEL",
-  "CHEMMODEL", "CHEMGRAPH", "CHEMCHART", "PARTICLEBOX", "ORBITAL", "PERIODIC", "PEDIGREE", "NEURON", "CHROMOSOME", "LEGEND", "BUBBLE", "ELECTRODE", "GROUNDARC"]);
-export function isManipulableTemplate(def) {
-  const create = def?.create;
-  if (!create) return false;
-  if (create.tool === "APPARATUS") return Object.hasOwn(LAB_APPARATUS, create.kind) || create.kind === "optical_bench";
-  return MANIPULABLE_TOOLS.has(create.tool);
-}
 
 const E = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ICON = {
@@ -49,31 +36,27 @@ export function initObjectWindow(state) {
   const st = { tab: "tool", q: "", starOnly: false, cat: { tool: "all", pic: "all", mine: "all" }, view: { tool: "grid", pic: "gal", mine: "grid" }, lens: false, detail: null, save: null, assets: null };
   let back = null, gal = null;
 
+  const catalog = objectGroups();
+  const sections = { ...OBJECT_SUBJECTS, lab: EQUIPMENT };
+  const toolLabels = { ...sections, ...SHARED_TOOLS };
+  // Filter once for the sidebar, grid and gallery. Supplementary tools stay
+  // available for a global search and for stars created before the regrouping.
   function toolEntries() {
-    const out = [];
-    for (const [code, subject] of Object.entries(OBJECT_SUBJECTS)) for (const part of subject.parts) {
-      const ids = [];
-      for (const [id, def] of Object.entries(TEMPLATES)) {
-        if (def.hidden || !part.cats?.includes(def.category)) continue;
-        if (def.kind === "group") for (const v of def.variants || []) { if (TEMPLATES[v] && !ids.includes(v)) ids.push(v); }
-        else if (!ids.includes(id)) ids.push(id);
-      }
-      if (ids.length) out.push({ code, part: part.name, ids });
-    }
-    // 1.8.0 E04: 옛 ⌘F 「그림 찾기」 창에 있던 공통 도구(각도 호·직각 표시·라벨러 등)는 찾을 때만 맨 끝 한 묶음으로.
-    if (st.q) {
-      const common = Object.entries(TEMPLATES).filter(([, def]) => !def.hidden && def.category === "공통").map(([id]) => id);
-      if (common.length) out.push({ code: "common", part: "공통 도구", note: "왼쪽 도구 칸에도 있음", ids: common });
-    }
-    return out;
+    const favorites = st.starOnly ? new Set(objectFavorites()) : null;
+    const query = st.q.trim();
+    return catalog.map(g => ({
+      ...g,
+      ids: g.ids.filter(id => {
+        const def = TEMPLATES[id];
+        return (!favorites || favorites.has(id)) && (!query ||
+          matches(query, hay(def.label, g.part, g.auxiliary ? "" : def.category, toolLabels[g.code]?.label, def.keywords || [])));
+      }),
+    })).filter(g => g.ids.length);
   }
-  // 「전체」 보기: 조작 도구를 맨 위 한 묶음으로 옮기고 과목 묶음에서는 뺀다(A안).
-  function toolGroupsFor(cat) {
-    const groups = toolEntries();
-    if (cat !== "all") return groups.filter((g) => g.code === cat);
-    const manip = [];
-    const rest = groups.map((g) => ({ ...g, ids: g.ids.filter((id) => { if (!isManipulableTemplate(TEMPLATES[id])) return true; if (!manip.includes(id)) manip.push(id); return false; }) })).filter((g) => g.ids.length);
-    return manip.length ? [{ code: "manip", part: "조작 도구", note: "끌거나 값을 바꿔 모양을 조작", ids: manip }, ...rest] : rest;
+  function toolGroupsFor(cat, groups = toolEntries()) {
+    return groups.filter(g => cat === "all"
+      ? !g.auxiliary || st.starOnly || st.q.trim()
+      : g.code === cat);
   }
   const assetStars = () => new Set(readJson(ASSET_STAR_KEY, []));
   const myCats = () => {
@@ -117,7 +100,7 @@ export function initObjectWindow(state) {
   }
 
   function counts() {
-    const tools = toolEntries().reduce((n, g) => n + g.ids.length, 0);
+    const tools = toolGroupsFor(st.cat.tool).reduce((n, g) => n + g.ids.length, 0);
     return { tool: tools, pic: st.assets ? st.assets.length : "", mine: personalItems().length };
   }
 
@@ -152,7 +135,11 @@ export function initObjectWindow(state) {
   function side() {
     if (st.tab === "tool") {
       const groups = toolEntries(), byCode = (code) => groups.filter((g) => g.code === code).reduce((n, g) => n + g.ids.length, 0);
-      return `<p class="ow-sl">단원</p>${sideBtn("all", "전체", groups.reduce((n, g) => n + g.ids.length, 0))}${Object.entries(OBJECT_SUBJECTS).map(([code, s]) => sideBtn(code, s.label, byCode(code))).join("")}<p class="ow-note">도구는 선을 고쳐 쓰는 그림 조각입니다. 작은 칸으로 촘촘히, 단원별로 묶어 봅니다.</p>`;
+      const links = entries => Object.entries(entries).map(([code, section]) =>
+        sideBtn(code, section.label, byCode(code))).join("");
+      const total = toolGroupsFor("all", groups).reduce((n,g) => n + g.ids.length, 0);
+      return `<p class="ow-sl">과학 오브젝트</p>${sideBtn("all", "전체", total)}${links(sections)}
+        <p class="ow-sl ow-shared">공통 도구</p>${links(SHARED_TOOLS)}`;
     }
     if (st.tab === "pic") {
       const items = st.assets || [], by = (f) => items.filter(f).length;
@@ -176,34 +163,41 @@ export function initObjectWindow(state) {
 
   function toolMain() {
     const favs = new Set(objectFavorites()), cat = st.cat.tool;
-    const groups = toolGroupsFor(cat).map((g) => ({ ...g, ids: g.ids.filter((id) => (!st.starOnly || favs.has(id)) && (!st.q || matches(st.q, hay(TEMPLATES[id].label, g.part, TEMPLATES[id].category, SUBJECT_NAMES[g.code])))) })).filter((g) => g.ids.length);
+    const groups = toolGroupsFor(cat);
     if (!groups.length) return empty(st.starOnly ? "별표 친 도구가 없습니다. 카드에 마우스를 올려 ☆를 누르세요." : "찾는 도구가 없습니다.");
     if (st.view.tool === "gal") return galStage("도구 훑어보기");
-    return groups.map((g) => `<section class="ow-grp"><h3>${E(g.part)}${cat === "all" ? ` <span class="ow-gs">${E(g.note || SUBJECT_NAMES[g.code] || "")}</span>` : ""}<small>${g.ids.length}</small></h3>
+    return groups.map((g) => `<section class="ow-grp"><h3>${E(g.part)}${cat === "all" ? ` <span class="ow-gs">${E(toolLabels[g.code]?.label || "")}</span>` : ""}<small>${g.ids.length}</small></h3>
       <div class="ow-grid tool">${g.ids.map((id) => `<div class="ow-card" data-ow-tool="${E(id)}" title="${E(TEMPLATES[id].label)} — 누르면 캔버스에 놓을 준비"><button type="button" class="ow-pick" data-ow-tool-pick="${E(id)}" aria-label="${E(TEMPLATES[id].label)}"><span class="ow-pic" data-ow-icon="${E(id)}"></span></button><span class="ow-name">${E(TEMPLATES[id].label)}</span>${star(favs.has(id), `data-ow-star-tool="${E(id)}"`)}</div>`).join("")}</div></section>`).join("");
   }
   // 훑어보기용 평평한 목록(도구): 지금 거르기(단원 · 별표만 · 찾기)를 그대로 따른다.
   function toolList() {
-    const favs = new Set(objectFavorites()), cat = st.cat.tool, out = [];
-    for (const g of toolEntries()) if (cat === "all" || g.code === cat) for (const id of g.ids)
-      if ((!st.starOnly || favs.has(id)) && (!st.q || matches(st.q, hay(TEMPLATES[id].label, g.part, TEMPLATES[id].category, SUBJECT_NAMES[g.code])))) out.push({ id, name: TEMPLATES[id].label, sub: g.part });
-    return out;
+    return toolGroupsFor(st.cat.tool).flatMap(g => g.ids.map(id =>
+      ({ id, name: TEMPLATES[id].label, sub: g.part })));
   }
   const galStage = (label) => `<div class="ow-gal" tabindex="0" aria-label="${label} — 끌어서 둘러보기, 휠로 확대, 방향키"><div class="ow-board"></div>
       <div class="ow-pill"><span>끌어서 둘러보기 · 휠로 확대</span><label class="ow-lens"><input type="checkbox" data-ow-lens ${st.lens ? "checked" : ""}><span class="sw"></span>렌즈 효과</label></div></div>`;
   // 훑어보기 칸 채우기(탭마다): 칸은 같은 모양, 누르면 그 탭의 원래 동작(도구 = 놓을 준비, 그림 = 자세히, 내 오브젝트 = 가운데에 넣기).
   const cap = (name, sub) => `<span class="cap"><b>${E(name)}</b><small>${E(sub || "")}</small></span>`;
   function picTile(el, it) { el.dataset.owAssetPick = it.id; el.title = it.name; el.classList.toggle("on", st.detail === it.id); el.innerHTML = `<span class="pic"><img alt="" draggable="false" src="${E(assetThumbUrl(it))}"></span>${cap(it.name, it.category === "인물" ? "사람" : SUBJECT_NAMES[it.subject] || "")}`; }
+  function toolPreview(id) {
+    const preview = buildSymbolPreview(id);
+    // Leave transparent hit targets on the canvas, but exclude them from preview bounds.
+    preview.querySelectorAll('rect[fill="transparent"]:not([stroke])').forEach(rect => rect.remove());
+    return preview;
+  }
   function toolTile(el, it) {
     el.dataset.owToolPick = it.id; el.title = it.name + " — 누르면 캔버스에 놓을 준비"; el.innerHTML = `<span class="pic tool"></span>${cap(it.name, it.sub)}`;
-    const preview = buildSymbolPreview(it.id); el.querySelector(".pic").append(preview);
+    const preview = toolPreview(it.id); el.querySelector(".pic").append(preview);
     requestAnimationFrame(() => fitSymbolPreviews([preview]));
   }
   function mineTile(el, it) { el.dataset.owMinePick = it.id; el.title = it.name + " — 누르면 캔버스 가운데에 넣습니다"; el.innerHTML = `<span class="pic mine"></span>${cap(it.name, it.category || PERSONAL_DEFAULT_CATEGORY)}`; el.querySelector(".pic").append(personalThumbnail(it.objects || [])); }
   function fillToolIcons(dlg) {
     // 11-04: 아이콘이 아니라 실제 모양 미리보기(렌더러로 그때그때 그림 — 저장하는 파일 없음).
     const pending = [];
-    for (const slot of dlg.querySelectorAll("[data-ow-icon]")) { const preview = buildSymbolPreview(slot.dataset.owIcon); slot.append(preview); pending.push(preview); }
+    for (const slot of dlg.querySelectorAll("[data-ow-icon]")) {
+      const preview = toolPreview(slot.dataset.owIcon);
+      slot.append(preview); pending.push(preview);
+    }
     requestAnimationFrame(() => fitSymbolPreviews(pending));
   }
 

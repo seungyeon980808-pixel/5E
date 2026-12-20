@@ -1,33 +1,24 @@
-// 12-13 시안: 격자 밀도(2/3/4열) · 미리보기 확대 · 복사 문구 · 인용 창 유지 — 순수 논리 검사.
+// 12-13 시안: 격자 밀도(2~6열) · 미리보기 확대 · 복사 문구 · 인용 창 유지 — 순수 논리 검사.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 // ── 격자 밀도 ──────────────────────────────────────────────
-const GRID_DENSITY_OPTIONS = [2, 3, 4];
-const GRID_DENSITY_DEFAULT = 3;
-const GRID_DENSITY_STORAGE_KEY = "5e.library.gridDensity";
-
-function readGridDensity(storage) {
-  try {
-    const v = Number(storage?.getItem(GRID_DENSITY_STORAGE_KEY));
-    return GRID_DENSITY_OPTIONS.includes(v) ? v : GRID_DENSITY_DEFAULT;
-  } catch { return GRID_DENSITY_DEFAULT; }
-}
+import {readGridDensity} from "../js/unified-library-ui.js";
 
 test('격자 밀도: 저장된 값이 없으면 기본 3열', () => {
   const storage = { getItem: () => null };
   assert.equal(readGridDensity(storage), 3);
 });
 
-test('격자 밀도: 유효한 값(2, 3, 4)을 돌려준다', () => {
-  for (const n of [2, 3, 4]) {
+test('격자 밀도: 유효한 값(2~6)을 돌려준다', () => {
+  for (const n of [2, 3, 4, 5, 6]) {
     const storage = { getItem: () => String(n) };
     assert.equal(readGridDensity(storage), n);
   }
 });
 
-test('격자 밀도: 범위 밖(1, 5, NaN)이면 기본 3열', () => {
-  for (const bad of ['1', '5', 'abc', '']) {
+test('격자 밀도: 범위 밖(1, 7, NaN)이면 기본 3열', () => {
+  for (const bad of ['1', '7', 'abc', '']) {
     const storage = { getItem: () => bad };
     assert.equal(readGridDensity(storage), 3, `"${bad}"일 때 기본값 3`);
   }
@@ -100,13 +91,4 @@ test('인용 성공 문구에 「인용했습니다」가 있다(창을 닫지 �
   const message = `문항 ${count}개를 대화에 인용했습니다.`;
   assert.ok(message.includes('인용했습니다'), '인용 완료 안내');
   assert.ok(!message.includes('닫'), '닫기 언급 없음');
-});
-
-// ── CSS 변수 연동 ──────────────────────────────────────────
-test('CSS calc 열 수 보정: 기본 3열에서 접힘 보정 +1/+2/+3', () => {
-  for (const base of GRID_DENSITY_OPTIONS) {
-    assert.equal(base + 1, base + 1, `folders-collapsed: ${base}+1=${base + 1}`);
-    assert.equal(base + 2, base + 2, `preview-hidden: ${base}+2=${base + 2}`);
-    assert.equal(base + 3, base + 3, `both: ${base}+3=${base + 3}`);
-  }
 });

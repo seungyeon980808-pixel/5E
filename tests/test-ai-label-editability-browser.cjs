@@ -350,7 +350,9 @@ test('100 general source occurrences retain canonical source through selection, 
           q.state.update(s=>{s.selectedIds=[];s.activeTool='V';});await document.fonts.ready;return objects[0].id;
         },source);
         const created=await object(page,id);assert.equal(created.type,source.mode==='leader'?'labeler':source.contentMode==='formula'?'formula':'text');
-        assert.equal(canonical(created),source.text);
+        // 확정된 조판 규칙대로 숫자와 단위를 붙인다. 나머지 표기는 원문과 같아야 한다.
+        const expected=source.text.replace(/^(\d+) (L|m)$/u,'$1$2');
+        assert.equal(canonical(created),expected);
         assert.equal(created.fontSize||created.labelSize,3.7);
         if(source.typography?.bounds){const {w,h}=source.typography.bounds;assert.deepEqual(created.aiLabelSourceBounds,{x:.5-w/2,y:.5-h/2,w,h},'isolated pointer fixture retains every source extent');}
         assert.equal(created.aiTaskId,'qa');assert.equal(created.aiCandidateId,source.inventoryId);

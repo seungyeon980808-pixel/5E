@@ -1,12 +1,7 @@
 // 하네스 그림 속도(12-14): drawCardFigures가 뒤 장의 첫 그리기를 함께 시작하고, checkedFigure가 같은 요청이면 그것을 이어 받는지.
 // 검사(figureIssues)는 장마다 차례로 그대로 돌고, 호출 수는 늘지 않아야 한다. 모식도 거절은 같은 요청을 다시 보내지 않고 그림 엔진으로.
-// AI를 부르지 않는다 — app.js에서 두 함수만 떼어 가짜 call로 돌린다.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-
-const src = readFileSync(new URL('../assets/harness/app.js', import.meta.url), 'utf8');
-const cut = (start, end) => { const a = src.indexOf(start), b = src.indexOf(end, a + 1); assert.ok(a >= 0 && b > a, `${start} 못 찾음`); return src.slice(a, b); };
-const fnSrc = cut('async function drawCardFigures(', 'const figureBlocks=') + '\n' + cut('async function checkedFigure(', 'async function drawFigure(');
+import {createFigureWorkflow} from '../assets/harness/figure-workflow.js';
 
 function harness({ fail = null, work = null } = {}) {
   const calls = [], checks = [], notes = [];
@@ -27,9 +22,8 @@ function harness({ fail = null, work = null } = {}) {
   const pump = setInterval(() => { while (deferred.length) deferred.shift()(); }, 1);
   env.needsDrawing = (q, s) => !s.done;
   env.drawFigure = async (qid, i) => { const q = env.work.questions[0], s = q.figureSpecs[i]; const r = await env.checkedFigure(q, s); s.done = true; return !!r?.data; };
-  const names = Object.keys(env);
-  const make = new Function(...names, 'env', `${fnSrc}\nenv.checkedFigure=checkedFigure;return {drawCardFigures,checkedFigure};`);
-  const api = make(...names.map(k => env[k]), env);
+  const api=createFigureWorkflow(env);
+  env.checkedFigure=api.checkedFigure;
   return { env, api, calls, checks, notes, stop: () => clearInterval(pump), get maxLive() { return maxLive; } };
 }
 
@@ -53,8 +47,8 @@ function harness({ fail = null, work = null } = {}) {
   const orig = h.env.figureIssues;
   h.env.figureIssues = async (...a) => { q.figureSpecs[1].description = 'B2'; return orig(...a); };
   // figureIssues는 make 때 묶였으므로 다시 만든다
-  const names = Object.keys(h.env).filter(k => k !== 'checkedFigure');
-  const api = new Function(...names, 'env', `${fnSrc}\nenv.checkedFigure=checkedFigure;return {drawCardFigures};`)(...names.map(k => h.env[k]), h.env);
+  const api=createFigureWorkflow(h.env);
+  h.env.checkedFigure=api.checkedFigure;
   await api.drawCardFigures('q2');
   h.stop();
   assert.deepEqual(h.calls.map(c => c.desc).sort(), ['A', 'B', 'B2'], '바뀐 설명으로 다시 그림');
@@ -88,3 +82,17 @@ function harness({ fail = null, work = null } = {}) {
 }
 
 console.log('test-harness-figure-prefetch: ok');
+
+// 재생성 때 검사 모델이 요청을 짧게 바꿔도 다음 검사 및 저장 기준은 최초 명세다.
+{
+  const h=harness(), seen=[];
+  try {
+    h.env.figureIssues=async(q,s)=>{seen.push(s.originalDescription);return seen.length===1?{problems:['비율 다름'],redraw:'원 두 개'}:null;};
+    const run=createFigureWorkflow(h.env).checkedFigure;
+    const spec={kind:'figure',description:'동심원 반지름 비 1:4'};
+    await run({id:'r',blocks:[]},spec);
+    assert.deepEqual(seen,['동심원 반지름 비 1:4','동심원 반지름 비 1:4']);
+    assert.equal(spec.description,seen[0]);
+    assert.equal(spec.checked.ok,true);
+  }finally{h.stop();}
+}

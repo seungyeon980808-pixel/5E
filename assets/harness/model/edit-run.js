@@ -21,12 +21,13 @@ export function decideProposal(work,p,why){
 
 // 되돌릴 수 있게 지금 상태를 잡아 둔다. 문항은 applyChanges가 사본을 만들므로 배열만 복사해도 된다.
 function capture(work){
-  return {questions:[...work.questions],proposalList:[...work.proposals],commentList:[...work.comments],
+  return {points:work.plan.map(r=>[r,r.points]),questions:[...work.questions],proposalList:[...work.proposals],commentList:[...work.comments],
     proposals:work.proposals.map(p=>[p,p.state,[...(p.comments||[])]]),
     comments:work.comments.map(c=>[c,c.status,c.decision,[...(c.proposals||[])]]),
     pendingEdits:work.pendingEdits,pendingApplied:work.pendingApplied,dirty:work.dirty};
 }
 function rollback(work,s){
+  for(const [row,points] of s.points)row.points=points;
   work.questions=s.questions;work.proposals=s.proposalList;work.comments=s.commentList;
   for(const [p,state,cs] of s.proposals){p.state=state;p.comments=cs;}
   for(const [c,status,decision,ps] of s.comments){c.status=status;c.decision=decision;c.proposals=ps;}
@@ -69,7 +70,10 @@ export function runApply(work,{why='',accept=null,proposals=null,comments=null,a
 // 판 올리기: 쌓아 둔 반영 + 이번 반영을 한 판에 넣고 쌓인 이력을 비운다. 판 만들기가 실패하면 이력은 그대로 둔다.
 export function commitRun(work,{summary='',changed=null,applied=null}={}){
   const ap=mergeApplied(work.pendingApplied,applied);
-  const v=X.commitVersion(work,{summary,changed:changed&&changed.length?changed:null,applied:ap});
+  // 그림이 완성될 때 같은 판에 저장되는 교사 수정도 재풀이 목록에 포함한다.
+  const pending=(work.pendingEdits||[]).map(e=>e.qid).filter(id=>work.items.includes(id));
+  const ids=changed?.length?[...new Set([...changed,...pending])]:null;
+  const v=X.commitVersion(work,{summary,changed:ids,applied:ap});
   work.pendingEdits=[];work.pendingApplied=null;return v;
 }
 // 최종본 선언: 쌓아 둔 반영 기록을 버리지 않고 판에 넣는다.

@@ -1,6 +1,9 @@
 import { createPdfRuntime, detectPageItems } from "./pdf-runtime.js?v=1.7.0-four-session-integration";
 import { createDocumentRecord, createSourceRecord, PDF_LIBRARY_SCHEMA } from "./contract.js?v=1.7.0-four-session-integration";
 
+// 같은 브리지를 쓰는 여러 UI도 연결 하나의 진행 중인 스캔을 공유한다.
+const pendingBridgeSyncs = new WeakMap();
+
 function pdfOpenDiagnostic(error) {
   const message = error instanceof Error && error.message ? error.message : "PDF 문서를 열 수 없습니다.";
   return { code: "PDF_OPEN_FAILED", message: message.slice(0, 2000), stage: "open", recoverable: true };
@@ -63,6 +66,18 @@ export function createDesktopPdfLibraryAdapter(options = {}) {
   // 12-07(1.7.3): 설치판(내 자료·드라이브 연결 폴더)은 쪽 그리기를 PDFium으로 — 미리 만든 쪽 그림이 없어 pdf.js로 그리면 쪽마다 1~2초 걸렸다.
   const runtime = options.runtime || createPdfRuntime({ pdfiumRender: true, ...options.runtimeOptions });
 
+  let pendingSyncs = pendingBridgeSyncs.get(bridge);
+  if (!pendingSyncs) pendingBridgeSyncs.set(bridge, pendingSyncs = new Map());
+
+  function sync(connectionId, operationId = crypto.randomUUID()) {
+    if (pendingSyncs.has(connectionId)) return pendingSyncs.get(connectionId);
+    const pending = Promise.resolve().then(() => bridge.sync({ connectionId, operationId })).finally(() => {
+      pendingSyncs.delete(connectionId);
+    });
+    pendingSyncs.set(connectionId, pending);
+    return pending;
+  }
+
   async function openDocument(document, openOptions = {}) {
     const persisted = await bridge.loadIndex?.({ documentId: document.documentId });
     const signal = openOptions.signal;
@@ -122,7 +137,7 @@ export function createDesktopPdfLibraryAdapter(options = {}) {
     folderTree: (connectionId) => bridge.folderTree({ connectionId }),
     setFolderSelection: (folderId, selected) => bridge.setFolderSelection({ folderId, selected }),
     disconnect: (connectionId) => bridge.disconnect({ connectionId }),
-    sync: (connectionId, operationId = crypto.randomUUID()) => bridge.sync({ connectionId, operationId }),
+    sync,
     cancel: (operationId) => bridge.cancel({ operationId }),
     list: (connectionId) => bridge.list(connectionId ? { connectionId } : {}),
     readImage: (imageId) => bridge.readImage({ imageId }),

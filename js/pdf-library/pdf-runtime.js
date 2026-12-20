@@ -442,8 +442,16 @@ export function createPdfRuntime(options = {}) {
     async detectFigureCandidates(input) {
       const value = getOpened(input.documentId); const pageRecord = await ensurePageRecord(input.documentId, input.pageNumber);
       if (!pageRecord) throw new RangeError(`PDF page is unavailable: ${input.pageNumber}`);
-      const page = await value.pdf.getPage(input.pageNumber);
-      try { return detectGraphics({ item: input.item, marks: await collectPageGraphicMarks({ pdfjs: await pdfjs(), page }), words: pageRecord.words, pageWidthPoints: pageRecord.widthPoints, pageHeightPoints: pageRecord.heightPoints }); } finally { page.cleanup(); }
+      // 같은 쪽의 다음 문항에는 PDF 명령 목록을 다시 읽지 않는다. 열린 원문당 최근 한 쪽만 유지한다.
+      if (value.graphicPage?.number !== input.pageNumber) {
+        const page = await value.pdf.getPage(input.pageNumber);
+        try {
+          const marks = await collectPageGraphicMarks({ pdfjs: await pdfjs(), page });
+          value.graphicPage = { number: input.pageNumber, marks };
+        } finally { page.cleanup(); }
+      }
+      return detectGraphics({ item: input.item, marks: value.graphicPage.marks, words: pageRecord.words,
+        pageWidthPoints: pageRecord.widthPoints, pageHeightPoints: pageRecord.heightPoints });
     },
     renderPage(input) { return render({ documentId: input.documentId, pageNumber: input.pageNumber, rect: [0, 0, 1, 1], fullPageFallback: true }, Math.max(36, input.dpi ?? 110), input.signal); },
     renderCrop(input) { return render(input.source, Math.max(36, input.dpi ?? 300), input.signal, input.targetPixelWidth); },

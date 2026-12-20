@@ -34,7 +34,11 @@ export const ARROW_PAD = 0.15; // 화살촉과 글자 사이 최소 여백(mm). 
 export const boxHit = (a, b, pad) => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
 
 // p: prepare()를 거친 설계. env: { measure(html, mm) → {w,h,dx,dy}(mm), labelHtml(src, role) → html }
-export function layoutGraph(p, { measure, labelHtml }) {
+const defaultStyle=STY;
+export function layoutGraph(p, { measure, labelHtml, printWidth }) {
+  // 두 칸 조판일 때만 최종 폭에 맞춰 실제 눈금과 축 제목의 자리를 다시 잰다.
+  const narrow=Number.isFinite(printWidth)&&printWidth>0&&printWidth<60;
+  const STY=narrow?{...defaultStyle,W:Math.max(27,printWidth-10),H:31,mathMm:4.1,tickMathMm:3.6}:defaultStyle;
   const tx = (v) => (p.xLog ? Math.log10(Math.max(v, 1e-12)) : v), ty = (v) => (p.yLog ? Math.log10(Math.max(v, 1e-12)) : v);
   const fx = (x) => (tx(x) - tx(p.xMin)) / (tx(p.xMax) - tx(p.xMin)), fy = (y) => (ty(y) - ty(p.yMin)) / (ty(p.yMax) - ty(p.yMin));
   // yReverse(E8): 수심·지하 깊이처럼 세로 값이 아래로 커지는 그래프 — 가로축이 위, 세로축 화살표가 아래를 향한다.
@@ -135,8 +139,8 @@ export function layoutGraph(p, { measure, labelHtml }) {
   const yGap = STY.arrowW / 2 + ARROW_PAD + 0.25;
   const yTip = (m, k) => (yRev ? yEnd - m.h * (1 - k) : yEnd - m.h * k); // 세로축 화살표 끝 곁(위쪽 화살표면 그대로, 아래쪽이면 위아래를 뒤집음)
   const pastTip = (m, d) => (yRev ? yEnd + d : yEnd - m.h - d);        // 화살표 끝 너머
-  if (p.labelY) add(p.labelY, 'axis', STY.mathMm, (m) => [[ox - m.w - yGap, yTip(m, 0.35)], [ox + yGap, yTip(m, 0.35)], [ox - m.w / 2, pastTip(m, 0.6)], [ox - m.w - yGap, pastTip(m, 0.4)]], 'axis', { axis: 'y' });
-  if (p.labelX) add(p.labelX, 'axis', STY.mathMm, (m) => [[xEnd - m.w, outY(1.6, m.h)], [xEnd + 0.8, oy - m.h / 2], [xEnd - m.w * 0.5, outY(1.6, m.h)], [xEnd - m.w, outY(4.6, m.h)], [xEnd - m.w, inY(1.2, m.h)]], 'axis', { axis: 'x' });
+  if (p.labelY) add(p.labelY, 'axis', STY.mathMm, (m) => narrow?[[ox + yGap,pastTip(m,2.4)],[ox+yGap,yTip(m,0.35)]]:[[ox - m.w - yGap, yTip(m, 0.35)], [ox + yGap, yTip(m, 0.35)], [ox - m.w / 2, pastTip(m, 0.6)], [ox - m.w - yGap, pastTip(m, 0.4)]], 'axis', { axis: 'y' });
+  if (p.labelX) add(p.labelX, 'axis', STY.mathMm, (m) => narrow?[[xEnd-m.w,outY(6.6,m.h)]]:[[xEnd - m.w, outY(1.6, m.h)], [xEnd + 0.8, oy - m.h / 2], [xEnd - m.w * 0.5, outY(1.6, m.h)], [xEnd - m.w, outY(4.6, m.h)], [xEnd - m.w, inY(1.2, m.h)]], 'axis', { axis: 'x' });
   // 원점 0(E8): 두 축이 실제로 x=0·y=0에서 만날 때(한쪽이 음수까지 내려가 축이 가운데 지나도) 원점에 0.
   // 한 축만 0에서 시작하면(예: 시각 0~24시, 기압 950~1010) 그 축 눈금 자리에 0을 둔다(prepare가 0 눈금을 빼므로 여기서 채움).
   // 눈금 글자가 값과 다른 숫자인 축(예: 세로 값은 지수 4인데 글자는 10^4)은 값 0이 글자 0이 아니므로 0을 더하지 않는다
@@ -163,6 +167,11 @@ export function layoutGraph(p, { measure, labelHtml }) {
     if (!c.label) return;
     add(c.label, /[A-Za-z]/.test(c.label) && !/[a-z]_|\\/.test(c.label) ? 'name' : 'value', STY.mathMm, (m) => {
       const o = []; const ps = curvePts[ci];
+      if(narrow&&c.labelAt&&ps.length){
+        const [x,y]=ps.at(-1);
+        if(y<H*.2&&x<W-1)o.push([x-m.w/2,y-m.h-0.9]);
+        if(x>=W*.8)o.push([x+1.2,y-m.h/2]);
+      }
       if (c.labelAt) { const [ax, ay] = [X(c.labelAt[0]), Y(c.labelAt[1])]; o.push([ax - m.w / 2, ay - m.h / 2]); }
       for (let f = 1; f >= 0.05; f -= 0.03) {
         const q = ps[Math.floor((ps.length - 1) * f)];
@@ -187,7 +196,7 @@ export function layoutGraph(p, { measure, labelHtml }) {
         if (other < own * 1.15) c += 5;
         if (own > 6) c += own;
       }
-      if (b.x < -14 || b.y < -12 || b.x + b.w > W + 14 || b.y + b.h > H + 10) c += 100;
+      if (b.x < -14 || b.y < -12 || b.x + b.w > W + 14 || b.y + b.h > H + (narrow?15:10)) c += 100;
       if (c < bestC) { bestC = c; best = b; }
     });
     // 눈금이 겹치면(핵심 값이 아니면) 빼고, 핵심 값은 남긴다

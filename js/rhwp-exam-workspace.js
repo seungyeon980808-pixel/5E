@@ -1,5 +1,5 @@
-import {createDocumentTransfer} from './rhwp-document-transfer.js';
-import { clipImageEdit } from './editable-label-clip.js';
+import {createDocumentTransfer} from './rhwp-document-transfer.js?v=1.7.0-four-session-integration';
+import { clipImageEdit } from './editable-label-clip.js?v=1.7.0-four-session-integration';
 import {documentVersion,assertDocumentVersion,requireStructureEdit} from './rhwp-document.js?v=1.7.0-four-session-integration';
 import { logo5eSvg } from './loading/logo5e.js';
 import { withoutCanvasRecords } from './canvas-mutations.js?v=1.7.0-four-session-integration';
@@ -1707,14 +1707,14 @@ export function initRhwpExamWorkspace(state, services) {
     changed();markClean();message('시험지와 편집 원본을 열었습니다. 미반영 수정은 작업 탭에 남아 있습니다.');
   }
 
-  async function loadDocument(bytes, filename) {
+  async function loadDocument(bytes, filename, options) {
     if (!/\.(hwp|hwpx)$/i.test(filename)) throw new Error('한글 파일(.hwp 또는 .hwpx)을 선택해주세요.');
     if (!bytes.length) throw new Error('빈 한글 파일입니다. 다른 파일을 선택해주세요.');
     await flushInline(true);await closeInline();
     const previous={bytes:new Uint8Array(await bridge.exportDraftHwpx()),generation:bridge.generation,figures,projectId,name:docName.value,recoveries:new Map(inlineRecoveries)};
     initializing=true;
     try {
-      await bridge.load(bytes,filename);
+      await bridge.load(bytes,filename,options);
       figures=new Map();projectId=crypto.randomUUID();inlineRecoveries.clear();
       await repairLinks();
       docName.value=filename.replace(/\.(hwp|hwpx)$/i,'').slice(0,200) || '불러온 시험지';
@@ -2361,7 +2361,7 @@ export function initRhwpExamWorkspace(state, services) {
   // ExamPool 시험지 구성에서 만든 시험지 한 부(HWPX)를 5E 시험지 편집기에서 연다(최종 검수).
   const transferDocument = createDocumentTransfer({
     open, blocked: () => busy || placement || editing, setBusy,
-    save: () => bridge?.input ? stableSave() : undefined, load: loadDocument,
+    save: () => bridge?.input ? stableSave() : undefined, load: (bytes,name) => loadDocument(bytes,name,{portableLayout:true}),
   });
   async function receiveExamDocument(bytes,name,options={}){
     await transferDocument(bytes, name);

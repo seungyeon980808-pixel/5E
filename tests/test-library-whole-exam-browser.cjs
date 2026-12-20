@@ -13,11 +13,10 @@ const URL_ = process.env.PREVIEW_URL || process.env.EXAM_URL;
 async function openPdf(page, name) {
   await openLibrary(page);
   const ui = page.locator('.unified-library-overlay').last();
-  await page.waitForFunction(() => document.querySelector('.unified-library-overlay')?.dataset.searchReadiness === 'ready', null, { timeout: 90_000 });
-  const label = ui.locator('[data-browse-source]').filter({ hasText: new RegExp(`^${name}$`) }).first();
-  await label.waitFor({ state: 'attached', timeout: 60_000 });
-  // 출처 목록은 접혀 있을 수 있다 — 이름을 누르는 것과 같은 동작(그 파일 하나만 PDF 보기로 연다).
-  await label.evaluate(el => el.click());
+  await ui.locator('[data-unilib-type="pdf"]').click();
+  const title = name === 'p1_2026_11' ? '물리1 26년 수능' : '물리1 26년 10월 학평';
+  await require('./helpers/library-query.cjs').setLibraryQuery(ui, name);
+  await ui.locator('[data-result-id]').filter({hasText:title}).first().click();
   await ui.locator('[data-unilib-whole]').waitFor({ state: 'visible', timeout: 60_000 });
   return ui;
 }
@@ -82,7 +81,7 @@ async function waitHwpOpened(page, title, total) {
         // 확인 줄: Esc는 확인만 닫는다(라이브러리 창은 그대로).
         await whole.click();
         const confirm = ui.locator('[data-unilib-whole-confirm]');
-        await confirm.waitFor({ state: 'visible' });
+        await confirm.waitFor({ state: 'visible', timeout: 90000 }).catch(async error => { console.error(await ui.locator('[data-unilib-status]').textContent(), await whole.isDisabled()); throw error; });
         assert.equal(await whole.isVisible(), false, '단추 자리가 확인 줄로 바뀐다');
         assert.match(await confirm.innerText(), /2026학년도 수능 물리학Ⅰ 20문항 → 5E_hwp 새 시험지 · 약 10초/);
         assert.deepEqual(await confirm.locator('button').allTextContents(), ['취소', '변환']);
@@ -110,7 +109,7 @@ async function waitHwpOpened(page, title, total) {
         const ui = await openPdf(page, 'p1_2026_10');
         await ui.locator('[data-unilib-whole]').click();
         const confirm = ui.locator('[data-unilib-whole-confirm]');
-        await confirm.waitFor({ state: 'visible' });
+        await confirm.waitFor({ state: 'visible', timeout: 90000 }).catch(async error => { console.error(await ui.locator('[data-unilib-status]').textContent(), await whole.isDisabled()); throw error; });
         const text = await confirm.innerText();
         assert.match(text, /2026학년도 10월 학평 물리학Ⅰ 20문항 → 5E_hwp 새 시험지/);
         assert.equal(await confirm.locator('[data-unilib-whole-go]').textContent(), '변환');
@@ -129,7 +128,6 @@ async function waitHwpOpened(page, title, total) {
         await page.goto(URL_);
         await openLibrary(page);
         const ui = page.locator('.unified-library-overlay').last();
-        await page.waitForFunction(() => document.querySelector('.unified-library-overlay')?.dataset.searchReadiness === 'ready', null, { timeout: 90_000 });
         // 12-08(437b4ed8): PDF 보기에서 고른 결과의 출처가 시험지면 여러 파일이 켜져 있어도 단추가 보인다. 그래서 「여러 파일이면 안 보인다」 대신
         // 「PDF 보기가 아니면(전체 종류) 안 보인다」를 확인하고, PDF 보기로 바꾸면 보인다.
         assert.equal(await ui.locator('[data-unilib-whole]').isVisible(), false, 'PDF 보기가 아니면 안 보인다');

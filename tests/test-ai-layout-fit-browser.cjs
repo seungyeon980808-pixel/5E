@@ -186,13 +186,13 @@ for (const engine of ['chromium', 'webkit']) {
         const img = document.querySelector('#ai-image-panel .is-ai-active-candidate .ai-preview-stage > img'), st = img.parentElement, box = document.querySelector('#ai-image-panel .lfi-simple');
         const btns = box ? [...box.querySelectorAll('button')].map(x => { const q = x.getBoundingClientRect(); const top = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); return top === x || x.contains(top); }) : [];
         const bq = box?.getBoundingClientRect(), sq = st.getBoundingClientRect();
-        return { scroll: [st.scrollLeft, st.scrollTop], imgDx: Math.round(img.getBoundingClientRect().x - sq.x), btns, inside: !!bq && bq.left >= sq.left - 1 && bq.right <= sq.right + 1 };
+        return { box:bq?.toJSON(), stage:sq.toJSON(), scroll: [st.scrollLeft, st.scrollTop], imgDx: Math.round(img.getBoundingClientRect().x - sq.x), btns, inside: !!bq && bq.left >= sq.left - 1 && bq.right <= sq.right + 1 };
       });
       await page.screenshot({ path: path.join(evidence, `F121-${size.width}.png`) });
       assert.deepEqual(r.scroll, [0, 0], `그림 칸이 스크롤되면 안 된다 @${size.width}`);
       assert.equal(r.imgDx, 0, '그림이 밀리지 않는다');
       assert.ok(r.btns.length >= 5 && r.btns.every(Boolean), `간단 편집기 단추를 모두 누를 수 있다 @${size.width} ${JSON.stringify(r)}`);
-      assert.ok(r.inside, '간단 편집기가 그림 칸 안에 있다');
+      assert.ok(r.inside, '간단 편집기가 그림 칸 안에 있다 '+JSON.stringify(r));
     }
   });
 }

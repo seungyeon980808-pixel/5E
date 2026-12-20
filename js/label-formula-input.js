@@ -475,6 +475,10 @@ export function attachFormulaInput(field, opts = {}) {
   const onInput = () => refresh();
   field.addEventListener('input', onInput);
   field.addEventListener('scroll', syncScroll);
+  // 글꼴 로딩이나 작업 칸 크기 변경 뒤에도 간단 편집기를 그림 안에 둔다.
+  const resize = box && opts.simple && typeof ResizeObserver === 'function' ? new ResizeObserver(placeBox) : null;
+  resize?.observe(box);
+  if (box?.parentElement) resize?.observe(box.parentElement);
   refresh();
 
   return {
@@ -488,6 +492,7 @@ export function attachFormulaInput(field, opts = {}) {
       field.removeEventListener('input', onInput);
       field.removeEventListener('scroll', syncScroll);
       field.classList.remove('lfi-marking');
+      resize?.disconnect();
       mirror?.remove(); box?.remove(); palette?.remove(); hint.remove(); warns.remove();
       document.querySelector('.lfi-more')?.remove(); closeHelp();
     },

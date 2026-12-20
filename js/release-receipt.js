@@ -1,9 +1,9 @@
 const release = Object.freeze({
-  version: '1.7.3',
-  releasedAt: '2026.11',
+  version: '1.8.0',
+  releasedAt: '2026.12',
   // Publication stamps the validated commit after copying its tracked source.
   sourceCommit: null,
-  sourceBaseline: 'df09ba5e860ecf25fcba6e0d9bb07249a8e259cd',
+  sourceBaseline: '1c2b8dce1c8f56b9deab03da53b660d7a891675a',
 });
 
 // Release builds show only the version line; the source commit stays available on hover.

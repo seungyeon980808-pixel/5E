@@ -59,6 +59,57 @@ test('말한 조건은 묻지 않고, 과목을 알면 그 과목 단원을 묻�
   assert.equal(M.matchUnit(s.units,'15개정 물리학2 전자기장'),'전자기장');
 });
 
+test('「수동 반자동 15개정 물리학2 고난도 문항 출제」: 단원부터 묻고, 과목을 유지하고, 다른 과목 성취기준·기출이 섞이지 않는다',async()=>{
+  const c=M.readConditions('수동 반자동 15개정 물리학2 고난도 문항 출제');
+  assert.deepEqual([c.subject,c.edition,c.difficulty,c.query],['물리학Ⅱ','2015','심화','']);// 출제 방식 말은 검색어가 아님
+  const s=M.newManualState(c);s.units=await ev.units2015('물리학Ⅱ');
+  assert.deepEqual(M.stepList(s,opts),['unit','standard','kice','material','form','misconception','points','confirm']);
+  assert.equal(M.stepList(s,opts)[M.nextPage(s,opts)],'unit');
+  // 과목 유지: 화학·물리학Ⅰ 성취기준은 고를 수 없고(그 칸에 머문다), 같은 과목이면 저장된다
+  assert.equal(M.setAnswer(s,'standard','x',{row:{code:'[12화학Ⅱ01-01]',course:'화학Ⅱ',text:'x'}}),false);
+  assert.equal(M.setAnswer(s,'standard','x',{row:{code:'[12물리Ⅰ01-01]',course:'물리학Ⅰ',text:'x'}}),false);
+  assert.equal(M.valueOf(s,'standard'),null);
+  assert.equal(M.standardFitsSubject({course:'물리학'},'물리학Ⅱ'),true);
+  assert.equal(M.setAnswer(s,'standard','y',{row:{code:'[12물리Ⅱ02-02]',course:'물리학Ⅱ',text:'y'}}),true);
+  assert.equal(M.subjectOf(s),'물리학Ⅱ');
+  assert.equal(M.pickRecord(s).subject,'물리학Ⅱ');
+  // 기출 추천은 같은 과목 코드만
+  assert.deepEqual(M.strictKice([{ref:'p1_2025_11_03'},{ref:'c2_2025_11_03'},{ref:'p2_2025_11_03'}],{codes:['p2']}).map(x=>x.ref),['p2_2025_11_03']);
+});
+
+test('말한 「단원 상관없이」는 단원을 다시 묻지 않고, 단원 이름이 있으면 그대로 힌트로 쓴다',()=>{
+  for(const t of ['15개정 물리학2 단원 상관없이 고난도 문항','15개정 물리학2 단원은 상관없이 문항','15개정 물리학2 단원 없이 문항','15개정 물리학2 모든 단원 문항']){
+    const c=M.readConditions(t),s=M.newManualState(c);s.units=['역학적 상호 작용','전자기장','파동과 물질의 성질'];
+    assert.equal(c.noUnit,true,t);assert.equal(c.unitHint,null,t);
+    assert.equal(M.valueOf(s,'unit'),'상관없음',t);
+    assert.ok(!M.stepList(s,opts).includes('unit'),t+' — 단원을 다시 묻지 않는다');
+    assert.deepEqual(M.stepList(s,opts).slice(0,2),['standard','kice'],t);
+    // 확인 화면에서 단원을 다시 고르는 길은 그대로 열려 있다
+    M.reopen(s,'unit');assert.ok(M.stepList(s,opts).includes('unit'),t);
+  }
+  const named=M.readConditions('15개정 물리학2 전자기장 단원 문항');
+  assert.equal(named.noUnit,false);assert.match(named.unitHint,/전자기장$/);
+  const plain=M.newManualState(M.readConditions('15개정 물리학2 문항'));plain.units=['전자기장'];
+  assert.ok(M.stepList(plain,opts).includes('unit'),'단원을 말하지 않았으면 묻는다');
+  assert.equal(M.valueOf(plain,'unit'),null);
+});
+
+test('과목이 둘 이상 나와도 섞지 않는다: 수준까지 말한 과목이 우선, 서로 다른 과목을 분명히 말하면 그 과목들 중에서 묻는다',()=>{
+  // 소재 말(화학 반응·통합과학)이 과목을 가로채지 않음
+  for(const t of ['화학 반응 소재로 물리학Ⅱ 문항','물리학Ⅱ 문항에 통합과학 소재','통합과학 배운 뒤 15개정 물리학2 문항']){
+    const c=M.readConditions(t);assert.deepEqual([c.subject,c.edition],['물리학Ⅱ','2015'],t);
+  }
+  assert.equal(M.readConditions('통합과학1 문항 하나').subject,'통합과학1');
+  assert.equal(M.readConditions('통합과학 2문항 만들어 줘').subject,null,'「통합과학 2문항」은 문항 수');
+  assert.equal(M.readConditions('통합과학2 문항').subject,'통합과학2');
+  // 서로 다른 과목을 분명히 말함 → 하나를 짐작하지 않고 그 둘 중에서 묻는다(메타 과목으로 덮지도 않는다)
+  const c=M.readConditions('물리학Ⅱ와 화학Ⅰ 융합 문항',{metaSubject:'생명과학Ⅰ'});
+  assert.equal(c.subject,null);assert.deepEqual(c.subjectOptions,['물리학Ⅱ','화학Ⅰ']);assert.equal(c.subjectFromMeta,false);
+  const s=M.newManualState(c);assert.equal(M.stepList(s,opts)[0],'subject');
+  // 같은 과목을 되풀이해 말하면 그대로
+  assert.equal(M.readConditions('물리학Ⅱ 문항, 15개정 물리2 전자기').subject,'물리학Ⅱ');
+});
+
 test('이전 수정: 앞 칸을 바꾸면 걸린 칸만 비우고, 확인 화면에서 고친 뒤 확인 화면으로 돌아온다',()=>{
   const s=M.newManualState(M.readConditions('물리학Ⅱ 문항 난이도 상 3점 합답형'));
   s.units=['역학적 상호 작용','전자기장'];s.cache=new Map([['standard',[]],['kice',[]]]);
@@ -145,7 +196,7 @@ test('카드 넣기: standardRef를 빠뜨려도 선생님이 고른 성취기�
   const run=async subject=>{
     const added=[];
     const api={work:()=>({meta:{subject:{value:subject}},plan:[],ui:{mode:'q'},questions:[]}),X:{},CIRCLED:'①②③④⑤',
-      cardFromSpec:a=>({q:{type:'객관식',ask:a.ask,explanation:a.explanation,answer:1,points:2,blocks:[{id:'t',kind:'text',text:'표는 실험 결과이다.'},{id:'tb',kind:'table',rows:[['a','b']]}],choices:['가','나','다','라','마'].map((text,i)=>({id:'c'+i,text})),figureSpecs:[]},errors:[]}),
+      cardFromSpec:a=>({q:{type:'합답형',ask:a.ask,explanation:a.explanation,answer:1,points:2,blocks:[{kind:'figure',figure:{name:'실험.png',data:'data:image/png;base64,AA=='}},{kind:'bogi',lines:[...'ㄱㄴㄷ'].map(label=>({label,text:label+' 진술'}))},{id:'t',kind:'text',text:'표는 실험 결과이다.'},{id:'tb',kind:'table',rows:[['a','b']]}],choices:['ㄱ','ㄴ','ㄱ, ㄷ','ㄴ, ㄷ','ㄱ, ㄴ, ㄷ'].map((text,i)=>({id:'c'+i,text})),figureSpecs:[]},errors:[]}),
       answerProblems:()=>[],addCard:q=>{added.push(q);return {id:'q1',number:1};},markChanged(){},afterChange(){},solveCard(){},drawCardFigures(){}};
     const turn=M.primeTurn(newTurnState('문항 하나 만들어 줘'),pick);
     const r=await createTools(api).put_question.run({blocks:[{kind:'text',text:'표는 실험 결과이다.'}],ask:'옳은 것은?',explanation:'풀이. 따라서 정답은 ②이다.',subject},{turn});
@@ -171,4 +222,10 @@ test('초안 교정 뒤에도 그대로인 칸의 실제 근거는 남기고, �
   assert.deepEqual(kept.map(e=>[e.ref,e.target]),[['kice:1','l1']]);
   const all=carriedEvidence(before,after,used,[{ref:'tb:3',target:'ㄴ',claim:'고친 ㄴ 근거',judgement:'direct'},{ref:'made-up',target:'ㄴ',judgement:'direct'}],{evidence});
   assert.deepEqual(all.map(e=>[e.ref,e.target]),[['kice:1','l1'],['tb:3','l2']]);
+});
+
+test('역학적 에너지 보존을 요청하면 단원 안에서 해당 본문을 첫 후보로 둔다',async()=>{
+  const query=M.readConditions('2015 개정 물리학Ⅰ. 역학과 에너지. 자유 낙하하는 물체의 역학적 에너지 보존을 이용한 속력 계산. 마찰과 공기 저항 무시. 그림 없이. 중상 난도 3점 일반 5지선다 한 문항만 지금 만들어 카드에 넣어 줘. 성취기준 원문을 확인하고 연결해 줘. 조건은 빠짐없이 간결하게. 기존 기출 복제 금지.').query;
+  const rows=await ev.find2015({subject:'물리학Ⅰ',unit:'역학과 에너지',query});
+  assert.equal(rows[0].code,'[12물리Ⅰ01-06]');
 });

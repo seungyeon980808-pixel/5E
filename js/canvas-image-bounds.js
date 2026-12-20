@@ -1,3 +1,5 @@
+import {followEndpoints} from "./mechanics/endpoint-links.js?v=1.7.0-four-session-integration";
+import {flightSnapshot,constrainCircles} from "./mechanics/attachments.js?v=1.7.0-four-session-integration";
 import { createStore } from "./store.js?v=1.7.0-four-session-integration";
 
 export function constrainImageToArtboard(image, artboard) {
@@ -33,9 +35,12 @@ export function createCanvasStore(initial) {
       const previous = enabled ? new Map(s.objects.filter(o => o.type === "image").map(o => [o.id, geometry(o)])) : null;
       const undoCount = s.undoStack.length, redoCount = s.redoStack.length;
       const objects = s.objects, pages = s.pages, page = s.activePageId;
+      const circles=flightSnapshot(s);
       updater(s);
       // Restoring history or changing pages must retain the recorded geometry.
       const restoringRedo = s.objects !== objects && s.redoStack.length < redoCount && s.undoStack.length > undoCount;
+      if (circles && s.pages===pages && page===s.activePageId && !restoringRedo && s.undoStack.length>=undoCount && s.redoStack.length<=redoCount)constrainCircles(s,circles);
+      followEndpoints(s);
       if (s.pages !== pages || restoringRedo || !enabled || !s.constrainImagesToArtboard || s.undoStack.length < undoCount || page !== s.activePageId) return;
       for (const image of s.objects) {
         if (image.type === "image" && previous.get(image.id) !== geometry(image)) constrainImageToArtboard(image, s.artboard);

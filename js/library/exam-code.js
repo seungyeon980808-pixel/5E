@@ -49,6 +49,7 @@ export function isRecognizedExamSourceName(value) {
 
 export function deriveExamMetadata(input = {}) {
   const sourceFileName = String(input.source?.displayName ?? input.fileName ?? "").split(/[\\/]/u).at(-1) || null;
+  if (input.metadata?.referenceExam?.startsWith("ext_") || ["imyong", "kice", "peet", "mdeet", "patent", "tech"].includes(input.metadata?.referenceExam)) return Object.freeze({ ...input.metadata, sourceFileName });
   const direct = parseCompactExamCode(sourceFileName ?? "");
   if (direct) {
     const { itemNumber: _itemNumber, itemCode: _itemCode, ...documentMetadata } = direct;

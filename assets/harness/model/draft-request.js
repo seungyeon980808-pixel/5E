@@ -8,7 +8,8 @@ import {subjectCode,lengthCheck,SUNEUNG_LEN,EXPLANATION_MEMO,explanationAnswers,
 export const FORM_TYPE={combo:'합답형',single:'객관식',pair:'객관식',talk:'객관식',essay:'서술형'};
 export const CIRCLED='①②③④⑤';
 
-export const needsFigure=row=>!!(row.figure&&row.figure!=='none');
+import {needsFigure,pairedFigures} from './exam-policy.js';
+export {needsFigure,pairedFigures};
 export const figureSlot=row=>row.figure==='code'?'그래프':'그림';
 
 // 재작성 때 원인을 돌려주는 오류(draftAll이 e.draftIssue로 한 번 더 쓴다).
@@ -40,7 +41,7 @@ export function draftPrompt(row,{meta:m,rules='',standards,feedback='',level=''}
   const needFigure=needsFigure(row);
   return `새 문항 초안을 써 줘. 시험: ${[m.subject?.value,m.grade?.value,m.examName?.value].filter(Boolean).join(' ')} · 범위: ${[].concat(m.range?.value||[]).join(', ')}.
 설계표 ${row.no}번: 소단원 ${row.unit||''} · 난이도 ${row.difficulty||''} · 배점 ${row.points||''}점 · 유형 ${row.form||''} · 자료 구조 ${row.structure||''} · 평가할 사고 ${row.twist||''} · 그림 ${row.figure||''}.
-${rules?`출제 규칙:\n${rules}\n`:''}${draftGuidance(row,standards)}${retry}${level}\n${needFigure?`, 이 문항은 그림이 있는 문항이니 빈 「${row.figure==='code'?'그래프':'그림'}」 칸의 제작 명세를 figures에 꼭 1개 이상 써 줘(slot은 그 칸 이름, ${row.figure==='convert'?'기출 그림을 바탕으로 바꿔 그리는 명세':row.figure==='code'?'kind=graph, 축·단위·값을 정확히':'kind=image'}). 장치·상황 모식도와 그래프가 함께 필요하면 명세를 둘로 나눠(kind=image 모식도 하나, kind=graph 그래프 하나) 한 명세에 섞지 마`:''}. ${row.answerTarget?`정답은 ${CIRCLED[row.answerTarget-1]}이 되게 써 줘(시험지 전체 정답 분포를 고르게 맞춘 것). 합답형이면 옳은 보기 조합이 ${CIRCLED[row.answerTarget-1]} 자리 선지가 되게.`:''}`;
+${rules?`출제 규칙:\n${rules}\n`:''}${draftGuidance(row,standards)}${retry}${level}\n${pairedFigures(row)?'그림과 그래프를 함께 읽어야 풀리게 쓴다. figures는 slot=그림 kind=image와 slot=그래프 kind=graph 각각 한 개씩 작성한다. 조판에서 왼쪽 그림 아래에 (가), 오른쪽 그래프 아래에 (나)가 자동으로 붙는다. 두 칸의 이름은 그림 안에 쓰지 않는다. 각 칸 내부의 실험군·기구·계열은 A, B, C 등으로 구별하고 지문·발문·선지·해설에서도 같은 기호를 쓴다.':needFigure?`, 이 문항은 그림이 있는 문항이니 빈 「${row.figure==='code'?'그래프':'그림'}」 칸의 제작 명세를 figures에 꼭 1개 이상 써 줘(slot은 그 칸 이름, ${row.figure==='convert'?'기출 그림을 바탕으로 바꿔 그리는 명세':row.figure==='code'?'kind=graph, 축·단위·값을 정확히':'kind=image'}). 장치·상황 모식도와 그래프가 함께 필요하면 명세를 둘로 나눠(kind=image 모식도 하나, kind=graph 그래프 하나) 한 명세에 섞지 마`:''}. ${row.answerTarget?`정답은 ${CIRCLED[row.answerTarget-1]}이 되게 써 줘(시험지 전체 정답 분포를 고르게 맞춘 것). 합답형이면 옳은 보기 조합이 ${CIRCLED[row.answerTarget-1]} 자리 선지가 되게.`:''}`;
 }
 
 // 과목 수능 길이 기준 줄(과목 코드가 없으면 빈 글).
@@ -96,6 +97,8 @@ export function finalProblems(q,{row,solve,physics,brief}){
   const requiredKind=row.figure==='code'?'graph':'image';
   if(needsFigure(row)&&(!q.blocks.some(b=>b.kind==='figure')||!q.figureSpecs.some(f=>f.description?.trim()&&f.kind===requiredKind)))
     problems.push('설계한 그림이나 그래프의 제작 명세가 없음');
+  if(pairedFigures(row)&&!['image','graph'].every(kind=>q.figureSpecs.some(f=>f.kind===kind&&f.description?.trim())))
+    problems.push('그림과 그래프를 함께 쓰는 문항은 두 종류의 명세가 각각 필요함');
   if(row.figure==='none'&&q.figureSpecs.length)problems.push('그림 없는 문항으로 설계했는데 그림을 요구함');
   return problems;
 }

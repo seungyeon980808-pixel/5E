@@ -1,10 +1,10 @@
 {
   "schemaVersion": 3,
   "candidate": {
-    "version": "1.7.3",
+    "version": "1.8.0",
     "desktopEntry": "index.html",
     "sourceBranch": "main",
-    "tag": "v1.7.3",
+    "tag": "v1.8.0",
     "status": "HOLD"
   },
   "channels": {
@@ -18,14 +18,14 @@
       "sourceReceipt": "https://www.5e.ai.kr/js/release-receipt.js"
     },
     "desktop": {
-      "version": "1.7.3",
+      "version": "1.8.0",
       "entry": "index.html",
       "artifacts": [
-        "5E-1.7.3-windows-x64.exe",
-        "5E-1.7.3-macos-x64.dmg",
-        "5E-1.7.3-macos-arm64.dmg",
-        "5E-1.7.3-macos-x64.zip",
-        "5E-1.7.3-macos-arm64.zip"
+        "5E-1.8.0-windows-x64.exe",
+        "5E-1.8.0-macos-x64.dmg",
+        "5E-1.8.0-macos-arm64.dmg",
+        "5E-1.8.0-macos-x64.zip",
+        "5E-1.8.0-macos-arm64.zip"
       ]
     },
     "latestPublishedDesktop": {
@@ -55,7 +55,7 @@
     "preservePreviewSourceSha": "751b1ed4622058497a6f3ba43f92333eb15268eb",
     "workflow": ".github/workflows/web-release.yml",
     "requiresSeparateDeploymentApproval": true,
-    "candidateVersion": "1.7.3",
+    "candidateVersion": "1.8.0",
     "preservePaths": [],
     "buildType": "workflow"
   },

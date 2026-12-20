@@ -880,6 +880,8 @@
   .unified-library-overlay .unilib[data-active-tab="question"] .unilib-result-card,
   .unified-library-overlay .unilib[data-active-tab="pdf"][data-pdf-display="page"] .unilib-result-card,
   .unified-library-overlay .unilib[data-active-tab="all"] .unilib-result-card {
+    /* 여러 열에서는 111px 대체 높이가 실제 카드보다 작아, 미리보기를 열 때 선택한 행이 화면 밖으로 밀린다. */
+    content-visibility: visible;
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     min-height: 0;
@@ -1276,6 +1278,8 @@
 .unified-library-overlay .unilib-year-ends { display: flex; justify-content: space-between; color: var(--unilib-muted); font-size: var(--unilib-type-caption); font-variant-numeric: tabular-nums; }
 .unified-library-overlay .unilib-cond-seg { display: flex; overflow: hidden; border: 1px solid var(--ds-line); border-radius: var(--unilib-control-radius); }
 .unified-library-overlay .unilib-cond-seg button { flex: 1; min-height: 28px; border: 0; background: none; color: var(--unilib-label); font: inherit; font-size: var(--unilib-type-helper); cursor: pointer; }
+.unified-library-overlay .unilib-cond-seg button[data-cond-exam] { padding-inline: 2px; white-space: nowrap; }
+.unified-library-overlay .unilib-cond-seg button[data-cond-exam="kice"] { flex: 1.65; }
 .unified-library-overlay .unilib-cond-seg button + button { box-shadow: none; outline: 0; border-inline-start: 1px solid var(--ds-line) !important; }
 .unified-library-overlay .unilib-cond-seg button:hover { background: var(--ds-hover, var(--unilib-raised)); }
 .unified-library-overlay .unilib-cond-seg button[aria-pressed="true"] { background: var(--unilib-selected-fill); box-shadow: inset 0 0 0 1px var(--unilib-accent); color: var(--unilib-text); }
@@ -1516,14 +1520,14 @@ html[data-mode="lite"] .unified-library-overlay .unilib .unilib-find-toggle {dis
 .unified-library-overlay .unilib .unilib-preview-heading-main { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
 .unified-library-overlay .unilib .unilib-preview-heading-main h3 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; }
 .unified-library-overlay .unilib .unilib-preview-heading-main p, .unified-library-overlay .unilib .unilib-highlight-legend { display: none !important; }
-.unified-library-overlay .unilib .unilib-preview-heading .unilib-representations { flex: none; display: inline-flex; gap: 2px; margin: 0; padding: 2px; border-radius: 8px; background: var(--ds-bench); box-shadow: inset 0 0 0 1px var(--ds-line); }
-.unified-library-overlay .unilib .unilib-preview-heading .unilib-representations[hidden] { display: none; }
-.unified-library-overlay .unilib .unilib-preview-heading .unilib-representations button { width: 30px; height: 26px; min-width: 30px; min-height: 26px; padding: 0; display: grid; place-items: center; border: 0 !important; border-radius: 6px; background: none !important; box-shadow: none !important; color: var(--ds-ink-3) !important; }
-.unified-library-overlay .unilib .unilib-preview-heading .unilib-representations button:hover { color: var(--ds-ink) !important; }
-.unified-library-overlay .unilib .unilib-preview-heading .unilib-representations button[aria-pressed="true"] { background: var(--ds-selected) !important; color: var(--ds-ink) !important; }
-.unified-library-overlay .unilib .unilib-preview-heading .unilib-representations button.is-unavailable { opacity: .4; }
-.unified-library-overlay .unilib .unilib-preview-heading .unilib-representations button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.unified-library-overlay .unilib .unilib-preview-heading .unilib-representations select { height: 26px; max-width: 120px; }
+.unified-library-overlay .unilib .unilib-preview-scroll .unilib-representations { flex: none; display: inline-flex; gap: 2px; margin: 0; padding: 2px; border-radius: 8px; background: var(--ds-bench); box-shadow: inset 0 0 0 1px var(--ds-line); }
+.unified-library-overlay .unilib .unilib-preview-scroll .unilib-representations[hidden] { display: none; }
+.unified-library-overlay .unilib .unilib-preview-scroll .unilib-representations button { width: 30px; height: 26px; min-width: 30px; min-height: 26px; padding: 0; display: grid; place-items: center; border: 0 !important; border-radius: 6px; background: none !important; box-shadow: none !important; color: var(--ds-ink-3) !important; }
+.unified-library-overlay .unilib .unilib-preview-scroll .unilib-representations button:hover { color: var(--ds-ink) !important; }
+.unified-library-overlay .unilib .unilib-preview-scroll .unilib-representations button[aria-pressed="true"] { background: var(--ds-selected) !important; color: var(--ds-ink) !important; }
+.unified-library-overlay .unilib .unilib-preview-scroll .unilib-representations button.is-unavailable { opacity: .4; }
+.unified-library-overlay .unilib .unilib-preview-scroll .unilib-representations button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.unified-library-overlay .unilib .unilib-preview-scroll .unilib-representations select { height: 26px; max-width: 120px; }
 .unified-library-overlay .unilib .unilib-preview-heading .unilib-match-nav { flex: none; display: inline-flex; align-items: center; gap: 2px; margin: 0; padding: 0; border: 0; background: none; }
 .unified-library-overlay .unilib .unilib-preview-heading .unilib-match-nav[hidden] { display: none; }
 .unified-library-overlay .unilib .unilib-preview-heading .unilib-match-nav button { width: 26px; height: 26px; min-width: 26px; min-height: 26px; padding: 0; border: 0 !important; border-radius: 6px; background: none !important; box-shadow: none !important; color: var(--ds-ink-2) !important; font-size: 16px; }
@@ -1632,12 +1636,12 @@ html[data-mode="lite"] .unified-library-overlay .unilib .unilib-find-toggle {dis
 /* 11-06 사용자: 기출 미리보기의 정답 선지 노란 형광펜(화면 표시만). 테두리 없이 형광펜처럼 글자 아래 깔린다. */
 .unified-library-overlay .unilib-match-rect.is-answer { border: 0; border-radius: 2px; background: rgba(255, 212, 0, .42); mix-blend-mode: multiply; }
 /* 11-07 「정답 표시」 켜기/끄기 — 켜짐 모양은 라이브러리 단추 공통(「정확도순」과 같은 파란 선), 앞에 형광펜 색 견본. 끄면 정답 형광펜만 숨긴다. */
-.unified-library-overlay .unilib .unilib-preview-heading .unilib-answer-toggle { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; min-height: 30px; padding: 0 10px; border: 0 !important; border-radius: 8px; background: var(--ds-bench) !important; box-shadow: inset 0 0 0 1px var(--ds-line) !important; color: var(--ds-muted, #9aa4b2) !important; font-size: 12.5px; cursor: pointer; }
-.unified-library-overlay .unilib .unilib-preview-heading .unilib-answer-toggle[hidden] { display: none; }
-.unified-library-overlay .unilib .unilib-preview-heading .unilib-answer-toggle::before { content: ""; width: 10px; height: 10px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--ds-line); }
-.unified-library-overlay .unilib .unilib-preview-heading .unilib-answer-toggle[aria-pressed="true"] { color: var(--ds-ink) !important; }
-.unified-library-overlay .unilib .unilib-preview-heading .unilib-answer-toggle[aria-pressed="true"]::before { background: #ffd400; box-shadow: none; }
-.unified-library-overlay .unilib .unilib-preview-heading .unilib-answer-toggle:hover { color: var(--ds-ink) !important; }
+.unified-library-overlay .unilib .unilib-preview-zoom .unilib-answer-toggle { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; min-height: 30px; padding: 0 10px; border: 0 !important; border-radius: 8px; background: var(--ds-bench) !important; box-shadow: inset 0 0 0 1px var(--ds-line) !important; color: var(--ds-muted, #9aa4b2) !important; font-size: 12.5px; cursor: pointer; }
+.unified-library-overlay .unilib .unilib-preview-zoom .unilib-answer-toggle[hidden] { display: none; }
+.unified-library-overlay .unilib .unilib-preview-zoom .unilib-answer-toggle::before { content: ""; width: 10px; height: 10px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--ds-line); }
+.unified-library-overlay .unilib .unilib-preview-zoom .unilib-answer-toggle[aria-pressed="true"] { color: var(--ds-ink) !important; }
+.unified-library-overlay .unilib .unilib-preview-zoom .unilib-answer-toggle[aria-pressed="true"]::before { background: #ffd400; box-shadow: none; }
+.unified-library-overlay .unilib .unilib-preview-zoom .unilib-answer-toggle:hover { color: var(--ds-ink) !important; }
 .unified-library-overlay[data-answers-off="true"] .unilib-match-rect.is-answer { display: none; }
 
 /* 11-12: 보여 줄 범위의 비율이 정해지기 전 종이는 숨긴다(작게 떴다가 커지던 것) */
@@ -1822,7 +1826,6 @@ html[data-mode="lite"] .unified-library-overlay .unilib .unilib-find-toggle {dis
    고른 것 = --ds-selected-fill 칠 + --ds-selected-ring 1px 안쪽 선(네이비 푸른 · 그라파이트 흰). 예전 --ds-soft-* 바깥선을 덮는다.
    보통 단추 = 작업대 불러오기 단추(1px --border, --bg-input, 모서리 7px). 가선택([data-space-next]) 표시는 그대로 둔다. */
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay :is(.unilib-rail-button[aria-pressed="true"], .unilib-rail-button.is-on, .unilib-result-card[aria-selected="true"]) { outline: none !important; border-color: transparent !important; box-shadow: inset 0 0 0 1px var(--ds-selected-ring) !important; background: var(--ds-selected-fill) !important; color: var(--ds-ink) !important; }
-:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay .unilib-result-card[aria-selected="true"] { background: transparent !important; }
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay :is(button, [role="button"]):focus-visible { outline: 1px solid var(--ds-selected-ring) !important; outline-offset: 1px !important; }
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3) .unified-library-overlay .unilib-button:not(.unilib-primary):not([data-space-next]) { border: 1px solid var(--border) !important; background: var(--bg-input) !important; border-radius: 7px !important; font-weight: 600 !important; outline: none !important; box-shadow: none !important; color: var(--ds-ink) !important; }
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3)[data-theme="dark"]:not([data-palette="classic"]) .unified-library-overlay .unilib-button:not(.unilib-primary):not([data-space-next]) { background: #3b3d41 !important; border-color: #57595e !important; }
@@ -1908,38 +1911,8 @@ html[data-mode="lite"] .unified-library-overlay .unilib .unilib-find-toggle {dis
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3):not([data-mode="lite"]) .unified-library-overlay :is(.unilib-button, .unilib-actions > button):not(.unilib-primary):not([data-space-next]) { background: transparent !important; border: 1px solid var(--ds-line-strong) !important; color: var(--ds-ink) !important; box-shadow: none !important; }
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3):not([data-mode="lite"]) .unified-library-overlay :is(.unilib-button, .unilib-actions > button):not(.unilib-primary):not([data-space-next]):not(:disabled):hover { background: var(--ds-hover) !important; }
 
-/* 12-11 L2(사용자): 「사진만 보기」 — 머리줄 단추(⇧⌘E). 켜면 카드의 이름·별표 줄을 숨기고 그림만 같은 크기(폭×7/9)의 촘촘한 바둑판.
-   커서를 올리거나 초점이 가면 이름이 그림 위에 작게 뜨고 별표·복사 단추도 그때만 보인다. 파일 목록 줄(is-file-row)은 그대로. */
-.unified-library-overlay .unilib .unilib-image-only-toggle { flex: none; width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; display: grid; place-items: center; border: 0 !important; border-radius: 6px; background: none !important; box-shadow: none !important; color: var(--ds-ink-3) !important; }
-.unified-library-overlay .unilib .unilib-image-only-toggle:hover { background: var(--ds-hover) !important; color: var(--ds-ink) !important; }
-.unified-library-overlay .unilib .unilib-image-only-toggle[aria-pressed="true"] { background: var(--unilib-selected-fill) !important; color: var(--ds-ink) !important; }
-.unified-library-overlay .unilib .unilib-image-only-toggle svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.unified-library-overlay .unilib .unilib-card-copy { display: none; }
-@media (min-width: 768px) {
-  .unified-library-overlay .unilib.image-only .unilib-result-list { gap: 6px !important; }
-  .unified-library-overlay .unilib.image-only .unilib-result-row:not(.is-file-row) { position: relative; height: auto !important; min-height: 0 !important; }
-  .unified-library-overlay .unilib.image-only .unilib-result-row:not(.is-file-row) > .unilib-result-card { position: relative; display: block !important; height: auto !important; min-height: 0 !important; padding: 0 !important; }
-  .unified-library-overlay .unilib.image-only .unilib-result-row:not(.is-file-row) .unilib-thumb { display: block; position: relative; width: 100% !important; height: auto !important; min-height: 0 !important; max-height: none; aspect-ratio: 9 / 7; overflow: hidden; }
-  .unified-library-overlay .unilib.image-only .unilib-result-row:not(.is-file-row) .unilib-thumb img { position: absolute !important; inset: 0 0 auto 0 !important; width: 100% !important; height: auto !important; object-fit: initial !important; }
-  .unified-library-overlay .unilib.image-only .unilib-result-row:not(.is-file-row):has([data-result-kind="image"]) .unilib-thumb img { inset: 0 !important; height: 100% !important; object-fit: contain !important; }
-  .unified-library-overlay .unilib.image-only .unilib-result-row:not(.is-file-row) .unilib-result-copy { position: absolute; z-index: 2; top: 0; left: 0; right: 0; display: block; margin: 0; padding: 5px 64px 5px 8px; border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--ds-panel) 90%, transparent); opacity: 0; pointer-events: none; transition: opacity .12s; }
-  .unified-library-overlay .unilib.image-only .unilib-result-row:not(.is-file-row) .unilib-result-copy > :not(.library-card-name) { display: none !important; }
-  .unified-library-overlay .unilib.image-only .unilib-result-row:not(.is-file-row) .unilib-result-copy .library-card-name { display: block; overflow: hidden; color: var(--ds-ink); font-size: 12px; font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
-  .unified-library-overlay .unilib.image-only .unilib-result-row:not(.is-file-row) :is(.unilib-star, .unilib-pick, .unilib-bm-level) { opacity: 0; pointer-events: none; transition: opacity .12s; }
-  .unified-library-overlay .unilib.image-only .unilib-result-row:not(.is-file-row) .unilib-star { position: absolute; z-index: 3; top: 2px; right: 2px; bottom: auto; left: auto; }
-  .unified-library-overlay .unilib.image-only .unilib-result-row:not(.is-file-row) .unilib-card-copy { position: absolute; z-index: 3; top: 2px; right: 32px; display: grid; place-items: center; width: 26px; height: 26px; min-width: 26px; min-height: 26px; padding: 0; border: 0 !important; border-radius: 6px; background: none !important; box-shadow: none !important; color: var(--ds-ink-2) !important; opacity: 0; pointer-events: none; transition: opacity .12s; }
-  .unified-library-overlay .unilib.image-only .unilib-result-row:not(.is-file-row) .unilib-card-copy:hover { background: var(--ds-hover) !important; color: var(--ds-ink) !important; }
-  .unified-library-overlay .unilib.image-only .unilib-result-row:not(.is-file-row) .unilib-card-copy svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-  .unified-library-overlay .unilib.image-only .unilib-result-row:not(.is-file-row):is(:hover, :focus-within) :is(.unilib-result-copy, .unilib-star, .unilib-pick, .unilib-card-copy, .unilib-bm-level) { opacity: 1; pointer-events: auto; }
-  .unified-library-overlay .unilib.image-only .unilib-result-row:not(.is-file-row) .unilib-result-copy { pointer-events: none !important; }
-  .unified-library-overlay .unilib.image-only .unilib-result-row:not(.is-file-row) > .unilib-result-card[aria-selected="true"] .unilib-thumb { outline: 2px solid var(--ds-selected-ring) !important; outline-offset: -2px; }
-  .unified-library-overlay .unilib.image-only .unilib-result-row.is-picked:not(.is-file-row) .unilib-pick { opacity: 1; pointer-events: auto; }
-}
 
-.unified-library-overlay .unilib-thumb:has(> canvas[data-figure-thumb]) > :is(img,.unilib-highlight-layer,.br-stage,.br-final) { visibility:hidden; }
-.unified-library-overlay .unilib-thumb > canvas[data-figure-thumb] {
-  position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:white; pointer-events:none;
-}
+.unified-library-overlay .unilib .unilib-card-copy { display: none; }
 
 /* 문항 작업 네 개는 같은 폭의 두 줄로 표시한다. */
 .unified-library-overlay .unilib .unilib-actions:has(> [data-unilib-quote]:not([hidden])) {
@@ -1961,3 +1934,212 @@ html[data-mode="lite"] .unified-library-overlay .unilib .unilib-find-toggle {dis
 .unified-library-overlay .unilib .unilib-result-scroll:has(> .unilib-result-list[data-stale="true"]) > .unilib-result-state[data-state="loading"]:not([hidden]) { display: flex; }
 /* 가선택 단추도 기본 외곽 두께를 맞추고, 강조색과 키보드 초점은 유지한다. */
 :is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3):not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-actions > button { border-width: 1px !important; box-shadow: none !important; }
+
+/* 공통 지문·여러 단 문항의 원문 선택 */
+.unified-library-overlay .unilib .unilib-preview-scroll .unilib-representations.has-reading {
+  flex: 0 1 auto; flex-wrap: wrap; min-width: 0; max-width: 100%; row-gap: 3px;
+}
+.unified-library-overlay .unilib .unilib-preview-scroll .unilib-representations.has-reading button {
+  width: auto; min-width: 24px; padding-inline: 5px; white-space: nowrap; font-size: 12px;
+}
+.unified-library-overlay .unilib .unilib-preview-heading:has(.has-reading) { height: auto; flex-wrap: wrap; }
+.unified-library-overlay .unilib .unilib-stage .unilib-preview-image.is-reading {
+  display: block; width: 100%; max-width: none; margin: 0; flex-shrink: 0; align-self: start;
+}
+.unified-library-overlay .unilib .unilib-stage .unilib-preview-image.is-reading > img {
+  width: 100%; height: auto; max-height: none; padding: 0;
+}
+
+/* 라이브러리 상단에서 양쪽 패널과 중앙 격자를 제어한다. */
+@media (min-width: 768px) {
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-header :is(.unilib-header-panel-toggle,.unilib-preview-reopen) {
+    display: inline-grid !important; place-items: center; flex: none; width: 30px; height: 30px;
+    padding: 0; border: 0 !important; border-radius: 6px; color: var(--ds-ink-2) !important;
+    background: transparent !important; box-shadow: none !important; -webkit-app-region: no-drag;
+  }
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-header :is(.unilib-header-panel-toggle,.unilib-preview-reopen):hover { background: var(--ds-hover) !important; }
+  .unified-library-overlay .unilib .unilib-header .unilib-preview-reopen { margin-inline-start: auto; }
+  .unified-library-overlay .unilib .unilib-header .unilib-preview-reopen ~ .unilib-header-actions { margin-inline-start: 4px; }
+  .unified-library-overlay .unilib .unilib-header-panel-toggle svg { width: 18px; height: 18px; }
+  .unified-library-overlay .unilib .unilib-find-toggle,
+  .unified-library-overlay .unilib.folders-collapsed .unilib-folders > .unilib-find-head,
+  .unified-library-overlay .unilib .unilib-preview-heading [data-unilib-preview-toggle] { display: none !important; }
+  .unified-library-overlay .unilib .unilib-header select.unilib-column-count {
+    width: 62px; min-width: 58px; height: 32px; flex: none; padding: 0 6px; font: inherit; font-size: 13px;
+    color: var(--ds-ink); background-color: var(--ds-bench); border: 1px solid var(--ds-line); border-radius: 6px;
+    cursor: pointer; -webkit-app-region: no-drag;
+  }
+  .unified-library-overlay .unilib:is([data-active-tab="question"],[data-active-tab="all"]) .unilib-result-scroll .unilib-result-list {
+    grid-template-columns: repeat(var(--unilib-grid-columns,3),minmax(0,1fr)) !important;
+  }
+}
+@media (max-width: 767px) { .unified-library-overlay .unilib-column-count { display: none; } }
+:root:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-preview-zoom .unilib-answer-toggle {
+  height: 28px; padding-inline: 8px; border-radius: 6px; border: 0 !important; box-shadow: none !important; background: var(--ds-bench) !important;
+}
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3):not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-preview-foot .unilib-actions > button.unilib-button {
+  height: 32px; min-height: 32px; gap: 6px; justify-content: center; align-items: center;
+  font-weight: 500 !important; background: transparent !important; color: var(--ds-ink-2) !important;
+  border: 0 !important; border-radius: 8px !important; box-shadow: none !important;
+}
+:is(html,#x5e-b1):is(html,#x5e-b2):is(html,#x5e-b3):not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-preview-foot .unilib-actions > button.unilib-button:enabled:hover { background: var(--ds-hover) !important; }
+
+/* 오른쪽에서만 도판을 전환한다. 선택 면과 아이콘은 현재 팔레트의 공통 색을 따른다. */
+.unified-library-overlay .unilib .unilib-preview-zoom {
+  gap: 3px; min-height: 38px; flex: none; padding: 4px 10px; justify-content: flex-start;
+}
+.unified-library-overlay .unilib .unilib-preview-zoom [data-pz="out"] { margin-inline-start: auto; }
+.unified-library-overlay .unilib .unilib-preview-zoom [hidden] { display: none !important; }
+.unified-library-overlay .unilib .unilib-preview-zoom [data-representation="image"] svg {
+  width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round;
+}
+.unified-library-overlay .unilib .unilib-preview-zoom [data-representation="image"] .f { fill: currentColor; stroke: none; }
+:root .unified-library-overlay .unilib .unilib-preview-zoom :is([data-representation="image"],[data-unilib-answers]) {
+  min-width: 28px; height: 28px; min-height: 28px; padding: 0 6px; border: 0 !important;
+  background: transparent !important; color: var(--ds-ink-2) !important; border-radius: 6px; box-shadow: none !important;
+}
+:root .unified-library-overlay .unilib .unilib-preview-zoom button:enabled:hover { background: var(--ds-hover) !important; }
+:root .unified-library-overlay .unilib .unilib-preview-zoom button[data-representation="image"][aria-pressed="true"] {
+  background: var(--ds-selected-strong) !important; color: var(--ds-selected-ink) !important;
+}
+.unified-library-overlay .unilib .unilib-preview-scroll .unilib-representations:not([hidden]) { flex-wrap: wrap; align-self: flex-start; margin: 6px 10px; }
+@media (min-width: 768px) {
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-header .unilib-brand .unilib-header-panel-toggle { order: 2; margin-inline-start: auto; margin-inline-end: 8px; }
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-header :is(.unilib-header-panel-toggle,.unilib-preview-reopen) svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-header .unilib-preview-heading {
+    min-height: 0; order: 9; margin-inline-start: auto; width: calc(var(--unilib-preview-width) - 44px); flex: none;
+    height: 100%; padding: 0 0 0 14px; border: 0 !important; border-inline-start: 1px solid var(--ds-line) !important;
+    background: transparent !important; gap: 4px;
+  }
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib.preview-hidden .unilib-header .unilib-preview-heading { display:none !important; }
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib:not(.preview-hidden) .unilib-header .unilib-preview-heading + .unilib-preview-reopen { order: 10; margin-inline-start: 0; }
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-header .unilib-preview-heading button { -webkit-app-region: no-drag; }
+}
+@media (min-width: 768px) {
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-header .unilib-preview-reopen[aria-pressed]:not(:hover),
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-preview-zoom [data-unilib-answers][aria-pressed] {
+    background: transparent !important; outline: none !important; box-shadow: none !important; color: var(--ds-ink-2) !important;
+  }
+
+}
+
+/* 결과 영역의 폭을 검색줄에도 사용한다. 접힌 찾기 칸의 너비는 본문과 같은 52px이다. */
+@media (min-width: 768px) {
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-header .unilib-search-row {
+    flex: 1 1 0; flex-wrap: nowrap; min-width: 0; padding-inline: 8px;
+  }
+  :root:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-header .unilib-search {
+    flex: 1 1 0; width: auto; min-width: 0;
+  }
+  :root.harness-tool:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-header .unilib-brand {
+    margin-inline-end: 0;
+  }
+  :root.harness-tool:not([data-mode="lite"]) .unified-library-overlay .unilib.folders-collapsed .unilib-header .unilib-brand {
+    width: 52px !important; padding: 0; justify-content: center;
+  }
+  :root.harness-tool:not([data-mode="lite"]) .unified-library-overlay .unilib.folders-collapsed .unilib-brand h2 {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  :root.harness-tool:not([data-mode="lite"]) .unified-library-overlay .unilib.folders-collapsed .unilib-brand .unilib-header-panel-toggle { margin: 0; }
+}
+/* 옆줄까지 열린 작은 창에서는 검색창을 확보하고 제목과 열 선택의 겹침을 막는다. */
+@media (min-width: 901px) and (max-width: 960px) {
+  :root.harness-tool:not([data-mode="lite"]) .unified-library-overlay .unilib:not(.preview-hidden):not(.folders-collapsed) .unilib-header .unilib-brand {
+    width: clamp(132px, calc(100vw - 772px), 200px) !important;
+  }
+  :root.harness-tool:not([data-mode="lite"]) .unified-library-overlay .unilib .unilib-header .unilib-search-row { gap: 2px; padding-inline: 4px; }
+}
+@media (min-width: 768px) and (max-width: 900px) {
+  :root.harness-tool:not([data-mode="lite"]) .unified-library-overlay .unilib:not(.preview-hidden) .unilib-header .unilib-brand {
+    width: 52px !important; padding: 0; justify-content: center;
+  }
+  :root.harness-tool:not([data-mode="lite"]) .unified-library-overlay .unilib:not(.preview-hidden) .unilib-brand h2 {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  :root.harness-tool:not([data-mode="lite"]) .unified-library-overlay .unilib:not(.preview-hidden) .unilib-brand .unilib-header-panel-toggle { margin: 0; }
+}
+
+/* 검색 조건과 시험 선택창은 기존 라이브러리의 버튼·선택 색을 공유한다. */
+.unified-library-overlay [data-unilib-conditions] .unilib-subject { width:100%; min-width:0; }
+.unified-library-overlay [data-unilib-conditions] :is([data-section-name],details,.unilib-subject-grid) { margin-block-start:var(--unilib-space-2); }
+.unified-library-overlay [data-unilib-conditions] summary { cursor:pointer; color:var(--unilib-label); font-size:var(--unilib-type-helper); }
+.unified-library-overlay .unilib-cond-sec .unilib-link-button { margin-inline-start:auto; }
+.unified-library-overlay .unilib-exam-picker {
+  position:fixed; inset:auto; margin:0; box-sizing:border-box; width:min(300px,100vw - 16px); max-height:calc(100dvh - 16px);
+  background:var(--unilib-panel); color:var(--unilib-text); font:inherit; font-size:var(--unilib-type-body);
+  border:1px solid var(--unilib-border); border-radius:var(--unilib-control-radius); padding:14px; gap:8px;
+}
+.unified-library-overlay .unilib-exam-picker:popover-open { display:flex; flex-direction:column; }
+.unified-library-overlay .unilib-exam-picker :is(header,footer) { display:flex; align-items:center; gap:10px; justify-content:space-between; flex:none; }
+.unified-library-overlay .unilib-exam-picker footer { border-top:1px solid var(--unilib-border); padding-top:10px; }
+.unified-library-overlay .unilib-exam-picker footer small { margin-inline-start:auto; color:var(--unilib-muted); }
+.unified-library-overlay .unilib-exam-list { overflow:auto; overscroll-behavior:contain; min-height:40px; }
+.unified-library-overlay .unilib-exam-list label:hover { background:var(--ds-hover,var(--unilib-raised)); }
+
+.unified-library-overlay .unilib[data-figure-gallery="true"] .unilib-result-row > .unilib-result-card[data-result-kind="crop"] .unilib-thumb img {
+  inset: 0 !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  object-position: center !important;
+}
+
+/* 찾기 헤더와 시험 폴더 */
+.unified-library-overlay .unilib .unilib-find-head { gap:6px; }
+.unified-library-overlay .unilib:not(.folders-collapsed) .unilib-find-head .unilib-find-toggle,
+.unified-library-overlay .unilib.folders-collapsed .find-action,
+.unified-library-overlay .unilib:not([data-fly="location"]) .unilib-loc-box[hidden] { display:none !important; }
+.unified-library-overlay .unilib .unilib-find-head .find-action {
+  width:30px; height:30px; min-height:30px; min-width:30px; padding:0; display:grid; place-items:center;
+  background:transparent !important; border:0 !important; box-shadow:none !important;
+  border-radius:7px; color:var(--ds-ink-3) !important;
+}
+.unified-library-overlay .unilib .find-action svg,.unified-library-overlay .unilib-exam-row svg {
+  width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round;
+}
+.unified-library-overlay .unilib .unilib-find-head .find-action:is(:hover,[aria-pressed=true]) {
+  background:color-mix(in srgb,var(--ds-ink) 13%,transparent) !important; color:var(--ds-ink) !important;
+}
+.unified-library-overlay .unilib [data-find-stars][aria-pressed=true] svg { fill:currentColor; }
+.unified-library-overlay .unilib .unilib-tree-group[data-source-group=provided] { height:42px; }
+.unified-library-overlay .unilib .unilib-tree-group[data-source-group=provided] strong { margin-right:auto; }
+.unified-library-overlay .unilib [data-exam-folders] { padding:0 12px 10px; list-style:none; }
+.unified-library-overlay .unilib :is(.unilib-exam-path,.unilib-exam-row) { display:flex; align-items:center; height:29px; gap:9px; padding:0 5px; border-radius:5px; }
+.unified-library-overlay .unilib :is(.unilib-exam-path,.unilib-exam-row) button {
+  display:flex; gap:8px; justify-content:start; align-items:center; height:27px; min-height:0; min-width:0; font-size:13px; font-weight:400 !important;
+  white-space:nowrap; background:none!important; color:var(--ds-ink)!important; padding:0; border:0!important; box-shadow:none!important;
+}
+.unified-library-overlay .unilib .unilib-exam-path { justify-content:space-between; }
+.unified-library-overlay .unilib .unilib-exam-row button { flex:1; }
+.unified-library-overlay .unilib .unilib-exam-row button::after { content:"›"; margin-left:auto; font-size:16px; color:var(--ds-ink-3); }
+.unified-library-overlay .unilib .unilib-exam-row svg { width:15px; height:15px; color:var(--ds-ink-3); }
+.unified-library-overlay .unilib .unilib-exam-row:is(:hover,:has([aria-current=true])) { background:var(--ds-hover); }
+.unified-library-overlay .unilib .unilib-exam-row input { appearance:auto; width:14px; height:14px; margin:0; cursor:pointer; accent-color:var(--unilib-accent); }
+.unified-library-overlay .unilib .unilib-exam-row input:not(:checked):not(:indeterminate)+button { color:var(--ds-ink-3)!important; }
+.unified-library-overlay .unilib .unilib-local-group .unilib-group-icon,
+.unified-library-overlay .unilib .unilib-local-group .unilib-chevron { display:none; }
+.unified-library-overlay .unilib .unilib-local-group .unilib-group-text { display:flex; flex-direction:row; align-items:center; gap:6px; justify-content:space-between; flex:1; }
+.unified-library-overlay .unilib .unilib-local-group .unilib-group-text small { font-size:11px; }
+.unified-library-overlay .unilib .unilib-local-group .unilib-location-add-menu { left:auto; right:0; top:auto; bottom:100%; }
+.unified-library-overlay .unilib .unilib-loc-box .unilib-local-add .unilib-location-add > summary { font-size:18px; width:24px; justify-content:center; color:var(--ds-ink-3)!important; }
+
+/* 문항 검색 조건 · 과목과 단원 */
+.unified-library-overlay .unilib-direct { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.unified-library-overlay .unilib [data-unit-subject],
+.unified-library-overlay .unilib [data-unit-mode] { justify-content:center; padding:0 4px; }
+.unified-library-overlay [data-unit-subject]:disabled { opacity:.38; cursor:default; }
+.unified-library-overlay .unilib-units { margin-top:14px; border-top:1px solid var(--ds-line); }
+.unified-library-overlay .unilib-unit-tabs,
+.unified-library-overlay .unilib-unit-courses { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin:6px 0; }
+.unified-library-overlay .unilib-unit-tabs { background:var(--unilib-raised); border-radius:8px; padding:2px; gap:0; }
+.unified-library-overlay .unilib-unit-tabs button:not(.is-on) { outline:none; color:var(--unilib-muted); }
+.unified-library-overlay .unilib-unit-courses { grid-template-columns: 42% 1fr; }
+.unified-library-overlay .unilib-unit-courses select { min-width:0; width:100%; height:30px; font:inherit; font-size:12px; padding:0 4px; color:var(--unilib-label); background:var(--unilib-raised); border:1px solid var(--ds-line); border-radius:6px; }
+.unified-library-overlay .unilib-units summary::-webkit-details-marker { display:none; }
+.unified-library-overlay .unilib-units summary::after { content:'›'; color:var(--unilib-muted); }
+.unified-library-overlay .unilib-units details[open] summary::after { transform:rotate(90deg); }
+.unified-library-overlay .unilib-units details[open] summary,
+.unified-library-overlay [data-section-name][aria-expanded=true] { outline:none; padding-inline:3px; font-weight:600; }
+.unified-library-overlay .unilib-units .unilib-cond-check { gap:6px; padding-inline:5px; font-size:13px; }
+.unified-library-overlay .unilib-units .unilib-cond-check:has(:checked) { background:var(--unilib-selected-fill); }
+.unified-library-overlay .unilib-units .unilib-cond-check span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.unified-library-overlay .unilib-units .unilib-cond-check small { flex:none; font-size:11px; }

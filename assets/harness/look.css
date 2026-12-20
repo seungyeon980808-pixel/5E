@@ -676,3 +676,13 @@ button.cite:is(:hover,[aria-expanded=true]){border-color:var(--ds-soft-line);bac
 .answer-refs button.cite:hover,.answer-refs button.cite:focus-visible{background:var(--ds-selected);color:var(--ds-ink)}
 .qpane[data-p="sol"]{color:var(--ds-ink)}
 .solution-equation{display:block;text-align:center;overflow-x:auto;margin:8px 0;padding:4px 0}
+
+/* 도구를 열면 하네스 프레임은 옆줄 너비로만 남는다. 본문 버튼의 역방향 넘침을 막는다. */
+.side .srow .side-full { display: none; }
+@media (max-width: 400px) {
+  .home-titlebar, .main .head { overflow: hidden; }
+  #app:not(.side-off) .side .srow .side-full { display: inline-grid; place-items: center; }
+  #app .side .srow { height: var(--hx-barh,44px); gap: 4px; }
+  #app .side .srow .ib { width: 28px; height: 28px; }
+  #app .side .srow .ib .i { width: 16px; height: 16px; }
+}

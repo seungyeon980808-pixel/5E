@@ -75,7 +75,7 @@ export function labelPlanFromRead(items, { figureRestore = false } = {}) {
     ...(labels.length ? { paperGrowAuto: true } : {}),
     status: labels.length ? 'ready' : 'empty', labels: labels.map((label, i) => ({ ...label, scope: 'general',
       // 11-27 사용자: 변환 라벨 복구도 할로는 기본 끔 — 치수선 위 글자만 선을 가리려고 켠다(그림 생성 라벨 살리기와 같게).
-      haloRatio: items[i].onDimensionLine && !items[i].leader ? 0.34 : 0 })), excludedLabels: [], preservedMarks: [],
+      haloRatio: items[i].onDimensionLine && !items[i].leader ? 0.34 : figureRestore && items[i].patterned ? 0.13 : 0 })), excludedLabels: [], preservedMarks: [],
     uncertainties: [], reviewRequired: false, rejectedCount: 0, relationGroups: [], sourceBindings: [] });
 }
 const clone = value => structuredClone(value);

@@ -1,3 +1,4 @@
+import { initDesktopMarkFont, useRasterMarkFont, portableMarkText } from "./mark-typography.js?v=1.7.0-four-session-integration";
 /* ===== IMAGE EXPORT (artboard region only; SVG vector + PNG raster) ===== */
 //
 // Exports the drawing sized to the artboard's physical dimensions (width/height
@@ -284,7 +285,8 @@ function rotatedBBox(bb, deg, cx, cy) {
 }
 function renderedGraphBounds(s, options) {
   const bounds = new Map();
-  const graphs = s.objects.filter(obj => (obj.type === 'coordplane' || obj.type === 'funcgraph') && !isHidden(s, obj, options));
+  const graphs = s.objects.filter(obj => (obj.type === 'coordplane' || obj.type === 'funcgraph'
+    || (obj.type === 'polyline' && obj.arrowShape) || obj.detailScale || obj.type === 'circuit' || obj.kind === 'wire' || obj.arcVersion === 2 || obj.vectorVersion === 2 || obj.markFont === 'hwp') && !isHidden(s, obj, options));
   if (!graphs.length || typeof document === 'undefined' || !document.body) return bounds;
   let svg;
   try {
@@ -408,7 +410,9 @@ export async function exportSvg(state, filename, bounds = null, options = {}) {
   const handle = await pickSaveHandle(name, { mime: "image/svg+xml", ext: ".svg", description: "SVG 이미지" });
   if (handle === null) return; // user cancelled the save dialog
   await ensureEmbeddedFonts(); // 편집 화면과 같은 웹폰트로 내보내지도록 임베딩 준비
+  await initDesktopMarkFont();
   const svg = buildExportSvg(state.get(), bounds, options);
+  portableMarkText(svg);
   const source = new XMLSerializer().serializeToString(svg);
   // XML prolog keeps the file valid as a standalone .svg document.
   const doc = `<?xml version="1.0" encoding="UTF-8"?>\n${source}`;
@@ -430,6 +434,8 @@ export function rasterizeExportCanvas(s, { dpi = 300, bounds = null, options = {
   const pixelH = Math.round((h / MM_PER_INCH) * dpi);
 
   const svg = buildExportSvg(s, bounds, options);
+
+  useRasterMarkFont(svg);
 
   // White background first (PNG with white bg is standard for print/hwp).
   const bg = document.createElementNS(SVG_NS, "rect");

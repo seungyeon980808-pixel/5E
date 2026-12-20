@@ -18,8 +18,8 @@ export function csatHeadValues(code) {
   return { subject, area: '과학탐구 영역', head: `${year}학년도 ${exam} 문제지`, title: `과학탐구 영역(${subject})` };
 }
 
-export async function fillCsatFormHead(bytes, code, JSZip) {
-  const v = csatHeadValues(code);
+export async function fillCsatFormHead(bytes, code, JSZip, values = null) {
+  const v = values || csatHeadValues(code);
   if (!v || !JSZip) return bytes;
   const zip = await JSZip.loadAsync(new Uint8Array(bytes));
   const byName = { '시험지머리문구': v.head, '머리문구': v.head, '영역과목명': v.title, '영역': v.area, '과목': v.subject, '과목명': v.subject };
@@ -27,6 +27,16 @@ export async function fillCsatFormHead(bytes, code, JSZip) {
   let k = 0, anyChanged = false;
   for (const name of Object.keys(zip.files).filter(n => /^Contents\/(section\d+|masterpage\d+)\.xml$/.test(n)).sort()) {
     let xml = await zip.file(name).async('string'), changed = false;
+    if (values?.b4) {
+      // A3 수능 양식의 종이 기준 절대 위치만 이동한다. 단 안의 상대 좌표는 보존한다.
+      xml = xml.replace(/<hp:pos\b[^>]*>/g, pos => {
+        if (!pos.includes('horzRelTo="PAPER"') || !pos.includes('horzAlign="LEFT"')) return pos;
+        return pos.replace(/horzOffset="(\d+)"/, (_, x) => `horzOffset="${Math.max(0,+x-5669)}"`);
+      }).replace(/<hp:polygon\b[^>]*>[\s\S]*?<\/hp:polygon>/g, poly =>
+        poly.includes('horzOffset="36427"') ? poly.replace(/(height|y)="(8\d{4}|9\d{4})"/g,
+          (_,attr,n)=>`${attr}="${+n-15871}"`) : poly);
+      changed = true;
+    }
     xml = xml.replace(/<hp:p\b[^>]*>(?:(?!<hp:p\b)[\s\S])*?<\/hp:p>/g, p => {
       const t = textOf(p);
       if (/\\본문\\/.test(t)) { changed = true; return noSeg(p.replace(/\\본문\\/, '')); }
@@ -36,7 +46,7 @@ export async function fillCsatFormHead(bytes, code, JSZip) {
         changed = true;
         return noSeg(p.replace(/\\[0-9A-Za-z가-힣_]{0,20}\\/, esc(val)));
       }
-      if (/^masterpage/.test(name.split('/')[1]) && /^\(\s*[^()]+\s*\)$/.test(t.trim()) && t.replace(/[\s()]/g, '') !== v.subject) {
+      if (/^masterpage/.test(name.split('/')[1]) && /^\(\s*[^()]+\s*\)$/.test(t.trim()) && v.subject && t.replace(/[\s()]/g, '') !== v.subject) {
         const runs = [...p.matchAll(/<hp:run charPrIDRef="(\d+)">[\s\S]*?<\/hp:run>/g)];
         const body = runs.find(r => /<hp:t>[^<(]*[가-힣]/.test(r[0])) || runs[0];
         if (!body) return p;
@@ -55,4 +65,15 @@ export async function fillCsatFormHead(bytes, code, JSZip) {
     if (n !== 'mimetype' && !f.dir) z2.file(n, await f.async('uint8array'), { date: f.date, createFolders: false });
   }
   return z2.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+// 원본 과목·시험명은 보존하고 머리글에서만 교육과정 괄호와 중복 부제를 뺀다.
+export function csatHeading(title, value) {
+  const raw = String(value || '').trim();
+  const subject = raw.replace(/\s*[（(]\s*\d{4}\s*개정(?:\s*교육과정)?\s*[)）]$/, '')
+    .replace(/^(?:중학교|고등학교)\s+(?=.+)/, '').trim();
+  let name = String(title || '').trim().replace(/\s*문제지$/, '');
+  if (raw && name.endsWith(' · ' + raw)) name = name.slice(0, -raw.length-3).trim();
+  const area = /과학|물리|화학|생명|지구|생물/.test(subject) ? '과학탐구 영역' : '탐구 영역';
+  return {subject, area, head:(name || '모의평가') + ' 문제지'};
 }

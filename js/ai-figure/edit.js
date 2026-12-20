@@ -131,7 +131,7 @@ export async function runEdit(ctx, { previousPng, instruction, originalRequest =
           const pair = local.crops?.before && local.crops?.after ? [local.crops.before, local.crops.after] : [previousPng, local.image];
           const prompt = local.crops?.before && local.crops?.after ? editLocalVerifyPrompt({ instruction }) : editVerifyPrompt({ instruction });
           const j = tryParseJson(await ctx.readText(prompt, pair));
-          if (j && typeof j === 'object') v = { done: j.done !== false, unwanted: strings(j.unwanted), sentences: [] };
+          if (typeof j?.done === 'boolean') v = { done: j.done, unwanted: strings(j.unwanted), sentences: [] };
         } catch (error) {
           if (isAbort(error) || abortedNow()) return keptResult('취소됨', true);
           errors.push({ scene: sceneIndex, step: 'edit-verify', message: message(error) });
@@ -189,7 +189,7 @@ export async function runEdit(ctx, { previousPng, instruction, originalRequest =
       phase('edit-verify', { attempt });
       try {
         const j = tryParseJson(await ctx.readText(editVerifyPrompt({ instruction }), [previousPng, image]));
-        if (j && typeof j === 'object') v = { done: j.done !== false, unwanted: strings(j.unwanted), sentences: strings(j.sentences) };
+        if (typeof j?.done === 'boolean') v = { done: j.done, unwanted: strings(j.unwanted), sentences: strings(j.sentences) };
       } catch (error) {
         if (isAbort(error) || abortedNow()) return keptResult('취소됨', true);
         errors.push({ scene: sceneIndex, step: 'edit-verify', message: message(error) });
@@ -199,7 +199,7 @@ export async function runEdit(ctx, { previousPng, instruction, originalRequest =
     if (verify && v && v.done === false && mergeInfo?.used && raw !== image) {
       try {
         const j = tryParseJson(await ctx.readText(editVerifyPrompt({ instruction }), [previousPng, raw]));
-        if (j && typeof j === 'object' && j.done !== false) { v = { done: true, unwanted: strings(j.unwanted), sentences: strings(j.sentences) }; image = raw; mergeInfo = { ...mergeInfo, used: false, fallback: 'merge-lost-edit' }; }
+        if (j?.done === true) { v = { done: true, unwanted: strings(j.unwanted), sentences: strings(j.sentences) }; image = raw; mergeInfo = { ...mergeInfo, used: false, fallback: 'merge-lost-edit' }; }
       } catch (error) {
         if (isAbort(error) || abortedNow()) return keptResult('취소됨', true);
         errors.push({ scene: sceneIndex, step: 'edit-verify', message: message(error) });

@@ -35,6 +35,7 @@ export function headTitle(selectedObjects, { grouped = false } = {}) {
   if (!selectedObjects.length) return "속성";
   if (grouped) return "묶음";
   if (selectedObjects.length > 1) return `${selectedObjects.length}개 선택`;
+  if(selectedObjects[0].type==="spring" && selectedObjects[0].springStyle==="line")return "실";
   return TYPE_NAMES[selectedObjects[0].type] || "오브젝트";
 }
 

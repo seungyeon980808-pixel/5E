@@ -23,7 +23,7 @@ const leaderGeometry = load('label-leader-geometry.js', ['deriveLabelLeaderGeome
   estimateLabelBlock: (text, size, pad) => ({ hw: size + pad, hh: size / 2 + pad }), DEFAULT_TEXT_FONT: 'sans-serif', DEFAULT_TEXT_SIZE_MM: 3.7,
 });
 const markers = load('labeler-target.js', ['labelerDotDiameter', 'labelerTargetDots']);
-const core = load('render/core.js', ['SVG_NS', 'grayHex', 'applyDash'], { fillSvgTextWithRomanRuns() {} });
+const core = load('render/core.js', ['SVG_NS', 'grayHex', 'applyDash'], { ...load('mark-stroke.js', ['strokeDash']), fillSvgTextWithRomanRuns() {} });
 const annotations = load('render/annotations.js', ['renderLabeler'], {
   ...LABEL_OFF, ...leaderGeometry, ...core, ...markers, DEFAULT_TEXT_SIZE_MM: 3.7,
   estimateLabelBlock: (text, size, pad) => ({ hw: size + pad, hh: size / 2 + pad }),

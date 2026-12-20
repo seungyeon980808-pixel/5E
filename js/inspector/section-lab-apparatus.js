@@ -1,3 +1,4 @@
+import { modelFor } from "../mechanics/models.js?v=1.7.0-four-session-integration";
 import { jsonClone } from "../json-clone.js?v=1.7.0-four-session-integration";
 import { makeSection } from "./widgets.js?v=1.7.0-four-session-integration";
 import { LAB_APPARATUS, isLabApparatus, labSettings, changeLabApparatus, physicsAction, physicsToolHint } from "../lab-apparatus.js?v=1.7.0-four-session-integration";
@@ -17,7 +18,7 @@ export function buildLabApparatusSection({state}){
       else {if(f.type!=="textarea")input.type=f.type;if(f.type==="number"){input.min=f.min;input.max=f.max;input.step=f.step;}if(["text","textarea"].includes(f.type))input.maxLength=f.maxLength||32;}
       if(f.type==="textarea"){input.rows=2;input.style.resize="vertical";}
       const apply=()=>{
-        const o=selected();if(!isLabApparatus(o)||o.kind!==kind||o.locked)return;
+        const o=selected();if(input.disabled||!isLabApparatus(o)||o.kind!==kind||o.locked)return;
         if(f.type==="number"&&!input.value.trim())return;
         const value=f.type==="checkbox"?input.checked:f.type==="number"?Number(input.value):input.value;
         if(f.type==="number"&&!Number.isFinite(value))return;
@@ -56,7 +57,10 @@ export function buildLabApparatusSection({state}){
     const s=labSettings(o);
     for(const entry of groups.get(o.kind)){
       const {row,input,f}=entry;
-      row.style.display="";input.disabled=!!o.locked;
+      if(o.kind==="mechanics_flight"&&o.flightMarks?.length&&f.key!=="snapCircles")continue;
+      row.style.display="";
+      const side=o.kind==="mechanics_wheelset" && f.key.match(/^(left|right)(Length|Mass)$/)?.[1];
+      input.disabled=!!o.locked||!!(side&&o.ropeLinks?.[side]);
       if(o.kind==="cart_track"&&f.key.endsWith("Position"))input.max=s.railLength;
       if(o.kind==="refraction_scene"&&f.key==="selectedMedium")input.max=Math.max(1,s.media.length);
       if(f.type==="checkbox")input.checked=s[f.key];
@@ -65,7 +69,7 @@ export function buildLabApparatusSection({state}){
       else if(force||document.activeElement!==input||entry.syncedValue!==s[f.key])input.value=String(s[f.key]);
       entry.syncedValue=s[f.key];
     }
-    hint.textContent=physicsToolHint(o)|| (o.kind==="metal_ring"?"오른쪽이 0°, 반시계 방향이 양의 각도입니다. Shift를 누른 채 중심에 선·라벨러 끝점을 스냅할 수 있습니다.":
+    hint.textContent=o.kind==="mechanics_wheelset"?"실 끝을 끌어 사각형 테두리에 놓으면 연결됩니다. 떼려면 실 끝을 다시 끌어 보세요.":(modelFor(o)?"그림의 원형 조절점을 드래그하거나 방향키로 움직이세요.":physicsToolHint(o))|| (o.kind==="metal_ring"?"오른쪽이 0°, 반시계 방향이 양의 각도입니다. Shift를 누른 채 중심에 선·라벨러 끝점을 스냅할 수 있습니다.":
       o.kind==="piston_gas"?"피스톤 중앙 핸들을 위아래로 드래그합니다. 화살표는 운동 방향, 궤적은 지나온 방향입니다.":
       o.kind==="circular_motion"?"추 핸들은 각도, 궤도 오른쪽 핸들은 반지름을 조절합니다. 작은 각도에서는 장치가 길어지며 전체 크기로 축소할 수 있습니다.":
       o.kind==="spring_balance"?"후크는 신장, 눈금 옆의 작은 핸들은 표시값을 조절합니다. 추 개수는 별도 입력합니다.":

@@ -85,3 +85,17 @@ export async function joinEditableScenes(scenes,names){
   const data=canvas.toDataURL('image/png');
   return {data:await visibleImagePng({data,plan,artboard}),imageEdit:{data,labelPlan:plan,backgroundSize:{width:canvas.width,height:canvas.height}}};
 }
+
+// 그림 엔진은 장면 이름을 지운다. 검수에서 그 이름 하나만 빠졌다면 원본 그림은 재생성하지 않는다.
+export async function repairSceneCaption(result, description, problems) {
+  const edit=result?.imageEdit;
+  if(!edit?.data||!edit.labelPlan?.labels||result.graph||result.scenes>1||problems?.length!==1)return null;
+  const issue=problems[0], names=new Set(String(description).match(/\([가나다라마]\)/g)||[]);
+  if(names.size!==1)return null;
+  const [caption]=names;
+  if(!issue.includes(caption)||!/(없|누락|빠[졌진져]|표시되지 않)/.test(issue)||
+    !/(아래|하단|칸 이름|실험 이름|장면 이름)/.test(issue)||/(겹|잘[림려]|틀[린렸]|불일치)/.test(issue))return null;
+  if(edit.labelPlan.labels.some(l=>String(l.text).replace(/\s/g,'').includes(caption)))return null;
+  const next=await joinEditableScenes([{image:edit.data,labelPlan:edit.labelPlan}],[caption]);
+  return {...result,...next,...next.imageEdit.backgroundSize};
+}

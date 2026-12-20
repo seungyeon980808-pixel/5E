@@ -1,8 +1,6 @@
 import { LABEL_READ_PROMPT, parseLabelRead } from './ai-direct-label-plan.js?v=1.7.0-four-session-integration';
 import { AI_LABEL_READ_MODEL, labelPlanFromRead, measuredLabelSizes } from './ai-image-label-run.js?v=1.7.0-four-session-integration';
-import { snapReadItemsToGlyphInk, eraseBoxOf, finalLabelItems, withGlyphLabelSizes } from './ai-generated-label-snap.js?v=1.7.0-four-session-integration';
-import { eraseLabelsAndLeaders } from './ai-label-leader-erase.js?v=1.7.0-four-session-integration';
-import { eraseGlyphsInBoxes } from './ai-create-chat.js?v=1.7.0-four-session-integration';
+import { restoreGeneratedLabels, withGlyphLabelSizes } from './ai-generated-label-snap.js?v=1.7.0-four-session-integration';
 
 // 기존 생성 그림의 라벨 복원 엔진. 원본은 건드리지 않고 새 편집 초안만 반환한다.
 export async function restoreHarnessLabels({data, readImageText, signal}) {
@@ -19,14 +17,9 @@ export async function restoreHarnessLabels({data, readImageText, signal}) {
   const picture=new Image();picture.src=data;await picture.decode();check();
   const canvas=document.createElement('canvas');canvas.width=picture.naturalWidth;canvas.height=picture.naturalHeight;
   const g=canvas.getContext('2d',{willReadFrequently:true});g.drawImage(picture,0,0);
-  const pixels=g.getImageData(0,0,canvas.width,canvas.height),untouched=pixels.data.slice();
-  let snapped=items.map(item=>({...item,glyph:null}));
-  try{snapped=snapReadItemsToGlyphInk(untouched,canvas.width,canvas.height,items);}catch{}
-  items=snapped.map(({glyph,...item})=>({...item,...eraseBoxOf({...item,glyph})}));
-  try{items=eraseLabelsAndLeaders(pixels.data,canvas.width,canvas.height,items).items;}
-  catch{pixels.data.set(untouched);items=items.map(item=>({...item,leader:null}));eraseGlyphsInBoxes(pixels.data,canvas.width,canvas.height,items);}
+  const pixels=g.getImageData(0,0,canvas.width,canvas.height);
+  items=restoreGeneratedLabels(pixels.data,canvas.width,canvas.height,items);
   g.putImageData(pixels,0,0);
-  items=finalLabelItems(snapped,items,{redrawn:false});
   let labelPlan=labelPlanFromRead(items,{figureRestore:true}),sized;
   try{sized=await measuredLabelSizes(data,labelPlan.labels,signal);}catch(error){if(error?.name==='AbortError')throw error;}
   labelPlan=withGlyphLabelSizes(labelPlan,items,sized?.sizes);check();

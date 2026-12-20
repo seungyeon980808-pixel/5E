@@ -10,7 +10,7 @@ import {newExamset} from './model/examset.js';
 const initial=toSheetBundle(newExamset());
 async function read(file){const buf=await file.arrayBuffer(),v=await engine().readSchoolForm(buf,file.name,'',true);return {name:file.name,id:crypto.randomUUID(),bytes:new Uint8Array(buf),empty:v.empty,structure:v.structure,standard:v.standard,keep:{head:true,score:true,foot:true,next:true}}}
 async function builtin(file){
-return await read(new File([await(await fetch('../exampool/forms/'+file)).arrayBuffer()],file))}
+return {...await read(new File([await(await fetch('../exampool/forms/'+file)).arrayBuffer()],file)),builtin:true}}
 async function preview(form,data=initial){const bytes=await engine().buildExam(data,data.exams[0],{form,fill:false});return engine().examPagesSvg(bytes)}
 
 
@@ -55,8 +55,8 @@ $('#zoom').onclick=()=>{zoom=0;fit()};
 $('#prev').onclick=()=>{page--;paint()};$('#next').onclick=()=>{page++;paint()};
 const entries=[['head','머리 표'],['score','배점표'],['foot','꼬리말'],['next','다음 쪽 머리']];
 function defaults(f){
- const st=f.structure;
- return {pt:f.standard.text.size,spacing:f.standard.text.lineSpacing,columns:st.columns,firstQuestion:st.firstQuestion,tailStart:st.tailStart,keep:{head:true,score:true,foot:true,next:true}}
+ const st=f.structure,keepExamples=!(mode==='live'&&f.builtin);
+ return {pt:f.standard.text.size,spacing:f.standard.text.lineSpacing,columns:st.columns,firstQuestion:st.firstQuestion,tailStart:st.tailStart,keep:{head:keepExamples,score:keepExamples,foot:keepExamples,next:true}}
 }
 function fillLayout(f){
  const cfg=f.cfg||defaults(f),st=f.structure;

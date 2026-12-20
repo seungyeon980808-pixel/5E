@@ -52,6 +52,15 @@ async function fakeDesktop(context) {
       readImageText: async payload => {
         const text = String(payload.text);
         fake.reads.push(text.slice(0, 80));
+        if (text.includes('편집 라벨 변경 계획')) return {text:JSON.stringify({
+          background:'지면에서 최고점까지 수직 치수선을 추가한다.',remove:[],rename:[],
+          add:[{text:'H',target:'수직 치수선 오른쪽',kind:'beside',role:'name'}],required:['H']
+        })};
+        if (text.includes('라벨을 올릴 시험지 그림')) {
+          fake.locates=(fake.locates||0)+1;
+          return {text:JSON.stringify({items:fake.locates===1?[]:[{i:0,pos:[.55,.5]}]})};
+        }
+        if (text.includes('첫 그림은 고치기 전')) return {text:'{"done":true,"unwanted":[],"sentences":[]}'};
         if (/글자 묶음/.test(text)) {
           while (fake.labelHold) await new Promise(r => setTimeout(r, 50));
           fake.labelPrompt = text;
@@ -436,7 +445,30 @@ h.withServer(async origin => {
       await page.locator(`${PANEL} [data-ai-tab-list] .ai-task-tab[data-tab-id] .ai-task-tab-select`).first().click();
       await page.waitForFunction(p => document.querySelectorAll(`${p} .ai-msg.result`).length === 3, PANEL, { timeout: 10000 });
       assert.deepEqual(await page.locator(`${PANEL} .ai-chat-result-meta > b`).allTextContents(), ['생성 결과 1', '생성 결과 2', '생성 결과 3 · 라벨']);
-      await closeAiPanel(page);
+      // 이전 그림에 라벨이 없어도 새로 선택한 모드대로 H를 추가한다. 위치만 한 번 재시도한다.
+      await page.locator(`${PANEL} [data-ai-task-add]`).click();
+      await page.waitForFunction(p=>!document.querySelector(p+' .ai-msg.result'), PANEL);
+      await page.evaluate(()=>{
+        const f=window.__engineFake;
+        const c=document.createElement('canvas');c.width=1000;c.height=500;
+        const g=c.getContext('2d'); g.fillStyle='white';g.fillRect(0,0,1000,500);
+        g.lineWidth=4;g.beginPath();g.moveTo(50,450);g.quadraticCurveTo(500,-350,950,450);g.lineTo(50,450);g.stroke();
+        f.images=[c.toDataURL()];g.beginPath();g.moveTo(500,50);g.lineTo(500,450);g.stroke();
+        f.images.push(c.toDataURL());f.imgIdx=0;
+      });
+      await conditions.locator('label').nth(1).click();
+      await send(page,'포물선 궤적과 지면을 그려 줘');
+      await idle(page);
+      await conditions.locator('label').last().click();
+      await send(page,'편집 가능한 라벨이 들어간 그림이 필요해. 가장 높은 위치의 높이를 H로 표현해줘');
+      await idle(page);
+      assert.equal(await page.locator(PANEL+' [data-ai-status]').textContent(),'고치기 완료',JSON.stringify((await state(page)).log.slice(-3)));
+      assert.deepEqual(await page.evaluate(()=>[window.__engineFake.imgIdx,window.__engineFake.locates]),[2,2]);
+      const count=(await objects(page)).length;
+      await page.locator(PANEL+' [data-ai-insert-selected]').click();
+      await waitForCondition(page, async n => (await import('/js/state.js?v=1.7.0-four-session-integration')).state.get().objects.length > n, count);
+      assert.deepEqual((await objects(page)).slice(count).filter(o=>o.text).map(o=>o.text),['H']);
+      await page.waitForFunction(p=>document.querySelector(p).hidden || document.querySelector(p).inert,PANEL);
       assert.deepEqual(errors, [], `${name}: no page errors`);
       console.log(`${name}: figure create screen ok`);
     } finally { await browser.close(); }

@@ -249,7 +249,7 @@ function worldPoint(image, normalized) {
   };
 }
 
-export function createEditableImageLabelObjects({ labels, placement, candidateSha256, image, metadata = {}, relationGroups = [], idFactory, labelSizeMm = null }) {
+export function createEditableImageLabelObjects({ labels, plainTextOnly = false, placement, candidateSha256, image, metadata = {}, relationGroups = [], idFactory, labelSizeMm = null }) {
   if (placement) labels = applyLabelTargetPlacement(labels, placement, { candidateSha256 });
   if (!Array.isArray(labels) || labels.length > MAX_LABELS) throw new TypeError('자동 라벨 목록을 확인할 수 없습니다.');
   if (!image || typeof image.id !== 'string' || !['x', 'y', 'w', 'h'].every(key => Number.isFinite(image[key]))
@@ -272,7 +272,7 @@ export function createEditableImageLabelObjects({ labels, placement, candidateSh
   const names = new Set(labels.filter(label => label.typography?.role === 'name').map(label => label.text));
   return labels.filter(label => editableLabelScope(label) === 'general').flatMap((sourceLabel) => {
     // 12-08 사용자: ½·⅓ 같은 한 글자 분수는 세로 분수로 — 손으로 고치지 않은 보통 글 라벨만 수식(\frac)으로 바꾼다.
-    const fraction = sourceLabel.contentMode !== 'formula' && (!sourceLabel.manualStyle || sourceLabel.manualStyle.defaultFontPinned) ? vulgarFractionFormula(sourceLabel.text) : null;
+    const fraction = !plainTextOnly && sourceLabel.contentMode !== 'formula' && (!sourceLabel.manualStyle || sourceLabel.manualStyle.defaultFontPinned) ? vulgarFractionFormula(sourceLabel.text) : null;
     // 수식이 된 라벨은 수식 글꼴로 — AI가 보통 글(text)로 준 「1/6 g」도 글자는 기울임, 숫자만이면 정체.
     const fractionRole = fraction && !['quantity', 'number', 'unit', 'chemical'].includes(sourceLabel.typography?.role)
       ? (/[A-Za-zα-ωθ]/u.test(sourceLabel.text) ? 'quantity' : 'number') : null;
@@ -298,7 +298,8 @@ export function createEditableImageLabelObjects({ labels, placement, candidateSh
       type: 'labeler',
       p1: label.mode === 'text' ? { ...position } : anchor,
       p2: position,
-      text: labelText,
+      // 10 m/s → 10m/s처럼 조판하면서 공백이 바뀌면 원문과 조각이 달라져 글꼴 전체가 무효가 된다.
+      text: scriptRuns ? scriptRuns.map(run => run.text).join('') : labelText,
       labelType: typography.role === 'quantity' ? 'quantity' : 'label',
       contentMode: label.contentMode,
       ...(formula ? { source: label.text, rawSource: label.text } : {}),

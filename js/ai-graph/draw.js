@@ -308,12 +308,12 @@ async function paintPng(shapes, labels, bounds, pxPerMm) {
 }
 
 // prepare()를 거친 설계를 그린다. 돌려주는 것: { svg, png, collisions:{n,list}, parts, size:{wMm,hMm,wPx,hPx}, boxes, warnings }
-export async function drawGraph(p, { pxPerMm = DEFAULT_PX_PER_MM, embedFonts = true, keepStage = false } = {}) {
+export async function drawGraph(p, { pxPerMm = DEFAULT_PX_PER_MM, embedFonts = true, keepStage = false, printWidth } = {}) {
   const assets = await ensureGraphAssets();
   const stage = createStage();
   try {
     const measure = makeMeasure(stage.measureEl);
-    const lay = layoutGraph(p, { measure, labelHtml });
+    const lay = layoutGraph(p, { measure, labelHtml, printWidth });
     const { bounds } = lay;
     // 글자를 판에 실제로 놓는다(원본 page.html과 같은 자리 계산)
     stage.board.style.width = bounds.w * S + 'px'; stage.board.style.height = bounds.h * S + 'px';

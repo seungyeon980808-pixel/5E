@@ -68,6 +68,7 @@ const HANGUL_ONLY_CHUNK = new RegExp(`[(\\[〈「]*[${HANGUL}]+(?:[\\s·,.~()\\[
 // 11-21 사용자 확정 규칙: 수치+단위는 숫자·단위 모두 정자(5m/s, 9.8m/s², 1g/cm³ 같은 묶음 단위도) — 「5m/s」가 이름 글꼴로 빠지던 것.
 const UNIT_ATOM = '(?:[kmcμnMG]?(?:N|m|g|s|A|V|W|J|Pa|Hz|Ω|K|L|C|T|mol|M)|cm|mm|km|kg|mL|°C?)(?:[²³⁻¹]+)?';
 const UNIT_AFTER_NUMBER = new RegExp(`^[+−-]?\\d[\\d.,]*\\s*(?:${UNIT_ATOM}(?:[/·]${UNIT_ATOM})*|°C?|%)$`, 'u');
+const SYMBOL_WITH_UNIT = new RegExp(`^(\\s*[A-Za-zα-ω][₀-₉]*)(\\s*[(（]\\s*${UNIT_ATOM}(?:[/·]${UNIT_ATOM})*\\s*[)）]\\s*)$`, 'u');
 const NUMBER_THEN_LETTER = /^[+−-]?\d[\d.,]*\s*([a-zα-ωθ])[₀-₉]*$/u;
 function aiQuantityAfterNumber(core, qty) {
   const m = core.match(NUMBER_THEN_LETTER);
@@ -133,6 +134,15 @@ export function scriptLabelRuns(text, role, aiRuns) {
   // (「2 M, 100 mL」·「h₁ mm」·「15h」·「2d」·「ρ₁」이 통째로 기울던 것).
   const UNIT_WORD = /^(?:[kmcμnMG]?(?:N|m|g|s|A|V|W|J|Pa|Hz|Ω|K|L|C|T|mol|M)|cm|mm|km|kg|mL)$/u;
   const refined = runs.flatMap(run => {
+    // 그림의 v(m/s)도 그래프처럼 물리량만 기울인다. 화학식의 상태 기호는 별도로 처리한다.
+    const pair = run.role !== 'chemical' && run.text.match(SYMBOL_WITH_UNIT);
+    if (pair) {
+      const [, symbol, unit] = pair;
+      const [, variable, digits] = symbol.match(/^(.+?)([₀-₉]*)$/u);
+      return [{ ...run, text: variable, role: 'quantity' },
+        ...(digits ? [{ ...run, text: digits, role: 'number' }] : []),
+        { ...run, text: unit, role: 'unit' }];
+    }
     if (run.role !== 'quantity' || !/[0-9₀-₉]/u.test(run.text)) return [run];
     const tokens = run.text.match(/\s+|[+−-]?\d[\d.,]*|[₀-₉]+|[A-Za-zα-ωΑ-Ωθ]+[′']*|[^\sA-Za-z0-9α-ωΑ-Ωθ₀-₉]+/gu) || [run.text];
     let prev = null, spaced = false;
@@ -268,14 +278,21 @@ export async function prepareEditableLabelFonts(labels) {
     const base = nativePresentationForLabelTypography(label.manualStyle && !pinned ? typography
       : { role:presentationRoleFor(typography.role, label.text),
         ...(pinned ? { fontWeight:typography.fontWeight, ...(typeof typography.italic === 'boolean' ? { italic:typography.italic } : {}) } : {}) });
-    return [base, ...(typography.runs || []).map(run => ({ ...fontForLabelRole(run.role),
+    // AI가 text 하나로 준 「물체 P」「2h」도 실제 조판에서는 이름·숫자·물리량으로 나눈다.
+    // 글자 폭을 재기 전에 분리된 조각에 쓰일 정자와 기울임을 모두 준비한다.
+    const inferred = (!label.manualStyle || pinned) && label.contentMode !== 'formula'
+      ? scriptLabelRuns(label.text, typography.role, typography.runs) : null;
+    return [base, ...(inferred || []).map(run => ({ ...fontForLabelRole(run.role), fontWeight:base.fontWeight })),
+      ...(typography.runs || []).map(run => ({ ...fontForLabelRole(run.role),
       ...(base.labelFontOverride || !isEquationFontFamily(base.fontFamily)
         ? ['text','name','symbol'].includes(run.role) && !(run.role === 'name' && isObjectNameText(run.text)) ? base : {} : {}), fontWeight:base.fontWeight })),
       ...(typography.scriptStyles || []).map(style => fontForLabelRole(style.role)),
       { fontFamily:ROMAN_NUMERAL_FONT_FAMILY, italic:false }];
   });
-  await Promise.all(fonts.map(async font => {
-    try { await document.fonts.load(`${font.italic ? 'italic' : 'normal'} ${font.fontWeight || 'normal'} 64px ${font.fontFamily}`, '가Ag123'); }
+  const requests = new Set(fonts.map(font => `${font.italic ? 'italic' : 'normal'} ${font.fontWeight || 'normal'} 64px ${font.fontFamily}`));
+  if (labels.some(label => /[₀-₉]/.test(label.text))) requests.add('normal normal 64px "Latin Modern Math"');
+  await Promise.all([...requests].map(async request => {
+    try { await document.fonts.load(request, '가Ag123'); }
     catch { /* System font fallback remains available when a face cannot load. */ }
   }));
   await document.fonts.ready;
@@ -379,6 +396,10 @@ function plainFragments(text, font) {
         return ch;
       }).join('');
       return [{ text: display, sourceLength: fragment.text.length, font: { ...font, fontFamily: ROMAN_NUMERAL_FONT_FAMILY, italic: false } }];
+    }
+    // 아래첨자 숫자는 Roman에 없어 시스템 대체 글꼴로 폭을 재면 PNG의 수식 글꼴보다 넓게 잡힌다.
+    if (/^[₀-₉]+$/.test(fragment.text) && isEquationFontFamily(font.fontFamily)) {
+      return [{ text: fragment.text, font: { ...font, fontFamily: '"Latin Modern Math", "Times New Roman", serif', italic: false } }];
     }
     if (!font.italic || !isEquationFontFamily(font.fontFamily)) return [{ text: fragment.text, font }];
     // A coefficient in 3m is upright even when the whole label is a quantity.
