@@ -37,7 +37,8 @@
   function render(){
     const v=preview?previewVersion:stableVersion;
     const base='https://github.com/'+REPO+'/releases/';
-    const asset=suffix=>base+'download/v'+v+'/5E-'+v+'-'+suffix;
+    const tag=preview?'preview-1.8.0-20261220':'v'+v;
+    const asset=suffix=>base+'download/'+tag+'/5E-'+v+'-'+suffix;
     sec.querySelector('.dl-v').textContent=preview?'1.8.0 프리뷰 · 2026.12.20':'정식판 '+v;
     stable.textContent='정식판 '+stableVersion;
     stable.setAttribute('aria-pressed',String(!preview));
@@ -45,7 +46,7 @@
     sec.querySelector('[data-k=mac] a').href=asset('macos-arm64.dmg');
     sec.querySelector('[data-k=win] a').href=asset('windows-x64.exe');
     sec.querySelector('.dl3-x').href=asset('macos-x64.dmg');
-    sec.querySelector('.dl3-foot a:last-child').href=preview?base+'tag/v'+v:PAGE;
+    sec.querySelector('.dl3-foot a:last-child').href=preview?base+'tag/'+tag:PAGE;
     const web=WEB+(preview?'/preview/':'/');
     sec.querySelector('[data-k=web] a').href=web;
     sec.querySelector('[data-k=web] .dl3-s').textContent=web.slice(8);
