@@ -38,7 +38,7 @@
     cls('h3-spot-on',false);cls('h3-res-on',false);cls('h3-spot-out',false);cls('h3-enter',false);
     (appName.dataset.app==='5E'?appName.innerHTML='__LOGO5E__':appName.textContent=appName.dataset.app);show('load-1',true);cls('h3-app');
     // 준비는 짧게 — 실제 준비 단계 글 두 순간 + 준비 완료
-    await wait(800);show('load-2');await wait(850);show('load-done');await wait(600);
+    await wait(80);show('load-2');await wait(90);show('load-done');await wait(80);
     show('ready');ready=true;cls('h3-ready');
     await wait(1300);loop();
   }

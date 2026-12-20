@@ -95,6 +95,8 @@ def load(sid):
 def build():
     data, parts, n, wipe = {}, [], 0, {}
     for key, sub, kb, ids in GROUPS:
+        if key == 'exam':
+            parts.append(pathlib.Path(__file__).with_name('exam-maker.html').read_text())
         secs = []
         for sid in ids:
             if sid in WIPE:

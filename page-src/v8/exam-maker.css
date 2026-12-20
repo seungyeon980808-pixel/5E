@@ -1,0 +1,20 @@
+.pd-screen{position:relative;width:100%;aspect-ratio:1.6;border-radius:12px;overflow:hidden;border:1px solid #8884;box-shadow:0 18px 54px #0001}
+.pd-screen img{position:absolute;inset:0;width:100%;opacity:0;transition:opacity .16s}
+.pd-screen img.on{opacity:1}
+.pd-screen svg{position:absolute;width:2.4%;transition:top .45s,left .45s;filter:drop-shadow(0 1px 1px #0004)}
+.pd-toggle{border:none;background:none;color:var(--ink-soft);font:inherit;font-size:13px;cursor:pointer;padding:16px 0}
+.hx-pop{position:fixed;z-index:1100;width:min(325px,90vw);background:var(--bg);color:var(--ink);border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 8px 36px #0002;padding:9px;pointer-events:none}
+.hx-pop img{display:block;width:100%;aspect-ratio:1.6;object-fit:contain;background:var(--surface);border-radius:6px}
+.hx-pop span{display:block;padding:10px 6px 4px;font-size:14px;line-height:1.55;word-break:keep-all}
+.hx-pop small{display:block;color:var(--ink-soft);padding:0 6px 3px}
+@media(prefers-reduced-motion:reduce){.pd-screen svg,.pd-screen img{transition:none}}
+
+#g-maker{scroll-margin-top:0}.nav__links a[href="#g-maker"]{white-space:nowrap}@media(min-width:901px) and (max-width:1199px){html .nav__links{gap:12px!important}}
+
+@media(max-width:760px){#g-maker{scroll-margin-top:48px}#preview-demo .pd-screen{margin-bottom:18px}}
+#g-maker .maker-edition{display:inline-flex;align-items:center;gap:12px;margin-top:6px;color:var(--ink-soft);font-style:normal}
+#g-maker .maker-edition strong{display:inline-flex;align-items:center;gap:8px;background:var(--ink);color:var(--bg);font:700 15px/1.25 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:0;padding:8px 16px;border-radius:30px;white-space:nowrap}
+#g-maker .maker-edition strong::before{content:'';width:7px;height:7px;border-radius:50%;background:#74dfc6}
+html:not([data-theme="light"]) #g-maker .maker-edition strong::before{background:#08715e}
+#preview-demo .maker-status{font:700 15px/1.55 -apple-system,BlinkMacSystemFont,sans-serif;color:var(--ink);letter-spacing:-.015em;word-break:keep-all;margin:0 0 18px;padding-left:10px;border-left:3px solid var(--ink)}
+#preview-demo .maker-status span{display:block;font-size:14px;font-weight:400;color:var(--ink-soft);margin-top:2px}

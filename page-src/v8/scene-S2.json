@@ -126,86 +126,90 @@
    "do": "pre",
    "i": 0,
    "under": true,
-   "ms": 450,
+   "ms": 115,
    "cur": {
     "x": 434,
     "y": 306
    },
    "click": true,
    "cap": "라이브러리에서 기출 「지구1 26년 7월 학평 18번」",
-   "hold": 1300
+   "hold": 210,
+   "curMs": 105
   },
   {
    "do": "pre",
    "i": 1,
-   "ms": 400,
+   "ms": 115,
    "cur": {
     "x": 395,
     "y": 466
    },
    "cap": "그림만 끌어서 잘라 작업대로",
-   "hold": 1100,
-   "curAfter": true
+   "hold": 65,
+   "curAfter": true,
+   "curMs": 105
   },
   {
    "step": 1,
    "do": "pre",
    "i": 2,
-   "ms": 400,
+   "ms": 115,
    "cur": {
     "x": 1278,
     "y": 757
    },
    "cap": "라벨 복원 켜고 「변환하기」",
-   "hold": 300
+   "hold": 65,
+   "curMs": 105
   },
   {
    "do": "pre",
    "i": 3,
-   "ms": 250,
+   "ms": 115,
    "cur": {
     "x": 1278,
     "y": 757
    },
    "click": true,
    "cap": "글자를 읽어 라벨로 되살리는 중…",
-   "hold": 650
+   "hold": 210,
+   "curMs": 105
   },
   {
    "do": "pre",
    "i": 4,
-   "ms": 450,
+   "ms": 115,
    "cur": null,
-   "hold": 450
+   "hold": 65
   },
   {
    "step": 2,
    "do": "pre",
    "i": -1,
-   "ms": 500,
+   "ms": 115,
    "cap": "기출 그림 한 장",
-   "hold": 250
+   "hold": 65
   },
   {
    "do": "sweep",
    "to": 100,
-   "ms": 1700,
+   "ms": 115,
    "cap": "그림은 그대로 두고 글자만 떼어 냅니다"
   },
   {
    "do": "sweep",
    "to": 35,
-   "ms": 800
+   "ms": 115
   },
   {
    "do": "sweep",
    "to": 100,
-   "ms": 700,
-   "hold": 150
+   "ms": 115,
+   "hold": 65
   },
   {
    "do": "hide",
-   "hold": 300
+   "hold": 65
   },
   {
    "step": 3,

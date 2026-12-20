@@ -17,10 +17,10 @@ const el=(c,h)=>{const e=document.createElement('div');e.className=c;if(h!=null)
 const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function chip(i,p){lis.forEach((li,k)=>{li.classList.toggle('on',k===i);const b=li.querySelector('.bar i');if(b){b.style.transition='none';b.style.width=k<i?'100%':'0%'}});}
 function bar(i,ms){const b=lis[i]&&lis[i].querySelector('.bar i');if(!b)return;b.style.transition='none';b.style.width='0%';b.offsetWidth;b.style.transition=`width ${ms}ms linear`;b.style.width='100%'}
-async function type(text,r){ta.innerHTML='';const n=text.length,step=Math.max(14,Math.min(38,2600/n));for(let k=1;k<=n;k++){ta.innerHTML=esc(text.slice(0,k))+'<span class="car"></span>';await wait(step,r)}}
+async function type(text,r){ta.innerHTML='';const n=text.length,step=Math.max(2,Math.min(10,420/n));for(let k=1;k<=n;k++){ta.innerHTML=esc(text.slice(0,k))+'<span class="car"></span>';await wait(step,r)}}
 function msg(c,h){const m=el('m '+c,h);log.append(m);requestAnimationFrame(()=>requestAnimationFrame(()=>m.classList.add('on')));while(log.children.length>6)log.firstChild.remove();return m}
 // 실제 1.7.2 로딩 모듈(js/loading/workbench-loading.js)을 그대로 쓴다. 새 그림은 흰 종이(1536×1024)에서, 고치기는 앞 그림에서 시작.
-const WAITS={draw:[600,1500,500,400],edit:[500,1300,450,350]};
+const WAITS={draw:[60,130,50,40],edit:[50,110,50,40]};
 const PH={draw:['index','draw','strip','grayscale'],edit:['edit-find','edit-apply','edit-verify','edit-finish']};
 try{localStorage.setItem('5e.loading.stageTimes.v1',JSON.stringify({'figure:undefined:figure':[WAITS.draw],'figure-edit:undefined:figure-edit':[WAITS.edit]}))}catch(_){}
 let LD=null,tok=0,paper=null;
@@ -37,18 +37,18 @@ async function rows(list,secs,r){const box=msg('status','<ul class="rows"></ul>'
     await wait((list.length===4?WAITS.draw:WAITS.edit)[k]||800,r)}
   [...ul.children].forEach(li=>{li.className='row';li.querySelector('span').textContent=li.dataset.done});return box}
 async function show(imgs,cls){await Promise.all(imgs.map(s=>{const im=new Image();im.src=s;return im.decode().catch(()=>{})}));sheet.className='sheet'+(cls?' '+cls:'');sheet.innerHTML=imgs.map(s=>`<img src="${s}" alt="">`).join('');sheet.querySelectorAll('img').forEach(i=>i.classList.add('fresh'));requestAnimationFrame(()=>sheet.classList.add('on'))}
-async function play(i,r){const d=D[i];cur=i;chip(i);bar(i,reduce?400:17000);
+async function play(i,r){const d=D[i];cur=i;chip(i);bar(i,reduce?400:8500);
   log.innerHTML='';sheet.className='sheet';sheet.innerHTML='';ta.innerHTML='<span class="ph">그림에 대해 AI와 이야기하세요 · 그리기는 「이미지 생성」</span>';
   src.textContent=`${d.sub} · 1.7.2 실제 생성 결과`;
-  await wait(500,r);await type(d.ask,r);await wait(350,r);go.classList.add('on');await wait(450,r);go.classList.remove('on');
-  ta.innerHTML='';msg('user',esc(d.ask));await wait(300,r);
+  await wait(70,r);await type(d.ask,r);await wait(90,r);go.classList.add('on');await wait(90,r);go.classList.remove('on');
+  ta.innerHTML='';msg('user',esc(d.ask));await wait(80,r);
   const f=d.first.map(x=>x.src);const main=d.first[f.length>1?d.editScene:0];sheet.className='sheet';sheet.innerHTML='';
   await Promise.all([rows(DRAW,d.s1,r),loading('draw',blankPaper(),main.src,r)]);await wait(500,r);
   await show(f,f.length>1?'g2':'');LD.reset();
   msg('done',`<b>그림${f.length>1?' '+f.length+'장을':'을'} 그렸어요</b> <span>· ${d.s1}초</span>`);
   await wait(2300,r);
-  await type(d.edit,r);await wait(300,r);go.classList.add('on');await wait(450,r);go.classList.remove('on');
-  ta.innerHTML='';msg('user',esc(d.edit));await wait(300,r);
+  await type(d.edit,r);await wait(80,r);go.classList.add('on');await wait(90,r);go.classList.remove('on');
+  ta.innerHTML='';msg('user',esc(d.edit));await wait(80,r);
   if(f.length>1){await show([d.first[d.editScene].src]);await wait(500,r)}
   const prev=f.length>1?d.first[d.editScene]:d.first[0];sheet.innerHTML='';sheet.className='sheet';
   await Promise.all([rows(EDIT,d.s2,r),loading('edit',prev.src,d.second.src,r,'생성 결과 1에서 말한 곳만 고치고 있어요')]);await wait(500,r);

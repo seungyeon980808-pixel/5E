@@ -44,9 +44,9 @@
     const lane=k=>{const s=Math.min(...N.filter(n=>n[0]===k).map(n=>n[1]));const y=Y[k],x0=X(s);
       return y===Y.exam?`M${x0} ${y} H${MX}`:`M${x0} ${y} H${M0} C${M0+45} ${y} ${MX-45} ${Y.exam} ${MX} ${Y.exam}`};
     const esc=s=>s.replace(/"/g,'&quot;');
-    let svg=`<svg class="hx-map" viewBox="0 0 1240 445" role="group" aria-label="5E_image, 5E_exam, 5E_hwp 세 갈래가 2026년 11월 1.7에서 합쳐지고 12월 20일 exam-maker가 1.8.0 프리뷰에 합류">`;
+    let svg=`<svg class="hx-map" viewBox="0 0 1410 445" role="group" aria-label="5E_image, 5E_exam, 5E_hwp 세 갈래가 2026년 11월 1.7에서 합쳐지고 12월 20일 exam-maker가 1.8.0 프리뷰에 합류한 뒤 1.9.0과 2.0.0으로 이어지는 계획">`;
     [['6월',152],['7월',182],['8월',213],['9월',244],['10월',274],['11월',305],['12월',335]].forEach(([t,d])=>svg+=`<line class="hx-tick" x1="${X(d)}" y1="22" x2="${X(d)}" y2="415"/><text class="hx-mo" x="${X(d)+4}" y="436">${t}</text>`);
-    svg+=`<text class="hx-mo" x="1190" y="436">12.20</text>`;
+    svg+=`<text class="hx-mo" x="1180" y="436">12.20</text><text class="hx-mo" x="1312" y="436">향후 계획</text>`;
     Object.keys(Y).forEach(k=>{svg+=`<path class="hx-line hx-${k}" d="${lane(k)}" pathLength="1"/><text class="hx-lane" x="4" y="${Y[k]+4}">${k}</text>`});
     svg+=`<path class="hx-line hx-one" d="M${MX} ${Y.exam} H1197" pathLength="1"/><path class="maker" d="M995 360 H1080 C1164 360 1125 222 1197 222"/>`;
     N.forEach(([k,d,dt,t,s,pos,tag,src,side],i)=>{const x=X(d),y=Y[k],det=esc(`${dt} · ${t} — ${s} (${src})`);
@@ -58,6 +58,13 @@
     svg+=`<g class="hx-node hx-min" style="--i:28" data-d="11.28 · 1.7.2 — 말로 그리기 · 앱 안 업데이트 (5E 릴리스)" tabindex="0"><circle cx="${X(332)}" cy="${Y.exam}" r="3.6"/><text x="${X(332)}" y="${Y.exam-11}" class="hx-tag">1.7.2</text></g>`;
     svg+=`<g class="hx-node hx-min" style="--i:29" data-d="12 · 1.7.3 — 손에 붙는 5E: AI 작업대 한 틀로 · 자르기 · 단축키 정리 (5E 릴리스)" tabindex="0"><circle cx="${X(341)}" cy="${Y.exam}" r="4.5"/><text x="${X(341)}" y="${Y.exam+22}" class="hx-tag">1.7.3</text></g>`;
 
+    svg+=`<path class="hx-future" d="M1212 222 H1370"/>
+      <g class="hx-node hx-fut" tabindex="0" data-d="1.9.0 계획 · 출제스킬 정교화">
+        <circle cx="1280" cy="222" r="6"/><text class="hx-t" x="1280" y="257">1.9.0</text>
+        <text class="hx-s" x="1280" y="274">출제스킬 정교화</text></g>
+      <g class="hx-node hx-fut" tabindex="0" data-d="2.0.0 계획 · 교육과정과 교과서, 기출 근거를 대조하는 출제 검토">
+        <circle cx="1370" cy="222" r="6"/><text class="hx-t" x="1360" y="177">2.0.0</text>
+        <text class="hx-s" x="1360" y="194">근거 기반 검토</text></g>`;
     svg+=`<g class="hx-node" tabindex="0" data-d="11.21 · exam-maker 0.1.0 — 교사와 함께 학교 정기고사를 만드는 독립 출제 스킬">
       <circle cx="995" cy="360" r="6"/><text class="hx-t" x="995" y="331" style="font-size:16px">exam-maker</text>
       <text class="hx-s" x="995" y="347">11.21 · 학교 시험 출제 스킬</text></g>
@@ -68,14 +75,37 @@
       <text class="hx-s" x="1160" y="125" style="font-size:13px">대화로 시험지 만들기</text>
       <text class="hx-dt" x="1160" y="143" text-anchor="middle">2026.12.20</text></g>`;
     svg+='</svg>';
-    sec.innerHTML=head+`<div class="hx-wrap">${svg}</div><p class="hx-tip" aria-live="polite">점을 선택하면 각 단계의 기록을 볼 수 있습니다.</p><p class="hx-note">1.7에서 그림 편집기와 문항 도구, 한글 팔레트가 한 창에 모였습니다.<br>1.8.0 프리뷰에는 별도로 개발한 <b>exam-maker</b>의 학교 시험 출제 절차와 검토 기준이 더해졌습니다.</p>`;
-    const tip=sec.querySelector('.hx-tip'),t0=tip.textContent;
-    sec.querySelectorAll('.hx-node').forEach(g=>{g.setAttribute('aria-label',g.dataset.d);
-      g.setAttribute('role','button');
-      g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();on()}});
-      const on=()=>{tip.textContent=g.dataset.d;sec.querySelectorAll('.hx-node.cur').forEach(x=>x.classList.remove('cur'));g.classList.add('cur')};
-      g.addEventListener('pointerenter',on);g.addEventListener('focus',on);g.addEventListener('click',on)});
-    sec.querySelector('.hx-map').addEventListener('pointerleave',()=>{tip.textContent=t0;sec.querySelectorAll('.hx-node.cur').forEach(x=>x.classList.remove('cur'))});
+    sec.innerHTML=head+`<div class="hx-wrap">${svg}</div>`;
+    const pop=document.createElement('div');
+    pop.className='hx-pop';pop.hidden=true;
+    pop.innerHTML='<img alt=""><span></span><small></small>';
+    sec.append(pop);
+    let active=null;
+    const close=()=>{active?.classList.remove('cur');active=null;pop.hidden=true};
+    const shots={image:'mont/s1v3-chrome-on',exam:'mont/s4v3-09',hwp:'mont/s7v4-a02',preview:'preview/start'};
+    sec.querySelectorAll('.hx-node').forEach((g,i)=>{
+      const text=g.dataset.d.replace(/ \([^()]+\)$/,'');
+      const lane=N[i]?.[0]||(/11\.21|12\.20|1\.9\.0/.test(text)?'preview':/1\.7\.2/.test(text)?'image':'exam');
+      const open=()=>{
+        close();active=g;g.classList.add('cur');
+        pop.querySelector('img').src='img/'+shots[lane]+'.jpg';
+        pop.querySelector('span').textContent=text;
+        pop.querySelector('small').textContent=g.classList.contains('hx-fut')?'향후 계획 · 현재 기능 예시':'대표 화면 · '+({image:'그림 편집',exam:'문항 카드',hwp:'한글 조판',preview:'1.8.0 프리뷰'})[lane];
+        pop.hidden=false;
+        const r=g.querySelector('circle').getBoundingClientRect(),h=pop.offsetHeight;
+        pop.style.left=Math.max(10,Math.min(innerWidth-pop.offsetWidth-10,r.left+r.width/2-pop.offsetWidth/2))+'px';
+        pop.style.top=Math.max(8,r.top>h+18?r.top-h-12:Math.min(innerHeight-h-8,r.bottom+12))+'px';
+      };
+      g.setAttribute('role','button');g.setAttribute('aria-label',text);
+      g.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')open()});
+      g.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&active===g)close()});
+      g.addEventListener('focus',open);g.addEventListener('blur',()=>{if(active===g)close()});
+      g.addEventListener('click',open);
+      g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
+    });
+    document.addEventListener('pointerdown',e=>{if(!e.target.closest('.hx-node'))close()});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+    addEventListener('scroll',close,true);addEventListener('resize',close);
   }
   if(hist==='2'){
     const C=[['image','img/hist/5e-v100.jpg','5E 1.0 · 2026.07','그림 편집기 하나','img/mont/s1v3-chrome-on.jpg','5E_image · 1.7'],
@@ -89,10 +119,10 @@
     const C={image:[['06.16','5E 시작','시험 문제용 그림 편집기'],['07','1.0','기출 그림 한 장을 끝까지'],['07.31','1.4','가져온 그림을 흑백 선화로'],['08','1.5','라이브러리 · AI 작업대 · 교과서 PDF'],['09.29','1.6','AI 변환 + 고칠 수 있는 라벨']],
       exam:[['07.22','ExamPool','근거 있는 출제 — 명제를 근거와 함께 모아 문항으로'],['09.25','기출 탐색기','수능·모평·학평 기출 검색']],
       hwp:[['07.05','HwpPalette','한글 반복 작업을 블럭 하나로 · Windows'],['08.13','rhwp','브라우저에서 한글 파일을 읽고 쓰는 엔진']]};
-    sec.innerHTML=head+`<div class="hx-three">${Object.keys(C).map(k=>`<div class="hx-col"><h4>${k}</h4><ol>${C[k].map(r=>`<li><span>${r[0]}</span><b>${r[1]}</b><em>${r[2]}</em></li>`).join('')}</ol></div>`).join('')}</div><div class="hx-join"><svg viewBox="0 0 900 70" preserveAspectRatio="none" aria-hidden="true"><path d="M150 0 C150 40 450 30 450 70 M450 0 V70 M750 0 C750 40 450 30 450 70"/></svg><div class="hx-one-box"><span>11.15</span><b>1.7 — 셋이 한 창으로</b><em>5E_image · 5E_exam · 5E_hwp + 클립보드</em></div><p class="hx-next">1.7.1 → 1.7.2 → 1.7.3 → 1.8.0 프리뷰 · exam-maker 합류</p></div>`;
+    sec.innerHTML=head+`<div class="hx-three">${Object.keys(C).map(k=>`<div class="hx-col"><h4>${k}</h4><ol>${C[k].map(r=>`<li><span>${r[0]}</span><b>${r[1]}</b><em>${r[2]}</em></li>`).join('')}</ol></div>`).join('')}</div><div class="hx-join"><svg viewBox="0 0 900 70" preserveAspectRatio="none" aria-hidden="true"><path d="M150 0 C150 40 450 30 450 70 M450 0 V70 M750 0 C750 40 450 30 450 70"/></svg><div class="hx-one-box"><span>11.15</span><b>1.7 — 셋이 한 창으로</b><em>5E_image · 5E_exam · 5E_hwp + 클립보드</em></div><p class="hx-next">1.7.1 → 1.7.2 → 1.7.3 → 1.8.0 프리뷰 · exam-maker 합류 → 1.9.0 · 2.0.0 계획</p></div>`;
   }
   old.parentNode.insertBefore(sec,old);old.style.display='none';
-  sec.appendChild(old.querySelector('#roadmap'));
+
   sec.classList.add('hx-in');
   const wrap=sec.querySelector('.hx-wrap');
   if(wrap)wrap.scrollLeft=wrap.scrollWidth;
