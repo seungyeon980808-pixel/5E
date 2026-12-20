@@ -389,7 +389,7 @@ ipcMain.handle('exam:project-snapshot-reply',(event,payload)=>{
   else pending.resolve(payload.bytes);
   return {ok:true};
 });
-const APP_ID = "com.5e.editor";
+const APP_ID = app.getName() === "5e-desktop-preview" ? "com.5e.editor.preview" : "com.5e.editor";
 const APP_ICON_PATH = path.join(
   __dirname,
   "..",
