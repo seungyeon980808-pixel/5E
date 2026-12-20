@@ -63,3 +63,23 @@ html[data-edge="c"][data-theme="light"] .feat{background:#ffffff!important}
 .hx-node.cur circle{fill:var(--ink);stroke:var(--ink)}
 .hx-node.cur .hx-tag{fill:var(--ink);font-weight:700}
 .hx-tip{min-height:1.6em;margin:14px auto 0;text-align:center;color:var(--ink);font-size:14px}
+
+/* 1.8.0 프리뷰와 이후 계획 */
+#hx{padding-block:100px 48px}
+#hx .group b{font-size:60px}
+#hx .group{padding-top:24px!important;padding-bottom:16px}
+.hx-node,.hx-line,.hx-future{transition:none!important}
+.hx-node{cursor:pointer}
+.hx .hx-wrap{margin-top:12px}
+.hx .hx-note{margin-top:9px;max-width:900px;word-break:keep-all}
+.hx .hx-tip{margin-top:7px}
+.hx .maker{fill:none;stroke:var(--ink);stroke-width:3}
+.hx .hx-node.cur circle{stroke:#76d8cb}
+.hx-steps{margin:0;padding:0;list-style:none}
+.hx-steps li{display:grid;grid-template-columns:19% 29% 1fr;align-items:baseline;border-bottom:1px solid var(--line);padding:19px 0;line-height:1.6;word-break:keep-all}
+.hx-steps small{color:var(--ink-soft);font-size:14px}
+.hx-steps strong{font-size:18px;letter-spacing:-.04em}
+.hx-steps span{color:var(--ink-soft);font-size:15px}
+#roadmap .plan{margin-top:12px}
+.hx .hx-map{min-width:1060px}
+@media(max-width:830px){.hx-steps li{display:flex;flex-direction:column;gap:4px}.hx .group{flex-wrap:wrap;gap:10px}.hx .group span{font-size:13px}.hx .hx-note{text-align:left}.hx-tip{font-size:13px}#hx .group b{font-size:34px}}
