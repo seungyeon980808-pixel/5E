@@ -1,0 +1,33 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>5E · 출제와 학교 양식</title>
+<link rel="stylesheet" href="school-form.css">
+<script src="../../assets/exampool/sheet/vendor/xlsx.full.min.js"></script><script src="../../assets/exampool/sheet/vendor/jszip.min.js"></script>
+<body><div id="engine" inert style="position:fixed;top:0;left:-3000px;width:1250px;height:960px;pointer-events:none"><aside id="preview-dialog" class="office-window" data-app="hwp" hidden aria-label="문항 조판" aria-labelledby="typeset-title">
+  <div class="typeset-head window-title"><strong class="window-name">5E_hwp</strong><h2 id="typeset-title">문항 조판</h2><div class="typeset-actions"><button id="typeset-download" title="편집 가능한 HWPX 내려받기">HWPX</button><button id="typeset-save" class="primary">조판 저장</button><button id="typeset-close" aria-label="문항 조판 닫기">닫기</button></div></div>
+  <div class="typeset-view-controls"><span class="ts-scope" role="group" aria-label="조판 보기"><button type="button" data-cvview="card" aria-pressed="true">이 문항</button><button type="button" data-cvview="page" aria-pressed="false">시험지 전체</button></span><button id="typeset-detail" aria-pressed="false" title="전체 한글 도구와 용지 설정 펼치기">상세 조판</button><button id="typeset-expand" aria-pressed="false">크게 보기</button><button id="typeset-lock" class="structure-lock" aria-pressed="true" title="구조 잠금 · 켜면 글만 고치고, 끄면 표·그림의 크기와 틀도 고칩니다"><svg class="lock-on" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg><svg class="lock-off" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.8-1"/></svg>구조 잠금</button><button id="typeset-refresh" hidden>문항 새로고침</button><button id="typeset-discard" hidden title="한글 창에서 바꾼 내용을 버리고 시트 내용으로 다시 그립니다">한글 창 수정 버리기</button></div>
+  <div id="typeset-options" hidden><label>기준 시험지<select id="paper-size"><option>A4</option><option>B4</option><option>A3</option></select></label><label>기준 단<select id="paper-columns"><option value="2">2단</option><option value="1">1단</option></select></label></div>
+  <div id="typeset-context" hidden role="toolbar" aria-label="선택한 글·표 조판"><button data-native-format="char">글자</button><button data-native-format="para">문단</button><button id="typeset-indent" title="커서 위치에 다음 줄 맞춤 · Shift+Tab(표 칸 안 Ctrl+Shift+Tab)">내어쓰기</button><label id="typeset-table-tools" hidden>표 위치<select id="typeset-table-align" aria-label="선택한 표 위치"><option value="">선택</option><option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select></label></div>
+  <div class="typeset-info"><p class="placement-hint"><b>배치</b><span id="placement-hint-text">그림을 끌어 표 옆에 놓으면 가로 묶음이 됩니다. 표는 왼쪽 손잡이로, 크기는 오른쪽 아래 손잡이로 바꿉니다.</span></p><p id="typeset-status" role="status">문항을 선택하세요.</p><output id="typeset-metrics" aria-live="polite"></output></div><div id="native-editor" style="width:1000px;height:820px"></div>
+</aside></div>
+<main>
+<header><strong>시험지 미리보기</strong><button data-screen="compose">닫기 ×</button></header><section id="forms">
+<div class="toolbar">
+<b id="fh">시험지 양식</b><select id="format"><option value="high-b4-2.hwp">예시 · 고등학교 B4</option><option value="middle-a4.hwpx">예시 · 중학교 A4</option></select><button id="upload">＋ 양식 등록</button><input id="file" type="file" accept=".hwp,.hwpx" hidden>
+<div class="push"></div>
+<div id="settingspanel" class="seg"><button id="raw">양식만</button><button id="sample">수능 기출</button><button id="mine">내 문항</button></div><select id="kice" aria-label="수능 기출 과목" hidden><option value="p1">물리학Ⅰ</option><option value="p2">물리학Ⅱ</option><option value="c1">화학Ⅰ</option><option value="c2">화학Ⅱ</option><option value="b1">생명과학Ⅰ</option><option value="b2">생명과학Ⅱ</option><option value="e1">지구과학Ⅰ</option><option value="e2">지구과학Ⅱ</option></select>
+<button id="tune">양식 조정</button><button id="persist" class="primary" title="한글 파일과 설정을 이 브라우저에 보관합니다">양식 저장</button>
+<div class="row" id="paperedit" hidden><button id="backedit">문항 수정</button><button id="open5">.5e 열기</button><input id="from5" hidden type="file" accept=".5e"></div>
+</div>
+<div class="formgrid folded"><div class="options" id="fmtedit" hidden>
+<div class="row"><b>양식 조정</b><span class="push"></span><button id="collapse" aria-label="조정 닫기">×</button></div>
+<details id="layoutoptions" open><summary>문항 위치와 양식 조정</summary>
+<div class="row"><label>본문 (pt)<input id="fontpt" type="number" min="6" max="20" step=".1"></label><label>줄 간격 (%)<input id="fontgap" type="number" min="80" max="300"></label><label>단 수<select id="schoolcols"></select></label></div>
+<label>첫 문항 자리<select id="schoolfirst"></select></label>
+<label>이 문단부터 뒷부분 유지<select id="schoolend"></select></label>
+<div id="keeps"></div><button id="defaultfmt">자동 인식값</button> <button id="tryfmt" class="primary">조정해서 보기</button></details>
+
+<div id="samplearea" hidden><details><summary>견본 문구 수정</summary><div id="questionset"></div><button id="restoreSample">되돌리기</button> <button class="primary" id="rebuild">미리보기</button></details></div>
+
+<p class="muted">파일과 양식 설정은 저장을 눌렀을 때 이 브라우저에만 보관합니다. 견본 수정은 저장하지 않습니다.</p>
+</div><div class="preview"><div class="row"><button id="prev">‹</button><span id="pg"></span><button id="next">›</button><div id="msg" role="status"></div><span class="push"></span><span id="saved" role="status"></span><span id="forminfo"></span><button id="comparefmt" hidden>조정 전후</button><button id="minus">−</button><button id="zoom">쪽 맞춤</button><button id="plus">＋</button></div>
+<div id="viewport"><div id="baseline" hidden></div><div id="doc"></div></div></div></div></section>
+</main><script type="module" src="school-form.js"></script></body></html>

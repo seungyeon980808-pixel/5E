@@ -1,0 +1,41 @@
+/* 12-14 개편안(출제 대화): 답 아래 붙는 질문 상자 · 접히는 작업 상자 · 늦어짐 안내.
+   색은 기존 --ds 토큰만 쓴다(새 색 없음). */
+
+/* ── 작업 상자 ── */
+.hx-workbox{border:1px solid var(--ds-line);border-radius:var(--ds-radius-lg,12px);padding:4px 12px 8px;margin:4px 0 10px}
+.hx-wb-head{display:flex;align-items:center;gap:6px;width:100%;padding:6px 0;border:0;background:none;color:var(--ds-ink);font:inherit;font-size:13px;cursor:pointer;text-align:left}
+.hx-wb-head .chev{transition:transform .12s;color:var(--ds-ink-3)}
+.hx-wb-head[aria-expanded=true] .chev{transform:rotate(90deg)}
+.hx-wb-title{font-weight:600}
+.hx-wb-time{margin-left:auto;color:var(--ds-ink-3);font-size:12px;font-variant-numeric:tabular-nums}
+.hx-workbox .hx-stlist{border-top:1px solid var(--ds-line);padding-top:4px}
+.hx-search-summary{font-size:inherit;padding:0}
+.hx-stall{display:flex;align-items:center;gap:6px;margin-top:6px;padding:6px 8px;border-radius:var(--ds-radius,8px);background:var(--ds-panel);color:var(--ds-ink-2);font-size:12.5px}
+.hx-stall .sp{flex:1}
+.hx-stall button:disabled{opacity:.45;cursor:default}
+
+/* ── 답 아래 질문 상자 ── */
+.hx-ask{display:grid;gap:8px;margin-top:10px;padding:12px 14px;border:1px solid var(--ds-line);border-radius:var(--ds-radius-lg,12px);background:var(--ds-raise)}
+.hx-ask-head{display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--ds-ink-2)}
+.hx-ask-head b{color:var(--ds-ink);font-weight:600}
+.hx-ask .sp{flex:1}
+.hx-ask-head button,.hx-ask-foot button{border:0;background:none;color:var(--ds-ink-3);font:inherit;font-size:12px;padding:3px 7px;border-radius:6px;cursor:pointer}
+.hx-ask-head button:hover,.hx-ask-foot button:hover{background:var(--ds-hover);color:var(--ds-ink)}
+.hx-ask-head [data-ask-prev],.hx-ask-foot [data-ask-next]{color:var(--ds-soft-ink)}
+.hx-ask-bar{display:flex;gap:3px}
+.hx-ask-bar i{flex:1;height:3px;border-radius:2px;background:var(--ds-line)}
+.hx-ask-bar i.on{background:var(--ds-soft-ink)}
+.hx-ask-bar i.now{background:var(--ds-soft-line)}
+.hx-ask-q{font-size:14px;font-weight:600;color:var(--ds-ink);line-height:1.5}
+.hx-ask-opts{display:flex;flex-wrap:wrap;gap:6px}
+.hx-ask-opt{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:6px 11px;border:1px solid var(--ds-line);border-radius:var(--ds-radius,8px);background:var(--ds-panel);color:var(--ds-ink);font:inherit;font-size:13px;line-height:1.4;text-align:left;cursor:pointer}
+.hx-ask-opt:hover{background:var(--ds-hover);border-color:var(--ds-line-strong,var(--ds-line))}
+.hx-ask-opt[aria-pressed=true]{border-color:var(--ds-soft-line);color:var(--ds-soft-ink)}
+.hx-ask-opt[aria-pressed=true]:before{content:"✓"}
+.hx-ask-opt small{font-size:11px;color:var(--ds-ink-3)}
+.hx-ask-why{font-size:12px;color:var(--ds-ink-3);line-height:1.6}
+.hx-ask-why summary{cursor:pointer;color:var(--ds-ink-2)}
+.hx-ask-foot{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--ds-ink-3)}
+.hx-ask-done{width:100%;margin:6px 0;background:none;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.hx-ask-done:hover{background:var(--ds-hover);color:var(--ds-ink)}
+@media (prefers-reduced-motion:reduce){.hx-wb-head .chev{transition:none}}

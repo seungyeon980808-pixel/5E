@@ -1,0 +1,24 @@
+/* 12-14(시안 5E-개편비교.html 「한글과 캔버스」) — 떠 있는 도구 줄 「⋯」을 나눈 단추들.
+   사진 가져오기(단추) · 정렬 ▾ | 가로쓰기 ▾ · 가로 정렬 ▾ · 세로 정렬 ▾. 색은 --ds-* 토큰만, 채움 단추 없음(그라파이트 규칙).
+   틀·크기는 image-dock.css의 .dock-btn을 그대로 쓰고, 여기서는 「아이콘 + ▾」 단추와 묶음만 정한다. */
+
+.image-dock .dock-text-layout { display: inline-flex; align-items: center; gap: 2px; }
+.image-dock .dock-pick {
+  width: 44px; grid-template-columns: 20px 8px; gap: 2px; place-content: center;
+}
+.image-dock .dock-pick-ico { display: grid; place-items: center; width: 20px; height: 20px; }
+.image-dock .dock-pick-ico svg { width: 20px; height: 20px; }
+.image-dock .dock-pick-caret {
+  width: 0; height: 0; border-left: 3.5px solid transparent; border-right: 3.5px solid transparent;
+  border-top: 4px solid var(--ds-ink-3); align-self: center;
+}
+.image-dock .dock-pick:hover .dock-pick-caret,
+.image-dock .dock-pick.is-open .dock-pick-caret { border-top-color: var(--ds-ink); }
+/* 고른 글자들의 값이 섞였을 때: 아이콘을 흐리게(고른 표시 없음) */
+.image-dock .dock-pick[data-value="mixed"] .dock-pick-ico { opacity: .45; }
+.dock-menu .dock-mi[role="menuitemradio"] { grid-template-columns: 20px minmax(0, 1fr); }
+
+@container (max-width: 660px) {
+  .image-dock .dock-pick { width: 38px; grid-template-columns: 18px 7px; }
+  .image-dock .dock-pick-ico, .image-dock .dock-pick-ico svg { width: 18px; height: 18px; }
+}

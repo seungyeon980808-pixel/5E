@@ -1,0 +1,47 @@
+/* 설정 › AI 연결 · 기능별 설정 (12-14 개편 시안). 설정 창 공통 규칙(.ag-*)은 settings.js에 있고
+ * 여기서는 회사 고르개·연결 방식·기능별 모델 줄만 꾸민다. 색은 설정 창과 같은 --ds-* 토큰만 쓴다.
+ * 고른 칸은 채움·파란 테두리 대신 글자 굵기와 밑줄로 보인다(그라파이트 규칙). */
+/* 고른 회사는 설정 창 공용 「고른 칸」(옅은 면 + 옅은 선, graphite-shell.css)을 그대로 따르고 글자만 굵게 한다. */
+.ag-sheet .ai-brand-tabs { display: flex; gap: 4px; margin: 22px 2px 0; overflow-x: auto; }
+.ag-sheet .ai-brand-tab { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px;
+  border-radius: var(--ds-radius, 8px); font-size: 13.5px; color: var(--ds-ink-3, var(--text-secondary)); white-space: nowrap; }
+.ag-sheet .ai-brand-tab:hover { color: var(--ds-ink, var(--text-primary)); }
+.ag-sheet .ai-brand-tab[aria-selected="true"] { color: var(--ds-ink, var(--text-primary)); font-weight: 600; }
+.ag-sheet .ai-brand-tab:focus-visible { outline: 2px solid var(--ds-accent, var(--accent)); outline-offset: -2px; border-radius: var(--ds-radius-sm, 6px); }
+.ag-sheet .ai-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ds-line-strong, rgba(127,127,127,.45)); font-style: normal; }
+.ag-sheet .ai-dot.is-ok { background: var(--ds-soft-ink, #43816e); }
+.ag-sheet .ai-brand > .ag-h2 { display: flex; align-items: center; gap: 8px; }
+.ag-sheet .ai-brand .provider-status { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--ds-ink-3, var(--text-secondary)); }
+.ag-sheet .ai-brand .provider-status.ok { color: var(--ds-soft-ink, #43816e); }
+.ag-sheet .ai-method-row { margin: 0 2px 10px; }
+.ag-sheet .ai-methods .pref-scale-btn { display: inline-flex; align-items: center; gap: 6px; }
+.ag-sheet .ai-method-panel[hidden], .ag-sheet .ai-brand[hidden] { display: none; }
+
+/* 기능별 설정: 이름 · 설명 | 모델 ▾ · 생각 깊이 ▾ (생각 깊이는 오른쪽 끝) */
+.ag-sheet .ai-feature-row .ctl { gap: 8px; }
+.ag-sheet :is(.ai-model-select, .ai-role-select, .ai-solver-select) { width: 210px; max-width: 100%; }
+.ag-sheet .ai-depth-select { width: 84px; }
+.ag-sheet .ai-fold { margin: 10px 0 0; }
+.ag-sheet .ai-fold > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 2px; font-size: 13px; color: var(--ds-ink-2, var(--text-secondary)); }
+.ag-sheet .ai-fold > summary::-webkit-details-marker { display: none; }
+.ag-sheet .ai-fold > summary::before { content: ""; width: 5px; height: 5px; margin: 0 3px 0 1px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+.ag-sheet .ai-fold[open] > summary::before { transform: rotate(45deg); }
+.ag-sheet .ai-fold > .ag-c { margin-top: 4px; }
+.ag-sheet .ai-link { all: unset; cursor: pointer; margin-left: auto; font-size: 12px; font-weight: 500; color: var(--ds-ink-2, var(--text-secondary)); text-decoration: underline; text-underline-offset: 3px; }
+.ag-sheet .ai-link:hover { color: var(--ds-ink, var(--text-primary)); }
+.ag-sheet .ai-link:focus-visible { outline: 2px solid var(--ds-accent, var(--accent)); outline-offset: 2px; border-radius: 4px; }
+.ag-sheet #pref-feature-models > .ag-h2 { display: flex; align-items: center; }
+/* 동료 갈래가 채울 자리(캡처 모션). 비어 있으면 보이지 않는다. */
+.ag-sheet .ai-slot:empty { display: none; }
+.ag-sheet .ag-sec:has(> .ag-c > .ai-slot:empty) { display: none; }
+.ag-sheet #pref-user-name { width: 200px; height: 30px; box-sizing: border-box; }
+
+/* 찾기 중에는 회사·방식 고르개를 접고, 맞는 줄이 있는 칸은 모두 펼친다. */
+.ag-sheet.is-searching .ai-brand-tabs, .ag-sheet.is-searching .ai-method-row { display: none; }
+.ag-sheet.is-searching .ai-brand[hidden]:not(.is-miss) { display: block; }
+.ag-sheet.is-searching .ai-method-panel[hidden] { display: block; }
+.ag-sheet.is-searching .ai-method-panel:not(:has(.ag-r:not(.is-miss))) { display: none; }
+
+@media (max-width: 760px) {
+  .ag-sheet :is(.ai-model-select, .ai-role-select, .ai-solver-select) { width: auto; flex: 1; min-width: 0; }
+}

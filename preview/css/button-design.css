@@ -1,0 +1,73 @@
+/* Keep the existing controls. Only the four workflow entries get an edge glint. */
+@property --ui-button-orbit { syntax:"<angle>"; initial-value:0deg; inherits:false; }
+.ui-core-action {
+  --ui-button-accent:var(--accent);
+  --ui-button-orbit-duration:3.2s;
+  position:relative;
+  isolation:isolate;
+  overflow:visible;
+}
+.image-workflow-hub .ui-core-action {
+  height:27px;
+  min-height:27px;
+  padding:3px 7px;
+  gap:5px;
+  border:1px solid color-mix(in srgb,var(--accent) 24%,var(--border));
+  border-radius:6px;
+  color:var(--c-sub);
+  background:transparent;
+  font-size:10.5px;
+  font-weight:500;
+  line-height:1.3;
+}
+.image-workflow-hub .ui-core-action > svg {
+  width:15px;
+  height:15px;
+  stroke-width:1.6;
+  flex:none;
+}
+.image-workflow-hub #exam-send {
+  --ui-button-accent:var(--ds-soft-line,#6ba4f8);
+}
+.ui-core-action::before {
+  content:""; position:absolute; inset:-1px; padding:1px; border-radius:inherit; pointer-events:none;
+  background:conic-gradient(from var(--ui-button-orbit), transparent 0deg 220deg,
+    color-mix(in srgb,var(--ui-button-accent) 20%,transparent) 250deg,
+    var(--ui-button-accent) 278deg, color-mix(in srgb,var(--ui-button-accent) 12%,#fff) 304deg,
+    var(--ui-button-accent) 314deg, transparent 344deg 360deg);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor; mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0); mask-composite:exclude;
+  opacity:0; transition:opacity 160ms ease;
+}
+@media(hover:hover) and (pointer:fine) {
+  .ui-core-action:not(:disabled):not([aria-busy="true"]):not([data-workflow-open="true"]):not([data-result-attention="true"]):hover::before { opacity:1; animation:ui-button-orbit var(--ui-button-orbit-duration) linear infinite; }
+  .image-workflow-hub .ui-core-action:not(:disabled):not([aria-busy="true"]):not([data-workflow-open="true"]):hover {
+    border-color:var(--ui-button-accent);
+    box-shadow:0 2px 10px color-mix(in srgb,var(--ui-button-accent) 14%,transparent);
+  }
+}
+.image-workflow-hub .ui-core-action[data-workflow-open="true"] {
+  color:var(--control-selected-text);
+  background:var(--control-selected-bg);
+  border-color:var(--control-selected-border);
+  box-shadow:none;
+}
+@keyframes ui-button-orbit { to { --ui-button-orbit:360deg; } }
+.ai-task-tab-select[data-result-attention="true"] { position:relative; }
+.ai-task-tab-select[data-result-attention="true"]::before {
+  content:""; position:absolute; inset:0; border:1px solid var(--accent); border-radius:inherit; pointer-events:none;
+}
+.ui-core-action[data-result-attention="true"]::before,
+.ai-task-tab-select[data-result-attention="true"]::before {
+  opacity:1; animation:ui-result-attention 1.8s ease-in-out infinite;
+}
+.ui-core-action[data-result-attention="true"]::before { background:var(--ui-button-accent); }
+.ai-result-notice { color:var(--accent) !important; }
+@keyframes ui-result-attention { 0%,100% { opacity:.2; } 50% { opacity:1; } }
+:root[data-ui-motion-paused="true"] :is(.ui-core-action,.ai-task-tab-select)::before { animation-play-state:paused !important; }
+@media(prefers-reduced-motion:reduce) {
+  .ui-core-action::before { transition:none; }
+  .ui-core-action:hover::before { animation:none !important; }
+  :is(.ui-core-action,.ai-task-tab-select)[data-result-attention="true"]::before { animation:none !important; opacity:1; }
+}
+

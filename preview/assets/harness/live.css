@@ -1,0 +1,262 @@
+/* 1.8.0 출제 하네스 — 시안 v8에 없던 「실제로 움직이게 하는 데 꼭 필요한」 최소 스타일만. 새 화면 요소는 만들지 않는다. */
+.app{height:calc(100vh - var(--ds-h-footer,28px))}
+.ptable td.num,.ptable th.num{width:44px}
+.ptable tr[data-row]{cursor:pointer}
+.ptable tr.seen-no td:first-child:after{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--ds-selected-icon);margin-left:5px;vertical-align:middle}
+.empty-note{padding:28px 18px;color:var(--ds-ink-3);font-size:13px;line-height:1.7}
+/* 근거 없는 칸 점(결정 1: 점 하나만 늘), 예외는 다른 표시 */
+.kq .edot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#9aa3ad;margin-left:4px;vertical-align:.25em;cursor:pointer}
+.kq .edot.waived{background:transparent;box-shadow:inset 0 0 0 1.5px #9aa3ad}
+.kq .edot.problem{background:#ea580c}
+.kq [data-cell]{cursor:pointer;border-radius:3px}
+.kq [data-cell]:hover{background:rgba(0,0,0,.04)}
+.kq [data-cell].pick{background:rgba(47,129,247,.1);box-shadow:inset 2px 0 0 #2f81f7}
+.kq .fig{display:block;margin:6px auto;max-width:100%}
+.kq .fig-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;align-items:center;text-align:center;margin:14px 0;break-inside:avoid}
+.kq .fig-pair>.fig{width:100%;height:auto;margin:0}
+.kq .fig-pair :is(.drawing,.figslot){min-width:0;margin:0;padding:12px 4px;overflow-wrap:anywhere}
+.kq .fig-pair .drawing.ir-loading{padding:0;min-width:0;width:100%}
+.kq .fig-caption{align-self:start;overflow-wrap:anywhere}
+.kq .figslot{display:block;border:1px dashed #999;color:#777;font:12px var(--ds-font,sans-serif);padding:18px;text-align:center;margin:6px 0}
+.kq table.dt{border-collapse:collapse;margin:6px auto}.kq table.dt td{border:1px solid #222;padding:3px 8px;text-align:center}
+.cbox2 textarea{width:100%;min-height:44px;resize:vertical;background:transparent;border:0;color:var(--ds-ink);font:inherit;font-size:13px;outline:none}
+.cbox2 .clist .ci{padding:6px 0;border-top:1px dashed var(--ds-line-strong)}
+.cbox2 .clist .ci:first-child{border-top:0}
+.prop{margin-top:6px;padding:6px 8px;border-radius:var(--ds-radius);background:var(--ds-soft-bg);box-shadow:inset 0 0 0 1px var(--ds-soft-line);font-size:12px}
+.prop .pb{color:var(--ds-ink-3);text-decoration:line-through}.prop .pa{color:var(--ds-ink)}
+.msg .act .dot{animation:hpulse 1.2s infinite}@keyframes hpulse{50%{opacity:.35}}
+.msg.err p{color:#ea8a3a}
+.histmenu{position:absolute;top:44px;left:120px;z-index:20;min-width:300px;max-height:60vh;overflow:auto;background:var(--ds-raise);border-radius:var(--ds-radius-lg);box-shadow:var(--ds-shadow-float);padding:6px;font-size:13px}
+.histmenu .hv{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:var(--ds-radius)}
+.histmenu .hv:hover{background:var(--ds-hover)}
+.histmenu .hv b{width:52px}.histmenu .hv span{flex:1;color:var(--ds-ink-2)}
+.chk-row{display:flex;gap:8px;padding:3px 0}.chk-row b{width:70px;color:var(--ds-ink-3);font-weight:500}
+.anskey{max-width:900px;margin:14px auto;background:#fff;color:#111;padding:14px 18px;border-radius:2px;box-shadow:var(--ds-shadow-board);font:13px var(--ds-font,sans-serif)}
+.anskey table{border-collapse:collapse;width:100%}.anskey td,.anskey th{border:1px solid #444;padding:3px 6px;text-align:center}
+.sheetbar{max-width:900px;margin:0 auto 12px;display:flex;gap:6px;flex-wrap:wrap}
+.paper2 .qblock{break-inside:avoid;margin-bottom:18px}
+.cols2.flow1{display:block}.cols2.flow1:before{display:none}
+.cols2{column-count:2;column-gap:26px;column-rule:1px solid #ccc;display:block}
+.cols2:before{display:none}
+/* ── 11-26 단추 모양을 5E 규칙으로(DESIGN.md 0-25): 진한 파란·검은 면 + 흰 글자 금지. 주 단추 = 은은한 면 + 1px 선(exam .go와 같음) ── */
+.btn.pri,:root[data-theme] .btn.pri,:root[data-palette="classic"][data-theme="dark"] .sugg .btn.pri,.send,:root[data-theme] .send{background:var(--ds-soft-bg);box-shadow:inset 0 0 0 1px var(--ds-soft-line);color:var(--ds-ink)}
+.btn.pri:hover,.send:hover:not(:disabled){filter:brightness(1.12)}
+:root[data-theme="light"] .btn.pri,:root[data-theme="light"] .send{background:#eaf2fd;box-shadow:inset 0 0 0 1px #2f6fd6;color:#1a5fb4}
+:root[data-palette="classic"][data-theme="dark"] .pin:not(.w),.pin:not(.w){background:var(--ds-soft-bg);box-shadow:inset 0 0 0 1px var(--ds-soft-line);color:var(--ds-ink)}
+:root[data-palette="classic"][data-theme="dark"] .sugg{border-color:var(--ds-soft-line)}
+
+/* ── 칸 그 자리 편집(시안7 2번): 칸 전체가 둥근 네모 상자 하나, 수식은 exam 수식 입력기 ── */
+.kq .hx-editing{display:flex!important;gap:4px;align-items:flex-start;text-indent:0!important;padding-left:0!important}
+.kq p.q:has(.hx-editing){display:flex;gap:4px;text-indent:0;padding-left:0}
+.kq span.hx-editing{flex:1;min-width:0}
+.kq .hx-pre{flex:none;white-space:pre}
+.kq .hx-edit{flex:1;min-width:0;display:block}
+.kq .hx-edit .eq-ce{border:1px solid #6ba4f8!important;border-radius:var(--ds-radius-sm);padding:2px 6px;margin:-3px -7px;background:transparent!important;box-shadow:0 0 0 1px #6ba4f8}
+.kq .eq-chip,.kq .eq-band,.kq .eq-ce{text-indent:0}
+.kq td.hx-editing{display:table-cell!important}.kq td .hx-edit .eq-ce{margin:-3px;text-align:center}
+.lockn{font-size:11.5px;font-weight:500;border-radius:var(--ds-radius-sm);padding:0 7px;background:rgba(154,163,173,.16);color:var(--ds-ink-2);margin-left:6px;white-space:nowrap}
+
+/* 수식 도우미 밝은 판(11-26 지시): exam 입력기는 늘 어두운 창이라 하네스 밝은 모드에서만 밝게 덮어쓴다. 모양·크기는 그대로, 색만. */
+:root[data-theme="light"] .eq-help{background:#fff;color:#1f2328;box-shadow:0 0 0 1px #d0d7de,0 16px 40px rgba(31,35,40,.18)}
+:root[data-theme="light"] .eq-help::before{background:#fff;box-shadow:-1px -1px 0 0 #d0d7de}
+:root[data-theme="light"] .eq-prev{background:#f6f8fa;color:#1f2328;box-shadow:inset 0 0 0 1px #d0d7de}
+:root[data-theme="light"] .eq-k{background:#f6f8fa;box-shadow:inset 0 0 0 1px #d0d7de;color:#1f2328}
+:root[data-theme="light"] .eq-k:hover{background:#eef1f4;box-shadow:inset 0 0 0 1px #afb8c1}
+:root[data-theme="light"] .eq-k.flash{background:#eaf2fd;box-shadow:inset 0 0 0 1px #2f6fd6}
+:root[data-theme="light"] .eq-n{color:#6e7781}
+:root[data-theme="light"] .eq-hf{border-top-color:#d8dee4;color:#6e7781}
+:root[data-theme="light"] .eq-b{border-color:#d0d7de;background:#f6f8fa;color:#424a53}
+:root[data-theme="light"] .eq-b:hover{background:#eef1f4;color:#1f2328}
+:root[data-theme="light"] .eq-b.soft{border-color:#2f6fd6;background:#eaf2fd;color:#1a5fb4}
+:root[data-theme="light"] .eq-b kbd{color:#2f6fd6}
+:root[data-theme="light"] .kq .hx-edit .eq-ce{border-color:#2f6fd6!important;box-shadow:0 0 0 1px #2f6fd6}
+
+/* ── 먼저 나온 문항부터 보기 + 멈추기(시안7 1번) ── */
+.msg .act .at{flex:none}
+.msg .act .hx-stop{margin-left:auto;height:24px;padding:0 10px;display:inline-flex;align-items:center;background:transparent;box-shadow:inset 0 0 0 1px var(--ds-line-strong);color:var(--ds-ink-2);border-radius:var(--ds-radius)}
+.msg .act .hx-stop:hover{background:var(--ds-hover);color:var(--ds-ink)}
+.msg .act:has(.hx-stop){display:flex;width:100%}
+.qrow.hx-writing{display:flex;align-items:center;gap:8px;padding:16px 20px;color:var(--ds-ink-3);font-size:13px}
+.qrow.hx-writing .dot{width:6px;height:6px;border-radius:50%;background:var(--ds-ink-3);animation:hpulse 1.2s infinite}
+
+/* ── 판에 안 들어간 고침·판 올리기·두 판 비교(시안7 3·7번) ── */
+.pendchip{font-size:11.5px;border-radius:var(--ds-radius-sm);padding:1px 7px;background:rgba(47,129,247,.16);color:#8db4ea;margin-left:6px;cursor:pointer;white-space:nowrap}
+:root[data-theme="light"] .pendchip{background:#eaf2fd;color:#1a5fb4}
+.histmenu .hvtop{padding:8px;border-bottom:1px solid var(--ds-line);margin-bottom:4px}
+.histmenu .hvrow{display:flex;align-items:center;gap:8px}.histmenu .hvrow b{width:52px}.histmenu .hvrow span{flex:1;color:var(--ds-ink-2)}
+.histmenu .hvnote{font-size:11.5px;color:var(--ds-ink-3);margin-top:4px}
+.histmenu .hv input{margin:0}
+.histmenu .hvfoot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:6px 8px;border-top:1px solid var(--ds-line);margin-top:4px;color:var(--ds-ink-3);font-size:11.5px}
+.histmenu button:disabled{opacity:.4;cursor:default}
+.cmpbar{display:flex;align-items:center;gap:8px;padding:10px 12px;font-size:13px;color:var(--ds-ink-2);position:sticky;top:0;z-index:3;background:var(--ds-app,inherit)}
+.cmpbar b{color:var(--ds-ink)}.cmpbar .sp{flex:1}.cmpbar u{cursor:pointer;margin:0 2px}
+.cmpbar select{height:24px;border-radius:var(--ds-radius-sm);border:0;background:var(--ds-hover);color:var(--ds-ink);padding:0 6px;font:inherit}
+.cmprow{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px 14px}
+.cmplab{font-size:11.5px;color:var(--ds-ink-3);margin:0 0 4px}
+.cmppaper{background:#fff;border-radius:2px;padding:16px 16px 18px;font-size:13.5px}
+.kq .hx-del{background:rgba(229,72,77,.12);text-decoration:line-through;text-decoration-color:rgba(229,72,77,.6)}
+.kq .hx-add{background:rgba(46,160,67,.14)}
+.kq img.hx-add{outline:2px solid rgba(46,160,67,.6)}.kq img.hx-del{outline:2px solid rgba(229,72,77,.6);opacity:.7}
+
+/* ── 점검 탭(시안7 4번) ── */
+.ckwrap{padding:12px}
+.ckhead{font-size:12px;color:var(--ds-ink-3);margin-bottom:8px;line-height:1.6}
+.ckt td{vertical-align:top}.ckt tr[data-ckgo]{cursor:pointer}.ckt tr[data-ckgo]:hover td{background:var(--ds-hover)}
+.ckt .ck-fix{color:#ea8a3a;font-weight:600}.ckt .ck-ok{color:var(--ds-ink-2)}
+.ckt .ck-miss{color:var(--ds-ink-3)}
+.cksum{font-size:12px;color:var(--ds-ink-2);margin-top:10px}
+
+/* ── 근거 없는 칸 숫자로 모으기(시안7 6번) ── */
+.kq.dots-off .edot{display:none}
+.evn{font-size:11.5px;font-weight:500;border-radius:var(--ds-radius-sm);padding:0 7px;background:rgba(154,163,173,.16);color:var(--ds-ink-2);margin-left:6px;cursor:pointer;white-space:nowrap}
+.evn.on{box-shadow:inset 0 0 0 1px var(--ds-line-strong)}
+
+/* ── 라이브러리에서 고른 그림 넣기(시안7 5번) ── */
+.pickrow{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.pickrow figure{margin:0;width:120px}.pickrow img{width:120px;height:80px;object-fit:contain;background:#fff;border-radius:var(--ds-radius);display:block}
+.pickrow figcaption{font-size:11.5px;color:var(--ds-ink-3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pickbtns{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pickbtns .btn{display:inline-flex;background:var(--ds-hover)}
+.picksel{height:var(--ds-h-control-sm,26px);border:0;border-radius:var(--ds-radius);background:var(--ds-hover);color:var(--ds-ink-2);font:13px inherit;padding:0 8px}
+
+/* ── 보관함 문항 출처(결정 17) ── */
+.srcn{font-size:11.5px;font-weight:400;color:var(--ds-ink-3);margin-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+
+/* 문항 머리: 글은 한 줄로 두고, 표시는 넘치면 아랫줄로 */
+.qmeta{flex-wrap:wrap;row-gap:4px}
+.qmeta .qmt{flex:1 1 auto;min-width:0}
+.qmeta .qtags{display:flex;flex-wrap:wrap;gap:4px;order:3;flex-basis:100%}
+.qmeta .qtags:empty{display:none}
+.qmeta .qtags>*{margin-left:0}
+
+/* ════ 시안 v7 반영(11-26 오후) ════ */
+#vHome{min-height:0}
+.extitle{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:600;cursor:pointer;border-radius:var(--ds-radius);padding:2px 6px;margin-left:-6px}
+.extitle:hover{background:var(--ds-hover)}
+.extitle .i{color:var(--ds-ink-3)}
+.hx-rename{font:600 14px var(--ds-font);background:var(--ds-field,var(--ds-hover));border:0;border-radius:var(--ds-radius);padding:3px 8px;color:var(--ds-ink);outline:1px solid var(--ds-soft-line);min-width:220px}
+.side-empty{font-size:12px;color:var(--ds-ink-3);padding:4px 12px}
+.steps{margin-left:12px}
+/* 시험지 위 코멘트·제안(시안 v7 11·13번) */
+.paper2 .qblock{position:relative;border-radius:var(--ds-radius-sm);cursor:text}
+.paper2 .qblock:hover{background:rgba(0,0,0,.025)}
+.paper2 .qblock.pick{background:rgba(0,0,0,.04);box-shadow:inset 0 0 0 1px #c9c9cf}
+.paper2 .pins{position:absolute;right:-12px;top:-4px;display:flex;flex-direction:column;gap:4px;z-index:2}
+.paper2 .pins .pin{position:static}
+.paper2 .pins:empty{display:none}
+.paper2 .sugg{margin:8px 0 10px;cursor:default}
+.paper2 .sugg .acts .btn{display:inline-flex;align-items:center;gap:4px}
+.paper2 .resolved{cursor:default}
+.dock[hidden]{display:none}
+.dock .btn{display:inline-flex;align-items:center;gap:4px}
+.dock kbd{font:11.5px var(--ds-font)}
+/* 코멘트 팝오버: 고른 칸 표시는 은은하게(진한 채움 안 씀) */
+.pop .seg2 button.on{background:var(--ds-soft-bg);color:var(--ds-ink);box-shadow:inset 0 0 0 1px var(--ds-soft-line);border-color:transparent}
+.pop{z-index:60}
+.pop .thread{margin:0 0 8px;padding:0 0 8px;border-top:0;border-bottom:1px solid var(--ds-line);max-height:180px;overflow:auto}
+.pop .thread .ct{padding:3px 0}
+.pop .thread .ai{font-size:12px}
+.menu{z-index:60}
+.scrim{z-index:55}
+.menu div.mi{cursor:default}
+.menu div.mi:hover{background:none}
+/* 찾기(⌘K) */
+/* 클립보드 서랍(결정 V3) */
+.hx-dragging #t-review img.fig,.hx-dragging #t-sheet img.fig,.hx-dragging [data-figslot],.hx-dragging .composer .box{outline:1px dashed var(--ds-soft-line);outline-offset:3px}
+.hx-drop{outline:2px solid var(--ds-soft-line)!important;outline-offset:3px;background:var(--ds-soft-bg)}
+/* 바닥 줄 */
+.foot .src{color:inherit;text-decoration:none}.foot .src:hover{color:var(--ds-ink)}
+.composer .pill,.composer .meta{white-space:nowrap}
+.composer .tools{flex-wrap:nowrap;min-width:0}
+.composer .meta{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.paper2 .pins{right:-26px}
+.cols2>.qblock:nth-child(even) .pins,.paper2 .cols2 .qblock .pins{right:-24px}
+#counts{display:none}
+.sheetwrap{padding-bottom:90px}
+/* 도구 화면(시안 v7 14번): 왼쪽 줄 위 「5E에 말로 시키기」, 바닥 줄은 접음 */
+.side .hx-ask{display:none;background:var(--ds-soft-bg);box-shadow:inset 0 0 0 1px var(--ds-soft-line);color:var(--ds-ink);margin:2px 0 6px}
+body.tool-on .side .hx-ask{display:flex}
+body.tool-on .foot>*:not(.b5){display:none}
+/* 시안 v7: 알아서 정한 것·결과물 카드·직접 고침 표시·설계표 */
+.msg .art .ic{background:var(--ds-soft-bg);box-shadow:inset 0 0 0 1px var(--ds-soft-line);color:var(--ds-ink)}
+.paper2 .lockx{margin-left:4px;vertical-align:1px}
+#t-plan td.auto{cursor:pointer}
+#t-plan td.bas{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+#t-plan .note{font-size:13px;color:var(--ds-ink-2)}
+
+/* 꼭 정해야 해요 표시·선생님 단추 초점: 은은하게 */
+.ask .req,:root[data-theme] .ask .req{background:var(--ds-soft-bg);color:var(--ds-ink);box-shadow:inset 0 0 0 1px var(--ds-soft-line)}
+.me:focus:not(:focus-visible),.extitle:focus:not(:focus-visible),.nav:focus:not(:focus-visible){outline:none}
+
+/* 끝난 작업 기록 줄: 「일하는 중」(.act)과 이름을 나눠 점이 깜빡이지 않게 */
+.alog{display:inline-flex;align-items:center;gap:7px;color:var(--tx3);font:inherit;font-size:13px;padding:2px 0;margin-bottom:4px;background:none;border:0;cursor:pointer}
+.alog:hover{color:var(--tx2)}
+.alog .dot{width:6px;height:6px;border-radius:50%;background:var(--tx3)}
+
+/* 도구 화면: 하네스 칸에는 사이드바만(첫 화면·대화가 좁게 끼지 않게) */
+body.tool-on .app{grid-template-columns:100% 0!important}
+body.tool-on .app>.main{display:none!important}
+
+/* 접힌 사이드바: 빈 목록 안내는 숨김(세로로 한 글자씩 보이던 것) */
+.side-off .side-empty{display:none}
+
+/* 화면 색 단추: 사이드바 맨 위(접으면 숨김) */
+/* 12-10 밤(N-01·N-12): 도구 화면에서 메뉴·찾기가 열린 동안 이 문서는 창 전체로 넓어진다 — 옆줄 밖은 투명하게 두고 옆줄 폭은 그대로. */
+html.hx-wide,html.hx-wide body{background:transparent!important}
+html.hx-wide body.tool-on .app{width:var(--sw)}
+html.hx-wide body.tool-on .foot{display:none}
+/* 12-11 원칙 ⑧: 대화 화면만 있을 때(도구가 안 열림) 아래 줄은 띠 없이 흐리게 — 세 참고 앱엔 아래 줄이 없다.
+   글은 바탕과 대비 3:1 이상(ink-3 80% — 네이비 3.7 · 그래파이트 4.6 · 화이트 3.3). 도구 화면(tool-on)은 지금처럼 또렷이. */
+body:not(.tool-on) .foot{background:var(--ds-app);border-top-color:transparent;color:color-mix(in srgb,var(--ds-ink-3) 80%,var(--ds-app))}
+body:not(.tool-on) .foot .pv{background:transparent;color:inherit}
+
+.side .nav[data-image-ready] .lab::after {
+  content: '✦'; margin-left: 7px; color: #438ce5; display: inline-block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .side .nav[data-image-ready] .lab::after { animation: image-ready-glow 1.4s ease-in-out 3; }
+  @keyframes image-ready-glow {
+    50% { transform: scale(1.42); text-shadow: 0 0 7px #62a4ff; }
+  }
+}
+.paper-wrap{display:flow-root;container-type:inline-size}
+.paper-wrap>.paper-side{float:right;width:var(--side-width);margin:0 0 .4em .85em}
+.paper-wrap>.paper-side.left{float:left;margin:0 .85em .4em 0}
+.paper-wrap>.paper-side>img.fig{display:block;width:100%;height:auto;margin:0}
+@container (max-width: 18em){
+  .paper-wrap>.paper-side,.paper-wrap>.paper-side.left{float:none;width:50%;margin:0 auto .6em}
+}
+
+/* 수능형 B4 양쪽 단. 조판 기준 폭을 유지하고 미리보기만 축소한다. */
+.csat-pages{width:100%;max-width:900px;margin:auto}
+.paper2.csat-page{box-sizing:border-box;width:790px;min-height:1118px;padding:35px 42px 24px;margin:0 auto 22px;display:flex;flex-direction:column;break-after:page}
+.csat-page:last-child{break-after:auto}
+.csat-head{position:relative;text-align:center;border-bottom:3px solid;line-height:1.25;margin-bottom:19px;padding-bottom:8px;font-weight:bold}
+.csat-head strong{display:block;font-size:17px;margin-bottom:6px}
+.csat-head div{font-size:31px;letter-spacing:-1px}
+.csat-head span{font-size:24px}
+.csat-head em{position:absolute;bottom:8px;left:0;border:1.5px solid;border-radius:50%;padding:4px 12px;font:700 15px AppleMyungjo,serif}
+.csat-head b{position:absolute;right:0;bottom:3px;font:bold 34px Times,serif}
+.csat-head.continued{display:grid;grid-template-columns:1fr 3fr 1fr;align-items:center;height:54px}
+.csat-head.continued b{position:static;text-align:left}
+.csat-head.continued div{font-size:23px}
+.csat-head.continued span{font-size:19px;text-align:right}
+.csat-head.odd b{order:2;text-align:right}.csat-head.odd span{order:-1;text-align:left}
+.paper2.csat-page .cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-count:auto;gap:32px}
+.paper2.csat-page .cols2:before{display:block;border-color:#777}
+.csat-col{min-height:930px;display:flex;flex-direction:column;justify-content:space-between;gap:26px}
+.csat-col:has(>.qblock:only-child){justify-content:flex-start}
+#t-sheet .csat-page .csat-col>.qblock,.csat-page .csat-col>.qblock{font-size:15px;line-height:1.56;margin:0;flex:none;display:flow-root}
+.csat-col .fig-pair{margin:10px 0}
+.csat-col .fig-pair>.fig{max-height:190px;object-fit:contain}
+.csat-col .kq .choices.fit-choices{display:grid;gap:4px 8px;font-size:14.2px;grid-template-columns:1fr}
+.csat-col .kq .choices[data-across="5"]{display:flex;flex-wrap:nowrap;gap:4px;justify-content:space-between}
+.csat-col .kq .choices[data-across="5"]>p{flex:none;white-space:nowrap;max-width:none}
+.csat-col .kq .choices[data-across="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.csat-foot{align-self:center;display:flex;margin-top:auto;padding-top:12px;font:bold 16px Times,serif}
+.csat-foot span{border:1px solid;padding:1px 8px}.csat-foot span+span{border-left:none}
+@media print{.paper2.csat-page{zoom:1!important;box-shadow:none;margin:0}}
+#t-sheet .csat-page .cols2 .qblock .pins{right:calc(100% + 3px);top:0;flex-direction:column}
+#t-sheet .csat-page .csat-col:nth-child(2) .pins{right:auto;left:calc(100% + 3px)}
+.csat-page .csat-col:has(.qblock+.qblock){justify-content:space-around}
+.csat-col .pt{white-space:nowrap}

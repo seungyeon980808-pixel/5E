@@ -1,0 +1,14 @@
+/* 1.8.0 결정 D02·D03(12-11): 설정 › image 「화면에 보일 것」에서 끈 것을 숨긴다(js/image-chrome-prefs.js가 <html>에 class를 단다). */
+:root.img-hide-layers #inspector-layers { display: none !important; }
+/* 자: style.css의 rulers-hidden과 같은 방법(자 폭 0 → 캔버스가 그 자리까지) */
+:root.img-hide-ruler .ruler-container { --ruler-size: 0px; }
+:root.img-hide-ruler .ruler-container > :is(.ruler, .ruler-corner) { display: none; }
+/* 12-11 원칙 ⑦: 레이어 칸 머리는 왼쪽 ▸ 하나로 접고 편다(다른 속성 묶음의 오른쪽 ⌄와 달리 칸 머리 관례 — Figma·일러스트레이터).
+   펼치면 ▸가 아래(▾)로 돈다. 오른쪽 ⌄는 같은 뜻이 두 번이라 뺀다. */
+:root #inspector-layers > .insp-summary::after { content: none !important; display: none !important; }
+:root #inspector-layers > .insp-summary::before {
+  content: "" !important; display: inline-block !important; flex: none; width: 0; height: 0; margin: 0 4px 0 2px;
+  border-style: solid; border-width: 4.5px 0 4.5px 6px; border-color: transparent transparent transparent var(--ds-ink-2, var(--text-secondary));
+  transition: transform .12s;
+}
+:root #inspector-layers[open] > .insp-summary::before { transform: rotate(90deg); }

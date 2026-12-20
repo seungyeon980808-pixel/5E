@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>5E 1.8.0 Preview · 과학교사를 위한 시험용 이미지 제작기</title>
+  <meta name="description" content="어떤 그림이든 가져와서 시험용 이미지로 변환합니다." />
+  <meta name="5e-visitor-stats-endpoint" content="https://5e-visitor-stats.5e-desktop.workers.dev/api/visitor-stats" />
+
+  <!-- 파비콘 / 홈화면 아이콘 (PWA) -->
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.json?v=1.8.0" />
+  <meta name="theme-color" content="#0d1117" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="5E" />
+
+  <!-- ===== 링크 공유 미리보기 (Open Graph / 카카오·페북 등) ===== -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="5E" />
+  <meta property="og:title" content="5E · 과학교사를 위한 시험용 이미지 제작기" />
+  <meta property="og:description" content="어떤 그림이든 가져와서 시험용 이미지로 변환합니다." />
+  <meta property="og:url" content="https://www.5e.ai.kr/" />
+  <meta property="og:image" content="https://www.5e.ai.kr/assets/og-image-20261001.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:locale" content="ko_KR" />
+  <!-- 트위터 카드 -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="5E · 과학교사를 위한 시험용 이미지 제작기" />
+  <meta name="twitter:description" content="어떤 그림이든 가져와서 시험용 이미지로 변환합니다." />
+  <meta name="twitter:image" content="https://www.5e.ai.kr/assets/og-image-20261001.png" />
+
+  <!-- ===== FONTS (IBM Plex Sans KR / Mono) ===== -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- ?v= 캐시버스트: CSS도 버전 범프 시 함께 올려 새 스타일이 즉시 반영되게 함(하드리프레시 불필요) -->
+  <script>/* 시작 창이 뜨기 전 앱 화면이 잠깐 비치지 않게 어두운 덮개(js/start-screen.js가 걷음, 늦어도 10초 뒤 걷힘) */(()=>{try{if(navigator.webdriver||!matchMedia("(min-width:760px)").matches||/[?&](start=0|exam=1|sheet=1|mobile=1)/.test(location.search))return;const h=document.documentElement;h.classList.add("ss-boot");setTimeout(()=>h.classList.remove("ss-boot"),10000)}catch{}})();</script>
+  <script>(()=>{try{const c=localStorage.getItem("5e.contrast");document.documentElement.setAttribute("data-contrast",c==="strong"||c==="normal"?c:(/win/i.test(navigator.userAgentData?.platform||navigator.platform||"")?"strong":"normal"))}catch{}})();</script>
+  <script>(()=>{try{const p=localStorage.getItem("5e.palette");document.documentElement.setAttribute("data-palette",p==="graphite"?"graphite":"classic")}catch{document.documentElement.setAttribute("data-palette","classic")}})();</script>
+  <link rel="stylesheet" href="/preview/css/style.css?v=1.7.0-four-session-integration-footer-20261011" />
+  <link rel="stylesheet" href="/preview/css/design-tokens.css?v=1.7.0-graphite" />
+  <link rel="stylesheet" href="/preview/css/rhwp-exam-workspace.css?v=1.7.3-1129" />
+  <link rel="stylesheet" href="/preview/css/app-switch.css?v=1021-fix" />
+  <link rel="stylesheet" href="/preview/css/exampool-workspace.css?v=1013-exampool" />
+  <link rel="stylesheet" href="/preview/css/hwp-palette.css?v=1.7.0-hwppalette-rhwp" />
+  <link rel="stylesheet" href="/preview/css/rhwp-exam-modes.css" />
+  <link rel="stylesheet" href="/preview/css/rhwp-exam-chrome.css?v=1214-hwp-chrome" />
+  <link rel="stylesheet" href="/preview/css/anchor-tool.css" />
+  <link rel="stylesheet" href="/preview/css/inspector.css?v=1.7.0-four-session-integration" />
+  <link rel="stylesheet" href="/preview/css/exam-library.css?v=1.7.0-four-session-integration" />
+  <link rel="stylesheet" href="/preview/css/unified-library.css?v=1.7.3-1207" />
+  <link rel="stylesheet" href="/preview/css/bug-report.css?v=1.7.0-four-session-integration" />
+  <link rel="stylesheet" href="/preview/css/loading/blur-reveal.css?v=20261015" />
+  <link rel="stylesheet" href="/preview/css/loading/reveal-status.css?v=20261015" />
+  <link rel="stylesheet" href="/preview/css/loading/library-loading.css?v=20261015" />
+  <link rel="stylesheet" href="/preview/css/figure-studio.css?v=20261018" />
+  <link rel="stylesheet" href="/preview/css/ai-panel.css?v=1.7.3-1207" />
+  <link rel="stylesheet" href="/preview/css/ai-comparison.css?v=1.7.0-four-session-integration" />
+  <link rel="stylesheet" href="/preview/css/ai-editable-assets.css?v=1.7.0-four-session-integration" />
+  <link rel="stylesheet" href="/preview/css/panel-visibility.css?v=20261013-default-states" />
+  <link rel="stylesheet" href="/preview/css/mobile-image.css?v=1.7.0-four-session-integration" />
+  <link rel="stylesheet" href="/preview/css/productization.css?v=1.7.0-four-session-integration" />
+  <link rel="stylesheet" href="/preview/css/web-login.css?v=1.7.0-four-session-integration" />
+  <script>window.FIVE_E_PROJECT_PACKAGE_API_URL="";window.FIVE_E_PROJECT_PACKAGE_TARGETS=[];</script>
+  <link rel="stylesheet" href="/preview/css/lite-shell.css?v=1.7.0-four-session-integration" />
+  <link rel="stylesheet" href="/preview/css/mode-transition.css?v=1.7.0-four-session-integration" />
+  <link rel="stylesheet" href="/preview/css/button-design.css?v=20261013-toolbar-states" />
+  <link rel="stylesheet" href="/preview/css/graphite-shell.css?v=1.7.3-1130" />
+  <link rel="stylesheet" href="/preview/css/start-screen.css?v=1.7.0-start-1104" />
+  <link rel="stylesheet" href="/preview/css/object-window.css?v=1.7.0-object-window" />
+  <link rel="stylesheet" href="/preview/css/image-chrome-prefs.css?v=1.8.0-1211" />
+  <link rel="stylesheet" href="/preview/css/popup-surface.css?v=1020-popup" />
+  <link rel="stylesheet" href="/preview/css/focus-calm.css?v=1.7.3-1129" />
+  <link rel="stylesheet" href="/preview/css/confirm-dialog.css?v=1.7.3-1129" data-confirm-dialog-css />
+  <link rel="stylesheet" href="/preview/css/ai-create.css?v=1.7.3-1207" />
+  <link rel="stylesheet" href="/preview/css/ai-layout-fit.css?v=1.7.3-lane3" />
+  <link rel="stylesheet" href="/preview/css/ui-presel.css?v=1.7.3-1130" />
+  <link rel="stylesheet" href="/preview/css/image-dock.css?v=1.8.0-1213-floating" />
+  <link rel="stylesheet" href="/preview/css/image-dock-text-layout.css?v=1.8.0-1214-text-layout" />
+</head>
+<body>
+  <div class="desktop-titlebar" aria-hidden="true"></div>
+  <!-- ===== APP SHELL (DESIGN §7 three-panel skeleton) ===== -->
+  <div class="app">
+<header class="app-shell-header">
+<div class="canvas-toolbar">
+<div class="toolbar-history" role="group" aria-label="프로그램 이름·메뉴"><a class="app-brand" href="https://seungyeon980808-pixel.github.io/personal_site/projects/physics-draw.html"
+           target="_blank" rel="noopener" title="5E 소개 페이지 열기 (새 창)"><b class="app-brand-mark"><svg class="logo5e" viewBox="11.8 20.9 163.2 104.7" style="display:inline-block;width:1.36em;height:.8725em;vertical-align:-.18em;fill:currentColor;overflow:visible" aria-hidden="true"><path d="M39.3 125.6Q27.7 125.6 19.7 120.5Q11.8 115.4 11.8 108.4Q11.8 104.2 14.4 101.4Q17.1 98.5 21.6 98.5Q26.2 98.5 29 101.1Q31.9 103.7 31.9 107.9Q31.9 110.8 30.9 114.1Q29.9 117.4 29.2 119.2Q30.2 119.5 32.6 119.8Q34.9 120.2 37.2 120.2Q40.2 120.2 43.7 118.3Q47.2 116.4 50.1 112.8Q53.2 109 55.1 104.2Q56.9 99.4 56.9 92.3Q56.9 85.7 53.6 81.8Q50.3 77.9 44.2 77.9Q41.2 77.9 38.9 78.6Q36.6 79.4 34.4 80.6Q32.2 81.9 30.6 83.1Q29 84.4 27.2 86.2L22.9 84.6L37.9 40.9H87.4L83.7 57H39L32.6 76.8Q38 73.5 42.5 72.2Q47 70.8 52.4 70.8Q57.1 70.8 61.5 71.7Q65.9 72.7 70 75.4Q74 78 76.4 82.1Q78.8 86.2 78.8 92Q78.8 106.2 67.2 115.9Q55.5 125.6 39.3 125.6Z M175 20.9 170.1 42.1H165.6Q164.8 36.5 161.7 31.8Q158.6 27.2 155.1 26.4Q153.5 26 150.3 25.9Q147.2 25.8 145.2 25.8H133.7L126.2 58.4H134.2Q138.6 58.4 141.1 57.4Q143.6 56.4 145.7 54.7Q147.4 53.3 149.6 49.8Q151.8 46.3 152.7 43.9H157.1L149.1 78.6H144.7V76.4Q144.7 73.8 144.1 71Q143.6 68.2 142.8 67.1Q141.3 64.9 138.7 64.1Q136.2 63.4 133 63.4H125L119.7 86.5Q119.3 88.3 118.9 90.3Q118.6 92.4 118.6 93.3Q118.6 97 121.1 98Q123.5 99 130.1 99Q138.6 99 142.4 98.2Q146.3 97.5 148.2 96Q151.8 93 156.7 87Q161.6 81 163.4 78.1H167.6L160.1 104H82.7L83.7 99.7Q85.1 99.7 88 99.3Q90.9 99 92.3 98.6Q94.6 97.8 95.8 96.2Q97 94.6 97.5 92.6L110.9 34.4Q111.2 33.2 111.3 32.4Q111.4 31.6 111.4 31.2Q111.4 28.7 109 27.3Q106.5 26 100.8 25.1L101.8 20.9Z"/></svg></b><span class="app-brand-name">_image</span></a></div>
+<div class="toolbar-canvas"><div class="toolbar-document">
+        <nav class="app-switch app-switch-image" aria-label="5E 프로그램"><button type="button" class="app-switch-btn" data-app-switch="exam" title="출제 — 문항 만들기">exam</button><button type="button" class="app-switch-btn" data-app-switch="hwp" title="조판 — 시험지 인쇄 전 마무리">hwp</button></nav><button id="undo-btn" class="topbar-btn icon-btn" type="button"
+                title="실행 취소 (Ctrl+Z)" aria-label="실행 취소" disabled><svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button id="redo-btn" class="topbar-btn icon-btn" type="button"
+                title="다시 실행 (Ctrl+Shift+Z)" aria-label="다시 실행" disabled><svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><span class="tb-sep" aria-hidden="true"></span>
+        <!-- 파일 dropdown: project I/O (JSON) + image export (PNG/SVG) -->
+        <div class="file-menu">
+          <button id="file-menu-btn" class="topbar-btn shell-icon-button" type="button"
+                  aria-haspopup="true" aria-expanded="false" aria-label="파일" data-shell-tip="파일">
+            <svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          </button>
+          <div id="file-menu-list" class="file-menu-list" role="menu" hidden>
+            <button id="image-import" class="file-menu-item file-menu-parent" type="button" role="menuitem"
+                    aria-haspopup="true" aria-expanded="false"
+                    data-desc="여러 이미지를 한 페이지에 모아 넣거나, 페이지별로 하나씩 나눠 불러옵니다.">이미지 불러오기 <span class="menu-caret" aria-hidden="true">▸</span></button>
+            <button id="image-export" class="file-menu-item" type="button" role="menuitem"
+                    data-desc="현재 그림을 PNG 또는 JPG 이미지 파일로 저장합니다.">이미지로 내보내기 <span class="menu-kbd">Alt+P</span></button>
+            <div id="file-menu-desc" class="file-menu-desc">파일 작업을 선택하세요.</div>
+          </div>
+        </div>
+        <button id="sharing-btn" class="topbar-btn shell-icon-button" type="button"
+                aria-label="AI 작업 링크 공유" data-shell-tip="AI 작업 링크 공유" aria-haspopup="dialog">
+          <svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="17" cy="6" r="2.5"/><circle cx="7" cy="12" r="2.5"/><circle cx="17" cy="18" r="2.5"/><path d="m9.2 10.8 5.6-3.6M9.2 13.2l5.6 3.6"/></svg>
+        </button>
+        <!-- 1.8.0 개편(태그 8): 스냅·격자·기준 좌표 단추는 머리줄에서 빼고 설정 › image › 캔버스 스위치로(js/image-view-toggles.js, 단축키 ⌘'·⇧⌘; 그대로).
+             클립보드 「9+」 단추도 뺐다(옆줄 공통 · ⌥V). -->
+
+      </div>
+        <!-- 화면 확대 단추(11-04): 노트북 트랙패드가 불편할 때 — 맨 위 줄 가운데 칸 오른쪽 끝(옛 「zoom 1.00×」 자리) -->
+        <!-- 1.8.0 개편(태그 7): 아래 페이지 탭 줄 → 머리줄 「페이지 1 ▾」(목록 + 새 페이지). 내용은 js/pages.js가 채운다. -->
+        <div class="page-menu" role="group" aria-label="페이지">
+          <button type="button" id="page-menu-btn" class="page-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="page-menu-list" title="페이지 — 목록 · 새 페이지"><span class="page-menu-name">페이지 1</span><svg class="page-menu-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <div id="page-menu-list" class="page-menu-list" role="menu" aria-label="페이지" hidden></div>
+        </div>
+        <div class="canvas-zoom" role="group" aria-label="화면 배율" data-shortcut-label-fixed>
+          <button type="button" id="zoom-readout" class="zoom-readout" data-canvas-zoom="menu" title="배율 고르기" aria-label="현재 화면 배율 · 누르면 배율 목록" aria-haspopup="menu" aria-expanded="false">82%</button>
+          <button type="button" data-canvas-zoom="default" title="기본 크기(82%)로" aria-label="기본 크기로" hidden><svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg></button>
+          <!-- 11-11 사용자 결정(배율 B안): 위쪽에는 「82% ▾」 칩 하나만, 확대·축소·맞춤·배율은 이 메뉴 안에서 -->
+          <div class="canvas-zoom-menu" role="menu" hidden>
+            <button type="button" role="menuitem" data-zoom-set="in"><span>확대</span><kbd data-sc="Mod+="></kbd></button>
+            <button type="button" role="menuitem" data-zoom-set="out"><span>축소</span><kbd data-sc="Mod+-"></kbd></button>
+            <span class="canvas-zoom-menu-sep" aria-hidden="true"></span>
+            <button type="button" role="menuitem" data-zoom-set="fit"><span>도화지 맞춤</span><kbd data-sc="Shift+1"></kbd></button>
+            <button type="button" role="menuitem" data-zoom-set="sel"><span>고른 것에 맞춤</span><kbd data-sc="Shift+2"></kbd></button>
+            <span class="canvas-zoom-menu-sep" aria-hidden="true"></span>
+            <button type="button" role="menuitem" data-zoom-set="82"><span>82% · 기본</span><kbd data-sc="Mod+0"></kbd></button>
+            <button type="button" role="menuitem" data-zoom-set="50"><span>50%</span></button>
+            <button type="button" role="menuitem" data-zoom-set="100"><span>100%</span></button>
+            <button type="button" role="menuitem" data-zoom-set="150"><span>150%</span></button>
+            <button type="button" role="menuitem" data-zoom-set="200"><span>200%</span></button>
+          </div>
+        </div></div>
+<div class="toolbar-inspector-controls" role="group" aria-label="계정 및 화면 조작">
+          <div class="canvas-global-controls" role="group" aria-label="계정 및 화면 조작">
+          </div>
+
+        </div>
+<div class="panel-shell-toggles" role="group" aria-label="편집기 패널"><button id="drawer-left-toggle" class="panel-visibility-toggle" data-panel-toggle="left" type="button"
+                aria-controls="panel-left" aria-expanded="true" title="도구 패널 접기"><svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path class="ds-fillcol" d="M3.8 4.8h5.2v14.4H3.8z"/><path d="M9 4v16"/></svg><span class="panel-toggle-label">도구</span></button><button id="drawer-right-toggle" class="panel-visibility-toggle" data-panel-toggle="right" type="button"
+                  aria-controls="panel-right" aria-expanded="true" title="속성 패널 접기"><svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path class="ds-fillcol" d="M15 4.8h5.2v14.4H15z"/><path d="M15 4v16"/></svg><span class="panel-toggle-label">속성</span></button></div>
+</div>
+</header>
+    <!-- ----- LEFT: tools (V/R now; more shapes land later) ----- -->
+    <aside class="panel panel-left" id="panel-left">
+
+      <div class="tool-list" id="tool-list">
+        <div class="tool-section">
+          <div class="tool-section-header">공통 도구 <span class="toggle-icon">▾</span></div>
+          <!-- 공통 도구 그리드(4열, 결정 E01). 뒤쪽 부품(라벨러·길이 표시·화살표·점·각도호·직각)은 data-symbol을 달아
+               templates.js의 심볼 활성화 경로를 그대로 탄다(클릭은 #tool-list [data-symbol] 위임). initTemplates는
+               category:"공통" 심볼을 팔레트에 다시 그리지 않는다(중복 방지). -->
+          <div class="tool-section-body">
+            <!-- 12-08 시안-선도구(결정 E01): 「두 편집기 공통」 8칸은 AI 이미지 창 「직접 편집」과 같은 아이콘·같은 자리·같은 단축키.
+                 4열 × 2줄: 선택 V · 회전 R · 지우개 ⇧E · 자르기 E(⌘E 지연 자르기) / 텍스트·지시선 라벨(묶음 T·⇧T) ·
+                 직선·화살표(묶음 L·⇧L) · 길이 표시 M · 정렬(묶음 W·H·⇧W·⇧H·⌃⌥W·⌃⌥H).
+                 묶음 칸(.tool-btn.is-group)은 마우스를 올리면 옆에 목록(.tool-chooser), 누르면 마지막에 고른 것으로 바로 시작(tools.js).
+                 목록 안 단추가 진짜 도구를 켜므로(data-tool / data-symbol / data-arrange-cmd) 단축키도 그 단추를 그대로 찾는다. -->
+            <div class="tool-group-label">두 편집기 공통</div>
+            <button class="tool-btn" type="button" data-tool="V" data-lite-label="선택" title="선택 (V)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3 L4 15.5 L7.5 12 L9.8 16.5 L11.7 15.6 L9.4 11.2 L14.5 11 Z"/></svg></kbd>
+            </button>
+            <button class="tool-btn" type="button" data-tool="rotate" data-lite-label="회전" title="회전 (R)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5.5 A6.5 6.5 0 1 0 16.5 10"/><polyline points="14,3 16.5,5.5 14,8"/></svg></kbd>
+            </button>
+            <button class="tool-btn" type="button" data-tool="ERASE" title="지우개 (Shift+E)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.2 15.5 L3.5 10.8 L10.8 3.5 L15.5 8.2 Z"/><line x1="7" y1="15.5" x2="16.5" y2="15.5"/><line x1="6.2" y1="8.1" x2="10.9" y2="12.8"/></svg></kbd>
+            </button>
+            <button class="tool-btn" type="button" data-tool="CROP" id="tool-crop" data-lite-label="자르기" title="자르기 (E)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="14" r="2.2"/><circle cx="5" cy="6" r="2.2"/><line x1="6.9" y1="12.8" x2="17" y2="5"/><line x1="6.9" y1="7.2" x2="17" y2="15"/></svg></kbd>
+            </button>
+            <button class="tool-btn is-group" type="button" id="tool-text-merged" aria-haspopup="true" aria-expanded="false"
+                    title="텍스트 / 라벨러" aria-label="텍스트 / 라벨러">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="5" x2="16" y2="5"/><line x1="10" y1="5" x2="10" y2="16"/></svg></kbd>
+            </button>
+            <button class="tool-btn lite-tool-direct" type="button" data-tool="T" data-lite-label="텍스트"
+                    title="텍스트 (T)" aria-label="텍스트 (T)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="5" x2="16" y2="5"/><line x1="10" y1="5" x2="10" y2="16"/></svg></kbd>
+            </button>
+            <button class="tool-btn lite-tool-direct" type="button" data-symbol="labeler" data-lite-label="지시선 라벨"
+                    title="지시선 라벨 (Shift+T)" aria-label="지시선 라벨 (Shift+T)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17 L10 8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="3" cy="17" r="1.4" fill="currentColor"/><text x="13.5" y="8.5" font-size="9" font-family="serif" text-anchor="middle" dominant-baseline="middle" fill="currentColor">㉠</text></svg></kbd>
+            </button>
+            <!-- 직선·화살표 묶음 칸은 직선 단추(data-tool="L") 자신이다 — Lite에서는 그냥 「선」, Pro에서는 마우스를 올리면 목록. -->
+            <button class="tool-btn is-group" type="button" id="tool-line-merged" data-tool="L" data-lite-label="선" aria-haspopup="true" aria-expanded="false"
+                    title="직선 (L)" aria-label="직선 (L)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4.5" y1="15.5" x2="15.5" y2="4.5"/><circle cx="4.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="4.5" r="1.2" fill="currentColor" stroke="none"/></svg></kbd>
+            </button>
+            <button class="tool-btn" type="button" data-symbol="lengthline" title="길이 표시 (M)" aria-label="길이 표시 (M)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3.5" y1="5" x2="3.5" y2="15"/><line x1="16.5" y1="5" x2="16.5" y2="15"/><line x1="6" y1="10" x2="14" y2="10"/><path d="M4 10 L7.5 8.2 L7 10 L7.5 11.8 Z M16 10 L12.5 8.2 L13 10 L12.5 11.8 Z" fill="currentColor" stroke="none"/></svg></kbd>
+            </button>
+            <button class="tool-btn is-group" type="button" id="tool-align-merged" aria-haspopup="true" aria-expanded="false"
+                    title="정렬" aria-label="정렬">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" y1="3" x2="10" y2="17"/><rect x="5" y="5.5" width="10" height="3"/><rect x="6.5" y="11.5" width="7" height="3"/></svg></kbd>
+            </button>
+            <div class="tool-group-sep" aria-hidden="true"></div>
+            <div class="tool-group-label">캔버스 전용 — 도형·그리기</div>
+            <button class="tool-btn" type="button" data-tool="P" data-lite-label="꺾은선" title="꺾은선 (P)" aria-label="꺾은선 (P)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5,14 7.5,6.5 12,12.5 16.5,5.5"/></svg></kbd>
+            </button>
+            <button class="tool-btn" type="button" data-tool="C" title="곡선 (C)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5,14 C5,4 9,4 10,10 S15,16 16.5,6"/></svg></kbd>
+            </button>
+            <button class="tool-btn" type="button" data-tool="F" title="자유 그리기 (D)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13 C5 7 7 6 8.5 9.5 S11.5 15.5 13.5 11 C14.5 8.8 16 9 16.5 11"/></svg></kbd>
+            </button>
+            <button class="tool-btn" type="button" data-tool="O" title="타원 (O)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="10" cy="10" rx="7" ry="5"/></svg></kbd>
+            </button>
+            <button class="tool-btn" type="button" data-tool="Y" title="직각삼각형 (Y)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 4 L4.5 15.5 L16 15.5 Z"/></svg></kbd>
+            </button>
+            <button class="tool-btn" type="button" data-tool="RECT" title="사각형 (S)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="13" height="9"/></svg></kbd>
+            </button>
+            <button class="tool-btn" type="button" data-symbol="node" title="점 (N)" aria-label="점 (N)">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3" fill="currentColor" stroke="none"/></svg></kbd>
+            </button>
+            <button class="tool-btn is-group" type="button" id="tool-angle-merged" aria-haspopup="true" aria-expanded="false"
+                    title="각도 / 직각" aria-label="각도 / 직각">
+              <kbd><svg class="tool-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 L4 5 M4 16 L15 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 16 A4 4 0 0 0 4 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><text x="8.8" y="12.8" font-size="6" font-family="serif" fill="currentColor">θ</text></svg></kbd>
+            </button>
+
+            <!-- 묶음 목록(그리드 밖, position:fixed). 숨겨져 있어도 단축키가 안의 단추를 찾아 click()한다. -->
+            <div class="tool-chooser" id="chooser-text" hidden role="menu" aria-label="텍스트 / 지시선 라벨 선택">
+              <button class="tool-chooser-opt" type="button" data-tool="T" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="5" x2="16" y2="5"/><line x1="10" y1="5" x2="10" y2="16"/></svg></span>
+                <span class="chooser-txt"><b>텍스트</b></span>
+              </button>
+              <button class="tool-chooser-opt" type="button" data-symbol="labeler" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17 L10 8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="3" cy="17" r="1.4" fill="currentColor"/><text x="13.5" y="8.5" font-size="9" font-family="serif" text-anchor="middle" dominant-baseline="middle" fill="currentColor">㉠</text></svg></span>
+                <span class="chooser-txt"><b>지시선 라벨</b></span>
+              </button>
+            </div>
+            <div class="tool-chooser" id="chooser-line" hidden role="menu" aria-label="직선 / 화살표 선택">
+              <button class="tool-chooser-opt" type="button" data-line-tool="L" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4.5" y1="15.5" x2="15.5" y2="4.5"/><circle cx="4.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="4.5" r="1.2" fill="currentColor" stroke="none"/></svg></span>
+                <span class="chooser-txt"><b>직선</b></span>
+              </button>
+              <button class="tool-chooser-opt" type="button" data-symbol="arrowline" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4.5" y1="15.5" x2="13" y2="7"/><path d="M16 4 L10.6 6.2 L12.4 7.6 L13.8 9.4 Z" fill="currentColor" stroke="none"/></svg></span>
+                <span class="chooser-txt"><b>화살표</b></span>
+              </button>
+            </div>
+            <div class="tool-chooser" id="chooser-align" hidden role="menu" aria-label="정렬 선택">
+              <button class="tool-chooser-opt" type="button" data-arrange-cmd="align-y" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" y1="3" x2="10" y2="17"/><rect x="5" y="5.5" width="10" height="3"/><rect x="6.5" y="11.5" width="7" height="3"/></svg></span>
+                <span class="chooser-txt"><b>좌우 정렬</b></span>
+              </button>
+              <button class="tool-chooser-opt" type="button" data-arrange-cmd="align-x" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="10" x2="17" y2="10"/><rect x="5.5" y="5" width="3" height="10"/><rect x="11.5" y="6.5" width="3" height="7"/></svg></span>
+                <span class="chooser-txt"><b>상하 정렬</b></span>
+              </button>
+              <button class="tool-chooser-opt" type="button" data-arrange-cmd="even-x" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="3" height="8"/><rect x="8.5" y="6" width="3" height="8"/><rect x="14.5" y="6" width="3" height="8"/><line x1="5.5" y1="17" x2="8.5" y2="17"/><line x1="11.5" y1="17" x2="14.5" y2="17"/></svg></span>
+                <span class="chooser-txt"><b>좌우 등간격</b></span>
+              </button>
+              <button class="tool-chooser-opt" type="button" data-arrange-cmd="even-y" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="8" height="3"/><rect x="6" y="8.5" width="8" height="3"/><rect x="6" y="14.5" width="8" height="3"/><line x1="17" y1="5.5" x2="17" y2="8.5"/><line x1="17" y1="11.5" x2="17" y2="14.5"/></svg></span>
+                <span class="chooser-txt"><b>상하 등간격</b></span>
+              </button>
+              <button class="tool-chooser-opt" type="button" data-arrange-cmd="tight-x" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="5" height="8"/><rect x="12" y="6" width="5" height="8"/><path d="M8.5 17h3M9.5 16l-1 1 1 1M10.5 16l1 1-1 1"/></svg></span>
+                <span class="chooser-txt"><b>좌우 간격 줄이기</b></span>
+              </button>
+              <button class="tool-chooser-opt" type="button" data-arrange-cmd="tight-y" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="8" height="5"/><rect x="6" y="12" width="8" height="5"/><path d="M17 8.5v3M16 9.5l1-1 1 1M16 10.5l1 1 1-1"/></svg></span>
+                <span class="chooser-txt"><b>상하 간격 줄이기</b></span>
+              </button>
+            </div>
+            <div class="tool-chooser" id="chooser-angle" hidden role="menu" aria-label="각도 / 직각 선택">
+              <button class="tool-chooser-opt" type="button" data-symbol="anglearc" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 L4 5 M4 16 L15 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 16 A4 4 0 0 0 4 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><text x="8.8" y="12.8" font-size="6" font-family="serif" fill="currentColor">θ</text></svg></span>
+                <span class="chooser-txt"><b>각도</b></span>
+              </button>
+              <button class="tool-chooser-opt" type="button" data-symbol="rightangle" role="menuitem">
+                <span class="chooser-ico"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4 L5 15 L16 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 11 L9 11 L9 15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span class="chooser-txt"><b>직각</b></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- 1.8.0 개편: 이 왼쪽 칸은 Lite 화면(과 좁은 화면 서랍)에서만 쓴다 — Pro는 캔버스 아래 떠 있는 도구 줄(js/image-dock.js).
+           라이브러리 단추는 Pro image에서 뺐다(옆줄 · ⌥⌘L). Lite는 그대로 이 단추를 「추가 기능」 칸으로 옮겨 쓴다(lite-shell.js). -->
+      <div class="lite-entry-slot">
+        <button class="object-search-trigger" type="button" id="exam-library-open"
+                title="라이브러리" aria-label="라이브러리">
+          <svg class="search-trigger-ico ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><rect x="5" y="5" width="3.2" height="15" rx=".6"/><rect x="9.6" y="7.5" width="3.2" height="12.5" rx=".6"/><path d="m14.6 8.6 3-.8 3 11.4-3 .8z"/></svg>
+          <span class="search-trigger-label">라이브러리</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ----- CENTER: canvas (the only working panel in 1A) ----- -->
+    <main class="panel panel-center">
+
+
+      <div class="canvas-wrap">
+        <!-- ruler-container: CSS grid — corner | h-ruler / v-ruler | canvas -->
+        <div class="ruler-container" id="ruler-container">
+          <div class="ruler-corner"></div>
+          <canvas id="ruler-h" class="ruler ruler-h"></canvas>
+          <canvas id="ruler-v" class="ruler ruler-v"></canvas>
+          <!-- viewBox is the single coordinate authority (DESIGN 1-2) -->
+          <svg
+            id="canvas"
+            tabindex="0"
+            aria-label="편집 캔버스"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="xMidYMid meet"
+          >
+            <!-- render.js paints state.objects into this group -->
+            <g id="scene"></g>
+          </svg>
+        </div>
+        <!-- 1.8.0 개편(태그 5·6·24·10): 캔버스 아래 가운데 떠 있는 도구 줄 하나(Pro). 묶음 여섯(선택·지우개 | 글자·선·도형·각도)은
+             js/image-dock.js가 왼쪽 칸(Lite 화면)의 진짜 도구 단추를 대신 눌러 주는 단추로 채운다. 그 뒤 핵심 셋(오브젝트·그래프·AI 이미지)과 「⋯」. -->
+        <div class="image-dock" id="image-dock" role="toolbar" aria-label="그리기 도구">
+          <div class="dock-groups" data-dock-groups></div>
+          <button class="dock-btn" id="anchor-tool" type="button" aria-pressed="false" title="앵커 · 연결 및 부착" aria-label="앵커">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.6"/><path d="M12 8v13M8 11h8M3 14l1 5 3-3M21 14l-1 5-3-3M4 18q8 6 16 0"/></svg>
+          </button>
+          <span class="dock-sep" aria-hidden="true"></span>
+          <div class="image-workflow-hub dock-core" role="group" aria-label="핵심 기능">
+            <button class="object-search-trigger" type="button" id="object-window-open" title="오브젝트 — 도구 · 그림 · 내 오브젝트" aria-label="오브젝트" aria-haspopup="dialog" aria-expanded="false">
+              <svg class="search-trigger-ico ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="9" r="4.5"/><path d="M14 4.5 19.5 14h-11z"/><rect x="11" y="13" width="8.5" height="7" rx="1"/></svg>
+              <span class="search-trigger-label">오브젝트</span>
+            </button>
+            <button class="object-search-trigger" type="button" id="graph-tool-open" title="그래프 — 사진에서 복원 · 대화로 만들기 · 직접 만들기" aria-label="그래프">
+              <svg class="search-trigger-ico ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4v16h16"/><path d="M6 16c2.3-6.2 4.5-8 6.4-5.3s3.1 .9 4.4-3.2"/><path d="M19.5 2.5v4M17.5 4.5h4"/></svg>
+              <span class="search-trigger-label">그래프</span>
+            </button>
+            <button class="object-search-trigger image-workflow-ai" type="button" id="ai-image-install-open" title="AI 이미지" aria-label="AI 이미지">
+              <svg class="search-trigger-ico ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="6.5" width="13" height="13" rx="1.5"/><path d="m4.5 17.5 3.5-3.5 3 3 1.5-1.5 3 3"/><path d="M18.5 2.5c.3 2 1 2.7 3 3-2 .3-2.7 1-3 3-.3-2-1-2.7-3-3 2-.3 2.7-1 3-3z"/></svg>
+              <span class="search-trigger-label">AI 이미지</span>
+            </button>
+          </div>
+          <!-- 12-14(시안 5E-개편비교.html 「한글과 캔버스」): 「⋯」을 나눔 — 사진 가져오기 · 정렬 ▾ | 가로쓰기 ▾ · 가로 정렬 ▾ · 세로 정렬 ▾(js/image-dock-text-layout.js) -->
+          <span class="dock-sep" aria-hidden="true"></span>
+          <button type="button" class="dock-btn dock-photo" id="image-dock-photo" title="사진 가져오기" aria-label="사진 가져오기"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="14" height="11" rx="1.5"/><circle cx="7.5" cy="8.5" r="1.3"/><path d="m3.5 14 4-4 3 3 2-2 4 4"/></svg></button>
+          <button type="button" class="dock-btn dock-pick" id="image-dock-arrange" aria-haspopup="menu" aria-expanded="false" title="정렬 ▾ — 고른 물체 맞추기·등간격" aria-label="정렬"><span class="dock-pick-ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3.5" y1="3" x2="3.5" y2="17"/><rect x="6" y="5" width="10" height="3.5" rx=".6"/><rect x="6" y="11.5" width="6.5" height="3.5" rx=".6"/></svg></span><span class="dock-pick-caret" aria-hidden="true"></span></button>
+          <span class="dock-sep" aria-hidden="true"></span>
+          <div class="dock-text-layout" role="group" aria-label="글자 배치">
+            <button type="button" class="dock-btn dock-pick" id="image-dock-writing" aria-haspopup="menu" aria-expanded="false" aria-label="가로쓰기" title="가로쓰기 ▾"><span class="dock-pick-ico"></span><span class="dock-pick-caret" aria-hidden="true"></span></button>
+            <button type="button" class="dock-btn dock-pick" id="image-dock-halign" aria-haspopup="menu" aria-expanded="false" aria-label="가로 정렬" title="가로 정렬 ▾"><span class="dock-pick-ico"></span><span class="dock-pick-caret" aria-hidden="true"></span></button>
+            <button type="button" class="dock-btn dock-pick" id="image-dock-valign" aria-haspopup="menu" aria-expanded="false" aria-label="세로 정렬" title="세로 정렬 ▾"><span class="dock-pick-ico"></span><span class="dock-pick-caret" aria-hidden="true"></span></button>
+          </div>
+        </div>
+      </div>
+      <!-- 페이지 탭 줄은 Lite 화면 몫(Pro는 머리줄 「페이지 ▾」). 내용은 js/pages.js가 채운다. -->
+      <div class="page-tab-bar" id="page-tab-bar"></div>
+
+    </main>
+
+    <!-- ----- RIGHT: inspector ----- -->
+    <aside class="panel panel-right" id="panel-right">
+      <div id="inspector-resize"></div>
+
+      <div id="inspector">
+        <div id="inspector-empty"></div>
+        <div id="inspector-content" style="display:none">
+          <!-- sections injected by inspector.js -->
+        </div>
+      </div>
+      <!-- 1.8.0 개편(태그 9): 속성 칸 맨 아래 단추 줄(위에 선 하나). 「이미지 객체화」는 설정 › image 스위치로 켜고 끔(끄면 「클립보드에 담기」 하나가 줄을 채움). -->
+      <div class="insp-actions" id="image-props-actions" role="group" aria-label="고른 것으로">
+        <button id="image-objectify-open" class="insp-act" type="button" title="이미지 객체화 — 사진을 고칠 수 있는 선·도형으로">이미지 객체화</button>
+        <button id="image-clip-put" class="insp-act is-primary" type="button" title="고른 것을 5E 클립보드에 담기 (⌘C와 같음)">클립보드에 담기</button>
+      </div>
+    </aside>
+
+    <!-- 모바일 드로어 열림 시 캔버스 위에 깔리는 반투명 배경 (데스크톱에선 CSS로 숨김) -->
+    <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  </div>
+
+  <!-- ===== FOOTER: brand/version + license·source badges (left) · copyright (right) ===== -->
+  <!-- 라이선스: AGPL v3 (LICENSE 파일이 법적 근거). Source 링크는 AGPL §13
+       "네트워크로 제공 시 소스 받는 법 제공" 의무를 충족한다. -->
+  <footer class="app-footer">
+    <span class="app-footer-main">
+      <strong class="footer-brand">5E</strong> <strong data-release-version>v1.8.0 Preview · 2026.12.20</strong>
+      <a class="footer-badge" href="https://github.com/seungyeon980808-pixel/5E/blob/main/LICENSE"
+         target="_blank" rel="noopener" title="GNU AGPL v3 라이선스">AGPL-3.0</a>
+      <a class="footer-badge" href="https://github.com/seungyeon980808-pixel/5E"
+         target="_blank" rel="noopener" title="소스코드 (GitHub)"><span class="footer-code" aria-hidden="true">&lt;/&gt;</span> Source</a>
+      <span class="footer-change-badge" data-change-summary tabindex="0" data-change-short="12.20 19:26 프리뷰 분리 · 811c1d37b" aria-label="12.20 19:26 프리뷰 분리 · 811c1d37b" title="12.20 19:26 프리뷰 분리 · 811c1d37b KST · codex/1216-stabilization · 811c1d37be26c1ed94f380c152b151a9c2c2422b">12.20 19:26 프리뷰 분리 · 811c1d37b</span>
+      <span class="footer-visitor-stats" data-visitor-stats tabindex="0" title="이용자 집계 서버 연결 준비 중">누적 — · 오늘 —</span>
+    </span>
+    <span class="app-footer-credit app-footer-copyright">© 2026 서울특별시교육청 <strong>박승연</strong></span>
+    <span class="footer-actions"></span>
+  </footer>
+
+  <div id="ai-image-panel" class="modal-overlay" aria-label="AI 과학 도식 작업실" hidden>
+    <section class="modal modal-ai ai-workbench" role="dialog" aria-modal="true" aria-labelledby="ai-image-title">
+      <header class="ai-head">
+        <div class="ai-title-line">
+          <h2 class="modal-title" id="ai-image-title">AI 이미지</h2>
+          <div class="ai-workflow-switch" role="group" aria-label="AI 작업 종류">
+            <button type="button" data-ai-workflow="image" aria-pressed="true">변환</button>
+            <button type="button" data-ai-workflow="image-create" aria-pressed="false">생성</button>
+            <button type="button" data-ai-workflow="graph" aria-pressed="false">복원</button>
+            <button type="button" data-ai-workflow="graph-create" aria-pressed="false">대화로 만들기</button>
+            <button type="button" data-ai-graph-direct title="빈 그래프 편집기에서 직접 그리기 (F)">직접</button>
+          </div>
+        </div>
+        <div class="ai-head-status">
+          <button type="button" class="ai-exam-send" data-ai-exam-send disabled title="현재 선택한 결과의 영역을 확인해 한글 문서에 넣습니다. 작업별 연결을 보존합니다.">한글에 넣기</button>
+          <span class="ai-status" data-ai-status data-ai-status-quiet>상태 확인 중…</span>
+          <button type="button" class="ai-header-tool" data-ai-review-open aria-label="결과 확인 사항" title="결과 확인 사항" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m4 6 1.5 1.5L8 4M11 6h9M4 12h3M11 12h9M4 18h3M11 18h9"/></svg><span data-ai-review-count hidden></span></button>
+          <button class="ai-close" type="button" data-ai-close aria-label="AI 이미지 닫기" title="닫기 (Esc)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="ai-media-toolbar">
+        <div class="ai-source-group" role="group" aria-label="원본 이미지 추가">
+          <div class="ai-source-menu-shell">
+            <button type="button" class="ai-source-menu-trigger ai-source-primary" data-ai-source-menu-trigger
+                    aria-haspopup="menu" aria-controls="ai-source-menu" aria-expanded="false"><span class="ds-glyph-plus" aria-hidden="true">＋</span> 소스 추가 <span class="ds-glyph-caret" aria-hidden="true">▾</span></button>
+            <div id="ai-source-menu" class="ai-source-menu" role="menu" data-ai-source-menu hidden>
+              <button type="button" role="menuitem" data-ai-source-action="file">파일에서 추가</button>
+              <button type="button" role="menuitem" data-ai-source-action="clipboard">클립보드에서</button>
+              <button type="button" role="menuitem" class="ai-search-trigger" data-ai-source-action="library" data-ai-reference-search>자료 라이브러리에서 찾기</button>
+            </div>
+          </div>
+          <input id="ai-image-file-input" class="ai-source-file-input" type="file" accept="image/*" data-ai-source-file aria-label="파일에서 원본 이미지 추가" multiple>
+        </div>
+      </div>
+
+      <div class="ai-workspace">
+        <aside class="ai-task-rail" aria-label="이미지 작업대">
+          <div class="ai-rail-heading">
+            <strong>이미지 작업대</strong>
+            <!-- 11-11: 「N개 선택 · 전체 선택 · 삭제」를 왼쪽 머리 줄(가운데 도구 줄과 같은 높이)로 -->
+            <div class="ai-rail-selection-row">
+              <div class="ai-rail-actions" role="group" aria-label="작업 목록 관리">
+                <!-- 12-07 시안(남은시안 1번): 「N개 선택 [☑][🗑]」 한 줄 — 글자 단추를 아이콘으로 -->
+                <button type="button" class="ai-rail-icon" data-ai-tab-select-all aria-pressed="false" aria-label="전체 선택" title="전체 선택 · ⌘A"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M5 8.2l2 2 4-4.4"/></svg></button>
+                <button type="button" class="ai-rail-icon" data-ai-tab-clear disabled aria-label="삭제" title="고른 작업 삭제 · ⌫ (원본 파일은 지우지 않습니다)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5"/></svg></button>
+              </div>
+            </div>
+          </div>
+          <nav class="ai-task-tabs" data-ai-tabs aria-label="이미지 작업대">
+            <div class="ai-task-tab-list" data-ai-tab-list></div>
+          </nav>
+        </aside>
+
+        <section class="ai-results mode-side-by-side" aria-label="원본과 생성 결과 비교">
+          <header class="ai-compare-heading">
+            <div class="ai-compare-controls" role="group" aria-label="보기 모드">
+              <button type="button" data-ai-layout-mode="source" aria-pressed="false" title="Space로 수정본과 빠르게 비교">원본</button>
+              <button type="button" class="is-on" data-ai-layout-mode="result" aria-pressed="true" title="Space로 원본과 빠르게 비교">수정본</button>
+              <span class="ai-seg-div" aria-hidden="true"></span>
+              <details class="ai-compare-menu">
+                <summary data-ai-compare-menu-label>비교 ▾</summary>
+                <div class="ai-compare-menu-items">
+                  <button type="button" data-ai-layout-mode="side-by-side" aria-pressed="false">좌우 비교</button>
+                  <button type="button" data-ai-layout-mode="stacked" aria-pressed="false">상하 비교</button>
+                  <button type="button" data-ai-compare hidden aria-pressed="false">슬라이더 비교</button>
+                </div>
+              </details>
+            </div>
+            <div class="ai-pane-zoom" data-ai-pane-zoom="shared" role="group" aria-label="이미지 배율">
+              <div class="ai-tool-seg">
+                <button type="button" data-ai-zoom-action="out" aria-label="이미지 축소">−</button>
+                <output data-ai-zoom-value>100%</output>
+                <button type="button" data-ai-zoom-action="in" aria-label="이미지 확대">＋</button>
+                <span class="ai-seg-div" aria-hidden="true"></span>
+                <button type="button" data-ai-zoom-action="fit">좌우맞춤</button>
+              </div>
+                  <button type="button" class="ai-zoom-help" aria-label="확대 및 이동 도움말" title="Control 키 + 휠 또는 두 손가락 벌리기·오므리기: 확대·축소&#10;두 손가락 스크롤: 이동&#10;좌우맞춤: 이미지 폭에 맞춰 보기">?</button>
+                </div>
+            <div class="ai-annotation-toolbar" role="group" aria-label="코멘트 도구">
+              <div class="ai-tool-seg" role="group" aria-label="주석 도구">
+                <button type="button" class="is-on" data-ai-comment-tool="pan" aria-pressed="true" title="그림을 이동합니다. 코멘트는 생성하지 않습니다">이동</button>
+                <span class="ai-seg-div" aria-hidden="true"></span>
+                <span class="ai-comment-tools-label">코멘트</span>
+                <button type="button" data-ai-comment-tool="point" aria-pressed="false" title="한 위치에 코멘트를 남깁니다">점</button>
+                <button type="button" data-ai-comment-tool="area" aria-pressed="false" title="사각형 영역에 코멘트를 남깁니다">박스</button>
+                <button type="button" data-ai-comment-tool="free" aria-pressed="false" title="자유롭게 둘러싼 영역에 코멘트를 남깁니다">자유</button>
+              </div>
+              <div class="ai-tool-seg" role="group" aria-label="코멘트 표시">
+                <button type="button" class="ai-comment-visibility" data-ai-comment-visibility aria-pressed="true" title="이미지 위의 코멘트 표시를 켜거나 끕니다">코멘트 표시</button>
+              </div>
+            </div>
+          </header>
+          <div class="ai-comparison-grid">
+            <section class="ai-image-pane ai-original-pane" aria-label="원본 이미지">
+              <header class="ai-pane-head"><div class="ai-pane-head-controls"><div class="ai-pane-metadata">
+                <strong>원본</strong>
+                <label data-ai-source-picker hidden><select data-ai-source-select aria-label="살펴볼 원본 선택"></select></label>
+                <!-- 12-07 출처 고르기(시안 AI머리줄-시안/real2.html): 원본 칸 머리. 자동으로 정했으면 「자동」, 누르면 기출 / 교과서·사진. -->
+                <div class="ai-source-chip" data-ai-source-decision hidden>
+                  <button type="button" class="ai-source-chip-btn" data-ai-source-chip aria-haspopup="menu" aria-expanded="false" title="그림 출처 — 어떻게 다시 그릴지 정합니다"><span class="ai-source-chip-key">출처</span><b data-ai-source-decision-text>기출</b><span class="ai-source-auto" data-ai-source-auto hidden>자동</span><span class="ai-source-caret" aria-hidden="true">▾</span></button>
+                  <div class="ai-source-pop" data-ai-source-pop role="menu" aria-label="그림 출처" data-escape-layer hidden>
+                    <button type="button" role="menuitemradio" aria-checked="false" data-ai-source-choice="exam"><i aria-hidden="true">✓</i><span><b>기출</b><small>글자·지시선만 지우고 나머지는 그대로 다시 그림</small></span></button>
+                    <button type="button" role="menuitemradio" aria-checked="false" data-ai-source-choice="general"><i aria-hidden="true">✓</i><span><b>교과서·사진</b><small>시험지 흑백 그림으로 정리 · 사진은 물체만 선화</small></span></button>
+                    <p class="ai-source-why" data-ai-source-why></p>
+                  </div>
+                </div>
+                <div class="ai-composition-toolbar" data-ai-composition-controls hidden>
+                  <label>배치 <select data-ai-composition-select aria-label="원본 배치">
+                    <option value="row1">한 줄에 1</option><option value="row2">한 줄에 2</option><option value="row3">한 줄에 3</option><option value="row4">한 줄에 4</option><option value="free">직접</option>
+                  </select></label>
+                </div>
+                <button type="button" class="ai-replace-source" data-ai-replace-source hidden>원본 교체</button>
+                <input class="ai-source-file-input" type="file" accept="image/*" data-ai-replace-source-input aria-label="선택한 원본을 파일로 교체">
+
+                </div>
+              </div></header>
+              <details class="ai-reference-section" open>
+                <summary>원본 이미지 <span data-ai-reference-count>0</span></summary>
+
+                <div class="ai-composite-preview" data-ai-composite-preview data-orientation="horizontal" aria-label="연결된 원본 미리보기"></div>
+                <div class="ai-reference-list" data-ai-attachment-list>
+                  <p class="ai-reference-empty" data-ai-reference-empty>이미지를 추가하면 원본이 여기에 표시됩니다.</p>
+                </div>
+              </details>
+            </section>
+
+            <section class="ai-image-pane ai-result-pane" aria-label="생성 결과">
+              <header class="ai-pane-head"><div class="ai-pane-head-controls"><div class="ai-pane-metadata">
+                <strong>수정본</strong>
+                <div class="ai-version-picker">
+                  <button type="button" data-ai-version-button aria-haspopup="listbox" aria-expanded="false" aria-controls="ai-version-list" disabled>생성 결과 없음</button>
+                  <div id="ai-version-list" class="ai-version-list" data-ai-version-list role="listbox" aria-label="생성 결과 버전" tabindex="-1" hidden></div>
+                </div>
+                <div class="ai-label-view" data-ai-label-view role="group" aria-label="수정본 라벨 표시" hidden>
+                  <button type="button" data-ai-label-view-mode="included" aria-pressed="true">라벨 포함</button>
+                  <button type="button" data-ai-label-view-mode="diagram" aria-pressed="false">그림만</button>
+                </div>
+                </div>
+              </div></header>
+              <div class="ai-result-state" data-ai-result-state data-state="idle">생성 전</div>
+              <div class="ai-previews" data-ai-previews>
+                <div class="ai-generating" data-ai-generating role="status" aria-live="polite" hidden>
+                  <div class="ai-e-loader" aria-hidden="true">
+                    <div class="ai-e-cloud"><i>E</i><i>E</i><i>E</i><i>E</i><i>E</i></div>
+                    <div class="ai-e-core">E<span data-ai-e-count>1</span></div>
+                  </div>
+                  <strong data-ai-progress-title>이미지 생성 준비 중</strong>
+                  <span data-ai-progress-detail>런타임의 요청 수락을 기다리고 있습니다.</span>
+                  <div class="ai-progress-facts" aria-label="이미지 생성 진행 상태">
+                    <span data-ai-progress-stage>요청 수락 대기</span>
+                    <time data-ai-elapsed datetime="PT0S">시간 알 수 없음</time>
+                  </div>
+                  <div class="ai-progress-track" aria-hidden="true"><i></i></div>
+                  <small>복잡한 그림은 몇 분 정도 걸릴 수 있습니다. 창을 닫아도 작업은 계속됩니다.</small>
+                </div>
+                <div class="ai-empty ai-stage-empty" data-ai-empty>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m5 17 4.5-4.5 3.2 3.2 2-2L19 18"/></svg>
+                  <strong>작업할 이미지를 추가하세요</strong>
+                  <span>이미지를 끌어놓거나 파일을 선택하세요.</span>
+                  <button class="ai-stage-add" type="button" data-ai-add-file>이미지 선택</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section class="ai-conversation" aria-label="코멘트와 Codex 대화">
+          <div class="ai-conversation-caption"><strong data-ai-conversation-caption>그림 설정</strong></div>
+          <section class="ai-compact-settings" data-ai-compact-settings aria-label="변환 설정">
+
+            <div class="ai-setting-row ai-source-kind-row" data-ai-source-kind-row hidden>
+              <span>출처</span>
+              <div class="ai-setting-pair" data-ai-setting-key="kind" role="group" aria-label="그림 출처">
+                <button type="button" data-ai-setting-value="general" aria-pressed="false">교과서·사진</button>
+                <button type="button" data-ai-setting-value="exam" aria-pressed="false">기출</button>
+              </div>
+              <button type="button" class="ai-setting-help" aria-label="출처 도움말" aria-expanded="false" data-ai-help-title="그림 출처" data-ai-setting-help="라이브러리 기출·학평, 5E_hwp 시험지 그림은 기출로, 라이브러리 교과서는 교과서로 자동으로 정합니다. 기출은 그림을 다시 그리지 않고 원본 그대로 두며 보이는 글자를 모두 편집 라벨로 살립니다. 교과서는 평가원 스타일로 새로 그리고, 물체 말고는 글자·제목 딱지·배경 띠·안내 화살표·말풍선·캐릭터를 지웁니다. 파일·붙여넣기·캡처로 넣은 그림은 여기서 골라 주세요.">?</button>
+            </div>
+            <div class="ai-setting-row" hidden>
+              <span>변환 모델</span>
+              <div class="ai-setting-pair" data-ai-setting-key="model" role="group" aria-label="변환 모델">
+                <button type="button" data-ai-model-choice="sol" aria-pressed="false">Sol 6.1</button>
+                <button type="button" data-ai-model-choice="luna" aria-pressed="false">Luna 6</button>
+              </div>
+              <button type="button" class="ai-setting-help" aria-label="변환 모델 도움말" aria-expanded="false" data-ai-help-title="변환 모델" data-ai-setting-help="그림 변환에 사용할 모델입니다. 라벨 복원은 선택한 모델과 관계없이 Luna 6 · 보통으로 진행합니다.">?</button>
+            </div>
+            <div class="ai-setting-row" data-ai-label-row>
+              <span>라벨 복원</span>
+              <div class="ai-setting-pair" data-ai-setting-key="labels" role="group" aria-label="라벨 복원">
+                <button type="button" data-ai-setting-value="remove" aria-pressed="false">끄기</button>
+                <button type="button" data-ai-setting-value="restore-editable" aria-pressed="false">켜기</button>
+              </div>
+              <button type="button" class="ai-setting-help" aria-label="라벨 복원 도움말" aria-expanded="false" data-ai-help-title="라벨 복원" data-ai-setting-help="켜면 원본 라벨을 편집 가능한 글자와 지시선으로 복원합니다. 원본에 없는 라벨은 만들지 않습니다. 결과의 위치와 연결 대상을 확인해 주세요.">?</button>
+            </div>
+            <div class="ai-setting-row" data-ai-verification-row hidden>
+              <span>라벨 검수</span>
+              <div class="ai-setting-pair" data-ai-setting-key="verification" role="group" aria-label="라벨 검수 방식">
+                <button type="button" data-ai-setting-value="draft-first" aria-pressed="false">초안 먼저</button>
+                <button type="button" data-ai-setting-value="full" aria-pressed="false">자동 검수</button>
+              </div>
+              <button type="button" class="ai-setting-help" aria-label="라벨 검수 도움말" aria-expanded="false" data-ai-help-title="라벨 검수" data-ai-setting-help="초안 먼저는 일반 그림의 편집 라벨을 로컬 배치로 먼저 제공합니다. 위치·문구·연결을 확인하고 필요하면 결과 카드에서 추가 검수하세요. 기출 제거가 보류되면 원본 옆에 라벨 목록을 제공합니다. 초안을 자동 승인하지 않습니다.">?</button>
+            </div>
+            <div class="ai-settings-divider">
+            </div>
+            <div class="ai-settings-caption" hidden>이미지 처리</div>
+            <div class="ai-setting-row">
+              <span>배경 제거</span>
+              <div class="ai-setting-pair" data-ai-setting-key="background" role="group" aria-label="배경 제거">
+                <button type="button" data-ai-setting-value="preserve" aria-pressed="false">끄기</button>
+                <button type="button" data-ai-setting-value="connected" aria-pressed="false">켜기</button>
+              </div>
+              <button type="button" class="ai-setting-help" aria-label="배경 제거 도움말" aria-expanded="false" data-ai-help-title="배경 제거" data-ai-setting-help="켜면 그림 바깥의 흰 배경을 투명하게 처리합니다. 그림 내부의 흰색과 채움은 유지합니다. 객체 분리 중에는 바깥 배경 제거가 함께 적용됩니다.">?</button>
+            </div>
+            <div class="ai-setting-row">
+              <span>객체 분리</span>
+              <div class="ai-setting-pair" data-ai-setting-key="objects" role="group" aria-label="객체 분리">
+                <button type="button" data-ai-setting-value="off" aria-pressed="false">끄기</button>
+                <button type="button" data-ai-setting-value="auto" aria-pressed="false">켜기</button>
+              </div>
+              <button type="button" class="ai-setting-help" aria-label="객체 분리 도움말" aria-expanded="false" data-ai-help-title="객체 분리" data-ai-setting-help="켜면 떨어져 있는 객체를 자동 감지해 각각 사용할 수 있게 분리합니다. 맞닿거나 겹친 구조는 함께 처리될 수 있습니다. 켜는 동안 배경 제거도 함께 적용됩니다.">?</button>
+            </div>
+            <div class="ai-setting-row ai-fast-replace-row" data-ai-fast-replace-row>
+              <span title="글자 바꾸기 빠르게">글자 빠르게</span>
+              <div class="ai-setting-pair" data-ai-fast-replace-group role="group" aria-label="글자 바꾸기 빠르게" title="다시 그리지 않고 5E 글꼴로 바꿈">
+                <button type="button" data-ai-fast-replace="0" aria-pressed="true" class="is-on">끄기</button>
+                <button type="button" data-ai-fast-replace="1" aria-pressed="false">켜기</button>
+              </div>
+              <button type="button" class="ai-setting-help" aria-label="글자 바꾸기 빠르게 도움말" aria-expanded="false" data-ai-help-title="글자 바꾸기 빠르게" data-ai-setting-help="글자만 바꾸는 고침을 그림을 다시 그리지 않고 몇 초 만에 합니다. 새 글자는 5E 글꼴로 들어갑니다.">?</button>
+            </div>
+            <div class="ai-separation-note" data-ai-separation-note hidden><span data-ai-separation-text></span><button type="button" class="ai-text-link" data-ai-separation-manual>직접 나누기</button></div>
+            <div class="ai-setting-row" hidden>
+              <span>화살표 제거</span>
+              <div class="ai-setting-pair" data-ai-setting-key="arrows" role="group" aria-label="화살표 제거">
+                <button type="button" data-ai-setting-value="keep" aria-pressed="false">끄기</button>
+                <button type="button" data-ai-setting-value="remove" aria-pressed="false">켜기</button>
+              </div>
+              <button type="button" class="ai-setting-help" aria-label="화살표 제거 도움말" aria-expanded="false" data-ai-help-title="화살표 제거" data-ai-setting-help="켜면 힘·이동 방향 등 과학적 의미의 화살표도 제거합니다. 의미가 필요하면 끄세요. 라벨 소속 지시선과 끝점은 라벨 처리에 따라 함께 제거하거나 편집 객체로 복원합니다.">?</button>
+            </div>
+            <div class="ai-setting-row" hidden>
+              <span>보조선 제거</span>
+              <div class="ai-setting-pair" data-ai-setting-key="guides" role="group" aria-label="보조선 제거">
+                <button type="button" data-ai-setting-value="keep" aria-pressed="false">끄기</button>
+                <button type="button" data-ai-setting-value="remove" aria-pressed="false">켜기</button>
+              </div>
+              <button type="button" class="ai-setting-help" aria-label="보조선 제거 도움말" aria-expanded="false" data-ai-help-title="보조선 제거" data-ai-setting-help="켜면 설명용 보조선·확대 연결선·강조틀을 제거합니다. 실제 관·도선·윤곽선·계기 눈금은 유지합니다. 라벨 소속 지시선은 이 설정과 별도로 처리합니다.">?</button>
+            </div>
+            <p class="ai-settings-summary" data-ai-settings-summary>라벨 없이 그림만 변환</p>
+            <p data-ai-output-processing-status role="status" aria-live="polite">원본 PNG를 그대로 사용합니다.</p>
+            <details class="ai-source-treatment">
+              <summary>원본 처리 방식</summary>
+              <label class="ai-review-toggle">
+                <input type="checkbox" data-ai-precise-restore data-ai-input-mutator> 결과를 원본과 대조해 추가 보정</label>
+              </details>
+            </section>
+          <div class="ai-settings-native-controls" hidden>
+          <div class="ai-source-label-control">
+            <label class="ai-output-processing-row"><span>원본 종류</span><select data-ai-image-kind data-ai-input-mutator aria-label="그림 출처"><option value="" selected>출처를 골라 주세요</option><option value="exam">기출 · 원본 그대로</option><option value="general">교과서 · 평가원 스타일로 새로</option></select></label>
+            <label class="ai-output-processing-row"><span>라벨 처리</span><select data-ai-label-result data-ai-input-mutator aria-label="라벨 처리"><option value="">선택해 주세요</option><option value="remove">라벨 삭제</option><option value="restore-editable" selected>편집 라벨 복원</option></select></label>
+            <label class="ai-output-processing-row"><span>라벨 검수</span><select data-ai-label-verification data-ai-input-mutator aria-label="라벨 검수 방식"><option value="draft-first" selected>편집 초안 먼저 · 검수 선택</option><option value="full">자동 검수 후 제공</option></select></label>
+
+            <label hidden><input type="checkbox" data-ai-preserve-source-labels data-ai-input-mutator aria-describedby="ai-source-label-note"> 편집 라벨 복원</label>
+            <p id="ai-source-label-note" class="ai-mark-policy-note" data-ai-source-label-note>라벨의 글자·지시선·끝점을 함께 제거합니다. 기출은 필요한 영역만 처리하며, 편집 복원은 기존 라벨을 수정 가능한 객체로 만듭니다.</p>
+          </div>
+          <section class="ai-output-processing" data-ai-output-processing aria-label="생성 결과 처리">
+            <label class="ai-output-processing-row ai-output-option-background">
+              <span>배경</span>
+              <select data-ai-background-policy aria-label="생성 결과 배경 처리">
+                <option value="preserve">원본 유지</option>
+                <option value="connected">외부 배경 제거</option>
+
+              </select>
+            </label>
+            <label class="ai-output-processing-row ai-output-option-palette">
+              <span>색상</span>
+              <select data-ai-exam-palette aria-label="생성 결과 색상 처리">
+                <option value="false">원본 색상</option>
+                <option value="true">무채색</option>
+              </select>
+            </label>
+            <label class="ai-output-processing-row ai-output-option-thickness">
+              <span>선 굵기</span>
+              <select data-ai-line-thickness aria-label="생성 결과 선 굵기">
+                <option value="0">원본</option>
+                <option value="1">+1px</option>
+                <option value="2">+2px</option>
+              </select>
+            </label>
+            <label class="ai-output-processing-row ai-output-option-separation-detail">
+              <span>객체 분리</span>
+              <select data-ai-separation-mode aria-label="생성 결과 객체 분리 방식">
+                <option value="off">사용 안 함</option>
+                <option value="auto">자동 감지</option>
+                <option value="grid">격자 기준</option>
+                <option value="manual">직접 지정</option>
+              </select>
+            </label>
+            <p class="ai-output-processing-note ai-output-processing-note-pro">생성된 이미지도 이 패널 안에서 객체 분리 방식을 바꿀 수 있습니다.</p>
+            <p class="ai-output-processing-note ai-output-processing-note-lite">분리는 떨어진 물체를 중심으로 작동합니다. 맞닿거나 겹친 물체는 함께 처리될 수 있습니다.</p>
+
+          </section>
+</div>          <div class="ai-side-content">
+            <section class="ai-comments-panel" data-ai-comments-panel aria-label="위치별 코멘트">
+              <section class="ai-legacy-result-settings" data-ai-legacy-result-settings hidden aria-label="저장된 그림 처리">
+                <strong>저장된 그림 처리</strong>
+                <p>추가 AI 요청 없이 이 기기에서 처리합니다. 생성 원본은 유지됩니다.</p>
+                <div class="ai-setting-row"><span>배경</span>
+                  <div class="ai-setting-pair" data-ai-setting-key="background" role="group" aria-label="저장된 그림 배경 처리">
+                    <button type="button" data-ai-setting-value="preserve" aria-pressed="false">원본 유지</button>
+                    <button type="button" data-ai-setting-value="connected" aria-pressed="false">외부 흰색 제거</button>
+                    <button type="button" data-ai-setting-value="all-near-white" data-ai-legacy-pro-choice aria-pressed="false" title="물체 내부의 흰색도 제거합니다">내부 흰색도 제거</button>
+                  </div>
+                </div>
+                <div class="ai-setting-row"><span>객체 분리</span>
+                  <div class="ai-setting-pair" data-ai-setting-key="objects" role="group" aria-label="저장된 그림 객체 분리">
+                    <button type="button" data-ai-setting-value="off" aria-pressed="false">한 장</button>
+                    <button type="button" data-ai-setting-value="auto" aria-pressed="false">자동 분리</button>
+                    <button type="button" data-ai-setting-value="grid" data-ai-legacy-pro-choice aria-pressed="false">격자 분리</button>
+                    <button type="button" data-ai-setting-value="manual" data-ai-legacy-pro-choice aria-pressed="false">직접 지정</button>
+                  </div>
+                </div>
+                <small data-ai-legacy-background-lock hidden>분리 중에는 외부 배경 제거가 함께 적용됩니다.</small>
+              </section>
+              <section class="ai-preparation" aria-label="이미지 요청과 기본 설정" hidden>
+                <header><strong data-ai-request-title>첫 변환</strong><span data-ai-request-hint>고정된 평가원식 규칙으로 변환합니다.</span></header>
+                <p class="ai-request-note" data-ai-request-note>먼저 평가원식 흑백 선화로 변환합니다.<br>결과에 수정 위치를 표시하세요.</p>
+                <textarea data-ai-input aria-label="이미지 수정 요청" placeholder="예: 숫자와 단위를 지우고 평가원식 흑백 선화로 정리해 주세요."></textarea>
+                <details class="ai-conversion-options" hidden>
+                  <summary>변환 옵션 <span data-ai-conversion-summary>교과서 선화 · 그림형</span></summary>
+                  <div class="ai-conversion-options-body">
+                    <div class="ai-mode-row" role="group" aria-label="출력 방식">
+                      <span>출력</span>
+                      <button type="button" class="is-on" data-ai-output-engine="raster" title="그림형 선택 시 흰 배경 PNG를 후처리 없이 생성합니다">교과서 선화</button>
+                      <button type="button" data-ai-output-engine="asset" title="지원되는 장치를 편집 가능한 5E 오브젝트로 생성합니다" hidden>5E 에셋</button>
+                    </div>
+                    <div class="ai-mode-row" role="group" aria-label="라벨 포함 여부">
+                      <span>라벨</span>
+                      <button type="button" class="is-on" data-ai-mode="diagram" title="문자 없이 구조만 생성합니다">그림형</button>
+                      <button type="button" data-ai-mode="complete" title="요청한 라벨과 부가 표시까지 포함합니다" hidden>완성형</button>
+                    </div>
+                    <p data-ai-white-png-note>기본: 평가원식 · 흰 배경 · 무채색 · 과학적 구조 보존</p>
+                    <section class="ai-mark-policy" data-ai-mark-policy aria-label="표시선 처리">
+                      <p class="ai-mark-policy-note">물체 윤곽·관·도선·실제 눈금선은 보존. 숫자·단위는 제거.</p>
+                      <div class="ai-mark-policy-fields">
+                        <label for="ai-mark-arrows">화살표
+                          <select id="ai-mark-arrows" data-ai-mark-arrows>
+                            <option value="structural">구조 표시만 유지</option>
+                            <option value="keep" selected>모두 유지</option>
+                            <option value="remove">모두 제거</option>
+                          </select>
+                        </label>
+                        <label for="ai-mark-trends">추세선
+                          <select id="ai-mark-trends" data-ai-mark-trends>
+                            <option value="keep" selected>유지</option>
+                            <option value="remove">제거</option>
+                          </select>
+                        </label>
+                        <label for="ai-mark-leaders">보조선·지시선
+                          <select id="ai-mark-leaders" data-ai-mark-leaders>
+                            <option value="keep" selected>유지</option>
+                            <option value="remove">제거</option>
+                          </select>
+                        </label>
+                      </div>
+                    </section>
+                  </div>
+                </details>
+              </section>
+              <div class="ai-review-overview" hidden>
+                <div class="ai-review-summary" data-ai-review-summary data-state="idle" role="status" aria-live="polite">준비됨</div>
+                <label class="ai-review-toggle"><input type="checkbox" data-ai-review-mode checked> 결과 확인</label>
+              </div>
+
+            </section>
+            <section class="ai-chat-panel" data-ai-chat-panel aria-label="Codex와 대화">
+              <header class="ai-chat-heading" hidden><strong>전체 그림에 관해 물어보기</strong><p>대화 답변은 그림을 만들지 않습니다. 정리한 내용을 수정 요청으로 가져온 뒤 변환을 실행하세요.</p></header>
+              <div class="ai-log" data-ai-log role="log" aria-label="Codex 대화와 진행 기록"><p class="ai-log-empty" data-ai-log-empty>질문이나 전체 그림에 대한 추가 요구사항을 남길 수 있습니다.</p></div>
+              <div class="ai-dock">
+                <section class="ai-input" aria-label="Codex 대화 입력">
+                  <div class="ai-chat-composer">
+                    <textarea data-ai-chat-input aria-label="Codex 대화 입력" placeholder="전체 그림에 관해 질문하거나 요구사항을 정리하세요."></textarea>
+                    <button type="button" data-ai-chat-send title="대화 보내기 · 이미지 생성은 별도" aria-label="대화 보내기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 17 8-17 8 3-8z"/><path d="M7 12h14"/></svg></button>
+                  </div>
+                  <div class="ai-chat-actions" hidden><p class="ai-chat-send-note">보내기는 대화만</p><button type="button" data-ai-chat-apply>수정 요청으로 가져오기</button></div>
+                </section>
+                <button type="button" class="modal-btn modal-btn-primary" data-ai-send data-ai-comments-apply>변환하기</button>
+                <div class="ai-output-actions"><button type="button" data-ai-save-selected disabled>PNG 저장</button><button type="button" data-ai-insert-selected disabled>캔버스 삽입</button></div>
+              </div>
+            </section>
+          </div>
+          <details class="ai-advanced-settings">
+            <summary title="계정 연결 및 모델 목록"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/><circle cx="7" cy="5" r="2"/><circle cx="13" cy="10" r="2"/><circle cx="8" cy="15" r="2"/></svg>연결 정보</summary>
+            <div class="ai-mode-row ai-quality-row" hidden role="group" aria-label="그림 복잡도">
+              <span>복잡도</span>
+              <button type="button" data-ai-quality="simple" title="물체 1~2개, 연결이 거의 없는 그림 · 형태 보존 고품질 1회 AI 변환">단순<small>정밀 1회</small></button>
+              <button type="button" class="is-on" data-ai-quality="standard" title="여러 부품이 연결된 일반 실험 장치 · 약 1~2분">보통<small>권장</small></button>
+              <button type="button" data-ai-quality="complex" title="해부도, 혈관, 복합 회로·배관 · 약 2~4분">복잡<small>검수 포함</small></button>
+            </div>
+            <div class="ai-actions" aria-label="AI 연결 및 생성 설정">
+              <div class="ai-account-summary" aria-label="로그인 계정과 사용량">
+                <strong data-ai-account>계정 확인 중…</strong>
+                <span data-ai-limit>잔여 한도 확인 중…</span>
+                <span data-ai-account-tokens>누적 토큰 확인 중…</span>
+              </div>
+              <button type="button" data-ai-login>GPT 로그인</button>
+              <!-- PATHFIX(11-20): Codex 프로그램을 못 찾았을 때만 보이는 설치 안내 — 「다시 찾기」로 찾으면 멈춘 요청을 이어서 한다 -->
+              <div class="ai-codex-install" data-ai-codex-install hidden role="status" aria-live="polite">
+                <strong>이 컴퓨터에서 Codex 프로그램을 찾지 못했습니다</strong>
+                <p>AI 기능은 Codex 프로그램으로 연결됩니다. 아래 중 하나로 설치한 뒤 「다시 찾기」를 누르면 멈춘 요청을 이어서 합니다.</p>
+                <p class="ai-codex-install-cmd"><span>윈도우(PowerShell)</span><code>powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"</code></p>
+                <p class="ai-codex-install-cmd"><span>맥(터미널)</span><code>curl -fsSL https://chatgpt.com/codex/install.sh | sh</code></p>
+                <p class="ai-codex-install-note" data-ai-codex-install-note></p>
+                <div class="ai-codex-install-actions"><button type="button" data-ai-codex-locate>다시 찾기</button><button type="button" data-ai-open-error-log>오류 기록 열기</button></div>
+              </div>
+              <p data-ai-fixed-model hidden>그래프 복원 · Sol 6.1 / medium 고정</p>
+              <label class="ai-setting-label" hidden>생성 모델
+                <select data-ai-model aria-label="AI 모델 선택"><option value="">불러오는 중…</option></select>
+              </label>
+              <span class="ai-model-warning" data-ai-model-warning role="status" aria-live="polite" hidden>선택한 모델의 지원 설정을 확인해 주세요.</span>
+              <label class="ai-setting-label" hidden>추론
+                <select data-ai-effort aria-label="추론 수준 선택"><option value="">불러오는 중…</option></select>
+              </label>
+              <label class="ai-setting-label" hidden>속도
+                <select data-ai-speed aria-label="응답 속도 선택"><option value="priority">빠르게 · 고정</option></select>
+              </label>
+              <button type="button" data-ai-new>현재 작업 초기화</button>
+            </div>
+          </details>
+          <footer class="ai-workbench-actions">
+            <label class="ai-setting-label" data-ai-scoped-prompt-row hidden>수정 방식
+              <select data-ai-scoped-prompt-mode data-ai-input-mutator aria-label="박스 수정 방식" title="짧은 명세는 비교 검증 중인 후보이며 기본 방식은 바뀌지 않습니다.">
+                <option value="legacy" selected>기존 방식</option>
+                <option value="compact">짧은 명세 · 실험</option>
+                <option value="compact-tight">짧은 명세 · 좁은 문맥</option>
+                <option value="verified">수치 명세 · 실험</option>
+                <option value="verified-tight">수치 명세 · 좁은 문맥</option>
+              </select>
+            </label>
+            <button type="button" class="modal-btn modal-btn-primary" data-ai-comments-apply disabled>코멘트 반영하기</button>
+            <div class="ai-conversation-actions">
+              <button type="button" data-ai-interrupt title="현재 진행 중인 AI 요청을 취소합니다" hidden>작업 취소</button>
+            </div>
+          </footer>
+        </section>
+      </div>
+      <dialog class="ai-info-dialog" role="dialog" aria-modal="true" data-ai-review-dialog aria-labelledby="ai-review-dialog-title"><header><h3 id="ai-review-dialog-title">결과 확인 사항</h3><button type="button" data-ai-info-close aria-label="결과 확인 사항 닫기">×</button></header><div data-ai-review-content></div></dialog>
+      <dialog class="ai-info-dialog" role="dialog" aria-modal="true" data-ai-connection-dialog aria-labelledby="ai-connection-dialog-title"><header><h3 id="ai-connection-dialog-title">연결 정보</h3><button type="button" data-ai-info-close aria-label="연결 정보 닫기">×</button></header><div data-ai-connection-content></div></dialog>
+    </section>
+  </div>
+
+  <script type="module" src="/preview/js/release-receipt.js?v=1.7.0-four-session-integration"></script>
+  <script src="/preview/js/mobile-entry.js?v=1.7.0-four-session-integration"></script>
+  <script src="/preview/js/web-ai-connection.js?v=1.7.0-four-session-integration"></script>
+  <script src="js/web-ai-bridge.js?v=1.7.3"></script>
+  <!-- ===== MODULES (load order matters: store → state → viewport → render → main) ===== -->
+  <!-- ?v= busts the ES-module cache so edits actually load (DESIGN: cache-bust) -->
+  <script type="module" src="/preview/js/panel-visibility.js?v=1.7.0-four-session-integration"></script>
+  <script type="module" src="/preview/js/shell-left-width-init.js?v=1.7.0-four-session-integration"></script>
+  <!-- 모바일: 캔버스 터치를 마우스 이벤트로 변환(그리기·이동). 모듈 그래프 밖 독립 스크립트. -->
+  <script src="/preview/js/touch-drag.js?v=1.7.0-four-session-integration"></script>
+  <script type="module" src="/preview/js/ai-workbench.js?v=1.7.0-four-session-integration"></script>
+  <script type="module" src="/preview/js/main.js?v=1.7.0-four-session-integration"></script>
+  <script type="module" src="/preview/js/graphite-shell.js?v=1.7.0-four-session-integration"></script>
+</body>
+</html>

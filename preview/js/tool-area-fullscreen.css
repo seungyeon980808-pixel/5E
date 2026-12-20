@@ -1,0 +1,7 @@
+.tool-area-toggle,.tool-area-home{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:none;border:1px solid var(--ds-line, #8885);border-radius:6px;background:var(--ds-bar,#20252c);color:var(--ds-ink,#ddd);cursor:pointer}
+.tool-area-toggle svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tool-area-toggle[aria-pressed=true]{background:var(--ds-selected,#405164)}
+.tool-area-floating,.tool-area-home{position:fixed;top:8px;right:46px;z-index:30007;display:none}
+.tool-area-home{right:10px;font-size:20px}
+html.harness-tool .tool-area-floating,html.harness-tool .tool-area-home{display:inline-flex}
+html.harness-tool:has(.unified-library-overlay:not([hidden]),#ai-image-panel:not([hidden]),#rhwp-exam-workspace:not([hidden])) :is(.tool-area-floating,.tool-area-home){display:none}

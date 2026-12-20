@@ -1,0 +1,396 @@
+/* 5E 클립보드 띠(1.7.3, 시안 1.7.3-시안4 1~2장 · proto-clip.js의 숫자·색이 명세)
+   머리줄 클립보드 단추 → 머리줄 바로 아래로 내려오는 띠 → 손잡이를 끌어 내리거나 「크게」로 크게 보기.
+   색은 DESIGN 13-3: 물 빠진 남색(#24344d·#4d6c96·#6f8cb5)만 쓰고 원색 파랑·빨강 바탕은 쓰지 않는다. */
+:root {
+  --cbs-bg: #161b22; --cbs-bg-2: #0d1117; --cbs-menu: #1c2128; --cbs-line: #30363d; --cbs-hover: #21262d;
+  --cbs-ink: #e6edf3; --cbs-ink-2: #c9d1d9; --cbs-ink-3: #9aa4b2; --cbs-ink-4: #7d8590;
+  --cbs-badge: #4d6c96; --cbs-ring: var(--ui-presel-ring, #6f8cb5); --cbs-sel-tint: rgb(255 255 255 / .14);
+  --cbs-on-bg: rgb(77 108 150 / .28); --cbs-on-ink: #c8d6ea; --cbs-ok: #8fbf9f; --cbs-dot: #3fb950;
+}
+:root[data-theme="light"], :root[data-mode="lite"] {
+  --cbs-bg: #ffffff; --cbs-bg-2: #f6f8fa; --cbs-menu: #ffffff; --cbs-line: #d5d8dd; --cbs-hover: #eef1f4;
+  --cbs-ink: #1b1e23; --cbs-ink-2: #2f343a; --cbs-ink-3: #57606a; --cbs-ink-4: #6e7781;
+  --cbs-sel-tint: rgb(91 122 166 / .14); --cbs-on-bg: rgb(91 122 166 / .16); --cbs-on-ink: #1d2b40; --cbs-ok: #2f6b45; --cbs-dot: #2da44e;
+}
+
+/* ── 머리줄 단추: 이웃 아이콘 단추와 같은 크기·모양 + 개수 배지 ── */
+.clip-hbtn { position: relative; flex: none; } /* 12-10 밤샘(D-07): 좁은 폭에서 줄어들어 배율 글자에 붙지 않게 */
+.clip-hbtn .clip-ico, .unilib-global-mirror .clip-ico, .ai-head-status .clip-hbtn .clip-ico { width: 19px; height: 19px; }
+.clip-hbtn[aria-pressed="true"] { background: var(--cbs-on-bg) !important; color: var(--cbs-on-ink) !important; }
+/* 12-10 밤샘(D-07): 배지는 자기 단추 안(오른쪽 위 모서리), 글자 11.5px. */
+.clip-hbtn-n { position: absolute; right: 1px; top: 1px; min-width: 16px; height: 16px; padding: 0 3px; box-sizing: border-box; border-radius: var(--ds-radius);
+  background: var(--cbs-badge); color: #fff; font: 600 11.5px/1 -apple-system, "Apple SD Gothic Neo", "IBM Plex Sans KR", sans-serif;
+  display: grid; place-items: center; text-align: center; text-indent: 0; letter-spacing: normal; border: 1px solid var(--cbs-bg-2); pointer-events: none; }
+.clip-hbtn-n:empty { display: none; }
+/* 배지 바탕: 화이트·그라파이트는 ai-create.css가 --ds-selected-strong을 불투명 바탕(--cbs-bg-2) 위에 겹쳐 칠한다. */
+.clip-hbtn-n { z-index: 1; }
+.unilib-global-mirror:has(.clip-hbtn-n) { position: relative; }
+.clip-hbtn.clip-bump, .unilib-global-mirror.clip-bump { animation: clip-bump .42s cubic-bezier(.32,.72,0,1); }
+@keyframes clip-bump { 40% { transform: scale(1.15); background: var(--cbs-on-bg); } }
+.clip-hsep { display: inline-block; width: 1px; height: 20px; background: var(--cbs-line); margin: 0 10px; /* 1.8.0 B11.1: 구분선 좌우 10 */ align-self: center; flex: none; }
+/* 머리줄 단추를 감추는 때: 설정에서 끔, 시작 화면, 인쇄, 끌기 중 */
+.clip-hbtn[hidden], .clip-hbtn[hidden] + .clip-hsep { display: none !important; }
+:root[data-clip-hide] .clip-hbtn, :root[data-clip-hide] .clip-hsep, :root[data-clip-hide] .unilib-global-mirror:has(.clip-hbtn-n) { display: none !important; }
+@media print { .clip-hbtn, .clip-hsep, .cbs, .cbs-toast, .cbs-ghost { display: none !important; } }
+
+/* ── 띠 ── */
+/* 1.7.3 A안(시안 6·7): 화면 폭 그대로 내려오는 타일 띠 */
+.cbs { position: fixed; z-index: 10180; left: 8px; right: 8px; top: var(--cbs-top, 57px); box-sizing: border-box;
+  background: var(--cbs-bg); color: var(--cbs-ink); border: 1px solid var(--cbs-line); border-top: 0; border-radius: 0 0 var(--ds-radius-lg) var(--ds-radius-lg);
+  box-shadow: 0 18px 40px rgb(0 0 0 / .55); overflow: hidden; display: flex; flex-direction: column;
+  font: 13px/1.4 "IBM Plex Sans KR", -apple-system, "Apple SD Gothic Neo", sans-serif; -webkit-user-select: none; user-select: none;
+  opacity: 0; visibility: hidden; translate: 0 -10px; pointer-events: none;
+  transition: opacity .2s cubic-bezier(.32,.72,0,1), translate .26s cubic-bezier(.32,.72,0,1), height .26s cubic-bezier(.32,.72,0,1), visibility 0s linear .26s; }
+.cbs.show { opacity: 1; visibility: visible; translate: 0 0; pointer-events: auto; transition-delay: 0s; }
+.cbs.big { height: calc(100% - var(--cbs-top, 57px) - 24px); }
+.cbs :focus, .cbs-body:focus, .cbs-body:focus-visible { outline: none !important; box-shadow: none !important; }
+.cbs button:focus-visible, .cbs-menu button:focus-visible { outline: 1px solid var(--cbs-ring); outline-offset: 1px; }
+.cbs button { font: inherit; color: inherit; }
+.cbs-head { display: flex; align-items: center; gap: 10px; height: 44px; box-sizing: border-box; padding: 0 10px 0 16px; flex: none; }
+.cbs-head .clip-ico { width: 15px; height: 15px; flex: none; color: var(--cbs-ink-2); }
+.cbs-t { font-size: 13px; font-weight: 600; }
+.cbs-brand { font: italic 600 15.5px/1 var(--ds-font-brand, Georgia, "Times New Roman", serif); }
+.cbs-n { color: var(--cbs-ink-4); font-size: 12px; white-space: nowrap; }
+.cbs-search { flex: 0 1 260px; margin-left: 12px; height: 28px; box-sizing: border-box; border: 1px solid var(--cbs-line); border-radius: var(--ds-radius); background: var(--cbs-bg-2);
+  color: var(--cbs-ink-4); font-size: 12px; display: flex; align-items: center; gap: 6px; padding: 0 9px; }
+.cbs-search:focus-within { border-color: var(--cbs-ring); }
+.cbs-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--cbs-ink); font: inherit; padding: 0; -webkit-user-select: text; user-select: text; }
+.cbs-search input::placeholder { color: var(--cbs-ink-4); }
+.cbs-search input::-webkit-search-cancel-button { display: none; }
+.cbs-sp { flex: 1; }
+.cbs-ib { height: 28px; min-width: 28px; padding: 0 8px; border: 0; border-radius: var(--ds-radius); background: none; color: var(--cbs-ink-3) !important; font-size: 12px !important;
+  display: inline-grid; place-items: center; grid-auto-flow: column; gap: 5px; cursor: pointer; white-space: nowrap; }
+.cbs-ib:hover, .cbs-ib[aria-expanded="true"] { background: var(--cbs-hover); color: var(--cbs-ink) !important; }
+.cbs-body { flex: 1; min-height: 0; display: flex; gap: 14px; padding: 6px 16px 14px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.cbs-body::-webkit-scrollbar { display: none; }
+.cbs-g { display: flex; flex: none; gap: 10px; }
+/* 띠에서는 날짜를 세로로 카드 왼쪽에 */
+.cbs-day { color: var(--cbs-ink-4); font-size: 11px; line-height: 16px; writing-mode: vertical-rl; text-orientation: upright; letter-spacing: 2px; text-align: center; padding: 4px 6px 4px 0; border-right: 1px solid var(--cbs-line); align-self: stretch; }
+.cbs-cards { display: flex; gap: 12px; }
+.cbs-card { width: 184px; flex: none; cursor: pointer; box-sizing: border-box; padding: 8px; border-radius: var(--ds-radius-lg); background: #1f252d; border: 1px solid transparent; }
+:root[data-theme="light"] .cbs-card, :root[data-mode="lite"] .cbs-card { background: #f0f2f5; }
+.cbs-card:hover { border-color: var(--cbs-line); }
+.cbs-im { height: 112px; border-radius: var(--ds-radius-sm); background: #fff; overflow: hidden; position: relative; display: grid; place-items: center; box-sizing: border-box; }
+.cbs-im img { position: absolute; inset: 0; margin: auto; max-width: 92%; max-height: 90%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+.cbs-card[aria-selected="true"] { border-color: var(--cbs-ink); background: #262d38; } /* 12-08 시안-클립보드: 고른 것은 파란 테두리 말고 밝은 테두리 */
+:root[data-theme="light"] .cbs-card[aria-selected="true"], :root[data-mode="lite"] .cbs-card[aria-selected="true"] { border-color: #8fa6c6; background: #e6ecf4; }
+.cbs-card[aria-selected="true"] .cbs-im::after { content: ""; position: absolute; inset: 0; background: var(--cbs-sel-tint); pointer-events: none; }
+.cbs-card.focus { box-shadow: 0 0 0 2px rgb(111 140 181 / .45); }
+.cbs-meta { font-size: 12px; color: var(--cbs-ink-2); margin-top: 8px; display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
+.cbs-kind { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cbs-k { color: #7f97b8; flex: none; }
+.cbs-meta small { margin-left: auto; color: var(--cbs-ink-4); font-size: 11px; }
+.cbs-mv { color: #c9a35a; font-size: 11px; }
+.cbs-empty { color: var(--cbs-ink-4); font-size: 12.5px; line-height: 1.7; padding: 22px 6px 10px; }
+.cbs-grip { height: 14px; display: grid; place-items: center; flex: none; cursor: ns-resize; touch-action: none; }
+.cbs-grip i { width: 40px; height: 4px; border-radius: 2px; background: var(--cbs-line); }
+.cbs-grip:hover i { background: var(--cbs-ink-4); }
+.cbs.big .cbs-grip { display: none; }
+
+/* 크게 보기 */
+.cbs.big { left: 50%; right: auto; width: min(1320px, calc(100% - 40px)); transform: translateX(-50%); }
+.cbs.big .cbs-body { display: block; overflow-y: auto; overflow-x: hidden; padding-bottom: 76px; }
+/* 12-08(시안-클립보드 1): AI 이미지·그래프 창 — 가운데에 떠 있는 창 + 바깥 어둡게·흐리게. 끄는 동안은 흐림도 함께 숨긴다. */
+.cbs-veil { position: fixed; inset: 57px 0 0; /* 위는 JS가 머리줄 아래로 맞춤 — 머리줄 클립보드 단추로 닫을 수 있게 */ z-index: 10179; background: rgb(5 8 12 / .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .16s ease, visibility 0s linear .16s; }
+.cbs-veil.show { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
+html.five-clip-dragging .cbs-veil { visibility: hidden !important; pointer-events: none !important; }
+.cbs.big.is-center { top: calc(var(--cbs-top, 57px) + 28px); height: calc(100% - var(--cbs-top, 57px) - 56px); width: min(1180px, calc(100% - 120px));
+  border-top: 1px solid var(--cbs-line); border-radius: var(--ds-radius-lg); box-shadow: 0 18px 50px rgb(0 0 0 / .55); }
+@media print { .cbs-veil { display: none !important; } }
+.cbs.big.has-lanes .cbs-body { margin-right: 300px; }
+.cbs.big .cbs-g { display: block; }
+.cbs.big .cbs-g + .cbs-g { margin-top: 14px; }
+.cbs.big .cbs-day { writing-mode: horizontal-tb; transform: none; text-align: left; border: 0; padding: 2px 0 8px; }
+/* 12-08 사용자 「클립보드 그림이 제대로 정렬이 안 돼 있다」: 카드 너비가 204px로 고정이라 줄 끝(AI 칸 앞)에 빈 띠가
+   크게 남고 격자가 왼쪽으로 쏠렸다 → 칸 너비에 맞춰 열 수를 정하고 카드가 남는 폭을 고르게 나눠 갖는다(그림 칸은 3:2). */
+.cbs.big .cbs-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.cbs.big .cbs-card { width: auto; min-width: 0; }
+.cbs.big .cbs-im { height: auto; aspect-ratio: 3 / 2; }
+/* 크게 보기 오른쪽 줄: AI 이미지 · AI 그래프 칸 */
+.cbs-lanes { position: absolute; top: 44px; right: 0; bottom: 0; width: 300px; box-sizing: border-box; border-left: 1px solid var(--cbs-line); padding: 8px 14px 72px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; background: var(--cbs-bg-2); }
+.cbs-lanes[hidden] { display: none; }
+.cbs-lanes h4 { margin: 0; font-size: 12px; font-weight: 600; color: var(--cbs-ink-2); }
+.cbs-lanes h4 small { display: block; font-weight: 400; color: var(--cbs-ink-4); font-size: 11px; margin-top: 2px; }
+.cbs-lane { border: 1px dashed #3a4350; border-radius: var(--ds-radius); padding: 10px; min-height: 92px; display: flex; flex-direction: column; gap: 8px; transition: background .12s, border-color .12s; }
+.cbs-lane.has { border-style: solid; border-color: #3d5a80; background: rgb(47 74 110 / .12); }
+.cbs-lane.hot { border-style: solid; border-color: var(--cbs-ring); background: rgb(47 74 110 / .26); }
+.cbs-lane .lt { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.cbs-lane .lt small { margin-left: auto; font-weight: 400; color: var(--cbs-ink-3); font-size: 11px; }
+.cbs-lane .hint { font-size: 11.5px; color: var(--cbs-ink-4); }
+.cbs-lane .th { display: flex; flex-wrap: wrap; gap: 6px; }
+.cbs-lane .th span { width: 52px; height: 38px; border-radius: var(--ds-radius-sm); background: #fff; display: grid; place-items: center; overflow: hidden; position: relative; }
+.cbs-lane .th img { max-width: 90%; max-height: 88%; }
+.cbs-lane .th button { position: absolute; right: 1px; top: 1px; width: 15px; height: 15px; border: 0; border-radius: 3px; padding: 0; background: rgb(13 17 23 / .8); color: #e6edf3 !important; font-size: 11px !important; line-height: 15px; display: none; cursor: pointer; }
+.cbs-lane .th span:hover button { display: block; }
+.cbs-lane-add { height: 28px; border-radius: var(--ds-radius-sm); border: 1px solid var(--cbs-line); background: var(--cbs-hover); color: var(--cbs-ink) !important; font-size: 12px !important; cursor: pointer; }
+.cbs-lane-add:disabled { opacity: .45; cursor: default; }
+.cbs-lseg { display: flex; border: 1px solid var(--cbs-line); border-radius: var(--ds-radius-sm); overflow: hidden; }
+.cbs-lseg button { flex: 1; border: 0; background: none; padding: 5px 0; font-size: 11.5px !important; color: var(--cbs-ink-3) !important; cursor: pointer; }
+.cbs-lseg button[aria-pressed="true"] { background: #1f2a3a; color: #dbe4f0 !important; }
+.cbs-lane-go { height: 32px; border-radius: var(--ds-radius); border: 1px solid #3d5a80; background: #2f4a6e; color: #e8eef6 !important; font-size: 12.5px !important; font-weight: 600; cursor: pointer; }
+.cbs-lane-go:hover { background: #36557e; }
+.cbs-btn { position: relative; height: 30px; padding: 0 12px; border-radius: var(--ds-radius); border: 1px solid var(--cbs-line); background: var(--cbs-hover); color: var(--cbs-ink) !important;
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; font-size: 12px !important; }
+.cbs-btn:hover:not([aria-disabled="true"]):not(:disabled) { border-color: var(--cbs-ink-4); }
+.cbs-btn[aria-disabled="true"], .cbs-btn:disabled { opacity: .42; cursor: default; }
+.cbs-btn.danger { color: var(--ui-danger-text, #e0a29b) !important; }
+/* 가선택(DESIGN 13-3): 지금 ↩·Space로 눌릴 단추 하나 — ui-presel.css와 같은 모양(도는 빛) */
+.cbs-btn.cbs-presel:not(:disabled) { border-color: var(--ui-presel-ring, #6f8cb5); background: var(--ui-presel-bg, #24344d); color: var(--ui-presel-ink, #e3ebf6) !important; font-weight: 600; }
+.cbs-btn.cbs-presel:not(:disabled)::after { content: ""; position: absolute; inset: -1px; padding: 1.5px; border-radius: inherit; pointer-events: none;
+  background: conic-gradient(from var(--ui-presel-angle, 0deg), transparent 0deg 292deg, rgb(255 255 255 / .55) 316deg, transparent 338deg 360deg);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: ui-presel-orbit 2.4s linear infinite; }
+
+/* 메뉴(⚙·AI로) */
+.cbs-menu { position: fixed; z-index: 10190; background: var(--cbs-menu); color: var(--cbs-ink); border: 1px solid var(--cbs-line); border-radius: var(--ds-radius-lg); padding: 6px;
+  box-shadow: 0 12px 30px rgb(0 0 0 / .5); font: 12.5px/1.4 "IBM Plex Sans KR", -apple-system, "Apple SD Gothic Neo", sans-serif; min-width: 230px; box-sizing: border-box; }
+.cbs-menu[hidden] { display: none; }
+.cbs-menu .c { color: var(--cbs-ink-4); font-size: 11px; padding: 5px 9px; }
+.cbs-menu button { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; padding: 7px 9px; border-radius: var(--ds-radius-sm); display: flex; gap: 8px; align-items: center; justify-content: space-between; cursor: pointer; }
+.cbs-menu button:hover, .cbs-menu button:focus-visible, .cbs-menu button.on { background: var(--cbs-on-bg); outline: none; }
+.cbs-menu small { display: block; color: var(--cbs-ink-4); font-size: 11px; }
+.cbs-keys { display: flex; gap: 4px; padding: 2px 6px 8px; }
+.cbs-keys button { flex: 1; justify-content: center; padding: 5px 0; border: 1px solid var(--cbs-line); border-radius: var(--ds-radius-sm); font-size: 12px; }
+.cbs-keys button[aria-checked="true"] { border-color: var(--cbs-ring); background: var(--cbs-on-bg); color: var(--cbs-on-ink); font-weight: 600; }
+.cbs-menu button.danger { color: var(--ui-danger-text, #e0a29b); }
+/* 스위치(DESIGN 13-3): 어두운 바탕 + 파란 테두리 + 흰 손잡이 / 끔은 회색 테두리 + 회색 손잡이 왼쪽 */
+.cbs-sw { width: 32px; height: 18px; border-radius: var(--ds-radius); border: 1.5px solid #2f81f7; background: #0d1730; position: relative; flex: none; box-sizing: border-box; }
+.cbs-sw::after { content: ""; position: absolute; right: 2px; top: 1.5px; width: 12px; height: 12px; border-radius: var(--ds-radius-sm); background: #fff; }
+.cbs-sw[data-on="false"] { border-color: #3d444d; background: #0d1117; }
+.cbs-sw[data-on="false"]::after { right: auto; left: 2px; background: #7d8590; }
+
+/* 미리보기(Space) */
+.cbs-one { position: absolute; inset: 0; z-index: 3; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgb(1 4 9 / .86); }
+.cbs-one.show { display: flex; }
+.cbs-one img { max-width: 86%; max-height: 78%; background: #fff; border-radius: var(--ds-radius); box-shadow: 0 20px 60px rgb(0 0 0 / .5); }
+.cbs-one p { margin: 0; color: #c9d1d9; font-size: 12px; }
+
+/* 알림·말풍선: 앱 판 모양(어두운 바탕 + 1px 테두리 + 모서리 8px) */
+.cbs-toast { position: fixed; z-index: 10200; top: var(--cbs-tt, 67px); left: var(--cbs-tx, 50%); transform: translateX(-50%) translateY(-4px); opacity: 0; pointer-events: none;
+  background: var(--cbs-bg); color: var(--cbs-ink); border: 1px solid var(--cbs-line); border-radius: var(--ds-radius); padding: 8px 12px; font: 12.5px/1.4 "IBM Plex Sans KR", -apple-system, "Apple SD Gothic Neo", sans-serif;
+  box-shadow: 0 8px 24px rgb(0 0 0 / .45); white-space: nowrap; display: flex; align-items: center; gap: 8px; transition: opacity .18s, transform .24s cubic-bezier(.32,.72,0,1); }
+.cbs-toast.show { opacity: 1; transform: translateX(-50%); }
+.cbs-toast b { color: var(--cbs-ok); font-weight: 600; }
+.cbs-toast .sub { color: var(--cbs-ink-4); }
+.cbs-toast kbd, .cbs-btn kbd { font: 11px "IBM Plex Sans KR", sans-serif; color: var(--cbs-ink-3); border: 1px solid var(--cbs-line); border-radius: var(--ds-radius-sm); padding: 1px 5px; background: var(--cbs-bg-2); }
+.cbs-toast.err { border-color: var(--ui-danger-border, #8a4b46); }
+.cbs-toast.err b { color: var(--ui-danger-text, #e0a29b); }
+.cbs-toast.bubble { white-space: normal; max-width: 300px; }
+.cbs-ghost { position: fixed; z-index: 10210; background: #fff; border-radius: var(--ds-radius-sm); border: 1.5px solid var(--cbs-ring); box-shadow: 0 10px 26px rgb(0 0 0 / .5); overflow: hidden;
+  display: grid; place-items: center; pointer-events: none; transform-origin: center; box-sizing: border-box; }
+.cbs-ghost img { max-width: 92%; max-height: 90%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cbs, .cbs-toast { transition: none; }
+  .clip-hbtn.clip-bump, .unilib-global-mirror.clip-bump { animation: none; }
+  .cbs-btn.cbs-presel::after { animation: none; background: none; }
+  .cbs-btn.cbs-presel:not(:disabled) { box-shadow: 0 0 0 1px var(--ui-presel-ring, #6f8cb5); }
+}
+
+/* 크게 보기에서 카드를 끄는 동안: 창은 흐리게 하고 끌기를 아래로 통과시킨다(AI 칸만 받음). */
+.cbs.big.is-dragging-out { background: transparent; border-color: transparent; box-shadow: none; pointer-events: none !important; }
+.cbs.big.is-dragging-out :is(.cbs-head, .cbs-body, .cbs-bar, .cbs-grip) { visibility: hidden; } /* 12-07 밤: 흐리게(.15) 남기지 않고 숨김 */
+/* 12-07 밤: AI 창 위 크게 보기는 끌기 시작부터 통째로 숨긴다 — 놓을 곳(작업 목록·원본 칸)이 그대로 보이게. */
+.cbs.is-drag-hidden { visibility: hidden; pointer-events: none !important; }
+.cbs.is-drag-hidden * { visibility: hidden !important; pointer-events: none !important; }
+.cbs.big.is-dragging-out .cbs-lanes { pointer-events: auto; background: var(--cbs-bg-2); box-shadow: -8px 0 24px rgb(0 0 0 / .35); }
+
+/* 12-14: 짧은 찰칵(얇은 테두리 선) — 스캔선 대신 1px 테두리만 짧게 깜빡임 */
+.cbs-flash { position: fixed; z-index: 10215; box-sizing: border-box; border: 1px solid var(--cbs-ring); border-radius: 3px; pointer-events: none; opacity: 0;
+  background: color-mix(in srgb, var(--cbs-ring) 8%, transparent); }
+
+/* 1.7.3(11-30 사용자): 크게 보기 오른쪽 AI 칸은 위·아래 반반 — 끌어 놓기 쉽게 크게 */
+.cbs-lanes .cbs-lane { flex: 1 1 0; min-height: 0; overflow: auto; }
+/* 12-01(사용자 「영역이 이상하다」): 칸은 크게 두되 이름·설명·넣기 단추는 위에 붙이고, 빈 칸 남는 자리는 흐린 「여기에 끌어 놓기」 자리로 */
+.cbs-lanes .cbs-lane:not(.has) { justify-content: flex-start; align-items: stretch; }
+.cbs-lanes .cbs-lane:not(.has)::after { content: "여기에 카드를 끌어 놓기"; flex: 1 1 auto; min-height: 48px; display: grid; place-items: center;
+  border-radius: var(--ds-radius); background: rgb(255 255 255 / .025); color: var(--cbs-ink-4); font-size: 12px; }
+.cbs-lanes .cbs-lane.hot:not(.has)::after { color: var(--cbs-ink-2); background: rgb(143 176 220 / .08); }
+/* 편집 가능 그림·그래프: 속성 글자가 은은하게 빛남(2초 주기) */
+.cbs-kind.is-editable { color: #c3d4ea; }
+.cbs-kind.is-editable .cbs-k { color: #8fb0dc; }
+.cbs-kind.is-editable { animation: cbs-editable-glow 2.2s ease-in-out infinite; }
+@keyframes cbs-editable-glow { 0%, 100% { text-shadow: none; } 50% { text-shadow: 0 0 8px var(--cbs-glow, rgb(143 176 220 / .75)); } }
+/* 12-10 밤샘(N-18): 화이트에서는 어두운 테마 값(#c3d4ea·#7f97b8)이 흰 카드 위에서 1.3~2.8:1로 거의 안 보였다 → 고친 색 light2의 글자색으로. */
+:root[data-theme="light"] .cbs-k, :root[data-mode="lite"] .cbs-k { color: #666b73; }
+:root[data-theme="light"] .cbs-kind.is-editable, :root[data-mode="lite"] .cbs-kind.is-editable { color: #2f343a; --cbs-glow: rgb(43 47 53 / .3); }
+:root[data-theme="light"] .cbs-kind.is-editable .cbs-k, :root[data-mode="lite"] .cbs-kind.is-editable .cbs-k { color: #2b2f35; }
+@media (prefers-reduced-motion: reduce) { .cbs-kind.is-editable { animation: none; } }
+
+/* 12-07 시안(남은시안 4번): 띠에서 카드를 끄는 동안 머리 한 줄만 남긴다 — 아래 작업 목록·원본 칸(놓을 곳)이 가려지지 않게. */
+.cbs:not(.big).is-drag-collapsed { max-height: 46px; overflow: hidden; pointer-events: none; }
+.cbs:not(.big).is-drag-collapsed :is(.cbs-body, .cbs-bar, .cbs-search, .cbs-ib:not([data-cbs="close"])) { visibility: hidden; }
+/* 12-11 A04: 놓는 곳 안내는 연 화면에 따라(clipboard-view.js dragHint — 하네스 대화 입력칸·image 캔버스·AI 창) */
+.cbs:not(.big).is-drag-collapsed .cbs-head::after { content: attr(data-drag-hint); margin-left: 12px; color: var(--cbs-ink-2, #9aa3b2); font-size: 12px; white-space: nowrap; }
+
+/* 12-07 밤: 빈 곳에서 끌어 상자로 고르기(js/clipboard-view.js). 띠·크게 보기 위에 뜨는 반투명 상자. */
+.cbs-marquee { position: fixed; z-index: 10190; pointer-events: none; border: 1px solid rgb(120 160 255 / .9); background: rgb(120 160 255 / .14); border-radius: 2px; }
+
+/* 12-10 밤샘(N-05): 하네스(#harness-workspace z-index 30001)가 앱 틀일 때 클립보드는 하네스 위에 뜬다.
+   하네스 이름 칸(#hx-crumb 30005)보다 위, 확인 창(.modal-overlay 30010·.cd-overlay)보다 아래. */
+html.harness-on .cbs-veil { z-index: 30005; }
+html.harness-on .cbs { z-index: 30006; }
+html.harness-on .cbs-menu, html.harness-on .cbs-marquee { z-index: 30007; }
+html.harness-on .cbs-toast, html.harness-on .cbs-ghost, html.harness-on .cbs-flash { z-index: 30008; }
+
+/* 12-10 밤샘(N-06·D-02): 하네스가 켜져 있으면 왼쪽 하네스 옆줄(--hx-sw: 도구 화면 52/224px, 첫 화면 224px)을 피해
+   그 오른쪽 본문만 덮는다. 「크게」는 옆줄 오른쪽 본문 전체(오른쪽 끝까지, 아래 줄 27px 위까지)를 불투명하게 덮어 뒤 속성 칸이 비치지 않는다. */
+html.harness-on .cbs { left: calc(var(--hx-sw, 224px) + 8px); right: 8px; }
+html.harness-on .cbs.big:not(.is-center) { left: var(--hx-sw, 224px); right: 0; width: auto; transform: none; height: calc(100% - var(--cbs-top, 57px) - 27px);
+  border-left: 0; border-right: 0; border-radius: 0; }
+html.harness-on .cbs.big.is-center { left: calc((100% + var(--hx-sw, 224px)) / 2); width: min(1180px, calc(100% - var(--hx-sw, 224px) - 120px)); }
+html.harness-on .cbs-veil { left: var(--hx-sw, 224px); }
+
+/* 12-10 밤샘(N-08): AI 칸이 펴져 아래 단추 줄이 좁아져도 단추가 칸 위로 넘치지 않게 — 도움말 글을 줄인다. */
+.cbs-cnt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* 12-10 밤샘(N-07): 카드 이름 한 줄(종류·시각 줄 위). */
+.cbs-name { font-size: 12px; line-height: 16px; color: var(--cbs-ink); margin-top: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cbs-name + .cbs-meta { margin-top: 2px; }
+
+/* 개편 22 나안. 띠와 도구 모음의 높이를 분리해 선택 중에도 스크롤 위치를 유지한다. */
+.cbs {
+  --tile:#242c37; --pop:#222c3a; --accent:#6f8cb5; --active:#adc9ee;
+  --cbs-bg:#191f29; --cbs-line:#353f4d; --cbs-hover:#303e51; --cbs-ink:#e4e9f0; --cbs-ink-3:#abb6c6;
+  border:1px solid var(--cbs-line); border-radius:14px; box-shadow:0 8px 24px #09111c26;
+}
+:root[data-theme=dark]:not([data-palette=classic]) .cbs {
+  --tile:#2b2b2b; --pop:#303030; --accent:#fff; --active:#fff;
+  --cbs-bg:#202020; --cbs-line:#393939; --cbs-hover:#393939; --cbs-ink:#eee; --cbs-ink-3:#aaa;
+}
+:root:is([data-theme=light],[data-mode=lite]) .cbs {
+  --tile:#f3f5f8; --pop:#f2f5fa; --accent:#4d6c96; --active:#374f72;
+  --cbs-bg:#fff; --cbs-line:#dae0ea; --cbs-hover:#e5ebf3; --cbs-ink:#222832; --cbs-ink-3:#5b6675;
+}
+.cbs-head .cbs-brand { margin-right:10px }
+.cbs-head { height:56px; gap:5px; padding:0 16px 0 18px }
+.cbs-search { flex-basis:clamp(165px,23vw,360px); min-width:40px; height:30px; background:var(--tile) }
+.cbs:not(.big) [data-cbs=strip], .cbs.big [data-cbs=big], .cbs-bar [hidden],
+.cbs:not(.big) :is(.cbs-name,.cbs-meta), .cbs.big .cbs-info { display:none }
+.cbs [aria-pressed=true] svg { fill:currentColor }
+.cbs:not(.big) .cbs-body {
+  flex:none; padding:0 18px 6px; overscroll-behavior:contain;
+  mask-image:linear-gradient(#000 20px,transparent 20px),
+    linear-gradient(to right,transparent,#000 var(--left,0px),#000 calc(100% - var(--right,0px)),transparent);
+}
+.cbs-body.fade-start { --left:min(86px,12vw) }
+.cbs-body.fade-end { --right:min(86px,12vw) }
+.cbs:not(.big) .cbs-g { flex-direction:column; gap:12px }
+.cbs:not(.big) .cbs-day { display:flex; align-items:center; gap:10px; writing-mode:horizontal-tb; letter-spacing:0; padding:0; border:0; color:var(--cbs-ink-3) }
+.cbs-date { position:sticky; left:18px; display:flex; align-items:center; gap:10px; background:var(--cbs-bg); padding-right:10px; white-space:nowrap }
+.cbs-day-count:empty { display:none }
+.cbs:not(.big) .cbs-day::after { content:""; flex:1; height:1px; background:var(--cbs-line) }
+.cbs:not(.big) .cbs-cards { gap:14px }
+:root .cbs:not(.big) .cbs-body .cbs-card {
+  width:212px; padding:0; border:0; background:transparent !important; box-shadow:none;
+}
+.cbs:not(.big) .cbs-im { height:144px; background:var(--tile); border:1px solid var(--cbs-line); border-radius:5px }
+.cbs:not(.big) .cbs-im img { max-width:192px; max-height:124px; border-radius:2px; box-shadow:0 2px 7px #0002 }
+.cbs:not(.big) .cbs-card:hover .cbs-im { border-color:var(--accent) }
+.cbs:not(.big) .cbs-card[aria-selected=true] .cbs-im { outline:2px solid var(--accent); outline-offset:1px; background:var(--cbs-hover) }
+.cbs:not(.big) .cbs-im::after { display:none }
+.cbs-info { position:relative; margin:8px 4px 0; color:var(--cbs-ink-3); font-size:12px; line-height:19px }
+.cbs-info b { color:var(--cbs-ink); font-weight:500 }
+.cbs-info small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; padding-right:26px }
+.cbs-info [data-pin] { position:absolute; right:18px; top:0; padding:2px 5px; border:0; background:none; cursor:pointer; opacity:0 }
+.cbs-card:hover [data-pin], .cbs-info [data-pin]:is(:focus-visible,[aria-pressed=true]) { opacity:1 }
+[aria-selected=true] .cbs-info::after { content:"✓"; position:absolute; top:0; right:0; color:var(--active); font-weight:600 }
+.cbs .cbs-grip { height:12px; display:flex; align-items:center }
+.cbs-grip i { height:2px; opacity:0; transition:opacity .15s; background:var(--cbs-ink-3) }
+.cbs-grip:hover i,.cbs-grip i.scrolling { opacity:.55 }
+.cbs-reveal {
+  height:0; flex:none; overflow:hidden; display:flex; justify-content:center;
+  transition:height 220ms cubic-bezier(.22,.75,.25,1);
+}
+.cbs.has-selection .cbs-reveal { height:48px }
+.cbs.big.has-lanes .cbs-reveal { margin-right:300px }
+.cbs.big .cbs-body { padding-bottom:12px }
+.cbs-bar {
+  display:flex; align-items:center; align-self:flex-start; gap:3px; margin-top:1px; padding:4px 6px;
+  border-radius:8px; border:1px solid var(--cbs-line); background:var(--pop); font-size:12px;
+  box-shadow:0 3px 10px #0001; white-space:nowrap; opacity:0; transform:translateY(5px);
+  transition:opacity 160ms ease,transform 220ms cubic-bezier(.22,.75,.25,1);
+}
+.cbs.has-selection .cbs-bar { opacity:1; transform:none }
+.cbs-cnt { margin:0 7px; font-weight:500; color:var(--cbs-ink-3) }
+.cbs-bar button { display:flex; gap:6px; align-items:center; height:30px; border:0; background:none; border-radius:5px; padding:0 9px; cursor:pointer }
+.cbs-bar button:hover { background:var(--cbs-hover) }
+.cbs-bar button:disabled { opacity:.45; cursor:default }
+.cbs-bar [data-cbs=put] { background:var(--cbs-hover); color:var(--active); font-weight:600; margin-left:6px }
+.cbs-bar kbd { font:inherit; opacity:.75 }
+@media(max-width:620px) {
+  .cbs-head { gap:1px; padding:0 6px }
+  .cbs-bar button,.cbs-head .cbs-ib { padding:0 5px }
+  .cbs-bar button span,.cbs-head [data-cbs=sort] span { display:none }
+  .cbs-search { margin-left:4px }
+}
+@media(prefers-reduced-motion:reduce) { .cbs .cbs-reveal,.cbs .cbs-bar,.cbs .cbs-grip i { transition:none } }
+
+/* ══ 12-13 검수 시안 ══ */
+
+/* ── 1. 3종 배지 색상: img=남색, obj=녹색, graph=호박 ── */
+.cbs-card[data-kind="img"] .cbs-kind { color: #7ba3d9; }
+.cbs-card[data-kind="obj"] .cbs-kind { color: #7bc08a; }
+.cbs-card[data-kind="graph"] .cbs-kind { color: #c9a86c; }
+.cbs-card[data-kind="img"] .cbs-kind .cbs-k { color: #5b8cc8; }
+.cbs-card[data-kind="obj"] .cbs-kind .cbs-k { color: #4da862; }
+.cbs-card[data-kind="graph"] .cbs-kind .cbs-k { color: #b8924a; }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-card[data-kind="img"] .cbs-kind { color: #3a6da8; }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-card[data-kind="obj"] .cbs-kind { color: #2a7d44; }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-card[data-kind="graph"] .cbs-kind { color: #8b6a2f; }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-card[data-kind="img"] .cbs-kind .cbs-k { color: #2b5a8e; }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-card[data-kind="obj"] .cbs-kind .cbs-k { color: #1e6633; }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-card[data-kind="graph"] .cbs-kind .cbs-k { color: #6e5223; }
+
+/* ── 2. 종류 필터 단추 ── */
+.cbs-filters { display:flex; gap:2px; margin-left:6px; flex:none }
+.cbs-fb { height:26px; padding:0 8px; border:1px solid var(--cbs-line); border-radius:var(--ds-radius-sm); background:none;
+  color:var(--cbs-ink-3); font-size:11.5px; display:inline-flex; align-items:center; gap:4px; cursor:pointer; white-space:nowrap }
+.cbs-fb:hover { background:var(--cbs-hover); color:var(--cbs-ink) }
+.cbs-fb[aria-pressed="true"] { background:var(--cbs-on-bg); color:var(--cbs-on-ink); border-color:var(--cbs-ring); font-weight:600 }
+.cbs-fb[data-kind="img"][aria-pressed="true"]  { --cbs-on-ink:#7ba3d9; border-color:#5b8cc8 }
+.cbs-fb[data-kind="obj"][aria-pressed="true"]  { --cbs-on-ink:#7bc08a; border-color:#4da862 }
+.cbs-fb[data-kind="graph"][aria-pressed="true"] { --cbs-on-ink:#c9a86c; border-color:#b8924a }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-fb[data-kind="img"][aria-pressed="true"]  { --cbs-on-ink:#2b5a8e; border-color:#3a6da8 }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-fb[data-kind="obj"][aria-pressed="true"]  { --cbs-on-ink:#1e6633; border-color:#2a7d44 }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-fb[data-kind="graph"][aria-pressed="true"] { --cbs-on-ink:#6e5223; border-color:#8b6a2f }
+.cbs-fb .cbs-k { width:12px; height:12px }
+
+/* ── 3. 열 수 조절 (크게 보기에서만) ── */
+.cbs-cols { display:none; gap:1px; margin-left:2px; flex:none; border:1px solid var(--cbs-line); border-radius:var(--ds-radius-sm); overflow:hidden }
+.cbs.big .cbs-cols { display:flex }
+.cbs-cb { width:26px; height:26px; border:0; background:none; color:var(--cbs-ink-3); font:600 11px/26px inherit; cursor:pointer; display:grid; place-items:center }
+.cbs-cb:hover { background:var(--cbs-hover) }
+.cbs-cb[aria-pressed="true"] { background:var(--cbs-on-bg); color:var(--cbs-on-ink) }
+.cbs.big.cols-2 .cbs-cards { grid-template-columns:repeat(2,1fr) !important }
+.cbs.big.cols-3 .cbs-cards { grid-template-columns:repeat(3,1fr) !important }
+.cbs.big.cols-4 .cbs-cards { grid-template-columns:repeat(4,1fr) !important }
+
+/* ── 4. 카드 미리보기 (마우스 올리면 커진 그림) ── */
+.cbs-hover-tip { position:fixed; z-index:10195; pointer-events:none; background:#fff; border-radius:var(--ds-radius);
+  border:1px solid var(--cbs-line); box-shadow:0 12px 36px rgb(0 0 0/.5); padding:6px; overflow:hidden;
+  opacity:0; transition:opacity .15s ease }
+.cbs-hover-tip.show { opacity:1 }
+.cbs-hover-tip img { display:block; max-width:280px; max-height:210px; object-fit:contain }
+
+/* ── 5. 복사 모션: 곡선 궤적 (cbs-ghost) ── */
+.cbs-ghost.curve-fly { offset-rotate:0deg }
+@supports (offset-path:path('M 0 0')) { .cbs-ghost.curve-fly { will-change:offset-distance,scale,opacity } }
+
+/* ── 6. 알림 개선 ── */
+.cbs-toast .cbs-t-icon { width:16px; height:16px; flex:none }
+.cbs-toast.ok { border-color:rgb(47 107 69/.5) }
+@keyframes cbs-toast-in { from { opacity:0; transform:translateX(-50%) translateY(-6px) } to { opacity:1; transform:translateX(-50%) } }
+.cbs-toast.show { animation:cbs-toast-in .2s ease-out }
+@media(prefers-reduced-motion:reduce) { .cbs-toast.show { animation:none } }
+
+/* 작은 썸네일에서도 종류를 색·아이콘·글자로 함께 읽는다. */
+.cbs-im .cbs-thumb-kind { position:absolute;left:4px;bottom:4px;z-index:1;gap:3px;padding:2px 5px;border-radius:4px;background:#202833;box-shadow:0 1px 3px #0003;font:600 11px/16px sans-serif;white-space:nowrap;pointer-events:none; }
+:root:is([data-theme="light"],[data-mode="lite"]) .cbs-im .cbs-thumb-kind { background:#fff; }
+
+/* 유형은 그림 위를 가리지 않는 왼쪽 아래 고정 배지: 색·아이콘·이름을 함께 쓴다. */
+.cbs .cbs-thumb-kind{left:6px;right:auto;top:auto;bottom:6px;display:inline-flex;gap:5px;padding:4px 7px;border:1px solid currentColor;border-radius:5px;background:var(--cbs-bg-2);font-size:11px;font-weight:700;line-height:1.2;box-shadow:0 1px 3px #0003;pointer-events:none}
+.cbs .cbs-card[data-kind="img"] .cbs-thumb-kind{border-style:solid}
+.cbs .cbs-card[data-kind="obj"] .cbs-thumb-kind{border-style:dashed}
+.cbs .cbs-card[data-kind="graph"] .cbs-thumb-kind{border-width:2px}

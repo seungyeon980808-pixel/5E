@@ -1,0 +1,56 @@
+/* 1.7.3 시안 23 · 공통 자르기 영역(js/crop-region.js) — 5E_image·AI 결과 편집·라이브러리가 같은 모양. */
+.crop-region { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+.crop-region[hidden] { display: none; }
+.crop-region-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.crop-region-dim { fill: rgb(10 14 20 / .45); }
+.crop-region-outline { fill: none; stroke: #4f8ef7; stroke-width: 1.5; }
+.crop-region-handles[hidden] { display: none; }
+.crop-region-handle { position: absolute; width: 9px; height: 9px; margin: -5px 0 0 -5px; background: #fff; border: 1.5px solid #4f8ef7; border-radius: 2px; pointer-events: auto; box-sizing: border-box; }
+.crop-region-handle[data-crop-handle="nw"], .crop-region-handle[data-crop-handle="se"] { cursor: nwse-resize; }
+.crop-region-handle[data-crop-handle="ne"], .crop-region-handle[data-crop-handle="sw"] { cursor: nesw-resize; }
+.crop-region-handle[data-crop-handle="n"], .crop-region-handle[data-crop-handle="s"] { cursor: ns-resize; }
+.crop-region-handle[data-crop-handle="e"], .crop-region-handle[data-crop-handle="w"] { cursor: ew-resize; }
+.crop-region-size { position: absolute; transform: translateY(calc(-100% - 6px)); font: 600 11px/1 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #fff; background: #4f8ef7; border-radius: 3px; padding: 4px 6px; white-space: nowrap; pointer-events: none; }
+.crop-region-size[hidden] { display: none; }
+.crop-region-bar { position: absolute; display: flex; align-items: center; gap: 3px; background: #1b2330; border: 1px solid #334052; border-radius: 8px; padding: 4px; box-shadow: 0 6px 18px rgb(0 0 0 / .35); pointer-events: auto; white-space: nowrap; z-index: 2; }
+.crop-region-bar[hidden] { display: none; }
+.crop-region-btn, .crop-region-mag, .crop-region-modes button { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border: 0; border-radius: 5px; background: transparent; color: #e8eef6 !important; font: 500 12px/1 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important; cursor: pointer; }
+.crop-region-btn:hover, .crop-region-mag:hover, .crop-region-modes button:hover { background: #26324a; }
+.crop-region-btn.is-primary { background: #2f4a6e; }
+.crop-region-btn.is-primary:hover { background: #36557e; }
+.crop-region-btn.is-cancel { color: #f2b8b5 !important; }
+.crop-region-btn kbd { font: 600 10.5px/1 -apple-system, sans-serif; color: #9fb3cc; border: 0; background: none; padding: 0; margin-left: 1px; }
+.crop-region-sep { width: 1px; height: 18px; background: #334052; margin: 0 2px; }
+.crop-region-modes { display: inline-flex; gap: 2px; }
+.crop-region-modes button[aria-pressed="true"] { background: #2f4a6e; color: #fff !important; }
+.crop-region-mag { padding: 0 7px; }
+.crop-region-mag[aria-pressed="true"] { background: #2f4a6e; }
+:root[data-theme="light"] .crop-region-bar { background: #fff; border-color: #c9d3e1; box-shadow: 0 6px 18px rgb(20 30 50 / .18); }
+:root[data-theme="light"] :is(.crop-region-btn, .crop-region-mag, .crop-region-modes button) { color: #1d2b40 !important; }
+:root[data-theme="light"] :is(.crop-region-btn, .crop-region-mag, .crop-region-modes button):hover { background: #eef2f8; }
+:root[data-theme="light"] :is(.crop-region-btn.is-primary, .crop-region-modes button[aria-pressed="true"], .crop-region-mag[aria-pressed="true"]) { background: #dbe6f6; color: #12325c !important; }
+:root[data-theme="light"] .crop-region-btn.is-cancel { color: #a3302c !important; }
+:root[data-theme="light"] .crop-region-btn kbd { color: #5b6b82; }
+
+/* 12-01 사용자 「아이콘만」: 이름 글은 숨기고(읽기 도구용으로만 남김) 정사각 아이콘 단추로. 키는 ui-kbd-hint가 단축키 보이기일 때만 보인다. */
+.crop-region-btn .crop-region-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.crop-region-btn { position: relative; min-width: 30px; justify-content: center; padding: 0 7px; }
+
+/* 1.7.3 시안 30 · 영역 잡기 통일 — 내보내기·한글에 넣기 등 막대의 주 단추가 하나뿐인 곳은 글자를 보인다(자르기는 아이콘만). */
+.crop-region-btn.is-text { min-width: 0; padding: 0 11px; gap: 7px; }
+.crop-region-btn.is-text .crop-region-name { position: static; width: auto; height: auto; overflow: visible; clip: auto; font: 600 12.5px/1 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+.crop-region-btn.is-text kbd.crop-region-key { display: inline; }
+/* 크기 글을 누르면 숫자 입력 칸 두 개(가로 × 세로) */
+.crop-region-size[data-editable] { pointer-events: auto; cursor: text; }
+.crop-region-size.is-editing { padding: 2px 4px; }
+.crop-region-size .capture-size-input { width: 46px; box-sizing: border-box; text-align: right; font: inherit; color: #fff; border: 0; border-radius: 3px; background: rgb(255 255 255 / .22); padding: 1px 4px; outline: none; }
+.crop-region-size .capture-size-input:focus { background: rgb(255 255 255 / .4); }
+/* 영역 지정 덮개(js/export-dialog.js runAreaCapture): 화면 전체를 덮고 자르기 상자와 같은 부품을 얹는다. 영역 밖만 옅게 어둡다. */
+.capture-overlay { position: fixed; inset: 0; z-index: 100011; cursor: crosshair; user-select: none; background: transparent; font-family: var(--shell-control-font-family, system-ui, sans-serif); }
+.capture-overlay .crop-region { z-index: 1; }
+.capture-overlay .capture-hint { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 2; max-width: calc(100% - 32px); padding: 6px 14px; border-radius: 6px; background: rgb(20 20 22 / .92); color: #fff; font: 500 13px/1.3 var(--shell-control-font-family, system-ui, sans-serif); pointer-events: none; box-shadow: 0 1px 6px rgb(0 0 0 / .4); text-align: center; }
+/* 12-07 AI 결과 그림 자르기: 상자를 그림 밖(그림 칸 전체)에서 시작·밖까지 끌 수 있다(allowOutside). 그림 칸 전체가 십자 커서,
+   상자가 그림과 겹치지 않으면 막대 단추를 막는다. */
+.crop-region-surface { cursor: crosshair; }
+.crop-region-btn:disabled { opacity: .4; cursor: default; }
+.crop-region-btn:disabled:hover { background: transparent; }
