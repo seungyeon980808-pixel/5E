@@ -1199,6 +1199,10 @@ html[data-edge="c"][data-theme="light"] .feat{background:#ffffff!important}
 .dl3-go:hover,.dl3-cp:hover{border-color:var(--ink-soft)}
 .dl3-cp{font-weight:500;color:var(--ink-soft)}
 .dl3-c.mine .dl3-go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dl-edition{display:flex;gap:4px;margin:24px auto -12px;width:fit-content;padding:4px;border:1px solid var(--line-strong);border-radius:28px;background:var(--surface)}
+.dl-edition button{font-weight:600;line-height:1.5;font-family:inherit;font-size:14px;border:0;background:transparent;color:var(--ink-soft);padding:8px clamp(10px,3vw,20px);border-radius:20px;cursor:pointer}
+.dl-edition button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.dlsec .dl-info{max-width:680px;margin:24px auto 0;color:var(--ink-soft);font-size:14px;line-height:1.75;word-break:keep-all}
 
 /* 11-20: architecture */
 .arch{padding-top:14vh;padding-bottom:8vh}
@@ -3307,27 +3311,54 @@ $$('[data-wipe]').forEach(sec=>{const d=W[sec.dataset.wipe];if(d)scene(sec,d)});
     win:'<svg viewBox="0 0 16 16"><path d="M1 2.8l5.7-.8v5.5H1zm6.4-.9L15 1v6.5H7.4zM1 8.3h5.7v5.5L1 13zm6.4 0H15V15l-7.6-1.1z" fill="currentColor"/></svg>',
     web:'<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.8 8h12.4M8 1.7c2 2 2 10.6 0 12.6M8 1.7c-2 2-2 10.6 0 12.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>'};
   const sec=document.createElement('section');sec.className='wrap dlsec';sec.id='download';
-  sec.innerHTML=`<div class="group"><b>download</b><span>최신판 <i class="dl-v">…</i></span></div>
+  sec.innerHTML=`<div class="group"><b>download</b><span><i class="dl-v" aria-live="polite"></i></span></div>
+  <div class="dl-edition" role="group" aria-label="내려받을 판">
+    <button type="button" data-edition="stable" aria-pressed="true">정식판 1.7.3</button>
+    <button type="button" data-edition="preview" aria-pressed="false">프리뷰 1.8.0</button>
+  </div>
   <div class="dl3">
     <div class="dl3-c" data-k="mac">${ICON.mac}<b>Mac</b><span class="dl3-s">Apple 칩 · .dmg</span><div class="dl3-b"><a class="dl3-go" href="${PAGE}">내려받기</a></div></div>
     <div class="dl3-c" data-k="win">${ICON.win}<b>Windows</b><span class="dl3-s">64비트 · .exe</span><div class="dl3-b"><a class="dl3-go" href="${PAGE}">내려받기</a></div></div>
     <div class="dl3-c" data-k="web">${ICON.web}<b>웹</b><span class="dl3-s">www.5e.ai.kr</span><div class="dl3-b"><a class="dl3-go" href="${WEB}" target="_blank" rel="noopener">열기</a><button type="button" class="dl3-cp">링크 복사</button></div></div>
   </div>
-  <p class="dl3-foot">인텔 Mac은 <a class="dl3-x" href="${PAGE}">여기</a> · <a href="${PAGE}" target="_blank" rel="noopener">이번 판에서 바뀐 것</a></p>`;
+  <p class="dl-info" aria-live="polite"></p><p class="dl3-foot">인텔 Mac은 <a class="dl3-x" href="${PAGE}">여기</a> · <a href="${PAGE}" target="_blank" rel="noopener">이번 판에서 바뀐 것</a></p>`;
   const closing=document.getElementById('start');if(closing)closing.remove(); // 11-20: 「주소 하나면 됩니다」 뺌
   const foot=document.querySelector('footer');if(foot)foot.parentNode.insertBefore(sec,foot);else document.body.appendChild(sec);
-  const cp=sec.querySelector('.dl3-cp');cp.addEventListener('click',()=>{const done=()=>{cp.textContent='복사됨';setTimeout(()=>cp.textContent='링크 복사',1500)};(navigator.clipboard?navigator.clipboard.writeText(WEB+'/'):Promise.reject()).then(done).catch(()=>{const t=document.createElement('textarea');t.value=WEB+'/';document.body.appendChild(t);t.select();try{document.execCommand('copy');done()}catch(_){}t.remove()})});
+  const cp=sec.querySelector('.dl3-cp');cp.addEventListener('click',()=>{const url=sec.querySelector('[data-k=web] a').href;const done=()=>{cp.textContent='복사됨';setTimeout(()=>cp.textContent='링크 복사',1500)};(navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(done).catch(()=>{const t=document.createElement('textarea');t.value=url;document.body.appendChild(t);t.select();try{document.execCommand('copy');done()}catch(_){}t.remove()})});
   const mine=os==='win'?'win':os==='mac'?'mac':os==='mobile'?'web':'';if(mine)sec.querySelector(`.dl3-c[data-k="${mine}"]`).classList.add('mine');
   const navDl=document.querySelector('.navlk a.lk.dl');
-  fetch(`https://api.github.com/repos/${REPO}/releases/latest`,{headers:{Accept:'application/vnd.github+json'}}).then(r=>r.ok?r.json():Promise.reject()).then(rel=>{
-    const as=rel.assets||[],find=re=>as.find(a=>re.test(a.name)),mb=a=>Math.round(a.size/1048576)+'MB';
-    sec.querySelector('.dl-v').textContent=rel.tag_name;
-    const m=find(/macos-arm64\.dmg$/),x=find(/macos-x64\.dmg$/),w=find(/windows-x64\.exe$/);
-    if(m){const a=sec.querySelector('[data-k="mac"] .dl3-go');a.href=m.browser_download_url;sec.querySelector('[data-k="mac"] .dl3-s').textContent=`Apple 칩 · .dmg · ${mb(m)}`}
-    if(w){const a=sec.querySelector('[data-k="win"] .dl3-go');a.href=w.browser_download_url;sec.querySelector('[data-k="win"] .dl3-s').textContent=`64비트 · .exe · ${mb(w)}`}
-    if(x)sec.querySelector('.dl3-x').href=x.browser_download_url;
-    const pick=os==='win'?w:os==='mac'?m:null;if(navDl&&pick){navDl.href=pick.browser_download_url;navDl.removeAttribute('target')}
-  }).catch(()=>{sec.querySelector('.dl-v').textContent='';});
+  const previewVersion='1.8.0-preview.20261220';
+  const stable=sec.querySelector('[data-edition=stable]');
+  let stableVersion='1.7.3',preview=false;
+  function render(){
+    const v=preview?previewVersion:stableVersion;
+    const base='https://github.com/'+REPO+'/releases/';
+    const asset=suffix=>base+'download/v'+v+'/5E-'+v+'-'+suffix;
+    sec.querySelector('.dl-v').textContent=preview?'1.8.0 프리뷰 · 2026.12.20':'정식판 '+v;
+    stable.textContent='정식판 '+stableVersion;
+    stable.setAttribute('aria-pressed',String(!preview));
+    sec.querySelector('[data-edition=preview]').setAttribute('aria-pressed',String(preview));
+    sec.querySelector('[data-k=mac] a').href=asset('macos-arm64.dmg');
+    sec.querySelector('[data-k=win] a').href=asset('windows-x64.exe');
+    sec.querySelector('.dl3-x').href=asset('macos-x64.dmg');
+    sec.querySelector('.dl3-foot a:last-child').href=preview?base+'tag/v'+v:PAGE;
+    const web=WEB+(preview?'/preview/':'/');
+    sec.querySelector('[data-k=web] a').href=web;
+    sec.querySelector('[data-k=web] .dl3-s').textContent=web.slice(8);
+    sec.querySelector('.dl-info').innerHTML=preview
+      ?'대화로 문항을 설계하고 두 AI의 풀이를 비교할 수 있습니다. 수능형 조판과 한글 내보내기도 시험해 보세요.<br>정식 배포 전이라 오류가 있을 수 있습니다. 파일은 사본으로 열어 주세요.<br>기존 앱은 자동으로 업데이트되지 않습니다. 프리뷰 설치본은 별도로 설치됩니다.'
+      :'평소 수업과 시험지 제작에는 정식판을 권장합니다. 새 출제 기능은 프리뷰에서 미리 써 볼 수 있습니다.';
+    cp.textContent='링크 복사';
+    if(navDl&&['win','mac'].includes(os))navDl.href=sec.querySelector('[data-k='+os+'] a').href;
+  }
+  sec.querySelectorAll('[data-edition]').forEach(btn=>btn.addEventListener('click',()=>{
+    preview=btn.dataset.edition==='preview';render();
+  }));
+  render();
+  fetch('https://api.github.com/repos/'+REPO+'/releases/latest').then(r=>r.ok?r.json():null).then(rel=>{
+    if(!rel||rel.prerelease||rel.draft||!/^v\d+\.\d+\.\d+$/.test(rel.tag_name))return;
+    stableVersion=rel.tag_name.slice(1);render();
+  }).catch(()=>{});
 })();
 
 /* 11-20: architecture 시안 세 가지(?arch=1|2|3, 없으면 1). 1 한 장 구조도 · 2 출제 흐름 · 3 층 구조 */

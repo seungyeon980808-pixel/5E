@@ -206,7 +206,7 @@ async function freshContext(browser, errors, origin) {
         const preview = await (await freshContext(browser, errors, server.origin)).newPage();
         await preview.goto(`${server.origin}/preview/?mode=pro&mobile=0`, { waitUntil: 'load' });
         await preview.locator('#canvas').waitFor({ state: 'visible' });
-        assert.match(await preview.title(), /1\.7\.0/);
+        assert.match(await preview.title(), /1\.8\.0 Preview/);
         const previewModules = { state: moduleUrl(path.join(site, 'preview'), 'state'), project: moduleUrl(path.join(site, 'preview'), 'project-io') };
         await drawLine(preview);
         assert.equal((await documentData(preview, previewModules)).pages[0].objects.length, 1);
@@ -227,7 +227,7 @@ async function freshContext(browser, errors, origin) {
         assert.equal((await documentData(pinnedStable, pinnedModules)).pages[0].objects.length, 0);
         assert.deepEqual(errors, [], `${engine.name()} has no runtime or local resource failures`);
         }
-        results.push({ engine: engine.name(), stable: candidateVersion, preview: fs.existsSync(path.join(site, 'preview')) ? '1.7.0' : null, pinnedStable: fs.existsSync(path.join(site, '1.6.0')) ? '1.6.0' : null, drawingUndoRedo: true, savedReopened: true, exports, errors, passed: true });
+        results.push({ engine: engine.name(), stable: candidateVersion, preview: fs.existsSync(path.join(site, 'preview')) ? '1.8.0' : null, pinnedStable: fs.existsSync(path.join(site, '1.6.0')) ? '1.6.0' : null, drawingUndoRedo: true, savedReopened: true, exports, errors, passed: true });
       } catch (error) {
         if (page && !page.isClosed()) await page.screenshot({ path: path.join(evidence, `${engine.name()}-failure.png`), fullPage: true }).catch(() => {});
         results.push({ engine: engine.name(), passed: false, error: error.stack, errors });
