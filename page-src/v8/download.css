@@ -20,3 +20,7 @@
 .dl3-go:hover,.dl3-cp:hover{border-color:var(--ink-soft)}
 .dl3-cp{font-weight:500;color:var(--ink-soft)}
 .dl3-c.mine .dl3-go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dl-edition{display:flex;gap:4px;margin:24px auto -12px;width:fit-content;padding:4px;border:1px solid var(--line-strong);border-radius:28px;background:var(--surface)}
+.dl-edition button{font-weight:600;line-height:1.5;font-family:inherit;font-size:14px;border:0;background:transparent;color:var(--ink-soft);padding:8px clamp(10px,3vw,20px);border-radius:20px;cursor:pointer}
+.dl-edition button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.dlsec .dl-info{max-width:680px;margin:24px auto 0;color:var(--ink-soft);font-size:14px;line-height:1.75;word-break:keep-all}

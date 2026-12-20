@@ -52,11 +52,11 @@
   "webPublication": {
     "status": "VALIDATED_PUBLICATION_REQUIRED",
     "canonicalSourceBranch": "main",
-    "preservePreviewSourceSha": "751b1ed4622058497a6f3ba43f92333eb15268eb",
+    "preservePreviewSourceSha": "c72c719554cd104a128e7d41ee75001dfcf0b6ea",
     "workflow": ".github/workflows/web-release.yml",
     "requiresSeparateDeploymentApproval": true,
     "candidateVersion": "1.7.3",
-    "preservePaths": [],
+    "preservePaths": ["preview"],
     "buildType": "workflow"
   },
   "previousWebDeployment": {

@@ -76,7 +76,8 @@ const tabs = page => page.evaluate(async () => (await (new (await import('/js/ai
 (async () => {
   const results = [];
   for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
-    if (process.env.GRAPH_STABILITY_ENGINE && process.env.GRAPH_STABILITY_ENGINE !== name) continue;
+    const requested = process.env.BROWSER_ENGINE || process.env.GRAPH_STABILITY_ENGINE;
+    if (requested && requested !== name) continue;
     const browser = await engine.launch();
     let context;
     try {
@@ -152,6 +153,17 @@ const tabs = page => page.evaluate(async () => (await (new (await import('/js/ai
       assert.deepEqual(await page.locator(ui+'.ai-output-actions > button:not([hidden])').allTextContents(),
         ['저장','클립보드','편집기로 가져오기','캔버스','exam/hwp'],'The approved output actions are retained for graph results (1.7.3 시안 3장: 이름만 바뀜, 「편집기로 가져오기」는 화면에서 맨 끝 칸)');
       assert.equal(await page.locator(ui+'[data-ai-save-selected]').isVisible(),true,'The common graph output action saves a PNG');
+      // 결과를 직접 확인한 뒤 읽음 표시까지 저장된 상태를 기준으로 삼는다.
+      // 화면에서만 알림이 사라진 시점에는 IndexedDB에 이전 값이 남아 있을 수 있다.
+      const owner = await page.locator(ui + '.ai-task-tab.is-on').getAttribute('data-tab-id');
+      await page.locator(ui + '.ai-task-tab.is-on .ai-task-tab-select').click();
+      await page.waitForGraphSignal(async id => {
+        const { IndexedDBOutputCacheBackend } = await import('/js/ai-output-cache-store.js?v=1.7.0-four-session-integration');
+        const saved = await new IndexedDBOutputCacheBackend({ databaseName: '5e-ai-image-tasks', storeName: 'tasks' }).get('workspace');
+        const task = saved?.tabs?.find(t => t.id === id);
+        return task?.selectedCandidateId && task.resultAttention?.lastReadyCandidateId === task.selectedCandidateId
+          && task.resultAttention.pendingCandidateId === null;
+      }, owner);
       const beforePng = await tabs(page), requestsBeforePng = await page.evaluate(() => __stability.requests.length);
       fs.writeFileSync(path.join(output,name+'-png-action.json'), JSON.stringify({
         saveDisabled:await page.locator(ui+'[data-ai-save-selected]').isDisabled(),
@@ -322,5 +334,6 @@ const tabs = page => page.evaluate(async () => (await (new (await import('/js/ai
       results.push({ engine: name, duplicateSubmit: 'pass', runningModeChange: 'background retained', repeatedNavigationNoDuplicates:'pass',contextMenuCopySendDelete:'pass', rateLimitPreservesPrior: 'pass', disconnectLateResponse: 'blocked', reloadNoResend: 'pass', pendingEditOwnerAndReload: 'pass', modelCalls: 0 });
     } catch(error){if(context){const p=context.pages()[0];await p.screenshot({path:path.join(output,name+'-round2-failure.png')});fs.writeFileSync(path.join(output,name+'-round2-failure.json'),JSON.stringify(await p.evaluate(()=>[...document.querySelectorAll('.modal-overlay[data-ai-workflow]')].map(p=>({id:p.id,hidden:p.hidden,workflow:p.dataset.aiWorkflow,inert:p.inert,style:p.getAttribute('style'),rect:p.getBoundingClientRect().toJSON(),inner:p.querySelector('.modal-ai')?.getAttribute('style'),rows:[...p.querySelectorAll('.ai-task-tab')].map(r=>({id:r.dataset.tabId,style:getComputedStyle(r).display,rect:r.getBoundingClientRect().toJSON()}))}))),null,2));}throw error;} finally { await context?.close(); await browser.close(); }
   }
+  assert.ok(results.length, '검사를 실행한 브라우저가 없습니다.');
   fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify(results, null, 2)); console.log(JSON.stringify(results));
 })().catch(error => { console.error(error); process.exitCode = 1; });

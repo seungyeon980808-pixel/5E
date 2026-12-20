@@ -52,7 +52,8 @@ async function waitForDocument(page, modules, predicate, message) {
 }
 
 async function drawLine(page) {
-  await page.locator('[data-tool="L"]').click();
+  if(page.url().includes('/preview/'))await page.keyboard.press('l');
+  else await page.locator('[data-tool="L"]').click();
   const canvas = await page.locator('#canvas').boundingBox();
   assert.ok(canvas);
   await page.mouse.click(canvas.x + canvas.width * 0.4, canvas.y + canvas.height * 0.4);
@@ -203,10 +204,21 @@ async function freshContext(browser, errors, origin) {
 
         // Check the preserved public preview independently from stable root(1.7.0부터는 preservePaths에 있을 때만 올라간다).
         if (fs.existsSync(path.join(site, 'preview'))) {
+        const downloads = await (await freshContext(browser, errors, server.origin)).newPage();
+        await downloads.goto(server.origin+'/page/#download',{waitUntil:'domcontentloaded'});
+        for(const channel of ['stable','preview','stable']){
+          const button=downloads.locator('#download [data-edition="'+channel+'"]');
+          await button.click();
+          assert.equal(await button.getAttribute('aria-pressed'),'true');
+          const urls=await downloads.locator('#download .dl3 a,#download .dl3-x').evaluateAll(nodes=>nodes.map(n=>n.href));
+          assert.equal(urls[2],channel==='preview'?'https://www.5e.ai.kr/preview/':'https://www.5e.ai.kr/');
+          for(const i of [0,1,3])assert.equal(urls[i].includes('/preview-1.8.0-20261220/'),channel==='preview');
+        }
+        await downloads.close();
         const preview = await (await freshContext(browser, errors, server.origin)).newPage();
-        await preview.goto(`${server.origin}/preview/?mode=pro&mobile=0`, { waitUntil: 'load' });
+        await preview.goto(`${server.origin}/preview/?mode=pro&mobile=0&harness=0`, { waitUntil: 'load' });
         await preview.locator('#canvas').waitFor({ state: 'visible' });
-        assert.match(await preview.title(), /1\.7\.0/);
+        assert.match(await preview.title(), /1\.8\.0 Preview/);
         const previewModules = { state: moduleUrl(path.join(site, 'preview'), 'state'), project: moduleUrl(path.join(site, 'preview'), 'project-io') };
         await drawLine(preview);
         assert.equal((await documentData(preview, previewModules)).pages[0].objects.length, 1);
@@ -227,7 +239,7 @@ async function freshContext(browser, errors, origin) {
         assert.equal((await documentData(pinnedStable, pinnedModules)).pages[0].objects.length, 0);
         assert.deepEqual(errors, [], `${engine.name()} has no runtime or local resource failures`);
         }
-        results.push({ engine: engine.name(), stable: candidateVersion, preview: fs.existsSync(path.join(site, 'preview')) ? '1.7.0' : null, pinnedStable: fs.existsSync(path.join(site, '1.6.0')) ? '1.6.0' : null, drawingUndoRedo: true, savedReopened: true, exports, errors, passed: true });
+        results.push({ engine: engine.name(), stable: candidateVersion, preview: fs.existsSync(path.join(site, 'preview')) ? '1.8.0' : null, pinnedStable: fs.existsSync(path.join(site, '1.6.0')) ? '1.6.0' : null, drawingUndoRedo: true, savedReopened: true, exports, errors, passed: true });
       } catch (error) {
         if (page && !page.isClosed()) await page.screenshot({ path: path.join(evidence, `${engine.name()}-failure.png`), fullPage: true }).catch(() => {});
         results.push({ engine: engine.name(), passed: false, error: error.stack, errors });
