@@ -88,10 +88,10 @@ html.harness-tool.hx-wide #harness-workspace{width:100%!important;background:tra
 #harness-workspace iframe{color-scheme:dark}
 html[data-theme=light] #harness-workspace iframe{color-scheme:light}`;
   doc.head.append(style);
-  // 12-10 시안 2판 PART 1: 하네스가 바탕 틀일 때 아래 줄은 「왼쪽 저장 상태 · 가운데 저작권 · 오른쪽 Preview 1.8.0」.
+  // 12-10 시안 2판 PART 1: 하네스가 바탕 틀일 때 아래 줄은 「왼쪽 저장 상태 · 가운데 저작권 · 오른쪽 Preview 1.8.0 · 2026.12.20」.
   root.classList.add('harness-on');
   const appFoot=doc.querySelector('body>.app-footer');
-  if(appFoot&&!appFoot.querySelector('.hx-pv')){const pv=doc.createElement('span');pv.className='hx-pv';pv.textContent='Preview 1.8.0';appFoot.append(pv);}
+  if(appFoot&&!appFoot.querySelector('.hx-pv')){const pv=doc.createElement('span');pv.className='hx-pv';pv.textContent='Preview 1.8.0 · 2026.12.20';appFoot.append(pv);}
   // 12-11(g7): exam은 하네스 켬이면 제 아래 줄을 감추고(exam app.js hx-tool) 본체 아래 줄 한 벌만 남긴다 — 왼쪽 칸에 exam 상태 글을 옮겨 단다.
   // (g1 910f8674 본체 아래 줄 전체 폭 × g4 3e85e457 exam 아래 줄 한 벌이 겹쳐 아래 줄이 두 줄로 보였다.)
   const tStat=doc.createElement('span');tStat.id='hx-tstatus';tStat.setAttribute('role','status');tStat.setAttribute('aria-live','polite');appFoot?.append(tStat);
