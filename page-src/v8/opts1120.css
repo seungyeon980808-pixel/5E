@@ -63,3 +63,10 @@ html[data-edge="c"][data-theme="light"] .feat{background:#ffffff!important}
 .hx-node.cur circle{fill:var(--ink);stroke:var(--ink)}
 .hx-node.cur .hx-tag{fill:var(--ink);font-weight:700}
 .hx-tip{min-height:1.6em;margin:14px auto 0;text-align:center;color:var(--ink);font-size:14px}
+
+/* 1.8.0 프리뷰 */
+.hx-node,.hx-line,.hx-future{transition:none!important}
+.hx-node{cursor:pointer}
+.hx .maker{fill:none;stroke:var(--ink);stroke-width:3}
+.hx .hx-node.cur circle{stroke:#76d8cb}
+.hx .hx-map{min-width:1060px}

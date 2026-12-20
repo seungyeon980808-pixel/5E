@@ -54,7 +54,7 @@
   if(links){
     if(!links.querySelector('a[href="#g-clipboard"]')){const li=document.createElement('li');li.innerHTML='<a href="#g-clipboard">클립보드</a>';links.appendChild(li)}
     const inner=document.querySelector('.nav__inner');const pb=document.createElement('i');pb.className='navprog';inner.appendChild(pb);
-    const gs=['image','exam','hwp','clipboard'].map(k=>[k,document.getElementById('g-'+k)]).filter(x=>x[1]);
+    const gs=['image','maker','exam','hwp','clipboard'].map(k=>[k,document.getElementById('g-'+k)]).filter(x=>x[1]);
     const hist=document.getElementById('history');
     const upd=()=>{const y=scrollY+innerHeight*.4;let cur=null;for(const [k,el] of gs){if(el.getBoundingClientRect().top+scrollY<y)cur=k}
       if(hist&&hist.getBoundingClientRect().top<innerHeight*.4)cur=null;

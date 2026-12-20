@@ -7,12 +7,12 @@
   if(!hist)return;
   const old=document.getElementById('history');if(!old)return;
   const sec=document.createElement('section');sec.className='wrap hx hx'+hist;sec.id='hx';
-  const head='<div class="group"><b>history</b><span>따로 시작해, 하나가 되기까지.</span></div>';
+  const head='<div class="group"><b>history</b><span>세 도구가 모인 5E에 출제 스킬이 합류했습니다.</span></div>';
   // 기록: [갈래, 날짜, 이름, 설명]
   const LANES={image:'5E_image',exam:'5E_exam',hwp:'5E_hwp'};
   if(hist==='1'){
     // 날짜(1년 중 날)→x. 일이 몰린 7월은 넓게, 조용한 9·10월은 좁게(달 눈금이 그대로 보이게).
-    const A=[[152,70],[182,180],[213,470],[244,640],[274,760],[305,900],[324,1000],[342,1040]];
+    const A=[[152,70],[182,180],[213,470],[244,640],[274,760],[305,900],[324,990],[335,1052],[342,1086]];
     const X=d=>{for(let i=1;i<A.length;i++)if(d<=A[i][0]){const[a,b]=[A[i-1],A[i]];return Math.round(b[1]-(b[0]-d)/(b[0]-a[0])*(b[1]-a[1]))}return 1000};
     const Y={image:84,exam:222,hwp:360};
     // [갈래, 날, 날짜, 이름, 설명, 큰 점이면 'u'(위)/'d'(아래), 작은 점이면 짧은 이름표, 출처]
@@ -44,26 +44,68 @@
     const lane=k=>{const s=Math.min(...N.filter(n=>n[0]===k).map(n=>n[1]));const y=Y[k],x0=X(s);
       return y===Y.exam?`M${x0} ${y} H${MX}`:`M${x0} ${y} H${M0} C${M0+45} ${y} ${MX-45} ${Y.exam} ${MX} ${Y.exam}`};
     const esc=s=>s.replace(/"/g,'&quot;');
-    let svg=`<svg class="hx-map" viewBox="0 0 1200 445" role="img" aria-label="5E_image, 5E_exam, 5E_hwp 세 갈래가 2026년 11월 1.7에서 하나로 합쳐지는 그림">`;
+    let svg=`<svg class="hx-map" viewBox="0 0 1410 445" role="group" aria-label="5E_image, 5E_exam, 5E_hwp 세 갈래가 2026년 11월 1.7에서 합쳐지고 12월 20일 exam-maker가 1.8.0 프리뷰에 합류한 뒤 1.9.0과 2.0.0으로 이어지는 계획">`;
     [['6월',152],['7월',182],['8월',213],['9월',244],['10월',274],['11월',305],['12월',335]].forEach(([t,d])=>svg+=`<line class="hx-tick" x1="${X(d)}" y1="22" x2="${X(d)}" y2="415"/><text class="hx-mo" x="${X(d)+4}" y="436">${t}</text>`);
-    svg+=`<text class="hx-mo" x="1062" y="436">다음</text>`;
+    svg+=`<text class="hx-mo" x="1180" y="436">12.20</text><text class="hx-mo" x="1312" y="436">향후 계획</text>`;
     Object.keys(Y).forEach(k=>{svg+=`<path class="hx-line hx-${k}" d="${lane(k)}" pathLength="1"/><text class="hx-lane" x="4" y="${Y[k]+4}">${k}</text>`});
-    svg+=`<path class="hx-line hx-one" d="M${MX} ${Y.exam} H${X(341)+14}" pathLength="1"/><path class="hx-future" d="M${X(341)+14} ${Y.exam} H1165"/>`;
+    svg+=`<path class="hx-line hx-one" d="M${MX} ${Y.exam} H1197" pathLength="1"/><path class="maker" d="M995 360 H1080 C1164 360 1125 222 1197 222"/>`;
     N.forEach(([k,d,dt,t,s,pos,tag,src,side],i)=>{const x=X(d),y=Y[k],det=esc(`${dt} · ${t} — ${s} (${src})`);
       if(pos){const ty=pos==='u'?y-30:y+30;
         svg+=`<g class="hx-node" style="--i:${i}" data-d="${det}" tabindex="0"><circle cx="${x}" cy="${y}" r="5.5"/><text x="${x}" y="${ty-(pos==='u'?12:0)}" class="hx-t"><tspan class="hx-dt">${dt}</tspan> ${t}</text><text x="${x}" y="${ty+(pos==='u'?2:14)}" class="hx-s">${s}</text></g>`}
       else svg+=`<g class="hx-node hx-min" style="--i:${i}" data-d="${det}" tabindex="0"><circle cx="${x}" cy="${y}" r="3.6"/><text x="${x}" y="${side==='b'?y+19:y-11}" class="hx-tag">${tag}</text></g>`});
-    svg+=`<g class="hx-node hx-big" style="--i:26" data-d="11.15 · 1.7 — 출제를 한 곳에서: 5E_image · 5E_exam · 5E_hwp + 클립보드 (5E 릴리스)" tabindex="0"><circle cx="${MX}" cy="${Y.exam}" r="10"/><line class="hx-lead" x1="${MX}" y1="${Y.exam-12}" x2="1090" y2="${Y.image-4}"/><text x="1090" y="${Y.image-30}" class="hx-t"><tspan class="hx-dt">11.15</tspan> 1.7 — 셋이 한 창으로</text><text x="1090" y="${Y.image-14}" class="hx-s">5E_image · 5E_exam · 5E_hwp + 클립보드</text></g>`;
+    svg+=`<g class="hx-node hx-big" style="--i:26" data-d="11.15 · 1.7 — 출제를 한 곳에서: 5E_image · 5E_exam · 5E_hwp + 클립보드 (5E 릴리스)" tabindex="0"><circle cx="${MX}" cy="${Y.exam}" r="10"/><line class="hx-lead" x1="${MX}" y1="${Y.exam-12}" x2="965" y2="${Y.image-4}"/><text x="965" y="${Y.image-30}" class="hx-t"><tspan class="hx-dt">11.15</tspan> 1.7 — 셋이 한 창으로</text><text x="965" y="${Y.image-14}" class="hx-s">5E_image · 5E_exam · 5E_hwp + 클립보드</text></g>`;
     svg+=`<g class="hx-node hx-min" style="--i:27" data-d="11.19 · 1.7.1 — 덜어내고 고친 판 (5E 릴리스)" tabindex="0"><circle cx="${X(323)}" cy="${Y.exam}" r="3.6"/><text x="${X(323)}" y="${Y.exam+22}" class="hx-tag">1.7.1</text></g>`;
     svg+=`<g class="hx-node hx-min" style="--i:28" data-d="11.28 · 1.7.2 — 말로 그리기 · 앱 안 업데이트 (5E 릴리스)" tabindex="0"><circle cx="${X(332)}" cy="${Y.exam}" r="3.6"/><text x="${X(332)}" y="${Y.exam-11}" class="hx-tag">1.7.2</text></g>`;
     svg+=`<g class="hx-node hx-min" style="--i:29" data-d="12 · 1.7.3 — 손에 붙는 5E: AI 작업대 한 틀로 · 자르기 · 단축키 정리 (5E 릴리스)" tabindex="0"><circle cx="${X(341)}" cy="${Y.exam}" r="4.5"/><text x="${X(341)}" y="${Y.exam+22}" class="hx-tag">1.7.3</text></g>`;
-    [['1.8',1085,'그림·그래프 엔진','정확한 도식에 고칠 수 있는 라벨·지시선'],['1.9',1125,'출제 하네스','출제 과정을 단계마다 점검'],['2.0',1165,'근거 있는 출제','2027.03 전']].forEach(([v,x,s,dd],i)=>svg+=`<g class="hx-node hx-fut" style="--i:${30+i}" data-d="다음 · ${v} — ${s} · ${dd}" tabindex="0"><circle cx="${x}" cy="${Y.exam}" r="4.5"/><text x="${x}" y="${Y.exam+(i%2?-30:32)}" class="hx-t">${v}</text><text x="${x}" y="${Y.exam+(i%2?-16:46)}" class="hx-s">${s}</text></g>`);
+
+    svg+=`<path class="hx-future" d="M1212 222 H1370"/>
+      <g class="hx-node hx-fut" tabindex="0" data-d="1.9.0 계획 · 출제스킬 정교화">
+        <circle cx="1280" cy="222" r="6"/><text class="hx-t" x="1280" y="257">1.9.0</text>
+        <text class="hx-s" x="1280" y="274">출제스킬 정교화</text></g>
+      <g class="hx-node hx-fut" tabindex="0" data-d="2.0.0 계획 · 교육과정과 교과서, 기출 근거를 대조하는 출제 검토">
+        <circle cx="1370" cy="222" r="6"/><text class="hx-t" x="1360" y="177">2.0.0</text>
+        <text class="hx-s" x="1360" y="194">근거 기반 검토</text></g>`;
+    svg+=`<g class="hx-node" tabindex="0" data-d="11.21 · exam-maker 0.1.0 — 교사와 함께 학교 정기고사를 만드는 독립 출제 스킬">
+      <circle cx="995" cy="360" r="6"/><text class="hx-t" x="995" y="331" style="font-size:16px">exam-maker</text>
+      <text class="hx-s" x="995" y="347">11.21 · 학교 시험 출제 스킬</text></g>
+      <g class="hx-node hx-big" tabindex="0" data-d="12.20 · 5E 1.8.0 프리뷰 — exam-maker의 출제 절차와 검토 기준을 5E에 통합">
+      <circle cx="1197" cy="222" r="14" style="fill:none;stroke-width:1"/><circle cx="1197" cy="222" r="8"/>
+      <path d="M1197 201 V156" class="hx-lead" fill="none"/>
+      <text class="hx-t" x="1160" y="105" style="font-size:17px">1.8.0 프리뷰</text>
+      <text class="hx-s" x="1160" y="125" style="font-size:13px">대화로 시험지 만들기</text>
+      <text class="hx-dt" x="1160" y="143" text-anchor="middle">2026.12.20</text></g>`;
     svg+='</svg>';
-    sec.innerHTML=head+`<div class="hx-wrap">${svg}</div><p class="hx-tip" aria-live="polite">점에 마우스를 올리면 자세히 · 작은 점은 중간 판과 작업</p><p class="hx-note">그림 편집기, 출제 도구, 한글 팔레트 — 처음엔 셋이 각자 따로였습니다. 브라우저에서 한글 파일을 다루는 엔진과 AI 변환이 나오면서, 1.7에서 한 창에 들어왔습니다.</p>`;
-    const tip=sec.querySelector('.hx-tip'),t0=tip.textContent;
-    sec.querySelectorAll('.hx-node').forEach(g=>{const on=()=>{tip.textContent=g.dataset.d;sec.querySelectorAll('.hx-node.cur').forEach(x=>x.classList.remove('cur'));g.classList.add('cur')};
-      g.addEventListener('pointerenter',on);g.addEventListener('focus',on);g.addEventListener('click',on)});
-    sec.querySelector('.hx-map').addEventListener('pointerleave',()=>{tip.textContent=t0;sec.querySelectorAll('.hx-node.cur').forEach(x=>x.classList.remove('cur'))});
+    sec.innerHTML=head+`<div class="hx-wrap">${svg}</div>`;
+    const pop=document.createElement('div');
+    pop.className='hx-pop';pop.hidden=true;
+    pop.innerHTML='<img alt=""><span></span><small></small>';
+    sec.append(pop);
+    let active=null;
+    const close=()=>{active?.classList.remove('cur');active=null;pop.hidden=true};
+    const shots={image:'mont/s1v3-chrome-on',exam:'mont/s4v3-09',hwp:'mont/s7v4-a02',preview:'preview/start'};
+    sec.querySelectorAll('.hx-node').forEach((g,i)=>{
+      const text=g.dataset.d.replace(/ \([^()]+\)$/,'');
+      const lane=N[i]?.[0]||(/11\.21|12\.20|1\.9\.0/.test(text)?'preview':/1\.7\.2/.test(text)?'image':'exam');
+      const open=()=>{
+        close();active=g;g.classList.add('cur');
+        pop.querySelector('img').src='img/'+shots[lane]+'.jpg';
+        pop.querySelector('span').textContent=text;
+        pop.querySelector('small').textContent=g.classList.contains('hx-fut')?'향후 계획 · 현재 기능 예시':'대표 화면 · '+({image:'그림 편집',exam:'문항 카드',hwp:'한글 조판',preview:'1.8.0 프리뷰'})[lane];
+        pop.hidden=false;
+        const r=g.querySelector('circle').getBoundingClientRect(),h=pop.offsetHeight;
+        pop.style.left=Math.max(10,Math.min(innerWidth-pop.offsetWidth-10,r.left+r.width/2-pop.offsetWidth/2))+'px';
+        pop.style.top=Math.max(8,r.top>h+18?r.top-h-12:Math.min(innerHeight-h-8,r.bottom+12))+'px';
+      };
+      g.setAttribute('role','button');g.setAttribute('aria-label',text);
+      g.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')open()});
+      g.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&active===g)close()});
+      g.addEventListener('focus',open);g.addEventListener('blur',()=>{if(active===g)close()});
+      g.addEventListener('click',open);
+      g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
+    });
+    document.addEventListener('pointerdown',e=>{if(!e.target.closest('.hx-node'))close()});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+    addEventListener('scroll',close,true);addEventListener('resize',close);
   }
   if(hist==='2'){
     const C=[['image','img/hist/5e-v100.jpg','5E 1.0 · 2026.07','그림 편집기 하나','img/mont/s1v3-chrome-on.jpg','5E_image · 1.7'],
@@ -77,8 +119,11 @@
     const C={image:[['06.16','5E 시작','시험 문제용 그림 편집기'],['07','1.0','기출 그림 한 장을 끝까지'],['07.31','1.4','가져온 그림을 흑백 선화로'],['08','1.5','라이브러리 · AI 작업대 · 교과서 PDF'],['09.29','1.6','AI 변환 + 고칠 수 있는 라벨']],
       exam:[['07.22','ExamPool','근거 있는 출제 — 명제를 근거와 함께 모아 문항으로'],['09.25','기출 탐색기','수능·모평·학평 기출 검색']],
       hwp:[['07.05','HwpPalette','한글 반복 작업을 블럭 하나로 · Windows'],['08.13','rhwp','브라우저에서 한글 파일을 읽고 쓰는 엔진']]};
-    sec.innerHTML=head+`<div class="hx-three">${Object.keys(C).map(k=>`<div class="hx-col"><h4>${k}</h4><ol>${C[k].map(r=>`<li><span>${r[0]}</span><b>${r[1]}</b><em>${r[2]}</em></li>`).join('')}</ol></div>`).join('')}</div><div class="hx-join"><svg viewBox="0 0 900 70" preserveAspectRatio="none" aria-hidden="true"><path d="M150 0 C150 40 450 30 450 70 M450 0 V70 M750 0 C750 40 450 30 450 70"/></svg><div class="hx-one-box"><span>11.15</span><b>1.7 — 셋이 한 창으로</b><em>5E_image · 5E_exam · 5E_hwp + 클립보드</em></div><p class="hx-next">1.7.1 → 1.7.2 → 1.7.3 · 다음 · 1.8 그림·그래프 엔진 → 1.9 출제 하네스 → 2.0 근거 있는 출제 (2027.03 전)</p></div>`;
+    sec.innerHTML=head+`<div class="hx-three">${Object.keys(C).map(k=>`<div class="hx-col"><h4>${k}</h4><ol>${C[k].map(r=>`<li><span>${r[0]}</span><b>${r[1]}</b><em>${r[2]}</em></li>`).join('')}</ol></div>`).join('')}</div><div class="hx-join"><svg viewBox="0 0 900 70" preserveAspectRatio="none" aria-hidden="true"><path d="M150 0 C150 40 450 30 450 70 M450 0 V70 M750 0 C750 40 450 30 450 70"/></svg><div class="hx-one-box"><span>11.15</span><b>1.7 — 셋이 한 창으로</b><em>5E_image · 5E_exam · 5E_hwp + 클립보드</em></div><p class="hx-next">1.7.1 → 1.7.2 → 1.7.3 → 1.8.0 프리뷰 · exam-maker 합류 → 1.9.0 · 2.0.0 계획</p></div>`;
   }
   old.parentNode.insertBefore(sec,old);old.style.display='none';
-  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){sec.classList.add('hx-in');io.disconnect()}}),{threshold:.3});io.observe(sec);
+
+  sec.classList.add('hx-in');
+  const wrap=sec.querySelector('.hx-wrap');
+  if(wrap)wrap.scrollLeft=wrap.scrollWidth;
 })();

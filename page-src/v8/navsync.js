@@ -2,7 +2,7 @@
 (function(){
   'use strict';
   const links=document.querySelector('.nav__links');if(!links)return;
-  const T={'#g-image':'g-image','#g-exam':'g-exam','#g-hwp':'g-hwp','#g-clipboard':'g-clipboard','#arch':'arch','#history':'hx','#download':'download','#faq':'faq'};
+  const T={'#g-image':'g-image','#g-maker':'g-maker','#g-exam':'g-exam','#g-hwp':'g-hwp','#g-clipboard':'g-clipboard','#arch':'arch','#history':'hx','#download':'download','#faq':'faq'};
   const line=document.createElement('i');line.className='navnow';links.appendChild(line);
   let items=[];
   function collect(){items=[...links.querySelectorAll('a')].map(a=>{const h=a.getAttribute('href');const id=T[h]||h.slice(1);const el=document.getElementById(id)||(h==='#history'&&document.getElementById('history'));return el?{a,el}:null}).filter(Boolean)}
@@ -23,7 +23,7 @@
 (function(){
   'use strict';
   const links=document.querySelector('.nav__links');if(!links||!matchMedia('(hover:hover)').matches)return;
-  const CAP={'#g-image':'어떤 그림도, 평가원 스타일로','#g-exam':'문항부터 시험지까지','#g-hwp':'한글 없이, 인쇄 직전까지','#g-clipboard':'담고, 꺼내고. 어디서든','#arch':'한눈에 보는 5E','#history':'따로 시작해, 하나가 되기까지','#download':'Mac · Windows · 웹','#faq':'궁금한 건 여기서'};
+  const CAP={'#g-image':'어떤 그림도, 평가원 스타일로','#g-maker':'출제 스킬 · 1.8.0 프리뷰','#g-exam':'문항부터 시험지까지','#g-hwp':'한글 없이, 인쇄 직전까지','#g-clipboard':'담고, 꺼내고. 어디서든','#arch':'한눈에 보는 5E','#history':'따로 시작해, 하나가 되기까지','#download':'Mac · Windows · 웹','#faq':'궁금한 건 여기서'};
   const tip=document.createElement('div');tip.className='navcap';tip.setAttribute('aria-hidden','true');tip.innerHTML='<span></span>';document.body.appendChild(tip);
   const sp=tip.firstChild;let hideT=0,shown=false;
   const place=a=>{const r=a.getBoundingClientRect(),nav=document.querySelector('.nav__inner').getBoundingClientRect();tip.style.left=(r.left+r.width/2)+'px';tip.style.top=(nav.bottom+10)+'px'};
