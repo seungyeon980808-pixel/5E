@@ -36,6 +36,7 @@ import { installGapCaret } from './rhwp-exam-gap-caret.js?v=1.7.0-four-session-i
 import { clipPhysicalSize } from './clip-physical-size.js?v=1.7.0-four-session-integration';
 import { openQuickConvert } from './rhwp-exam-quick-convert.js?v=1.7.0-four-session-integration';
 import { jsonClone } from './json-clone.js?v=1.7.0-four-session-integration';
+import { recordFeature } from './feature-stats.js?v=1.8.1-feature-stats';
 import { installExamChrome } from './rhwp-exam-chrome.js?v=1214-hwp-chrome';
 
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -1965,6 +1966,11 @@ export function initRhwpExamWorkspace(state, services) {
   }
   async function exportDocument(format) {
     await askName();
+    const startedAt=performance.now();
+    try {await writeDocument(format);} catch(error) {recordFeature('hwp','fail',{ms:performance.now()-startedAt,reason:'convert'});throw error;}
+    recordFeature('hwp','ok',{ms:performance.now()-startedAt});
+  }
+  async function writeDocument(format) {
     await stableSave();
     // .hwp는 아직 그대로(1.7.1 B4 보류): 상자(CFB)를 다시 쓰면 내용이 같아도 rhwp가 다시 열 때 줄이 밀린다(BL2 보고서).
     const version=documentVersion(bridge);

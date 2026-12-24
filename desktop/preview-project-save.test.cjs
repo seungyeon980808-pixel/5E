@@ -15,7 +15,7 @@ async function readDrawing(blob) {
 const source = fs.readFileSync(path.join(root, 'js/project-io.js'), 'utf8');
 const saveCode = source.slice(source.indexOf('export async function saveProject('), source.indexOf('/* ----- defaultLayers')).replace('export ', '');
 function harness({ filename = '테스트.5e', picker, native, target, projectWriter } = {}) {
-  const calls = { downloads: [], marks: [], alerts: [], writes: [], targets: [] };
+  const calls = { downloads: [], marks: [], alerts: [], writes: [], targets: [], features: [] };
   const state = { get: () => ({ pages: [{ id: 'a', name: '페이지 1', objects: [] }] }) };
   const context = vm.createContext({
     window: { showSaveFilePicker: picker, fiveEDesktop: native ? { project: { saveBytes: native } } : undefined },
@@ -23,6 +23,7 @@ function harness({ filename = '테스트.5e', picker, native, target, projectWri
       calls.targets.push(true);
       return target ?? (filename ? { kind: 'download', filename } : { kind: 'cancelled' });
     },
+    recordFeature: (...args) => calls.features.push(args),
     portableProjectIO: {}, buildFiveEProject,
     FS_DIR_SUPPORTED: !!projectWriter,
     loadSavedProjectDir: async () => null,
@@ -47,6 +48,7 @@ test('filename dialog cancellation creates no file', async () => {
   assert.equal((await save()).kind, 'cancelled');
   assert.equal(calls.downloads.length, 0);
   assert.equal(calls.marks.length, 0);
+  assert.deepEqual(calls.features.map(([feature, outcome]) => [feature, outcome]), [['save', 'stop']]);
 });
 test('browser download uses the confirmed filename', async () => {
   const { save, calls } = harness();
@@ -54,10 +56,12 @@ test('browser download uses the confirmed filename', async () => {
   assert.deepEqual(calls.downloads, ['테스트.5e']);
   assert.equal((await readDrawing(calls.downloadBlob)).pages[0].id, 'a');
   assert.equal(calls.marks[0][2], 'download');
+  assert.deepEqual(calls.features.map(([feature, outcome]) => [feature, outcome]), [['save', 'ok']]);
 });
 test('picker failure cannot silently download or claim save success', async () => {
   const { save, calls } = harness({ picker: async () => { throw new Error('permission denied'); } });
   assert.equal((await save()).kind, 'failed');
+  assert.deepEqual(calls.features.map(([feature, outcome]) => [feature, outcome]), [['save', 'fail']]);
   assert.equal(calls.downloads.length, 0);
   assert.equal(calls.marks.length, 0);
   assert.equal(calls.alerts.length, 1);

@@ -9,7 +9,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const appUrl = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
-const channels = ['mark-font:load-local', 'harness:reference', 'author:mic','author:dictate','author:folder','author:save','clipboard:read-image', 'clipboard:write-image', 'codex:status', 'codex:start', 'codex:stop', 'codex:models', 'codex:account',
+const channels = ['usage:enabled', 'usage:set-enabled', 'usage:send-features', 'mark-font:load-local', 'harness:reference', 'author:mic','author:dictate','author:folder','author:save','clipboard:read-image', 'clipboard:write-image', 'codex:status', 'codex:start', 'codex:stop', 'codex:models', 'codex:account',
   'codex:send', 'codex:interrupt', 'codex:read-image-text', 'codex:login', 'codex:login-cancel', 'codex:logout', 'codex:locate', 'codex:install', 'codex:install-cancel', 'app-update:check', 'app-update:start', 'app-update:install-now', 'app-update:cancel', 'diagnostics:log-error', 'diagnostics:open-log', 'capture:sources', 'local-images:pick-folder', 'window:get-fullscreen', 'window:toggle-fullscreen', 'window:traffic-lights', 'window:start-expand', 'window:start-shrink',
   'local-images:list', 'local-images:thumbnail', 'local-images:read', 'exam:open','exam:publish-names','exam:finish','exam:workspace-reply','exam:workspace-changed','exam:save-workspace','exam:project-snapshot','exam:open-project','exam:annotations-reply','exampool:evidence','exam-files:autosave','exam-files:read-latest','exam-files:save','exam-files:open','exam-files:reveal','exam-files:folder','exam-files:open-folder','project:renderer-ready','harness-agent:call','antigravity-agent:call','claude-agent:call'];
 const pdfLibraryChannels=['pdf-library:pick-folder','pdf-library:ensure-default-folder','pdf-library:connections','pdf-library:folder-tree','pdf-library:set-folder-selection','pdf-library:disconnect','pdf-library:sync','pdf-library:cancel','pdf-library:list','pdf-library:read','pdf-library:read-image','pdf-library:open-folder','pdf-library:reveal-item','pdf-library:save-index','pdf-library:load-index','pdf-library:index-state','pdf-library:save-index-state','pdf-library:retry-index','pdf-library:list-corrections','pdf-library:save-correction','pdf-library:delete-correction','pdf-library:capabilities','pdf-library:bundled-pack','pdf-library:read-bundled-pack'];
@@ -72,7 +72,7 @@ function harness(t) {
       return {origin:'http://127.0.0.1:39821',seed(payload) { assert.ok(payload.source.pages.length); effects.push('exam-source'); return 'a'.repeat(48); },async close() {}};
     }};
     if (name === 'electron') return {
-      app: { getVersion: () => '1.6.0', getPath: () => folder, on() {}, dock: { setIcon() {} }, setAppUserModelId() {}, whenReady: () => ({ then(callback) { ready = callback; } }) },
+      app: { getName: () => '5e-desktop-preview', getVersion: () => '1.6.0', getPath: () => folder, on() {}, dock: { setIcon() {} }, setAppUserModelId() {}, whenReady: () => ({ then(callback) { ready = callback; } }) },
       BrowserWindow: Window, ipcMain: { handle: (name, handler) => handlers.set(name, handler) },
       Menu: { setApplicationMenu() {} },
       shell: { openExternal(url) { effects.push(url); }, async openPath() { effects.push('open-log'); return ''; }, showItemInFolder() {} },
@@ -166,6 +166,8 @@ for (const channel of [...channels, ...pdfLibraryChannels]) {
       case 'codex:install-cancel': assert.deepEqual(result, { ok: true, running: false }); break;
       case 'app-update:check': assert.equal(result.available, false); break; // 설치판이 아니면 네트워크 없이 건너뛴다
       case 'app-update:start': case 'app-update:install-now': case 'app-update:cancel': assert.equal(typeof result, 'object'); break;
+      case 'usage:send-features': assert.equal(result, false); break;
+      case 'usage:enabled': case 'usage:set-enabled': assert.equal(result, null); break; // 설치판이 아니면 집계하지 않아 설정도 없다
       case 'diagnostics:log-error': assert.deepEqual(result, { ok: true }); break;
       case 'diagnostics:open-log': assert.equal(result.ok, true); assert.ok(h.effects.includes('open-log')); break;
       case 'codex:send': assert.equal(result.turnId, 'turn'); break;

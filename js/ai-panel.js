@@ -53,6 +53,7 @@ import { attachCropMagnifier } from './tools/pointer-magnifier.js?v=1.7.0-four-s
 import { readAIModelCatalog, resolveAIModelSelection, defaultAIModelSelection } from './ai-model-capabilities.js?v=1.7.0-four-session-integration';
 import { transitionSeparationMode, SEPARATION_BACKGROUND_HINT, SEPARATION_LIMITS_HINT } from './ai-separation-mode.js?v=1.7.0-four-session-integration';
 import { createWorkbenchRequestState, isTerminalRequestPhase, requestPhaseLabel, requestPhaseOutcome } from './ai-workbench-request-state.js?v=1.7.0-four-session-integration';
+import { recordFeature } from './feature-stats.js?v=1.8.1-feature-stats';
 import { GENERATION_STOPPED, generationFailedText, failureReason } from './ai-generation-copy.js?v=1.7.0-four-session-integration';
 import { aiErrorText, aiErrorCode, codexMissing, reportAiError } from './ai-error-copy.js?v=1.7.0-four-session-integration';
 import { registerEscapeLayer } from './escape-layers.js?v=1.7.0-four-session-integration';
@@ -1742,7 +1743,7 @@ function initAiTaskPanel(state, { panel, desktop: rawDesktop, clientScope, newWo
       if (requestStates.snapshot(token.taskId)?.phase === 'confirmation-wait') return;
       currentCancelRequested = true;
       scopedTransport?.fail(new Error('응답 시간이 초과되었습니다. 자동 재시도하지 않습니다.'));
-      requestPhase('failed');
+      requestPhase('failed', { reason: 'timeout' });
       currentRequestEpoch += 1;
       preflightRun = null;
       setTaskState('failed'); setGenerating(false); setBusy(false);
@@ -1770,6 +1771,9 @@ function initAiTaskPanel(state, { panel, desktop: rawDesktop, clientScope, newWo
       if (isTerminalRequestPhase(phase)) {
         const candidate = currentTurnCandidate || generatedImages.at(-1);
         const ended = requestPhaseOutcome(phase);
+        if (pendingLoading?.token === requestToken && !ended.resumes) {
+          recordFeature(isGraphWorkflow(conversionKind) ? 'graph' : 'image', { completed: 'ok', cancelled: 'stop' }[phase] || 'fail', { ms: Date.now() - pendingLoading.startedAt, reason });
+        }
         void loading.finish({ token: requestToken, outcome: ended.outcome, result: phase === 'completed' ? candidate?.data : null, reason: ended.reason || reason, resumes: ended.resumes });
         clearTimeout(requestTimeout); requestTimeout = null;
       }

@@ -39,6 +39,7 @@ import {
 import { projectFileSizeError } from "./project-file-policy.js?v=1.7.0-four-session-integration";
 import { jsonClone } from "./json-clone.js?v=1.7.0-four-session-integration";
 import { blankOutsideImageSources } from "./image-src-policy.js?v=1.7.0-four-session-integration";
+import { recordFeature } from "./feature-stats.js?v=1.8.1-feature-stats";
 import { readFileBytes, transactOpen } from "./project-io-transaction.js?v=1.8.0-1214-project-io";
 // 열기·저장이 한 잠금을 나눠 쓴다(false | "open" | "save") — 저장 중 열기·열기 중 저장이 원본·저장 상태를 엇갈려 바꾸지 않게.
 let savingProject = false;
@@ -418,6 +419,11 @@ let portableProjectIO = {};
 export function configurePortableProjectIO(value) { portableProjectIO = value; }
 export async function saveProject(state) {
   if (savingProject) return { kind: "cancelled" };
+  const outcome = await saveProjectFile(state);
+  recordFeature('save', { cancelled: 'stop', failed: 'fail' }[outcome?.kind] || 'ok', { reason: 'folder' });
+  return outcome;
+}
+async function saveProjectFile(state) {
   savingProject = "save";
   try {
     let filename = timestampProjectFilename();

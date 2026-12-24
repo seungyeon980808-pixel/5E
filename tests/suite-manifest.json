@@ -1391,6 +1391,12 @@
       ]
     },
     {
+      "path": "tests/test-feature-stats-browser.cjs",
+      "findingIds": [
+        "FEATURE-STATS-UI"
+      ]
+    },
+    {
       "path": "tests/test-bug-board-browser.cjs",
       "findingIds": [
         "BUG-BOARD-UI"

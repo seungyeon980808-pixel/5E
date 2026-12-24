@@ -178,6 +178,11 @@ contextBridge.exposeInMainWorld("fiveEDesktop", {
     logError: (entry) => ipcRenderer.invoke("diagnostics:log-error", entry),
     openLog: () => ipcRenderer.invoke("diagnostics:open-log"),
   },
+  usage: {
+    enabled: () => ipcRenderer.invoke("usage:enabled"),
+    setEnabled: (on) => ipcRenderer.invoke("usage:set-enabled", on === true),
+    sendFeatures: (body) => ipcRenderer.invoke("usage:send-features", body),
+  },
   send: (payload) => ipcRenderer.invoke("codex:send", payload),
   // 11-10: 원본 그림을 읽는 글자 호출(라벨 복원). 에이전트를 거치지 않는다.
   readImageText: (payload) => ipcRenderer.invoke("codex:read-image-text", payload),

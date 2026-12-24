@@ -5,6 +5,7 @@ import { runDocumentAction } from './rhwp-exam-shortcuts.js?v=1.7.0-four-session
 import { applyTableAlignment, applyHangingIndent } from './rhwp-exam-table-controls.js?v=1.7.0-four-session-integration';
 import { releaseIndent, fitCellPicture, centerPicturesInCells, picturesToGrid, fitTableToColumn, renumberQuestions, relayoutChoices, checkLayout, questionBlocks, moveQuestion, splitQuestions, duplicateQuestion, deleteQuestion, fitWideObjects, keepQuestionsWhole, allQuestionBlocks, fillColumns, CHOICE_COMBOS, insertChoiceCombo, questionRegion, moveQuestionTo, findFrameOverlaps, fixFrameOverlaps } from './rhwp-exam-layout-tools.js?v=1.7.0-four-session-integration';
 import { showConfirm } from './ui-dialogs.js?v=1.7.0-four-session-integration';
+import { recordFeature } from './feature-stats.js?v=1.8.1-feature-stats';
 import { safeSvg } from '../assets/exampool/sheet/svg-safe.js?v=1.7.0-four-session-integration';
 import { installExamMarks, marksButtonHtml, marksEnabled, setMarksEnabled } from './rhwp-exam-marks.js?v=1.7.0-four-session-integration';
 // ExamPool 조판 엔진은 무거워서(exam-build·native-hwpx) 「ExamPool 시험지 열기」를 누를 때만 불러온다.
@@ -17,9 +18,14 @@ import { SYMBOL_ROW, SYMBOL_TABS, SYMBOL_CHUNKS, symbolCells, recentSymbols, rem
 const MODE_KEY = '5e.hwp.toolMode';
 // 문서의 모든 쪽을 엔진 SVG로 그려 숨은 틀에서 인쇄 창을 연다(portable 글자 폭 — 화면용 보조 측정이 켜져 있으면 SVG 그리기가 거부됨).
 export async function printNativePages(bridge, ctx, pdf) {
-  try { await printNativePagesNow(bridge, ctx, pdf); } catch (error) { ctx.message(`인쇄 창을 열지 못했습니다: ${error.message}`); }
+  const startedAt = performance.now();
+  const opened = () => { if (pdf) recordFeature('pdf', 'ok', { ms: performance.now() - startedAt }); };
+  try { await printNativePagesNow(bridge, ctx, pdf, opened); } catch (error) {
+    if (pdf) recordFeature('pdf', 'fail', { ms: performance.now() - startedAt, reason: 'convert' });
+    ctx.message(`인쇄 창을 열지 못했습니다: ${error.message}`);
+  }
 }
-async function printNativePagesNow(bridge, ctx, pdf) {
+async function printNativePagesNow(bridge, ctx, pdf, opened) {
   const w = bridge.wasm, d = w.borrowDocumentHandle(), count = d.pageCount();
   if (!count) { ctx.message('인쇄할 쪽이 없습니다.'); return; }
   // 1.7.3 보안 점검: 5E_exam과 같이 엔진 SVG를 문서에 쓰기 전에 소독한다(링크는 http(s)만, on*·script·foreignObject 제거).
@@ -44,7 +50,7 @@ async function printNativePagesNow(bridge, ctx, pdf) {
   const kinds = [...new Set(sizes.map(mmText))];
   const pageRules = kinds.map((k, n) => `@page paper${n}{size:${k};margin:0}.paper${n}{page:paper${n};width:${k.split(' ')[0]};height:${k.split(' ')[1]}}`).join('');
   out.open(); out.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>시험지</title><style>@page{size:${size};margin:0}html,body{margin:0}.p{break-after:page;overflow:hidden}${pageRules}.p svg{width:100%;height:100%;display:block}</style></head><body>${pages.map((svg, i) => `<div class="p paper${kinds.indexOf(mmText(sizes[i]))}">${svg}</div>`).join('')}</body></html>`); out.close();
-  await new Promise(r => setTimeout(r, 300)); frame.contentWindow.focus(); frame.contentWindow.print();
+  await new Promise(r => setTimeout(r, 300)); frame.contentWindow.focus(); opened(); frame.contentWindow.print();
   setTimeout(() => frame.remove(), 60000);
   ctx.message(`${count}쪽 인쇄 창을 열었습니다${pdf ? ' · 인쇄 창에서 「PDF로 저장」을 고르세요' : ''}.`);
 }

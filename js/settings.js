@@ -1,4 +1,5 @@
 import { SHORTCUT_GROUPS, KEYLESS_NAMES, formatKey, formatKeys } from "./shortcut-catalog.js?v=1.7.0-four-session-integration";
+import { featureStatsAvailable, featureStatsOn, setFeatureStats } from "./feature-stats.js?v=1.8.1-feature-stats";
 import { harnessEnabled, setHarnessEnabled } from "./harness-flag.js?v=1.8.0-harness";
 import { openFontDefaultsDialog } from "./settings-extra.js?v=1.7.0-four-session-integration";
 import { shortcutsAlwaysShown, setShortcutsAlwaysShown } from "./shortcut-hints.js?v=1.7.0-four-session-integration";
@@ -462,6 +463,8 @@ function prefPagesHtml(currentScreen) {
       </section>
       ${sec("시작", prefRow("대화 화면", "켜면 왼쪽 옆줄과 대화 화면으로 시작하고 image·exam·hwp가 그 오른쪽에 열려요. 끄면 1.7처럼 도구 화면으로 시작해요(다시 열 때 적용)", `<span class="ag-seg" role="group" aria-label="대화 화면"><button type="button" class="pref-scale-btn" data-harness-toggle="1" aria-pressed="false">켜기</button><button type="button" class="pref-scale-btn" data-harness-toggle="0" aria-pressed="false">끄기</button></span>`, { keys: "하네스 첫 화면 시작 화면 옆줄" })
         + prefRow("화면 구성", "Lite는 image의 자주 쓰는 도구만 크게 보여 줘요. 바꾸기 전에 지금 작업을 어떻게 할지 물어요", `<span class="ag-seg" role="group" aria-label="화면 구성"><button type="button" class="pref-scale-btn" data-view-mode-choice="pro" aria-pressed="false">Pro</button><button type="button" class="pref-scale-btn" data-view-mode-choice="lite" aria-pressed="false">Lite</button></span>`, { keys: "Pro Lite 프로 라이트 모드 간단" }))}
+      ${sec("이용 통계", (globalThis.fiveEDesktop?.usage ? prefRow("하루 이용 수 세기", "5E를 고칠 곳을 찾는 데만 써요. 무작위 번호와 날짜만 보내요", prefSwitch('id="pref-usage" disabled'), { keys: "통계 집계 개인정보" }) : "")
+        + prefRow("기능 사용 통계 보내기", "어떤 기능을 썼고 성공했는지만 보내요. 동의하기 전에는 보내지 않아요", prefSwitch('id="pref-feature-stats"'), { keys: "통계 집계 개인정보 동의" }))}
       `,
     // D4: 대화 — 입력칸(일반에서 옮김)·대화 길이(자동 압축·훑어보기)·AI가 고치는 방식(일반에서 옮김)
     chat: (() => {
@@ -932,6 +935,30 @@ function openPreferencesDialog({ focusShortcut = false, page = "general", servic
   });
   window.addEventListener("5e:color-mode-change", syncAuto);
   syncAuto();
+
+  const usageSwitch = overlay.querySelector("#pref-usage");
+  const usageFailed = () => showAlert("이용 통계 설정을 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.", { title: "이용 통계" });
+  if (usageSwitch) {
+    const showUsage = (on) => {
+      usageSwitch.setAttribute("aria-checked", String(on === true));
+      usageSwitch.disabled = false;
+    };
+    globalThis.fiveEDesktop.usage.enabled().then(showUsage, usageFailed);
+    usageSwitch.addEventListener("click", () => {
+      const on = usageSwitch.getAttribute("aria-checked") !== "true";
+      usageSwitch.disabled = true;
+      globalThis.fiveEDesktop.usage.setEnabled(on).then(showUsage, () => { showUsage(!on); usageFailed(); });
+    });
+  }
+
+  const featureSwitch = overlay.querySelector("#pref-feature-stats");
+  const syncFeatureStats = () => featureSwitch.setAttribute("aria-checked", String(featureStatsOn()));
+  featureSwitch.closest(".ag-sec").hidden = true;
+  featureStatsAvailable().then((available) => { featureSwitch.closest(".ag-sec").hidden = !available; syncFeatureStats(); }, usageFailed);
+  featureSwitch.addEventListener("click", () => {
+    try { setFeatureStats(!featureStatsOn()); } catch { usageFailed(); }
+    syncFeatureStats();
+  });
 
   // --- image › 캔버스(1.8.0 개편 태그 8·9): 스냅 · 격자 · 중앙 고정 · 이미지 객체화 — 바로 켜고 끔. 격자는 다음 시작에도 그대로. ---
   overlay.querySelectorAll("[data-img-view]").forEach((sw) => {

@@ -123,6 +123,7 @@ async function openExamWindow(payload = {}) {
   const window = new BrowserWindow({width:1440,height:950,minWidth:900,minHeight:650,show:false,title:'5E 시험지',
     webPreferences:{preload:path.join(__dirname,'exam-preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,partition:'persist:5e-exam-workspace'}});
   examWindow = window; window.setMenu(null); window.once('ready-to-show',()=>window.show());
+  usage.attach(window);
   window.on('closed',()=>{ if (examWindow === window) {examWindow = null;cancelExamEdit('시험지 창을 닫았습니다.');cancelExamAnnotations('시험지 창을 닫았습니다.');} });
   window.webContents.on('did-start-navigation',(_event,_url,inPlace,isMainFrame)=>{if(isMainFrame) {cancelExamEdit('시험지를 다시 열었습니다.');if(!inPlace)cancelExamAnnotations('시험지를 다시 열었습니다.');}});
   window.webContents.on('render-process-gone',()=>cancelExamAnnotations('시험지 창의 연결이 끊겼습니다.'));
@@ -413,6 +414,10 @@ if (process.env.FIVE_E_DISABLE_GPU === "1") app.disableHardwareAcceleration();
 // 잠금은 사용자 데이터 폴더마다 따로라, 검사용 폴더(FIVE_E_DEV_USER_DATA)로 띄운 것은 설치된 앱과 부딪치지 않는다.
 const singleInstance = typeof app.requestSingleInstanceLock !== "function" || app.requestSingleInstanceLock();
 if (!singleInstance) app.quit();
+const usage = require('./daily-usage.cjs').dailyUsage({ app });
+handleTrustedIpc('usage:enabled', () => usage.enabled());
+handleTrustedIpc('usage:set-enabled', (_event, on) => usage.setEnabled(on === true));
+handleTrustedIpc('usage:send-features', (_event, body) => usage.sendFeatures(body));
 
 let win;
 // 1.7.1: .5e 두 번 눌러 열기(맥 open-file, 윈도우 argv·second-instance) — desktop/project-open-file.cjs
@@ -1602,6 +1607,7 @@ function createWindow() {
     child.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     child.webContents.on("will-navigate", event => event.preventDefault());
   });
+  usage.attach(currentWindow);
   win.loadFile(path.join(__dirname, "..", "index.html"));
   if (process.env.FIVE_E_SMOKE_TEST === "1") {
     win.webContents.once("did-finish-load", async () => {

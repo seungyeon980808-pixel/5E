@@ -65,13 +65,13 @@ export function showAlert(message, { title = "안내", icon = "info", okText = "
   return buildDialog({ title, message, icon, buttons: [{ label: okText, value: undefined, role: "confirm" }] });
 }
 
-export function showConfirm(message, { title = "확인", okText = "확인", cancelText = "취소", okValue = true, cancelValue = false, dismissValue = cancelValue, tone = "primary", icon, iconTone, extra = [], preselect, wide = false, className = "" } = {}) {
+export function showConfirm(message, { title = "확인", okText = "확인", cancelText = "취소", okValue = true, cancelValue = false, dismissValue = cancelValue, tone = "primary", icon, iconTone, extra = [], preselect, okRole = "confirm", wide = false, className = "" } = {}) {
   return buildDialog({
     title, message, dismissValue, tone, icon, iconTone, preselect, wide, className,
     buttons: [
       { label: cancelText, value: cancelValue, role: "cancel" },
       ...extra.map((b) => ({ role: "secondary", ...b })),
-      { label: okText, value: okValue, role: "confirm" },
+      { label: okText, value: okValue, role: okRole },
     ],
   });
 }

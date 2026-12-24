@@ -15,6 +15,8 @@ import {verifiedProvider,getGeminiApiKey,AI_TEXT_PROVIDER_STORAGE,GEMINI_TEXT_MO
 import {createGeminiHarnessAgent} from './gemini-harness-agent.js?v=1.7.0-four-session-integration';
 import {createDeepSeekHarnessAgent,getDeepSeekApiKey,hasDeepSeekKey,getDeepSeekModel} from './deepseek-harness-agent.js?v=1.8.0-harness';
 import {createClaudeHarnessAgent,getClaudeApiKey,hasClaudeApiKey,getClaudeModel,getClaudeMode} from './claude-harness-agent.js?v=1.8.0-harness';
+import {recordFeature} from './feature-stats.js?v=1.8.1-feature-stats';
+import {failureReason} from './ai-generation-copy.js?v=1.7.0-four-session-integration';
 import {IS_MAC,localizeShortcutLabels} from './platform.js?v=1.7.0-four-session-integration';
 
 import {harnessEnabled} from './harness-flag.js?v=1.8.0-harness';
@@ -467,8 +469,8 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
       finally{controllers.delete(m.requestId);}
       return;
     }
-    if(m.action==='figure'){try{
-        const start=Date.now(),phases=[];
+    if(m.action==='figure'){const start=Date.now(),feature=m.kind==='graph'?'graph':'image';try{
+        const phases=[];
         const mark=({phase})=>{if(phases.length<64)phases.push({phase,ms:Date.now()-start});};
         const {bridge}=m.kind==='graph'?{}:await resolveProfile(m.images,true);
         mark({phase:'provider'});
@@ -479,10 +481,10 @@ const MODULE_FAIL='AI 출제 기능을 불러오지 못했습니다. 인터넷 �
           if(m.kind==='graph'){r=await en.graph({qid:m.qid,description:m.description,mustNot:m.mustNot||[]});fellBack=m.graphMode!=='object';}
           else r=await en.image({qid:m.qid,prior:m.prior||null,description:m.description,mustNot:m.mustNot||[]});
         }
-        mark({phase:'done'});
+        mark({phase:'done'});recordFeature(feature,'ok',{ms:Date.now()-start});
         // graph: 옛 객체 그래프의 원본(exam 「그래프 편집」이 쓰는 것) · graphPlan: 새 그림 그래프의 설계값 · fellBack: 그림 그래프를 원했지만 새 엔진이 못 그려 객체 그래프로 그림.
         send({action:'figure-ready',requestId:m.requestId,result:{data:r.data,width:r.width,height:r.height,engine:r.engine||null,ms:Date.now()-start,phases,warning:r.warning||null,scenes:r.scenes||null,graph:r.graph||null,graphPlan:r.graphPlan||null,imageEdit:r.imageEdit||null,fellBack}});}
-      catch(error){send({action:'figure-ready',requestId:m.requestId,error:aiErrorText(error),code:error?.code||aiErrorCode(error),cancelled:!!error?.cancelled});}return;}
+      catch(error){recordFeature(feature,error?.cancelled?'stop':'fail',{ms:Date.now()-start,reason:failureReason(error)});send({action:'figure-ready',requestId:m.requestId,error:aiErrorText(error),code:error?.code||aiErrorCode(error),cancelled:!!error?.cancelled});}return;}
     // 11-28: 하네스의 객체 그래프를 5E 그래프 편집기로 고친다(exam과 같은 editGraph). 편집기 창은 하네스 위에 뜬다(.modal-overlay). 닫으면 cancelled.
     if(m.action==='figure-edit-graph'){try{const en=await engines();const r=await en.editGraph(m.graph);
         send({action:'figure-ready',requestId:m.requestId,...(r?{result:{data:r.data,width:r.width,height:r.height,engine:r.engine||'native-graph',graph:r.graph||null,edited:true}}:{cancelled:true})});}
