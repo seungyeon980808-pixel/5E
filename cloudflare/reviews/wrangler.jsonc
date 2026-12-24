@@ -1,0 +1,9 @@
+{
+  "name": "5e-reviews",
+  "main": "index.mjs",
+  "compatibility_date": "2025-11-01",
+  "services": [{ "binding": "VISITORS", "service": "5e-visitor-stats" }],
+  "workers_dev": true,
+  "d1_databases": [{ "binding": "DB", "database_name": "5e-reviews", "database_id": "28b3e97c-5505-4d58-83ae-e978e6fd813a" }],
+  "triggers": { "crons": ["12 * * * *"] }
+}
