@@ -2270,7 +2270,7 @@ html:not([data-theme=light]) #voices li img{filter:grayscale(1) invert(1);opacit
     <p class="ft-c"><span>© 2026 박승연</span><span>교실에서 시작한 도구</span></p>
   </div>
   <div id="ftnote" popover role="dialog" aria-label="개인정보 · 저작권 안내">
-    <h3>이용 집계</h3><p>같은 분을 두 번 세지 않으려고 브라우저에 무작위 번호를 하나 만듭니다. 서버에는 이 번호를 알아볼 수 없게 바꾼 값과 날짜만 저장합니다.</p>
+    <h3>이용 집계</h3><p>같은 분을 두 번 세지 않으려고 브라우저에 무작위 번호를 하나 만듭니다. 서버에는 이 번호를 알아볼 수 없게 바꾼 값과 날짜만 저장합니다. 이 소개 페이지에서 멈춰 본 구역과 누른 단추는 번호 없이 횟수만 셉니다.</p>
     <h3>후기</h3><p>후기와 선택한 닉네임 · 과목 · 교육청은 올리는 즉시 공개됩니다. 학생 이름이나 연락처는 쓰지 마세요. 삭제 요청은 <a data-mail data-contact href="https://open.kakao.com/o/gDlmqK2i" target="_blank" rel="noopener">카카오톡 소통방</a>으로 보내 주세요. 후기는 삭제할 때까지 보관합니다. 관리자가 삭제하면 바로 비공개되며, 24시간 동안만 되돌릴 수 있습니다.</p>
     <p>도배 방지를 위해 접속 주소를 변환한 값을 최대 61분간 보관합니다. 원래 주소는 후기 저장소에 남기지 않습니다.</p>
     <h3>교과서 · 기출 자료</h3><p>저작권은 각 저작권자에게 있으며, 이용할 때는 저작권자의 조건을 따라야 합니다. 교육청 마크는 후기를 쓴 분의 소속을 나타낼 뿐, 교육청이 5E를 만들거나 보증한다는 뜻은 아닙니다.</p>
@@ -4214,6 +4214,44 @@ if(location.hash==='#g-maker'){
   addEventListener('online',()=>{next=0;void refresh();});
   setInterval(refresh,30000);
   void refresh();
+})();
+
+/* 소개 페이지에서 멈춰 본 구역과 직접 누른 단추를 방문마다 한 번씩만 센다. 번호나 위치는 보내지 않는다. */
+(() => {
+  'use strict';
+  if (!['https://5e.ai.kr','https://www.5e.ai.kr'].includes(location.origin) || navigator.webdriver ||
+      /bot|crawler|spider|headless/i.test(navigator.userAgent)) return;
+  const names = ['image','exam','exam-maker','hwp','clipboard','architecture','history','reviews','download','faq'];
+  const buttons = {
+    web:'a[href="https://www.5e.ai.kr"],a[href="https://www.5e.ai.kr/"]', install:'a[href*="/5E/releases/download/"]',
+    github:'a[href="https://github.com/seungyeon980808-pixel/5E"]', maker:'button.lk.more', review:'button.vask',
+  };
+  const sent = new Set();
+  function send(kind, name) {
+    if (sent.has(kind + name)) return;
+    sent.add(kind + name);
+    fetch('https://5e-stats.5e-desktop.workers.dev/api/stats', {
+      method:'POST', keepalive:true, credentials:'omit', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ source:'page', [kind]:[name] }),
+    }).catch(() => {});
+  }
+  let timer;
+  function settle() {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (document.hidden) return;
+      send('reach','top');
+      const name = document.querySelector('.nav__links a.now')?.textContent.trim();
+      if (names.includes(name)) send('reach',name);
+    }, 800);
+  }
+  addEventListener('scroll',settle,{passive:true});
+  document.addEventListener('visibilitychange',settle);
+  document.addEventListener('click',event => {
+    if (!event.isTrusted) return;
+    for (const [name, selector] of Object.entries(buttons)) if (event.target.closest(selector)) send('clicks',name);
+  },true);
+  settle();
 })();
 
 </script>

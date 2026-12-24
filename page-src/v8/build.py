@@ -10,7 +10,7 @@ css=(d/'v7.css').read_text().replace('../img/','img/')+'\n'+(d/'engine-hero.css'
 js=(d/'v7.js').read_text()+'\n'+(d/'engine-hero.js').read_text()+'\n'+realjs+'\n'+(d/'real-player.js').read_text()+'\n'+(d/'engine-s34.js').read_text()+'\n'+(d/'engine-s7.js').read_text()+'\n'+(d/'engine-s12.js').read_text()+'\n'+(d/'focus.js').read_text()+'\n'+(d/'texttab.js').read_text()+'\n'+(d/'opts1120.js').read_text()+'\n'+(d/'download.js').read_text()+'\n'+(d/'arch.js').read_text()+'\n'+(d/'faq.js').read_text()+'\n'+(d/'voices.js').read_text()+'\n'+(d/'mkpill.js').read_text()+'\n'+(d/'kbd.js').read_text()+'\n'+(d/'navsync.js').read_text()
 css+='\n'+(d/'exam-maker.css').read_text()+'\n'+(d/'nav-foot.css').read_text()+'\n'+(d/'voices.css').read_text()
 js+='\n'+(d/'exam-maker.js').read_text()
-js+='\n'+(d/'usage.js').read_text()
+js+='\n'+(d/'usage.js').read_text()+'\n'+(d/'reach.js').read_text()
 h=h.replace('<link rel="stylesheet" href="v8/v7.css">','<style>\n'+css+'\n</style>')
 h=h.replace('<script src="v8/v7.js"></script>','<script>\n'+js+'\n</script>')
 # 11-23: 작은 「5E」 로고도 윤곽선(js/loading/logo5e.js와 같은 path) — 안드로이드에 Georgia가 없어 모양이 달라졌다
