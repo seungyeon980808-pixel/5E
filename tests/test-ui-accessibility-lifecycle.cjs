@@ -37,7 +37,7 @@ function renderTwoModeDialogs(focusLog = []) {
         focus(options) { focusLog.push([index, options?.preventScroll]); },
         addEventListener() {},
       }));
-      const dialog = { focus() {}, addEventListener() {}, ownerDocument: null };
+      const dialog = { focus() {}, addEventListener() {}, ownerDocument: {} };
       return {
         className: '',
         innerHTML: '',

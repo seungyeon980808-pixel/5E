@@ -122,12 +122,18 @@ export function attachConfirmKeys(surface, { buttons, onCancel, preselected, foc
       target.click();
     }
   };
+  // 뒤에서 미리 열리는 iframe(한글 편집기 등)이 준비되며 초점을 가져가면 이 창의 키가 듣지 않는다 — 되찾는다.
+  const view = doc.defaultView;
+  // 이동이 끝나기 전에 되찾으면 웹킷이 다시 iframe으로 덮으므로 다음 차례에 한다.
+  const reclaim = () => { if (surface.isConnected && doc.activeElement?.tagName === 'IFRAME' && !surface.contains(doc.activeElement)) current?.focus({ preventScroll: true }); };
+  const onBlur = () => setTimeout(reclaim);
+  view?.addEventListener('blur', onBlur);
   surface.addEventListener('focusin', onFocusIn);
   surface.addEventListener('keydown', onKey);
   if (focusFirst) current?.focus({ preventScroll: true });
   return {
     preselect,
-    dispose() { surface.removeEventListener('focusin', onFocusIn); surface.removeEventListener('keydown', onKey); },
+    dispose() { view?.removeEventListener('blur', onBlur); surface.removeEventListener('focusin', onFocusIn); surface.removeEventListener('keydown', onKey); },
   };
 }
 
