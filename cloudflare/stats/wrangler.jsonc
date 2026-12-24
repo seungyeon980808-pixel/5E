@@ -1,0 +1,17 @@
+{
+  "name": "5e-stats",
+  "main": "index.mjs",
+  "compatibility_date": "2025-11-01",
+  "workers_dev": true,
+  "assets": { "directory": "public" },
+  "vars": { "GOOGLE_CLIENT_ID": "238855230001-hcfrvjk21u3sifi44qg225a72017c9vq.apps.googleusercontent.com" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "5e-stats", "database_id": "bb79048d-73a5-4903-a33e-03c6f1e69c2e" },
+    // 아래 넷은 다른 서버의 저장소다. 방문·이용·신고는 읽기만 하고, 후기는 삭제와 되돌리기만 한다.
+    { "binding": "VISITORS", "database_name": "5e-visitor-stats", "database_id": "4a1580fd-b8bd-43ec-ad24-5a563a48ccf3" },
+    { "binding": "DESKTOP", "database_name": "5e-desktop-usage", "database_id": "9b7a2803-b7ae-4361-95f4-fe395c5016c0" },
+    { "binding": "REVIEWS", "database_name": "5e-reviews", "database_id": "28b3e97c-5505-4d58-83ae-e978e6fd813a" },
+    { "binding": "BUGS", "database_name": "5e-bug-board", "database_id": "c490c982-e640-4f51-9d52-8bafc5dffbdd" }
+  ],
+  "ratelimits": [{ "name": "WRITES", "namespace_id": "52319", "simple": { "limit": 120, "period": 60 } }]
+}

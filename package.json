@@ -28,6 +28,7 @@
   "devDependencies": {
     "electron": "44.11.5",
     "electron-builder": "26.15.3",
+    "jose": "6.2.12",
     "js-yaml": "4.3.2",
     "playwright": "1.62.1",
     "pngjs": "7.0.0"
