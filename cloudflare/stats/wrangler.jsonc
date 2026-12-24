@@ -4,7 +4,7 @@
   "compatibility_date": "2025-11-01",
   "workers_dev": true,
   "assets": { "directory": "public" },
-  "vars": { "GOOGLE_CLIENT_ID": "238855230001-hcfrvjk21u3sifi44qg225a72017c9vq.apps.googleusercontent.com" },
+  "vars": { "GOOGLE_CLIENT_ID": "564031795783-brd7qimvovapdvt48obkbr3k0314gp38.apps.googleusercontent.com" },
   "d1_databases": [
     { "binding": "DB", "database_name": "5e-stats", "database_id": "bb79048d-73a5-4903-a33e-03c6f1e69c2e" },
     // 아래 넷은 다른 서버의 저장소다. 방문·이용·신고는 읽기만 하고, 후기는 삭제와 되돌리기만 한다.

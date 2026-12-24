@@ -45,7 +45,7 @@ const store = {
   get: key => { try { return sessionStorage.getItem(key) || ''; } catch { return ''; } },
   set: (key, value) => { try { sessionStorage.setItem(key, value); } catch { /* 저장을 막은 브라우저에서는 이 창에서만 유지된다 */ } },
 };
-const clientId = '238855230001-hcfrvjk21u3sifi44qg225a72017c9vq.apps.googleusercontent.com';
+const clientId = '564031795783-brd7qimvovapdvt48obkbr3k0314gp38.apps.googleusercontent.com';
 let token = store.get('google'), google;
 let period = 30, heat = 'time', pick = 'image', data = null, reviews = null, removed = null, request = 0;
 
