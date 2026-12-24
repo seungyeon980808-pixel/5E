@@ -1,0 +1,86 @@
+/* 12-23: 후기 */
+#voices .group{scroll-margin-top:-80px}
+#voices .vband{--fade:clamp(28px,11%,132px);margin-top:40px;padding-block:2px;overflow:hidden;text-align:left;-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--fade),#000 calc(100% - var(--fade)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--fade),#000 calc(100% - var(--fade)),transparent)}
+#voices .vtrack{display:flex;width:max-content;animation:vflow linear infinite}
+#voices .vband:hover .vtrack{animation-play-state:paused}
+#voices.stationary .vband{overflow-x:auto;-webkit-mask-image:none;mask-image:none}
+#voices.stationary .vtrack{animation:none;margin:auto}
+#voices.stationary .vtrack ul{padding:0}
+#voices ul{display:flex;gap:16px;margin:0;padding:0 16px 0 0;list-style:none}
+#voices li{width:min(330px,78vw);box-sizing:border-box;padding:22px 22px 18px;border:1px solid var(--line-strong);border-radius:16px;background:var(--surface);display:flex;flex-direction:column;justify-content:space-between;gap:18px}
+#voices li.fresh{border-color:var(--ink)}
+#voices li p{margin:0;font-size:16px;line-height:1.65;color:var(--ink);word-break:keep-all;overflow-wrap:break-word}
+#voices li div{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:32px;font-size:13px;color:var(--ink-soft)}
+#voices li p i{display:inline-block;max-width:100%;font-style:normal}#voices li .vby{display:grid;gap:3px}#voices li b{font-size:14px;font-weight:600;color:var(--ink)}
+#voices li .vfrom{display:flex;align-items:center;gap:7px;word-break:keep-all}
+#voices li img{flex:none;width:20px;height:20px;object-fit:contain;filter:grayscale(1);opacity:.6}
+html:not([data-theme=light]) #voices li img{filter:grayscale(1) invert(1);opacity:.75}
+#voices.admin .vband{-webkit-mask-image:none;mask-image:none}#voices.admin .vtrack{animation:none;width:auto;display:block}#voices.admin .vtrack ul{flex-wrap:wrap;justify-content:center;padding:0}
+
+#voices .vnums{display:grid;grid-template-columns:repeat(4,1fr);max-width:900px;margin:56px auto 0;border-top:1.5px solid var(--ink-soft);border-bottom:1px solid var(--line)}
+#voices .vnums div{position:relative;display:flex;flex-direction:column-reverse;align-items:center;gap:12px;padding:26px 8px 22px}
+#voices .vnums div+div{border-left:1px solid var(--line)}
+#voices dt{font-size:13.5px;color:var(--ink-soft)}
+#voices dd{margin:0;font:italic 400 clamp(34px,4.4vw,56px)/1 Georgia,serif;letter-spacing:-.02em;color:var(--ink)}
+#voices .vstar{transition:background .2s}
+#voices .vstar a{display:grid;color:inherit;text-decoration:none}
+#voices .vstar a::after{content:"";position:absolute;inset:0}
+#voices .vstar a span{grid-area:1/1;display:flex;align-items:center;justify-content:center;gap:5px}
+#voices .vstar a svg{width:13px;height:13px}
+#voices .vstar .on{visibility:hidden;font-weight:600}
+#voices .vstar:is(:hover,:focus-within){background:var(--ink)}
+#voices .vstar:is(:hover,:focus-within) :is(dt,dd){color:var(--bg)}
+#voices .vstar:is(:hover,:focus-within) .on{visibility:visible}
+#voices .vstar:is(:hover,:focus-within) .off{visibility:hidden}
+
+#voices :is(button,.vgo){box-sizing:border-box;padding:10px 22px;border:1px solid var(--line-strong);border-radius:999px;color:var(--ink);background:none;font:inherit;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
+#voices :is(button,.vgo):hover{border-color:var(--ink-soft)}
+#voices li button{padding:5px 13px;font-size:13px}
+#voices .go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#voices .vbox{max-width:900px;box-sizing:border-box;margin:28px auto 0;border:1px solid var(--line-strong);border-radius:16px;background:var(--surface);text-align:left}
+#voices .vbox [hidden]{display:none!important}
+#voices button.vask{display:flex;width:100%;align-items:center;justify-content:space-between;gap:16px;padding:14px 14px 14px 24px;border:0;border-radius:16px;font-size:16px;font-weight:400;color:var(--ink-soft);text-align:left}
+#voices .vask b{flex:none;padding:10px 22px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:600}
+#voices form{display:grid;grid-template-columns:1fr 330px;gap:20px 32px;padding:24px}
+#voices .vfields{display:grid;gap:16px;align-content:start}
+#voices .vlabel{display:flex;justify-content:space-between;margin:0 0 8px;font-size:13.5px;color:var(--ink-soft)}
+#voices :is(input,select,textarea){display:block;font:inherit;font-size:16px;line-height:1.6;color:var(--ink);background:var(--bg);border:1px solid var(--line-strong);border-radius:12px;padding:11px 14px;box-sizing:border-box;width:100%;resize:none}
+#voices ::placeholder{color:var(--ink-faint);opacity:1}
+#voices .vwho{display:grid;grid-template-columns:1fr 1fr;gap:8px}#voices .vwho [name=edu]{grid-column:1/-1}
+#voices select:has([value=""]:checked){color:var(--ink-faint)}
+#voices .vnote{margin:12px 0 0;font-size:12.5px;color:var(--ink-faint);word-break:keep-all}
+#voices select{appearance:none;-webkit-appearance:none;padding-right:34px;text-overflow:ellipsis;cursor:pointer;background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23888' stroke-width='1.6'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right 14px center/11px}
+#voices .vprev ul{padding:0}#voices .vprev li{width:100%;min-height:172px;background:var(--bg)}
+#voices .vprev.empty p{color:var(--ink-faint)}
+#voices .vact{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:8px}
+#voices .verr{flex:1;margin:0;font-size:14px;color:var(--ink)}
+#voices .vact .go{padding-inline:34px}
+#voices .vdone{padding:30px 24px 28px;text-align:center}
+#voices .vdone h3{margin:0;font-size:20px;font-weight:700;color:var(--ink);outline:none}
+#voices .vdone p{margin:10px 0 20px;font-size:15px;line-height:1.7;color:var(--ink-soft);word-break:keep-all}
+#voices .vdone div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#voices .vgo{display:inline-flex;align-items:center;gap:7px}#voices .vgo svg{width:15px;height:15px}
+#voices :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#voices .vmsg{margin:0;font-size:14px;color:var(--ink)}#voices .vmsg:not(:empty){margin-top:20px}#voices .vmsg button{margin-left:8px}
+#voices .vstatus{margin:0;font-size:15px;line-height:1.6;color:var(--ink-soft);word-break:keep-all}
+#voices .vstatus button{margin-left:8px}
+#voices form.vlogin{display:flex;flex-wrap:wrap;gap:8px;max-width:480px;margin:16px auto 0;justify-content:center;padding:0}
+#voices .vlogin input{flex:1 1 200px;min-width:0}
+#voices :disabled{opacity:.65;cursor:wait}
+#voices button{min-height:44px}
+#voices li button{flex:none}
+#voices .vfields,#voices .vfields>div,#voices .vwho>*{min-width:0}
+#voices .vlabel{word-break:keep-all}
+@keyframes vflow{to{transform:translateX(-50%)}}
+@media (max-width:720px){
+#voices form{grid-template-columns:minmax(0,1fr);padding:18px}
+}
+@media (max-width:600px){
+#voices .group{scroll-margin-top:40px}#voices .vband{margin-top:18px}
+#voices .vnums{grid-template-columns:1fr 1fr;margin-top:32px}#voices .vnums div{gap:8px;padding:18px 4px 15px}
+#voices .vnums div:nth-child(3){border-left:0}#voices .vnums div:nth-child(n+3){border-top:1px solid var(--line)}
+#voices .vbox{margin-top:20px}#voices button.vask{padding:10px 10px 10px 18px;font-size:15px}
+#voices .vprev li{min-height:0}
+#voices .vact{flex-wrap:wrap}#voices .verr{flex-basis:100%}#voices .verr:empty{display:none}#voices .vact .go{flex:1}
+}
+@media (prefers-reduced-motion:reduce){#voices .vtrack{animation:none!important}#voices .vband{overflow-x:auto}}

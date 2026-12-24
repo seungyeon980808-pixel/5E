@@ -6,7 +6,7 @@
   const links=document.querySelector('.nav__links');
   const go=(id,alt)=>e=>{const t=document.getElementById(id)||(alt&&document.getElementById(alt));if(t){e.preventDefault();t.scrollIntoView({behavior:'smooth'})}};
   if(links){const c=links.querySelector('a[href="#g-clipboard"]');if(c)c.textContent='clipboard';
-    [['architecture','arch'],['history','hx','history'],['download','download'],['FAQ','faq']].forEach(([t,id,alt])=>{if(links.querySelector(`a[data-nav="${t}"]`))return;
+    [['architecture','arch'],['history','hx','history'],['download','download'],['faq','faq']].forEach(([t,id,alt])=>{if(links.querySelector(`a[data-nav="${t}"]`))return;
       const li=document.createElement('li');li.innerHTML=`<a href="#${id}" data-nav="${t}">${t}</a>`;links.appendChild(li);li.firstChild.addEventListener('click',go(id,alt))})}
   // ② 이 컴퓨터
   const ua=navigator.userAgent,mobile=/iPhone|iPad|Android/i.test(ua)||(navigator.maxTouchPoints>1&&/Macintosh/.test(ua));
@@ -60,8 +60,25 @@
     preview=btn.dataset.edition==='preview';render();
   }));
   render();
-  fetch('https://api.github.com/repos/'+REPO+'/releases/latest').then(r=>r.ok?r.json():null).then(rel=>{
+  const github='https://api.github.com/repos/'+REPO;
+  function metric(selector, value) {
+    const el=document.querySelector('#voices '+selector);
+    if(el && Number.isSafeInteger(value) && value>=0)el.textContent=value.toLocaleString('ko-KR');
+  }
+  async function readMetric(url) {
+    try {
+      const response=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(6000)});
+      return response.ok ? await response.json() : null;
+    } catch (error) {
+      if(error instanceof Error)return null;
+      throw error;
+    }
+  }
+  readMetric(github).then(data=>metric('.vstar dd',data?.stargazers_count));
+  readMetric(github+'/releases/latest').then(rel=>{
     if(!rel||rel.prerelease||rel.draft||!/^v\d+\.\d+\.\d+$/.test(rel.tag_name))return;
     stableVersion=rel.tag_name.slice(1);render();
-  }).catch(()=>{});
+    const files=rel.assets?.filter(asset=>/\.(dmg|exe)$/i.test(asset.name));
+    if(files?.length)metric('[data-downloads]',files.reduce((sum,asset)=>sum+asset.download_count,0));
+  });
 })();

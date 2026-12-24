@@ -463,7 +463,6 @@ mark.hl{background:rgba(255,226,92,.28);color:#ffe9a3;border-radius:2px;padding:
 .addr .dim{color:var(--ink-faint)}
 .closing .cta-row{justify-content:center}
 .footer{border-top:1px solid var(--line);padding:36px 0;color:var(--ink-faint);font-size:.8125rem}
-.footer .row2{display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between}
 .footer .e{font-family:Georgia,serif;font-style:italic;font-weight:700;color:var(--ink-soft);margin-right:8px}
 .footer a{text-decoration:none}.footer a:hover{color:var(--ink)}
 
@@ -503,8 +502,8 @@ mark.hl{background:rgba(255,226,92,.28);color:#ffe9a3;border-radius:2px;padding:
 .screen-viewport{position:absolute;left:1.96%;top:3.02%;width:95.91%;height:92.37%;overflow:hidden;border-radius:1.1%;background:#72bdcf url('../img/studio/tahoe-blue.webp') center/cover;container-type:inline-size}
 .screen-notch{position:absolute;top:2.4%;left:44.6%;width:10.8%;height:3.3%;background:#050607;border-radius:0 0 6px 6px}
 .screen-notch::after{content:'';position:absolute;left:49%;top:35%;width:3px;height:3px;border-radius:50%;background:#172337}
-.mbar{position:absolute;left:0;right:0;top:0;height:3.4cqw;display:flex;align-items:center;gap:1.6cqw;padding:0 1.6cqw;background:#eaf6ffb8;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#223649;font:500 1.15cqw/1 -apple-system,'Apple SD Gothic Neo',sans-serif}
-.mbar b{font-family:Georgia,serif;font-style:italic;font-weight:700;font-size:1.3cqw}.mbar .r{margin-left:auto}
+.mbar{position:absolute;left:0;right:0;top:0;height:3.4cqw;display:flex;align-items:center;gap:1.6cqw;padding:0 1.6cqw;background:#eaf6ffb8;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#223649;font:500 .9cqw/1 -apple-system,'Apple SD Gothic Neo',sans-serif}
+.mbar b{font-family:Georgia,serif;font-style:italic;font-weight:700;font-size:1.05cqw}.mbar .r{margin-left:auto}
 .appwin{position:absolute;left:50%;top:53%;width:74%;aspect-ratio:960/560;transform:translate(-50%,-50%) scale(.94);border-radius:1.1cqw;overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.45),0 2.4cqw 6cqw rgba(8,20,40,.55),0 .5cqw 1.4cqw rgba(8,20,40,.35);opacity:0;transition:opacity .5s var(--ease),transform .8s var(--spring)}
 .appwin .f{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .45s var(--ease)}
 .appwin .f.on{opacity:1}

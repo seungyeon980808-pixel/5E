@@ -86,6 +86,12 @@
       ]
     },
     {
+      "path": "tests/test-page-reviews.mjs",
+      "findingIds": [
+        "LANDING-REVIEWS-API"
+      ]
+    },
+    {
       "path": "tests/test-bug-board-api.mjs",
       "findingIds": [
         "BUG-BOARD-API"
@@ -1227,6 +1233,18 @@
       "path": "tests/test-figure-studio-browser.cjs",
       "findingIds": [
         "FIGURE-STUDIO-NATIVE-OBJECTS"
+      ]
+    },
+    {
+      "path": "tests/test-page-usage-browser.cjs",
+      "findingIds": [
+        "LANDING-USAGE-UI"
+      ]
+    },
+    {
+      "path": "tests/test-page-reviews-browser.cjs",
+      "findingIds": [
+        "LANDING-REVIEWS-UI"
       ]
     },
     {

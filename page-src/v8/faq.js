@@ -71,7 +71,7 @@
   const KEYS=['설치','Mac','Windows','저장','.5e','한글','인쇄','양식','기출','그래프','AI','수식','신고'];
   const TOP=['웹과 설치판 중 무엇을 쓰면 되나요?','한글(한컴오피스)이 없어도 되나요?','내 시험지는 어디에 저장되나요?','학교 시험지 양식을 쓸 수 있나요?','기출 변형은 얼마나 정확한가요?','AI를 쓰려면 무엇이 필요한가요?','Mac에서 「손상되었기 때문에 열 수 없습니다」가 떠요','어떤 컴퓨터에서 되나요?'].map(q=>Q.findIndex(x=>x[1]===q));
   const sec=document.createElement('section');sec.className='wrap faq';sec.id='faq';
-  sec.innerHTML=`<div class="group"><b class="faq-t">FAQ</b><span>궁금한 건 여기서.</span></div>
+  sec.innerHTML=`<div class="group"><b class="faq-t">faq</b><span>궁금한 건 여기서.</span></div>
     <div class="faq-s"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.4 10.4l3.6 3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><input type="search" placeholder="낱말로 찾기" aria-label="자주 묻는 것 찾기"><span class="faq-c"></span></div>
     <div class="faq-k">${KEYS.map(k=>`<button type="button">${k}</button>`).join('')}</div>
     <div class="faq-l">${Q.map((x,i)=>`<details class="faq-i" data-i="${i}"><summary><small>${x[0]}</small>${x[1]}</summary><p>${x[2]}</p></details>`).join('')}</div>

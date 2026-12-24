@@ -14,9 +14,6 @@
 .hero3 .h3hot:focus-visible{box-shadow:0 0 0 2px var(--accent)}
 
 /* 메뉴 막대: 처음엔 Finder, 5E가 열리면 5E */
-.hero3 .mbar b.h3-app{font-family:-apple-system,'Apple SD Gothic Neo',sans-serif;font-style:normal;font-weight:700;font-size:1.15cqw}
-.hero3.h3-app .mbar b.h3-app{font-family:Georgia,serif;font-style:italic;font-size:1.3cqw}
-.hero3.h3-app .mbar .h3-only-desk{display:none}
 
 /* 스포트라이트 */
 .h3-spot{position:absolute;left:50%;top:21%;width:46%;transform:translate(-50%,0) scale(.96);opacity:0;pointer-events:none;z-index:6;font-family:-apple-system,'SF Pro Text','Apple SD Gothic Neo',sans-serif;transition:opacity .22s var(--ease),transform .36s var(--spring)}

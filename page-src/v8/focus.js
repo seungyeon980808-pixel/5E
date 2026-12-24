@@ -65,7 +65,24 @@
       const tb=document.createElement('button');tb.type='button';tb.className='lk thm';tb.setAttribute('aria-label','밝은 화면·어두운 화면');
       tb.innerHTML='<svg class="sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3.2"/><path d="M8 .8v2M8 13.2v2M.8 8h2M13.2 8h2M2.9 2.9l1.4 1.4M11.7 11.7l1.4 1.4M2.9 13.1l1.4-1.4M11.7 4.3l1.4-1.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><svg class="moon" viewBox="0 0 16 16"><path d="M13.6 10.4A6 6 0 0 1 5.6 2.4a6 6 0 1 0 8 8z"/></svg>';
       tb.onclick=()=>{const t=document.getElementById('themeToggle');if(t)t.click();else{const R=document.documentElement;if(R.dataset.theme==='light')delete R.dataset.theme;else R.dataset.theme='light'}};
-      w.appendChild(tb)}
+      w.appendChild(tb);
+      const more=document.createElement('button'),pop=document.createElement('div');
+      const [insta,maker]=['instagram.com','psy.ai.kr'].map(s=>w.querySelector('a[href*="'+s+'"]'));
+      const go=(href,icon,name,sub)=>'<a href="'+href+'" target="_blank" rel="noopener">'+icon+'<b>'+name+'</b><small>'+sub+'</small></a>';
+      const reach=(href,icon,name,text)=>'<div class="mk-r"><a href="'+href+'">'+icon+'<b>'+name+'</b><span>'+text+'</span></a><button type="button" data-copy="'+text+'">복사</button></div>';
+      more.type='button';more.className='lk more';more.title='만든 사람 · 연락하기';more.setAttribute('aria-label','만든 사람 · 연락하기');
+      more.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.2" r="2.900" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2.600 14c.4-3 2.500-4.500 5.400-4.500s5 1.500 5.400 4.500" fill="none" stroke="currentColor" stroke-width="1.400" stroke-linecap="round"/></svg>';
+      pop.className='navmore';pop.popover='auto';pop.setAttribute('role','dialog');pop.setAttribute('aria-label','만든 사람 · 연락하기');
+      pop.innerHTML='<p class="mk-q">출제는 AI가 돕더라도,<br>결국 책임은 교사가 져야 합니다.</p>'
+        +'<p class="mk-t">5E는 과학 평가문항 제작 플랫폼입니다. 문제를 대신 찍어 내는 도구가 아니라, 그림 · 출제 · 조판에 드는 시간을 줄여 선생님이 문항의 내용과 근거를 살피도록 돕는 도구입니다.</p>'
+        +'<p class="mk-by"><b>박승연</b> 서울특별시교육청 교사 · 5E 개발<a href="'+maker.href+'" target="_blank" rel="noopener">개인 페이지 ↗</a></p>'
+        +'<h3>소통</h3>'+go('https://open.kakao.com/o/gDlmqK2i','<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1.6C4.2 1.6 1.2 4 1.2 7c0 1.9 1.3 3.6 3.2 4.6l-.7 2.7 3.1-2c.4 0 .8.1 1.2.1 3.8 0 6.8-2.4 6.8-5.4S11.8 1.6 8 1.6z"/></svg>','카카오톡 소통방','질문 · 제안')+go('https://www.threads.com/@iwatpt','<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" d="M12.7 5.4C12.1 3 10.500 1.700 8.100 1.700 4.900 1.700 3.100 4.100 3.100 8s1.800 6.300 5 6.300c2.700 0 4.700-1.500 4.700-3.700 0-2.300-2.200-3.300-4.700-3.300-1.500 0-2.600.7-2.600 1.900 0 1 .9 1.700 2.200 1.700 1.700 0 2.600-1.100 2.600-3.100 0-1.700-.8-2.700-2.300-2.700-.9 0-1.600.3-2 1"/></svg>','스레드','@iwatpt')+go(insta.href,insta.innerHTML,'인스타그램','@5e_science')
+        +'<h3>연락하기</h3><div class="mk-r" data-mail-row hidden><a data-mail><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.700" y="3.200" width="12.600" height="9.600" rx="2" fill="none" stroke="currentColor" stroke-width="1.300"/><path d="M2.200 4.500 8 8.800l5.800-4.300" fill="none" stroke="currentColor" stroke-width="1.300"/></svg><b>메일</b><span></span></a><button type="button">복사</button></div>'
+        +reach('tel:010-4917-4332','<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.300" stroke-linejoin="round" d="M5.600 2.200 3.500 2.300c-.8.100-1.300.700-1.200 1.500.6 5.200 4.700 9.300 9.900 9.900.8.100 1.400-.4 1.500-1.200l.1-2.100-3-1.300-1.400 1.400A8.500 8.500 0 0 1 5.500 6.600l1.400-1.400z"/></svg>','전화','010-4917-4332');
+      insta.remove();maker.remove();
+      pop.addEventListener('click',e=>{const c=e.target.closest('[data-copy]');if(!c)return;navigator.clipboard.writeText(c.dataset.copy).then(()=>{c.textContent='복사됨'},()=>{c.textContent='복사 안 됨'});setTimeout(()=>{c.textContent='복사'},1500)});
+      document.body.append(pop);more.popoverTargetElement=pop;w.insertBefore(more,tb);
+      pop.addEventListener('beforetoggle',e=>{if(e.newState!=='open')return;const n=inner.getBoundingClientRect();pop.style.top=n.bottom+8+'px';pop.style.right=document.documentElement.clientWidth-n.right+'px';pop.style.maxHeight=innerHeight-n.bottom-20+'px'})}
   }
   // ⑦ 들어올 때: 로고 쓰기(I1) → 노트북 열림(I4). 끝나면 첫 화면 연출(스포트라이트)을 시작
   if(st){
