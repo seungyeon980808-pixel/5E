@@ -1,0 +1,11 @@
+{
+  "name": "5e-desktop-usage",
+  "main": "index.mjs",
+  "workers_dev": true,
+  "compatibility_date": "2025-11-01",
+  "d1_databases": [{ "binding": "DB", "database_name": "5e-desktop-usage", "database_id": "9b7a2803-b7ae-4361-95f4-fe395c5016c0" }],
+  "triggers": { "crons": ["37 18 * * *"] },
+  "ratelimits": [
+    { "name": "WRITES", "namespace_id": "52318", "simple": { "limit": 60, "period": 60 } }
+  ]
+}
