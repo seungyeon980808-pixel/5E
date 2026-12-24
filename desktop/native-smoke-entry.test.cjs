@@ -11,7 +11,7 @@ function loadMainTestSeam() {
   Module._load = function load(request, parent, isMain) {
     if (request === "electron") {
       return {
-        app: { whenReady: () => ({ then() {} }), on() {}, setAppUserModelId() {} },
+        app: { getName: () => '5e-desktop', whenReady: () => ({ then() {} }), on() {}, setAppUserModelId() {} },
         BrowserWindow: function BrowserWindow() {},
         ipcMain: { handle() {} },
         shell: {},
@@ -61,6 +61,7 @@ async function captureDesktopSmokeScript() {
     if (request === "electron") {
       return {
         app: {
+          getName: () => '5e-desktop-preview',
           dock: { setIcon() {} },
           setAppUserModelId() {},
           exit() {},

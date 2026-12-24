@@ -22,7 +22,7 @@ function harness(t) {
   const app = new EventEmitter();
   Object.assign(app, {
     whenReady: () => ready, getVersion: () => require('../package.json').version,
-    getPath: () => os.tmpdir(), setPath() {}, setAppUserModelId() {}, disableHardwareAcceleration() {},
+    getName: () => '5e-desktop', getPath: () => os.tmpdir(), setPath() {}, setAppUserModelId() {}, disableHardwareAcceleration() {},
     dock: { setIcon() {} },
   });
   class Window extends EventEmitter {
