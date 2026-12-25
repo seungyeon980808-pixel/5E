@@ -26,6 +26,8 @@ async function verify(engine) {
         const body=mode==='web'?pageSource:pageSource.replace('</head>',`<meta name="5e-desktop-usage" content="${desktop}"></head>`);
         return route.fulfill({body,contentType:'text/html; charset=utf-8'});
       }
+      // 구역·단추 집계는 0.8초 머문 뒤 따로 보내며 test-page-reach-browser.cjs가 본다. 느린 컴퓨터에서 이용 수 기록에 섞이지 않게 한다.
+      if(url.origin==='https://5e-stats.5e-desktop.workers.dev') return route.abort();
       if(req.method()==='POST') writes.push([url.pathname,req.postDataJSON()]);
       if(url.pathname==='/api/visitor-stats' || url.pathname==='/api/reviews/usage') {
         return route.fulfill({headers,json:{date,timezone:'Asia/Seoul',total:16,today:3}});
