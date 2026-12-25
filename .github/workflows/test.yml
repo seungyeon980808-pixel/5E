@@ -15,11 +15,58 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # 12-25: 소개 페이지만 바뀐 때를 가린다. 목록(scripts/ci-scope.cjs)에 없는 파일이 하나라도 바뀌면 전체 검사.
+  scope:
+    name: Changed files
+    runs-on: ubuntu-latest
+    outputs:
+      page_only: ${{ steps.scope.outputs.page_only }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          filter: blob:none
+          sparse-checkout: scripts
+      - id: scope
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # PR은 합친 모습(첫 부모가 main), main 푸시는 푸시 전 커밋과 견준다.
+          base=$(git rev-parse HEAD^1)
+          if [ "$GITHUB_EVENT_NAME" = push ]; then git fetch --depth=1 --filter=blob:none origin "$BEFORE"; base=$BEFORE; fi
+          node scripts/ci-scope.cjs "$base" >> "$GITHUB_OUTPUT"
+
+  # 소개 페이지만 바뀐 때: 단위 검사 전체와 소개 페이지 화면 검사(두 엔진). 공개될 파일 검사는 web-release.yml이 배포 전에 한다.
+  page:
+    name: Landing page
+    needs: scope
+    if: needs.scope.outputs.page_only == 'true'
+    runs-on: ubuntu-latest
+    env:
+      APP_ENTRY: '/'
+      EVIDENCE_DIR: ${{ github.workspace }}/_work/ci/evidence/browser
+      BROWSER_SUITE_TIMEOUT_MS: '600000'
+      BROWSER_SUITE_RETRIES: '2'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.21.0
+          cache: npm
+      - run: npm ci --no-audit
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:unit
+      - run: npm run test:browser -- --only test-page-reviews-browser.cjs
+      - run: npm run test:browser -- --only test-page-usage-browser.cjs
+      - run: npm run test:browser -- --only test-page-reach-browser.cjs
+
   # 11-29 나눠 돌리기: 브라우저 검사(약 2시간 40분)를 GitHub 맥 5대에 걸린 시간 기준으로 고르게 나눠 동시에 돈다(대당 약 35분).
   # 1번 몫은 단위 검사·필수 묶음(약 13분)도 맡으므로 브라우저 묶음을 그만큼 덜 받는다(BROWSER_SHARD1_EXTRA_SECONDS).
   # main 보호 규칙이 요구하는 이름 「Test」는 맨 아래 모으기 단계가 그대로 쓴다.
   browser:
     name: Browser ${{ matrix.shard }}/5
+    needs: scope
+    if: needs.scope.outputs.page_only == 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -80,14 +127,16 @@ jobs:
             .omo/evidence
           if-no-files-found: ignore
 
-  # 다섯 몫이 모두 통과해야 통과. main 보호 규칙의 필수 검사 이름이 「Test」라 이 이름은 바꾸지 않는다.
+  # 전체 검사면 다섯 몫이, 소개 페이지 검사면 그 검사가 통과해야 통과. main 보호 규칙의 필수 검사 이름이 「Test」라 이 이름은 바꾸지 않는다.
   test:
     name: Test
-    needs: browser
+    needs: [scope, page, browser]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: All browser shards passed
+      - name: All required checks passed
+        env:
+          RESULT: ${{ needs.scope.outputs.page_only }}/${{ needs.page.result }}/${{ needs.browser.result }}
         run: |
-          echo "browser shards: ${{ needs.browser.result }}"
-          test "${{ needs.browser.result }}" = "success"
+          echo "소개 페이지만/소개 페이지 검사/전체 검사: $RESULT"
+          test "$RESULT" = "true/success/skipped" || test "$RESULT" = "false/skipped/success"

@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS counts (
+  day TEXT NOT NULL,
+  metric TEXT NOT NULL,
+  key TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  PRIMARY KEY (day, metric, key)
+) WITHOUT ROWID;

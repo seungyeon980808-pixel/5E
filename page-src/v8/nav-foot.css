@@ -1,0 +1,39 @@
+/* 12-23: 위 메뉴 · 만든 사람 창 · 맨 아래 · 휴대폰 줄바꿈 */
+@media (min-width:901px){html .nav__links{flex:1 1 auto;justify-content:center;gap:clamp(10px,calc(6.25vw - 44px),28px)!important;margin:0!important}}
+.nav__links a[href="#g-maker"]::before{content:"";position:absolute;right:-8px;top:5px;width:5px;height:5px;border-radius:50%;background:#1fa98c}
+html .footer{padding:52px 0 34px!important}
+.ft{display:grid;grid-template-columns:1.7fr 1fr 1fr 1fr;gap:32px;line-height:1.6}
+.ft p{margin:0}.ft-me p:first-child{color:var(--ink);font-size:14px}.ft-me p+p{margin-top:10px}
+.ft nav{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.ft h3{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--ink)}
+.ft nav :is(a,button){all:unset;cursor:pointer;padding:3px 0;color:var(--ink-soft)}
+.ft nav :is(a,button):hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.ft nav :is(a,button):focus-visible,#ftnote :is(a,button):focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:4px}
+.ft-c{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 24px;padding-top:20px;border-top:1px solid var(--line);word-break:keep-all}
+#ftnote{box-sizing:border-box;width:min(480px,calc(100vw - 40px));max-height:calc(100dvh - 40px);margin:auto;padding:28px;border:1px solid var(--line-strong);border-radius:18px;background:var(--bg);color:var(--ink-soft);font-size:14px;line-height:1.7;word-break:keep-all;overflow:auto}
+#ftnote::backdrop{background:#0006}
+#ftnote h3{margin:0 0 4px;font-size:15px;color:var(--ink)}#ftnote p{margin:0 0 20px}#ftnote a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+#ftnote button{all:unset;cursor:pointer;display:block;margin-left:auto;padding:9px 22px;border:1px solid var(--line-strong);border-radius:999px;color:var(--ink);font-weight:600}
+@media (max-width:600px){html .spec :is(th,td),.ard-f,.dl3-foot,.dl-info{word-break:keep-all;overflow-wrap:break-word}html .steps .n{font-size:12px!important}.faq-i summary{padding-left:52px;word-break:keep-all}.faq-i summary small{position:absolute;left:2px;top:20px;min-width:0;margin:0;font-size:12px}.faq-i p{word-break:keep-all}}
+@media (max-width:700px){.ft{grid-template-columns:1fr 1fr;gap:28px 20px}.ft-c{display:grid}}
+html .navlk{gap:4px}
+@media (max-width:900px){html .nav__links::after{content:"";flex:0 0 44px}}
+html .navlk .lk.lk{box-sizing:border-box;width:34px!important;height:34px!important;padding:0!important;display:inline-flex;align-items:center;justify-content:center;border:0!important;border-radius:10px!important;background:none!important;color:var(--ink-soft)!important;cursor:pointer}
+html .navlk .lk.lk:hover{background:var(--surface-2)!important;color:var(--ink)!important}
+html .navlk .lk.lk svg{width:17px;height:17px}
+.navlk .lk:focus-visible,.navmore a:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.navmore{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(392px,calc(100vw - 40px));padding:24px 14px 14px;border:1px solid var(--line-strong);border-radius:18px;background:var(--bg);color:var(--ink);box-shadow:0 18px 40px -22px #0008;overflow:auto;overscroll-behavior:contain}
+.navmore svg{flex:none;width:17px;height:17px;fill:currentColor}
+.navmore p,.navmore h3{margin:0;padding-inline:10px;word-break:keep-all}
+.navmore .mk-q{font:500 20px/1.45 "Noto Serif KR",AppleMyungjo,"Nanum Myeongjo",serif;letter-spacing:-.02em}
+.navmore .mk-t{margin-top:12px;font-size:13.5px;line-height:1.7;color:var(--ink-soft)}
+.navmore .mk-by{display:flex;flex-wrap:wrap;gap:2px 7px;margin-top:14px;font-size:13px;color:var(--ink-soft)}
+.navmore .mk-by b{color:var(--ink)}.navmore .mk-by a{margin-left:auto;color:var(--ink);text-underline-offset:3px}
+.navmore h3{margin-top:18px;padding-top:16px;padding-bottom:4px;border-top:1px solid var(--line);font-size:12px;font-weight:500;color:var(--ink-faint)}
+.navmore>a,.mk-r a{display:flex;align-items:center;gap:12px;min-height:42px;box-sizing:border-box;padding:0 10px;border-radius:10px;font-size:14px;color:var(--ink);text-decoration:none}
+.navmore>a:hover,.mk-r a:hover{background:var(--surface-2)}
+.navmore b{font-weight:600}.navmore small{margin-left:auto;font-size:12.5px;color:var(--ink-faint)}
+.mk-r{display:flex;align-items:center;gap:4px}.mk-r a{flex:1;min-width:0}.mk-r span{color:var(--ink-soft);font-size:13px}
+.mk-r button{all:unset;cursor:pointer;min-width:52px;text-align:center;padding:6px 0;border-radius:999px;font-size:12px;color:var(--ink-soft)}
+.mk-r button:hover{background:var(--surface-2);color:var(--ink)}.mk-r button:focus-visible{outline:2px solid var(--ink)}
+[data-mail-row][hidden],.ft nav a[data-mail][hidden]{display:none}

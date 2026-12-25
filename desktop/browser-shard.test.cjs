@@ -45,10 +45,34 @@ test('test.yml: 다섯 몫을 동시에 돌리고, 필수 검사 이름 「Test�
   assert.equal(workflow.jobs.browser.strategy['fail-fast'], false, '한 몫이 실패해도 나머지 결과를 끝까지 본다');
   assert.ok(workflow.jobs.browser.steps.some(step => /--shard \$\{\{ matrix\.shard \}\}\/5/.test(step.run || '')));
   assert.equal(workflow.jobs.test.name, 'Test');
-  assert.equal(workflow.jobs.test.needs, 'browser');
+  assert.deepEqual(workflow.jobs.test.needs, ['scope', 'page', 'browser']);
   assert.equal(workflow.jobs.test.if, 'always()', '몫이 실패·취소돼도 Test가 실패로 끝나야 한다(건너뜀이면 보호 규칙이 막지 못함)');
-  assert.match(workflow.jobs.test.steps[0].run, /needs\.browser\.result \}\}" = "success"/);
+  assert.equal(workflow.jobs.browser.if, "needs.scope.outputs.page_only == 'false'");
+  assert.equal(workflow.jobs.page.if, "needs.scope.outputs.page_only == 'true'");
+  const gate = RESULT => require('node:child_process').spawnSync('bash', ['-ec', workflow.jobs.test.steps[0].run], { env: { ...process.env, RESULT } }).status === 0;
+  for (const passed of ['true/success/skipped', 'false/skipped/success']) assert.ok(gate(passed), passed);
+  for (const blocked of ['false/skipped/failure', 'false/skipped/cancelled', 'true/failure/skipped', 'true/cancelled/skipped', 'false/skipped/skipped', '/skipped/skipped']) assert.equal(gate(blocked), false, blocked);
   assert.equal(Object.values(workflow.jobs).filter(job => job.name === 'Test').length, 1);
+});
+
+test('소개 페이지 검사만 도는 때: 목록 밖 파일이나 있던 패키지가 하나라도 바뀌면 전체 검사', () => {
+  const { isPageOnly } = require('../scripts/ci-scope.cjs');
+  const never = () => { throw new Error('읽을 일이 없다'); };
+  assert.ok(isPageOnly(['page/index.html', 'page-src/v8/faq.js', 'cloudflare/reviews/api.mjs'], never));
+  for (const file of ['index.html', 'js/app.js', 'css/base.css', 'preview/index.html', 'desktop/main.cjs', 'release-channels.json', '.github/workflows/web-release.yml', 'tests/run-browser-tests.cjs', 'page.js']) {
+    assert.equal(isPageOnly(['page/index.html', file], never), false, file);
+  }
+  assert.equal(isPageOnly([], never), false);
+  const before = { version: '1', dependencies: { a: '1' }, devDependencies: { electron: '1' } };
+  const pack = after => isPageOnly(['package.json'], () => [before, after]);
+  assert.ok(pack({ ...before, devDependencies: { electron: '1', jose: '6' } }));
+  assert.equal(pack({ ...before, devDependencies: { electron: '2' } }), false);
+  assert.equal(pack({ ...before, dependencies: { a: '1', b: '1' } }), false);
+  const lock = extra => ({ lockfileVersion: 3, packages: { '': { devDependencies: {} }, 'node_modules/a': { version: '1' }, ...extra } });
+  const locked = after => isPageOnly(['package-lock.json'], () => [lock({}), after]);
+  assert.ok(locked(lock({ 'node_modules/jose': { version: '6', dev: true } })));
+  assert.equal(locked(lock({ 'node_modules/jose': { version: '6' } })), false);
+  assert.equal(locked(lock({ 'node_modules/a': { version: '2' } })), false);
 });
 
 test('봐주기 명단: 이유와 고칠 기한(until)이 있어야 하고, 기한이 지나면 멈춘다 — 지금 명단은 세 개 이하', () => {

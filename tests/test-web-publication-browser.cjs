@@ -161,6 +161,9 @@ async function freshContext(browser, errors, origin) {
     Object.defineProperty(window, 'showSaveFilePicker', { configurable: true, value: undefined });
     Object.defineProperty(window, 'showDirectoryPicker', { configurable: true, value: undefined });
   });
+  // 소개 페이지의 후기는 게시 파일이 아니라 별도 서버가 준다. 공식 주소가 아닌 곳에서는 같은 주소로 묻기 때문에 그 둘만 대신 답한다.
+  await context.route(`${origin}/api/reviews`, route => route.fulfill({ json: { reviews: [], offices: {}, subjects: [] } }));
+  await context.route(`${origin}/api/reviews/contact`, route => route.fulfill({ json: { email: '' } }));
   context.on('page', tab => {
     tab.on('pageerror', error => errors.push(error.message));
     tab.on('response', response => {
